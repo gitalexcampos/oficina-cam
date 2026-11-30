@@ -1,0 +1,14 @@
+# Generated publication files; dist/ is the editable source.
+/site/
+/portable-output/
+/node_modules/
+
+# Local editor metadata and private machining fixtures.
+/.openai/
+/.codex/
+*.stl
+*.STL
+*.tap
+*.log
+.DS_Store
+Thumbs.db
