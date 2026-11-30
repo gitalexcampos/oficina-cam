@@ -1,0 +1,140 @@
+// Height samples are retained at their exact cell centers. Interpolation adds
+// vertices between samples; it never filters the stock or changes its volume.
+function stockRendererValidate(stock){
+ const {nx,ny,dx,dy,x0,y0,bottom,heights}=stock;
+ if(!Number.isInteger(nx)||!Number.isInteger(ny)||nx<1||ny<1||nx*ny>1100000||!heights||heights.length!==nx*ny||![dx,dy,x0,y0,bottom].every(Number.isFinite)||dx<=0||dy<=0)throw Error('Malha de simulação inválida.');
+}
+function stockRendererFields(stock){
+ stockRendererValidate(stock);const count=stock.nx*stock.ny;
+ const fields={x:new Uint8Array(count),y:new Uint8Array(count),normals:new Float32Array(count*3),edges:0,maxHeight:stock.bottom};
+ for(const height of stock.heights){if(!Number.isFinite(height)||height<stock.bottom-1e-6)throw Error('Altura de simulação inválida.');fields.maxHeight=Math.max(fields.maxHeight,height);}
+ stockRendererUpdateFields(stock,fields,0,0,stock.nx-1,stock.ny-1);return fields;
+}
+function stockRendererUpdateFields(stock,fields,xlo,ylo,xhi,yhi){
+ const {nx,ny,dx,dy,heights}=stock;xlo=Math.max(0,xlo);ylo=Math.max(0,ylo);xhi=Math.min(nx-1,xhi);yhi=Math.min(ny-1,yhi);
+ // A large isolated jump is a ledge; a steep but consistent ramp is not.
+ const steep=(delta,before,after,spacing)=>{const flank=Math.max(delta*before>0?Math.abs(before):0,delta*after>0?Math.abs(after):0);return Math.abs(delta)>Math.max(2*spacing,3*flank,1e-6)?1:0;};
+ for(let j=ylo;j<=yhi;j++)for(let i=Math.max(0,xlo-1);i<=Math.min(nx-2,xhi);i++){const k=j*nx+i,a=heights[k],b=heights[k+1],value=steep(b-a,i?a-heights[k-1]:0,i+2<nx?heights[k+2]-b:0,dx);fields.edges+=value-fields.x[k];fields.x[k]=value;}
+ for(let j=Math.max(0,ylo-1);j<=Math.min(ny-2,yhi);j++)for(let i=xlo;i<=xhi;i++){const k=j*nx+i,a=heights[k],b=heights[k+nx],value=steep(b-a,j?a-heights[k-nx]:0,j+2<ny?heights[k+2*nx]-b:0,dy);fields.edges+=value-fields.y[k];fields.y[k]=value;}
+ for(let j=ylo;j<=yhi;j++)for(let i=xlo;i<=xhi;i++){
+  const k=j*nx+i,z=heights[k],left=i>0&&!fields.x[k-1],right=i+1<nx&&!fields.x[k],down=j>0&&!fields.y[k-nx],up=j+1<ny&&!fields.y[k];
+  const gx=left&&right?(heights[k+1]-heights[k-1])/(2*dx):right?(heights[k+1]-z)/dx:left?(z-heights[k-1])/dx:0;
+  const gy=down&&up?(heights[k+nx]-heights[k-nx])/(2*dy):up?(heights[k+nx]-z)/dy:down?(z-heights[k-nx])/dy:0,length=Math.hypot(gx,gy,1);
+  fields.normals[k*3]=-gx/length;fields.normals[k*3+1]=-gy/length;fields.normals[k*3+2]=1/length;
+ }
+}
+function stockRendererTile(stock,fields,tx,ty,tw,th,bottomCap=false,workspace={}){
+ const {nx,ny,dx,dy,x0,y0,bottom,heights}=stock,cellCount=tw*th,edgeBound=2*cellCount+2*tw+2*th,maxVertices=cellCount+4*(tw+1)*(th+1)+8*edgeBound+4,maxIndices=12*cellCount+12*edgeBound+6;
+ if(!workspace.vertices||workspace.vertices.length<maxVertices*6)workspace.vertices=new Float32Array(maxVertices*6);
+ if(!workspace.indices||workspace.indices.length<maxIndices)workspace.indices=new Uint32Array(maxIndices);
+ if(!workspace.corners||workspace.corners.length<(tw+1)*(th+1)*4)workspace.corners=new Uint32Array((tw+1)*(th+1)*4);
+ const vertices=workspace.vertices,indices=workspace.indices,corners=workspace.corners;let wallTriangles=0,vertexCount=0,indexCount=0;
+ const vertex=(x,y,z,a,b,c)=>{const id=vertexCount++,offset=id*6;vertices[offset]=x;vertices[offset+1]=y;vertices[offset+2]=z;vertices[offset+3]=a;vertices[offset+4]=b;vertices[offset+5]=c;return id;};
+ const triangle=(a,b,c)=>{indices[indexCount++]=a;indices[indexCount++]=b;indices[indexCount++]=c;};
+ for(let j=ty;j<ty+th;j++)for(let i=tx;i<tx+tw;i++){const k=j*nx+i;vertex(x0+(i+.5)*dx,y0+(j+.5)*dy,heights[k],fields.normals[k*3],fields.normals[k*3+1],fields.normals[k*3+2]);}
+ const adjacent=new Int32Array(4),parent=new Int8Array(4),ids=new Uint32Array(4),sums=new Float64Array(20);
+ const root=index=>{while(parent[index]!==index)index=parent[index];return index;};
+ for(let j=ty;j<=ty+th;j++)for(let i=tx;i<=tx+tw;i++){
+  adjacent[0]=i&&j?(j-1)*nx+i-1:-1;adjacent[1]=i<nx&&j?(j-1)*nx+i:-1;adjacent[2]=i<nx&&j<ny?j*nx+i:-1;adjacent[3]=i&&j<ny?j*nx+i-1:-1;
+  for(let q=0;q<4;q++)parent[q]=q;sums.fill(0);
+  const join=(a,b,blocked)=>{if(adjacent[a]>=0&&adjacent[b]>=0&&!blocked)parent[root(b)]=root(a);};
+  join(0,1,adjacent[0]>=0?fields.x[adjacent[0]]:1);join(1,2,adjacent[1]>=0?fields.y[adjacent[1]]:1);join(2,3,adjacent[3]>=0?fields.x[adjacent[3]]:1);join(3,0,adjacent[0]>=0?fields.y[adjacent[0]]:1);
+  for(let q=0;q<4;q++)if(adjacent[q]>=0){const k=adjacent[q],r=root(q)*5;sums[r]+=heights[k];sums[r+1]+=fields.normals[k*3];sums[r+2]+=fields.normals[k*3+1];sums[r+3]+=fields.normals[k*3+2];sums[r+4]++;}
+  for(let q=0;q<4;q++)if(sums[q*5+4]){const r=q*5,length=Math.hypot(sums[r+1],sums[r+2],sums[r+3])||1;ids[q]=vertex(x0+i*dx,y0+j*dy,sums[r]/sums[r+4],sums[r+1]/length,sums[r+2]/length,sums[r+3]/length);}
+  const base=((j-ty)*(tw+1)+i-tx)*4;for(let q=0;q<4;q++)if(adjacent[q]>=0)corners[base+q]=ids[root(q)];
+ }
+ const corner=(i,j,slot)=>corners[((j-ty)*(tw+1)+i-tx)*4+slot],point=id=>[vertices[id*6],vertices[id*6+1],vertices[id*6+2]];
+ const wallSegment=(a,b,c,d,ax,ay)=>{
+  const delta=(a[2]-c[2]+b[2]-d[2])/2;if(Math.max(Math.abs(a[2]-c[2]),Math.abs(b[2]-d[2]))<1e-8)return;
+  const sign=delta>=0?1:-1,va=vertex(...a,ax*sign,ay*sign,0),vb=vertex(...b,ax*sign,ay*sign,0),vc=vertex(...c,ax*sign,ay*sign,0),vd=vertex(...d,ax*sign,ay*sign,0);
+  if(Math.abs(b[2]-d[2])>=1e-8){triangle(va,vb,vd);wallTriangles++;}
+  if(Math.abs(a[2]-c[2])>=1e-8){triangle(va,vd,vc);wallTriangles++;}
+ };
+ const wall=(a,b,c,d,ax,ay)=>{
+  const da=a[2]-c[2],db=b[2]-d[2];
+  // Opposing edge heights meet at a real intersection. Splitting there
+  // avoids a folded bow-tie wall at a saddle or one-cell pit.
+  if(da*db<-1e-16){const t=da/(da-db),meet=a.map((value,k)=>value+t*(b[k]-value));wallSegment(a,meet,c,meet,ax,ay);wallSegment(meet,b,meet,d,ax,ay);}
+  else wallSegment(a,b,c,d,ax,ay);
+ };
+ for(let j=ty;j<ty+th;j++)for(let i=tx;i<tx+tw;i++){
+  const center=(j-ty)*tw+i-tx,ll=corner(i,j,2),lr=corner(i+1,j,3),ur=corner(i+1,j+1,0),ul=corner(i,j+1,1);
+  triangle(center,ll,lr);triangle(center,lr,ur);triangle(center,ur,ul);triangle(center,ul,ll);
+  if(i+1<nx){const a=corner(i+1,j,2),b=corner(i+1,j+1,1);if(lr!==a||ur!==b)wall(point(lr),point(ur),point(a),point(b),1,0);}
+  if(j+1<ny){const a=corner(i,j+1,2),b=corner(i+1,j+1,3);if(ul!==a||ur!==b)wall(point(ul),point(ur),point(a),point(b),0,1);}
+  if(!i){const a=point(ll),b=point(ul);wall(a,b,[a[0],a[1],bottom],[b[0],b[1],bottom],-1,0);}
+  if(i===nx-1){const a=point(lr),b=point(ur);wall(a,b,[a[0],a[1],bottom],[b[0],b[1],bottom],1,0);}
+  if(!j){const a=point(ll),b=point(lr);wall(a,b,[a[0],a[1],bottom],[b[0],b[1],bottom],0,-1);}
+  if(j===ny-1){const a=point(ul),b=point(ur);wall(a,b,[a[0],a[1],bottom],[b[0],b[1],bottom],0,1);}
+ }
+ if(bottomCap){const a=vertex(x0,y0,bottom,0,0,-1),b=vertex(x0+nx*dx,y0,bottom,0,0,-1),c=vertex(x0+nx*dx,y0+ny*dy,bottom,0,0,-1),d=vertex(x0,y0+ny*dy,bottom,0,0,-1);triangle(a,c,b);triangle(a,d,c);}
+ let typedIndices=indices.subarray(0,indexCount);if(vertexCount<=65535){if(!workspace.smallIndices||workspace.smallIndices.length<indexCount)workspace.smallIndices=new Uint16Array(indexCount);workspace.smallIndices.set(typedIndices);typedIndices=workspace.smallIndices.subarray(0,indexCount);}
+ return {vertices:vertices.subarray(0,vertexCount*6),indices:typedIndices,tx,ty,tw,th,centerCount:tw*th,wallTriangles};
+}
+// Pure geometry entry point used by focused tests and small offline inspection.
+export function* stockRendererChunks(stock,tileSize=128){
+ const fields=stockRendererFields(stock),workspace={};tileSize=Math.max(1,Math.min(128,Math.floor(tileSize)));
+ for(let j=0;j<stock.ny;j+=tileSize)for(let i=0;i<stock.nx;i+=tileSize){const mesh=stockRendererTile(stock,fields,i,j,Math.min(tileSize,stock.nx-i),Math.min(tileSize,stock.ny-j),i===0&&j===0,workspace);yield {...mesh,vertices:mesh.vertices.slice(),indices:mesh.indices.slice()};}
+}
+export function createStockRenderer(configuration={}){
+ let canvas=configuration.canvas??null,gl=null,program=null,locations=null,lost=false,disposed=false,cache=null,webgl2=false,index32=false,derivatives=false,failed=null;
+ const stats={builds:0,tileBuilds:0,draws:0,triangles:0,vertices:0,gpuBytes:0,buildMs:0,lastDirtyTiles:0,reason:null};
+ const release=()=>{if(cache&&gl&&!lost)for(const tile of cache.tiles){if(tile?.vertexBuffer)gl.deleteBuffer(tile.vertexBuffer);if(tile?.indexBuffer)gl.deleteBuffer(tile.indexBuffer);}cache=null;stats.gpuBytes=0;stats.triangles=0;stats.vertices=0;};
+ const shader=(type,source)=>{const value=gl.createShader(type);gl.shaderSource(value,source);gl.compileShader(value);if(!gl.getShaderParameter(value,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(value);gl.deleteShader(value);throw Error(message||'Shader indisponível.');}return value;};
+ const initialize=()=>{
+  if(gl&&program)return true;if(disposed||lost)return false;
+  if(!canvas){if(typeof document==='undefined')return false;canvas=document.createElement('canvas');}
+  if(!gl){const options={alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false};gl=canvas.getContext('webgl2',options);webgl2=!!gl;if(!gl)gl=canvas.getContext('webgl',options);if(!gl)return false;
+   
+   canvas.addEventListener?.('webglcontextlost',event=>{event.preventDefault();lost=true;cache=null;program=null;failed=null;stats.reason='context-lost';});
+   canvas.addEventListener?.('webglcontextrestored',()=>{lost=false;program=null;cache=null;failed=null;stats.reason=null;});
+  }
+  index32=webgl2||!!gl.getExtension('OES_element_index_uint');derivatives=webgl2||!!gl.getExtension('OES_standard_derivatives');
+  const header=webgl2?'#version 300 es\n':'',attribute=webgl2?'in':'attribute',varyingOut=webgl2?'out':'varying',varyingIn=webgl2?'in':'varying';
+  let vertex=null,fragment=null;try{vertex=shader(gl.VERTEX_SHADER,header+`precision highp float;\n${attribute} vec3 aPosition;${attribute} vec3 aNormal;uniform vec4 uX;uniform vec4 uY;uniform vec4 uZ;${varyingOut} vec3 vNormal;${varyingOut} vec3 vPosition;void main(){vec4 p=vec4(aPosition,1.0);gl_Position=vec4(dot(uX,p),dot(uY,p),dot(uZ,p),1.0);vNormal=aNormal;vPosition=aPosition;}`);
+  fragment=shader(gl.FRAGMENT_SHADER,header+(!webgl2&&derivatives?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} vec3 vPosition;uniform vec3 uLight;uniform vec3 uView;uniform float uContrast;uniform float uRaking;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(n.z< -0.99&&dot(n,uView)<=0.0)discard;vec3 face=n;${derivatives?'face=normalize(cross(dFdx(vPosition),dFdy(vPosition)));if(dot(face,n)<0.0)face=-face;':''}vec3 detail=normalize(mix(n,face,0.35+0.2*uRaking));float diffuse=max(dot(normalize(mix(n,face,0.18)),uLight),0.0);vec3 halfVector=normalize(uLight+uView);float specular=pow(max(dot(detail,halfVector),0.0),72.0+56.0*uRaking);float fill=max(dot(n,normalize(vec3(-uLight.xy,0.65))),0.0);vec3 color=vec3(0.57,0.59,0.61)*(0.22-0.07*uRaking+(0.65+0.13*uRaking)*diffuse+0.12*fill)+vec3(0.7)*specular; color=pow(max(color,vec3(0.0)),vec3(0.454545));color=clamp((color-0.5)*(0.8+0.7*uContrast)+0.5,0.0,1.0);${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
+  program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Renderização indisponível.');
+  }catch(error){if(program)gl.deleteProgram(program);program=null;throw error;}finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
+  locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal')};for(const name of ['X','Y','Z','Light','View','Contrast','Raking'])locations[name]=gl.getUniformLocation(program,'u'+name);return true;
+ };
+ const upload=(mesh,old)=>{
+  if(mesh.indices instanceof Uint32Array&&!index32)throw Error('Índices da superfície indisponíveis.');const bytes=mesh.vertices.byteLength+mesh.indices.byteLength;
+  if(stats.gpuBytes-(old?.bytes??0)+bytes>112*1024*1024)throw Error('Limite de memória da superfície.');
+  const tile=old??{vertexBuffer:gl.createBuffer(),indexBuffer:gl.createBuffer(),bytes:0,triangles:0,vertices:0};
+  try{gl.bindBuffer(gl.ARRAY_BUFFER,tile.vertexBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,tile.indexBuffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.DYNAMIC_DRAW);if(gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar a superfície na GPU.');}
+  catch(error){if(!old){gl.deleteBuffer(tile.vertexBuffer);gl.deleteBuffer(tile.indexBuffer);}throw error;}
+  stats.gpuBytes+=bytes-tile.bytes;stats.triangles+=mesh.indices.length/3-tile.triangles;stats.vertices+=mesh.vertices.length/6-tile.vertices;
+  Object.assign(tile,{bytes,triangles:mesh.indices.length/3,vertices:mesh.vertices.length/6,count:mesh.indices.length,type:mesh.indices instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT});stats.tileBuilds++;return tile;
+ };
+ const synchronize=stock=>{
+  const revision=stock.revision??stock.removed,signature=[stock.nx,stock.ny,stock.dx,stock.dy,stock.x0,stock.y0,stock.bottom].join(','),started=performance.now();let dirty;
+  if(!cache||cache.stock!==stock||cache.heights!==stock.heights||cache.signature!==signature){release();const tileSize=index32?128:48,fields=stockRendererFields(stock),columns=Math.ceil(stock.nx/tileSize),rows=Math.ceil(stock.ny/tileSize);
+   if(stock.nx*stock.ny*96+fields.edges*256>112*1024*1024)throw Error('Superfície excede a memória disponível.');
+   cache={stock,heights:stock.heights,signature,revision,tileSize,columns,rows,fields,workspace:{},snapshot:stock.heights.slice(),tiles:Array(columns*rows)};dirty=new Set(Array.from({length:columns*rows},(_,i)=>i));
+  }else{
+   if(cache.revision===revision)return;dirty=new Set();const {nx,ny,heights}=stock,{snapshot,tileSize,columns}=cache;
+   for(let k=0;k<heights.length;k++)if(snapshot[k]!==heights[k]){const value=heights[k];if(!Number.isFinite(value)||value<stock.bottom-1e-6)throw Error('Altura de simulação inválida.');snapshot[k]=value;cache.fields.maxHeight=Math.max(cache.fields.maxHeight,value);const i=k%nx,j=Math.floor(k/nx);
+    for(let y=Math.max(0,Math.floor((j-3)/tileSize));y<=Math.min(cache.rows-1,Math.floor((j+3)/tileSize));y++)for(let x=Math.max(0,Math.floor((i-3)/tileSize));x<=Math.min(columns-1,Math.floor((i+3)/tileSize));x++)dirty.add(y*columns+x);
+   }
+   cache.revision=revision;for(const id of dirty){const tx=id%columns*tileSize,ty=Math.floor(id/columns)*tileSize;stockRendererUpdateFields(stock,cache.fields,tx-2,ty-2,tx+tileSize+1,ty+tileSize+1);}
+  }
+  for(const id of dirty){const {tileSize,columns}=cache,tx=id%columns*tileSize,ty=Math.floor(id/columns)*tileSize;cache.tiles[id]=upload(stockRendererTile(stock,cache.fields,tx,ty,Math.min(tileSize,stock.nx-tx),Math.min(tileSize,stock.ny-ty),id===0,cache.workspace),cache.tiles[id]);}
+  if(dirty.size&&gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar a superfície na GPU.');
+  stats.lastDirtyTiles=dirty.size;if(dirty.size)stats.builds++;stats.buildMs=performance.now()-started;
+ };
+ const draw=(ctx,stock,project,W,H,options={})=>{
+  try{
+   if(failed&&failed.stock===stock&&failed.heights===stock?.heights&&failed.signature===[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(','))return false;
+   if(!ctx||!stock||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize())return false;synchronize(stock);
+   const ratio=Math.max(.5,Math.min(2,options.pixelRatio??Math.max((ctx.canvas?.width??W)/W,(ctx.canvas?.height??H)/H))),pixelScale=Math.min(ratio,Math.sqrt(4000000/(W*H))),width=Math.max(1,Math.round(W*pixelScale)),height=Math.max(1,Math.round(H*pixelScale));
+   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);
+   const origin=project([0,0,0]),basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>project(axis).map((value,i)=>value-origin[i]));if(![...origin,...basis.flat()].every(Number.isFinite))throw Error('Projeção da superfície inválida.');let lo=Infinity,hi=-Infinity;
+   for(const x of [stock.x0,stock.x0+stock.nx*stock.dx])for(const y of [stock.y0,stock.y0+stock.ny*stock.dy])for(const z of [stock.bottom,cache.fields.maxHeight]){const value=project([x,y,z])[2];lo=Math.min(lo,value);hi=Math.max(hi,value);}
+   const middle=(lo+hi)/2,span=Math.max(1,(hi-lo)/2)*1.1,view=basis.map(axis=>axis[2]),viewLength=Math.hypot(...view)||1;
+   gl.uniform4f(locations.X,2*basis[0][0]/W,2*basis[1][0]/W,2*basis[2][0]/W,2*origin[0]/W-1);gl.uniform4f(locations.Y,-2*basis[0][1]/H,-2*basis[1][1]/H,-2*basis[2][1]/H,1-2*origin[1]/H);gl.uniform4f(locations.Z,-basis[0][2]/span,-basis[1][2]/span,-basis[2][2]/span,(middle-origin[2])/span);
+   const angle=Number.isFinite(options.lightAngle)?options.lightAngle:-.8,raking=options.lighting==='raking',elevation=raking?.22:.8,horizontal=Math.cos(elevation);gl.uniform3f(locations.Light,Math.cos(angle)*horizontal,Math.sin(angle)*horizontal,Math.sin(elevation));gl.uniform3f(locations.View,view[0]/viewLength,view[1]/viewLength,view[2]/viewLength);gl.uniform1f(locations.Contrast,Math.max(0,Math.min(1,options.contrast??.6)));gl.uniform1f(locations.Raking,raking?1:0);
+   gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);for(const tile of cache.tiles){gl.bindBuffer(gl.ARRAY_BUFFER,tile.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,tile.indexBuffer);gl.drawElements(gl.TRIANGLES,tile.count,tile.type,0);}ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;failed=null;return true;
+  }catch(error){stats.reason=String(error?.message??error);failed={stock,heights:stock?.heights,signature:[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(',')};release();return false;}
+ };
+ return {draw,clear(){release();failed=null;stats.reason=null;},getStats:()=>({...stats}),dispose(){release();if(gl&&program&&!lost)gl.deleteProgram(program);program=null;disposed=true;}};
+}

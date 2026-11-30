@@ -1,0 +1,71 @@
+import {createCavityGeometry} from './cavity.js';
+// Boundary of the union of the selected projected STL triangles. Shared
+// triangulation edges and edges covered by another projection are removed.
+// Queries retain through holes and concavities without a raster approximation.
+function selectionCross(ax,ay,bx,by){return ax*by-ay*bx;}
+function selectionBounds(items){const b={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};for(const a of items){b.minX=Math.min(b.minX,a.minX);b.minY=Math.min(b.minY,a.minY);b.maxX=Math.max(b.maxX,a.maxX);b.maxY=Math.max(b.maxY,a.maxY);}return b;}
+function selectionIndex(items){if(!items.length)return null;const node=selectionBounds(items);if(items.length<=8){node.items=items;return node;}const x=node.maxX-node.minX>=node.maxY-node.minY;items.sort((a,b)=>x?a.minX+a.maxX-b.minX-b.maxX:a.minY+a.maxY-b.minY-b.maxY);const m=items.length>>1;node.left=selectionIndex(items.slice(0,m));node.right=selectionIndex(items.slice(m));return node;}
+function selectionBoxesMeet(a,b){return a.minX<=b.maxX+1e-10&&b.minX<=a.maxX+1e-10&&a.minY<=b.maxY+1e-10&&b.minY<=a.maxY+1e-10;}
+function selectionBoxDistance(a,x,y){return Math.max(a.minX-x,0,x-a.maxX)**2+Math.max(a.minY-y,0,y-a.maxY)**2;}
+function selectionBoxPair(a,b){return Math.max(a.minX-b.maxX,b.minX-a.maxX,0)**2+Math.max(a.minY-b.maxY,b.minY-a.maxY,0)**2;}
+function selectionCandidates(root,bounds,visit){if(!root)return;const stack=[root];while(stack.length){const n=stack.pop();if(!selectionBoxesMeet(n,bounds))continue;if(n.items){for(const v of n.items)if(selectionBoxesMeet(v,bounds))visit(v);}else stack.push(n.left,n.right);}}
+function selectionPointInTriangle(t,x,y){for(let i=0;i<3;i++){const a=t.points[i],b=t.points[(i+1)%3],dx=b[0]-a[0],dy=b[1]-a[1];if(selectionCross(dx,dy,x-a[0],y-a[1])< -1e-11*Math.max(1,Math.hypot(dx,dy)))return false;}return true;}
+function selectionCoveredRight(a,b,t){
+ const dx=b[0]-a[0],dy=b[1]-a[1];let lo=0,hi=1;
+ for(let i=0;i<3;i++){
+  const c=t.points[i],d=t.points[(i+1)%3],ux=d[0]-c[0],uy=d[1]-c[1],v=selectionCross(ux,uy,a[0]-c[0],a[1]-c[1]),s=selectionCross(ux,uy,dx,dy),eps=1e-11*Math.max(1,Math.hypot(ux,uy));
+  if(Math.abs(s)<=eps){if(v< -eps)return null;}
+  else if(s>0)lo=Math.max(lo,-v/s);else hi=Math.min(hi,-v/s);
+  if(hi-lo<=1e-12)return null;
+ }
+ lo=Math.max(0,lo);hi=Math.min(1,hi);if(hi-lo<=1e-12)return null;
+ const x=a[0]+dx*(lo+hi)/2,y=a[1]+dy*(lo+hi)/2;
+ // Infinitesimal test on the right of this CCW edge. An edge shared with
+ // a triangle on the opposite side is interior to the projected union.
+ for(let i=0;i<3;i++){
+  const c=t.points[i],d=t.points[(i+1)%3],ux=d[0]-c[0],uy=d[1]-c[1],v=selectionCross(ux,uy,x-c[0],y-c[1]),eps=1e-10*Math.max(1,Math.hypot(ux,uy));
+  // Do not close even a sub-rounding slit merely because it is inside an
+  // epsilon. A genuinely shared edge has both source endpoints on this line;
+  // only that exact collinearity permits midpoint roundoff below zero.
+  if(v<0&&(selectionCross(ux,uy,a[0]-c[0],a[1]-c[1])!==0||selectionCross(ux,uy,b[0]-c[0],b[1]-c[1])!==0))return null;
+  if(Math.abs(v)<=eps&&selectionCross(ux,uy,dy,-dx)<=eps)return null;
+ }
+ return [lo,hi];
+}
+function selectionNearestSegment(s,x,y){const dx=s.b[0]-s.a[0],dy=s.b[1]-s.a[1],q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,((x-s.a[0])*dx+(y-s.a[1])*dy)/q)):0,nearest=[s.a[0]+t*dx,s.a[1]+t*dy];return {squared:(x-nearest[0])**2+(y-nearest[1])**2,nearest};}
+function selectionSegmentDistance(a,b,c,d){
+ const ux=b[0]-a[0],uy=b[1]-a[1],vx=d[0]-c[0],vy=d[1]-c[1],qx=c[0]-a[0],qy=c[1]-a[1],cross=selectionCross(ux,uy,vx,vy);
+ if(cross!==0){const t=selectionCross(qx,qy,vx,vy)/cross,u=selectionCross(qx,qy,ux,uy)/cross;if(t>=0&&t<=1&&u>=0&&u<=1)return 0;}
+ return Math.min(selectionNearestSegment({a:c,b:d},...a).squared,selectionNearestSegment({a:c,b:d},...b).squared,selectionNearestSegment({a,b},...c).squared,selectionNearestSegment({a,b},...d).squared);
+}
+export function createSelectionGeometry(model,p){
+ const mode=p.areaMode??'stock';if(mode==='stock')return null;if(mode==='cavity')return createCavityGeometry(model,p);if(!['faces','silhouette'].includes(mode))throw Error('Área de usinagem inválida.');
+ let indices=mode==='silhouette'?model.triangles.map((_,i)=>i):p.areaFaces;
+ if(!Array.isArray(indices)||!indices.length||indices.some(i=>!Number.isInteger(i)||!model.triangles[i]))throw Error('Selecione uma face ou a silhueta da peça.');
+ indices=[...new Set(indices)];const records=[],seenTriangles=new Set();
+ for(const i of indices){const t=model.triangles[i],points=[[t[0],t[1]],[t[3],t[4]],[t[6],t[7]]],cross=selectionCross(points[1][0]-points[0][0],points[1][1]-points[0][1],points[2][0]-points[0][0],points[2][1]-points[0][1]);if(cross===0)continue;if(cross<0)[points[1],points[2]]=[points[2],points[1]];const key=points.map(a=>a.join(',')).sort().join('|');if(seenTriangles.has(key))continue;seenTriangles.add(key);records.push({id:records.length,points,minX:Math.min(...points.map(v=>v[0])),minY:Math.min(...points.map(v=>v[1])),maxX:Math.max(...points.map(v=>v[0])),maxY:Math.max(...points.map(v=>v[1]))});}
+ if(!records.length)throw Error('A seleção não tem área na projeção XY.');
+ if(records.length>80000)throw Error('Seleção exata excede 80 mil triângulos projetados. Reduza a região ou simplifique o STL.');
+ const stats={kind:'projected-triangle-union',sourceTriangles:indices.length,projectedTriangles:records.length,edgeCoverageChecks:0,boundarySegments:0,queries:0,segmentQueries:0,boundaryChecks:0},triangles=selectionIndex(records.slice()),segments=[],seenSegments=new Set();
+ for(const t of records)for(let edge=0;edge<3;edge++){
+  const a=t.points[edge],b=t.points[(edge+1)%3],bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])},covered=[];
+  selectionCandidates(triangles,bounds,other=>{if(other.id===t.id)return;if(++stats.edgeCoverageChecks>25000000)throw Error('União da seleção atingiu o limite de cálculo. Reduza a região ou simplifique o STL.');const interval=selectionCoveredRight(a,b,other);if(interval)covered.push(interval);});
+  covered.sort((a,b)=>a[0]-b[0]);const exposed=[];let cursor=0;for(const [lo,hi] of covered){if(lo>cursor+1e-11)exposed.push([cursor,lo]);cursor=Math.max(cursor,hi);if(cursor>=1-1e-11)break;}if(cursor<1-1e-11)exposed.push([cursor,1]);
+  for(const [lo,hi] of exposed){const aa=a.map((v,i)=>v+(b[i]-v)*lo),bb=a.map((v,i)=>v+(b[i]-v)*hi);if(Math.hypot(bb[0]-aa[0],bb[1]-aa[1])<1e-10)continue;const key=[aa.map(v=>v.toFixed(9)).join(','),bb.map(v=>v.toFixed(9)).join(',')].sort().join('|');if(seenSegments.has(key))continue;seenSegments.add(key);segments.push({a:aa,b:bb,minX:Math.min(aa[0],bb[0]),minY:Math.min(aa[1],bb[1]),maxX:Math.max(aa[0],bb[0]),maxY:Math.max(aa[1],bb[1])});if(segments.length>160000)throw Error('Fronteira da seleção muito complexa. Reduza a região.');}
+ }
+ if(!segments.length)throw Error('Não foi possível obter o contorno da seleção.');
+ stats.boundarySegments=segments.length;const boundary=selectionIndex(segments.slice());
+ const inside=(x,y)=>{let found=false;selectionCandidates(triangles,{minX:x,minY:y,maxX:x,maxY:y},t=>{if(!found&&selectionPointInTriangle(t,x,y))found=true;});return found;};
+ const query=(x,y)=>{
+  if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto da seleção inválido.');stats.queries++;let squared=Infinity,nearest=null;const stack=[boundary];
+  while(stack.length){const n=stack.pop();if(selectionBoxDistance(n,x,y)>=squared)continue;if(n.items){for(const s of n.items){if(selectionBoxDistance(s,x,y)>=squared)continue;if(++stats.boundaryChecks>150000000)throw Error('Consultas da seleção excedem o limite. Aumente a tolerância ou reduza a região.');const h=selectionNearestSegment(s,x,y);if(h.squared<squared){squared=h.squared;nearest=h.nearest;}}}else{const a=selectionBoxDistance(n.left,x,y),b=selectionBoxDistance(n.right,x,y);if(a<b){if(b<squared)stack.push(n.right);if(a<squared)stack.push(n.left);}else{if(a<squared)stack.push(n.left);if(b<squared)stack.push(n.right);}}}
+  return {distance:Math.sqrt(squared)*(inside(x,y)?1:-1),nearest};
+ };
+ const segmentClearance=(a,b)=>{
+  if(!a||!b||![a[0],a[1],b[0],b[1]].every(Number.isFinite))throw Error('Segmento da seleção inválido.');stats.segmentQueries++;if(!inside(a[0],a[1])||!inside(b[0],b[1]))return -1;
+  const bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};let squared=Infinity;const stack=[boundary];
+  while(stack.length){const n=stack.pop();if(selectionBoxPair(bounds,n)>=squared)continue;if(n.items){for(const s of n.items){if(selectionBoxPair(bounds,s)>=squared)continue;if(++stats.boundaryChecks>150000000)throw Error('Consultas da seleção excedem o limite. Aumente a tolerância ou reduza a região.');squared=Math.min(squared,selectionSegmentDistance(a,b,s.a,s.b));if(squared===0)return 0;}}else{const x=selectionBoxPair(bounds,n.left),y=selectionBoxPair(bounds,n.right);if(x<y){if(y<squared)stack.push(n.right);if(x<squared)stack.push(n.left);}else{if(x<squared)stack.push(n.left);if(y<squared)stack.push(n.right);}}}
+  return Math.sqrt(squared);
+ };
+ return {mode,boundarySegments:segments.map(s=>[s.a,s.b]),query,segmentClearance,stats};
+}

@@ -1,0 +1,153 @@
+import {selectedCavities} from './cavity.js';
+import {generateContours2D} from './contours-2d.js';
+import {generateAdaptive3D,validateAdaptive3D} from './adaptive-3d.js';
+import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive-geometry.js';
+import {generateToleranceSurface} from './surface-resolution.js';
+import {applyFaceResolution} from './face-resolution.js';
+import {stockMargins,stockBottom,boundedResolution} from './stock.js';
+import {cutterProfile,validateTaper,cutterComment} from './cutter.js';
+import {buildArea,restrictArea} from './area.js';
+export function parseSTL(buffer){
+ const v=new DataView(buffer), out=[]; let n=buffer.byteLength>=84?v.getUint32(80,true):0;
+ if(n>0 && 84+n*50===buffer.byteLength){if(n>250000)throw Error('Limite: 250 mil triângulos.');for(let i=0;i<n;i++){let t=[];for(let j=0;j<9;j++)t.push(v.getFloat32(84+i*50+12+j*4,true));out.push(t);}}
+ else {const s=new TextDecoder().decode(buffer), re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g;let m,a=[];while((m=re.exec(s))){a.push(+m[1],+m[2],+m[3]);if(a.length===9){out.push(a);a=[];}if(out.length>250000)throw Error('Limite: 250 mil triângulos.');}if(a.length)throw Error('STL incompleto.');}
+ if(!out.length||out.some(t=>t.some(x=>!Number.isFinite(x))))throw Error('STL inválido ou vazio.');return normalize(out);
+}
+export function normalize(ts){let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const t of ts)for(let j=0;j<9;j++){let a=j%3;lo[a]=Math.min(lo[a],t[j]);hi[a]=Math.max(hi[a],t[j]);}let size=hi.map((v,i)=>v-lo[i]);if(size.some(x=>x<.001||x>2000))throw Error('Dimensões inválidas: use STL em mm, até 2000 mm.');return {triangles:ts.map(t=>t.map((v,i)=>v-(i%3===2?hi[2]:lo[i%3]))),size};}
+// Absolute setup orientation from the original imported mesh. Rz * Ry * Rx;
+// the machining axes and the stock stay aligned with the machine XYZ axes.
+export function rotateModel(original,angles){
+ if(!Array.isArray(angles)||angles.length!==3||angles.some(a=>!Number.isFinite(a)||Math.abs(a)>360000))throw Error('Ângulos X, Y e Z devem ser números entre -360000 e 360000 graus.');
+ const orientation=angles.map(a=>{const n=((a%360)+540)%360-180;return Object.is(n,-0)?0:n;});
+ if(orientation.every(a=>a===0))return {size:original.size.slice(),triangles:original.triangles.map(t=>t.slice()),orientation};
+ const trig=a=>{const clean=v=>Math.abs(v)<1e-14?0:Math.abs(v-1)<1e-14?1:Math.abs(v+1)<1e-14?-1:v;return [clean(Math.cos(a*Math.PI/180)),clean(Math.sin(a*Math.PI/180))];};
+ const [[cx,sx],[cy,sy],[cz,sz]]=orientation.map(trig),center=[original.size[0]/2,original.size[1]/2,-original.size[2]/2];
+ const triangles=original.triangles.map(t=>{const out=[];for(let i=0;i<9;i+=3){const x=t[i]-center[0],y=t[i+1]-center[1],z=t[i+2]-center[2],y1=cx*y-sx*z,z1=sx*y+cx*z,x2=cy*x+sy*z1,z2=-sy*x+cy*z1;out.push(cz*x2-sz*y1,sz*x2+cz*y1,z2);}return out;});
+ return {...normalize(triangles),orientation};
+}
+export function demo(){let ts=[],n=24;const p=(i,j)=>[i*3,j*3,4+13*Math.exp(-((i-12)**2+(j-12)**2)/55)+2*Math.sin(i/3)*Math.sin(j/4)];for(let i=0;i<n;i++)for(let j=0;j<n;j++){let a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);ts.push([...a,...b,...c],[...a,...c,...d]);}return normalize(ts);}
+function clip(poly,axis,k,above){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],ai=above?a[axis]>=k:a[axis]<=k,bi=above?b[axis]>=k:b[axis]<=k;if(ai)out.push(a);if(ai!==bi){let f=(k-a[axis])/(b[axis]-a[axis]);out.push(a.map((x,j)=>x+f*(b[j]-x)));}}return out;}
+export function heightGrid(model,h){let [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');let cells=new Float64Array(nx*ny).fill(-z),work=0;for(const t of model.triangles){let p=[t.slice(0,3),t.slice(3,6),t.slice(6,9)],xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);let x0=Math.max(0,Math.floor(Math.min(...xs)/h)),x1=Math.min(nx-1,Math.floor(Math.max(...xs)/h)),y0=Math.max(0,Math.floor(Math.min(...ys)/h)),y1=Math.min(ny-1,Math.floor(Math.max(...ys)/h));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(++work>18000000)throw Error('STL muito complexo para esta resolução.');let q=clip(clip(clip(clip(p,0,x*h,true),0,(x+1)*h,false),1,y*h,true),1,(y+1)*h,false);if(q.length)cells[y*nx+x]=Math.max(cells[y*nx+x],...q.map(v=>v[2]));}}return {cells,nx,ny,h,z};}
+export function validate(p,m){if(!['stock','silhouette','faces','cavity'].includes(p.areaMode??'stock'))throw Error('Área de usinagem inválida.');if(p.areaMode==='cavity'){const cavities=selectedCavities(p);if(!cavities.length||cavities.some(data=>!data||!Array.isArray(data.loops)||!data.loops.length))throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');}validateAdaptiveGeometryOptions(p);validateTaper(p);const [mx,my]=stockMargins(p),bottomMargin=p.bottomMargin??0;for(const k of ['diameter',...(p.operation==='adaptive3d'?[]:['step']),'resolution','feed','plunge','rpm','safe','depth','flute'])if(!Number.isFinite(p[k])||p[k]<=0||p[k]>1000000)throw Error('Parâmetros devem ser números positivos até 1000000.');if(!Number.isFinite(p.allowance)||p.allowance<0||![mx,my,bottomMargin].every(v=>Number.isFinite(v)&&v>=0)||!Number.isFinite(p.top)||p.top<0||Math.max(p.allowance,mx,my,bottomMargin,p.top)>10000)throw Error('Margem, topo e sobremetal devem estar entre 0 e 10000 mm.');if(p.operation!=='adaptive3d'&&p.step>p.diameter*.8)throw Error('Passo lateral máximo: 80% do diâmetro.');const limits=resolveMachiningLimits(m.size,p);if(p.safe<=Math.max(p.top,p.allowance+.002))throw Error('Z seguro deve ficar acima do bloco e do sobremetal.');if(!['parallel','rough','face','contours2d','adaptive3d'].includes(p.operation)||!['ball','flat','tapered-ball'].includes(p.tool)||!['x','y'].includes(p.direction))throw Error('Operação inválida.');validateAdaptive3D(p);}
+export function workAxes(origin){return origin.axes??[[1,0,0],[0,1,0],[0,0,1]];}
+export function toWork(point,origin){const delta=point.map((v,i)=>v-origin.position[i]);return workAxes(origin).map(axis=>axis.reduce((s,v,i)=>s+v*delta[i],0));}
+export function fromWork(point,origin){const axes=workAxes(origin);return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
+export function resolveOrigin(size,p){
+ const ref=p.originRef??'model',point=p.originPoint??0,zMode=p.originZ??'model-top';
+ if(!['model','stock','custom'].includes(ref)||!Number.isInteger(point)||point<0||point>8||!['model-top','stock-top','bottom','stock-bottom','custom'].includes(zMode))throw Error('Seleção do ponto zero inválida.');
+ const [w,d,z]=size,[mx,my]=ref==='stock'?stockMargins(p):[0,0];let x,y;
+ if(ref==='custom'){x=p.originX;y=p.originY;}else{x=-mx+(w+2*mx)*(point%3)/2;y=-my+(d+2*my)*Math.floor(point/3)/2;}
+ const zz=zMode==='model-top'?0:zMode==='stock-top'?p.top:zMode==='bottom'?-z:zMode==='stock-bottom'?stockBottom(size,p):p.originZValue;
+ if([x,y,zz].some(v=>!Number.isFinite(v)||Math.abs(v)>100000))throw Error('Coordenadas do zero devem ser finitas e estar entre -100000 e 100000 mm.');
+ const names=['mínimo','centro','máximo'],xyLabel=ref==='custom'?'XY personalizado':`${ref==='stock'?'Bloco':'Modelo'} · X ${names[point%3]} / Y ${names[Math.floor(point/3)]}`,zLabel={'model-top':'Topo do modelo','stock-top':'Topo do bloco',bottom:(p.bottomMargin??0)>0?'Base do modelo STL':'Base do modelo/bloco','stock-bottom':'Base do bloco',custom:'Z personalizado'}[zMode];
+ const axisX=p.originAxis??'x+',directions={'x+':[1,0,0],'y+':[0,1,0],'x-':[-1,0,0],'y-':[0,-1,0]};
+ if(!Object.hasOwn(directions,axisX))throw Error('Orientação dos eixos do zero inválida.');
+ const u=directions[axisX],v=[-u[1]||0,u[0],0],axisLabel='X+ → '+axisX.toUpperCase()+' da peça / Y+ → '+(v[0]?'X':'Y')+(v[0]+v[1]>0?'+':'-')+' da peça / Z+ para cima';
+ return {position:[x,y,zz],xyLabel,zLabel,axisX,axes:[u,v,[0,0,1]],axisLabel};
+}
+export function resolveMachiningLimits(size,p){
+ const enabled=['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
+ if(!enabled)return {enabled:false,top:p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
+ const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
+ const value=(prefix,fallback)=>{const ref=p[prefix+'Ref']??fallback,offset=p[prefix+'Offset']??0;if(!Object.hasOwn(refs,ref)||!Number.isFinite(offset)||Math.abs(offset)>100000)throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');return refs[ref]+offset;};
+ const requestedTop=value('limitTop','stock-top'),requestedBottom=value('limitBottom','model-bottom');
+ if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||requestedBottom<base-1e-9)throw Error((p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
+ // Round inward in the coordinate system exported to Mach3. Cutting points
+ // on either boundary then remain inside it after three-decimal export.
+ const top=oz+Math.floor((requestedTop-oz)*1000+1e-8)/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000,stockTop=Math.min(p.top,top);
+ if(top-bottom<.001-1e-9)throw Error('O limite superior deve ficar acima do inferior, com faixa útil de pelo menos 0,001 mm.');
+ if(stockTop-bottom<.001-1e-9)throw Error('A faixa de usinagem não contém espessura útil do bloco.');
+ if(!Number.isFinite(p.safe)||p.safe<=top)throw Error('Z seguro deve ficar acima do limite superior de usinagem.');
+ return {enabled:true,top,bottom,stockTop,assumesClearedAbove:stockTop<p.top-1e-9};
+}
+// Keep only the portions of an existing collision-cleared polyline that lie
+// inside the Z band. Never lower an excluded point or join across a gap.
+function clipPathToLimits(row,limits){
+ if(!limits.enabled)return [row];
+ const paths=[];let current=[];const same=(a,b)=>a&&b&&a.every((v,i)=>Math.abs(v-b[i])<1e-10),flush=()=>{if(current.length>1)paths.push(current);current=[];};
+ for(let i=1;i<row.length;i++){
+  const a=row[i-1],b=row[i],dz=b[2]-a[2];let lo=0,hi=1;
+  if(Math.abs(dz)<1e-14){if(a[2]<limits.bottom||a[2]>limits.top){flush();continue;}}
+  else{const t0=(limits.bottom-a[2])/dz,t1=(limits.top-a[2])/dz;lo=Math.max(0,Math.min(t0,t1));hi=Math.min(1,Math.max(t0,t1));}
+  if(hi-lo<=1e-12){flush();continue;}
+  const at=t=>a.map((v,k)=>k===2?Math.max(limits.bottom,Math.min(limits.top,v+t*(b[k]-v))):v+t*(b[k]-v)),start=at(lo),end=at(hi);
+  if(!same(current.at(-1),start)){flush();current.push(start);}if(!same(current.at(-1),end))current.push(end);if(hi<1-1e-12)flush();
+ }
+ flush();return paths;
+}
+export function generateFace(model,p){
+ validate(p,model);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),[w,d,z]=model.size,target=limits.enabled?Math.max(p.faceZ+p.allowance,limits.bottom):p.faceZ+p.allowance,stockTop=limits.stockTop,extension=p.faceExtension,pattern=p.facePattern??'zigzag';
+ if(p.tool!=='flat')throw Error('Faceamento exige fresa de topo reto ou ferramenta de facear com fundo plano.');
+ if(!Number.isFinite(p.faceZ)||!Number.isFinite(extension)||extension<0||extension>10000||!['zigzag','oneway'].includes(pattern))throw Error('Confira plano final, extensão e padrão do faceamento.');
+ if(p.faceZ < -z || target < -z)throw Error((p.bottomMargin??0)>0?'Plano de faceamento abaixo da base do modelo STL. A margem inferior do bloco é material de apoio.':'Plano de faceamento abaixo da base do bloco.');
+ if(target>=stockTop-.0005)throw Error('O plano final + sobremetal deve ficar abaixo do topo inicial da operação e do limite superior.');
+ if(p.flute<stockTop-target)throw Error('Comprimento de corte insuficiente para a profundidade do faceamento.');
+ const [mx,my]=stockMargins(p),ma=alongX?mx:my,mc=alongX?my:mx,along=alongX?w:d,across=alongX?d:w,rows=Math.max(1,Math.ceil((across+2*mc)/p.step)),layers=Math.ceil((stockTop-target)/p.depth),r=p.diameter/2,extra=r+extension+.002,lo=-ma-extra,hi=along+ma+extra;
+ if(!Number.isFinite(layers)||!Number.isFinite(rows)||2*(rows+1)*layers>350000)throw Error('Faceamento excede 350 mil pontos. Aumente passo ou profundidade.');
+ const paths=[],coord=(a,b,h)=>alongX?[a,b,h]:[b,a,h];
+ for(let layer=1;layer<=layers;layer++){const h=Math.max(target,stockTop-layer*p.depth);let pass=[];for(let row=0;row<=rows;row++){const cross=-mc+(across+2*mc)*row/rows,reverse=pattern==='zigzag'&&row%2===1,a=coord(reverse?hi:lo,cross,h),b=coord(reverse?lo:hi,cross,h);if(pattern==='oneway')paths.push([a,b]);else pass.push(a,b);}if(pass.length)paths.push(pass);}
+ return {paths,p,modelSize:model.size,origin,limits,face:{target,layers,lanes:rows+1,cutPasses:(rows+1)*layers,extension}};
+}
+function generateUnrestricted(model,p){validate(p,model);if(p.operation==='face')return generateFace(model,p);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),g=heightGrid(model,p.resolution),profile=cutterProfile(p),r=profile.radius,[w,d,z]=model.size,h=g.h,ds=Math.min(h,p.step),extra=ds;let queries=0;
+ const height=(x,y)=>{let best=-z;for(let j=Math.max(0,Math.floor((y-r-extra)/h));j<=Math.min(g.ny-1,Math.floor((y+r+extra)/h));j++)for(let i=Math.max(0,Math.floor((x-r-extra)/h));i<=Math.min(g.nx-1,Math.floor((x+r+extra)/h));i++){if(++queries>50000000)throw Error('Cálculo muito grande. Aumente resolução/passo ou reduza modelo.');let dx=Math.max(i*h-x,0,x-(i+1)*h),dy=Math.max(j*h-y,0,y-(j+1)*h),dist=Math.max(0,Math.hypot(dx,dy)-extra);if(dist<=r){let offset=profile.offset(dist);best=Math.max(best,g.cells[j*g.nx+i]-offset);}}return best+p.allowance+.002;};
+ const [mx,my]=stockMargins(p),ma=alongX?mx:my,mc=alongX?my:mx;let paths=[],along=alongX?w:d,across=alongX?d:w,rows=Math.ceil((across+2*mc)/p.step),cols=Math.ceil((along+2*ma)/ds),levels=p.operation==='rough'?Math.ceil((limits.stockTop-limits.bottom)/p.depth):1;if((rows+1)*(cols+1)*levels>350000)throw Error('Percurso excede 350 mil pontos. Aumente passo ou profundidade.');let surfaces=[];
+ for(let row=0;row<=rows;row++){let cross=-mc+(across+2*mc)*row/Math.max(1,rows),line=[];for(let col=0;col<=cols;col++){let a=-ma+(along+2*ma)*col/Math.max(1,cols),x=alongX?a:cross,y=alongX?cross:a;line.push([x,y,height(x,y)]);}if(row%2)line.reverse();surfaces.push(line);}
+ for(let l=1;l<=levels;l++){let level=Math.max(limits.bottom,limits.stockTop-l*p.depth);for(const row of surfaces)paths.push(...clipPathToLimits(row.map(([x,y,v])=>[x,y,p.operation==='rough'?Math.max(level,v):v]),limits));}
+ if(!paths.length)throw Error('Nenhum percurso dentro dos limites de usinagem. Ajuste as alturas, a ferramenta ou o sobremetal.');
+ if(paths.reduce((n,row)=>n+row.length,0)>350000)throw Error('Percurso excede 350 mil pontos após limitar alturas. Aumente passo ou profundidade.');
+ return {paths,p,modelSize:model.size,origin,limits,stockEnvelope:limits.assumesClearedAbove?g:undefined};
+}
+// Optional approach certificates come only from the planner. Invalid metadata
+// falls back to the original safe-height approach. Continuations must meet at
+// exactly the same exported coordinate; they cannot create a shortcut.
+export function pathEntryHeight(result,index){
+ if(result.pathContinuations?.[index]===true&&!pathContinues(result,index))return result.p.safe;
+ const value=result.pathEntryHeights?.[index],first=result.paths[index]?.[0];
+ return first&&Number.isFinite(value)&&value>=first[2]&&value<=result.p.safe?value:result.p.safe;
+}
+export function pathContinues(result,index){
+ if(index<1||result.pathContinuations?.[index]!==true)return false;
+ const a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0];if(!a||!b)return false;
+ const origin=result.origin??resolveOrigin(result.modelSize,result.p),qa=toWork(a,origin),qb=toWork(b,origin);
+ return qa.every((v,i)=>Number(v.toFixed(3))===Number(qb[i].toFixed(3)));
+}
+export function* gcodeLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
+ const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
+ const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)','(POLILINHAS G1 / G61 - PARADA EXATA)','(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
+ if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
+ const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
+ const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
+ yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(CONTORNOS 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(CONTORNOS 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,'(REMOVE TODO MATERIAL ACIMA DO PLANO - NAO PROTEGE O STL)']:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),'G54 G61',`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
+ for(const [pathIndex,row] of paths.entries()){
+  if(!pathContinues(result,pathIndex)){
+   yield `G0 Z${f(safe)}`;
+   yield `G0 X${f(toWork(row[0],origin)[0])} Y${f(toWork(row[0],origin)[1])}`;
+   const entry=pathEntryHeight(result,pathIndex);if(entry<p.safe)yield `G0 Z${f(entry-oz)}`;
+   yield `G1 Z${f(row[0][2]-oz)} F${f(p.plunge)}`;
+  }
+  for(let i=1;i<row.length;i++){const [x,y,z]=toWork(row[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(result.pathFeeds?.[pathIndex]??p.feed)}`;}
+ }
+ yield `G0 Z${f(safe)}`;yield 'M5';yield 'M30';
+}
+// Bounded chunks avoid retaining an object/string per NC command during export.
+export function* ncTextChunks(lines,chunkSize=65536){
+ let buffer=[],size=0,first=true;
+ for(const line of lines){const text=(first?'':'\n')+line;first=false;buffer.push(text);size+=text.length;
+  if(size>=chunkSize){yield buffer.join('');buffer=[];size=0;}
+ }
+ if(buffer.length)yield buffer.join('');
+}
+export function gcode(result){return Array.from(ncTextChunks(gcodeLines(result))).join('');}
+
+export function generate(model,p,progress){
+ validate(p,model);
+ const contours=p.operation==='contours2d',adaptive=p.operation==='adaptive3d',surfaceTolerance=p.meshMode==='adaptive'&&['parallel','rough'].includes(p.operation),faceTolerance=p.meshMode==='adaptive'&&p.operation==='face',planned=contours||adaptive||surfaceTolerance;
+ const h=planned?boundedResolution(model.size,p,adaptive?Math.min(p.resolution,p.adaptiveLoad/3,p.diameter/16):p.resolution,adaptive||surfaceTolerance?65000:155000):p.resolution;
+ const area=faceTolerance?null:buildArea(model,{...p,resolution:h},contours||adaptive);
+ const context=planned?{area,origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),grid:heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits}:null;
+ const result=adaptive?generateAdaptive3D(model,p,context,progress):contours?generateContours2D(model,p,context):surfaceTolerance?generateToleranceSurface(model,p,context,progress):faceTolerance?applyFaceResolution(model,p,generateFace(model,p)):generateUnrestricted(model,p);
+ if(area&&!planned){result.paths=restrictArea(result.paths,area);result.area=area;if(result.face)result.face.cutPasses=result.paths.length;}
+ result.orientation=model.orientation?.slice()??[0,0,0];
+ const oz=result.origin.position[2],roundedZ=v=>Number((v-oz).toFixed(3))+oz;let lowest=Infinity;for(const row of result.paths)for(const point of row)lowest=Math.min(lowest,roundedZ(point[2]));const required=Math.max(0,result.limits.stockTop-lowest);
+ if(p.flute+1e-9<required)throw Error('Comprimento de corte insuficiente: corte útil informado '+p.flute.toFixed(3)+' mm; profundidade do percurso '+required.toFixed(3)+' mm. Reduza a faixa pelo limite inferior ou selecione uma área mais rasa. Só altere Corte útil se corresponder à ferramenta real.');
+ return result;}

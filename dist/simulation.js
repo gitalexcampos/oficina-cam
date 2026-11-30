@@ -1,0 +1,148 @@
+import {stockMargins,stockBottom} from './stock.js';
+import {cutterProfile} from './cutter.js';
+import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues} from './engine.js';
+// The simulation follows rounded tool-tip coordinates used in the Mach3 export.
+// It is a height-field preview, not a machine, fixture or holder collision solver.
+export function motionPlan(result, rapidFeed=3000){
+ const segments=[],cursor=simulationMotionSegments(result,rapidFeed);let item=cursor.next();
+ while(!item.done){segments.push(item.value);item=cursor.next();}
+ return {...item.value,segments};
+}
+// One segment at a time: neither playback nor a program needs a second copy of
+// every toolpath point. motionPlan keeps its eager inspection API for callers.
+export function* simulationMotionSegments(result,rapidFeed=3000){
+ if(!Number.isFinite(rapidFeed)||rapidFeed<=0)throw Error('Avanço rápido inválido.');
+ return yield* (result.operations?simulationProgramSegments(result,rapidFeed):simulationOperationSegments(result,rapidFeed));
+}
+function simulationStartPoint(result){
+ const {paths,p}=result;if(!paths.length||!paths[0].length)throw Error('Percurso vazio.');
+ const origin=result.origin??resolveOrigin(result.modelSize,p),first=paths[0][0];
+ return fromWork(toWork([first[0],first[1],p.safe],origin).map(n=>Number(n.toFixed(3))),origin);
+}
+function* simulationOperationSegments(result,rapidFeed){
+ const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),round=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
+ const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0;
+ const add=(to,kind,feed)=>{to=round(to);const length=Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
+ for(pathIndex=0;pathIndex<paths.length;pathIndex++){
+  const row=paths[pathIndex];let segment;
+  if(!pathContinues(result,pathIndex)){
+   segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
+   segment=add([row[0][0],row[0][1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
+   segment=add([row[0][0],row[0][1],pathEntryHeight(result,pathIndex)],'rapid',rapidFeed);if(segment)yield segment;
+   segment=add(row[0],'plunge',p.plunge);if(segment)yield segment;
+  }
+  for(let index=1;index<row.length;index++){segment=add(row[index],'cut',result.pathFeeds?.[pathIndex]??p.feed);if(segment)yield {...segment,pointIndex:index};}
+ }
+ const segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
+ return {duration:time,start,rapidFeed};
+}
+function* simulationProgramSegments(result,rapidFeed){
+ const boundaries=[];let time=0,pos=null,start=null,pathOffset=0;
+ for(let operationIndex=0;operationIndex<result.operations.length;operationIndex++){
+  const entry=result.operations[operationIndex],opStart=simulationStartPoint(entry.result);if(!start)start=opStart.slice();
+  boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:operationIndex>0&&entry.toolNumber!==result.operations[operationIndex-1].toolNumber});
+  if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){yield {a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};time+=duration;}}
+  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed);let item=cursor.next();pos=opStart;
+  while(!item.done){const s=item.value;yield {...s,operationIndex,localPathIndex:s.pathIndex,pathIndex:s.pathIndex+pathOffset,start:s.start+offset,end:s.end+offset};pos=s.b;item=cursor.next();}
+  time+=item.value.duration;pathOffset+=entry.result.paths.length;
+ }
+ return {duration:time,start,rapidFeed,boundaries};
+}
+function simulationPlanSummary(result,rapidFeed=3000){
+ const cursor=simulationMotionSegments(result,rapidFeed);let item=cursor.next(),segmentCount=0;
+ while(!item.done){segmentCount++;item=cursor.next();}
+ const summary={...item.value,segmentCount};
+ // Preserve the inspection interface without allocating it during playback.
+ Object.defineProperty(summary,'segments',{enumerable:false,configurable:true,get(){const segments=motionPlan(result,rapidFeed).segments;Object.defineProperty(summary,'segments',{value:segments,enumerable:false});return segments;}});
+ return summary;
+}
+// Minimum cutter surface at (x,y) swept along a linear XYZ motion.
+export function sweptHeight(x,y,a,b,r,ball){
+ const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy;
+ if(q<1e-18){let d2=vx*vx+vy*vy;if(d2>r*r)return Infinity;return Math.min(a[2],b[2])+(ball?r-Math.sqrt(Math.max(0,r*r-d2)):0);}
+ const t0=(vx*ux+vy*uy)/q,perp=Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;if(R<0)return Infinity;
+ const span=Math.sqrt(R/q),lo=Math.max(0,t0-span),hi=Math.min(1,t0+span);if(lo>hi)return Infinity;
+ let t=ball?t0-dz*Math.sqrt(R)/(Math.sqrt(q)*Math.sqrt(q+dz*dz)):(dz>=0?lo:hi);t=Math.max(lo,Math.min(hi,t));
+ return a[2]+dz*t+(ball?r-Math.sqrt(Math.max(0,R-q*(t-t0)**2)):0);
+}
+// Convex profile along a segment: minimize over its intersection with the cutter disk.
+export function sweptTaperHeight(x,y,a,b,profile){
+ const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy,r=profile.radius;
+ if(q<1e-18){const d=Math.hypot(vx,vy);return d>r?Infinity:Math.min(a[2],b[2])+profile.offset(d);}
+ const t0=(vx*ux+vy*uy)/q,perp=Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
+ if(R<0)return Infinity;
+ const span=Math.sqrt(R/q);let lo=Math.max(0,t0-span),hi=Math.min(1,t0+span);if(lo>hi)return Infinity;
+ const at=t=>a[2]+dz*t+profile.offset(Math.hypot(vx-ux*t,vy-uy*t));
+ let best=Math.min(at(lo),at(hi));
+ // Golden-section search; no sampling gaps on short or steep XYZ segments.
+ const k=(Math.sqrt(5)-1)/2;let l=hi-k*(hi-lo),h=lo+k*(hi-lo),fl=at(l),fh=at(h);
+ for(let n=0;n<40;n++){if(fl<fh){hi=h;h=l;fh=fl;l=hi-k*(hi-lo);fl=at(l);}else{lo=l;l=h;fl=fh;h=lo+k*(hi-lo);fh=at(h);}}
+ return Math.min(best,fl,fh,at((lo+hi)/2));
+}
+function stockSampling(result,options,width,depth){
+ const quality=options.quality??'standard';
+ if(!['standard','detail','finish'].includes(quality))throw Error('Qualidade de simulação inválida.');
+ const maxAxisSamples={standard:100,detail:400,finish:900}[quality];
+ const extent=Math.max(width,depth);let requestedSpacing=result.p.resolution;
+ if(quality!=='standard'){
+  const parameters=result.operations?.map(entry=>entry.result.p)??[result.p],diameterDivisor=quality==='finish'?24:12,stepDivisor=quality==='finish'?8:4;
+  requestedSpacing=extent/(maxAxisSamples/2);
+  for(const p of parameters){
+   // For a tapered ball cutter, diameter describes its spherical tip. That
+   // fine feature, rather than the much wider shank, sets the sampling target.
+   if(Number.isFinite(p.diameter)&&p.diameter>0)requestedSpacing=Math.min(requestedSpacing,p.diameter/diameterDivisor);
+   if(p.operation==='parallel'&&Number.isFinite(p.step)&&p.step>0)requestedSpacing=Math.min(requestedSpacing,p.step/stepDivisor);
+  }
+ }
+ // Keep the legacy default exactly; quality changes only the preview samples,
+ // never the machining resolution, toolpath, cutter profile or exported NC.
+ const h=Math.max(requestedSpacing,extent/maxAxisSamples),count=length=>Math.max(1,quality==='standard'?Math.ceil(length/h):Math.min(maxAxisSamples,Math.ceil(length/h))),nx=count(width),ny=count(depth);
+ const effectiveSpacing=Math.max(width/nx,depth/ny);
+ return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny};
+}
+export function createStock(result,options={}){
+ const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p),width=w+2*mx,depth=d+2*my;
+ const sampling=stockSampling(result,options,width,depth),{nx,ny}=sampling;
+ const top=result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,x0=-mx,y0=-my,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
+ // Preparing the accessible material down to the top limit does not erase
+ // protected peaks of the STL. Keep their conservative height in the preview.
+ if(envelope){for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const xa=Math.max(0,x0+i*dx),xb=Math.min(w,x0+(i+1)*dx),ya=Math.max(0,y0+j*dy),yb=Math.min(d,y0+(j+1)*dy);if(xa>=xb||ya>=yb)continue;
+  let surface=-z;for(let yy=Math.max(0,Math.floor(ya/envelope.h));yy<=Math.min(envelope.ny-1,Math.ceil(yb/envelope.h)-1);yy++)for(let xx=Math.max(0,Math.floor(xa/envelope.h));xx<=Math.min(envelope.nx-1,Math.ceil(xb/envelope.h)-1);xx++)surface=Math.max(surface,envelope.cells[yy*envelope.nx+xx]);
+  heights[j*nx+i]=Math.max(top,Math.min(p.top,surface+p.allowance));
+ }}
+ let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
+ return {...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,heights,initialHeights:heights.slice(),maxInitialHeight,removed:0,revision:0};
+}
+export function removeSweep(stock,a,b,p){
+ const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
+ let boundsRadius=r;
+ if(p.tool==='tapered-ball'){
+  let highest=stock.maxInitialHeight;if(!Number.isFinite(highest)){highest=-Infinity;for(const height of stock.initialHeights??heights)highest=Math.max(highest,height);}
+  const axialHeight=highest-Math.min(a[2],b[2]);if(axialHeight<=0)return;
+  // Material only decreases. The upper cone, above every initial stock point,
+  // cannot remove anything. Restrict candidates, retain the exact full profile.
+  boundsRadius=Math.min(r,profile.radiusAtHeight(axialHeight)+1e-7);
+ }
+ const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
+ const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
+ let changed=false;
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const index=j*nx+i,cut=p.tool==='tapered-ball'?sweptTaperHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,profile):sweptHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,r,p.tool==='ball'),next=Math.max(stock.bottom,Math.min(heights[index],cut));if(next<heights[index])changed=true;stock.removed+=(heights[index]-next)*dx*dy;heights[index]=next;}
+ if(changed)stock.revision=(stock.revision??0)+1;
+}
+export class Simulation {
+ constructor(result,options={}){this.result=result;this.options={...options};this.plan=simulationPlanSummary(result);this.stock=createStock(result,this.options);this.reset();}
+ reset(){this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.plan.rapidFeed);this.segment=null;this.lastSegment=null;}
+ get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
+ get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
+ advance(target,maxSegments=300,budgetMs=12){
+ target=Math.max(0,Math.min(this.plan.duration,target));if(target<this.time-1e-8)this.reset();
+ const started=performance.now();let count=0;
+ while(this.time<target-1e-9&&this.index<this.plan.segmentCount){const s=this.currentSegment,end=Math.min(target,s.end),t=(end-s.start)/(s.end-s.start),next=s.a.map((v,i)=>v+(s.b[i]-v)*t);
+ this.operationIndex=s.operationIndex??0;if(s.kind!=='rapid')removeSweep(this.stock,this.position,next,this.currentParameters);
+ this.position=next;this.kind=s.kind;this.pathIndex=s.pathIndex;this.time=end;if(end>=s.end-1e-9){this.index++;this.lastSegment=s;this.segment=null;}
+ if(++count>=maxSegments||performance.now()-started>=budgetMs)break;
+ }
+ if(this.time>=this.plan.duration-1e-9)this.kind='done';return Math.abs(this.time-target)<1e-7;
+ }
+}

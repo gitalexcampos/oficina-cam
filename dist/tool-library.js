@@ -1,0 +1,103 @@
+import {validateTaper,cutterProfile} from './cutter.js';
+export const TOOL_LIBRARY_KEY='oficina-cam.tools.v1';
+export const TOOL_DEFAULTS_KEY='oficina-cam.default-tools.v1';
+const libraryFormat='oficina-cam-tool-library',libraryLimit=500;
+const libraryLabels={diameter:'Diâmetro',flute:'Corte útil',feed:'Avanço',plunge:'Mergulho',rpm:'Rotação'};
+export function validateLibraryTool(input){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Cadastro de ferramenta inválido.');
+ if(typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>80)throw Error('Informe um nome de até 80 caracteres.');
+ if(!Number.isInteger(input.toolNumber)||input.toolNumber<1||input.toolNumber>999)throw Error('Número da ferramenta: inteiro de 1 a 999.');
+ if(!['flat','ball','tapered-ball'].includes(input.tool))throw Error('Escolha fresa de topo reto, esférica ou cônica com ponta esférica.');
+ const tool={name:input.name.trim(),toolNumber:input.toolNumber,tool:input.tool};
+ for(const [key,label] of Object.entries(libraryLabels)){const max=['diameter','flute'].includes(key)?2000:1000000;if(typeof input[key]!=='number'||!Number.isFinite(input[key])||input[key]<=0||input[key]>max)throw Error(label+': informe um número maior que zero e até '+max+'.');tool[key]=input[key];}
+ if(input.tool==='tapered-ball'){tool.taperAngle=input.taperAngle;validateTaper(tool);}
+ if(input.notes!==undefined&&typeof input.notes!=='string')throw Error('Observações inválidas.');
+ tool.notes=(input.notes??'').trim();if(tool.notes.length>500)throw Error('Observações: limite de 500 caracteres.');
+ return tool;
+}
+export function parseToolLibrary(raw){
+ let data;try{data=JSON.parse(raw);}catch{throw Error('Arquivo da biblioteca não é um JSON válido.');}
+ if(data?.format!==libraryFormat||data.version!==1||!Array.isArray(data.tools))throw Error('Formato ou versão de biblioteca não reconhecido.');
+ if(data.tools.length>libraryLimit)throw Error('Limite de 500 ferramentas por biblioteca.');
+ const numbers=new Set(),ids=new Set();return data.tools.map(item=>{const tool=validateLibraryTool(item);if(typeof item.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(item.id))throw Error('Identificador de ferramenta inválido.');if(numbers.has(tool.toolNumber)||ids.has(item.id))throw Error('A biblioteca contém números ou identificadores repetidos.');numbers.add(tool.toolNumber);ids.add(item.id);return {id:item.id,...tool};});
+}
+export function serializeToolLibrary(tools){return JSON.stringify({format:libraryFormat,version:1,tools},null,2);}
+export function readToolLibrary(storage){const raw=storage.getItem(TOOL_LIBRARY_KEY);return raw===null?[]:parseToolLibrary(raw);}
+function writeToolLibrary(storage,tools){const raw=serializeToolLibrary(tools);parseToolLibrary(raw);storage.setItem(TOOL_LIBRARY_KEY,raw);return tools;}
+export function defaultLibraryTools(){
+ const shared={feed:800,plunge:150,rpm:12000,notes:''};
+ return [
+  {id:'default-flat-4-15',name:'Topo reto Ø4 · corte 15 mm',toolNumber:1,tool:'flat',diameter:4,flute:15,...shared},
+  {id:'default-ball-4-12',name:'Esférica Ø4 · corte 12 mm',toolNumber:2,tool:'ball',diameter:4,flute:12,...shared},
+  {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
+ ];
+}
+export function seedDefaultTools(storage){
+ const tools=readToolLibrary(storage);if(storage.getItem(TOOL_DEFAULTS_KEY)==='1')return tools;
+ const matches=(tool,preset)=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(preset.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
+ let changed=false;
+ for(const preset of defaultLibraryTools()){
+  if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)))continue;
+  const available=number=>!tools.some(tool=>tool.toolNumber===number),toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
+  if(toolNumber===undefined)throw Error('Não há número T disponível para cadastrar as ferramentas padrão.');
+  tools.push({id:preset.id,...validateLibraryTool({...preset,toolNumber})});changed=true;
+ }
+ // The data is validated and saved first. Stable IDs make retrying a failed
+ // marker write harmless; the marker keeps later edits/deletions intact.
+ if(changed)writeToolLibrary(storage,tools);storage.setItem(TOOL_DEFAULTS_KEY,'1');return tools;
+}
+function sameLibraryTool(a,b){return JSON.stringify(validateLibraryTool(a))===JSON.stringify(validateLibraryTool(b));}
+export function saveLibraryTool(storage,input,original=null){
+ const tool=validateLibraryTool(input),tools=readToolLibrary(storage);let index=-1;
+ if(original){index=tools.findIndex(t=>t.id===original.id);if(index<0||!sameLibraryTool(tools[index],original))throw Error('Este cadastro mudou em outra aba. Selecione a ferramenta novamente antes de salvar.');}
+ if(tools.some((t,i)=>i!==index&&t.toolNumber===tool.toolNumber))throw Error('T'+tool.toolNumber+' já está cadastrada. Edite esse cadastro ou use outro número.');
+ const saved={id:original?.id??crypto.randomUUID(),...tool};if(index<0)tools.push(saved);else tools[index]=saved;
+ writeToolLibrary(storage,tools);return saved;
+}
+export function deleteLibraryTool(storage,original){
+ const tools=readToolLibrary(storage),current=tools.find(t=>t.id===original.id);if(!current||!sameLibraryTool(current,original))throw Error('Este cadastro mudou em outra aba. Selecione a ferramenta novamente antes de excluir.');
+ return writeToolLibrary(storage,tools.filter(t=>t.id!==original.id));
+}
+export function importToolLibrary(storage,raw){
+ const incoming=parseToolLibrary(raw),tools=readToolLibrary(storage);let added=0,skipped=0;
+ for(const tool of incoming){const existing=tools.find(t=>t.toolNumber===tool.toolNumber);if(existing){if(sameLibraryTool(existing,tool)){skipped++;continue;}throw Error('Importação cancelada: T'+tool.toolNumber+' já existe com outros dados. Nenhuma ferramenta foi alterada.');}tools.push({...tool,id:tools.some(t=>t.id===tool.id)?crypto.randomUUID():tool.id});added++;}
+ writeToolLibrary(storage,tools);return {added,skipped};
+}
+
+export function initToolLibrary({getCurrent,applyTool,openLibrary}){
+ const $=id=>document.getElementById(id),root=document.createElement('section');root.className='tool-library';
+ root.innerHTML=`<h2>Biblioteca de ferramentas</h2><p class="hint">Salva neste navegador, neste endereço. Exporte um backup para levar a outro computador ou recuperar após limpar os dados do navegador.</p><div class="library-actions"><button id="library-new">+ Nova ferramenta</button><button id="library-from-operation">Copiar da operação</button></div><label>Buscar ferramenta<input id="library-search" type="search" placeholder="Nome ou número T"></label><label>Ferramentas cadastradas<select id="library-list" size="4"></select></label><p id="library-count" class="hint"></p><form id="library-form"><div class="library-form-title" id="library-form-title">Nova ferramenta</div><label>Nome da ferramenta<input id="library-name" maxlength="80" required placeholder="Ex.: Topo reto Ø4 · alumínio"></label><div class="field-grid"><label>Número T<input id="library-toolNumber" type="number" min="1" max="999" step="1" required></label><label>Tipo<select id="library-tool"><option value="flat">Topo reto</option><option value="ball">Esférica</option><option value="tapered-ball">Cônica com ponta esférica</option></select></label><label><span id="library-diameter-label">Diâmetro · mm</span><input id="library-diameter" type="number" min="0.001" max="2000" step="any" required></label><label id="library-taper-field" hidden>Ângulo por lado · °<input id="library-taperAngle" type="number" min="0.001" max="45" step="any" value="5"></label><label>Corte útil · mm<input id="library-flute" type="number" min="0.001" max="2000" step="any" required></label><label>Avanço · mm/min<input id="library-feed" type="number" min="0.001" max="1000000" step="any" required></label><label>Mergulho · mm/min<input id="library-plunge" type="number" min="0.001" max="1000000" step="any" required></label><label>Rotação · rpm<input id="library-rpm" type="number" min="0.001" max="1000000" step="any" required></label></div><p id="library-taper-summary" class="hint" hidden></p><label>Material / observações<textarea id="library-notes" maxlength="500" rows="2" placeholder="Material, fabricante, referência…"></textarea></label><p class="hint">Avanços e rotação são valores iniciais. Confira conforme o material e a operação. Passo lateral, camada e Z seguro continuam definidos na operação.</p><div class="library-actions"><button id="library-save" type="submit">Salvar ferramenta</button><button id="library-use" type="button" disabled>Usar na operação</button><button id="library-delete" type="button" disabled>Excluir</button></div></form><div id="library-delete-confirm" hidden><p id="library-delete-text"></p><button id="library-delete-yes">Confirmar exclusão</button><button id="library-delete-no">Cancelar</button></div><p id="library-message" role="status" aria-live="polite"></p><div class="library-backup"><h3>Backup e transferência</h3><button id="library-export">Exportar biblioteca .json</button><label class="library-import">Importar biblioteca .json<input id="library-import" type="file" accept=".json,application/json"></label><p class="hint">A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.</p></div>`;
+ const find=id=>root.querySelector('#'+id),fields=['name','toolNumber','tool','diameter','taperAngle','flute','feed','plunge','rpm','notes'];
+ let original=null,records=[],dirty=false;
+ const message=(text,error=false)=>{find('library-message').textContent=text;find('library-message').dataset.kind=error?'error':'success';};
+ const storage=()=>window.localStorage;
+ const tryAction=fn=>{try{return fn();}catch(error){message('Não foi possível concluir: '+error.message+' Os cadastros existentes foram preservados.',true);return null;}};
+ const picker=document.createElement('div');picker.className='operation-library';picker.innerHTML='<label>Escolher da biblioteca<select id="operation-library-select"><option value="">Selecione uma ferramenta</option></select></label><div class="library-actions"><button id="operation-library-use" disabled>Aplicar ferramenta</button><button id="operation-library-open">Gerenciar biblioteca</button></div><p class="hint">Aplicar copia os dados para esta operação e exige recalcular o percurso. Operações já salvas mantêm seus próprios dados.</p>';
+ $('tool').closest('section').prepend(picker);
+ function updateTaper(){const taper=find('library-tool').value==='tapered-ball';find('library-taper-field').hidden=find('library-taper-summary').hidden=!taper;find('library-taperAngle').disabled=!taper;find('library-taperAngle').required=taper;find('library-diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if(taper){const p={tool:'tapered-ball',diameter:Number(find('library-diameter').value),flute:Number(find('library-flute').value),taperAngle:Number(find('library-taperAngle').value)};try{validateTaper(p);find('library-taper-summary').textContent='Ponta R'+(p.diameter/2).toFixed(3)+' mm · diâmetro no topo do corte '+(2*cutterProfile(p).radius).toFixed(3)+' mm. Informe metade do ângulo total do fabricante.';}catch(e){find('library-taper-summary').textContent=e.message;}}}
+ function updateButtons(){updateTaper();find('library-use').disabled=!original||dirty;find('library-delete').disabled=!original||dirty;find('library-save').textContent=original?'Salvar alterações':'Salvar ferramenta';}
+ function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:5,flute:15,feed:800,plunge:150,rpm:12000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='taperAngle'?5:''));dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
+ function readForm(){const values={};for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?NaN:Number(s);}return validateLibraryTool(values);}
+ function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;return e;}
+ function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records)choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
+ function refresh(){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);render();}
+ find('library-search').oninput=render;
+ find('library-list').onchange=()=>{const tool=records.find(t=>t.id===find('library-list').value);if(tool){fill(tool);message('Cadastro selecionado. Use na operação ou edite e salve.');}};
+ find('library-new').onclick=()=>{fill();find('library-list').value='';message('Preencha os dados e clique em Salvar ferramenta.');};
+ find('library-from-operation').onclick=()=>{fill();const tool=getCurrent();for(const key of fields)if(tool[key]!==undefined)find('library-'+key).value=String(tool[key]);find('library-name').value='';updateTaper();message('Dados copiados da operação. Informe o nome; use outro número se já existir.');};
+ find('library-form').oninput=()=>{dirty=true;find('library-delete-confirm').hidden=true;updateButtons();};
+ find('library-form').onsubmit=e=>{e.preventDefault();tryAction(()=>{const saved=saveLibraryTool(storage(),readForm(),original);fill(saved);refresh();message('T'+saved.toolNumber+' salva neste navegador. Ficará disponível nos próximos trabalhos neste endereço.');});};
+ find('library-use').onclick=()=>tryAction(()=>{const current=readToolLibrary(storage()).find(t=>t.id===original?.id);if(!current||!sameLibraryTool(current,original))throw Error('O cadastro mudou. Selecione a ferramenta novamente.');applyTool(structuredClone(current));message('Ferramenta copiada para a operação.');});
+ find('library-delete').onclick=()=>{find('library-delete-text').textContent='Excluir T'+original.toolNumber+' — '+original.name+' da biblioteca? As operações salvas permanecem iguais.';find('library-delete-confirm').hidden=false;};
+ find('library-delete-no').onclick=()=>find('library-delete-confirm').hidden=true;
+ find('library-delete-yes').onclick=()=>tryAction(()=>{deleteLibraryTool(storage(),original);fill();refresh();message('Ferramenta excluída da biblioteca. Operações salvas não foram alteradas.');});
+ find('library-export').onclick=()=>tryAction(()=>{const data=serializeToolLibrary(readToolLibrary(storage())),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='oficina-cam-ferramentas.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Backup exportado. Guarde esse arquivo para restaurar ou transferir a biblioteca.');});
+ find('library-import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('O backup deve ter até 1 MB.');const report=importToolLibrary(storage(),await file.text());refresh();message(report.added+' ferramenta(s) importada(s); '+report.skipped+' idêntica(s) ignorada(s).');}catch(error){message(error.message+' Os cadastros existentes foram preservados.',true);}finally{e.target.value='';}};
+ $('operation-library-open').onclick=openLibrary;
+ $('operation-library-select').onchange=()=>$('operation-library-use').disabled=!$('operation-library-select').value;
+ $('operation-library-use').onclick=()=>{try{const tool=readToolLibrary(storage()).find(t=>t.id===$('operation-library-select').value);if(!tool)throw Error('A ferramenta não está mais na biblioteca.');applyTool(structuredClone(tool));}catch(error){openLibrary();message(error.message,true);}};
+ window.addEventListener('storage',e=>{if(e.key===TOOL_LIBRARY_KEY||e.key===null)tryAction(()=>{refresh();message('Biblioteca alterada em outra aba. O formulário atual foi mantido; selecione novamente um cadastro para carregar a versão atual.');});});
+ tryAction(()=>seedDefaultTools(storage()));tryAction(refresh);fill();
+ const defaultToolNumber=records.find(tool=>tool.tool==='flat'&&tool.diameter===4&&tool.flute===15)?.toolNumber??Array.from({length:999},(_,i)=>i+1).find(number=>!records.some(tool=>tool.toolNumber===number))??1;
+ return {element:root,defaultToolNumber};
+}
