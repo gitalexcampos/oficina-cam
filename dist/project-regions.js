@@ -1,0 +1,93 @@
+import {detectCavity,selectedCavities} from './cavity.js';
+
+// Both models use the same oriented, normalized coordinates. We deliberately
+// do not guess translations or scale changes when an STL's extents change.
+const projectRegionsEpsilon=1e-6,projectRegionsCache=new WeakMap();
+function projectRegionsNear(a,b){return a.length===b.length&&a.every((v,i)=>Math.abs(v-b[i])<=projectRegionsEpsilon);}
+function projectRegionsVertices(triangle){return [triangle.slice(0,3),triangle.slice(3,6),triangle.slice(6,9)].sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]);}
+function projectRegionsTriangleKey(triangle){return projectRegionsVertices(triangle).map(p=>p.join(',')).join('|');}
+function projectRegionsCenter(triangle){return [0,1,2].map(a=>(triangle[a]+triangle[a+3]+triangle[a+6])/3);}
+function projectRegionsGrid(point){return point.map(v=>Math.floor(v/projectRegionsEpsilon));}
+function projectRegionsTriangleMatch(a,b){
+ const av=[a.slice(0,3),a.slice(3,6),a.slice(6,9)],bv=[b.slice(0,3),b.slice(3,6),b.slice(6,9)];
+ for(const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])if(av.every((v,i)=>projectRegionsNear(v,bv[order[i]])))return true;
+ return false;
+}
+function projectRegionsForModel(model){let cache=projectRegionsCache.get(model);if(!cache){cache={triangles:null,cavities:new Map()};projectRegionsCache.set(model,cache);}return cache;}
+function projectRegionsTriangleIndex(model){
+ const cache=projectRegionsForModel(model);if(cache.triangles)return cache.triangles;
+ const exact=new Map(),grid=new Map();model.triangles.forEach((triangle,index)=>{const key=projectRegionsTriangleKey(triangle),cell=projectRegionsGrid(projectRegionsCenter(triangle)).join(',');if(!exact.has(key))exact.set(key,[]);exact.get(key).push(index);if(!grid.has(cell))grid.set(cell,[]);grid.get(cell).push(index);});
+ return cache.triangles={exact,grid};
+}
+function projectRegionsFaces(previousModel,nextModel,faces){
+ const {exact,grid}=projectRegionsTriangleIndex(nextModel),mapped=[],used=new Set(),cursors=new Map();let lost=0,work=0;
+ for(const oldIndex of new Set(faces)){
+  const triangle=Number.isInteger(oldIndex)?previousModel.triangles[oldIndex]:null;if(!triangle){lost++;continue;}
+  const key=projectRegionsTriangleKey(triangle),candidates=exact.get(key)??[];let cursor=cursors.get(key)??0;
+  while(cursor<candidates.length&&used.has(candidates[cursor]))cursor++;
+  let match=candidates[cursor];cursors.set(key,match===undefined?cursor:cursor+1);
+  if(match===undefined){
+   const cell=projectRegionsGrid(projectRegionsCenter(triangle)),matches=[];
+   search:for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const candidate of grid.get([cell[0]+x,cell[1]+y,cell[2]+z].join(','))??[]){
+    if(++work>10000000)break search;if(!used.has(candidate)&&projectRegionsTriangleMatch(triangle,nextModel.triangles[candidate]))matches.push(candidate);
+   }
+   // Multiple near but different triangles are ambiguous. Exact duplicates are
+   // already handled above; do not guess which neighboring surface was selected.
+   if(work<=10000000&&matches.length===1)match=matches[0];
+  }
+  if(match===undefined)lost++;else{used.add(match);mapped.push(match);}
+ }
+ return {faces:mapped,kept:mapped.length,lost};
+}
+function projectRegionsCollinear(a,b,c){
+ const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-b[0],vy=c[1]-b[1],length=Math.hypot(c[0]-a[0],c[1]-a[1]);
+ return length>projectRegionsEpsilon&&Math.abs(ux*vy-uy*vx)<=projectRegionsEpsilon*length&&ux*vx+uy*vy>=0;
+}
+function projectRegionsSimpleLoop(loop){
+ if(!Array.isArray(loop)||loop.length<3||loop.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))return null;
+ const points=[];for(const p of loop){if(points.length&&projectRegionsNear(points.at(-1),p))continue;while(points.length>=2&&projectRegionsCollinear(points.at(-2),points.at(-1),p))points.pop();points.push(p);}
+ if(points.length>1&&projectRegionsNear(points[0],points.at(-1)))points.pop();
+ let changed=true;while(changed&&points.length>3){changed=false;if(projectRegionsCollinear(points.at(-2),points.at(-1),points[0])){points.pop();changed=true;}if(points.length>3&&projectRegionsCollinear(points.at(-1),points[0],points[1])){points.shift();changed=true;}}
+ return points.length>=3?points:null;
+}
+function projectRegionsLoopMatch(a,b,budget){
+ const oldLoop=projectRegionsSimpleLoop(a),newLoop=projectRegionsSimpleLoop(b);if(!oldLoop||!newLoop||oldLoop.length!==newLoop.length)return false;
+ const size=oldLoop.length;for(let start=0;start<size;start++)if(projectRegionsNear(oldLoop[0],newLoop[start]))for(const direction of [1,-1]){
+  let same=true;for(let i=0;i<size;i++){if(++budget.work>8000000)return false;if(!projectRegionsNear(oldLoop[i],newLoop[(start+direction*i+size)%size])){same=false;break;}}if(same)return true;
+ }
+ return false;
+}
+function projectRegionsCavityMatch(oldSelection,newSelection){
+ if(!oldSelection||!Array.isArray(oldSelection.loops)||Math.abs(oldSelection.planeZ-newSelection.planeZ)>projectRegionsEpsilon||oldSelection.loops.length!==newSelection.loops.length||Boolean(oldSelection.clippedToModelBounds)!==Boolean(newSelection.clippedToModelBounds))return false;
+ const budget={work:0};if(!projectRegionsLoopMatch(oldSelection.loops[0],newSelection.loops[0],budget))return false;
+ const matched=new Set([0]);for(let i=1;i<oldSelection.loops.length;i++){let match=-1;for(let j=1;j<newSelection.loops.length;j++)if(!matched.has(j)&&projectRegionsLoopMatch(oldSelection.loops[i],newSelection.loops[j],budget)){match=j;break;}if(match<0)return false;matched.add(match);}return true;
+}
+function projectRegionsCavities(nextModel,selections){
+ const cache=projectRegionsForModel(nextModel).cavities,kept=[];let lost=0;
+ for(const selection of selections){
+  if(!selection||!Array.isArray(selection.seed)||selection.seed.length!==2||!selection.seed.every(Number.isFinite)||!Number.isFinite(selection.planeZ)){lost++;continue;}
+  const key=[...selection.seed,selection.planeZ].join(',');let updated;
+  try{
+   if(cache.has(key))updated=cache.get(key);else{updated=detectCavity(nextModel,{x:selection.seed[0],y:selection.seed[1],z:selection.planeZ});if(cache.size>=1000)cache.clear();cache.set(key,updated);}
+   if(!updated||!projectRegionsCavityMatch(selection,updated)){lost++;continue;}kept.push(structuredClone(updated));
+  }catch{cache.set(key,null);lost++;}
+ }
+ return {cavities:kept,kept:kept.length,lost};
+}
+
+export function remapProjectRegions(previousModel,nextModel,parameters){
+ const copy=structuredClone(parameters),mode=copy.areaMode??'stock';let keptCount=0,lostCount=0;
+ // Clear inactive selections too: they refer to the old triangulation and must
+ // not reappear later merely by switching the region mode.
+ copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];
+ if(mode==='faces'){
+  const faces=Array.isArray(parameters.areaFaces)?parameters.areaFaces:[],mapped=projectRegionsFaces(previousModel,nextModel,faces);copy.areaFaces=mapped.faces;keptCount=mapped.kept;lostCount=mapped.lost;
+  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+ }
+ if(mode==='cavity'){
+  let selected;try{selected=selectedCavities(parameters);}catch{selected=[];lostCount=1;}
+  const mapped=projectRegionsCavities(nextModel,selected);copy.areaCavities=mapped.cavities;keptCount=mapped.kept;lostCount+=mapped.lost;
+  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+ }
+ return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+}

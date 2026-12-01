@@ -1,0 +1,70 @@
+// A source link is a browser-granted handle, never a serialized filesystem path.
+// Project files remain portable without this optional, origin-local cache.
+function projectFileError(name,message){const error=new Error(message);error.name=name;return error;}
+function projectFileHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
+function projectFileKey(key){return typeof key==='string'&&key.length>0&&key.length<=120&&/^[a-zA-Z0-9_.:-]+$/.test(key);}
+
+export function canPickSTL(environment=globalThis){
+ try{return typeof environment.showOpenFilePicker==='function'&&environment.isSecureContext!==false;}catch{return false;}
+}
+
+export function showSTLPicker(environment=globalThis){
+ // Invoke the picker before the first await so the button's user activation is
+ // available. Unsupported browsers should use the ordinary input[type=file].
+ if(!canPickSTL(environment))return Promise.reject(projectFileError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
+ return (async()=>{
+  const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}]});
+  const handle=handles?.[0];
+  if(!projectFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');
+  const file=await handle.getFile();
+  return {file,handle};
+ })();
+}
+
+export function readLinkedSTL(handle){
+ return (async()=>{
+  if(!projectFileHandle(handle))throw projectFileError('NotFoundError','O vínculo com o STL não está disponível neste navegador.');
+  if(typeof handle.queryPermission!=='function')throw projectFileError('NotSupportedError','Este navegador não permite reabrir o STL vinculado.');
+  const options={mode:'read'};
+  let permission=await handle.queryPermission(options);
+  if(permission==='prompt'&&typeof handle.requestPermission==='function')permission=await handle.requestPermission(options);
+  if(permission!=='granted')throw projectFileError('NotAllowedError','Sem permissão para ler o STL vinculado. Selecione o arquivo novamente.');
+  return handle.getFile();
+ })();
+}
+
+function projectFileStore(key,handle,write,environment){
+ const unavailable=write?false:null;
+ if(!projectFileKey(key)||(write&&!projectFileHandle(handle)))return Promise.resolve(unavailable);
+ return new Promise(resolve=>{
+  let database=null,settled=false,request;
+  const finish=value=>{if(settled)return;settled=true;database?.close();resolve(value);};
+  try{
+   const indexedDB=environment.indexedDB;
+   if(!indexedDB||typeof indexedDB.open!=='function'){finish(unavailable);return;}
+   request=indexedDB.open('oficina-cam-source-links',1);
+   request.onblocked=()=>finish(unavailable);
+   request.onerror=()=>finish(unavailable);
+   request.onupgradeneeded=()=>{
+    const db=request.result;
+    if(!db.objectStoreNames.contains('sources'))db.createObjectStore('sources');
+   };
+   request.onsuccess=()=>{
+    database=request.result;
+    if(settled){database.close();return;}
+    try{
+     const transaction=database.transaction('sources',write?'readwrite':'readonly'),store=transaction.objectStore('sources');
+     let value=unavailable;
+     transaction.onabort=transaction.onerror=()=>finish(unavailable);
+     transaction.oncomplete=()=>finish(value);
+     const operation=write?store.put(handle,key):store.get(key);
+     operation.onerror=()=>finish(unavailable);
+     operation.onsuccess=()=>{value=write?true:projectFileHandle(operation.result)?operation.result:null;};
+    }catch{finish(unavailable);}
+   };
+  }catch{finish(unavailable);}
+ });
+}
+
+export function rememberSTLHandle(key,handle,environment=globalThis){return projectFileStore(key,handle,true,environment);}
+export function recallSTLHandle(key,environment=globalThis){return projectFileStore(key,null,false,environment);}

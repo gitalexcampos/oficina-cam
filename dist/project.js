@@ -1,0 +1,107 @@
+import {validateLibraryTool} from './tool-library.js';
+
+export const PROJECT_FORMAT='oficina-cam-project';
+export const PROJECT_VERSION=1;
+export const PROJECT_MAX_BYTES=40*1024*1024;
+const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
+const projectNumericParameters=['meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','limitTopOffset','limitBottomOffset','cavityHeight'];
+const projectParameterEnums={operation:['parallel','rough','face','contours2d','adaptive3d'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual']};
+const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
+
+function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
+function projectText(value,label,max,empty=false){if(typeof value!=='string'||value.length>max||(!empty&&!value.trim())||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw Error(label+' inválido.');return value;}
+function projectNumber(value,label,max=100000000,blank=false){if(blank&&value===null)return null;if(typeof value!=='number'||!Number.isFinite(value)||Math.abs(value)>max)throw Error(label+' inválido.');return value;}
+function projectInteger(value,label,min,max){projectNumber(value,label,max);if(!Number.isInteger(value)||value<min)throw Error(label+' inválido.');return value;}
+function projectBool(value,label){if(typeof value!=='boolean')throw Error(label+' inválido.');return value;}
+function projectVector(value,length,label,max=100000000,blank=false){if(!Array.isArray(value)||value.length!==length)throw Error(label+' inválido.');return value.map(v=>projectNumber(v,label,max,blank));}
+function projectEnum(value,choices,label){if(typeof value!=='string'||!choices.includes(value))throw Error(label+' inválido.');return value;}
+
+function projectModelGeometry(model){
+ projectObject(model,'Modelo do projeto');const size=projectVector(model.size,3,'Dimensões do modelo',2000);
+ if(size.some(v=>v<.001)||!Array.isArray(model.triangles)||!model.triangles.length||model.triangles.length>projectMaxTriangles)throw Error('Modelo do projeto vazio, muito grande ou com dimensões inválidas.');
+ const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
+ for(const triangle of model.triangles){if(!Array.isArray(triangle)||triangle.length!==9)throw Error('Triângulo inválido no projeto.');for(let j=0;j<9;j++){const v=projectNumber(triangle[j],'Coordenada do modelo',2000.000001),a=j%3;low[a]=Math.min(low[a],v);high[a]=Math.max(high[a],v);}}
+ const epsilon=1e-7;
+ if(Math.abs(low[0])>epsilon||Math.abs(low[1])>epsilon||Math.abs(high[2])>epsilon||size.some((v,i)=>Math.abs(high[i]-low[i]-v)>epsilon))throw Error('Dimensões ou posição do modelo incorporado não conferem.');
+ return size;
+}
+function projectEncodeModel(model){
+ const size=projectModelGeometry(model),count=model.triangles.length,buffer=new ArrayBuffer(count*72),view=new DataView(buffer);let offset=0;
+ for(const triangle of model.triangles)for(const value of triangle){view.setFloat64(offset,value,true);offset+=8;}
+ const bytes=new Uint8Array(buffer),chunks=[];
+ for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:btoa(chunks.join(''))};
+}
+function projectDecodeModel(input){
+ projectObject(input,'Modelo incorporado');if(input.encoding!=='triangles-f64le-base64')throw Error('Codificação do modelo não reconhecida.');
+ const count=projectInteger(input.triangleCount,'Quantidade de triângulos',1,projectMaxTriangles),expected=count*72,encodedLength=4*Math.ceil(expected/3);
+ if(typeof input.data!=='string'||input.data.length!==encodedLength||!/^[A-Za-z0-9+/]*={0,2}$/.test(input.data))throw Error('Dados do modelo incorporado inválidos.');
+ let binary;try{binary=atob(input.data);}catch{throw Error('Dados do modelo incorporado inválidos.');}
+ if(binary.length!==expected)throw Error('Tamanho do modelo incorporado não confere.');
+ const bytes=new Uint8Array(expected);for(let i=0;i<expected;i++)bytes[i]=binary.charCodeAt(i);
+ const view=new DataView(bytes.buffer),triangles=[];for(let i=0;i<count;i++){const t=[];for(let j=0;j<9;j++)t.push(view.getFloat64((i*9+j)*8,true));triangles.push(t);}
+ const model={triangles,size:input.size};const size=projectModelGeometry(model);return {triangles,size};
+}
+function projectCavity(input,budget){
+ projectObject(input,'Cavidade');const planeZ=projectNumber(input.planeZ,'Altura da cavidade'),seed=projectVector(input.seed,2,'Ponto da cavidade');
+ if(!Array.isArray(input.loops)||!input.loops.length||input.loops.length>10000)throw Error('Contornos da cavidade inválidos.');
+ const loops=input.loops.map(loop=>{if(!Array.isArray(loop)||loop.length<3||loop.length>250000)throw Error('Contorno da cavidade inválido.');budget.points+=loop.length;if(budget.points>1000000)throw Error('Projeto com contornos de cavidade muito grandes.');return loop.map(p=>projectVector(p,2,'Vértice da cavidade'));});
+ let min=[Infinity,Infinity],max=[-Infinity,-Infinity];for(const p of loops[0])for(let a=0;a<2;a++){min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);}
+ return {planeZ,seed,loops,bounds:{min,max},...(input.clippedToModelBounds===undefined?{}:{clippedToModelBounds:projectBool(input.clippedToModelBounds,'Limite de cavidade aberta')})};
+}
+function projectParameters(input,triangleCount,budget,{setup=false}={}){
+ projectObject(input,setup?'Configuração':'Parâmetros');const out={};
+ for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
+ for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
+ if(setup)return out;
+ projectEnum(out.operation,projectParameterEnums.operation,'Operação');
+ if(Object.hasOwn(input,'areaFaces')){if(!Array.isArray(input.areaFaces)||input.areaFaces.length>triangleCount)throw Error('Seleção de faces inválida.');const faces=input.areaFaces.map(v=>projectInteger(v,'Índice de face',0,triangleCount-1));if(new Set(faces).size!==faces.length)throw Error('Seleção de faces repetida.');out.areaFaces=faces;}
+ if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}
+ // Accept the older single-cavity shape when saving an existing in-memory operation.
+ if(!out.areaCavities&&input.areaCavity!==undefined)out.areaCavities=[projectCavity(input.areaCavity,budget)];
+ return out;
+}
+function projectView(input){
+ if(input===undefined)return undefined;projectObject(input,'Visualização');const out={};
+ for(const key of ['yaw','pitch','zoom','panX','panY','simulationSpeed','lightAngle','contrast'])if(Object.hasOwn(input,key))out[key]=projectNumber(input[key],'Visualização '+key);
+ const ranges={pitch:[0,Math.PI/2],zoom:[.25,20],lightAngle:[0,360],contrast:[0,100]};
+ for(const [key,[min,max]] of Object.entries(ranges))if(Object.hasOwn(out,key)&&(out[key]<min||out[key]>max))throw Error('Visualização '+key+' fora da faixa permitida.');
+ if(Object.hasOwn(out,'simulationSpeed')&&![1,10,50,200].includes(out.simulationSpeed))throw Error('Velocidade da simulação inválida.');
+ for(const key of ['showPath','showLimits','showTool'])if(Object.hasOwn(input,key))out[key]=projectBool(input[key],'Visualização '+key);
+ const enums={simulationQuality:['standard','detail','finish'],simulationView:['stock','model'],lighting:['studio','raking']};
+ for(const [key,values] of Object.entries(enums))if(Object.hasOwn(input,key))out[key]=projectEnum(input[key],values,'Visualização '+key);
+ return out;
+}
+function projectSourceMetadata(input){
+ if(input===undefined||input===null)return null;projectObject(input,'Referência do STL');const key=projectText(input.key,'Identificador do STL',80);
+ if(!/^[a-zA-Z0-9_-]+$/.test(key))throw Error('Identificador do STL inválido.');
+ const name=projectText(input.name,'Nome do STL',255);if(/[\\/]/.test(name))throw Error('A referência do STL deve guardar somente o nome do arquivo.');
+ return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size:projectInteger(input.size,'Tamanho do STL',0,25*1024*1024)};
+}
+function projectState(input,originalModel){
+ projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
+ const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
+ const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
+ if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
+ if(draftInput.rotationPending!==undefined)draft.rotationPending=projectBool(draftInput.rotationPending,'Orientação pendente');
+ if(!Array.isArray(input.operations)||input.operations.length>projectMaxOperations)throw Error('O projeto deve conter até 20 operações.');
+ const ids=new Set(),operations=input.operations.map(item=>{projectObject(item,'Operação cadastrada');const id=projectInteger(item.id,'Identificador de operação',1,Number.MAX_SAFE_INTEGER);if(ids.has(id))throw Error('Identificador de operação repetido.');ids.add(id);return {id,name:projectText(item.name,'Nome da operação',80),toolNumber:projectInteger(item.toolNumber,'Número da ferramenta',1,999),parameters:projectParameters(item.parameters??item.result?.p,triangleCount,budget),needsAreaReview:projectBool(item.needsAreaReview??false,'Revisão da área')};});
+ if(draft.editingId!==null&&!ids.has(draft.editingId))throw Error('A operação em edição não existe no projeto.');
+ if(!Array.isArray(input.tools)||input.tools.length>projectMaxTools)throw Error('Ferramentas do projeto inválidas.');
+ const tools=input.tools.map(item=>{const tool=validateLibraryTool(item);if(item.id!==undefined){const id=projectText(item.id,'Identificador da ferramenta',80);if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');return {id,...tool};}return tool;});
+ return {name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
+}
+
+// Projects deliberately contain editable parameters, not cached toolpaths. Every
+// operation must be recalculated after opening, using the embedded geometry.
+export function serializeProject(input){
+ const encoded=projectEncodeModel(input.originalModel),state=projectState(input,input.originalModel),{originalModel,...metadata}=state;
+ const raw=JSON.stringify({format:PROJECT_FORMAT,version:PROJECT_VERSION,...metadata,model:encoded});
+ if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');return raw;
+}
+export function parseProject(raw){
+ if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 40 MB.');
+ let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
+ projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||data.version!==PROJECT_VERSION)throw Error('Formato ou versão de projeto não reconhecido.');
+ return projectState(data,projectDecodeModel(data.model));
+}
