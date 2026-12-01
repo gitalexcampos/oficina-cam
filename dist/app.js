@@ -14,6 +14,7 @@ import {parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimi
 import {Simulation} from './simulation.js';
 import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from './path-display.js';
 import {createStockRenderer} from './stock-renderer.js';
+import {createModelRenderer} from './model-renderer.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature} from './program.js';
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1;
 let projectTools=[],projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
@@ -79,7 +80,7 @@ $('generate').onclick=()=>{
   if(projectIOBusy)throw Error('Aguarde a leitura do arquivo.');if(draftNeedsAreaReview)throw Error('Revise e confirme a região na aba Geometria antes de calcular.');if(rotationPending)throw Error('Aplique ou restaure a orientação da peça antes de calcular.');const p=readParameters();validate(p,model);if(p.areaMode==='faces'&&!p.areaFaces.length)throw Error('Nenhuma face selecionada. Clique em Limitar por face e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
   setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy');
   activeWorker=new Worker('./worker.js',{type:'module'});worker=activeWorker;
-  if(p.operation!=='adaptive3d')calculationTimer=setTimeout(()=>fail('O cálculo excedeu 120 segundos. Aumente a tolerância ou a resolução em mm, ou reduza a área, e calcule novamente.'),120000);
+  calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy');},120000);
   activeWorker.onmessage=({data})=>{if(current!==version)return;if(data?.progress){status(data.progress.message??'Calculando…','busy');return;}if(data?.error){fail(data.error);return;}
    try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');finish();result=data.result;prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString('pt-BR');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString('pt-BR');$('export').disabled=$('code').disabled=false;
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2];$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(l.bottom-oz).toFixed(3)+' a Z'+(l.top-oz).toFixed(3)+' mm'+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
@@ -200,7 +201,7 @@ function pickCavityAt(x,y){
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pickingArea)setAreaPicking(false);});
 
-const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRenderer();let W=0,H=0;
+const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRenderer(),modelRenderer=createModelRenderer({onRestore:()=>draw()});let W=0,H=0;
 const zeroPointNames=['canto X mínimo, Y mínimo','meio da borda Y mínimo','canto X máximo, Y mínimo','meio da borda X mínimo','centro do bloco','meio da borda X máximo','canto X mínimo, Y máximo','meio da borda Y máximo','canto X máximo, Y máximo'];
 const zeroHandleButtons=zeroPointNames.map((name,point)=>{const b=document.createElement('button');b.type='button';b.className='zero-handle';b.textContent=point===4?'◎':'●';b.setAttribute('aria-label','Definir zero XY no '+name);b.title=name;b.onclick=()=>chooseZeroOnBlock(point);$('zero-handles').append(b);return b;});
 function setZeroPicking(active){if(active&&entries.length){status('O zero é compartilhado. Limpe a sequência para alterá-lo.');return;}if(active){cancelCavityDetection();pickingArea=false;updateAreaUI();}pickingZero=active;$('zero-handles').hidden=!active;$('pick-zero').setAttribute('aria-pressed',String(active));$('pick-zero').textContent=active?'✕ Cancelar':'⊙ Definir zero';$('view').parentElement.classList.toggle('picking-zero',active);if(active){simPlaying=false;if(sim){simTarget=sim.time;updateSimulationUI();}const z=currentOrigin();$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='Clique em um ponto do bloco para definir XY. Z mantido: '+(z?.zLabel??'confira o painel')+'.';}else $('zero-pick-message').hidden=true;}
@@ -222,8 +223,11 @@ faceProjection=project;
 const line=(a,b,color,width=1)=>{let p=project(a),q=project(b);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
 let span=Math.max(w,d)*1.8;for(let k=-10;k<=10;k++){let t=k*span/20;line([w/2+t,d/2-span/2,-z],[w/2+t,d/2+span/2,-z],'#34454a55');line([w/2-span/2,d/2+t,-z],[w/2+span/2,d/2+t,-z],'#34454a55');}
 const displayArea=simActive&&sim?sim.currentParameters:null,displayMode=displayArea?.areaMode??$('areaMode').value,displayFaces=displayArea?new Set(displayArea.areaFaces??[]):selectedFaces;
-const stride=Math.max(1,Math.ceil(model.triangles.length/18000));let faces=[];for(let i=0;i<(simActive&&sim&&$('sim-view').value==='stock'?0:model.triangles.length);i+=stride){let t=model.triangles[i],pts=[project(t.slice(0,3)),project(t.slice(3,6)),project(t.slice(6,9))];faces.push({pts,depth:pts.reduce((s,p)=>s+p[2],0)/3,t,index:i});}faces.sort((a,b)=>a.depth-b.depth);
-for(const {pts,t,index} of faces){let ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1,light=.5+.5*Math.abs((nx*.3+ny*-.5+nz*.8)/len);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();const cavityShade=displayMode==='cavity'?1-.4*Math.min(1,Math.max(0,-(t[2]+t[5]+t[8])/(3*(z||1)))):1;ctx.fillStyle=`rgb(${Math.round((62+light*58)*cavityShade)},${Math.round((87+light*65)*cavityShade)},${Math.round((91+light*65)*cavityShade)})`;ctx.fill();if(displayMode==='silhouette'||(displayMode==='faces'&&displayFaces.has(index))){ctx.fillStyle='#dc9bdf65';ctx.fill();}ctx.strokeStyle='#8aa8aa19';ctx.lineWidth=.4;ctx.stroke();}
+if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,model,project,W,H,{areaMode:displayMode,selectedFaces:displayFaces})){
+ // Full-mesh fallback when WebGL is unavailable: never skip STL triangles.
+ const faces=model.triangles.map((t,index)=>{const pts=[project(t.slice(0,3)),project(t.slice(3,6)),project(t.slice(6,9))];return {pts,depth:pts.reduce((s,p)=>s+p[2],0)/3,t,index};});faces.sort((a,b)=>a.depth-b.depth);
+ for(const {pts,t,index} of faces){const ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1,light=Math.abs((nx*.3+ny*-.5+nz*.8)/len),shade=Math.round(115+light*110);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=`rgb(${shade},${shade},${Math.min(255,shade+5)})`;ctx.fill();if(displayMode==='silhouette'||(displayMode==='faces'&&displayFaces.has(index))){ctx.fillStyle='#dc9bdf65';ctx.fill();}}
+}
 if(simActive&&sim&&$('sim-view').value==='stock')drawStock(project);if(!['faces','cavity'].includes(displayMode))$('boundary-legend').hidden=true;
 const mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0,top=Number($('top').value)||0;ctx.setLineDash([4,5]);let box=[[-mx,-my],[w+mx,-my],[w+mx,d+my],[-mx,d+my]];for(let i=0;i<4;i++){let a=box[i],b=box[(i+1)%4];line([...a,top],[...b,top],'#a3b8ac65');line([...a,blockBottom],[...b,blockBottom],'#a3b8ac65');line([...a,blockBottom],[...a,top],'#a3b8ac45');}ctx.setLineDash([]);
 const visibleResult=sim?.result??result;if(visibleResult&&!pickingZero&&$('showpath').checked){
@@ -396,7 +400,7 @@ function calculateProjectOperation(p,run){
   const finish=(error,value)=>{if(finished)return;finished=true;clearTimeout(timer);active?.terminate();if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);};
   run.reject=error=>finish(error);
   try{validate(p,model);if(p.areaMode==='faces'&&!p.areaFaces?.length)throw Error('Selecione a região por faces novamente.');active=new Worker('./worker.js',{type:'module'});worker=active;
-   if(p.operation!=='adaptive3d')timer=setTimeout(()=>finish(Error('O cálculo excedeu 120 segundos. Ajuste a resolução ou a região.')),120000);
+   timer=setTimeout(()=>{if(!finished&&!run.cancelled&&generation===version)projectMessage(run.label+' · O cálculo continua em andamento. Você pode aguardar ou cancelar o recálculo.','busy');},120000);
    active.onmessage=({data})=>{if(run.cancelled||generation!==version)return;if(data?.progress){projectMessage(run.label+' · '+(data.progress.message??'Calculando…'),'busy');return;}if(data?.error)return finish(Error(data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));finish(null,data.result);};
    active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));active.postMessage({model,p});
   }catch(error){finish(error);}

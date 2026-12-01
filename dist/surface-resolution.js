@@ -46,7 +46,7 @@ function surfaceCapsuleInterval(a,b,c,d,r){r+=1e-9;const ex=b[0]-a[0],ey=b[1]-a[
  for(let i=1;i<cuts.length;i++){const lo=cuts[i-1],hi=cuts[i],u=u0+du*(lo+hi)/2;let px=vx,py=vy,dx=ex,dy=ey;if(q&&u>=0&&u<=1){px-=u0*ux;py-=u0*uy;dx-=du*ux;dy-=du*uy;}else if(q&&u>1){px-=ux;py-=uy;}const interval=surfaceQuadraticInterval(dx*dx+dy*dy,2*(px*dx+py*dy),px*px+py*py-r*r,lo,hi);if(interval){first=Math.min(first,interval[0]);last=Math.max(last,interval[1]);}}
  return first<=last?[first,last]:null;
 }
-function surfaceEdgeViolation(a,b,c,d,p,profile){const overlap=surfaceCapsuleInterval(a,b,c,d,profile.radius);if(!overlap)return -Infinity;const [begin,end]=overlap,at=t=>{const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t;return z-surfaceSweep(x,y,c,d,p,profile).height;};
+function surfaceEdgeViolationNumeric(a,b,c,d,p,profile){const overlap=surfaceCapsuleInterval(a,b,c,d,profile.radius);if(!overlap)return -Infinity;const [begin,end]=overlap,at=t=>{const x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t;return z-surfaceSweep(x,y,c,d,p,profile).height;};
  let lo=begin,hi=end,best=Math.max(at(lo),at(hi)),k=(Math.sqrt(5)-1)/2,l=hi-k*(hi-lo),h=lo+k*(hi-lo),fl=at(l),fh=at(h);best=Math.max(best,fl,fh);
  for(let n=0;n<64&&hi-lo>4e-16;n++){if(fl<fh){lo=l;l=h;fl=fh;h=lo+k*(hi-lo);fh=at(h);}else{hi=h;h=l;fh=fl;l=hi-k*(hi-lo);fl=at(l);}best=Math.max(best,fl,fh);}
  // The bracket encloses the concave maximum. Its source-height variation and
@@ -56,19 +56,55 @@ function surfaceEdgeViolation(a,b,c,d,p,profile){const overlap=surfaceCapsuleInt
  return best+residual;
 }
 
-export function createSurfaceOracle(model,p){const profile=cutterProfile(p),facets=model.triangles.map(t=>surfaceFacet(t,p,profile)),tree=surfaceIndex(facets.slice()),base=-model.size[2],guard=p.allowance+.004,stats={method:'source-facet-contact',sourceTriangles:facets.length,heightQueries:0,sweepQueries:0,facetChecks:0,edgeChecks:0};
+// Maximize edgeZ(u) - pathZ(t) - cutterOffset(edgeXY(u)-pathXY(t)).
+// This concave function on the parameter square reaches its maximum on one
+// of the four sides, or at the cutter support point of its interior plane.
+// Every side already has an analytic solution in surfaceSweep. Parallel XY
+// directions have a null direction reaching a side without reducing height.
+// The numeric certificate remains a fallback for ill-conditioned directions.
+function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
+ const ex=b[0]-a[0],ey=b[1]-a[1],ez=b[2]-a[2],dx=d[0]-c[0],dy=d[1]-c[1],dz=d[2]-c[2],det=ex*dy-ey*dx,norm=Math.hypot(ex,ey)*Math.hypot(dx,dy);
+ if(det!==0&&Math.abs(det)<norm*1e-8)return surfaceEdgeViolationNumeric(a,b,c,d,p,profile);
+ let best=-Infinity;
+ if(!boundariesCovered){
+  if(!surfaceCapsuleInterval(a,b,c,d,profile.radius))return -Infinity;
+  const na=[a[0],a[1],-a[2]],nb=[b[0],b[1],-b[2]];
+  best=Math.max(a[2]-surfaceSweep(a[0],a[1],c,d,p,profile).height,b[2]-surfaceSweep(b[0],b[1],c,d,p,profile).height,-surfaceSweep(c[0],c[1],na,nb,p,profile).height-c[2],-surfaceSweep(d[0],d[1],na,nb,p,profile).height-d[2]);
+ }
+ if(det!==0){
+  const gx=(ez*dy-dz*ey)/det,gy=(ex*dz-dx*ez)/det,support=surfaceToolSupport(p,profile,gx,gy),vx=support.dx-a[0]+c[0],vy=support.dy-a[1]+c[1],u=(vx*dy-vy*dx)/det,t=(ey*vx-ex*vy)/det;
+  if(u>=0&&u<=1&&t>=0&&t<=1)best=Math.max(best,a[2]-c[2]+ez*u-dz*t-profile.offset(Math.min(profile.radius,Math.hypot(support.dx,support.dy))));
+ }
+ // The input coordinates are limited to 2000 mm. Keep a conservative margin
+ // above floating point roundoff, well below the 0.001 mm exported Z lattice.
+ return best+1e-7;
+}
+
+export function createSurfaceOracle(model,p,progress=()=>{}){progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});const profile=cutterProfile(p),facets=model.triangles.map(t=>surfaceFacet(t,p,profile));progress({message:'Organizando a busca espacial na superfície do STL…'});const tree=surfaceIndex(facets.slice()),base=-model.size[2],guard=p.allowance+.004,stats={method:'source-facet-contact',sourceTriangles:facets.length,heightQueries:0,sweepQueries:0,facetChecks:0,edgeChecks:0,rowFacetChecks:0};
  const tick=()=>{if(++stats.facetChecks>15000000)throw Error('Resolução por tolerância excedeu o limite geométrico. Aumente a tolerância ou o passo lateral.');};
- const contact=(x,y)=>{stats.heightQueries++;let height=base,witness=null;const box={minX:x,maxX:x,minY:y,maxY:y},stack=[tree];while(stack.length){const node=stack.pop();if(!node)continue;const distance=surfaceBoxGap(box,node);if(distance>profile.radius+1e-9||node.maxZ-profile.offset(distance)<=height)continue;if(node.facets){for(const facet of node.facets){const dist=surfaceBoxGap(box,facet);if(dist>profile.radius+1e-9||facet.maxZ-profile.offset(dist)<=height)continue;tick();const hit=surfaceContact(facet,x,y,p,profile);if(hit.height>height){height=hit.height;witness=hit.witness;}}}else{stack.push(node.left,node.right);}}return {height:height+guard,witness};};
+ const upperBound=(box,node)=>{if(!node)return -Infinity;const distance=surfaceBoxGap(box,node);return distance>profile.radius+1e-9?-Infinity:node.maxZ-profile.offset(Math.min(profile.radius,distance));};
+ const contact=(x,y)=>{stats.heightQueries++;let height=base,witness=null;const box={minX:x,maxX:x,minY:y,maxY:y},stack=[[tree,upperBound(box,tree)]];while(stack.length){const [node,upper]=stack.pop();if(!node||upper<=height)continue;if(node.facets){for(const facet of node.facets){if(upperBound(box,facet)<=height)continue;tick();const hit=surfaceContact(facet,x,y,p,profile);if(hit.height>height){height=hit.height;witness=hit.witness;}}}else{const l=upperBound(box,node.left),r=upperBound(box,node.right);if(l>r){if(r>height)stack.push([node.right,r]);if(l>height)stack.push([node.left,l]);}else{if(l>height)stack.push([node.left,l]);if(r>height)stack.push([node.right,r]);}}}return {height:height+guard,witness};};
  const violation=(a,b,positiveOnly=false)=>{stats.sweepQueries++;const box={minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minY:Math.min(a[1],b[1]),maxY:Math.max(a[1],b[1])},low=Math.min(a[2],b[2]),stack=[tree];let best=positiveOnly?Math.max(-1e-7,base+guard-low):base+guard-low;while(stack.length){const node=stack.pop();if(!node)continue;const distance=surfaceBoxGap(box,node);if(distance>profile.radius+1e-9||node.maxZ+guard-low-profile.offset(distance)<=best)continue;if(node.facets){for(const facet of node.facets){const dist=surfaceBoxGap(box,facet);if(dist>profile.radius+1e-9||facet.maxZ+guard-low-profile.offset(dist)<=best)continue;tick();if(facet.plane){const f=facet.plane,upper=Math.max(f.gx*a[0]+f.gy*a[1]+f.c-a[2],f.gx*b[0]+f.gy*b[1]+f.c-b[2])+f.support.height+guard;if(upper<=best)continue;}
- best=Math.max(best,surfaceContact(facet,a[0],a[1],p,profile).height+guard-a[2],surfaceContact(facet,b[0],b[1],p,profile).height+guard-b[2]);for(let i=0;i<3;i++){stats.edgeChecks++;best=Math.max(best,surfaceEdgeViolation(facet.vertices[i],facet.vertices[(i+1)%3],a,b,p,profile)+guard);}
- }}else stack.push(node.left,node.right);}return best;};
- const rowCertificates=(alongX,cross)=>{const certificates=[{lo:-Infinity,hi:Infinity,slope:0,intercept:base+guard}];for(const facet of facets){const plane=facet.plane;if(!plane)continue;const du=alongX?plane.support.dx:plane.support.dy,dv=alongX?plane.support.dy:plane.support.dx,v=cross+dv,vs=facet.vertices.map(p=>alongX?p[1]:p[0]),us=facet.vertices.map(p=>alongX?p[0]:p[1]);if(v<Math.min(...vs)||v>Math.max(...vs))continue;const hits=[];for(let i=0;i<3;i++){const j=(i+1)%3;if(vs[i]===vs[j]){if(v===vs[i])hits.push(us[i],us[j]);}else{const t=(v-vs[i])/(vs[j]-vs[i]);if(t>=0&&t<=1)hits.push(us[i]+t*(us[j]-us[i]));}}if(hits.length>=2)certificates.push({lo:Math.min(...hits)-du,hi:Math.max(...hits)-du,slope:alongX?plane.gx:plane.gy,intercept:(alongX?plane.gy:plane.gx)*cross+plane.c+plane.support.height+guard});}
+ best=Math.max(best,surfaceContact(facet,a[0],a[1],p,profile).height+guard-a[2]+1e-7,surfaceContact(facet,b[0],b[1],p,profile).height+guard-b[2]+1e-7);
+ // The two motion endpoints cover the t sides of every edge rectangle. Each
+ // source vertex covers the u side of its two incident edges, so evaluate it
+ // once, then ask only for the remaining interior support candidates.
+ for(const vertex of facet.vertices)best=Math.max(best,vertex[2]-surfaceSweep(vertex[0],vertex[1],a,b,p,profile).height+guard+1e-7);
+ for(let i=0;i<3;i++){stats.edgeChecks++;best=Math.max(best,surfaceEdgeViolation(facet.vertices[i],facet.vertices[(i+1)%3],a,b,p,profile,true)+guard);}
+ }}else{const l=upperBound(box,node.left),r=upperBound(box,node.right);if(l>r)stack.push(node.right,node.left);else stack.push(node.left,node.right);}}return best;};
+ const rowCertificates=(alongX,cross)=>{const certificates=[{lo:-Infinity,hi:Infinity,slope:0,intercept:base+guard}],nearby=[],stack=[tree],min=alongX?'minY':'minX',max=alongX?'maxY':'maxX',radius=profile.radius+1e-9;
+ // Both the planar support displacement and parallel-edge contact are inside
+ // the cutter footprint. Query that strip once, instead of scanning the whole
+ // STL twice for every finishing pass.
+ while(stack.length){const node=stack.pop();if(!node||node[min]>cross+radius||node[max]<cross-radius)continue;if(node.facets){for(const facet of node.facets)if(facet[min]<=cross+radius&&facet[max]>=cross-radius)nearby.push(facet);}else stack.push(node.left,node.right);}
+ stats.rowFacetChecks+=nearby.length;
+ for(const facet of nearby){const plane=facet.plane;if(!plane)continue;const du=alongX?plane.support.dx:plane.support.dy,dv=alongX?plane.support.dy:plane.support.dx,v=cross+dv,vs=facet.vertices.map(p=>alongX?p[1]:p[0]),us=facet.vertices.map(p=>alongX?p[0]:p[1]);if(v<Math.min(...vs)||v>Math.max(...vs))continue;const hits=[];for(let i=0;i<3;i++){const j=(i+1)%3;if(vs[i]===vs[j]){if(v===vs[i])hits.push(us[i],us[j]);}else{const t=(v-vs[i])/(vs[j]-vs[i]);if(t>=0&&t<=1)hits.push(us[i]+t*(us[j]-us[i]));}}if(hits.length>=2)certificates.push({lo:Math.min(...hits)-du,hi:Math.max(...hits)-du,slope:alongX?plane.gx:plane.gy,intercept:(alongX?plane.gy:plane.gx)*cross+plane.c+plane.support.height+guard});}
  // A source edge parallel to a pass is a continuous contact witness, including
  // the exact tangency where a fixed point has zero coverage interval. This is
  // essential at a part boundary/vertical wall: refining to the NC lattice there
  // would add thousands of points while the true contact height is linear.
  const seenEdges=new Set(),axis=alongX?0:1,other=1-axis;
- for(const facet of facets)for(let i=0;i<3;i++){
+ for(const facet of nearby)for(let i=0;i<3;i++){
   const a=facet.vertices[i],b=facet.vertices[(i+1)%3];if(Math.abs(a[other]-b[other])>1e-12||a[axis]===b[axis])continue;
   const crossDistance=Math.abs(a[other]-cross),radius=profile.radius;if(crossDistance>radius+1e-9)continue;
   const v=Math.min(radius,crossDistance),span=Math.sqrt(Math.max(0,radius*radius-v*v)),slope=(b[2]-a[2])/(b[axis]-a[axis]);
@@ -80,14 +116,25 @@ export function createSurfaceOracle(model,p){const profile=cutterProfile(p),face
  return {contact,height:(x,y)=>contact(x,y).height,violation,rowCertificates,profile,guard,stats};
 }
 
+function surfaceCertificateIndex(certificates){
+ const fixed=[],finite=[];for(const certificate of certificates)(Number.isFinite(certificate.lo)&&Number.isFinite(certificate.hi)?finite:fixed).push(certificate);
+ finite.sort((a,b)=>a.lo-b.lo);
+ const build=(begin,end)=>{if(begin===end)return null;let hi=-Infinity;for(let i=begin;i<end;i++)hi=Math.max(hi,finite[i].hi);const node={lo:finite[begin].lo,hi};if(end-begin<=12){node.items=finite.slice(begin,end);return node;}const mid=(begin+end)>>1;node.left=build(begin,mid);node.right=build(mid,end);return node;};
+ return {fixed,tree:build(0,finite.length)};
+}
+function surfaceCertificatesWithin(index,lo,hi,visit){
+ for(const certificate of index.fixed)visit(certificate);
+ const stack=[index.tree];while(stack.length){const node=stack.pop();if(!node||node.lo>hi||node.hi<lo)continue;if(node.items){for(const certificate of node.items)if(certificate.lo<=hi&&certificate.hi>=lo)visit(certificate);}else stack.push(node.left,node.right);}
+}
+
 function surfaceCoverage(a,b,contacts,certificates,p,oracle,alongX,tolerance){const axis=alongX?0:1,u0=a[axis],u1=b[axis],du=u1-u0;if(du<=0)return false;const slope=(b[2]-a[2])/du,intercept=a[2]-slope*u0,covered=[];
- for(const cert of certificates){let lo=Math.max(u0,cert.lo),hi=Math.min(u1,cert.hi);if(lo>hi)continue;const m=slope-cert.slope,c=intercept-cert.intercept-tolerance;if(Math.abs(m)<1e-14){if(c>0)continue;}else if(m>0)hi=Math.min(hi,-c/m);else lo=Math.max(lo,-c/m);if(lo<=hi)covered.push([lo,hi]);}
+ surfaceCertificatesWithin(certificates,u0,u1,cert=>{let lo=Math.max(u0,cert.lo),hi=Math.min(u1,cert.hi);if(lo>hi)return;const m=slope-cert.slope,c=intercept-cert.intercept-tolerance;if(Math.abs(m)<1e-14){if(c>0)return;}else if(m>0)hi=Math.min(hi,-c/m);else lo=Math.max(lo,-c/m);if(lo<=hi)covered.push([lo,hi]);});
  for(const sample of contacts){const witness=sample.witness;if(!witness)continue;const cross=alongX?a[1]:a[0],crossDistance=(alongX?witness[1]:witness[0])-cross,R=oracle.profile.radius;if(Math.abs(crossDistance)>R)continue;const center=witness[axis],span=Math.sqrt(Math.max(0,R*R-crossDistance*crossDistance)),lo=Math.max(u0,center-span),hi=Math.min(u1,center+span);if(lo>hi)continue;const at=u=>slope*u+intercept+oracle.profile.offset(Math.min(R,Math.hypot(u-center,crossDistance)))-witness[2]-oracle.guard-tolerance;
  const aa=a.slice(),bb=b.slice();aa[axis]=lo;aa[2]=slope*lo+intercept;bb[axis]=hi;bb[2]=slope*hi+intercept;const minimum=surfaceSweep(witness[0],witness[1],aa,bb,p,oracle.profile),middle=lo+(hi-lo)*minimum.t;if(at(middle)>1e-8)continue;let left=lo,right=hi;if(at(lo)>0){let l=lo,h=middle;for(let i=0;i<32;i++){const m=(l+h)/2;if(at(m)>0)l=m;else h=m;}left=h;}if(at(hi)>0){let l=middle,h=hi;for(let i=0;i<32;i++){const m=(l+h)/2;if(at(m)>0)h=m;else l=m;}right=l;}covered.push([left,right]);}
  covered.sort((a,b)=>a[0]-b[0]);let end=u0;for(const [lo,hi] of covered){if(lo>end+1e-8)return false;end=Math.max(end,hi);if(end>=u1-1e-8)return true;}return false;
 }
 
-export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLimits},progress=()=>{}){const oracle=createSurfaceOracle(model,p),tolerance=p.meshTolerance??.1,alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),axis=alongX?0:1,crossAxis=1-axis,[mx,my]=stockMargins(p),[w,d]=model.size,along=alongX?w:d,across=alongX?d:w,ma=alongX?mx:my,mc=alongX?my:mx,rows=Math.ceil((across+2*mc)/p.step),levels=p.operation==='rough'?Math.ceil((limits.stockTop-limits.bottom)/p.depth):1;
+export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLimits},progress=()=>{}){const oracle=createSurfaceOracle(model,p,progress),tolerance=p.meshTolerance??.1,alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),axis=alongX?0:1,crossAxis=1-axis,[mx,my]=stockMargins(p),[w,d]=model.size,along=alongX?w:d,across=alongX?d:w,ma=alongX?mx:my,mc=alongX?my:mx,rows=Math.ceil((across+2*mc)/p.step),levels=p.operation==='rough'?Math.ceil((limits.stockTop-limits.bottom)/p.depth):1;
  if((rows+1)*levels>175000)throw Error('Percurso excede 350 mil pontos. Aumente o passo lateral ou a camada.');
  // Work axes only rotate/refelect the XY cardinal axes; quantizing each model
  // coordinate about its matching G54 position exactly matches exported XY.
@@ -100,10 +147,10 @@ export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLi
   for(let row=0;row<=rows;row++){
   progress({message:'Resolução por tolerância: faixa '+((layer-1)*(rows+1)+row+1)+'/'+((rows+1)*levels)+'…'});
   const cross=quant(-mc+(across+2*mc)*row/Math.max(1,rows),crossAxis),start=quant(-ma,axis),end=quant(along+ma,axis);
-  if(!rowPlans[row])rowPlans[row]={certificates:oracle.rowCertificates(alongX,cross),cache:new Map()};
+  if(!rowPlans[row])rowPlans[row]={certificates:surfaceCertificateIndex(oracle.rowCertificates(alongX,cross)),cache:new Map()};
   const {certificates,cache}=rowPlans[row];
   const sample=u=>{u=quant(u,axis);if(!cache.has(u)){const point=coordinate(u,cross,0),hit=oracle.contact(point[0],point[1]);cache.set(u,{u,point:coordinate(u,cross,ceilZ(hit.height)),witness:hit.witness});metadata.heightSamples++;}return cache.get(u);};
-   const level=p.operation==='rough'?ceilZ(Math.max(limits.bottom,limits.stockTop-layer*p.depth)):-Infinity,at=u=>{const s=sample(u);return {...s,point:[s.point[0],s.point[1],Math.max(level,s.point[2])]};},certs=level===-Infinity?certificates:[...certificates,{lo:-Infinity,hi:Infinity,slope:0,intercept:level}],output=[];
+   const level=p.operation==='rough'?ceilZ(Math.max(limits.bottom,limits.stockTop-layer*p.depth)):-Infinity,at=u=>{const s=sample(u);return {...s,point:[s.point[0],s.point[1],Math.max(level,s.point[2])]};},certs=level===-Infinity?certificates:{tree:certificates.tree,fixed:[...certificates.fixed,{lo:-Infinity,hi:Infinity,slope:0,intercept:level}]},output=[];
    const emit=(point,preserveVertical=false)=>{const previous=output.at(-1);if(previous&&!preserveVertical&&previous[0]===point[0]&&previous[1]===point[1]){previous[2]=Math.max(previous[2],point[2]);return;}if(!previous||point.some((v,i)=>Math.abs(v-previous[i])>1e-10))output.push(point);};
    const refine=(left,right,depth)=>{const a=left.point,b=right.point,middle=quant((left.u+right.u)/2,axis),mid=middle>left.u&&middle<right.u?at(middle):null,violation=oracle.violation(a,b,true),lift=Math.max(0,violation+1e-7),aa=[a[0],a[1],ceilZ(a[2]+lift)],bb=[b[0],b[1],ceilZ(b[2]+lift)];
     if(lift<=tolerance/4&&surfaceCoverage(aa,bb,[left,...(mid?[mid]:[]),right],certs,p,oracle,alongX,tolerance*.75)){emit(aa);emit(bb);return;}

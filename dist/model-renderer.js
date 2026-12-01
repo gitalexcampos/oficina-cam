@@ -1,0 +1,72 @@
+// The display mesh retains every STL triangle. Smoothing changes only normals,
+// never the imported geometry, picking indices or machining model.
+export function modelRendererMesh(model,creaseDegrees=45){
+ const triangles=model?.triangles;if(!Array.isArray(triangles)||!triangles.length)throw Error('Modelo STL vazio.');
+ const count=triangles.length,vertices=new Float32Array(count*18),normals=new Float64Array(count*3),areas=new Float64Array(count),next=new Int32Array(count*3).fill(-1),groups=new Map(),bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
+ const cornerGroups=new Array(count*3),threshold=Math.cos(creaseDegrees*Math.PI/180);
+ for(let i=0;i<count;i++){
+  const t=triangles[i];if(t.length!==9||!t.every(Number.isFinite))throw Error('Geometria STL inválida.');
+  const ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,length=Math.hypot(nx,ny,nz);
+  areas[i]=length;normals[i*3]=length?nx/length:0;normals[i*3+1]=length?ny/length:0;normals[i*3+2]=length?nz/length:1;
+  for(let j=0;j<3;j++){
+   const corner=i*3+j,offset=corner*6,x=t[j*3],y=t[j*3+1],z=t[j*3+2];vertices[offset]=x;vertices[offset+1]=y;vertices[offset+2]=z;
+   for(let k=0;k<3;k++){bounds.min[k]=Math.min(bounds.min[k],t[j*3+k]);bounds.max[k]=Math.max(bounds.max[k],t[j*3+k]);}
+   // Exact coordinate welding is for lighting only; nearby distinct details
+   // must not be merged or shifted. STL facet order and winding are arbitrary.
+   const key=x+','+y+','+z;let group=groups.get(key);if(!group){group={head:-1,count:0};groups.set(key,group);}next[corner]=group.head;group.head=corner;group.count++;cornerGroups[corner]=group;
+  }
+ }
+ for(let corner=0;corner<count*3;corner++){
+  const f=Math.floor(corner/3),n=f*3,nx=normals[n],ny=normals[n+1],nz=normals[n+2],group=cornerGroups[corner];let sx=nx,sy=ny,sz=nz;
+  // Bound pathological high-valence/duplicate meshes without omitting faces.
+  // Such vertices retain their original facet lighting instead of quadratic work.
+  if(group.count<=64&&areas[f]){sx=sy=sz=0;for(let at=group.head;at>=0;at=next[at]){const other=Math.floor(at/3),o=other*3,dot=nx*normals[o]+ny*normals[o+1]+nz*normals[o+2];if(Math.abs(dot)+1e-12>=threshold){const weight=areas[other]*(dot<0?-1:1);sx+=normals[o]*weight;sy+=normals[o+1]*weight;sz+=normals[o+2]*weight;}}}
+  const length=Math.hypot(sx,sy,sz)||1,offset=corner*6+3;vertices[offset]=sx/length;vertices[offset+1]=sy/length;vertices[offset+2]=sz/length;
+ }
+ return {vertices,bounds,triangles:count,vertexCount:count*3};
+}
+
+export function createModelRenderer(configuration={}){
+ let canvas=configuration.canvas??null,gl=null,program=null,locations=null,webgl2=false,lost=false,disposed=false,cache=null,failed=null;
+ const stats={builds:0,draws:0,triangles:0,vertices:0,gpuBytes:0,buildMs:0,selectionUploads:0,reason:null};
+ const release=()=>{if(cache&&gl&&!lost){gl.deleteBuffer(cache.vertexBuffer);gl.deleteBuffer(cache.selectionBuffer);}cache=null;stats.gpuBytes=stats.triangles=stats.vertices=0;};
+ const shader=(type,source)=>{const value=gl.createShader(type);gl.shaderSource(value,source);gl.compileShader(value);if(!gl.getShaderParameter(value,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(value);gl.deleteShader(value);throw Error(message||'Shader do modelo indisponível.');}return value;};
+ const initialize=()=>{
+  if(gl&&program)return true;if(disposed||lost)return false;
+  if(!canvas){if(typeof document==='undefined')return false;canvas=document.createElement('canvas');}
+  if(!gl){const options={alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false};gl=canvas.getContext('webgl2',options);webgl2=!!gl;if(!gl)gl=canvas.getContext('webgl',options);if(!gl)return false;
+   canvas.addEventListener?.('webglcontextlost',event=>{event.preventDefault();lost=true;cache=null;program=null;failed=null;stats.gpuBytes=stats.triangles=stats.vertices=0;stats.reason='context-lost';});
+   canvas.addEventListener?.('webglcontextrestored',()=>{lost=false;program=null;cache=null;failed=null;stats.reason=null;configuration.onRestore?.();});
+  }
+  const header=webgl2?'#version 300 es\n':'',attribute=webgl2?'in':'attribute',varyingOut=webgl2?'out':'varying',varyingIn=webgl2?'in':'varying';let vertex=null,fragment=null;
+  try{
+   vertex=shader(gl.VERTEX_SHADER,header+`precision highp float;${attribute} vec3 aPosition;${attribute} vec3 aNormal;${attribute} float aSelected;uniform vec4 uX;uniform vec4 uY;uniform vec4 uZ;${varyingOut} vec3 vNormal;${varyingOut} float vSelected;void main(){vec4 p=vec4(aPosition,1.0);gl_Position=vec4(dot(uX,p),dot(uY,p),dot(uZ,p),1.0);vNormal=aNormal;vSelected=aSelected;}`);
+   fragment=shader(gl.FRAGMENT_SHADER,header+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} float vSelected;uniform vec3 uLight;uniform vec3 uView;uniform float uHighlightAll;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(dot(n,uView)<0.0)n=-n;float diffuse=max(dot(n,uLight),0.0);vec3 h=normalize(uLight+uView);float specular=pow(max(dot(n,h),0.0),54.0);float rim=pow(1.0-max(dot(n,uView),0.0),3.0);vec3 color=vec3(0.57,0.60,0.64)*(0.28+0.68*diffuse)+vec3(0.25)*specular+vec3(0.045)*rim;color=pow(max(color,vec3(0.0)),vec3(0.454545));color=mix(color,vec3(0.90,0.59,0.87),0.45*max(vSelected,uHighlightAll));${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
+   program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Renderização do modelo indisponível.');
+  }catch(error){if(program)gl.deleteProgram(program);program=null;throw error;}finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
+  locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),selected:gl.getAttribLocation(program,'aSelected')};for(const name of ['X','Y','Z','Light','View','HighlightAll'])locations[name]=gl.getUniformLocation(program,'u'+name);return true;
+ };
+ const synchronize=(model,selection)=>{
+  if(!cache||cache.model!==model||cache.triangles!==model.triangles){release();const started=performance.now(),mesh=modelRendererMesh(model),vertexBuffer=gl.createBuffer(),selectionBuffer=gl.createBuffer();
+   try{gl.bindBuffer(gl.ARRAY_BUFFER,vertexBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertexCount*4,gl.DYNAMIC_DRAW);if(gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar o STL na GPU.');}catch(error){gl.deleteBuffer(vertexBuffer);gl.deleteBuffer(selectionBuffer);throw error;}
+   cache={model,triangles:model.triangles,vertexBuffer,selectionBuffer,bounds:mesh.bounds,count:mesh.vertexCount,selected:null};stats.builds++;stats.triangles=mesh.triangles;stats.vertices=mesh.vertexCount;stats.gpuBytes=mesh.vertices.byteLength+mesh.vertexCount*4;stats.buildMs=performance.now()-started;
+  }
+  const selected=selection??new Set();let changed=!cache.selected||cache.selected.size!==selected.size;if(!changed)for(const index of selected)if(!cache.selected.has(index)){changed=true;break;}
+  if(changed){const flags=new Float32Array(cache.count);for(const index of selected)if(Number.isInteger(index)&&index>=0&&index<cache.count/3)flags.fill(1,index*3,index*3+3);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,flags,gl.DYNAMIC_DRAW);cache.selected=new Set(selected);stats.selectionUploads++;}
+ };
+ const draw=(ctx,model,project,W,H,options={})=>{
+  try{
+   if(failed===model||!ctx||!model||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize())return false;synchronize(model,options.areaMode==='faces'?options.selectedFaces:null);
+   const ratio=Math.max(.5,Math.min(2,options.pixelRatio??Math.max((ctx.canvas?.width??W)/W,(ctx.canvas?.height??H)/H))),pixelScale=Math.min(ratio,Math.sqrt(6000000/(W*H))),width=Math.max(1,Math.round(W*pixelScale)),height=Math.max(1,Math.round(H*pixelScale));
+   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);
+   const origin=project([0,0,0]),basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>project(axis).map((value,i)=>value-origin[i]));if(![...origin,...basis.flat()].every(Number.isFinite))throw Error('Projeção do modelo inválida.');let lo=Infinity,hi=-Infinity;
+   for(const x of [cache.bounds.min[0],cache.bounds.max[0]])for(const y of [cache.bounds.min[1],cache.bounds.max[1]])for(const z of [cache.bounds.min[2],cache.bounds.max[2]]){const value=project([x,y,z])[2];lo=Math.min(lo,value);hi=Math.max(hi,value);}
+   const middle=(lo+hi)/2,span=Math.max(1,(hi-lo)/2)*1.1,view=basis.map(axis=>axis[2]),viewLength=Math.hypot(...view)||1,right=basis.map(axis=>axis[0]),rightLength=Math.hypot(...right)||1,up=basis.map(axis=>-axis[1]),upLength=Math.hypot(...up)||1;
+   gl.uniform4f(locations.X,2*basis[0][0]/W,2*basis[1][0]/W,2*basis[2][0]/W,2*origin[0]/W-1);gl.uniform4f(locations.Y,-2*basis[0][1]/H,-2*basis[1][1]/H,-2*basis[2][1]/H,1-2*origin[1]/H);gl.uniform4f(locations.Z,-basis[0][2]/span,-basis[1][2]/span,-basis[2][2]/span,(middle-origin[2])/span);
+   const light=view.map((value,i)=>.65*value/viewLength+.7*up[i]/upLength-.45*right[i]/rightLength),lightLength=Math.hypot(...light)||1;gl.uniform3f(locations.Light,...light.map(v=>v/lightLength));gl.uniform3f(locations.View,...view.map(v=>v/viewLength));gl.uniform1f(locations.HighlightAll,options.areaMode==='silhouette'?1:0);
+   gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);gl.enableVertexAttribArray(locations.selected);gl.bindBuffer(gl.ARRAY_BUFFER,cache.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.vertexAttribPointer(locations.selected,1,gl.FLOAT,false,4,0);gl.drawArrays(gl.TRIANGLES,0,cache.count);
+   ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;return true;
+  }catch(error){stats.reason=String(error?.message??error);failed=model;release();return false;}
+ };
+ return {draw,clear(){release();failed=null;stats.reason=null;},getStats:()=>({...stats}),dispose(){release();if(gl&&program&&!lost)gl.deleteProgram(program);program=null;disposed=true;}};
+}
