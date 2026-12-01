@@ -1,4 +1,4 @@
-OFICINA CAM 0.39 — PROTOTIPO
+OFICINA CAM 0.40 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
@@ -48,6 +48,8 @@ Z é a ponta da ferramenta. O programa cancela compensação de comprimento (G49
 
 O acabamento exige desbaste prévio. Entradas verticais exigem ferramenta com corte ao centro e parâmetros adequados. Z seguro deve superar bloco e fixações. G61 usa parada exata. Não há qualificação em máquina real.
 
+VISUALIZAÇÃO DO STL: a peça é renderizada inteira, sem pular triângulos. Superfície sólida com profundidade WebGL e iluminação; normais suavizadas preservam quinas e não alteram a geometria de usinagem. Se WebGL não estiver disponível, o desenho alternativo também conserva todos os triângulos.
+
 SIMULAÇÃO: calcule o percurso e clique em Simular. Use Pausar, Reiniciar, velocidade (1x a 200x), barra de progresso ou Ver resultado final. Alterar parâmetros invalida a simulação. A visualização permite alternar o STL e o material simulado.
 
 A prévia isolada começa com um bloco cheio até o topo inicial da operação, mesmo no acabamento. Simular todas começa no bloco original e aproveita a remoção das operações anteriores, sem repor material. Calcula a varredura da parte cortante da fresa sobre amostras XY. A qualidade Rápida usa até 100 amostras no lado maior, Detalhada até 400 e Acabamento até 900. A malha considera tamanho do bloco, ferramentas e passo do acabamento, independentemente da resolução usada para calcular o percurso. O painel informa o espaçamento efetivo: detalhes menores podem não aparecer. O volume removido é aproximado. O resultado não certifica ausência de colisões, esforço de corte ou precisão dimensional.
@@ -74,7 +76,7 @@ SELEÇÃO DE ÁREA: Bloco inteiro mantém o percurso completo. Silhueta usa a un
 CONTENÇÃO: a malha mantém somente células integralmente cobertas pela área e recua o percurso pelo raio da fresa, com folga de arredondamento. Pode deixar uma faixa sem corte junto à borda; reduza a resolução para aproximar. Furos cegos continuam dentro da silhueta se houver fundo projetado; use faces para restringir uma região específica. A seleção limita XY e combina com os limites Z. Faceamento continua usando o plano final definido pelo usuário, não a altura da face clicada. Nas estratégias tradicionais com área restrita, entradas ocorrem verticalmente dentro da região; valide o material prévio e a fresa. Simulação e G-code usam o mesmo percurso recortado.
 
 
-RETORNO DO CÁLCULO: progresso, sucesso e falhas aparecem junto ao botão Calcular percurso. O corte útil é comparado à profundidade dos pontos que restaram após os limites de área e Z, não à altura inteira do STL. Se insuficiente, o aviso informa os dois valores. Ajuste a área ou o limite inferior; nunca declare comprimento de ferramenta maior que o real. O cálculo pode ser cancelado. Desbaste Adaptativo 3D continua até terminar ou ser cancelado; as demais operações são interrompidas após 120 segundos.
+RETORNO DO CÁLCULO: progresso, sucesso e falhas aparecem junto ao botão Calcular percurso. O corte útil é comparado à profundidade dos pontos que restaram após os limites de área e Z, não à altura inteira do STL. Se insuficiente, o aviso informa os dois valores. Ajuste a área ou o limite inferior; nunca declare comprimento de ferramenta maior que o real. O cálculo pode ser cancelado. As operações continuam até terminar, encontrar um erro de geometria/parâmetros ou ser canceladas. Após 120 segundos, o aplicativo avisa que o cálculo continua; não descarta mais um percurso apenas pelo tempo decorrido. Os limites geométricos de cada estratégia permanecem.
 
 
 PROGRAMA COM MÚLTIPLAS OPERAÇÕES:
@@ -181,6 +183,10 @@ DESBASTE ADAPTATIVO 3D
 - As curvas são aproximadas por segmentos G1. Mantém G61, G49, G54 e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; o orçamento de 2 milhões de pontos se aplica somente às outras estratégias. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.40: STL sólido com todos os triângulos, iluminação e suavização das normais preservando quinas. Paralelo por tolerância com buscas espaciais e cálculo analítico dos contatos da ferramenta, sem aumentar a tolerância nem o passo lateral. Cálculos prolongados continuam após o aviso de 120 segundos, com cancelamento disponível e validações geométricas mantidas.
+
+0.39: ajuda contextual nos campos e comandos, com explicações e ilustrações de geometria e usinagem.
 
 0.38: projetos portáteis .ofcam com geometria incorporada, montagem, operações, fresas, rascunho e preferências; abertura em outro computador; atualização do STL preservando parâmetros e exigindo recálculo de todos os percursos. Fontes na branch main e aplicativo gerado na gh-pages.
 

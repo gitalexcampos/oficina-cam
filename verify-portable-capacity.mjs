@@ -40,7 +40,7 @@ if(p.meshMode==='adaptive')assert.equal(result.adaptive3d.mesh.mode,'adaptive');
 assert.equal(result.adaptive3d.strategy,'contour');
 assert.equal(result.adaptive3d.mainLayers,process.argv[2]?5:3);
 if(process.argv[2])assert.equal(result.adaptive3d.levels.length,46);
-assert.ok(html.includes('OFICINA CAM 0.37'));
+assert.ok(html.includes('OFICINA CAM '+JSON.parse(fs.readFileSync('package.json','utf8')).version.split('.').slice(0,2).join('.')));
 assert.ok(script.includes('sim.currentSegment'));
 assert.ok(!script.includes('sim.plan.segments['));
 console.log('PASS: portable HTML syntax and embedded worker calculate all '+expectedPoints+' points / '+result.adaptive3d.levels.length+' scheduled heights.');

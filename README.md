@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.39 · protótipo em desenvolvimento**
+**Versão 0.40 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -22,6 +22,12 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Dicas de ajuda nos campos e comandos, com pequenos desenhos para explicar ajustes de geometria e usinagem.
 
 O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada helicoidal em cavidades quando possível e passes intermediários de baixo para cima. O nome identifica essa estratégia do aplicativo: ela não implementa controle industrial de engajamento constante da fresa. O contato com o material pode aumentar em cantos e ligações.
+
+## Visualização do STL
+
+A peça é mostrada como superfície sólida, com todos os triângulos do STL, profundidade e iluminação. A suavização das normais melhora a leitura do relevo preservando quinas; ela não modifica a geometria usada pelo cálculo nem a seleção. A renderização usa WebGL quando disponível e mantém uma alternativa em canvas sem omitir triângulos.
+
+O Paralelo 3D por tolerância usa buscas espaciais e soluções analíticas para os contatos da ferramenta com as arestas do STL. Isso reduz o trabalho repetido, inclusive com fresas cônicas, mantendo a consulta à geometria original e os parâmetros programados. O cálculo informa seu andamento e pode ser cancelado. Após 120 segundos, aparece um aviso de cálculo prolongado, sem interromper o trabalho; os limites geométricos e as validações continuam ativos.
 
 ## Usar o aplicativo
 
@@ -124,7 +130,7 @@ Além dos testes automatizados, abra o aplicativo, calcule uma operação repres
 | `dist/engine.js`, `worker.js` | Leitura do STL, coordenação do cálculo e processamento em Worker. |
 | `dist/stock.js`, `cutter.js`, `area.js`, `cavity.js`, `selection-geometry.js` | Bloco, perfil da ferramenta, regiões e seleção geométrica. |
 | `dist/adaptive-*.js`, `contours-2d.js`, `surface-resolution.js`, `face-resolution.js` | Estratégias por contornos e refinamento por tolerância. |
-| `dist/simulation.js`, `stock-renderer.js`, `path-display.js`, `view-cube.js` | Remoção simulada, visualização do material, percursos e orientação da vista. |
+| `dist/simulation.js`, `stock-renderer.js`, `model-renderer.js`, `path-display.js`, `view-cube.js` | Remoção simulada, visualização do material, percursos e orientação da vista. |
 | `dist/program.js` | Sequência de operações e programa combinado para Mach3. |
 | `dist/project.js` | Formato do projeto portátil, geometria incorporada e validação dos dados restaurados. |
 | `dist/tool-library.js` | Cadastro, persistência e intercâmbio da biblioteca de ferramentas. |

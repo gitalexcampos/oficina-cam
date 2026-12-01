@@ -21,7 +21,7 @@ const pathDisplay=fs.readFileSync('dist/path-display.js','utf8').replace(/^impor
 const program=fs.readFileSync('dist/program.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const workspace=fs.readFileSync('dist/workspace.js','utf8').replaceAll('export function','function');
 const library=fs.readFileSync('dist/tool-library.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
-const stockRenderer=fs.readFileSync('dist/stock-renderer.js','utf8').replaceAll('export function','function');
+const stockRenderer=['stock-renderer.js','model-renderer.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replaceAll('export function','function')).join('\n');
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-regions.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
