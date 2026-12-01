@@ -5,7 +5,7 @@ export function initWorkspace({library,importModel}){
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.38</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.39</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const group=(label)=>{const g=make('div','ribbon-group');const row=make('div','ribbon-row');g.append(row,make('small','ribbon-caption',label));ribbon.append(g);return row;};
@@ -42,14 +42,14 @@ export function initWorkspace({library,importModel}){
  function pauseSimulation(){if(active==='simulation'&&$('sim-play').textContent.includes('Pausar'))$('sim-play').click();}
  function close(){pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;for(const b of ribbon.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});}
  function open(which,tab){if(which!==active)pauseSimulation();const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;selectTab(set.pages[index]);tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));}
- function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.setAttribute('aria-expanded','false');return b;}
+ function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project'})[panel];b.setAttribute('aria-expanded','false');return b;}
  const fileCommands=group('ARQUIVO');panelCommand(fileCommands,'Projeto','export','project');
- const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.setAttribute('aria-haspopup','dialog');
+ const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
  const syncImport=()=>{importButton.disabled=$('file').disabled;};new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
  panelCommand(group('BIBLIOTECA'),'Ferramentas','tool','library');
- const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']])command(ops,label,image,()=>{open('operation');q('[data-op="'+op+'"]').click();});
- const actions=group('AÇÕES');command(actions,'Calcular','calc',()=>{open('operation');$('generate').click();});panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
+ const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']])command(ops,label,image,()=>{open('operation');q('[data-op="'+op+'"]').click();}).dataset.camHelp=op;
+ const actions=group('AÇÕES');command(actions,'Calcular','calc',()=>{open('operation');$('generate').click();}).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=close;
  $('tree-model').onclick=()=>open('model');$('tree-setup').onclick=()=>open('setup');$('tree-origin').onclick=()=>open('setup','origin');
  newOperation.addEventListener('click',()=>open('operation'));

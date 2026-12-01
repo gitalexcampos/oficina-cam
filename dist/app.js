@@ -4,6 +4,7 @@ import {demoContours2D} from './contours-2d.js';
 import {cutterProfile,cutterLabel,validateTaper} from './cutter.js';
 import {createViewCube,projectViewDirection} from './view-cube.js';
 import {initWorkspace} from './workspace.js';
+import {initContextHelp} from './help.js';
 import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
@@ -353,6 +354,7 @@ const toolLibrary=initToolLibrary({
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
 camWorkspace=initWorkspace({library:toolLibrary,importModel:()=>requestSTL(false)});
 initProjectControls();
+initContextHelp();
 
 // Project documents contain editable inputs and the original mesh. Calculated
 // paths are deliberately rebuilt, never trusted or loaded from a document.
