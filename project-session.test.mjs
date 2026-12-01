@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {normalize,rotateModel,generate,validate,parseSTL} from './dist/engine.js';
+import {selectedCavities} from './dist/cavity.js';
+import {remapProjectRegions} from './dist/project-regions.js';
+import {defaultLibraryTools} from './dist/tool-library.js';
+import {cutterLabel} from './dist/cutter.js';
+import {createProgram,operationNames,toolSignature,snapshotOperationResult} from './dist/program.js';
+
+// Execute the actual app functions; a controlled worker boundary lets us
+// deliver stale replies and failures without relying on browser timing.
+const source=fs.readFileSync('dist/app.js','utf8');
+function appFunction(name){
+ const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
+ assert.ok(match,'app function exists: '+name);
+ const start=match.index+(source[match.index]==='\n'?1:0);
+ let end=source.indexOf('\n',start);
+ while(end>=0){const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}end=source.indexOf('\n',end+1);}
+ throw Error('Cannot isolate app function '+name);
+}
+const plain=value=>JSON.parse(JSON.stringify(value));
+function element(){return {value:'',disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},
+ classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){},
+ parentElement:{classList:{toggle(){}}}};}
+const base={operation:'parallel',tool:'ball',diameter:4,flute:15,step:1,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
+const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
+const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
+function harness(names){
+ const nodes=new Map(),messages=[],workers=[],calls=[];
+ const context={
+  entries:[],editingId:null,editingDirty:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
+  projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,
+  projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
+  projectDefaultView:{yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
+  originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
+  selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),outlineModel:null,outlineKey:'',draftOutline:null,
+  operation:'parallel',yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,
+  rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
+  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
+  structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,toolSignature,snapshotOperationResult,crypto:{randomUUID:()=> 'test-source-key'},
+  $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
+  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  status(message,kind='info'){messages.push({message,kind});},
+  clearTimeout(){},setTimeout(){return 1;},
+  camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
+  Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));if(context.failPost)throw Error('postagem indisponível');}terminate(){this.terminated=true;}},
+  clearSimulation(){context.sim=null;context.simPlaying=false;calls.push(['clearSimulation']);},
+  prepareSimulation(target=context.result){calls.push(['prepareSimulation',target]);},
+  updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},showProgram(){calls.push(['showProgram']);},
+  rememberSTLHandle:async()=>true,recallSTLHandle:async()=>null,
+ };
+ for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
+ for(const id of context.rotationIds)context.$(id).value='0';
+ context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
+ vm.createContext(context);vm.runInContext(names.map(appFunction).join('\n'),context);
+ return {context,nodes,messages,workers,calls};
+}
+
+const shared=['operationParameters','programReady','checkOperationMetadata','renderProgram','moveOperation','removeOperation'];
+const h=harness(shared),c=h.context;
+c.entries=[{id:1,name:'Desbaste pendente',toolNumber:1,parameters:{...base,operation:'rough',tool:'flat'},result:null},{id:2,name:'Cavidade pendente',toolNumber:2,parameters:{...base,areaMode:'cavity',areaCavities:[]},needsAreaReview:true,result:null}];
+assert.equal(c.programReady(),false);
+assert.doesNotThrow(()=>c.renderProgram(),'parameter-only entries must render after opening a project');
+assert.equal(c.$('program-list').children.length,2);assert.equal(c.$('program-list').children[1].dataset.state,'stale');
+assert.match(c.$('program-list').children[1].children[0].children[1].textContent,/Selecionar região/);
+for(const id of ['simulate-program','export-program','export','code'])assert.equal(c.$(id).disabled,true,id+' remains disabled with pending paths');
+assert.match(c.$('program-summary').textContent,/2 percurso\(s\) pendente/);
+c.moveOperation(1,-1);assert.deepEqual(c.entries.map(e=>e.id),[2,1],'pending operations can be reordered');
+c.removeOperation(2);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1,'pending operation can be removed without trying to simulate');
+const oldResult=generate(original,base);
+assert.equal(c.operationParameters({result:oldResult}),oldResult.p,'legacy in-memory result parameters remain supported');
+assert.equal(c.operationParameters({parameters:base,result:oldResult}),base,'stored editable parameters take precedence');
+c.entries=[{id:1,name:'Pronta',toolNumber:2,parameters:base,result:oldResult}];
+assert.equal(c.programReady(),true);c.renderProgram();assert.equal(c.$('export-program').disabled,false);
+c.recalculationRun={};c.renderProgram();assert.equal(c.$('export-program').disabled,true,'batch calculation gates export');assert.equal(c.$('simulate-program').disabled,true);
+c.recalculationRun=null;c.editingDirty=true;c.renderProgram();assert.equal(c.$('export-program').disabled,true,'draft edits gate export');
+
+const projectHandlers=[...shared,'rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','applyParameterInputs','invalidate','cancelProgramRecalculation','updateModelLabels','replaceProjectModel','applyProjectState','projectMessage','calculateProjectOperation','recalculateProgram','loadSTLFile','requestSTL'];
+const refresh=harness(projectHandlers),r=refresh.context;
+r.appliedRotation=[0,0,90];r.model=rotateModel(original,r.appliedRotation);
+r.rotationIds.forEach((id,i)=>r.$(id).value=String(r.appliedRotation[i]));
+const faceParameters={...base,areaMode:'faces',areaFaces:[0]};
+r.entries=[{id:5,name:'Faces',toolNumber:2,parameters:structuredClone(faceParameters),result:oldResult},{id:8,name:'Bloco',toolNumber:2,parameters:structuredClone(base),result:oldResult}];
+r.editingId=5;r.editingDirty=true;r.$('operation-name').value='Edição não salva';r.$('feed').value='912';r.$('areaMode').value='faces';r.selectedFaces=new Set([0]);
+const beforeDraft=plain(r.captureProjectDraft()),beforeEntries=plain(r.entries),beforeSetup=r.setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,r.$(id).value]);
+const replacement=normalize(original.triangles.map(t=>t.map((v,i)=>i%3===2?v*1.3:v)));
+const link={kind:'file',getFile(){}},sourceMetadata={key:'updated-model',name:'rev-b.stl',size:150,lastModified:1};
+r.worker=new r.Worker();const staleWorker=r.worker;r.result=oldResult;
+const reviewCount=r.replaceProjectModel(replacement,'rev-b.stl',sourceMetadata,link);
+assert.equal(staleWorker.terminated,true,'replacement cancels an active draft worker');
+assert.equal(r.originalModel,replacement);assert.deepEqual(plain(r.model),plain(rotateModel(replacement,[0,0,90])));
+assert.deepEqual(plain(r.appliedRotation),[0,0,90]);assert.equal(r.projectSource,sourceMetadata);assert.equal(r.linkedSTLHandle,link);
+assert.equal(r.entries.length,2);assert.deepEqual(r.entries.map(e=>e.id),[5,8]);assert.deepEqual(r.entries.map(e=>e.name),['Faces','Bloco']);
+for(const entry of r.entries){assert.equal(entry.result,null);assert.equal(entry.parameters.feed,800);assert.equal(entry.parameters.marginX,1);assert.equal(entry.parameters.originAxis,'y-');}
+assert.equal(r.entries[0].parameters.areaMode,'faces','unmatched region never broadens to whole stock');
+assert.equal(r.entries[0].needsAreaReview,true);assert.ok(reviewCount>=1);
+assert.equal(r.editingId,5);assert.equal(r.editingDirty,true);assert.equal(r.$('operation-name').value,beforeDraft.name);assert.equal(r.$('feed').value,'912','unfinished draft stays separate from saved parameters');
+assert.deepEqual(beforeSetup,r.setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,r.$(id).value]));
+assert.equal(r.result,null);assert.equal(r.projectDirty,true);assert.equal(r.projectRestoring,false);
+assert.equal(beforeEntries[0].result.paths.length>0,true,'old snapshot is independent');
+
+const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:original,rotation:[30,0,0],setup:{marginX:3,marginY:4,top:1,originRef:'stock',originPoint:8,originAxis:'x-'},source:sourceMetadata,tools:defaultLibraryTools(),operations:[{id:15,name:'Acabamento',toolNumber:2,parameters:structuredClone(base),needsAreaReview:false}],draft:{parameters:{...base,feed:999,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Rascunho independente',toolNumber:3,editingId:15,editingDirty:true,rotationPending:true,rotationInputs:[45,null,0],needsAreaReview:true},view:{yaw:.4,pitch:.5,zoom:2,panX:10,panY:20,showPath:false,showLimits:false,simulationQuality:'finish',simulationView:'model',simulationSpeed:200,lighting:'raking',lightAngle:100,contrast:80,showTool:false}};
+r.applyProjectState(restored);
+assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
+assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
+assert.equal(r.rotationPending,true);assert.equal(r.$('rotate-y').value,'');assert.deepEqual(plain(r.appliedRotation),[30,0,0]);assert.deepEqual(plain(r.cavitySelections),[cavity]);
+assert.equal(r.zoom,2);assert.equal(r.$('sim-quality').value,'finish');assert.equal(r.$('showpath').checked,false);assert.equal(r.linkedSTLHandle,null);assert.deepEqual(plain(r.projectTools),defaultLibraryTools());assert.equal(r.projectDirty,false);
+const partial={...restored,setup:{},draft:{...restored.draft,parameters:{operation:'parallel',diameter:6},editingId:null,editingDirty:false,rotationPending:false,needsAreaReview:false},view:{zoom:1.25}};
+r.$('adaptiveLoad').value='55';r.$('facePattern').value='oneway';
+r.applyProjectState(partial);
+assert.equal(r.$('diameter').value,'6','explicit restored parameters override defaults');assert.equal(r.$('feed').value,'800','missing parameters use startup defaults, not the prior project');
+assert.equal(r.$('adaptiveLoad').value,'1.6');assert.equal(r.$('facePattern').value,'zigzag');assert.equal(r.$('marginX').value,'1');
+assert.equal(r.zoom,1.25);assert.equal(r.yaw,-.65);assert.equal(r.panX,0);assert.equal(r.$('sim-quality').value,'detail');assert.equal(r.$('sim-lighting').value,'studio');assert.equal(r.$('sim-light-angle').value,'315');assert.equal(r.$('showpath').checked,true,'partial view does not inherit previous hidden paths');
+assert.equal(r.cavitySelections.length,0);assert.equal(r.selectedFaces.size,0);
+r.applyProjectState({...partial,view:undefined});assert.equal(r.zoom,1);assert.equal(r.$('sim-speed').value,'50','absent view uses all startup view defaults');
+
+const batch=harness(projectHandlers),b=batch.context;
+b.entries=[{id:1,name:'Primeira',toolNumber:2,parameters:structuredClone(base),result:oldResult},{id:2,name:'Segunda',toolNumber:2,parameters:{...base,feed:900},result:oldResult}];
+const batchPromise=b.recalculateProgram();
+assert.equal(batch.workers.length,1);assert.equal(b.entries.every(e=>e.result===null),true,'batch removes old toolpaths before starting');
+assert.equal(b.$('export-program').disabled,true);
+batch.workers[0].onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
+assert.equal(batch.workers.length,2);assert.equal(b.entries[0].result,oldResult);
+batch.workers[1].onmessage({data:{error:'Malha inválida'}});await batchPromise;
+assert.equal(b.programReady(),false);assert.equal(b.entries[1].result,null);assert.equal(b.$('export-program').disabled,true);assert.match(batch.messages.at(-1).message,/Segunda: Malha inválida/);
+const retry=b.recalculateProgram(),retryFirst=batch.workers.at(-1);retryFirst.onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
+const retrySecond=batch.workers.at(-1),secondResult={...oldResult,p:{...oldResult.p,feed:900}};retrySecond.onmessage({data:{result:secondResult}});await retry;
+assert.equal(b.programReady(),true);assert.equal(b.$('export-program').disabled,false);assert.equal(batch.calls.some(call=>call[0]==='showProgram'),true);assert.match(batch.messages.at(-1).message,/Todas as 2/);
+
+const cancelling=harness(projectHandlers),x=cancelling.context;
+x.entries=[{id:1,name:'Cancelar',toolNumber:2,parameters:structuredClone(base),result:oldResult}];
+const cancelledPromise=x.recalculateProgram(),cancelledWorker=cancelling.workers[0];
+x.invalidate();cancelledWorker.onmessage({data:{result:oldResult}});await cancelledPromise;
+assert.equal(cancelledWorker.terminated,true);assert.equal(x.entries[0].result,null,'late worker response cannot restore a cancelled toolpath');assert.equal(x.recalculationRun,null);assert.equal(x.$('export-program').disabled,true);
+const malformedPromise=x.recalculateProgram();cancelling.workers.at(-1).onmessage({data:{result:{paths:[]}}});await malformedPromise;
+assert.equal(x.entries[0].result,null);assert.match(cancelling.messages.at(-1).message,/percurso válido/);
+const count=cancelling.workers.length;x.editingDirty=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);x.editingDirty=false;x.rotationPending=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);
+x.rotationPending=false;x.entries[0].needsAreaReview=true;let reviewOpened=null;x.editOperation=id=>reviewOpened=id;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);assert.equal(reviewOpened,1,'unmatched geometry opens the affected operation instead of calculating a broader area');assert.match(cancelling.messages.at(-1).message,/Revise e confirme/);
+
+const loading=harness(projectHandlers),l=loading.context;
+let releaseRead;const stlText='solid test\n'+original.triangles.map(t=>'facet normal 0 0 1\nouter loop\n'+[0,3,6].map(i=>'vertex '+t.slice(i,i+3).join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid test';
+const stlBytes=new TextEncoder().encode(stlText).buffer;
+const file={name:'later.stl',lastModified:1,size:stlBytes.byteLength,arrayBuffer:()=>new Promise(resolve=>releaseRead=resolve)};
+const priorModel=l.model,loadingPromise=l.loadSTLFile(file,null,true);l.invalidate();releaseRead(stlBytes);await loadingPromise;
+assert.equal(l.model,priorModel,'a late STL read cannot replace a changed project');assert.equal(l.projectIOBusy,false);assert.match(loading.messages.at(-1).message,/mudou durante a leitura/);
+await l.loadSTLFile({name:'broken.stl',size:2,arrayBuffer:async()=>new ArrayBuffer(2)},null,true);
+assert.equal(l.model,priorModel,'invalid STL leaves model and operations intact');assert.match(loading.messages.at(-1).message,/STL inválido/);
+let resolvePicker;l.canPickSTL=()=>true;l.showSTLPicker=()=>new Promise(resolve=>resolvePicker=resolve);let acceptedFiles=0;l.loadSTLFile=async()=>acceptedFiles++;
+const pendingPicker=l.requestSTL(true);l.invalidate();resolvePicker({file,handle:link});await pendingPicker;
+assert.equal(acceptedFiles,0,'a picker opened for an earlier model cannot update the current project');assert.match(loading.messages.at(-1).message,/mudou enquanto o seletor/);
+const pendingIO=l.requestSTL(true);l.projectIOVersion++;resolvePicker({file,handle:link});await pendingIO;assert.equal(acceptedFiles,0,'a newer project open invalidates the pending picker');
+let resolveLinked;l.linkedSTLHandle=link;l.readLinkedSTL=()=>new Promise(resolve=>resolveLinked=resolve);
+const pendingPermission=l.requestSTL(true);l.invalidate();resolveLinked(file);await pendingPermission;assert.equal(acceptedFiles,0,'an earlier handle permission request cannot update a changed project');
+console.log('Project session: portable restore, model refresh, pending paths, batch failure/cancellation and stale reads OK');

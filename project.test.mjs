@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {normalize,rotateModel,generate} from './dist/engine.js';
+import {defaultLibraryTools} from './dist/tool-library.js';
+import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from './dist/project.js';
+
+const model=normalize([[13.123456789,7.987654321,20,43.987654321,7.987654321,29.123456789,43.987654321,41.234567891,29.123456789],[13.123456789,7.987654321,20,43.987654321,41.234567891,29.123456789,13.123456789,41.234567891,20]]);
+const base={operation:'parallel',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
+const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]],[[2,2],[2,2.5],[2.5,2.5],[2.5,2]]],bounds:{min:[1,1],max:[5,5]},clippedToModelBounds:true};
+const state={name:'Peça com cavidades',modelName:'Peça.stl',originalModel:model,rotation:[20,-15,30],setup:{marginX:1,marginY:2,bottomMargin:0,top:0,originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'y-'},source:{key:'stl-123abc',name:'Peça.stl',size:1024,lastModified:1731000000000},draft:{parameters:{...base,meshTolerance:null,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Acabamento atual',toolNumber:2,editingId:20,editingDirty:true,needsAreaReview:true,rotationInputs:[90,null,15],rotationPending:true},operations:[{id:10,name:'Desbaste',toolNumber:1,parameters:{...base,operation:'rough',tool:'flat',areaMode:'faces',areaFaces:[0]},result:{paths:[[[0,0,0],[2,2,-1]]]}},{id:20,name:'Acabamento',toolNumber:2,parameters:{...base,areaMode:'cavity',areaCavities:[cavity]},needsAreaReview:true}],tools:defaultLibraryTools(),view:{yaw:-.4,pitch:.8,zoom:1.5,panX:2,panY:3,showPath:true,showLimits:false,simulationQuality:'finish',simulationView:'stock',simulationSpeed:50,lighting:'raking',lightAngle:315,contrast:60,showTool:false}};
+const raw=serializeProject(state),saved=JSON.parse(raw),opened=parseProject(raw);
+assert.equal(saved.format,PROJECT_FORMAT);assert.equal(saved.version,PROJECT_VERSION);
+assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.model.triangleCount,2);
+assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
+assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
+assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,state.draft);assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+assert.deepEqual(opened.operations.map(o=>o.id),[10,20]);assert.equal(opened.operations[1].parameters.areaCavities[0].loops.length,2,'cavity island preserved');
+assert(!('result' in saved.operations[0]));assert(!('result' in opened.operations[0]));assert(!raw.includes('paths'),'no previous toolpath survives serialization');
+assert.deepEqual(parseProject('\uFEFF'+raw),opened,'UTF-8 BOM accepted');
+assert.equal(serializeProject(opened),raw,'save/open/save is deterministic');
+assert.equal(opened.draft.parameters.meshTolerance,null,'unfinished numeric fields preserved');
+for(const toolNumber of [null,0,1000,1.5])assert.equal(parseProject(serializeProject({...state,draft:{...state.draft,toolNumber}})).draft.toolNumber,toolNumber,'unfinished tool number remains editable');
+
+// Source-less examples and old in-memory entries can be saved without STL bytes.
+const oldShape={...state,source:null,operations:[{id:10,name:'Operação pronta',toolNumber:2,result:{p:base,paths:[[[0,0,0],[1,1,0]]]}}],draft:{...state.draft,editingId:null},tools:[state.tools[0],{...state.tools[0],id:'another-version',feed:1000}]};
+const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,base);assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
+const recalculated=generate(oldOpened.originalModel,oldOpened.operations[0].parameters);assert(recalculated.paths.length>0,'restored parameters can generate a new toolpath');
+assert.notEqual(opened.operations[0].parameters,state.operations[0].parameters);opened.operations[0].parameters.feed=1;assert.equal(state.operations[0].parameters.feed,800,'opened data is independent');
+
+const rejects=(change,pattern=/inválid|reconhecid|não confere|não existe|repetid|até 20|muito grand/i)=>{const value=JSON.parse(raw);change(value);assert.throws(()=>parseProject(JSON.stringify(value)),pattern);};
+assert.throws(()=>parseProject('{'),/JSON/);assert.throws(()=>parseProject('[]'),/inválido/);assert.throws(()=>parseProject('x'.repeat(PROJECT_MAX_BYTES+1)),/40 MB/);
+rejects(v=>v.version=2);rejects(v=>v.format='other-format');rejects(v=>v.model.encoding='stl');rejects(v=>v.model.data+='AAAA');rejects(v=>v.model.data='!'+v.model.data.slice(1));rejects(v=>v.model.triangleCount=250001);rejects(v=>v.model.triangleCount=0);rejects(v=>v.model.size[0]+=1);
+rejects(v=>{const bytes=Buffer.from(v.model.data,'base64');bytes.writeDoubleLE(NaN,0);v.model.data=bytes.toString('base64');});
+rejects(v=>v.rotation=[0,0,360001]);rejects(v=>v.rotation=[0]);rejects(v=>v.operations[0].parameters.operation='drilling');rejects(v=>v.operations[0].parameters.feed='800');rejects(v=>v.operations[0].parameters.areaFaces=[2]);rejects(v=>v.operations[0].parameters.areaFaces=[0,0]);rejects(v=>v.operations[0].toolNumber=1000);rejects(v=>v.operations[1].id=10);rejects(v=>v.draft.editingId=999);rejects(v=>v.draft.editingDirty='true');rejects(v=>v.operations=Array(21).fill(v.operations[0]));
+rejects(v=>v.draft.parameters.areaCavities[0].loops=[[[1,1],[2,2]]]);rejects(v=>v.draft.parameters.areaCavities[0].seed=[1]);rejects(v=>v.draft.parameters.areaCavities[0].loops[0][0]=[null,1]);rejects(v=>v.draft.parameters.areaCavities[0].clippedToModelBounds='yes');rejects(v=>v.tools[0].diameter=0,/Diâmetro/);rejects(v=>v.tools[2].taperAngle=90,/Ângulo/);rejects(v=>v.source.key='../path');rejects(v=>v.source.name='C:\\secret\\Peça.stl',/somente o nome/);rejects(v=>v.view.simulationQuality='ultra');
+for(const [key,value] of [['zoom',0],['pitch',4],['lightAngle',361],['contrast',101],['simulationSpeed',17]])rejects(v=>v.view[key]=value,/faixa|inválida/);
+const optional=JSON.parse(raw);delete optional.view;delete optional.source;delete optional.rotation;delete optional.setup;delete optional.draft.rotationInputs;delete optional.draft.rotationPending;
+const optionalOpened=parseProject(JSON.stringify(optional));assert.deepEqual(optionalOpened.rotation,[0,0,0]);assert.deepEqual(optionalOpened.setup,{});assert.equal(optionalOpened.source,null);assert.equal(optionalOpened.view,undefined);
+const poison=JSON.parse(raw);poison.__proto__={polluted:'bad'};poison.operations[0].parameters.__proto__={polluted:'bad'};
+assert.throws(()=>serializeProject({...state,setup:poison.operations[0].parameters}),/inválid/,'objects with foreign prototypes are rejected');
+const parsedPoison=JSON.parse(raw);Object.defineProperty(parsedPoison.operations[0].parameters,'__proto__',{value:{polluted:'bad'},enumerable:true});parsedPoison.operations[0].parameters.paths=[['cached']];
+const sanitized=parseProject(JSON.stringify(parsedPoison));assert.equal({}.polluted,undefined);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'__proto__'),false);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'paths'),false);
+assert.throws(()=>serializeProject({...state,originalModel:{...model,triangles:[[NaN,0,0,1,1,1,2,2,2]]}}),/Coordenada/);
+console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools and view round-trip; no stale paths; recalculation and malformed project rejection.');

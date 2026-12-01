@@ -27,7 +27,7 @@ function harness(){
   cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,
   model:{size:[30,20,10],triangles:[]},version:0,worker:null,result:null,calculationTimer:0,
-  entries:[],editingId:null,editingDirty:false,simPlaying:false,sim:null,
+  entries:[],editingId:null,editingDirty:false,simPlaying:false,sim:null,projectRestoring:false,projectDirty:false,
   outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,
   $(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},
   document:{createElement:node},
@@ -40,7 +40,7 @@ function harness(){
    terminate(){this.terminated=true;}
   }
  };
- for(const name of ['updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','renderProgram','draw','updateSimulationUI'])context[name]=()=>{};
+ for(const name of ['cancelProgramRecalculation','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','renderProgram','draw','updateSimulationUI'])context[name]=()=>{};
  context.$('areaMode').value='cavity';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
  vm.createContext(context);vm.runInContext(handlers,context);
  context.updateAreaUI();

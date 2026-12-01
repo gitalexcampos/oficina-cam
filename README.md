@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.37 · protótipo em desenvolvimento**
+**Versão 0.38 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -17,6 +17,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Limites superior e inferior em Z; restrição da região XY pela silhueta, faces ou abertura de uma ou mais cavidades.
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
+- Projetos portáteis `.ofcam` com geometria do STL, configuração da montagem, operações, fresas e rascunho atual; atualização do STL com recálculo da sequência.
 - Simulação com níveis de qualidade, inspeção do acabamento e cores de percurso: vermelho para entradas, verde para cortes e amarelo para deslocamentos externos e rápidos.
 
 O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada helicoidal em cavidades quando possível e passes intermediários de baixo para cima. O nome identifica essa estratégia do aplicativo: ela não implementa controle industrial de engajamento constante da fresa. O contato com o material pode aumentar em cantos e ligações.
@@ -29,6 +30,7 @@ O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada he
 4. Escolha a operação, a área e as alturas de usinagem. Calcule o percurso.
 5. Adicione as operações à sequência e use **Simular todas** para inspecionar o resultado acumulado.
 6. Exporte o programa Mach3 `.tap`.
+7. Use **Projeto → Salvar projeto .ofcam** para guardar a programação e continuar depois.
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
@@ -36,7 +38,28 @@ O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetro
 
 A biblioteca fica salva no armazenamento local do navegador, por perfil e endereço do aplicativo. Use **Exportar biblioteca** para guardar um backup JSON e **Importar biblioteca** para transferi-la entre computadores ou endereços. Limpar os dados do navegador pode apagar os cadastros; no HTML portátil, o comportamento do armazenamento também depende do navegador e do caminho do arquivo.
 
-O modelo e a sequência de operações ficam apenas na aba atual. Recarregar ou fechar a página perde esse trabalho. A biblioteca não salva o projeto, e o arquivo `.tap` não permite reabrir a programação CAM.
+O arquivo de projeto guarda as fresas usadas na programação e permite aplicá-las pela opção **Fresas deste projeto**, na aba Ferramenta. Abrir um projeto não sobrescreve a biblioteca do navegador. A biblioteca continua sendo um cadastro separado, reutilizável entre trabalhos.
+
+## Salvar, abrir e atualizar projetos
+
+No botão **Projeto**, dê um nome ao trabalho e escolha **Salvar projeto .ofcam**. O navegador baixa um arquivo; guarde-o na pasta desejada e faça uma nova gravação depois de alterar a programação. Não há salvamento automático na nuvem. O arquivo contém:
+
+- A geometria original importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
+- Orientação da peça, margens do bloco, ponto zero G54 e sentido dos eixos.
+- Operações na ordem programada, parâmetros, limites, regiões selecionadas e dados das fresas.
+- O rascunho atual, inclusive configurações ainda incompletas, as fresas do projeto e as preferências de visualização.
+
+Para continuar no mesmo computador ou em outro, escolha **Projeto → Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
+
+O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a programação. Salve o projeto antes de fechar ou recarregar a página: alterações posteriores à última gravação podem ser perdidas.
+
+### Atualizar a peça STL
+
+Use **Projeto → Atualizar STL** quando modificar a peça no programa de desenho. O aplicativo mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após a atualização, pois referências automáticas acompanham as novas dimensões.
+
+O aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo no STL atualizado. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, todos os percursos precisam ser recalculados. Depois da conferência, use **Recalcular operações** e salve uma nova cópia do projeto.
+
+Quando o navegador oferece acesso persistente a arquivos, o aplicativo pode lembrar a referência autorizada ao STL neste navegador e endereço, e tentar lê-la novamente. Se o arquivo tiver sido movido, o acesso for negado ou você abrir em outro computador, selecione o STL no diálogo de arquivos. O botão **Escolher outro STL…**, no painel Projeto, abre diretamente o seletor convencional para substituir a peça ou indicar novamente o arquivo. O navegador não permite procurar livremente pelo caminho no computador. Essa referência local é apenas uma conveniência para atualizar: o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar.
 
 ## Executar localmente
 
@@ -96,6 +119,7 @@ Além dos testes automatizados, abra o aplicativo, calcule uma operação repres
 | `dist/adaptive-*.js`, `contours-2d.js`, `surface-resolution.js`, `face-resolution.js` | Estratégias por contornos e refinamento por tolerância. |
 | `dist/simulation.js`, `stock-renderer.js`, `path-display.js`, `view-cube.js` | Remoção simulada, visualização do material, percursos e orientação da vista. |
 | `dist/program.js` | Sequência de operações e programa combinado para Mach3. |
+| `dist/project.js` | Formato do projeto portátil, geometria incorporada e validação dos dados restaurados. |
 | `dist/tool-library.js` | Cadastro, persistência e intercâmbio da biblioteca de ferramentas. |
 | `serve.mjs`, `portable.mjs`, `build-pages.mjs` | Servidor de desenvolvimento e geração do HTML portátil/site. |
 | `*.test.mjs`, `tests.mjs`, `verify-*.mjs` | Testes do código modular e verificações do arquivo portátil. |
@@ -108,7 +132,7 @@ Além dos testes automatizados, abra o aplicativo, calcule uma operação repres
 
 A publicação é manual. Um commit em `main` **não atualiza automaticamente** o site. Para publicar uma nova versão, execute os testes e o build, confira o HTML gerado e copie o conteúdo de `site/` para a raiz de `gh-pages`, em um checkout separado dessa branch. Depois faça commit e push de `gh-pages`.
 
-Não copie o código modular por cima da página publicada nem edite o HTML gerado para corrigir o aplicativo: altere a fonte em `main` e gere uma nova versão. Mantenha arquivos STL pessoais, vídeos de teste e outros dados privados fora do repositório.
+Não copie o código modular por cima da página publicada nem edite o HTML gerado para corrigir o aplicativo: altere a fonte em `main` e gere uma nova versão. Mantenha arquivos STL e projetos `.ofcam` pessoais, vídeos de teste e outros dados privados fora do repositório.
 
 ## Limitações atuais
 
