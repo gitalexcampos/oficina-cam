@@ -1,10 +1,14 @@
 # Oficina CAM — publicação
 
-Versão 0.38 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.39 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+## Dicas de uso
+
+Deixe o mouse parado sobre um campo ou comando por cerca de 1,5 segundo para ver sua explicação. Bloco, origem, orientação, ferramentas e estratégias incluem desenhos quando úteis. O foco pelo teclado também abre a dica; Esc fecha o popup sem fechar o painel. As ilustrações são locais e funcionam também no HTML portátil.
 
 ## Projetos portáteis
 

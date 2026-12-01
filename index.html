@@ -39,8 +39,11 @@
 @media(max-width:600px){.cad-app header{padding:0 8px;gap:8px}.cad-app .brand{font-size:11px}.document-title{font-size:10px}.cad-app main,.cad-app main.inspector-open{grid-template-columns:155px minmax(0,1fr)}.tree-heading{padding:10px 6px;font-size:10px}.tree-scroll{padding:7px 3px}.project-tree ul{padding-left:5px}.project-tree summary{font-size:10px;padding:7px 2px}.tree-link{font-size:10px;padding-left:5px}.project-tree .operation-node strong{font-size:10px}.project-tree .operation-node small{font-size:9px}.project-tree .program-actions{flex-wrap:wrap}.tree-footer{padding:7px}.tree-footer #new-operation{font-size:10px;padding:8px 4px}.cad-app .workspace-top{font-size:10px;padding:0 8px}.cad-app .workspace-top .muted{display:none}.cad-app .legend{display:none}.cad-app .view-tools{right:4px;left:4px;top:6px}.cad-app .view-tools button{padding:6px;font-size:9px}.cad-app .canvas-hint{display:none}.cad-app .sim-heading{flex-wrap:wrap}.app-status p{font-size:10px}}
 #view.is-panning{cursor:move}#view.is-rotating{cursor:grabbing}
 .project-files .project-file-input{display:none}.project-file-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:15px 0}.project-files button,.project-tool-picker button{font-size:11px;padding:10px 8px;border-radius:3px;background:#3c5268;border-color:#6485a3}.project-files #project-save{background:#80c5f4;border-color:#80c5f4;color:#142d40}.project-summary{padding:10px;border:1px solid #526d86;border-radius:3px;background:#293b4c;color:#cae4f6;font-size:11px;line-height:1.6;overflow-wrap:anywhere}.project-summary[data-kind=error]{border-color:#a88462;color:#ffd0a5;background:#473d34}.project-update-section{margin-top:20px;padding-top:13px;border-top:1px solid #526173}.project-update-section button{width:100%}.project-source-label{font-size:11px;color:#bfd2e3;line-height:1.6;overflow-wrap:anywhere}.project-tool-picker{border:1px solid #5b7289;background:#2b3d50;padding:10px;margin-bottom:14px}.project-tool-picker label{margin:0}.project-tool-picker select{margin-top:7px;margin-bottom:9px}.project-tool-picker button{width:100%;padding:8px}.project-tool-picker .hint{margin-bottom:0;font-size:9px}.tree-root>summary{overflow-wrap:anywhere}.project-tree .program-row[data-state=stale] .operation-node small{color:#f0c895}
+</style><style>.cam-context-help{position:fixed;z-index:1000;width:310px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:15px 16px 10px;background:#202c39;color:#eaf4fc;border:1px solid #82b6d9;border-radius:7px;box-shadow:0 8px 28px #0008;font:12px/1.55 Segoe UI,Arial,sans-serif;text-align:left;overflow-wrap:anywhere;cursor:default}
+.cam-context-help[hidden]{display:none!important}.cam-context-help>strong{display:block;font-size:13px;line-height:1.35;color:#b9e4ff;margin-bottom:7px}.cam-context-help>p{margin:0;color:#e1e9f1;font-size:12px;line-height:1.6}.cam-context-help>small{display:block;color:#9fb4c8;font-size:10px;margin-top:9px;text-align:right}.cam-help-diagram{margin-top:11px;padding:5px;background:#17212d;border-radius:4px;border:1px solid #3f5368}.cam-help-diagram svg{display:block;width:100%;max-height:125px;fill:#a9d4ef;stroke:#a9d4ef;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cam-help-diagram text{fill:#c3d9e9;stroke:none;font:10px Segoe UI,Arial,sans-serif}.cam-help-diagram .stock{fill:#52647740;stroke:#8d9ba9;stroke-dasharray:4 3}.cam-help-diagram .part{fill:#688cab50;stroke:#abd8fa}.cam-help-diagram .part-line{fill:none;stroke:#a4bed3;stroke-width:5;opacity:.65}.cam-help-diagram .cut{fill:none;stroke:#54d994;stroke-width:2}.cam-help-diagram .entry{fill:none;stroke:#ff7777;stroke-width:2}.cam-help-diagram .dimension{fill:none;stroke:#f5cd78;stroke-width:1.6}.cam-help-diagram .zero{fill:#f5cd78;stroke:#f5cd78}.cam-help-diagram .tool{fill:#75bcf433;stroke:#9bd5ff}.cam-help-diagram .upper{stroke:#6fcff4}.cam-help-diagram .lower{stroke:#f4c370}.cam-help-diagram .samples{fill:#57e2a1;stroke:#17212d;stroke-width:1}
+@media(forced-colors:active){.cam-context-help{background:Canvas;color:CanvasText;border-color:CanvasText}.cam-context-help>strong,.cam-context-help>p,.cam-context-help>small{color:CanvasText}}
 </style></head><body>
-<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">PROTÓTIPO 0.38</span></div><button id="help">Guia rápido ↗</button></header>
+<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">PROTÓTIPO 0.39</span></div><button id="help">Guia rápido ↗</button></header>
 <main><aside><div class="intro"><span class="eyebrow">SEU PROJETO</span><h1>Da superfície<br>ao percurso.</h1><p>CAM de 3 eixos, direto no navegador.</p></div>
 <section><h2><b>01</b> Modelo</h2><label class="upload" for="file"><span class="upload-icon">↥</span><strong>Importar arquivo STL</strong><small>Binário ou ASCII · até 25 MB · unidades em mm</small><input id="file" type="file" accept=".stl"></label><button id="demo" class="textbutton">Carregar modelo de exemplo ↗</button><button id="demo-faces" class="textbutton">Exemplo com faces planas ↗</button><p id="filename" class="filename">Superfície de exemplo</p><div id="dimensions" class="dimensions"></div><p class="hint">A importação reposiciona o STL. Escolha abaixo onde ficará o zero da peça (G54).</p></section>
 <section class="rotation-panel"><h2>Orientação da peça</h2><p class="hint">Gire o STL em relação aos eixos da máquina. O bloco se ajusta à orientação, mantendo as margens configuradas.</p><div class="rotation-grid"><div><label>Rotação X · graus<input id="rotate-x" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="0" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em X">−90°</button><button data-rotate-axis="0" data-rotate-step="90" aria-label="Girar peça mais 90 graus em X">+90°</button></div></div><div><label>Rotação Y · graus<input id="rotate-y" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="1" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Y">−90°</button><button data-rotate-axis="1" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Y">+90°</button></div></div><div><label>Rotação Z · graus<input id="rotate-z" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="2" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Z">−90°</button><button data-rotate-axis="2" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Z">+90°</button></div></div></div><button id="apply-rotation">Aplicar orientação</button><button id="reset-rotation" class="textbutton">Restaurar orientação original</button><p id="rotation-summary" class="origin-summary" role="status"></p><p id="rotation-pending" class="limits-stock-note" hidden>Ângulos pendentes: aplique a orientação antes de calcular.</p><p id="rotation-locked" class="hint" hidden>Orientação compartilhada pelas operações. Limpe o programa para alterá-la.</p><p class="hint">Ordem dos ângulos: X → Y → Z, relativos ao STL importado. Ao aplicar, as seleções de faces e o percurso atual são limpos. Confira G54 e alturas antes de recalcular.</p></section><p id="setup-locked" class="setup-locked" hidden>Modelo, orientação, bloco e zero G54 compartilhados pela sequência. Limpe o programa para alterá-los.</p><section class="origin-section"><h2><b>02</b> Ponto zero · G54</h2><button id="pick-zero-from-panel" class="pick-zero-panel">⊙ Escolher diretamente na vista 3D</button>
@@ -70,7 +73,259 @@
 <div class="sim-readouts"><span id="sim-time">00:00 / 00:00</span><span id="sim-position">X — &nbsp; Y — &nbsp; Z —</span><span id="sim-volume">Removido ≈ 0 cm³</span></div>
 <p class="sim-note" id="sim-note">Remoção aproximada sobre uma malha de alturas. Sem verificação de colisões.</p>
 </div><div class="bottom"><div class="status-panel"><div class="eyebrow">CENTRAL DE OPERAÇÕES</div><p id="status" role="status">Modelo de exemplo pronto. Revise os parâmetros e calcule o percurso.</p><div class="notice"><strong>Prévia experimental de usinagem</strong><p>A remoção simulada é aproximada. Não verifica colisões com fixações, haste ou porta-ferramenta. Acabamento pressupõe peça previamente desbastada. Valide o arquivo em simulador independente e faça teste no ar.</p></div></div><div class="export-panel"><span class="eyebrow">PÓS-PROCESSADOR</span><h3>Mach3 · .tap</h3><p>G21 · G90 · G94 · G54 · G61<br>Coordenadas da ponta, sem compensação G43.</p><button id="export" disabled>↓ Exportar G-code</button><button id="code" class="textbutton" disabled>Ver código gerado</button></div></div></article></main>
-<dialog id="modal"><button id="close" class="close">Fechar ✕</button><div id="modalbody"></div></dialog><script>
+<dialog id="modal"><button id="close" class="close">Fechar ✕</button><div id="modalbody"></div></dialog><script>// Plain, local help content: diagrams are drawn by the tooltip component.
+const CAM_COMMAND_HELP = {
+ project:{title:'Projeto de usinagem',text:'Salve ou abra um arquivo .ofcam com o STL, a montagem, as operações e as fresas. Também permite atualizar o STL e recalcular a sequência.'},
+ import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
+ setup:{title:'Configuração da montagem',text:'Defina a orientação da peça, o ponto zero G54 e as dimensões do bloco. Essa montagem é compartilhada por todas as operações.',diagram:'stock-xy'},
+ library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Exporte a biblioteca para levar os cadastros a outro computador.',diagram:'tool-flat'},
+ face:{title:'Faceamento',text:'Nivela o material até um plano horizontal com passes de fresa de topo reto. O plano final inclui o sobremetal e pode remover saliências do STL que estejam acima dele.',diagram:'face'},
+ rough:{title:'Desbaste em camadas',text:'Remove material com passadas paralelas em níveis de Z. A camada máxima controla a descida entre níveis, respeitando a superfície da peça e os limites da operação.',diagram:'stepdown'},
+ adaptive3d:{title:'Desbaste Adaptativo 3D',text:'Desbasta por contornos em XY, descendo por camadas e subindo junto às paredes para reduzir degraus. Cavidades recebem entrada em hélice quando há espaço; o contato da fresa pode aumentar nos cantos.',diagram:'contour'},
+ contours2d:{title:'Contornos 2D',text:'Faz passes acompanhando bordas e furos, mantendo Z fixo em cada região. É uma operação de acabamento para uma área previamente desbastada, com fresa de topo reto.',diagram:'contour'},
+ parallel:{title:'Paralelo 3D',text:'Faz o acabamento da superfície com linhas paralelas, variando Z para acompanhar o STL. Um passo lateral menor reduz as marcas entre passadas e aumenta o tempo de usinagem.',diagram:'parallel'},
+ calculate:{title:'Calcular percurso',text:'Gera o percurso da operação atual usando os parâmetros do painel. Depois de conferir o resultado, adicione a operação à sequência ou atualize a operação em edição.'},
+ simulation:{title:'Simulação de usinagem',text:'Mostra a remoção aproximada de material e os movimentos da ferramenta. Com operações salvas, permite conferir a sequência completa na ordem de execução.'},
+ output:{title:'Pós-processar para Mach3',text:'Gera o arquivo .tap no zero G54 escolhido. Exporta a sequência salva ou, se a árvore estiver vazia, a operação atual; mudanças de número T inserem pausas para troca manual.'}
+};
+
+const CAM_HELP = {
+ help:{title:'Guia rápido',text:'Abre as instruções de uso do aplicativo. Para uma explicação de um campo específico, deixe o mouse parado sobre ele por alguns segundos.'},
+ file:CAM_COMMAND_HELP.import,
+ demo:{title:'Modelo de exemplo',text:'Carrega uma superfície de demonstração para experimentar as operações. Ela substitui o modelo atual quando não há operações na sequência.'},
+ 'demo-faces':{title:'Exemplo com faces planas',text:'Carrega uma peça de demonstração com faces planas. Use-a para experimentar a seleção de faces como limite da usinagem.'},
+ 'rotate-x':{title:'Rotação em X',text:'Gira a peça em torno do eixo X, em graus. Digite os ângulos e clique em Aplicar orientação; a ordem aplicada é X, depois Y e depois Z.',diagram:'rotation'},
+ 'rotate-y':{title:'Rotação em Y',text:'Gira a peça em torno do eixo Y, em graus. A rotação parte do STL importado e muda sua montagem dentro do bloco, sem criar movimentos de eixo rotativo no programa.',diagram:'rotation'},
+ 'rotate-z':{title:'Rotação em Z',text:'Gira a peça no plano XY, em graus. Clique em Aplicar orientação para ajustar o modelo e o bloco; girar apenas a câmera não altera a montagem.',diagram:'rotation'},
+ 'apply-rotation':{title:'Aplicar orientação',text:'Aplica os três ângulos ao STL e ajusta o bloco mantendo as margens. As seleções e o percurso atual são limpos; confira novamente o zero e as alturas.',diagram:'rotation'},
+ 'reset-rotation':{title:'Restaurar orientação original',text:'Volta aos ângulos zero do STL importado. Isso altera a montagem da peça, por isso será necessário conferir as seleções e recalcular o percurso.',diagram:'rotation'},
+ 'pick-zero-from-panel':{title:'Escolher o zero na peça',text:'Mostra pontos nos cantos, meios das bordas e centro do bloco para escolher o zero XY. A referência da altura Z é definida separadamente.',diagram:'origin'},
+ originRef:{title:'Referência XY do zero',text:'Escolhe se os pontos do zero XY seguem os limites do STL, os limites do bloco ou uma posição digitada. A escolha muda as coordenadas exportadas, sem deslocar o corte em relação à peça.',diagram:'origin'},
+ originPoint:{title:'Posição XY do zero',text:'Escolha um canto, meio de borda ou centro na referência selecionada. Esse será o ponto X0 Y0 do programa G54.',diagram:'origin'},
+ originX:{title:'Posição personalizada do zero X',text:'Define onde ficará X0 no modelo reposicionado, em milímetros. A borda mínima do STL corresponde a X = 0; esse valor não é uma margem do bloco.',diagram:'origin'},
+ originY:{title:'Posição personalizada do zero Y',text:'Define onde ficará Y0 no modelo reposicionado, em milímetros. A borda mínima do STL corresponde a Y = 0; esse valor não desloca a peça dentro do bloco.',diagram:'origin'},
+ originZ:{title:'Referência Z do zero',text:'Escolhe a superfície onde será feito o zero da ponta da fresa: topo ou base do modelo ou do bloco. Use a mesma referência para zerar G54 na máquina.',diagram:'heights'},
+ originZValue:{title:'Altura personalizada do zero Z',text:'Define a altura que será Z0 no G54. O valor é medido a partir do topo do STL reposicionado: positivo acima do topo, negativo abaixo.',diagram:'heights'},
+ originAxis:{title:'Direção de X positivo',text:'Escolhe para qual lado da peça aponta X+ no programa. Y acompanha essa rotação e Z+ continua para cima, sem espelhar a peça.',diagram:'origin'},
+ 'flip-origin-axes':{title:'Inverter X e Y',text:'Gira os sentidos de X e Y em 180° ao redor do zero. Confira as setas na vista e monte a peça na máquina com esses mesmos sentidos.',diagram:'origin'},
+ meshMode:{title:'Resolução do percurso',text:'Por tolerância, refina pontos onde a geometria precisa de mais detalhe. No modo fixo, usa uma malha com o espaçamento definido em Resolução.',diagram:'tolerance'},
+ meshTolerance:{title:'Tolerância do percurso',text:'Define o alvo de aproximação geométrica do percurso em milímetros. Valores menores refinam curvas e detalhes, mas podem gerar mais pontos e aumentar o cálculo.',diagram:'tolerance'},
+ direction:{title:'Direção das passadas',text:'Escolhe se as linhas de corte seguem o eixo X ou Y do zero G54. Compare as duas direções para escolher como as passadas atravessam a superfície.',diagram:'parallel'},
+ step:{title:'Passo lateral',text:'É a distância em XY entre passadas vizinhas. Um passo menor aproxima os cortes, reduz marcas no acabamento e aumenta a quantidade de passadas.',diagram:'stepover'},
+ allowance:{title:'Sobremetal',text:'Deixa material para uma operação posterior. No faceamento e nas passadas sobre a superfície, acrescenta altura; nos contornos também afasta o corte das bordas da peça.'},
+ resolution:{title:'Resolução da malha de apoio',text:'É o espaçamento, em milímetros, da malha usada pelo cálculo. Valores menores ajudam a encontrar regiões estreitas e aproximar limites, mas aumentam o trabalho; essa malha ainda é usada no modo por tolerância.',diagram:'tolerance'},
+ depth:{title:'Camada máxima',text:'Limita quanto a ferramenta desce em Z entre as camadas principais. A última camada pode ser menor para chegar ao limite definido; no Adaptativo, as subidas intermediárias são configuradas separadamente.',diagram:'stepdown'},
+ 'demo-contours':{title:'Exemplo para Contornos 2D',text:'Carrega um exemplo oval com furo e parâmetros para experimentar passes em XY. Use-o para observar como o percurso acompanha a borda externa e as aberturas.',diagram:'contour'},
+ contourPasses:{title:'Número de passadas XY',text:'Limita quantos contornos sucessivos serão feitos, avançando para dentro da região pelo passo lateral. Regiões estreitas podem comportar menos passadas.',diagram:'contour'},
+ contourHeight:{title:'Altura do acabamento 2D',text:'Escolhe a altura fixa dos contornos: a superfície selecionada ou a linha inferior. O sobremetal é acrescentado a essa altura; aberturas selecionadas podem ter alturas diferentes.',diagram:'heights'},
+ 'demo-adaptive3d':{title:'Exemplo de desbaste 3D',text:'Carrega uma ilha curva e parâmetros para testar contornos por camadas. Observe a descida principal e os passes de subida junto às paredes.',diagram:'stepdown'},
+ adaptiveLoad:{title:'Passo lateral dos contornos',text:'Define a distância em XY entre contornos de desbaste. Um valor menor gera mais passadas; o espaçamento não garante engajamento constante da fresa nos cantos.',diagram:'stepover'},
+ adaptiveFineStep:{title:'Subida nas paredes',text:'Após cada camada principal, sobe por esse incremento para retirar os degraus liberados junto às paredes. Use 0 para desativar esses passes intermediários.',diagram:'stepup'},
+ adaptiveHelixDiameter:{title:'Diâmetro da hélice',text:'É o diâmetro da órbita percorrida pelo centro da fresa na entrada, não o diâmetro total do corte. A cavidade precisa comportar a hélice mais a fresa; o valor deve ser de até 80% do diâmetro da ferramenta.',diagram:'helix'},
+ adaptiveRampAngle:{title:'Ângulo da rampa',text:'Controla a inclinação da descida na entrada helicoidal. Um ângulo menor desce mais suavemente, mas precisa de mais voltas para atingir a mesma profundidade.',diagram:'helix'},
+ faceZ:{title:'Plano final do faceamento',text:'Define o plano de faceamento em relação ao topo do STL: 0 coincide com o topo, negativo fica abaixo. O sobremetal axial é acrescentado a esse plano, respeitando a faixa de alturas.',diagram:'face'},
+ faceExtension:{title:'Extensão do faceamento',text:'Acrescenta distância à entrada e à saída além da compensação do raio da fresa. É usada no faceamento do bloco inteiro; com uma área selecionada, o percurso fica contido nela.',diagram:'face'},
+ facePattern:{title:'Padrão de faceamento',text:'Zigue-zague alterna o sentido entre linhas conectadas. Sentido único mantém a direção do corte e retrai a ferramenta entre as passadas.',diagram:'face'},
+ areaMode:{title:'Limite da área XY',text:'Escolhe entre usinar o bloco inteiro ou restringir o percurso à silhueta, às faces ou às aberturas de cavidades. A profundidade de corte é definida separadamente na aba Alturas.',diagram:'contour'},
+ 'cavity-height-mode':{title:'Altura da próxima seleção',text:'No modo automático, o aplicativo procura a abertura da cavidade. No modo manual, usa o plano Z informado para detectar a próxima cadeia; isso não muda a profundidade de usinagem.',diagram:'heights'},
+ 'cavity-height':{title:'Plano de seleção da cavidade',text:'É a altura usada para procurar o contorno da próxima cavidade, relativa ao topo do STL. O valor 0 fica no topo e valores negativos descem; as seleções anteriores permanecem iguais.',diagram:'heights'},
+ 'area-pick':{title:'Selecionar o limite na peça',text:'Ativa a seleção na vista 3D de acordo com o modo de área escolhido. O contorno rosa delimita a região XY; a fresa inteira é mantida dentro desse limite.',diagram:'contour'},
+ 'area-clear':{title:'Limpar seleção da área',text:'Retira as faces e cavidades selecionadas para a operação atual. Escolha outra região ou troque para bloco inteiro antes de calcular.'},
+ limitTopRef:{title:'Referência da linha superior',text:'Escolhe a referência para o início da faixa de usinagem. A ponta da fresa corta abaixo dessa linha; aproximações e retrações ainda podem subir até o Z seguro.',diagram:'heights'},
+ limitTopOffset:{title:'Altura da linha superior',text:'Soma um deslocamento à referência escolhida: positivo sobe a linha e negativo desce. Se a referência for Z personalizado, informe diretamente a coordenada Z no G54.',diagram:'heights'},
+ limitBottomRef:{title:'Referência da linha inferior',text:'Escolhe a referência da profundidade máxima de corte. Essa linha limita a ponta da fresa; não é a altura do zero G54 nem a base obrigatória do bloco.',diagram:'heights'},
+ limitBottomOffset:{title:'Altura da linha inferior',text:'Soma um deslocamento à referência escolhida: positivo deixa o limite mais alto e negativo mais baixo. Em Z personalizado, o valor é a coordenada Z no G54.',diagram:'heights'},
+ 'view-limits':{title:'Conferir as alturas',text:'Abre a vista lateral para enxergar as linhas superior e inferior em relação à peça e ao bloco. Use-a para conferir a faixa antes de calcular.',diagram:'heights'},
+ tool:{title:'Geometria da fresa',text:'Escolhe o formato usado para calcular o contato com a peça: topo reto, ponta esférica ou cônica com ponta esférica. Faceamento, Contornos 2D e Desbaste Adaptativo 3D exigem topo reto.'},
+ diameter:{title:'Diâmetro da ferramenta',text:'Informe o diâmetro de corte em milímetros. Na fresa cônica, use o diâmetro da ponta esférica, não o raio: uma ponta R0,5 tem diâmetro de 1 mm.',diagram:'tool-ball'},
+ taperAngle:{title:'Ângulo da fresa por lado',text:'É o ângulo entre a lateral do cone e o eixo da ferramenta. Se o fabricante informar o ângulo total, divida por dois; 4,18° por lado corresponde a 8,36° total.',diagram:'tool-taper'},
+ flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa; esse valor descreve a ferramenta e limita as condições de corte aceitas.',diagram:'tool-flat'},
+ feed:{title:'Avanço de corte',text:'É a velocidade programada para os movimentos de corte, em milímetros por minuto. Ajuste conforme ferramenta, material e máquina; esse valor também influencia o tempo estimado.'},
+ plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas; no Adaptativo também é usado na hélice.',diagram:'helix'},
+ rpm:{title:'Rotação do spindle',text:'Define as rotações por minuto enviadas ao Mach3 pelo comando S. Informe um valor compatível com a ferramenta, o material e o spindle.'},
+ safe:{title:'Z seguro sobre o topo do STL',text:'É a altura de retração medida acima do topo do STL, não acima do zero G54. Deve ficar acima do bloco e da linha superior; confira também a folga física das fixações.',diagram:'heights'},
+ marginX:{title:'Margem lateral em X',text:'Acrescenta material em cada um dos dois lados do eixo X. Por exemplo, 2 mm de margem aumentam a largura total do bloco em 4 mm.',diagram:'stock-xy'},
+ marginY:{title:'Margem lateral em Y',text:'Acrescenta material em cada um dos dois lados do eixo Y. É independente da margem X; 2 mm de margem aumentam essa dimensão total em 4 mm.',diagram:'stock-xy'},
+ top:{title:'Margem superior do bloco',text:'Acrescenta material acima do ponto mais alto do STL. Esse material pode ser retirado no faceamento ou no desbaste, conforme os limites de altura.',diagram:'stock-z'},
+ bottomMargin:{title:'Margem inferior do bloco',text:'Acrescenta material de apoio abaixo da base do STL. A profundidade continua definida na aba Alturas; essa margem não permite cortar abaixo da base do modelo.',diagram:'stock-z'},
+ 'pick-boundary':{title:'Limitar pela face',text:'Clique numa face para usar seu contorno como limite XY. Em STL, a seleção agrupa triângulos planos conectados; use Cavidades quando precisar da abertura completa com paredes e fundo.',diagram:'contour'},
+ 'pick-cavity':{title:'Selecionar cavidades em cadeia',text:'Clique dentro de cada abertura para acrescentar seu contorno à operação. As ilhas internas são preservadas; clique novamente na mesma cavidade para retirá-la.',diagram:'contour'},
+ 'pick-zero':{title:'Selecionar zero na vista',text:'Mostra os pontos de seleção do zero no bloco. Clique em um canto, meio de borda ou centro e confira a referência Z separadamente.',diagram:'origin'},
+ iso:{title:'Vista isométrica',text:'Mostra a peça em perspectiva inclinada para enxergar topo e laterais. Muda somente a câmera, sem alterar a orientação de usinagem.',diagram:'rotation'},
+ topview:{title:'Vista superior',text:'Olha a peça de cima para conferir contornos, cavidades e direções XY. A montagem e as coordenadas do programa permanecem iguais.',diagram:'contour'},
+ sideview:{title:'Vista lateral',text:'Mostra o perfil da peça e as alturas de usinagem. Ajuda a comparar as linhas superior e inferior com o bloco.',diagram:'heights'},
+ fit:{title:'Ajustar a vista',text:'Centraliza a peça e ajusta o enquadramento para caber na área 3D. Não modifica o bloco, o zero nem o percurso.'},
+ showpath:{title:'Mostrar percurso',text:'Liga ou desliga o desenho dos movimentos da ferramenta. Vermelho indica entrada em hélice ou rampa, verde indica corte programado e amarelo indica deslocamento ou trecho fora do bloco.'},
+ showlimits:{title:'Mostrar limites Z',text:'Liga ou desliga as linhas que indicam a faixa de alturas da operação. A visibilidade não altera os valores nem o percurso calculado.',diagram:'heights'},
+ generate:CAM_COMMAND_HELP.calculate,
+ 'cancel-calc':{title:'Cancelar cálculo',text:'Interrompe o cálculo em andamento. O percurso incompleto não fica disponível para simular ou exportar.'},
+ 'new-operation':{title:'Nova operação',text:'Abre uma nova operação para configurar e acrescentar à sequência. As operações já salvas continuam na árvore, na ordem em que serão executadas.'},
+ 'operation-name':{title:'Nome da operação',text:'Escolha um nome para reconhecer esta etapa na árvore e no programa. Por exemplo, Desbaste da cavidade ou Acabamento final.'},
+ 'tool-number':{title:'Número da ferramenta T',text:'Identifica a fresa usada nesta operação. Use outro número para outra fresa; ao mudar o número entre operações, o programa completo insere uma pausa para troca manual.'},
+ 'save-operation':{title:'Salvar operação na sequência',text:'Adiciona o percurso calculado à árvore ou atualiza a operação em edição. Para guardar a sequência depois de fechar o aplicativo, use também Salvar projeto.'},
+ 'discard-edit':{title:'Descartar edição da operação',text:'Abandona as alterações ainda não salvas na operação em edição. A versão já registrada na sequência é mantida.'},
+ 'simulate-program':{title:'Simular todas as operações',text:'Simula a remoção acumulada da sequência, começando pelo bloco completo. Todas as operações precisam ter percursos calculados com o modelo atual.'},
+ 'export-program':{title:'Exportar programa completo',text:'Baixa um único arquivo .tap com todas as operações na ordem da árvore. Mudanças de número T geram retração, parada do spindle e pausa M0 para troca manual.'},
+ 'clear-program':{title:'Limpar programa',text:'Remove todas as operações da sequência e libera os ajustes compartilhados da montagem. Salve um projeto antes se quiser recuperar esse trabalho depois.'},
+ 'sim-view':{title:'Visualização da simulação',text:'Alterna entre o material que ainda resta no bloco e o modelo STL de referência. Isso altera somente a exibição, sem mudar o cálculo da operação.'},
+ 'sim-quality':{title:'Qualidade da remoção simulada',text:'Controla o detalhe da malha usada para desenhar o material restante. Mais detalhe ajuda a inspecionar marcas, mas exige mais processamento; o G-code permanece igual.'},
+ 'sim-inspect':{title:'Inspecionar acabamento',text:'Prepara uma vista do resultado final com mais detalhe e iluminação para realçar a superfície. É uma prévia geométrica das passadas, não uma previsão de rugosidade real.'},
+ 'sim-lighting':{title:'Iluminação da superfície',text:'Estúdio ilumina a peça de forma geral. Luz rasante realça degraus e marcas entre as passadas sem alterar a geometria simulada.'},
+ 'sim-light-angle':{title:'Direção da luz',text:'Gira a iluminação ao redor da peça. Experimente outra direção para enxergar marcas que ficam pouco visíveis com a luz atual.'},
+ 'sim-contrast':{title:'Contraste da simulação',text:'Ajusta a diferença entre regiões claras e escuras na superfície. Aumentar o contraste pode ajudar a perceber pequenos degraus.'},
+ 'sim-show-tool':{title:'Mostrar ferramenta',text:'Exibe ou oculta a fresa durante a simulação. Ocultá-la facilita a inspeção de detalhes que ficam atrás dela.'},
+ 'sim-play':{title:'Reproduzir ou pausar simulação',text:'Percorre os movimentos da ferramenta e atualiza a remoção de material. Clique novamente para pausar e examinar uma região.'},
+ 'sim-reset':{title:'Reiniciar simulação',text:'Volta ao início do percurso e recompõe o bloco original. Os parâmetros e os percursos calculados permanecem iguais.'},
+ 'sim-speed':{title:'Velocidade da reprodução',text:'Acelera a animação da simulação. Não altera o avanço enviado à máquina nem o tempo de usinagem estimado.'},
+ 'sim-end':{title:'Ver resultado final',text:'Calcula a remoção até o fim do percurso sem esperar a animação completa. Use para conferir o material restante e as marcas entre passes.'},
+ 'sim-progress':{title:'Posição na simulação',text:'Avança ou recua até um ponto do percurso. A remoção exibida corresponde aos movimentos acumulados até essa posição.'},
+ export:{title:'Exportar G-code',text:'Baixa um arquivo .tap para o Mach3. Se houver operações na árvore, exporta a sequência completa; caso contrário, exporta a operação atual calculada.'},
+ code:{title:'Ver código gerado',text:'Abre os comandos G-code produzidos para o percurso. As coordenadas usam milímetros e o zero G54 configurado.'},
+ close:{title:'Fechar janela',text:'Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.'},
+ 'close-inspector':{title:'Fechar painel de opções',text:'Oculta o painel lateral para ampliar a vista da peça. Clique novamente no comando do menu superior para reabrir as opções.'},
+ 'project-name':{title:'Nome do projeto',text:'Identifica o trabalho na árvore e no arquivo .ofcam salvo. Use um nome que ajude a distinguir a peça ou a versão de usinagem.'},
+ 'project-save':{title:'Salvar projeto portátil',text:'Baixa um arquivo .ofcam com o STL incorporado, a montagem, as operações, as seleções e as fresas usadas. Leve esse arquivo para continuar o trabalho em outro computador.'},
+ 'project-open':{title:'Abrir projeto',text:'Restaura um arquivo .ofcam salvo, incluindo o modelo e os parâmetros das operações. Depois de abrir, recalcule os percursos para simular ou exportar.'},
+ 'stl-refresh':{title:'Atualizar STL',text:'Tenta reler o STL vinculado neste navegador ou pede para localizar o arquivo. Mantém os parâmetros e as seleções reconhecidas, mas todos os percursos precisam ser recalculados.'},
+ 'stl-locate':{title:'Escolher outro STL',text:'Abre o seletor para localizar uma cópia atualizada do modelo. Regiões que mudaram podem exigir revisão da seleção antes do recálculo.'},
+ 'program-recalculate':{title:'Recalcular a sequência',text:'Calcula novamente cada operação salva usando seus parâmetros e o modelo atual. Se uma seleção precisar de revisão, confirme-a na aba Geometria antes de continuar.'},
+ 'project-cancel':{title:'Cancelar recálculo da sequência',text:'Interrompe o recálculo em andamento. As operações ainda pendentes continuam sem percurso válido.'},
+ 'project-area-confirm':{title:'Confirmar região revisada',text:'Confirma que a seleção restante corresponde à área que você deseja usinar após atualizar o STL. Corrija ou acrescente regiões antes de confirmar; depois calcule e atualize a operação.'},
+ 'project-tool-select':{title:'Fresas deste projeto',text:'Escolhe entre as fresas guardadas no arquivo .ofcam. Elas acompanham o projeto sem substituir os cadastros da biblioteca deste navegador.'},
+ 'project-tool-use':{title:'Aplicar fresa do projeto',text:'Copia a geometria, o número T, os avanços e a rotação da fresa escolhida para a operação atual. Recalcule o percurso depois de aplicar.'},
+ 'tree-model':{title:'Modelo da usinagem',text:'Abre as informações e os controles do modelo STL. Para substituir a geometria mantendo as operações, use Atualizar STL no painel Projeto.'},
+ 'tree-setup':CAM_COMMAND_HELP.setup,
+ 'tree-origin':{title:'Origem G54',text:'Abre a escolha do ponto zero e dos sentidos dos eixos. Essa referência é compartilhada por todas as operações do programa.',diagram:'origin'},
+ 'library-new':{title:'Cadastrar nova ferramenta',text:'Abre um cadastro vazio com valores iniciais. Preencha as medidas reais, o número T e o nome, e clique em Salvar ferramenta.'},
+ 'library-from-operation':{title:'Copiar ferramenta da operação',text:'Preenche um novo cadastro com a fresa configurada na operação atual. Informe um nome e um número T disponível antes de salvar.'},
+ 'library-search':{title:'Buscar ferramenta',text:'Filtra os cadastros pelo nome ou pelo número T. A busca não remove nem altera as ferramentas da biblioteca.'},
+ 'library-list':{title:'Ferramentas cadastradas',text:'Selecione uma fresa para consultar ou editar seus dados. Depois de salvar eventuais alterações, use Usar na operação para copiá-la para o trabalho atual.'},
+ 'library-name':{title:'Nome da ferramenta',text:'Dê um nome que facilite reconhecer a fresa, como Topo reto Ø4 ou Cônica R0,5. O nome não substitui as medidas e o número T do cadastro.'},
+ 'library-toolNumber':{title:'Número T no cadastro',text:'É o identificador da ferramenta na biblioteca e no programa. Cada cadastro usa um número inteiro de 1 a 999; números repetidos com dados diferentes não são aceitos.'},
+ 'library-notes':{title:'Material e observações',text:'Anote fabricante, referência, material ou outras informações para consulta. Esse texto não muda os parâmetros de cálculo.'},
+ 'library-save':{title:'Salvar ferramenta',text:'Guarda o cadastro na biblioteca deste navegador e endereço. Para conservar uma cópia ou levar a outro computador, exporte a biblioteca.'},
+ 'library-use':{title:'Usar na operação',text:'Copia os dados do cadastro salvo para a operação atual. As operações já registradas mantêm suas próprias ferramentas até você editá-las.'},
+ 'library-delete':{title:'Excluir cadastro',text:'Pede confirmação para remover a ferramenta da biblioteca. As fresas já copiadas para operações salvas são mantidas.'},
+ 'library-delete-yes':{title:'Confirmar exclusão do cadastro',text:'Remove esta ferramenta da biblioteca do navegador. As operações salvas não são alteradas.'},
+ 'library-delete-no':{title:'Cancelar exclusão',text:'Fecha a confirmação sem remover a ferramenta. O cadastro permanece disponível na biblioteca.'},
+ 'library-export':{title:'Exportar biblioteca',text:'Baixa um backup .json de todas as ferramentas cadastradas neste navegador. Use esse arquivo para restaurar a biblioteca ou transferi-la a outro computador.'},
+ 'library-import':{title:'Importar biblioteca',text:'Acrescenta ferramentas de um backup .json. Cadastros idênticos são ignorados; se um número T já existir com dados diferentes, a importação é interrompida sem sobrescrever.'},
+ 'operation-library-select':{title:'Escolher fresa da biblioteca',text:'Escolhe uma ferramenta cadastrada neste navegador para copiar para a operação. A seleção só é aplicada depois de clicar em Aplicar ferramenta.'},
+ 'operation-library-use':{title:'Aplicar ferramenta cadastrada',text:'Copia a geometria, os avanços, a rotação e o número T para a operação atual. Passo lateral, camada e Z seguro continuam definidos na operação.'},
+ 'operation-library-open':CAM_COMMAND_HELP.library
+};
+
+// These fields edit the same measurements in the persistent library form.
+for(const key of ['tool','diameter','taperAngle','flute','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+CAM_HELP['project-file']=CAM_HELP['project-open'];
+CAM_HELP['stl-update-file']=CAM_HELP['stl-locate'];
+
+const CAM_TAB_HELP = {
+ project:CAM_COMMAND_HELP.project,
+ model:CAM_COMMAND_HELP.import,
+ library:CAM_COMMAND_HELP.library,
+ orientation:{title:'Orientação da peça',text:'Gire o STL para definir como a peça será montada na máquina. A câmera pode ser girada livremente sem mudar esses ângulos.',diagram:'rotation'},
+ origin:CAM_HELP['tree-origin'],
+ stock:{title:'Bloco de material',text:'Defina quanto material existe ao redor do STL em cada eixo. As margens X e Y valem para os dois lados; topo e base são independentes.',diagram:'stock-xy'},
+ strategy:{title:'Estratégia e passadas',text:'Escolha a operação e ajuste o espaçamento dos passes, as camadas, o sobremetal e a resolução. As opções disponíveis mudam conforme a estratégia.'},
+ tool:{title:'Ferramenta da operação',text:'Escolha ou informe a geometria da fresa, os avanços e a rotação. Você pode copiar uma fresa da biblioteca ou das ferramentas salvas no projeto.',diagram:'tool-flat'},
+ area:{title:'Geometria da usinagem',text:'Delimite a região em XY pela silhueta, por faces ou pelas aberturas de cavidades. A seleção limita a área; a profundidade fica na aba Alturas.',diagram:'contour'},
+ heights:{title:'Alturas de usinagem',text:'Defina os limites superior e inferior da faixa de corte. O Z seguro das aproximações e retrações fica na aba Ferramenta.',diagram:'heights'},
+ simulation:CAM_COMMAND_HELP.simulation,
+ output:CAM_COMMAND_HELP.output
+};
+
+
+// Illustrations are local SVG schematics; all help text is inserted as text.
+const camHelpDrawings={
+ 'stock-xy':'<rect x="43" y="16" width="174" height="80" rx="5" class="stock"/><rect x="75" y="33" width="110" height="46" rx="3" class="part"/><path d="M43 56h30m114 0h30M130 16v15m0 50v15" class="dimension"/><text x="53" y="49">X</text><text x="200" y="49">X</text><text x="137" y="28">Y</text><text x="137" y="94">Y</text>',
+ 'stock-z':'<rect x="52" y="14" width="156" height="88" rx="3" class="stock"/><path d="M80 40h100v38H80z" class="part"/><path d="M64 14v26m0 38v24M56 40h18m-18 38h18" class="dimension"/><text x="91" y="30">margem superior</text><text x="92" y="94">margem inferior</text>',
+ origin:'<path d="M63 31h134v58H63z" class="stock"/><path d="M63 89h95m-95 0V40m0 49-23 17" class="dimension"/><circle cx="63" cy="89" r="5" class="zero"/><text x="166" y="94">X+</text><text x="53" y="30">Y+</text><text x="20" y="110">G54</text><circle cx="197" cy="31" r="3"/><circle cx="130" cy="60" r="3"/><circle cx="197" cy="89" r="3"/>',
+ rotation:'<rect x="87" y="31" width="86" height="56" rx="3" transform="rotate(-18 130 59)" class="part"/><path d="M60 78a76 45 0 1 1 142 6m-13-1 14 1 2-14" class="cut"/><text x="116" y="65">STL</text>',
+ 'tool-flat':'<path d="M105 12h50v79h-50z" class="part"/><path d="m106 61 49-29m-49 48 49-29M105 101h50M166 30v61" class="dimension"/><text x="122" y="113">Ø</text><text x="175" y="59">corte</text><text x="175" y="73">útil</text>',
+ 'tool-ball':'<path d="M105 12h50v58a25 25 0 0 1-50 0z" class="part"/><path d="M105 103h50m-25-33 18 18" class="dimension"/><text x="122" y="114">Ø</text><text x="153" y="83">R = Ø/2</text>',
+ 'tool-taper':'<path d="M88 14h84l-30 74a12 12 0 0 1-24 0z" class="part"/><path d="M130 13v75m0-52q15 0 29 6M117 105h26" class="dimension"/><text x="164" y="48">α por lado</text><text x="108" y="117">Ø ponta</text>',
+ stepover:'<path d="M49 30h162M49 57h162M49 84h162" class="cut"/><circle cx="105" cy="57" r="21" class="tool"/><path d="M222 30v27m-6-27h12m-12 27h12" class="dimension"/><text x="44" y="109">distância entre passadas em XY</text>',
+ stepdown:'<path d="M49 25h160v75H49z" class="stock"/><path d="M49 48h160M49 76h160" class="cut"/><path d="M223 25v23m-6-23h12m-12 23h12" class="dimension"/><text x="64" y="113">descida de uma camada em Z</text>',
+ stepup:'<path d="M63 92h37V70h31V48h32V26h35" class="part-line"/><path d="M72 86h21m15-22h16m15-22h17m15-22h20" class="cut"/><path d="M218 88V31m-7 9 7-9 7 9" class="dimension"/><text x="61" y="113">subidas menores junto à parede</text>',
+ heights:'<path d="M70 39h120v57H70z" class="part"/><path d="M36 28h188" class="upper"/><path d="M36 83h188" class="lower"/><text x="40" y="19">linha superior</text><text x="40" y="111">linha inferior</text><path d="M211 31v49" class="dimension"/>',
+ helix:'<path d="M81 31v60c0 18 98 18 98 0V31" class="stock"/><ellipse cx="130" cy="31" rx="49" ry="14" class="stock"/><path d="M159 27c-53-22-79 12-29 17s50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29" class="entry"/><path d="M103 94h54" class="dimension"/><text x="83" y="113">órbita do centro da fresa</text>',
+ parallel:'<path d="M38 74q38-70 82-22t101-16M38 85q38-70 82-22t101-16M38 96q38-70 82-22t101-16" class="cut"/><text x="74" y="113">acompanha a superfície</text>',
+ contour:'<rect x="52" y="18" width="156" height="83" rx="36" class="stock"/><rect x="62" y="28" width="136" height="63" rx="27" class="cut"/><rect x="72" y="38" width="116" height="43" rx="19" class="cut"/><rect x="82" y="48" width="96" height="23" rx="11" class="cut"/>',
+ face:'<path d="M55 46h141v53H55z" class="stock"/><path d="M37 36h180v12H37v12h180v12H37" class="cut"/><path d="M77 8h24v30H77z" class="part"/><text x="113" y="23">topo plano</text>',
+ tolerance:'<path d="M31 92q53-112 106-42t94-21" class="part-line"/><path d="M31 92 46 65 63 45 81 35 99 36 118 45 137 50 158 69 180 72 199 63 217 47 231 29" class="cut"/><g class="samples"><circle cx="31" cy="92" r="3"/><circle cx="63" cy="45" r="3"/><circle cx="81" cy="35" r="3"/><circle cx="99" cy="36" r="3"/><circle cx="137" cy="50" r="3"/><circle cx="180" cy="72" r="3"/><circle cx="199" cy="63" r="3"/><circle cx="231" cy="29" r="3"/></g><text x="57" y="112">mais pontos onde a curva muda</text>'
+};
+
+function initContextHelp(){
+ const doc=document,win=window,delay=1500;
+ const popup=doc.createElement('div');popup.id='cam-context-help';popup.className='cam-context-help';popup.setAttribute('role','tooltip');popup.hidden=true;doc.body.append(popup);
+ let anchor=null,shown=null,timer=0,exitTimer=0,lastPoint=null,keyboard=false,dismissed=null;
+ const listen=(node,type,fn,options)=>node.addEventListener(type,fn,options);
+ function resolve(target){
+  if(!(target instanceof Element)||popup.contains(target))return null;
+  let node=target.closest('button,input,select,textarea,label,[data-cam-help]');
+  if(!node)return null;
+  const label=node.tagName==='LABEL'?node:null;
+  if(label)node=label.control??label.querySelector('input,select,textarea')??label;
+  let info=CAM_HELP[node.id]??CAM_COMMAND_HELP[node.dataset.camHelp]??CAM_COMMAND_HELP[node.dataset.op]??CAM_TAB_HELP[node.dataset.page];
+  if(!info&&node.hasAttribute('data-origin-point'))info={title:'Posição do zero em XY',text:'Define '+node.getAttribute('aria-label')+' como origem XY, usando os limites do bloco ou do modelo escolhidos acima. A altura do zero é definida separadamente em Referência Z.',diagram:'origin'};
+  if(!info&&node.hasAttribute('data-rotate-axis'))info={title:'Girar a peça em 90°',text:'Acrescenta '+node.dataset.rotateStep+'° à rotação em '+['X','Y','Z'][Number(node.dataset.rotateAxis)]+'. Aplica a orientação e ajusta o bloco à peça girada, conservando as margens.',diagram:'rotation'};
+  return info?{node:label&&!node.getClientRects().length?label:node,info}:null;
+ }
+ function removeDescription(node){if(!node)return;const ids=(node.getAttribute('aria-describedby')??'').split(/\s+/).filter(id=>id&&id!==popup.id);if(ids.length)node.setAttribute('aria-describedby',ids.join(' '));else node.removeAttribute('aria-describedby');}
+ function hide(){win.clearTimeout(timer);win.clearTimeout(exitTimer);timer=exitTimer=0;removeDescription(shown);shown=null;popup.hidden=true;}
+ function visible(node){const rect=node.getBoundingClientRect();return node.isConnected&&node.getClientRects().length&&!node.closest('[hidden]')&&rect.bottom>0&&rect.top<win.innerHeight&&rect.right>0&&rect.left<win.innerWidth;}
+ function position(node){
+  const r=node.getBoundingClientRect(),p=popup.getBoundingClientRect(),gap=12,pad=10;
+  let left=r.right+gap,top=r.top;
+  if(left+p.width>win.innerWidth-pad)left=r.left-p.width-gap;
+  if(left<pad){left=r.left;top=r.bottom+gap;if(top+p.height>win.innerHeight-pad)top=r.top-p.height-gap;}
+  popup.style.left=Math.max(pad,Math.min(left,win.innerWidth-p.width-pad))+'px';
+  popup.style.top=Math.max(pad,Math.min(top,win.innerHeight-p.height-pad))+'px';
+ }
+ function show(item){
+  if(anchor?.node!==item.node||dismissed===item.node||!visible(item.node))return;
+  const title=doc.createElement('strong'),body=doc.createElement('p'),hint=doc.createElement('small');title.textContent=item.info.title;body.textContent=item.info.text;hint.textContent='Esc para fechar';popup.replaceChildren(title,body);
+  if(camHelpDrawings[item.info.diagram]){const drawing=doc.createElement('div');drawing.className='cam-help-diagram';drawing.setAttribute('aria-hidden','true');drawing.innerHTML='<svg viewBox="0 0 260 120" xmlns="http://www.w3.org/2000/svg">'+camHelpDrawings[item.info.diagram]+'</svg>';popup.append(drawing);}
+  popup.append(hint);popup.hidden=false;shown=item.node;
+  const ids=new Set((shown.getAttribute('aria-describedby')??'').split(/\s+/).filter(Boolean));ids.add(popup.id);shown.setAttribute('aria-describedby',[...ids].join(' '));position(shown);
+ }
+ function schedule(item){win.clearTimeout(timer);timer=win.setTimeout(()=>{timer=0;show(item);},delay);}
+ function enter(item,point){
+  win.clearTimeout(exitTimer);
+  if(!item){if(shown)exitTimer=win.setTimeout(()=>{hide();anchor=null;},220);else{hide();anchor=null;}return;}
+  if(anchor?.node===item.node)return;
+  hide();anchor=item;lastPoint=point;dismissed=null;
+  // Avoid competing native title bubbles on controls with contextual help.
+  if(item.node.hasAttribute('title'))item.node.removeAttribute('title');
+  schedule(item);
+ }
+ listen(doc,'pointerover',event=>{if(event.pointerType==='touch')return;if(popup.contains(event.target)){win.clearTimeout(exitTimer);return;}enter(resolve(event.target),{x:event.clientX,y:event.clientY});});
+ listen(doc,'pointermove',event=>{
+  if(event.pointerType==='touch'||event.buttons||popup.contains(event.target))return;
+  if(!anchor){enter(resolve(event.target),{x:event.clientX,y:event.clientY});return;}
+  if(shown||dismissed===anchor.node)return;
+  if(!lastPoint||Math.hypot(event.clientX-lastPoint.x,event.clientY-lastPoint.y)>4){lastPoint={x:event.clientX,y:event.clientY};schedule(anchor);}
+ });
+ listen(doc,'pointerout',event=>{if(event.pointerType==='touch')return;if(popup.contains(event.relatedTarget)){win.clearTimeout(exitTimer);return;}const next=resolve(event.relatedTarget);if(next?.node===anchor?.node)return;enter(next,next?{x:event.clientX,y:event.clientY}:null);});
+ listen(doc,'focusin',event=>{if(keyboard)enter(resolve(event.target),null);});
+ listen(doc,'focusout',event=>{if(keyboard&&resolve(event.relatedTarget)?.node!==anchor?.node){hide();anchor=null;}});
+ listen(doc,'pointerdown',()=>{keyboard=false;dismissed=anchor?.node;hide();},true);
+ listen(doc,'keydown',event=>{
+  if(event.key==='Escape'){const wasOpen=!popup.hidden;dismissed=anchor?.node;hide();if(wasOpen){event.preventDefault();event.stopImmediatePropagation();}return;}
+  if(event.key==='Tab'){keyboard=true;hide();anchor=null;}else if(event.key!=='Shift'){dismissed=anchor?.node;hide();}
+ },true);
+ listen(doc,'input',()=>{dismissed=anchor?.node;hide();},true);
+ listen(doc,'scroll',event=>{if(!popup.contains(event.target)){hide();anchor=null;}},true);
+ listen(win,'resize',()=>{hide();anchor=null;});
+ listen(win,'blur',()=>{hide();anchor=null;});
+ listen(doc,'visibilitychange',()=>{if(doc.hidden){hide();anchor=null;}});
+ // A panel may disappear without mouse motion (e.g. operation completes).
+ new MutationObserver(()=>{if(anchor&&!visible(anchor.node)){hide();anchor=null;}}).observe(doc.querySelector('main'),{subtree:true,attributes:true,attributeFilter:['hidden','style'],childList:true});
+ return {hide};
+}
+
+
 const PROJECT_FORMAT='oficina-cam-project';
 const PROJECT_VERSION=1;
 const PROJECT_MAX_BYTES=40*1024*1024;
@@ -634,7 +889,7 @@ function initWorkspace({library,importModel}){
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.38</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.39</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const group=(label)=>{const g=make('div','ribbon-group');const row=make('div','ribbon-row');g.append(row,make('small','ribbon-caption',label));ribbon.append(g);return row;};
@@ -671,14 +926,14 @@ function initWorkspace({library,importModel}){
  function pauseSimulation(){if(active==='simulation'&&$('sim-play').textContent.includes('Pausar'))$('sim-play').click();}
  function close(){pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;for(const b of ribbon.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});}
  function open(which,tab){if(which!==active)pauseSimulation();const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;selectTab(set.pages[index]);tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));}
- function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.setAttribute('aria-expanded','false');return b;}
+ function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project'})[panel];b.setAttribute('aria-expanded','false');return b;}
  const fileCommands=group('ARQUIVO');panelCommand(fileCommands,'Projeto','export','project');
- const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.setAttribute('aria-haspopup','dialog');
+ const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
  const syncImport=()=>{importButton.disabled=$('file').disabled;};new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
  panelCommand(group('BIBLIOTECA'),'Ferramentas','tool','library');
- const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']])command(ops,label,image,()=>{open('operation');q('[data-op="'+op+'"]').click();});
- const actions=group('AÇÕES');command(actions,'Calcular','calc',()=>{open('operation');$('generate').click();});panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
+ const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']])command(ops,label,image,()=>{open('operation');q('[data-op="'+op+'"]').click();}).dataset.camHelp=op;
+ const actions=group('AÇÕES');command(actions,'Calcular','calc',()=>{open('operation');$('generate').click();}).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=close;
  $('tree-model').onclick=()=>open('model');$('tree-setup').onclick=()=>open('setup');$('tree-origin').onclick=()=>open('setup','origin');
  newOperation.addEventListener('click',()=>open('operation'));
@@ -2520,6 +2775,7 @@ const toolLibrary=initToolLibrary({
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
 camWorkspace=initWorkspace({library:toolLibrary,importModel:()=>requestSTL(false)});
 initProjectControls();
+initContextHelp();
 
 // Project documents contain editable inputs and the original mesh. Calculated
 // paths are deliberately rebuilt, never trusted or loaded from a document.
