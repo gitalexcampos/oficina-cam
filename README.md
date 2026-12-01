@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.38 · protótipo em desenvolvimento**
+**Versão 0.39 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -19,6 +19,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
 - Projetos portáteis `.ofcam` com geometria do STL, configuração da montagem, operações, fresas e rascunho atual; atualização do STL com recálculo da sequência.
 - Simulação com níveis de qualidade, inspeção do acabamento e cores de percurso: vermelho para entradas, verde para cortes e amarelo para deslocamentos externos e rápidos.
+- Dicas de ajuda nos campos e comandos, com pequenos desenhos para explicar ajustes de geometria e usinagem.
 
 O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada helicoidal em cavidades quando possível e passes intermediários de baixo para cima. O nome identifica essa estratégia do aplicativo: ela não implementa controle industrial de engajamento constante da fresa. O contato com o material pode aumentar em cantos e ligações.
 
@@ -33,6 +34,12 @@ O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada he
 7. Use **Projeto → Salvar projeto .ofcam** para guardar a programação e continuar depois.
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
+
+### Ajuda sobre cada opção
+
+Deixe o mouse parado sobre um campo ou comando por cerca de **1,5 segundo** para abrir a explicação. As dicas abrangem os ícones da barra superior e os ajustes de operações, ferramentas, bloco, orientação e origem, além dos comandos de projeto e simulação. Alguns ajustes incluem um pequeno desenho ilustrativo.
+
+A ajuda também aparece ao chegar ao controle pelo teclado. Pressione **Esc** para fechar a dica. Consultar a ajuda não altera os parâmetros nem os percursos da usinagem.
 
 ### Dados e biblioteca de ferramentas
 

@@ -1,8 +1,14 @@
-OFICINA CAM 0.38 — PROTOTIPO
+OFICINA CAM 0.39 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 Implementado: STL binário/ASCII; visualização rotacionável; acabamento paralelo X/Y com envelope superior conservador; fresas esféricas/retas; desbaste raster em camadas; faceamento; seleção do zero por pontos no bloco; parâmetros de bloco/ferramenta; exportação Mach3 .tap; simulação animada da ferramenta e remoção aproximada do bloco.
+
+AJUDA NOS CAMPOS E COMANDOS
+
+Deixe o mouse parado sobre uma opção por cerca de 1,5 segundo para abrir uma dica explicando sua função. Há ajuda nos ícones da barra superior e nos campos de operações, ferramentas, bloco, orientação e origem, além dos comandos de projeto e simulação. Alguns ajustes incluem pequenos desenhos ilustrativos.
+
+Ao navegar com o teclado, o foco no controle também mostra a ajuda. Pressione Esc para fechar a dica. Consultar a explicação não altera parâmetros, seleções ou percursos da usinagem.
 
 PROJETOS PORTÁTEIS (.OFCAM)
 

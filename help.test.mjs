@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
+
+// Exercise the real event handlers with a deterministic clock. The small DOM
+// double only supplies browser primitives; help resolution and timing are real.
+function harness(){
+ let now=0,nextTimer=0;
+ const timers=new Map(),listeners=new Map();
+ class Element {
+  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.parentElement=null;this.dataset={};this.attributes=new Map();this.style={};this.hidden=false;this.textContent='';this.id='';this.rect={left:850,right:950,top:200,bottom:230,width:100,height:30};}
+  append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
+  replaceChildren(...children){for(const child of this.children)child.parentElement=null;this.children=[];this.append(...children);}
+  setAttribute(name,value){value=String(value);this.attributes.set(name,value);if(name==='id')this.id=value;if(name.startsWith('data-'))this.dataset[name.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;}
+  getAttribute(name){return name==='id'?this.id||null:this.attributes.get(name)??null;}
+  hasAttribute(name){return name==='hidden'?this.hidden:this.attributes.has(name);}
+  removeAttribute(name){this.attributes.delete(name);}
+  contains(other){for(let node=other;node;node=node.parentElement)if(node===this)return true;return false;}
+  matches(selector){return selector.split(',').some(part=>{part=part.trim();return part==='[hidden]'?this.hidden:part.startsWith('[')?this.hasAttribute(part.slice(1,-1)):this.tagName===part.toUpperCase();});}
+  closest(selector){for(let node=this;node;node=node.parentElement)if(node.matches(selector))return node;return null;}
+  querySelector(selector){for(const child of this.children){if(child.matches(selector))return child;const match=child.querySelector(selector);if(match)return match;}return null;}
+  get isConnected(){return document.body.contains(this);}
+  getClientRects(){return this.isConnected&&!this.closest('[hidden]')?[this.rect]:[];}
+  getBoundingClientRect(){return this.id==='cam-context-help'?{left:0,right:310,top:0,bottom:260,width:310,height:260}:this.rect;}
+ }
+ const register=(owner,type,fn,options)=>{const key=owner+':'+type;if(!listeners.has(key))listeners.set(key,[]);listeners.get(key).push({fn,capture:options===true||options?.capture===true});};
+ const document={body:new Element('body'),hidden:false,createElement:tag=>new Element(tag),addEventListener:(type,fn,options)=>register('document',type,fn,options),querySelector:selector=>document.body.querySelector(selector)};
+ const main=new Element('main');document.body.append(main);
+ const window={innerWidth:1280,innerHeight:720,addEventListener:(type,fn,options)=>register('window',type,fn,options),setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id)};
+ let applicationEscapes=0;
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')applicationEscapes++;});
+ const context={document,window,Element,CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP,MutationObserver:class{observe(){}}};
+ vm.createContext(context);
+ const source=fs.readFileSync('dist/help.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+ vm.runInContext(source+'\ninitContextHelp();',context);
+ const popup=document.body.children.find(node=>node.id==='cam-context-help');
+ function control(id,tag='input'){const node=new Element(tag);node.id=id;main.append(node);return node;}
+ function emit(type,target,extra={},owner='document'){
+  const event={target,relatedTarget:null,pointerType:'mouse',buttons:0,clientX:900,clientY:215,defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;},...extra};
+  for(const capture of [true,false])for(const item of listeners.get(owner+':'+type)??[]){if(event.stopped)break;if(item.capture===capture)item.fn(event);}
+  return event;
+ }
+ function tick(ms){const until=now+ms;for(;;){const due=[...timers].filter(([,t])=>t.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;const [id,timer]=due;timers.delete(id);now=timer.at;timer.fn();}now=until;}
+ return {document,main,control,emit,tick,popup,Element,escapes:()=>applicationEscapes};
+}
+
+{
+ const h=harness(),field=h.control('marginX');
+ h.emit('pointerover',field);h.tick(1499);assert.equal(h.popup.hidden,true,'no immediate popup');
+ h.tick(1);assert.equal(h.popup.hidden,false,'stationary pointer opens at 1500 ms');
+ assert.equal(h.popup.children[0].textContent,CAM_HELP.marginX.title);
+ assert.equal(h.popup.getAttribute('role'),'tooltip');
+ assert.equal(field.getAttribute('aria-describedby'),'cam-context-help');
+ assert.ok(h.popup.children.some(node=>node.className==='cam-help-diagram'),'illustration accompanies relevant field');
+}
+{
+ const h=harness(),field=h.control('step');
+ h.emit('pointerover',field);h.tick(1000);h.emit('pointermove',field,{clientX:930});h.tick(1499);assert.equal(h.popup.hidden,true,'movement postpones popup');
+ h.tick(1);assert.equal(h.popup.hidden,false);
+}
+{
+ const h=harness(),field=h.control('depth');
+ h.emit('pointerover',field);h.tick(1200);h.emit('pointerout',field,{relatedTarget:h.main});h.tick(2000);
+ assert.equal(h.popup.hidden,true,'leaving before delay cancels popup');
+}
+{
+ const h=harness(),field=h.control('diameter'),label=h.control('','label');field.disabled=true;label.control=field;
+ h.emit('pointerover',label);h.tick(1500);assert.equal(h.popup.hidden,false,'label can describe disabled field');
+ assert.equal(h.popup.children[0].textContent,CAM_HELP.diameter.title);
+}
+{
+ const h=harness(),field=h.control('top');
+ h.emit('pointerover',field);h.tick(1500);
+ h.emit('pointerout',field,{relatedTarget:h.main});h.tick(100);h.emit('pointerover',h.popup);h.tick(500);
+ assert.equal(h.popup.hidden,false,'pointer may cross gap into popup without losing it');
+ h.emit('pointerout',h.popup,{relatedTarget:h.main});h.tick(221);assert.equal(h.popup.hidden,true,'leaving popup dismisses after grace period');
+}
+{
+ const h=harness(),field=h.control('originRef','select');field.setAttribute('aria-describedby','existing-note');
+ h.emit('pointerover',field);h.tick(1500);assert.equal(field.getAttribute('aria-describedby'),'existing-note cam-context-help');
+ const event=h.emit('keydown',field,{key:'Escape'});assert.equal(h.popup.hidden,true);assert.equal(h.escapes(),0,'Escape dismisses tooltip before application panel');assert.equal(event.defaultPrevented,true);
+ assert.equal(field.getAttribute('aria-describedby'),'existing-note','existing accessible description survives dismissal');
+ h.tick(2000);assert.equal(h.popup.hidden,true,'dismissed help does not immediately reappear');
+ h.emit('keydown',field,{key:'Escape'});assert.equal(h.escapes(),1,'next Escape remains available to application');
+}
+{
+ const h=harness();h.emit('keydown',h.main,{key:'Tab'});
+ const tab=h.control('tab-stock','button');tab.dataset.page='stock';
+ h.emit('focusin',tab);h.tick(1500);assert.equal(h.popup.children[0].textContent,CAM_TAB_HELP.stock.title,'keyboard focus supports dynamically inserted tabs');assert.equal(h.popup.hidden,false);
+ h.emit('focusout',tab,{relatedTarget:h.main});assert.equal(h.popup.hidden,true);
+}
+{
+ const h=harness(),field=h.control('feed');
+ h.emit('pointerover',field);h.tick(1500);h.emit('input',field);assert.equal(h.popup.hidden,true,'typing dismisses help');
+ h.emit('pointerout',field,{relatedTarget:h.main});h.emit('pointerover',field);h.tick(1500);h.emit('scroll',h.main);assert.equal(h.popup.hidden,true,'scrolling clears stale position');
+}
+{
+ const h=harness(),field=h.control('rpm');
+ h.emit('pointerover',field,{pointerType:'touch'});h.emit('pointermove',field,{pointerType:'touch'});h.tick(3000);assert.equal(h.popup.hidden,true,'touch does not open hover popup');
+}
+console.log('PASS: contextual help delay, stationary pointer, cancellation, disabled labels, popup hover, Escape isolation, ARIA preservation, dynamic keyboard tabs, input/scroll dismissal and touch behavior.');
