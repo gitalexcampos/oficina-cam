@@ -6,11 +6,14 @@ export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Con
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
 export function toolSignature(p){return [p.tool,p.diameter,p.flute,...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
+// T numbers are labels in operation-local snapshots, not unique tool records.
+// A different physical cutter still requires a manual change when T is reused.
+export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
 export function createProgram(entries){
  if(!entries.length)throw Error('Adicione pelo menos uma operação calculada.');
  if(entries.length>20)throw Error('Limite de 20 operações por programa.');
  const first=entries[0].result;if(!first?.paths?.length)throw Error('Calcule todas as operações antes de gerar o programa.');
- const origin=first.origin??resolveOrigin(first.modelSize,first.p),tools=new Map();let nonContourPoints=0;
+ const origin=first.origin??resolveOrigin(first.modelSize,first.p);let nonContourPoints=0;
  for(const entry of entries){
   const r=entry.result;if(!r?.paths?.length)throw Error('Há uma operação sem percurso. Calcule e atualize a operação.');
   const o=r.origin??resolveOrigin(r.modelSize,r.p);
@@ -18,7 +21,6 @@ export function createProgram(entries){
   if((r.orientation??[0,0,0]).some((v,i)=>Math.abs(v-(first.orientation?.[i]??0))>1e-9))throw Error('Todas as operações devem usar a mesma orientação da peça.');
   if(r.modelSize.some((v,i)=>v!==first.modelSize[i])||stockMargins(r.p).some((v,i)=>v!==stockMargins(first.p)[i])||(r.p.bottomMargin??0)!==(first.p.bottomMargin??0)||r.p.top!==first.p.top||o.position.some((v,i)=>Math.abs(v-origin.position[i])>1e-9))throw Error('Todas as operações devem usar o mesmo modelo, bloco e ponto zero G54.');
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
-  const signature=toolSignature(r.p);if(tools.has(entry.toolNumber)&&tools.get(entry.toolNumber)!==signature)throw Error('T'+entry.toolNumber+' tem geometrias ou cortes úteis diferentes. Use outro número para outra fresa.');tools.set(entry.toolNumber,signature);
   // Contours 3D has no point cap; keep the existing budget for other strategies.
   if(r.p.operation!=='adaptive3d')for(const row of r.paths)nonContourPoints+=row.length;
   if(nonContourPoints>2000000)throw Error('Limite de 2 milhões de pontos das demais operações no programa (Desbaste Adaptativo 3D não entra nessa contagem). Reduza essas operações ou aumente o passo/resolução.');
@@ -27,14 +29,17 @@ export function createProgram(entries){
  const safe=Math.max(...entries.map(e=>e.result.p.safe));
  const operations=entries.map((e,i)=>({...e,name:(e.name||operationNames[e.result.p.operation]||'Operação').slice(0,80),result:{...e.result,p:{...e.result.p,safe}},index:i}));
  const paths=operations.flatMap(e=>e.result.paths),p={...first.p,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
- return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>e.toolNumber!==operations[i].toolNumber).length};
+ return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
 }
 export function* programGcodeLines(program){
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
  yield* ['(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)', '(PAUSAS M0 EXIGEM TROCA MANUAL E CONFERENCIA ANTES DE CYCLE START)'];
  for(const [i,entry] of program.operations.entries()){
-  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)})`];
-  if(i&&toolNumber!==program.operations[i-1].toolNumber)yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', 'M0'];
+  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''})`];
+  if(i&&requiresToolChange(program.operations[i-1],entry)){
+   if(toolNumber===program.operations[i-1].toolNumber)yield `(MESMO NUMERO T${toolNumber} - FRESA DIFERENTE - TROCA OBRIGATORIA)`;
+   yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', 'M0'];
+  }
   else if(!i)yield `(INICIAR COM T${toolNumber} MONTADA E PONTA ZERADA)`;
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
   for(const line of gcodeLines(r))if(line!=='M30')yield line;

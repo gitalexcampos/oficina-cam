@@ -2,6 +2,7 @@ import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
 import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight} from './engine.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
+import {requiresToolChange} from './program.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
 // It is a height-field preview, not a machine, fixture or holder collision solver.
 export function motionPlan(result, rapidFeed=3000){
@@ -47,7 +48,7 @@ function* simulationProgramSegments(result,rapidFeed){
  const boundaries=[];let time=0,pos=null,start=null,pathOffset=0;
  for(let operationIndex=0;operationIndex<result.operations.length;operationIndex++){
   const entry=result.operations[operationIndex],opStart=simulationStartPoint(entry.result);if(!start)start=opStart.slice();
-  boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:operationIndex>0&&entry.toolNumber!==result.operations[operationIndex-1].toolNumber});
+  boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:requiresToolChange(result.operations[operationIndex-1],entry)});
   if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){yield {a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};time+=duration;}}
   const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed);let item=cursor.next();pos=opStart;
   while(!item.done){const s=item.value;yield {...s,operationIndex,localPathIndex:s.pathIndex,pathIndex:s.pathIndex+pathOffset,start:s.start+offset,end:s.end+offset};pos=s.b;item=cursor.next();}

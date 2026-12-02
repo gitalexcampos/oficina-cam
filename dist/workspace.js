@@ -5,7 +5,7 @@ export function initWorkspace({library,importModel,onPanelChange=()=>{},onTabCha
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.46</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.47</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const group=(label)=>{const g=make('div','ribbon-group');const row=make('div','ribbon-row');g.append(row,make('small','ribbon-caption',label));ribbon.append(g);return row;};
@@ -22,7 +22,7 @@ export function initWorkspace({library,importModel,onPanelChange=()=>{},onTabCha
  page('library','Cadastro',library.element);
  page('orientation','Orientação',q('.rotation-panel'));page('origin','Zero G54',q('.origin-section'));page('stock','Bloco',$('marginX').closest('section'));
  const strategy=$('direction').closest('section');page('strategy','Passadas',strategy);page('tool','Ferramenta',$('tool').closest('section'));page('area','Geometria',$('area-fields'));page('heights','Alturas',$('limits-section'));
- const projectTools=make('div','project-tool-picker',`<label>Fresas deste projeto<select id="project-tool-select"><option value="">Nenhuma fresa do projeto</option></select></label><button id="project-tool-use" type="button" disabled>Aplicar fresa do projeto</button><p id="project-tool-summary" class="hint">As fresas acompanham o arquivo de projeto. A biblioteca deste navegador é mantida separadamente.</p>`);pages.tool.node.querySelector('section').prepend(projectTools);
+ const toolWarning=make('p','tool-number-warning');toolWarning.id='tool-number-warning';toolWarning.hidden=true;toolWarning.setAttribute('role','status');toolWarning.setAttribute('aria-live','polite');pages.tool.node.querySelector('h2').after(toolWarning);
  const draft=q('.draft-fields'),save=$('save-operation').parentElement,resultbar=q('.resultbar');
  const operationFooter=make('div','operation-footer');operationFooter.append(draft,resultbar,save,$('limits-result'),$('contour-result'),$('adaptive3d-result'),$('mesh-result'));inspector.append(operationFooter);operationFooter.hidden=true;
  const exportPanel=q('.export-panel');page('output','G-code Mach3',exportPanel);
@@ -49,7 +49,7 @@ export function initWorkspace({library,importModel,onPanelChange=()=>{},onTabCha
  document.addEventListener('pointerdown',event=>{if(!treeMenu.contains(event.target))closeContextMenu();});document.addEventListener('scroll',()=>closeContextMenu(),true);window.addEventListener('resize',()=>closeContextMenu());window.addEventListener('blur',()=>closeContextMenu());
  const newOperation=$('new-operation');tree.querySelector('.tree-footer').prepend(newOperation);
  const programSummary=$('program-summary');pages.output.node.append(programSummary,$('export-program'),$('clear-program'));
- const manualNote=q('.program-panel>.hint:last-child');if(manualNote){manualNote.textContent=manualNote.textContent.replace('Lista mantida nesta aba; exporte antes de fechar ou recarregar.','Salve o projeto para preservar a programação antes de fechar ou recarregar.');pages.output.node.append(manualNote);}
+ const manualNote=q('.program-panel>.hint:last-child');if(manualNote){manualNote.textContent='Troca manual: operações podem usar o mesmo número T; o aviso não bloqueia a aplicação da fresa. Quando o número ou a geometria mudar, o programa retrai, desliga o spindle e pausa com M0, mesmo com o mesmo T. Após a troca, refaça o zero Z da ponta no mesmo referencial G54 e confira antes de retomar. Use Projeto → Salvar projeto para continuar depois ou em outro computador.';pages.output.node.append(manualNote);}
  const simulation=q('.simulation-panel');page('simulation','Simulação',simulation);simulation.querySelector('.sim-controls').prepend($('simulate-program'));
  // The empty old containers can now be removed without dropping any inputs.
  oldAside.remove();q('.program-panel').remove();q('.bottom').remove();
