@@ -55,7 +55,10 @@ assert.ok(horizontalRows>0,'open stock must have horizontal clearing passes; clo
 // must remove real material after the deeper pass, rather than replay air paths.
 const plan=motionPlan(r),stock=createStock(r);let fineRemoved=0,mainRemoved=0,fineWallCells=0;
 for(const segment of plan.segments){
- if(segment.kind==='rapid'){if(Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8)assert.ok(Math.abs(segment.a[2]-p.safe)<.0011&&Math.abs(segment.b[2]-p.safe)<.0011);continue;}
+ if(segment.kind==='rapid'){
+  if(Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8)assert.ok(Math.abs(segment.a[2]-segment.b[2])<.0011,'XY transfer remains horizontal');
+  const probe={...stock,heights:stock.heights.slice()};removeSweep(probe,segment.a,segment.b,p);assert.ok(probe.removed-stock.removed<1e-6,'lower rapid must not remove previously uncut material');continue;
+ }
  const level=levels.find(l=>segment.pathIndex>=l.pathStart&&segment.pathIndex<l.pathEnd);assert.ok(level,'all cutting paths assigned to a level');
  const before=stock.removed,prior=level.kind==='fine'?stock.heights.slice():null;removeSweep(stock,segment.a,segment.b,p);
  if(level.kind==='fine'){

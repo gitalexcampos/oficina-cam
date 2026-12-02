@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {detectCavity,createCavityGeometry,selectedCavities} from './dist/cavity.js';
 import {buildArea} from './dist/area.js';
 import {generate,gcode,toWork,fromWork} from './dist/engine.js';
-import {Simulation,motionPlan} from './dist/simulation.js';
+import {Simulation,motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {createProgram,snapshotOperationResult,programGcode} from './dist/program.js';
 
 // Independent analytic solids: flat terraces, rectangular pockets and islands.
@@ -76,9 +76,11 @@ for(const meshMode of ['fixed','adaptive'])for(const operation of ['parallel','r
   const region=strokeInside(round(row[k-1]),round(row[k]));assert.ok(region>=0,`${operation}/${meshMode}: rounded cutter crosses outside selected union`);seen.add(region);
  }
  assert.deepEqual([...seen].sort(),[0,1],operation+'/'+meshMode+' must machine both selected cavities');
+ const replay=createStock(result,{quality:'detail'});
  for(const motion of motionPlan(result).segments){
   const xy=Math.hypot(motion.b[0]-motion.a[0],motion.b[1]-motion.a[1]);
-  if(motion.kind==='rapid'&&xy>1e-8&&strokeInside(motion.a,motion.b)<0)assert.ok(motion.a[2]>=p.safe-.0011&&motion.b[2]>=p.safe-.0011,'transfers between disconnected pockets must retract');
+  if(motion.kind==='rapid'&&xy>1e-8&&strokeInside(motion.a,motion.b)<0)assert.ok(motion.a[2]>=p.top+.49&&motion.b[2]>=p.top+.49,'transfers between disconnected pockets clear the untouched separating stock');
+  const removedBefore=replay.removed;removeSweep(replay,motion.a,motion.b,p);if(motion.kind==='rapid')assert.ok(replay.removed-removedBefore<1e-7,'every rapid must traverse material already clear; inter-pocket transfers cannot mill the bridge');
   if(motion.kind!=='rapid')assert.ok(strokeInside(motion.a,motion.b)>=0,'entry and cutting moves must respect the same selected union');
  }
  if(operation==='contours2d'){

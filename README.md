@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.41 · protótipo em desenvolvimento**
+**Versão 0.42 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -29,7 +29,7 @@ Na árvore à esquerda, clicar em uma operação mostra somente o percurso dela.
 
 ## Movimento no Mach3
 
-Em **Passadas → Movimento no Mach3**, escolha **Velocidade contínua · G64** (padrão) ou **Parada exata · G61**. O G61 força paradas entre movimentos e pode tornar polilinhas detalhadas muito lentas. Com G21 e G94, `F1500` significa **1500 mm/min**, equivalentes a **25 mm/s**. O pós usa comandos modais: repete G1 e F quando o modo ou avanço muda, preservando as coordenadas, entradas e retrações.
+Em **Passadas → Movimento no Mach3**, escolha **Velocidade contínua · G64** (padrão) ou **Parada exata · G61**. O G61 força paradas entre movimentos e pode tornar polilinhas detalhadas muito lentas. Com G21 e G94, `F1500` significa **1500 mm/min**, equivalentes a **25 mm/s**. O pós usa comandos modais, sem repetir G1 e F desnecessariamente. No Desbaste Adaptativo 3D, trechos circulares em XY podem sair como G2/G3 com centros I/J incrementais (G17, G91.1). A conversão respeita a tolerância e verifica o espaço da ferramenta; trechos sem verificação suficiente continuam em G1. As hélices permanecem segmentadas.
 
 O G64 pode arredondar cantos segundo as configurações de CV, aceleração e controlador da máquina. A tolerância do CAM não configura essa suavização; o pós não emite `G64 P...`. A simulação geométrica acompanha o percurso programado e não prevê esses desvios nem o tempo real com acelerações. Confira o [manual do Mach3](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf) e as [notas oficiais de CV](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf). Valide o novo programa em teste no ar antes da usinagem.
 
@@ -38,6 +38,10 @@ O G64 pode arredondar cantos segundo as configurações de CV, aceleração e co
 A peça é mostrada como superfície sólida, com todos os triângulos do STL, profundidade e iluminação. A suavização das normais melhora a leitura do relevo preservando quinas; ela não modifica a geometria usada pelo cálculo nem a seleção. A renderização usa WebGL quando disponível e mantém uma alternativa em canvas sem omitir triângulos.
 
 O Paralelo 3D por tolerância usa buscas espaciais e soluções analíticas para os contatos da ferramenta com as arestas do STL. Isso reduz o trabalho repetido, inclusive com fresas cônicas, mantendo a consulta à geometria original e os parâmetros programados. O cálculo informa seu andamento e pode ser cancelado. Após 120 segundos, aparece um aviso de cálculo prolongado, sem interromper o trabalho; os limites geométricos e as validações continuam ativos.
+
+
+
+No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e respeita a dependência entre passadas para reduzir alternâncias entre paredes. Nas ligações, o programa calcula uma altura local sobre o material ainda presente, incluindo o diâmetro inteiro da ferramenta. Quando não consegue comprovar a passagem livre, mantém o Z seguro. O início, o fim e as trocas entre operações continuam no Z seguro. Recalcule operações de projetos anteriores para usar esses movimentos; a simulação e a exportação acompanham a mesma sequência.
 
 ## Usar o aplicativo
 
@@ -161,7 +165,7 @@ Não copie o código modular por cima da página publicada nem edite o HTML gera
 
 Este é um protótipo de CAM geométrico, ainda sem qualificação em máquina real. A simulação aproxima a remoção de material; ela não certifica o acabamento físico nem detecta colisões com haste, porta-ferramenta, fixações ou limites de curso da máquina. O cálculo XYZ usa o envelope superior do modelo e não resolve reentrâncias inacessíveis por cima.
 
-Os percursos exportados usam segmentos lineares, com G64 contínuo por padrão ou G61 conforme a opção da operação. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
+Os percursos exportados usam segmentos lineares e, no Desbaste Adaptativo 3D, arcos XY verificados, com G64 contínuo por padrão ou G61 conforme a opção da operação. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
 
 O faceamento passa no topo nominal do bloco e não reduz sua espessura. O acabamento pressupõe desbaste adequado. Confira montagem, alturas, ferramentas e G-code; valide em um simulador independente e faça teste no ar antes de usinar.
 

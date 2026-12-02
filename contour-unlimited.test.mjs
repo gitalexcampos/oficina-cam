@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {expandModalNC,ncMotionRecords} from './nc-test-parser.mjs';
-import {generate,gcodeLines,toWork} from './dist/engine.js';
+import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
+import {generate,gcodeLines,toWork,fromWork} from './dist/engine.js';
+import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {snapshotOperationResult} from './dist/program.js';
 import {refineAdaptiveContour} from './dist/adaptive-contour-refinement.js';
 import {smoothAdaptiveFront} from './dist/adaptive-fronts.js';
@@ -27,10 +27,19 @@ const parameters={operation:'adaptive3d',tool:'flat',diameter:2,flute:20,step:.5
 const countPoints=result=>result.paths.reduce((sum,row)=>sum+row.length,0);
 const started=performance.now();
 const small=generate(pocket(),parameters);
-// The former byte snapshot was verified against the untouched v0.40 exporter.
-// This decoded snapshot preserves its exact XYZ/feed/rapid motions while
-// allowing modal words, comments, G64 and zero-distance blocks to change.
-assert.equal(createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(small)))).digest('hex'),'79c761ed8f5b5f2e6f25ed881731a02f2b8168f40bcf6b16a880ce4716568151');
+// Optimized linking and real arcs intentionally change the old NC snapshot.
+// Replace its byte/point identity with independent analytic constraints and
+// a decoded-NC material replay: full pocket coverage, no rapid removal, and
+// no cutter center crossing the selected rectangular boundary or floor.
+const decoded=ncMotionRecords(gcodeLines(small)),stock=createStock(small,{quality:'finish'});
+let previous=fromWork(decoded.start,small.origin),rapidCount=0;
+for(const [mode,x,y,z] of decoded.moves){const next=fromWork([x,y,z],small.origin),before=stock.removed;
+ if(mode==='G1'){assert.ok(next[0]>=1-.001&&next[0]<=11+.001&&next[1]>=1-.001&&next[1]<=11+.001,'rounded full cutter stays inside the selected square');assert.ok(next[2]>=-15.998-.001,'no feed move crosses the floor');}
+ removeSweep(stock,previous,next,small.p);if(mode==='G0'){rapidCount++;assert.ok(stock.removed-before<1e-7,'decoded rapid movement cannot remove material');}previous=next;
+}
+assert.ok(rapidCount>0);let interior=0;
+for(let y=0;y<stock.ny;y++)for(let x=0;x<stock.nx;x++){const xx=stock.x0+(x+.5)*stock.dx,yy=stock.y0+(y+.5)*stock.dy;if(xx>=2&&xx<=10&&yy>=2&&yy<=10){interior++;assert.ok(stock.heights[y*stock.nx+x]<-15.9,'pocket interior must be fully cleared to its final target');}}
+assert.ok(interior>100);const smallPlan=motionPlan(small);assert.ok(Math.abs(ncDuration(gcodeLines(small),toWork(smallPlan.start,small.origin))-smallPlan.duration)<1e-7,'analytic G2/G3 duration agrees with simulation');
 
 function verifySchedule(result){
  const {p,adaptive3d:{levels}}=result;
@@ -90,10 +99,16 @@ assert.deepEqual(large.p,stressParameters);assert.ok(large.pathRampEnds[0]>15000
 const snapshot=snapshotOperationResult(large);
 assert.equal(snapshot.paths[0],large.paths[0],'saving a large operation shares immutable coordinate rows');
 assert.notEqual(snapshot.paths,large.paths);assert.notEqual(snapshot.pathRampEnds,large.pathRampEnds);assert.deepEqual(snapshot.pathRampEnds,large.pathRampEnds);
-let cuts=0,ends=0,last='',lastCut='';
-for(const line of expandModalNC(gcodeLines(large))){last=line;if(line.startsWith('G1 X')){cuts++;lastCut=line;}if(line==='M30')ends++;}
-assert.equal(cuts,largePoints-large.paths.length,'export must emit every generated cutting vertex');
+let cuts=0,ends=0,last='',lastCut='',mode=null,arcs=0;
+for(const line of gcodeLines(large)){last=line;const clean=line.replace(/\([^)]*\)/g,'');const command=clean.match(/^G([0123])\s/);if(command)mode=+command[1];if(mode>=1&&/\bX[-\d.]+.*\bY[-\d.]+/.test(clean)){cuts++;lastCut=line;if(mode===2||mode===3)arcs++;}if(line==='M30')ends++;}
+let expectedCuts=0,expectedArcs=0;
+for(let pathIndex=0;pathIndex<large.paths.length;pathIndex++){
+ const row=large.paths[pathIndex],fitted=large.pathArcs[pathIndex],byStart=new Map(fitted.map(a=>[a.start,a]));
+ for(let index=0;index<row.length-1;){const arc=byStart.get(index);if(arc){expectedCuts++;expectedArcs++;index=arc.end;}else{const a=toWork(row[index],large.origin).map(v=>+v.toFixed(3)),b=toWork(row[++index],large.origin).map(v=>+v.toFixed(3));if(a.some((v,k)=>v!==b[k]))expectedCuts++;}}
+}
+assert.equal(cuts,expectedCuts,'streamed NC covers all original nonzero segments or their explicitly bounded fitted arcs');assert.equal(arcs,expectedArcs);
+assert.ok(cuts>1500000,'the million-point helix is neither truncated nor collapsed into unsupported helical arcs');
 assert.equal(ends,1);assert.equal(last,'M30');
 const end=toWork(large.paths.at(-1).at(-1),large.origin).map(v=>v.toFixed(3));
-assert.ok(lastCut.startsWith('G1 X'+end[0]+' Y'+end[1]+' Z'+end[2]));
-console.log('PASS: unchanged small-job NC, 160 actual primary layers, 201 primary/fine levels on a slope, and a real >1.5m-point contour with complete streamed export. '+JSON.stringify({mainPoints:countPoints(manyMain),finePoints:countPoints(manyFine),fineCuts:manyFine.adaptive3d.fineLayers,largePoints,elapsedMs:performance.now()-started}));
+for(const [i,axis] of ['X','Y','Z'].entries())assert.ok(lastCut.includes(axis+end[i]),'last feed endpoint remains the programmed endpoint');
+console.log('PASS: analytically checked small-pocket coverage and rapid safety, 160 actual primary layers, 201 primary/fine levels on a slope, and a real >1.5m-point contour with complete streamed export. '+JSON.stringify({mainPoints:countPoints(manyMain),finePoints:countPoints(manyFine),fineCuts:manyFine.adaptive3d.fineLayers,largePoints,elapsedMs:performance.now()-started}));

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {expandModalNC} from './nc-test-parser.mjs';
+import {expandModalNC,ncDuration} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {parseSTL,generate,gcodeLines,toWork,fromWork} from './dist/engine.js';
-import {Simulation,sweptHeight} from './dist/simulation.js';
+import {Simulation,sweptHeight,simulationMotionSegments} from './dist/simulation.js';
 import {createProgram,programGcodeLines} from './dist/program.js';
 
 // The user's STL is intentionally not bundled with the source archive.
@@ -97,7 +97,9 @@ function inspectNC(lines,r){
   const distance=Math.hypot(...next.map((n,i)=>n-position[i]));if(distance>1e-9){moves++;duration+=distance/(line.startsWith('G0 ')?3000:feed)*60;}
   position.splice(0,3,...next);
  }
- assert.equal(ends,1);assert.equal(last,'M30');assert.equal(cuts,points-result.paths.length);
+ let expectedCuts=0;for(const move of simulationMotionSegments(r))if(move.kind==='cut')expectedCuts++;
+ assert.equal(ends,1);assert.equal(last,'M30');assert.equal(cuts,expectedCuts);
+ duration=ncDuration(r.operations?programGcodeLines(r):gcodeLines(r));
  return {duration,moves,position};
 }
 const nc=inspectNC(gcodeLines(result),result),program=createProgram([{result,toolNumber:1,name:'Suporte Coletor'}]),combined=inspectNC(programGcodeLines(program),program);

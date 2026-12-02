@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {expandModalNC} from './nc-test-parser.mjs';
+import {expandModalNC,ncDuration} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {generate,parseSTL,gcodeLines,toWork,fromWork} from './dist/engine.js';
-import {Simulation,sweptHeight} from './dist/simulation.js';
+import {Simulation,sweptHeight,simulationMotionSegments} from './dist/simulation.js';
 
 // A closed, round pocket whose wall/floor can be checked analytically without
 // consulting the planner's material certificates or engagement estimates.
@@ -44,6 +44,7 @@ function motionMetrics(result){
   position.splice(0,3,...next);
  }
  assert.equal(ends,1);
+ totalSeconds=ncDuration(gcodeLines(result));
  const sim=new Simulation(result);assert.equal(sim.plan.segmentCount,moves);assert.ok(Math.abs(sim.plan.duration-totalSeconds)<1e-6,'displayed duration must match actual NC movements and feeds');
  return {minutes:totalSeconds/60,horizontalCutLength,rapidLength,descendingLength,verticalPlungeLength,moves};
 }
@@ -66,11 +67,10 @@ let minZ=Infinity,ramps=0;
 // than trusting a claimed cleared disk or a low planner residual statistic.
 const samples=[],sampleGrid=Array(60*60),spacing=1;
 for(let j=0;j<60;j++)for(let i=0;i<60;i++){const x=10.5+i*spacing,y=10.5+j*spacing;if(Math.hypot(x-40,y-40)<fixture.radius-.01){const sample={x,y,z:0};samples.push(sample);sampleGrid[j*60+i]=sample;}}
-for(const row of result.paths){
- if(row.some(point=>point[2]<row[0][2]-.001))ramps++;
- let a=rounded(row[0]);
- for(let i=1;i<row.length;i++){
-  const b=rounded(row[i]);
+for(const segment of simulationMotionSegments(result)){
+ if(segment.kind!=='cut')continue;
+ const a=segment.a,b=segment.b;
+ if(b[2]<a[2]-.001&&Math.hypot(b[0]-a[0],b[1]-a[1])>.001)ramps++;
   for(const point of [a,b]){
    minZ=Math.min(minZ,point[2]);
    assert.ok(Math.hypot(point[0]-40,point[1]-40)+toolRadius+p.allowance<=fixture.radius+.003,'rounded cutter must remain inside the analytic pocket wall');
@@ -78,8 +78,6 @@ for(const row of result.paths){
   }
   const x0=Math.min(a[0],b[0])-toolRadius,x1=Math.max(a[0],b[0])+toolRadius,y0=Math.min(a[1],b[1])-toolRadius,y1=Math.max(a[1],b[1])+toolRadius;
   for(let j=Math.max(0,Math.ceil(y0-10.5));j<=Math.min(59,Math.floor(y1-10.5));j++)for(let k=Math.max(0,Math.ceil(x0-10.5));k<=Math.min(59,Math.floor(x1-10.5));k++){const sample=sampleGrid[j*60+k];if(sample)sample.z=Math.min(sample.z,sweptHeight(sample.x,sample.y,a,b,toolRadius,false));}
-  a=b;
- }
 }
 assert.ok(ramps>=1,'a closed pocket must have a descending XY entry');
 assert.ok(Math.abs(minZ+19.798)<.003,'the efficient path must reach the full requested depth');

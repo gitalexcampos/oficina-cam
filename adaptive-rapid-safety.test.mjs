@@ -38,7 +38,20 @@ function auditRapidStock(result){
    const rapid=line.startsWith('G0 '),xy=Math.hypot(next[0]-position[0],next[1]-position[1]);
    if(rapid){
     rapids++;
-    if(xy>1e-8){assert.ok(Math.abs(position[2]-p.safe)<.001&&Math.abs(next[2]-p.safe)<.001,'every rapid XY transfer must stay at the common safe plane');}
+    if(xy>1e-8){
+     assert.ok(Math.abs(position[2]-next[2])<.001,'rapid XY transfer remains horizontal');
+     assert.ok(next[2]<=p.safe+.001,'local transfers never exceed the safe plane');
+     // Probe the full swept cutter below the original stock top, independent
+     // of the planner's remaining-material grid and link metadata.
+     if(next[2]<p.top-.001){const steps=Math.max(1,Math.ceil(xy/.25));
+      for(let step=0;step<=steps;step++)for(const fraction of [0,.5,1])for(let angle=0;angle<48;angle++){
+       const t=step/steps,x=position[0]+t*(next[0]-position[0])+r*fraction*Math.cos(angle*Math.PI/24),y=position[1]+t*(next[1]-position[1])+r*fraction*Math.sin(angle*Math.PI/24);
+       if(x<stock.x0||y<stock.y0||x>stock.x0+stock.dx*stock.nx||y>stock.y0+stock.dy*stock.ny)continue;
+       const previous=bins.get(key(x,y))??[];
+       assert.ok(previous.some(([a,b])=>cutHeight(x,y,a,b)<=next[2]+.001),'local XY rapid would cross uncut material at '+JSON.stringify({x,y,z:next[2],command:line}));
+      }
+     }
+    }
     if(next[2]<position[2]-1e-8){
      descents++;if(next[2]<p.top-.01)deepDescents++;
      for(const fraction of [0,.5,1])for(let angle=0;angle<48;angle++){

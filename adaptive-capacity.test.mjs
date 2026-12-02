@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {expandModalNC} from './nc-test-parser.mjs';
+import {expandModalNC,ncDuration} from './nc-test-parser.mjs';
 import {generate,gcode,gcodeLines,toWork} from './dist/engine.js';
-import {Simulation} from './dist/simulation.js';
+import {Simulation,simulationMotionSegments} from './dist/simulation.js';
 import {createProgram,programGcodeLines,snapshotOperationResult} from './dist/program.js';
 import {toolpathDisplay} from './dist/path-display.js';
 
@@ -17,7 +17,7 @@ function largePyramid(){
 const p={operation:'adaptive3d',tool:'flat',diameter:16,flute:80,step:4,resolution:.001,feed:800,plunge:120,rpm:12000,safe:40,depth:12,allowance:.8,marginX:8,marginY:12,top:4,direction:'x',areaMode:'stock',adaptiveLoad:3.2,adaptiveFineStep:0,adaptiveHelixDiameter:8,adaptiveRampAngle:3};
 const before=structuredClone(p),start=performance.now(),result=generate(largePyramid(),p),generationMs=performance.now()-start;
 assert.ok(generationMs<60000,'capacity fixture must complete in bounded time');
-const count=result.paths.reduce((sum,row)=>sum+row.length,0),cutCommands=count-result.paths.length;
+const count=result.paths.reduce((sum,row)=>sum+row.length,0);let cutCommands=0;for(const move of simulationMotionSegments(result))if(move.kind==='cut')cutCommands++;
 assert.ok(count>0,'the former failure fixture must finish with a complete trajectory');
 assert.deepEqual(p,before,'generation must not silently alter requested machining settings');
 assert.deepEqual(result.p,before);
@@ -55,6 +55,7 @@ function inspectNC(lines,r){
   if(distance>1e-9){moves++;const speed=line.startsWith('G0 ')?3000:feed;assert.ok(speed>0);duration+=distance/speed*60;}
   position.splice(0,3,...next);
  }
+ duration=ncDuration(r.operations?programGcodeLines(r):gcodeLines(r));
  return {moves,duration,cuts,ends,stops,operations,last,lastCut,position};
 }
 function checkSimulation(r,nc){
@@ -76,7 +77,7 @@ assert.equal(singleNC.cuts,cutCommands);assert.equal(singleNC.ends,1);assert.equ
 assert.equal(singleNC.position[2],+(p.safe-result.origin.position[2]).toFixed(3));
 {
  const code=[...expandModalNC(gcode(result).split('\n'))].join('\n');
- assert.equal(occurrences(code,'\nG1 X'),cutCommands,'single-operation NC must include every cutting point');
+ assert.equal(occurrences(code,'\nG1 X'),cutCommands,'single-operation decoded NC must include every line/arc cutting segment');
  assert.equal(occurrences(code,'\nM30'),1);assert.ok(code.endsWith('\nM5\nM30'));
  const end=result.paths.at(-1).at(-1),xyz=toWork(end,result.origin).map(v=>v.toFixed(3));
  assert.ok(code.includes('G1 X'+xyz[0]+' Y'+xyz[1]+' Z'+xyz[2]));
@@ -94,7 +95,7 @@ checkSimulation(result,singleNC);
 // Repeating actual rows is an intentional synthetic capacity fixture, not a
 // machining recommendation or a claim that the improved planner needs them.
 const repeats=Math.ceil(400000/count),repeat=key=>result[key]?Array.from({length:repeats},()=>result[key]).flat():undefined;
-const largeResult={...result,paths:repeat('paths'),pathFeeds:repeat('pathFeeds'),pathEntryHeights:repeat('pathEntryHeights'),pathContinuations:repeat('pathContinuations'),pathRampEnds:repeat('pathRampEnds')};
+const largeResult={...result,paths:repeat('paths'),pathFeeds:repeat('pathFeeds'),pathEntryHeights:repeat('pathEntryHeights'),pathRetractHeights:repeat('pathRetractHeights'),pathContinuations:repeat('pathContinuations'),pathRampEnds:repeat('pathRampEnds'),pathArcs:repeat('pathArcs')};
 const largeCount=count*repeats,largeCuts=cutCommands*repeats;
 assert.ok(largeCount>350000);
 const largeNC=inspectNC(gcodeLines(largeResult),largeResult);assert.equal(largeNC.cuts,largeCuts);checkSimulation(largeResult,largeNC);
@@ -110,7 +111,7 @@ assert.equal(combinedNC.lastCut,singleNC.lastCut);assert.deepEqual(combinedNC.po
 checkSimulation(program,combinedNC);
 const preview=toolpathDisplay(program,300);
 assert.ok(preview.simplified&&preview.segments.length<=300,'large colored previews must retain a bounded display sample');
-assert.ok(preview.count>2000000,'the preview must account for the complete large program');
+assert.ok(preview.count>=combinedNC.moves,'the preview must account for every decoded motion, including arcs replacing many original points');
 for(const kind of ['cut','travel'])assert.ok(preview.segments.some(segment=>segment.kind===kind),'the bounded preview retains '+kind+' movements');
 const ordinary={...largeResult,p:{...largeResult.p,operation:'parallel'}};
 assert.throws(()=>createProgram(Array.from({length:copies},()=>({result:ordinary,toolNumber:1}))),/2 milhões de pontos/,'the existing point budget still applies to other operations');

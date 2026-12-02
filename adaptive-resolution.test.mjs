@@ -40,7 +40,7 @@ function replayNC(result,geometryCheck=()=>{}){
   if(!/^G[01] /.test(line))continue;const nextWork=work.slice();for(const [,axis,value] of line.matchAll(/\b([XYZ])(-?\d+(?:\.\d+)?)/g))nextWork['XYZ'.indexOf(axis)]=+value;
   const next=fromWork(nextWork,result.origin),length=Math.hypot(...next.map((v,i)=>v-at[i]));
   if(length>1e-9){const rapid=line.startsWith('G0 '),before=stock.removed;
-   if(rapid){rapids++;if(Math.hypot(next[0]-at[0],next[1]-at[1])>1e-8)assert.ok(Math.abs(at[2]-result.p.safe)<.0011&&Math.abs(next[2]-result.p.safe)<.0011,'rapid XY transfers must stay at global safe Z');if(next[2]<at[2]&&next[2]<result.p.top-.01)deepDescents++;}
+   if(rapid){rapids++;if(Math.hypot(next[0]-at[0],next[1]-at[1])>1e-8)assert.ok(Math.abs(at[2]-next[2])<.0011&&next[2]<=result.p.safe+.0011,'rapid XY transfers remain horizontal below or at the safe plane');if(next[2]<at[2]&&next[2]<result.p.top-.01)deepDescents++;}
    else{cuts++;const count=Math.max(1,Math.ceil(length/.2));for(let i=0;i<=count;i++){const t=i/count;geometryCheck(at.map((v,k)=>v+(next[k]-v)*t));}}
    removeSweep(stock,at,next,result.p);if(rapid)assert.ok(stock.removed-before<1e-7,'rounded G0 entered material: '+line);
   }at=next;work.splice(0,3,...nextWork);
