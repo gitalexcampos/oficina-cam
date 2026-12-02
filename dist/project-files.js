@@ -1,7 +1,7 @@
 // A source link is a browser-granted handle, never a serialized filesystem path.
 // Project files remain portable without this optional, origin-local cache.
 function projectFileError(name,message){const error=new Error(message);error.name=name;return error;}
-function projectFileHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
+function projectSourceFileHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
 function projectFileKey(key){return typeof key==='string'&&key.length>0&&key.length<=120&&/^[a-zA-Z0-9_.:-]+$/.test(key);}
 
 export function canPickSTL(environment=globalThis){
@@ -15,7 +15,7 @@ export function showSTLPicker(environment=globalThis){
  return (async()=>{
   const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}]});
   const handle=handles?.[0];
-  if(!projectFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');
+  if(!projectSourceFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');
   const file=await handle.getFile();
   return {file,handle};
  })();
@@ -23,7 +23,7 @@ export function showSTLPicker(environment=globalThis){
 
 export function readLinkedSTL(handle){
  return (async()=>{
-  if(!projectFileHandle(handle))throw projectFileError('NotFoundError','O vínculo com o STL não está disponível neste navegador.');
+  if(!projectSourceFileHandle(handle))throw projectFileError('NotFoundError','O vínculo com o STL não está disponível neste navegador.');
   if(typeof handle.queryPermission!=='function')throw projectFileError('NotSupportedError','Este navegador não permite reabrir o STL vinculado.');
   const options={mode:'read'};
   let permission=await handle.queryPermission(options);
@@ -35,7 +35,7 @@ export function readLinkedSTL(handle){
 
 function projectFileStore(key,handle,write,environment){
  const unavailable=write?false:null;
- if(!projectFileKey(key)||(write&&!projectFileHandle(handle)))return Promise.resolve(unavailable);
+ if(!projectFileKey(key)||(write&&!projectSourceFileHandle(handle)))return Promise.resolve(unavailable);
  return new Promise(resolve=>{
   let database=null,settled=false,request;
   const finish=value=>{if(settled)return;settled=true;database?.close();resolve(value);};
@@ -59,7 +59,7 @@ function projectFileStore(key,handle,write,environment){
      transaction.oncomplete=()=>finish(value);
      const operation=write?store.put(handle,key):store.get(key);
      operation.onerror=()=>finish(unavailable);
-     operation.onsuccess=()=>{value=write?true:projectFileHandle(operation.result)?operation.result:null;};
+     operation.onsuccess=()=>{value=write?true:projectSourceFileHandle(operation.result)?operation.result:null;};
     }catch{finish(unavailable);}
    };
   }catch{finish(unavailable);}

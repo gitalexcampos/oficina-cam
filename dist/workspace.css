@@ -46,5 +46,6 @@
 .tree-context-menu button:hover,.tree-context-menu button:focus-visible{background:#45627d;outline:2px solid #93cef4;outline-offset:-2px}
 .tree-context-menu button:disabled{color:#8c9eae;background:transparent;opacity:.65}
 .inspector-page .model-refresh{width:100%;margin-top:16px;background:#355269;border-color:#7badcd;color:#e2f3ff;padding:10px;font-size:12px;border-radius:4px}
+.inspector-page .model-choose{margin-top:8px;background:#3a424d;border-color:#64788d}.tree-project-options{width:100%;margin-top:8px;padding:7px 5px;background:transparent;border:1px solid #526273;border-radius:3px;font-size:11px;color:#c2d3e4}.tree-project-options:hover{background:#3b4b5e}.tree-footer #project-autosave-status{overflow-wrap:anywhere}.tree-footer #project-autosave-status[data-kind=error]{color:#ffd0ad}.tree-footer #project-autosave-status[data-kind=success]{color:#b3ddc5}.project-files #project-save-as{grid-column:1/-1;background:transparent}.project-files #project-recover{background:#435c73;border-color:#88b7db}.project-files #project-recover[hidden]{display:none}
 
 .tool-number-warning{padding:10px 12px;margin:0 0 14px;border:1px solid #b68b51;border-left:3px solid #e6b15f;border-radius:3px;background:#4b3d29;color:#ffe0a9;font-size:11px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}.tool-number-warning[hidden]{display:none}

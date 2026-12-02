@@ -1,6 +1,6 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
 export const CAM_COMMAND_HELP = {
- project:{title:'Projeto de usinagem',text:'Salve ou abra um arquivo .ofcam com o STL, a montagem, as operações e as fresas. Também permite atualizar o STL. O botão Recalcular operações fica abaixo da árvore.'},
+ project:{title:'Opções do projeto',text:'Defina o nome do trabalho, salve uma cópia com Salvar como ou consulte a recuperação local. Abrir projeto e Salvar projeto ficam na barra superior. O arquivo .ofcam inclui o STL, a montagem, as operações e as fresas.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
  setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. A montagem é compartilhada: alterações deixam todos os percursos pendentes, com contorno tracejado na árvore. Depois use Recalcular operações.',diagram:'stock-xy'},
  library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Exporte a biblioteca para levar os cadastros a outro computador.',diagram:'tool-flat'},
@@ -112,16 +112,19 @@ export const CAM_HELP = {
  close:{title:'Fechar janela',text:'Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.'},
  'close-inspector':{title:'Fechar painel de opções',text:'Fecha o painel lateral. Se houver uma operação ainda não adicionada ou alterações pendentes, permite salvar, descartar ou continuar editando. Ao fechar a simulação, restaura a vista do bloco e do STL e oculta os percursos, mantendo as operações marcadas.'},
  'project-name':{title:'Nome do projeto',text:'Identifica o trabalho na árvore e no arquivo .ofcam salvo. Use um nome que ajude a distinguir a peça ou a versão de usinagem.'},
- 'project-save':{title:'Salvar projeto portátil',text:'Baixa um arquivo .ofcam com o STL incorporado, a montagem, as operações, as seleções e as fresas usadas. Leve esse arquivo para continuar o trabalho em outro computador.'},
+ 'project-save':{title:'Salvar projeto',text:'Guarda um arquivo .ofcam com o STL, a montagem, as operações e as fresas. Após a primeira gravação, protege as alterações automaticamente. Quando o navegador permite, atualiza o mesmo arquivo; caso contrário, guarda uma cópia local de recuperação. Leve o .ofcam para outro computador.'},
  'project-open':{title:'Abrir projeto',text:'Restaura um arquivo .ofcam salvo, incluindo o modelo e os parâmetros das operações. Depois de abrir, recalcule os percursos para simular ou exportar.'},
- 'stl-refresh':{title:'Atualizar STL',text:'Tenta reler o STL vinculado neste navegador ou pede para localizar o arquivo. Mantém os parâmetros e as seleções reconhecidas, mas todos os percursos precisam ser recalculados.'},
- 'model-refresh':{title:'Atualizar modelo',text:'Tenta reler o STL vinculado ou pede para localizar o arquivo. Preserva os parâmetros e as seleções reconhecidas. Todos os percursos ficam pendentes; seleções não confirmadas exigem revisão em Geometria.'},
- 'stl-locate':{title:'Escolher outro STL',text:'Abre o seletor para localizar uma cópia atualizada do modelo. Regiões que mudaram podem exigir revisão da seleção antes do recálculo.'},
+ 'project-save-as':{title:'Salvar como',text:'Escolha outro nome ou local para uma cópia .ofcam do trabalho atual. Quando o navegador permite gravar diretamente, essa cópia passa a ser o arquivo usado pelos próximos salvamentos.'},
+ 'project-recover':{title:'Recuperar cópia local',text:'Restaura a cópia automática mantida neste navegador e endereço. Ela inclui o STL e a programação; os percursos precisam ser recalculados. Não é uma cópia na nuvem e pode ser apagada ao limpar os dados do navegador.'},
+ 'project-options':CAM_COMMAND_HELP.project,
+ 'stl-refresh':{title:'Atualizar STL',text:'Relê o arquivo vinculado e compara seu conteúdo. Se não mudou, mantém os percursos. Se mudou, preserva os parâmetros e as seleções reconhecidas e pede recálculo. Só abre o seletor quando o arquivo vinculado não está acessível.'},
+ 'model-refresh':{title:'Atualizar modelo',text:'Verifica se o STL vinculado foi alterado. Mantém os percursos quando o conteúdo é igual. Se mudou, preserva os parâmetros e invalida os percursos; seleções não confirmadas exigem revisão em Geometria. Sem acesso ao vínculo, pede para localizar o arquivo.'},
+ 'stl-locate':{title:'Escolher outro STL',text:'Abre sempre o seletor para substituir o modelo ou vincular novamente seu arquivo. Mantém a programação; alterações na peça deixam os percursos pendentes e podem exigir revisão das regiões selecionadas.'},
  'program-recalculate':{title:'Recalcular a sequência',text:'Calcula as operações salvas com seus parâmetros e a montagem atual. A barra abaixo da árvore mostra o andamento; você pode cancelar. Regiões marcadas para revisão precisam ser confirmadas em Geometria antes do cálculo.'},
  'project-cancel':{title:'Cancelar recálculo',text:'Interrompe o recálculo em andamento. Operações concluídas mantêm os novos percursos; as ainda não concluídas continuam pendentes. Você pode iniciar o recálculo novamente pela árvore.'},
  'project-area-confirm':{title:'Confirmar região revisada',text:'Confirma que a seleção corresponde à área desejada após atualizar ou reorientar o STL. Corrija ou acrescente regiões antes de confirmar; depois calcule e atualize a operação.'},
- 'tree-model':{title:'Modelo da usinagem',text:'Abre o painel do STL, com o botão Atualizar modelo. O botão direito ou Shift+F10 também abre Atualizar modelo. A atualização preserva parâmetros e invalida todos os percursos.'},
- 'tree-models-heading':{title:'Modelos',text:'Mostra ou recolhe o modelo da usinagem. Clique com o botão direito ou use Shift+F10 para abrir Atualizar modelo, mantendo a programação e deixando os percursos pendentes.'},
+ 'tree-model':{title:'Modelo da usinagem',text:'Abre o painel com Atualizar modelo e Escolher outro STL. Atualizar verifica alterações no arquivo vinculado; Escolher outro STL abre o seletor. O botão direito ou Shift+F10 também oferece Atualizar modelo.'},
+ 'tree-models-heading':{title:'Modelos',text:'Mostra ou recolhe o modelo da usinagem. Clique com o botão direito ou use Shift+F10 para verificar alterações no STL com Atualizar modelo. Os percursos só ficam pendentes se o conteúdo mudou.'},
  'tree-setup':CAM_COMMAND_HELP.setup,
  'tree-origin':{title:'Origem G54',text:'Abre a escolha do ponto zero e dos sentidos dos eixos, também com operações salvas. A referência é compartilhada; alterar deixa todos os percursos pendentes. Use Recalcular operações após conferir a montagem.',diagram:'origin'},
  'library-new':{title:'Cadastrar nova ferramenta',text:'Abre um cadastro vazio com valores iniciais. Preencha as medidas reais, o número T e o nome, e clique em Salvar ferramenta.'},
@@ -147,6 +150,7 @@ export const CAM_HELP = {
 for(const key of ['tool','diameter','taperAngle','flute','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-locate'];
+CAM_HELP['model-choose-stl']=CAM_HELP['stl-locate'];
 
 export const CAM_TAB_HELP = {
  project:CAM_COMMAND_HELP.project,

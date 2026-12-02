@@ -76,7 +76,8 @@ function projectSourceMetadata(input){
  if(input===undefined||input===null)return null;projectObject(input,'Referência do STL');const key=projectText(input.key,'Identificador do STL',80);
  if(!/^[a-zA-Z0-9_-]+$/.test(key))throw Error('Identificador do STL inválido.');
  const name=projectText(input.name,'Nome do STL',255);if(/[\\/]/.test(name))throw Error('A referência do STL deve guardar somente o nome do arquivo.');
- return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size:projectInteger(input.size,'Tamanho do STL',0,25*1024*1024)};
+ const fingerprint=input.fingerprint;if(fingerprint!==undefined&&(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)))throw Error('Assinatura do STL inválida.');
+ return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size:projectInteger(input.size,'Tamanho do STL',0,25*1024*1024),...(fingerprint===undefined?{}:{fingerprint})};
 }
 function projectState(input,originalModel){
  projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
