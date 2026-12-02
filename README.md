@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.46 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.47 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.47 simplifica o uso das fresas: cada operação mantém seus próprios parâmetros no projeto e os restaura diretamente nos campos de edição. Aplicar uma fresa da biblioteca substitui somente a da operação atual. Se outra operação usar o mesmo número T, o app avisa sem impedir a aplicação. Foi removido o seletor separado de fresas do projeto. O programa combinado insere pausa M0 para troca manual quando mudar o número T ou a geometria da fresa, inclusive com o mesmo número; alterações apenas de avanço ou rotação não acrescentam uma troca.
 
 A versão 0.46 permite editar margens, origem G54, sentidos dos eixos e orientação mesmo com operações salvas. As alterações invalidam todos os percursos; o contorno tracejado na árvore identifica o recálculo pendente. Recalcular operações, a barra de progresso e o cancelamento ficam abaixo da lista. O botão direito em uma operação oferece Atualizar percurso; no modelo ou na pasta Modelos oferece Atualizar modelo, também disponível no painel do modelo. Faces e cavidades reconhecidas são preservadas após atualizar ou reorientar o STL; seleções não confirmadas precisam de revisão em Geometria. O recálculo não começa automaticamente.
 
