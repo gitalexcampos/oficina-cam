@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.44 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.45 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.45 reúne os comandos de seleção de faces e cavidades na aba Geometria da operação. Limpar seleção remove as faces e as cavidades do rascunho atual e exige recalcular seu percurso. Ao sair da operação, a seleção por clique é encerrada, mantendo as regiões já escolhidas. As demais operações salvas continuam independentes.
 
 A versão 0.44 adiciona caixas de seleção na árvore: somente as operações marcadas exibem percursos e entram na simulação e no G-code, na ordem da árvore. A seleção acompanha o arquivo .ofcam. Operações novas e projetos antigos começam selecionados. Uma operação marcada precisa ter o percurso calculado para simular ou exportar; operações desmarcadas não bloqueiam as selecionadas.
 
