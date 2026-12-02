@@ -1,10 +1,14 @@
 # Oficina CAM — publicação
 
-Versão 0.43 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.44 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.44 adiciona caixas de seleção na árvore: somente as operações marcadas exibem percursos e entram na simulação e no G-code, na ordem da árvore. A seleção acompanha o arquivo .ofcam. Operações novas e projetos antigos começam selecionados. Uma operação marcada precisa ter o percurso calculado para simular ou exportar; operações desmarcadas não bloqueiam as selecionadas.
+
+A simulação começa com os percursos ocultos e oferece Mostrar percursos no painel direito. Ao fechar, restaura o bloco, o STL, a câmera e os limites anteriores, oculta os percursos e mantém as operações marcadas. Clique no nome da operação para editar parâmetros; o tipo de uma operação salva fica bloqueado. Ao sair de uma operação com alterações pendentes, escolha adicionar/atualizar, descartar ou continuar editando. Operações ainda não calculadas podem ser adicionadas como pendentes.
 
 A versão 0.43 estende as otimizações: Contornos 2D usa arcos XY e agrupa contornos próximos; Paralelo 3D por tolerância pode usar arcos XZ/YZ certificados contra o STL e ordenar passes por proximidade sem alterar o passo lateral. Faceamento, Desbaste em camadas, Contornos 2D e Paralelo 3D reduzem entradas e retrações quando o estoque remanescente permite. Retas são compactadas sem erro adicional na precisão do NC. O pós usa G91.1 para IJK incrementais e retorna a G17 ao final de cada operação. Recalcule as operações existentes.
 
