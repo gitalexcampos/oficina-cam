@@ -7,6 +7,8 @@
 import {cutterProfile} from './cutter.js';
 import {stockMargins} from './stock.js';
 import {restrictArea} from './area.js';
+import {fitSurfaceArcs} from './surface-arcs.js';
+import {orderParallelPaths} from './parallel-order.js';
 
 function surfacePointSegment(point,a,b){const x=b[0]-a[0],y=b[1]-a[1],q=x*x+y*y,t=q?Math.max(0,Math.min(1,((point[0]-a[0])*x+(point[1]-a[1])*y)/q)):0;return {distance:Math.hypot(point[0]-a[0]-t*x,point[1]-a[1]-t*y),t};}
 function surfaceBoxGap(a,b){return Math.hypot(Math.max(a.minX-b.maxX,b.minX-a.maxX,0),Math.max(a.minY-b.maxY,b.minY-a.maxY,0));}
@@ -81,7 +83,7 @@ function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
 }
 
 export function createSurfaceOracle(model,p,progress=()=>{}){progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});const profile=cutterProfile(p),facets=model.triangles.map(t=>surfaceFacet(t,p,profile));progress({message:'Organizando a busca espacial na superfície do STL…'});const tree=surfaceIndex(facets.slice()),base=-model.size[2],guard=p.allowance+.004,stats={method:'source-facet-contact',sourceTriangles:facets.length,heightQueries:0,sweepQueries:0,facetChecks:0,edgeChecks:0,rowFacetChecks:0};
- const tick=()=>{if(++stats.facetChecks>15000000)throw Error('Resolução por tolerância excedeu o limite geométrico. Aumente a tolerância ou o passo lateral.');};
+ const tick=()=>{if(++stats.facetChecks>15000000){const error=Error('Resolução por tolerância excedeu o limite geométrico. Aumente a tolerância ou o passo lateral.');error.code='SURFACE_GEOMETRY_LIMIT';throw error;}};
  const upperBound=(box,node)=>{if(!node)return -Infinity;const distance=surfaceBoxGap(box,node);return distance>profile.radius+1e-9?-Infinity:node.maxZ-profile.offset(Math.min(profile.radius,distance));};
  const contact=(x,y)=>{stats.heightQueries++;let height=base,witness=null;const box={minX:x,maxX:x,minY:y,maxY:y},stack=[[tree,upperBound(box,tree)]];while(stack.length){const [node,upper]=stack.pop();if(!node||upper<=height)continue;if(node.facets){for(const facet of node.facets){if(upperBound(box,facet)<=height)continue;tick();const hit=surfaceContact(facet,x,y,p,profile);if(hit.height>height){height=hit.height;witness=hit.witness;}}}else{const l=upperBound(box,node.left),r=upperBound(box,node.right);if(l>r){if(r>height)stack.push([node.right,r]);if(l>height)stack.push([node.left,l]);}else{if(l>height)stack.push([node.left,l]);if(r>height)stack.push([node.right,r]);}}}return {height:height+guard,witness};};
  const violation=(a,b,positiveOnly=false)=>{stats.sweepQueries++;const box={minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minY:Math.min(a[1],b[1]),maxY:Math.max(a[1],b[1])},low=Math.min(a[2],b[2]),stack=[tree];let best=positiveOnly?Math.max(-1e-7,base+guard-low):base+guard-low;while(stack.length){const node=stack.pop();if(!node)continue;const distance=surfaceBoxGap(box,node);if(distance>profile.radius+1e-9||node.maxZ+guard-low-profile.offset(distance)<=best)continue;if(node.facets){for(const facet of node.facets){const dist=surfaceBoxGap(box,facet);if(dist>profile.radius+1e-9||facet.maxZ+guard-low-profile.offset(dist)<=best)continue;tick();if(facet.plane){const f=facet.plane,upper=Math.max(f.gx*a[0]+f.gy*a[1]+f.c-a[2],f.gx*b[0]+f.gy*b[1]+f.c-b[2])+f.support.height+guard;if(upper<=best)continue;}
@@ -134,17 +136,18 @@ function surfaceCoverage(a,b,contacts,certificates,p,oracle,alongX,tolerance){co
  covered.sort((a,b)=>a[0]-b[0]);let end=u0;for(const [lo,hi] of covered){if(lo>end+1e-8)return false;end=Math.max(end,hi);if(end>=u1-1e-8)return true;}return false;
 }
 
-export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLimits},progress=()=>{}){const oracle=createSurfaceOracle(model,p,progress),tolerance=p.meshTolerance??.1,alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),axis=alongX?0:1,crossAxis=1-axis,[mx,my]=stockMargins(p),[w,d]=model.size,along=alongX?w:d,across=alongX?d:w,ma=alongX?mx:my,mc=alongX?my:mx,rows=Math.ceil((across+2*mc)/p.step),levels=p.operation==='rough'?Math.ceil((limits.stockTop-limits.bottom)/p.depth):1;
+export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLimits},progress=()=>{}){const oracle=createSurfaceOracle(model,p,progress),requestedTolerance=p.meshTolerance??.1,tolerance=requestedTolerance*(p.operation==='parallel'?.8:1),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),axis=alongX?0:1,crossAxis=1-axis,[mx,my]=stockMargins(p),[w,d]=model.size,along=alongX?w:d,across=alongX?d:w,ma=alongX?mx:my,mc=alongX?my:mx,rows=Math.ceil((across+2*mc)/p.step),levels=p.operation==='rough'?Math.ceil((limits.stockTop-limits.bottom)/p.depth):1;
  if((rows+1)*levels>175000)throw Error('Percurso excede 350 mil pontos. Aumente o passo lateral ou a camada.');
  // Work axes only rotate/refelect the XY cardinal axes; quantizing each model
  // coordinate about its matching G54 position exactly matches exported XY.
  const quant=(value,ax)=>origin.position[ax]+Math.round((value-origin.position[ax])*1000)/1000,ceilZ=value=>origin.position[2]+Math.ceil((value-origin.position[2])*1000-1e-8)/1000;
- const metadata={mode:'adaptive',tolerance,method:'certified-facet-surface',heightSamples:0,subdivisions:0,discontinuityTransitions:0,roundedBoundaryOmissions:0,minSegmentLength:Infinity,maxSegmentLength:0,supportResolution:grid?.h??null,limitations:area?['selection-grid']:[]};
- const paths=[],rowPlans=[];let points=0;
+ const metadata={mode:'adaptive',tolerance:requestedTolerance,method:'certified-facet-surface',heightSamples:0,subdivisions:0,discontinuityTransitions:0,roundedBoundaryOmissions:0,minSegmentLength:Infinity,maxSegmentLength:0,supportResolution:grid?.h??null,limitations:area?['selection-grid']:[]};
+ let paths=[],points=0;const rowPlans=[];
  const coordinate=(u,c,z)=>alongX?[u,c,z]:[c,u,z];
  const addPath=row=>{if(row.length<2)return;points+=row.length;if(points>350000)throw Error('Percurso por tolerância excede 350 mil pontos. Aumente tolerância ou passo lateral.');paths.push(row);};
  for(let layer=1;layer<=levels;layer++){
   for(let row=0;row<=rows;row++){
+  const rowPathStart=paths.length;
   progress({message:'Resolução por tolerância: faixa '+((layer-1)*(rows+1)+row+1)+'/'+((rows+1)*levels)+'…'});
   const cross=quant(-mc+(across+2*mc)*row/Math.max(1,rows),crossAxis),start=quant(-ma,axis),end=quant(along+ma,axis);
   if(!rowPlans[row])rowPlans[row]={certificates:surfaceCertificateIndex(oracle.rowCertificates(alongX,cross)),cache:new Map()};
@@ -162,10 +165,17 @@ export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLi
    refine(at(start),at(end),0);
    let clipped=clipLimits(output,limits);if(area)clipped=restrictArea(clipped,area,true);
    for(let segment of clipped){let current=[];const flush=()=>{if(current.length>1)addPath(row%2?current.reverse():current);current=[];};for(let i=1;i<segment.length;i++){let a=segment[i-1].map((v,k)=>k===2?ceilZ(v):quant(v,k)),b=segment[i].map((v,k)=>k===2?ceilZ(v):quant(v,k));const lift=Math.max(0,oracle.violation(a,b,true)+1e-7);if(lift>0){a[2]=ceilZ(a[2]+lift);b[2]=ceilZ(b[2]+lift);}if(limits.enabled&&(Math.min(a[2],b[2])<limits.bottom-1e-9||Math.max(a[2],b[2])>limits.top+1e-9)){metadata.roundedBoundaryOmissions++;flush();continue;}if(!current.length)current.push(a);else if(a.some((v,k)=>Math.abs(v-current.at(-1)[k])>1e-9)){const prior=current.at(-1);if(a[0]===prior[0]&&a[1]===prior[1])current.push(a);else{flush();current.push(a);}}current.push(b);}flush();}
+  // Fragmented selections keep the same raster direction as the whole pass.
+  // Reversing only each fragment would visit left then right on a right-to-left
+  // row and create two unnecessary crossings of the gap between cavities.
+  if(row%2&&paths.length-rowPathStart>1){const ordered=paths.splice(rowPathStart);ordered.reverse();paths.push(...ordered);}
   }
  }
  if(!paths.length)throw Error('Nenhum percurso dentro dos limites de usinagem. Ajuste as alturas, a ferramenta ou o sobremetal.');
+ const parallelOrder=p.operation==='parallel'?orderParallelPaths(paths):null;if(parallelOrder)paths=parallelOrder.paths;
  for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(...row[i].map((v,k)=>v-row[i-1][k]));if(length>0){metadata.minSegmentLength=Math.min(metadata.minSegmentLength,length);metadata.maxSegmentLength=Math.max(metadata.maxSegmentLength,length);}}
  if(!Number.isFinite(metadata.minSegmentLength))metadata.minSegmentLength=0;metadata.geometry={...oracle.stats};
- return {paths,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,mesh:metadata};
+ const optimized=p.operation==='parallel'?fitSurfaceArcs(paths,p,origin,oracle,limits,progress):null;
+ if(optimized)metadata.arcOptimization={...optimized.stats,linearTolerance:tolerance};
+ return {paths,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,mesh:metadata,...(optimized?{pathArcs:optimized.pathArcs}:{}),...(parallelOrder?{parallelOptimization:parallelOrder.stats}:{})};
 }
