@@ -31,3 +31,18 @@
 .geometry-selection-actions button[aria-pressed=true]{background:#533f59;border-color:#e1a2dc;color:#ffd9fa}
 .geometry-selection-actions #area-clear{grid-column:1/-1;background:transparent;color:#c6d9e8}
 .geometry-selection-actions #area-clear:disabled{opacity:.45}
+.project-tree .program-row[data-state=stale],.project-tree .program-row[data-state=review]{border:2px dashed #e7ae57;background:#423c30;margin:3px 0;box-shadow:inset 3px 0 #e7ae57}
+.project-tree .program-row[data-state=stale] .operation-node strong,.project-tree .program-row[data-state=review] .operation-node strong{color:#ffe0ad}
+.project-tree .program-row[data-state=review]{border-color:#ef8871;box-shadow:inset 3px 0 #ef8871;background:#493934}
+.project-tree .program-row[data-state=calculating]{border:2px solid #8bd3fa;background:#30485c;box-shadow:inset 3px 0 #8bd3fa}
+.tree-recalculation{margin:12px 0 6px;padding:10px 0 0;border-top:1px solid #5b6877}
+.tree-recalculation #program-recalculate,.tree-recalculation #project-cancel{width:100%;padding:9px 6px;font-size:11px;border-radius:4px}
+.tree-recalculation #program-recalculate{background:#355269;border-color:#7badcd;color:#e2f3ff}
+.tree-recalculation #project-cancel{margin-top:7px;background:#493b37;border-color:#9c7866;color:#ffe0ca}
+.recalc-progress{margin-top:10px}.recalc-progress progress{display:block;width:100%;height:12px;accent-color:#98d4fb}
+.recalc-progress p{font-size:10px;line-height:1.5;color:#c9e1ee;overflow-wrap:anywhere;margin:7px 0 0}
+.tree-context-menu{position:fixed;z-index:80;min-width:190px;max-width:calc(100vw - 8px);padding:5px;background:#293747;border:1px solid #819bb4;border-radius:5px;box-shadow:0 8px 24px #0008}
+.tree-context-menu button{display:block;width:100%;padding:10px 14px;border:0;border-radius:3px;text-align:left;background:transparent;color:#e2f0fc;font-size:12px}
+.tree-context-menu button:hover,.tree-context-menu button:focus-visible{background:#45627d;outline:2px solid #93cef4;outline-offset:-2px}
+.tree-context-menu button:disabled{color:#8c9eae;background:transparent;opacity:.65}
+.inspector-page .model-refresh{width:100%;margin-top:16px;background:#355269;border-color:#7badcd;color:#e2f3ff;padding:10px;font-size:12px;border-radius:4px}

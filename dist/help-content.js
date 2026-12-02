@@ -1,8 +1,8 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
 export const CAM_COMMAND_HELP = {
- project:{title:'Projeto de usinagem',text:'Salve ou abra um arquivo .ofcam com o STL, a montagem, as operações e as fresas. Também permite atualizar o STL e recalcular a sequência.'},
+ project:{title:'Projeto de usinagem',text:'Salve ou abra um arquivo .ofcam com o STL, a montagem, as operações e as fresas. Também permite atualizar o STL. O botão Recalcular operações fica abaixo da árvore.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
- setup:{title:'Configuração da montagem',text:'Defina a orientação da peça, o ponto zero G54 e as dimensões do bloco. Essa montagem é compartilhada por todas as operações.',diagram:'stock-xy'},
+ setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. A montagem é compartilhada: alterações deixam todos os percursos pendentes, com contorno tracejado na árvore. Depois use Recalcular operações.',diagram:'stock-xy'},
  library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Exporte a biblioteca para levar os cadastros a outro computador.',diagram:'tool-flat'},
  face:{title:'Faceamento',text:'Passa a fresa de topo reto sobre o topo do bloco. A altura é fixa: não desce, não remove espessura do bloco e não soma sobremetal.',diagram:'face'},
  rough:{title:'Desbaste em camadas',text:'Remove material com passadas paralelas em níveis de Z. A camada máxima controla a descida entre níveis, respeitando a superfície da peça e os limites da operação.',diagram:'stepdown'},
@@ -13,7 +13,7 @@ export const CAM_COMMAND_HELP = {
  simulation:{title:'Simulação de usinagem',text:'Mostra a remoção aproximada das operações marcadas na árvore, na ordem de execução. Os percursos começam ocultos; use Mostrar percursos para exibi-los. Ao fechar, o bloco e o STL voltam à vista anterior, os percursos ficam ocultos e as operações continuam marcadas.'},
  output:{title:'Pós-processar para Mach3',text:'Gera um arquivo .tap com as operações marcadas na árvore, na mesma ordem e no zero G54 escolhido. Se a árvore estiver vazia, exporta a operação atual calculada. Mudanças de número T inserem pausas para troca manual.'},
  'operation-selection':{title:'Selecionar operação',text:'Marque para mostrar o percurso e incluir esta operação na simulação e na exportação. Você pode marcar várias; a execução segue a ordem da árvore. Desmarcar não remove a operação do projeto. A seleção também fica salva no arquivo .ofcam.'},
- 'operation-edit':{title:'Editar operação salva',text:'Abre os parâmetros desta operação para edição, sem mudar as operações marcadas. O tipo da estratégia fica fixo. Para usar outro tipo, escolha Nova operação. Depois das alterações, recalcule e atualize a operação.'}
+ 'operation-edit':{title:'Editar operação salva',text:'Abre os parâmetros desta operação para edição, sem mudar as operações marcadas. O tipo fica fixo. Para recalcular os parâmetros já salvos, clique com o botão direito e escolha Atualizar percurso; Shift+F10 também abre esse menu.'}
 };
 
 export const CAM_HELP = {
@@ -24,8 +24,8 @@ export const CAM_HELP = {
  'rotate-x':{title:'Rotação em X',text:'Gira a peça em torno do eixo X, em graus. Digite os ângulos e clique em Aplicar orientação; a ordem aplicada é X, depois Y e depois Z.',diagram:'rotation'},
  'rotate-y':{title:'Rotação em Y',text:'Gira a peça em torno do eixo Y, em graus. A rotação parte do STL importado e muda sua montagem dentro do bloco, sem criar movimentos de eixo rotativo no programa.',diagram:'rotation'},
  'rotate-z':{title:'Rotação em Z',text:'Gira a peça no plano XY, em graus. Clique em Aplicar orientação para ajustar o modelo e o bloco; girar apenas a câmera não altera a montagem.',diagram:'rotation'},
- 'apply-rotation':{title:'Aplicar orientação',text:'Aplica os três ângulos ao STL e ajusta o bloco mantendo as margens. As seleções e o percurso atual são limpos; confira novamente o zero e as alturas.',diagram:'rotation'},
- 'reset-rotation':{title:'Restaurar orientação original',text:'Volta aos ângulos zero do STL importado. Isso altera a montagem da peça, por isso será necessário conferir as seleções e recalcular o percurso.',diagram:'rotation'},
+ 'apply-rotation':{title:'Aplicar orientação',text:'Aplica os três ângulos ao STL e ajusta o bloco mantendo as margens. Todos os percursos ficam pendentes. Preserva seleções reconhecidas; as demais exigem revisão em Geometria. Confira zero e alturas antes de recalcular.',diagram:'rotation'},
+ 'reset-rotation':{title:'Restaurar orientação original',text:'Volta aos ângulos zero do STL importado, mesmo com operações salvas. Todos os percursos ficam pendentes; confira as seleções, o zero e as alturas e use Recalcular operações.',diagram:'rotation'},
  'pick-zero-from-panel':{title:'Escolher o zero na peça',text:'Mostra pontos nos cantos, meios das bordas e centro do bloco para escolher o zero XY. A referência da altura Z é definida separadamente.',diagram:'origin'},
  originRef:{title:'Referência XY do zero',text:'Escolhe se os pontos do zero XY seguem os limites do STL, os limites do bloco ou uma posição digitada. A escolha muda as coordenadas exportadas, sem deslocar o corte em relação à peça.',diagram:'origin'},
  originPoint:{title:'Posição XY do zero',text:'Escolha um canto, meio de borda ou centro na referência selecionada. Esse será o ponto X0 Y0 do programa G54.',diagram:'origin'},
@@ -93,7 +93,7 @@ export const CAM_HELP = {
  'discard-edit':{title:'Descartar edição da operação',text:'Abandona as alterações ainda não salvas na operação em edição. A versão já registrada na sequência é mantida.'},
  'simulate-program':{title:'Simular operações selecionadas',text:'Simula a remoção acumulada somente das operações marcadas, na ordem da árvore, começando pelo bloco completo. As operações selecionadas precisam ter percursos calculados com o modelo atual. As desmarcadas são ignoradas.'},
  'export-program':{title:'Exportar operações selecionadas',text:'Baixa um único arquivo .tap com as operações marcadas, na ordem da árvore. As selecionadas precisam ter percursos calculados. Mudanças de número T geram retração, parada do spindle e pausa M0 para troca manual.'},
- 'clear-program':{title:'Limpar programa',text:'Remove todas as operações da sequência e libera os ajustes compartilhados da montagem. Salve um projeto antes se quiser recuperar esse trabalho depois.'},
+ 'clear-program':{title:'Limpar programa',text:'Remove todas as operações da sequência. Salve um projeto antes se quiser recuperar esse trabalho depois. Para alterar apenas a montagem, use Configuração; não é necessário remover as operações.'},
  'sim-view':{title:'Visualização da simulação',text:'Alterna entre o material que ainda resta no bloco e o modelo STL de referência. Isso altera somente a exibição, sem mudar o cálculo da operação.'},
  'sim-quality':{title:'Qualidade da remoção simulada',text:'Controla o detalhe da malha usada para desenhar o material restante. Mais detalhe ajuda a inspecionar marcas, mas exige mais processamento; o G-code permanece igual.'},
  'sim-inspect':{title:'Inspecionar acabamento',text:'Prepara uma vista do resultado final com mais detalhe e iluminação para realçar a superfície. É uma prévia geométrica das passadas, não uma previsão de rugosidade real.'},
@@ -115,15 +115,17 @@ export const CAM_HELP = {
  'project-save':{title:'Salvar projeto portátil',text:'Baixa um arquivo .ofcam com o STL incorporado, a montagem, as operações, as seleções e as fresas usadas. Leve esse arquivo para continuar o trabalho em outro computador.'},
  'project-open':{title:'Abrir projeto',text:'Restaura um arquivo .ofcam salvo, incluindo o modelo e os parâmetros das operações. Depois de abrir, recalcule os percursos para simular ou exportar.'},
  'stl-refresh':{title:'Atualizar STL',text:'Tenta reler o STL vinculado neste navegador ou pede para localizar o arquivo. Mantém os parâmetros e as seleções reconhecidas, mas todos os percursos precisam ser recalculados.'},
+ 'model-refresh':{title:'Atualizar modelo',text:'Tenta reler o STL vinculado ou pede para localizar o arquivo. Preserva os parâmetros e as seleções reconhecidas. Todos os percursos ficam pendentes; seleções não confirmadas exigem revisão em Geometria.'},
  'stl-locate':{title:'Escolher outro STL',text:'Abre o seletor para localizar uma cópia atualizada do modelo. Regiões que mudaram podem exigir revisão da seleção antes do recálculo.'},
- 'program-recalculate':{title:'Recalcular a sequência',text:'Calcula novamente cada operação salva usando seus parâmetros e o modelo atual. Se uma seleção precisar de revisão, confirme-a na aba Geometria antes de continuar.'},
- 'project-cancel':{title:'Cancelar recálculo da sequência',text:'Interrompe o recálculo em andamento. As operações ainda pendentes continuam sem percurso válido.'},
- 'project-area-confirm':{title:'Confirmar região revisada',text:'Confirma que a seleção restante corresponde à área que você deseja usinar após atualizar o STL. Corrija ou acrescente regiões antes de confirmar; depois calcule e atualize a operação.'},
+ 'program-recalculate':{title:'Recalcular a sequência',text:'Calcula as operações salvas com seus parâmetros e a montagem atual. A barra abaixo da árvore mostra o andamento; você pode cancelar. Regiões marcadas para revisão precisam ser confirmadas em Geometria antes do cálculo.'},
+ 'project-cancel':{title:'Cancelar recálculo',text:'Interrompe o recálculo em andamento. Operações concluídas mantêm os novos percursos; as ainda não concluídas continuam pendentes. Você pode iniciar o recálculo novamente pela árvore.'},
+ 'project-area-confirm':{title:'Confirmar região revisada',text:'Confirma que a seleção corresponde à área desejada após atualizar ou reorientar o STL. Corrija ou acrescente regiões antes de confirmar; depois calcule e atualize a operação.'},
  'project-tool-select':{title:'Fresas deste projeto',text:'Escolhe entre as fresas guardadas no arquivo .ofcam. Elas acompanham o projeto sem substituir os cadastros da biblioteca deste navegador.'},
  'project-tool-use':{title:'Aplicar fresa do projeto',text:'Copia a geometria, o número T, os avanços e a rotação da fresa escolhida para a operação atual. Recalcule o percurso depois de aplicar.'},
- 'tree-model':{title:'Modelo da usinagem',text:'Abre as informações e os controles do modelo STL. Para substituir a geometria mantendo as operações, use Atualizar STL no painel Projeto.'},
+ 'tree-model':{title:'Modelo da usinagem',text:'Abre o painel do STL, com o botão Atualizar modelo. O botão direito ou Shift+F10 também abre Atualizar modelo. A atualização preserva parâmetros e invalida todos os percursos.'},
+ 'tree-models-heading':{title:'Modelos',text:'Mostra ou recolhe o modelo da usinagem. Clique com o botão direito ou use Shift+F10 para abrir Atualizar modelo, mantendo a programação e deixando os percursos pendentes.'},
  'tree-setup':CAM_COMMAND_HELP.setup,
- 'tree-origin':{title:'Origem G54',text:'Abre a escolha do ponto zero e dos sentidos dos eixos. Essa referência é compartilhada por todas as operações do programa.',diagram:'origin'},
+ 'tree-origin':{title:'Origem G54',text:'Abre a escolha do ponto zero e dos sentidos dos eixos, também com operações salvas. A referência é compartilhada; alterar deixa todos os percursos pendentes. Use Recalcular operações após conferir a montagem.',diagram:'origin'},
  'library-new':{title:'Cadastrar nova ferramenta',text:'Abre um cadastro vazio com valores iniciais. Preencha as medidas reais, o número T e o nome, e clique em Salvar ferramenta.'},
  'library-from-operation':{title:'Copiar ferramenta da operação',text:'Preenche um novo cadastro com a fresa configurada na operação atual. Informe um nome e um número T disponível antes de salvar.'},
  'library-search':{title:'Buscar ferramenta',text:'Filtra os cadastros pelo nome ou pelo número T. A busca não remove nem altera as ferramentas da biblioteca.'},

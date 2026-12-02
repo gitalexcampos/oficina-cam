@@ -1,0 +1,85 @@
+import {selectedCavities} from './cavity.js';
+import {remapProjectRegions} from './project-regions.js';
+
+const setupUpdateKeys=['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
+const setupRotationCache=new WeakMap(),setupRotationEpsilon=1e-6;
+
+// An incomplete input is deliberately copied as null, so validation can reject
+// it when recalculating. Operation-specific heights, tools and feeds stay intact.
+export function updateSetupParameters(parameters,setup){
+ const copy=structuredClone(parameters);
+ for(const key of setupUpdateKeys)if(Object.hasOwn(setup,key))copy[key]=structuredClone(setup[key]);
+ return copy;
+}
+
+function setupRotationMatrix(model){
+ const angles=model.orientation??[0,0,0];
+ if(!Array.isArray(angles)||angles.length!==3||!angles.every(Number.isFinite))return null;
+ const [[cx,sx],[cy,sy],[cz,sz]]=angles.map(a=>[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)]);
+ return [[cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx],[sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx],[-sy,cy*sx,cy*cx]];
+}
+function setupRotationPoint(transform,point){return transform.matrix.map((row,i)=>row.reduce((sum,value,j)=>sum+value*point[j],transform.shift[i]));}
+function setupRotationTransform(previousModel,nextModel){
+ if(!previousModel||!nextModel)return null;
+ let nextCache=setupRotationCache.get(previousModel);if(!nextCache){nextCache=new WeakMap();setupRotationCache.set(previousModel,nextCache);}
+ if(nextCache.has(nextModel))return nextCache.get(nextModel);
+ // Models are immutable snapshots from rotateModel. Validate correspondence
+ // once per pair, rather than trusting equal triangle counts or cached indices.
+ const reject=()=>{nextCache.set(nextModel,null);return null;},previous=previousModel.triangles,next=nextModel.triangles;
+ if(!Array.isArray(previous)||!Array.isArray(next)||!previous.length||previous.length!==next.length)return reject();
+ const a=setupRotationMatrix(previousModel),b=setupRotationMatrix(nextModel);if(!a||!b)return reject();
+ const matrix=b.map(row=>a.map(other=>row.reduce((sum,value,k)=>sum+value*other[k],0)));
+ if(!Array.isArray(previous[0])||!Array.isArray(next[0]))return reject();
+ const transform={matrix,shift:[0,0,0]};transform.shift=next[0].slice(0,3).map((value,i)=>value-setupRotationPoint(transform,previous[0].slice(0,3))[i]);
+ for(let i=0;i<previous.length;i++){
+  const oldTriangle=previous[i],newTriangle=next[i];
+  if(!Array.isArray(oldTriangle)||!Array.isArray(newTriangle)||oldTriangle.length!==9||newTriangle.length!==9||!oldTriangle.every(Number.isFinite)||!newTriangle.every(Number.isFinite))return reject();
+  for(let j=0;j<9;j+=3){const point=setupRotationPoint(transform,oldTriangle.slice(j,j+3));if(point.some((value,k)=>Math.abs(value-newTriangle[j+k])>setupRotationEpsilon))return reject();}
+ }
+ transform.preservesUp=matrix[2].every((value,i)=>Math.abs(value-(i===2?1:0))<1e-10)&&Math.abs(matrix[0][2])<1e-10&&Math.abs(matrix[1][2])<1e-10;
+ nextCache.set(nextModel,transform);return transform;
+}
+function setupRotationProjectable(triangle){
+ const u=[0,1,2].map(i=>triangle[i+3]-triangle[i]),v=[0,1,2].map(i=>triangle[i+6]-triangle[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+ return Math.abs(n[2])>=Math.hypot(...n)*1e-5&&Math.abs(n[2])>0;
+}
+function setupRotationCavity(selection,transform){
+ if(!selection||!Number.isFinite(selection.planeZ)||!Array.isArray(selection.seed)||selection.seed.length!==2||!selection.seed.every(Number.isFinite)||!Array.isArray(selection.loops)||!selection.loops.length)return null;
+ const move=point=>setupRotationPoint(transform,[...point,selection.planeZ]),loops=[];
+ for(const loop of selection.loops){
+  if(!Array.isArray(loop)||loop.length<3||loop.some(point=>!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)))return null;
+  loops.push(loop.map(point=>move(point).slice(0,2)));
+ }
+ const seed=move(selection.seed),bounds={min:[Infinity,Infinity],max:[-Infinity,-Infinity]};
+ for(const point of loops[0])for(let i=0;i<2;i++){bounds.min[i]=Math.min(bounds.min[i],point[i]);bounds.max[i]=Math.max(bounds.max[i],point[i]);}
+ return {...structuredClone(selection),seed:seed.slice(0,2),planeZ:seed[2],loops,bounds};
+}
+
+// Face indices survive rotateModel; XY cavity chains only survive transformations
+// that keep the opening horizontal and facing +Z. Every retained cavity is then
+// detected again on the new mesh, including its islands, before authorizing it.
+export function rotateOperationRegions(previousModel,nextModel,parameters){
+ const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
+ copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
+ let keptCount=0,lostCount=0;
+ if(mode!=='faces'&&mode!=='cavity')return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+ const transform=setupRotationTransform(previousModel,nextModel);
+ if(mode==='faces'){
+  const faces=Array.isArray(parameters.areaFaces)?[...new Set(parameters.areaFaces)]:[];
+  for(const index of faces){if(transform&&Number.isInteger(index)&&nextModel.triangles[index]&&setupRotationProjectable(nextModel.triangles[index]))copy.areaFaces.push(index);else lostCount++;}
+  keptCount=copy.areaFaces.length;
+ }else{
+  let selections;try{selections=selectedCavities(parameters);}catch{selections=[];lostCount=1;}
+  if(transform?.preservesUp){
+   if(Number.isFinite(copy.cavityHeight))copy.cavityHeight=setupRotationPoint(transform,[0,0,copy.cavityHeight])[2];
+   for(const selection of selections){const transformed=setupRotationCavity(selection,transform);if(transformed)copy.areaCavities.push(transformed);else lostCount++;}
+   const checked=remapProjectRegions(nextModel,nextModel,copy);copy.areaCavities=checked.parameters.areaCavities;keptCount=checked.keptCount;lostCount+=checked.lostCount;
+  }else{
+   lostCount+=selections.length;
+   // A manual section plane cannot follow a tilt as a scalar Z value. Reset
+   // only the next-pick height; keep the selected mode empty for explicit review.
+   copy.cavityHeightMode='auto';copy.cavityHeight=0;
+  }
+ }
+ return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+}
