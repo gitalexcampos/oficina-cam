@@ -28,7 +28,7 @@ export function rotateModel(original,angles){
 export function demo(){let ts=[],n=24;const p=(i,j)=>[i*3,j*3,4+13*Math.exp(-((i-12)**2+(j-12)**2)/55)+2*Math.sin(i/3)*Math.sin(j/4)];for(let i=0;i<n;i++)for(let j=0;j<n;j++){let a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);ts.push([...a,...b,...c],[...a,...c,...d]);}return normalize(ts);}
 function clip(poly,axis,k,above){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],ai=above?a[axis]>=k:a[axis]<=k,bi=above?b[axis]>=k:b[axis]<=k;if(ai)out.push(a);if(ai!==bi){let f=(k-a[axis])/(b[axis]-a[axis]);out.push(a.map((x,j)=>x+f*(b[j]-x)));}}return out;}
 export function heightGrid(model,h){let [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');let cells=new Float64Array(nx*ny).fill(-z),work=0;for(const t of model.triangles){let p=[t.slice(0,3),t.slice(3,6),t.slice(6,9)],xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);let x0=Math.max(0,Math.floor(Math.min(...xs)/h)),x1=Math.min(nx-1,Math.floor(Math.max(...xs)/h)),y0=Math.max(0,Math.floor(Math.min(...ys)/h)),y1=Math.min(ny-1,Math.floor(Math.max(...ys)/h));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(++work>18000000)throw Error('STL muito complexo para esta resolução.');let q=clip(clip(clip(clip(p,0,x*h,true),0,(x+1)*h,false),1,y*h,true),1,(y+1)*h,false);if(q.length)cells[y*nx+x]=Math.max(cells[y*nx+x],...q.map(v=>v[2]));}}return {cells,nx,ny,h,z};}
-export function validate(p,m){if(!['stock','silhouette','faces','cavity'].includes(p.areaMode??'stock'))throw Error('Área de usinagem inválida.');if(p.areaMode==='cavity'){const cavities=selectedCavities(p);if(!cavities.length||cavities.some(data=>!data||!Array.isArray(data.loops)||!data.loops.length))throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');}validateAdaptiveGeometryOptions(p);validateTaper(p);const [mx,my]=stockMargins(p),bottomMargin=p.bottomMargin??0;for(const k of ['diameter',...(p.operation==='adaptive3d'?[]:['step']),'resolution','feed','plunge','rpm','safe','depth','flute'])if(!Number.isFinite(p[k])||p[k]<=0||p[k]>1000000)throw Error('Parâmetros devem ser números positivos até 1000000.');if(!Number.isFinite(p.allowance)||p.allowance<0||![mx,my,bottomMargin].every(v=>Number.isFinite(v)&&v>=0)||!Number.isFinite(p.top)||p.top<0||Math.max(p.allowance,mx,my,bottomMargin,p.top)>10000)throw Error('Margem, topo e sobremetal devem estar entre 0 e 10000 mm.');if(p.operation!=='adaptive3d'&&p.step>p.diameter*.8)throw Error('Passo lateral máximo: 80% do diâmetro.');const limits=resolveMachiningLimits(m.size,p);if(p.safe<=Math.max(p.top,p.allowance+.002))throw Error('Z seguro deve ficar acima do bloco e do sobremetal.');if(!['parallel','rough','face','contours2d','adaptive3d'].includes(p.operation)||!['ball','flat','tapered-ball'].includes(p.tool)||!['x','y'].includes(p.direction))throw Error('Operação inválida.');validateAdaptive3D(p);}
+export function validate(p,m){if(!['continuous','exact'].includes(p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');if(!['stock','silhouette','faces','cavity'].includes(p.areaMode??'stock'))throw Error('Área de usinagem inválida.');if(p.areaMode==='cavity'){const cavities=selectedCavities(p);if(!cavities.length||cavities.some(data=>!data||!Array.isArray(data.loops)||!data.loops.length))throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');}validateAdaptiveGeometryOptions(p);validateTaper(p);const [mx,my]=stockMargins(p),bottomMargin=p.bottomMargin??0,allowance=p.operation==='face'?0:p.allowance;for(const k of ['diameter',...(p.operation==='adaptive3d'?[]:['step']),'resolution','feed','plunge','rpm','safe',...(p.operation==='face'?[]:['depth']),'flute'])if(!Number.isFinite(p[k])||p[k]<=0||p[k]>1000000)throw Error('Parâmetros devem ser números positivos até 1000000.');if(!Number.isFinite(allowance)||allowance<0||![mx,my,bottomMargin].every(v=>Number.isFinite(v)&&v>=0)||!Number.isFinite(p.top)||p.top<0||Math.max(allowance,mx,my,bottomMargin,p.top)>10000)throw Error('Margem, topo e sobremetal devem estar entre 0 e 10000 mm.');if(p.operation!=='adaptive3d'&&p.step>p.diameter*.8)throw Error('Passo lateral máximo: 80% do diâmetro.');const limits=resolveMachiningLimits(m.size,p);if(p.safe<=Math.max(p.top,allowance+.002))throw Error('Z seguro deve ficar acima do bloco e do sobremetal.');if(!['parallel','rough','face','contours2d','adaptive3d'].includes(p.operation)||!['ball','flat','tapered-ball'].includes(p.tool)||!['x','y'].includes(p.direction))throw Error('Operação inválida.');validateAdaptive3D(p);}
 export function workAxes(origin){return origin.axes??[[1,0,0],[0,1,0],[0,0,1]];}
 export function toWork(point,origin){const delta=point.map((v,i)=>v-origin.position[i]);return workAxes(origin).map(axis=>axis.reduce((s,v,i)=>s+v*delta[i],0));}
 export function fromWork(point,origin){const axes=workAxes(origin);return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
@@ -47,11 +47,21 @@ export function resolveOrigin(size,p){
 }
 export function resolveMachiningLimits(size,p){
  const enabled=['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
- if(!enabled)return {enabled:false,top:p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
+ if(!enabled)return {enabled:false,top:p.operation==='face'?resolveFaceTarget(size,p):p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
  const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
  const value=(prefix,fallback)=>{const ref=p[prefix+'Ref']??fallback,offset=p[prefix+'Offset']??0;if(!Object.hasOwn(refs,ref)||!Number.isFinite(offset)||Math.abs(offset)>100000)throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');return refs[ref]+offset;};
  const requestedTop=value('limitTop','stock-top'),requestedBottom=value('limitBottom','model-bottom');
  if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||requestedBottom<base-1e-9)throw Error((p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
+ // Facing follows the stock top only. Do not reinterpret a lower upper limit
+ // as already removed stock, and round the plane upward so NC cannot skim
+ // below the nominal block just because G54 has a fractional zero.
+ if(p.operation==='face'){
+  if(requestedTop<p.top-1e-9)throw Error('Faceamento passa somente sobre o topo do bloco. O limite superior não pode ficar abaixo desse topo.');
+  if(requestedBottom>p.top+1e-9)throw Error('O limite inferior do faceamento não pode ficar acima do topo do bloco.');
+  const top=oz+Math.ceil((requestedTop-oz)*1000-1e-8)/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000;
+  if(!Number.isFinite(p.safe)||p.safe<=top)throw Error('Z seguro deve ficar acima do topo do bloco e do limite superior de usinagem.');
+  return {enabled:true,top,bottom,stockTop:p.top,assumesClearedAbove:false};
+ }
  // Round inward in the coordinate system exported to Mach3. Cutting points
  // on either boundary then remain inside it after three-decimal export.
  const top=oz+Math.floor((requestedTop-oz)*1000+1e-8)/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000,stockTop=Math.min(p.top,top);
@@ -75,18 +85,21 @@ function clipPathToLimits(row,limits){
  }
  flush();return paths;
 }
+export function resolveFaceTarget(size,p){
+ const oz=resolveOrigin(size,p).position[2];
+ return Math.max(p.top,oz+Math.ceil((p.top-oz)*1000-1e-8)/1000);
+}
 export function generateFace(model,p){
- validate(p,model);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),[w,d,z]=model.size,target=limits.enabled?Math.max(p.faceZ+p.allowance,limits.bottom):p.faceZ+p.allowance,stockTop=limits.stockTop,extension=p.faceExtension,pattern=p.facePattern??'zigzag';
+ p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
+ validate(p,model);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),[w,d,z]=model.size,target=resolveFaceTarget(model.size,p,limits),stockTop=limits.stockTop,extension=p.faceExtension,pattern=p.facePattern??'zigzag';
  if(p.tool!=='flat')throw Error('Faceamento exige fresa de topo reto ou ferramenta de facear com fundo plano.');
- if(!Number.isFinite(p.faceZ)||!Number.isFinite(extension)||extension<0||extension>10000||!['zigzag','oneway'].includes(pattern))throw Error('Confira plano final, extensão e padrão do faceamento.');
- if(p.faceZ < -z || target < -z)throw Error((p.bottomMargin??0)>0?'Plano de faceamento abaixo da base do modelo STL. A margem inferior do bloco é material de apoio.':'Plano de faceamento abaixo da base do bloco.');
- if(target>=stockTop-.0005)throw Error('O plano final + sobremetal deve ficar abaixo do topo inicial da operação e do limite superior.');
- if(p.flute<stockTop-target)throw Error('Comprimento de corte insuficiente para a profundidade do faceamento.');
- const [mx,my]=stockMargins(p),ma=alongX?mx:my,mc=alongX?my:mx,along=alongX?w:d,across=alongX?d:w,rows=Math.max(1,Math.ceil((across+2*mc)/p.step)),layers=Math.ceil((stockTop-target)/p.depth),r=p.diameter/2,extra=r+extension+.002,lo=-ma-extra,hi=along+ma+extra;
- if(!Number.isFinite(layers)||!Number.isFinite(rows)||2*(rows+1)*layers>350000)throw Error('Faceamento excede 350 mil pontos. Aumente passo ou profundidade.');
+ if(!Number.isFinite(extension)||extension<0||extension>10000||!['zigzag','oneway'].includes(pattern))throw Error('Confira a extensão e o padrão do faceamento.');
+ if(p.safe<=target)throw Error('Z seguro deve ficar acima do plano do faceamento sobre o bloco.');
+ const [mx,my]=stockMargins(p),ma=alongX?mx:my,mc=alongX?my:mx,along=alongX?w:d,across=alongX?d:w,rows=Math.max(1,Math.ceil((across+2*mc)/p.step)),layers=1,r=p.diameter/2,extra=r+extension+.002,lo=-ma-extra,hi=along+ma+extra;
+ if(!Number.isFinite(layers)||!Number.isFinite(rows)||2*(rows+1)*layers>350000)throw Error('Faceamento excede 350 mil pontos. Aumente o passo lateral ou reduza a região.');
  const paths=[],coord=(a,b,h)=>alongX?[a,b,h]:[b,a,h];
- for(let layer=1;layer<=layers;layer++){const h=Math.max(target,stockTop-layer*p.depth);let pass=[];for(let row=0;row<=rows;row++){const cross=-mc+(across+2*mc)*row/rows,reverse=pattern==='zigzag'&&row%2===1,a=coord(reverse?hi:lo,cross,h),b=coord(reverse?lo:hi,cross,h);if(pattern==='oneway')paths.push([a,b]);else pass.push(a,b);}if(pass.length)paths.push(pass);}
- return {paths,p,modelSize:model.size,origin,limits,face:{target,layers,lanes:rows+1,cutPasses:(rows+1)*layers,extension}};
+ for(let layer=1;layer<=layers;layer++){const h=target;let pass=[];for(let row=0;row<=rows;row++){const cross=-mc+(across+2*mc)*row/rows,reverse=pattern==='zigzag'&&row%2===1,a=coord(reverse?hi:lo,cross,h),b=coord(reverse?lo:hi,cross,h);if(pattern==='oneway')paths.push([a,b]);else pass.push(a,b);}if(pass.length)paths.push(pass);}
+ return {paths,p,modelSize:model.size,origin,limits,face:{target,reference:'stock-top',offset:0,roundingLift:Math.max(0,target-p.top),layers,lanes:rows+1,cutPasses:(rows+1)*layers,extension}};
 }
 function generateUnrestricted(model,p){validate(p,model);if(p.operation==='face')return generateFace(model,p);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),g=heightGrid(model,p.resolution),profile=cutterProfile(p),r=profile.radius,[w,d,z]=model.size,h=g.h,ds=Math.min(h,p.step),extra=ds;let queries=0;
  const height=(x,y)=>{let best=-z;for(let j=Math.max(0,Math.floor((y-r-extra)/h));j<=Math.min(g.ny-1,Math.floor((y+r+extra)/h));j++)for(let i=Math.max(0,Math.floor((x-r-extra)/h));i<=Math.min(g.nx-1,Math.floor((x+r+extra)/h));i++){if(++queries>50000000)throw Error('Cálculo muito grande. Aumente resolução/passo ou reduza modelo.');let dx=Math.max(i*h-x,0,x-(i+1)*h),dy=Math.max(j*h-y,0,y-(j+1)*h),dist=Math.max(0,Math.hypot(dx,dy)-extra);if(dist<=r){let offset=profile.offset(dist);best=Math.max(best,g.cells[j*g.nx+i]-offset);}}return best+p.allowance+.002;};
@@ -111,13 +124,13 @@ export function pathContinues(result,index){
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),qa=toWork(a,origin),qb=toWork(b,origin);
  return qa.every((v,i)=>Number(v.toFixed(3))===Number(qb[i].toFixed(3)));
 }
-export function* gcodeLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
+function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
- const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)','(POLILINHAS G1 / G61 - PARADA EXATA)','(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
+ const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(POLILINHAS G1 / G61 - PARADA EXATA)':'(POLILINHAS G1 / G64 - VELOCIDADE CONTINUA)'),'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
  if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
  const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
  const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
- yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(CONTORNOS 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(CONTORNOS 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,'(REMOVE TODO MATERIAL ACIMA DO PLANO - NAO PROTEGE O STL)']:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),'G54 G61',`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
+ yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(CONTORNOS 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(CONTORNOS 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,'(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)']:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
  for(const [pathIndex,row] of paths.entries()){
   if(!pathContinues(result,pathIndex)){
    yield `G0 Z${f(safe)}`;
@@ -128,6 +141,33 @@ export function* gcodeLines(result){const {paths,p}=result,origin=result.origin?
   for(let i=1;i<row.length;i++){const [x,y,z]=toWork(row[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(result.pathFeeds?.[pathIndex]??p.feed)}`;}
  }
  yield `G0 Z${f(safe)}`;yield 'M5';yield 'M30';
+}
+// G1 and F are modal in Mach3. Keep every nonzero segment and every rapid
+// boundary, while suppressing repeated modal words and zero-distance cuts.
+// Coordinates stay on the original three-decimal G54 lattice: no chord fitting.
+function* compactMach3Motion(lines){
+ let motion=null,feed=null,position=[null,null,null];
+ for(const line of lines){
+  const command=line.match(/^(G0|G1)\s/);
+  if(!command){yield line;continue;}
+  const mode=command[1],next=position.slice(),words=[];let nextFeed=feed,hasAxis=false;
+  for(const match of line.matchAll(/([XYZF])(-?\d+(?:\.\d+)?)/g)){
+   const letter=match[1],value=Number(match[2]);
+   if(letter==='F')nextFeed=value;else{next['XYZ'.indexOf(letter)]=value;hasAxis=true;words.push(letter+match[2]);}
+  }
+  if(mode==='G0'){motion=mode;position=next;yield line;continue;}
+  // A dropped empty cut must not consume its F: the next actual cut still
+  // needs that feed if it differs from the controller's current modal value.
+  if(hasAxis&&next.every((value,i)=>value===position[i]))continue;
+  const output=[];if(motion!==mode)output.push(mode);output.push(...words);
+  if(nextFeed!==feed&&nextFeed!==null)output.push('F'+nextFeed.toFixed(3));
+  if(output.length)yield output.join(' ');
+  motion=mode;feed=nextFeed;position=next;
+ }
+}
+export function* gcodeLines(result){
+ if(!['continuous','exact'].includes(result.p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');
+ yield* compactMach3Motion(gcodeVerboseLines(result));
 }
 // Bounded chunks avoid retaining an object/string per NC command during export.
 export function* ncTextChunks(lines,chunkSize=65536){
@@ -140,6 +180,7 @@ export function* ncTextChunks(lines,chunkSize=65536){
 export function gcode(result){return Array.from(ncTextChunks(gcodeLines(result))).join('');}
 
 export function generate(model,p,progress){
+ if(p.operation==='face')p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
  validate(p,model);
  progress?.({message:'Preparando a área e a malha de apoio do STL…'});
  const contours=p.operation==='contours2d',adaptive=p.operation==='adaptive3d',surfaceTolerance=p.meshMode==='adaptive'&&['parallel','rough'].includes(p.operation),faceTolerance=p.meshMode==='adaptive'&&p.operation==='face',planned=contours||adaptive||surfaceTolerance;

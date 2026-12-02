@@ -16,7 +16,7 @@ const camHelpDrawings={
  helix:'<path d="M81 31v60c0 18 98 18 98 0V31" class="stock"/><ellipse cx="130" cy="31" rx="49" ry="14" class="stock"/><path d="M159 27c-53-22-79 12-29 17s50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29" class="entry"/><path d="M103 94h54" class="dimension"/><text x="83" y="113">órbita do centro da fresa</text>',
  parallel:'<path d="M38 74q38-70 82-22t101-16M38 85q38-70 82-22t101-16M38 96q38-70 82-22t101-16" class="cut"/><text x="74" y="113">acompanha a superfície</text>',
  contour:'<rect x="52" y="18" width="156" height="83" rx="36" class="stock"/><rect x="62" y="28" width="136" height="63" rx="27" class="cut"/><rect x="72" y="38" width="116" height="43" rx="19" class="cut"/><rect x="82" y="48" width="96" height="23" rx="11" class="cut"/>',
- face:'<path d="M55 46h141v53H55z" class="stock"/><path d="M37 36h180v12H37v12h180v12H37" class="cut"/><path d="M77 8h24v30H77z" class="part"/><text x="113" y="23">topo plano</text>',
+ face:'<path d="M55 46h141v53H55z" class="stock"/><path d="M37 46h180" class="cut"/><path d="M77 8h24v38H77z" class="part"/><text x="113" y="23">topo do bloco</text>',
  tolerance:'<path d="M31 92q53-112 106-42t94-21" class="part-line"/><path d="M31 92 46 65 63 45 81 35 99 36 118 45 137 50 158 69 180 72 199 63 217 47 231 29" class="cut"/><g class="samples"><circle cx="31" cy="92" r="3"/><circle cx="63" cy="45" r="3"/><circle cx="81" cy="35" r="3"/><circle cx="99" cy="36" r="3"/><circle cx="137" cy="50" r="3"/><circle cx="180" cy="72" r="3"/><circle cx="199" cy="63" r="3"/><circle cx="231" cy="29" r="3"/></g><text x="57" y="112">mais pontos onde a curva muda</text>'
 };
 

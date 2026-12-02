@@ -1,11 +1,11 @@
 import {validateLibraryTool} from './tool-library.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
-export const PROJECT_VERSION=1;
+export const PROJECT_VERSION=2;
 export const PROJECT_MAX_BYTES=40*1024*1024;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectNumericParameters=['meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','limitTopOffset','limitBottomOffset','cavityHeight'];
-const projectParameterEnums={operation:['parallel','rough','face','contours2d','adaptive3d'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual']};
+const projectParameterEnums={operation:['parallel','rough','face','contours2d','adaptive3d'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
 function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -92,16 +92,33 @@ function projectState(input,originalModel){
  return {name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
+function projectFaceReferences(state){
+ // Facing now skims only the stock top. Old depth/allowance fields cannot
+ // restore a lower plane, even when they remain in an imported document.
+ for(const item of [state.draft,...state.operations]){
+  const p=item.parameters;if(p.operation!=='face')continue;
+  if(!Object.hasOwn(p,'top')&&Object.hasOwn(state.setup,'top'))p.top=state.setup.top;
+  // Restoring a draft applies the shared setup after its editable fields.
+  // Retain explicit unfinished blanks rather than inventing a valid stock.
+  if(item===state.draft&&Number.isFinite(p.top)&&Number.isFinite(state.setup.top))p.top=state.setup.top;
+  const normalized={...p,faceZ:0,allowance:0,faceZRef:'stock-top'};
+  item.parameters=Object.fromEntries(Object.keys(normalized).sort().map(key=>[key,normalized[key]]));
+ }
+ return state;
+}
+
 // Projects deliberately contain editable parameters, not cached toolpaths. Every
 // operation must be recalculated after opening, using the embedded geometry.
 export function serializeProject(input){
- const encoded=projectEncodeModel(input.originalModel),state=projectState(input,input.originalModel),{originalModel,...metadata}=state;
+ const encoded=projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel)),{originalModel,...metadata}=state;
  const raw=JSON.stringify({format:PROJECT_FORMAT,version:PROJECT_VERSION,...metadata,model:encoded});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');return raw;
 }
 export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 40 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
- projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||data.version!==PROJECT_VERSION)throw Error('Formato ou versão de projeto não reconhecido.');
- return projectState(data,projectDecodeModel(data.model));
+ projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model)));
+ if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
+ return state;
 }
