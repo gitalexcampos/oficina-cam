@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.46 · protótipo em desenvolvimento**
+**Versão 0.47 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -84,7 +84,11 @@ A ajuda também aparece ao chegar ao controle pelo teclado. Pressione **Esc** pa
 
 A biblioteca fica salva no armazenamento local do navegador, por perfil e endereço do aplicativo. Use **Exportar biblioteca** para guardar um backup JSON e **Importar biblioteca** para transferi-la entre computadores ou endereços. Limpar os dados do navegador pode apagar os cadastros; no HTML portátil, o comportamento do armazenamento também depende do navegador e do caminho do arquivo.
 
-O arquivo de projeto guarda as fresas usadas na programação e permite aplicá-las pela opção **Fresas deste projeto**, na aba Ferramenta. Abrir um projeto não sobrescreve a biblioteca do navegador. A biblioteca continua sendo um cadastro separado, reutilizável entre trabalhos.
+Cada operação guarda seus próprios dados de fresa no projeto. Ao abrir o `.ofcam` e editar uma operação, a aba **Ferramenta** já mostra o tipo, as medidas, o número T, os avanços e a rotação salvos nela. Esses valores não dependem de um cadastro na biblioteca deste computador. Abrir um projeto não sobrescreve a biblioteca do navegador.
+
+Para trocar a fresa, use **Escolher da biblioteca → Aplicar ferramenta** ou **Usar na operação** no cadastro. Os dados substituem a fresa da operação em edição, mantendo as demais operações e a biblioteca intactas. Recalcule e atualize a operação para salvar a troca. Se outra operação já usar o mesmo número T, aparece um aviso que identifica a coincidência, sem impedir a aplicação. Não há um seletor separado de fresas do projeto.
+
+No programa combinado, uma mudança de número T ou de geometria da fresa — tipo, diâmetro, corte útil ou ângulo cônico — gera pausa **M0** para troca manual, inclusive quando duas fresas diferentes têm o mesmo número. Alterar somente avanços ou rotação entre operações com a mesma fresa não acrescenta uma troca. Cada operação mantém sua própria geometria na simulação e no G-code.
 
 ## Salvar, abrir e atualizar projetos
 
@@ -93,7 +97,7 @@ No botão **Projeto**, dê um nome ao trabalho e escolha **Salvar projeto .ofcam
 - A geometria original importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
 - Orientação da peça, margens do bloco, ponto zero G54 e sentido dos eixos.
 - Operações na ordem programada, parâmetros, limites, regiões selecionadas e dados das fresas.
-- O rascunho atual, inclusive configurações ainda incompletas, as fresas do projeto e as preferências de visualização.
+- O rascunho atual, inclusive configurações ainda incompletas e os dados de sua fresa, e as preferências de visualização.
 
 Para continuar no mesmo computador ou em outro, escolha **Projeto → Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
 

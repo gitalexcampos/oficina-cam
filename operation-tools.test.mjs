@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {normalize,rotateModel,generate,validate} from './dist/engine.js';
+import {selectedCavities} from './dist/cavity.js';
+import {cutterLabel} from './dist/cutter.js';
+import * as program from './dist/program.js';
+import {updateSetupParameters} from './dist/setup-update.js';
+import {serializeProject,parseProject} from './dist/project.js';
+import {validateLibraryTool,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from './dist/tool-library.js';
+
+// Exercise the app's actual library application and project/operation lifecycle.
+// Tool parameters are operation snapshots, not references into either library.
+const source=fs.readFileSync('dist/app.js','utf8');
+function appFunction(name){
+ const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
+ const start=match.index+(source[match.index]==='\n'?1:0);
+ for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
+  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
+ }
+ throw Error('Cannot isolate '+name);
+}
+const plain=value=>JSON.parse(JSON.stringify(value));
+const original=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
+const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
+const savedResult=generate(original,base);
+const libraryTool={id:'library-replacement',name:'Esférica nova',toolNumber:1,tool:'ball',diameter:2,flute:12,taperAngle:4.18,feed:1234,plunge:222,rpm:18000,notes:'Dados locais'};
+const view={yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true};
+function element(){return {
+ get value(){return this._value??'';},set value(value){this._value=String(value);},
+ disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},listeners:{},
+ addEventListener(type,handler){this.listeners[type]=handler;},dispatch(type){this.listeners[type]?.({target:this});},
+ classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
+ parentElement:{classList:{toggle(){}}}
+};}
+function harness(){
+ const nodes=new Map(),messages=[],calls=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary([libraryTool])]]);
+ const storage={getItem:key=>stored.get(key)??null,setItem(key,value){stored.set(key,value);}};
+ const c={entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:3,result:null,worker:null,cavityWorker:null,
+  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectDefaultParameters:structuredClone(base),projectDefaultView:structuredClone(view),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
+  selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
+  rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
+  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
+  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
+  window:{localStorage:storage},
+  $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
+  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  status(message,kind='info'){messages.push({message,kind});c.$('status').textContent=message;},clearTimeout(){},setTimeout(){return 1;},
+  camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
+  clearSimulation(){c.sim=null;},prepareSimulation(){},showProgram(){},
+  updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},setZeroPicking(){},
+ };
+ for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
+ for(const id of c.rotationIds)c.$(id).value=0;
+ c.$('operation-name').value='Acabamento';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;c.$('project-name').value='Projeto de teste';c.$('filename').textContent='teste.stl';
+ for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
+ vm.createContext(c);
+ const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
+ vm.runInContext(names.map(appFunction).join('\n'),c);
+ const toolNumberHandler=source.split('\n').find(line=>line.startsWith("for(const id of ['operation-name','tool-number'])"));assert.ok(toolNumberHandler);vm.runInContext(toolNumberHandler,c);
+ return {c,nodes,messages,calls,storage};
+}
+function populate(c){
+ c.entries=[
+  {id:1,name:'Acabamento primeiro',toolNumber:1,selected:true,parameters:structuredClone(base),result:savedResult},
+  {id:2,name:'Acabamento segundo',toolNumber:1,selected:false,parameters:{...structuredClone(base),feed:900,direction:'y'},result:generate(original,{...base,feed:900,direction:'y'})}
+ ];
+}
+
+// Opening a portable project restores each tool verbatim even when the local
+// library has a different tool with the same number. An old tool pool does not
+// override the operation or survive into the new project's tool snapshots.
+{
+ const h=harness(),c=h.c;populate(c);const beforeLibrary=h.storage.getItem(TOOL_LIBRARY_KEY);
+ const state={name:'Projeto salvo',modelName:'teste.stl',originalModel:original,rotation:[0,0,0],setup:c.captureSharedSetup(),draft:{parameters:structuredClone(base),name:'',toolNumber:1,editingId:null,editingDirty:false,pending:false},operations:plain(c.entries),tools:[{...libraryTool,id:'legacy-unused',toolNumber:99}],view};
+ const restored=parseProject(serializeProject(plain(state)));c.applyProjectState(restored);
+ assert.equal(c.entries[0].result,null);assert.equal(c.entries[0].parameters.diameter,4);assert.equal(c.entries[1].parameters.feed,900);
+ c.$('operation-library-select').value=libraryTool.id;c.$('operation-library-use').disabled=false;
+ c.editOperation(1);assert.equal(c.$('diameter').value,'4');assert.equal(c.$('flute').value,'15');assert.equal(c.$('feed').value,'800');assert.equal(c.$('tool-number').value,'1');
+ assert.equal(c.$('operation-library-select').value,'','opening an operation clears a previous library choice');assert.equal(c.$('operation-library-use').disabled,true);
+ assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),beforeLibrary,'project opening/editing does not change the library');
+ const captured=c.captureProjectState();assert.equal(captured.tools.some(tool=>tool.toolNumber===99),false,'unused legacy tool pool does not become a second library');
+ assert.equal(captured.tools.every(tool=>tool.diameter===4),true,'saved tool snapshots come from operations rather than same-number library entries');
+ const reopened=parseProject(serializeProject(plain(captured)));assert.equal(reopened.operations[0].parameters.diameter,4);assert.equal(reopened.operations[1].parameters.feed,900);
+}
+
+// Applying a same-number library tool is allowed and warns about the other
+// saved operation. Until explicitly saved, even the edited entry is unchanged.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);const before=plain(c.entries),otherResult=c.entries[1].result,libraryBefore=h.storage.getItem(TOOL_LIBRARY_KEY);
+ assert.doesNotThrow(()=>c.applyLibraryTool(structuredClone(libraryTool)));
+ for(const key of ['tool','diameter','taperAngle','flute','feed','plunge','rpm'])assert.equal(c.$(key).value,String(libraryTool[key]),'applied '+key);
+ assert.equal(c.result,null);assert.equal(c.editingDirty,true);assert.equal(c.$('tool-number').value,'1');assert.deepEqual(plain(c.entries),before);assert.equal(c.entries[1].result,otherResult);
+ assert.equal(c.$('tool-number-warning').hidden,false);assert.match(c.$('tool-number-warning').textContent,/T1/);assert.match(c.$('tool-number-warning').textContent,/Acabamento segundo/);assert.equal(h.messages.at(-1).kind==='error',false);
+ assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),libraryBefore);assert.equal(c.saveOperation(),false,'replacement still requires a new toolpath before ordinary save');
+ const freshResult=generate(original,c.readParameters());c.result=freshResult;assert.equal(c.saveOperation(),true,'same-number distinct geometry does not block saving');
+ assert.equal(c.entries.length,2);assert.equal(c.entries[0].id,1);assert.equal(c.entries[0].parameters.diameter,2);assert.equal(c.entries[0].parameters.feed,1234);assert.equal(c.entries[0].result.paths.length,freshResult.paths.length);
+ assert.deepEqual(plain(c.entries[1]),before[1]);assert.equal(c.entries[1].selected,false);assert.equal(c.entries[1].result,otherResult);
+ assert.doesNotThrow(()=>c.checkOperationMetadata(c.entries));assert.equal(program.createProgram(c.entries).toolChanges,1,'same-number distinct tools still need manual replacement');
+ c.editOperation(1);assert.equal(c.$('diameter').value,'2');assert.equal(c.$('feed').value,'1234','subsequent editing uses the replacement snapshot');
+ c.editingDirty=false;c.editOperation(2);assert.equal(c.$('diameter').value,'4');assert.equal(c.$('feed').value,'900','the other operation keeps its own tool and feeds');
+}
+
+// Repeated numbers are an informational warning even with identical geometry;
+// the current saved operation does not warn about itself, and changing T clears
+// the warning through the real metadata input handler.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);c.updateToolNumberWarning();assert.equal(c.$('tool-number-warning').hidden,false);assert.match(c.$('tool-number-warning').textContent,/Acabamento segundo/);
+ c.$('tool-number').value=9;c.$('tool-number').dispatch('input');assert.equal(c.$('tool-number-warning').hidden,true);assert.equal(c.editingDirty,true);assert.equal(c.entries[0].toolNumber,1);
+ c.$('tool-number').value=1;c.entries=c.entries.slice(0,1);c.updateToolNumberWarning();assert.equal(c.$('tool-number-warning').hidden,true,'an operation does not conflict with its own number');
+}
+
+// Tool substitution does not silently change the machining strategy, step,
+// heights, regions or other operations. Strategy restrictions still apply.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);const before=c.readParameters();
+ const tapered={...libraryTool,toolNumber:1,tool:'tapered-ball',diameter:1,taperAngle:4.18,flute:20};c.applyLibraryTool(tapered);
+ assert.equal(c.$('tool').value,'tapered-ball');assert.equal(c.$('diameter').value,'1');assert.equal(c.$('taperAngle').value,'4.18');assert.equal(c.$('flute').value,'20');
+ for(const key of ['operation','step','depth','safe','allowance','areaMode','limitTopRef','limitBottomRef'])assert.equal(c.readParameters()[key],before[key],key+' stays operation-specific');
+ c.operation='face';const untouched=plain(c.readParameters()),entries=plain(c.entries);assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(plain(c.readParameters()),untouched);assert.deepEqual(plain(c.entries),entries);
+}
+assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
+console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, warning lifecycle and no project tool picker OK.');

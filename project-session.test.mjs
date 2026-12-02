@@ -6,7 +6,7 @@ import {selectedCavities} from './dist/cavity.js';
 import {remapProjectRegions} from './dist/project-regions.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {cutterLabel} from './dist/cutter.js';
-import {createProgram,operationNames,toolSignature,snapshotOperationResult} from './dist/program.js';
+import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from './dist/program.js';
 import * as setupHelpers from './dist/setup-update.js';
 
 // Execute the actual app functions; a controlled worker boundary lets us
@@ -32,7 +32,7 @@ function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
  const context={
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
-  projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
   originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
@@ -40,7 +40,7 @@ function harness(names){
   operation:'parallel',yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
+  structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},
@@ -49,7 +49,7 @@ function harness(names){
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));if(context.failPost)throw Error('postagem indisponível');}terminate(){this.terminated=true;}},
   clearSimulation(){context.sim=null;context.simPlaying=false;calls.push(['clearSimulation']);},
   prepareSimulation(target=context.result){calls.push(['prepareSimulation',target]);},
-  updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},leaveGeometrySelection(){},showProgram(){calls.push(['showProgram']);},
+  updateToolNumberWarning(){},updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},leaveGeometrySelection(){},showProgram(){calls.push(['showProgram']);},
   rememberSTLHandle:async()=>true,recallSTLHandle:async()=>null,
  };
  for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
@@ -108,7 +108,7 @@ assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.eq
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
 for(const [key,value] of Object.entries(restored.setup))assert.equal(r.entries[0].parameters[key],value,'restored shared setup replaces old operation snapshots: '+key);
 assert.equal(r.rotationPending,true);assert.equal(r.$('rotate-y').value,'');assert.deepEqual(plain(r.appliedRotation),[30,0,0]);assert.deepEqual(plain(r.cavitySelections),[cavity]);
-assert.equal(r.zoom,2);assert.equal(r.$('sim-quality').value,'finish');assert.equal(r.$('showpath').checked,false);assert.equal(r.linkedSTLHandle,null);assert.deepEqual(plain(r.projectTools),defaultLibraryTools());assert.equal(r.projectDirty,false);
+assert.equal(r.zoom,2);assert.equal(r.$('sim-quality').value,'finish');assert.equal(r.$('showpath').checked,false);assert.equal(r.linkedSTLHandle,null);assert.equal(r.entries[0].parameters.flute,15,'restored operation tool is not replaced by the same-number library default');assert.equal(r.projectDirty,false);
 assert.equal(r.$('pathControl').value,'exact');assert.equal(r.captureProjectDraft().parameters.pathControl,'exact','draft motion mode survives app restore');
 assert.equal(r.entries[0].parameters.pathControl,'continuous','draft exact mode does not replace saved operation mode');
 r.editingDirty=false;r.editOperation(15);assert.equal(r.readParameters().pathControl,'continuous','selecting an operation restores its own mode');

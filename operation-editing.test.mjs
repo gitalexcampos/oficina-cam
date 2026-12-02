@@ -117,6 +117,27 @@ function harness(){
  c.editingId=null;c.editingDirty=false;h.strategies.find(button=>button.dataset.op==='rough').onclick();assert.equal(c.operation,'rough');assert.equal(c.result,null);assert.equal(c.draftPending,true);
 }
 
+// The library is part of the current operation's editing workflow. Visiting it
+// and returning must not save/clear the editing ID or turn an update into a new
+// operation; only leaving that workflow asks what to do with the pending work.
+for(const editing of [false,true]){
+ const h=harness(),c=h.context;
+ if(editing){assert.equal(c.saveOperation(),true);c.editOperation(1);c.$('feed').value='1100';c.invalidate();}
+ const before={id:c.editingId,dirty:c.editingDirty,pending:c.draftPending,parameters:plain(c.captureProjectParameters()),entries:plain(c.entries),result:c.result};
+ for(const [current,next] of [['operation','library'],['library','operation']]){
+  assert.equal(c.beforePanelChange(next,{current,resume(){throw Error('Auxiliary navigation must not require a deferred save');}}),true,current+' → '+next+' stays in the same operation edit');
+  assert.equal(c.$('operation-confirm').open,false);assert.equal(c.editingId,before.id);assert.equal(c.editingDirty,before.dirty);assert.equal(c.draftPending,before.pending);
+  assert.deepEqual(plain(c.captureProjectParameters()),before.parameters);assert.deepEqual(plain(c.entries),before.entries);assert.equal(c.result,before.result);
+ }
+ let resumed=0;
+ assert.equal(c.beforePanelChange(null,{current:'library',resume:()=>resumed++}),false,'closing the library retains the unsaved-operation guard');
+ assert.equal(c.$('operation-confirm').open,true);assert.equal(c.$('operation-confirm-save').textContent,editing?'Atualizar operação':'Adicionar operação');
+ c.$('operation-confirm-cancel').click();assert.equal(resumed,0);assert.equal(c.editingId,before.id);assert.equal(c.editingDirty,before.dirty);assert.equal(c.draftPending,before.pending);
+ assert.equal(c.beforePanelChange('project',{current:'library',resume:()=>resumed++}),false,'leaving the library for the project panel asks before losing operation work');
+ c.$('operation-confirm-save').click();assert.equal(resumed,1);assert.equal(c.entries.length,1);assert.equal(c.entries[0].id,1);assert.equal(c.editingId,null);assert.equal(c.draftPending,false);
+ assert.equal(c.entries[0].parameters.feed,editing?1100:800);
+}
+
 // Clean editing and project restoration do not produce spurious prompts.
 {
  const h=harness(),c=h.context;c.draftPending=false;assert.equal(h.leave(),true);assert.equal(c.$('operation-confirm').open,false);

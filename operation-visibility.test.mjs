@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {generate,normalize} from './dist/engine.js';
-import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
+import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,requiresToolChange,toolSignature} from './dist/program.js';
 import {cutterProfile,cutterLabel} from './dist/cutter.js';
 import {selectedCavities} from './dist/cavity.js';
 import {updateSetupParameters} from './dist/setup-update.js';
@@ -42,7 +42,7 @@ function harness(names){
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
+  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
@@ -52,7 +52,7 @@ function harness(names){
   toolpathDisplay(target){rendered.push(target);return {segments:[],simplified:false};},
   status(message,kind){messages.push({message,kind});},
   cancelAnimationFrame(){},requestAnimationFrame:()=>1,clearTimeout(){},scheduleSimulation(){},
-  updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},updateProjectUI(){},cancelCavityDetection(){},cancelProgramRecalculation(){},
+  updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},updateToolNumberWarning(){},updateProjectUI(){},cancelCavityDetection(){},cancelProgramRecalculation(){},
   describeSimulation(){},updateSimulationUI(){},
   Simulation:class{constructor(target){this.result=target;this.currentParameters=target.p;this.plan={duration:100};this.time=0;this.stock={quality:'detail'};this.position=[0,0,10];this.kind='ready';prepared.push(target);}reset(){this.time=0;}},
   camWorkspace:{open(){},close(){},sync(){}},

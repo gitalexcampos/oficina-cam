@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {normalize,rotateModel,generate,validate,parseSTL} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel} from './dist/cutter.js';
-import {createProgram,operationNames,toolSignature,snapshotOperationResult} from './dist/program.js';
+import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from './dist/program.js';
 import * as setupHelpers from './dist/setup-update.js';
 import {remapProjectRegions} from './dist/project-regions.js';
 
@@ -38,20 +38,20 @@ function harness(){
  const nodes=new Map(),workers=[],messages=[],calls=[];
  const c={
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:9,result:null,worker:null,cavityWorker:null,
-  projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),outlineModel:null,outlineKey:'',draftOutline:null,
   operation:'parallel',yaw:0,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
+  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));}terminate(){this.terminated=true;}},
   camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
   clearSimulation(){c.sim=null;c.simPlaying=false;calls.push(['clearSimulation']);},prepareSimulation(){},showProgram(){calls.push(['showProgram']);},
-  updateProjectUI(){c.updateRecalculationProgress();},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},leaveGeometrySelection(){},setZeroPicking(){},updateModelLabels(){},
+  updateToolNumberWarning(){},updateProjectUI(){c.updateRecalculationProgress();},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},leaveGeometrySelection(){},setZeroPicking(){},updateModelLabels(){},
  };
  for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
  for(const id of c.rotationIds)c.$(id).value=0;

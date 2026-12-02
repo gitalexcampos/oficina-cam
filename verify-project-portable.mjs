@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import {serializeProject,parseProject} from './dist/project.js';
 import {normalize,rotateModel,generate,gcode} from './dist/engine.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
+import {createProgram,programGcode,requiresToolChange} from './dist/program.js';
+import {motionPlan} from './dist/simulation.js';
 
 const html=fs.readFileSync(process.argv[2]??'site/index.html','utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
 assert.ok(script,'portable app script exists');new vm.Script(script,{filename:'portable-app.js'});
 const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
 assert.ok(start>0&&workerEnd>workerStart,'embedded calculation worker exists');
-const portable=new Function(script.slice(0,start)+'return {serializeProject,parseProject,rotateModel,initWorkspace};')();
+const portable=new Function(script.slice(0,start)+'return {serializeProject,parseProject,rotateModel,initWorkspace,createProgram,programGcode,requiresToolChange,motionPlan};')();
 assert.equal(typeof portable.initWorkspace,'function','workspace module parses beside project serialization without duplicate declarations');
 const model=normalize([[.123456789,.234567891,0,12.345678912,.234567891,4,12.345678912,10.987654321,4],[.123456789,.234567891,0,12.345678912,10.987654321,4,.123456789,10.987654321,0]]);
 const p={operation:'parallel',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:.1,marginX:0,marginY:0,top:1,bottomMargin:2,direction:'x',originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-bottom',areaMode:'stock',meshMode:'adaptive',meshTolerance:.1};
@@ -26,8 +28,31 @@ assert.throws(()=>portable.parseProject(JSON.stringify({...JSON.parse(sourceRaw)
 let computed,error;const worker={postMessage(message){if(message.error)error=message.error;if(message.result)computed=message.result;}};
 new Function('self',JSON.parse(script.slice(workerStart,workerEnd)))(worker);
 const oriented=portable.rotateModel(restored.originalModel,restored.rotation);
+const calculated=[];
 for(const operation of restored.operations){
  computed=error=null;worker.onmessage({data:{model:oriented,p:operation.parameters}});assert.equal(error,null);
  const expected=generate(oriented,operation.parameters);assert.deepEqual(computed,expected,'restored operation recalculates through the embedded worker');assert.equal(gcode(computed),gcode(expected));
+ calculated.push({...operation,result:computed});
 }
-console.log('PASS: portable app syntax, project/source format parity, exact embedded mesh, orientation, draft blanks, two ordered tools/operations and worker recalculation/full NC parity.');
+// The combined bundle must not resolve a tool by T number. Separate operation
+// snapshots can reuse that number and still need a physical change boundary.
+const reused=calculated.map(entry=>({...entry,toolNumber:1}));
+const sameNumberState={...state,operations:state.operations.map(entry=>({...entry,toolNumber:1}))};
+const sameNumberRestored=portable.parseProject(portable.serializeProject(sameNumberState));
+assert.deepEqual(sameNumberRestored.operations.map(entry=>[entry.toolNumber,entry.parameters.tool]),[[1,'flat'],[1,'ball']],'portable project keeps distinct tool geometry for repeated T numbers');
+const sourceProgram=createProgram(reused),portableProgram=portable.createProgram(reused);
+assert.equal(portable.requiresToolChange(reused[0],reused[1]),requiresToolChange(reused[0],reused[1]));
+assert.equal(portableProgram.toolChanges,1);
+const reusedNC=portable.programGcode(portableProgram);
+assert.equal(reusedNC,programGcode(sourceProgram),'portable combined export keeps operation-local tool changes');
+assert.equal(reusedNC.split('\n').filter(line=>line==='M0').length,1);
+assert.ok(reusedNC.includes('(MESMO NUMERO T1 - FRESA DIFERENTE - TROCA OBRIGATORIA)'));
+const portableBoundaries=portable.motionPlan(portableProgram).boundaries.map(boundary=>boundary.toolChange);
+assert.deepEqual(portableBoundaries,[false,true]);
+assert.deepEqual(portableBoundaries,motionPlan(sourceProgram).boundaries.map(boundary=>boundary.toolChange),'portable simulation uses the same physical-tool boundary as source');
+const feedOnly=[reused[0],{...reused[0],name:'Mesmo corpo com outro avanço',result:{...reused[0].result,p:{...reused[0].result.p,feed:1000,plunge:200,rpm:16000}}}];
+const feedProgram=portable.createProgram(feedOnly);
+assert.equal(feedProgram.toolChanges,0);assert.equal(portable.requiresToolChange(...feedOnly),false);
+assert.ok(!/^M0$/m.test(portable.programGcode(feedProgram)),'feed/rpm edits do not add a tool replacement');
+assert.deepEqual(portable.motionPlan(feedProgram).boundaries.map(boundary=>boundary.toolChange),[false,false]);
+console.log('PASS: portable app syntax, project/source format parity, exact embedded mesh, orientation, draft blanks, two ordered tools/operations, worker recalculation/full NC parity and same-number cutter-change export/simulation parity.');
