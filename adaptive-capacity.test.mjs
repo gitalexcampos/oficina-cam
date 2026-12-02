@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import {generate,gcode,gcodeLines,toWork} from './dist/engine.js';
 import {Simulation} from './dist/simulation.js';
 import {createProgram,programGcodeLines,snapshotOperationResult} from './dist/program.js';
@@ -41,7 +42,7 @@ const occurrences=(s,token)=>{let count=0,index=-1;while((index=s.indexOf(token,
 function inspectNC(lines,r){
  const first=r.paths[0][0],position=toWork([first[0],first[1],r.p.safe],r.origin).map(v=>+v.toFixed(3));
  let moves=0,duration=0,cuts=0,ends=0,stops=0,operations=0,last='',lastCut='',feed=0;
- for(const line of lines){
+ for(const line of expandModalNC(lines)){
   last=line;if(line==='M30')ends++;if(line==='M0')stops++;if(line.startsWith('(OPERACAO '))operations++;
   if(line.startsWith('G1 X')){cuts++;lastCut=line;}
   if(!/^G[01] /.test(line))continue;
@@ -74,7 +75,7 @@ const singleNC=inspectNC(gcodeLines(result),result);
 assert.equal(singleNC.cuts,cutCommands);assert.equal(singleNC.ends,1);assert.equal(singleNC.last,'M30');
 assert.equal(singleNC.position[2],+(p.safe-result.origin.position[2]).toFixed(3));
 {
- const code=gcode(result);
+ const code=[...expandModalNC(gcode(result).split('\n'))].join('\n');
  assert.equal(occurrences(code,'\nG1 X'),cutCommands,'single-operation NC must include every cutting point');
  assert.equal(occurrences(code,'\nM30'),1);assert.ok(code.endsWith('\nM5\nM30'));
  const end=result.paths.at(-1).at(-1),xyz=toWork(end,result.origin).map(v=>v.toFixed(3));

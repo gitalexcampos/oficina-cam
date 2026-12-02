@@ -1,3 +1,4 @@
+import {expandModalNC} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import {generate} from './dist/engine.js';
 import {demoFaces} from './dist/area.js';
@@ -15,10 +16,10 @@ assert.equal(program.p.safe,15);assert(program.operations.every(e=>e.result.p.sa
 const simulation=new Simulation(program),plan=simulation.plan;assert.equal(plan.boundaries.length,3);assert.equal(plan.boundaries[2].toolChange,true);
 // Parse exported XYZ motion independently and compare every physical move.
 let pos=plan.start.map((v,i)=>v-program.origin.position[i]),feed=0,parsed=[];
-for(const line of commands){const match=line.match(/^(G0|G1)\s/);if(!match)continue;const to=pos.slice();for(const m of line.matchAll(/([XYZF])(-?\d+(?:\.\d+)?)/g)){if(m[1]==='F')feed=Number(m[2]);else to['XYZ'.indexOf(m[1])]=Number(m[2]);}if(Math.hypot(...to.map((v,i)=>v-pos[i]))>1e-8)parsed.push({to:to.map((v,i)=>v+program.origin.position[i]),rapid:match[1]==='G0',feed:match[1]==='G0'?3000:feed});pos=to;}
+for(const line of expandModalNC(commands)){const match=line.match(/^(G0|G1)\s/);if(!match)continue;const to=pos.slice();for(const m of line.matchAll(/([XYZF])(-?\d+(?:\.\d+)?)/g)){if(m[1]==='F')feed=Number(m[2]);else to['XYZ'.indexOf(m[1])]=Number(m[2]);}if(Math.hypot(...to.map((v,i)=>v-pos[i]))>1e-8)parsed.push({to:to.map((v,i)=>v+program.origin.position[i]),rapid:match[1]==='G0',feed:match[1]==='G0'?3000:feed});pos=to;}
 assert.equal(parsed.length,plan.segments.length);for(let i=0;i<parsed.length;i++){const s=plan.segments[i];assert.equal(parsed[i].rapid,s.kind==='rapid');assert.equal(parsed[i].feed,s.feed);parsed[i].to.forEach((v,k)=>assert(Math.abs(v-s.b[k])<1e-8));}
 // Material is never replaced with a fresh block at an operation boundary.
-simulation.advance(plan.boundaries[1].time,1000000,Infinity);const before=simulation.stock.heights.slice(),removed=simulation.stock.removed;assert(removed>0);simulation.advance(plan.boundaries[1].time+.01,1000000,Infinity);assert(simulation.stock.removed>=removed);simulation.stock.heights.forEach((v,i)=>assert(v<=before[i]+1e-9));
+simulation.advance(plan.boundaries[1].time,1000000,Infinity);const before=simulation.stock.heights.slice(),removed=simulation.stock.removed;assert.equal(removed,0,'initial face skim preserves all stock before the roughing operation');simulation.advance(plan.boundaries[1].time+.01,1000000,Infinity);assert(simulation.stock.removed>=removed);simulation.stock.heights.forEach((v,i)=>assert(v<=before[i]+1e-9));
 while(!simulation.advance(plan.duration,1000000,Infinity)){}assert.equal(simulation.operationIndex,2);assert.equal(simulation.currentParameters.tool,'ball');
 const expected=createStock(program);for(const entry of program.operations){for(const s of motionPlan(entry.result).segments)if(s.kind!=='rapid')removeSweep(expected,s.a,s.b,entry.result.p);}expected.heights.forEach((v,i)=>assert(Math.abs(v-simulation.stock.heights[i])<1e-8));
 const final=simulation.stock.heights.slice();simulation.advance(plan.duration*.2,1000000,Infinity);while(!simulation.advance(plan.duration,1000000,Infinity)){}assert.deepEqual(simulation.stock.heights,final);simulation.reset();assert(simulation.stock.heights.every(v=>v===p.top));assert.equal(simulation.operationIndex,0);

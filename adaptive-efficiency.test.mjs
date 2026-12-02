@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {generate,parseSTL,gcodeLines,toWork,fromWork} from './dist/engine.js';
 import {Simulation,sweptHeight} from './dist/simulation.js';
@@ -28,7 +29,7 @@ assert.ok(result.adaptive3d.levels.some(level=>Math.abs(level.z+19.798)<1e-8));
 function motionMetrics(result){
  const start=[result.paths[0][0][0],result.paths[0][0][1],result.p.safe],position=toWork(start,result.origin).map(n=>+n.toFixed(3));
  let feed=0,totalSeconds=0,moves=0,horizontalCutLength=0,rapidLength=0,descendingLength=0,verticalPlungeLength=0,ends=0;
- for(const line of gcodeLines(result)){
+ for(const line of expandModalNC(gcodeLines(result))){
   if(line==='M30')ends++;
   if(!/^G[01] /.test(line))continue;
   const next=position.slice();

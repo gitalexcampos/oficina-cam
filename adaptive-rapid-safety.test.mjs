@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {generate,parseSTL,gcodeLines,toWork,fromWork} from './dist/engine.js';
 import {createStock,removeSweep} from './dist/simulation.js';
@@ -29,7 +30,7 @@ function auditRapidStock(result){
    const k=i+','+j;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(segment);
   }
  };
- for(const line of gcodeLines(result)){
+ for(const line of expandModalNC(gcodeLines(result))){
   if(!/^G[01] /.test(line))continue;
   const nextWork=work.slice();for(const [,axis,value] of line.matchAll(/\b([XYZ])(-?\d+(?:\.\d+)?)/g))nextWork['XYZ'.indexOf(axis)]=+value;
   const next=fromWork(nextWork,result.origin),length=Math.hypot(...next.map((v,i)=>v-position[i]));

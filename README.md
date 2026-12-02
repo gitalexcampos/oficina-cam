@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.40 · protótipo em desenvolvimento**
+**Versão 0.41 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -22,6 +22,16 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Dicas de ajuda nos campos e comandos, com pequenos desenhos para explicar ajustes de geometria e usinagem.
 
 O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada helicoidal em cavidades quando possível e passes intermediários de baixo para cima. O nome identifica essa estratégia do aplicativo: ela não implementa controle industrial de engajamento constante da fresa. O contato com o material pode aumentar em cantos e ligações.
+
+O **Faceamento** passa somente sobre o topo do bloco, sem descida, remoção de espessura ou sobremetal. Configure passo lateral, direção e extensão. A faixa de alturas deve incluir esse topo. Projetos antigos com faceamento são ajustados para esse comportamento e reabrem com recálculo pendente.
+
+Na árvore à esquerda, clicar em uma operação mostra somente o percurso dela. Durante a simulação, os percursos ficam ocultos para destacar a remoção de material; ao sair, a visualização anterior volta. **Simular todas** e a exportação continuam usando a sequência inteira.
+
+## Movimento no Mach3
+
+Em **Passadas → Movimento no Mach3**, escolha **Velocidade contínua · G64** (padrão) ou **Parada exata · G61**. O G61 força paradas entre movimentos e pode tornar polilinhas detalhadas muito lentas. Com G21 e G94, `F1500` significa **1500 mm/min**, equivalentes a **25 mm/s**. O pós usa comandos modais: repete G1 e F quando o modo ou avanço muda, preservando as coordenadas, entradas e retrações.
+
+O G64 pode arredondar cantos segundo as configurações de CV, aceleração e controlador da máquina. A tolerância do CAM não configura essa suavização; o pós não emite `G64 P...`. A simulação geométrica acompanha o percurso programado e não prevê esses desvios nem o tempo real com acelerações. Confira o [manual do Mach3](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf) e as [notas oficiais de CV](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf). Valide o novo programa em teste no ar antes da usinagem.
 
 ## Visualização do STL
 
@@ -151,9 +161,9 @@ Não copie o código modular por cima da página publicada nem edite o HTML gera
 
 Este é um protótipo de CAM geométrico, ainda sem qualificação em máquina real. A simulação aproxima a remoção de material; ela não certifica o acabamento físico nem detecta colisões com haste, porta-ferramenta, fixações ou limites de curso da máquina. O cálculo XYZ usa o envelope superior do modelo e não resolve reentrâncias inacessíveis por cima.
 
-Os percursos exportados usam segmentos lineares e modo de parada exata `G61`. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
+Os percursos exportados usam segmentos lineares, com G64 contínuo por padrão ou G61 conforme a opção da operação. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
 
-O faceamento remove material até o plano escolhido, inclusive saliências do STL acima desse plano. O acabamento pressupõe desbaste adequado. Confira montagem, alturas, ferramentas e G-code; valide em um simulador independente e faça teste no ar antes de usinar.
+O faceamento passa no topo nominal do bloco e não reduz sua espessura. O acabamento pressupõe desbaste adequado. Confira montagem, alturas, ferramentas e G-code; valide em um simulador independente e faça teste no ar antes de usinar.
 
 Há limites de entrada e de complexidade geométrica. O Desbaste Adaptativo 3D não tem teto fixo de alturas ou pontos, mas ainda depende da memória e do processamento disponíveis. Consulte o [manual detalhado](README.txt) para os limites e pressupostos de cada operação.
 

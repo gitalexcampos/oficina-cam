@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {generate,parseSTL,gcode,gcodeLines,toWork,fromWork,heightGrid} from './dist/engine.js';
 import {createStock,removeSweep} from './dist/simulation.js';
@@ -35,7 +36,7 @@ const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,step:1,resolu
 // trusted: every G0 is tested against only material cut by preceding G1 moves.
 function replayNC(result,geometryCheck=()=>{}){
  const stock=createStock(result,{quality:'detail'}),work=toWork([result.paths[0][0][0],result.paths[0][0][1],result.p.safe],result.origin).map(v=>+v.toFixed(3));let at=fromWork(work,result.origin),rapids=0,cuts=0,deepDescents=0;
- for(const line of gcodeLines(result)){
+ for(const line of expandModalNC(gcodeLines(result))){
   if(!/^G[01] /.test(line))continue;const nextWork=work.slice();for(const [,axis,value] of line.matchAll(/\b([XYZ])(-?\d+(?:\.\d+)?)/g))nextWork['XYZ'.indexOf(axis)]=+value;
   const next=fromWork(nextWork,result.origin),length=Math.hypot(...next.map((v,i)=>v-at[i]));
   if(length>1e-9){const rapid=line.startsWith('G0 '),before=stock.removed;

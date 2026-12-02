@@ -1,3 +1,4 @@
+import {expandModalNC} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import {generate,gcode,resolveMachiningLimits} from './dist/engine.js';
 import {Simulation,motionPlan} from './dist/simulation.js';
@@ -19,7 +20,7 @@ function checkProgram(result){
   assert(row.length>=2,'never emit empty or one-point cutting paths');
   for(const point of row)assert(point[2]>=bottom-1e-8&&point[2]<=top+1e-8,'raw tip point outside height band');
  }
- for(const line of code.split('\n'))if(/^G1 /.test(line)){
+ for(const line of expandModalNC(code.split('\n')))if(/^G1 /.test(line)){
   const z=Number(line.match(/\bZ(-?[\d.]+)/)?.[1])+oz;
   assert(Number.isFinite(z)&&z>=bottom-1e-8&&z<=top+1e-8,'Mach3 rounded G1 endpoint outside height band');segments++;
  }
@@ -33,7 +34,7 @@ function checkProgram(result){
  assert(initial.every(z=>z>=stockTop-1e-8),'prepared stock must preserve model peaks above upper limit');
  while(!sim.advance(sim.plan.duration,100000,Infinity)){}
  assert(sim.stock.heights.every(z=>z>=bottom-1e-8),'simulation must not remove below lower limit');
- assert(sim.stock.removed>0,'fixture should remove material');
+ if(result.p.operation==='face')near(sim.stock.removed,0,'face skim never removes material');else assert(sim.stock.removed>0,'fixture should remove material');
  sim.reset();assert.deepEqual(sim.stock.heights,initial,'reset must restore prepared stock including preserved peaks');
  return code;
 }
@@ -80,11 +81,11 @@ for(const operation of ['parallel','rough']){
  near(sim.stock.heights[peak],peakBefore,'excluded high island remains after simulation');
 }
 
-const face=generate(plane,{...custom,operation:'face',faceZ:-5,faceExtension:1,facePattern:'zigzag',step:.5});
-checkProgram(face);near(face.face.target,face.limits.bottom,'face final plane is limited by bottom');
-assert(face.paths.every(row=>row[0][2]<face.limits.stockTop),'face levels start below prepared stock');
-const positiveFace=generate(plane,{...base,operation:'face',faceZ:0,faceExtension:1,facePattern:'oneway',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-top',limitBottomOffset:.5});
-checkProgram(positiveFace);near(positiveFace.face.target,.5,'positive lower boundary');
+const face=generate(plane,{...custom,operation:'face',limitTopRef:'stock-top',limitTopOffset:0,faceZ:-5-custom.top,faceExtension:1,facePattern:'zigzag',step:.5});
+checkProgram(face);assert(face.face.target>=custom.top&&face.face.target<custom.top+.001,'face stays at the rounded block top');
+assert.equal(face.limits.assumesClearedAbove,false);assert(face.paths.every(row=>row[0][2]>=face.limits.stockTop),'face never enters the block');
+const positiveFace=generate(plane,{...base,operation:'face',faceZ:-base.top,faceExtension:1,facePattern:'oneway',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-top',limitBottomOffset:.5});
+checkProgram(positiveFace);near(positiveFace.face.target,base.top,'lower boundary cannot lower face below stock top');
 
 for(const invalid of [
  {limitTopRef:'invalid'}, {limitBottomRef:'invalid'}, {limitTopOffset:NaN}, {limitBottomOffset:Infinity},

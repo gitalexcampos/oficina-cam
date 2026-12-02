@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import {generate,gcode,toWork,fromWork} from './dist/engine.js';
 import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {createProgram,programGcode} from './dist/program.js';
@@ -82,8 +83,8 @@ assert.ok(stock.removed>noFineStock.removed+.01,'fine passes must improve remove
 const radii=levels.filter(l=>l.kind==='main').map(l=>{let radius=Infinity;for(let i=l.pathStart;i<l.pathEnd;i++){const row=r.paths[i];if(!row.every(v=>Math.abs(v[2]-l.z)<1e-8))continue;for(const [x,y] of row)radius=Math.min(radius,Math.max(Math.abs(x-16),Math.abs(y-14)));}return {z:l.z,radius};}).filter(v=>Number.isFinite(v.radius));
 assert.ok(radii.length>=2&&Math.max(...radii.map(v=>v.radius))-Math.min(...radii.map(v=>v.radius))>.5,'3D slices must follow the changing model section');
 
-const text=gcode(r);assert.ok(text.includes('DESBASTE ADAPTATIVO 3D'));assert.ok(text.includes('G61'));
-const program=createProgram([{name:'Desbaste por contornos',toolNumber:1,result:r},{name:'Outra ferramenta',toolNumber:2,result:noFine}]),code=programGcode(program),commands=code.split('\n').filter(l=>!l.startsWith('(')),pause=commands.indexOf('M0');
+const text=gcode(r);assert.ok(text.includes('DESBASTE ADAPTATIVO 3D'));assert.ok(text.includes('G54 G64'));
+const program=createProgram([{name:'Desbaste por contornos',toolNumber:1,result:r},{name:'Outra ferramenta',toolNumber:2,result:noFine}]),code=programGcode(program),commands=[...expandModalNC(code.split('\n'))].filter(l=>!l.startsWith('(')),pause=commands.indexOf('M0');
 assert.equal(commands.filter(l=>l==='M30').length,1);assert.equal(commands.filter(l=>l==='M0').length,1);assert.equal(commands[pause-1],'M5');assert.ok(commands[pause-2].startsWith('G0 Z'));
 const combined=motionPlan(program);assert.equal(combined.boundaries.length,2);assert.equal(combined.boundaries[1].toolChange,true);
 // Compare every rounded exported coordinate and feed against simulation.

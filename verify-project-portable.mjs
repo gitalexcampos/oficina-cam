@@ -21,7 +21,7 @@ assert.deepEqual(restored.originalModel,model,'embedded mesh preserves float64 g
 assert.deepEqual(portable.rotateModel(restored.originalModel,restored.rotation),rotateModel(model,state.rotation));
 assert.ok(restored.operations.every(op=>!Object.hasOwn(op,'result')),'opening never restores cached toolpaths');
 assert.equal(restored.draft.toolNumber,null);assert.equal(restored.draft.parameters.meshTolerance,null);
-assert.throws(()=>portable.parseProject(sourceRaw.replace('"version":1','"version":999')),/versão/);
+assert.throws(()=>portable.parseProject(JSON.stringify({...JSON.parse(sourceRaw),version:999})),/versão/);
 let computed,error;const worker={postMessage(message){if(message.error)error=message.error;if(message.result)computed=message.result;}};
 new Function('self',JSON.parse(script.slice(workerStart,workerEnd)))(worker);
 const oriented=portable.rotateModel(restored.originalModel,restored.rotation);

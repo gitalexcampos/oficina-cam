@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import fs from 'node:fs';
 import {parseSTL,generate,gcodeLines,toWork,fromWork} from './dist/engine.js';
 import {Simulation,sweptHeight} from './dist/simulation.js';
@@ -88,7 +89,7 @@ for(const witness of witnesses){
 function inspectNC(lines,r){
  const position=toWork([r.paths[0][0][0],r.paths[0][0][1],r.p.safe],r.origin).map(n=>+n.toFixed(3));
  let feed=0,duration=0,moves=0,cuts=0,ends=0,last='';
- for(const line of lines){
+ for(const line of expandModalNC(lines)){
   last=line;if(line==='M30')ends++;if(line.startsWith('G1 X'))cuts++;
   if(!/^G[01] /.test(line))continue;
   const next=position.slice();

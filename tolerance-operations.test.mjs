@@ -1,3 +1,4 @@
+import {expandModalNC,ncMotionRecords} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -52,21 +53,21 @@ function meshContract(result){assert.equal(result.mesh?.mode,'adaptive');assert.
 function checkNCAndSimulation(result){
  const sim=new Simulation(result),commands=[...gcodeLines(result)];assert.equal(commands.filter(line=>line==='M30').length,1);assert.ok(!commands.some(line=>/NaN|Infinity/.test(line)));
  for(let i=0;i<commands.length;i++)if(/^G0 X/.test(commands[i]))assert.match(commands[i-1],/^G0 Z/);
- while(!sim.advance(sim.plan.duration,200000,Infinity)){}assert.ok(sim.stock.removed>0);return sim;
+ while(!sim.advance(sim.plan.duration,200000,Infinity)){}if(result.p.operation==='face')assert.ok(Math.abs(sim.stock.removed)<1e-8,'top-only facing must preserve the modeled stock');else assert.ok(sim.stock.removed>0);return sim;
 }
 function flatSelectedFrame(){
  const triangles=[],rect=(x0,y0,x1,y1)=>triangles.push([x0,y0,0,x1,y0,0,x1,y1,0],[x0,y0,0,x1,y1,0,x0,y1,0]);
  rect(0,0,32,5);rect(0,15,32,20);rect(0,5,8,15);rect(24,5,32,15);rect(8,5,24,15);
  return {size:[32,20,8],triangles};
 }
-const frame=flatSelectedFrame(),faceP={...base,operation:'face',faceZ:0,faceExtension:2,facePattern:'zigzag',allowance:0},contourP={...base,operation:'contours2d',areaMode:'silhouette',contourPasses:2,contourHeight:'surface',allowance:0};
+const frame=flatSelectedFrame(),faceP={...base,operation:'face',faceZ:-base.top,faceExtension:2,facePattern:'zigzag',allowance:0},contourP={...base,operation:'contours2d',areaMode:'silhouette',contourPasses:2,contourHeight:'surface',allowance:0};
 const legacyFixtures=[['parallel',plane,base],['rough',plane,{...base,operation:'rough'}],['face',frame,faceP],['contours2d',demoContours2D(),contourP]];
 const legacyHashes={};
-for(const [name,model,p] of legacyFixtures){const r=generate(model,p),fixed=generate(model,{...p,meshMode:'fixed',meshTolerance:.00001});assert.deepEqual(fixed.paths,r.paths,'explicit fixed mode must retain legacy points');assert.equal(gcode(fixed),gcode(r),'fixed mode must retain legacy NC byte for byte');legacyHashes[name]=createHash('sha256').update(gcode(r)).digest('hex');}
+for(const [name,model,p] of legacyFixtures){const r=generate(model,p),fixed=generate(model,{...p,meshMode:'fixed',meshTolerance:.00001});assert.deepEqual(fixed.paths,r.paths,'explicit fixed mode must retain legacy points');assert.equal(gcode(fixed),gcode(r),'fixed mode must retain legacy NC byte for byte');legacyHashes[name]=createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(r)))).digest('hex');}
 if(process.argv.includes('--baseline'))console.log(JSON.stringify(legacyHashes));
 else{
- const expectedLegacy={parallel:'f7a6095047801b689835423fd9368a35b102129cdbcab3306db9eb52b35732be',rough:'e915a4de635ed202482d7911d513aa9d7eae20cdb0af79ad258a43cbdb080f73',face:'3c0b88f3abb808fc967baec0358ae48e132d1413427f3664afca85b5d8d05b20',contours2d:'8b5d9455852e8fa86d95a86d521065d465f66520b212f045aed2543f9748eac4'}; // Captured before adaptive implementations.
- for(const [name,hash] of Object.entries(expectedLegacy))assert.equal(legacyHashes[name],hash,'legacy NC changed for '+name);
+ const expectedLegacy={"parallel":"cbae299f82fe2455013c0339e6fe222ece5fcca7c4b02cb7374337e4cb68ccd8","rough":"dda0bcc742395db646ba231f0810877b5ac3ed9082e608809eadc34ea6994444","face":"c263b98560a21d2ec822c9f20275ab4909b0a7d7f9fc0538cb4024c0cc26690c","contours2d":"f78b04fe195213e1309f2114b446136cf11d77318228bc5f70e4eba3b12e4cc4"}; // Rounded motion/feed snapshots captured before modal NC formatting.
+ for(const [name,hash] of Object.entries(expectedLegacy))assert.equal(legacyHashes[name],hash,'legacy physical moves/feed changed for '+name);
  // Squared-distance cancellation on a long stroke must not turn exact cutter
  // tangency into "outside the footprint" and miss an entire vertical wall.
  for(const x of [62.9974,102.91740000000001,172.77740000000003,182.75740000000002,222.67740000000003])for(const swap of [false,true]){
@@ -145,7 +146,7 @@ else{
   const data=fs.readFileSync(process.argv[2]),model=parseSTL(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)),saved=JSON.parse(fs.readFileSync(process.argv[3],'utf8')),result=saved.result??saved;
   assert.deepEqual(result.modelSize,model.size);meshContract(result);
   const stock=createStock(result,{quality:'finish'}),sourceHeights=new Float64Array(stock.heights.length).fill(-model.size[2]),work=toWork([result.paths[0][0][0],result.paths[0][0][1],result.p.safe],result.origin).map(v=>+v.toFixed(3));let at=fromWork(work,result.origin),rapids=0,cuts=0,peakRapidRemoval=0;
-  for(const line of gcodeLines(result)){
+  for(const line of expandModalNC(gcodeLines(result))){
    if(!/^G[01] /.test(line))continue;const nextWork=work.slice();for(const [,axis,value] of line.matchAll(/\b([XYZ])(-?\d+(?:\.\d+)?)/g))nextWork['XYZ'.indexOf(axis)]=+value;const next=fromWork(nextWork,result.origin),length=Math.hypot(...next.map((v,i)=>v-at[i]));
    if(length>1e-9){const rapid=line.startsWith('G0 '),before=stock.removed;removeSweep(stock,at,next,result.p);if(rapid){rapids++;peakRapidRemoval=Math.max(peakRapidRemoval,stock.removed-before);assert.ok(stock.removed-before<1e-7,'rounded rapid removed material');if(Math.hypot(next[0]-at[0],next[1]-at[1])>1e-9)assert.ok(Math.abs(at[2]-result.p.safe)<.0011&&Math.abs(next[2]-result.p.safe)<.0011);}else cuts++;}
    at=next;work.splice(0,3,...nextWork);

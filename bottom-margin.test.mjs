@@ -1,3 +1,4 @@
+import {ncMotionRecords} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {normalize,generate,gcode,resolveOrigin,resolveMachiningLimits,rotateModel,toWork} from './dist/engine.js';
@@ -12,12 +13,12 @@ const near=(a,b,message='')=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} != $
 const hash=text=>createHash('sha256').update(text).digest('hex');
 const model=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]),before=structuredClone(model);
 const base={operation:'parallel',tool:'flat',diameter:2,flute:20,step:1,resolution:.5,feed:800,plunge:150,rpm:10000,safe:10,depth:1,allowance:.1,marginX:2,marginY:1,top:1,direction:'x',originRef:'stock',originPoint:4,originZ:'bottom',faceZ:0,faceExtension:1,facePattern:'zigzag',meshTolerance:.1};
-// Captured before implementation: neither omitted nor explicit zero bottom
-// allowance changes even comments/coordinates in a previously valid NC file.
-const hashes={'fixed/parallel':'cedf3592d2dc1e84d5bce88553b249120c510102c70e42493a8d278c13472982','fixed/rough':'75c0c9ba1d11cef1799134aeace3c035e46253dfad7f4ec3ab8579d0c9dae67c','fixed/face':'7f3b7043a6a72b6dcdbc8b06ab7d4dcb9fff063050ad271adabadc5eace1d615','adaptive/parallel':'e7e42e83b2c2160fc225a476bf356fadc520bdde611c4bf0cf0214ab1dcfc1f0','adaptive/rough':'ab466771038403deb77e35aed77541d34f0614ea4b3a9e7b1e6b192d552e6d0b','adaptive/face':'fc57a3b2f426609f7e093ee282ee88052dc754e6d0aa1e01e946c4210734e87e'};
+// Rounded movement/feed snapshots preserve the pre-modal geometric baseline.
+// Explicit zero bottom allowance must also preserve the complete new NC file.
+const hashes={"fixed/parallel":"f2eafa0d627199d7c8b90c59b0687f02633d814767bcf51cf505f75f720416e9","fixed/rough":"846fdfda18b84d4357e21afc94e54233988ff51684ee2c503ff549c162c325d4","fixed/face":"eb520dae92864bb1d616a20e5fd9c107fd57c5065c5107da531af0940cb66680","adaptive/parallel":"00d410e4c8f8d9a90381c82eab085aa643392a45215b74baac8b8a93fade769f","adaptive/rough":"69be36b33eedf238dbcd97fa8c9efeaf25a4245e00d013f511c2aeb1dd8629d9","adaptive/face":"eb520dae92864bb1d616a20e5fd9c107fd57c5065c5107da531af0940cb66680"};
 for(const meshMode of ['fixed','adaptive'])for(const operation of ['parallel','rough','face']){
- const p={...base,meshMode,operation},legacy=generate(model,p),zero=generate(model,{...p,bottomMargin:0}),extra=generate(model,{...p,bottomMargin:3});
- assert.equal(hash(gcode(legacy)),hashes[meshMode+'/'+operation]);assert.equal(gcode(zero),gcode(legacy));assert.deepEqual(zero.paths,legacy.paths);
+ const p={...base,meshMode,operation,...(operation==='face'?{faceZ:base.faceZ+base.allowance-base.top}:{})},legacy=generate(model,p),zero=generate(model,{...p,bottomMargin:0}),extra=generate(model,{...p,bottomMargin:3});
+ assert.equal(hash(JSON.stringify(ncMotionRecords(gcode(legacy).split('\n')))),hashes[meshMode+'/'+operation]);assert.equal(gcode(zero),gcode(legacy));assert.deepEqual(zero.paths,legacy.paths);
  assert.deepEqual(extra.paths,legacy.paths,'extra material below STL must not automatically deepen paths');assert.deepEqual(extra.limits,legacy.limits);
  const a=new Simulation(legacy),b=new Simulation(extra);while(!a.advance(a.plan.duration,100000,Infinity)){}while(!b.advance(b.plan.duration,100000,Infinity)){}
  assert.deepEqual(a.stock.heights,b.stock.heights,'support below STL remains after the same machining');near(a.stock.removed,b.stock.removed);near(b.stock.bottom,-7);
@@ -61,4 +62,4 @@ for(const meshMode of ['fixed','adaptive']){
  const island=demoAdaptive3D(),q={...base,meshMode,originZ:'model-top',operation:'adaptive3d',diameter:4,depth:2,adaptiveLoad:.8,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,areaMode:'stock'};
  const c=generate(island,q),d=generate(island,{...q,bottomMargin:3});assert.deepEqual(c.paths,d.paths);assert.deepEqual(c.adaptive3d,d.adaptive3d);assert.equal(gcode(c),gcode(d),'support does not change machinable residual or NC');
 }
-console.log('PASS: lower stock allowance validation, legacy zero NC hashes, retained support volume, unchanged machining heights/geometry, separate model/stock G54 bases, combined stock, reset, rotation and display envelope.');
+console.log('PASS: lower stock allowance validation, legacy rounded-motion hashes, retained support volume, unchanged machining heights/geometry, separate model/stock G54 bases, combined stock, reset, rotation and display envelope.');

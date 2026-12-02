@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import {gcodeLines,pathEntryHeight,pathContinues,resolveOrigin,toWork} from './dist/engine.js';
 import {motionPlan,Simulation} from './dist/simulation.js';
 import {createProgram,programGcodeLines} from './dist/program.js';
@@ -9,7 +10,7 @@ assert.equal(pathEntryHeight(result,0),.5);assert.equal(pathContinues(result,1),
 function agreement(r){
  const plan=motionPlan(r),segments=plan.segments,position=toWork(plan.start,r.origin).map(n=>+n.toFixed(3)),commands=[];
  let feed=0;
- for(const line of r.operations?programGcodeLines(r):gcodeLines(r)){
+ for(const line of expandModalNC(r.operations?programGcodeLines(r):gcodeLines(r))){
   if(!/^G[01] /.test(line))continue;
   const next=position.slice();for(const [,axis,value] of line.matchAll(/\b([XYZF])(-?\d+(?:\.\d+)?)/g)){if(axis==='F')feed=+value;else next['XYZ'.indexOf(axis)]=+value;}
   if(Math.hypot(...next.map((v,i)=>v-position[i]))>1e-9)commands.push({point:next,kind:line.startsWith('G0 ')?'rapid':'cut',feed:line.startsWith('G0 ')?3000:feed});

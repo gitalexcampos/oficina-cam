@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {ncMotionRecords} from './nc-test-parser.mjs';
 import {generate,gcode,resolveOrigin,toWork,fromWork} from './dist/engine.js';
 import {motionPlan,simulationMotionSegments,Simulation} from './dist/simulation.js';
 import {createProgram,programGcode,snapshotOperationResult} from './dist/program.js';
@@ -40,10 +41,11 @@ function roundPocket(){
 }
 const fixture=roundPocket(),p={operation:'adaptive3d',tool:'flat',diameter:4,flute:60,step:1,resolution:.5,feed:333,plunge:333,rpm:12000,safe:10,depth:10,allowance:.2,marginX:0,marginY:0,top:0,direction:'x',areaMode:'faces',areaFaces:fixture.faces,adaptiveLoad:1.6,adaptiveFineStep:0,adaptiveHelixDiameter:3,adaptiveRampAngle:2};
 const result=generate(fixture.model,p),sourceBefore=structuredClone(result),nc=gcode(result),plan=motionPlan(result);
-// Captured from the source before adding color metadata. Equal feed/plunge
-// merges contours behind each helix, so feed-based coloring would fail here.
-// Only the operation label was renamed; retain the original numerical baseline.
-assert.equal(hash(nc.replace('DESBASTE ADAPTATIVO 3D','DESBASTE POR CONTORNOS 3D')),'001c504dc46d0bcc95a964e76a661c183312d5895162e872b0a7549f76809989');
+// The pre-color byte snapshot was verified with the untouched v0.40 exporter.
+// Preserve its exact decoded XYZ/feed/rapid movements across modal formatting.
+// Equal feed/plunge merges contours behind each helix, so feed-based coloring
+// would fail here even though the actual motion remains unchanged.
+assert.equal(hash(JSON.stringify(ncMotionRecords(nc.split('\n')))),'1af3b891e62b2f5d2e2a50753b68d3224a5221bf37b7b35d0227514454099901');
 assert.equal(result.paths.length,2);assert.equal(result.paths.reduce((n,row)=>n+row.length,0),12430);close(plan.duration,717.0548135125357);
 assert.equal(result.pathRampEnds.length,result.paths.length);
 assert.ok(result.pathRampEnds.every((last,i)=>last>0&&last<result.paths[i].length-2));

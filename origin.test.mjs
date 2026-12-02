@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {expandModalNC} from './nc-test-parser.mjs';
 import {resolveOrigin,generate,gcode,normalize} from './dist/engine.js';
 import {motionPlan,Simulation} from './dist/simulation.js';
 const p={operation:'parallel',diameter:4,step:1,resolution:.5,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:25,allowance:.2,margin:2,top:1,tool:'ball',direction:'x'},size=[10,20,5];
@@ -13,7 +14,7 @@ for(const setting of settings){const result=generate(model,{...p,...setting});as
  assert(code.includes('G0 Z'+(p.safe-offset[2]).toFixed(3)));
  // Independently reconstruct absolute programmed XYZ from emitted motion lines.
  let xyz=[undefined,undefined,undefined],points=[];
- for(const line of code.split('\n')){if(!/^G[01] /.test(line))continue;let before=xyz.slice();for(const match of line.matchAll(/([XYZ])(-?[0-9.]+)/g))xyz['XYZ'.indexOf(match[1])]=Number(match[2]);if(xyz.every(Number.isFinite)&&xyz.some((v,i)=>v!==before[i]))points.push(xyz.slice());}
+ for(const line of expandModalNC(code.split('\n'))){if(!/^G[01] /.test(line))continue;let before=xyz.slice();for(const match of line.matchAll(/([XYZ])(-?[0-9.]+)/g))xyz['XYZ'.indexOf(match[1])]=Number(match[2]);if(xyz.every(Number.isFinite)&&xyz.some((v,i)=>v!==before[i]))points.push(xyz.slice());}
  assert.equal(points.length,plan.segments.length+1);const simPoints=[plan.start,...plan.segments.map(s=>s.b)];points.forEach((point,k)=>point.forEach((v,i)=>assert(Math.abs(v-(simPoints[k][i]-offset[i]))<1e-8,'simulation and export must agree')));
  const sim=new Simulation(result);while(!sim.advance(plan.duration,10000,Infinity)){};assert(sim.stock.removed>0);assert.equal(sim.position[2],Number((p.safe-offset[2]).toFixed(3))+offset[2]);
 }

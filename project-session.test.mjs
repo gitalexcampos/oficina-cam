@@ -20,17 +20,17 @@ function appFunction(name){
  throw Error('Cannot isolate app function '+name);
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
-function element(){return {value:'',disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},
+function element(){return {get value(){return this._value??'';},set value(value){this._value=String(value);},disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},
  classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},
  replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){},
  parentElement:{classList:{toggle(){}}}};}
-const base={operation:'parallel',tool:'ball',diameter:4,flute:15,step:1,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
+const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
 const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
  const context={
-  entries:[],editingId:null,editingDirty:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
+  entries:[],editingId:null,editingDirty:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
   projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
@@ -77,7 +77,7 @@ assert.equal(c.programReady(),true);c.renderProgram();assert.equal(c.$('export-p
 c.recalculationRun={};c.renderProgram();assert.equal(c.$('export-program').disabled,true,'batch calculation gates export');assert.equal(c.$('simulate-program').disabled,true);
 c.recalculationRun=null;c.editingDirty=true;c.renderProgram();assert.equal(c.$('export-program').disabled,true,'draft edits gate export');
 
-const projectHandlers=[...shared,'rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','applyParameterInputs','invalidate','cancelProgramRecalculation','updateModelLabels','replaceProjectModel','applyProjectState','projectMessage','calculateProjectOperation','recalculateProgram','loadSTLFile','requestSTL'];
+const projectHandlers=[...shared,'rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','applyParameterInputs','editOperation','invalidate','cancelProgramRecalculation','updateModelLabels','replaceProjectModel','applyProjectState','projectMessage','calculateProjectOperation','recalculateProgram','loadSTLFile','requestSTL'];
 const refresh=harness(projectHandlers),r=refresh.context;
 r.appliedRotation=[0,0,90];r.model=rotateModel(original,r.appliedRotation);
 r.rotationIds.forEach((id,i)=>r.$(id).value=String(r.appliedRotation[i]));
@@ -101,32 +101,39 @@ assert.deepEqual(beforeSetup,r.setupIds.filter(id=>id!=='flip-origin-axes').map(
 assert.equal(r.result,null);assert.equal(r.projectDirty,true);assert.equal(r.projectRestoring,false);
 assert.equal(beforeEntries[0].result.paths.length>0,true,'old snapshot is independent');
 
-const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:original,rotation:[30,0,0],setup:{marginX:3,marginY:4,top:1,originRef:'stock',originPoint:8,originAxis:'x-'},source:sourceMetadata,tools:defaultLibraryTools(),operations:[{id:15,name:'Acabamento',toolNumber:2,parameters:structuredClone(base),needsAreaReview:false}],draft:{parameters:{...base,feed:999,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Rascunho independente',toolNumber:3,editingId:15,editingDirty:true,rotationPending:true,rotationInputs:[45,null,0],needsAreaReview:true},view:{yaw:.4,pitch:.5,zoom:2,panX:10,panY:20,showPath:false,showLimits:false,simulationQuality:'finish',simulationView:'model',simulationSpeed:200,lighting:'raking',lightAngle:100,contrast:80,showTool:false}};
+const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:original,rotation:[30,0,0],setup:{marginX:3,marginY:4,top:1,originRef:'stock',originPoint:8,originAxis:'x-'},source:sourceMetadata,tools:defaultLibraryTools(),operations:[{id:15,name:'Acabamento',toolNumber:2,parameters:structuredClone(base),needsAreaReview:false}],draft:{parameters:{...base,pathControl:'exact',feed:999,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Rascunho independente',toolNumber:3,editingId:15,editingDirty:true,rotationPending:true,rotationInputs:[45,null,0],needsAreaReview:true},view:{yaw:.4,pitch:.5,zoom:2,panX:10,panY:20,showPath:false,showLimits:false,simulationQuality:'finish',simulationView:'model',simulationSpeed:200,lighting:'raking',lightAngle:100,contrast:80,showTool:false}};
 r.applyProjectState(restored);
 assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
 assert.equal(r.rotationPending,true);assert.equal(r.$('rotate-y').value,'');assert.deepEqual(plain(r.appliedRotation),[30,0,0]);assert.deepEqual(plain(r.cavitySelections),[cavity]);
 assert.equal(r.zoom,2);assert.equal(r.$('sim-quality').value,'finish');assert.equal(r.$('showpath').checked,false);assert.equal(r.linkedSTLHandle,null);assert.deepEqual(plain(r.projectTools),defaultLibraryTools());assert.equal(r.projectDirty,false);
-const partial={...restored,setup:{},draft:{...restored.draft,parameters:{operation:'parallel',diameter:6},editingId:null,editingDirty:false,rotationPending:false,needsAreaReview:false},view:{zoom:1.25}};
-r.$('adaptiveLoad').value='55';r.$('facePattern').value='oneway';
+assert.equal(r.$('pathControl').value,'exact');assert.equal(r.captureProjectDraft().parameters.pathControl,'exact','draft motion mode survives app restore');
+assert.equal(r.entries[0].parameters.pathControl,'continuous','draft exact mode does not replace saved operation mode');
+r.editingDirty=false;r.editOperation(15);assert.equal(r.readParameters().pathControl,'continuous','selecting an operation restores its own mode');
+const legacyOperations=structuredClone(restored.operations);for(const entry of legacyOperations)delete entry.parameters.pathControl;
+const partial={...restored,operations:legacyOperations,setup:{},draft:{...restored.draft,parameters:{operation:'parallel',diameter:6},editingId:null,editingDirty:false,rotationPending:false,needsAreaReview:false},view:{zoom:1.25}};
+r.$('adaptiveLoad').value='55';r.$('facePattern').value='oneway';r.$('pathControl').value='exact';
 r.applyProjectState(partial);
 assert.equal(r.$('diameter').value,'6','explicit restored parameters override defaults');assert.equal(r.$('feed').value,'800','missing parameters use startup defaults, not the prior project');
+assert.equal(r.readParameters().pathControl,'continuous','legacy draft resets to continuous rather than inheriting the previous project');
+assert.equal(r.captureProjectDraft().parameters.pathControl,'continuous','saving a legacy draft persists the default');
+r.editOperation(15);assert.equal(r.readParameters().pathControl,'continuous','legacy operation selected from tree uses the continuous default');
 assert.equal(r.$('adaptiveLoad').value,'1.6');assert.equal(r.$('facePattern').value,'zigzag');assert.equal(r.$('marginX').value,'1');
 assert.equal(r.zoom,1.25);assert.equal(r.yaw,-.65);assert.equal(r.panX,0);assert.equal(r.$('sim-quality').value,'detail');assert.equal(r.$('sim-lighting').value,'studio');assert.equal(r.$('sim-light-angle').value,'315');assert.equal(r.$('showpath').checked,true,'partial view does not inherit previous hidden paths');
 assert.equal(r.cavitySelections.length,0);assert.equal(r.selectedFaces.size,0);
 r.applyProjectState({...partial,view:undefined});assert.equal(r.zoom,1);assert.equal(r.$('sim-speed').value,'50','absent view uses all startup view defaults');
 
 const batch=harness(projectHandlers),b=batch.context;
-b.entries=[{id:1,name:'Primeira',toolNumber:2,parameters:structuredClone(base),result:oldResult},{id:2,name:'Segunda',toolNumber:2,parameters:{...base,feed:900},result:oldResult}];
+b.entries=[{id:1,name:'Primeira',toolNumber:2,parameters:structuredClone(base),result:oldResult},{id:2,name:'Segunda',toolNumber:2,parameters:{...base,pathControl:'exact',feed:900},result:oldResult}];
 const batchPromise=b.recalculateProgram();
-assert.equal(batch.workers.length,1);assert.equal(b.entries.every(e=>e.result===null),true,'batch removes old toolpaths before starting');
+assert.equal(batch.workers.length,1);assert.equal(batch.workers[0].messages[0].p.pathControl,'continuous');assert.equal(b.entries.every(e=>e.result===null),true,'batch removes old toolpaths before starting');
 assert.equal(b.$('export-program').disabled,true);
 batch.workers[0].onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
-assert.equal(batch.workers.length,2);assert.equal(b.entries[0].result,oldResult);
+assert.equal(batch.workers.length,2);assert.equal(batch.workers[1].messages[0].p.pathControl,'exact','batch calculation uses each operation mode');assert.equal(b.entries[0].result,oldResult);
 batch.workers[1].onmessage({data:{error:'Malha inválida'}});await batchPromise;
 assert.equal(b.programReady(),false);assert.equal(b.entries[1].result,null);assert.equal(b.$('export-program').disabled,true);assert.match(batch.messages.at(-1).message,/Segunda: Malha inválida/);
 const retry=b.recalculateProgram(),retryFirst=batch.workers.at(-1);retryFirst.onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
-const retrySecond=batch.workers.at(-1),secondResult={...oldResult,p:{...oldResult.p,feed:900}};retrySecond.onmessage({data:{result:secondResult}});await retry;
+const retrySecond=batch.workers.at(-1),secondResult={...oldResult,p:{...oldResult.p,pathControl:'exact',feed:900}};retrySecond.onmessage({data:{result:secondResult}});await retry;
 assert.equal(b.programReady(),true);assert.equal(b.$('export-program').disabled,false);assert.equal(batch.calls.some(call=>call[0]==='showProgram'),true);assert.match(batch.messages.at(-1).message,/Todas as 2/);
 
 const cancelling=harness(projectHandlers),x=cancelling.context;

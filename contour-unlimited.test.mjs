@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {generate,gcode,gcodeLines,toWork} from './dist/engine.js';
+import {expandModalNC,ncMotionRecords} from './nc-test-parser.mjs';
+import {generate,gcodeLines,toWork} from './dist/engine.js';
 import {snapshotOperationResult} from './dist/program.js';
 import {refineAdaptiveContour} from './dist/adaptive-contour-refinement.js';
 import {smoothAdaptiveFront} from './dist/adaptive-fronts.js';
@@ -26,10 +27,10 @@ const parameters={operation:'adaptive3d',tool:'flat',diameter:2,flute:20,step:.5
 const countPoints=result=>result.paths.reduce((sum,row)=>sum+row.length,0);
 const started=performance.now();
 const small=generate(pocket(),parameters);
-// Captured before removing any height/point limits. Numerical and geometric
-// behavior of an already-working job must remain byte-for-byte unchanged.
-// Only the operation label was renamed; retain the original numerical baseline.
-assert.equal(createHash('sha256').update(gcode(small).replace('DESBASTE ADAPTATIVO 3D','DESBASTE POR CONTORNOS 3D')).digest('hex'),'a8f0573b1b7c89c80587921810e1dd4c9b442f72ef223fae23122cc84467362c');
+// The former byte snapshot was verified against the untouched v0.40 exporter.
+// This decoded snapshot preserves its exact XYZ/feed/rapid motions while
+// allowing modal words, comments, G64 and zero-distance blocks to change.
+assert.equal(createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(small)))).digest('hex'),'79c761ed8f5b5f2e6f25ed881731a02f2b8168f40bcf6b16a880ce4716568151');
 
 function verifySchedule(result){
  const {p,adaptive3d:{levels}}=result;
@@ -90,7 +91,7 @@ const snapshot=snapshotOperationResult(large);
 assert.equal(snapshot.paths[0],large.paths[0],'saving a large operation shares immutable coordinate rows');
 assert.notEqual(snapshot.paths,large.paths);assert.notEqual(snapshot.pathRampEnds,large.pathRampEnds);assert.deepEqual(snapshot.pathRampEnds,large.pathRampEnds);
 let cuts=0,ends=0,last='',lastCut='';
-for(const line of gcodeLines(large)){last=line;if(line.startsWith('G1 X')){cuts++;lastCut=line;}if(line==='M30')ends++;}
+for(const line of expandModalNC(gcodeLines(large))){last=line;if(line.startsWith('G1 X')){cuts++;lastCut=line;}if(line==='M30')ends++;}
 assert.equal(cuts,largePoints-large.paths.length,'export must emit every generated cutting vertex');
 assert.equal(ends,1);assert.equal(last,'M30');
 const end=toWork(large.paths.at(-1).at(-1),large.origin).map(v=>v.toFixed(3));
