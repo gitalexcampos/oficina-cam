@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.42 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.43 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.43 estende as otimizações: Contornos 2D usa arcos XY e agrupa contornos próximos; Paralelo 3D por tolerância pode usar arcos XZ/YZ certificados contra o STL e ordenar passes por proximidade sem alterar o passo lateral. Faceamento, Desbaste em camadas, Contornos 2D e Paralelo 3D reduzem entradas e retrações quando o estoque remanescente permite. Retas são compactadas sem erro adicional na precisão do NC. O pós usa G91.1 para IJK incrementais e retorna a G17 ao final de cada operação. Recalcule as operações existentes.
 
 A versão 0.42 otimiza o Desbaste Adaptativo 3D: agrupa os contornos próximos respeitando a ordem de remoção, gera arcos G2/G3 no plano XY quando validados dentro da tolerância e reduz as retrações quando a passagem está livre no estoque remanescente. A exportação declara G17 e G91.1 para arcos com I/J incrementais; hélices e rampas continuam segmentadas. Simulação e visualização seguem os mesmos movimentos exportados. Entrada inicial, saída final e trocas de operação conservam o Z seguro. Recalcule os projetos antigos para aplicar as melhorias.
 
