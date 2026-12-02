@@ -32,6 +32,7 @@ export function initContextHelp(){
   const label=node.tagName==='LABEL'?node:null;
   if(label)node=label.control??label.querySelector('input,select,textarea')??label;
   let info=CAM_HELP[node.id]??CAM_COMMAND_HELP[node.dataset.camHelp]??CAM_COMMAND_HELP[node.dataset.op]??CAM_TAB_HELP[node.dataset.page];
+  if(info&&node.disabled&&['face','rough','adaptive3d','contours2d','parallel'].includes(node.dataset.op??node.dataset.camHelp))info={...info,text:info.text+' O tipo da operação salva não pode ser alterado durante a edição. Use Nova operação para escolher esta estratégia.'};
   if(!info&&node.hasAttribute('data-origin-point'))info={title:'Posição do zero em XY',text:'Define '+node.getAttribute('aria-label')+' como origem XY, usando os limites do bloco ou do modelo escolhidos acima. A altura do zero é definida separadamente em Referência Z.',diagram:'origin'};
   if(!info&&node.hasAttribute('data-rotate-axis'))info={title:'Girar a peça em 90°',text:'Acrescenta '+node.dataset.rotateStep+'° à rotação em '+['X','Y','Z'][Number(node.dataset.rotateAxis)]+'. Aplica a orientação e ajusta o bloco à peça girada, conservando as margens.',diagram:'rotation'};
   return info?{node:label&&!node.getClientRects().length?label:node,info}:null;
