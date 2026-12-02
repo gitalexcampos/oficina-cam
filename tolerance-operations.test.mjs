@@ -1,4 +1,4 @@
-import {expandModalNC,ncMotionRecords} from './nc-test-parser.mjs';
+import {expandModalNC,ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -6,7 +6,7 @@ import {generate,gcodeLines,gcode,toWork,fromWork,parseSTL} from './dist/engine.
 import {cutterProfile} from './dist/cutter.js';
 import {demoContours2D} from './dist/contours-2d.js';
 import {createProgram,programGcodeLines} from './dist/program.js';
-import {Simulation,createStock,removeSweep} from './dist/simulation.js';
+import {Simulation,createStock,removeSweep,motionPlan} from './dist/simulation.js';
 import {createSurfaceOracle} from './dist/surface-resolution.js';
 
 const base={operation:'parallel',tool:'flat',diameter:2,flute:20,step:1.4,resolution:1,feed:900,plunge:180,rpm:12000,safe:10,depth:2,allowance:.1,marginX:0,marginY:0,top:1,direction:'x',areaMode:'stock',originRef:'custom',originX:.1234,originY:-.4321,originZ:'custom',originZValue:.3456,originAxis:'y+'};
@@ -52,7 +52,17 @@ function lengths(result){let min=Infinity,max=0;for(const row of result.paths)fo
 function meshContract(result){assert.equal(result.mesh?.mode,'adaptive');assert.equal(result.mesh.tolerance,result.p.meshTolerance??.1);assert.ok(result.paths.length&&count(result)>1);assert.ok(result.paths.every(row=>row.length>1&&row.every(point=>point.every(Number.isFinite))));}
 function checkNCAndSimulation(result){
  const sim=new Simulation(result),commands=[...gcodeLines(result)];assert.equal(commands.filter(line=>line==='M30').length,1);assert.ok(!commands.some(line=>/NaN|Infinity/.test(line)));
- for(let i=0;i<commands.length;i++)if(/^G0 X/.test(commands[i]))assert.match(commands[i-1],/^G0 Z/);
+ const decoded=ncMotionRecords(commands),plan=motionPlan(result),stock=createStock(result,{quality:'finish'}),safeWork=+(result.p.safe-result.origin.position[2]).toFixed(3);
+ assert.equal(decoded.start[2],safeWork,'first approach retains setup clearance');assert.equal(decoded.moves.at(-1)[3],safeWork,'final retract retains setup clearance');
+ assert.ok(Math.abs(ncDuration(commands)-plan.duration)<1e-7,'actual circular/linear NC duration matches simulation');assert.equal(decoded.moves.length,plan.segments.length);
+ let previous=fromWork(decoded.start,result.origin);
+ for(let i=0;i<decoded.moves.length;i++){
+  const [mode,x,y,z,feed]=decoded.moves[i],point=fromWork([x,y,z],result.origin),segment=plan.segments[i],before=stock.removed;
+  assert.equal(mode,segment.kind==='rapid'?'G0':'G1');assert.equal(feed,segment.feed);assert.ok(point.every((v,k)=>Math.abs(v-segment.b[k])<1e-8),'independent NC interpolation matches the simulated cutter');
+  removeSweep(stock,previous,point,result.p);
+  if(mode==='G0'){assert.ok(stock.removed-before<1e-7,'exported rapid removes no remaining material');if(Math.hypot(point[0]-previous[0],point[1]-previous[1])>1e-9)assert.ok(Math.abs(point[2]-previous[2])<1e-9&&point[2]<=result.p.safe+.0011,'XY rapid is horizontal within setup clearance');}
+  previous=point;
+ }
  while(!sim.advance(sim.plan.duration,200000,Infinity)){}if(result.p.operation==='face')assert.ok(Math.abs(sim.stock.removed)<1e-8,'top-only facing must preserve the modeled stock');else assert.ok(sim.stock.removed>0);return sim;
 }
 function flatSelectedFrame(){
@@ -66,8 +76,29 @@ const legacyHashes={};
 for(const [name,model,p] of legacyFixtures){const r=generate(model,p),fixed=generate(model,{...p,meshMode:'fixed',meshTolerance:.00001});assert.deepEqual(fixed.paths,r.paths,'explicit fixed mode must retain legacy points');assert.equal(gcode(fixed),gcode(r),'fixed mode must retain legacy NC byte for byte');legacyHashes[name]=createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(r)))).digest('hex');}
 if(process.argv.includes('--baseline'))console.log(JSON.stringify(legacyHashes));
 else{
- const expectedLegacy={"parallel":"cbae299f82fe2455013c0339e6fe222ece5fcca7c4b02cb7374337e4cb68ccd8","rough":"dda0bcc742395db646ba231f0810877b5ac3ed9082e608809eadc34ea6994444","face":"c263b98560a21d2ec822c9f20275ab4909b0a7d7f9fc0538cb4024c0cc26690c","contours2d":"f78b04fe195213e1309f2114b446136cf11d77318228bc5f70e4eba3b12e4cc4"}; // Rounded motion/feed snapshots captured before modal NC formatting.
- for(const [name,hash] of Object.entries(expectedLegacy))assert.equal(legacyHashes[name],hash,'legacy physical moves/feed changed for '+name);
+ // Old whole-NC hashes also froze rapid heights, contour seams and redundant
+ // collinear vertices. Those are deliberately optimized now. Keep the physical
+ // contracts with independent NC replay, coverage and analytic fixture geometry.
+ for(const [name,model,p] of legacyFixtures){
+  const result=generate(model,p);checkNCAndSimulation(result);
+  if(name==='parallel'||name==='rough'){
+   const alongX=(p.direction==='x')!==['y+','y-'].includes(result.origin.axisX),axis=alongX?0:1,cross=1-axis,lanes=Math.ceil(model.size[cross]/p.step)+1,levels=name==='rough'?Math.ceil((p.top+model.size[2])/p.depth):1;
+   assert.equal(result.paths.length,lanes*levels,'every requested fixed-mode lane/layer remains present');
+   for(let layer=0;layer<levels;layer++)for(let lane=0;lane<lanes;lane++){
+    const row=result.paths[layer*lanes+lane];assert.ok(Math.abs(row[0][axis]-row.at(-1)[axis])>=model.size[axis]-.001,'each lane still covers its complete span');
+    assert.ok(row.every(point=>Math.abs(point[cross]-model.size[cross]*lane/(lanes-1))<.001),'lane spacing/order is preserved');
+   }
+   assertProfileProtection(result,model);
+  }else if(name==='face')assert.ok(result.paths.every(row=>row.every(point=>point[2]>=p.top&&point[2]<=p.top+.0011)),'face remains at nominal stock top');
+  else{
+   assert.equal(result.contours.passes,p.contourPasses);assert.equal(result.paths.length,p.contourPasses*2,'both inner and outer offsets remain present');
+   const nc=ncMotionRecords(gcodeLines(result));let previous=fromWork(nc.start,result.origin);
+   for(const [mode,x,y,z] of nc.moves){const next=fromWork([x,y,z],result.origin);if(mode==='G1'&&Math.hypot(next[0]-previous[0],next[1]-previous[1])>1e-9)for(const t of [0,.5,1])for(let n=0;n<32;n++){
+    const xx=previous[0]+(next[0]-previous[0])*t+p.diameter/2*Math.cos(n*Math.PI/16)-32,yy=previous[1]+(next[1]-previous[1])*t+p.diameter/2*Math.sin(n*Math.PI/16)-24;
+    assert.ok((xx/32)**2+(yy/24)**2<=1+1e-6,'actual NC cutter remains within outer ellipse');assert.ok((xx/14)**2+(yy/10)**2>=1-1e-6,'actual NC cutter preserves the central hole');
+   }previous=next;}
+  }
+ }
  // Squared-distance cancellation on a long stroke must not turn exact cutter
  // tangency into "outside the footprint" and miss an entire vertical wall.
  for(const x of [62.9974,102.91740000000001,172.77740000000003,182.75740000000002,222.67740000000003])for(const swap of [false,true]){
@@ -136,7 +167,7 @@ else{
  for(const row of selected.paths)for(let i=1;i<row.length;i++){const a=round(row[i-1],selected),b=round(row[i],selected),parts=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.1));for(let n=0;n<=parts;n++){const t=n/parts,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;assert.ok(x>=.999&&x<=31.001&&y>=.999&&y<=19.001);assert.ok(Math.hypot(Math.max(8-x,0,x-24),Math.max(5-y,0,y-15))>=.999,'selected flat-STL hole must protect whole facing cutter');}}
  checkNCAndSimulation(face);checkNCAndSimulation(selected);checkNCAndSimulation(adaptiveOval);
  const mixed=createProgram([{result:face,toolNumber:1},{result:generate(frame,{...base,...adaptive,tool:'ball'}),toolNumber:2}]),mixedLines=[...programGcodeLines(mixed)];assert.equal(mixedLines.filter(line=>line==='M30').length,1);assert.equal(mixedLines.filter(line=>line==='M0').length,1);const mixedSim=new Simulation(mixed);while(!mixedSim.advance(mixedSim.plan.duration,200000,Infinity)){}assert.ok(mixedSim.stock.removed>0);
- console.log('PASS: all-operation tolerance, genuine surface/contour detail, flat/ball/tapered cutter protection, off-midpoint spikes, variable spacing, fixed legacy NC, selected-hole facing, roughing heights and combined simulation. '+JSON.stringify({summary,spacing,contourPoints:count(adaptiveOval),fixedContourPoints:count(fixedOval)}));
+ console.log('PASS: all-operation tolerance, genuine surface/contour detail, flat/ball/tapered cutter protection, off-midpoint spikes, variable spacing, fixed-mode coverage and NC replay, selected-hole facing, roughing heights and combined simulation. '+JSON.stringify({summary,spacing,contourPoints:count(adaptiveOval),fixedContourPoints:count(fixedOval)}));
 
  // Optional personal STL/report audit. Reconstruct material from rounded NC
  // and compute source heights by independent barycentric triangle sampling;

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {generate,gcode,toWork} from './dist/engine.js';
 import {simulationMotionSegments} from './dist/simulation.js';
 import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
+import {demoContours2D} from './dist/contours-2d.js';
 
 // Exercise the actual standalone HTML and its embedded worker, rather than
 // rebuilding either one inside this test. Accept a second exported HTML too.
@@ -72,5 +73,46 @@ assert.equal(finalSegment.kind,'rapid');
 assert.equal(+toWork(finalSegment.b,computed.origin)[2].toFixed(3),safeWork,'simulation ends at safe Z');
 assert.ok(Math.abs(ncDuration(ncLines)-portablePlan.duration)<1e-7,
  'independent NC arc-length timing equals portable simulation duration');
-console.log('PASS: optimized portable worker, full NC, arc simulation and duration match modular sources; first/final safe Z retained. '+
- JSON.stringify({paths:computed.paths.length,arcs:arcCount,localRetracts:computed.adaptive3d.links.localRetracts,segments:portablePlan.segments.length,duration:portablePlan.duration}));
+const fixtures=[{operation:'adaptive3d',paths:computed.paths.length,arcs:arcCount,localRetracts:computed.adaptive3d.links.localRetracts,segments:portablePlan.segments.length,duration:portablePlan.duration}];
+
+function verifyFinishingFixture(name,model,p,plane){
+ const expected=generate(model,p);computed=undefined;error=undefined;
+ worker.onmessage({data:{model,p}});
+ assert.equal(error,undefined,name+': embedded worker calculates');
+ assert.deepEqual(computed,expected,name+': worker matches paths, plane/arc metadata and local stock links');
+ const arcs=computed.pathArcs.flat();assert.ok(arcs.length>0,name+': actual fitted arcs');
+ assert.ok(arcs.every(arc=>(arc.plane??'G17')===plane),name+': requested machine plane is preserved');
+ const localRetracts=computed.pathRetractHeights.slice(1).filter(z=>z<p.safe-.001).length;
+ assert.ok(localRetracts>0,name+': fixture exercises local retracts');
+ assert.equal(computed.pathRetractHeights[0],p.safe,name+': initial clearance remains global');
+ const nc=portable.gcode(computed);assert.equal(nc,gcode(expected),name+': byte-identical full NC');
+ assert.ok(nc.split('\n').some(line=>/^G[23] /.test(line)),name+': exported circular interpolation');
+ if(plane!=='G17')assert.ok(nc.includes('\n'+plane+'\n'),name+': explicit G18/G19 selection');
+ const actual=collect(portable.simulationMotionSegments,computed),source=collect(simulationMotionSegments,expected);
+ assert.deepEqual(actual,source,name+': every interpolated arc and rapid segment matches modular simulation');
+ assert.ok(actual.segments.some(segment=>segment.arc),name+': simulation includes arcs');
+ assert.ok(actual.segments.some(segment=>segment.kind==='rapid'&&Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8&&segment.b[2]<p.safe-.001),name+': preview follows reduced XY clearance');
+ const raw=nc.split('\n'),decoded=ncMotionRecords(raw),safeWork=+toWork([0,0,p.safe],computed.origin)[2].toFixed(3);
+ assert.equal(decoded.start[2],safeWork);assert.equal(decoded.moves.at(-1)[0],'G0');assert.equal(decoded.moves.at(-1)[3],safeWork);
+ assert.ok(Math.abs(ncDuration(raw)-actual.duration)<1e-7,name+': independently decoded arc length agrees with duration');
+ assert.equal(decoded.moves.length,actual.segments.length);
+ for(let i=0;i<decoded.moves.length;i++){
+  const [mode,x,y,z,feed]=decoded.moves[i],segment=actual.segments[i],work=toWork(segment.b,computed.origin);
+  assert.equal(mode,segment.kind==='rapid'?'G0':'G1');assert.equal(feed,segment.feed);
+  assert.ok(Math.hypot(work[0]-x,work[1]-y,work[2]-z)<1e-8,name+': independent NC and portable segment endpoints agree');
+ }
+ fixtures.push({operation:name,plane,paths:computed.paths.length,arcs:arcs.length,localRetracts,segments:actual.segments.length,duration:actual.duration});
+}
+
+verifyFinishingFixture('contours2d',demoContours2D(),{...p,operation:'contours2d',tool:'flat',diameter:4,step:.8,resolution:.25,allowance:0,top:1,areaMode:'silhouette',contourPasses:3,contourHeight:'surface'},'G17');
+// A cylindrical crest, extruded in Y, supplies a curved finishing profile.
+// Rotating G54 by 90 degrees makes the same physical curve use G19 instead
+// of G18, covering both the worker's model geometry and exported coordinates.
+const curvedTriangles=[],slices=96,crest=x=>-12+Math.sqrt(Math.max(0,144-(x-12)**2));
+for(let i=0;i<slices;i++){
+ const x=24*i/slices,next=24*(i+1)/slices;
+ curvedTriangles.push([x,0,crest(x),next,0,crest(next),next,8,crest(next)],[x,0,crest(x),next,8,crest(next),x,8,crest(x)]);
+}
+const curved={size:[24,8,12],triangles:curvedTriangles};
+for(const [axis,direction,plane] of [['x+','x','G18'],['y+','y','G19']])verifyFinishingFixture('parallel-'+plane,curved,{...p,operation:'parallel',tool:'ball',diameter:4,step:1,allowance:0,marginX:0,marginY:0,originAxis:axis,direction},plane);
+console.log('PASS: adaptive roughing, oval contours and curved G18/G19 finishing portable workers, full NC, streamed simulation, independent duration and local retracts match modular sources; first/final safe Z retained. '+JSON.stringify(fixtures));

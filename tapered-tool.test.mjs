@@ -21,7 +21,13 @@ for(const [a,b] of [[[0,0,-7],[8,3,-1]],[[8,3,-1],[0,0,-7]],[[0,0,-5],[0,0,-2]],
 const ramp=normalize([[0,0,0,12,0,8,12,12,8],[0,0,0,12,12,8,0,12,0]]);
 const result=generate(ramp,p),ball=generate(ramp,{...p,tool:'ball'});
 const wall=normalize([[0,0,0,6,0,0,6,12,0],[0,0,0,6,12,0,0,12,0],[6,0,8,12,0,8,12,12,8],[6,0,8,12,12,8,6,12,8]]),wallCone=generate(wall,p),wallBall=generate(wall,{...p,tool:'ball'});
-assert.ok(wallCone.paths.some((row,j)=>row.some((v,i)=>v[2]>wallBall.paths[j][i][2]+.1)));
+// Collinear compaction leaves different vertex counts for the two profiles.
+// Compare the actual interpolated tip height at the same physical XY instead
+// of assuming that vertex i names the same location in both programs.
+function wallTipAt(result,x,y){let z=Infinity;for(const row of result.paths)for(let i=1;i<row.length;i++){const a=row[i-1],b=row[i];if(Math.abs(a[1]-y)>1e-8||Math.abs(b[1]-y)>1e-8||x<Math.min(a[0],b[0])-1e-8||x>Math.max(a[0],b[0])+1e-8)continue;const t=b[0]===a[0]?0:(x-a[0])/(b[0]-a[0]);z=Math.min(z,a[2]+t*(b[2]-a[2]));}return z;}
+const wallY=wallCone.paths[Math.floor(wallCone.paths.length/2)][0][1];let wallLift=0;
+for(let i=1;i<120;i++){const x=i/10,coneZ=wallTipAt(wallCone,x,wallY),ballZ=wallTipAt(wallBall,x,wallY);assert.ok(Number.isFinite(coneZ)&&Number.isFinite(ballZ),'both profiles cover every sampled position');assert.ok(coneZ>=ballZ-1e-8,'wider conical body cannot lower the tip through the wall');wallLift=Math.max(wallLift,coneZ-ballZ);}
+assert.ok(wallLift>.1,'conical body raises the tip beside the steep wall');
 for(const row of result.paths)for(let i=1;i<row.length;i++)for(const t of [0,.5,1]){
  const tip=row[i-1].map((v,k)=>v+(row[i][k]-v)*t);
  for(let d=0;d<=profile.radius;d+=.2)for(const angle of [0,Math.PI/4,Math.PI/2,Math.PI]){const x=tip[0]+d*Math.cos(angle),y=tip[1]+d*Math.sin(angle);if(x>=0&&x<=12&&y>=0&&y<=12)assert.ok(tip[2]+profile.offset(d)>=(2*x/3-8)+p.allowance-1e-7);}

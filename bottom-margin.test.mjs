@@ -1,7 +1,6 @@
-import {ncMotionRecords} from './nc-test-parser.mjs';
+import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {normalize,generate,gcode,resolveOrigin,resolveMachiningLimits,rotateModel,toWork} from './dist/engine.js';
+import {normalize,generate,gcode,resolveOrigin,resolveMachiningLimits,rotateModel,toWork,fromWork} from './dist/engine.js';
 import {stockBottom} from './dist/stock.js';
 import {createStock,Simulation,motionPlan,removeSweep} from './dist/simulation.js';
 import {createProgram,snapshotOperationResult} from './dist/program.js';
@@ -10,15 +9,34 @@ import {demoContours2D} from './dist/contours-2d.js';
 import {demoAdaptive3D} from './dist/adaptive-3d.js';
 
 const near=(a,b,message='')=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} != ${b}`);
-const hash=text=>createHash('sha256').update(text).digest('hex');
 const model=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]),before=structuredClone(model);
 const base={operation:'parallel',tool:'flat',diameter:2,flute:20,step:1,resolution:.5,feed:800,plunge:150,rpm:10000,safe:10,depth:1,allowance:.1,marginX:2,marginY:1,top:1,direction:'x',originRef:'stock',originPoint:4,originZ:'bottom',faceZ:0,faceExtension:1,facePattern:'zigzag',meshTolerance:.1};
-// Rounded movement/feed snapshots preserve the pre-modal geometric baseline.
-// Explicit zero bottom allowance must also preserve the complete new NC file.
-const hashes={"fixed/parallel":"f2eafa0d627199d7c8b90c59b0687f02633d814767bcf51cf505f75f720416e9","fixed/rough":"846fdfda18b84d4357e21afc94e54233988ff51684ee2c503ff549c162c325d4","fixed/face":"eb520dae92864bb1d616a20e5fd9c107fd57c5065c5107da531af0940cb66680","adaptive/parallel":"00d410e4c8f8d9a90381c82eab085aa643392a45215b74baac8b8a93fade769f","adaptive/rough":"69be36b33eedf238dbcd97fa8c9efeaf25a4245e00d013f511c2aeb1dd8629d9","adaptive/face":"eb520dae92864bb1d616a20e5fd9c107fd57c5065c5107da531af0940cb66680"};
+// A complete NC hash would also freeze optimized rapid heights and redundant
+// collinear vertices. Verify physical coverage and exported cutter motion;
+// explicit zero bottom margin still must preserve the complete new NC file.
+function auditRamp(result){
+ const lines=gcode(result).split('\n'),decoded=ncMotionRecords(lines),plan=motionPlan(result),stock=createStock(result,{quality:'finish'}),p=result.p,r=p.diameter/2;
+ near(ncDuration(lines),plan.duration,'independent NC duration');assert.equal(decoded.moves.length,plan.segments.length);
+ const safe=+(p.safe-result.origin.position[2]).toFixed(3);assert.equal(decoded.start[2],safe);assert.equal(decoded.moves.at(-1)[3],safe);
+ const lanes=Math.ceil((model.size[1]+2*p.marginY)/p.step)+1,levels=p.operation==='rough'?Math.ceil((p.top+model.size[2])/p.depth):1;
+ if(p.operation!=='face'){assert.equal(result.paths.length,lanes*levels,'all depth layers and raster lanes remain');for(const row of result.paths)near(Math.abs(row.at(-1)[0]-row[0][0]),model.size[0]+2*p.marginX,'complete lane span');}
+ const latitudes=new Set(result.paths.flat().map(point=>point[1].toFixed(3)));assert.equal(latitudes.size,lanes,'all programmed lateral passes remain');
+ let previous=fromWork(decoded.start,result.origin);
+ for(let i=0;i<decoded.moves.length;i++){
+  const [mode,x,y,z,feed]=decoded.moves[i],next=fromWork([x,y,z],result.origin),segment=plan.segments[i],before=stock.removed;
+  assert.equal(mode,segment.kind==='rapid'?'G0':'G1');assert.equal(feed,segment.feed);assert.ok(next.every((v,k)=>Math.abs(v-segment.b[k])<1e-8),'NC and simulation follow the same exported geometry');
+  removeSweep(stock,previous,next,p);if(mode==='G0')assert.ok(stock.removed-before<1e-8,'exported rapid does not cut stock or support');
+  else{
+   const length=Math.hypot(...next.map((v,k)=>v-previous[k])),parts=Math.max(1,Math.ceil(length/.1));
+   for(let n=0;n<=parts;n++){const t=n/parts,q=previous.map((v,k)=>v+(next[k]-v)*t),dy=Math.max(0,-q[1],q[1]-10);if(dy>r)continue;const reach=Math.sqrt(Math.max(0,r*r-dy*dy)),lo=Math.max(0,q[0]-reach),hi=Math.min(12,q[0]+reach);if(lo<=hi)assert.ok(q[2]>=hi/3-4+p.allowance-1e-7,'full flat cutter preserves the analytic ramp and allowance');}
+  }
+  previous=next;
+ }
+ assert.ok(stock.heights.every(z=>z>=-4-1e-8),'machining never enters the support beneath the STL');
+}
 for(const meshMode of ['fixed','adaptive'])for(const operation of ['parallel','rough','face']){
  const p={...base,meshMode,operation,...(operation==='face'?{faceZ:base.faceZ+base.allowance-base.top}:{})},legacy=generate(model,p),zero=generate(model,{...p,bottomMargin:0}),extra=generate(model,{...p,bottomMargin:3});
- assert.equal(hash(JSON.stringify(ncMotionRecords(gcode(legacy).split('\n')))),hashes[meshMode+'/'+operation]);assert.equal(gcode(zero),gcode(legacy));assert.deepEqual(zero.paths,legacy.paths);
+ assert.equal(gcode(zero),gcode(legacy));assert.deepEqual(zero.paths,legacy.paths);auditRamp(legacy);auditRamp(extra);
  assert.deepEqual(extra.paths,legacy.paths,'extra material below STL must not automatically deepen paths');assert.deepEqual(extra.limits,legacy.limits);
  const a=new Simulation(legacy),b=new Simulation(extra);while(!a.advance(a.plan.duration,100000,Infinity)){}while(!b.advance(b.plan.duration,100000,Infinity)){}
  assert.deepEqual(a.stock.heights,b.stock.heights,'support below STL remains after the same machining');near(a.stock.removed,b.stock.removed);near(b.stock.bottom,-7);
@@ -62,4 +80,4 @@ for(const meshMode of ['fixed','adaptive']){
  const island=demoAdaptive3D(),q={...base,meshMode,originZ:'model-top',operation:'adaptive3d',diameter:4,depth:2,adaptiveLoad:.8,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,areaMode:'stock'};
  const c=generate(island,q),d=generate(island,{...q,bottomMargin:3});assert.deepEqual(c.paths,d.paths);assert.deepEqual(c.adaptive3d,d.adaptive3d);assert.equal(gcode(c),gcode(d),'support does not change machinable residual or NC');
 }
-console.log('PASS: lower stock allowance validation, legacy rounded-motion hashes, retained support volume, unchanged machining heights/geometry, separate model/stock G54 bases, combined stock, reset, rotation and display envelope.');
+console.log('PASS: lower stock allowance validation, independent NC/cutter/coverage replay, retained support volume, unchanged machining heights/geometry, separate model/stock G54 bases, combined stock, reset, rotation and display envelope.');
