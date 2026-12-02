@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.44 · protótipo em desenvolvimento**
+**Versão 0.45 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -30,6 +30,8 @@ Na árvore à esquerda, marque as caixas das operações para mostrar seus percu
 A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos ficam ocultos e as operações continuam marcadas. Marque/desmarque uma operação ou use **Mostrar percurso** para voltar a exibi-los. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
 
 Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; use **Nova operação** para escolher outra estratégia. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
+
+Em **Operação → Geometria**, use **Limitar por face** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
 
 ## Movimento no Mach3
 

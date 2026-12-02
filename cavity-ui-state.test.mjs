@@ -11,6 +11,8 @@ const invalidate=source.match(/function invalidate\(\)\{[^\n]*\}/)?.[0];
 assert.ok(invalidate);
 const handlers=[
  invalidate,
+ source.match(/function clearAreaSelection\(\)\{[^\n]*\}/)[0],
+ source.match(/function leaveGeometrySelection\(\)\{[^\n]*\}/)[0],
  between('function cancelCavityDetection(','function draftFaceOutline('),
  between('function draftFaceOutline(','function updateAreaUI('),
  between('function updateAreaUI(','for(const id of [\'cavity-height-mode\''),
@@ -131,4 +133,20 @@ c.failPost=true;h.click(5,8);
 assert.equal(c.cavityWorker,null);assert.equal(c.$('generate').disabled,false);
 assert.deepEqual(h.selected(),[lowerB],'worker startup failure preserves selected regions');
 assert.match(h.messages.at(-1).message,/postagem indisponível/);
-console.log('PASS: continuous cavity add/toggle/remove, distinct section heights, immutable selection references, pending-click guard, zero/conclude cancellation, stale replies and worker-failure recovery.');
+const clearing=harness(),g=clearing.context;
+g.cavitySelections=[structuredClone(a),structuredClone(b)];g.selectedFaces=new Set([3,8]);
+g.entries=[{id:1,parameters:{areaMode:'cavity',areaCavities:structuredClone(g.cavitySelections),areaFaces:[3,8]}}];
+const savedGeometry=plain(g.entries),pendingClear=clearing.click(5,8);
+g.clearAreaSelection();
+assert.equal(g.pickingArea,false);assert.equal(g.selectedFaces.size,0);assert.deepEqual(clearing.selected(),[]);
+assert.equal(pendingClear.terminated,true);assert.equal(g.cavityWorker,null);assert.equal(g.result,null);
+assert.equal(g.$('areaMode').value,'cavity','clearing boundaries must not silently widen machining to the full stock');
+assert.equal(g.$('area-clear').hidden,false);assert.equal(g.$('area-clear').disabled,true);
+assert.deepEqual(plain(g.entries),savedGeometry,'clearing the draft cannot alter saved operations');
+clearing.complete(pendingClear,a);assert.deepEqual(clearing.selected(),[],'late worker replies cannot restore cleared boundaries');
+g.cavitySelections=[structuredClone(b)];g.selectedFaces=new Set([8]);g.setAreaPicking(true,'cavity');
+const pendingLeave=clearing.click(5,8);g.leaveGeometrySelection();
+assert.equal(pendingLeave.terminated,true);assert.equal(g.pickingArea,false);
+assert.deepEqual(clearing.selected(),[b]);assert.deepEqual([...g.selectedFaces],[8]);
+clearing.complete(pendingLeave,a);assert.deepEqual(clearing.selected(),[b],'leaving the geometry tab preserves completed regions only');
+console.log('PASS: continuous cavity selection, operation-local clear of faces/cavities, preserved area mode, geometry-tab exit, immutable saved regions, cancellation, stale replies and worker-failure recovery.');
