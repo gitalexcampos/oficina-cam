@@ -33,6 +33,7 @@ function harness(meshMode='adaptive'){
   readParameters(){return {...context.p};},validate(){},
   setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{at:now+delay,fn});return id;},clearTimeout(id){timers.delete(id);},
   status(message,kind='info'){messages.push({message,kind});},projectMessage(message,kind='info'){messages.push({message,kind});},
+  markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
   Worker:class{
    constructor(){this.terminated=false;this.sent=[];workers.push(this);}
    postMessage(data){this.sent.push(data);}

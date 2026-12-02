@@ -75,6 +75,39 @@ parallel.disabled=true;observers.forEach(observer=>observer.callback());assert.e
 button.onclick();assert.equal(parallel.clicks,1,'disabled strategy cannot be invoked through the ribbon');
 parallel.disabled=false;observers.forEach(observer=>observer.callback());assert.equal(button.disabled,false);assert.equal(button.title,'');
 ribbonContext.open=()=>false;button.onclick();assert.equal(parallel.clicks,1,'blocked navigation must not trigger a strategy change');
+
+// File commands run the original actions directly, including their disabled
+// state, so browser file permissions still originate in the user's click.
+const fileStart=source.indexOf(" const fileCommands=group('ARQUIVO');"),fileEnd=source.indexOf(' const importButton=',fileStart);
+assert.ok(fileStart>0&&fileEnd>fileStart);
+const fileSources=new Map(),fileCommands=[],fileObservers=[];
+const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources.set(id,{disabled:false,clicks:0,click(){this.clicks++;}});return fileSources.get(id);},
+ command(parent,label,image,onclick){const button={label,image,onclick,dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}};fileCommands.push(button);return button;},
+ MutationObserver:class{constructor(callback){this.callback=callback;fileObservers.push(this);}observe(){}}
+};
+vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
+assert.deepEqual(fileCommands.map(button=>button.label),['Abrir projeto','Salvar projeto']);
+for(const id of ['project-open','project-save']){
+ const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id);
+ assert.equal(button.attributes['aria-label'],button.label);assert.equal(button.dataset.camHelp,id);
+ button.onclick();assert.equal(control.clicks,1);
+ control.disabled=true;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,true);
+ button.onclick();assert.equal(control.clicks,1,'disabled file action cannot be invoked by its ribbon proxy');
+ control.disabled=false;fileObservers.forEach(observer=>observer.callback());button.onclick();assert.equal(control.clicks,2);
+}
+assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings no longer occupy the top ribbon');
+
+const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(" page('library'",modelStart);
+const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
+const modelContext={pages:{model:{node:{querySelector(){return modelSection;}}}},
+ make(tag,cls,text){return {tag,className:cls,textContent:text,dataset:{},disabled:false};},
+ onRefreshModel(){modelCalls.push('refresh');},onChooseModel(){modelCalls.push('choose');}
+};
+vm.createContext(modelContext);vm.runInContext(source.slice(modelStart,modelEnd),modelContext);
+const refreshButton=modelButtons.find(node=>node.id==='model-refresh'),chooseButton=modelButtons.find(node=>node.id==='model-choose-stl');
+refreshButton.onclick();chooseButton.onclick();assert.deepEqual(modelCalls,['refresh','choose'],'verify and replace model use distinct callbacks');
+refreshButton.disabled=true;chooseButton.disabled=true;refreshButton.onclick();chooseButton.onclick();assert.equal(modelCalls.length,2);
+
 // Test the real context-menu bindings. They select a stable operation ID without
 // entering its editor, and use the same model refresh callback as the panel.
 function menuElement(){return {children:[],dataset:{},attributes:{},listeners:{},style:{},hidden:false,disabled:false,focusCount:0,isConnected:true,
@@ -114,4 +147,4 @@ menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatc
 menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
 menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
 menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
-console.log('Workspace navigation: guarded panels, geometry context, strategy locks, operation/model context actions, disabled states, keyboard/focus and menu lifecycle OK.');
+console.log('Workspace navigation: guarded panels, geometry context, strategy locks, direct file commands, model choose/refresh, context actions, disabled states, keyboard/focus and menu lifecycle OK.');

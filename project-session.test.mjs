@@ -51,11 +51,12 @@ function harness(names){
   prepareSimulation(target=context.result){calls.push(['prepareSimulation',target]);},
   updateToolNumberWarning(){},updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},leaveGeometrySelection(){},showProgram(){calls.push(['showProgram']);},
   rememberSTLHandle:async()=>true,recallSTLHandle:async()=>null,
+  markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
  };
  for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress'])].map(appFunction).join('\n'),context);
+ vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 

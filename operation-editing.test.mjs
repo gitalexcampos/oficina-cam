@@ -33,6 +33,7 @@ function harness(){
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(button=>selector.includes('"'+button.dataset.op+'"'));}},
   status(message,kind){messages.push({message,kind});context.$('status').textContent=message;},
+  markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
   renderProgram(){},draw(){},showProgram(){},prepareSimulation(){},clearSimulation(){},clearTimeout(){},
   cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
  };

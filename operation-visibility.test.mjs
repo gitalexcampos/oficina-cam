@@ -51,6 +51,7 @@ function harness(names){
   drawStock(){scene.stock++;},drawTool(){},drawLimits(){},updateZeroHandles(){},
   toolpathDisplay(target){rendered.push(target);return {segments:[],simplified:false};},
   status(message,kind){messages.push({message,kind});},
+  markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
   cancelAnimationFrame(){},requestAnimationFrame:()=>1,clearTimeout(){},scheduleSimulation(){},
   updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},updateToolNumberWarning(){},updateProjectUI(){},cancelCavityDetection(){},cancelProgramRecalculation(){},
   describeSimulation(){},updateSimulationUI(){},

@@ -13,6 +13,15 @@ assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.m
 assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
 assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
 assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,state.draft);assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+const fingerprint='0123456789abcdef'.repeat(4),fingerprintedRaw=serializeProject({...state,source:{...state.source,fingerprint}});
+assert.equal(parseProject(fingerprintedRaw).source.fingerprint,fingerprint,'optional SHA-256 survives portable save/open');
+assert.equal(serializeProject(parseProject(fingerprintedRaw)),fingerprintedRaw,'SHA-256 reference remains stable across repeated saves');
+for(const version of [1,PROJECT_VERSION]){const oldSource=JSON.parse(raw);oldSource.version=version;assert.equal(Object.hasOwn(parseProject(JSON.stringify(oldSource)).source,'fingerprint'),false,'legacy source references remain valid without a hash');}
+for(const invalid of ['',null,1,true,'a'.repeat(63),'a'.repeat(65),'g'.repeat(64),'A'.repeat(64),[fingerprint],{hash:fingerprint}]){
+ assert.throws(()=>serializeProject({...state,source:{...state.source,fingerprint:invalid}}),/Assinatura do STL inválida/,'save rejects a malformed fingerprint');
+ const malformed=JSON.parse(raw);malformed.source.fingerprint=invalid;
+ assert.throws(()=>parseProject(JSON.stringify(malformed)),/Assinatura do STL inválida/,'open rejects a malformed fingerprint');
+}
 assert.deepEqual(saved.operations.map(o=>o.selected),[false,true],'checked operation selection is written to the project');
 assert.deepEqual(opened.operations.map(o=>o.selected),[false,true],'checked operation selection survives opening on another computer');
 assert.deepEqual(opened.operations.map(o=>o.id),[10,20]);assert.equal(opened.operations[1].parameters.areaCavities[0].loops.length,2,'cavity island preserved');

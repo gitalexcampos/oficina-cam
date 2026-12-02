@@ -34,6 +34,7 @@ function harness(){
   $(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},
   document:{createElement:node},
   status(message,kind='info'){messages.push({message,kind});},
+  markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
   currentOrigin(){return {zLabel:'topo do STL'};},workAxisAngle(){return 0;},
   faceOutline(){return {edges:[],bounds:null};},clearTimeout(){},
   Worker:class{

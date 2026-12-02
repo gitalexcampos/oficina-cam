@@ -48,6 +48,7 @@ function harness(){
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
+  markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));}terminate(){this.terminated=true;}},
   camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
   clearSimulation(){c.sim=null;c.simPlaying=false;calls.push(['clearSimulation']);},prepareSimulation(){},showProgram(){calls.push(['showProgram']);},
@@ -58,7 +59,7 @@ function harness(){
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);
  const names=['rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
- vm.runInContext(names.map(appFunction).join('\n'),c);
+ vm.runInContext([...names,'stlFingerprint','sameSTLGeometry'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').find(line=>line.startsWith('for(const id of ids)'));assert.ok(inputHandlers,'parameter input bindings exist');vm.runInContext(inputHandlers,c);
  return {c,nodes,workers,messages,calls};
 }
@@ -141,7 +142,8 @@ function populate(c){
 for(const updating of [false,true]){
  const h=harness(),c=h.c;if(updating)populate(c);
  const render=c.renderProgram,renders=[];c.renderProgram=()=>{render();renders.push({busy:c.projectIOBusy,margin:c.$('marginX').disabled,origin:c.$('originPoint').disabled,rotation:c.$('rotate-x').disabled,apply:c.$('apply-rotation').disabled});};
- const text='solid test\n'+original.triangles.map(t=>'facet normal 0 0 1\nouter loop\n'+[0,3,6].map(i=>'vertex '+t.slice(i,i+3).join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid test';
+ const replacementTriangles=updating?original.triangles.map(t=>t.map((v,i)=>i%3===2?v*1.25:v)):original.triangles;
+ const text='solid test\n'+replacementTriangles.map(t=>'facet normal 0 0 1\nouter loop\n'+[0,3,6].map(i=>'vertex '+t.slice(i,i+3).join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid test';
  const bytes=new TextEncoder().encode(text).buffer,file={name:'novo.stl',lastModified:1,size:bytes.byteLength,arrayBuffer:async()=>bytes};
  await c.loadSTLFile(file,null,updating);
  assert.equal(h.messages.at(-1).kind,'success');assert.equal(c.projectIOBusy,false);assert.ok(renders.some(r=>r.busy&&r.margin&&r.origin&&r.rotation&&r.apply),'model update renders locked controls during file I/O');

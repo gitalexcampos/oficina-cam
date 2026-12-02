@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.47 · protótipo em desenvolvimento**
+**Versão 0.48 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -18,7 +18,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
 - Edição da montagem após criar operações, com destaque dos percursos pendentes, recálculo com progresso e atualização individual pelo menu de contexto.
-- Projetos portáteis `.ofcam` com geometria do STL, configuração da montagem, operações, fresas e rascunho atual; atualização do STL com recálculo da sequência.
+- Projetos portáteis `.ofcam` com geometria do STL, montagem, operações, fresas e rascunho; salvamento automático após a primeira gravação e verificação de alterações no STL vinculado.
 - Simulação com níveis de qualidade, inspeção do acabamento e cores de percurso: vermelho para entradas, verde para cortes e amarelo para deslocamentos externos e rápidos.
 - Dicas de ajuda nos campos e comandos, com pequenos desenhos para explicar ajustes de geometria e usinagem.
 
@@ -70,7 +70,7 @@ No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e
 4. Escolha a operação, a área e as alturas de usinagem. Calcule o percurso.
 5. Adicione as operações à sequência e marque as desejadas e use **Simular selecionadas** para inspecionar o resultado acumulado.
 6. Exporte o programa Mach3 `.tap`.
-7. Use **Projeto → Salvar projeto .ofcam** para guardar a programação e continuar depois.
+7. Use **Salvar projeto**, na barra superior, para guardar a programação e ativar o salvamento automático.
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
@@ -92,24 +92,26 @@ No programa combinado, uma mudança de número T ou de geometria da fresa — ti
 
 ## Salvar, abrir e atualizar projetos
 
-No botão **Projeto**, dê um nome ao trabalho e escolha **Salvar projeto .ofcam**. O navegador baixa um arquivo; guarde-o na pasta desejada e faça uma nova gravação depois de alterar a programação. Não há salvamento automático na nuvem. O arquivo contém:
+Use os botões **Abrir projeto** e **Salvar projeto** diretamente na barra superior. Na primeira gravação, escolha onde guardar o `.ofcam`; quando o navegador não permite gravar diretamente, o arquivo é baixado. **Opções do projeto**, abaixo da árvore, permite editar o nome e usar **Salvar como…** para criar outra cópia. O arquivo contém:
 
 - A geometria original importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
 - Orientação da peça, margens do bloco, ponto zero G54 e sentido dos eixos.
 - Operações na ordem programada, parâmetros, limites, regiões selecionadas e dados das fresas.
 - O rascunho atual, inclusive configurações ainda incompletas e os dados de sua fresa, e as preferências de visualização.
 
-Para continuar no mesmo computador ou em outro, escolha **Projeto → Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
+Para continuar no mesmo computador ou em outro, escolha **Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
 
-O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a programação. Salve o projeto antes de fechar ou recarregar a página: alterações posteriores à última gravação podem ser perdidas.
+Depois da primeira gravação, as alterações são salvas após cerca de **4 segundos sem editar**, ou a cada **30 segundos durante uma edição contínua**. O salvamento não recalcula percursos. Quando há acesso autorizado ao arquivo, o aplicativo atualiza o mesmo `.ofcam`. Se esse acesso não estiver disponível, mantém uma **cópia de recuperação local** no navegador. O estado aparece abaixo da árvore; para recuperar a cópia, abra **Opções do projeto → Recuperar cópia local** quando disponível. Não há envio do projeto para a nuvem.
+
+Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo; limpar os dados do navegador pode apagá-la. Edições feitas pouco antes de uma falha podem não ter entrado na última cópia. Use **Salvar projeto** antes de fechar ou transferir o trabalho, principalmente quando o estado indicar que só existe uma cópia local. O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a programação em outro computador.
 
 ### Atualizar a peça STL
 
-Use **Atualizar modelo** no painel aberto ao clicar no modelo da árvore, ou clique com o botão direito no modelo ou em **Modelos** e escolha **Atualizar modelo**. O comando **Projeto → Atualizar STL** continua disponível. O aplicativo mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após a atualização, pois referências automáticas acompanham as novas dimensões.
+Clique no modelo da árvore para abrir **Atualizar modelo** e **Escolher outro STL…**. **Atualizar modelo** relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**.
 
-O aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo no STL atualizado. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, todos os percursos precisam ser recalculados. Depois da conferência, use **Recalcular operações** e salve uma nova cópia do projeto.
+Quando o STL mudou, o aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, a alteração do STL exige recalcular todos os percursos. Depois da conferência, use **Recalcular operações** e salve o projeto.
 
-Quando o navegador oferece acesso persistente a arquivos, o aplicativo pode lembrar a referência autorizada ao STL neste navegador e endereço, e tentar lê-la novamente. Se o arquivo tiver sido movido, o acesso for negado ou você abrir em outro computador, selecione o STL no diálogo de arquivos. O botão **Escolher outro STL…**, no painel Projeto, abre diretamente o seletor convencional para substituir a peça ou indicar novamente o arquivo. O navegador não permite procurar livremente pelo caminho no computador. Essa referência local é apenas uma conveniência para atualizar: o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar.
+Quando o navegador oferece acesso persistente a arquivos, o aplicativo lembra a referência autorizada ao STL neste navegador e endereço. **Atualizar modelo** só abre o seletor se não houver um vínculo acessível — por exemplo, se o arquivo não for encontrado, faltar autorização ou o projeto estiver em outro computador. **Escolher outro STL…**, no painel do modelo, abre sempre o seletor para substituir a peça ou indicar novamente o arquivo. O navegador não permite procurar livremente pelo caminho no computador. Esse vínculo facilita a atualização; o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar. Cancelar a seleção ou falhar na leitura preserva o trabalho atual.
 
 ## Executar localmente
 
@@ -170,6 +172,7 @@ Além dos testes automatizados, abra o aplicativo, calcule uma operação repres
 | `dist/simulation.js`, `stock-renderer.js`, `model-renderer.js`, `path-display.js`, `view-cube.js` | Remoção simulada, visualização do material, percursos e orientação da vista. |
 | `dist/program.js` | Sequência de operações e programa combinado para Mach3. |
 | `dist/project.js` | Formato do projeto portátil, geometria incorporada e validação dos dados restaurados. |
+| `dist/project-persistence.js` | Gravação de arquivos, agendamento do salvamento automático e cópia local de recuperação. |
 | `dist/tool-library.js` | Cadastro, persistência e intercâmbio da biblioteca de ferramentas. |
 | `serve.mjs`, `portable.mjs`, `build-pages.mjs` | Servidor de desenvolvimento e geração do HTML portátil/site. |
 | `*.test.mjs`, `tests.mjs`, `verify-*.mjs` | Testes do código modular e verificações do arquivo portátil. |

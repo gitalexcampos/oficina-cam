@@ -48,6 +48,7 @@ function harness(){
   $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});c.$('status').textContent=message;},clearTimeout(){},setTimeout(){return 1;},
+  markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
   clearSimulation(){c.sim=null;},prepareSimulation(){},showProgram(){},
   updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},setZeroPicking(){},
