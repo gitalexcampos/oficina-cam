@@ -5,6 +5,7 @@ import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive
 import {generateToleranceSurface} from './surface-resolution.js';
 import {applyFaceResolution} from './face-resolution.js';
 import {stockMargins,stockBottom,boundedResolution} from './stock.js';
+import {validatedPathArcs} from './arc-motion.js';
 import {cutterProfile,validateTaper,cutterComment} from './cutter.js';
 import {buildArea,restrictArea} from './area.js';
 export function parseSTL(buffer){
@@ -124,42 +125,50 @@ export function pathContinues(result,index){
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),qa=toWork(a,origin),qb=toWork(b,origin);
  return qa.every((v,i)=>Number(v.toFixed(3))===Number(qb[i].toFixed(3)));
 }
+export function pathRetractHeight(result,index){
+ const value=result.pathRetractHeights?.[index],a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0],entry=pathEntryHeight(result,index);
+ return index>0&&a&&b&&Number.isFinite(value)&&value>=Math.max(a[2],b[2],entry)&&value<=result.p.safe?value:result.p.safe;
+}
 function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
- const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(POLILINHAS G1 / G61 - PARADA EXATA)':'(POLILINHAS G1 / G64 - VELOCIDADE CONTINUA)'),'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
+ const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
  if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
  const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
  const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
- yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(CONTORNOS 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(CONTORNOS 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,'(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)']:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
+ yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(CONTORNOS 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(CONTORNOS 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,'(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)']:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)?['G91.1','(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)']:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
  for(const [pathIndex,row] of paths.entries()){
   if(!pathContinues(result,pathIndex)){
-   yield `G0 Z${f(safe)}`;
+   const retract=pathRetractHeight(result,pathIndex);yield `G0 Z${f(retract-oz)}`;
    yield `G0 X${f(toWork(row[0],origin)[0])} Y${f(toWork(row[0],origin)[1])}`;
    const entry=pathEntryHeight(result,pathIndex);if(entry<p.safe)yield `G0 Z${f(entry-oz)}`;
    yield `G1 Z${f(row[0][2]-oz)} F${f(p.plunge)}`;
   }
-  for(let i=1;i<row.length;i++){const [x,y,z]=toWork(row[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(result.pathFeeds?.[pathIndex]??p.feed)}`;}
+  const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
+  for(let i=1;i<row.length;i++){
+   const arc=arcs.get(i-1),feed=f(result.pathFeeds?.[pathIndex]??p.feed);
+   if(arc){const [x,y,z]=arc.endPoint,ij=arc.center.map((v,k)=>(v-arc.startPoint[k]).toFixed(6));yield `${arc.clockwise?'G2':'G3'} X${f(x)} Y${f(y)} Z${f(z)} I${ij[0]} J${ij[1]} F${feed}`;i=arc.end;}
+   else{const [x,y,z]=toWork(row[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}
+  }
  }
  yield `G0 Z${f(safe)}`;yield 'M5';yield 'M30';
 }
-// G1 and F are modal in Mach3. Keep every nonzero segment and every rapid
-// boundary, while suppressing repeated modal words and zero-distance cuts.
-// Coordinates stay on the original three-decimal G54 lattice: no chord fitting.
+// G1 and F are modal in Mach3. Arcs always state G2/G3 and I/J explicitly;
+// returning to a line restores G1, including when its feed did not change.
 function* compactMach3Motion(lines){
  let motion=null,feed=null,position=[null,null,null];
  for(const line of lines){
-  const command=line.match(/^(G0|G1)\s/);
+  const command=line.match(/^(G0|G1|G2|G3)\s/);
   if(!command){yield line;continue;}
   const mode=command[1],next=position.slice(),words=[];let nextFeed=feed,hasAxis=false;
-  for(const match of line.matchAll(/([XYZF])(-?\d+(?:\.\d+)?)/g)){
+  for(const match of line.matchAll(/([XYZFIJ])(-?\d+(?:\.\d+)?)/g)){
    const letter=match[1],value=Number(match[2]);
-   if(letter==='F')nextFeed=value;else{next['XYZ'.indexOf(letter)]=value;hasAxis=true;words.push(letter+match[2]);}
+   if(letter==='F')nextFeed=value;else{if('XYZ'.includes(letter)){next['XYZ'.indexOf(letter)]=value;hasAxis=true;}words.push(letter+match[2]);}
   }
   if(mode==='G0'){motion=mode;position=next;yield line;continue;}
   // A dropped empty cut must not consume its F: the next actual cut still
   // needs that feed if it differs from the controller's current modal value.
   if(hasAxis&&next.every((value,i)=>value===position[i]))continue;
-  const output=[];if(motion!==mode)output.push(mode);output.push(...words);
+  const output=[];if(motion!==mode||mode==='G2'||mode==='G3')output.push(mode);output.push(...words);
   if(nextFeed!==feed&&nextFeed!==null)output.push('F'+nextFeed.toFixed(3));
   if(output.length)yield output.join(' ');
   motion=mode;feed=nextFeed;position=next;

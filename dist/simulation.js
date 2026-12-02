@@ -1,6 +1,7 @@
 import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
-import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues} from './engine.js';
+import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight} from './engine.js';
+import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
 // It is a height-field preview, not a machine, fixture or holder collision solver.
 export function motionPlan(result, rapidFeed=3000){
@@ -22,16 +23,22 @@ function simulationStartPoint(result){
 function* simulationOperationSegments(result,rapidFeed){
  const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),round=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
  const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0;
- const add=(to,kind,feed)=>{to=round(to);const length=Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
+ const add=(to,kind,feed,arcLength)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
  for(pathIndex=0;pathIndex<paths.length;pathIndex++){
   const row=paths[pathIndex];let segment;
   if(!pathContinues(result,pathIndex)){
-   segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
-   segment=add([row[0][0],row[0][1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
+   const retract=pathRetractHeight(result,pathIndex);
+   segment=add([pos[0],pos[1],retract],'rapid',rapidFeed);if(segment)yield segment;
+   segment=add([row[0][0],row[0][1],retract],'rapid',rapidFeed);if(segment)yield segment;
    segment=add([row[0][0],row[0][1],pathEntryHeight(result,pathIndex)],'rapid',rapidFeed);if(segment)yield segment;
    segment=add(row[0],'plunge',p.plunge);if(segment)yield segment;
   }
-  for(let index=1;index<row.length;index++){segment=add(row[index],'cut',result.pathFeeds?.[pathIndex]??p.feed);if(segment)yield {...segment,pointIndex:index};}
+  const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
+  for(let index=1;index<row.length;index++){
+   const arc=arcs.get(index-1),feed=result.pathFeeds?.[pathIndex]??p.feed;
+   if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1);for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
+   else{segment=add(row[index],'cut',feed);if(segment)yield {...segment,pointIndex:index};}
+  }
  }
  const segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
  return {duration:time,start,rapidFeed};
