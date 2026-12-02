@@ -30,7 +30,7 @@ const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min
 function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
  const context={
-  entries:[],editingId:null,editingDirty:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
+  entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
   projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
@@ -58,13 +58,13 @@ function harness(names){
  return {context,nodes,messages,workers,calls};
 }
 
-const shared=['operationParameters','programReady','checkOperationMetadata','renderProgram','moveOperation','removeOperation'];
+const shared=['selectedEntries','operationOptimizationText','operationParameters','programReady','checkOperationMetadata','renderProgram','moveOperation','removeOperation'];
 const h=harness(shared),c=h.context;
 c.entries=[{id:1,name:'Desbaste pendente',toolNumber:1,parameters:{...base,operation:'rough',tool:'flat'},result:null},{id:2,name:'Cavidade pendente',toolNumber:2,parameters:{...base,areaMode:'cavity',areaCavities:[]},needsAreaReview:true,result:null}];
 assert.equal(c.programReady(),false);
 assert.doesNotThrow(()=>c.renderProgram(),'parameter-only entries must render after opening a project');
 assert.equal(c.$('program-list').children.length,2);assert.equal(c.$('program-list').children[1].dataset.state,'stale');
-assert.match(c.$('program-list').children[1].children[0].children[1].textContent,/Selecionar região/);
+assert.match(c.$('program-list').children[1].children.find(child=>child.className==='operation-node').children[1].textContent,/Selecionar região/);
 for(const id of ['simulate-program','export-program','export','code'])assert.equal(c.$(id).disabled,true,id+' remains disabled with pending paths');
 assert.match(c.$('program-summary').textContent,/2 percurso\(s\) pendente/);
 c.moveOperation(1,-1);assert.deepEqual(c.entries.map(e=>e.id),[2,1],'pending operations can be reordered');
@@ -123,9 +123,15 @@ assert.equal(r.zoom,1.25);assert.equal(r.yaw,-.65);assert.equal(r.panX,0);assert
 assert.equal(r.cavitySelections.length,0);assert.equal(r.selectedFaces.size,0);
 r.applyProjectState({...partial,view:undefined});assert.equal(r.zoom,1);assert.equal(r.$('sim-speed').value,'50','absent view uses all startup view defaults');
 
+r.applyProjectState({...partial,draft:{...partial.draft,pending:true}});assert.equal(r.draftPending,true,'restoring an independent pending draft retains the close/edit guard');
+assert.equal(r.captureProjectDraft().pending,true,'app project capture writes the pending draft flag');
+r.applyProjectState(partial);assert.equal(r.draftPending,false,'legacy draft without pending flag stays clean');
+
 const batch=harness(projectHandlers),b=batch.context;
 b.entries=[{id:1,name:'Primeira',toolNumber:2,parameters:structuredClone(base),result:oldResult},{id:2,name:'Segunda',toolNumber:2,parameters:{...base,pathControl:'exact',feed:900},result:oldResult}];
+assert.equal(b.draftPending,false);
 const batchPromise=b.recalculateProgram();
+assert.equal(b.draftPending,false,'recalculating saved operations does not create a pending new draft');
 assert.equal(batch.workers.length,1);assert.equal(batch.workers[0].messages[0].p.pathControl,'continuous');assert.equal(b.entries.every(e=>e.result===null),true,'batch removes old toolpaths before starting');
 assert.equal(b.$('export-program').disabled,true);
 batch.workers[0].onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
@@ -134,7 +140,14 @@ batch.workers[1].onmessage({data:{error:'Malha inválida'}});await batchPromise;
 assert.equal(b.programReady(),false);assert.equal(b.entries[1].result,null);assert.equal(b.$('export-program').disabled,true);assert.match(batch.messages.at(-1).message,/Segunda: Malha inválida/);
 const retry=b.recalculateProgram(),retryFirst=batch.workers.at(-1);retryFirst.onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
 const retrySecond=batch.workers.at(-1),secondResult={...oldResult,p:{...oldResult.p,pathControl:'exact',feed:900}};retrySecond.onmessage({data:{result:secondResult}});await retry;
+assert.equal(b.draftPending,false,'completed recalculation keeps an initially clean draft clean');
 assert.equal(b.programReady(),true);assert.equal(b.$('export-program').disabled,false);assert.equal(batch.calls.some(call=>call[0]==='showProgram'),true);assert.match(batch.messages.at(-1).message,/Todas as 2/);
+
+const pendingDraft=harness(projectHandlers),pd=pendingDraft.context;
+pd.entries=[{id:1,name:'Salva',toolNumber:2,parameters:structuredClone(base),result:oldResult}];pd.draftPending=true;pd.$('feed').value='950';
+const pendingDraftRun=pd.recalculateProgram();assert.equal(pd.draftPending,true,'batch recalculation preserves an existing independent draft');
+pendingDraft.workers[0].onmessage({data:{result:oldResult}});await pendingDraftRun;
+assert.equal(pd.draftPending,true);assert.equal(pd.$('feed').value,'950','saved-operation recalculation leaves editable draft parameters intact');
 
 const cancelling=harness(projectHandlers),x=cancelling.context;
 x.entries=[{id:1,name:'Cancelar',toolNumber:2,parameters:structuredClone(base),result:oldResult}];

@@ -25,7 +25,7 @@ function harness(meshMode='adaptive'){
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
  const context={
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,
-  projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,
+  projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,
   rotationPending:false,editingId:null,editingDirty:false,selectedOperationId:null,pickingZero:false,
   model:{size:[20,20,4],triangles:[]},
   p:{operation:'parallel',tool:'ball',diameter:4,meshMode,areaMode:'stock'},

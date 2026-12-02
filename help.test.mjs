@@ -99,4 +99,20 @@ function harness(){
  const h=harness(),field=h.control('rpm');
  h.emit('pointerover',field,{pointerType:'touch'});h.emit('pointermove',field,{pointerType:'touch'});h.tick(3000);assert.equal(h.popup.hidden,true,'touch does not open hover popup');
 }
+{
+ const h=harness(),field=h.control('','input');field.dataset.camHelp='operation-selection';
+ h.emit('pointerover',field);h.tick(1500);assert.equal(h.popup.hidden,false,'dynamic tree checkboxes have contextual help');
+ assert.equal(h.popup.children[0].textContent,'Selecionar operação');assert.match(h.popup.children[1].textContent,/simulação e na exportação/);
+ assert.match(h.popup.children[1].textContent,/\.ofcam/);
+}
+{
+ const h=harness(),field=h.control('sim-show-paths');
+ h.emit('pointerover',field);h.tick(1500);assert.equal(h.popup.hidden,false);
+ assert.match(h.popup.children[1].textContent,/Começa desmarcado/);assert.match(h.popup.children[1].textContent,/Não altera as operações selecionadas/);
+}
+{
+ const h=harness(),field=h.control('','button');field.dataset.camHelp='parallel';field.disabled=true;
+ h.emit('pointerover',field);h.tick(1500);assert.equal(h.popup.hidden,false);
+ assert.match(h.popup.children[1].textContent,/não pode ser alterado/);assert.match(h.popup.children[1].textContent,/Nova operação/);
+}
 console.log('PASS: contextual help delay, stationary pointer, cancellation, disabled labels, popup hover, Escape isolation, ARIA preservation, dynamic keyboard tabs, input/scroll dismissal and touch behavior.');

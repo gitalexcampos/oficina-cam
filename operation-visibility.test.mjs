@@ -20,22 +20,22 @@ function appFunction(name){
  throw Error('Cannot isolate '+name);
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
-function element(){
- return {value:'0',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
+function element(tag='div'){
+ return {tagName:tag.toUpperCase(),value:'0',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
  parentElement:{hidden:false,classList:{toggle(){}}},closest(){return this.parentElement;},
  classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){}};
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){}};
 }
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,areaMode:'stock',areaFaces:[]};
 const first=generate(model,base),second=generate(model,{...base,direction:'y',step:2.5});
 function harness(names){
- const nodes=new Map(),rendered=[],messages=[],prepared=[];
+ const nodes=new Map(),rendered=[],messages=[],prepared=[],scene={model:0,stock:0,clears:0};
  const context={
-  model,entries:[{id:1,name:'Passadas X',toolNumber:1,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,parameters:structuredClone(second.p),result:second}],
-  result:second,editingId:null,editingDirty:false,selectedOperationId:null,previewOperationId:null,simulationPanelOpen:false,nextOperationId:3,
+  model,entries:[{id:1,name:'Passadas X',toolNumber:1,selected:true,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,selected:true,parameters:structuredClone(second.p),result:second}],
+  result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,
   sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
-  projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,rotationPending:false,version:0,calculationTimer:0,
+  projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,draftPending:false,rotationPending:false,version:0,calculationTimer:0,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   yaw:0,pitch:.6,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
@@ -45,9 +45,9 @@ function harness(names){
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
-  modelRenderer:{draw:()=>true},stockRenderer:{clear(){}},
+  modelRenderer:{draw:()=>{scene.model++;return true;}},stockRenderer:{clear(){scene.clears++;}},
   projectViewDirection:p=>p,currentLimits:()=>null,currentOrigin:()=>null,workAxisAngle:()=>0,
-  drawStock(){},drawTool(){},drawLimits(){},updateZeroHandles(){},
+  drawStock(){scene.stock++;},drawTool(){},drawLimits(){},updateZeroHandles(){},
   toolpathDisplay(target){rendered.push(target);return {segments:[],simplified:false};},
   status(message,kind){messages.push({message,kind});},
   cancelAnimationFrame(){},requestAnimationFrame:()=>1,clearTimeout(){},scheduleSimulation(){},
@@ -59,69 +59,119 @@ function harness(names){
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
  vm.createContext(context);vm.runInContext(names.map(appFunction).join('\n'),context);
- const draw=()=>{rendered.length=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
- return {context,nodes,messages,prepared,draw};
+ const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
+ return {context,nodes,messages,prepared,scene,draw};
 }
 
-const functions=['visibleToolpathResult','setSimulationPanelOpen','operationParameters','programReady','checkOperationMetadata','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','removeOperation','moveOperation','showProgram','prepareSimulation','clearSimulation','invalidate','exportTarget','draw'];
+const functions=['visibleToolpathResults','selectedEntries','setOperationSelected','setSimulationPanelOpen','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','removeOperation','moveOperation','showProgram','prepareSimulation','clearSimulation','invalidate','exportTarget','draw'];
 const h=harness(functions),c=h.context,originalEntries=plain(c.entries);
-c.sim=new c.Simulation(createProgram(c.entries));
-assert.deepEqual(h.draw(),[second],'a prepared combined simulation cannot replace the current operation preview');
+const ids=entries=>plain(entries.map(entry=>entry.id));
+const pathShapes=results=>plain(results.map(value=>value.paths));
+const rowFor=(context,id)=>context.$('program-list').children[context.entries.findIndex(entry=>entry.id===id)];
+const checkbox=(context,id)=>rowFor(context,id).children.find(child=>child.type==='checkbox');
+const info=(context,id)=>rowFor(context,id).children.find(child=>child.className==='operation-node');
+function toggle(context,id,selected){const input=checkbox(context,id);assert.ok(input,'each saved operation has a selection checkbox');input.checked=selected;input.onchange();}
 
-// The same click handler installed on each tree node must select just that
-// operation, even if all-program simulation was previously prepared.
-c.renderProgram();c.$('showpath').checked=false;
-c.$('program-list').children[0].children[0].click();
-assert.equal(c.selectedOperationId,1);assert.equal(c.editingId,1);assert.equal(c.$('showpath').checked,true);
-assert.equal(h.draw().length,1);assert.deepEqual(plain(h.draw()[0].paths),plain(first.paths));
-assert.ok(!h.draw()[0].operations,'single selection never sends a combined program to the renderer');
-c.$('program-list').children[1].children[0].click();
-assert.equal(c.selectedOperationId,2);assert.deepEqual(plain(h.draw()[0].paths),plain(second.paths));
-assert.deepEqual(plain(c.entries),originalEntries,'tree selection leaves saved geometry and parameters unchanged');
+// The actual checkbox handler controls path visibility and export independently
+// of which operation's parameters happen to be open in the inspector.
+c.renderProgram();
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first,second]));
+assert.equal(checkbox(c,1).checked,true);assert.equal(checkbox(c,2).checked,true);
+assert.match(checkbox(c,1).getAttribute('aria-label'),/Passadas X/,'checkbox has an operation-specific accessible name');
+toggle(c,2,false);
+assert.deepEqual(ids(c.selectedEntries()),[1]);assert.equal(c.projectDirty,true);
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first]));
+assert.equal(c.$('simulate-program').disabled,false);assert.equal(c.$('export-program').disabled,false);
+const chosen=c.exportTarget();assert.deepEqual(ids(chosen.operations),[1]);
+const nc=[...programGcodeLines(chosen)].join('\n');
+assert.match(nc,/OPERACAO 1: Passadas X/);assert.doesNotMatch(nc,/Passadas Y/);
+const savedSelection=c.entries.map(entry=>entry.selected);
+info(c,2).click();assert.equal(c.editingId,2);
+assert.deepEqual(c.entries.map(entry=>entry.selected),savedSelection,'editing does not change checked operations');
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first]),'an unchecked operation does not become visible merely because it is edited');
+assert.deepEqual(ids(c.exportTarget().operations),[1]);
 
-const complete=c.exportTarget();
-assert.equal(complete.operations.length,2,'selecting one operation keeps the complete program export');
-assert.equal(complete.paths.length,first.paths.length+second.paths.length);
-const nc=[...programGcodeLines(complete)].join('\n');
-assert.match(nc,/OPERACAO 1: Passadas X/);assert.match(nc,/OPERACAO 2: Passadas Y/);
+// Zero selected operations must not silently fall back to the draft or all
+// operations. Pending unchecked operations must not block a ready subset.
+toggle(c,1,false);assert.deepEqual(h.draw(),[]);
+assert.equal(c.programReady(),false);assert.equal(c.$('simulate-program').disabled,true);assert.equal(c.$('export-program').disabled,true);
+assert.throws(()=>c.exportTarget(),/Selecione pelo menos uma/);
+c.entries[1].result=null;toggle(c,1,true);
+assert.equal(c.programReady(),true);assert.deepEqual(ids(c.exportTarget().operations),[1]);
+toggle(c,2,true);assert.equal(c.programReady(),false);
+assert.throws(()=>c.exportTarget(),/Recalcule/);assert.deepEqual(pathShapes(h.draw()),pathShapes([first]),'a pending checked operation never borrows another operation path');
+toggle(c,2,false);c.entries[1].result=second;
 
-// Simulation hides the overlay, including after pausing, seeking and reaching
-// its end. Closing it restores the selected path without changing checkbox
-// preferences or substituting the combined program for the selected operation.
-c.showProgram();assert.equal(c.sim.result.operations.length,2);
-const savedPreference=c.$('showpath').checked;
-c.setSimulationPanelOpen(true);assert.deepEqual(h.draw(),[]);assert.equal(c.simActive,true);
-assert.equal(c.$('showpath').checked,savedPreference);
-c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths');
-c.sim.time=100;c.sim.kind='done';assert.deepEqual(h.draw(),[],'final material inspection hides paths');
-c.setSimulationPanelOpen(false);assert.equal(c.simActive,false);assert.equal(c.$('showpath').checked,savedPreference);
-assert.deepEqual(plain(h.draw()[0].paths),plain(second.paths));
-c.$('showpath').checked=false;c.setSimulationPanelOpen(true);c.setSimulationPanelOpen(false);
-assert.equal(c.$('showpath').checked,false,'manually hidden paths stay hidden after simulation');assert.deepEqual(h.draw(),[]);
-c.$('showpath').checked=true;c.simActive=true;assert.deepEqual(h.draw(),[],'simulation actions also hide paths with the panel closed');c.simActive=false;
+// Simulation consumes the same subset and initially hides all paths while
+// preserving selection. Pausing/end inspection do not expose paths implicitly.
+c.editingId=null;c.editingDirty=false;c.selectedOperationId=2;
+c.yaw=-.8;c.pitch=.7;c.zoom=1.8;c.panX=34;c.panY=-12;c.$('showlimits').checked=true;
+const beforeView=plain({yaw:c.yaw,pitch:c.pitch,zoom:c.zoom,panX:c.panX,panY:c.panY});
+c.setSimulationPanelOpen(true);
+assert.deepEqual(ids(c.sim.result.operations),[1]);assert.equal(c.simActive,true);
+assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[]);
+assert.equal(h.scene.stock,1);assert.equal(h.scene.model,0,'simulation renders removed stock instead of the original STL');
+assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
+c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths by default');
+c.sim.time=100;c.sim.kind='done';assert.deepEqual(h.draw(),[],'finished simulation hides paths by default');
+c.$('sim-show-paths').checked=true;assert.equal(h.draw().length,1);
+assert.deepEqual(ids(h.draw()[0].operations),[1],'simulation overlay contains only the simulated selected subset');
+c.$('sim-show-paths').checked=false;assert.deepEqual(h.draw(),[]);
 
-// Changing the selected operation's parameters invalidates its draft. Do not
-// fall back to the older saved path or another operation until recalculated.
-c.invalidate();assert.equal(c.result,null);assert.equal(c.editingDirty,true);
-assert.deepEqual(h.draw(),[]);assert.deepEqual(plain(c.entries),originalEntries);
-assert.throws(()=>c.exportTarget(),/Atualize ou descarte/);
-c.editingDirty=false;c.resetDraft();assert.equal(c.selectedOperationId,null);assert.deepEqual(h.draw(),[]);
+// Changing selection while paused rebuilds from the original stock, avoiding
+// removal left behind by an operation that is no longer selected.
+const previousSim=c.sim;toggle(c,2,true);
+assert.notEqual(c.sim,previousSim);assert.equal(c.sim.time,0);assert.equal(c.simPlaying,false);
+assert.deepEqual(ids(c.sim.result.operations),[1,2]);assert.deepEqual(h.draw(),[]);
+toggle(c,1,false);assert.deepEqual(ids(c.sim.result.operations),[2]);
+toggle(c,2,false);assert.equal(c.sim,null);assert.deepEqual(h.draw(),[]);
+toggle(c,1,true);assert.deepEqual(ids(c.sim.result.operations),[1]);
 
-// A pending selection never borrows a stale draft or another operation's path.
-c.entries.push({id:3,name:'Pendente',toolNumber:1,parameters:{...base},result:null});
-c.result=second;c.editOperation(3);assert.equal(c.selectedOperationId,3);assert.equal(c.result,null);assert.deepEqual(h.draw(),[]);
-c.removeOperation(3);assert.equal(c.selectedOperationId,null);assert.equal(c.result,null);assert.deepEqual(h.draw(),[]);
+// Closing exits material preview, restores the pre-simulation camera/limits,
+// and leaves paths hidden without clearing the checkboxes.
+c.yaw=2;c.pitch=1.2;c.zoom=3;c.panX=-80;c.panY=25;c.$('showlimits').checked=false;c.$('sim-show-paths').checked=true;
+c.setSimulationPanelOpen(false);
+assert.equal(c.sim,null);assert.equal(c.simActive,false);assert.equal(c.simPlaying,false);
+assert.equal(c.$('showpath').checked,false);assert.equal(c.$('sim-show-paths').checked,false);
+assert.deepEqual(plain({yaw:c.yaw,pitch:c.pitch,zoom:c.zoom,panX:c.panX,panY:c.panY}),beforeView);
+assert.equal(c.$('showlimits').checked,true);assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
+assert.deepEqual(h.draw(),[]);assert.equal(h.scene.model,1);assert.equal(h.scene.stock,0,'closing restores the unmachined model/stock scene');
+assert.ok(h.scene.clears>0,'removed stock renderer cache is cleared');
+c.$('showpath').checked=true;assert.deepEqual(pathShapes(h.draw()),pathShapes([first]));
+c.setSimulationPanelOpen(true);assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[],'reopening starts with hidden paths');
+c.setSimulationPanelOpen(false);
 
-c.editOperation(1);c.moveOperation(0,1);assert.equal(c.selectedOperationId,1);
-assert.deepEqual(plain(h.draw()[0].paths),plain(first.paths),'reordering keeps selection by stable ID');
-assert.deepEqual(c.exportTarget().operations.map(e=>e.id),[2,1]);
-c.removeOperation(1);assert.equal(c.selectedOperationId,null);assert.equal(c.result,null);assert.deepEqual(h.draw(),[],'removing the selected operation cannot leave its ghost path');
+// Edits invalidate only their own displayed draft, keeping other selected
+// saved paths visible; export cannot silently use parameters from before edit.
+toggle(c,2,true);info(c,1).click();c.invalidate();
+assert.equal(c.result,null);assert.equal(c.editingDirty,true);
+assert.deepEqual(pathShapes(h.draw()),pathShapes([second]));assert.throws(()=>c.exportTarget(),/Atualize ou descarte/);
+assert.deepEqual(plain(c.entries.map(entry=>entry.parameters)),originalEntries.map(entry=>entry.parameters),'editing never mutates saved parameter snapshots');
+c.editingDirty=false;c.resetDraft();assert.equal(c.editingId,null);
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first,second]));
 
+// Selection follows stable operation IDs across reorder/removal, and the
+// selected program follows the visible project sequence rather than click order.
+c.moveOperation(0,1);assert.deepEqual(ids(c.entries),[2,1]);assert.deepEqual(ids(c.exportTarget().operations),[2,1]);
+assert.deepEqual(pathShapes(h.draw()),pathShapes([second,first]));
+c.removeOperation(2);assert.deepEqual(ids(c.exportTarget().operations),[1]);
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first]),'removed operations leave no ghost path');
+
+// New operations start checked; updating an unchecked operation preserves its
+// state rather than unexpectedly adding it to exported or simulated machining.
 const saving=harness(functions),s=saving.context;
-s.$('operation-name').value='Nova passada';s.saveOperation();assert.equal(s.entries.length,3);assert.equal(s.selectedOperationId,3);
-assert.deepEqual(plain(saving.draw()[0].paths),plain(second.paths),'saving selects the saved operation instead of drawing every operation');
-assert.equal(s.exportTarget().operations.length,3);s.showProgram();assert.equal(s.sim.result.operations.length,3,'Simular todas still includes every saved operation');
-assert.deepEqual(plain(s.entries.slice(0,2)),originalEntries);
-s.invalidate();assert.equal(s.editingId,null);assert.deepEqual(saving.draw(),[],'changing a new draft cannot retain the previously saved operation overlay');
-s.result=first;assert.deepEqual(plain(saving.draw()[0].paths),plain(first.paths),'a newly calculated draft is visible even when the preceding saved operation was selected');
-console.log('PASS: actual tree selection and canvas path routing, hidden overlays through simulation, restored visibility preference, no stale pending/deleted paths, and unchanged combined simulation/export.');
+s.$('operation-name').value='Nova passada';s.saveOperation();assert.equal(s.entries.length,3);assert.equal(s.entries[2].selected,true);
+assert.deepEqual(ids(s.exportTarget().operations),[1,2,3]);
+s.setOperationSelected(2,false);s.editOperation(2);s.$('operation-name').value='Passadas Y revistas';s.saveOperation();
+assert.equal(s.entries.find(entry=>entry.id===2).selected,false);assert.equal(s.entries.length,3);
+assert.deepEqual(ids(s.exportTarget().operations),[1,3]);
+s.showProgram();assert.deepEqual(ids(s.sim.result.operations),[1,3],'the program simulation action also uses only checked operations');
+assert.deepEqual(plain(s.entries.map(entry=>entry.parameters)),[...originalEntries.map(entry=>entry.parameters),plain(second.p)]);
+
+// Standalone calculated operations retain preview/export before anything has
+// been added to the project; selection rules do not make first-use unusable.
+const draft=harness(functions),d=draft.context;d.entries=[];d.editingId=null;d.selectedOperationId=null;d.result=first;
+assert.deepEqual(pathShapes(draft.draw()),pathShapes([first]));assert.equal(d.exportTarget(),first);
+d.setSimulationPanelOpen(true);assert.equal(d.sim.result,first);assert.deepEqual(draft.draw(),[]);
+d.setSimulationPanelOpen(false);assert.deepEqual(draft.draw(),[]);
+console.log('PASS: actual operation checkboxes drive multi-path rendering, selected-only G-code/simulation, pending/empty selection guards, paused selection rebuild, simulation overlay/scene restoration, stable reorder/removal and save/edit selection semantics.');

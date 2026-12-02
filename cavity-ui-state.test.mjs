@@ -27,7 +27,7 @@ function harness(){
   cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,
   model:{size:[30,20,10],triangles:[]},version:0,worker:null,result:null,calculationTimer:0,
-  entries:[],editingId:null,editingDirty:false,simPlaying:false,sim:null,projectRestoring:false,projectDirty:false,
+  entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:{},simPlaying:false,sim:null,projectRestoring:false,projectDirty:false,
   outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,
   $(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},
   document:{createElement:node},
@@ -63,6 +63,7 @@ assert.equal(first.terminated,false);assert.equal(c.version,versionDuringFirst);
 assert.equal(h.messages.at(-1).kind,'busy');assert.match(h.messages.at(-1).message,/Aguarde/);
 h.complete(first,a);
 assert.deepEqual(h.selected(),[a]);assert.equal(c.pickingArea,true,'selection remains active after adding a region');
+assert.equal(c.draftPending,true,'selecting machining geometry marks the new operation as pending for the panel-close guard');
 assert.equal(c.$('generate').disabled,false);assert.equal(first.terminated,true);
 const second=h.click(22,8);h.complete(second,b);
 assert.deepEqual(h.selected(),[a,b]);

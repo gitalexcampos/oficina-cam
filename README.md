@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.43 · protótipo em desenvolvimento**
+**Versão 0.44 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -25,7 +25,11 @@ O **Desbaste Adaptativo 3D** atual trabalha com contornos em camadas, entrada he
 
 O **Faceamento** passa somente sobre o topo do bloco, sem descida, remoção de espessura ou sobremetal. Configure passo lateral, direção e extensão. A faixa de alturas deve incluir esse topo. Projetos antigos com faceamento são ajustados para esse comportamento e reabrem com recálculo pendente.
 
-Na árvore à esquerda, clicar em uma operação mostra somente o percurso dela. Durante a simulação, os percursos ficam ocultos para destacar a remoção de material; ao sair, a visualização anterior volta. **Simular todas** e a exportação continuam usando a sequência inteira.
+Na árvore à esquerda, marque as caixas das operações para mostrar seus percursos e incluí-las na simulação e no G-code, sempre na ordem da árvore. A seleção é salva no `.ofcam`; operações novas e projetos antigos começam marcados. Operações desmarcadas não são simuladas nem exportadas. Se uma operação marcada estiver pendente, recalcule antes de simular ou exportar.
+
+A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos ficam ocultos e as operações continuam marcadas. Marque/desmarque uma operação ou use **Mostrar percurso** para voltar a exibi-los. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
+
+Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; use **Nova operação** para escolher outra estratégia. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
 ## Movimento no Mach3
 
@@ -53,7 +57,7 @@ No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e
 2. Importe um STL em **milímetros** e ajuste a orientação da peça.
 3. Configure bloco, zero G54 e ferramenta.
 4. Escolha a operação, a área e as alturas de usinagem. Calcule o percurso.
-5. Adicione as operações à sequência e use **Simular todas** para inspecionar o resultado acumulado.
+5. Adicione as operações à sequência e marque as desejadas e use **Simular selecionadas** para inspecionar o resultado acumulado.
 6. Exporte o programa Mach3 `.tap`.
 7. Use **Projeto → Salvar projeto .ofcam** para guardar a programação e continuar depois.
 

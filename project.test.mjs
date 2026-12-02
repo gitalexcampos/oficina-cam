@@ -6,28 +6,33 @@ import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX
 const model=normalize([[13.123456789,7.987654321,20,43.987654321,7.987654321,29.123456789,43.987654321,41.234567891,29.123456789],[13.123456789,7.987654321,20,43.987654321,41.234567891,29.123456789,13.123456789,41.234567891,20]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]],[[2,2],[2,2.5],[2.5,2.5],[2.5,2]]],bounds:{min:[1,1],max:[5,5]},clippedToModelBounds:true};
-const state={name:'Peça com cavidades',modelName:'Peça.stl',originalModel:model,rotation:[20,-15,30],setup:{marginX:1,marginY:2,bottomMargin:0,top:0,originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'y-'},source:{key:'stl-123abc',name:'Peça.stl',size:1024,lastModified:1731000000000},draft:{parameters:{...base,pathControl:'exact',meshTolerance:null,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Acabamento atual',toolNumber:2,editingId:20,editingDirty:true,needsAreaReview:true,rotationInputs:[90,null,15],rotationPending:true},operations:[{id:10,name:'Desbaste',toolNumber:1,parameters:{...base,operation:'rough',tool:'flat',areaMode:'faces',areaFaces:[0]},result:{paths:[[[0,0,0],[2,2,-1]]]}},{id:20,name:'Acabamento',toolNumber:2,parameters:{...base,pathControl:'exact',areaMode:'cavity',areaCavities:[cavity]},needsAreaReview:true}],tools:defaultLibraryTools(),view:{yaw:-.4,pitch:.8,zoom:1.5,panX:2,panY:3,showPath:true,showLimits:false,simulationQuality:'finish',simulationView:'stock',simulationSpeed:50,lighting:'raking',lightAngle:315,contrast:60,showTool:false}};
+const state={name:'Peça com cavidades',modelName:'Peça.stl',originalModel:model,rotation:[20,-15,30],setup:{marginX:1,marginY:2,bottomMargin:0,top:0,originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'y-'},source:{key:'stl-123abc',name:'Peça.stl',size:1024,lastModified:1731000000000},draft:{parameters:{...base,pathControl:'exact',meshTolerance:null,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Acabamento atual',toolNumber:2,editingId:20,editingDirty:true,pending:true,needsAreaReview:true,rotationInputs:[90,null,15],rotationPending:true},operations:[{id:10,name:'Desbaste',toolNumber:1,selected:false,parameters:{...base,operation:'rough',tool:'flat',areaMode:'faces',areaFaces:[0]},result:{paths:[[[0,0,0],[2,2,-1]]]}},{id:20,name:'Acabamento',toolNumber:2,selected:true,parameters:{...base,pathControl:'exact',areaMode:'cavity',areaCavities:[cavity]},needsAreaReview:true}],tools:defaultLibraryTools(),view:{yaw:-.4,pitch:.8,zoom:1.5,panX:2,panY:3,showPath:true,showLimits:false,simulationQuality:'finish',simulationView:'stock',simulationSpeed:50,lighting:'raking',lightAngle:315,contrast:60,showTool:false}};
 const raw=serializeProject(state),saved=JSON.parse(raw),opened=parseProject(raw);
 assert.equal(saved.format,PROJECT_FORMAT);assert.equal(saved.version,PROJECT_VERSION);
 assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.model.triangleCount,2);
 assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
 assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
 assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,state.draft);assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+assert.deepEqual(saved.operations.map(o=>o.selected),[false,true],'checked operation selection is written to the project');
+assert.deepEqual(opened.operations.map(o=>o.selected),[false,true],'checked operation selection survives opening on another computer');
 assert.deepEqual(opened.operations.map(o=>o.id),[10,20]);assert.equal(opened.operations[1].parameters.areaCavities[0].loops.length,2,'cavity island preserved');
 assert(!('result' in saved.operations[0]));assert(!('result' in opened.operations[0]));assert(!raw.includes('paths'),'no previous toolpath survives serialization');
 assert.deepEqual(parseProject('\uFEFF'+raw),opened,'UTF-8 BOM accepted');
 assert.equal(serializeProject(opened),raw,'save/open/save is deterministic');
 assert.equal(opened.draft.parameters.meshTolerance,null,'unfinished numeric fields preserved');
+assert.equal(saved.draft.pending,true);assert.equal(opened.draft.pending,true,'a configured draft keeps its pending state across computers');
+assert.equal(parseProject(serializeProject({...state,draft:{...state.draft,pending:false}})).draft.pending,false,'a clean draft remains clean');
 assert.equal(saved.draft.parameters.pathControl,'exact');assert.equal(opened.draft.parameters.pathControl,'exact','unsaved draft keeps its own motion mode');
 assert.deepEqual(saved.operations.map(o=>o.parameters.pathControl),['continuous','exact']);
 assert.deepEqual(opened.operations.map(o=>o.parameters.pathControl),['continuous','exact'],'motion mode belongs to each saved operation');
 const legacy=JSON.parse(raw);legacy.version=1;delete legacy.draft.parameters.pathControl;for(const entry of legacy.operations)delete entry.parameters.pathControl;
 const legacyOpened=parseProject(JSON.stringify(legacy));assert.equal(legacyOpened.draft.parameters.pathControl,undefined);assert(legacyOpened.operations.every(o=>o.parameters.pathControl===undefined),'legacy projects remain valid; application supplies the continuous default');
+for(const version of [1,PROJECT_VERSION]){const older=JSON.parse(raw);older.version=version;delete older.draft.pending;assert.equal(parseProject(JSON.stringify(older)).draft.pending,false,'older projects do not create a spurious draft prompt');for(const entry of older.operations)delete entry.selected;assert.deepEqual(parseProject(JSON.stringify(older)).operations.map(o=>o.selected),[true,true],'projects before checkboxes select every saved operation');}
 for(const toolNumber of [null,0,1000,1.5])assert.equal(parseProject(serializeProject({...state,draft:{...state.draft,toolNumber}})).draft.toolNumber,toolNumber,'unfinished tool number remains editable');
 
 // Source-less examples and old in-memory entries can be saved without STL bytes.
 const oldShape={...state,source:null,operations:[{id:10,name:'Operação pronta',toolNumber:2,result:{p:base,paths:[[[0,0,0],[1,1,0]]]}}],draft:{...state.draft,editingId:null},tools:[state.tools[0],{...state.tools[0],id:'another-version',feed:1000}]};
-const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,base);assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
+const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.operations[0].selected,true,'old in-memory operation shape defaults to selected');assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,base);assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
 const recalculated=generate(oldOpened.originalModel,oldOpened.operations[0].parameters);assert(recalculated.paths.length>0,'restored parameters can generate a new toolpath');
 assert.notEqual(opened.operations[0].parameters,state.operations[0].parameters);opened.operations[0].parameters.feed=1;assert.equal(state.operations[0].parameters.feed,800,'opened data is independent');
 
@@ -37,6 +42,14 @@ for(const invalid of ['G64','G61','',1,null]){
  rejects(v=>v.draft.parameters.pathControl=invalid,/pathControl.*inválido/);
  rejects(v=>v.operations[0].parameters.pathControl=invalid,/pathControl.*inválido/);
  assert.throws(()=>serializeProject({...state,draft:{...state.draft,parameters:{...state.draft.parameters,pathControl:invalid}}}),/pathControl.*inválido/);
+}
+for(const pending of [null,0,1,'true','false',[],{}]){
+ rejects(v=>v.draft.pending=pending,/Operação atual pendente.*inválido/);
+ assert.throws(()=>serializeProject({...state,draft:{...state.draft,pending}}),/Operação atual pendente.*inválido/);
+}
+for(const selected of [null,0,1,'true','false',[],{}]){
+ rejects(v=>v.operations[0].selected=selected,/Seleção da operação.*inválido/);
+ assert.throws(()=>serializeProject({...state,operations:state.operations.map((entry,index)=>index===0?{...entry,selected}:entry)}),/Seleção da operação.*inválido/);
 }
 rejects(v=>v.version=PROJECT_VERSION+1);rejects(v=>v.format='other-format');rejects(v=>v.model.encoding='stl');rejects(v=>v.model.data+='AAAA');rejects(v=>v.model.data='!'+v.model.data.slice(1));rejects(v=>v.model.triangleCount=250001);rejects(v=>v.model.triangleCount=0);rejects(v=>v.model.size[0]+=1);
 rejects(v=>{const bytes=Buffer.from(v.model.data,'base64');bytes.writeDoubleLE(NaN,0);v.model.data=bytes.toString('base64');});
@@ -50,4 +63,4 @@ assert.throws(()=>serializeProject({...state,setup:poison.operations[0].paramete
 const parsedPoison=JSON.parse(raw);Object.defineProperty(parsedPoison.operations[0].parameters,'__proto__',{value:{polluted:'bad'},enumerable:true});parsedPoison.operations[0].parameters.paths=[['cached']];
 const sanitized=parseProject(JSON.stringify(parsedPoison));assert.equal({}.polluted,undefined);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'__proto__'),false);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'paths'),false);
 assert.throws(()=>serializeProject({...state,originalModel:{...model,triangles:[[NaN,0,0,1,1,1,2,2,2]]}}),/Coordenada/);
-console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools, per-operation motion modes and view round-trip; no stale paths; recalculation and malformed project rejection.');
+console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools, per-operation selection, motion modes and view round-trip; no stale paths; recalculation and malformed project rejection.');
