@@ -5,6 +5,7 @@ import {generate,normalize} from './dist/engine.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
 import {cutterProfile,cutterLabel} from './dist/cutter.js';
 import {selectedCavities} from './dist/cavity.js';
+import {updateSetupParameters} from './dist/setup-update.js';
 
 // Run the application's actual selection and drawing functions. Only the DOM,
 // Canvas and simulation scheduler are replaced; record which complete result
@@ -41,7 +42,7 @@ function harness(names){
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,toolSignature,cutterProfile,cutterLabel,selectedCavities,
+  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
@@ -58,7 +59,7 @@ function harness(names){
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
- vm.createContext(context);vm.runInContext(names.map(appFunction).join('\n'),context);
+ vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
  const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
  return {context,nodes,messages,prepared,scene,draw};
 }

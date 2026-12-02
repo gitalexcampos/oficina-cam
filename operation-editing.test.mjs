@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {generate,normalize,validate} from './dist/engine.js';
 import {createProgram,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
 import {selectedCavities} from './dist/cavity.js';
+import {updateSetupParameters} from './dist/setup-update.js';
 
 // Exercise the application's actual save, modal decision and strategy handlers.
 // The DOM and rendering/scheduling are doubles; geometry validation and saved
@@ -27,8 +28,8 @@ function harness(){
  const context={model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,
+  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
+  structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(button=>selector.includes('"'+button.dataset.op+'"'));}},
   status(message,kind){messages.push({message,kind});context.$('status').textContent=message;},
@@ -38,7 +39,7 @@ function harness(){
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','applyParameterInputs','editOperation','invalidate'];
+ const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
  vm.runInContext(strategyLine,context);

@@ -75,4 +75,43 @@ parallel.disabled=true;observers.forEach(observer=>observer.callback());assert.e
 button.onclick();assert.equal(parallel.clicks,1,'disabled strategy cannot be invoked through the ribbon');
 parallel.disabled=false;observers.forEach(observer=>observer.callback());assert.equal(button.disabled,false);assert.equal(button.title,'');
 ribbonContext.open=()=>false;button.onclick();assert.equal(parallel.clicks,1,'blocked navigation must not trigger a strategy change');
-console.log('Workspace navigation: guarded close/switch, resumed decisions, operation geometry context, tab callbacks, consumed Escape, saved close and strategy locks OK.');
+// Test the real context-menu bindings. They select a stable operation ID without
+// entering its editor, and use the same model refresh callback as the panel.
+function menuElement(){return {children:[],dataset:{},attributes:{},listeners:{},style:{},hidden:false,disabled:false,focusCount:0,isConnected:true,
+ setAttribute(name,value){this.attributes[name]=value;},replaceChildren(){this.children=[];},append(child){this.children.push(child);},focus(){this.focusCount++;},
+ addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);},contains(target){return this===target||this.children.some(child=>child.contains(target));},
+ getBoundingClientRect(){return {left:20,bottom:60,width:190,height:40};},querySelector(){return this.children.find(child=>!child.disabled)??null;},
+ dispatch(type,options={}){const event={type,key:'',target:this,currentTarget:this,clientX:790,clientY:590,prevented:false,stopped:false,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...options};for(const handler of this.listeners[type]??[])handler(event);return event;}
+};}
+const menuNodes=new Map(),recalculated=[],refreshes=[],menuDoc=menuElement(),menuWindow={...menuElement(),innerWidth:800,innerHeight:600};menuDoc.body=menuElement();
+let recalcAllowed=true;
+const menuContext={document:menuDoc,window:menuWindow,Number,Math,
+ $(id){if(!menuNodes.has(id))menuNodes.set(id,menuElement());return menuNodes.get(id);},
+ make(tag,cls,text){const node=menuElement();node.tag=tag;node.className=cls;node.textContent=text;return node;},
+ onRecalculateOperation(id){recalculated.push(id);},onRefreshModel(){refreshes.push(true);},canRecalculateOperation(){return recalcAllowed;}
+};
+vm.createContext(menuContext);
+const menuStart=source.indexOf(' const treeMenu='),menuEnd=source.indexOf(' const newOperation=',menuStart);assert.ok(menuStart>0&&menuEnd>menuStart);
+vm.runInContext(source.slice(menuStart,menuEnd)+'\nthis.menu=treeMenu;',menuContext);
+const menu=menuContext.menu,operationAnchor=menuElement(),row={dataset:{operationId:'17'},querySelector(){return operationAnchor;}},operationTarget={closest(){return row;}};
+const rightClick=menuContext.$('program-list').dispatch('contextmenu',{target:operationTarget});
+assert.equal(rightClick.prevented,true);assert.equal(menu.hidden,false);assert.equal(menu.attributes.role,'menu');assert.equal(menu.attributes['aria-label'],'Ações da operação');
+assert.equal(menu.children[0].attributes.role,'menuitem');assert.equal(menu.children[0].textContent,'Atualizar percurso');assert.equal(menu.children[0].focusCount,1);
+assert.equal(menu.style.left,'606px');assert.equal(menu.style.top,'556px','menu is clamped inside the viewport');
+row.dataset.operationId='23';menu.children[0].onclick();assert.deepEqual(recalculated,[17],'context action uses the ID selected when opened');assert.equal(menu.hidden,true);assert.equal(operationAnchor.focusCount,1);
+
+const wrongKey=menuContext.$('program-list').dispatch('keydown',{target:operationTarget,key:'Enter'});assert.equal(wrongKey.prevented,false);assert.equal(menu.hidden,true);
+menuContext.$('program-list').dispatch('keydown',{target:operationTarget,key:'F10',shiftKey:true});assert.equal(menu.hidden,false);assert.equal(menu.style.left,'20px');assert.equal(menu.style.top,'60px');
+const menuEscape=menu.dispatch('keydown',{key:'Escape'});assert.equal(menuEscape.prevented,true);assert.equal(menuEscape.stopped,true);assert.equal(menu.hidden,true);
+recalcAllowed=false;menuContext.$('program-list').dispatch('contextmenu',{target:operationTarget});assert.equal(menu.children[0].disabled,true);menu.children[0].onclick();assert.deepEqual(recalculated,[17]);assert.equal(menu.focusCount,1,'a disabled action leaves keyboard focus on the menu');
+menuDoc.dispatch('pointerdown',{target:menuElement()});assert.equal(menu.hidden,true,'outside pointer closes the menu');
+
+for(const id of ['tree-model','tree-models-heading']){
+ menuContext.$(id).dispatch('keydown',{key:'ContextMenu'});assert.equal(menu.children[0].textContent,'Atualizar modelo');assert.equal(menu.attributes['aria-label'],'Ações do modelo');menu.children[0].onclick();
+}
+assert.equal(refreshes.length,2,'both the model row and Models heading expose refresh');
+menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatch('contextmenu');assert.equal(menu.children[0].disabled,true);menu.children[0].onclick();assert.equal(refreshes.length,2);
+menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
+menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
+menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
+console.log('Workspace navigation: guarded panels, geometry context, strategy locks, operation/model context actions, disabled states, keyboard/focus and menu lifecycle OK.');

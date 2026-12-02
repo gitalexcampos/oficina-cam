@@ -7,6 +7,7 @@ import {remapProjectRegions} from './dist/project-regions.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {cutterLabel} from './dist/cutter.js';
 import {createProgram,operationNames,toolSignature,snapshotOperationResult} from './dist/program.js';
+import * as setupHelpers from './dist/setup-update.js';
 
 // Execute the actual app functions; a controlled worker boundary lets us
 // deliver stale replies and failures without relying on browser timing.
@@ -21,7 +22,7 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 function element(){return {get value(){return this._value??'';},set value(value){this._value=String(value);},disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},
- classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},
+ classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
  replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){},
  parentElement:{classList:{toggle(){}}}};}
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
@@ -31,7 +32,7 @@ function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
  const context={
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
-  projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,
+  projectTools:[],projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
   originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
@@ -39,7 +40,7 @@ function harness(names){
   operation:'parallel',yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,toolSignature,snapshotOperationResult,crypto:{randomUUID:()=> 'test-source-key'},
+  structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},
@@ -48,13 +49,13 @@ function harness(names){
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));if(context.failPost)throw Error('postagem indisponível');}terminate(){this.terminated=true;}},
   clearSimulation(){context.sim=null;context.simPlaying=false;calls.push(['clearSimulation']);},
   prepareSimulation(target=context.result){calls.push(['prepareSimulation',target]);},
-  updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},showProgram(){calls.push(['showProgram']);},
+  updateProjectUI(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},setZeroPicking(){},cancelCavityDetection(){},leaveGeometrySelection(){},showProgram(){calls.push(['showProgram']);},
   rememberSTLHandle:async()=>true,recallSTLHandle:async()=>null,
  };
  for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- vm.createContext(context);vm.runInContext(names.map(appFunction).join('\n'),context);
+ vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 
@@ -63,8 +64,8 @@ const h=harness(shared),c=h.context;
 c.entries=[{id:1,name:'Desbaste pendente',toolNumber:1,parameters:{...base,operation:'rough',tool:'flat'},result:null},{id:2,name:'Cavidade pendente',toolNumber:2,parameters:{...base,areaMode:'cavity',areaCavities:[]},needsAreaReview:true,result:null}];
 assert.equal(c.programReady(),false);
 assert.doesNotThrow(()=>c.renderProgram(),'parameter-only entries must render after opening a project');
-assert.equal(c.$('program-list').children.length,2);assert.equal(c.$('program-list').children[1].dataset.state,'stale');
-assert.match(c.$('program-list').children[1].children.find(child=>child.className==='operation-node').children[1].textContent,/Selecionar região/);
+assert.equal(c.$('program-list').children.length,2);assert.equal(c.$('program-list').children[1].dataset.state,'review');
+assert.match(c.$('program-list').children[1].children.find(child=>child.className==='operation-node').children[1].textContent,/Revisar região/);
 for(const id of ['simulate-program','export-program','export','code'])assert.equal(c.$(id).disabled,true,id+' remains disabled with pending paths');
 assert.match(c.$('program-summary').textContent,/2 percurso\(s\) pendente/);
 c.moveOperation(1,-1);assert.deepEqual(c.entries.map(e=>e.id),[2,1],'pending operations can be reordered');
@@ -105,6 +106,7 @@ const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:orig
 r.applyProjectState(restored);
 assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
+for(const [key,value] of Object.entries(restored.setup))assert.equal(r.entries[0].parameters[key],value,'restored shared setup replaces old operation snapshots: '+key);
 assert.equal(r.rotationPending,true);assert.equal(r.$('rotate-y').value,'');assert.deepEqual(plain(r.appliedRotation),[30,0,0]);assert.deepEqual(plain(r.cavitySelections),[cavity]);
 assert.equal(r.zoom,2);assert.equal(r.$('sim-quality').value,'finish');assert.equal(r.$('showpath').checked,false);assert.equal(r.linkedSTLHandle,null);assert.deepEqual(plain(r.projectTools),defaultLibraryTools());assert.equal(r.projectDirty,false);
 assert.equal(r.$('pathControl').value,'exact');assert.equal(r.captureProjectDraft().parameters.pathControl,'exact','draft motion mode survives app restore');
@@ -141,7 +143,7 @@ assert.equal(b.programReady(),false);assert.equal(b.entries[1].result,null);asse
 const retry=b.recalculateProgram(),retryFirst=batch.workers.at(-1);retryFirst.onmessage({data:{result:oldResult}});await new Promise(resolve=>setImmediate(resolve));
 const retrySecond=batch.workers.at(-1),secondResult={...oldResult,p:{...oldResult.p,pathControl:'exact',feed:900}};retrySecond.onmessage({data:{result:secondResult}});await retry;
 assert.equal(b.draftPending,false,'completed recalculation keeps an initially clean draft clean');
-assert.equal(b.programReady(),true);assert.equal(b.$('export-program').disabled,false);assert.equal(batch.calls.some(call=>call[0]==='showProgram'),true);assert.match(batch.messages.at(-1).message,/Todas as 2/);
+assert.equal(b.programReady(),true);assert.equal(b.$('export-program').disabled,false);assert.equal(b.recalculationProgress.state,'done');assert.equal(b.recalculationProgress.completed,2);assert.match(batch.messages.at(-1).message,/2 operação\(ões\) recalculada/);
 
 const pendingDraft=harness(projectHandlers),pd=pendingDraft.context;
 pd.entries=[{id:1,name:'Salva',toolNumber:2,parameters:structuredClone(base),result:oldResult}];pd.draftPending=true;pd.$('feed').value='950';
@@ -157,7 +159,7 @@ assert.equal(cancelledWorker.terminated,true);assert.equal(x.entries[0].result,n
 const malformedPromise=x.recalculateProgram();cancelling.workers.at(-1).onmessage({data:{result:{paths:[]}}});await malformedPromise;
 assert.equal(x.entries[0].result,null);assert.match(cancelling.messages.at(-1).message,/percurso válido/);
 const count=cancelling.workers.length;x.editingDirty=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);x.editingDirty=false;x.rotationPending=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);
-x.rotationPending=false;x.entries[0].needsAreaReview=true;let reviewOpened=null;x.editOperation=id=>reviewOpened=id;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);assert.equal(reviewOpened,1,'unmatched geometry opens the affected operation instead of calculating a broader area');assert.match(cancelling.messages.at(-1).message,/Revise e confirme/);
+x.rotationPending=false;x.entries[0].needsAreaReview=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);assert.equal(x.entries[0].needsAreaReview,true);assert.equal(x.entries[0].result,null,'unmatched geometry remains pending rather than calculating a broader area');assert.equal(x.recalculationProgress.state,'error');assert.match(cancelling.messages.at(-1).message,/Revise e confirme/);
 
 const loading=harness(projectHandlers),l=loading.context;
 let releaseRead;const stlText='solid test\n'+original.triangles.map(t=>'facet normal 0 0 1\nouter loop\n'+[0,3,6].map(i=>'vertex '+t.slice(i,i+3).join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid test';

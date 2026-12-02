@@ -24,7 +24,7 @@ function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
  const context={
-  version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,
+  version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,
   rotationPending:false,editingId:null,editingDirty:false,selectedOperationId:null,pickingZero:false,
   model:{size:[20,20,4],triangles:[]},
@@ -40,7 +40,7 @@ function harness(meshMode='adaptive'){
   },
   Promise,Error,Math,Number,Array,Object,
  };
- for(const name of ['cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','renderProgram','draw','setAreaPicking','prepareSimulation'])context[name]=()=>{};
+ for(const name of ['cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','updateRecalculationProgress','renderProgram','draw','setAreaPicking','prepareSimulation'])context[name]=()=>{};
  vm.createContext(context);
  vm.runInContext([appFunction('cancelProgramRecalculation'),appFunction('invalidate'),appFunction('calculateProjectOperation'),generateHandler,cancelHandler].join('\n'),context);
  function tick(ms){const until=now+ms;for(;;){const due=[...timers].filter(([,timer])=>timer.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;timers.delete(due[0]);now=due[1].at;due[1].fn();}now=until;}

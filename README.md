@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.45 · protótipo em desenvolvimento**
+**Versão 0.46 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -17,6 +17,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Limites superior e inferior em Z; restrição da região XY pela silhueta, faces ou abertura de uma ou mais cavidades.
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
+- Edição da montagem após criar operações, com destaque dos percursos pendentes, recálculo com progresso e atualização individual pelo menu de contexto.
 - Projetos portáteis `.ofcam` com geometria do STL, configuração da montagem, operações, fresas e rascunho atual; atualização do STL com recálculo da sequência.
 - Simulação com níveis de qualidade, inspeção do acabamento e cores de percurso: vermelho para entradas, verde para cortes e amarelo para deslocamentos externos e rápidos.
 - Dicas de ajuda nos campos e comandos, com pequenos desenhos para explicar ajustes de geometria e usinagem.
@@ -32,6 +33,14 @@ A simulação começa com os percursos ocultos. Use **Mostrar percursos** no pai
 Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; use **Nova operação** para escolher outra estratégia. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
 Em **Operação → Geometria**, use **Limitar por face** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
+
+### Alterar a montagem e atualizar percursos
+
+Em **Configuração**, você pode alterar a orientação da peça, as margens do bloco, a origem G54 e os sentidos dos eixos mesmo com operações salvas. A montagem continua compartilhada por toda a sequência: uma alteração invalida todos os percursos e a simulação anterior, preservando as operações, suas fresas e seus parâmetros. Referências automáticas acompanham as novas dimensões; confira também as alturas e posições personalizadas.
+
+As operações pendentes aparecem com **contorno tracejado laranja** na árvore. Use **Recalcular operações**, abaixo da lista, e acompanhe a barra de progresso e a mensagem da operação em cálculo. **Cancelar recálculo** interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente ao alterar a montagem.
+
+Para atualizar apenas um percurso com os parâmetros salvos, clique com o botão direito na operação e escolha **Atualizar percurso**. Os menus também abrem pelo teclado com **Shift+F10** ou a tecla de menu de contexto. Ao aplicar uma nova orientação, o aplicativo tenta preservar as faces e cavidades reconhecidas. Se não puder confirmar alguma região, a operação recebe destaque de revisão: abra **Geometria**, confira a área e use **Confirmar região revisada** antes de recalcular. Simulação e exportação exigem percursos válidos para todas as operações marcadas.
 
 ## Movimento no Mach3
 
@@ -92,7 +101,7 @@ O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a pr
 
 ### Atualizar a peça STL
 
-Use **Projeto → Atualizar STL** quando modificar a peça no programa de desenho. O aplicativo mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após a atualização, pois referências automáticas acompanham as novas dimensões.
+Use **Atualizar modelo** no painel aberto ao clicar no modelo da árvore, ou clique com o botão direito no modelo ou em **Modelos** e escolha **Atualizar modelo**. O comando **Projeto → Atualizar STL** continua disponível. O aplicativo mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após a atualização, pois referências automáticas acompanham as novas dimensões.
 
 O aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo no STL atualizado. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, todos os percursos precisam ser recalculados. Depois da conferência, use **Recalcular operações** e salve uma nova cópia do projeto.
 
