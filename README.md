@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.45 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.46 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.46 permite editar margens, origem G54, sentidos dos eixos e orientação mesmo com operações salvas. As alterações invalidam todos os percursos; o contorno tracejado na árvore identifica o recálculo pendente. Recalcular operações, a barra de progresso e o cancelamento ficam abaixo da lista. O botão direito em uma operação oferece Atualizar percurso; no modelo ou na pasta Modelos oferece Atualizar modelo, também disponível no painel do modelo. Faces e cavidades reconhecidas são preservadas após atualizar ou reorientar o STL; seleções não confirmadas precisam de revisão em Geometria. O recálculo não começa automaticamente.
 
 A versão 0.45 reúne os comandos de seleção de faces e cavidades na aba Geometria da operação. Limpar seleção remove as faces e as cavidades do rascunho atual e exige recalcular seu percurso. Ao sair da operação, a seleção por clique é encerrada, mantendo as regiões já escolhidas. As demais operações salvas continuam independentes.
 
