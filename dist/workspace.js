@@ -1,11 +1,11 @@
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({library,importModel,onPanelChange=()=>{},beforePanelChange=()=>true}){
+export function initWorkspace({library,importModel,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.44</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.45</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const group=(label)=>{const g=make('div','ribbon-group');const row=make('div','ribbon-row');g.append(row,make('small','ribbon-caption',label));ribbon.append(g);return row;};
@@ -38,7 +38,7 @@ export function initWorkspace({library,importModel,onPanelChange=()=>{},beforePa
  if(!locked){const note=make('p','setup-locked','Modelo, orientação, bloco e zero compartilhados. Limpe o programa para alterá-los.');note.id='setup-locked';note.hidden=!$('file').disabled;pages.orientation.node.prepend(note);}
  const sets={project:{title:'Projeto de usinagem',pages:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock']},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC · Mach3',pages:['output']},library:{title:'Biblioteca de ferramentas',pages:['library']}};
  let active=null,returnFocus=null;
- function selectTab(id){for(const [key,p] of Object.entries(pages))p.node.hidden=key!==id;for(const b of tabs.children){const selected=b.dataset.page===id;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;}}
+ function selectTab(id){for(const [key,p] of Object.entries(pages))p.node.hidden=key!==id;for(const b of tabs.children){const selected=b.dataset.page===id;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;}onTabChange(id);}
  function pauseSimulation(){if(active==='simulation'&&$('sim-play').textContent.includes('Pausar'))$('sim-play').click();}
  // The application may defer navigation while asking about an unsaved operation.
  // Only the accepted resume callback bypasses the guard; opening another tab of
@@ -62,9 +62,9 @@ export function initWorkspace({library,importModel,onPanelChange=()=>{},beforePa
  newOperation.addEventListener('click',()=>open('operation'));
  $('program-list').addEventListener('click',e=>{if(e.target.closest('button')?.getAttribute('aria-label')?.startsWith('Editar '))open('operation');});
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&$('status').textContent.startsWith('Operação salva'))close({force:true,reason:'saved'});});
- for(const id of ['pick-zero-from-panel','area-pick','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
- for(const id of ['pick-boundary','pick-cavity','pick-zero'])$(id).addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').open&&!inspector.hidden)close();});
+ for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
+ $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!inspector.hidden)close();});
  function sync(){const name=$('filename').textContent,projectName=$('project-name').value.trim()||'Projeto CAM';title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();

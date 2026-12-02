@@ -25,3 +25,9 @@
 .operation-confirm-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:24px}
 .operation-confirm-actions button{font-size:12px;padding:10px}
 #operation-confirm-save{background:#8ed0fa;color:#182b3c;border-color:#8ed0fa}
+
+.geometry-selection-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.geometry-selection-actions button{font-size:11px;line-height:1.4;padding:10px 8px;background:#34485b;border-color:#6483a0;border-radius:4px}
+.geometry-selection-actions button[aria-pressed=true]{background:#533f59;border-color:#e1a2dc;color:#ffd9fa}
+.geometry-selection-actions #area-clear{grid-column:1/-1;background:transparent;color:#c6d9e8}
+.geometry-selection-actions #area-clear:disabled{opacity:.45}
