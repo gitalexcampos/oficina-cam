@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.41 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.42 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.42 otimiza o Desbaste Adaptativo 3D: agrupa os contornos próximos respeitando a ordem de remoção, gera arcos G2/G3 no plano XY quando validados dentro da tolerância e reduz as retrações quando a passagem está livre no estoque remanescente. A exportação declara G17 e G91.1 para arcos com I/J incrementais; hélices e rampas continuam segmentadas. Simulação e visualização seguem os mesmos movimentos exportados. Entrada inicial, saída final e trocas de operação conservam o Z seguro. Recalcule os projetos antigos para aplicar as melhorias.
 
 A versão 0.41 usa velocidade contínua G64 por padrão no Mach3, com G61 opcional por operação. O G-code modal omite G1 e avanços repetidos e conserva o percurso programado; o arredondamento depende das configurações CV e da aceleração no Mach3. Os avanços são em mm/min (F1500 = 25 mm/s). O faceamento passa somente sobre o topo do bloco, sem remover espessura ou acrescentar sobremetal. Durante a simulação, o percurso fica oculto para facilitar a inspeção do material. Ao selecionar uma operação na árvore, apenas seu percurso aparece na vista 3D; simulação e exportação completas continuam seguindo todas as operações.
 
