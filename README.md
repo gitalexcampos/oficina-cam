@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.40 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.41 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.41 usa velocidade contínua G64 por padrão no Mach3, com G61 opcional por operação. O G-code modal omite G1 e avanços repetidos e conserva o percurso programado; o arredondamento depende das configurações CV e da aceleração no Mach3. Os avanços são em mm/min (F1500 = 25 mm/s). O faceamento passa somente sobre o topo do bloco, sem remover espessura ou acrescentar sobremetal. Durante a simulação, o percurso fica oculto para facilitar a inspeção do material. Ao selecionar uma operação na árvore, apenas seu percurso aparece na vista 3D; simulação e exportação completas continuam seguindo todas as operações.
 
 Esta versão mostra o STL como superfície sólida com todos os triângulos e iluminação do relevo. O Paralelo 3D por tolerância calcula os contatos da ferramenta com buscas espaciais e soluções analíticas, mantendo os parâmetros programados. Cálculos prolongados mostram um aviso após 120 segundos e continuam até concluir, falhar na validação geométrica ou serem cancelados.
 
