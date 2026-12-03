@@ -63,7 +63,7 @@ export const CAM_HELP = {
  limitBottomOffset:{title:'Altura da linha inferior',text:'Soma um deslocamento à referência escolhida: positivo deixa o limite mais alto e negativo mais baixo. Em Z personalizado, o valor é a coordenada Z no G54.',diagram:'heights'},
  'view-limits':{title:'Conferir as alturas',text:'Abre a vista lateral para enxergar as linhas superior e inferior em relação à peça e ao bloco. Use-a para conferir a faixa antes de calcular.',diagram:'heights'},
  tool:{title:'Geometria da fresa',text:'Escolhe o formato usado para calcular o contato com a peça: topo reto, ponta esférica ou cônica com ponta esférica. Faceamento, Contornos 2D e Desbaste Adaptativo 3D exigem topo reto.'},
- diameter:{title:'Diâmetro da ferramenta',text:'Informe o diâmetro de corte em milímetros. Na fresa cônica, use o diâmetro da ponta esférica, não o raio: uma ponta R0,5 tem diâmetro de 1 mm.',diagram:'tool-ball'},
+ diameter:{title:'Diâmetro da ferramenta',text:'Informe o diâmetro de corte em milímetros. Na fresa cônica, use o diâmetro da ponta esférica, não o raio: uma ponta R0,5 tem diâmetro de 1 mm. Alterar o diâmetro atualiza a referência Vc, mantendo rotação e avanço.',diagram:'tool-ball'},
  taperAngle:{title:'Ângulo da fresa por lado',text:'É o ângulo entre a lateral do cone e o eixo da ferramenta. Se o fabricante informar o ângulo total, divida por dois; 4,18° por lado corresponde a 8,36° total.',diagram:'tool-taper'},
  flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa. Nos desbastes, a camada máxima não pode superar essa medida. Para verificar a profundidade total, informe separadamente o comprimento livre da montagem.',diagram:'tool-flat'},
  flutes:{title:'Número de cortes da fresa',text:'Quantidade de arestas cortantes, de 1 a 12. Ao editar este número, mantém o avanço por dente e recalcula o avanço em mm/min: avanço por dente × rotação × número de cortes. Confira a quantidade na ferramenta real; ela é diferente do comprimento de corte útil.'},
@@ -94,7 +94,8 @@ export const CAM_HELP = {
  feed:{title:'Avanço de corte',text:'Velocidade dos movimentos de corte, em mm/min. Ao editar este valor, recalcula o avanço por dente dividindo pela rotação e pelo número de cortes. Rotação e quantidade de cortes permanecem iguais. O avanço também influencia o tempo estimado.'},
  feedPerTooth:{title:'Avanço por dente',text:'Deslocamento em milímetros por aresta cortante: avanço ÷ (rotação × número de cortes). Ao editar este valor, recalcula o avanço em mm/min. Ao editar rotação ou número de cortes, mantém o avanço por dente e recalcula o avanço. O mergulho é independente.'},
  plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas; no Adaptativo também é usado na hélice.',diagram:'helix'},
- rpm:{title:'Rotação do spindle',text:'Rotações por minuto enviadas ao Mach3 pelo comando S. Ao editar a rotação, mantém o avanço por dente e recalcula o avanço em mm/min. Use uma rotação compatível com a ferramenta, o material e o spindle.'},
+ cuttingSpeed:{title:'Velocidade de corte Vc',text:'Referência em metros por minuto: π × diâmetro em mm × rotação ÷ 1000. Editar Vc recalcula a rotação e o avanço, mantendo o avanço por dente. Usa o diâmetro informado: nominal na esférica e da ponta na cônica; o diâmetro efetivo de contato varia durante o corte.'},
+ rpm:{title:'Rotação do spindle',text:'Rotações por minuto enviadas ao Mach3 pelo comando S. Ao editar a rotação, atualiza Vc, mantém o avanço por dente e recalcula o avanço em mm/min. Use uma rotação compatível com a ferramenta, o material e o spindle.'},
  safe:{title:'Z seguro sobre o topo do STL',text:'É a altura segura medida acima do topo do STL, não acima do zero G54. Deve ficar acima do bloco e da linha superior. O Desbaste Adaptativo 3D pode usar ligações mais baixas quando comprova que não atravessam material restante; início, fim e trocas de operação usam o Z seguro. Confira a folga física das fixações.',diagram:'heights'},
  marginX:{title:'Margem lateral em X',text:'Acrescenta material em cada um dos dois lados do eixo X. Por exemplo, 2 mm de margem aumentam a largura total do bloco em 4 mm.',diagram:'stock-xy'},
  marginY:{title:'Margem lateral em Y',text:'Acrescenta material em cada um dos dois lados do eixo Y. É independente da margem X; 2 mm de margem aumentam essa dimensão total em 4 mm.',diagram:'stock-xy'},
@@ -174,7 +175,7 @@ export const CAM_HELP = {
 };
 
 // These fields edit the same measurements in the persistent library form.
-for(const key of ['tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','cuttingSpeed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 
