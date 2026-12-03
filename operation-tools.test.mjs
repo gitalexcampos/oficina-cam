@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as machiningTime from './dist/time-estimate.js';
 import {normalize,rotateModel,generate,validate} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel} from './dist/cutter.js';
@@ -43,7 +44,7 @@ function harness(){
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
   window:{localStorage:storage},
   $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},

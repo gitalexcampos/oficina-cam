@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as machiningTime from './dist/time-estimate.js';
 import {normalize,rotateModel,generate,validate,parseSTL} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel} from './dist/cutter.js';
@@ -44,7 +45,7 @@ function harness(){
   operation:'parallel',yaw:0,pitch:.8,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},

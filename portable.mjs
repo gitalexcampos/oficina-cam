@@ -24,6 +24,7 @@ const engine=arcMotion+'\n'+cavity+'\n'+surfaceArcs+'\n'+parallelOrder+'\n'+surf
 const worker=engine+'\n'+fs.readFileSync('dist/worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
 let app=fs.readFileSync('dist/app.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
 const simulation=fs.readFileSync('dist/simulation.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export class','class');
+const timeEstimate=fs.readFileSync('dist/time-estimate.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const pathDisplay=fs.readFileSync('dist/path-display.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const program=fs.readFileSync('dist/program.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const workspace=fs.readFileSync('dist/workspace.js','utf8').replaceAll('export function','function');
@@ -32,7 +33,7 @@ const stockRenderer=['stock-renderer.js','model-renderer.js'].map(name=>fs.readF
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-persistence.js','project-regions.js','setup-update.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
-const script=curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+app;
+const script=curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+app;
 const css=fs.readFileSync('dist/style.css','utf8').replace(/^@import[^\n]*\n/,'');
 const html=fs.readFileSync('dist/index.html','utf8').replace('<link rel="stylesheet" href="help.css">',()=>'<style>'+fs.readFileSync('dist/help.css','utf8')+'</style>').replace('<link rel="stylesheet" href="workspace.css">',()=>'<style>'+fs.readFileSync('dist/workspace.css','utf8')+'</style>').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script type="module" src="app.js"></script>',()=>'<script>'+script.replaceAll('</script','<\\/script')+'</script>');
 fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');

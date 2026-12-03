@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,defaultLibraryTools,seedDefaultTools,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from './dist/tool-library.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from './dist/tool-library.js';
 import {validateTaper} from './dist/cutter.js';
 
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
@@ -8,6 +8,7 @@ const fresh=memory();assert.deepEqual(readToolLibrary(fresh),[]);
 const presets=seedDefaultTools(fresh);
 assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20]]);
 assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3]);
+assert.deepEqual(presets.map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
 const cone=presets[2];assert.equal(cone.taperAngle,4.18);validateTaper(cone);
 assert.match(cone.notes,/4,18/);
 const firstRaw=fresh.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(fresh);assert.equal(fresh.getItem(TOOL_LIBRARY_KEY),firstRaw);
@@ -37,4 +38,49 @@ for(const taperAngle of [null,0,NaN,46])assert.throws(()=>validateLibraryTool({.
 const copy=defaultLibraryTools();copy[0].diameter=99;assert.equal(defaultLibraryTools()[0].diameter,4);
 const html=fs.readFileSync('dist/index.html','utf8');
 assert.match(html,/<option value="flat" selected>/);assert.match(html,/id="diameter" type="number" value="4"/);assert.match(html,/id="flute" type="number" value="15"/);
+for(const [id,value] of [['feed',1800],['plunge',300],['rpm',15000],['reach',40]])assert.match(html,new RegExp('id="'+id+'" type="number" value="'+value+'"'));
 console.log('PASS: requested defaults and cone angle, non-destructive persistent seeding, occupied T numbers, edits/deletions, retry/quota/corrupt storage and backup round trip.');
+
+// Existing libraries receive the requested cutting settings once. Identity,
+// geometry and independent project snapshots survive the migration untouched.
+{
+ const storage=memory(),legacy=defaultLibraryTools().map((t,i)=>({...t,name:'Meu cadastro '+i,toolNumber:12+i,feed:700+i,plunge:100+i,rpm:9000+i,reach:30}));
+ legacy.push({...legacy[0],id:'custom-cutter',name:'Outra fresa',toolNumber:25,diameter:8,flute:28});
+ storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(legacy));storage.setItem(TOOL_DEFAULTS_KEY,'1');storage.setItem('oficina-cam.tool-cutting-defaults.v1','1');
+ const operation=structuredClone(legacy[2]),before=structuredClone(legacy),updated=migrateToolCuttingDefaults(storage);
+ assert.deepEqual(updated.map(({feed,plunge,rpm,reach,...rest})=>rest),legacy.map(({feed,plunge,rpm,reach,...rest})=>rest));
+ assert.deepEqual(updated.map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000],[1800,300,40,15000]]);
+ assert.deepEqual(operation,before[2]);assert.deepEqual(legacy,before,'migration cannot mutate existing project data');
+ assert.equal(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY),'1');
+ const edited=saveLibraryTool(storage,{...updated[2],feed:1900,rpm:17500,reach:38},updated[2]);deleteLibraryTool(storage,updated[1]);
+ const raw=storage.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(storage);migrateToolCuttingDefaults(storage);
+ assert.equal(storage.getItem(TOOL_LIBRARY_KEY),raw,'later edits and deletions must survive reload');
+ assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).feed,1900);
+ const chosen=defaultToolForOperation(readToolLibrary(storage),'parallel');assert.equal(chosen.id,edited.id);assert.equal(chosen.toolNumber,14);assert.equal(chosen.feed,1900);assert.equal(chosen.rpm,17500);
+ chosen.flute=1;assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).flute,20);
+}
+
+// Prefer a matching existing cone when the preset has been removed or renamed.
+// A fallback uses a free T number without adding a library record.
+{
+ const match={...cone,id:'my-cone',toolNumber:81,feed:2200},other={...cone,id:'another-cone',toolNumber:82,diameter:2};
+ assert.deepEqual(defaultToolForOperation([other,match],'parallel'),match);
+ assert.deepEqual(defaultToolForOperation([other],'parallel'),other);
+ const occupied=[{...presets[0],toolNumber:3}];const before=structuredClone(occupied),fallback=defaultToolForOperation(occupied,'parallel');
+ assert.equal(fallback.tool,'tapered-ball');assert.equal(fallback.toolNumber,1);assert.equal(fallback.reach,40);assert.deepEqual(occupied,before);
+ assert.equal(defaultToolForOperation(presets,'face').id,presets[0].id);
+ assert.equal(defaultToolForOperation([],'parallel').taperAngle,4.18);
+}
+
+// Validate all changes before writing; retrying a marker failure is harmless.
+{
+ const storage=memory(),legacy=[{...presets[0],feed:500}];storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(legacy));
+ const before=storage.getItem(TOOL_LIBRARY_KEY);
+ assert.throws(()=>migrateToolCuttingDefaults({getItem:storage.getItem,setItem(){throw Error('Quota');}}),/Quota/);
+ assert.equal(storage.getItem(TOOL_LIBRARY_KEY),before);assert.equal(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY),null);
+ let fail=true;const retry={getItem:storage.getItem,setItem:(key,value)=>{if(fail&&key===TOOL_CUTTING_DEFAULTS_KEY)throw Error('Marker quota');storage.setItem(key,value);}};
+ assert.throws(()=>migrateToolCuttingDefaults(retry),/Marker quota/);const once=storage.getItem(TOOL_LIBRARY_KEY);fail=false;migrateToolCuttingDefaults(retry);assert.equal(storage.getItem(TOOL_LIBRARY_KEY),once);
+ const invalid=memory();invalid.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([{...presets[0],flute:45,reach:50}]));const original=invalid.getItem(TOOL_LIBRARY_KEY);
+ assert.throws(()=>migrateToolCuttingDefaults(invalid),/corte útil maior que 40/);assert.equal(invalid.getItem(TOOL_LIBRARY_KEY),original);assert.equal(invalid.getItem(TOOL_CUTTING_DEFAULTS_KEY),null);
+}
+console.log('PASS: requested cutting-default migration, preserved identities and project snapshots, current-library conical defaults, isolated copies, edits/deletions and atomic retry handling.');

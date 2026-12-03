@@ -5,6 +5,7 @@ import {generate,normalize,validate,gcodeLines} from './dist/engine.js';
 import {createProgram,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
 import {selectedCavities} from './dist/cavity.js';
 import {updateSetupParameters} from './dist/setup-update.js';
+import {defaultLibraryTools,defaultToolForOperation} from './dist/tool-library.js';
 
 // Exercise the application's actual save, modal decision and strategy handlers.
 // The DOM and rendering/scheduling are doubles; geometry validation and saved
@@ -36,6 +37,7 @@ function harness(){
   markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
   renderProgram(){},draw(){},showProgram(){},prepareSimulation(){},clearSimulation(){},clearTimeout(){},
   cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
+  toolLibrary:{getDefaultForOperation:op=>defaultToolForOperation(defaultLibraryTools(),op)},
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  // The optional measurement starts blank in the real form; the generic DOM
@@ -43,7 +45,7 @@ function harness(){
  context.$('reach').value='';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyParameterInputs','editOperation','invalidate'];
+ const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
  const discardLine=source.split('\n').find(line=>line.startsWith("$('discard-edit').onclick="));assert.ok(discardLine);
@@ -100,6 +102,27 @@ for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
  c.startNewOperation('rough',resume);c.$('operation-confirm-save').click();assert.equal(opened,3);assert.equal(c.operation,'rough');assert.equal(c.editingId,null);
  assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1200);
  c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'rough');
+}
+
+// Ribbon Calculate operates on the saved sequence, never the hidden draft.
+{
+ const {context:c}=harness();let recalculations=0;c.recalculateProgram=()=>{recalculations++;return 'queued';};
+ const oldResult=c.result,before=plain(c.captureProjectParameters());c.calculateSavedOperations();
+ assert.equal(recalculations,0);assert.equal(c.result,oldResult);assert.deepEqual(plain(c.captureProjectParameters()),before);
+ assert.match(c.$('status').textContent,/Não há operações para serem calculadas/);assert.equal(c.$('operation-confirm').open,false);
+ c.entries=[{id:1,parameters:{...base},result:null}];assert.equal(c.calculateSavedOperations(),'queued');assert.equal(recalculations,1);
+}
+
+// Only a newly created operation receives the library default. A reopened
+// draft and a saved project's tool snapshot retain their own cutting data.
+{
+ const {context:c}=harness();c.draftPending=false;c.result=null;
+ c.startNewOperation('parallel',()=>{});
+ assert.deepEqual(['tool','diameter','flute','taperAngle','feed','plunge','rpm','reach','tool-number'].map(id=>c.$(id).value),['tapered-ball','1','20','4.18','1800','300','18000','40','3']);
+ assert.equal(c.$('step').value,'0.8','new smaller cutter receives a valid lateral step');
+ c.$('feed').value='1250';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');
+ c.draftPending=false;c.startNewOperation('face',()=>{});
+ assert.deepEqual(['tool','diameter','flute','rpm','tool-number'].map(id=>c.$(id).value),['flat','4','15','15000','1']);
 }
 {
  const {context:c}=harness();let opened=0;c.startNewOperation('face',()=>opened++);

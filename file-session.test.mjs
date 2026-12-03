@@ -82,6 +82,41 @@ function harness(names){
  assert.equal(h.messages.at(-1).kind,'success');
 }
 
+// Clicking the model panel's file input must use the linked picker too. A
+// conventional input only returns an immutable File and cannot be reread later.
+{
+ const h=harness(['loadSTLFile','requestSTL','requestSTLInput']),c=h.c,file=stlFile();c.entries=[];
+ const links=new Map();let reads=0,picks=0,prevented=0;
+ const handle={kind:'file',name:file.name,getFile:async()=>{reads++;return file;}};
+ c.showSTLPicker=()=>{picks++;return Promise.resolve({file,handle});};
+ c.rememberSTLHandle=async(key,value)=>{links.set(key,value);return true;};
+ c.recallSTLHandle=async key=>links.get(key)??null;
+ assert.match(source,/\$\('file'\)\.onclick=requestSTLInput/);
+ c.$('file').onclick=c.requestSTLInput;
+ const pending=c.$('file').onclick({isTrusted:true,preventDefault(){prevented++;}});
+ assert.equal(picks,1,'the linked picker starts within the original click activation');
+ assert.equal(prevented,1,'the ordinary input chooser is suppressed when a linked picker is available');
+ await pending;assert.equal(c.linkedSTLHandle,handle);assert.equal(links.get(c.projectSource.key),handle);
+ await c.requestSTL(true);assert.equal(reads,1);assert.equal(picks,1);
+ c.linkedSTLHandle=null;await c.requestSTL(true);
+ assert.equal(reads,2,'a remembered source handle is reread after reopening the project');
+ assert.equal(c.linkedSTLHandle,handle);assert.equal(picks,1,'unchanged rereads do not open another chooser');
+}
+{
+ const h=harness(['loadSTLFile','requestSTL','requestSTLInput']),c=h.c;c.entries=[];let prevented=0;
+ c.canPickSTL=()=>false;
+ assert.equal(c.requestSTLInput({isTrusted:true,preventDefault(){prevented++;}}),undefined);
+ assert.equal(prevented,0,'unsupported browsers keep the normal file input');
+ assert.equal(h.calls.some(call=>call[0]==='stlPicker'),false);
+ c.canPickSTL=()=>true;c.$('file').onclick=c.requestSTLInput;
+ let picks=0;c.showSTLPicker=async()=>{picks++;throw namedError('SecurityError');};
+ await c.requestSTLInput({isTrusted:true,preventDefault(){prevented++;}});
+ assert.equal(picks,1);assert.equal(c.$('file').clicks,1,'failed native picker falls back once, without recursively intercepting its programmatic click');
+ c.showSTLPicker=async()=>{throw namedError('AbortError');};c.$('file').clicks=0;
+ await c.requestSTLInput({isTrusted:true,preventDefault(){}});
+ assert.equal(c.$('file').clicks,0,'canceling the linked picker never opens a second chooser');
+}
+
 // Checking the linked model is a read operation when its content is unchanged:
 // retain ready paths, the in-progress operation edit, and the user's selection.
 {
@@ -122,7 +157,7 @@ for(const failure of [null,namedError('NotFoundError')]){
  await c.requestSTL(true);
  assert.equal(h.calls.filter(call=>call[0]==='stlPicker').length,1,'missing source requests a replacement');
 }
-for(const failure of [namedError('NotReadableError','Drive temporariamente ocupado'),namedError('UnknownError','Erro inesperado')]){
+for(const failure of [namedError('NotReadableError','Drive temporariamente ocupado'),namedError('UnknownError','Erro inesperado'),namedError('NotAllowedError','Leitura não autorizada'),namedError('SecurityError','Permissão indisponível')]){
  const h=harness(['loadSTLFile','requestSTL']),c=h.c,old=c.model;
  const handle={kind:'file',getFile:async()=>{throw failure;}};c.linkedSTLHandle=handle;
  await c.requestSTL(true);

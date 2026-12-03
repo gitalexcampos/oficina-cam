@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.56 · protótipo em desenvolvimento**
+**Versão 0.57 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -18,6 +18,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Limites superior e inferior em Z; restrição da região XY pela silhueta, por uma ou mais faces planas ou curvas, ou pelas aberturas de cavidades.
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
+- Estimativa de usinagem em horas, minutos e segundos em cada operação e no canto inferior direito, com subtotal quando há percursos pendentes.
 - Edição da montagem após criar operações, com destaque dos percursos pendentes, recálculo com progresso e atualização individual pelo menu de contexto.
 - Projetos portáteis `.ofcam` com geometria do STL, montagem, operações, fresas e rascunho; salvamento automático após a primeira gravação e verificação de alterações no STL vinculado.
 - Simulação com níveis de qualidade, inspeção do acabamento e cores de percurso: vermelho para entradas, verde para cortes e amarelo para deslocamentos externos e rápidos.
@@ -30,6 +31,10 @@ O **Faceamento** passa somente sobre o topo do bloco, sem descida, remoção de 
 Na árvore à esquerda, marque as caixas das operações para mostrar seus percursos e incluí-las na simulação e no G-code, sempre na ordem da árvore. A seleção é salva no `.ofcam`; operações novas e projetos antigos começam marcados. Operações desmarcadas não são simuladas nem exportadas. Se uma operação marcada estiver pendente, recalcule antes de simular ou exportar.
 
 A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos ficam ocultos e as operações continuam marcadas. Marque/desmarque uma operação ou use **Mostrar percurso** para voltar a exibi-los. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
+
+O botão **Calcular** da barra superior trabalha apenas com as operações adicionadas à árvore. Se a sequência estiver vazia, informa que não há operações para calcular. Para gerar o percurso de uma nova operação antes de adicioná-la, use **Calcular percurso** no painel da própria operação.
+
+A estimativa aparece em cada item da árvore como **h min s** e no canto inferior direito como total de todas as operações salvas, inclusive as desmarcadas. Se houver percursos pendentes, mostra o subtotal calculado e a quantidade que falta calcular. Um percurso calculado ainda não adicionado, ou uma edição ainda não atualizada, aparece separadamente para não duplicar o total salvo. A estimativa usa os mesmos movimentos da simulação, avanços constantes e rápidos de 3000 mm/min; não inclui aceleração, pausas ou a duração da troca manual.
 
 Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; clique no ícone da estratégia na barra superior para iniciar outra operação. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
@@ -93,6 +98,8 @@ Importar o STL ou alterar orientação, bloco e origem não inicia uma operaçã
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
+Novas operações de **Paralelo 3D** recebem a fresa cônica da biblioteca, com cópia independente dos parâmetros atuais desse cadastro. Reabrir uma operação salva conserva a ferramenta do projeto. Os padrões solicitados são **avanço de 1800 mm/min**, **mergulho de 300 mm/min** e **comprimento livre de 40 mm** nas ferramentas; rotação de **18000 rpm na cônica** e **15000 rpm nas esféricas e retas**. A biblioteca existente recebe esses ajustes uma única vez, preservando nomes, números T e geometria. Edições posteriores e ferramentas excluídas não são recriadas; operações já salvas não são alteradas por essa atualização. Um cadastro com corte útil maior que 40 mm exige revisão, pois não admite comprimento livre inferior às arestas.
+
 ### Corte útil e comprimento livre
 
 Na aba **Ferramenta** e na biblioteca, **Corte útil** é o comprimento das arestas que cortam. **Comprimento livre** é a distância da ponta até a face inferior da pinça ou porta-ferramenta, medida com a fresa montada. São medidas diferentes: nos desbastes, a camada máxima deve caber nas arestas, enquanto a profundidade total abaixo do topo do bloco deve caber no comprimento livre.
@@ -139,6 +146,8 @@ Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo
 Clique no modelo da árvore para abrir **Atualizar modelo**. Esse comando relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**.
 
 Quando o STL mudou, o aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, a alteração do STL exige recalcular todos os percursos. Depois da conferência, use **Recalcular operações** e salve o projeto.
+
+A importação pelo painel do modelo e pela barra superior usa o mesmo seletor com vínculo ao arquivo quando o navegador oferece esse recurso. Arquivos importados anteriormente pelo seletor simples podem exigir uma seleção inicial em **Atualizar modelo** para criar o vínculo. Depois disso, o arquivo acessível é relido sem abrir outra janela; quando a geometria permanece igual, os percursos são mantidos. Em navegadores sem acesso persistente, a seleção do arquivo ainda é necessária para verificar uma alteração no disco.
 
 Quando o navegador oferece acesso persistente a arquivos, o aplicativo lembra a referência autorizada ao STL neste navegador e endereço. **Atualizar modelo** só abre o seletor se não houver um vínculo acessível — por exemplo, se o arquivo não for encontrado, faltar autorização ou o projeto estiver em outro computador. Não há um comando separado para abrir outro STL nesse painel. O navegador não permite procurar livremente pelo caminho no computador. Esse vínculo facilita a atualização; o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar. Cancelar a seleção ou falhar na leitura preserva o trabalho atual.
 

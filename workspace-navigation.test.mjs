@@ -80,6 +80,15 @@ acceptNewOperation=false;button.onclick();assert.equal(newOperations.length,2);a
 createAllowed=false;observers.forEach(observer=>observer.callback());button.onclick();assert.equal(newOperations.length,2,'busy app blocks a new operation');
 assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-project-options/,'redundant tree commands are removed');
 
+// Calculate delegates to the saved-program action without opening or running
+// the draft editor. The app callback owns the empty-sequence message.
+{
+ const actionLine=source.split('\n').find(line=>line.startsWith(" const actions=group('AÇÕES');"));assert.ok(actionLine);
+ let calculations=0;const buttons=[];
+ const context={group(){return {};},command(parent,label,image,onclick){const button={label,onclick,dataset:{}};buttons.push(button);return button;},panelCommand(){},onCalculateProgram(){calculations++;},open(){throw Error('Calculate must not open a draft');},$(){throw Error('Calculate must not click the draft generator');}};
+ vm.runInNewContext(actionLine,context);buttons.find(button=>button.label==='Calcular').onclick();assert.equal(calculations,1);
+}
+
 // Open retains its direct file action. Save opens the project options panel
 // without writing a file until the user chooses the button inside that panel.
 const fileStart=source.indexOf(" const fileCommands=group('ARQUIVO');"),fileEnd=source.indexOf(' const importButton=',fileStart);

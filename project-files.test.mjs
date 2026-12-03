@@ -34,7 +34,13 @@ const cancelled=linked('prompt');cancelled.handle.requestPermission=async()=>{th
 const missing=linked();missing.handle.getFile=async()=>{throw failure('NotFoundError');};await assert.rejects(readLinkedSTL(missing.handle),{name:'NotFoundError'});
 await assert.rejects(readLinkedSTL(null),{name:'NotFoundError'});
 await assert.rejects(readLinkedSTL({kind:'directory',getFile(){}}),{name:'NotFoundError'});
-await assert.rejects(readLinkedSTL({kind:'file',getFile(){}}),{name:'NotSupportedError'});
+let liveFile=file,liveReads=0;
+const readableHandle={kind:'file',getFile:async()=>{liveReads++;return liveFile;}};
+assert.equal(await readLinkedSTL(readableHandle),file,'a handle without permission-query extensions remains readable');
+liveFile={...file,lastModified:99};
+assert.equal(await readLinkedSTL(readableHandle),liveFile,'every refresh reads the handle again, never a cached File snapshot');
+assert.equal(liveReads,2);
+await assert.rejects(readLinkedSTL({kind:'file',getFile:async()=>{throw failure('NotAllowedError');}}),{name:'NotAllowedError'});
 
 for(const environment of [{},{indexedDB:null},{get indexedDB(){throw failure('SecurityError');}},{indexedDB:{open(){throw failure('SecurityError');}}}]){
  assert.equal(await rememberSTLHandle('source-1',granted.handle,environment),false);

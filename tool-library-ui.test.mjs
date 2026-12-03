@@ -36,8 +36,8 @@ function harness(){
  n.get('operation-library-use').click();assert.equal(h.opens,0);assert.equal(h.applications.length,0);assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);
  assert.equal(notice.hidden,false);assert.equal(notice.dataset.kind,'error');assert.match(notice.textContent,/topo reto/);assert.equal(n.get('library-message').textContent,'');
  h.choose('');assert.equal(notice.hidden,true);assert.equal(notice.textContent,'');assert.equal(n.get('operation-library-use').disabled,true);
- h.choose('ball');h.failure=null;n.get('operation-library-use').click();assert.equal(notice.hidden,true);assert.equal(h.opens,0);assert.equal(h.applications[0].reach,25);
- h.applications[0].reach=30;assert.equal(readToolLibrary(h.storage)[0].reach,25,'operation receives a copy, not the stored tool');
+ h.choose('ball');h.failure=null;n.get('operation-library-use').click();assert.equal(notice.hidden,true);assert.equal(h.opens,0);assert.equal(h.applications[0].reach,40);
+ h.applications[0].reach=30;assert.equal(readToolLibrary(h.storage)[0].reach,40,'operation receives a copy, not the stored tool');assert.equal(h.first.reach,25,'previous operation snapshot remains unchanged by the library migration');
  h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([]));n.get('operation-library-use').click();assert.match(notice.textContent,/não está mais na biblioteca/);assert.equal(h.opens,0);
  h.storageFailure=true;n.get('operation-library-use').click();assert.match(notice.textContent,/Armazenamento indisponível/);assert.equal(h.opens,0);
  h.ui.clearOperationMessage();assert.equal(notice.hidden,true);assert.equal(notice.textContent,'');
@@ -55,13 +55,25 @@ function harness(){
 // Reach is optional when adding/editing tools, and clearing it removes an old
 // value rather than reusing it silently in subsequent projects.
 {
- const h=harness(),n=h.nodes;assert.equal(n.get('library-reach').value,'');assert.equal(n.get('library-reach').getAttribute('placeholder'),'Não informado');
+ const h=harness(),n=h.nodes;assert.equal(n.get('library-reach').value,'40');assert.equal(n.get('library-reach').getAttribute('placeholder'),'Não informado');
  n.get('library-name').value='Topo reto';n.get('library-reach').value='24';n.get('library-form').onsubmit({preventDefault(){}});
  let saved=readToolLibrary(h.storage).find(t=>t.name==='Topo reto');assert.equal(saved.reach,24);assert.equal(saved.flute,15);
  n.get('library-reach').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
  saved=readToolLibrary(h.storage).find(t=>t.name==='Topo reto');assert.equal(Object.hasOwn(saved,'reach'),false);
  n.get('library-reach').value='10';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
  assert.equal(n.get('library-message').dataset.kind,'error');assert.match(n.get('library-message').textContent,/menor que o corte útil/);assert.equal(Object.hasOwn(readToolLibrary(h.storage).find(t=>t.name==='Topo reto'),'reach'),false);
+}
+
+// New forms use the requested defaults; an unavailable local-storage backend
+// cannot prevent creation of an operation with an independent fallback cutter.
+{
+ const h=harness(),n=h.nodes;
+ for(const [key,value] of [['feed',1800],['plunge',300],['reach',40],['rpm',15000]])assert.equal(n.get('library-'+key).value,String(value));
+ n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'18000');
+ n.get('library-tool').value='ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'15000');
+ n.get('library-rpm').value='12345';n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'12345','an explicitly typed speed is not replaced');
+ const cone=h.ui.getDefaultForOperation('parallel');assert.equal(cone.tool,'tapered-ball');assert.equal(cone.feed,1800);assert.equal(cone.rpm,18000);assert.equal(readToolLibrary(h.storage).length,1,'fallback selection does not recreate deleted library tools');
+ h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),cone);
 }
 
 console.log('Tool library UI: inline operation failures, explicit-only library navigation, clearing, isolated copies and optional reach editing OK.');

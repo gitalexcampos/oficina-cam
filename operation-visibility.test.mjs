@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as machiningTime from './dist/time-estimate.js';
 import {generate,normalize} from './dist/engine.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,requiresToolChange,toolSignature} from './dist/program.js';
 import {cutterProfile,cutterLabel} from './dist/cutter.js';
@@ -42,7 +43,7 @@ function harness(names){
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
-  structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
@@ -77,10 +78,13 @@ function toggle(context,id,selected){const input=checkbox(context,id);assert.ok(
 // The actual checkbox handler controls path visibility and export independently
 // of which operation's parameters happen to be open in the inspector.
 c.renderProgram();
+assert.match(info(c,1).children.find(child=>child.className==='operation-time').textContent,/Estimativa: \d+ h \d{2} min \d{2} s/);
+assert.match(c.$('machining-estimate').textContent,/Total:/);const totalBeforeSelection=c.$('machining-estimate').textContent;
 assert.deepEqual(pathShapes(h.draw()),pathShapes([first,second]));
 assert.equal(checkbox(c,1).checked,true);assert.equal(checkbox(c,2).checked,true);
 assert.match(checkbox(c,1).getAttribute('aria-label'),/Passadas X/,'checkbox has an operation-specific accessible name');
 toggle(c,2,false);
+assert.equal(c.$('machining-estimate').textContent,totalBeforeSelection,'total includes all operations, independently of path/export checkboxes');
 assert.deepEqual(ids(c.selectedEntries()),[1]);assert.equal(c.projectDirty,true);
 assert.deepEqual(pathShapes(h.draw()),pathShapes([first]));
 assert.equal(c.$('simulate-program').disabled,false);assert.equal(c.$('export-program').disabled,false);
