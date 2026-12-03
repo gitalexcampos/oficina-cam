@@ -1,16 +1,16 @@
 # Oficina CAM — publicação
 
-**Versão 0.67 · protótipo em desenvolvimento**
+**Versão 0.68 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação e capturas de tela](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
 
 Esta branch `gh-pages` contém o aplicativo executável do GitHub Pages. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.67
+## Novidades da versão 0.68
 
-Ao editar uma operação adicionada, **Escolher da biblioteca** mantém o cadastro da fresa selecionado quando disponível. Os parâmetros salvos na operação são preservados, mesmo se a biblioteca tiver outros valores; sem o cadastro local, o seletor fica vazio.
+**Avanço por dente · mm/dente** aparece nas ferramentas das operações e da biblioteca. Editar o avanço recalcula o valor por dente; editar o valor por dente recalcula o avanço. Ao mudar rotação ou quantidade de cortes, o avanço por dente é mantido e o avanço em mm/min é recalculado. Dados de projetos, ferramentas e presets preservam seus avanços ao serem carregados.
 
-**Recalcular operações** abre um popup com a operação atual, a contagem processada, a barra de progresso e a etapa do cálculo. **Cancelar recálculo** mantém os percursos já concluídos. O resultado ou os erros permanecem visíveis até clicar em **Fechar**.
+Novas operações de **Paralelo 3D** começam com **Sobremetal = 0 mm**. Operações já salvas mantêm seus parâmetros.
 
 ## Uso atual
 
