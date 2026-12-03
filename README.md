@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.49 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.50 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.50 remove o teto de 350 mil pontos do Paralelo 3D por tolerância, preservando a tolerância e o passo lateral solicitados. O cálculo mantém as verificações geométricas, o progresso e o cancelamento; simulação e exportação recebem o percurso completo. O tempo e a capacidade prática dependem do computador. Paralelo 3D, em ambos os modos, fica fora do orçamento acumulado de 2 milhões de pontos da sequência, junto com Desbaste Adaptativo 3D; o modo fixo continua com seus limites próprios. A faixa abaixo da barra de ferramentas mostra sempre as dimensões X × Y × Z do STL orientado e do bloco com suas margens, inclusive com os painéis abertos e durante a simulação. Foi removido o comando separado Escolher outro STL. Atualizar modelo continua verificando o arquivo vinculado e só pede para localizá-lo quando não consegue acessá-lo.
 
 A versão 0.49 separa Corte útil (comprimento das arestas) de Comprimento livre (da ponta à face inferior da pinça ou porta-ferramenta, na montagem real). A descida por camada dos desbastes continua limitada pelas arestas; a profundidade total usa o comprimento livre informado. Sem essa medida, permanece o limite conservador pelo corte útil. A verificação é vertical e não simula colisões da haste, do porta-ferramenta ou das fixações. Mudar a montagem entre operações gera pausa para ajuste e novo zero da ponta. Erros ao aplicar uma ferramenta na operação aparecem junto ao seletor, sem abrir a biblioteca.
 
