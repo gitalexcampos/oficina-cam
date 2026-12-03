@@ -2,11 +2,19 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.69 · protótipo em desenvolvimento**
+**Versão 0.70 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Referências de corte nos presets e painel compacto (0.70)
+
+O cadastro de presets inclui **Avanço por dente · mm/dente** e **Velocidade de corte Vc · m/min** em cada perfil de operação. Os cálculos usam o diâmetro e o número de cortes da fresa vinculada. Editar avanço por dente recalcula o avanço; editar Vc recalcula RPM e avanço, mantendo o valor por dente. Editar RPM também mantém o avanço por dente; editar avanço recalcula a indicação por dente.
+
+**Aplicar nesta operação** substitui avanço e RPM pelos valores salvos no perfil correspondente, atualizando também as indicações por dente e Vc da operação. Salvar ou consultar um preset conserva os parâmetros do projeto e da biblioteca de ferramentas. Perfis existentes e backups continuam compatíveis; as referências são reconstruídas dos dados salvos. O primeiro conjunto de um novo material continua sendo replicado para as outras operações.
+
+O bloco inferior da operação usa menos altura: nome e número da ferramenta ficam numa linha, com os botões de cálculo e de adicionar/atualizar lado a lado.
 
 ## Velocidade de corte Vc (0.69)
 
@@ -40,7 +48,7 @@ Os botões **Simular/Pausar** e **Reiniciar** ficam no cabeçalho do painel flut
 
 ## Presets por material e operação (0.64)
 
-Na biblioteca de presets, escolha a fresa e o material. Logo abaixo de **Nome do material**, selecione a **Operação** para editar **Passo lateral**, **Descida máxima**, **Avanço**, **Mergulho** e **Rotação**. Passo lateral e descida continuam em porcentagem do diâmetro; avanços usam mm/min e rotação usa rpm. O cadastro ficou compacto, sem textos explicativos permanentes ou prévia de aplicação.
+Na biblioteca de presets, escolha a fresa e o material. Logo abaixo de **Nome do material**, selecione a **Operação** para editar **Passo lateral**, **Descida máxima**, **Avanço**, **Avanço por dente**, **Mergulho**, **Rotação** e **Vc**. Passo lateral e descida continuam em porcentagem do diâmetro; avanços usam mm/min e rotação usa rpm. O cadastro ficou compacto, sem textos explicativos permanentes ou prévia de aplicação.
 
 Cada material guarda valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D. Presets existentes começam com uma cópia dos valores atuais em cada operação, preservando os ajustes já cadastrados. Novas fresas recebem os mesmos padrões de material usados anteriormente, inicialmente iguais nas cinco operações.
 

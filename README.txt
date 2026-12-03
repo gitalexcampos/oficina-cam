@@ -1,8 +1,16 @@
-OFICINA CAM 0.69 — PROTOTIPO
+OFICINA CAM 0.70 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+REFERÊNCIAS DE CORTE NOS PRESETS E PAINEL COMPACTO (0.70)
+
+O cadastro de presets inclui Avanço por dente · mm/dente e Velocidade de corte Vc · m/min por operação. Usa o diâmetro e o número de cortes da fresa vinculada. Editar avanço por dente recalcula o avanço. Editar Vc recalcula RPM e avanço mantendo o valor por dente. Editar RPM mantém o avanço por dente; editar avanço recalcula a indicação por dente.
+
+Aplicar nesta operação substitui avanço e RPM pelos valores salvos para a estratégia atual, atualizando também as indicações por dente e Vc. Salvar ou consultar o preset preserva os parâmetros da operação e os avanços da biblioteca de ferramentas. Dados e backups existentes permanecem compatíveis; as referências são reconstruídas dos dados gravados. O primeiro conjunto de um novo material continua sendo replicado para as demais operações.
+
+O bloco inferior da operação ocupa menos altura, com nome e número da ferramenta na mesma linha e botões de cálculo e adicionar/atualizar lado a lado.
 
 VELOCIDADE DE CORTE VC (0.69)
 
@@ -38,7 +46,7 @@ Simular/Pausar e Reiniciar ficam no cabeçalho do painel flutuante de progresso.
 
 PRESETS POR MATERIAL E OPERAÇÃO (0.64)
 
-Escolha a fresa e o material na biblioteca. Logo abaixo de Nome do material, escolha Operação para editar Passo lateral, Descida máxima, Avanço, Mergulho e Rotação. Passo lateral e descida são porcentagens do diâmetro; avanços usam mm/min e rotação usa rpm. O formulário não mostra explicações fixas, prévia de aplicação ou campo de observações.
+Escolha a fresa e o material na biblioteca. Logo abaixo de Nome do material, escolha Operação para editar Passo lateral, Descida máxima, Avanço, Avanço por dente, Mergulho, Rotação e Vc. Passo lateral e descida são porcentagens do diâmetro; avanços usam mm/min e rotação usa rpm. O formulário não mostra explicações fixas, prévia de aplicação ou campo de observações.
 
 Cada material possui valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D. Presets antigos recebem uma cópia dos valores atuais para cada operação. Novas fresas começam com os padrões de material anteriores, copiados para as cinco operações. Os ajustes existentes são preservados.
 

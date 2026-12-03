@@ -64,7 +64,7 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
  const selected=h.choose();assert.equal(h.node('operation').children.length,5);assert.equal(h.node('operation').value,'adaptive3d');assert.equal(h.node('stepPercent').value,'25');assert.equal(h.node('depthPercent').value,'150');assert.equal(h.node('new').disabled,false);assert.equal(h.node('compatibility').hidden,true);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);
  h.edit('feed',2222);h.edit('stepPercent',30);h.select('operation','parallel');assert.equal(h.node('confirm').hidden,true);assert.equal(h.node('feed').value,String(selected.feed));assert.equal(h.node('use').disabled,true);
- h.edit('feed',1600);h.edit('stepPercent',5);h.edit('depthPercent',90);h.edit('plunge',110);h.edit('rpm',17000);h.select('operation','adaptive3d');assert.equal(h.node('feed').value,'2222');assert.equal(h.node('stepPercent').value,'30');assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(savedRecord(h,selected.id),selected);
+ h.edit('rpm',17000);h.edit('feed',1600);h.edit('stepPercent',5);h.edit('depthPercent',90);h.edit('plunge',110);h.select('operation','adaptive3d');assert.equal(h.node('feed').value,'2222');assert.equal(h.node('stepPercent').value,'30');assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(savedRecord(h,selected.id),selected);
  h.submit();assert.equal(h.node('message').dataset.kind,'success');const saved=savedRecord(h,selected.id);assert.equal(profile(saved).feed,2222);assert.equal(profile(saved,'parallel').feed,1600);assert.equal(profile(saved,'parallel').stepPercent,5);assert.equal(saved.feed,selected.feed,'legacy baseline is not edited');for(const id of ['face','rough','contours2d'])assert.deepEqual(profile(saved,id),profile(selected,id));assert.equal(saved.notes,selected.notes);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
  // Editor is showing Parallel, but Apply uses the actual current Adaptive 3D.
  h.select('operation','parallel');h.node('use').click();assert.equal(h.current.feed,2222);assert.equal(h.current.adaptiveLoad,1.2);assert.equal(h.current.depth,6);assert.equal(h.current.safe,10);assert.equal(h.current.allowance,.2);assert.deepEqual(h.saved,[before]);
@@ -76,8 +76,8 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 // Once another operation is edited, later seed edits cannot overwrite it.
 {
  const h=harness(),original=h.choose(),before=structuredClone(h.records);h.node('new').click();assert.equal(h.node('form').hidden,false);assert.equal(h.node('name').value,'');assert.equal(h.node('restore').hidden,true);assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,before);
- h.edit('name','Madeira teste');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,feed:2100,plunge:210,rpm:19000}))h.edit(key,value);
- h.select('operation','parallel');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,feed:2100,plunge:210,rpm:19000}))assert.equal(h.node(key).value,String(value));h.edit('feed',1700);h.edit('stepPercent',8);h.select('operation','adaptive3d');h.edit('feed',2300);h.submit();assert.equal(h.node('message').dataset.kind,'success',h.node('message').textContent);
+ h.edit('name','Madeira teste');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,rpm:19000,feed:2100,plunge:210}))h.edit(key,value);
+ h.select('operation','parallel');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,rpm:19000,feed:2100,plunge:210}))assert.equal(h.node(key).value,String(value));h.edit('feed',1700);h.edit('stepPercent',8);h.select('operation','adaptive3d');h.edit('feed',2300);h.submit();assert.equal(h.node('message').dataset.kind,'success',h.node('message').textContent);
  const custom=h.records.find(record=>record.material.startsWith('custom-'));assert.ok(custom);assert.equal(custom.name,'Madeira teste');assert.equal(h.records.length,16);assert.equal(h.node('list').children.at(-1).textContent,'Madeira teste');assert.equal(custom.feed,2300);for(const operation of operationIds){assert.ok(fields.every(key=>Number.isFinite(profile(custom,operation)[key])));assert.equal(profile(custom,operation).feed,operation==='parallel'?1700:2300);assert.equal(profile(custom,operation).stepPercent,operation==='parallel'?8:20);}
  assert.deepEqual(savedRecord(h,original.id),original);assert.equal(h.applications.length,0);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);h.node('use').click();assert.equal(h.current.feed,2300);
  h.ui.edit(custom.id);h.select('operation','face');h.edit('feed',1900);h.submit();const revised=savedRecord(h,custom.id);assert.equal(profile(revised,'face').feed,1900);assert.equal(profile(revised,'rough').feed,2300);assert.equal(profile(revised,'parallel').feed,1700);assert.equal(revised.feed,2300);
@@ -89,7 +89,7 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 // Choosing a different operation before typing must seed from that first edit,
 // not from the operation that happened to be active when the form opened.
 {
- const h=harness();h.current.operation='parallel';h.choose();h.node('new').click();h.edit('name','Primeiro no desbaste');h.select('operation','adaptive3d');for(const [key,value] of Object.entries({stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500}))h.edit(key,value);h.submit();const record=h.records.find(item=>item.material.startsWith('custom-'));assert.ok(record);for(const id of operationIds)assert.deepEqual(profile(record,id),{stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500});
+ const h=harness();h.current.operation='parallel';h.choose();h.node('new').click();h.edit('name','Primeiro no desbaste');h.select('operation','adaptive3d');for(const [key,value] of Object.entries({stepPercent:18,depthPercent:120,rpm:17500,feed:2120,plunge:220}))h.edit(key,value);h.submit();const record=h.records.find(item=>item.material.startsWith('custom-'));assert.ok(record);for(const id of operationIds)assert.deepEqual(profile(record,id),{stepPercent:18,depthPercent:120,rpm:17500,feed:2120,plunge:220});
  const manual=harness({coneNumber:9});manual.current.operation='parallel';manual.choose(manual.tools[2].id,'aluminum');manual.select('operation','rough');manual.edit('feed',800);manual.edit('plunge',90);manual.edit('rpm',16000);manual.submit();const completed=manual.records.find(item=>item.toolId===manual.tools[2].id&&item.material==='aluminum');assert.equal(completed.needsReview,false);for(const id of operationIds)assert.equal(profile(completed,id).feed,800);
 }
 
@@ -155,5 +155,47 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 {
  const h=harness(),record=h.choose(h.tools[0].id,'graphite');assert.equal(record.needsReview,false);assert.equal(h.node('feed').value,'1080');assert.equal(h.node('review').hidden,true);assert.equal(h.node('use').disabled,false);h.node('use').click();assert.equal(h.current.feed,1080);h.edit('depthPercent',50);h.edit('stepPercent',5);h.submit();h.node('use').click();assert.equal(h.current.adaptiveLoad,.2);assert.equal(h.current.depth,2);assert.equal(profile(savedRecord(h,record.id),'parallel').depthPercent,150);
  saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(h.records.length,20);assert.equal(profile(savedRecord(h,record.id)).depthPercent,50);const empty=harness({empty:true});assert.equal(empty.records.length,0);assert.equal(empty.node('new').disabled,true);assert.equal(empty.node('use').disabled,true);
+}
+// Editable chip load and cutting speed belong to the selected profile. Saved
+// feed/RPM remain authoritative, so old backups need no migration or rounding
+// of persisted rates merely from opening, switching or applying a preset.
+{
+ const h=harness(),record=h.choose(),before=structuredClone(h.current),stored=h.storage.getItem(PRESET_LIBRARY_KEY);
+ const near=(value,expected)=>assert.ok(Math.abs(Number(value)-expected)<=Math.max(1e-8,Math.abs(expected)*1e-10),`${value} ≈ ${expected}`);
+ near(h.node('feedPerTooth').value,record.feed/(record.rpm*2));near(h.node('cuttingSpeed').value,Math.PI*4*record.rpm/1000);
+ for(const operation of operationIds)h.select('operation',operation);
+ assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),stored);assert.deepEqual(h.current,before);
+ h.select('operation','adaptive3d');h.edit('feedPerTooth','0.05');near(h.node('feed').value,record.rpm*.1);assert.equal(h.node('feedPerTooth').value,'0.05');
+ h.edit('cuttingSpeed','200');assert.equal(h.node('cuttingSpeed').value,'200');near(h.node('rpm').value,200000/(Math.PI*4));near(h.node('feed').value,20000/(Math.PI*4));assert.equal(h.node('feedPerTooth').value,'0.05');
+ h.edit('rpm','18000');assert.equal(h.node('feed').value,'1800');near(h.node('cuttingSpeed').value,Math.PI*4*18);
+ h.edit('feed','1440');assert.equal(h.node('feedPerTooth').value,'0.04');assert.equal(h.node('rpm').value,'18000');
+ h.select('operation','parallel');near(h.node('feedPerTooth').value,profile(record,'parallel').feed/(profile(record,'parallel').rpm*2));
+ h.edit('rpm','18000');h.edit('feedPerTooth','0.02');assert.equal(h.node('feed').value,'720');
+ h.select('operation','adaptive3d');assert.equal(h.node('feedPerTooth').value,'0.04');near(h.node('cuttingSpeed').value,Math.PI*4*18);
+ assert.deepEqual(savedRecord(h,record.id),record);assert.deepEqual(h.current,before);h.submit();
+ const saved=savedRecord(h,record.id);assert.equal(profile(saved).feed,1440);assert.equal(profile(saved,'parallel').feed,720);
+ for(const operation of operationIds){assert.equal(Object.hasOwn(profile(saved,operation),'feedPerTooth'),false);assert.equal(Object.hasOwn(profile(saved,operation),'cuttingSpeed'),false);}
+ for(const operation of ['face','rough','contours2d'])assert.deepEqual(profile(saved,operation),profile(record,operation));
+ h.node('use').click();assert.equal(h.current.feed,1440);assert.equal(h.current.rpm,18000);near(h.current.feed/(h.current.rpm*h.current.flutes),.04);near(Math.PI*h.current.diameter*h.current.rpm/1000,Number(h.node('cuttingSpeed').value));
+ h.current.operation='parallel';h.ui.edit(record.id);assert.equal(h.node('feedPerTooth').value,'0.02');h.node('use').click();assert.equal(h.current.feed,720);assert.equal(h.current.rpm,18000);assert.deepEqual(h.saved,[before]);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
+ h.node('export').click();const backup=JSON.parse(await h.blobs.at(-1).text());assert.deepEqual(backup.presets.find(item=>item.id===record.id),saved);
+ // An invalid source cannot retain an old applicable feed or RPM. Following
+ // valid input recovers without changing the user's source text mid-entry.
+ const unchanged=h.storage.getItem(PRESET_LIBRARY_KEY);
+ h.edit('feedPerTooth','0');assert.equal(h.node('feed').value,'');h.edit('rpm','19000');assert.equal(h.node('feed').value,'');h.submit();assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),unchanged);assert.equal(h.node('use').disabled,true);
+ h.edit('feedPerTooth','0.05');assert.equal(h.node('feed').value,'1900');h.edit('cuttingSpeed','0');assert.equal(h.node('rpm').value,'');assert.equal(h.node('feed').value,'');assert.equal(h.node('feedPerTooth').value,'0.05');h.submit();assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),unchanged);
+ h.edit('cuttingSpeed','100');near(h.node('rpm').value,100000/(Math.PI*4));near(h.node('feed').value,10000/(Math.PI*4));h.node('restore').click();near(h.node('feedPerTooth').value,profile(record,'parallel').feed/(profile(record,'parallel').rpm*2));near(h.node('cuttingSpeed').value,Math.PI*4*profile(record,'parallel').rpm/1000);
+}
+
+// The first derived-field edit seeds all profiles of a new material, including
+// after a tool/material change. Incomplete manual presets can start with feed
+// followed by Vc before a tooth reference exists.
+{
+ const h=harness();h.choose();h.node('new').click();h.edit('name','Material com fz e Vc');h.edit('feedPerTooth','0.03');h.edit('cuttingSpeed','200');h.submit();
+ const custom=h.records.find(item=>item.name==='Material com fz e Vc');assert.ok(custom);
+ for(const operation of operationIds){const settings=profile(custom,operation);assert.ok(Math.abs(settings.feed/(settings.rpm*2)-.03)<1e-10);assert.ok(Math.abs(Math.PI*4*settings.rpm/1000-200)<1e-7);}
+ h.choose(h.tools[2].id,'graphite');assert.equal(h.node('feedPerTooth').value,'0.05');assert.ok(Math.abs(Number(h.node('cuttingSpeed').value)-Math.PI*18)<1e-8,'cone reference uses tip diameter');
+ const manual=harness({coneNumber:9}),record=manual.choose(manual.tools[2].id,'aluminum');manual.edit('feed','900');assert.equal(manual.node('feedPerTooth').value,'');manual.edit('cuttingSpeed','60');assert.equal(manual.node('feed').value,'900');assert.equal(manual.node('cuttingSpeed').value,'60');manual.edit('plunge','100');manual.submit();
+ const saved=savedRecord(manual,record.id);assert.equal(saved.needsReview,false);for(const operation of operationIds){const settings=profile(saved,operation);assert.equal(settings.feed,900);assert.ok(Math.abs(Math.PI*settings.rpm/1000-60)<1e-8);}
 }
 console.log('PASS: tool-linked preset editor, five materials per cutter, isolated save, per-operation profiles, custom material seeding, compact fields, current-operation apply, manual legacy initialization, guards, scoped restore, backups and concurrent changes.');

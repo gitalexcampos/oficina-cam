@@ -6,6 +6,7 @@ import {normalize,rotateModel,generate,validate} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel,cutterProfile,validateTaper} from './dist/cutter.js';
 import {syncCuttingParameters} from './dist/feed-per-tooth.js';
+import {savePreset,presetProposal,presetReferenceCutter,serializePresetLibrary,parsePresetLibrary} from './dist/preset-library.js';
 import * as program from './dist/program.js';
 import {updateSetupParameters} from './dist/setup-update.js';
 import {serializeProject,parseProject} from './dist/project.js';
@@ -222,5 +223,26 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  const reopened=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(reopened);c.editOperation(1);
  assert.equal(c.readParameters().rpm,expected.rpm);assert.equal(c.readParameters().feed,expected.feed);close(c.$('cuttingSpeed').value,120);close(c.$('feedPerTooth').value,.06);
  assert.deepEqual(plain(c.entries[1].parameters),{...other.parameters,meshMode:'adaptive'});
+}
+// Saved preset references must replace the current operation's fz and Vc,
+// including when its previous values differ and the preset uses fractional RPM.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);c.applyLibraryTool(libraryTool);
+ const other=plain(c.entries[1]),library=h.storage.getItem(TOOL_LIBRARY_KEY);
+ const cutter=presetReferenceCutter({...libraryTool,flutes:2});
+ const fields=Object.fromEntries(Object.entries({feed:1800,rpm:15000,flutes:2,diameter:2,tooth:'',vc:''}).map(([key,value])=>[key,{value:String(value)}]));
+ syncCuttingParameters(fields);fields.tooth.value='0.04';syncCuttingParameters(fields,'tooth');fields.vc.value='120';syncCuttingParameters(fields,'vc');
+ const baseline={stepPercent:25,depthPercent:150,feed:1000,plunge:150,rpm:15000};
+ const profiles=Object.fromEntries(['face','rough','adaptive3d','contours2d','parallel'].map(op=>[op,{...baseline}]));
+ profiles.parallel={...baseline,stepPercent:10,feed:Number(fields.feed.value),rpm:Number(fields.rpm.value)};
+ const saved=savePreset(h.storage,{toolId:libraryTool.id,name:'Preset com fz e Vc',material:'custom-cutting-references',...baseline,referenceCutter:cutter,operations:profiles});
+ const [reopened]=parsePresetLibrary(serializePresetLibrary([saved]));
+ c.$('feedPerTooth').value='0.025';c.$('feedPerTooth').dispatch('input');c.$('cuttingSpeed').value='90';c.$('cuttingSpeed').dispatch('input');
+ const proposal=presetProposal(reopened,plain(c.readParameters()),{tools:readToolLibrary(h.storage)});assert.equal(proposal.blocked,undefined);c.applyMaterialPreset(proposal.changes);
+ assert.equal(c.$('rpm').value,fields.rpm.value);assert.equal(c.$('feed').value,fields.feed.value);
+ assert.ok(Math.abs(Number(c.$('feedPerTooth').value)-.04)<1e-10);assert.ok(Math.abs(Number(c.$('cuttingSpeed').value)-120)<1e-8);
+ assert.equal(c.editingDirty,true);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[1]),other);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),library);
+ assert.equal(c.saveOperation({allowPending:true}),true);const project=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(project);c.editOperation(1);
+ assert.ok(Math.abs(Number(c.$('feedPerTooth').value)-.04)<1e-10);assert.ok(Math.abs(Number(c.$('cuttingSpeed').value)-120)<1e-8);
 }
 console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, cutting-edge counts, warning lifecycle and no project tool picker OK.');
