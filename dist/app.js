@@ -128,7 +128,7 @@ function setupChanged(reason='Montagem alterada'){
  renderProgram();draw();status(reason+'. '+(hasEntries?'Os percursos estão pendentes. Use Recalcular operações abaixo da árvore.':'Calcule novamente o percurso.'));
 }
 for(const id of ids)$(id).addEventListener('input',setupIds.includes(id)?setupChanged:invalidate);
-for(const b of document.querySelectorAll('[data-op]'))b.onclick=()=>{if(editingId!==null)return;operation=b.dataset.op;document.querySelectorAll('[data-op]').forEach(x=>x.classList.toggle('selected',x===b));$('depthlabel').style.display=['rough','adaptive3d'].includes(operation)?'block':'none';$('depth-caption').textContent=operation==='adaptive3d'?'Descida máxima por camada · mm':'Camada máxima · mm';$('face-fields').hidden=operation!=='face';$('contour-fields').hidden=operation!=='contours2d';$('adaptive3d-fields').hidden=operation!=='adaptive3d';$('step-field').hidden=operation==='adaptive3d';$('direction-field').hidden=['contours2d','adaptive3d'].includes(operation);if(operation==='contours2d'&&$('areaMode').value==='stock')$('areaMode').value='silhouette';$('surface-hint').hidden=operation==='face';$('allowance-field').hidden=operation==='face';$('resolution-label').textContent=operation==='face'?'Resolução da área e simulação · mm':'Resolução · mm';if(['face','contours2d','adaptive3d'].includes(operation))$('tool').value='flat';invalidate();};
+for(const b of document.querySelectorAll('[data-op]'))b.onclick=event=>{if(editingId!==null)return;const strategyChanged=operation!==b.dataset.op;operation=b.dataset.op;document.querySelectorAll('[data-op]').forEach(x=>x.classList.toggle('selected',x===b));$('depthlabel').style.display=['rough','adaptive3d'].includes(operation)?'block':'none';$('depth-caption').textContent=operation==='adaptive3d'?'Descida máxima por camada · mm':'Camada máxima · mm';$('face-fields').hidden=operation!=='face';$('contour-fields').hidden=operation!=='contours2d';$('adaptive3d-fields').hidden=operation!=='adaptive3d';$('step-field').hidden=operation==='adaptive3d';$('direction-field').hidden=['contours2d','adaptive3d'].includes(operation);if(operation==='contours2d'&&$('areaMode').value==='stock')$('areaMode').value='silhouette';$('surface-hint').hidden=operation==='face';$('allowance-field').hidden=operation==='face';$('resolution-label').textContent=operation==='face'?'Resolução da área e simulação · mm':'Resolução · mm';if(['face','contours2d','adaptive3d'].includes(operation))$('tool').value='flat';if(event?.isTrusted&&strategyChanged)applyNewOperationTool(operation);else invalidate();};
 $('generate').onclick=()=>{
  if(cavityWorker){status('Aguarde a seleção da cavidade ou cancele a busca.','busy');return;}
  invalidate();const current=version;let activeWorker=null;
@@ -186,6 +186,8 @@ function startNewOperation(op,resume){
 function applyNewOperationTool(op){
  const tool=toolLibrary.getDefaultForOperation(op);
  $('libraryToolId').value=tool.id??'';
+ $('operation-library-select').value=tool.id??'';
+ $('operation-library-use').disabled=!$('operation-library-select').value;
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
@@ -473,6 +475,8 @@ function applyLibraryTool(tool){
  tool={...tool,...validateLibraryTool({...tool,name:tool.name??'Ferramenta'})};
  if(['face','contours2d','adaptive3d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Selecione uma fresa de topo reto para aplicá-la.');
  $('libraryToolId').value=tool.id??'';
+ $('operation-library-select').value=tool.id??'';
+ $('operation-library-use').disabled=!$('operation-library-select').value;
  const notice=$('operation-library-message');if(notice){notice.textContent='';notice.hidden=true;}
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach===undefined||tool.reach===null?'':String(tool.reach);

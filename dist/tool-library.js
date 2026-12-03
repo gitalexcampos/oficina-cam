@@ -66,6 +66,10 @@ export function migrateToolCuttingDefaults(storage){
 }
 export function defaultToolForOperation(tools,operation){
  const parallel=operation==='parallel',preset=defaultLibraryTools()[parallel?1:0];
+ // New operations use the user's numbered library registration, including its
+ // edited geometry and cutting data. Saved operations never call this lookup.
+ const numbered=tools.find(tool=>tool.toolNumber===(parallel?2:1));
+ if(numbered)return {...structuredClone(numbered),flutes:numbered.flutes===undefined?2:numbered.flutes};
  const sameShape=tool=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
  // Parallel starts with a registered Ø4 ball cutter, retaining its measured
  // geometry and edited feeds. An edited preset ID cannot override the diameter.
@@ -78,7 +82,7 @@ export function defaultToolForOperation(tools,operation){
  const fallback={...preset,toolNumber};
  // A temporary fallback is not a library record. Avoid linking its Ø4 geometry
  // to a deleted or edited registration with the old preset ID.
- if(parallel)delete fallback.id;
+ delete fallback.id;
  return fallback;
 }
 function sameLibraryTool(a,b){return JSON.stringify(validateLibraryTool(a))===JSON.stringify(validateLibraryTool(b));}

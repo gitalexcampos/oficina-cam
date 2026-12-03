@@ -2,10 +2,12 @@ import {validateTaper,validateToolReachParameters} from './cutter.js';
 import {getToolMaterialDefaults,materialPresetChanges} from './material-presets.js';
 
 export const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
+export const PRESET_T3_DEFAULTS_KEY='oficina-cam.t3-preset-rates.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
 export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'});
 const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
+const presetLibraryT3Rates=Object.freeze({feed:1800,plunge:333,rpm:18000});
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 // Version 0.62 marked complete graphite references as requiring a save. Remove
 // only that initial marker, never a review caused by changed cutter geometry.
@@ -100,12 +102,19 @@ export function importPresetLibrary(storage,raw,{replaceExisting=false}={}){
 export function defaultPresetForTool(tool,material){
  const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),referenceCutter=presetReferenceCutter(tool);
  if(!Object.hasOwn(presetLibraryMaterials,material))throw Error('Material do preset inválido.');
- const defaults=getToolMaterialDefaults(material,tool),needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
+ const defaults=getToolMaterialDefaults(material,tool);
+ // These are the user's explicit T3 rates, shared by its initial materials.
+ // Keep geometric/tool compatibility checks separate from rate generation.
+ if(tool.toolNumber===3)Object.assign(defaults,presetLibraryT3Rates,{blocked:undefined,needsReview:false,reviewReason:''});
+ const needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
  return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:presetLibraryMaterials[material]+' · '+(tool.name??presetLibraryTools[tool.tool]).slice(0,70),material,depthPercent:defaults.depthPercent,stepPercent:defaults.stepPercent,feed:defaults.feed,rpm:defaults.rpm,plunge:defaults.plunge,referenceCutter,notes:(Array.isArray(defaults.notes)?defaults.notes:[defaults.notes??'']).filter(Boolean).join('\n'),needsReview,reviewReason:defaults.blocked??defaults.reviewReason??''});
 }
 export function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');
  const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version===1;
+ const migrationRaw=storage.getItem(PRESET_T3_DEFAULTS_KEY),migrated=migrationRaw===null?[]:JSON.parse(migrationRaw);
+ if(!Array.isArray(migrated)||migrated.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))throw Error('Controle de atualização dos presets T3 inválido.');
+ const migratedIds=new Set(migrated);let migrationChanged=false;
  for(const tool of tools){
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
   for(const material of Object.keys(presetLibraryMaterials)){
@@ -115,6 +124,14 @@ export function syncToolPresets(storage,tools){
   // Custom materials retain the same cutter linkage and review behavior as
   // built-in recipes, including after restoring a backup on another computer.
   for(const existing of records.filter(record=>record.toolId===toolId)){
+   // Update every existing material/profile once, including custom materials.
+   // A later save or import remains authoritative; sync must not reset edits.
+   if(tool.toolNumber===3&&!migratedIds.has(toolId)){
+    Object.assign(existing,presetLibraryT3Rates);
+    for(const settings of Object.values(existing.operations))Object.assign(settings,presetLibraryT3Rates);
+    if(presetLibrarySameCutter(existing.referenceCutter,reference)){existing.needsReview=false;existing.reviewReason='';}
+    changed=true;
+   }
    if(!presetLibrarySameCutter(existing.referenceCutter,reference)){
     const reason='A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.';
     if(!existing.needsReview||existing.reviewReason!==reason){existing.needsReview=true;existing.reviewReason=reason;changed=true;}
@@ -124,10 +141,14 @@ export function syncToolPresets(storage,tools){
     if(!defaults.blocked&&!defaults.needsReview){existing.needsReview=false;existing.reviewReason='';changed=true;}
    }
   }
+  if(tool.toolNumber===3&&!migratedIds.has(toolId)){migratedIds.add(toolId);migrationChanged=true;}
  }
  // Keep unmatched records for a backup restored on another computer. They do
  // not apply until an actual matching local tool is available.
- if(changed)writePresetLibrary(storage,records);return records;
+ if(changed)writePresetLibrary(storage,records);
+ // Commit the validated library before marking this tool migrated. A failed
+ // library write leaves its marker untouched and can be retried safely.
+ if(migrationChanged)storage.setItem(PRESET_T3_DEFAULTS_KEY,JSON.stringify([...migratedIds]));return records;
 }
 export function presetCompatible(input,p,{tools}={}){
  try{

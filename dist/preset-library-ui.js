@@ -87,7 +87,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  find('new').onclick=()=>guard(()=>action(()=>{
   const tool=readTools().find(item=>item.id===find('tool').value);if(!tool)throw Error('Selecione uma ferramenta.');
   const operation=currentOperation(),source=original?latestSelected():null;
-  const reference=source?presetOperationSettings(source,operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
+  const reference=source?presetOperationSettings(source,operation):tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
   const seed={...reference};for(const key of presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
   const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(Object.keys(PRESET_OPERATION_NAMES).map(id=>[id,{...seed}]))};
   fill(record,{fresh:true,operation});renderMaterials();message('');find('name').focus?.();
