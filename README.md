@@ -2,11 +2,33 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.60 · protótipo em desenvolvimento**
+**Versão 0.61 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Início do trabalho, STL e navegação (0.61)
+
+Ao abrir o aplicativo, a janela **Como deseja começar?** oferece três opções:
+
+1. **Começar sem salvar** entra no espaço de trabalho com o modelo de exemplo. Importe o STL e salve o projeto quando desejar; **Esc** também escolhe esse caminho.
+2. **Criar e salvar um projeto** pede um nome e inicia a gravação do `.ofcam`. Cancelar a gravação mantém o nome e a janela, para escolher como continuar.
+3. **Recuperar cópia local** restaura o backup disponível neste navegador e endereço. A recuperação depende de uma escolha explícita; se não houver cópia, a opção fica indisponível.
+
+No painel aberto ao clicar no **modelo** da árvore, **Exportar STL** baixa a malha incorporada ao projeto em STL binário. O arquivo contém a geometria anterior à orientação CAM, nas coordenadas já normalizadas pelo aplicativo, em milímetros e precisão Float32. Bloco, margens, zero G54 e percursos não fazem parte desse arquivo. Se você tiver usado **Atualizar modelo**, a exportação usa a malha atualizada que está no projeto. Para preservar também a programação e a montagem, continue usando `.ofcam`.
+
+A legenda de cores fica fixa no canto inferior esquerdo da vista 3D enquanto a câmera gira.
+
+### SpaceMouse com o driver oficial
+
+A navegação por SpaceMouse usa o **3DconnexionJS**, SDK oficial da 3Dconnexion, e o serviço local do **3DxWare**. No Windows, instale **3DxWare 10.8.12 ou posterior** e mantenha o driver em execução. O SDK é distribuído pela [3Dconnexion](https://www.npmjs.com/package/@3dconnexion/3dconnexionjs); o [driver oficial](https://3dconnexion.com/us/drivers/) é instalado separadamente.
+
+Conecte o dispositivo e use o botão de conexão **SpaceMouse** na vista 3D. A conexão começa somente por esse comando. Se o navegador pedir acesso à rede local, permita a comunicação com o serviço 3Dconnexion instalado no computador. O controle atua na câmera; a orientação CAM, o bloco, o zero e os percursos permanecem como foram programados. Os controles normais de mouse continuam disponíveis.
+
+O código do SDK acompanha o aplicativo, inclusive no HTML portátil, sem baixar dependências durante o uso. O funcionamento do SpaceMouse depende do driver local e das permissões do navegador. A integração foi verificada por testes automatizados de conexão e câmera; **não foi validada com um SpaceMouse físico**. Se a conexão falhar, confira o driver e a mensagem do botão antes de tentar novamente.
+
+O SDK e suas dependências mantêm os termos de terceiros em [3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt), também incorporados ao HTML portátil e disponíveis nos detalhes do SpaceMouse. O protocolo de integração com o serviço local é descrito no [fórum oficial da 3Dconnexion](https://forum.3dconnexion.com/viewtopic.php?t=39679).
 
 ## Projeto com STL incorporado e identidade visual (0.60)
 
@@ -45,7 +67,7 @@ A carga por dente parte da [Mekanika](https://www.mekanika.io/en/blog/cnc-millin
 
 ## Recursos
 
-- Importação de STL binário e ASCII, orientação da peça e configuração do bloco com margens independentes em X, Y, topo e base.
+- Importação de STL binário e ASCII, exportação da malha incorporada em STL binário, orientação da peça e configuração do bloco com margens independentes em X, Y, topo e base.
 - Dimensões do STL orientado e do bloco em X × Y × Z no canto superior esquerdo da vista 3D, inclusive durante a simulação.
 - Ponto zero G54 selecionável nos cantos, meios das bordas ou centro do bloco, com ajuste da direção dos eixos.
 - Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D.

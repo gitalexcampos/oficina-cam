@@ -39,7 +39,7 @@ function harness(names){
   sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,draftPending:false,rotationPending:false,version:0,calculationTimer:0,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
-  yaw:0,pitch:.6,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,
+  yaw:0,pitch:.6,roll:0,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,cameraFrame:null,
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
@@ -111,8 +111,8 @@ toggle(c,2,false);c.entries[1].result=second;
 // Simulation consumes the same subset and initially hides all paths while
 // preserving selection. Pausing/end inspection do not expose paths implicitly.
 c.editingId=null;c.editingDirty=false;c.selectedOperationId=2;
-c.yaw=-.8;c.pitch=.7;c.zoom=1.8;c.panX=34;c.panY=-12;c.$('showlimits').checked=true;
-const beforeView=plain({yaw:c.yaw,pitch:c.pitch,zoom:c.zoom,panX:c.panX,panY:c.panY});
+c.yaw=-.8;c.pitch=.7;c.roll=.3;c.zoom=1.8;c.panX=34;c.panY=-12;c.$('showlimits').checked=true;
+const beforeView=plain({yaw:c.yaw,pitch:c.pitch,roll:c.roll,zoom:c.zoom,panX:c.panX,panY:c.panY});
 c.setSimulationPanelOpen(true);
 assert.deepEqual(ids(c.sim.result.operations),[1]);assert.equal(c.simActive,true);
 assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[]);
@@ -135,11 +135,11 @@ toggle(c,1,true);assert.deepEqual(ids(c.sim.result.operations),[1]);
 
 // Closing exits material preview, restores the pre-simulation camera/limits,
 // and leaves paths hidden without clearing the checkboxes.
-c.yaw=2;c.pitch=1.2;c.zoom=3;c.panX=-80;c.panY=25;c.$('showlimits').checked=false;c.$('sim-show-paths').checked=true;
+c.yaw=2;c.pitch=1.2;c.roll=-.8;c.zoom=3;c.panX=-80;c.panY=25;c.$('showlimits').checked=false;c.$('sim-show-paths').checked=true;
 c.setSimulationPanelOpen(false);
 assert.equal(c.sim,null);assert.equal(c.simActive,false);assert.equal(c.simPlaying,false);
 assert.equal(c.$('showpath').checked,false);assert.equal(c.$('sim-show-paths').checked,false);
-assert.deepEqual(plain({yaw:c.yaw,pitch:c.pitch,zoom:c.zoom,panX:c.panX,panY:c.panY}),beforeView);
+assert.deepEqual(plain({yaw:c.yaw,pitch:c.pitch,roll:c.roll,zoom:c.zoom,panX:c.panX,panY:c.panY}),beforeView);
 assert.equal(c.$('showlimits').checked,true);assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
 assert.deepEqual(h.draw(),[]);assert.equal(h.scene.model,1);assert.equal(h.scene.stock,0,'closing restores the unmachined model/stock scene');
 assert.ok(h.scene.clears>0,'removed stock renderer cache is cleared');

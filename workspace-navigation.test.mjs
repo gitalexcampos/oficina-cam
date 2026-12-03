@@ -119,13 +119,14 @@ const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(
 const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
 const modelContext={pages:{model:{node:{querySelector(){return modelSection;}}}},
  make(tag,cls,text){return {tag,className:cls,textContent:text,dataset:{},disabled:false};},
- onRefreshModel(){modelCalls.push('refresh');}
+ onRefreshModel(){modelCalls.push('refresh');},onExportModel(){modelCalls.push('export');}
 };
 vm.createContext(modelContext);vm.runInContext(source.slice(modelStart,modelEnd),modelContext);
 const refreshButton=modelButtons.find(node=>node.id==='model-refresh');
 refreshButton.onclick();assert.deepEqual(modelCalls,['refresh'],'the model panel retains its linked-file refresh action');
 refreshButton.disabled=true;refreshButton.onclick();assert.equal(modelCalls.length,1);
-assert.equal(modelButtons.filter(node=>node.tag==='button').length,1,'model panel only adds Atualizar modelo');
+const exportButton=modelButtons.find(node=>node.id==='model-export-stl');assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.deepEqual(modelCalls,['refresh','export']);exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,2);
+assert.equal(modelButtons.filter(node=>node.tag==='button').length,2,'model panel offers linked refresh and explicit STL export');
 assert.doesNotMatch(source,/onChooseModel|model-choose-stl|Escolher outro STL|Abrir outro STL/,'separate replacement command has been removed');
 
 // Dimensions are an HTML overlay inside the 3D viewport, independent of the

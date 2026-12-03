@@ -1,8 +1,29 @@
-OFICINA CAM 0.60 — PROTOTIPO
+OFICINA CAM 0.61 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+INÍCIO DO TRABALHO
+
+Ao abrir o aplicativo, escolha uma das três opções da janela Como deseja começar?:
+1. Começar sem salvar: entra com o modelo de exemplo; você pode importar STL e salvar depois. Esc também começa sem salvar.
+2. Criar e salvar um projeto: informe um nome e grave o .ofcam. Cancelar mantém o nome e a janela para escolher como continuar.
+3. Recuperar cópia local: restaura o backup disponível neste navegador e endereço, somente após seu clique. Sem backup, a opção fica indisponível.
+
+EXPORTAR STL E LEGENDA FIXA
+
+Clique no modelo da árvore e use Exportar STL no painel. O download contém a malha incorporada ao projeto, antes da orientação CAM, nas coordenadas já normalizadas pelo aplicativo, em milímetros e precisão Float32. Bloco, margens, zero G54 e percursos não entram no STL. Após Atualizar modelo, a exportação usa a malha atualizada. Para guardar a programação e a montagem, salve o .ofcam.
+
+A legenda de cores permanece no canto inferior esquerdo da vista 3D enquanto a câmera gira.
+
+SPACEMOUSE
+
+A conexão usa o SDK oficial 3DconnexionJS e o serviço local do driver 3DxWare. No Windows, instale 3DxWare 10.8.12 ou posterior e mantenha-o em execução. Conecte o dispositivo e clique no botão de conexão SpaceMouse da vista 3D. A conexão é manual; se o navegador solicitar acesso à rede local, permita a comunicação com o serviço instalado. Driver oficial: https://3dconnexion.com/us/drivers/
+
+O SpaceMouse controla a câmera. Não muda a orientação CAM, bloco, zero G54 ou percursos. O mouse normal continua disponível. O SDK acompanha o aplicativo e o HTML portátil; não é baixado durante o uso, mas a navegação pelo dispositivo exige o driver local e as permissões do navegador.
+
+Há testes automatizados da integração e da câmera, mas não houve validação com um SpaceMouse físico. Se a conexão falhar, confira o driver e a mensagem de conexão antes de tentar novamente. Crédito e licença aparecem nos detalhes do SpaceMouse; os termos do SDK e dependências também estão em dist/3dconnexion-LICENSE.txt e incorporados ao HTML portátil. Referência oficial do SDK: https://www.npmjs.com/package/@3dconnexion/3dconnexionjs
 
 Implementado: STL binário/ASCII; visualização rotacionável; acabamento paralelo X/Y com envelope superior conservador; fresas esféricas/retas; desbaste raster em camadas; faceamento; seleção do zero por pontos no bloco; parâmetros de bloco/ferramenta; exportação Mach3 .tap; simulação animada da ferramenta e remoção aproximada do bloco.
 
@@ -223,6 +244,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.61: início com três opções explícitas (começar sem salvar, criar e salvar ou recuperar cópia local); exportação STL da malha incorporada antes da orientação CAM; legenda fixa na vista 3D; conexão manual de SpaceMouse pelo SDK e driver oficial 3Dconnexion, com código e licença incorporados. Integração de câmera/conexão testada por software, ainda sem validação com dispositivo físico.
 
 0.60: abertura do .ofcam diretamente pela malha STL incorporada, independente de cache ou arquivo externo, inclusive em outro computador. Atualizar modelo continua opcional para conferir mudanças no STL de origem. Novo logotipo e ícone de aba em SVG incorporados, disponíveis offline e no HTML portátil.
 
