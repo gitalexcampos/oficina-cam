@@ -1,16 +1,16 @@
 # Oficina CAM — publicação
 
-**Versão 0.68 · protótipo em desenvolvimento**
+**Versão 0.69 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação e capturas de tela](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
 
 Esta branch `gh-pages` contém o aplicativo executável do GitHub Pages. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.68
+## Novidades da versão 0.69
 
-**Avanço por dente · mm/dente** aparece nas ferramentas das operações e da biblioteca. Editar o avanço recalcula o valor por dente; editar o valor por dente recalcula o avanço. Ao mudar rotação ou quantidade de cortes, o avanço por dente é mantido e o avanço em mm/min é recalculado. Dados de projetos, ferramentas e presets preservam seus avanços ao serem carregados.
+**Velocidade de corte Vc · m/min** nas ferramentas das operações e da biblioteca. Vc = π × diâmetro em mm × RPM ÷ 1000. Editar Vc recalcula RPM e avanço, mantendo o avanço por dente. Editar RPM atualiza Vc e avanço; editar diâmetro atualiza Vc, mantendo RPM e avanço. A referência usa o diâmetro informado: nominal na esférica e da ponta na cônica; o diâmetro efetivo de contato pode variar durante o corte.
 
-Novas operações de **Paralelo 3D** começam com **Sobremetal = 0 mm**. Operações já salvas mantêm seus parâmetros.
+Projetos, ferramentas e presets mantêm seus parâmetros gravados; as referências Vc e avanço por dente são recalculadas ao carregar. Novos **Paralelos 3D** continuam com **Sobremetal = 0 mm**; operações salvas mantêm seus valores.
 
 ## Uso atual
 
