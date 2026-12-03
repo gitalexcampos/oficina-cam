@@ -7,7 +7,7 @@ import {selectedCavities} from './dist/cavity.js';
 // Browser rendering and geometric containment have separate integration tests.
 const source=fs.readFileSync('dist/app.js','utf8');
 const between=(from,to)=>{const start=source.indexOf(from),end=source.indexOf(to,start+from.length);assert.ok(start>=0&&end>start,'handler boundaries exist: '+from);return source.slice(start,end);};
-const invalidate=source.match(/function invalidate\(\)\{[^\n]*\}/)?.[0];
+const invalidate=source.match(/function invalidate\([^\n]*\}/)?.[0];
 assert.ok(invalidate);
 const handlers=[
  invalidate,

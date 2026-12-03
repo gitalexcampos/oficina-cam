@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.55 · protótipo em desenvolvimento**
+**Versão 0.56 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -88,6 +88,8 @@ No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e
 5. Adicione as operações à sequência e marque as desejadas e use **Simular selecionadas** para inspecionar o resultado acumulado.
 6. Exporte o programa Mach3 `.tap`.
 7. Clique em **Salvar projeto**, na barra superior, e depois em **Salvar projeto .ofcam** no painel para guardar a programação e ativar o salvamento automático.
+
+Importar o STL ou alterar orientação, bloco e origem não inicia uma operação. É possível clicar diretamente em uma estratégia na barra superior enquanto o painel de configuração está aberto. O aviso para adicionar ou atualizar aparece quando existe uma operação em criação ou uma edição ainda não salva.
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 

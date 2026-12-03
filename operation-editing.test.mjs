@@ -43,7 +43,7 @@ function harness(){
  context.$('reach').value='';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyParameterInputs','editOperation','invalidate'];
+ const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
  const discardLine=source.split('\n').find(line=>line.startsWith("$('discard-edit').onclick="));assert.ok(discardLine);
@@ -68,6 +68,21 @@ function harness(){
  assert.equal(calculated.mesh.mode,'adaptive');assert.equal(calculated.mesh.tolerance,.035);assert.ok(lines.includes('G54 G64'));assert.ok(!lines.some(line=>/\bG61\b/.test(line))); 
  const html=fs.readFileSync('dist/index.html','utf8');
  for(const [id,value] of [['pathControl','continuous'],['meshMode','adaptive']]){assert.match(html,new RegExp('<input id="'+id+'" type="hidden" value="'+value+'">'));assert.doesNotMatch(html,new RegExp('<select[^>]*id="'+id+'"'));}
+}
+
+// Opening a first operation directly from shared setup does not offer to save
+// a phantom operation. Once a real draft exists, switching strategies still
+// protects it, even after shared setup is edited again.
+for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
+ const {context:c}=harness();c.draftPending=false;c.result=null;let opened=0;
+ c.$('marginY').value='3';c.setupChanged();
+ c.startNewOperation(op,()=>opened++);
+ assert.equal(opened,1,op+' opens directly after setup');assert.equal(c.$('operation-confirm').open,false);
+ assert.equal(c.operation,op);assert.equal(c.draftPending,true);assert.equal(c.entries.length,0);assert.equal(c.$('marginY').value,'3');
+ c.$('feed').value='975';c.$('top').value='1';c.setupChanged();
+ const next=op==='face'?'parallel':'face';c.startNewOperation(next,()=>opened++);
+ assert.equal(opened,1,'a genuine draft still blocks a strategy switch');assert.equal(c.$('operation-confirm').open,true);
+ c.$('operation-confirm-cancel').click();assert.equal(c.operation,op);assert.equal(c.$('feed').value,'975');assert.equal(c.draftPending,true);
 }
 
 // The toolbar creates a separate operation even when editing a saved one.
@@ -245,3 +260,4 @@ for(const editing of [false,true]){
  let opened=0;c.startNewOperation('parallel',()=>opened++);assert.equal(opened,1);assert.deepEqual(plain(c.captureProjectParameters()),before,'reopening the same live draft retains its geometry');
 }
 console.log('PASS: per-operation face/cavity snapshots, fresh geometry after add/update/discard, pending operations, immutable saved selections, restored edits and canceled/failed-save preservation.');
+console.log('PASS: first ribbon operation opens directly after setup; genuine drafts retain the save/discard guard.');

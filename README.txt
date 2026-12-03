@@ -1,4 +1,4 @@
-OFICINA CAM 0.55 — PROTOTIPO
+OFICINA CAM 0.56 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
@@ -100,6 +100,8 @@ PROGRAMA COM MÚLTIPLAS OPERAÇÕES:
 TROCA MANUAL: ferramentas são identificadas pelo número informado, usado como etiqueta nos comentários (não chama T/M6 nem macros da máquina). Operações podem usar o mesmo número com dados de fresa diferentes; o aplicativo avisa sem bloquear. Monte a primeira ferramenta e zere a ponta antes de iniciar. Entre operações, retrai ao maior Z seguro configurado na sequência e desliga o spindle. Se mudar o número, a geometria da ferramenta (tipo, diâmetro, corte útil ou ângulo cônico) ou o comprimento livre da montagem, emite M0 para troca ou ajuste manual, mesmo que o número T continue igual. Alterar apenas avanços ou rotação com a mesma ferramenta e montagem não acrescenta uma troca. Após trocar a fresa ou alterar seu comprimento livre, refaça o zero Z da ponta no MESMO referencial físico G54, sem alterar XY; se o topo original já foi usinado, não zere indiscriminadamente na nova superfície. Confira a posição/altura segura e retome com Cycle Start. Mantém G49, sem compensação automática de comprimento. Não move para uma estação de troca, não detecta fixações e não foi qualificado na máquina real.
 
 O bloco, a orientação da peça, a origem G54 e os sentidos dos eixos podem ser alterados em Configuração mesmo com operações salvas. A montagem é compartilhada: uma alteração invalida todos os percursos e a simulação anterior, mantendo as operações, suas fresas e parâmetros. As alturas e áreas de corte continuam independentes por operação. Referências automáticas acompanham a nova montagem; confira também valores personalizados. A sequência não recalcula engajamento, nem detecta se uma operação pressupõe material removido sem que outra realmente o tenha removido; verifique a remoção acumulada.
+
+Importar o STL ou editar a montagem não inicia uma operação. Com o painel de Configuração aberto, clique diretamente na estratégia desejada no menu superior. O aviso para adicionar/atualizar é reservado a uma operação em criação ou edição ainda não salva; alterações de orientação, bloco ou origem preservam esse estado caso já exista uma operação em andamento.
 
 RECÁLCULO NA ÁRVORE: operações pendentes têm contorno tracejado laranja. O botão Recalcular operações aparece abaixo da lista somente quando há alguma operação pendente. Clique nele e acompanhe a barra de progresso e a mensagem da operação em cálculo. Cancelar recálculo interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente após uma alteração. Para atualizar somente uma operação com os parâmetros salvos, clique nela com o botão direito e escolha Atualizar percurso. Shift+F10 ou a tecla de menu de contexto também abrem essas ações pelo teclado. Percursos pendentes de operações marcadas impedem sua simulação e exportação.
 
@@ -205,6 +207,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.56: Importar STL e editar orientação, bloco ou origem não criam uma operação pendente. A primeira estratégia abre diretamente pelo menu superior, inclusive com Configuração aberta. O aviso continua protegendo operações em criação e edições não salvas.
 
 0.55: Comando único Limitar por faces para superfícies planas e curvas. Adicionar, atualizar, descartar ou iniciar outra operação limpa as seleções do rascunho. Cada operação conserva seus próprios limites, restaurados ao editar.
 

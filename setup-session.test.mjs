@@ -61,6 +61,7 @@ function harness(){
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
  vm.runInContext([...names,'stlFingerprint','sameSTLGeometry'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').find(line=>line.startsWith('for(const id of ids)'));assert.ok(inputHandlers,'parameter input bindings exist');vm.runInContext(inputHandlers,c);
+ const rotationHandlers=source.split('\n').find(line=>line.startsWith('for(const id of rotationIds)'));assert.ok(rotationHandlers,'orientation input bindings exist');vm.runInContext(rotationHandlers,c);
  return {c,nodes,workers,messages,calls};
 }
 function populate(c){
@@ -69,6 +70,22 @@ function populate(c){
   {id:7,name:'Acabamento',toolNumber:2,selected:false,parameters:{...structuredClone(base),feed:900,step:.5,direction:'y',areaMode:'cavity',areaCavities:[structuredClone(cavity)]},result:oldResult}
  ];
  return c.entries;
+}
+
+// Shared setup work is not an operation draft, even before the first saved
+// operation. A genuine draft, however, survives stock and orientation changes.
+for(const pending of [false,true]){
+ const {c}=harness();c.draftPending=pending;c.$('feed').value=1050;
+ c.$('marginX').value=3;c.$('marginX').dispatch('input');
+ assert.equal(c.draftPending,pending,'stock changes preserve the absence/presence of an operation draft without saved entries');
+ assert.equal(c.editingDirty,false);assert.equal(c.projectDirty,true);assert.equal(c.entries.length,0);
+ c.$('originPoint').value=8;c.$('originPoint').dispatch('input');assert.equal(c.draftPending,pending,'origin changes do not create a draft');
+ c.$('rotate-z').value=90;c.$('rotate-z').dispatch('input');
+ assert.equal(c.rotationPending,true);assert.equal(c.draftPending,pending,'typing orientation angles does not create a draft');
+ c.applyRotation();assert.equal(c.rotationPending,false);assert.deepEqual(plain(c.appliedRotation),[0,0,90]);
+ assert.equal(c.draftPending,pending,'applying orientation does not create a draft');assert.equal(c.editingDirty,false);
+ assert.equal(c.$('feed').value,'1050','shared setup preserves genuine unsaved cutting parameters');
+ assert.equal(c.$('viewport-stl-dimensions').textContent,'10.00 × 12.00 × 4.00');
 }
 
 // The tree offers recalculation only for pending work, including unchecked
@@ -163,6 +180,7 @@ for(const updating of [false,true]){
  assert.deepEqual(renders.at(-1),{busy:false,margin:false,origin:false,rotation:false,apply:false},'final render releases controls after '+(updating?'updating':'importing')+' the STL');
  for(const id of [...c.setupIds,...c.rotationIds,'apply-rotation','reset-rotation','pick-zero','pick-zero-from-panel'])assert.equal(c.$(id).disabled,false,id+' is enabled after STL I/O');
  if(updating)assert.equal(c.entries.every(e=>e.result===null),true,'model replacement keeps saved operations pending');
+ else{assert.equal(c.draftPending,false,'importing an STL opens setup without creating an operation draft');assert.equal(c.editingDirty,false);assert.equal(c.editingId,null);assert.equal(c.result,null);}
 }
 
 // A region needing review stays blocked without preventing the next independent
@@ -186,3 +204,4 @@ for(const updating of [false,true]){
 }
 
 console.log('PASS: shared setup propagation, editable controls, preserved drafts, targeted/batch recalculation, progress and stale-worker protection.');
+console.log('PASS: STL import, stock, origin and orientation do not create operation drafts; existing unsaved work is preserved.');
