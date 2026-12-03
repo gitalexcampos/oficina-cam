@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.57 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.58 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.58 acrescenta presets por material na ferramenta da operação, com comparação dos parâmetros e aplicação explícita. Selecionar um material apenas mostra a proposta: os valores da operação só mudam ao clicar em Aplicar, sem alterar a biblioteca ou outras operações. Os presets consideram a estratégia, a geometria e o número de cortes da fresa; ferramentas antigas sem esse campo usam dois cortes como referência. Há sugestões para alumínio, MDF / Pinus / madeira macia, compensado / madeira média e madeira dura, com condições de uso e fontes do fabricante. Os parâmetros atuais e padrões numéricos são preservados até a aplicação.
 
 A versão 0.57 unifica o vínculo ao STL na importação e evita pedir o arquivo novamente quando ele está acessível. O comando Calcular da barra exige operações adicionadas. A árvore e o canto inferior direito mostram estimativas em horas, minutos e segundos, com subtotal quando há percursos pendentes. Novas operações Paralelo 3D usam a cônica da biblioteca; os padrões passam a avanço1800, mergulho300, comprimento livre40 e RPM18000 na cônica/15000 nas esféricas e retas. A mensagem de recuperação aponta para Salvar projeto.
 
