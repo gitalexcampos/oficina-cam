@@ -154,7 +154,13 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry},pr
    let xy=front.points;if(xy.length<2)return false;
    const original=dense(xy),smoothed=front.closed?smoothAdaptiveFront(xy,true,Math.min(h,.4),r*.5,{maximumPoints:Infinity}):original,refined=meshAdaptive?refineAdaptiveContour(front,levelGeometry,targetDistance??r+p.allowance+meshTolerance*.5+.004,meshTolerance,Math.max(4*h,2*meshTolerance),meshStats,{maximumProjectedPoints:Infinity}):null;
    let usedRefined=!!refined,row=(refined??smoothed).map(a=>[a[0],a[1],z]);if(!safeModel(row)){usedRefined=false;if(meshAdaptive&&refined)meshStats.unrefinedContours++;row=smoothed.map(a=>[a[0],a[1],z]);if(!safeModel(row)){row=original.map(a=>[a[0],a[1],z]);if(!safeModel(row))return false;}}
-   if(!rowGain(row))return true;
+   // Smoothing can collapse a degenerate closed front to a point or line.
+   // It is not an entry or a closed cutting loop; never index/emit it as one.
+   if(row.length<(front.closed?4:2))return false;
+   // Sparse adaptive gain witnesses can miss a small residual island inside
+   // the tool disk. The final unblocked core loop is a coverage pass and must
+   // still use the normal clearance/entry checks even without such a witness.
+   if(!front.finishCore&&!rowGain(row))return true;
    const closed=front.closed,unique=closed?row.slice(0,-1):row,indices=closed?Array.from({length:Math.min(100,unique.length)},(_,i)=>Math.floor(i*unique.length/Math.min(100,unique.length))):[0,unique.length-1];
    let entry=null,chosen=0,best=Infinity;
    const consider=(anchor,i)=>{const target=unique[i],length=Math.hypot(target[0]-anchor[0],target[1]-anchor[1]);if(length>maxLead||length>=best||!safeModel([[anchor[0],anchor[1],z],target]))return;entry=[anchor[0],anchor[1],z];chosen=i;best=length;};
@@ -185,13 +191,18 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry},pr
   const anyBlocked=mask.some(value=>!value);
   if(!anyBlocked){
    const component=components[0],half=Math.min(stockMaxX-stockMinX,stockMaxY-stockMinY)/2,start=-r/Math.SQRT2+.01;
+   // The cutter sweeps the center before the rectangle collapses. Keep a
+   // genuine final loop whose remaining half-width is at most half the tool
+   // radius; this covers square and narrow rectangular cores without making
+   // a point plunge or dropping an uncleared center strip.
+   const finishOffset=Math.max(start,half-Math.min(r*.5,half/2));
    if(component){const entry=[stockMinX-r-.01,stockMinY-r-.01,z];append([entry],p.feed,z+.5);}
-   if(component)for(let offset=start;;offset=Math.min(half,offset+p.adaptiveLoad)){
-    const x1=stockMinX+offset,x2=stockMaxX-offset,y1=stockMinY+offset,y2=stockMaxY-offset,xy=dense([[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]);
-    if(!emitContour({points:xy,closed:true},component)){
+   if(component)for(let offset=start;;offset=Math.min(finishOffset,offset+p.adaptiveLoad)){
+    const x1=stockMinX+offset,x2=stockMaxX-offset,y1=stockMinY+offset,y2=stockMaxY-offset,xy=dense([[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]),front={points:xy,closed:true,finishCore:(level.kind==='main'||!sameFineGeometry)&&offset>=finishOffset-1e-8};
+    if(!emitContour(front,component)){
      const entry=[stockMinX-r-.01,stockMinY-r-.01,z];if(diskCleared(entry[0],entry[1],r+.004,z))append([entry],p.feed,z+.5);
-     if(!emitContour({points:xy,closed:true},component))unreachableContours++;
-    }if(offset>=half-1e-8)break;
+     if(!emitContour(front,component))unreachableContours++;
+    }if(offset>=finishOffset-1e-8)break;
    }
   }else{const pending=components.slice();while(pending.length){const last=paths.at(-1)?.at(-1);let closest=0;if(last)for(let i=1;i<pending.length;i++)if(Math.hypot(pending[i].seed[0]-last[0],pending[i].seed[1]-last[1])<Math.hypot(pending[closest].seed[0]-last[0],pending[closest].seed[1]-last[1]))closest=i;const component=pending.splice(closest,1)[0];
    const start=component.external?component.max+r+p.adaptiveLoad:Math.max(minOffset,component.max-orbit*.75),offsets=[];

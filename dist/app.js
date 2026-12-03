@@ -30,7 +30,7 @@ const rotationIds=['rotate-x','rotate-y','rotate-z'];
 const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
 const pathDisplayCache=new WeakMap();
-const $=id=>document.getElementById(id),ids=['pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,zoom=1,panX=0,panY=0,drag=null,version=0;
+const $=id=>document.getElementById(id),ids=['pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,zoom=1,panX=0,panY=0,drag=null,version=0;
 function status(s,kind='info'){$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
@@ -53,7 +53,7 @@ function applyRotation(angles=rotationInputs()){
 for(const id of rotationIds)$(id).addEventListener('input',()=>{rotationPending=true;setupChanged('Orientação pendente');updateRotationUI();status('Ângulos pendentes. Clique em Aplicar orientação para girar a peça.');});
 $('apply-rotation').onclick=()=>applyRotation();$('reset-rotation').onclick=()=>applyRotation([0,0,0]);
 for(const button of document.querySelectorAll('[data-rotate-axis]'))button.onclick=()=>{const angles=rotationInputs();angles[Number(button.dataset.rotateAxis)]+=Number(button.dataset.rotateStep);applyRotation(angles);};
-function readParameters(){const p={operation};for(const id of ids)p[id]=['pathControl','meshMode','contourHeight','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);if(operation==='face'){p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}p.areaFaces=[...selectedFaces];if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}return p;}
+function readParameters(){const p={operation};for(const id of ids)p[id]=['pathControl','meshMode','contourHeight','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);if(operation==='face'){p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}if($('reach').value.trim()==='')p.reach=null;p.areaFaces=[...selectedFaces];if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}return p;}
 function currentLimits(){try{return resolveMachiningLimits(model.size,readParameters());}catch{return null;}}
 function updateLimitsPreview(){
  for(const which of ['Top','Bottom'])$('limit'+which+'Label').textContent=$('limit'+which+'Ref').value==='custom'?'Altura Z em G54 · mm':'Deslocamento · mm';
@@ -169,7 +169,8 @@ function confirmOperationLeave(resume){
 function beforePanelChange(next,{current,resume}){if(projectRestoring)return true;if((current==='operation'&&next==='library')||(current==='library'&&next==='operation'))return true;if(!['operation','library'].includes(current)||!(editingId!==null?editingDirty:draftPending))return true;confirmOperationLeave(resume);return false;}
 
 function applyParameterInputs(p){
- p={...projectDefaultParameters,...p};
+ p={...projectDefaultParameters,reach:null,...p};
+ const toolMessage=$('operation-library-message');if(toolMessage){toolMessage.textContent='';toolMessage.hidden=true;}
  if($('operation-library-select')){$('operation-library-select').value='';$('operation-library-use').disabled=true;}
  for(const key of ids)if(p[key]!==undefined)$(key).value=p[key]===null?'':String(p[key]);
  operation=p.operation;const strategyButton=document.querySelector('[data-op="'+operation+'"]');strategyButton.disabled=false;strategyButton.click();
@@ -408,13 +409,15 @@ function updateToolNumberWarning(){
  if(notice){notice.hidden=!message;notice.textContent=message;notice.dataset.kind='warning';}return message;
 }
 function applyLibraryTool(tool){
- if(['face','contours2d','adaptive3d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Escolha outra ferramenta ou altere a operação.');
+ if(['face','contours2d','adaptive3d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Selecione uma fresa de topo reto para aplicá-la.');
+ const notice=$('operation-library-message');if(notice){notice.textContent='';notice.hidden=true;}
  for(const id of ['tool','diameter','taperAngle','flute','feed','plunge','rpm'])$(id).value=String(tool[id]??5);
+ $('reach').value=tool.reach===undefined||tool.reach===null?'':String(tool.reach);
  $('tool-number').value=String(tool.toolNumber);invalidate();camWorkspace.open('operation','tool');
  const warning=updateToolNumberWarning();status('T'+tool.toolNumber+' · '+tool.name+' aplicada nesta operação. Confira os parâmetros e recalcule o percurso.'+(warning?' '+warning:''),warning?'warning':'success');
 }
 const toolLibrary=initToolLibrary({
- getCurrent:()=>({toolNumber:Number($('tool-number').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:Number($(id).value)]))}),
+ getCurrent:()=>({toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
  applyTool:applyLibraryTool
 });
@@ -431,13 +434,13 @@ function captureProjectParameters(){
  return p;
 }
 function captureProjectDraft(){return {parameters:captureProjectParameters(),name:$('operation-name').value,toolNumber:$('tool-number').value.trim()===''?null:Number($('tool-number').value),editingId,editingDirty,pending:draftPending,rotationInputs:rotationInputs().map(v=>Number.isFinite(v)?v:null),rotationPending,needsAreaReview:draftNeedsAreaReview};}
-function projectToolKey(tool){return JSON.stringify([tool.toolNumber,tool.tool,tool.diameter,tool.flute,tool.taperAngle??null,tool.feed,tool.plunge,tool.rpm]);}
+function projectToolKey(tool){return JSON.stringify([tool.toolNumber,tool.tool,tool.diameter,tool.flute,tool.reach??null,tool.taperAngle??null,tool.feed,tool.plunge,tool.rpm]);}
 function collectProjectTools(){
  // Legacy project documents contain a tools list. Keep writing that compatible
  // field from operation snapshots only; it is never a second tool library.
  const tools=[],seen=new Set();
  const drafts=[...entries.map(e=>({parameters:operationParameters(e),toolNumber:e.toolNumber})),captureProjectDraft()];
- for(const draft of drafts){try{const p=draft.parameters,candidate={toolNumber:draft.toolNumber,tool:p.tool,diameter:p.diameter,flute:p.flute,taperAngle:p.taperAngle,feed:p.feed,plunge:p.plunge,rpm:p.rpm},key=projectToolKey(candidate);if(seen.has(key))continue;const tool=validateLibraryTool({...candidate,name:cutterLabel(p)+' Ø'+p.diameter,notes:''});tools.push({id:'project-tool-'+tools.length,...tool});seen.add(key);}catch{/* An unfinished tool remains editable in the draft. */}}
+ for(const draft of drafts){try{const p=draft.parameters,candidate={toolNumber:draft.toolNumber,tool:p.tool,diameter:p.diameter,flute:p.flute,reach:p.reach,taperAngle:p.taperAngle,feed:p.feed,plunge:p.plunge,rpm:p.rpm},key=projectToolKey(candidate);if(seen.has(key))continue;const tool=validateLibraryTool({...candidate,name:cutterLabel(p)+' Ø'+p.diameter,notes:''});tools.push({id:'project-tool-'+tools.length,...tool});seen.add(key);}catch{/* An unfinished tool remains editable in the draft. */}}
  return tools;
 }
 function captureProjectState(){

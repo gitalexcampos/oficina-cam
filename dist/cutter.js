@@ -1,5 +1,14 @@
 // Diameter is the spherical tip diameter for tapered-ball tools.
 // taperAngle is the angle of one side relative to the tool's Z axis.
+// Reach describes the mounted distance from the tool tip to the fixation.
+// Legacy tools have no measured reach; their flute length remains a
+// conservative fallback rather than inventing a longer mounted tool.
+export function getToolReach(p){return p.reach===undefined||p.reach===null||p.reach===''?p.flute:p.reach;}
+export function validateToolReachParameters(p){
+ if(p.reach===undefined||p.reach===null||p.reach==='')return;
+ if(typeof p.reach!=='number'||!Number.isFinite(p.reach)||p.reach<=0||p.reach>2000)throw Error('Comprimento livre: informe a distância real da ponta até a fixação, maior que zero e até 2000 mm.');
+ if(p.reach+1e-9<p.flute)throw Error('O Comprimento livre não pode ser menor que o Corte útil da fresa.');
+}
 export function cutterProfile(p){
  const r=p.diameter/2;
  if(p.tool!=='tapered-ball')return {radius:r,offset:d=>p.tool==='ball'?r-Math.sqrt(Math.max(0,r*r-d*d)):0};

@@ -42,7 +42,7 @@ export const CAM_HELP = {
  pathControl:{title:'Movimento no Mach3',text:'Velocidade contínua (G64) permite atravessar segmentos sem uma parada obrigatória em cada ponto. O Mach3 pode arredondar cantos conforme CV e aceleração. Parada exata (G61) desacelera até parar nos pontos. A tolerância do percurso não configura o CV do controlador; os avanços permanecem em mm/min.'},
  allowance:{title:'Sobremetal',text:'Deixa material para uma operação posterior. Nas passadas sobre a superfície, acrescenta altura; nos contornos também afasta o corte das bordas da peça.'},
  resolution:{title:'Resolução da malha de apoio',text:'É o espaçamento, em milímetros, da malha usada pelo cálculo. Valores menores ajudam a encontrar regiões estreitas e aproximar limites, mas aumentam o trabalho; essa malha ainda é usada no modo por tolerância.',diagram:'tolerance'},
- depth:{title:'Camada máxima',text:'Limita quanto a ferramenta desce em Z entre as camadas principais. A última camada pode ser menor para chegar ao limite definido; no Adaptativo, as subidas intermediárias são configuradas separadamente.',diagram:'stepdown'},
+ depth:{title:'Camada máxima',text:'Limita quanto a ferramenta desce em Z entre as camadas principais. Nos desbastes, não pode superar o corte útil das arestas. A profundidade total é verificada separadamente pelo comprimento livre. A última camada pode ser menor; no Adaptativo, as subidas intermediárias são configuradas separadamente.',diagram:'stepdown'},
  'demo-contours':{title:'Exemplo para Contornos 2D',text:'Carrega um exemplo oval com furo e parâmetros para experimentar passes em XY. Use-o para observar como o percurso acompanha a borda externa e as aberturas.',diagram:'contour'},
  contourPasses:{title:'Número de passadas XY',text:'Limita quantos contornos sucessivos serão feitos, avançando para dentro da região pelo passo lateral. Regiões estreitas podem comportar menos passadas.',diagram:'contour'},
  contourHeight:{title:'Altura do acabamento 2D',text:'Escolhe a altura fixa dos contornos: a superfície selecionada ou a linha inferior. O sobremetal é acrescentado a essa altura; aberturas selecionadas podem ter alturas diferentes.',diagram:'heights'},
@@ -66,7 +66,8 @@ export const CAM_HELP = {
  tool:{title:'Geometria da fresa',text:'Escolhe o formato usado para calcular o contato com a peça: topo reto, ponta esférica ou cônica com ponta esférica. Faceamento, Contornos 2D e Desbaste Adaptativo 3D exigem topo reto.'},
  diameter:{title:'Diâmetro da ferramenta',text:'Informe o diâmetro de corte em milímetros. Na fresa cônica, use o diâmetro da ponta esférica, não o raio: uma ponta R0,5 tem diâmetro de 1 mm.',diagram:'tool-ball'},
  taperAngle:{title:'Ângulo da fresa por lado',text:'É o ângulo entre a lateral do cone e o eixo da ferramenta. Se o fabricante informar o ângulo total, divida por dois; 4,18° por lado corresponde a 8,36° total.',diagram:'tool-taper'},
- flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa; esse valor descreve a ferramenta e limita as condições de corte aceitas.',diagram:'tool-flat'},
+ flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa. Nos desbastes, a camada máxima não pode superar essa medida. Para verificar a profundidade total, informe separadamente o comprimento livre da montagem.',diagram:'tool-flat'},
+ reach:{title:'Comprimento livre abaixo da fixação',text:'Meça da ponta da fresa até a face inferior da pinça ou porta-ferramenta, como montada na máquina. Limita a profundidade vertical total abaixo do topo do bloco e deve ser pelo menos igual ao corte útil. Vazio mantém o corte útil como limite conservador. Não simula colisões da haste, do porta-ferramenta ou das fixações. Ao alterar a montagem real, confira e refaça o zero Z da ponta.'},
  feed:{title:'Avanço de corte',text:'É a velocidade programada para os movimentos de corte, em milímetros por minuto. Ajuste conforme ferramenta, material e máquina; esse valor também influencia o tempo estimado.'},
  plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas; no Adaptativo também é usado na hélice.',diagram:'helix'},
  rpm:{title:'Rotação do spindle',text:'Define as rotações por minuto enviadas ao Mach3 pelo comando S. Informe um valor compatível com a ferramenta, o material e o spindle.'},
@@ -147,7 +148,7 @@ export const CAM_HELP = {
 };
 
 // These fields edit the same measurements in the persistent library form.
-for(const key of ['tool','diameter','taperAngle','flute','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['tool','diameter','taperAngle','flute','reach','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-locate'];
 CAM_HELP['model-choose-stl']=CAM_HELP['stl-locate'];

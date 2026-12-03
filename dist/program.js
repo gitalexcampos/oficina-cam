@@ -1,3 +1,4 @@
+import {getToolReach} from './cutter.js';
 import {stockMargins,stockBottom} from './stock.js';
 import {gcodeLines,ncTextChunks,resolveOrigin,workAxes} from './engine.js';
 
@@ -5,7 +6,7 @@ export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Con
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
-export function toolSignature(p){return [p.tool,p.diameter,p.flute,...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
+export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
 export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
@@ -35,7 +36,7 @@ export function* programGcodeLines(program){
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
  yield* ['(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)', '(PAUSAS M0 EXIGEM TROCA MANUAL E CONFERENCIA ANTES DE CYCLE START)'];
  for(const [i,entry] of program.operations.entries()){
-  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''})`];
+  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''} / LIVRE ${r.p.reach==null||r.p.reach===''?'NAO INFORMADO':r.p.reach.toFixed(3)})`];
   if(i&&requiresToolChange(program.operations[i-1],entry)){
    if(toolNumber===program.operations[i-1].toolNumber)yield `(MESMO NUMERO T${toolNumber} - FRESA DIFERENTE - TROCA OBRIGATORIA)`;
    yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', 'M0'];
