@@ -5,7 +5,7 @@ import {initMaterialPresets} from './dist/material-presets-ui.js';
 // The real UI handlers receive only current-operation access. Saved operations
 // and library data are deliberately separate to detect accidental mutation.
 function harness(){
- const nodes=new Map(),applications=[],requests=[];
+ const nodes=new Map(),applications=[],requests=[],libraryVisits=[];
  let busy=false,failure=null,blocked=null,invalid=false;
  const current={operation:'parallel',tool:'tapered-ball',diameter:1,flute:20,flutes:2,reach:40,taperAngle:4.18,feed:1800,plunge:300,rpm:18000,step:.1,depth:2,safe:10,allowance:.2,toolNumber:3};
  const saved=[structuredClone(current)],library=structuredClone(current);
@@ -22,9 +22,9 @@ function harness(){
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  const ui=initMaterialPresets({getCurrent:()=>current,isBusy:()=>busy,
   getPreset(material,p,options){requests.push({material,p:structuredClone(p),options:{...options}});if(blocked)return {blocked};if(!Number.isInteger(options.flutes)||options.flutes<1||options.flutes>8)throw Error('Informe as arestas reais da ferramenta.');return {changes:invalid?{diameter:2}:{feed:Math.round(300*p.diameter*options.flutes),rpm:16000,plunge:150,step:p.diameter*.08},notes:['Ponto de partida para acabamento já desbastado.'],sources:[{title:'Fabricante',url:'https://example.com/tool-data'},{title:'Não deve virar link',url:'javascript:alert(1)'}]};},
-  applyPreset(changes){if(failure)throw Error(failure);applications.push(changes);Object.assign(current,changes);}
+  applyPreset(changes){if(failure)throw Error(failure);applications.push(changes);Object.assign(current,changes);},openLibrary:material=>libraryVisits.push(material)
  });
- return {nodes,ui,current,saved,library,requests,applications,set busy(value){busy=value;},set failure(value){failure=value;},set blocked(value){blocked=value;},set invalid(value){invalid=value;},
+ return {nodes,ui,current,saved,library,requests,applications,libraryVisits,set busy(value){busy=value;},set failure(value){failure=value;},set blocked(value){blocked=value;},set invalid(value){invalid=value;},
   choose(value){nodes.get('material-preset-select').value=value;nodes.get('material-preset-select').onchange();},
   flutes(value){current.flutes=value;ui.refresh();}
  };
@@ -34,34 +34,34 @@ function harness(){
  const h=harness(),n=h.nodes,before=structuredClone(h.current);
  assert.equal(h.requests.length,0,'startup must not pick a material');assert.equal(h.applications.length,0);assert.equal(n.get('material-preset-apply').disabled,true);
  assert.equal(n.get('material-preset-select').value,'');assert.equal(n.get('material-preset-select').children.length,6);
- assert.equal(n.has('material-preset-flutes'),false,'the preset has no separate temporary tooth-count input');assert.match(n.get('material-preset-context').textContent,/2 arestas/);assert.equal(n.get('material-preset-message').getAttribute('role'),'status');
+ assert.equal(n.has('material-preset-flutes'),false,'the preset has no separate temporary tooth-count input');assert.equal(n.get('material-preset-message').getAttribute('role'),'status');assert.equal(n.get('material-preset-message').hidden,true);
+ for(const id of ['material-preset-context','material-preset-flutes-hint','material-preset-preview','material-preset-values','material-preset-notes','material-preset-sources'])assert.equal(n.has(id),false,'compact controls omit explanatory text, preview tables and reference sections');
  h.choose('hardwood');assert.equal(h.requests.at(-1).material,'hardwood');assert.equal(h.requests.at(-1).options.flutes,2);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before,'selecting a material is preview-only');assert.equal(n.get('material-preset-apply').disabled,false);
- assert.equal(n.get('material-preset-values').children.length,4);assert.equal(n.get('material-preset-source-list').children.length,1,'only HTTP(S) references become links');
- const row=n.get('material-preset-values').children[0];assert.equal(row.children[0].textContent,'Avanço');assert.match(row.children[1].textContent,/1.800 mm\/min/);assert.equal(row.children[2].textContent,'600 mm/min');
- h.flutes(3);assert.equal(h.requests.at(-1).options.flutes,3);assert.equal(h.applications.length,0);assert.match(n.get('material-preset-context').textContent,/3 arestas/);
+ assert.equal(n.get('material-preset-message').hidden,true,'valid selection needs no extra text');n.get('material-preset-library').click();assert.deepEqual(h.libraryVisits,['hardwood']);assert.equal(h.applications.length,0,'opening the full preset editor does not apply');
+ h.flutes(3);assert.equal(h.requests.at(-1).options.flutes,3);assert.equal(h.applications.length,0);
  n.get('material-preset-apply').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,900);assert.equal(h.current.step,.08);
  assert.deepEqual(h.saved,[before]);assert.deepEqual(h.library,before);assert.equal(h.current.diameter,before.diameter);assert.equal(h.current.safe,before.safe);assert.equal(h.current.allowance,before.allowance);assert.equal(h.current.toolNumber,before.toolNumber);
- assert.equal(n.get('material-preset-message').dataset.kind,'success');assert.match(n.get('material-preset-message').textContent,/somente nesta operação/);
+ assert.equal(n.get('material-preset-message').hidden,true,'successful apply keeps the compact form free of explanatory text');
  h.ui.refresh();assert.equal(h.applications.length,1,'UI refresh never reapplies a preset');
- h.ui.reset();assert.equal(n.get('material-preset-select').value,'');assert.equal(n.get('material-preset-preview').hidden,true);assert.equal(n.get('material-preset-apply').disabled,true);assert.equal(h.current.feed,900);
+ h.ui.reset();assert.equal(n.get('material-preset-select').value,'');assert.equal(n.get('material-preset-apply').disabled,true);assert.equal(h.current.feed,900);
 }
 
-// A changed cutter/operation invalidates the old preview. Apply refreshes and
-// requires an explicit click on the newly displayed numbers, not hidden data.
+// A changed cutter/operation invalidates the evaluated selection. Apply requires
+// a second explicit click after telling the user to review the changed preset.
 {
  const h=harness(),n=h.nodes;h.choose('softwood');h.current.diameter=4;
- n.get('material-preset-apply').click();assert.equal(h.applications.length,0);assert.match(n.get('material-preset-message').textContent,/mudou/);assert.match(n.get('material-preset-context').textContent,/Ø4/);
+ n.get('material-preset-apply').click();assert.equal(h.applications.length,0);assert.match(n.get('material-preset-message').textContent,/mudou/);assert.equal(h.requests.at(-1).p.diameter,4);
  n.get('material-preset-apply').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,2400);
- h.current.operation='rough';h.ui.refresh();assert.match(n.get('material-preset-context').textContent,/Desbaste/);assert.equal(h.applications.length,1);
+ h.current.operation='rough';h.ui.refresh();assert.equal(h.requests.at(-1).p.operation,'rough');assert.equal(h.applications.length,1);
 }
 
 // Legacy snapshots infer the established two-edge default without adding or
 // rewriting a field. Changing the registered count is a fresh tool context.
 {
  const h=harness(),n=h.nodes;delete h.current.flutes;h.choose('plywood');
- assert.equal(h.requests.at(-1).options.flutes,2);assert.match(n.get('material-preset-context').textContent,/2 arestas/);assert.equal(Object.hasOwn(h.current,'flutes'),false);
- h.current.flutes=1;n.get('material-preset-apply').click();assert.equal(h.applications.length,0);assert.equal(h.requests.at(-1).options.flutes,1);assert.match(n.get('material-preset-context').textContent,/1 aresta$/);
+ assert.equal(h.requests.at(-1).options.flutes,2);assert.equal(Object.hasOwn(h.current,'flutes'),false);
+ h.current.flutes=1;n.get('material-preset-apply').click();assert.equal(h.applications.length,0);assert.equal(h.requests.at(-1).options.flutes,1);
  n.get('material-preset-apply').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,300);assert.equal(h.current.flutes,1);assert.equal(Object.hasOwn(h.applications[0],'flutes'),false);
 }
 
@@ -69,11 +69,12 @@ function harness(){
  const h=harness(),n=h.nodes;h.choose('aluminum');h.busy=true;h.ui.refresh();assert.equal(n.get('material-preset-apply').disabled,true);
  n.get('material-preset-apply').onclick();assert.equal(h.applications.length,0);assert.match(n.get('material-preset-message').textContent,/Aguarde/);
  h.busy=false;h.ui.refresh();h.failure='Operação indisponível durante a leitura do arquivo.';n.get('material-preset-apply').click();assert.equal(h.applications.length,0);assert.equal(n.get('material-preset-message').dataset.kind,'error');assert.match(n.get('material-preset-message').textContent,/leitura do arquivo/);
- h.failure=null;h.blocked='Esta fresa não possui dados para alumínio.';h.ui.refresh();assert.equal(n.get('material-preset-apply').disabled,true);assert.match(n.get('material-preset-message').textContent,/dados para alumínio/);assert.equal(n.get('material-preset-preview').hidden,true);
+ h.failure=null;h.blocked='Esta fresa não possui dados para alumínio.';h.ui.refresh();assert.equal(n.get('material-preset-apply').disabled,true);assert.match(n.get('material-preset-message').textContent,/dados para alumínio/);
  h.blocked=null;h.invalid=true;h.ui.refresh();assert.equal(n.get('material-preset-apply').disabled,true);assert.match(n.get('material-preset-message').textContent,/parâmetro inválido/);
  h.invalid=false;h.flutes(NaN);assert.equal(n.get('material-preset-apply').disabled,true);assert.match(n.get('material-preset-message').textContent,/arestas reais/);
  h.choose('');assert.equal(n.get('material-preset-message').hidden,true);assert.equal(n.get('material-preset-apply').disabled,true);assert.equal(h.applications.length,0);
 }
 
 const html=fs.readFileSync('dist/index.html','utf8');assert.match(html,/<section><h2><b>05<\/b> Ferramenta e corte<\/h2><div id="material-presets"><\/div>/);
-console.log('PASS: material preset stored flute count with legacy fallback, preview-only selection, explicit operation-only apply, fresh-context confirmation, blocked/invalid/busy states, inline failures, reset and safe reference links.');
+const uiSource=fs.readFileSync('dist/material-presets-ui.js','utf8');assert.match(uiSource,/<h3>Presets para esta operação<\/h3>/);assert.doesNotMatch(uiSource,/Presets desta fresa|material-preset-preview|material-preset-context|material-preset-notes/);
+console.log('PASS: material preset stored flute count with legacy fallback, preview-only selection, explicit operation-only apply, fresh-context confirmation, blocked/invalid/busy states, inline failures, compact operation controls and reset.');

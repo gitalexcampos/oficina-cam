@@ -114,11 +114,20 @@ c.editingId=null;c.editingDirty=false;c.selectedOperationId=2;
 c.yaw=-.8;c.pitch=.7;c.roll=.3;c.zoom=1.8;c.panX=34;c.panY=-12;c.$('showlimits').checked=true;
 const beforeView=plain({yaw:c.yaw,pitch:c.pitch,roll:c.roll,zoom:c.zoom,panX:c.panX,panY:c.panY});
 c.setSimulationPanelOpen(true);
+assert.equal(c.$('sim-timeline').hidden,false,'progress is visible only in the simulation view');
 assert.deepEqual(ids(c.sim.result.operations),[1]);assert.equal(c.simActive,true);
 assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[]);
 assert.equal(h.scene.stock,1);assert.equal(h.scene.model,0,'simulation renders removed stock instead of the original STL');
 assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
 c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths by default');
+vm.runInContext(source.split('\n').find(line=>line.startsWith("$('sim-material').onchange=")),c);
+const materialSimulation=c.sim,materialParameters=plain(c.entries.map(entry=>entry.parameters));
+for(const material of ['wood','graphite','aluminum','default']){
+ c.$('sim-material').value=material;c.$('sim-material').onchange();
+ assert.equal(c.sim,materialSimulation,'appearance changes must not recreate removal or reset progress');
+ assert.equal(c.sim.time,50);assert.equal(c.simTarget,50);
+ assert.deepEqual(plain(c.entries.map(entry=>entry.parameters)),materialParameters,'appearance does not apply a cutting preset');
+}
 c.sim.time=100;c.sim.kind='done';assert.deepEqual(h.draw(),[],'finished simulation hides paths by default');
 c.$('sim-show-paths').checked=true;assert.equal(h.draw().length,1);
 assert.deepEqual(ids(h.draw()[0].operations),[1],'simulation overlay contains only the simulated selected subset');
@@ -137,6 +146,7 @@ toggle(c,1,true);assert.deepEqual(ids(c.sim.result.operations),[1]);
 // and shows the checked operations without changing their checkboxes.
 c.yaw=2;c.pitch=1.2;c.roll=-.8;c.zoom=3;c.panX=-80;c.panY=25;c.$('showlimits').checked=false;c.$('sim-show-paths').checked=true;
 c.setSimulationPanelOpen(false);
+assert.equal(c.$('sim-timeline').hidden,true,'progress leaves the view when simulation closes');
 assert.equal(c.sim,null);assert.equal(c.simActive,false);assert.equal(c.simPlaying,false);
 assert.equal(c.$('showpath').checked,true);assert.equal(c.$('sim-show-paths').checked,false);
 assert.deepEqual(plain({yaw:c.yaw,pitch:c.pitch,roll:c.roll,zoom:c.zoom,panX:c.panX,panY:c.panY}),beforeView);

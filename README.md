@@ -2,15 +2,36 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.62 · protótipo em desenvolvimento**
+**Versão 0.63 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
 
+## Simulação e controles da operação (0.63)
+
+Na aba **Passadas**, o seletor **Escolher da biblioteca** de ferramentas fica imediatamente acima de **Presets para esta operação**. Os dois quadros são compactos, com seletores e botões, sem explicações fixas ou tabela de prévia. Use **Biblioteca de presets** para consultar e editar os detalhes. As medidas, a geometria e os avanços da fresa continuam na aba **Ferramenta**. Ao abrir uma das bibliotecas por esses controles, **Voltar à operação** retorna a **Passadas**, mantendo os parâmetros em edição.
+
+O painel de **progresso da simulação** aparece na parte inferior da vista 3D, com o controle para avançar ou recuar, o tempo, a posição da fresa e o volume removido. Arraste a alça do painel para outra posição dentro da vista. Com a alça em foco, as **setas** movem o painel; **Shift + setas** usa passos maiores, e **Home** ou o botão de reposicionar o devolve à parte inferior central. A posição é lembrada neste navegador, ajustada ao espaço disponível e preservada ao reabrir a simulação. Reprodução, velocidade, qualidade e iluminação continuam no painel direito.
+
+Em **Material do bloco**, escolha a aparência da remoção simulada:
+
+| Aparência | Visualização |
+|---|---|
+| Padrão | Conserva a aparência usada anteriormente. |
+| Madeira | Tons de madeira com veios presos às coordenadas da peça. |
+| Grafite | Superfície escura e fosca. |
+| Alumínio | Superfície metálica com reflexo moderado. |
+
+A aparência escolhida acompanha o arquivo **.ofcam**. Trocar o material apenas redesenha o bloco: não recalcula nem modifica sua geometria, remoção, percursos, parâmetros de corte ou G-code. Essa escolha é independente dos presets de material das ferramentas. Os materiais são gerados localmente, sem baixar texturas; na visualização de compatibilidade, as cores são simplificadas. A opção **Modelo STL** continua exibindo o modelo de referência.
+
+A aplicação dos **presets de grafite** também foi corrigida: cadastros com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação. As observações da referência são informativas. Presets gerados pela versão 0.62 que ainda correspondem à ferramenta e à referência recebem essa correção sem perder os valores editados; alterações reais na geometria da fresa ainda exigem revisão. Fresas cônicas e ferramentas fora da faixa pesquisada continuam exigindo o preenchimento das velocidades manuais.
+
+![Simulação de remoção de material no Oficina CAM com modelo de exemplo](screenshot-oficina-cam-simulation.jpg)
+
 ## Programação e revisão dos percursos (0.62)
 
-Ao abrir **Gerenciar fresas** ou a biblioteca de presets dentro de uma operação, use **Voltar à operação** para retornar à aba **Ferramenta**, mantendo os parâmetros que estava editando. Se houver alterações não salvas no preset, resolva essa confirmação antes de voltar. O botão aparece somente quando a biblioteca foi aberta a partir da operação.
+Ao abrir **Gerenciar biblioteca** ou **Biblioteca de presets** pelos controles da operação em **Passadas**, use **Voltar à operação** para retornar a **Passadas**, mantendo os parâmetros que estava editando. Se houver alterações não salvas no preset, resolva essa confirmação antes de voltar. O botão aparece somente quando a biblioteca foi aberta a partir da operação.
 
 Ao editar uma operação já adicionada, a aba **Passadas** mostra apenas o nome da estratégia atual. Seus parâmetros continuam editáveis; uma estratégia diferente começa pelo ícone correspondente na barra superior. O texto explicativo permanente da tolerância foi ocultado para deixar o painel mais compacto; o campo e a ajuda ao passar o mouse continuam disponíveis.
 
@@ -19,8 +40,6 @@ Novas operações de **Paralelo 3D** começam com a fresa de **topo esférico Ø
 A simulação continua iniciando com os percursos ocultos para facilitar a inspeção do material. Ao fechá-la, o bloco, o STL e a vista anteriores são restaurados, e os percursos das operações marcadas na árvore voltam a aparecer.
 
 ![Área de trabalho do Oficina CAM com modelo de exemplo e árvore de operações](screenshot-oficina-cam-workspace.jpg)
-
-![Simulação de remoção de material no Oficina CAM com modelo de exemplo](screenshot-oficina-cam-simulation.jpg)
 
 ### Grafite com fresas de metal duro
 
@@ -33,7 +52,7 @@ O quinto material, **Grafite**, é acrescentado às ferramentas cadastradas sem 
 
 As referências são as famílias [MOLDINO GSR/GSL/GXR, página A461](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=462) e [GBR/GBL/GXB, página A445](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=446). O app reduz a carga por dente derivada do menor avanço tabelado e adapta RPM aos limites da máquina. Interpola apenas entre Ø2 e Ø8 mm; essas adaptações e o mergulho não são recomendações do fabricante para a sua fresa.
 
-**Revise antes de aplicar.** Os percentuais iniciais de 150% de descida e 25% de passo lateral são os padrões escolhidos para a biblioteca, e não as condições dessas tabelas. A referência da reta usa descida de 50% e lateral de 5%; a da esférica, 10% e 30%. Por isso, os novos presets de grafite exigem revisão e **Salvar preset** antes de liberar **Aplicar**. Confira grau do grafite, ferramenta, montagem e captação do pó. Fresas cônicas e ferramentas fora da faixa pesquisada recebem o cadastro de Grafite com velocidades em branco para preenchimento manual, pois não há referência compatível confirmada. Nenhuma operação recebe esses valores automaticamente.
+Os percentuais iniciais de 150% de descida e 25% de passo lateral são os padrões escolhidos para a biblioteca, e não as condições dessas tabelas. A referência da reta usa descida de 50% e lateral de 5%; a da esférica, 10% e 30%. As observações sobre essas condições são informativas e não impedem a aplicação: com os parâmetros válidos, selecione **Grafite** e clique em **Aplicar nesta operação**. Confira grau do grafite, ferramenta, montagem e captação do pó. Fresas cônicas e ferramentas fora da faixa pesquisada recebem o cadastro de Grafite com velocidades em branco para preenchimento manual, pois não há referência compatível confirmada; preencha e salve esses valores antes de aplicar. A correção da versão 0.63 remove a antiga trava da referência nos presets gerados com parâmetros válidos e ferramenta correspondente, sem substituir os ajustes salvos. Uma mudança real na geometria ou montagem da fresa continua exigindo revisão do preset. Nenhuma operação recebe esses valores automaticamente.
 
 ## Início do trabalho, STL e navegação (0.61)
 
@@ -67,13 +86,13 @@ O aplicativo também ganhou um logotipo e um ícone de aba em SVG. Ambos estão 
 
 ## Presets por ferramenta (0.59)
 
-O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** dentro da ferramenta de cada operação. Cada fresa cadastrada recebe automaticamente cinco presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
+O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** do quadro **Presets para esta operação**, na aba **Passadas**. Cada fresa cadastrada recebe automaticamente cinco presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
 
 Os percentuais iniciais solicitados são **150% do diâmetro para descida máxima** e **25% para passo lateral**. Para Ø4, isso corresponde a **6 mm e 1 mm**; para a cônica com ponta Ø1, **1,5 mm e 0,25 mm**. Na cônica, usa-se o diâmetro da ponta. Edite os percentuais, avanço, mergulho, RPM, nome e observações, depois clique em **Salvar preset**. A biblioteca mantém esses dados no navegador. **Exportar/Importar presets .json** permite backup e transferência; leve também a biblioteca de ferramentas, que contém os IDs dos cadastros vinculados. A importação pede confirmação antes de substituir presets correspondentes.
 
-**Salvar não aplica.** Na operação, selecione o material, confira a prévia e clique em **Aplicar nesta operação**. O botão usa o preset salvo para aquela fresa e deixa seu percurso pendente. Outras operações e os parâmetros numéricos originais da biblioteca de ferramentas permanecem iguais. Projetos antigos conservam seus parâmetros; quando não há vínculo registrado, o app só reconhece uma correspondência física única na biblioteca. Caso contrário, aplique a fresa cadastrada antes de usar seus presets.
+**Salvar não aplica.** Na aba **Passadas** da operação, selecione o material no quadro **Presets para esta operação** e clique em **Aplicar nesta operação**. Consulte os valores e as observações em **Biblioteca de presets** quando precisar. O botão usa o preset salvo para aquela fresa e deixa seu percurso pendente. Outras operações e os parâmetros numéricos originais da biblioteca de ferramentas permanecem iguais. Projetos antigos conservam seus parâmetros; quando não há vínculo registrado, o app só reconhece uma correspondência física única na biblioteca. Caso contrário, aplique a fresa cadastrada antes de usar seus presets.
 
-A descida só é aplicada em desbastes por camadas e respeita o corte útil/comprimento livre, com aviso na prévia se o percentual precisar ser limitado. Faceamento continua no topo do bloco; Paralelo 3D e Contornos 2D recebem velocidades e espaçamento lateral, sem criar camadas em Z. Hélice e rampa permanecem como configuradas. A subida intermediária é preservada, inclusive zero para desativá-la; apenas é ajustada se não couber na nova camada.
+A descida só é aplicada em desbastes por camadas e respeita o corte útil/comprimento livre, limitando o percentual quando necessário. Faceamento continua no topo do bloco; Paralelo 3D e Contornos 2D recebem velocidades e espaçamento lateral, sem criar camadas em Z. Hélice e rampa permanecem como configuradas. A subida intermediária é preservada, inclusive zero para desativá-la; apenas é ajustada se não couber na nova camada.
 
 As velocidades consideram **diâmetro, número de cortes e material**, sem fatores por operação ou redução automática pelo comprimento livre. Limites usados: **3.000 mm/min** para avanço/mergulho e **24.000 RPM**. Quando necessário, avanço e RPM são reduzidos juntos para preservar a carga por dente. Confira a rotação mínima real do spindle; ela não foi informada.
 
@@ -204,7 +223,7 @@ A biblioteca fica salva no armazenamento local do navegador, por perfil e endere
 
 Cada operação guarda seus próprios dados de fresa no projeto. Ao abrir o `.ofcam` e editar uma operação, a aba **Ferramenta** já mostra o tipo, as medidas, o número T, os avanços e a rotação salvos nela. Esses valores não dependem de um cadastro na biblioteca deste computador. Abrir um projeto não sobrescreve a biblioteca do navegador.
 
-Para trocar a fresa, use **Escolher da biblioteca → Aplicar ferramenta** ou **Usar na operação** no cadastro. Os dados substituem a fresa da operação em edição, mantendo as demais operações e a biblioteca intactas. Recalcule e atualize a operação para salvar a troca. Se outra operação já usar o mesmo número T, aparece um aviso que identifica a coincidência, sem impedir a aplicação. Não há um seletor separado de fresas do projeto.
+Para trocar a fresa, use **Passadas → Escolher da biblioteca → Aplicar ferramenta**, logo acima do quadro de presets, ou **Usar na operação** no cadastro. Os dados físicos, o avanço, o mergulho e a rotação continuam editáveis em **Ferramenta**. Os dados substituem a fresa da operação em edição, mantendo as demais operações e a biblioteca intactas. Recalcule e atualize a operação para salvar a troca. Se outra operação já usar o mesmo número T, aparece um aviso que identifica a coincidência, sem impedir a aplicação. Não há um seletor separado de fresas do projeto.
 
 Se a aplicação da ferramenta falhar na aba da operação, o erro aparece junto ao seletor, sem abrir a biblioteca nem alterar a fresa atual. Erros de **Usar na operação** dentro da biblioteca permanecem no cadastro. Assim, a mensagem fica no local onde o comando foi acionado.
 

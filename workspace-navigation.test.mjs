@@ -207,18 +207,30 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  for(const target of ['library','presetlibrary']){
   ctx.open('operation','area');ctx.open('library',target);assert.equal(ctx.libraryReturn.hidden,false);
   ctx.selectTab(target==='library'?'presetlibrary':'library');assert.equal(ctx.libraryReturn.hidden,false,'return context survives library tab switches');
-  assert.equal(ctx.returnToOperation(),true);assert.equal(ctx.active,'operation');assert.equal(ctx.pages.tool.node.hidden,false);assert.equal(ctx.libraryReturn.hidden,true);
+  const returnTab=target==='presetlibrary'?'strategy':'tool';assert.equal(ctx.libraryReturnContext.activeTab,returnTab);
+  assert.equal(ctx.returnToOperation(),true);assert.equal(ctx.active,'operation');assert.equal(ctx.pages[returnTab].node.hidden,false);assert.equal(ctx.libraryReturn.hidden,true);
   assert.equal(ctx.operationParameters,params);assert.equal(ctx.savedOperation,savedOperation);assert.equal(params.feed,2175);assert.equal(savedOperation.parameters.feed,1800);
  }
+ ctx.open('operation','strategy');ctx.open('library');assert.equal(ctx.libraryReturnContext.activeTab,'strategy');ctx.returnToOperation();assert.equal(ctx.pages.strategy.node.hidden,false,'managing the tool picker from Passadas returns to Passadas');
  let dirty=true,resumeReturn=null;const prompt={hidden:true,scrollIntoView(){}},cancel={focus(){}};
  ctx.presetLibrary={hasUnsavedChanges:()=>dirty,refresh(){},element:{querySelector(selector){return selector==='#preset-library-confirm'?prompt:cancel;}},beforeLeave(resume){resumeReturn=resume;prompt.hidden=false;return false;}};
  ctx.beforePanelChange=(next,{current,resume})=>current==='library'&&dirty?ctx.presetLibrary.beforeLeave(resume):true;
  ctx.open('library','presetlibrary');assert.equal(ctx.returnToOperation(),false);assert.equal(ctx.active,'library');assert.equal(ctx.libraryReturn.hidden,false);assert.equal(ctx.pages.presetlibrary.node.hidden,false);assert.equal(prompt.hidden,false);
  // Cancel means the continuation is not called; all operation values stay put.
  assert.equal(ctx.operationParameters,params);assert.equal(params.step,.15);assert.equal(savedOperation.parameters.feed,1800);
- dirty=false;prompt.hidden=true;resumeReturn();assert.equal(ctx.active,'operation');assert.equal(ctx.pages.tool.node.hidden,false);assert.equal(ctx.operationParameters,params);
+ dirty=false;prompt.hidden=true;resumeReturn();assert.equal(ctx.active,'operation');assert.equal(ctx.pages.strategy.node.hidden,false);assert.equal(ctx.operationParameters,params);
  ctx.open('library');ctx.open('project');ctx.open('library');assert.equal(ctx.libraryReturn.hidden,true,'leaving for another panel clears the return context');
  ctx.open('operation');ctx.open('library');ctx.close({force:true});ctx.open('library');assert.equal(ctx.libraryReturn.hidden,true,'closing clears context before a later standalone visit');
+}
+
+// Passadas receives both initialized controls, with the tool picker directly
+// above presets. Their handlers and values survive moving out of Ferramenta.
+{
+ const preset={value:'hardwood',onclick(){},parent:'tool'},picker={value:'ball',onclick(){},parent:'tool'},moved=[],strategyName={after(...nodes){for(const node of nodes){node.parent='strategy';moved.push(node);}}};
+ const line=source.split('\n').find(line=>line.startsWith(" const operationTools="));assert.ok(line);
+ vm.runInNewContext(line,{strategyName,q:selector=>selector==='.operation-library'?picker:null,$:id=>id==='material-presets'?preset:null});
+ assert.equal(moved.length,2);assert.equal(moved[0],picker);assert.equal(moved[1],preset);assert.equal(preset.parent,'strategy');assert.equal(picker.parent,'strategy');assert.equal(preset.value,'hardwood');assert.equal(picker.value,'ball');assert.equal(typeof preset.onclick,'function');assert.equal(typeof picker.onclick,'function');
+ vm.runInNewContext(line,{strategyName,q:()=>null,$:()=>null});assert.equal(moved.length,2,'optional control UIs are not duplicated');
 }
 
 // A saved operation displays only its current strategy name. A new operation

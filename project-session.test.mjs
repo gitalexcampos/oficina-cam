@@ -106,7 +106,8 @@ assert.equal(r.result,null);assert.equal(r.projectDirty,true);assert.equal(r.pro
 assert.equal(beforeEntries[0].result.paths.length>0,true,'old snapshot is independent');
 
 const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:original,rotation:[30,0,0],setup:{marginX:3,marginY:4,top:1,originRef:'stock',originPoint:8,originAxis:'x-'},source:sourceMetadata,tools:defaultLibraryTools(),operations:[{id:15,name:'Acabamento',toolNumber:2,parameters:structuredClone(base),needsAreaReview:false}],draft:{parameters:{...base,pathControl:'exact',feed:999,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Rascunho independente',toolNumber:3,editingId:15,editingDirty:true,rotationPending:true,rotationInputs:[45,null,0],needsAreaReview:true},view:{yaw:.4,pitch:.5,zoom:2,panX:10,panY:20,showPath:false,showLimits:false,simulationQuality:'finish',simulationView:'model',simulationSpeed:200,lighting:'raking',lightAngle:100,contrast:80,showTool:false}};
-r.applyProjectState(restored);
+restored.view.simulationMaterial='wood';r.applyProjectState(restored);
+assert.equal(r.$('sim-material').value,'wood','opening a project restores its visual stock material');
 assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
 for(const [key,value] of Object.entries(restored.setup))assert.equal(r.entries[0].parameters[key],value,'restored shared setup replaces old operation snapshots: '+key);
@@ -120,6 +121,7 @@ const legacyOperations=structuredClone(restored.operations);for(const entry of l
 const partial={...restored,operations:legacyOperations,setup:{},draft:{...restored.draft,parameters:{operation:'parallel',diameter:6},editingId:null,editingDirty:false,rotationPending:false,needsAreaReview:false},view:{zoom:1.25}};
 r.$('adaptiveLoad').value='55';r.$('facePattern').value='oneway';r.$('pathControl').value='exact';r.$('meshMode').value='fixed';
 r.applyProjectState(partial);
+assert.equal(r.$('sim-material').value,'default','legacy projects reset to the original appearance');
 assert.equal(r.$('diameter').value,'6','explicit restored parameters override defaults');assert.equal(r.$('feed').value,'800','missing parameters use startup defaults, not the prior project');
 assert.equal(r.readParameters().pathControl,'continuous','legacy draft resets to continuous rather than inheriting the previous project');
 assert.equal(r.captureProjectDraft().parameters.pathControl,'continuous','saving a legacy draft persists the default');

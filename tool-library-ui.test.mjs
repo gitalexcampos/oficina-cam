@@ -27,11 +27,12 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
  const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
- return {nodes,data,storage,first,ui,applications,choose,notifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
+ return {nodes,data,storage,first,ui,section,applications,choose,notifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
 
 {
  const h=harness(),n=h.nodes,notice=n.get('operation-library-message');
+ const picker=h.section.children[0];assert.match(picker.className,/operation-library-compact/);assert.doesNotMatch(picker.innerHTML,/class="hint"|Aplicar copia/,'operation picker has no permanent explanation');assert.match(picker.innerHTML,/Escolher da biblioteca/);
  assert.equal(notice.hidden,true);assert.equal(notice.getAttribute('role'),'status');assert.equal(notice.getAttribute('aria-live'),'polite');
  assert.equal(n.get('operation-library-select').getAttribute('aria-describedby'),notice.id);
  assert.equal(n.get('operation-library-use').getAttribute('aria-describedby'),notice.id);

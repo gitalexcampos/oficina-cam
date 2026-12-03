@@ -35,7 +35,7 @@ const projectModules=['project.js','project-files.js','project-persistence.js','
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const materialPresets=['material-presets.js','preset-library.js','material-presets-ui.js','preset-library-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const brand=fs.readFileSync('dist/brand.js','utf8').replaceAll('export function','function').replaceAll('export const','const');
-const extras=['stl-export.js','startup.js','spacemouse-camera.js','spacemouse.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
+const extras=['simulation-timeline.js','stl-export.js','startup.js','spacemouse-camera.js','spacemouse.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const vendor=fs.readFileSync('dist/3dconnexion.min.js','utf8');
 if(!vendor.includes('export default n;')||!vendor.match(/export\{n as _3Dconnexion\};\s*$/))throw Error('SDK 3Dconnexion inesperado.');
 const driver='const _3Dconnexion=(()=>{'+vendor.replace('export default n;','').replace(/export\{n as _3Dconnexion\};\s*$/,'return n;')+'})();';

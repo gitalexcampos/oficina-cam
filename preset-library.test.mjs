@@ -13,7 +13,7 @@ const target=(record,operation='adaptive3d')=>({...record.referenceCutter,librar
 // of operation. Missing manufacturer data stays visible but never applicable.
 assert.equal(records.length,15);assert.equal(new Set(records.map(item=>item.id)).size,15);
 assert.equal(new Set(records.map(item=>item.toolId+':'+item.material)).size,15);
-assert.equal(records.filter(item=>item.needsReview).length,4);
+assert.equal(records.filter(item=>item.needsReview).length,2);
 for(const tool of tools)for(const material of materials){
  const record=getPresetForTool(records,tool.id,material),reference=getToolMaterialDefaults(material,tool);
  assert.ok(record);assert.equal(record.depthPercent,150);assert.equal(record.stepPercent,25);assert.equal(Object.hasOwn(record,'operation'),false);
@@ -138,12 +138,12 @@ const migrationStore=memory();migrationStore.setItem(PRESET_LIBRARY_KEY,serializ
 const migrationBefore=structuredClone(oldRecords),upgraded=syncToolPresets(migrationStore,tools);
 assert.equal(upgraded.length,15);assert.deepEqual(upgraded.slice(0,12),migrationBefore,'migration never regenerates the existing four recipes');
 assert.deepEqual(upgraded.slice(12).map(record=>record.material),['graphite','graphite','graphite']);
-assert.ok(upgraded.slice(12).every(record=>record.needsReview));
+assert.deepEqual(upgraded.slice(12).map(record=>record.needsReview),[false,false,true]);
 const upgradedRaw=migrationStore.getItem(PRESET_LIBRARY_KEY);syncToolPresets(migrationStore,tools);assert.equal(migrationStore.getItem(PRESET_LIBRARY_KEY),upgradedRaw);
 assert.deepEqual(parsePresetLibrary(upgradedRaw),upgraded);
-const graphite=getPresetForTool(upgraded,tools[0].id,'graphite');assert.equal(graphite.feed,1080);assert.equal(graphite.rpm,18000);assert.ok(graphite.reviewReason);
-assert.ok(presetProposal(graphite,target(graphite),{tools}).blocked,'populated rates cannot bypass the review requirement');
-const graphiteBackup=memory();importPresetLibrary(graphiteBackup,upgradedRaw);assert.ok(getPresetForTool(readPresetLibrary(graphiteBackup),tools[0].id,'graphite').needsReview,'backup import does not acknowledge review');
+const graphite=getPresetForTool(upgraded,tools[0].id,'graphite');assert.equal(graphite.feed,1080);assert.equal(graphite.rpm,18000);assert.equal(graphite.reviewReason,'');
+assert.equal(presetProposal(graphite,target(graphite),{tools}).blocked,undefined,'complete graphite presets apply without saving them again');
+const graphiteBackup=memory();importPresetLibrary(graphiteBackup,upgradedRaw);assert.equal(getPresetForTool(readPresetLibrary(graphiteBackup),tools[0].id,'graphite').needsReview,false,'backup import preserves the valid state');
 const graphiteReviewed=savePreset(migrationStore,{...graphite,stepPercent:5,depthPercent:50},graphite.id);
 assert.equal(graphiteReviewed.needsReview,false);assert.equal(graphiteReviewed.reviewReason,'');
 const graphiteApplied=presetProposal(graphiteReviewed,target(graphiteReviewed),{tools});assert.equal(graphiteApplied.blocked,undefined);assert.equal(graphiteApplied.changes.depth,2);assert.equal(graphiteApplied.changes.adaptiveLoad,.2);
@@ -152,6 +152,39 @@ assert.deepEqual(reviewedSync.filter(record=>record.material!=='graphite'),migra
 const graphiteManual=getPresetForTool(upgraded,tools[2].id,'graphite');assert.equal(graphiteManual.feed,null);assert.equal(graphiteManual.rpm,null);
 const graphiteManualReady=savePreset(migrationStore,{...graphiteManual,feed:360,rpm:18000,plunge:60,depthPercent:10,stepPercent:10},graphiteManual.id);
 assert.equal(presetProposal(graphiteManualReady,target(graphiteManualReady,'parallel'),{tools}).changes.step,.1,'manual confirmed cone recipe remains available');
+
+// Remove only the historical 0.62 initial-review marker. Keep all user data,
+// genuine review flags, manual/incomplete references and orphaned records.
+const initial062Reason='Grafite: revise e salve este preset antes de aplicar. A indicação 55 HRC não identifica o revestimento nem valida os passos de 150%/25% para este material.';
+const legacy062Records=upgraded.map((record,index)=>record.material==='graphite'&&record.referenceCutter.tool!=='tapered-ball'?{...record,name:'Meu grafite '+index,notes:'Minha anotação preservada',feed:1350+index,rpm:17000+index,plunge:120+index,depthPercent:77,stepPercent:17,needsReview:true,reviewReason:initial062Reason}:record),legacy062Store=memory();
+legacy062Store.setItem(PRESET_LIBRARY_KEY,serializePresetLibrary(legacy062Records));
+const unlocked062=syncToolPresets(legacy062Store,tools);
+for(const previous of legacy062Records){
+ const actual=unlocked062.find(record=>record.id===previous.id),unlocked=previous.material==='graphite'&&previous.referenceCutter.tool!=='tapered-ball';
+ assert.deepEqual(actual,unlocked?{...previous,needsReview:false,reviewReason:''}:previous,'migration modifies only the historical review flags');
+ if(unlocked)assert.equal(presetProposal(actual,target(actual,'parallel'),{tools}).blocked,undefined);
+}
+const stable062=legacy062Store.getItem(PRESET_LIBRARY_KEY);syncToolPresets(legacy062Store,tools);assert.equal(legacy062Store.getItem(PRESET_LIBRARY_KEY),stable062,'migration is idempotent');
+const original062=legacy062Records.find(record=>record.toolId===tools[0].id&&record.material==='graphite');
+for(const {patch={},linked=[tools[0]],changedGeometry=false} of [
+ {patch:{id:'custom-graphite'}},
+ {patch:{reviewReason:'A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.'}},
+ {patch:{material:'hardwood',id:'reference-'+tools[0].id+'-hardwood'}},
+ {patch:{feed:null}},
+ {patch:{rpm:null}},
+ {patch:{plunge:null}},
+ {linked:[]},
+ {linked:[{...tools[0],diameter:6}],changedGeometry:true},
+ {patch:{referenceCutter:{...original062.referenceCutter,diameter:9}},linked:[{...tools[0],diameter:9}]}
+]){
+ const input=validatePreset({...original062,...patch}),store=memory();store.setItem(PRESET_LIBRARY_KEY,serializePresetLibrary([input]));
+ const after=syncToolPresets(store,linked).find(record=>record.id===input.id);
+ assert.equal(after.needsReview,true,'unrelated or incomplete review states must remain pending');
+ if(changedGeometry)assert.match(after.reviewReason,/geometria ou a montagem/);else assert.deepEqual(after,input);
+ assert.ok(presetProposal(after,target(after,'parallel'),{tools:linked}).blocked);
+}
+const legacy062Raw=serializePresetLibrary(legacy062Records),migration062Denied={getItem:()=>legacy062Raw,setItem(){throw Error('Quota');}};
+assert.throws(()=>syncToolPresets(migration062Denied,tools),/Quota/);assert.equal(migration062Denied.getItem(PRESET_LIBRARY_KEY),legacy062Raw,'failed migration preserves the stored library');
 
 // Five records for each of the existing maximum 500 tools remain supported.
 const fullTools=Array.from({length:500},(_,index)=>({...tools[0],id:'max-'+index})),full=memory();

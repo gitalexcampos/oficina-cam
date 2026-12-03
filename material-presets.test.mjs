@@ -98,29 +98,28 @@ for(const flutes of [1,3,4])defaultBlocked('softwood',{...base,tool:'tapered-bal
 defaultBlocked('softwood',{...base,tool:'tapered-ball',diameter:1,flute:.1,taperAngle:4.18});
 const one=defaults('softwood',{...base});one.feed=1;one.notes.push('caller edit');const another=defaults('softwood',{...base});assert.equal(another.feed,2400);assert.ok(!another.notes.includes('caller edit'));
 
-// Graphite suggestions deliberately require an explicit saved review: the
-// generic 55 HRC cutter is not the dedicated cutter from the reference table,
-// and the user's 150%/25% choices are not its published cutting conditions.
+// Complete graphite suggestions apply explicitly like the other materials.
+// Reference assumptions remain informative without blocking valid values.
 for(const [tool,feed,plunge,chipLoad,page] of [['flat',1080,150,.03,462],['ball',720,100,.02,446]]){
  const p=freeze({...base,tool,flute:tool==='flat'?15:12}),before=structuredClone(p),result=defaults('graphite',p);
  assert.deepEqual(p,before);assert.equal(result.feed,feed);assert.equal(result.rpm,18000);assert.equal(result.plunge,plunge);close(result.metrics.chipLoad,chipLoad,'D4 graphite adaptation');
- assert.equal(result.needsReview,true);assert.match(result.reviewReason,/revise e salve/i);
+ assert.equal(result.needsReview,false);assert.equal(result.reviewReason,'');
  assert.match(result.notes.join(' '),/55 HRC/);assert.match(result.notes.join(' '),/NÃO correspondem/);assert.match(result.notes.join(' '),/0,5D.*0,05D.*0,1D.*0,3D/);
  assert.ok(result.sources.some(source=>source.url.endsWith('#page='+page)));
  for(const operation of [...operations,undefined]){
   assert.deepEqual(getToolMaterialDefaults('graphite',{...p,operation}),result,'graphite reference belongs to the cutter, not the operation');
-  const blocked=getMaterialPreset('graphite',{...p,operation});assert.ok(blocked.blocked);assert.deepEqual(blocked.changes,{});
+  const proposal=getMaterialPreset('graphite',{...p,operation}),valid=!!operation&&(tool==='flat'||['rough','parallel'].includes(operation));
+  if(valid){assert.equal(proposal.blocked,undefined);assert.equal(proposal.changes.feed,feed);}else{assert.ok(proposal.blocked);assert.deepEqual(proposal.changes,{});}
  }
- mappingBlocked(result,{...p,operation:'parallel'});
- // Once reviewed, only operation-consumed fields can change.
- const reviewed={...result,needsReview:false,reviewReason:''};
+ mappingBlocked({...result,needsReview:true,reviewReason:'A ferramenta mudou.'},{...p,operation:'parallel'});
+ // Applying still changes only fields consumed by the operation.
  for(const operation of tool==='flat'?operations:['rough','parallel']){
-  const proposal=mapped(reviewed,{...p,operation});assert.deepEqual(Object.keys(proposal.changes).sort(),expectedKeys[operation]);
+  const proposal=mapped(result,{...p,operation});assert.deepEqual(Object.keys(proposal.changes).sort(),expectedKeys[operation]);
   assert.equal(proposal.changes.feed,feed);assert.equal(proposal.changes.rpm,18000);
  }
 }
 for(const tool of ['flat','ball'])for(const diameter of [2,2.5,3,3.5,4,5,6,7,8]){
- const result=defaults('graphite',{...base,tool,diameter});assert.equal(result.needsReview,true);
+ const result=defaults('graphite',{...base,tool,diameter});assert.equal(result.needsReview,false);
  assert.ok(result.rpm<=24000&&result.feed<=3000);assert.ok(result.plunge<=150);assert.match(result.notes.join(' '),/interpolada/);
 }
 close(defaults('graphite',{...base,diameter:3}).metrics.chipLoad,.02125,'graphite interpolates fz between actual 2mm and 4mm rows');

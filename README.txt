@@ -1,12 +1,20 @@
-OFICINA CAM 0.62 — PROTOTIPO
+OFICINA CAM 0.63 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
 
+SIMULAÇÃO E CONTROLES DA OPERAÇÃO (0.63)
+
+Na aba Passadas, Escolher da biblioteca de ferramentas fica imediatamente acima de Presets para esta operação. Os dois quadros são compactos, com seletores e botões, sem explicações fixas ou tabela de prévia. Consulte e edite os detalhes na Biblioteca de presets. Geometria, medidas e avanços da fresa continuam na aba Ferramenta. Ao abrir as bibliotecas por esses controles, Voltar à operação retorna a Passadas, preservando os parâmetros em edição.
+
+O progresso da simulação fica na parte inferior da vista 3D, junto ao tempo, à posição da fresa e ao volume removido. Arraste a alça para reposicionar o painel dentro da vista. Com a alça em foco, use setas (Shift para passos maiores). Home ou o botão de reposicionar restaura a posição inferior central. A posição fica neste navegador e é ajustada ao espaço disponível; reaparece ao reabrir a simulação. Os controles de reprodução, velocidade, qualidade e iluminação continuam à direita.
+
+Material do bloco oferece Padrão (aparência anterior), Madeira (tons e veios ancorados à peça), Grafite (escuro e fosco) e Alumínio (metálico com reflexo moderado). A escolha acompanha o projeto .ofcam e muda somente o desenho do material simulado. Não altera a geometria, a remoção, os percursos, os avanços nem o G-code; não aplica presets de ferramentas. O modelo STL de referência mantém sua própria aparência. As texturas são geradas no aplicativo, sem internet; o modo de compatibilidade usa cores simplificadas.
+
 EDIÇÃO E SIMULAÇÃO (0.62)
 
-Ao abrir a biblioteca de fresas ou presets de dentro de uma operação, o botão Voltar à operação retorna à aba Ferramenta com os mesmos parâmetros. Alterações pendentes no preset continuam exigindo a escolha de salvar ou descartar antes de voltar. A biblioteca aberta sem uma operação não mostra esse botão.
+Ao abrir a biblioteca de fresas ou presets pelos controles da operação em Passadas, o botão Voltar à operação retorna à aba Passadas com os mesmos parâmetros. Alterações pendentes no preset continuam exigindo a escolha de salvar ou descartar antes de voltar. A biblioteca aberta sem uma operação não mostra esse botão.
 
 Passadas mostra somente o nome da estratégia ao editar uma operação salva. Os parâmetros continuam editáveis; use os ícones superiores para criar outra estratégia. A explicação permanente da tolerância foi ocultada, mantendo o campo e a ajuda ao passar o mouse.
 
@@ -18,7 +26,9 @@ O README.md ilustra o aplicativo com modelos de exemplo em screenshot-oficina-ca
 
 GRAFITE (0.62)
 
-O novo material preserva os quatro presets existentes. Referência adaptada, metal duro e dois cortes: reta Ø4, avanço 1080 mm/min, 18000 RPM, mergulho 150 mm/min; esférica Ø4, 720 mm/min, 18000 RPM, mergulho 100 mm/min. Os percentuais 150%/25% da biblioteca não correspondem às tabelas MOLDINO: GSR/GSL/GXR usam 50%/5%, GBR/GBL/GXB usam 10%/30%. Revise ferramenta, grafite, montagem, porcentagens e captação de pó; Salvar preset libera Aplicar. Não são valores certificados para uma fresa apenas anunciada 55 HRC. Cônica e fora da faixa Ø2–8 mm / 2 cortes exigem velocidades manuais. Fontes e método estão no README.md e nas observações de cada preset.
+O novo material preserva os quatro presets existentes. Referência adaptada, metal duro e dois cortes: reta Ø4, avanço 1080 mm/min, 18000 RPM, mergulho 150 mm/min; esférica Ø4, 720 mm/min, 18000 RPM, mergulho 100 mm/min. Os percentuais 150%/25% da biblioteca não correspondem às tabelas MOLDINO: GSR/GSL/GXR usam 50%/5%, GBR/GBL/GXB usam 10%/30%. Confira ferramenta, grafite, montagem, porcentagens e captação de pó. Não são valores certificados para uma fresa apenas anunciada 55 HRC. Fontes e método estão no README.md e nas observações de cada preset.
+
+APLICAÇÃO DO GRAFITE CORRIGIDA EM 0.63: presets com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação; as observações da referência são informativas. A atualização remove a antiga trava da referência nos cadastros gerados pela 0.62, quando os parâmetros são válidos e a ferramenta ainda corresponde, sem substituir seus valores editados. Mudanças reais na geometria ou montagem da fresa ainda exigem revisão do preset. Cônicas e ferramentas fora da faixa Ø2–8 mm / 2 cortes continuam com velocidades manuais obrigatórias: preencha e salve esses campos antes de aplicar. Nenhuma operação recebe um preset automaticamente.
 
 INÍCIO DO TRABALHO
 
@@ -47,7 +57,7 @@ PRESETS POR FERRAMENTA
 
 Cada fresa cadastrada recebe cinco presets por material: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Use Presets na barra superior ou Ferramentas > Presets para editar. Os padrões solicitados são descida de 150% do diâmetro e lateral de 25%: Ø4 = 6 mm e 1 mm. Na cônica, usa-se o diâmetro da ponta.
 
-Salvar preset altera somente a biblioteca. Em Operação > Ferramenta, escolha o material, confira a prévia e clique em Aplicar nesta operação; depois recalcule. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. O mesmo preset serve às estratégias que aceitam aquela fresa; os campos não utilizados permanecem iguais.
+Salvar preset altera somente a biblioteca. Em Operação > Passadas > Presets para esta operação, escolha o material e clique em Aplicar nesta operação; depois recalcule. Consulte os valores e as observações em Biblioteca de presets quando precisar. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. O mesmo preset serve às estratégias que aceitam aquela fresa; os campos não utilizados permanecem iguais.
 
 Velocidades calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. Percentuais e velocidades ficam editáveis. Restaurar avanços e RPM preenche o formulário e requer Salvar. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
 
@@ -195,7 +205,7 @@ As cavidades e suas ilhas ficam guardadas com cada operação, são restauradas 
 
 BIBLIOTECA DE FERRAMENTAS: clique em Ferramentas na barra superior, depois Nova ferramenta. Preencha nome, número T, topo reto/esférica, diâmetro, corte útil, comprimento livre medido, avanço, mergulho, rpm e observações. O comprimento livre pode ficar vazio; nesse caso, o corte útil será o limite conservador de alcance. Salvar ferramenta persiste o cadastro neste navegador e neste endereço. Copiar da operação preenche os valores atuais para um novo cadastro. Cada número T é único na biblioteca.
 
-Para reutilizar, selecione o cadastro e clique em Usar na operação; ou abra a aba Ferramenta da operação e use Escolher da biblioteca > Aplicar ferramenta. Os dados substituem a fresa da operação em edição e seu percurso é invalidado para recálculo. Recalcule e atualize a operação para salvar a troca. As demais operações guardam os próprios valores: aplicar, alterar ou excluir um cadastro não muda essas operações. Se outra operação já usar o mesmo número T, aparece um aviso sem impedir a aplicação. A compatibilidade com a estratégia continua sendo verificada; faceamento exige fresa plana. Passo lateral, camada máxima e Z seguro não são alterados pela biblioteca.
+Para reutilizar, selecione o cadastro e clique em Usar na operação; ou abra a aba Passadas da operação e use Escolher da biblioteca > Aplicar ferramenta, logo acima do quadro de presets. Geometria, medidas, avanço, mergulho e rotação continuam na aba Ferramenta. Os dados substituem a fresa da operação em edição e seu percurso é invalidado para recálculo. Recalcule e atualize a operação para salvar a troca. As demais operações guardam os próprios valores: aplicar, alterar ou excluir um cadastro não muda essas operações. Se outra operação já usar o mesmo número T, aparece um aviso sem impedir a aplicação. A compatibilidade com a estratégia continua sendo verificada; faceamento exige fresa plana. Passo lateral, camada máxima e Z seguro não são alterados pela biblioteca.
 
 Se Aplicar ferramenta falhar na aba da operação, a mensagem aparece junto ao seletor. O painel continua na operação e a fresa anterior permanece; não abre a biblioteca para mostrar o erro. Erros de Usar na operação dentro da biblioteca ficam no cadastro onde o comando foi acionado.
 

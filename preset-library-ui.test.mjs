@@ -105,16 +105,17 @@ function harness({mounted=false,empty=false}={}){
  const h=harness();h.choose();h.edit('feed',2111);h.submit();const existing=h.node('list').value;saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(readToolLibrary(h.storage).length,4);assert.equal(h.records.length,20);assert.equal(h.records.find(item=>item.id===existing).feed,2111);assert.equal(h.applications.length,0);
  const empty=harness({empty:true});assert.equal(empty.records.length,0);assert.match(empty.node('cutter').textContent,/Cadastre uma fresa/);assert.equal(empty.node('use').disabled,true);
 }
-// Graphite is visible but its suggested carbide values require explicit review.
+// A complete graphite reference can be applied without a redundant saved review.
 {
  const h=harness(),before=structuredClone(h.current),record=h.choose(h.tools[0].id,'graphite');
- assert.equal(record.material,'graphite');assert.equal(record.needsReview,true);
+ assert.equal(record.material,'graphite');assert.equal(record.needsReview,false);
  assert.equal(h.node('feed').value,'1080');assert.equal(h.node('rpm').value,'18000');
- assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);
+ assert.equal(h.node('review').hidden,true);assert.equal(h.node('use').disabled,false);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);
+ h.node('use').click();assert.equal(h.current.feed,1080);assert.equal(h.current.adaptiveLoad,1);assert.equal(h.current.depth,6);assert.equal(h.applications.length,1);
  h.edit('depthPercent',50);h.edit('stepPercent',5);h.submit();
  assert.equal(h.records.find(item=>item.id===record.id).needsReview,false);
- assert.equal(h.node('use').disabled,false);assert.equal(h.applications.length,0);
+ assert.equal(h.node('use').disabled,false);assert.equal(h.applications.length,1);
  h.node('use').click();assert.equal(h.current.feed,1080);assert.equal(h.current.adaptiveLoad,.2);assert.equal(h.current.depth,2);
  assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);assert.deepEqual(h.saved,[before]);
 }

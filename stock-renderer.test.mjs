@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {stockRendererChunks,createStockRenderer} from './dist/stock-renderer.js';
+import {stockRendererChunks,createStockRenderer,stockMaterialShade} from './dist/stock-renderer.js';
 
 const stock=(nx,ny,fn,dx=1,dy=1)=>({nx,ny,dx,dy,x0:-2,y0:3,bottom:-20,top:12,revision:0,heights:Float64Array.from({length:nx*ny},(_,k)=>fn(k%nx,Math.floor(k/nx)))});
 function checkGeometry(s,tileSize=128){
@@ -40,6 +40,27 @@ function fakeContext(){
 const gpu=fakeContext(),renderer=createStockRenderer({canvas:gpu.canvas}),ctx={canvas:{width:1600,height:1000},drawImage(){}},project=([x,y,z])=>[400+3*x+2*y,300+y-2*z,x-y+z],s=stock(260,40,(i,j)=>.01*Math.sin(i/3)+.01*Math.cos(j/4));
 assert.equal(renderer.draw(ctx,s,project,800,500),true);const first=renderer.getStats(),uploads=gpu.uploads;assert.equal(first.lastDirtyTiles,3);assert.equal(gpu.canvas.width,1600);assert.equal(gpu.canvas.height,1000);
 assert.equal(renderer.draw(ctx,s,p=>{const q=project(p);q[0]+=20;return q;},800,500,{lightAngle:1.2,lighting:'raking'}),true);assert.equal(gpu.uploads,uploads,'camera/light changes must not rebuild geometry');
+const beforeMaterials=s.heights.slice(),beforeMaterialGeometry=[...gpu.buffers].map(b=>b.data.slice()),materialBuilds=renderer.getStats().tileBuilds;
+for(const [material,index] of [['wood',1],['graphite',2],['aluminum',3],['default',0],['unknown',0],[undefined,0]]){
+ assert.equal(renderer.draw(ctx,s,project,800,500,{material}),true);assert.equal(gpu.uniforms.uMaterial,index);
+ assert.equal(gpu.uploads,uploads,'appearance changes reuse all existing vertex/index buffers');assert.equal(renderer.getStats().tileBuilds,materialBuilds);
+}
+assert.deepEqual(s.heights,beforeMaterials,'changing appearance must not edit simulated heights');assert.deepEqual([...gpu.buffers].map(b=>b.data),beforeMaterialGeometry,'changing appearance must not edit geometry');
+const surface=[[0,0,0],[3,0,0],[3,3,0]],surfaceCopy=structuredClone(surface),oldShade='#a6b3bd';
+for(const material of ['default','unknown',undefined,null,'constructor'])assert.equal(stockMaterialShade(material,surface,{defaultColor:oldShade}),oldShade,'default and invalid materials preserve Canvas appearance exactly');
+const rgb=css=>css.match(/\d+/g).map(Number),luminance=css=>rgb(css).reduce((sum,v)=>sum+v,0)/3;
+const colors=Object.fromEntries(['wood','graphite','aluminum'].map(material=>[material,stockMaterialShade(material,surface)]));
+assert.equal(new Set(Object.values(colors)).size,3,'all material appearances are distinct');
+for(const color of Object.values(colors)){assert.match(color,/^rgb\(\d+,\d+,\d+\)$/);assert.ok(rgb(color).every(v=>v>=0&&v<=255));}
+assert.ok(rgb(colors.wood)[0]>rgb(colors.wood)[1]&&rgb(colors.wood)[1]>rgb(colors.wood)[2],'wood is warm');
+assert.ok(luminance(colors.graphite)>20&&luminance(colors.graphite)<100,'graphite stays dark but readable');
+assert.ok(luminance(colors.aluminum)>luminance(colors.graphite)+80,'aluminum is visibly lighter');
+assert.equal(stockMaterialShade('wood',surface),colors.wood,'wood texture is deterministic in model space');
+assert.notEqual(stockMaterialShade('wood',surface.map(p=>[p[0],p[1]+2,p[2]])),colors.wood,'wood grain varies across the stock');
+assert.notEqual(stockMaterialShade('graphite',surface,{lighting:'raking',lightAngle:Math.PI,contrast:.6}),colors.graphite,'matte material still reveals the lighting and surface relief');
+assert.ok(luminance(stockMaterialShade('graphite',surface,{lighting:'raking',lightAngle:Math.PI,contrast:.6}))>=40,'graphite remains readable against the dark viewport under grazing light');
+assert.deepEqual(surface,surfaceCopy,'fallback shading never changes polygon geometry');
+assert.equal(stockMaterialShade('wood',[[NaN,0,0]],{defaultColor:oldShade}),oldShade,'invalid fallback samples remain bounded');
 s.heights[20*s.nx+100]-=.001;s.revision++;assert.equal(renderer.draw(ctx,s,project,800,500),true);assert.equal(renderer.getStats().lastDirtyTiles,1,'one local cut updates one tile');
 // A boundary change updates both neighbors, including normal/ledge halos.
 s.heights[20*s.nx+127]-=3;s.revision++;assert.equal(renderer.draw(ctx,s,project,800,500),true);assert.equal(renderer.getStats().lastDirtyTiles,2);
@@ -55,3 +76,4 @@ exhausted.gl.getError=()=>0;limited.clear();assert.equal(limited.draw(ctx,s,proj
 const oldGpu=fakeContext();let extensions=0;oldGpu.canvas.getContext=kind=>kind==='webgl2'?null:oldGpu.gl;oldGpu.gl.getExtension=()=>{extensions++;return {};};const compatible=createStockRenderer({canvas:oldGpu.canvas});
 assert.equal(compatible.draw(ctx,s,project,800,500),true);const enabledExtensions=extensions;oldGpu.listeners.webglcontextlost({preventDefault(){}});oldGpu.listeners.webglcontextrestored();assert.equal(compatible.draw(ctx,s,project,800,500),true);assert.ok(extensions>enabledExtensions,'WebGL1 extensions must be re-enabled after context restoration');compatible.dispose();
 console.log('PASS: exact sample heights, ledges/pits/saddles, consistent tiled normals, true stock boundaries, dirty-tile caching, projection/DPI and WebGL fallback/lifecycle.');
+console.log('PASS: stock material appearances preserve geometry and GPU caches, retain default rendering, and provide deterministic model-space wood and shaded Canvas fallbacks.');
