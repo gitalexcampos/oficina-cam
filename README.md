@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.52 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.53 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.53 acrescenta Limitar por face curva à aba Geometria de cada operação. Cliques selecionam cadeias de triângulos conectados, permitindo reunir várias superfícies no mesmo limite por faces. O ângulo de seleção é ajustável e vale para os próximos cliques. As regiões e os parâmetros ficam no projeto. O limite usa a projeção XY e mantém as alturas e a proteção do modelo completo; o STL não conserva as divisões originais das faces CAD, e transições suaves podem formar a mesma cadeia.
 
 A versão 0.52 oculta os seletores Movimento no Mach3 e Resolução do percurso nas operações. Todas as operações usam velocidade contínua G64 e resolução adaptativa por tolerância. Projetos antigos com G61 ou malha fixa são ajustados para esses padrões ao abrir e salvar, mantendo os valores disponíveis de tolerância e malha de apoio; os percursos precisam ser recalculados. Os campos Tolerância do percurso e Malha de apoio continuam editáveis conforme a estratégia.
 
