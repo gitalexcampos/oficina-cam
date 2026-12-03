@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.59 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.60 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.60 abre o projeto diretamente pela malha STL incorporada ao .ofcam, sem buscar o arquivo externo nem depender de cache. Para continuar em outro computador, leve apenas o .ofcam e recalcule as operações. A orientação, montagem, seleções e fresas das operações permanecem no projeto. Atualizar modelo é opcional para conferir uma nova versão do STL de origem; salve novamente para incorporar a atualização. O novo logotipo e o ícone de aba em SVG estão incorporados ao aplicativo e também funcionam offline no HTML portátil.
 
 A versão 0.59 vincula os presets ao cadastro de cada fresa. São criados automaticamente quatro materiais por ferramenta, com descida inicial de 150% e passo lateral de 25% do diâmetro, ambos editáveis. O mesmo preset pode ser usado nas operações compatíveis, que recebem apenas os campos que utilizam. A biblioteca permite editar, salvar, restaurar avanços e RPM e transferir os presets por JSON, com confirmação antes de substituir dados. As referências respeitam os limites de 3.000 mm/min e 24.000 RPM; combinações sem referência exigem preenchimento e revisão manual. Salvar ou selecionar um preset não altera a operação: os parâmetros só mudam ao clicar em Aplicar. Operações existentes mantêm seus valores e ferramentas próprias até uma ação explícita.
 
