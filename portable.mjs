@@ -2,6 +2,7 @@ import fs from 'node:fs';import path from 'node:path';
 const out=process.argv[2];if(!out)throw Error('Passe o diretório de saída');fs.mkdirSync(out,{recursive:true});
 const stock=fs.readFileSync('dist/stock.js','utf8').replaceAll('export function','function');
 const cutter=fs.readFileSync('dist/cutter.js','utf8').replaceAll('export function','function');
+const curvedFaces=fs.readFileSync('dist/curved-faces.js','utf8').replaceAll('export function','function');
 const area=fs.readFileSync('dist/area.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const contours=fs.readFileSync('dist/contours-2d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const adaptiveLinks=fs.readFileSync('dist/adaptive-links.js','utf8').replaceAll('export function','function');
@@ -31,7 +32,7 @@ const stockRenderer=['stock-renderer.js','model-renderer.js'].map(name=>fs.readF
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-persistence.js','project-regions.js','setup-update.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
-const script=contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+app;
+const script=curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+app;
 const css=fs.readFileSync('dist/style.css','utf8').replace(/^@import[^\n]*\n/,'');
 const html=fs.readFileSync('dist/index.html','utf8').replace('<link rel="stylesheet" href="help.css">',()=>'<style>'+fs.readFileSync('dist/help.css','utf8')+'</style>').replace('<link rel="stylesheet" href="workspace.css">',()=>'<style>'+fs.readFileSync('dist/workspace.css','utf8')+'</style>').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script type="module" src="app.js"></script>',()=>'<script>'+script.replaceAll('</script','<\\/script')+'</script>');
 fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');

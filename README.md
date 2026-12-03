@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.52 · protótipo em desenvolvimento**
+**Versão 0.53 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -15,7 +15,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Ponto zero G54 selecionável nos cantos, meios das bordas ou centro do bloco, com ajuste da direção dos eixos.
 - Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D.
 - Resolução adaptativa por tolerância em todas as operações, com tolerância e malha de apoio ajustáveis.
-- Limites superior e inferior em Z; restrição da região XY pela silhueta, faces ou abertura de uma ou mais cavidades.
+- Limites superior e inferior em Z; restrição da região XY pela silhueta, por uma ou mais faces planas ou curvas, ou pelas aberturas de cavidades.
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
 - Edição da montagem após criar operações, com destaque dos percursos pendentes, recálculo com progresso e atualização individual pelo menu de contexto.
@@ -33,7 +33,11 @@ A simulação começa com os percursos ocultos. Use **Mostrar percursos** no pai
 
 Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; clique no ícone da estratégia na barra superior para iniciar outra operação. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
-Em **Operação → Geometria**, use **Limitar por face** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
+Em **Operação → Geometria**, use **Limitar por face**, **Limitar por face curva** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
+
+**Limitar por face curva** acompanha os triângulos conectados pela curvatura, parando nas quinas conforme o **Ângulo de seleção**. Clique em várias superfícies para somá-las na mesma operação; clicar novamente numa região inteiramente selecionada a retira. Faces planas e curvas podem compor o mesmo limite por faces. O ângulo começa em **20°** e pode variar de **1° a 60°**: diminua se a cadeia incluir uma superfície vizinha, ou aumente se parar no meio da curva. Ajustar o ângulo afeta somente os próximos cliques, sem redefinir as regiões já escolhidas. A seleção e seus parâmetros são guardados no projeto.
+
+O STL contém triângulos, sem os nomes ou limites originais das faces CAD. Superfícies unidas por uma transição suave podem formar a mesma cadeia; confira o destaque antes de calcular. O limite é a **união das projeções XY** das regiões selecionadas, combinada com as alturas da operação e a proteção do modelo completo. A seleção não cria acesso a faces inferiores ou reentrâncias: a máquina continua trabalhando em três eixos, aproximando por cima. Regiões sem área na projeção XY não podem delimitar um percurso. Após reorientar a peça, partes da seleção podem deixar de ter projeção XY; nesse caso, a operação exige revisão da região antes do recálculo.
 
 ### Alterar a montagem e atualizar percursos
 
@@ -188,7 +192,7 @@ Além dos testes automatizados, abra o aplicativo, calcule uma operação repres
 | --- | --- |
 | `dist/index.html`, `app.js`, `workspace.js`, `style.css`, `workspace.css` | Interface, painéis e integração das ações do usuário. |
 | `dist/engine.js`, `worker.js` | Leitura do STL, coordenação do cálculo e processamento em Worker. |
-| `dist/stock.js`, `cutter.js`, `area.js`, `cavity.js`, `selection-geometry.js` | Bloco, perfil da ferramenta, regiões e seleção geométrica. |
+| `dist/stock.js`, `cutter.js`, `area.js`, `curved-faces.js`, `cavity.js`, `selection-geometry.js` | Bloco, perfil da ferramenta, regiões e seleção geométrica. |
 | `dist/adaptive-*.js`, `contours-2d.js`, `surface-resolution.js`, `face-resolution.js` | Estratégias por contornos e refinamento por tolerância. |
 | `dist/simulation.js`, `stock-renderer.js`, `model-renderer.js`, `path-display.js`, `view-cube.js` | Remoção simulada, visualização do material, percursos e orientação da vista. |
 | `dist/program.js` | Sequência de operações e programa combinado para Mach3. |

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {normalize,rotateModel,generate,gcodeLines} from './dist/engine.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from './dist/project.js';
+import {createSelectionGeometry} from './dist/selection-geometry.js';
 
 const model=normalize([[13.123456789,7.987654321,20,43.987654321,7.987654321,29.123456789,43.987654321,41.234567891,29.123456789],[13.123456789,7.987654321,20,43.987654321,41.234567891,29.123456789,13.123456789,41.234567891,20]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
@@ -68,7 +69,38 @@ const recalculated=generate(oldOpened.originalModel,oldOpened.operations[0].para
 assert.equal(recalculated.mesh.mode,'adaptive');const rebuiltNC=[...gcodeLines(recalculated)];assert.ok(rebuiltNC.includes('G54 G64'));assert.equal(rebuiltNC.some(line=>/(?:^|\s)G61(?:\s|$)/.test(line)),false,'legacy exact-stop projects recalculate/export in G64');
 assert.notEqual(opened.operations[0].parameters,state.operations[0].parameters);opened.operations[0].parameters.feed=1;assert.equal(state.operations[0].parameters.feed,800,'opened data is independent');
 
+// Two disconnected curved patches are an explicit union of STL facets. The
+// picker preferences belong to each operation, while the actual chosen facets
+// stay authoritative; restoring a project must not grow a new selection.
+const curveTriangles=[];
+for(const start of [0,10])for(let x=0;x<4;x++){
+ const z0=-((x-2)**2)/4,z1=-((x-1)**2)/4;
+ curveTriangles.push([start+x,0,z0,start+x+1,0,z1,start+x+1,4,z1],[start+x,0,z0,start+x+1,4,z1,start+x,4,z0]);
+}
+const curveModel=normalize(curveTriangles),curveFaces=curveTriangles.map((_,index)=>index),curveState={...state,originalModel:curveModel,rotation:[0,0,0],draft:{...state.draft,editingId:null,parameters:{...base,areaMode:'faces',areaFaces:curveFaces,faceSelectionMode:'curved',faceAngle:25}},operations:[{id:10,name:'Curvas juntas',toolNumber:1,parameters:{...base,areaMode:'faces',areaFaces:curveFaces,faceSelectionMode:'curved',faceAngle:12}},{id:20,name:'Outra região',toolNumber:2,parameters:{...base,areaMode:'faces',areaFaces:[0,1],faceSelectionMode:'planar',faceAngle:20}}]};
+const curveRaw=serializeProject(curveState),curveOpened=parseProject(curveRaw);
+assert.equal(curveOpened.draft.parameters.faceSelectionMode,'curved');assert.equal(curveOpened.draft.parameters.faceAngle,25);
+assert.deepEqual(curveOpened.operations.map(item=>[item.parameters.faceSelectionMode,item.parameters.faceAngle]),[['curved',12],['planar',20]],'picker preferences remain per operation');
+assert.deepEqual(curveOpened.operations[0].parameters.areaFaces,curveFaces,'all noncoplanar facets survive portable save/open');
+assert.equal(serializeProject(curveOpened),curveRaw,'curved selections retain deterministic round-trip');
+const curveGeometry=createSelectionGeometry(curveOpened.originalModel,curveOpened.operations[0].parameters);
+assert(curveGeometry.query(2,2).distance>0);assert(curveGeometry.query(12,2).distance>0);assert(curveGeometry.query(7,2).distance<0,'saving multiple curved regions must not fill their intervening gap');
+curveOpened.operations[0].parameters.areaFaces.pop();curveOpened.operations[0].parameters.faceAngle=30;
+assert.equal(curveState.operations[0].parameters.areaFaces.length,curveFaces.length);assert.equal(curveState.operations[0].parameters.faceAngle,12);assert.equal(curveOpened.operations[1].parameters.faceAngle,20,'edited picker preferences cannot change another operation');
+const blankAngle=structuredClone(curveState);blankAngle.draft.parameters.faceAngle=null;
+assert.equal(parseProject(serializeProject(blankAngle)).draft.parameters.faceAngle,null,'an unfinished picker angle is not replaced while saving a draft');
+for(const version of [1,PROJECT_VERSION]){const legacy=JSON.parse(raw);legacy.version=version;const legacyOpened=parseProject(JSON.stringify(legacy));for(const item of [legacyOpened.draft,...legacyOpened.operations]){assert.equal(item.parameters.faceSelectionMode,undefined);assert.equal(item.parameters.faceAngle,undefined);}}
+
 const rejects=(change,pattern=/inválid|reconhecid|não confere|não existe|repetid|até 20|muito grand/i)=>{const value=JSON.parse(raw);change(value);assert.throws(()=>parseProject(JSON.stringify(value)),pattern);};
+for(const faceAngle of [0,60.01,-1,'20',true,[],{}]){
+ rejects(v=>v.draft.parameters.faceAngle=faceAngle,/faceAngle/);rejects(v=>v.operations[0].parameters.faceAngle=faceAngle,/faceAngle/);
+ assert.throws(()=>serializeProject({...curveState,draft:{...curveState.draft,parameters:{...curveState.draft.parameters,faceAngle}}}),/faceAngle/);
+}
+for(const faceAngle of [1,20,60])assert.equal(parseProject(serializeProject({...curveState,draft:{...curveState.draft,parameters:{...curveState.draft.parameters,faceAngle}}})).draft.parameters.faceAngle,faceAngle);
+for(const faceSelectionMode of ['',null,'surface',1,true,[],{}]){
+ rejects(v=>v.draft.parameters.faceSelectionMode=faceSelectionMode,/faceSelectionMode/);rejects(v=>v.operations[0].parameters.faceSelectionMode=faceSelectionMode,/faceSelectionMode/);
+ assert.throws(()=>serializeProject({...curveState,draft:{...curveState.draft,parameters:{...curveState.draft.parameters,faceSelectionMode}}}),/faceSelectionMode/);
+}
 assert.throws(()=>parseProject('{'),/JSON/);assert.throws(()=>parseProject('[]'),/inválido/);assert.throws(()=>parseProject('x'.repeat(PROJECT_MAX_BYTES+1)),/40 MB/);
 for(const invalid of ['G64','G61','',1,null]){
  rejects(v=>v.draft.parameters.pathControl=invalid,/pathControl.*inválido/);

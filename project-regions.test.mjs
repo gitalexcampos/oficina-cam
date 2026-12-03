@@ -37,6 +37,29 @@ mapped=remapProjectRegions(faceModel,ambiguous,faceParameters);assert.equal(mapp
 const duplicates={size:faceModel.size,triangles:Array.from({length:1000},()=>faceModel.triangles[0].slice())};
 mapped=remapProjectRegions(duplicates,structuredClone(duplicates),{areaMode:'faces',areaFaces:duplicates.triangles.map((_,i)=>i)});assert.equal(mapped.keptCount,1000);assert.equal(new Set(mapped.parameters.areaFaces).size,1000,'duplicate STL facets map once each without reusing destination indices');
 
+// Curved selection uses the same stored facet identity as planar faces. Keep
+// both disconnected patches, including vertical facets, without re-growing the
+// region from its angle preference after an STL exporter changes the ordering.
+const curveTriangles=[];
+for(const offset of [0,10])for(let section=0;section<6;section++){
+ const point=(angle,y)=>[offset+2+2*Math.cos(angle),y,-2+2*Math.sin(angle)];
+ const angle=section*Math.PI/6,next=(section+1)*Math.PI/6,a=point(angle,0),b=point(next,0),c=point(next,4),d=point(angle,4);
+ curveTriangles.push([...a,...b,...c],[...a,...c,...d]);
+}
+// One vertical facet is part of the explicit chosen set and must not disappear.
+curveTriangles.push([4,0,-2,4,4,-2,4,4,-4]);
+const curveModel={size:[14,4,4],triangles:curveTriangles},curveIndices=curveTriangles.map((_,i)=>i),curveParameters={operation:'parallel',areaMode:'faces',areaFaces:curveIndices,faceSelectionMode:'curved',faceAngle:35,meshTolerance:.02};
+const curveReordered={size:curveModel.size.slice(),triangles:curveTriangles.slice().reverse().map(t=>[...t.slice(3,6),...t.slice(0,3),...t.slice(6,9)])};
+mapped=remapProjectRegions(curveModel,curveReordered,curveParameters);
+assert.equal(mapped.needsAreaReview,false);assert.equal(mapped.keptCount,curveIndices.length);assert.equal(mapped.parameters.faceSelectionMode,'curved');assert.equal(mapped.parameters.faceAngle,35);assert.equal(mapped.parameters.meshTolerance,.02);
+assert.deepEqual(mapped.parameters.areaFaces,curveIndices.map(i=>curveTriangles.length-1-i),'both curved patches retain their geometric identity despite order/winding changes');
+assert.deepEqual(curveParameters.areaFaces,curveIndices,'remap never mutates the saved curve selection');
+const curveChanged={...curveReordered,triangles:curveReordered.triangles.slice(1)};
+mapped=remapProjectRegions(curveModel,curveChanged,curveParameters);
+assert.equal(mapped.needsAreaReview,true);assert.equal(mapped.lostCount,1);assert.equal(mapped.keptCount,curveIndices.length-1);assert.equal(mapped.parameters.faceAngle,35,'partial loss retains picker preference while requiring explicit area review');
+mapped=remapProjectRegions(curveModel,curveReordered,{...curveParameters,areaMode:'stock'});
+assert.deepEqual(mapped.parameters.areaFaces,[]);assert.equal(mapped.parameters.faceSelectionMode,'curved');assert.equal(mapped.parameters.faceAngle,35,'inactive stale facet indices clear without losing the next-pick preference');
+
 const model=pockets(),left=detectCavity(model,{x:3,y:3}),right=detectCavity(model,{x:13,y:3}),p={operation:'adaptive3d',areaMode:'cavity',areaCavities:[left,right],areaFaces:[],feed:1000};
 assert.equal(left.loops.length,2);assert.equal(right.loops.length,2);
 mapped=remapProjectRegions(model,{...model,triangles:model.triangles.slice().reverse()},p);assert.equal(mapped.keptCount,2);assert.equal(mapped.lostCount,0);assert.equal(mapped.needsAreaReview,false);
