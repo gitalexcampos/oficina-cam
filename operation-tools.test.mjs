@@ -4,7 +4,8 @@ import vm from 'node:vm';
 import * as machiningTime from './dist/time-estimate.js';
 import {normalize,rotateModel,generate,validate} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
-import {cutterLabel} from './dist/cutter.js';
+import {cutterLabel,cutterProfile,validateTaper} from './dist/cutter.js';
+import {syncFeedPerTooth} from './dist/feed-per-tooth.js';
 import * as program from './dist/program.js';
 import {updateSetupParameters} from './dist/setup-update.js';
 import {serializeProject,parseProject} from './dist/project.js';
@@ -44,15 +45,15 @@ function harness(){
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,cutterProfile,validateTaper,syncFeedPerTooth,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
   window:{localStorage:storage},
-  $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
+  $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,Object.assign(element(),{id}));return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});c.$('status').textContent=message;},clearTimeout(){},setTimeout(){return 1;},
   markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
   clearSimulation(){c.sim=null;},prepareSimulation(){},showProgram(){},
-  updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},setZeroPicking(){},
+  updateRotationUI(){},updateMeshUI(){},setupChanged(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},setZeroPicking(){},
  };
  for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
  for(const id of c.rotationIds)c.$(id).value=0;
@@ -61,7 +62,8 @@ function harness(){
  for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
  vm.createContext(c);
  const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
- vm.runInContext(names.map(appFunction).join('\n'),c);
+ vm.runInContext([...names,'updateToolUI','applyMaterialPreset'].map(appFunction).join('\n'),c);
+ const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener"));assert.equal(inputHandlers.length,2);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();
  const toolNumberHandler=source.split('\n').find(line=>line.startsWith("for(const id of ['operation-name','tool-number'])"));assert.ok(toolNumberHandler);vm.runInContext(toolNumberHandler,c);
  return {c,nodes,messages,calls,storage};
 }
@@ -170,5 +172,27 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  const {c}=harness();c.$('flutes').value='';const state=c.captureProjectState();
  assert.equal(state.draft.parameters.flutes,null);assert.equal(state.tools.length,0);
  const reopened=parseProject(serializeProject(plain(state)));assert.equal(reopened.draft.parameters.flutes,null);assert.equal(reopened.tools.length,0);
+}
+// The actual input handlers couple chip load to feed without changing saved
+// entries or library records until the current operation is explicitly saved.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);const other=plain(c.entries[1]),library=h.storage.getItem(TOOL_LIBRARY_KEY);
+ const input=(id,value)=>{c.$(id).value=value;c.$(id).dispatch('input');};
+ assert.ok(Math.abs(Number(c.$('feedPerTooth').value)-800/(12000*2))<1e-12);
+ input('feedPerTooth','0.05');assert.equal(c.$('feed').value,'1200');assert.equal(c.$('rpm').value,'12000');assert.equal(c.$('flutes').value,'2');
+ input('rpm','15000');assert.equal(c.$('feed').value,'1500');assert.equal(c.$('feedPerTooth').value,'0.05');
+ input('flutes','3');assert.equal(c.$('feed').value,'2250');assert.equal(c.$('feedPerTooth').value,'0.05');
+ input('feed','1800');assert.equal(c.$('feedPerTooth').value,'0.04');
+ input('rpm','12000');assert.equal(c.$('feed').value,'1440');assert.equal(c.$('feedPerTooth').value,'0.04');
+ input('flutes','2');assert.equal(c.$('feed').value,'960');
+ assert.equal(c.editingDirty,true);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[1]),other);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),library);
+ // A preset supplies a new feed/RPM pair; its values must not be recomputed
+ // using the chip load of the preceding manual edit.
+ c.applyMaterialPreset({feed:1800,rpm:18000,plunge:333,step:.1});assert.equal(c.$('feed').value,'1800');assert.equal(c.$('feedPerTooth').value,'0.05');
+ input('feedPerTooth','0');assert.equal(c.$('feedPerTooth').value,'0');assert.equal(c.$('feed').value,'');assert.equal(c.saveOperation({allowPending:true}),false,'invalid chip load cannot save a stale cutting feed');
+ input('feedPerTooth','0.05');assert.equal(c.$('feed').value,'1800');
+ for(const [id,invalid,valid] of [['rpm','0','18000'],['flutes','1.5','2']]){input(id,invalid);assert.equal(c.$('feed').value,'');assert.equal(c.$('feedPerTooth').value,'0.05');input(id,valid);assert.equal(c.$('feed').value,'1800');}
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.feed,1800);assert.equal(Object.hasOwn(c.entries[0].parameters,'feedPerTooth'),false,'project schema keeps the authoritative feed/RPM/cutting-edge data');
+ const reopened=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(reopened);c.editOperation(1);assert.equal(c.$('feed').value,'1800');assert.equal(c.$('feedPerTooth').value,'0.05');assert.deepEqual(plain(c.entries[1].parameters),{...other.parameters,meshMode:'adaptive'});
 }
 console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, cutting-edge counts, warning lifecycle and no project tool picker OK.');

@@ -146,10 +146,11 @@ for(const next of ['parallel','face']){
 {
  const {context:c}=harness();c.draftPending=false;c.result=null;
  c.startNewOperation('parallel',()=>{});
+ assert.equal(c.$('allowance').value,'0','new parallel finishing starts with no stock to leave');
  assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[1].id);assert.equal(c.$('operation-library-use').disabled,false);
  assert.deepEqual(['tool','diameter','flute','feed','plunge','rpm','reach','tool-number'].map(id=>c.$(id).value),['ball','4','12','1800','300','15000','40','2']);
  assert.equal(c.$('step').value,String(base.step),'new Ø4 cutter retains the valid configured lateral step');
- c.$('feed').value='1250';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');
+ c.$('feed').value='1250';c.$('allowance').value='0.37';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');assert.equal(c.$('allowance').value,'0.37','reopening an existing draft preserves its allowance');
  c.draftPending=false;c.startNewOperation('face',()=>{});
  assert.deepEqual(['tool','diameter','flute','rpm','tool-number'].map(id=>c.$(id).value),['flat','4','15','15000','1']);
  for(const op of ['face','rough','adaptive3d','contours2d']){c.draftPending=false;c.startNewOperation(op,()=>{});assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[0].id);assert.equal(c.$('libraryToolId').value,defaultLibraryTools()[0].id);assert.equal(c.$('tool-number').value,'1');assert.equal(c.$('operation-library-use').disabled,false);}
@@ -159,6 +160,7 @@ for(const next of ['parallel','face']){
  c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});c.$('libraryToolId').value='custom-t3';c.$('operation-library-select').value='custom-t3';c.$('tool').value='tapered-ball';c.$('feed').value='1700';c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});assert.equal(c.$('libraryToolId').value,'custom-t3');assert.equal(c.$('operation-library-select').value,'custom-t3');assert.equal(c.$('tool').value,'tapered-ball');assert.equal(c.$('feed').value,'1700','clicking the active strategy keeps an explicitly chosen cutter');
  const saved={...base,libraryToolId:'missing-on-this-computer',tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,feed:1230,plunge:321,rpm:17000};c.applyParameterInputs(saved);
  for(const id of ['libraryToolId','tool','diameter','flute','feed','plunge','rpm'])assert.equal(c.$(id).value,String(saved[id]),'restored '+id);
+ assert.equal(c.$('allowance').value,String(saved.allowance),'saved allowance is not replaced by the new-operation default');
  assert.equal(c.$('operation-library-select').value,'');assert.equal(c.$('operation-library-use').disabled,true);
 }
 {

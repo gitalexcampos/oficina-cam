@@ -28,6 +28,7 @@ const timeEstimate=fs.readFileSync('dist/time-estimate.js','utf8').replace(/^imp
 const pathDisplay=fs.readFileSync('dist/path-display.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const program=fs.readFileSync('dist/program.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const workspace=fs.readFileSync('dist/workspace.js','utf8').replaceAll('export function','function');
+const feedPerToothModule=fs.readFileSync('dist/feed-per-tooth.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const library=fs.readFileSync('dist/tool-library.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const stockRenderer=['stock-renderer.js','model-renderer.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replaceAll('export function','function')).join('\n');
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replaceAll('export function','function');
@@ -39,7 +40,7 @@ const extras=['simulation-timeline.js','stl-export.js','startup.js','spacemouse-
 const vendor=fs.readFileSync('dist/3dconnexion.min.js','utf8');
 if(!vendor.includes('export default n;')||!vendor.match(/export\{n as _3Dconnexion\};\s*$/))throw Error('SDK 3Dconnexion inesperado.');
 const driver='const _3Dconnexion=(()=>{'+vendor.replace('export default n;','').replace(/export\{n as _3Dconnexion\};\s*$/,'return n;')+'})();';
-const script=extras+'\n'+brand+'\n'+materialPresets+'\n'+curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+driver+'\n'+app;
+const script=extras+'\n'+brand+'\n'+materialPresets+'\n'+curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+feedPerToothModule+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+driver+'\n'+app;
 const css=fs.readFileSync('dist/style.css','utf8').replace(/^@import[^\n]*\n/,'');
 const html=fs.readFileSync('dist/index.html','utf8').replace('<link rel="stylesheet" href="startup.css">',()=>'<style>'+fs.readFileSync('dist/startup.css','utf8')+'</style>').replace('<link rel="stylesheet" href="help.css">',()=>'<style>'+fs.readFileSync('dist/help.css','utf8')+'</style>').replace('<link rel="stylesheet" href="workspace.css">',()=>'<style>'+fs.readFileSync('dist/workspace.css','utf8')+'</style>').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script type="module" src="app.js"></script>',()=>'<script type="text/plain" id="spacemouse-sdk-license">'+fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8').replaceAll('</script','<\\/script')+'</script><script>'+script.replaceAll('</script','<\\/script')+'</script>');
 fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');

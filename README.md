@@ -2,11 +2,19 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.67 · protótipo em desenvolvimento**
+**Versão 0.68 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Avanço por dente e acabamento paralelo (0.68)
+
+**Avanço por dente · mm/dente** aparece nos dados da ferramenta de cada operação e no cadastro da biblioteca. O valor é calculado por **avanço ÷ (rotação × número de cortes)**. Editar o avanço por dente recalcula o avanço em mm/min; editar o avanço recalcula o valor por dente. Ao mudar a rotação ou o número de cortes, o programa mantém o avanço por dente e recalcula o avanço.
+
+Abrir projetos, editar operações, escolher ferramentas ou aplicar presets calcula a indicação por dente a partir dos parâmetros recebidos, sem alterar os avanços gravados. O mergulho permanece independente.
+
+Novas operações de **Paralelo 3D** começam com **Sobremetal = 0 mm**. Operações já salvas conservam o sobremetal programado.
 
 ## Edição da fresa e progresso do recálculo (0.67)
 

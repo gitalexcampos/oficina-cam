@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {TOOL_LIBRARY_KEY,validateLibraryTool,readToolLibrary,saveLibraryTool,deleteLibraryTool,importToolLibrary,serializeToolLibrary,parseToolLibrary} from './dist/tool-library.js';
+import {syncFeedPerTooth} from './dist/feed-per-tooth.js';
 const memory=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};};
 const storage=memory(),flat={name:' Topo reto Ø6 ',toolNumber:1,tool:'flat',diameter:6,flute:25,feed:800,plunge:150,rpm:12000,notes:'Alumínio — conferir corte'},ball={...flat,name:'Esférica Ø4',toolNumber:2,tool:'ball',diameter:4};
 assert.deepEqual(readToolLibrary(storage),[]);const first=saveLibraryTool(storage,flat),second=saveLibraryTool(storage,ball);assert.equal(first.name,'Topo reto Ø6');assert.notEqual(first.id,second.id);assert.deepEqual(readToolLibrary(storage),[first,second]);
@@ -46,3 +47,30 @@ const quota={getItem:k=>destination.getItem(k),setItem:()=>{throw Error('QuotaEx
 const broken=memory();broken.setItem(TOOL_LIBRARY_KEY,'corrupt data');assert.throws(()=>saveLibraryTool(broken,flat),/JSON/);assert.equal(broken.getItem(TOOL_LIBRARY_KEY),'corrupt data');assert.throws(()=>readToolLibrary({getItem:()=>{throw Error('SecurityError');}}),/Security/);
 const limit=memory();const many=Array.from({length:500},(_,i)=>({...first,id:'tool-'+i,toolNumber:i+1}));importToolLibrary(limit,serializeToolLibrary(many));assert.throws(()=>saveLibraryTool(limit,{...flat,toolNumber:501}),/500/);assert.equal(readToolLibrary(limit).length,500);
 console.log('PASS: persistent tool CRUD, snapshot isolation, backup round trip, atomic conflict rejection, stale-tab protection, validation, limits and storage failures.');
+
+// The cutting relation has one dependent field: direct feed edits derive fz;
+// RPM/edge/fz edits derive feed while preserving the displayed fz exactly.
+{
+ const fields=Object.fromEntries(Object.entries({feed:'1800',rpm:'15000',flutes:'2',tooth:''}).map(([key,value])=>[key,{value}]));
+ const values=()=>Object.fromEntries(Object.entries(fields).map(([key,node])=>[key,node.value]));
+ assert.equal(syncFeedPerTooth(fields),true);assert.deepEqual(values(),{feed:'1800',rpm:'15000',flutes:'2',tooth:'0.06'});
+ fields.rpm.value='18000';syncFeedPerTooth(fields,'rpm');assert.equal(fields.feed.value,'2160');assert.equal(fields.tooth.value,'0.06');
+ fields.flutes.value='3';syncFeedPerTooth(fields,'flutes');assert.equal(fields.feed.value,'3240');assert.equal(fields.tooth.value,'0.06');
+ fields.tooth.value='0.0250';syncFeedPerTooth(fields,'tooth');assert.equal(fields.feed.value,'1350');assert.equal(fields.tooth.value,'0.0250','the edited source representation is not rewritten');
+ fields.feed.value='2700';syncFeedPerTooth(fields,'feed');assert.equal(fields.tooth.value,'0.05');assert.equal(fields.rpm.value,'18000');assert.equal(fields.flutes.value,'3');
+ const savedFeed=fields.feed.value;syncFeedPerTooth(fields);assert.equal(fields.feed.value,savedFeed,'opening a record derives fz without rounding saved feed');
+ for(let i=0;i<50;i++){fields.rpm.value='20000';syncFeedPerTooth(fields,'rpm');fields.rpm.value='18000';syncFeedPerTooth(fields,'rpm');}
+ assert.equal(fields.feed.value,'2700');assert.equal(fields.tooth.value,'0.05','repeated RPM edits cannot accumulate tooth drift');
+ for(const [source,bad] of [['rpm',''],['rpm','0'],['rpm','Infinity'],['flutes','1.5'],['flutes','13'],['flutes','0'],['tooth',''],['tooth','0'],['tooth','-0.1'],['tooth','NaN']]){
+  Object.assign(fields.feed,{value:'1800'});Object.assign(fields.rpm,{value:'15000'});Object.assign(fields.flutes,{value:'2'});Object.assign(fields.tooth,{value:'0.06'});
+  fields[source].value=bad;assert.equal(syncFeedPerTooth(fields,source),false);assert.equal(fields.feed.value,'');assert.equal(fields[source].value,bad,'keep incomplete/invalid user input');
+  fields[source].value=source==='rpm'?'15000':source==='flutes'?'2':'0.06';assert.equal(syncFeedPerTooth(fields,source),true);assert.equal(fields.feed.value,'1800','valid input resumes the relation');
+ }
+ for(const value of ['', '0', '-1', 'NaN', 'Infinity']){fields.feed.value=value;assert.equal(syncFeedPerTooth(fields,'feed'),false);assert.equal(fields.tooth.value,'');assert.equal(fields.feed.value,value);}
+ fields.feed.value='1000';fields.rpm.value='16000';fields.flutes.value='3';syncFeedPerTooth(fields);assert.ok(Math.abs(Number(fields.tooth.value)-1000/48000)<1e-13);
+ fields.rpm.value='12000';syncFeedPerTooth(fields,'rpm');assert.ok(Math.abs(Number(fields.feed.value)-750)<1e-8);
+ fields.tooth.value='1e308';fields.rpm.value='1e308';assert.equal(syncFeedPerTooth(fields,'tooth'),false);assert.equal(fields.feed.value,'','overflow never emits Infinity');
+ fields.feed.value='1e-308';assert.equal(syncFeedPerTooth(fields),false);assert.equal(fields.tooth.value,'','underflow never becomes zero chip load');
+ const before=values();assert.throws(()=>syncFeedPerTooth(fields,'unknown'),/desconhecido/);assert.deepEqual(values(),before);
+}
+console.log('PASS: bidirectional tooth feed, preserved chip load on RPM/edge edits, invalid typing recovery, finite results, precision and no repeated-edit drift.');

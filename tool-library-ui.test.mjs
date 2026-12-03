@@ -149,4 +149,29 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  assert.ok(linked.every(record=>record.needsReview));assert.deepEqual(linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]),before,'editing cutter geometry flags recipes without replacing their saved rates');
  assert.equal(h.applications.length,0);
 }
+// The editable chip-load field is derived from each opened tool and participates
+// in explicit form edits only. It is not a second persisted source of truth.
+{
+ const h=harness(),n=h.nodes,form=n.get('library-form'),tooth=n.get('library-feedPerTooth');
+ const input=(key,value)=>{const node=n.get('library-'+key);node.value=value;form.oninput({target:node});};
+ assert.equal(tooth.value,'0.06');assert.equal(tooth.getAttribute('step'),'any');
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(tooth.value,'0.06');
+ const libraryBefore=h.data.get(TOOL_LIBRARY_KEY),sourceBefore=structuredClone(h.first);
+ input('feedPerTooth','0.05');assert.equal(n.get('library-feed').value,'1500');assert.equal(n.get('library-rpm').value,'15000');assert.equal(n.get('library-flutes').value,'2');
+ input('rpm','20000');assert.equal(n.get('library-feed').value,'2000');assert.equal(tooth.value,'0.05');
+ input('flutes','3');assert.equal(n.get('library-feed').value,'3000');assert.equal(tooth.value,'0.05');
+ input('feed','2400');assert.equal(tooth.value,'0.04');assert.equal(n.get('library-rpm').value,'20000');assert.equal(n.get('library-flutes').value,'3');
+ input('plunge','222');assert.equal(tooth.value,'0.04');assert.equal(n.get('library-feed').value,'2400');
+ assert.equal(n.get('library-use').disabled,true);assert.equal(h.data.get(TOOL_LIBRARY_KEY),libraryBefore);assert.deepEqual(h.first,sourceBefore);assert.equal(h.applications.length,0);
+ form.onsubmit({preventDefault(){}});const saved=readToolLibrary(h.storage)[0];
+ assert.deepEqual([saved.feed,saved.rpm,saved.flutes,saved.plunge],[2400,20000,3,222]);assert.equal(Object.hasOwn(saved,'feedPerTooth'),false);assert.equal(Object.hasOwn(saved,'tooth'),false);assert.equal(tooth.value,'0.04');
+ assert.doesNotMatch(h.data.get(TOOL_LIBRARY_KEY),/feedPerTooth|"tooth"/);assert.deepEqual(h.first,sourceBefore);
+ n.get('library-new').click();assert.equal(tooth.value,'0.06');n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(tooth.value,'0.04','reopening derives the saved relation');
+ n.get('library-use').click();assert.equal(h.applications.at(-1).feed,2400);assert.equal(h.applications.at(-1).flutes,3);assert.equal(Object.hasOwn(h.applications.at(-1),'feedPerTooth'),false);
+ const committed=h.data.get(TOOL_LIBRARY_KEY);input('feedPerTooth','0');assert.equal(tooth.value,'0');assert.equal(n.get('library-feed').value,'');form.onsubmit({preventDefault(){}});assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed,'invalid tooth input cannot save stale feed');
+ input('feedPerTooth','0.045');assert.equal(n.get('library-feed').value,'2700');input('rpm','');assert.equal(n.get('library-feed').value,'');assert.equal(tooth.value,'0.045');input('rpm','18000');assert.equal(n.get('library-feed').value,'2430');
+ input('flutes','1.5');assert.equal(n.get('library-feed').value,'');assert.equal(n.get('library-flutes').value,'1.5');input('flutes','2');assert.equal(n.get('library-feed').value,'1620');assert.equal(tooth.value,'0.045');
+ n.get('library-from-operation').click();assert.ok(Math.abs(Number(tooth.value)-800/(12000*2))<1e-13);assert.equal(n.get('library-feed').value,'800','copying an operation never recalculates its saved feed');assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed);
+}
 console.log('Tool library UI: inline failures, isolated copies, edge/reach editing, stable IDs and committed-only preset change notifications OK.');
+console.log('PASS: library tooth-feed editing, coupled RPM/edge changes, invalid-input recovery and unchanged snapshot/backup persistence.');

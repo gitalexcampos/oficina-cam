@@ -1,8 +1,16 @@
-OFICINA CAM 0.67 — PROTOTIPO
+OFICINA CAM 0.68 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+AVANÇO POR DENTE E ACABAMENTO PARALELO (0.68)
+
+Avanço por dente · mm/dente aparece nos dados da ferramenta de cada operação e no cadastro da biblioteca. A fórmula é avanço / (rotação × número de cortes). Editar o avanço por dente recalcula o avanço em mm/min. Editar o avanço recalcula o valor por dente. Ao mudar rotação ou número de cortes, o programa mantém o avanço por dente e recalcula o avanço em mm/min. Mergulho é independente.
+
+Abrir projetos, editar operações, escolher ferramentas ou aplicar presets deriva o valor por dente dos dados recebidos, preservando os avanços. Os arquivos de projeto e os cadastros existentes continuam compatíveis.
+
+Novas operações de Paralelo 3D começam com Sobremetal = 0 mm. Operações salvas preservam o valor programado.
 
 EDIÇÃO DA FRESA E PROGRESSO DO RECÁLCULO (0.67)
 
