@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.55 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.56 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.56 corrige o aviso indevido ao sair da orientação para criar uma operação. Importar o STL e alterar orientação, bloco ou origem não criam um rascunho de operação. A primeira estratégia abre diretamente pelo menu, mesmo com Configuração aberta; operações em andamento e edições não salvas continuam protegidas pelo aviso.
 
 A versão 0.55 unifica a seleção de superfícies planas e curvas no comando Limitar por faces. Adicionar, atualizar, descartar ou iniciar outra operação limpa as faces e cavidades do rascunho; cada operação guarda seus próprios limites e os restaura ao editar. Não é uma seleção global do projeto.
 
