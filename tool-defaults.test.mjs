@@ -61,21 +61,24 @@ console.log('PASS: requested defaults and cone angle, non-destructive persistent
  chosen.flute=1;assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).flute,12);
 }
 
-// Parallel prefers the registered Ø4 ball cutter, including a renamed/replaced
-// record with its own cutting length and rates. A different diameter cannot be
-// selected by a stale preset ID. Temporary fallbacks never recreate a record.
+// T1/T2 are the numbered defaults, including edited geometry and cutting data.
+// When the requested number is missing, retain the existing compatible fallback.
 {
  const match={...presets[1],id:'my-ball',toolNumber:81,feed:2200},other={...presets[1],id:'another-ball',toolNumber:82,diameter:6};
  assert.deepEqual(defaultToolForOperation([other,match],'parallel'),match);
  const customized={...other,diameter:4,flute:18,reach:36,flutes:3,feed:1750,rpm:14000};assert.deepEqual(defaultToolForOperation([cone,customized],'parallel'),customized);
- const editedPreset={...presets[1],diameter:6};assert.deepEqual(defaultToolForOperation([editedPreset,match],'parallel'),match);
+ const editedPreset={...presets[1],diameter:6};assert.deepEqual(defaultToolForOperation([editedPreset,match],'parallel'),editedPreset);
  const sameIdCustomized={...presets[1],flute:14,feed:1630};assert.deepEqual(defaultToolForOperation([match,sameIdCustomized],'parallel'),sameIdCustomized,'preserve user edits on the matching default registration');
- const occupied=[{...presets[0],toolNumber:2},other];const before=structuredClone(occupied),fallback=defaultToolForOperation(occupied,'parallel');
- assert.equal(fallback.tool,'ball');assert.equal(fallback.diameter,4);assert.equal(fallback.flute,12);assert.equal(fallback.toolNumber,1);assert.equal(fallback.reach,40);assert.equal(fallback.rpm,15000);assert.equal(Object.hasOwn(fallback,'id'),false);assert.deepEqual(occupied,before);
- const unavailable=defaultToolForOperation([editedPreset],'parallel');assert.equal(unavailable.diameter,4);assert.equal(Object.hasOwn(unavailable,'id'),false,'fallback cannot link Ø4 parameters to an edited Ø6 library record');
+ const numbered={...other,id:'numbered-ball',toolNumber:2,feed:2450};assert.deepEqual(defaultToolForOperation([{...presets[1],toolNumber:8},numbered],'parallel'),numbered,'T2 takes precedence over the original default ID');
+ const occupied=[{...presets[0],toolNumber:8},other];const before=structuredClone(occupied),fallback=defaultToolForOperation(occupied,'parallel');
+ assert.equal(fallback.tool,'ball');assert.equal(fallback.diameter,4);assert.equal(fallback.flute,12);assert.equal(fallback.toolNumber,2);assert.equal(fallback.reach,40);assert.equal(fallback.rpm,15000);assert.equal(Object.hasOwn(fallback,'id'),false);assert.deepEqual(occupied,before);
+ const unavailable=defaultToolForOperation([{...editedPreset,toolNumber:9}],'parallel');assert.equal(unavailable.diameter,4);assert.equal(Object.hasOwn(unavailable,'id'),false,'fallback cannot link Ø4 parameters to an edited Ø6 library record');
  for(const op of ['face','rough','adaptive3d','contours2d'])assert.equal(defaultToolForOperation(presets,op).id,presets[0].id);
  const empty=defaultToolForOperation([],'parallel');assert.deepEqual([empty.tool,empty.diameter,empty.flute,empty.flutes,empty.toolNumber,empty.feed,empty.plunge,empty.rpm],['ball',4,12,2,2,1800,300,15000]);
  const snapshot=structuredClone(cone),storageRaw=fresh.getItem(TOOL_LIBRARY_KEY);defaultToolForOperation(readToolLibrary(fresh),'parallel');assert.equal(fresh.getItem(TOOL_LIBRARY_KEY),storageRaw);assert.deepEqual(snapshot,cone,'selecting a new default cannot rewrite existing operation snapshots');
+ const numberedFlat={...presets[0],id:'user-flat',diameter:6,feed:2100},renumberedDefault={...presets[0],toolNumber:7};
+ for(const op of ['face','rough','adaptive3d','contours2d'])assert.deepEqual(defaultToolForOperation([renumberedDefault,numberedFlat],op),numberedFlat,'T1 takes precedence over the original default ID');
+ assert.equal(Object.hasOwn(defaultToolForOperation([],'face'),'id'),false,'temporary defaults never select a nonexistent library record');
 }
 
 // Validate all changes before writing; retrying a marker failure is harmless.

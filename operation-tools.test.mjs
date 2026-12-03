@@ -76,12 +76,14 @@ function populate(c){
 // override the operation or survive into the new project's tool snapshots.
 {
  const h=harness(),c=h.c;populate(c);const beforeLibrary=h.storage.getItem(TOOL_LIBRARY_KEY);
- const state={name:'Projeto salvo',modelName:'teste.stl',originalModel:original,rotation:[0,0,0],setup:c.captureSharedSetup(),draft:{parameters:structuredClone(base),name:'',toolNumber:1,editingId:null,editingDirty:false,pending:false},operations:plain(c.entries),tools:[{...libraryTool,id:'legacy-unused',toolNumber:99}],view};
+ c.entries[0].parameters.libraryToolId='missing-project-cutter';
+ const state={name:'Projeto salvo',modelName:'teste.stl',originalModel:original,rotation:[0,0,0],setup:c.captureSharedSetup(),draft:{parameters:{...structuredClone(base),libraryToolId:'missing-project-cutter'},name:'',toolNumber:1,editingId:null,editingDirty:false,pending:false},operations:plain(c.entries),tools:[{...libraryTool,id:'legacy-unused',toolNumber:99}],view};
  const restored=parseProject(serializeProject(plain(state)));c.applyProjectState(restored);
  assert.equal(c.entries[0].result,null);assert.equal(c.entries[0].parameters.diameter,4);assert.equal(c.entries[1].parameters.feed,900);
  c.$('operation-library-select').value=libraryTool.id;c.$('operation-library-use').disabled=false;
  c.editOperation(1);assert.equal(c.$('diameter').value,'4');assert.equal(c.$('flute').value,'15');assert.equal(c.$('feed').value,'800');assert.equal(c.$('tool-number').value,'1');
  assert.equal(c.$('operation-library-select').value,'','opening an operation clears a previous library choice');assert.equal(c.$('operation-library-use').disabled,true);
+ assert.equal(c.$('libraryToolId').value,'missing-project-cutter','a missing local registration must not be substituted with the same-number library tool');
  assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),beforeLibrary,'project opening/editing does not change the library');
  const captured=c.captureProjectState();assert.equal(captured.tools.some(tool=>tool.toolNumber===99),false,'unused legacy tool pool does not become a second library');
  assert.equal(captured.tools.every(tool=>tool.diameter===4),true,'saved tool snapshots come from operations rather than same-number library entries');

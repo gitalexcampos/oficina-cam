@@ -1,8 +1,14 @@
-OFICINA CAM 0.65 — PROTOTIPO
+OFICINA CAM 0.66 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+FERRAMENTAS INICIAIS E PRESETS DA T3 (0.66)
+
+Novas operações recebem a T1 da biblioteca; Paralelo 3D recebe a T2. O seletor em Passadas mostra a ferramenta aplicada, com os valores atuais do cadastro. Abrir um projeto ou editar uma operação salva restaura os parâmetros do projeto, mesmo se a fresa não existir na biblioteca local.
+
+Todos os materiais e operações dos presets da T3 recebem avanço 1800 mm/min, mergulho 333 mm/min e rotação 18000 rpm, mantendo passo lateral e descida máxima. A atualização dos cadastros existentes ocorre uma vez; edições posteriores são preservadas. Novos presets padrão da T3 já começam preenchidos. Isso não aplica presets automaticamente às operações salvas.
 
 REPRODUÇÃO NO PAINEL FLUTUANTE (0.65)
 
@@ -34,7 +40,7 @@ Ao abrir a biblioteca de fresas ou presets pelos controles da operação em Pass
 
 Passadas mostra somente o nome da estratégia ao editar uma operação salva. Os parâmetros continuam editáveis; use os ícones superiores para criar outra estratégia. A explicação permanente da tolerância foi ocultada, mantendo o campo e a ajuda ao passar o mouse.
 
-O padrão para uma nova operação Paralelo 3D é a fresa de topo esférico Ø4 mm da biblioteca. Operações salvas e edições em andamento preservam suas ferramentas.
+O padrão para uma nova operação Paralelo 3D é a T2 da biblioteca, inicialmente de topo esférico Ø4 mm. As demais operações recebem a T1, inicialmente de topo reto Ø4 mm. Operações salvas e edições em andamento preservam suas ferramentas.
 
 Ao fechar a simulação, a vista, o bloco e o STL anteriores são restaurados e os percursos das operações marcadas voltam a aparecer. Durante a simulação, Mostrar percursos continua opcional.
 
@@ -44,7 +50,7 @@ GRAFITE (0.62)
 
 O novo material preserva os quatro presets existentes. Referência adaptada, metal duro e dois cortes: reta Ø4, avanço 1080 mm/min, 18000 RPM, mergulho 150 mm/min; esférica Ø4, 720 mm/min, 18000 RPM, mergulho 100 mm/min. Os percentuais 150%/25% da biblioteca não correspondem às tabelas MOLDINO: GSR/GSL/GXR usam 50%/5%, GBR/GBL/GXB usam 10%/30%. Confira ferramenta, grafite, montagem, porcentagens e captação de pó. Não são valores certificados para uma fresa apenas anunciada 55 HRC. Fontes e método estão no README.md e nas observações de cada preset.
 
-APLICAÇÃO DO GRAFITE CORRIGIDA EM 0.63: presets com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação; as observações da referência são informativas. A atualização remove a antiga trava da referência nos cadastros gerados pela 0.62, quando os parâmetros são válidos e a ferramenta ainda corresponde, sem substituir seus valores editados. Mudanças reais na geometria ou montagem da fresa ainda exigem revisão do preset. Cônicas e ferramentas fora da faixa Ø2–8 mm / 2 cortes continuam com velocidades manuais obrigatórias: preencha e salve esses campos antes de aplicar. Nenhuma operação recebe um preset automaticamente.
+APLICAÇÃO DO GRAFITE CORRIGIDA EM 0.63: presets com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação; as observações da referência são informativas. A atualização remove a antiga trava da referência nos cadastros gerados pela 0.62, quando os parâmetros são válidos e a ferramenta ainda corresponde, sem substituir seus valores editados. Mudanças reais na geometria ou montagem da fresa ainda exigem revisão do preset. A T3 usa os valores solicitados na versão 0.66. Outras cônicas e ferramentas fora da faixa Ø2–8 mm / 2 cortes continuam com velocidades manuais obrigatórias: preencha e salve esses campos antes de aplicar. Nenhuma operação recebe um preset automaticamente.
 
 INÍCIO DO TRABALHO
 
@@ -75,7 +81,7 @@ Cada fresa cadastrada recebe cinco materiais iniciais: alumínio, MDF/Pinus/made
 
 Salvar preset altera somente a biblioteca. Em Operação > Passadas > Presets para esta operação, escolha o material e clique em Aplicar nesta operação; depois recalcule. O aplicativo escolhe os valores daquele material cadastrados para o tipo da operação em edição. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. Os campos não utilizados pela estratégia permanecem iguais.
 
-Velocidades iniciais calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. Percentuais e velocidades ficam editáveis por operação. Restaurar avanços e RPM preenche somente a operação selecionada no formulário e requer Salvar; materiais personalizados não têm esse comando de referência. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
+Velocidades iniciais calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. A T3 usa os valores definidos pelo usuário na versão 0.66 em todos os materiais. Percentuais e velocidades ficam editáveis por operação. Restaurar avanços e RPM preenche somente a operação selecionada no formulário e requer Salvar; materiais personalizados não têm esse comando de referência. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Com exceção da T3, referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
 
 AJUDA NOS CAMPOS E COMANDOS
 
@@ -211,7 +217,7 @@ Ao aplicar, invalida os percursos de todas as operações e a simulação anteri
 
 INTERFACE DE MANUFATURA: barra superior com ícones para importar STL, configurar montagem, escolher faceamento/desbaste/paralelo, calcular, simular e pós-processar. Importar STL abre diretamente a janela de arquivos; após uma importação válida, abre Orientação à direita. Os demais ícones abrem seus painéis de opções. A árvore à esquerda organiza Modelo, Configuração 1 e operações na ordem de execução. Clique no nome de uma operação para editar; use as setas para reordenar. Os ícones das estratégias na barra superior iniciam novas operações; o tipo de uma operação salva permanece fixo ao editar seus parâmetros. Após calcular, Adicionar operação salva na árvore. Fechar ou sair do painel de uma operação com alterações pendentes abre as escolhas Adicionar/Atualizar, Não adicionar/Descartar ou Continuar editando; Descartar edição conserva a operação salva. Simular abre os controles, incluindo Simular selecionadas. Pós-processar abre a exportação Mach3. Abrir projeto abre o seletor de arquivos. Salvar projeto, na barra superior, abre o painel com nome, Salvar projeto .ofcam, Salvar como e recuperação local. Clique no modelo para Atualizar modelo. Salve o projeto antes de fechar a aba para continuar a programação depois.
 
-FERRAMENTAS PADRÃO: novas operações Paralelo 3D recebem a fresa de topo esférico da biblioteca, copiando seus parâmetros atuais sem alterar operações já salvas. A biblioteca inicial contém a reta Ø4/corte15, a esférica Ø4/corte12 e a cônica ponta R0,5 (diâmetro1)/corte20/4,18° por lado. Os padrões são avanço 1800 mm/min, mergulho 300 mm/min, comprimento livre 40 mm, rotação 18000 rpm na cônica e 15000 rpm nas esféricas e retas. A biblioteca existente recebe esses valores uma única vez, preservando números T, nomes e geometria; edições posteriores e exclusões continuam preservadas. Operações salvas guardam seus próprios dados. Se algum cadastro tiver corte útil maior que 40 mm, revise-o antes da atualização dos padrões, pois o comprimento livre não pode ser menor que as arestas.
+FERRAMENTAS PADRÃO: novas operações recebem a T1 da biblioteca; Paralelo 3D recebe a T2. O seletor em Passadas mostra o cadastro aplicado, e seus parâmetros atuais são copiados sem alterar operações já salvas. A biblioteca inicial contém a reta Ø4/corte15, a esférica Ø4/corte12 e a cônica ponta R0,5 (diâmetro1)/corte20/4,18° por lado. Os padrões são avanço 1800 mm/min, mergulho 300 mm/min, comprimento livre 40 mm, rotação 18000 rpm na cônica e 15000 rpm nas esféricas e retas. A biblioteca existente recebe esses valores uma única vez, preservando números T, nomes e geometria; edições posteriores e exclusões continuam preservadas. Operações salvas guardam seus próprios dados. Se algum cadastro tiver corte útil maior que 40 mm, revise-o antes da atualização dos padrões, pois o comprimento livre não pode ser menor que as arestas.
 
 SELEÇÃO DE CAVIDADES EM CADEIA: abra a operação e, na aba Geometria, clique em Limitar por cavidade, ou escolha Cavidades · selecionar aberturas. A vista muda para Topo. Clique dentro da abertura; o programa procura o contorno da abertura mais alta acima da superfície atingida pelo ponto, projeta o contorno em rosa no topo do bloco e preserva ilhas internas. Essa projeção é apenas visual: a altura da abertura e os cálculos permanecem iguais. Funciona também em furos passantes, onde não há piso sob o clique. A seleção permanece ativa: clique nas outras aberturas para adicionar, ou novamente na mesma cadeia e altura para retirar. Use Concluir ou Esc quando terminar. A lista da aba Geometria permite remover cada cavidade, e Limpar todas as seleções esvazia as faces e cavidades desta operação. Todas usam a ferramenta e os parâmetros da mesma operação; para parâmetros diferentes, adicione outra operação.
 
@@ -286,6 +292,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.66: T1 aplicada em novas operações e T2 no Paralelo 3D, com o cadastro visível em Passadas; parâmetros de projetos salvos preservados; presets de T3 preenchidos com avanço 1800, mergulho 333 e rotação 18000 em todos os materiais e operações.
 
 0.65: reproduzir/pausar e reiniciar no cabeçalho compacto do painel flutuante da simulação, mantendo a alça de arraste e o botão de reposicionar separados.
 

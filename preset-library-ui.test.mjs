@@ -3,10 +3,10 @@ import {initPresetLibraryUI} from './dist/preset-library-ui.js';
 import {PRESET_LIBRARY_KEY,readPresetLibrary,serializePresetLibrary,savePreset} from './dist/preset-library.js';
 import {TOOL_LIBRARY_KEY,defaultLibraryTools,serializeToolLibrary,readToolLibrary,saveLibraryTool} from './dist/tool-library.js';
 
-function harness({mounted=false,empty=false}={}){
+function harness({mounted=false,empty=false,coneNumber=3}={}){
  const nodes=new Map(),applications=[],changes=[],downloads=[],blobs=[],listeners=new Map(),values=new Map();let failWrite=false,busy=false,applyFailure=null;
  const storage={getItem:key=>values.get(key)??null,setItem(key,value){if(failWrite)throw Error('Sem espaço para salvar.');values.set(key,value);},removeItem:key=>values.delete(key)};
- const tools=empty?[]:defaultLibraryTools().map((tool,i)=>({...tool,id:'tool-'+i}));storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(tools));
+ const tools=empty?[]:defaultLibraryTools().map((tool,i)=>({...tool,id:'tool-'+i,...(i===2?{toolNumber:coneNumber}:{})}));storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(tools));
  const current={...tools[0],operation:'adaptive3d',libraryToolId:tools[0]?.id,depth:2,adaptiveLoad:.8,adaptiveFineStep:.5,adaptiveHelixDiameter:3,adaptiveRampAngle:2,step:.1,safe:10,allowance:.2};
  const saved=[structuredClone(current)],toolSnapshot=storage.getItem(TOOL_LIBRARY_KEY);
  function element(tag='div'){
@@ -42,6 +42,20 @@ const fields=['stepPercent','depthPercent','feed','plunge','rpm'];
 const profile=(record,operation='adaptive3d')=>record.operations[operation];
 const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 
+// T3 shows usable values for every material/profile instead of blank rates.
+// Selection is still preview-only; applying copies the active strategy only.
+{
+ const h=harness(),third=h.tools[2];Object.assign(h.current,third,{libraryToolId:third.id,operation:'parallel'});h.ui.refresh();
+ for(const material of ['softwood','plywood','hardwood','aluminum','graphite']){
+  const selected=h.choose(third.id,material);assert.equal(selected.needsReview,false);
+  for(const operation of operationIds){h.select('operation',operation);for(const [key,value] of Object.entries({feed:1800,plunge:333,rpm:18000}))assert.equal(h.node(key).value,String(value));}
+ }
+ assert.equal(h.applications.length,0);h.node('use').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,1800);assert.equal(h.current.plunge,333);assert.equal(h.current.rpm,18000);assert.equal(h.current.step,.25);
+ assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot,'preset rates do not rewrite the tool registration');
+ const fresh=harness();fresh.select('tool',fresh.tools[2].id);fresh.node('new').click();fresh.edit('name','Material novo T3');fresh.submit();
+ const custom=fresh.records.find(record=>record.material.startsWith('custom-'));assert.ok(custom);for(const settings of Object.values(custom.operations))assert.deepEqual(settings,{stepPercent:25,depthPercent:150,feed:1800,plunge:333,rpm:18000});
+}
+
 // Every material starts with five independent profiles. The editor keeps its
 // operation draft separate from both the library and actual CAM operation.
 {
@@ -76,7 +90,7 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 // not from the operation that happened to be active when the form opened.
 {
  const h=harness();h.current.operation='parallel';h.choose();h.node('new').click();h.edit('name','Primeiro no desbaste');h.select('operation','adaptive3d');for(const [key,value] of Object.entries({stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500}))h.edit(key,value);h.submit();const record=h.records.find(item=>item.material.startsWith('custom-'));assert.ok(record);for(const id of operationIds)assert.deepEqual(profile(record,id),{stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500});
- const manual=harness();manual.current.operation='parallel';manual.choose(manual.tools[2].id,'aluminum');manual.select('operation','rough');manual.edit('feed',800);manual.edit('plunge',90);manual.edit('rpm',16000);manual.submit();const completed=manual.records.find(item=>item.toolId===manual.tools[2].id&&item.material==='aluminum');assert.equal(completed.needsReview,false);for(const id of operationIds)assert.equal(profile(completed,id).feed,800);
+ const manual=harness({coneNumber:9});manual.current.operation='parallel';manual.choose(manual.tools[2].id,'aluminum');manual.select('operation','rough');manual.edit('feed',800);manual.edit('plunge',90);manual.edit('rpm',16000);manual.submit();const completed=manual.records.find(item=>item.toolId===manual.tools[2].id&&item.material==='aluminum');assert.equal(completed.needsReview,false);for(const id of operationIds)assert.equal(profile(completed,id).feed,800);
 }
 
 // Switching operation retains invalid drafts and creates no discard prompt.
@@ -115,7 +129,7 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 // cutting rates. The first completed profile seeds all initially blank profiles
 // and the incomplete legacy baseline, avoiding five duplicate entries.
 {
- const h=harness(),record=h.choose(h.tools[2].id,'aluminum');assert.equal(record.needsReview,true);assert.equal(h.node('feed').value,'');assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);
+ const h=harness({coneNumber:9}),record=h.choose(h.tools[2].id,'aluminum');assert.equal(record.needsReview,true);assert.equal(h.node('feed').value,'');assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);
  h.edit('feed',900);h.edit('rpm',16000);h.edit('plunge',100);h.select('operation','parallel');assert.equal(h.node('feed').value,'900');h.edit('feed',700);h.select('operation','adaptive3d');h.edit('feed',1000);h.submit();assert.equal(h.node('message').dataset.kind,'success',h.node('message').textContent);
  const manual=savedRecord(h,record.id);assert.equal(manual.needsReview,false);assert.equal(manual.feed,1000);for(const operation of operationIds)assert.equal(profile(manual,operation).feed,operation==='parallel'?700:1000);assert.equal(h.node('review').hidden,true);assert.equal(manual.notes,record.notes);assert.equal(h.applications.length,0);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
 }

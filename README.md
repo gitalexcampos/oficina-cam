@@ -2,11 +2,17 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.65 · protótipo em desenvolvimento**
+**Versão 0.66 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Ferramentas iniciais e presets da T3 (0.66)
+
+Novas operações começam com a **T1 da biblioteca** aplicada; **Paralelo 3D** começa com a **T2**. O seletor em **Passadas** mostra o cadastro utilizado e os campos da ferramenta recebem seus valores atuais. Abrir um projeto ou editar uma operação salva conserva os parâmetros gravados no projeto, mesmo se a fresa não existir na biblioteca deste computador.
+
+Os presets da **T3** recebem **avanço de 1.800 mm/min**, **mergulho de 333 mm/min** e **rotação de 18.000 rpm** em todos os materiais e operações. Passo lateral e descida máxima são mantidos. Essa atualização acontece uma vez nos cadastros existentes, preservando edições posteriores; novos presets padrão da T3 já começam preenchidos. Aplicar um preset continua sendo uma escolha explícita na operação atual.
 
 ## Reprodução no painel flutuante (0.65)
 
@@ -41,7 +47,7 @@ Em **Material do bloco**, escolha a aparência da remoção simulada:
 
 A aparência escolhida acompanha o arquivo **.ofcam**. Trocar o material apenas redesenha o bloco: não recalcula nem modifica sua geometria, remoção, percursos, parâmetros de corte ou G-code. Essa escolha é independente dos presets de material das ferramentas. Os materiais são gerados localmente, sem baixar texturas; na visualização de compatibilidade, as cores são simplificadas. A opção **Modelo STL** continua exibindo o modelo de referência.
 
-A aplicação dos **presets de grafite** também foi corrigida: cadastros com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação. As observações da referência são informativas. Presets gerados pela versão 0.62 que ainda correspondem à ferramenta e à referência recebem essa correção sem perder os valores editados; alterações reais na geometria da fresa ainda exigem revisão. Fresas cônicas e ferramentas fora da faixa pesquisada continuam exigindo o preenchimento das velocidades manuais.
+A aplicação dos **presets de grafite** também foi corrigida: cadastros com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação. As observações da referência são informativas. Presets gerados pela versão 0.62 que ainda correspondem à ferramenta e à referência recebem essa correção sem perder os valores editados; alterações reais na geometria da fresa ainda exigem revisão. A T3 usa os valores definidos na versão 0.66; outras fresas cônicas e ferramentas fora da faixa pesquisada continuam exigindo o preenchimento das velocidades manuais.
 
 ![Simulação de remoção de material no Oficina CAM com modelo de exemplo](screenshot-oficina-cam-simulation.jpg)
 
@@ -51,7 +57,7 @@ Ao abrir **Gerenciar biblioteca** ou **Biblioteca de presets** pelos controles d
 
 Ao editar uma operação já adicionada, a aba **Passadas** mostra apenas o nome da estratégia atual. Seus parâmetros continuam editáveis; uma estratégia diferente começa pelo ícone correspondente na barra superior. O texto explicativo permanente da tolerância foi ocultado para deixar o painel mais compacto; o campo e a ajuda ao passar o mouse continuam disponíveis.
 
-Novas operações de **Paralelo 3D** começam com a fresa de **topo esférico Ø4 mm** da biblioteca. Operações salvas e os parâmetros de uma edição em andamento conservam suas próprias ferramentas.
+Novas operações de **Paralelo 3D** começam com a **T2** da biblioteca, inicialmente uma fresa de topo esférico Ø4 mm. As demais operações começam com a **T1**, inicialmente de topo reto Ø4 mm. Operações salvas e os parâmetros de uma edição em andamento conservam suas próprias ferramentas.
 
 A simulação continua iniciando com os percursos ocultos para facilitar a inspeção do material. Ao fechá-la, o bloco, o STL e a vista anteriores são restaurados, e os percursos das operações marcadas na árvore voltam a aparecer.
 
@@ -68,7 +74,7 @@ O quinto material, **Grafite**, é acrescentado às ferramentas cadastradas sem 
 
 As referências são as famílias [MOLDINO GSR/GSL/GXR, página A461](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=462) e [GBR/GBL/GXB, página A445](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=446). O app reduz a carga por dente derivada do menor avanço tabelado e adapta RPM aos limites da máquina. Interpola apenas entre Ø2 e Ø8 mm; essas adaptações e o mergulho não são recomendações do fabricante para a sua fresa.
 
-Os percentuais iniciais de 150% de descida e 25% de passo lateral são os padrões escolhidos para a biblioteca, e não as condições dessas tabelas. A referência da reta usa descida de 50% e lateral de 5%; a da esférica, 10% e 30%. As observações sobre essas condições são informativas e não impedem a aplicação: com os parâmetros válidos, selecione **Grafite** e clique em **Aplicar nesta operação**. Confira grau do grafite, ferramenta, montagem e captação do pó. Fresas cônicas e ferramentas fora da faixa pesquisada recebem o cadastro de Grafite com velocidades em branco para preenchimento manual, pois não há referência compatível confirmada; preencha e salve esses valores antes de aplicar. A correção da versão 0.63 remove a antiga trava da referência nos presets gerados com parâmetros válidos e ferramenta correspondente, sem substituir os ajustes salvos. Uma mudança real na geometria ou montagem da fresa continua exigindo revisão do preset. Nenhuma operação recebe esses valores automaticamente.
+Os percentuais iniciais de 150% de descida e 25% de passo lateral são os padrões escolhidos para a biblioteca, e não as condições dessas tabelas. A referência da reta usa descida de 50% e lateral de 5%; a da esférica, 10% e 30%. As observações sobre essas condições são informativas e não impedem a aplicação: com os parâmetros válidos, selecione **Grafite** e clique em **Aplicar nesta operação**. Confira grau do grafite, ferramenta, montagem e captação do pó. A T3 usa os valores solicitados na versão 0.66. Outras fresas cônicas e ferramentas fora da faixa pesquisada recebem o cadastro de Grafite com velocidades em branco para preenchimento manual, pois não há referência compatível confirmada; preencha e salve esses valores antes de aplicar. A correção da versão 0.63 remove a antiga trava da referência nos presets gerados com parâmetros válidos e ferramenta correspondente, sem substituir os ajustes salvos. Uma mudança real na geometria ou montagem da fresa continua exigindo revisão do preset. Nenhuma operação recebe esses valores automaticamente.
 
 ## Início do trabalho, STL e navegação (0.61)
 
@@ -112,7 +118,7 @@ A descida só é aplicada em desbastes por camadas e respeita o corte útil/comp
 
 As velocidades iniciais consideram **diâmetro, número de cortes e material**, sem redução automática pelo comprimento livre. Esses valores são copiados para todas as operações na criação do material e podem ser editados separadamente depois. Limites usados: **3.000 mm/min** para avanço/mergulho e **24.000 RPM**. Quando necessário, avanço e RPM iniciais são reduzidos juntos para preservar a carga por dente. Confira a rotação mínima real do spindle; ela não foi informada.
 
-Exemplos automáticos, duas arestas (avanço em mm/min):
+Exemplos das referências automáticas, duas arestas (avanço em mm/min). A T3 usa os valores definidos pelo usuário na versão 0.66 em todos os materiais:
 
 | Material | Reta/esférica Ø4 | Cônica ponta Ø1 |
 |---|---:|---:|
@@ -123,7 +129,7 @@ Exemplos automáticos, duas arestas (avanço em mm/min):
 
 **Restaurar avanços e RPM** carrega as velocidades de referência somente para a operação selecionada no formulário, preservando os percentuais. O comando depende de uma referência disponível para o material e só grava após Salvar. Alterar a geometria, número de cortes ou montagem da fresa sinaliza os presets para revisão; não sobrescreve os ajustes salvos. Revise e salve antes de aplicar novamente. Presets órfãos importados são preservados até que o cadastro da ferramenta correspondente seja importado.
 
-As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Fora da referência, os presets são criados com velocidades vazias para preenchimento manual. Isso também vale para cônica em alumínio: confirme uma ferramenta apropriada e os valores do fabricante antes de salvar esse cadastro.
+As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Com exceção da T3 configurada pelo usuário, ferramentas fora da referência e cônicas em alumínio recebem velocidades vazias para preenchimento manual.
 
 A carga por dente parte da [Mekanika](https://www.mekanika.io/en/blog/cnc-milling/cnc-feeds-speeds-explained); a referência de ponta Ø1 vem da [Amana](https://www.amanatool.com/pub/media/productattachments/ZrN-3D-Profiling-Feed-Chip-Load-Chart-v9.pdf), com condições de aplicação da [Sienci](https://resources.sienci.com/view/cnc-feeds-speeds/?print=print). Interpolação por diâmetro e RPM são adaptações do app. **150%/25% são os padrões escolhidos pelo usuário, não uma receita universal de fabricante.** O algoritmo por contornos não garante engajamento constante; esses percentuais não garantem máximo desempenho. Confirme os valores no conjunto ferramenta, montagem, máquina e material. Não há tabela específica validada para Ipê/Jatobá/Roxinho com essas fresas.
 
