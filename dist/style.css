@@ -23,3 +23,4 @@
 .entry-color{background:#ff5656}.path-color{background:#35d66f}.travel-color{background:#f5d64b}
 
 .cavity-list{display:grid;gap:6px;margin:10px 0 16px}.cavity-list[hidden]{display:none}.cavity-item{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #815c87;background:#382c40;border-radius:4px;padding:7px 9px;color:#efd0f1;font-size:11px;line-height:1.5}.cavity-item button{flex:none;padding:3px 9px;border-color:#a875ae;color:#f4d5f7;font-size:16px}
+.cad-app .app-status{gap:12px}.cad-app .app-status #status{flex:1;min-width:0}.machining-estimate{margin-left:auto;flex-shrink:0;max-width:58%;font-size:11px;line-height:1.5;text-align:right;color:#d1e9fb;font-variant-numeric:tabular-nums}.project-tree .operation-node .operation-time{color:#c4e4fa;font-variant-numeric:tabular-nums}@media(max-width:600px){.machining-estimate{font-size:9px;max-width:55%}}

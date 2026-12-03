@@ -1,6 +1,7 @@
 import {validateTaper,cutterProfile} from './cutter.js';
 export const TOOL_LIBRARY_KEY='oficina-cam.tools.v1';
 export const TOOL_DEFAULTS_KEY='oficina-cam.default-tools.v1';
+export const TOOL_CUTTING_DEFAULTS_KEY='oficina-cam.tool-cutting-defaults.v2';
 const libraryFormat='oficina-cam-tool-library',libraryLimit=500;
 const libraryLabels={diameter:'Diâmetro',flute:'Corte útil',feed:'Avanço',plunge:'Mergulho',rpm:'Rotação'};
 export function validateLibraryTool(input){
@@ -29,11 +30,11 @@ export function serializeToolLibrary(tools){return JSON.stringify({format:librar
 export function readToolLibrary(storage){const raw=storage.getItem(TOOL_LIBRARY_KEY);return raw===null?[]:parseToolLibrary(raw);}
 function writeToolLibrary(storage,tools){const raw=serializeToolLibrary(tools);parseToolLibrary(raw);storage.setItem(TOOL_LIBRARY_KEY,raw);return tools;}
 export function defaultLibraryTools(){
- const shared={feed:800,plunge:150,rpm:12000,notes:''};
+ const shared={feed:1800,plunge:300,rpm:15000,reach:40,notes:''};
  return [
   {id:'default-flat-4-15',name:'Topo reto Ø4 · corte 15 mm',toolNumber:1,tool:'flat',diameter:4,flute:15,...shared},
   {id:'default-ball-4-12',name:'Esférica Ø4 · corte 12 mm',toolNumber:2,tool:'ball',diameter:4,flute:12,...shared},
-  {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
+  {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,rpm:18000,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
  ];
 }
 export function seedDefaultTools(storage){
@@ -49,6 +50,27 @@ export function seedDefaultTools(storage){
  // The data is validated and saved first. Stable IDs make retrying a failed
  // marker write harmless; the marker keeps later edits/deletions intact.
  if(changed)writeToolLibrary(storage,tools);storage.setItem(TOOL_DEFAULTS_KEY,'1');return tools;
+}
+export function migrateToolCuttingDefaults(storage){
+ const tools=readToolLibrary(storage);if(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY)==='1')return tools;
+ // This requested update applies once to library records only. Saved operations
+ // retain their own tool snapshots, and later edits/deletions stay untouched.
+ const updated=tools.map(tool=>{
+  if(tool.flute>40)throw Error('T'+tool.toolNumber+': corte útil maior que 40 mm. O comprimento livre de 40 mm seria inválido; revise esse cadastro antes de atualizar os padrões.');
+  return {id:tool.id,...validateLibraryTool({...tool,feed:1800,plunge:300,reach:40,rpm:tool.tool==='tapered-ball'?18000:15000})};
+ });
+ if(JSON.stringify(updated)!==JSON.stringify(tools))writeToolLibrary(storage,updated);
+ storage.setItem(TOOL_CUTTING_DEFAULTS_KEY,'1');return updated;
+}
+export function defaultToolForOperation(tools,operation){
+ const preset=defaultLibraryTools()[operation==='parallel'?2:0];
+ const sameShape=tool=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
+ const selected=tools.find(tool=>tool.id===preset.id&&tool.tool===preset.tool)??tools.find(sameShape)??tools.find(tool=>tool.tool===preset.tool);
+ if(selected)return structuredClone(selected);
+ const available=number=>!tools.some(tool=>tool.toolNumber===number);
+ const toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
+ if(toolNumber===undefined)throw Error('Não há número T disponível para a ferramenta padrão.');
+ return {...preset,toolNumber};
 }
 function sameLibraryTool(a,b){return JSON.stringify(validateLibraryTool(a))===JSON.stringify(validateLibraryTool(b));}
 export function saveLibraryTool(storage,input,original=null){
@@ -81,7 +103,7 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary}){
  const operationMessage=text=>{const notice=$('operation-library-message');notice.textContent=text;notice.dataset.kind=text?'error':'';notice.hidden=!text;};
  function updateTaper(){const taper=find('library-tool').value==='tapered-ball';find('library-taper-field').hidden=find('library-taper-summary').hidden=!taper;find('library-taperAngle').disabled=!taper;find('library-taperAngle').required=taper;find('library-diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if(taper){const p={tool:'tapered-ball',diameter:Number(find('library-diameter').value),flute:Number(find('library-flute').value),taperAngle:Number(find('library-taperAngle').value)};try{validateTaper(p);find('library-taper-summary').textContent='Ponta R'+(p.diameter/2).toFixed(3)+' mm · diâmetro no topo do corte '+(2*cutterProfile(p).radius).toFixed(3)+' mm. Informe metade do ângulo total do fabricante.';}catch(e){find('library-taper-summary').textContent=e.message;}}}
  function updateButtons(){updateTaper();find('library-use').disabled=!original||dirty;find('library-delete').disabled=!original||dirty;find('library-save').textContent=original?'Salvar alterações':'Salvar ferramenta';}
- function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:5,flute:15,feed:800,plunge:150,rpm:12000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='taperAngle'?5:''));dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
+ function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:4.18,flute:15,reach:40,feed:1800,plunge:300,rpm:15000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='taperAngle'?4.18:''));dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
  function readForm(){const values={};for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(key==='reach'?null:NaN):Number(s);}return validateLibraryTool(values);}
  function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;return e;}
  function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records)choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
@@ -91,6 +113,7 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary}){
  find('library-new').onclick=()=>{fill();find('library-list').value='';message('Preencha os dados e clique em Salvar ferramenta.');};
  find('library-from-operation').onclick=()=>{fill();const tool=getCurrent();for(const key of fields)if(tool[key]!==undefined)find('library-'+key).value=String(tool[key]??'');find('library-name').value='';updateTaper();message('Dados copiados da operação. Informe o nome; use outro número se já existir.');};
  find('library-form').oninput=()=>{dirty=true;find('library-delete-confirm').hidden=true;updateButtons();};
+ find('library-tool').onchange=()=>{if(!original&&[15000,18000].includes(Number(find('library-rpm').value)))find('library-rpm').value=String(find('library-tool').value==='tapered-ball'?18000:15000);updateButtons();};
  find('library-form').onsubmit=e=>{e.preventDefault();tryAction(()=>{const saved=saveLibraryTool(storage(),readForm(),original);fill(saved);refresh();message('T'+saved.toolNumber+' salva neste navegador. Ficará disponível nos próximos trabalhos neste endereço.');});};
  find('library-use').onclick=()=>tryAction(()=>{const current=readToolLibrary(storage()).find(t=>t.id===original?.id);if(!current||!sameLibraryTool(current,original))throw Error('O cadastro mudou. Selecione a ferramenta novamente.');applyTool(structuredClone(current));operationMessage('');message('Ferramenta copiada para a operação.');});
  find('library-delete').onclick=()=>{find('library-delete-text').textContent='Excluir T'+original.toolNumber+' — '+original.name+' da biblioteca? As operações salvas permanecem iguais.';find('library-delete-confirm').hidden=false;};
@@ -102,7 +125,8 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary}){
  $('operation-library-select').onchange=()=>{operationMessage('');$('operation-library-use').disabled=!$('operation-library-select').value;};
  $('operation-library-use').onclick=()=>{operationMessage('');try{const tool=readToolLibrary(storage()).find(t=>t.id===$('operation-library-select').value);if(!tool)throw Error('A ferramenta não está mais na biblioteca.');applyTool(structuredClone(tool));}catch(error){operationMessage('Não foi possível aplicar: '+error.message);}};
  window.addEventListener('storage',e=>{if(e.key===TOOL_LIBRARY_KEY||e.key===null)tryAction(()=>{refresh();message('Biblioteca alterada em outra aba. O formulário atual foi mantido; selecione novamente um cadastro para carregar a versão atual.');});});
- tryAction(()=>seedDefaultTools(storage()));tryAction(refresh);fill();
+ tryAction(()=>seedDefaultTools(storage()));tryAction(()=>migrateToolCuttingDefaults(storage()));tryAction(refresh);fill();
  const defaultToolNumber=records.find(tool=>tool.tool==='flat'&&tool.diameter===4&&tool.flute===15)?.toolNumber??Array.from({length:999},(_,i)=>i+1).find(number=>!records.some(tool=>tool.toolNumber===number))??1;
- return {element:root,defaultToolNumber,clearOperationMessage:()=>operationMessage('')};
+ function getDefaultForOperation(operation){let current;try{current=readToolLibrary(storage());}catch{current=records;}return defaultToolForOperation(current,operation);}
+ return {element:root,defaultToolNumber,getDefaultForOperation,clearOperationMessage:()=>operationMessage('')};
 }

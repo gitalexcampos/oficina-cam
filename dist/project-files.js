@@ -24,7 +24,9 @@ export function showSTLPicker(environment=globalThis){
 export function readLinkedSTL(handle){
  return (async()=>{
   if(!projectSourceFileHandle(handle))throw projectFileError('NotFoundError','O vínculo com o STL não está disponível neste navegador.');
-  if(typeof handle.queryPermission!=='function')throw projectFileError('NotSupportedError','Este navegador não permite reabrir o STL vinculado.');
+  // Some implementations expose a readable file handle without the optional
+  // permission-query extension. getFile still enforces the browser's access.
+  if(typeof handle.queryPermission!=='function')return handle.getFile();
   const options={mode:'read'};
   let permission=await handle.queryPermission(options);
   if(permission==='prompt'&&typeof handle.requestPermission==='function')permission=await handle.requestPermission(options);
