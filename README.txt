@@ -1,8 +1,14 @@
-OFICINA CAM 0.57 — PROTOTIPO
+OFICINA CAM 0.58 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 Implementado: STL binário/ASCII; visualização rotacionável; acabamento paralelo X/Y com envelope superior conservador; fresas esféricas/retas; desbaste raster em camadas; faceamento; seleção do zero por pontos no bloco; parâmetros de bloco/ferramenta; exportação Mach3 .tap; simulação animada da ferramenta e remoção aproximada do bloco.
+
+PRESETS POR MATERIAL
+
+Operação > Ferramenta: selecione o material, confira Atual/Sugestão e use Aplicar nesta operação. Selecionar não altera os parâmetros. Após aplicar, recalcule e atualize a operação. Biblioteca e demais operações são preservadas. Número de cortes fica no cadastro e na ferramenta da operação; as três fresas iniciais e documentos antigos usam 2. O campo é salvo no projeto e na biblioteca exportada.
+
+São pontos de partida adaptados de Mekanika, Sienci, Amana e Harvey; consulte as referências na prévia ou README.md. O material restante deve ter sido desbastado antes do acabamento. Os presets não garantem a capacidade do spindle ou da montagem. A cônica não tem preset de alumínio validado.
 
 AJUDA NOS CAMPOS E COMANDOS
 
@@ -213,6 +219,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.58: presets por material, operação e geometria, com prévia e aplicação explícita somente na operação atual. Número de cortes persistido por ferramenta e operação; cadastros antigos assumem 2. Referências e condições de aplicação no painel. Parâmetros existentes permanecem até o usuário aplicar uma sugestão.
 
 0.57: vínculo de STL unificado entre painel e barra superior; mensagem de recuperação indica Salvar projeto. Tempos por operação e total em h/min/s, incluindo operações desmarcadas e indicando percursos pendentes. Calcular da barra superior exige operações na árvore. Paralelo 3D inicia com a cônica da biblioteca; atualização única dos padrões para avanço1800, mergulho300, comprimento livre40 e RPM18000 na cônica/15000 nas esféricas e retas.
 

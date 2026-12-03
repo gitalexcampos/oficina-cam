@@ -14,6 +14,25 @@ const conflict=serializeToolLibrary([{...second,id:'new-tool',toolNumber:3},{...
 const sameId=serializeToolLibrary([{...first,toolNumber:3}]);importToolLibrary(destination,sameId);assert.equal(new Set(readToolLibrary(destination).map(t=>t.id)).size,3);
 deleteLibraryTool(storage,changed);assert.deepEqual(readToolLibrary(storage),[second]);assert.equal(operation.p.diameter,6);assert.throws(()=>saveLibraryTool(storage,first,changed),/outra aba/);
 for(const input of [{name:''},{toolNumber:0},{toolNumber:1.5},{tool:'drill'},{diameter:0},{flute:Infinity},{feed:NaN},{rpm:'12000'},{plunge:-1},{notes:'x'.repeat(501)}])assert.throws(()=>validateLibraryTool({...flat,...input}));
+// Cutting-edge count is separate from flute length. Old backups normalize to
+// two edges; explicit invalid counts never become an assumed valid tool.
+assert.equal(validateLibraryTool(flat).flutes,2);
+const legacyRaw=serializeToolLibrary([{id:'legacy-cutter',...flat}]);
+assert.equal(parseToolLibrary(legacyRaw)[0].flutes,2);
+for(const flutes of [0,-1,1.5,13,Infinity,NaN,null,'',true,'2',[],{}])assert.throws(()=>validateLibraryTool({...flat,flutes}),/Número de cortes/);
+for(const flutes of [1,2,3,12])assert.equal(validateLibraryTool({...flat,flutes}).flutes,flutes);
+const countStorage=memory(),threeEdges=saveLibraryTool(countStorage,{...flat,flutes:3});
+assert.equal(readToolLibrary(countStorage)[0].flutes,3);
+assert.equal(parseToolLibrary(serializeToolLibrary(readToolLibrary(countStorage)))[0].flutes,3);
+const copiedCount=structuredClone(threeEdges);
+const fourEdges=saveLibraryTool(countStorage,{...threeEdges,flutes:4},threeEdges);
+assert.equal(readToolLibrary(countStorage)[0].flutes,4);assert.equal(copiedCount.flutes,3);
+assert.throws(()=>saveLibraryTool(countStorage,{...threeEdges,flutes:2},threeEdges),/outra aba/,'edge-count changes participate in stale-tab protection');
+const countBefore=countStorage.getItem(TOOL_LIBRARY_KEY);
+assert.throws(()=>importToolLibrary(countStorage,serializeToolLibrary([{...fourEdges,flutes:3}])),/outros dados/);
+assert.equal(countStorage.getItem(TOOL_LIBRARY_KEY),countBefore,'import must not replace a tool with another edge count');
+const legacyStorage=memory();legacyStorage.setItem(TOOL_LIBRARY_KEY,legacyRaw);
+assert.deepEqual(importToolLibrary(legacyStorage,serializeToolLibrary([{id:'same-cutter',...flat,flutes:2}])),{added:0,skipped:1},'legacy and explicit two-edge tools compare equally');
 // Cutting-edge length and measured free reach remain separate. Older library
 // documents have no reach; an unknown measurement must never be invented.
 for(const reach of [undefined,null,''])assert.equal(Object.hasOwn(validateLibraryTool({...flat,reach}),'reach'),false);

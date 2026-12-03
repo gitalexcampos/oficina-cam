@@ -2,7 +2,7 @@ import {expandModalNC} from './nc-test-parser.mjs';
 import assert from 'node:assert/strict';
 import {generate} from './dist/engine.js';
 import {demoFaces} from './dist/area.js';
-import {createProgram,programGcode} from './dist/program.js';
+import {createProgram,programGcode,snapshotOperationResult,toolSignature} from './dist/program.js';
 import {Simulation,motionPlan,createStock,removeSweep} from './dist/simulation.js';
 const model=demoFaces(),p={operation:'face',diameter:6,step:3,resolution:1,feed:800,plunge:150,rpm:10000,safe:10,depth:2,flute:25,allowance:0,margin:1,top:1,tool:'flat',direction:'x',faceZ:0,faceExtension:1,facePattern:'zigzag',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567};
 const entries=[{name:'Face inicial',toolNumber:1,result:generate(model,p)},
@@ -13,6 +13,13 @@ assert.equal(program.toolChanges,1);assert.equal(lines.filter(l=>l==='M0').lengt
 assert(code.indexOf('(OPERACAO 1: Face inicial)')<code.indexOf('(OPERACAO 2: Desbaste)'));assert(code.includes('S14000 M3'));
 const commands=lines.filter(l=>!l.startsWith('(')),pause=commands.indexOf('M0');assert.equal(commands[pause-1],'M5');assert.equal(commands[pause-2],'G0 Z14.543');assert.equal(entries[0].result.p.safe,10,'combining must not mutate saved settings');
 assert.equal(program.p.safe,15);assert(program.operations.every(e=>e.result.p.safe===15));
+assert.equal(program.p.flutes,2);assert(program.operations.every(e=>e.result.p.flutes===2));assert.equal(Object.hasOwn(entries[0].result.p,'flutes'),false,'legacy migration does not mutate a saved result');
+const edgeEntries=[1,2,3].map(flutes=>({...entries[0],result:{...entries[0].result,p:{...entries[0].result.p,flutes}}})),edgeProgram=createProgram(edgeEntries);
+assert.deepEqual(edgeProgram.operations.map(entry=>entry.result.p.flutes),[1,2,3]);assert.equal(edgeProgram.toolChanges,2,'same number and dimensions with different cutting edges require manual cutter changes');
+assert.equal(programGcode(edgeProgram).split('\n').filter(line=>line==='M0').length,2);
+assert.equal(toolSignature(entries[0].result.p),toolSignature({...entries[0].result.p,flutes:2}),'legacy and explicit two-edge cutters are equivalent');
+const edgeSnapshot=snapshotOperationResult(edgeEntries[2].result);assert.equal(edgeSnapshot.p.flutes,3);edgeSnapshot.p.flutes=1;assert.equal(edgeEntries[2].result.p.flutes,3,'editing a cutting-edge snapshot leaves the saved operation untouched');
+for(const flutes of [0,13,-1,1.5,null,'2',true,NaN,Infinity])assert.throws(()=>createProgram([{...entries[0],result:{...entries[0].result,p:{...entries[0].result.p,flutes}}}]),/Número de cortes/);
 const simulation=new Simulation(program),plan=simulation.plan;assert.equal(plan.boundaries.length,3);assert.equal(plan.boundaries[2].toolChange,true);
 // Parse exported XYZ motion independently and compare every physical move.
 let pos=plan.start.map((v,i)=>v-program.origin.position[i]),feed=0,parsed=[];

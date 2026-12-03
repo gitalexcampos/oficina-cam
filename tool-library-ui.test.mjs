@@ -76,4 +76,23 @@ function harness(){
  h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),cone);
 }
 
+// The editable edge count survives saving, reopening, copying and applying.
+// Invalid input is rejected in-place without changing an existing record.
+{
+ const h=harness(),n=h.nodes,count=n.get('library-flutes');
+ assert.equal(count.value,'2');assert.equal(count.getAttribute('min'),'1');assert.equal(count.getAttribute('max'),'12');assert.equal(count.getAttribute('step'),'1');
+ assert.equal(count.getAttribute('aria-describedby'),'library-flutes-hint');
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(count.value,'2','legacy record has a two-edge default');
+ count.value='3';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ assert.equal(readToolLibrary(h.storage)[0].flutes,3);
+ h.choose('ball');n.get('operation-library-use').click();assert.equal(h.applications.at(-1).flutes,3);
+ h.applications.at(-1).flutes=4;assert.equal(readToolLibrary(h.storage)[0].flutes,3,'applied tool is a separate copy');
+ count.value='1.5';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ assert.equal(n.get('library-message').dataset.kind,'error');assert.match(n.get('library-message').textContent,/Número de cortes/);assert.equal(readToolLibrary(h.storage)[0].flutes,3);
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(count.value,'3');
+ n.get('library-new').click();assert.equal(count.value,'2');
+ h.first.flutes=4;n.get('library-from-operation').click();assert.equal(count.value,'4');
+ delete h.first.flutes;n.get('library-from-operation').click();assert.equal(count.value,'2');
+}
+
 console.log('Tool library UI: inline operation failures, explicit-only library navigation, clearing, isolated copies and optional reach editing OK.');

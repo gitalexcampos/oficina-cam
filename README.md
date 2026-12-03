@@ -2,11 +2,39 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.57 · protótipo em desenvolvimento**
+**Versão 0.58 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Presets de material (0.58)
+
+Em **Operação → Ferramenta**, escolha alumínio, MDF/Pinus/madeira macia, compensado/madeira média ou madeira dura. A prévia considera operação, formato, diâmetro, corte útil, comprimento livre e **número de cortes**. Apenas **Aplicar nesta operação** substitui os valores mostrados; selecionar um material não altera parâmetros. A biblioteca e as outras operações permanecem independentes. Depois, recalcule e atualize a operação na árvore.
+
+O cadastro da biblioteca e a ferramenta da operação têm **Número de cortes** (1 a 12). As três fresas iniciais e arquivos antigos sem esse campo usam 2. O número acompanha a biblioteca JSON e cada operação no projeto .ofcam. Alterar o cadastro não sobrescreve operações já programadas: aplique a ferramenta desejada à operação. Os padrões existentes de avanço/RPM/mergulho permanecem iguais ao abrir o app.
+
+Os presets são **pontos de partida**, não parâmetros certificados para qualquer máquina. Não conhecemos a potência ou a rigidez da montagem. Avanço é calculado por RPM × cortes × carga por dente. A faixa pesquisada para retas/esféricas é Ø2–8 mm; na cônica, ponta Ø0,5–2 mm, até 10° por lado e 2 cortes. Quantidades de cortes fora da referência aparecem como indisponíveis.
+
+As fontes ficam disponíveis na própria prévia:
+
+- [Mekanika](https://www.mekanika.io/en/blog/cnc-milling/cnc-feeds-speeds-explained): tabela inicial por diâmetro e relação entre carga por dente, avanço e rotação.
+- [Sienci](https://resources.sienci.com/view/cnc-feeds-speeds/?print=print): diferenças entre desbaste e acabamento, madeira densa, cavacos e alumínio 6061.
+- [Amana](https://www.amanatool.com/pub/media/productattachments/ZrN-3D-Profiling-Feed-Chip-Load-Chart-v9.pdf): referência de ferramenta 3D de ponta Ø1 mm e duas arestas.
+- [Harvey: flexão](https://www.harveyperformance.com/in-the-loupe/tool-deflection-remedies/) e [ponta esférica](https://www.harveyperformance.com/in-the-loupe/ball-nose-milling-strategy-guide/): influência da montagem e do contato da esfera.
+
+Passos laterais, reduções para madeira muito densa e comprimento livre são adaptações conservadoras do aplicativo, identificadas na prévia. Não são uma reprodução de uma tabela validada para Ipê/Jatobá/Roxinho. O desbaste por contornos não garante engajamento constante; por isso não recebe automaticamente cortes axiais HSM profundos. Comprimento livre acima de 4×Ø reduz a profundidade sugerida nos desbastes, sem alterar a geometria cadastrada.
+
+Exemplo de **Desbaste Adaptativo 3D**, reta Ø4, 2 cortes, corte útil 15 mm e comprimento livre 40 mm:
+
+| Material | Passo XY | Camada máxima | Avanço | RPM |
+|---|---:|---:|---:|---:|
+| MDF / Pinus / macia | 1,00 mm (25%) | 1,00 mm | 1920 mm/min | 16000 |
+| Compensado / média | 0,80 mm (20%) | 0,70 mm | 1800 mm/min | 15000 |
+| Dura | 0,60 mm (15%) | 0,40 mm | 1440 mm/min | 15000 |
+| Alumínio 6061 | 0,40 mm (10%) | 0,20 mm | 600 mm/min | 15000 |
+
+Paralelo 3D usa o diâmetro da ponta para o passo de acabamento e pressupõe desbaste prévio; o preset não mede nem limita o material residual encontrado. Contornos 2D mantém Z fixo. Faceamento continua apenas sobre o topo do bloco. Esses presets não alteram alturas, sobremetal, seleção, diâmetro, comprimento, ângulo, resolução ou número T. Cônica em alumínio não recebe preset automático por falta de referência adequada à ferramenta informada; não se bloqueia a programação manual existente.
 
 ## Recursos
 

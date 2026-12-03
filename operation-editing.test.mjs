@@ -43,6 +43,9 @@ function harness(){
  // The optional measurement starts blank in the real form; the generic DOM
  // double's numeric '0' would instead represent an explicitly invalid reach.
  context.$('reach').value='';
+ // The operation form starts with two cutting edges. Keep the legacy saved
+ // fixture without this field while matching the live input's actual default.
+ context.$('flutes').value='2';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];

@@ -23,7 +23,7 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 const original=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
-const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
+const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,flutes:2,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const savedResult=generate(original,base);
 const libraryTool={id:'library-replacement',name:'Esférica nova',toolNumber:1,tool:'ball',diameter:2,flute:12,taperAngle:4.18,feed:1234,plunge:222,rpm:18000,notes:'Dados locais'};
 const view={yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true};
@@ -133,4 +133,22 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  c.applyLibraryTool({...libraryTool,reach:40});c.applyLibraryTool(libraryTool);assert.equal(c.$('reach').value,'','applying a legacy library tool clears a previously measured reach');
  c.operation='adaptive3d';const before=c.captureProjectParameters(),openCalls=h.calls.length;assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(c.captureProjectParameters(),before);assert.equal(h.calls.length,openCalls,'an incompatible tool cannot navigate away or alter the draft');
 }
-console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, warning lifecycle and no project tool picker OK.');
+// Cutter edge counts follow the applied operation tool across edit/save/open.
+// Updating one operation must not overwrite another operation or the library.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);const beforeLibrary=h.storage.getItem(TOOL_LIBRARY_KEY),other=plain(c.entries[1]);
+ c.applyLibraryTool({...libraryTool,flutes:3});assert.equal(c.$('flutes').value,'3');assert.equal(c.readParameters().flutes,3);
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.flutes,3);assert.deepEqual(plain(c.entries[1]),other);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),beforeLibrary);
+ const reopened=parseProject(serializeProject(plain(c.captureProjectState())));assert.deepEqual(reopened.operations.map(entry=>entry.parameters.flutes),[3,2]);assert.ok(reopened.tools.some(tool=>tool.flutes===3));
+ c.editOperation(1);assert.equal(c.$('flutes').value,'3');c.editingDirty=false;c.editOperation(2);assert.equal(c.$('flutes').value,'2');
+ c.applyLibraryTool({...libraryTool,flutes:1});assert.equal(c.captureProjectParameters().flutes,1);c.applyLibraryTool(libraryTool);assert.equal(c.$('flutes').value,'2','legacy library cutters cannot inherit the preceding edge count');
+ for(const flutes of [0,13,1.5,null,'3']){const before=plain(c.captureProjectParameters());assert.throws(()=>c.applyLibraryTool({...libraryTool,flutes}),/Número de cortes/);assert.deepEqual(plain(c.captureProjectParameters()),before);}
+}
+// A temporarily blank draft remains portable, without inventing a two-edge
+// tool snapshot in the legacy project tools pool.
+{
+ const {c}=harness();c.$('flutes').value='';const state=c.captureProjectState();
+ assert.equal(state.draft.parameters.flutes,null);assert.equal(state.tools.length,0);
+ const reopened=parseProject(serializeProject(plain(state)));assert.equal(reopened.draft.parameters.flutes,null);assert.equal(reopened.tools.length,0);
+}
+console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, cutting-edge counts, warning lifecycle and no project tool picker OK.');

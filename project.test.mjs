@@ -15,7 +15,34 @@ assert.equal(saved.format,PROJECT_FORMAT);assert.equal(saved.version,PROJECT_VER
 assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.model.triangleCount,2);
 assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
 assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
-assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,{...state.draft,parameters:{...state.draft.parameters,pathControl:'continuous',meshMode:'adaptive'}});assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,{...state.draft,parameters:{...state.draft.parameters,pathControl:'continuous',meshMode:'adaptive',flutes:2}});assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+// Edge counts belong to each tool snapshot, not the same-number library entry.
+for(const flutes of [1,2,3,12]){
+ const configured=structuredClone(state);configured.draft.parameters.flutes=flutes;configured.operations[0].parameters.flutes=flutes;configured.operations[1].parameters.flutes=2;configured.tools[0].flutes=flutes;
+ const encoded=serializeProject(configured),roundTrip=parseProject(encoded);
+ assert.equal(roundTrip.draft.parameters.flutes,flutes);assert.equal(roundTrip.operations[0].parameters.flutes,flutes);assert.equal(roundTrip.operations[1].parameters.flutes,2);assert.equal(roundTrip.tools[0].flutes,flutes);
+ assert.equal(roundTrip.operations[0].parameters.feed,state.operations[0].parameters.feed,'persisting cutting edges never reapplies a material preset');
+ assert.equal(serializeProject(roundTrip),encoded,'cutting-edge counts preserve deterministic save/open/save');
+}
+for(const version of [1,PROJECT_VERSION]){
+ const legacy=JSON.parse(raw);legacy.version=version;for(const item of [legacy.draft,...legacy.operations])delete item.parameters.flutes;for(const tool of legacy.tools)delete tool.flutes;
+ const migrated=parseProject(JSON.stringify(legacy));assert.ok([migrated.draft,...migrated.operations].every(item=>item.parameters.flutes===2));assert.ok(migrated.tools.every(tool=>tool.flutes===2));
+ assert.deepEqual(migrated.operations.map(item=>item.parameters.feed),state.operations.map(item=>item.parameters.feed));
+}
+assert.equal(Object.hasOwn(state.draft.parameters,'flutes'),false,'migration does not mutate the live legacy draft');
+// Autosave must preserve a temporarily emptied cutting-edge field. The blank
+// remains explicit in the editable draft and never becomes an assumed two.
+const blankFlutesState=structuredClone(state);blankFlutesState.draft.parameters.flutes=null;
+const blankFlutesRaw=serializeProject(blankFlutesState),blankFlutesOpened=parseProject(blankFlutesRaw);
+assert.equal(JSON.parse(blankFlutesRaw).draft.parameters.flutes,null);
+assert.equal(blankFlutesOpened.draft.parameters.flutes,null);
+assert.equal(blankFlutesOpened.draft.editingDirty,true);assert.equal(blankFlutesOpened.draft.pending,true);
+assert.deepEqual(blankFlutesOpened.operations,opened.operations,'an unfinished draft does not change saved operations');
+assert.deepEqual(blankFlutesOpened.tools,opened.tools,'an unfinished draft does not change project tool snapshots');
+assert.deepEqual(blankFlutesOpened.originalModel,model);
+assert.equal(serializeProject(blankFlutesOpened),blankFlutesRaw,'blank drafts survive repeated autosave/open cycles');
+assert.equal(blankFlutesState.draft.parameters.flutes,null,'saving does not repair the live input silently');
+assert.throws(()=>generate(blankFlutesOpened.originalModel,blankFlutesOpened.draft.parameters),/Número de cortes/,'a blank draft can be saved but cannot calculate a toolpath');
 const fingerprint='0123456789abcdef'.repeat(4),fingerprintedRaw=serializeProject({...state,source:{...state.source,fingerprint}});
 assert.equal(parseProject(fingerprintedRaw).source.fingerprint,fingerprint,'optional SHA-256 survives portable save/open');
 assert.equal(serializeProject(parseProject(fingerprintedRaw)),fingerprintedRaw,'SHA-256 reference remains stable across repeated saves');
@@ -64,7 +91,7 @@ for(const toolNumber of [null,0,1000,1.5])assert.equal(parseProject(serializePro
 
 // Source-less examples and old in-memory entries can be saved without STL bytes.
 const oldShape={...state,source:null,operations:[{id:10,name:'Operação pronta',toolNumber:2,result:{p:{...base,pathControl:'exact',meshMode:'fixed'},paths:[[[0,0,0],[1,1,0]]]}}],draft:{...state.draft,editingId:null},tools:[state.tools[0],{...state.tools[0],id:'another-version',feed:1000}]};
-const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.operations[0].selected,true,'old in-memory operation shape defaults to selected');assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,base);assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
+const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.operations[0].selected,true,'old in-memory operation shape defaults to selected');assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,{...base,flutes:2});assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
 const recalculated=generate(oldOpened.originalModel,oldOpened.operations[0].parameters);assert(recalculated.paths.length>0,'restored parameters can generate a new toolpath');
 assert.equal(recalculated.mesh.mode,'adaptive');const rebuiltNC=[...gcodeLines(recalculated)];assert.ok(rebuiltNC.includes('G54 G64'));assert.equal(rebuiltNC.some(line=>/(?:^|\s)G61(?:\s|$)/.test(line)),false,'legacy exact-stop projects recalculate/export in G64');
 assert.notEqual(opened.operations[0].parameters,state.operations[0].parameters);opened.operations[0].parameters.feed=1;assert.equal(state.operations[0].parameters.feed,800,'opened data is independent');
@@ -92,6 +119,16 @@ assert.equal(parseProject(serializeProject(blankAngle)).draft.parameters.faceAng
 for(const version of [1,PROJECT_VERSION]){const legacy=JSON.parse(raw);legacy.version=version;const legacyOpened=parseProject(JSON.stringify(legacy));for(const item of [legacyOpened.draft,...legacyOpened.operations]){assert.equal(item.parameters.faceSelectionMode,undefined);assert.equal(item.parameters.faceAngle,undefined);}}
 
 const rejects=(change,pattern=/inválid|reconhecid|não confere|não existe|repetid|até 20|muito grand/i)=>{const value=JSON.parse(raw);change(value);assert.throws(()=>parseProject(JSON.stringify(value)),pattern);};
+for(const flutes of [0,13,-1,1.5,null,'2',true,[],{},NaN,Infinity]){
+ // JSON has no NaN/Infinity: stringifying either yields null, which is a valid
+ // unfinished draft. Direct in-memory serialization still rejects both.
+ if(flutes!==null){
+  if(typeof flutes!=='number'||Number.isFinite(flutes))rejects(v=>v.draft.parameters.flutes=flutes,/Número de cortes/);
+  assert.throws(()=>serializeProject({...state,draft:{...state.draft,parameters:{...state.draft.parameters,flutes}}}),/Número de cortes/);
+ }
+ rejects(v=>v.operations[0].parameters.flutes=flutes,/Número de cortes/);rejects(v=>v.tools[0].flutes=flutes,/Número de cortes/);
+ assert.throws(()=>serializeProject({...state,operations:state.operations.map((entry,index)=>index===0?{...entry,parameters:{...entry.parameters,flutes}}:entry)}),/Número de cortes/);
+}
 for(const faceAngle of [0,60.01,-1,'20',true,[],{}]){
  rejects(v=>v.draft.parameters.faceAngle=faceAngle,/faceAngle/);rejects(v=>v.operations[0].parameters.faceAngle=faceAngle,/faceAngle/);
  assert.throws(()=>serializeProject({...curveState,draft:{...curveState.draft,parameters:{...curveState.draft.parameters,faceAngle}}}),/faceAngle/);

@@ -47,6 +47,8 @@ function harness(){
  };
  for(const name of ['cancelProgramRecalculation','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','renderProgram','draw','setupChanged'])context[name]=()=>{};
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=value===null?'':String(value);
+ // Match the form's initial edge count instead of the generic numeric zero.
+ context.$('flutes').value='2';
  context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
  vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','updateAreaUI','setAreaPicking','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
