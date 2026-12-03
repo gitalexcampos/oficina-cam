@@ -107,6 +107,31 @@ for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
  c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'rough');
 }
 
+// Toolbar navigation opens the operation panel with force:true. Protect an
+// unsaved preset before that bypass, before resetting or reopening any draft.
+// Discarding the preset must still leave the existing operation guard active.
+for(const next of ['parallel','face']){
+ const {context:c}=harness();let opened=0,dirty=true,prompts=0,pending=null;
+ c.$('feed').value='975';const before=plain(c.captureProjectParameters()),result=c.result;
+ c.presetLibraryUI={hasUnsavedChanges:()=>dirty,beforeLeave(resume){prompts++;pending=resume;return false;}};
+ const unchanged=()=>{assert.equal(opened,0);assert.equal(c.operation,'parallel');assert.equal(c.draftPending,true);assert.equal(c.result,result);assert.deepEqual(plain(c.captureProjectParameters()),before);assert.equal(c.entries.length,0);};
+ c.startNewOperation(next,()=>opened++);
+ assert.equal(prompts,1);assert.equal(c.$('operation-confirm').open,false);unchanged();
+ // Cancel the preset confirmation: its continuation is never invoked.
+ pending=null;assert.equal(dirty,true);unchanged();
+ c.startNewOperation(next,()=>opened++);assert.equal(prompts,2);unchanged();
+ // The manager restores its saved values before invoking the continuation.
+ dirty=false;pending();assert.equal(prompts,2,'accepted preset decision does not prompt recursively');
+ if(next==='parallel'){
+  assert.equal(opened,1);assert.equal(c.$('operation-confirm').open,false);assert.equal(c.result,result);assert.deepEqual(plain(c.captureProjectParameters()),before);
+ }else{
+  unchanged();assert.equal(c.$('operation-confirm').open,true,'the operation decision follows the preset decision');
+  c.$('operation-confirm-discard').click();assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.equal(c.entries.length,0);
+ }
+ // Busy and unknown operation requests do not offer to discard a preset.
+ dirty=true;c.worker={};c.startNewOperation('rough',()=>opened++);c.worker=null;c.startNewOperation('unknown',()=>opened++);assert.equal(prompts,2);
+}
+
 // Ribbon Calculate operates on the saved sequence, never the hidden draft.
 {
  const {context:c}=harness();let recalculations=0;c.recalculateProgram=()=>{recalculations++;return 'queued';};

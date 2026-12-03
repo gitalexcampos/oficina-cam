@@ -2,39 +2,38 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.58 · protótipo em desenvolvimento**
+**Versão 0.59 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
 
-## Presets de material (0.58)
+## Presets por ferramenta (0.59)
 
-Em **Operação → Ferramenta**, escolha alumínio, MDF/Pinus/madeira macia, compensado/madeira média ou madeira dura. A prévia considera operação, formato, diâmetro, corte útil, comprimento livre e **número de cortes**. Apenas **Aplicar nesta operação** substitui os valores mostrados; selecionar um material não altera parâmetros. A biblioteca e as outras operações permanecem independentes. Depois, recalcule e atualize a operação na árvore.
+O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** dentro da ferramenta de cada operação. Cada fresa cadastrada recebe automaticamente quatro presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média e madeira dura. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
 
-O cadastro da biblioteca e a ferramenta da operação têm **Número de cortes** (1 a 12). As três fresas iniciais e arquivos antigos sem esse campo usam 2. O número acompanha a biblioteca JSON e cada operação no projeto .ofcam. Alterar o cadastro não sobrescreve operações já programadas: aplique a ferramenta desejada à operação. Os padrões existentes de avanço/RPM/mergulho permanecem iguais ao abrir o app.
+Os percentuais iniciais solicitados são **150% do diâmetro para descida máxima** e **25% para passo lateral**. Para Ø4, isso corresponde a **6 mm e 1 mm**; para a cônica com ponta Ø1, **1,5 mm e 0,25 mm**. Na cônica, usa-se o diâmetro da ponta. Edite os percentuais, avanço, mergulho, RPM, nome e observações, depois clique em **Salvar preset**. A biblioteca mantém esses dados no navegador. **Exportar/Importar presets .json** permite backup e transferência; leve também a biblioteca de ferramentas, que contém os IDs dos cadastros vinculados. A importação pede confirmação antes de substituir presets correspondentes.
 
-Os presets são **pontos de partida**, não parâmetros certificados para qualquer máquina. Não conhecemos a potência ou a rigidez da montagem. Avanço é calculado por RPM × cortes × carga por dente. A faixa pesquisada para retas/esféricas é Ø2–8 mm; na cônica, ponta Ø0,5–2 mm, até 10° por lado e 2 cortes. Quantidades de cortes fora da referência aparecem como indisponíveis.
+**Salvar não aplica.** Na operação, selecione o material, confira a prévia e clique em **Aplicar nesta operação**. O botão usa o preset salvo para aquela fresa e deixa seu percurso pendente. Outras operações e os parâmetros numéricos originais da biblioteca de ferramentas permanecem iguais. Projetos antigos conservam seus parâmetros; quando não há vínculo registrado, o app só reconhece uma correspondência física única na biblioteca. Caso contrário, aplique a fresa cadastrada antes de usar seus presets.
 
-As fontes ficam disponíveis na própria prévia:
+A descida só é aplicada em desbastes por camadas e respeita o corte útil/comprimento livre, com aviso na prévia se o percentual precisar ser limitado. Faceamento continua no topo do bloco; Paralelo 3D e Contornos 2D recebem velocidades e espaçamento lateral, sem criar camadas em Z. Hélice e rampa permanecem como configuradas. A subida intermediária é preservada, inclusive zero para desativá-la; apenas é ajustada se não couber na nova camada.
 
-- [Mekanika](https://www.mekanika.io/en/blog/cnc-milling/cnc-feeds-speeds-explained): tabela inicial por diâmetro e relação entre carga por dente, avanço e rotação.
-- [Sienci](https://resources.sienci.com/view/cnc-feeds-speeds/?print=print): diferenças entre desbaste e acabamento, madeira densa, cavacos e alumínio 6061.
-- [Amana](https://www.amanatool.com/pub/media/productattachments/ZrN-3D-Profiling-Feed-Chip-Load-Chart-v9.pdf): referência de ferramenta 3D de ponta Ø1 mm e duas arestas.
-- [Harvey: flexão](https://www.harveyperformance.com/in-the-loupe/tool-deflection-remedies/) e [ponta esférica](https://www.harveyperformance.com/in-the-loupe/ball-nose-milling-strategy-guide/): influência da montagem e do contato da esfera.
+As velocidades consideram **diâmetro, número de cortes e material**, sem fatores por operação ou redução automática pelo comprimento livre. Limites usados: **3.000 mm/min** para avanço/mergulho e **24.000 RPM**. Quando necessário, avanço e RPM são reduzidos juntos para preservar a carga por dente. Confira a rotação mínima real do spindle; ela não foi informada.
 
-Passos laterais, reduções para madeira muito densa e comprimento livre são adaptações conservadoras do aplicativo, identificadas na prévia. Não são uma reprodução de uma tabela validada para Ipê/Jatobá/Roxinho. O desbaste por contornos não garante engajamento constante; por isso não recebe automaticamente cortes axiais HSM profundos. Comprimento livre acima de 4×Ø reduz a profundidade sugerida nos desbastes, sem alterar a geometria cadastrada.
+Exemplos automáticos, duas arestas (avanço em mm/min):
 
-Exemplo de **Desbaste Adaptativo 3D**, reta Ø4, 2 cortes, corte útil 15 mm e comprimento livre 40 mm:
+| Material | Reta/esférica Ø4 | Cônica ponta Ø1 |
+|---|---:|---:|
+| MDF / Pinus / macia | 2400 · 20000 RPM | 1440 · 18000 RPM |
+| Compensado / média | 2160 · 18000 RPM | 1260 · 18000 RPM |
+| Madeira dura | 1920 · 16000 RPM | 1080 · 18000 RPM |
+| Alumínio 6061 | 640 · 16000 RPM | Velocidades manuais |
 
-| Material | Passo XY | Camada máxima | Avanço | RPM |
-|---|---:|---:|---:|---:|
-| MDF / Pinus / macia | 1,00 mm (25%) | 1,00 mm | 1920 mm/min | 16000 |
-| Compensado / média | 0,80 mm (20%) | 0,70 mm | 1800 mm/min | 15000 |
-| Dura | 0,60 mm (15%) | 0,40 mm | 1440 mm/min | 15000 |
-| Alumínio 6061 | 0,40 mm (10%) | 0,20 mm | 600 mm/min | 15000 |
+**Restaurar avanços e RPM** carrega as velocidades de referência no formulário, preservando os percentuais. Só grava após Salvar. Alterar a geometria, número de cortes ou montagem da fresa sinaliza os presets para revisão; não sobrescreve os ajustes salvos. Revise e salve antes de aplicar novamente. Presets órfãos importados são preservados até que o cadastro da ferramenta correspondente seja importado.
 
-Paralelo 3D usa o diâmetro da ponta para o passo de acabamento e pressupõe desbaste prévio; o preset não mede nem limita o material residual encontrado. Contornos 2D mantém Z fixo. Faceamento continua apenas sobre o topo do bloco. Esses presets não alteram alturas, sobremetal, seleção, diâmetro, comprimento, ângulo, resolução ou número T. Cônica em alumínio não recebe preset automático por falta de referência adequada à ferramenta informada; não se bloqueia a programação manual existente.
+As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Fora da referência, os quatro presets são criados com velocidades vazias para preenchimento manual. Isso também vale para cônica em alumínio: confirme uma ferramenta apropriada e os valores do fabricante antes de salvar esse cadastro.
+
+A carga por dente parte da [Mekanika](https://www.mekanika.io/en/blog/cnc-milling/cnc-feeds-speeds-explained); a referência de ponta Ø1 vem da [Amana](https://www.amanatool.com/pub/media/productattachments/ZrN-3D-Profiling-Feed-Chip-Load-Chart-v9.pdf), com condições de aplicação da [Sienci](https://resources.sienci.com/view/cnc-feeds-speeds/?print=print). Interpolação por diâmetro e RPM são adaptações do app. **150%/25% são os padrões escolhidos pelo usuário, não uma receita universal de fabricante.** O algoritmo por contornos não garante engajamento constante; esses percentuais não garantem máximo desempenho. Confirme os valores no conjunto ferramenta, montagem, máquina e material. Não há tabela específica validada para Ipê/Jatobá/Roxinho com essas fresas.
 
 ## Recursos
 

@@ -21,7 +21,7 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
-const base={operation:'parallel',pathControl:'continuous',tool:'flat',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
+const base={operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const savedResult=generate(model,base);
 function harness(operation='parallel',{editing=true}={}){
  const parameters={...structuredClone(base),operation},nodes=new Map(),messages=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary(defaultLibraryTools())]]);
@@ -38,6 +38,7 @@ function harness(operation='parallel',{editing=true}={}){
   selectedEntries(){return c.entries.filter(entry=>entry.selected!==false);}
  };
  for(const [key,value] of Object.entries(parameters))if(c.ids.includes(key))c.$(key).value=value;
+ c.$('libraryToolId').value=parameters.libraryToolId;
  c.$('operation-name').value='Operação atual';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','applyMaterialPreset','invalidate','operationParameters','checkOperationMetadata','saveOperation','resetDraft','programReady'].map(appFunction).join('\n'),c);
  return {c,messages,stored};
@@ -47,10 +48,20 @@ function unchangedState(h){const {c}=h;return {parameters:plain(c.captureProject
 // Validation is atomic even when a valid field precedes the invalid field.
 for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  const h=harness(operation),c=h.c;
- const forbidden=['operation','tool','diameter','flute','flutes','reach','taperAngle','safe','top','originX','areaFaces','allowance','faceZ','limitBottomOffset',...(operation==='adaptive3d'?['step']:['adaptiveLoad']),...(['rough','adaptive3d'].includes(operation)?[]:['depth'])];
+ const forbidden=['operation','tool','libraryToolId','diameter','flute','flutes','reach','taperAngle','safe','top','originX','areaFaces','allowance','faceZ','limitBottomOffset','adaptiveHelixDiameter','adaptiveRampAngle',...(operation==='adaptive3d'?['step']:['adaptiveLoad','adaptiveFineStep']),...(['rough','adaptive3d'].includes(operation)?[]:['depth'])];
  for(const key of forbidden){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({feed:1900,[key]:1}),/preset inválidos/);assert.deepEqual(unchangedState(h),before,key+' cannot partially apply a preset');}
  for(const value of [NaN,Infinity,-Infinity,0,-1,'1800',null,true]){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({rpm:16000,feed:value}),/preset inválidos/);assert.deepEqual(unchangedState(h),before);}
  for(const value of [null,undefined,{},[],{unknown:1}]){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset(value),/preset inválidos/);assert.deepEqual(unchangedState(h),before);}
+ for(const [key,value] of [['feed',3000.001],['plunge',3000.001],['rpm',24000.001],[operation==='adaptive3d'?'adaptiveLoad':'step',3.201],...(['rough','adaptive3d'].includes(operation)?[['depth',15.001]]:[])]){
+  const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({feed:1800,[key]:value}),/limites da máquina ou da ferramenta/);assert.deepEqual(unchangedState(h),before,key+' must respect machine/cutter limits before any fields are changed');
+ }
+ if(operation==='adaptive3d'){
+  const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({feed:1800,depth:.5,adaptiveFineStep:1}),/limites da máquina ou da ferramenta/);assert.deepEqual(unchangedState(h),before,'wall passes must fit the newly proposed axial layer');
+ }
+}
+for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
+ const h=harness(operation),changes={feed:3000,plunge:3000,rpm:24000,[operation==='adaptive3d'?'adaptiveLoad':'step']:3.2,...(['rough','adaptive3d'].includes(operation)?{depth:15}:{}),...(operation==='adaptive3d'?{adaptiveFineStep:0}:{})};
+ h.c.applyMaterialPreset(changes);const after=plain(h.c.readParameters());for(const [key,value] of Object.entries(changes))assert.equal(after[key],value,'inclusive maximum/disabled wall passes: '+key);
 }
 for(const busy of ['projectIOBusy','worker','cavityWorker','recalculationRun','rotationPending']){
  const h=harness(),c=h.c;c[busy]=busy.endsWith('Worker')||busy==='worker'||busy==='recalculationRun'?{}:true;const before=unchangedState(h);
@@ -64,12 +75,14 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  const proposal=getMaterialPreset('plywood',before);assert.equal(proposal.blocked,undefined);const changes=structuredClone(proposal.changes),version=c.version;
  c.applyMaterialPreset(changes);
  const after=plain(c.readParameters());assert.deepEqual(after,{...before,...changes},operation+' only changes preview fields');assert.deepEqual(changes,proposal.changes,'callback never mutates the proposal');
+ assert.equal(after.libraryToolId,'flat-4','applying a material keeps the linked cutter');
  assert.deepEqual(plain(c.entries),entriesBefore);assert.deepEqual([...h.stored],libraryBefore);assert.equal(c.result,null);assert.equal(c.sim,null);assert.equal(c.editingDirty,true);assert.equal(c.projectDirty,true);assert.equal(c.version,version+1);assert.equal(h.messages.at(-1).kind,'success');
  assert.equal(c.saveOperation(),false,'old calculated result cannot save the modified preset');
  assert.equal(c.saveOperation({allowPending:true}),true,h.messages.at(-1)?.message);assert.equal(c.entries[0].result,null);assert.deepEqual(plain(c.entries[1]),entriesBefore[1]);assert.deepEqual([...h.stored],libraryBefore);
  for(const [key,value] of Object.entries(changes))assert.equal(c.entries[0].parameters[key],value,key+' numeric value saved in operation');
  const state={name:'Teste dos presets',modelName:'Teste.stl',originalModel:model,rotation:[0,0,0],setup:{},draft:{name:'',toolNumber:1,editingId:null,editingDirty:false,pending:false,parameters:plain(c.captureProjectParameters())},operations:plain(c.entries),tools:defaultLibraryTools()};
  const reopened=parseProject(serializeProject(state));for(const [key,value] of Object.entries(changes))assert.equal(reopened.operations[0].parameters[key],value,key+' survives portable save/open without a preset lookup');
+ assert.equal(reopened.operations[0].parameters.libraryToolId,'flat-4');
  assert.deepEqual(reopened.operations[1].parameters,entriesBefore[1].parameters);assert.deepEqual(reopened.tools,defaultLibraryTools());
 }
 {

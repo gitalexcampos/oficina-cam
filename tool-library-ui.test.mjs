@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
 import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from './dist/tool-library.js';
+import {syncToolPresets,readPresetLibrary} from './dist/preset-library.js';
 
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
-function harness(){
- const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[];let opens=0,applicationFailure=null,storageFailure=false;
+function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
+ const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
    setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name]??null;},
@@ -18,13 +21,13 @@ function harness(){
  const section=element('section');nodes.set('tool',element('select'));
  const first={id:'ball',name:'Esférica Ø4',toolNumber:1,tool:'ball',diameter:4,flute:15,reach:25,feed:800,plunge:150,rpm:12000,notes:''};
  data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([first]));data.set(TOOL_DEFAULTS_KEY,'1');
- const storage={getItem(key){if(storageFailure)throw Error('Armazenamento indisponível');return data.get(key)??null;},setItem(key,value){data.set(key,value);}};
+ const storage={getItem(key){if(storageFailure)throw Error('Armazenamento indisponível');return data.get(key)??null;},setItem(key,value){if(writeFailure)throw Error('Gravação indisponível');data.set(key,value);}};
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);}});
+ const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
- return {nodes,data,storage,first,ui,applications,choose,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;}};
+ return {nodes,data,storage,first,ui,applications,choose,notifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
 
 {
@@ -95,4 +98,54 @@ function harness(){
  delete h.first.flutes;n.get('library-from-operation').click();assert.equal(count.value,'2');
 }
 
-console.log('Tool library UI: inline operation failures, explicit-only library navigation, clearing, isolated copies and optional reach editing OK.');
+// Preset observers receive the committed library, including stable IDs. UI
+// previews, validation failures and failed writes never announce a change.
+{
+ const h=harness({observe:true}),n=h.nodes;assert.equal(h.notifications.length,1,'initial successful migration/read notifies once');
+ assert.deepEqual(h.notifications[0].tools,h.notifications[0].committed);assert.equal(h.notifications[0].tools[0].id,'ball');
+ h.notifications[0].tools[0].feed=1;assert.equal(readToolLibrary(h.storage)[0].feed,1800,'observer receives a detached snapshot');
+ h.choose('ball');n.get('operation-library-use').click();assert.equal(h.applications.at(-1).id,'ball','applying a tool retains its library link');assert.equal(h.notifications.length,1,'applying does not alter the library');
+ n.get('library-name').value='Ferramenta vinculada';n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
+ const saved=h.notifications.at(-1).tools.find(tool=>tool.name==='Ferramenta vinculada');assert.ok(saved.id);assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ n.get('library-flutes').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
+ n.get('library-flutes').value='2';h.writeFailure=true;const before=h.data.get(TOOL_LIBRARY_KEY);n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);h.writeFailure=false;
+ n.get('library-list').value=saved.id;n.get('library-list').onchange();n.get('library-delete').click();n.get('library-delete-no').click();assert.equal(h.notifications.length,2);
+ n.get('library-delete').click();n.get('library-delete-yes').click();assert.equal(h.notifications.length,3);assert.equal(h.notifications.at(-1).tools.some(tool=>tool.id===saved.id),false);assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ const incoming={...h.first,id:'imported-88',toolNumber:88,name:'Importada'};const importFile=raw=>({target:{files:[{size:raw.length,text:async()=>raw}],value:'file.json'}});
+ await n.get('library-import').onchange(importFile(serializeToolLibrary([incoming])));assert.equal(h.notifications.length,4);assert.ok(h.notifications.at(-1).tools.some(tool=>tool.id==='imported-88'));assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ await n.get('library-import').onchange(importFile(serializeToolLibrary([{...incoming,name:'Conflito'}])));assert.equal(h.notifications.length,4,'conflicting import never announces an update');
+ const external=readToolLibrary(h.storage).map(tool=>tool.id==='ball'?{...tool,flutes:3}:tool);h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary(external));h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,5);assert.equal(h.notifications.at(-1).tools.find(tool=>tool.id==='ball').flutes,3);
+ h.storageFailure=true;h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,5,'failed external reads do not propagate stale data');
+}
+{
+ const h=harness({observe:true,initialStorageFailure:true});assert.equal(h.notifications.length,0,'an unreadable initial library is not reported as an empty committed library');
+}
+{
+ const h=harness({observe:true}),n=h.nodes;h.observerFailure='Falha ao sincronizar';n.get('library-name').value='Já gravada';n.get('library-form').onsubmit({preventDefault(){}});
+ assert.ok(readToolLibrary(h.storage).some(tool=>tool.name==='Já gravada'),'a downstream preset failure does not undo a committed tool');assert.equal(h.notifications.length,2);
+ assert.match(n.get('library-message').textContent,/Biblioteca atualizada.*presets.*Falha ao sincronizar/);assert.doesNotMatch(n.get('library-message').textContent,/cadastros existentes foram preservados/);
+}
+// Exercise the callback actually wired by app.js. Refresh stubs deliberately
+// do not synchronize presets, so a missing immediate-save hook cannot pass.
+{
+ const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\}\s*\r?\n\}\);/)?.[1];
+ assert.ok(body,'application must wire committed tool changes to preset synchronization');
+ let managerRefreshes=0,operationRefreshes=0;
+ const context={window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
+ const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
+ const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
+ assert.equal(readPresetLibrary(h.storage).length,4);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
+ n.get('library-name').value='Nova ferramenta com presets';n.get('library-form').onsubmit({preventDefault(){}});
+ const created=readToolLibrary(h.storage).find(tool=>tool.name==='Nova ferramenta com presets');assert.ok(created);
+ let linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
+ assert.equal(linked.length,4,'saving a cutter creates its four recipes before opening the preset manager');
+ assert.deepEqual(new Set(linked.map(record=>record.material)),new Set(['softwood','plywood','hardwood','aluminum']));
+ assert.ok(linked.every(record=>record.depthPercent===150&&record.stepPercent===25));
+ assert.equal(managerRefreshes,2);assert.equal(operationRefreshes,2);assert.equal(h.applications.length,0);
+ const before=linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]);
+ n.get('library-diameter').value='5';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
+ assert.ok(linked.every(record=>record.needsReview));assert.deepEqual(linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]),before,'editing cutter geometry flags recipes without replacing their saved rates');
+ assert.equal(h.applications.length,0);
+}
+console.log('Tool library UI: inline failures, isolated copies, edge/reach editing, stable IDs and committed-only preset change notifications OK.');

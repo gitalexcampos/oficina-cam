@@ -14,7 +14,7 @@ function functionSource(name){
 function element(){return {children:[],dataset:{},attributes:{},listeners:{},classList:{add(){},remove(){}},setAttribute(key,value){this.attributes[key]=value;},replaceChildren(){this.children=[];},append(child){this.children.push(child);},focus(){},addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);},dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler(event);}};}
 const nodes=new Map(),calls=[],tabChanges=[],guardCalls=[],main=element(),inspector={hidden:false},tabs=element(),content={scrollTop:52},operationFooter={hidden:false};
 let decision=false;
-const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,
+const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,presetLibrary:null,
  sets:{operation:{title:'Operação',pages:['strategy','tool','area']},simulation:{title:'Simulação',pages:['simulation']},project:{title:'Projeto',pages:['project']}},
  pages:Object.fromEntries(['strategy','tool','area','simulation','project'].map(id=>[id,{label:id,node:{...element(),id:'panel-'+id}}])),
  $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -22,7 +22,7 @@ const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,i
  pauseSimulation(){calls.push('pause');},onPanelChange(panel){calls.push(panel);},onTabChange(id){tabChanges.push(id);},
  beforePanelChange(next,details){guardCalls.push({next,...details});return decision;},
 };
-vm.createContext(ctx);vm.runInContext(['selectTab','canLeave','close','open'].map(functionSource).join('\n'),ctx);
+vm.createContext(ctx);vm.runInContext(['selectTab','showPresetReview','canLeave','close','open'].map(functionSource).join('\n'),ctx);
 
 assert.equal(ctx.close(),false);assert.equal(ctx.active,'operation');assert.equal(inspector.hidden,false);assert.deepEqual(calls,[]);
 assert.equal(guardCalls[0].next,null);assert.equal(guardCalls[0].reason,'close');assert.equal(guardCalls[0].current,'operation');
@@ -65,7 +65,7 @@ assert.ok(start>0&&end>start);
 const controls=new Map(),commands=[],observers=[],newOperations=[],openedOperations=[];
 let createAllowed=true,acceptNewOperation=true;
 const ribbonContext={
- strategySync:[],$(){return {disabled:false};},
+ strategySync:[],showPresetReview(){},$(){return {disabled:false};},
  group(){return {};},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
  command(parent,label,image,onclick){const node={label,onclick,dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}};commands.push(node);return node;},
  onNewOperation(op,resume){newOperations.push(op);if(acceptNewOperation)resume();},canCreateOperation(){return createAllowed;},
@@ -181,4 +181,20 @@ menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatc
 menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
 menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
 menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
+
+// Preset drafts stay visible when a tab/panel navigation needs confirmation.
+// Returning to Presets refreshes the operation preview without resetting input.
+{
+ let dirty=true,reviewResume=null,refreshes=0,scrolls=0,cancelFocus=0;
+ const prompt={hidden:true,scrollIntoView(){scrolls++;}},cancel={focus(){cancelFocus++;}};
+ ctx.presetLibrary={hasUnsavedChanges:()=>dirty,refresh(){refreshes++;},beforeLeave(resume){reviewResume=resume;prompt.hidden=false;return false;},element:{querySelector(selector){return selector==='#preset-library-confirm'?prompt:selector==='#preset-library-confirm-no'?cancel:null;}}};
+ ctx.sets.library={title:'Biblioteca',pages:['library','presetlibrary']};for(const id of ctx.sets.library.pages)ctx.pages[id]={label:id,node:{...element(),id:'panel-'+id}};
+ ctx.open('library','presetlibrary',{force:true});assert.equal(refreshes,1);assert.equal(ctx.pages.presetlibrary.node.hidden,false);
+ assert.equal(ctx.selectTab('library'),false);assert.equal(ctx.pages.presetlibrary.node.hidden,false);assert.equal(ctx.pages.library.node.hidden,true);assert.equal(prompt.hidden,false);assert.ok(scrolls>0&&cancelFocus>0);assert.equal(ctx.tabs.children[1].attributes['aria-selected'],'true');
+ dirty=false;prompt.hidden=true;reviewResume();assert.equal(ctx.pages.library.node.hidden,false);assert.equal(ctx.pages.presetlibrary.node.hidden,true);
+ const beforeRefresh=refreshes;ctx.selectTab('presetlibrary');assert.equal(refreshes,beforeRefresh+1);ctx.selectTab('library');dirty=true;
+ ctx.beforePanelChange=(next,{resume})=>ctx.presetLibrary.beforeLeave(resume);assert.equal(ctx.close(),false);assert.equal(ctx.pages.presetlibrary.node.hidden,false,'panel close reveals a dirty preset even if another library tab was visible');assert.equal(ctx.inspector.hidden,false);
+ ctx.close({force:true});assert.equal(ctx.inspector.hidden,true);ctx.showPresetReview();assert.equal(ctx.active,'library');assert.equal(ctx.inspector.hidden,false);assert.equal(ctx.pages.presetlibrary.node.hidden,false,'new-operation review can reveal an editor hidden by a temporary forced close');
+ dirty=false;prompt.hidden=true;ctx.open('library','library');assert.equal(ctx.pages.library.node.hidden,false);
+}
 console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus and menu lifecycle OK.');

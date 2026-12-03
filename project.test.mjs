@@ -30,6 +30,14 @@ for(const version of [1,PROJECT_VERSION]){
  assert.deepEqual(migrated.operations.map(item=>item.parameters.feed),state.operations.map(item=>item.parameters.feed));
 }
 assert.equal(Object.hasOwn(state.draft.parameters,'flutes'),false,'migration does not mutate the live legacy draft');
+// Library IDs are optional local preset links, never authoritative tool data.
+for(const libraryToolId of ['default-flat-4-15','local_tool_2','a'.repeat(80),'',null]){
+ const linked=structuredClone(state);linked.draft.parameters.libraryToolId=libraryToolId;linked.operations[0].parameters.libraryToolId=libraryToolId;
+ const encoded=serializeProject(linked),roundTrip=parseProject(encoded);assert.equal(roundTrip.draft.parameters.libraryToolId,libraryToolId);assert.equal(roundTrip.operations[0].parameters.libraryToolId,libraryToolId);
+ assert.equal(Object.hasOwn(roundTrip.operations[1].parameters,'libraryToolId'),false,'another operation does not acquire this link');assert.equal(roundTrip.operations[0].parameters.feed,state.operations[0].parameters.feed);assert.equal(roundTrip.operations[0].parameters.diameter,state.operations[0].parameters.diameter,'a link matching a differently configured library entry does not override the operation');assert.deepEqual(roundTrip.tools,state.tools);
+ assert.equal(serializeProject(roundTrip),encoded,'library links remain portable metadata');
+}
+for(const version of [1,PROJECT_VERSION]){const legacy=JSON.parse(raw);legacy.version=version;const migrated=parseProject(JSON.stringify(legacy));assert.ok([migrated.draft,...migrated.operations].every(item=>!Object.hasOwn(item.parameters,'libraryToolId')),'legacy operations remain unlinked');}
 // Autosave must preserve a temporarily emptied cutting-edge field. The blank
 // remains explicit in the editable draft and never becomes an assumed two.
 const blankFlutesState=structuredClone(state);blankFlutesState.draft.parameters.flutes=null;
@@ -119,6 +127,11 @@ assert.equal(parseProject(serializeProject(blankAngle)).draft.parameters.faceAng
 for(const version of [1,PROJECT_VERSION]){const legacy=JSON.parse(raw);legacy.version=version;const legacyOpened=parseProject(JSON.stringify(legacy));for(const item of [legacyOpened.draft,...legacyOpened.operations]){assert.equal(item.parameters.faceSelectionMode,undefined);assert.equal(item.parameters.faceAngle,undefined);}}
 
 const rejects=(change,pattern=/inválid|reconhecid|não confere|não existe|repetid|até 20|muito grand/i)=>{const value=JSON.parse(raw);change(value);assert.throws(()=>parseProject(JSON.stringify(value)),pattern);};
+for(const libraryToolId of ['../tool','https://example.com/tool','tool/name','C:\\tool','two words','á','a'.repeat(81),2,true,[],{},'bad\nlink']){
+ rejects(v=>v.draft.parameters.libraryToolId=libraryToolId,/Vínculo da ferramenta/);rejects(v=>v.operations[0].parameters.libraryToolId=libraryToolId,/Vínculo da ferramenta/);
+ assert.throws(()=>serializeProject({...state,draft:{...state.draft,parameters:{...state.draft.parameters,libraryToolId}}}),/Vínculo da ferramenta/);
+ assert.throws(()=>serializeProject({...state,operations:state.operations.map((entry,index)=>index===0?{...entry,parameters:{...entry.parameters,libraryToolId}}:entry)}),/Vínculo da ferramenta/);
+}
 for(const flutes of [0,13,-1,1.5,null,'2',true,[],{},NaN,Infinity]){
  // JSON has no NaN/Infinity: stringifying either yields null, which is a valid
  // unfinished draft. Direct in-memory serialization still rejects both.

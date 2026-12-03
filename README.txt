@@ -1,14 +1,16 @@
-OFICINA CAM 0.58 — PROTOTIPO
+OFICINA CAM 0.59 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 Implementado: STL binário/ASCII; visualização rotacionável; acabamento paralelo X/Y com envelope superior conservador; fresas esféricas/retas; desbaste raster em camadas; faceamento; seleção do zero por pontos no bloco; parâmetros de bloco/ferramenta; exportação Mach3 .tap; simulação animada da ferramenta e remoção aproximada do bloco.
 
-PRESETS POR MATERIAL
+PRESETS POR FERRAMENTA
 
-Operação > Ferramenta: selecione o material, confira Atual/Sugestão e use Aplicar nesta operação. Selecionar não altera os parâmetros. Após aplicar, recalcule e atualize a operação. Biblioteca e demais operações são preservadas. Número de cortes fica no cadastro e na ferramenta da operação; as três fresas iniciais e documentos antigos usam 2. O campo é salvo no projeto e na biblioteca exportada.
+Cada fresa cadastrada recebe quatro presets por material. Use Presets na barra superior ou Ferramentas > Presets para editar. Os padrões solicitados são descida de 150% do diâmetro e lateral de 25%: Ø4 = 6 mm e 1 mm. Na cônica, usa-se o diâmetro da ponta.
 
-São pontos de partida adaptados de Mekanika, Sienci, Amana e Harvey; consulte as referências na prévia ou README.md. O material restante deve ter sido desbastado antes do acabamento. Os presets não garantem a capacidade do spindle ou da montagem. A cônica não tem preset de alumínio validado.
+Salvar preset altera somente a biblioteca. Em Operação > Ferramenta, escolha o material, confira a prévia e clique em Aplicar nesta operação; depois recalcule. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. O mesmo preset serve às estratégias que aceitam aquela fresa; os campos não utilizados permanecem iguais.
+
+Velocidades calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. Percentuais e velocidades ficam editáveis. Restaurar avanços e RPM preenche o formulário e requer Salvar. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
 
 AJUDA NOS CAMPOS E COMANDOS
 
@@ -219,6 +221,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.59: biblioteca de presets vinculados à fresa, quatro materiais automáticos por cadastro, percentuais 150%/25% editáveis, velocidades por diâmetro/arestas/material e limites de máquina. Salvar separado de aplicar; backup JSON com confirmação de substituição.
 
 0.58: presets por material, operação e geometria, com prévia e aplicação explícita somente na operação atual. Número de cortes persistido por ferramenta e operação; cadastros antigos assumem 2. Referências e condições de aplicação no painel. Parâmetros existentes permanecem até o usuário aplicar uma sugestão.
 
