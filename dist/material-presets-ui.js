@@ -6,7 +6,7 @@ const materialPresetUIFields={
 // Selecting a material only evaluates it until Apply is clicked. This compact
 // control has no access to library
 // storage or saved operations; the app receives only a validated change set.
-export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{},isBusy=()=>false,materials=[
+export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{},isBusy=()=>false,getMaterials,materials=[
  {id:'aluminum',label:'Alumínio'},
  {id:'softwood',label:'MDF / Pinus / Madeira macia'},
  {id:'plywood',label:'Compensado / Madeira média'},
@@ -18,7 +18,14 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrar
  root.innerHTML='<h3>Presets para esta operação</h3><label>Material<select id="material-preset-select" aria-describedby="material-preset-message"></select></label><div class="material-preset-actions"><button id="material-preset-apply" type="button" disabled aria-describedby="material-preset-message">Aplicar nesta operação</button><button id="material-preset-library" type="button">Biblioteca de presets</button></div><p id="material-preset-message" class="material-preset-message" role="status" aria-live="polite" hidden></p>';
  const find=id=>root.querySelector('#'+id),select=find('material-preset-select'),apply=find('material-preset-apply'),message=find('material-preset-message');
  function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;return node;}
- select.append(option('','Selecione um material'));for(const material of materials)select.append(option(material.id,material.label));select.value='';
+ select.value='';let materialSignature=null;
+ function refreshMaterials(){
+  const available=getMaterials?getMaterials(getCurrent()):materials;
+  if(!Array.isArray(available)||available.some(item=>!item||typeof item.id!=='string'||typeof item.label!=='string'))throw Error('Não foi possível carregar os materiais desta fresa.');
+  const signature=JSON.stringify(available);if(signature===materialSignature)return;
+  const selected=select.value;select.replaceChildren(option('','Selecione um material'),...available.map(item=>option(item.id,item.label)));
+  select.value=available.some(item=>item.id===selected)?selected:'';materialSignature=signature;
+ }
  let displayedSignature=null,applying=false;
  function notice(text,kind='info'){message.textContent=text;message.hidden=!text;message.dataset.kind=kind;}
  function options(parameters){return {flutes:parameters.flutes===undefined?2:parameters.flutes};}
@@ -31,7 +38,7 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrar
   const changes=proposal.changes;
   if(!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Nenhum parâmetro disponível para aplicar.');
   for(const [key,value] of Object.entries(changes))if(!materialPresetUIFields[key]||!Number.isFinite(value)||value<0)throw Error('O preset retornou um parâmetro inválido.');
-  const context={operation:parameters.operation,tool:parameters.tool,diameter:parameters.diameter,taperAngle:parameters.taperAngle,flute:parameters.flute,reach:parameters.reach,...Object.fromEntries(Object.keys(materialPresetUIFields).map(key=>[key,parameters[key]]))};
+  const context={operation:parameters.operation,libraryToolId:parameters.libraryToolId,tool:parameters.tool,diameter:parameters.diameter,taperAngle:parameters.taperAngle,flute:parameters.flute,reach:parameters.reach,...Object.fromEntries(Object.keys(materialPresetUIFields).map(key=>[key,parameters[key]]))};
   const signature=JSON.stringify([select.value,settings,context,changes]);
   return {parameters,proposal,signature};
  }
@@ -39,7 +46,7 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrar
   apply.disabled=!data.proposal||isBusy();displayedSignature=data.signature;
  }
  function refresh({clearMessage=false}={}){
-  try{const data=evaluate(),changed=data.signature!==displayedSignature;show(data);if(clearMessage||changed&&!applying)notice('');return data;}
+  try{refreshMaterials();const data=evaluate(),changed=data.signature!==displayedSignature;show(data);if(clearMessage||changed&&!applying)notice('');return data;}
   catch(error){displayedSignature=null;apply.disabled=true;notice(error.message,'error');return null;}
  }
  select.onchange=()=>refresh({clearMessage:true});find('material-preset-library').onclick=()=>openLibrary(select.value);
@@ -52,5 +59,5 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrar
   finally{applying=false;apply.disabled=isBusy()||displayedSignature===null;}
  };
  refresh();
- return {element:root,refresh,choose(material){select.value=material;refresh({clearMessage:true});},reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
+ return {element:root,refresh,choose(material){try{refreshMaterials();select.value=material;refresh({clearMessage:true});}catch(error){apply.disabled=true;notice(error.message,'error');}},reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
 }

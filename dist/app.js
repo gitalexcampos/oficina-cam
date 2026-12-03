@@ -487,7 +487,7 @@ const toolLibrary=initToolLibrary({
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
 presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(window.localStorage),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
-materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,getMaterials:getOperationPresetMaterials,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 function resolvePresetTool(parameters,tools){
  if(parameters.libraryToolId)return tools.find(tool=>tool.id===parameters.libraryToolId)??null;
  let current;try{current=presetReferenceCutter(parameters);}catch{return null;}
@@ -500,6 +500,11 @@ function getOperationPreset(material,parameters){
  const record=getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material);
  if(!record)return {blocked:'O preset desta fresa não está disponível. Abra a biblioteca de presets.',changes:{}};
  return presetProposal(record,parameters,{tools});
+}
+function getOperationPresetMaterials(parameters){
+ const tools=readToolLibrary(window.localStorage),tool=resolvePresetTool(parameters,tools);if(!tool)return [];
+ const labels={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'};
+ return readPresetLibrary(window.localStorage).filter(record=>record.toolId===tool.id).map(record=>({id:record.material,label:labels[record.material]??record.name}));
 }
 function openPresetLibrary(material){
  camWorkspace.open('library','presetlibrary');presetLibraryUI.openForCurrent();
