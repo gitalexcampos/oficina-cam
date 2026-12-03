@@ -2,11 +2,15 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.64 · protótipo em desenvolvimento**
+**Versão 0.65 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Reprodução no painel flutuante (0.65)
+
+Os botões **Simular/Pausar** e **Reiniciar** ficam no cabeçalho do painel flutuante de progresso da simulação. Use **Simular** para reproduzir e **Pausar** para interromper no ponto atual. **Reiniciar** volta ao começo e recompõe o bloco. Arraste o painel pela alça; o botão de reposicionar continua separado do reinício da simulação. Velocidade, resultado final, qualidade e aparência do material permanecem no painel direito.
 
 ## Presets por material e operação (0.64)
 
@@ -24,7 +28,7 @@ O backup JSON inclui todos os conjuntos e os materiais personalizados. Backups a
 
 Na aba **Passadas**, o seletor **Escolher da biblioteca** de ferramentas fica imediatamente acima de **Presets para esta operação**. Os dois quadros são compactos, com seletores e botões, sem explicações fixas ou tabela de prévia. Use **Biblioteca de presets** para consultar e editar os detalhes. As medidas, a geometria e os avanços da fresa continuam na aba **Ferramenta**. Ao abrir uma das bibliotecas por esses controles, **Voltar à operação** retorna a **Passadas**, mantendo os parâmetros em edição.
 
-O painel de **progresso da simulação** aparece na parte inferior da vista 3D, com o controle para avançar ou recuar, o tempo, a posição da fresa e o volume removido. Arraste a alça do painel para outra posição dentro da vista. Com a alça em foco, as **setas** movem o painel; **Shift + setas** usa passos maiores, e **Home** ou o botão de reposicionar o devolve à parte inferior central. A posição é lembrada neste navegador, ajustada ao espaço disponível e preservada ao reabrir a simulação. Reprodução, velocidade, qualidade e iluminação continuam no painel direito.
+O painel de **progresso da simulação** aparece na parte inferior da vista 3D, com o controle para avançar ou recuar, o tempo, a posição da fresa e o volume removido. Arraste a alça do painel para outra posição dentro da vista. Com a alça em foco, as **setas** movem o painel; **Shift + setas** usa passos maiores, e **Home** ou o botão de reposicionar o devolve à parte inferior central. A posição é lembrada neste navegador, ajustada ao espaço disponível e preservada ao reabrir a simulação. Os botões de reproduzir/pausar e reiniciar ficam no cabeçalho desse painel flutuante. Velocidade, resultado final, qualidade e iluminação continuam no painel direito.
 
 Em **Material do bloco**, escolha a aparência da remoção simulada:
 
