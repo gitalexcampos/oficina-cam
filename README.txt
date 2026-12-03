@@ -1,8 +1,14 @@
-OFICINA CAM 0.70 — PROTOTIPO
+OFICINA CAM 0.71 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+ORIGEM NO TOPO OU BASE E PADRÕES DE SOBREMETAL (0.71)
+
+Novas montagens começam com Referência XY em Limites do bloco. Escolher diretamente na vista 3D e Definir zero mostram cantos, meios das bordas e centro no topo e na base do bloco. O ponto escolhido define XY pelos limites do bloco e muda Referência Z para Topo do bloco ou Base do bloco. A base inclui a margem inferior. Projetos abertos preservam sua origem programada; alterar a montagem deixa os percursos pendentes de recálculo.
+
+Novas operações de Paralelo 3D e Contornos 2D começam com Sobremetal 0 mm. Desbaste em camadas e Desbaste Adaptativo 3D começam com 0,4 mm. Faceamento continua passando no topo nominal do bloco sem descida ou sobremetal. Editar operações salvas mantém os valores existentes.
 
 REFERÊNCIAS DE CORTE NOS PRESETS E PAINEL COMPACTO (0.70)
 
@@ -155,9 +161,9 @@ FACEAMENTO: passa a fresa de fundo plano somente sobre o topo do bloco, sem desc
 
 Referência de estratégia: https://help.autodesk.com/cloudhelp/ENU/Fusion-CAM/files/2D-FACE-STEPS.htm
 
-SELEÇÃO DIRETA NA VISTA 3D: clique em Definir zero, na barra da visualização, e depois no ponto desejado na face superior do bloco. Há nove pontos: quatro cantos, quatro meios de borda e o centro. Eles acompanham rotação e zoom, e também podem ser selecionados por teclado. O clique altera XY para os limites do bloco e preserva a referência Z atual. Escape ou Cancelar sai sem alterar o zero. A seleção invalida o percurso e a simulação anteriores; recalcule antes de exportar.
+SELEÇÃO DIRETA NA VISTA 3D: clique em Definir zero, na barra da visualização, ou em Escolher diretamente na vista 3D no painel de origem. Há nove pontos no topo e nove na base do bloco: quatro cantos, quatro meios de borda e o centro de cada plano. Eles acompanham rotação e zoom e podem ser selecionados por teclado. O clique altera XY para os limites do bloco e muda Referência Z para Topo do bloco ou Base do bloco, conforme o ponto escolhido. A base inclui a margem inferior configurada. Escape ou Cancelar sai sem alterar o zero. A seleção invalida os percursos e a simulação anteriores; recalcule antes de exportar.
 
-PONTO ZERO G54: escolha a referência XY (limites do modelo, limites do bloco ou personalizada) e um dos nove pontos: quatro cantos, quatro meios de borda ou centro. A referência Z pode ser o topo do STL, topo do bloco, base do modelo, base do bloco ou altura personalizada. Um marcador na vista 3D indica o zero. A configuração padrão continua sendo X/Y mínimos do modelo e Z no topo do STL.
+PONTO ZERO G54: escolha a referência XY (limites do modelo, limites do bloco ou personalizada) e um dos nove pontos: quatro cantos, quatro meios de borda ou centro. A referência Z pode ser o topo do STL, topo do bloco, base do modelo, base do bloco ou altura personalizada. Um marcador na vista 3D indica o zero. A configuração inicial usa X/Y mínimos do bloco e Z no topo do STL; escolher um ponto diretamente na vista também ajusta Z para o topo ou a base do bloco.
 
 Coordenadas personalizadas são medidas no STL reposicionado: X/Y mínimos = 0, topo = Z0 e base = -altura do STL. Defina o mesmo ponto como G54 no Mach3. O programa apenas transforma as coordenadas exportadas; não configura os offsets da máquina com G10/G92. O caminho físico em relação à peça não muda. A posição XYZ da simulação é exibida no G54 escolhido.
 

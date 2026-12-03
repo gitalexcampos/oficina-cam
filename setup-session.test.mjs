@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as machiningTime from './dist/time-estimate.js';
-import {normalize,rotateModel,generate,validate,parseSTL} from './dist/engine.js';
+import {normalize,rotateModel,generate,validate,parseSTL,resolveOrigin} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel} from './dist/cutter.js';
 import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from './dist/program.js';
@@ -45,7 +45,7 @@ function harness(){
   operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,resolveOrigin,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
@@ -60,7 +60,8 @@ function harness(){
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
- vm.runInContext([...names,'stlFingerprint','sameSTLGeometry'].map(appFunction).join('\n'),c);
+ vm.runInContext([...names,'stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
+ vm.runInContext(source.split('\n').filter(line=>line.startsWith('const zeroPointNames=')||line.startsWith('const zeroHandleButtons=')||line.startsWith("$('pick-zero').onclick=")||line.startsWith("$('pick-zero-from-panel').onclick=")).join('\n'),c);
  const inputHandlers=source.split('\n').find(line=>line.startsWith('for(const id of ids)'));assert.ok(inputHandlers,'parameter input bindings exist');vm.runInContext(inputHandlers,c);
  const rotationHandlers=source.split('\n').find(line=>line.startsWith('for(const id of rotationIds)'));assert.ok(rotationHandlers,'orientation input bindings exist');vm.runInContext(rotationHandlers,c);
  return {c,nodes,workers,messages,calls};
@@ -71,6 +72,37 @@ function populate(c){
   {id:7,name:'Acabamento',toolNumber:2,selected:false,parameters:{...structuredClone(base),feed:900,step:.5,direction:'y',areaMode:'cavity',areaCavities:[structuredClone(cavity)]},result:oldResult}
  ];
  return c.entries;
+}
+
+// Both picker commands offer the real top and bottom of the stock. Selecting
+// a height updates the shared work zero and invalidates every saved operation.
+{
+ const html=fs.readFileSync('dist/index.html','utf8'),originSelect=html.match(/<select id="originRef">([\s\S]*?)<\/select>/)[1];
+ assert.match(originSelect,/<option value="stock" selected>/);assert.equal((originSelect.match(/ selected/g)??[]).length,1);
+ for(const command of ['pick-zero','pick-zero-from-panel']){
+  const {c}=harness();populate(c);c.$('top').value=2;c.$('bottomMargin').value=3;c.pitch=Math.PI/2;
+  c.$(command).click();assert.equal(c.pickingZero,true);assert.equal(c.$('zero-handles').hidden,false);assert.ok(Math.abs(Math.cos(c.pitch))>.12,'top view opens at an angle so both heights are visible');
+  const handles=c.$('zero-handles').children;assert.equal(handles.length,18);assert.equal(new Set(handles.map(b=>b.getAttribute('aria-label'))).size,18);
+  const baseCenter=handles.find(b=>b.dataset.zeroPlane==='stock-bottom'&&b.dataset.zeroPoint==='4');baseCenter.click();
+  assert.equal(c.$('originRef').value,'stock');assert.equal(c.$('originPoint').value,'4');assert.equal(c.$('originZ').value,'stock-bottom');assert.deepEqual(plain(c.currentOrigin().position),[6,5,-7]);
+  assert.equal(c.pickingZero,false);assert.equal(c.draftPending,false);assert.ok(c.entries.every(e=>!e.result&&e.parameters.originZ==='stock-bottom'&&e.parameters.originPoint===4));
+  assert.deepEqual(c.entries.map(e=>e.parameters.feed),[700,900],'zero choice preserves independent cutting data');
+  c.$(command).click();c.W=800;c.H=600;c.ctx={beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){}};
+  const project=([x,y,z])=>[100+x*20,300-y*10-z*10,z],box=[[-1,-2],[13,-2],[13,12],[-1,12]];
+  c.updateZeroHandles(project,box,2,-7);
+  for(const button of handles){
+   const point=Number(button.dataset.zeroPoint),z=button.dataset.zeroPlane==='stock-top'?2:-7,expected=project([-1+14*(point%3)/2,-2+14*Math.floor(point/3)/2,z]);
+   assert.equal(button.style.left,expected[0]+'px');assert.equal(button.style.top,expected[1]+'px');assert.equal(button.hidden,false);
+   assert.equal(button.getAttribute('aria-pressed'),String(button===baseCenter),'only the selected height is highlighted');
+  }
+  // During a later top-down orbit, coincident projections are separated while
+  // their leaders continue to point to the true stock coordinates.
+  c.updateZeroHandles(([x,y,z])=>[100+x*20,300-y*10,z],box,2,-7);
+  for(let point=0;point<9;point++){const pair=handles.filter(b=>Number(b.dataset.zeroPoint)===point);assert.ok(Math.abs(parseFloat(pair[0].style.left)-parseFloat(pair[1].style.left))>=34,'top and base stay separately clickable');}
+  const topCorner=handles.find(b=>b.dataset.zeroPlane==='stock-top'&&b.dataset.zeroPoint==='0');topCorner.click();
+  assert.equal(c.$('originZ').value,'stock-top');assert.deepEqual(plain(c.currentOrigin().position),[-1,-2,2]);assert.ok(c.entries.every(e=>e.parameters.originZ==='stock-top'));
+ }
+ assert.match(source,/updateZeroHandles\(project,box,top,blockBottom\)/,'the render loop passes the bottom including the stock margin');
 }
 
 // Shared setup work is not an operation draft, even before the first saved

@@ -83,6 +83,7 @@ for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
  c.$('marginY').value='3';c.setupChanged();
  c.startNewOperation(op,()=>opened++);
  assert.equal(opened,1,op+' opens directly after setup');assert.equal(c.$('operation-confirm').open,false);
+ assert.equal(c.readParameters().allowance,['parallel','contours2d','face'].includes(op)?0:.4,op+' starts with its own allowance default');
  assert.equal(c.operation,op);assert.equal(c.draftPending,true);assert.equal(c.entries.length,0);assert.equal(c.$('marginY').value,'3');
  c.$('feed').value='975';c.$('top').value='1';c.setupChanged();
  const next=op==='face'?'parallel':'face';c.startNewOperation(next,()=>opened++);
@@ -156,11 +157,12 @@ for(const next of ['parallel','face']){
  for(const op of ['face','rough','adaptive3d','contours2d']){c.draftPending=false;c.startNewOperation(op,()=>{});assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[0].id);assert.equal(c.$('libraryToolId').value,defaultLibraryTools()[0].id);assert.equal(c.$('tool-number').value,'1');assert.equal(c.$('operation-library-use').disabled,false);}
  // Strategy choices in Passadas are real user clicks. Internal clicks used
  // to restore a saved operation must retain its independent tool snapshot.
- for(const op of ['parallel','face','parallel','rough','adaptive3d','contours2d']){c.document.querySelector('[data-op="'+op+'"]').onclick({isTrusted:true});const expected=defaultLibraryTools()[op==='parallel'?1:0];assert.equal(c.$('operation-library-select').value,expected.id);assert.equal(c.$('libraryToolId').value,expected.id);assert.equal(c.$('tool-number').value,String(expected.toolNumber));assert.equal(c.$('tool').value,expected.tool);}
+ for(const op of ['parallel','face','parallel','rough','adaptive3d','contours2d']){c.document.querySelector('[data-op="'+op+'"]').onclick({isTrusted:true});const expected=defaultLibraryTools()[op==='parallel'?1:0];assert.equal(c.$('operation-library-select').value,expected.id);assert.equal(c.$('libraryToolId').value,expected.id);assert.equal(c.$('tool-number').value,String(expected.toolNumber));assert.equal(c.$('tool').value,expected.tool);assert.equal(c.readParameters().allowance,['parallel','contours2d','face'].includes(op)?0:.4,op+' receives the strategy default on an explicit change');}
  c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});c.$('libraryToolId').value='custom-t3';c.$('operation-library-select').value='custom-t3';c.$('tool').value='tapered-ball';c.$('feed').value='1700';c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});assert.equal(c.$('libraryToolId').value,'custom-t3');assert.equal(c.$('operation-library-select').value,'custom-t3');assert.equal(c.$('tool').value,'tapered-ball');assert.equal(c.$('feed').value,'1700','clicking the active strategy keeps an explicitly chosen cutter');
- const saved={...base,libraryToolId:'missing-on-this-computer',tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,feed:1230,plunge:321,rpm:17000};c.applyParameterInputs(saved);
+ const saved={...base,originRef:'model',originZ:'bottom',libraryToolId:'missing-on-this-computer',tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,feed:1230,plunge:321,rpm:17000};c.applyParameterInputs(saved);
  for(const id of ['libraryToolId','tool','diameter','flute','feed','plunge','rpm'])assert.equal(c.$(id).value,String(saved[id]),'restored '+id);
  assert.equal(c.$('allowance').value,String(saved.allowance),'saved allowance is not replaced by the new-operation default');
+ assert.equal(c.$('originRef').value,'model','restored model-based XY is not replaced by the stock default');assert.equal(c.$('originZ').value,'bottom','restored Z reference is preserved');
  assert.equal(c.$('operation-library-select').value,'');assert.equal(c.$('operation-library-use').disabled,true);
 }
 {
