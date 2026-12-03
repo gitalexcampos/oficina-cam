@@ -1,3 +1,4 @@
+import {initBrandUI} from './brand.js';
 import {syncToolPresets,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from './preset-library.js';
 import {initPresetLibraryUI} from './preset-library-ui.js';
 import {initMaterialPresets} from './material-presets-ui.js';
@@ -23,6 +24,7 @@ import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from './path-display.js'
 import {createStockRenderer} from './stock-renderer.js';
 import {createModelRenderer} from './model-renderer.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange} from './program.js';
+initBrandUI();
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false;
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
@@ -516,7 +518,7 @@ function updateProjectUI(){
  $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
  for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy;for(const id of ['stl-refresh','model-refresh'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
- $('project-source-label').textContent=projectSource?'STL: '+projectSource.name+(linkedSTLHandle?' · arquivo vinculado neste navegador.':' · geometria incorporada; selecione o arquivo para atualizar.'):'Modelo incorporado no projeto. Escolha um STL para substituir esta geometria.';
+ $('project-source-label').textContent=(projectSource?'STL: '+projectSource.name+'. ':'')+'A malha completa fica dentro do arquivo .ofcam. Abra o projeto em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
 }
 function cancelProgramRecalculation(){
@@ -711,7 +713,7 @@ async function saveProjectFile({saveAs=false}={}){
   if(outcome.fileSaved||!handle)projectFileHandle=handle;
   projectAutosaveEnabled=true;if(revision===projectRevision)projectDirty=false;else projectAutosave?.markDirty();
   projectSaveStatus(savedProjectMessage(outcome,false),outcome.fileError?'warning':'success');
-  projectMessage(outcome.fileSaved?'Projeto salvo. O salvamento automático está ativo.':'A recuperação automática está ativa neste navegador. '+(outcome.fileError?outcome.fileError.message:'O download .ofcam foi solicitado; guarde-o para abrir em outro PC.'),outcome.fileError?'error':'success');
+  projectMessage(outcome.fileSaved?'Projeto salvo com o STL incorporado. O salvamento automático está ativo.':'A recuperação automática está ativa neste navegador. '+(outcome.fileError?outcome.fileError.message:'O download .ofcam com o STL incorporado foi solicitado; leve somente esse arquivo para outro PC.'),outcome.fileError?'error':'success');
  }catch(error){if(error.name!=='AbortError'){projectSaveStatus('Não salvo: '+error.message,'error');projectMessage('Não foi possível salvar o projeto: '+error.message,'error');}}
  finally{if(session===projectSessionVersion&&suspended&&!projectAutosaveEnabled){projectAutosaveEnabled=true;if(projectDirty)projectAutosave?.markDirty();}projectIOBusy=false;updateProjectUI();}
 }
@@ -726,8 +728,9 @@ async function openProjectFile(file,handle=null){
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
   if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return;
   resetProjectPersistence(handle);applyProjectState(data,rotated);camWorkspace.open('project');
-  projectMessage('Projeto aberto. Modelo, parâmetros e fresas restaurados. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. Clique em Salvar projeto para ativar a proteção automática.','success');
-  const key=projectSource?.key;if(key){const linked=await recallSTLHandle(key);if(ticket===projectIOVersion&&projectSource?.key===key)linkedSTLHandle=linked;}
+  projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. Clique em Salvar projeto para ativar a proteção automática.','success');
+  // Opening a project is entirely self-contained. Resolve the optional original
+  // STL handle only on an explicit Atualizar STL request, never while opening.
  }catch(error){projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
  finally{projectIOBusy=false;renderProgram();}
 }
