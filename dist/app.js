@@ -194,7 +194,7 @@ function applyNewOperationTool(op){
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
- if(op==='parallel')$('allowance').value='0';
+ $('allowance').value=['parallel','contours2d','face'].includes(op)?'0':'0.4';
  invalidate();
 }
 function calculateSavedOperations(){
@@ -316,10 +316,30 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pickingArea){e.prev
 
 const canvas=$('view'),ctx=canvas.getContext('2d'),stockRenderer=createStockRenderer(),modelRenderer=createModelRenderer({onRestore:()=>draw()});let W=0,H=0;
 const zeroPointNames=['canto X mínimo, Y mínimo','meio da borda Y mínimo','canto X máximo, Y mínimo','meio da borda X mínimo','centro do bloco','meio da borda X máximo','canto X mínimo, Y máximo','meio da borda Y máximo','canto X máximo, Y máximo'];
-const zeroHandleButtons=zeroPointNames.map((name,point)=>{const b=document.createElement('button');b.type='button';b.className='zero-handle';b.textContent=point===4?'◎':'●';b.setAttribute('aria-label','Definir zero XY no '+name);b.title=name;b.onclick=()=>chooseZeroOnBlock(point);$('zero-handles').append(b);return b;});
-function setZeroPicking(active){if(active){cancelCavityDetection();pickingArea=false;updateAreaUI();}pickingZero=active;$('zero-handles').hidden=!active;$('pick-zero').setAttribute('aria-pressed',String(active));$('pick-zero').textContent=active?'✕ Cancelar':'⊙ Definir zero';$('view').parentElement.classList.toggle('picking-zero',active);if(active){simPlaying=false;if(sim){simTarget=sim.time;updateSimulationUI();}const z=currentOrigin();$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='Clique em um ponto do bloco para definir XY. Z mantido: '+(z?.zLabel??'confira o painel')+'.';}else $('zero-pick-message').hidden=true;}
-function chooseZeroOnBlock(point){$('originRef').value='stock';$('originPoint').value=String(point);document.querySelectorAll('[data-origin-point]').forEach(b=>{const selected=Number(b.dataset.originPoint)===point;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});setZeroPicking(false);setupChanged();const zero=currentOrigin();$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='XY: '+zeroPointNames[point]+'. Z: '+(zero?.zLabel??'confira o painel')+'. Recalcule o percurso.';status('Zero XY escolhido na vista 3D. A referência Z foi mantida. Calcule novamente o percurso.');$('pick-zero').focus({preventScroll:true});}
-function updateZeroHandles(project,box,top){if(!pickingZero)return;const [w,d]=model.size,mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0;const plane=box.map(p=>project([...p,top]));ctx.beginPath();plane.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle='#b9ed8315';ctx.fill();ctx.strokeStyle='#b9ed83bb';ctx.lineWidth=1.5;ctx.stroke();zeroHandleButtons.forEach((b,point)=>{const x=-mx+(w+2*mx)*(point%3)/2,y=-my+(d+2*my)*Math.floor(point/3)/2,q=project([x,y,top]);b.style.left=q[0]+'px';b.style.top=q[1]+'px';b.hidden=q[0]<10||q[0]>W-10||q[1]<10||q[1]>H-10;const selected=$('originRef').value==='stock'&&Number($('originPoint').value)===point;b.setAttribute('aria-pressed',String(selected));});}
+const zeroHandleButtons=['stock-top','stock-bottom'].flatMap(zRef=>zeroPointNames.map((name,point)=>{const b=document.createElement('button'),plane=zRef==='stock-top'?'Topo do bloco':'Base do bloco';b.type='button';b.className='zero-handle';b.dataset.zeroPlane=zRef;b.dataset.zeroPoint=String(point);b.textContent=point===4?'◎':zRef==='stock-top'?'●':'◆';b.setAttribute('aria-label',plane+': definir zero no '+name);b.title=plane+' · '+name;b.onclick=()=>chooseZeroOnBlock(point,zRef);$('zero-handles').append(b);return b;}));
+function setZeroPicking(active){
+ if(active){cancelCavityDetection();pickingArea=false;updateAreaUI();if(Math.abs(Math.cos(pitch))<.12){yaw=-.65-workAxisAngle();pitch=.8;roll=0;}}
+ pickingZero=active;$('zero-handles').hidden=!active;$('pick-zero').setAttribute('aria-pressed',String(active));$('pick-zero').textContent=active?'✕ Cancelar':'⊙ Definir zero';$('view').parentElement.classList.toggle('picking-zero',active);
+ if(active){simPlaying=false;if(sim){simTarget=sim.time;updateSimulationUI();}$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='Escolha o zero no topo (●) ou na base (◆) do bloco. XY e Z serão atualizados.';}else $('zero-pick-message').hidden=true;
+}
+function chooseZeroOnBlock(point,zRef){
+ $('originRef').value='stock';$('originPoint').value=String(point);$('originZ').value=zRef;
+ document.querySelectorAll('[data-origin-point]').forEach(b=>{const selected=Number(b.dataset.originPoint)===point;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
+ setZeroPicking(false);setupChanged();const zero=currentOrigin();$('zero-pick-message').hidden=false;$('zero-pick-message').textContent='XY: '+zeroPointNames[point]+'. Z: '+(zero?.zLabel??'confira o painel')+'. Recalcule o percurso.';status('Zero definido na vista 3D: '+(zRef==='stock-top'?'topo':'base')+' do bloco. Calcule novamente o percurso.');$('pick-zero').focus({preventScroll:true});
+}
+function updateZeroHandles(project,box,top,bottom){
+ if(!pickingZero)return;
+ const [w,d]=model.size,mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0;
+ for(const [z,color] of [[bottom,'#8bc9ff'],[top,'#b9ed83']]){const plane=box.map(p=>project([...p,z]));ctx.beginPath();plane.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color+'15';ctx.fill();ctx.strokeStyle=color+'bb';ctx.lineWidth=1.5;ctx.stroke();}
+ zeroHandleButtons.forEach(b=>{
+  const point=Number(b.dataset.zeroPoint),zRef=b.dataset.zeroPlane,isTop=zRef==='stock-top',x=-mx+(w+2*mx)*(point%3)/2,y=-my+(d+2*my)*Math.floor(point/3)/2,q=project([x,y,isTop?top:bottom]),other=project([x,y,isTop?bottom:top]);
+  // Keep both heights clickable when a nearly top-down view projects them
+  // onto the same spot. The leader still marks the exact physical origin.
+  let sx=q[0],sy=q[1];if(Math.hypot(q[0]-other[0],q[1]-other[1])<34){sx+=isTop?-19:19;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(sx,sy);ctx.strokeStyle=isTop?'#b9ed83':'#8bc9ff';ctx.lineWidth=1.5;ctx.stroke();}
+  b.style.left=sx+'px';b.style.top=sy+'px';b.hidden=sx<16||sx>W-16||sy<16||sy>H-16;
+  const selected=$('originRef').value==='stock'&&Number($('originPoint').value)===point&&$('originZ').value===zRef;b.setAttribute('aria-pressed',String(selected));
+ });
+}
 $('pick-zero').onclick=()=>{setZeroPicking(!pickingZero);draw();};
 $('pick-zero-from-panel').onclick=()=>{setZeroPicking(true);$('view').scrollIntoView({behavior:'smooth',block:'center'});draw();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pickingZero){setZeroPicking(false);draw();$('pick-zero').focus({preventScroll:true});}});
@@ -368,7 +388,7 @@ for(const visibleResult of pickingZero?[]:visibleToolpathResults()){
 if(['faces','cavity'].includes(displayMode)&&!pickingZero){const outline=displayArea?simulationFaceOutline(displayArea):draftFaceOutline();for(const [a,b] of outline?.edges??[])line(a,b,'#ffb6f2',2.5);$('boundary-legend').hidden=!outline?.edges.length;}
 if(simActive&&sim&&!pickingZero&&$('sim-show-tool').checked)drawTool(project,line,scale);
 if($('showlimits').checked&&!pickingZero)drawLimits(project,box);
-updateZeroHandles(project,box,top);
+updateZeroHandles(project,box,top,blockBottom);
 const zero=currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText('G54 · ZERO',q[0]+9,q[1]+14);}
 }
 function drawLimits(project,box){

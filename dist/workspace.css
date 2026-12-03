@@ -104,3 +104,6 @@
 .simulation-timeline-heading #sim-play{min-width:85px;background:#94cffa;border-color:#94cffa;color:#142d40}
 .simulation-timeline-heading #sim-reset{background:#344554;color:#d8eafa}
 .simulation-timeline-heading #sim-play:disabled,.simulation-timeline-heading #sim-reset:disabled{opacity:.45;cursor:default}
+.cad-app #mesh-resolution-fields{margin-bottom:14px}
+.zero-handle[data-zero-plane="stock-bottom"]{border-color:#a5ddff;background:#193549ed;color:#a5ddff;box-shadow:0 0 0 4px #8bcfff1b}
+.zero-handle[data-zero-plane="stock-bottom"]:hover,.zero-handle[data-zero-plane="stock-bottom"]:focus-visible,.zero-handle[data-zero-plane="stock-bottom"][aria-pressed="true"]{background:#a5ddff;color:#142e42;box-shadow:0 0 0 5px #8bcfff50}
