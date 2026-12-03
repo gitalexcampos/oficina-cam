@@ -1,16 +1,16 @@
 # Oficina CAM — publicação
 
-**Versão 0.66 · protótipo em desenvolvimento**
+**Versão 0.67 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação e capturas de tela](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
 
 Esta branch `gh-pages` contém o aplicativo executável do GitHub Pages. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.66
+## Novidades da versão 0.67
 
-Novas operações recebem a **T1 da biblioteca**, enquanto **Paralelo 3D** recebe a **T2**, já aplicada e visível no seletor em **Passadas**. Os dados das operações salvas continuam sendo restaurados do projeto, mesmo sem a ferramenta na biblioteca local.
+Ao editar uma operação adicionada, **Escolher da biblioteca** mantém o cadastro da fresa selecionado quando disponível. Os parâmetros salvos na operação são preservados, mesmo se a biblioteca tiver outros valores; sem o cadastro local, o seletor fica vazio.
 
-Os presets da **T3** recebem **avanço 1800 mm/min**, **mergulho 333 mm/min** e **rotação 18000 rpm** em todos os materiais e operações, mantendo passo lateral e descida máxima. A atualização dos cadastros existentes acontece uma vez e preserva ajustes posteriores. Novos presets padrão da T3 começam preenchidos. Aplicar continua alterando somente a operação atual.
+**Recalcular operações** abre um popup com a operação atual, a contagem processada, a barra de progresso e a etapa do cálculo. **Cancelar recálculo** mantém os percursos já concluídos. O resultado ou os erros permanecem visíveis até clicar em **Fechar**.
 
 ## Uso atual
 

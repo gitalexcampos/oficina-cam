@@ -73,6 +73,12 @@
 .tree-recalculation #project-cancel{margin-top:7px;background:#493b37;border-color:#9c7866;color:#ffe0ca}
 .recalc-progress{margin-top:10px}.recalc-progress progress{display:block;width:100%;height:12px;accent-color:#98d4fb}
 .recalc-progress p{font-size:10px;line-height:1.5;color:#c9e1ee;overflow-wrap:anywhere;margin:7px 0 0}
+.recalc-dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:1px solid #7896b1;border-radius:10px;background:#303d4d;color:#e2edf8;box-shadow:0 18px 70px #0008}
+.recalc-dialog::backdrop{background:#111a27b3}
+.recalc-dialog h2{margin:0 0 12px;font-size:20px;line-height:1.35;color:#e2f3ff}.recalc-dialog-count{margin:0;color:#c4d9ea;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+.recalc-dialog .recalc-progress{margin-top:20px}.recalc-dialog .recalc-progress progress{height:20px}.recalc-dialog .recalc-progress p{margin-top:16px;font-size:14px;line-height:1.6;max-height:40dvh;overflow:auto;white-space:pre-line}
+.recalc-dialog[data-state=done]{border-color:#8bc9a7}.recalc-dialog[data-state=error]{border-color:#e6b082}.recalc-dialog[data-state=error] .recalc-progress p{color:#ffdab8}
+.recalc-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:24px}.recalc-dialog-actions button{padding:10px 18px;font-size:13px;border-radius:4px}.recalc-dialog #project-cancel{background:#493b37;border-color:#bd9380;color:#ffe0ca}.recalc-dialog #recalc-dialog-close{background:#8ed0fa;border-color:#8ed0fa;color:#182b3c}.recalc-dialog [hidden]{display:none}
 .tree-context-menu{position:fixed;z-index:80;min-width:190px;max-width:calc(100vw - 8px);padding:5px;background:#293747;border:1px solid #819bb4;border-radius:5px;box-shadow:0 8px 24px #0008}
 .tree-context-menu button{display:block;width:100%;padding:10px 14px;border:0;border-radius:3px;text-align:left;background:transparent;color:#e2f0fc;font-size:12px}
 .tree-context-menu button:hover,.tree-context-menu button:focus-visible{background:#45627d;outline:2px solid #93cef4;outline-offset:-2px}
@@ -168,7 +174,7 @@
 @media(max-width:520px){.cam-startup{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:10px}.cam-startup-header{padding:20px 18px 14px}.cam-startup h1{font-size:22px}.cam-startup-options{padding:12px;gap:10px}.cam-startup-option{padding:12px;gap:10px}.cam-startup-create-row{flex-direction:column}.cam-startup-create-row button{width:100%}.cam-startup-footer{padding:0 18px 14px}.cam-startup-message{margin:0 12px 12px}}
 @media(prefers-reduced-motion:reduce){.cam-startup button{transition:none}}
 </style></head><body>
-<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.66</span></div><button id="help">Guia rápido ↗</button></header>
+<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.67</span></div><button id="help">Guia rápido ↗</button></header>
 <main><aside><div class="intro"><span class="eyebrow">SEU PROJETO</span><h1>Da superfície<br>ao percurso.</h1><p>CAM de 3 eixos, direto no navegador.</p></div>
 <section><h2><b>01</b> Modelo</h2><label class="upload" for="file"><span class="upload-icon">↥</span><strong>Importar arquivo STL</strong><small>Binário ou ASCII · até 25 MB · unidades em mm</small><input id="file" type="file" accept=".stl"></label><button id="demo" class="textbutton">Carregar modelo de exemplo ↗</button><button id="demo-faces" class="textbutton">Exemplo com faces planas ↗</button><p id="filename" class="filename">Superfície de exemplo</p><div id="dimensions" class="dimensions"></div><p class="hint">A importação reposiciona o STL. Escolha abaixo onde ficará o zero da peça (G54).</p></section>
 <section class="rotation-panel"><h2>Orientação da peça</h2><p class="hint">Gire o STL em relação aos eixos da máquina. O bloco se ajusta à orientação, mantendo as margens configuradas.</p><div class="rotation-grid"><div><label>Rotação X · graus<input id="rotate-x" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="0" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em X">−90°</button><button data-rotate-axis="0" data-rotate-step="90" aria-label="Girar peça mais 90 graus em X">+90°</button></div></div><div><label>Rotação Y · graus<input id="rotate-y" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="1" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Y">−90°</button><button data-rotate-axis="1" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Y">+90°</button></div></div><div><label>Rotação Z · graus<input id="rotate-z" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="2" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Z">−90°</button><button data-rotate-axis="2" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Z">+90°</button></div></div></div><button id="apply-rotation">Aplicar orientação</button><button id="reset-rotation" class="textbutton">Restaurar orientação original</button><p id="rotation-summary" class="origin-summary" role="status"></p><p id="rotation-pending" class="limits-stock-note" hidden>Ângulos pendentes: aplique a orientação antes de calcular.</p><p id="rotation-locked" class="hint" hidden>Alterar a orientação deixa os percursos pendentes. Confira as regiões e recalcule as operações.</p><p class="hint">Ordem dos ângulos: X → Y → Z, relativos ao STL importado. Ao aplicar, os percursos ficam pendentes. Seleções reconhecidas são mantidas; confira as regiões sinalizadas, G54 e alturas antes de recalcular.</p></section><p id="setup-locked" class="setup-locked" hidden>Origem e margens são compartilhadas. Alterações exigem recalcular as operações.</p><section class="origin-section"><h2><b>02</b> Ponto zero · G54</h2><button id="pick-zero-from-panel" class="pick-zero-panel">⊙ Escolher diretamente na vista 3D</button>
@@ -2441,7 +2447,7 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.66</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.67</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -2475,7 +2481,31 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  const tree=make('aside','project-tree',`<div class="tree-heading"><strong>NAVEGADOR</strong><span>mm</span></div><div class="tree-scroll"><details open class="tree-root"><summary>▣ &nbsp; <span id="tree-project-name">Projeto CAM</span></summary><ul><li><span class="tree-static">▧ &nbsp; Unidades: mm · Mach3</span></li><li><details open><summary id="tree-models-heading">◈ &nbsp; Modelos</summary><button id="tree-model" class="tree-link"></button></details></li><li><details open><summary>▣ &nbsp; Configuração 1</summary><button id="tree-setup" class="tree-link">▧ &nbsp; Bloco e orientação</button><button id="tree-origin" class="tree-link">⊙ &nbsp; Origem G54</button><details open id="operations-folder"><summary>≋ &nbsp; Operações <span id="tree-count">0</span></summary><div id="tree-operations"></div></details></details></li></ul></details></div><div class="tree-footer"><p>Use Salvar projeto na barra superior para continuar depois ou em outro computador.</p></div>`);
  main.prepend(tree);tree.querySelector('#tree-operations').append($('program-empty'),$('program-list'));
  const recalc=make('div','tree-recalculation');recalc.id='tree-recalculation';recalc.append($('program-recalculate'));
- const recalcProgress=make('div','recalc-progress','<progress id="recalc-progress-bar" max="100" value="0" aria-labelledby="recalc-progress-label"></progress><p id="recalc-progress-label" role="status" aria-live="polite">Nenhum recálculo em andamento.</p>');recalcProgress.id='recalc-progress';recalcProgress.hidden=true;recalc.append(recalcProgress);tree.querySelector('#tree-operations').append(recalc);
+ const recalcProgress=make('div','recalc-progress','<progress id="recalc-progress-bar" max="100" value="0" aria-labelledby="recalc-progress-label"></progress><p id="recalc-progress-label" role="status" aria-live="polite">Nenhum recálculo em andamento.</p>');recalcProgress.id='recalc-progress';recalcProgress.hidden=true;tree.querySelector('#tree-operations').append(recalc);
+ const recalcDialog=make('dialog','recalc-dialog','<h2 id="recalc-dialog-title">Recalculando percursos</h2><p id="recalc-dialog-count" class="recalc-dialog-count"></p><div class="recalc-dialog-actions"><button id="recalc-dialog-close" type="button">Fechar</button></div>');recalcDialog.id='recalc-dialog';recalcDialog.setAttribute('aria-labelledby','recalc-dialog-title');recalcDialog.setAttribute('aria-describedby','recalc-progress-label');recalcDialog.setAttribute('aria-modal','true');document.body.append(recalcDialog);
+ const recalcActions=recalcDialog.querySelector('.recalc-dialog-actions'),recalcClose=$('recalc-dialog-close');recalcDialog.insertBefore(recalcProgress,recalcActions);let recalcState=null,recalcReturnFocus=null;
+ function closeRecalculationProgress({force=false}={}){
+  if(recalcState==='running'&&!force)return false;
+  if(recalcDialog.open){if(typeof recalcDialog.close==='function')recalcDialog.close();else recalcDialog.removeAttribute('open');const anchor=recalcReturnFocus;recalcReturnFocus=null;const target=anchor&&anchor.isConnected!==false&&!anchor.disabled&&!anchor.hidden&&anchor.getClientRects?.().length!==0?anchor:$('tree-model');target?.focus?.({preventScroll:true});}
+  return true;
+ }
+ function syncRecalculationProgress(progress){
+  const previous=recalcState;recalcState=progress?.state??null;
+  // The existing cancellation control is created after the workspace. Moving
+  // it here retains its worker cancellation handler and leaves only one button.
+  const cancel=$('project-cancel');if(cancel){if(cancel.parentElement!==recalcActions)recalcActions.prepend(cancel);cancel.hidden=recalcState!=='running';}
+  recalcClose.hidden=recalcState==='running';recalcDialog.dataset.state=recalcState??'';
+  if(!progress){closeRecalculationProgress({force:true});return;}
+  $('recalc-dialog-title').textContent=({running:'Recalculando percursos',done:'Percursos atualizados',error:'Recálculo incompleto',cancelled:'Recálculo cancelado'})[recalcState]??'Recálculo de percursos';
+  $('recalc-dialog-count').textContent=progress.completed+' de '+progress.total+' operações processadas';
+  if(recalcState==='running'&&previous!=='running'){
+   recalcReturnFocus=document.activeElement;if(!recalcDialog.open){if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');}
+   (cancel??recalcClose).focus({preventScroll:true});
+  }else if(previous==='running'&&recalcDialog.open)recalcClose.focus({preventScroll:true});
+ }
+ recalcClose.onclick=()=>closeRecalculationProgress();
+ recalcDialog.addEventListener('cancel',event=>{event.preventDefault();closeRecalculationProgress();});
+ recalcDialog.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeRecalculationProgress();}});
  const treeMenu=make('div','tree-context-menu');treeMenu.id='tree-context-menu';treeMenu.hidden=true;treeMenu.tabIndex=-1;treeMenu.setAttribute('role','menu');document.body.append(treeMenu);let contextAnchor=null;
  function closeContextMenu(restoreFocus=false){treeMenu.hidden=true;const anchor=contextAnchor;contextAnchor=null;if(restoreFocus&&anchor?.isConnected!==false)anchor?.focus({preventScroll:true});}
  function showContextMenu(event,anchor,kind,id){
@@ -2549,7 +2579,7 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  function sync(){for(const refresh of strategySync)refresh();syncStrategyPresentation();const name=$('filename').textContent,projectName=$('project-name').value.trim()||'Projeto CAM';title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
- return {open,close,sync,closeContextMenu};
+ return {open,close,sync,closeContextMenu,syncRecalculationProgress};
 }
 
 
@@ -4947,7 +4977,13 @@ function applyParameterInputs(p){
  p={...p,flutes:p.flutes===undefined?2:p.flutes,libraryToolId:p.libraryToolId??''};
  p={...projectDefaultParameters,reach:null,faceAngle:20,...p,faceSelectionMode:'curved',pathControl:'continuous',meshMode:'adaptive'};
  const toolMessage=$('operation-library-message');if(toolMessage){toolMessage.textContent='';toolMessage.hidden=true;}
- if($('operation-library-select')){$('operation-library-select').value='';$('operation-library-use').disabled=true;}
+ const libraryChoice=$('operation-library-select');
+ if(libraryChoice){
+  // Restore only the visible library link, never reapply library cutting data
+  // over the operation snapshot. A matching T number is not a shared identity.
+  libraryChoice.value=Array.from(libraryChoice.options??[]).some(option=>option.value===p.libraryToolId)?p.libraryToolId:'';
+  $('operation-library-use').disabled=!libraryChoice.value;
+ }
  for(const key of ids)if(p[key]!==undefined)$(key).value=p[key]===null?'':String(p[key]);
  operation=p.operation;const strategyButton=document.querySelector('[data-op="'+operation+'"]');strategyButton.disabled=false;strategyButton.click();
  // Strategy buttons choose convenient defaults; restore the exact saved values afterwards.
@@ -5292,7 +5328,9 @@ function cancelProgramRecalculation(){
  if(recalculationProgress)recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};updateRecalculationProgress();
 }
 function updateRecalculationProgress(){
- const box=$('recalc-progress');if(!box)return;box.hidden=!recalculationProgress;if(!recalculationProgress)return;
+ const box=$('recalc-progress');if(!box)return;box.hidden=!recalculationProgress;
+ if(typeof camWorkspace!=='undefined')camWorkspace?.syncRecalculationProgress?.(recalculationProgress);
+ if(!recalculationProgress)return;
  const p=recalculationProgress,bar=$('recalc-progress-bar'),label=$('recalc-progress-label');box.dataset.state=p.state;
  bar.max=100;bar.value=p.total?100*p.completed/p.total:0;bar.setAttribute('aria-label','Operações processadas');
  label.textContent=p.completed+'/'+p.total+' operações processadas'+(p.state==='running'?' · '+p.label:'')+(p.message?' · '+p.message:'');
