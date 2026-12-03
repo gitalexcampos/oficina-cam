@@ -120,11 +120,11 @@ export const CAM_HELP = {
  'project-options':CAM_COMMAND_HELP.project,
  'stl-refresh':{title:'Atualizar STL',text:'Relê o arquivo vinculado e compara seu conteúdo. Se não mudou, mantém os percursos. Se mudou, preserva os parâmetros e as seleções reconhecidas e pede recálculo. Só abre o seletor quando o arquivo vinculado não está acessível.'},
  'model-refresh':{title:'Atualizar modelo',text:'Verifica se o STL vinculado foi alterado. Mantém os percursos quando o conteúdo é igual. Se mudou, preserva os parâmetros e invalida os percursos; seleções não confirmadas exigem revisão em Geometria. Sem acesso ao vínculo, pede para localizar o arquivo.'},
- 'stl-locate':{title:'Escolher outro STL',text:'Abre sempre o seletor para substituir o modelo ou vincular novamente seu arquivo. Mantém a programação; alterações na peça deixam os percursos pendentes e podem exigir revisão das regiões selecionadas.'},
+ 'viewport-dimensions':{title:'Dimensões do STL e do bloco',text:'Medidas em milímetros, na ordem X, Y e Z. STL mostra a caixa que envolve a peça na orientação aplicada. Bloco inclui as margens X, Y, superior e inferior da montagem. A seleção de uma região e a remoção na simulação não alteram estas medidas.'},
  'program-recalculate':{title:'Recalcular a sequência',text:'Calcula as operações salvas com seus parâmetros e a montagem atual. A barra abaixo da árvore mostra o andamento; você pode cancelar. Regiões marcadas para revisão precisam ser confirmadas em Geometria antes do cálculo.'},
  'project-cancel':{title:'Cancelar recálculo',text:'Interrompe o recálculo em andamento. Operações concluídas mantêm os novos percursos; as ainda não concluídas continuam pendentes. Você pode iniciar o recálculo novamente pela árvore.'},
  'project-area-confirm':{title:'Confirmar região revisada',text:'Confirma que a seleção corresponde à área desejada após atualizar ou reorientar o STL. Corrija ou acrescente regiões antes de confirmar; depois calcule e atualize a operação.'},
- 'tree-model':{title:'Modelo da usinagem',text:'Abre o painel com Atualizar modelo e Escolher outro STL. Atualizar verifica alterações no arquivo vinculado; Escolher outro STL abre o seletor. O botão direito ou Shift+F10 também oferece Atualizar modelo.'},
+ 'tree-model':{title:'Modelo da usinagem',text:'Abre o painel com Atualizar modelo para verificar alterações no arquivo vinculado. Só pede o arquivo quando não consegue acessá-lo. O botão direito ou Shift+F10 também oferece Atualizar modelo.'},
  'tree-models-heading':{title:'Modelos',text:'Mostra ou recolhe o modelo da usinagem. Clique com o botão direito ou use Shift+F10 para verificar alterações no STL com Atualizar modelo. Os percursos só ficam pendentes se o conteúdo mudou.'},
  'tree-setup':CAM_COMMAND_HELP.setup,
  'tree-origin':{title:'Origem G54',text:'Abre a escolha do ponto zero e dos sentidos dos eixos, também com operações salvas. A referência é compartilhada; alterar deixa todos os percursos pendentes. Use Recalcular operações após conferir a montagem.',diagram:'origin'},
@@ -150,8 +150,7 @@ export const CAM_HELP = {
 // These fields edit the same measurements in the persistent library form.
 for(const key of ['tool','diameter','taperAngle','flute','reach','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
-CAM_HELP['stl-update-file']=CAM_HELP['stl-locate'];
-CAM_HELP['model-choose-stl']=CAM_HELP['stl-locate'];
+CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 
 export const CAM_TAB_HELP = {
  project:CAM_COMMAND_HELP.project,

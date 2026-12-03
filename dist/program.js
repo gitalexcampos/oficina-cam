@@ -22,9 +22,10 @@ export function createProgram(entries){
   if((r.orientation??[0,0,0]).some((v,i)=>Math.abs(v-(first.orientation?.[i]??0))>1e-9))throw Error('Todas as operações devem usar a mesma orientação da peça.');
   if(r.modelSize.some((v,i)=>v!==first.modelSize[i])||stockMargins(r.p).some((v,i)=>v!==stockMargins(first.p)[i])||(r.p.bottomMargin??0)!==(first.p.bottomMargin??0)||r.p.top!==first.p.top||o.position.some((v,i)=>Math.abs(v-origin.position[i])>1e-9))throw Error('Todas as operações devem usar o mesmo modelo, bloco e ponto zero G54.');
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
-  // Contours 3D has no point cap; keep the existing budget for other strategies.
-  if(r.p.operation!=='adaptive3d')for(const row of r.paths)nonContourPoints+=row.length;
-  if(nonContourPoints>2000000)throw Error('Limite de 2 milhões de pontos das demais operações no programa (Desbaste Adaptativo 3D não entra nessa contagem). Reduza essas operações ou aumente o passo/resolução.');
+  // Detailed parallel finishing and 3D contours stream their movements without
+  // an arbitrary point cap. Keep the existing budget for other strategies.
+  if(!['adaptive3d','parallel'].includes(r.p.operation))for(const row of r.paths)nonContourPoints+=row.length;
+  if(nonContourPoints>2000000)throw Error('Limite de 2 milhões de pontos das demais operações no programa (Desbaste Adaptativo 3D e Paralelo 3D não entram nessa contagem). Reduza essas operações ou aumente o passo/resolução.');
  }
  // One shared clearance keeps every inter-operation XY move above all setups.
  const safe=Math.max(...entries.map(e=>e.result.p.safe));
