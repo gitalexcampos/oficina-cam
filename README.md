@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.53 · protótipo em desenvolvimento**
+**Versão 0.54 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -38,6 +38,8 @@ Em **Operação → Geometria**, use **Limitar por face**, **Limitar por face cu
 **Limitar por face curva** acompanha os triângulos conectados pela curvatura, parando nas quinas conforme o **Ângulo de seleção**. Clique em várias superfícies para somá-las na mesma operação; clicar novamente numa região inteiramente selecionada a retira. Faces planas e curvas podem compor o mesmo limite por faces. O ângulo começa em **20°** e pode variar de **1° a 60°**: diminua se a cadeia incluir uma superfície vizinha, ou aumente se parar no meio da curva. Ajustar o ângulo afeta somente os próximos cliques, sem redefinir as regiões já escolhidas. A seleção e seus parâmetros são guardados no projeto.
 
 O STL contém triângulos, sem os nomes ou limites originais das faces CAD. Superfícies unidas por uma transição suave podem formar a mesma cadeia; confira o destaque antes de calcular. O limite é a **união das projeções XY** das regiões selecionadas, combinada com as alturas da operação e a proteção do modelo completo. A seleção não cria acesso a faces inferiores ou reentrâncias: a máquina continua trabalhando em três eixos, aproximando por cima. Regiões sem área na projeção XY não podem delimitar um percurso. Após reorientar a peça, partes da seleção podem deixar de ter projeção XY; nesse caso, a operação exige revisão da região antes do recálculo.
+
+A partir da versão 0.54, o cálculo usa internamente a **silhueta das faces selecionadas vista por cima**, unindo as projeções e descartando as arestas internas da triangulação. Isso evita a fragmentação temporária das células que podia causar o erro “Malha da seleção muito complexa nesta célula” em uma superfície curva com muitos triângulos. Concavidades, furos da projeção e espaços entre regiões continuam excluídos; a silhueta não é um retângulo nem um contorno convexo envolvendo tudo. O destaque na vista continua mostrando as faces escolhidas. A profundidade permanece na aba **Alturas**, e a tolerância e o passo lateral programados são mantidos. Recalcule as operações para usar essa correção.
 
 ### Alterar a montagem e atualizar percursos
 

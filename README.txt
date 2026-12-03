@@ -1,4 +1,4 @@
-OFICINA CAM 0.53 — PROTOTIPO
+OFICINA CAM 0.54 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
@@ -114,6 +114,8 @@ CONTORNO POR CLIQUE NA FACE: abra a operação e, na aba Geometria, clique em Li
 
 Silhueta da peça inteira continua usando todo o modelo. Silhueta de faces limita à união das projeções XY das faces clicadas, conservando recortes e furos da face. A fresa inteira fica contida nessa região, com a margem conservadora da malha. Alturas superior/inferior e plano final do faceamento permanecem independentes: o clique seleciona área, não profundidade. O cálculo mantém a proteção do modelo completo, mesmo fora dos triângulos selecionados. Faces inferiores e reentrâncias continuam inacessíveis por cima em três eixos; selecionar uma delas não cria acesso lateral. Uma região sem área na projeção XY não pode delimitar um percurso.
 
+SILHUETA DAS FACES NO CÁLCULO: a partir da versão 0.54, a região interna é obtida pela união das projeções das faces selecionadas, como vistas por cima. As arestas internas da triangulação são descartadas antes de verificar a contenção da área e da fresa. Isso evita a fragmentação temporária que podia interromper o cálculo com “Malha da seleção muito complexa nesta célula” mesmo quando a silhueta final era simples. Concavidades, furos da projeção e intervalos entre regiões selecionadas são preservados; não se usa um contorno convexo para cobrir os vazios. O destaque na vista continua identificando as faces selecionadas, e o projeto mantém essas seleções. Alturas, tolerância e passo lateral continuam com os valores programados. A malha de apoio ainda pode limitar a representação de regiões estreitas. Recalcule as operações existentes para aplicar a correção.
+
 FACES CURVAS EM CADEIA: o STL contém triângulos, sem os limites originais das faces CAD. A seleção avança por arestas compartilhadas enquanto a mudança de direção entre os triângulos vizinhos não supera o Ângulo de seleção. O padrão é 20°, ajustável de 1° a 60°. Diminua se a cadeia incluir uma superfície vizinha; aumente se ela parar no meio da curva. Transições suaves podem reunir superfícies que no CAD eram separadas: confira o destaque. O ângulo vale somente para os próximos cliques e não redefine as regiões já selecionadas, nem altera o STL ou a tolerância do percurso. Limpar todas as seleções também remove as faces curvas desta operação. Após reorientar a peça, partes da seleção podem deixar de ter projeção XY; a operação exige revisão da região se alguma parte não puder ser preservada.
 
 
@@ -201,6 +203,10 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.54: Limites por faces calculados a partir da silhueta da união das projeções XY, sem fragmentar cada célula por todos os triângulos. Evita o erro de complexidade por célula em superfícies curvas densamente trianguladas; mantém furos, concavidades e regiões separadas. As faces selecionadas, alturas e parâmetros do percurso são preservados.
+
+0.53: Seleção de múltiplas faces curvas na aba Geometria, com ângulo de encadeamento ajustável e persistência por operação no arquivo de projeto.
 
 0.52: Movimento no Mach3 e Resolução do percurso deixam de aparecer como seletores. Todas as operações usam G64 e resolução adaptativa por tolerância, inclusive ao abrir projetos antigos. Tolerância do percurso e Malha de apoio continuam editáveis conforme a estratégia.
 

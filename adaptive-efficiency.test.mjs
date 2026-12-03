@@ -8,7 +8,10 @@ import {Simulation,sweptHeight,simulationMotionSegments} from './dist/simulation
 // consulting the planner's material certificates or engagement estimates.
 function roundPocket(){
  const center=[40,40],radius=30,n=128,triangles=[];
- const point=(radius,i,z)=>[center[0]+radius*Math.cos(i*2*Math.PI/n),center[1]+radius*Math.sin(i*2*Math.PI/n),z];
+ // Reuse the seam vertex exactly: sin(2π) is not zero in floating point.
+ // Otherwise this supposedly closed pocket has a real radial slit, which
+ // exact selection containment correctly excludes rather than welding shut.
+ const point=(radius,i,z)=>[center[0]+radius*Math.cos((i%n)*2*Math.PI/n),center[1]+radius*Math.sin((i%n)*2*Math.PI/n),z];
  const quad=(a,b,c,d)=>triangles.push([...a,...b,...c],[...a,...c,...d]);
  for(let i=0;i<n;i++)triangles.push([40,40,-20,...point(radius,i,-20),...point(radius,i+1,-20)]);
  for(let i=0;i<n;i++){

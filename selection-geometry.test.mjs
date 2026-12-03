@@ -55,4 +55,36 @@ for(const point of [[6,4],[2,2],[11,7],[10,1]])near(flipped.query(...point).dist
 const angle=.371,rotate=([x,y])=>[7.12345+x*Math.cos(angle)-y*Math.sin(angle),3.23456+x*Math.sin(angle)+y*Math.cos(angle)],rotatedModel=model(overlapping.triangles.map(t=>{const out=[];for(let i=0;i<9;i+=3)out.push(...rotate(t.slice(i,i+2)),t[i+2]);return out;})),rotated=createSelectionGeometry(rotatedModel,p);
 for(let i=0;i<700;i++){const source=[-2+random()*16,-2+random()*13],at=rotate(source);near(rotated.query(...at).distance,union.query(...source).distance);}
 near(rotated.segmentClearance(rotate([5,2]),rotate([7,7])),union.segmentClearance([5,2],[7,7]));
+// Whole support-cell containment uses the projected silhouette, not center or
+// corner sampling. Merely touching its border is valid, including a cell that
+// exactly fills the selected rectangle, while holes inside it remain excluded.
+near(square.cellClearance(0,0,10,10),0);
+near(square.cellClearance(1,2,9,8),1);
+near(square.cellClearance(0,0,5,5),0);
+assert.ok(square.cellClearance(-1,2,4,8)<0);
+assert.ok(square.cellClearance(-2e-12,2,-1e-12,8)<0,'a cell wholly outside by less than point-query epsilon remains excluded');
+assert.ok(square.cellClearance(0,0,10+1e-12,10)<0,'no epsilon may certify a protruding cell');
+near(ring.cellClearance(0,0,20,4),0);
+near(ring.cellClearance(0,0,4,20),0);
+assert.ok(ring.cellClearance(0,0,18,7)<0,'center inside does not certify a rectangle crossing a hole');
+assert.ok(microscopicSlit.cellClearance(0,0,20,20)<0,'a microscopic slit still crosses the open cell');
+const tinyHole=createSelectionGeometry(model([...rect(0,0,10,7.2),...rect(0,7.21,10,10),...rect(0,7.2,7.2,7.21),...rect(7.21,7.2,10,7.21)]),p);
+assert.ok(tinyHole.cellClearance(0,0,10,10)<0,'a hole smaller than a support cell cannot disappear after a boundary touch');
+assert.ok(tinyHole.cellClearance(7,7,8,8)<0,'a tiny off-center island rejects a cell whose four corners and center are selected');
+for(const bounds of [[0,0,0,1],[0,0,1,Infinity],[2,0,1,1]])assert.throws(()=>square.cellClearance(...bounds),/Célula/);
+assert.ok(square.stats.internalEdges===1&&square.stats.candidateEdges===4,'triangulation is removed before overlap queries');
+// A densely tessellated curved sheet has the same rectangular silhouette as
+// its coarse version. More than 80k facets must not turn it into a complex
+// region, nor cause overlap work proportional to its internal triangulation.
+const denseTriangles=[],divisions=224,densePoint=(x,y)=>[32*x/divisions,32*y/divisions,-3*Math.sin(Math.PI*x/divisions)];
+for(let y=0;y<divisions;y++)for(let x=0;x<divisions;x++){
+ const a=densePoint(x,y),b=densePoint(x+1,y),c=densePoint(x+1,y+1),d=densePoint(x,y+1);denseTriangles.push([...a,...b,...c],[...a,...c,...d]);
+}
+const dense=createSelectionGeometry({size:[32,32,3],triangles:denseTriangles},{...p,areaMode:'faces',areaFaces:denseTriangles.map((_,i)=>i)});
+assert.ok(dense.stats.projectedTriangles>80000);
+assert.ok(dense.stats.edgeCoverageChecks<denseTriangles.length,'internal tessellation is excluded before projected overlap checks');
+near(dense.query(16,16).distance,16);
+for(let y=0;y<32;y++)for(let x=0;x<32;x++)near(dense.cellClearance(x,y,x+1,y+1),Math.min(x,y,31-x,31-y));
 console.log('PASS: exact selected projection union, internal diagonals/overlaps, concavity, coplanar selection holes, subcell slits, winding and continuous stroke certificates.');
+console.log('PASS: projected-silhouette whole-cell clearance, exact boundary touches, enclosed subcell holes, microscopic gaps and exterior cells.');
+console.log('PASS: dense curved selection above 80k facets retains its exact silhouette without internal-edge overlap work.',JSON.stringify({triangles:denseTriangles.length,candidateEdges:dense.stats.candidateEdges,edgeCoverageChecks:dense.stats.edgeCoverageChecks}));
