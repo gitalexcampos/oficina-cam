@@ -41,6 +41,12 @@
 .tree-recalculation #project-cancel{margin-top:7px;background:#493b37;border-color:#9c7866;color:#ffe0ca}
 .recalc-progress{margin-top:10px}.recalc-progress progress{display:block;width:100%;height:12px;accent-color:#98d4fb}
 .recalc-progress p{font-size:10px;line-height:1.5;color:#c9e1ee;overflow-wrap:anywhere;margin:7px 0 0}
+.recalc-dialog{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:1px solid #7896b1;border-radius:10px;background:#303d4d;color:#e2edf8;box-shadow:0 18px 70px #0008}
+.recalc-dialog::backdrop{background:#111a27b3}
+.recalc-dialog h2{margin:0 0 12px;font-size:20px;line-height:1.35;color:#e2f3ff}.recalc-dialog-count{margin:0;color:#c4d9ea;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+.recalc-dialog .recalc-progress{margin-top:20px}.recalc-dialog .recalc-progress progress{height:20px}.recalc-dialog .recalc-progress p{margin-top:16px;font-size:14px;line-height:1.6;max-height:40dvh;overflow:auto;white-space:pre-line}
+.recalc-dialog[data-state=done]{border-color:#8bc9a7}.recalc-dialog[data-state=error]{border-color:#e6b082}.recalc-dialog[data-state=error] .recalc-progress p{color:#ffdab8}
+.recalc-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:24px}.recalc-dialog-actions button{padding:10px 18px;font-size:13px;border-radius:4px}.recalc-dialog #project-cancel{background:#493b37;border-color:#bd9380;color:#ffe0ca}.recalc-dialog #recalc-dialog-close{background:#8ed0fa;border-color:#8ed0fa;color:#182b3c}.recalc-dialog [hidden]{display:none}
 .tree-context-menu{position:fixed;z-index:80;min-width:190px;max-width:calc(100vw - 8px);padding:5px;background:#293747;border:1px solid #819bb4;border-radius:5px;box-shadow:0 8px 24px #0008}
 .tree-context-menu button{display:block;width:100%;padding:10px 14px;border:0;border-radius:3px;text-align:left;background:transparent;color:#e2f0fc;font-size:12px}
 .tree-context-menu button:hover,.tree-context-menu button:focus-visible{background:#45627d;outline:2px solid #93cef4;outline-offset:-2px}

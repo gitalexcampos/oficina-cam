@@ -230,7 +230,13 @@ function applyParameterInputs(p){
  p={...p,flutes:p.flutes===undefined?2:p.flutes,libraryToolId:p.libraryToolId??''};
  p={...projectDefaultParameters,reach:null,faceAngle:20,...p,faceSelectionMode:'curved',pathControl:'continuous',meshMode:'adaptive'};
  const toolMessage=$('operation-library-message');if(toolMessage){toolMessage.textContent='';toolMessage.hidden=true;}
- if($('operation-library-select')){$('operation-library-select').value='';$('operation-library-use').disabled=true;}
+ const libraryChoice=$('operation-library-select');
+ if(libraryChoice){
+  // Restore only the visible library link, never reapply library cutting data
+  // over the operation snapshot. A matching T number is not a shared identity.
+  libraryChoice.value=Array.from(libraryChoice.options??[]).some(option=>option.value===p.libraryToolId)?p.libraryToolId:'';
+  $('operation-library-use').disabled=!libraryChoice.value;
+ }
  for(const key of ids)if(p[key]!==undefined)$(key).value=p[key]===null?'':String(p[key]);
  operation=p.operation;const strategyButton=document.querySelector('[data-op="'+operation+'"]');strategyButton.disabled=false;strategyButton.click();
  // Strategy buttons choose convenient defaults; restore the exact saved values afterwards.
@@ -575,7 +581,9 @@ function cancelProgramRecalculation(){
  if(recalculationProgress)recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};updateRecalculationProgress();
 }
 function updateRecalculationProgress(){
- const box=$('recalc-progress');if(!box)return;box.hidden=!recalculationProgress;if(!recalculationProgress)return;
+ const box=$('recalc-progress');if(!box)return;box.hidden=!recalculationProgress;
+ if(typeof camWorkspace!=='undefined')camWorkspace?.syncRecalculationProgress?.(recalculationProgress);
+ if(!recalculationProgress)return;
  const p=recalculationProgress,bar=$('recalc-progress-bar'),label=$('recalc-progress-label');box.dataset.state=p.state;
  bar.max=100;bar.value=p.total?100*p.completed/p.total:0;bar.setAttribute('aria-label','Operações processadas');
  label.textContent=p.completed+'/'+p.total+' operações processadas'+(p.state==='running'?' · '+p.label:'')+(p.message?' · '+p.message:'');
