@@ -58,44 +58,53 @@ ctx.$('operation-confirm').open=true;ctx.document.dispatch('keydown',{key:'Escap
 ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:false});assert.equal(guardCalls.length,geometryGuardCount+1,'unhandled Escape still requests a panel close');
 ctx.$('pick-zero').dispatch('click');assert.equal(inspector.hidden,true,'shared zero picker retains its narrow-screen close behavior');
 
-// Exercise the actual ribbon binding: a lock in the parameter panel propagates
-// to its corresponding ribbon icon, and cannot be bypassed by invoking its handler.
+// The ribbon starts a new operation through the application callback. Locked
+// strategy controls in an existing editor must never be clicked directly.
 const start=source.indexOf(" const ops=group('OPERAÇÕES');"),end=source.indexOf(" const actions=group('AÇÕES');",start);
 assert.ok(start>0&&end>start);
-const controls=new Map(),commands=[],observers=[];
+const controls=new Map(),commands=[],observers=[],newOperations=[],openedOperations=[];
+let createAllowed=true,acceptNewOperation=true;
 const ribbonContext={
- group(){return {};},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:false,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
- command(parent,label,image,onclick){const node={label,onclick,dataset:{}};commands.push(node);return node;},
- open(which,tab,options){options?.afterOpen?.();return true;},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}}
+ strategySync:[],$(){return {disabled:false};},
+ group(){return {};},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
+ command(parent,label,image,onclick){const node={label,onclick,dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}};commands.push(node);return node;},
+ onNewOperation(op,resume){newOperations.push(op);if(acceptNewOperation)resume();},canCreateOperation(){return createAllowed;},
+ open(which,tab,options){openedOperations.push(which);options?.afterOpen?.();return true;},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}},
+ document:{querySelectorAll(){return [];}},
 };
 vm.createContext(ribbonContext);vm.runInContext(source.slice(start,end),ribbonContext);
 const parallel=ribbonContext.q('[data-op="parallel"]'),button=commands.find(item=>item.dataset.camHelp==='parallel');
-button.onclick();assert.equal(parallel.clicks,1);
-parallel.disabled=true;observers.forEach(observer=>observer.callback());assert.equal(button.disabled,true);assert.match(button.title,/não pode ser alterado/);
-button.onclick();assert.equal(parallel.clicks,1,'disabled strategy cannot be invoked through the ribbon');
-parallel.disabled=false;observers.forEach(observer=>observer.callback());assert.equal(button.disabled,false);assert.equal(button.title,'');
-ribbonContext.open=()=>false;button.onclick();assert.equal(parallel.clicks,1,'blocked navigation must not trigger a strategy change');
+button.onclick();assert.deepEqual(newOperations,['parallel']);assert.deepEqual(openedOperations,['operation']);
+assert.equal(parallel.clicks,0,'ribbon delegates creation rather than modifying the locked saved operation');
+acceptNewOperation=false;button.onclick();assert.equal(newOperations.length,2);assert.equal(openedOperations.length,1,'cancelled/deferred operation creation does not open a new editor');
+createAllowed=false;observers.forEach(observer=>observer.callback());button.onclick();assert.equal(newOperations.length,2,'busy app blocks a new operation');
+assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-project-options/,'redundant tree commands are removed');
 
-// File commands run the original actions directly, including their disabled
-// state, so browser file permissions still originate in the user's click.
+// Open retains its direct file action. Save opens the project options panel
+// without writing a file until the user chooses the button inside that panel.
 const fileStart=source.indexOf(" const fileCommands=group('ARQUIVO');"),fileEnd=source.indexOf(' const importButton=',fileStart);
 assert.ok(fileStart>0&&fileEnd>fileStart);
-const fileSources=new Map(),fileCommands=[],fileObservers=[];
+const fileSources=new Map(),fileCommands=[],fileObservers=[],filePanels=[];
 const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources.set(id,{disabled:false,clicks:0,click(){this.clicks++;}});return fileSources.get(id);},
  command(parent,label,image,onclick){const button={label,image,onclick,dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}};fileCommands.push(button);return button;},
+ open(panel){filePanels.push(panel);return true;},
  MutationObserver:class{constructor(callback){this.callback=callback;fileObservers.push(this);}observe(){}}
 };
 vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
 assert.deepEqual(fileCommands.map(button=>button.label),['Abrir projeto','Salvar projeto']);
+const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
+assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
+assert.equal(saveButton.dataset.panel,'project');assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],undefined);
+openButton.onclick();assert.equal(fileContext.$('project-open').clicks,1);assert.deepEqual(filePanels,[]);
+saveButton.onclick();assert.deepEqual(filePanels,['project']);assert.equal(fileContext.$('project-save').clicks,0,'top save is navigation, not a write');
 for(const id of ['project-open','project-save']){
- const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id);
- assert.equal(button.attributes['aria-label'],button.label);assert.equal(button.dataset.camHelp,id);
- button.onclick();assert.equal(control.clicks,1);
+ const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id),clicks=control.clicks,panels=filePanels.length;
+ assert.equal(button.attributes['aria-label'],button.label);
  control.disabled=true;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,true);
- button.onclick();assert.equal(control.clicks,1,'disabled file action cannot be invoked by its ribbon proxy');
- control.disabled=false;fileObservers.forEach(observer=>observer.callback());button.onclick();assert.equal(control.clicks,2);
+ button.onclick();assert.equal(control.clicks,clicks);assert.equal(filePanels.length,panels,'disabled navigation and file actions do nothing');
+ control.disabled=false;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,false);
 }
-assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings no longer occupy the top ribbon');
+assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings use the Save command rather than an extra ribbon item');
 
 const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(" page('library'",modelStart);
 const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
@@ -110,12 +119,12 @@ refreshButton.disabled=true;refreshButton.onclick();assert.equal(modelCalls.leng
 assert.equal(modelButtons.filter(node=>node.tag==='button').length,1,'model panel only adds Atualizar modelo');
 assert.doesNotMatch(source,/onChooseModel|model-choose-stl|Escolher outro STL|Abrir outro STL/,'separate replacement command has been removed');
 
-// Dimensions live outside both the inspector and canvas, so inspector overlays
-// and stock-removal rendering cannot hide them or replace the values.
+// Dimensions are an HTML overlay inside the 3D viewport, independent of the
+// canvas drawing and removal state.
 const dimensionsStart=source.indexOf(' const dimensions='),dimensionsEnd=source.indexOf(' const group=',dimensionsStart);
 assert.ok(dimensionsStart>0&&dimensionsEnd>dimensionsStart);
 let dimensionsNode;
-const dimensionsContext={make(tag,className,innerHTML){return {...element(),tag,className,innerHTML};},ribbon:{after(node){dimensionsNode=node;}}};
+const dimensionsContext={make(tag,className,innerHTML){return {...element(),tag,className,innerHTML};},q(selector){assert.equal(selector,'.viewport');return {prepend(node){dimensionsNode=node;}};}};
 vm.createContext(dimensionsContext);vm.runInContext(source.slice(dimensionsStart,dimensionsEnd),dimensionsContext);
 assert.equal(dimensionsNode.id,'viewport-dimensions');assert.equal(dimensionsNode.attributes.role,'group');
 assert.equal(dimensionsNode.dataset.camHelp,'viewport-dimensions');assert.equal(dimensionsNode.tabIndex,0);
@@ -140,7 +149,7 @@ const menuContext={document:menuDoc,window:menuWindow,Number,Math,
  onRecalculateOperation(id){recalculated.push(id);},onRefreshModel(){refreshes.push(true);},canRecalculateOperation(){return recalcAllowed;}
 };
 vm.createContext(menuContext);
-const menuStart=source.indexOf(' const treeMenu='),menuEnd=source.indexOf(' const newOperation=',menuStart);assert.ok(menuStart>0&&menuEnd>menuStart);
+const menuStart=source.indexOf(' const treeMenu='),menuEnd=source.indexOf(' const autosaveStatus=',menuStart);assert.ok(menuStart>0&&menuEnd>menuStart);
 vm.runInContext(source.slice(menuStart,menuEnd)+'\nthis.menu=treeMenu;',menuContext);
 const menu=menuContext.menu,operationAnchor=menuElement(),row={dataset:{operationId:'17'},querySelector(){return operationAnchor;}},operationTarget={closest(){return row;}};
 const rightClick=menuContext.$('program-list').dispatch('contextmenu',{target:operationTarget});
@@ -163,4 +172,4 @@ menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatc
 menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
 menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
 menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
-console.log('Workspace navigation: guarded panels, geometry context, strategy locks, direct file commands, model refresh, permanent dimensions, context actions, disabled states, keyboard/focus and menu lifecycle OK.');
+console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus and menu lifecycle OK.');

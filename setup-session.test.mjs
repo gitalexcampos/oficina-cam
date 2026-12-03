@@ -58,7 +58,7 @@ function harness(){
  for(const id of c.rotationIds)c.$(id).value=0;
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);
- const names=['rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
+ const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
  vm.runInContext([...names,'stlFingerprint','sameSTLGeometry'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').find(line=>line.startsWith('for(const id of ids)'));assert.ok(inputHandlers,'parameter input bindings exist');vm.runInContext(inputHandlers,c);
  return {c,nodes,workers,messages,calls};
@@ -69,6 +69,17 @@ function populate(c){
   {id:7,name:'Acabamento',toolNumber:2,selected:false,parameters:{...structuredClone(base),feed:900,step:.5,direction:'y',areaMode:'cavity',areaCavities:[structuredClone(cavity)]},result:oldResult}
  ];
  return c.entries;
+}
+
+// The tree offers recalculation only for pending work, including unchecked
+// operations and regions that still require review.
+{
+ const {c}=harness();c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);
+ populate(c);c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);
+ c.entries[1].result=null;c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,false);assert.equal(c.$('program-recalculate').disabled,false);
+ c.worker={};c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,false);assert.equal(c.$('program-recalculate').disabled,true);
+ c.worker=null;c.entries[1].result=oldResult;c.entries[1].needsAreaReview=true;c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,false);
+ c.entries[1].needsAreaReview=false;c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);
 }
 
 // A shared edit invalidates every path but never copies the operation currently

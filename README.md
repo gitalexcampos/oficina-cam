@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.50 · protótipo em desenvolvimento**
+**Versão 0.51 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -11,7 +11,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 ## Recursos
 
 - Importação de STL binário e ASCII, orientação da peça e configuração do bloco com margens independentes em X, Y, topo e base.
-- Dimensões do STL orientado e do bloco em X × Y × Z sempre visíveis abaixo da barra de ferramentas, inclusive durante a simulação.
+- Dimensões do STL orientado e do bloco em X × Y × Z no canto superior esquerdo da vista 3D, inclusive durante a simulação.
 - Ponto zero G54 selecionável nos cantos, meios das bordas ou centro do bloco, com ajuste da direção dos eixos.
 - Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D.
 - Resolução fixa ou refinamento por tolerância, conforme a operação.
@@ -31,7 +31,7 @@ Na árvore à esquerda, marque as caixas das operações para mostrar seus percu
 
 A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos ficam ocultos e as operações continuam marcadas. Marque/desmarque uma operação ou use **Mostrar percurso** para voltar a exibi-los. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
 
-Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; use **Nova operação** para escolher outra estratégia. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
+Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; clique no ícone da estratégia na barra superior para iniciar outra operação. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
 Em **Operação → Geometria**, use **Limitar por face** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
 
@@ -39,7 +39,7 @@ Em **Operação → Geometria**, use **Limitar por face** ou **Limitar por cavid
 
 Em **Configuração**, você pode alterar a orientação da peça, as margens do bloco, a origem G54 e os sentidos dos eixos mesmo com operações salvas. A montagem continua compartilhada por toda a sequência: uma alteração invalida todos os percursos e a simulação anterior, preservando as operações, suas fresas e seus parâmetros. Referências automáticas acompanham as novas dimensões; confira também as alturas e posições personalizadas.
 
-As operações pendentes aparecem com **contorno tracejado laranja** na árvore. Use **Recalcular operações**, abaixo da lista, e acompanhe a barra de progresso e a mensagem da operação em cálculo. **Cancelar recálculo** interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente ao alterar a montagem.
+As operações pendentes aparecem com **contorno tracejado laranja** na árvore. O botão **Recalcular operações** aparece abaixo da lista somente quando há alguma operação pendente. Use-o e acompanhe a barra de progresso e a mensagem da operação em cálculo. **Cancelar recálculo** interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente ao alterar a montagem.
 
 Para atualizar apenas um percurso com os parâmetros salvos, clique com o botão direito na operação e escolha **Atualizar percurso**. Os menus também abrem pelo teclado com **Shift+F10** ou a tecla de menu de contexto. Ao aplicar uma nova orientação, o aplicativo tenta preservar as faces e cavidades reconhecidas. Se não puder confirmar alguma região, a operação recebe destaque de revisão: abra **Geometria**, confira a área e use **Confirmar região revisada** antes de recalcular. Simulação e exportação exigem percursos válidos para todas as operações marcadas.
 
@@ -73,7 +73,7 @@ No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e
 4. Escolha a operação, a área e as alturas de usinagem. Calcule o percurso.
 5. Adicione as operações à sequência e marque as desejadas e use **Simular selecionadas** para inspecionar o resultado acumulado.
 6. Exporte o programa Mach3 `.tap`.
-7. Use **Salvar projeto**, na barra superior, para guardar a programação e ativar o salvamento automático.
+7. Clique em **Salvar projeto**, na barra superior, e depois em **Salvar projeto .ofcam** no painel para guardar a programação e ativar o salvamento automático.
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
@@ -105,7 +105,7 @@ No programa combinado, uma mudança de número T, geometria da fresa (tipo, diâ
 
 ## Salvar, abrir e atualizar projetos
 
-Use os botões **Abrir projeto** e **Salvar projeto** diretamente na barra superior. Na primeira gravação, escolha onde guardar o `.ofcam`; quando o navegador não permite gravar diretamente, o arquivo é baixado. **Opções do projeto**, abaixo da árvore, permite editar o nome e usar **Salvar como…** para criar outra cópia. O arquivo contém:
+Na barra superior, **Abrir projeto** abre o seletor de arquivos; **Salvar projeto** abre o painel de projeto. Nesse painel, edite o nome e clique em **Salvar projeto .ofcam** para gravar, ou use **Salvar como…** para criar outra cópia. Na primeira gravação, escolha onde guardar o `.ofcam`; quando o navegador não permite gravar diretamente, o arquivo é baixado. O arquivo contém:
 
 - A geometria original importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
 - Orientação da peça, margens do bloco, ponto zero G54 e sentido dos eixos.
@@ -114,9 +114,9 @@ Use os botões **Abrir projeto** e **Salvar projeto** diretamente na barra super
 
 Para continuar no mesmo computador ou em outro, escolha **Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
 
-Depois da primeira gravação, as alterações são salvas após cerca de **4 segundos sem editar**, ou a cada **30 segundos durante uma edição contínua**. O salvamento não recalcula percursos. Quando há acesso autorizado ao arquivo, o aplicativo atualiza o mesmo `.ofcam`. Se esse acesso não estiver disponível, mantém uma **cópia de recuperação local** no navegador. O estado aparece abaixo da árvore; para recuperar a cópia, abra **Opções do projeto → Recuperar cópia local** quando disponível. Não há envio do projeto para a nuvem.
+Depois da primeira gravação, as alterações são salvas após cerca de **4 segundos sem editar**, ou a cada **30 segundos durante uma edição contínua**. O salvamento não recalcula percursos. Quando há acesso autorizado ao arquivo, o aplicativo atualiza o mesmo `.ofcam`. Se esse acesso não estiver disponível, mantém uma **cópia de recuperação local** no navegador. O estado aparece abaixo da árvore; para recuperar a cópia, abra **Salvar projeto → Recuperar cópia local** quando disponível. Não há envio do projeto para a nuvem.
 
-Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo; limpar os dados do navegador pode apagá-la. Edições feitas pouco antes de uma falha podem não ter entrado na última cópia. Use **Salvar projeto** antes de fechar ou transferir o trabalho, principalmente quando o estado indicar que só existe uma cópia local. O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a programação em outro computador.
+Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo; limpar os dados do navegador pode apagá-la. Edições feitas pouco antes de uma falha podem não ter entrado na última cópia. Grave pelo botão **Salvar projeto .ofcam** do painel antes de fechar ou transferir o trabalho, principalmente quando o estado indicar que só existe uma cópia local. O arquivo `.tap` serve para a máquina; o `.ofcam` permite reabrir e editar a programação em outro computador.
 
 ### Atualizar a peça STL
 
@@ -126,7 +126,7 @@ Quando o STL mudou, o aplicativo tenta reconhecer e preservar as faces e cavidad
 
 Quando o navegador oferece acesso persistente a arquivos, o aplicativo lembra a referência autorizada ao STL neste navegador e endereço. **Atualizar modelo** só abre o seletor se não houver um vínculo acessível — por exemplo, se o arquivo não for encontrado, faltar autorização ou o projeto estiver em outro computador. Não há um comando separado para abrir outro STL nesse painel. O navegador não permite procurar livremente pelo caminho no computador. Esse vínculo facilita a atualização; o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar. Cancelar a seleção ou falhar na leitura preserva o trabalho atual.
 
-As medidas **STL** e **Bloco**, abaixo da barra de ferramentas, ficam visíveis com os painéis abertos ou fechados e durante a simulação. Elas seguem a ordem **X × Y × Z**, em milímetros: STL corresponde à caixa da peça após a orientação aplicada; Bloco inclui todas as margens da montagem. Recortar uma região de usinagem ou remover material na simulação não modifica essas medidas.
+As medidas **STL** e **Bloco**, no canto superior esquerdo da vista 3D, ficam visíveis com os painéis abertos ou fechados e durante a simulação. Elas seguem a ordem **X × Y × Z**, em milímetros: STL corresponde à caixa da peça após a orientação aplicada; Bloco inclui todas as margens da montagem. Recortar uma região de usinagem ou remover material na simulação não modifica essas medidas.
 
 ## Executar localmente
 

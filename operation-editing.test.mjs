@@ -27,7 +27,7 @@ function harness(){
  const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel'].map(op=>({...element(),dataset:{op}}));
  const context={model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
-  projectDirty:false,projectRestoring:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
+  projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -43,13 +43,35 @@ function harness(){
  context.$('reach').value='';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','applyParameterInputs','editOperation','invalidate'];
+ const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
  vm.runInContext(strategyLine,context);
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
+}
+
+// The toolbar creates a separate operation even when editing a saved one.
+// Unsaved changes still require a decision, and reopening the current draft
+// must not wipe its fields or calculated result.
+{
+ const h=harness(),c=h.context;let opened=0;const resume=()=>opened++;
+ const result=c.result;c.$('feed').value='975';c.startNewOperation('parallel',resume);
+ assert.equal(opened,1);assert.equal(c.result,result);assert.equal(c.$('feed').value,'975');assert.equal(c.$('operation-confirm').open,false);
+ assert.equal(c.saveOperation(),true);c.editOperation(1);const saved=plain(c.entries[0]);
+ c.startNewOperation('face',resume);assert.equal(opened,2);assert.equal(c.editingId,null);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
+ c.draftPending=false;c.editOperation(1);c.$('feed').value='1200';c.editingDirty=true;c.result=null;
+ c.startNewOperation('rough',resume);assert.equal(opened,2);assert.equal(c.$('operation-confirm').open,true);
+ c.$('operation-confirm-cancel').click();assert.equal(c.editingId,1);assert.equal(c.$('feed').value,'1200');assert.equal(c.operation,'parallel');
+ c.startNewOperation('rough',resume);c.$('operation-confirm-save').click();assert.equal(opened,3);assert.equal(c.operation,'rough');assert.equal(c.editingId,null);
+ assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1200);
+ c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'rough');
+}
+{
+ const {context:c}=harness();let opened=0;c.startNewOperation('face',()=>opened++);
+ assert.equal(c.$('operation-confirm').open,true);assert.equal(opened,0);
+ c.$('operation-confirm-discard').click();assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.entries.length,0);
 }
 
 // A calculated draft can be added by the close prompt, preserving its result.
