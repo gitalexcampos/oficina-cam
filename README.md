@@ -1,18 +1,19 @@
 # Oficina CAM — publicação
 
-**Versão 0.62 · protótipo em desenvolvimento**
+**Versão 0.63 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação e capturas de tela](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
 
 Esta branch `gh-pages` contém o aplicativo executável do GitHub Pages. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.62
+## Novidades da versão 0.63
 
-- **Voltar à operação** nas bibliotecas de fresas e presets, preservando os parâmetros em edição.
-- **Paralelo 3D** começa com uma fresa esférica Ø4 mm. Operações salvas conservam suas ferramentas.
-- Ao editar uma operação salva, **Passadas** mostra somente o nome da estratégia. A explicação permanente da tolerância foi removida.
-- A simulação começa com os percursos ocultos. Ao fechar, **Mostrar percurso** fica marcado e os percursos das operações selecionadas voltam a aparecer.
-- **Grafite** é o quinto material dos presets. As sugestões para metal duro exigem revisão e **Salvar preset** antes de aplicar; fresas cônicas recebem velocidades para preenchimento manual. Consulte as referências e condições na documentação.
+- Em **Passadas**, **Escolher da biblioteca** de ferramentas fica imediatamente acima de **Presets para esta operação**. Os quadros ficam compactos, sem explicações fixas ou prévia textual. Consulte os detalhes na biblioteca. Geometria, medidas e avanços permanecem em **Ferramenta**; **Voltar à operação**, nas bibliotecas abertas por esses controles, retorna a **Passadas**.
+- O **progresso da simulação** fica na parte inferior da vista 3D. Arraste a alça para reposicioná-lo; use as setas pelo teclado, com Shift para passos maiores. Home ou o botão de reposicionar restaura a posição inferior central. A posição escolhida fica neste navegador e se ajusta ao espaço disponível.
+- Em **Material do bloco**, escolha **Padrão**, **Madeira**, **Grafite** ou **Alumínio**. A escolha altera somente a aparência do bloco simulado e acompanha o arquivo de projeto. A opção padrão conserva a aparência anterior.
+- As aparências são geradas localmente. A madeira possui veios presos à peça, o grafite é escuro e fosco, e o alumínio tem reflexo metálico. O modo de compatibilidade usa cores simplificadas. Geometria, remoção, percursos, avanços e G-code permanecem iguais.
+- Os controles de reprodução e as demais configurações continuam no painel direito. A simulação inicia com percursos ocultos e, ao fechar, os percursos das operações marcadas voltam a aparecer.
+- Os presets de **Grafite** com velocidades e demais parâmetros válidos podem ser aplicados diretamente na operação. As observações da referência são informativas. A atualização dos cadastros gerados na 0.62 remove a antiga trava quando a ferramenta e a referência ainda correspondem, sem sobrescrever edições. Mudanças reais na geometria continuam exigindo revisão; cônicas e ferramentas fora da faixa pesquisada precisam das velocidades manuais preenchidas e salvas.
 
 ## Uso atual
 
