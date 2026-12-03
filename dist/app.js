@@ -140,6 +140,13 @@ function renderProgram(){updateRotationUI();$('mesh-result').hidden=!result?.mes
  $('program-summary').textContent=message;$('export').textContent=locked?'↓ Exportar selecionadas':'↓ Exportar operação atual';$('code').textContent=locked?'Ver código das selecionadas':'Ver código gerado';$('export').disabled=$('code').disabled=editingDirty||!!recalculationRun||(locked?$('export-program').disabled:!result);updateProjectUI();updateToolNumberWarning();
 }
 function resetDraft(){draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
+function startNewOperation(op,resume){
+ if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
+ const button=document.querySelector('[data-op="'+op+'"]');if(!button)return;
+ if(editingId===null&&draftPending&&op===operation){resume();return;}
+ const start=()=>{resetDraft();button.disabled=false;button.click();resume();};
+ if(editingDirty||draftPending){confirmOperationLeave(start);return;}start();
+}
 function showProgram(play=false){if(editingDirty)throw Error('Atualize ou descarte a edição antes de simular as selecionadas.');const program=exportTarget();prepareSimulation(program);$('passes').textContent=program.operations.reduce((n,e)=>n+(e.result.face?.cutPasses??e.result.paths.length),0).toLocaleString('pt-BR');$('points').textContent=program.paths.reduce((n,row)=>n+row.length,0).toLocaleString('pt-BR');$('limits-result').hidden=true;draw();if(play)$('sim-play').click();}
 function operationParameters(entry){return entry.parameters??entry.result?.p;}
 function programReady(chosen=selectedEntries()){return !rotationPending&&chosen.length>0&&chosen.every(e=>e.result?.paths?.length&&!e.needsAreaReview);}
@@ -184,7 +191,7 @@ function editOperation(id,force=false){
 }
 function moveOperation(index,delta){if(editingDirty||recalculationRun)return;[entries[index],entries[index+delta]]=[entries[index+delta],entries[index]];markProjectChanged();clearSimulation();renderProgram();if(programReady())showProgram();status('Ordem atualizada. Confira a simulação após calcular todas as operações.');}
 function removeOperation(id){if(editingDirty||recalculationRun)return;entries=entries.filter(e=>e.id!==id);markProjectChanged();if(selectedOperationId===id){selectedOperationId=null;result=null;}if(editingId===id){editingId=null;editingDirty=false;}clearSimulation();renderProgram();if(programReady())showProgram();else if(!entries.length&&result)prepareSimulation();draw();status('Operação removida da sequência.');}
-$('export-program').onclick=()=>$('export').click();$('save-operation').onclick=saveOperation;$('new-operation').onclick=()=>{if(editingDirty||draftPending){confirmOperationLeave(()=>{resetDraft();camWorkspace?.open('operation');});return;}resetDraft();};
+$('export-program').onclick=()=>$('export').click();$('save-operation').onclick=saveOperation;
 $('discard-edit').onclick=()=>{resetDraft();draftPending=false;if(programReady())showProgram();status('Edição descartada; a operação salva foi mantida.');};
 $('clear-program').onclick=()=>{if(editingDirty)return;entries=[];selectedOperationId=null;editingId=null;editingDirty=false;invalidate();status('Sequência limpa. Modelo, bloco e zero podem ser alterados.');};
 $('simulate-program').onclick=()=>{try{showProgram(true);}catch(e){status(e.message,'error');}};
@@ -423,7 +430,7 @@ const toolLibrary=initToolLibrary({
  applyTool:applyLibraryTool
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
-camWorkspace=initWorkspace({library:toolLibrary,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({library:toolLibrary,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
 updateRotationUI();
 initProjectControls();
 initContextHelp();
@@ -452,7 +459,9 @@ function captureProjectState(){
 function projectMessage(message,kind='info'){if($('project-summary')){$('project-summary').textContent=message;$('project-summary').dataset.kind=kind;}status(message,kind);}
 function updateProjectUI(){
  if(!$('project-summary'))return;
- $('program-recalculate').disabled=!entries.length||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
+ const needsRecalculation=entries.some(entry=>!entry.result?.paths?.length||entry.needsAreaReview);
+ $('program-recalculate').hidden=!needsRecalculation;
+ $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
  for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy;for(const id of ['stl-refresh','model-refresh'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=projectSource?'STL: '+projectSource.name+(linkedSTLHandle?' · arquivo vinculado neste navegador.':' · geometria incorporada; selecione o arquivo para atualizar.'):'Modelo incorporado no projeto. Escolha um STL para substituir esta geometria.';
