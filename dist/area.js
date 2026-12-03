@@ -1,5 +1,6 @@
 import {cutterProfile} from './cutter.js';
 import {createCavityGeometry,selectedCavities} from './cavity.js';
+import {createSelectionGeometry} from './selection-geometry.js';
 // XY selection from the actual projected STL triangles. No convex hull:
 // concavities and through holes remain excluded.
 export function planarFace(model,seed){
@@ -31,33 +32,26 @@ export function demoFaces(){
  const wall=(a,b,lo,hi)=>triangles.push([...a,lo,...b,lo,...b,hi],[...a,lo,...b,hi,...a,hi]);
  const outer=[[0,0],[40,0],[40,32],[0,32]],inner=[[10,8],[30,8],[30,24],[10,24]];for(let i=0;i<4;i++){wall(outer[i],outer[(i+1)%4],-12,-6);wall(inner[i],inner[(i+1)%4],-6,0);}return {size:[40,32,12],triangles};
 }
-function half(poly,a,b,inside){
- const cross=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]),out=[];
- for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],d=cross(p),e=cross(q),pin=inside?d>=0:d<=0,qin=inside?e>=0:e<=0;if(pin)out.push(p);if(pin!==qin){const t=d/(d-e);out.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])]);}}return out;
-}
-const area=poly=>Math.abs(poly.reduce((s,p,i)=>s+p[0]*poly[(i+1)%poly.length][1]-p[1]*poly[(i+1)%poly.length][0],0))/2;
-function subtract(poly,tri){let inside=poly,out=[];for(let i=0;i<3&&inside.length;i++){const a=tri[i],b=tri[(i+1)%3],outside=half(inside,a,b,false);if(outside.length>=3&&area(outside)>1e-12)out.push(outside);inside=half(inside,a,b,true);}return out;}
 export function buildArea(model,p,rawOnly=false){
  const mode=p.areaMode??'stock';if(!['stock','silhouette','faces','cavity'].includes(mode))throw Error('Área de usinagem inválida.');if(mode==='stock')return null;
  if(mode==='cavity')return buildCavityArea(model,p,rawOnly);
  let indices=mode==='silhouette'?model.triangles.map((_,i)=>i):p.areaFaces;
  if(!Array.isArray(indices)||!indices.length||indices.some(i=>!Number.isInteger(i)||!model.triangles[i]))throw Error('Clique em Selecionar faces e escolha uma região da peça.');indices=[...new Set(indices)];
  const h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);if(!Number.isFinite(h)||h<.02||nx*ny>(rawOnly?170000:80000))throw Error('Seleção excede a malha de 80 mil células. Aumente a resolução (mínimo 0,02 mm).');
- const remain=Array.from({length:nx*ny},(_,k)=>{const x=k%nx*h,y=Math.floor(k/nx)*h;return [[[x,y],[x+h,y],[x+h,y+h],[x,y+h]]];});let work=0;
- for(const idx of indices){const t=model.triangles[idx],tri=[[t[0],t[1]],[t[3],t[4]],[t[6],t[7]]],cross=(tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0]);if(Math.abs(cross)<1e-12)continue;if(cross<0)[tri[1],tri[2]]=[tri[2],tri[1]];
-  const xs=tri.map(v=>v[0]),ys=tri.map(v=>v[1]);for(let j=Math.max(0,Math.floor(Math.min(...ys)/h));j<=Math.min(ny-1,Math.floor(Math.max(...ys)/h));j++)for(let i=Math.max(0,Math.floor(Math.min(...xs)/h));i<=Math.min(nx-1,Math.floor(Math.max(...xs)/h));i++){
-   if(++work>(rawOnly?18000000:5000000))throw Error('Contorno complexo para esta resolução. Aumente a resolução.');const k=j*nx+i;if(!remain[k].length)continue;remain[k]=remain[k].flatMap(poly=>subtract(poly,tri));if(remain[k].length>64)throw Error('Malha da seleção muito complexa nesta célula. Ajuste a resolução.');
-  }
+ // Form the top-view silhouette once, before visiting support cells. The
+ // triangulation order/density must not create transient polygon fragments
+ // inside each cell. This union retains holes, concavities and separate faces.
+ const geometry=createSelectionGeometry(model,{...p,areaFaces:indices}),rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny),radius=rawOnly?0:cutterProfile(p).radius+.003;
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+  const k=y*nx+x,clearance=geometry.cellClearance(x*h,y*h,(x+1)*h,(y+1)*h);
+  if(clearance<0)continue;
+  rawMask[k]=1;
+  // The complete center cell plus the cutter disk remains in the silhouette.
+  // The .003 margin also covers the exported G54 XY rounding.
+  if(!rawOnly&&clearance>=radius)mask[k]=1;
  }
- const mask=Uint8Array.from(remain,v=>v.length===0?1:0),safe=new Uint8Array(mask.length),r=cutterProfile(p).radius+.003,reach=Math.ceil(r/h)+1;let checks=0;
- if(rawOnly)return {mode,h,nx,ny,mask,rawMask:mask,selected:indices.length};
- // Certify a whole center cell: its closest point to every excluded cell
- // must clear the tool radius. The .003 margin covers G54 XY rounding.
- for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!mask[j*nx+i])continue;let ok=true;for(let y=j-reach;y<=j+reach&&ok;y++)for(let x=i-reach;x<=i+reach;x++){
-  if(++checks>50000000)throw Error('Contenção da fresa muito complexa. Aumente a resolução.');const dx=Math.max(0,Math.abs(x-i)-1)*h,dy=Math.max(0,Math.abs(y-j)-1)*h;if(dx*dx+dy*dy>r*r)continue;if(x<0||y<0||x>=nx||y>=ny||!mask[y*nx+x]){ok=false;break;}
- }safe[j*nx+i]=ok?1:0;}
- if(!safe.some(Boolean))throw Error('A fresa não cabe na área selecionada nesta resolução. Escolha uma área maior, uma fresa menor ou uma resolução mais fina.');
- return {mode,h,nx,ny,mask:safe,rawMask:mask,selected:indices.length};
+ if(!rawOnly&&!mask.some(Boolean))throw Error('A fresa não cabe na área selecionada nesta resolução. Escolha uma área maior, uma fresa menor ou uma resolução mais fina.');
+ return {mode,h,nx,ny,mask,rawMask,selected:indices.length};
 }
 function buildCavityArea(model,p,rawOnly){
  const geometry=createCavityGeometry(model,p),h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h),limit=rawOnly?170000:80000;

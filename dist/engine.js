@@ -196,7 +196,7 @@ export function gcode(result){return Array.from(ncTextChunks(gcodeLines(result))
 export function generate(model,p,progress){
  if(p.operation==='face')p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
  validate(p,model);
- progress?.({message:'Preparando a área e a malha de apoio do STL…'});
+ progress?.({message:p.areaMode==='faces'?'Projetando a silhueta XY das faces selecionadas…':'Preparando a área e a malha de apoio do STL…'});
  const contours=p.operation==='contours2d',adaptive=p.operation==='adaptive3d',surfaceTolerance=p.meshMode==='adaptive'&&['parallel','rough'].includes(p.operation),faceTolerance=p.meshMode==='adaptive'&&p.operation==='face',planned=contours||adaptive||surfaceTolerance;
  const h=planned?boundedResolution(model.size,p,adaptive?Math.min(p.resolution,p.adaptiveLoad/3,p.diameter/16):p.resolution,adaptive||surfaceTolerance?65000:155000):p.resolution;
  const area=faceTolerance?null:buildArea(model,{...p,resolution:h},contours||adaptive);

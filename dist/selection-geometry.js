@@ -8,8 +8,8 @@ function selectionIndex(items){if(!items.length)return null;const node=selection
 function selectionBoxesMeet(a,b){return a.minX<=b.maxX+1e-10&&b.minX<=a.maxX+1e-10&&a.minY<=b.maxY+1e-10&&b.minY<=a.maxY+1e-10;}
 function selectionBoxDistance(a,x,y){return Math.max(a.minX-x,0,x-a.maxX)**2+Math.max(a.minY-y,0,y-a.maxY)**2;}
 function selectionBoxPair(a,b){return Math.max(a.minX-b.maxX,b.minX-a.maxX,0)**2+Math.max(a.minY-b.maxY,b.minY-a.maxY,0)**2;}
-function selectionCandidates(root,bounds,visit){if(!root)return;const stack=[root];while(stack.length){const n=stack.pop();if(!selectionBoxesMeet(n,bounds))continue;if(n.items){for(const v of n.items)if(selectionBoxesMeet(v,bounds))visit(v);}else stack.push(n.left,n.right);}}
-function selectionPointInTriangle(t,x,y){for(let i=0;i<3;i++){const a=t.points[i],b=t.points[(i+1)%3],dx=b[0]-a[0],dy=b[1]-a[1];if(selectionCross(dx,dy,x-a[0],y-a[1])< -1e-11*Math.max(1,Math.hypot(dx,dy)))return false;}return true;}
+function selectionCandidates(root,bounds,visit){if(!root)return;const stack=[root];while(stack.length){const n=stack.pop();if(!selectionBoxesMeet(n,bounds))continue;if(n.items){for(const v of n.items)if(selectionBoxesMeet(v,bounds)&&visit(v)===false)return;}else stack.push(n.left,n.right);}}
+function selectionPointInTriangle(t,x,y,strict=false){for(let i=0;i<3;i++){const a=t.points[i],b=t.points[(i+1)%3],dx=b[0]-a[0],dy=b[1]-a[1];if(selectionCross(dx,dy,x-a[0],y-a[1])<(strict?0:-1e-11*Math.max(1,Math.hypot(dx,dy))))return false;}return true;}
 function selectionCoveredRight(a,b,t){
  const dx=b[0]-a[0],dy=b[1]-a[1];let lo=0,hi=1;
  for(let i=0;i<3;i++){
@@ -38,24 +38,49 @@ function selectionSegmentDistance(a,b,c,d){
  if(cross!==0){const t=selectionCross(qx,qy,vx,vy)/cross,u=selectionCross(qx,qy,ux,uy)/cross;if(t>=0&&t<=1&&u>=0&&u<=1)return 0;}
  return Math.min(selectionNearestSegment({a:c,b:d},...a).squared,selectionNearestSegment({a:c,b:d},...b).squared,selectionNearestSegment({a,b},...c).squared,selectionNearestSegment({a,b},...d).squared);
 }
+function selectionSegmentEntersCell(segment,bounds){
+ // Intersect the parameter interval with the OPEN rectangle. Touching only
+ // a cell edge/corner is allowed, but a tiny enclosed hole must reject it.
+ let lo=0,hi=1;
+ for(let axis=0;axis<2;axis++){
+  const a=segment.a[axis],d=segment.b[axis]-a,min=axis===0?bounds.minX:bounds.minY,max=axis===0?bounds.maxX:bounds.maxY;
+  if(d===0){if(a<=min||a>=max)return false;continue;}
+  const first=(min-a)/d,last=(max-a)/d;lo=Math.max(lo,Math.min(first,last));hi=Math.min(hi,Math.max(first,last));if(lo>=hi)return false;
+ }
+ return lo<hi;
+}
+function selectionCellSegmentDistance(segment,bounds){
+ let squared=Math.min(selectionBoxDistance(bounds,...segment.a),selectionBoxDistance(bounds,...segment.b));
+ for(const x of [bounds.minX,bounds.maxX])for(const y of [bounds.minY,bounds.maxY])squared=Math.min(squared,selectionNearestSegment(segment,x,y).squared);
+ return squared;
+}
 export function createSelectionGeometry(model,p){
  const mode=p.areaMode??'stock';if(mode==='stock')return null;if(mode==='cavity')return createCavityGeometry(model,p);if(!['faces','silhouette'].includes(mode))throw Error('Área de usinagem inválida.');
  let indices=mode==='silhouette'?model.triangles.map((_,i)=>i):p.areaFaces;
  if(!Array.isArray(indices)||!indices.length||indices.some(i=>!Number.isInteger(i)||!model.triangles[i]))throw Error('Selecione uma face ou a silhueta da peça.');
- indices=[...new Set(indices)];const records=[],seenTriangles=new Set();
- for(const i of indices){const t=model.triangles[i],points=[[t[0],t[1]],[t[3],t[4]],[t[6],t[7]]],cross=selectionCross(points[1][0]-points[0][0],points[1][1]-points[0][1],points[2][0]-points[0][0],points[2][1]-points[0][1]);if(cross===0)continue;if(cross<0)[points[1],points[2]]=[points[2],points[1]];const key=points.map(a=>a.join(',')).sort().join('|');if(seenTriangles.has(key))continue;seenTriangles.add(key);records.push({id:records.length,points,minX:Math.min(...points.map(v=>v[0])),minY:Math.min(...points.map(v=>v[1])),maxX:Math.max(...points.map(v=>v[0])),maxY:Math.max(...points.map(v=>v[1]))});}
+ indices=[...new Set(indices)];const records=[],seenTriangles=new Set(),vertices=new Map(),projectedEdges=new Map();
+ const vertexId=point=>{const key=point.join(',');let id=vertices.get(key);if(id===undefined){id=vertices.size;vertices.set(key,id);}return id;};
+ for(const i of indices){const t=model.triangles[i],points=[[t[0],t[1]],[t[3],t[4]],[t[6],t[7]]],cross=selectionCross(points[1][0]-points[0][0],points[1][1]-points[0][1],points[2][0]-points[0][0],points[2][1]-points[0][1]);if(cross===0)continue;if(cross<0)[points[1],points[2]]=[points[2],points[1]];const ids=points.map(vertexId),key=ids.slice().sort((a,b)=>a-b).join(',');if(seenTriangles.has(key))continue;seenTriangles.add(key);const record={id:records.length,points,minX:Math.min(...points.map(v=>v[0])),minY:Math.min(...points.map(v=>v[1])),maxX:Math.max(...points.map(v=>v[0])),maxY:Math.max(...points.map(v=>v[1]))};records.push(record);
+  for(let edge=0;edge<3;edge++){const a=ids[edge],b=ids[(edge+1)%3],key=a<b?a+','+b:b+','+a,direction=a<b?1:2,previous=projectedEdges.get(key);if(previous)previous.directions|=direction;else projectedEdges.set(key,{record,edge,directions:direction});}
+ }
  if(!records.length)throw Error('A seleção não tem área na projeção XY.');
- if(records.length>80000)throw Error('Seleção exata excede 80 mil triângulos projetados. Reduza a região ou simplifique o STL.');
- const stats={kind:'projected-triangle-union',sourceTriangles:indices.length,projectedTriangles:records.length,edgeCoverageChecks:0,boundarySegments:0,queries:0,segmentQueries:0,boundaryChecks:0},triangles=selectionIndex(records.slice()),segments=[],seenSegments=new Set();
- for(const t of records)for(let edge=0;edge<3;edge++){
+ // Two CCW projected triangles sharing the exact same edge in opposite
+ // directions cover both sides of that edge. It cannot belong to the union
+ // boundary, even with additional overlapping or non-manifold facets. This
+ // removes internal triangulation before doing any geometric overlap work.
+ // Exact vertex IDs keep separate contours and sub-cell slits separate.
+ const candidates=[...projectedEdges.values()].filter(edge=>edge.directions!==3);
+ const stats={kind:'projected-triangle-union',sourceTriangles:indices.length,projectedTriangles:records.length,projectedEdges:projectedEdges.size,internalEdges:projectedEdges.size-candidates.length,candidateEdges:candidates.length,edgeCoverageChecks:0,boundarySegments:0,queries:0,segmentQueries:0,cellQueries:0,boundaryChecks:0},triangles=selectionIndex(records.slice()),segments=[],seenSegments=new Set();
+ vertices.clear();seenTriangles.clear();projectedEdges.clear();
+ for(const {record:t,edge} of candidates){
   const a=t.points[edge],b=t.points[(edge+1)%3],bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])},covered=[];
   selectionCandidates(triangles,bounds,other=>{if(other.id===t.id)return;if(++stats.edgeCoverageChecks>25000000)throw Error('União da seleção atingiu o limite de cálculo. Reduza a região ou simplifique o STL.');const interval=selectionCoveredRight(a,b,other);if(interval)covered.push(interval);});
   covered.sort((a,b)=>a[0]-b[0]);const exposed=[];let cursor=0;for(const [lo,hi] of covered){if(lo>cursor+1e-11)exposed.push([cursor,lo]);cursor=Math.max(cursor,hi);if(cursor>=1-1e-11)break;}if(cursor<1-1e-11)exposed.push([cursor,1]);
-  for(const [lo,hi] of exposed){const aa=a.map((v,i)=>v+(b[i]-v)*lo),bb=a.map((v,i)=>v+(b[i]-v)*hi);if(Math.hypot(bb[0]-aa[0],bb[1]-aa[1])<1e-10)continue;const key=[aa.map(v=>v.toFixed(9)).join(','),bb.map(v=>v.toFixed(9)).join(',')].sort().join('|');if(seenSegments.has(key))continue;seenSegments.add(key);segments.push({a:aa,b:bb,minX:Math.min(aa[0],bb[0]),minY:Math.min(aa[1],bb[1]),maxX:Math.max(aa[0],bb[0]),maxY:Math.max(aa[1],bb[1])});if(segments.length>160000)throw Error('Fronteira da seleção muito complexa. Reduza a região.');}
+  for(const [lo,hi] of exposed){const aa=a.map((v,i)=>v+(b[i]-v)*lo),bb=a.map((v,i)=>v+(b[i]-v)*hi);if(Math.hypot(bb[0]-aa[0],bb[1]-aa[1])<1e-10)continue;const key=[aa.join(','),bb.join(',')].sort().join('|');if(seenSegments.has(key))continue;seenSegments.add(key);segments.push({a:aa,b:bb,minX:Math.min(aa[0],bb[0]),minY:Math.min(aa[1],bb[1]),maxX:Math.max(aa[0],bb[0]),maxY:Math.max(aa[1],bb[1])});if(segments.length>160000)throw Error('Fronteira da seleção muito complexa. Reduza a região.');}
  }
  if(!segments.length)throw Error('Não foi possível obter o contorno da seleção.');
  stats.boundarySegments=segments.length;const boundary=selectionIndex(segments.slice());
- const inside=(x,y)=>{let found=false;selectionCandidates(triangles,{minX:x,minY:y,maxX:x,maxY:y},t=>{if(!found&&selectionPointInTriangle(t,x,y))found=true;});return found;};
+ const inside=(x,y,strict=false)=>{let found=false;selectionCandidates(triangles,{minX:x,minY:y,maxX:x,maxY:y},t=>{if(selectionPointInTriangle(t,x,y,strict)){found=true;return false;}});return found;};
  const query=(x,y)=>{
   if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto da seleção inválido.');stats.queries++;let squared=Infinity,nearest=null;const stack=[boundary];
   while(stack.length){const n=stack.pop();if(selectionBoxDistance(n,x,y)>=squared)continue;if(n.items){for(const s of n.items){if(selectionBoxDistance(s,x,y)>=squared)continue;if(++stats.boundaryChecks>150000000)throw Error('Consultas da seleção excedem o limite. Aumente a tolerância ou reduza a região.');const h=selectionNearestSegment(s,x,y);if(h.squared<squared){squared=h.squared;nearest=h.nearest;}}}else{const a=selectionBoxDistance(n.left,x,y),b=selectionBoxDistance(n.right,x,y);if(a<b){if(b<squared)stack.push(n.right);if(a<squared)stack.push(n.left);}else{if(a<squared)stack.push(n.left);if(b<squared)stack.push(n.right);}}}
@@ -67,5 +92,18 @@ export function createSelectionGeometry(model,p){
   while(stack.length){const n=stack.pop();if(selectionBoxPair(bounds,n)>=squared)continue;if(n.items){for(const s of n.items){if(selectionBoxPair(bounds,s)>=squared)continue;if(++stats.boundaryChecks>150000000)throw Error('Consultas da seleção excedem o limite. Aumente a tolerância ou reduza a região.');squared=Math.min(squared,selectionSegmentDistance(a,b,s.a,s.b));if(squared===0)return 0;}}else{const x=selectionBoxPair(bounds,n.left),y=selectionBoxPair(bounds,n.right);if(x<y){if(y<squared)stack.push(n.right);if(x<squared)stack.push(n.left);}else{if(x<squared)stack.push(n.left);if(y<squared)stack.push(n.right);}}}
   return Math.sqrt(squared);
  };
- return {mode,boundarySegments:segments.map(s=>[s.a,s.b]),query,segmentClearance,stats};
+ const cellClearance=(minX,minY,maxX,maxY)=>{
+  if(![minX,minY,maxX,maxY].every(Number.isFinite)||minX>=maxX||minY>=maxY)throw Error('Célula da seleção inválida.');stats.cellQueries++;
+  if(!inside((minX+maxX)/2,(minY+maxY)/2,true))return -1;
+  const bounds={minX,minY,maxX,maxY};let squared=Infinity;const stack=[boundary];
+  while(stack.length){const n=stack.pop();
+   // Keep visiting zero-distance nodes after a boundary touch: another
+   // segment may enter the interior or enclose a tiny unselected island.
+   if(selectionBoxPair(bounds,n)>squared)continue;
+   if(n.items){for(const segment of n.items){if(selectionBoxPair(bounds,segment)>squared)continue;if(++stats.boundaryChecks>150000000)throw Error('Consultas da seleção excedem o limite. Aumente a tolerância ou reduza a região.');if(selectionSegmentEntersCell(segment,bounds))return -1;squared=Math.min(squared,selectionCellSegmentDistance(segment,bounds));}}
+   else{const a=selectionBoxPair(bounds,n.left),b=selectionBoxPair(bounds,n.right);if(a<b){if(b<=squared)stack.push(n.right);if(a<=squared)stack.push(n.left);}else{if(a<=squared)stack.push(n.left);if(b<=squared)stack.push(n.right);}}
+  }
+  return Math.sqrt(squared);
+ };
+ return {mode,boundarySegments:segments.map(s=>[s.a,s.b]),query,segmentClearance,cellClearance,stats};
 }
