@@ -551,7 +551,9 @@ async function loadSTLFile(file,handle,updating){
   if(file.size>25*1024*1024)throw Error('Arquivo maior que 25 MB.');const buffer=await file.arrayBuffer(),fingerprint=await stlFingerprint(buffer);
   const identical=updating&&fingerprint&&fingerprint===projectSource?.fingerprint,m=identical?originalModel:parseSTL(buffer);
   if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a leitura. Selecione o arquivo novamente.');
-  const source={key:updating&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{})};
+  // Replacing a link must not retarget older projects that share its source key.
+  const sameLink=updating&&projectSource?.name===file.name&&handle===linkedSTLHandle;
+  const source={key:sameLink&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{})};
   if(updating&&(identical||sameSTLGeometry(originalModel,m))){
    const metadataChanged=JSON.stringify(projectSource)!==JSON.stringify(source)||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
    if(metadataChanged)markProjectChanged();if(handle)void rememberSTLHandle(source.key,handle);updateModelLabels(file.name);
