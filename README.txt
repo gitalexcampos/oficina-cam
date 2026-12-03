@@ -1,8 +1,20 @@
-OFICINA CAM 0.63 — PROTOTIPO
+OFICINA CAM 0.64 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+PRESETS POR MATERIAL E OPERAÇÃO (0.64)
+
+Escolha a fresa e o material na biblioteca. Logo abaixo de Nome do material, escolha Operação para editar Passo lateral, Descida máxima, Avanço, Mergulho e Rotação. Passo lateral e descida são porcentagens do diâmetro; avanços usam mm/min e rotação usa rpm. O formulário não mostra explicações fixas, prévia de aplicação ou campo de observações.
+
+Cada material possui valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D. Presets antigos recebem uma cópia dos valores atuais para cada operação. Novas fresas começam com os padrões de material anteriores, copiados para as cinco operações. Os ajustes existentes são preservados.
+
+Novo material cria um cadastro para a fresa selecionada. O primeiro conjunto de valores é replicado para as demais operações, que depois podem ser ajustadas separadamente. Trocar a operação no formulário preserva as edições pendentes; Salvar preset grava o material com os conjuntos de todas as operações. Trocar de material ou sair continua protegendo as edições não salvas.
+
+Aplicar nesta operação sempre usa o conjunto do tipo de operação que está sendo programado, inclusive ao aplicar pela biblioteca enquanto outro tipo está selecionado para consulta. Somente os campos utilizados pela estratégia são aplicados, respeitando os limites físicos existentes. Salvar o preset não muda as operações do projeto; a alteração exige Aplicar e recálculo.
+
+O backup JSON contém os materiais personalizados e os conjuntos por operação. Backups antigos continuam compatíveis. Observações já cadastradas ficam preservadas nos dados e no backup, sem ocupar espaço no formulário.
 
 SIMULAÇÃO E CONTROLES DA OPERAÇÃO (0.63)
 
@@ -55,11 +67,11 @@ Implementado: STL binário/ASCII; visualização rotacionável; acabamento paral
 
 PRESETS POR FERRAMENTA
 
-Cada fresa cadastrada recebe cinco presets por material: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Use Presets na barra superior ou Ferramentas > Presets para editar. Os padrões solicitados são descida de 150% do diâmetro e lateral de 25%: Ø4 = 6 mm e 1 mm. Na cônica, usa-se o diâmetro da ponta.
+Cada fresa cadastrada recebe cinco materiais iniciais: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Novo material permite acrescentar outros. Use Presets na barra superior ou Ferramentas > Presets para editar os parâmetros de cada operação dentro de um material. Os padrões solicitados são descida de 150% do diâmetro e lateral de 25%: Ø4 = 6 mm e 1 mm. Na cônica, usa-se o diâmetro da ponta.
 
-Salvar preset altera somente a biblioteca. Em Operação > Passadas > Presets para esta operação, escolha o material e clique em Aplicar nesta operação; depois recalcule. Consulte os valores e as observações em Biblioteca de presets quando precisar. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. O mesmo preset serve às estratégias que aceitam aquela fresa; os campos não utilizados permanecem iguais.
+Salvar preset altera somente a biblioteca. Em Operação > Passadas > Presets para esta operação, escolha o material e clique em Aplicar nesta operação; depois recalcule. O aplicativo escolhe os valores daquele material cadastrados para o tipo da operação em edição. A descida só se aplica nos desbastes por camadas e respeita o corte útil/comprimento livre. Os campos não utilizados pela estratégia permanecem iguais.
 
-Velocidades calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. Percentuais e velocidades ficam editáveis. Restaurar avanços e RPM preenche o formulário e requer Salvar. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
+Velocidades iniciais calculadas por diâmetro, número de cortes e material, com máximos de 3000 mm/min e 24000 RPM. Percentuais e velocidades ficam editáveis por operação. Restaurar avanços e RPM preenche somente a operação selecionada no formulário e requer Salvar; materiais personalizados não têm esse comando de referência. Mudanças na fresa pedem revisão sem sobrescrever seus presets. Backup em JSON disponível; leve também o backup das ferramentas ao trocar de computador. Referências sem dados automáticos ficam com velocidades vazias para preenchimento manual. Veja limites e fontes em README.md.
 
 AJUDA NOS CAMPOS E COMANDOS
 
@@ -270,6 +282,10 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.64: cadastro compacto de presets com cinco parâmetros independentes por operação e material; migração dos valores atuais para todas as operações; Novo material com replicação inicial; aplicação pelo tipo da operação em edição e backup JSON com todos os conjuntos.
+
+0.63: progresso móvel da simulação na vista 3D; aparências padrão, madeira, grafite e alumínio; escolha da ferramenta e presets compactos em Passadas; aplicação direta dos presets válidos de grafite.
 
 0.62: retorno da biblioteca à operação com preservação dos parâmetros e confirmação de presets pendentes; estratégia exibida apenas pelo nome em operações salvas; painel de tolerância mais compacto; fresa esférica como padrão do Paralelo 3D; percursos selecionados reaparecem ao fechar a simulação. README com capturas do aplicativo usando modelos de exemplo.
 

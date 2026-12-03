@@ -30,94 +30,116 @@ function harness({mounted=false,empty=false}={}){
  const node=id=>nodes.get('preset-library-'+id),select=(id,value)=>{node(id).value=value;node(id).onchange();};
  return {ui,node,nodes,storage,current,saved,toolSnapshot,tools,applications,changes,downloads,blobs,values,
   choose(toolId=tools[0]?.id,material='hardwood'){select('tool',toolId);const record=readPresetLibrary(storage).find(item=>item.toolId===toolId&&item.material===material);select('list',record.id);return record;},
-  edit(key,value){node(key).value=String(value);node('form').oninput();},submit(){node('form').onsubmit({preventDefault(){}});},select,
+  edit(key,value){node(key).value=String(value);node('form').oninput({target:node(key)});},submit(){node('form').onsubmit({preventDefault(){}});},select,
   get records(){return readPresetLibrary(storage);},set busy(value){busy=value;},set failWrite(value){failWrite=value;},set applyFailure(value){applyFailure=value;},
   storageEvent(key=PRESET_LIBRARY_KEY){listeners.get('storage')?.({key});},
   async import(raw){const input=node('import');input.value='file';await input.onchange({target:{files:[{size:raw.length,text:async()=>raw}],value:input.value}});}
  };
 }
 
-// Five presets are linked to each registered cutter, without an operation or
-// duplicated editable geometry. Selecting, editing and saving never apply.
-{
- const h=harness(),before=structuredClone(h.current);assert.equal(h.ui.element.id,'preset-library');assert.equal(h.records.length,15);assert.equal(h.node('tool').children.length,4);assert.equal(h.node('form').hidden,true);assert.equal(h.node('use').disabled,true);
- for(const id of ['operation','diameter','flutes','flute','reach','taperAngle','new','duplicate','delete'])assert.equal(h.nodes.has('preset-library-'+id),false,'no operation/geometry editor or variant creation: '+id);
- const selected=h.choose();assert.equal(h.node('list').children.length,6);assert.equal(h.node('stepPercent').value,'25');assert.equal(h.node('depthPercent').value,'150');assert.match(h.node('step-hint').textContent,/1 mm para Ø4 mm/);assert.match(h.node('depth-hint').textContent,/6 mm para Ø4 mm/);assert.match(h.node('cutter').textContent,/2 cortes/);assert.equal(h.node('use').disabled,false);
- assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);h.edit('feed',2222);h.edit('stepPercent',30);assert.equal(h.ui.hasUnsavedChanges(),true);assert.equal(h.node('use').disabled,true);assert.equal(h.records.find(item=>item.id===selected.id).feed,selected.feed);
- h.submit();assert.equal(h.records.find(item=>item.id===selected.id).feed,2222);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);assert.equal(h.changes.length,1);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
- h.node('use').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,2222);assert.equal(h.current.adaptiveLoad,1.2);assert.equal(h.current.depth,6);assert.equal(h.current.safe,10);assert.equal(h.current.allowance,.2);assert.equal(h.current.diameter,4);assert.deepEqual(h.saved,[before]);assert.match(h.node('message').textContent,/somente nesta operação/);
- const revision=structuredClone(h.records);h.ui.openForCurrent();h.ui.refresh();assert.deepEqual(h.records,revision);assert.equal(h.applications.length,1);
-}
+const operationIds=['face','rough','adaptive3d','contours2d','parallel'];
+const fields=['stepPercent','depthPercent','feed','plunge','rpm'];
+const profile=(record,operation='adaptive3d')=>record.operations[operation];
+const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
 
-// Editing guards apply only to the library form; cancel preserves unfinished
-// input and the operation. Host navigation resumes after an explicit discard.
+// Every material starts with five independent profiles. The editor keeps its
+// operation draft separate from both the library and actual CAM operation.
 {
- const h=harness({mounted:true}),first=h.choose(),before=structuredClone(h.current);h.edit('feed','');assert.equal(h.ui.beforeLeave(()=>assert.fail('must not leave yet')),false);assert.equal(h.node('confirm').hidden,false);h.node('confirm-no').click();assert.equal(h.node('feed').value,'');assert.equal(h.ui.hasUnsavedChanges(),true);
- const second=h.records.find(item=>item.toolId===first.toolId&&item.material==='softwood');h.select('list',second.id);assert.equal(h.node('feed').value,'');h.node('confirm-no').click();assert.equal(h.node('list').value,first.id);assert.equal(h.node('feed').value,'');
- h.select('tool',h.tools[1].id);h.node('confirm-no').click();assert.equal(h.node('tool').value,first.toolId);assert.equal(h.node('list').value,first.id);
- let resumed=0;assert.equal(h.ui.beforeLeave(()=>resumed++),false);h.node('confirm-yes').click();assert.equal(resumed,1);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.node('feed').value,String(first.feed));assert.equal(h.ui.beforeLeave(()=>resumed++),true);assert.equal(resumed,1);assert.deepEqual(h.current,before);
- h.edit('rpm',19000);h.select('list',second.id);h.node('confirm-yes').click();assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.node('list').value,second.id);assert.equal(h.applications.length,0);
-}
-
-// Rate restoration is also a draft action; it keeps user percentages and
-// does not write until Save. Invalid or failed writes remain editable inline.
-{
- const h=harness();h.choose();h.edit('stepPercent',35);h.edit('depthPercent',125);h.edit('feed',1234);h.submit();const saved=structuredClone(h.records);h.node('restore').click();assert.equal(h.node('stepPercent').value,'35');assert.equal(h.node('depthPercent').value,'125');assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,saved);assert.equal(h.applications.length,0);
- h.edit('feed',3001);h.submit();assert.equal(h.node('message').dataset.kind,'error');assert.deepEqual(h.records,saved);h.edit('feed',1800);h.edit('rpm',24001);h.submit();assert.equal(h.node('message').dataset.kind,'error');assert.deepEqual(h.records,saved);
- h.edit('rpm',18000);h.failWrite=true;h.submit();assert.match(h.node('message').textContent,/Sem espaço/);assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,saved);h.failWrite=false;h.submit();assert.equal(h.ui.hasUnsavedChanges(),false);
-}
-
-// Fresh compatibility is checked on Apply, including geometry/tool changes
-// after the displayed state. Busy and callback errors remain in this panel.
-{
- const h=harness();h.choose();h.current.diameter=5;h.node('use').onclick();assert.equal(h.applications.length,0);assert.equal(h.node('message').dataset.kind,'error');h.current.diameter=4;h.ui.refresh();h.busy=true;h.ui.refresh();assert.equal(h.node('use').disabled,true);h.node('use').onclick();assert.equal(h.applications.length,0);assert.match(h.node('message').textContent,/Aguarde/);
- h.busy=false;h.ui.refresh();h.applyFailure='Operação indisponível.';h.node('use').click();assert.match(h.node('message').textContent,/Operação indisponível/);assert.equal(h.applications.length,0);h.applyFailure=null;
- const record=h.records.find(item=>item.id===h.node('list').value);savePreset(h.storage,{...record,feed:1700},record.id);h.storageEvent();assert.equal(h.node('feed').value,String(record.feed));assert.equal(h.node('use').disabled,true);h.submit();assert.match(h.node('message').textContent,/outra aba/);assert.equal(h.records.find(item=>item.id===record.id).feed,1700);h.ui.edit(record.id);assert.equal(h.node('feed').value,'1700');
-}
-
-// An unsupported factory reference remains visible but needs explicit manual
-// data. The linked cutter reference stays read-only in this form.
-{
- const h=harness(),record=h.choose(h.tools[2].id,'aluminum');assert.equal(record.needsReview,true);assert.equal(h.node('feed').value,'');assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);assert.match(h.node('review').textContent,/salve/);
- h.edit('feed',900);h.edit('rpm',16000);h.edit('plunge',100);h.submit();const manual=h.records.find(item=>item.id===record.id);assert.equal(manual.needsReview,false);assert.equal(manual.feed,900);assert.equal(h.node('review').hidden,true);assert.equal(h.applications.length,0);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
-}
-
-// Geometry changes require reviewing the saved numeric recipe against the
-// updated registration, and applied depth limits are visible before Apply.
-{
- const h=harness(),record=h.choose();h.edit('depthPercent',600);h.submit();assert.match(h.node('preview').children.map(child=>child.textContent).join('\n'),/Descida limitada de 24 para 15 mm/);assert.equal(h.current.depth,2);
- const originalTool=readToolLibrary(h.storage)[0],updated=saveLibraryTool(h.storage,{...originalTool,diameter:6},originalTool);h.ui.refresh();assert.equal(h.node('use').disabled,true);const marked=h.records.find(item=>item.id===record.id);assert.equal(marked.needsReview,true);assert.equal(marked.referenceCutter.diameter,4);
- h.ui.edit(record.id);assert.equal(h.node('review').hidden,false);assert.match(h.node('cutter').textContent,/Ø6/);assert.match(h.node('step-hint').textContent,/1,5 mm/);h.submit();const reviewed=h.records.find(item=>item.id===record.id);assert.equal(reviewed.needsReview,false);assert.equal(reviewed.referenceCutter.diameter,6);assert.equal(reviewed.depthPercent,600);assert.equal(h.current.diameter,4);assert.equal(h.node('use').disabled,true,'operation still owns its previous cutter snapshot');
- Object.assign(h.current,updated,{libraryToolId:updated.id});h.ui.refresh();assert.equal(h.node('use').disabled,false);assert.match(h.node('preview').children.map(child=>child.textContent).join('\n'),/Descida limitada de 36 para 15 mm/);assert.equal(h.applications.length,0);
-}
-
-// Backups contain saved values only. Imports preserve the in-progress form,
-// reject conflicting data atomically and never mutate an operation.
-{
- const h=harness(),record=h.choose();h.edit('feed',1999);h.node('export').click();assert.equal(h.downloads[0].name,'oficina-cam-presets.json');const exported=JSON.parse(await h.blobs[0].text());assert.equal(exported.presets.find(item=>item.id===record.id).feed,record.feed);
- await h.import(serializePresetLibrary(h.records));assert.equal(h.node('feed').value,'1999');assert.equal(h.ui.hasUnsavedChanges(),true);assert.match(h.node('message').textContent,/ignorad/);assert.equal(h.applications.length,0);
- const conflict=h.records.map(item=>item.id===record.id?{...item,feed:1888}:item),snapshot=h.storage.getItem(PRESET_LIBRARY_KEY);await h.import(serializePresetLibrary(conflict));assert.equal(h.node('confirm').hidden,false);assert.match(h.node('confirm-text').textContent,/Substituir 1 preset/);assert.equal(h.node('confirm-yes').textContent,'Substituir presets');assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),snapshot);assert.equal(h.node('feed').value,'1999');h.node('confirm-no').click();assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),snapshot);
- await h.import(serializePresetLibrary(conflict));h.node('confirm-yes').click();assert.equal(h.records.find(item=>item.id===record.id).feed,1888);assert.equal(h.node('feed').value,'1999');assert.equal(h.ui.hasUnsavedChanges(),true);assert.match(h.node('message').textContent,/1 substituído/);assert.equal(h.applications.length,0);const restored=h.storage.getItem(PRESET_LIBRARY_KEY);await h.import('{bad json');assert.equal(h.node('message').dataset.kind,'error');assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),restored);
-}
-
-// A new cutter adds its own five materials while edited values remain intact.
-{
- const h=harness();h.choose();h.edit('feed',2111);h.submit();const existing=h.node('list').value;saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(readToolLibrary(h.storage).length,4);assert.equal(h.records.length,20);assert.equal(h.records.find(item=>item.id===existing).feed,2111);assert.equal(h.applications.length,0);
- const empty=harness({empty:true});assert.equal(empty.records.length,0);assert.match(empty.node('cutter').textContent,/Cadastre uma fresa/);assert.equal(empty.node('use').disabled,true);
-}
-// A complete graphite reference can be applied without a redundant saved review.
-{
- const h=harness(),before=structuredClone(h.current),record=h.choose(h.tools[0].id,'graphite');
- assert.equal(record.material,'graphite');assert.equal(record.needsReview,false);
- assert.equal(h.node('feed').value,'1080');assert.equal(h.node('rpm').value,'18000');
- assert.equal(h.node('review').hidden,true);assert.equal(h.node('use').disabled,false);
+ const h=harness(),before=structuredClone(h.current);assert.equal(h.records.length,15);assert.equal(h.node('tool').children.length,4);assert.equal(h.node('form').hidden,true);assert.equal(h.node('use').disabled,true);assert.equal(h.node('new').disabled,true);
+ for(const id of ['diameter','flutes','flute','reach','taperAngle','notes','cutter','preview','step-hint','depth-hint'])assert.equal(h.nodes.has('preset-library-'+id),false,'no extra text/geometry editor: '+id);
+ const selected=h.choose();assert.equal(h.node('operation').children.length,5);assert.equal(h.node('operation').value,'adaptive3d');assert.equal(h.node('stepPercent').value,'25');assert.equal(h.node('depthPercent').value,'150');assert.equal(h.node('new').disabled,false);assert.equal(h.node('compatibility').hidden,true);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);
- h.node('use').click();assert.equal(h.current.feed,1080);assert.equal(h.current.adaptiveLoad,1);assert.equal(h.current.depth,6);assert.equal(h.applications.length,1);
- h.edit('depthPercent',50);h.edit('stepPercent',5);h.submit();
- assert.equal(h.records.find(item=>item.id===record.id).needsReview,false);
- assert.equal(h.node('use').disabled,false);assert.equal(h.applications.length,1);
- h.node('use').click();assert.equal(h.current.feed,1080);assert.equal(h.current.adaptiveLoad,.2);assert.equal(h.current.depth,2);
- assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);assert.deepEqual(h.saved,[before]);
+ h.edit('feed',2222);h.edit('stepPercent',30);h.select('operation','parallel');assert.equal(h.node('confirm').hidden,true);assert.equal(h.node('feed').value,String(selected.feed));assert.equal(h.node('use').disabled,true);
+ h.edit('feed',1600);h.edit('stepPercent',5);h.edit('depthPercent',90);h.edit('plunge',110);h.edit('rpm',17000);h.select('operation','adaptive3d');assert.equal(h.node('feed').value,'2222');assert.equal(h.node('stepPercent').value,'30');assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(savedRecord(h,selected.id),selected);
+ h.submit();assert.equal(h.node('message').dataset.kind,'success');const saved=savedRecord(h,selected.id);assert.equal(profile(saved).feed,2222);assert.equal(profile(saved,'parallel').feed,1600);assert.equal(profile(saved,'parallel').stepPercent,5);assert.equal(saved.feed,selected.feed,'legacy baseline is not edited');for(const id of ['face','rough','contours2d'])assert.deepEqual(profile(saved,id),profile(selected,id));assert.equal(saved.notes,selected.notes);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
+ // Editor is showing Parallel, but Apply uses the actual current Adaptive 3D.
+ h.select('operation','parallel');h.node('use').click();assert.equal(h.current.feed,2222);assert.equal(h.current.adaptiveLoad,1.2);assert.equal(h.current.depth,6);assert.equal(h.current.safe,10);assert.equal(h.current.allowance,.2);assert.deepEqual(h.saved,[before]);
+ h.current.operation='parallel';h.ui.refresh();h.node('use').click();assert.equal(h.current.feed,1600);assert.equal(h.current.step,.2);assert.equal(h.current.plunge,110);assert.equal(h.current.rpm,17000);assert.equal(h.current.depth,6,'finishing does not change axial height');assert.equal(h.applications.length,2);
+ const stable=structuredClone(h.records);h.ui.openForCurrent();h.ui.refresh();assert.deepEqual(h.records,stable);
 }
 
-console.log('PASS: tool-linked preset editor, five materials per cutter, isolated save, explicit compatible apply, percentage hints, draft guards, manual references, rate restore, backups, inline failures and geometry read-only.');
+// The first entered profile seeds a custom material's remaining operations.
+// Once another operation is edited, later seed edits cannot overwrite it.
+{
+ const h=harness(),original=h.choose(),before=structuredClone(h.records);h.node('new').click();assert.equal(h.node('form').hidden,false);assert.equal(h.node('name').value,'');assert.equal(h.node('restore').hidden,true);assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,before);
+ h.edit('name','Madeira teste');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,feed:2100,plunge:210,rpm:19000}))h.edit(key,value);
+ h.select('operation','parallel');for(const [key,value] of Object.entries({stepPercent:20,depthPercent:110,feed:2100,plunge:210,rpm:19000}))assert.equal(h.node(key).value,String(value));h.edit('feed',1700);h.edit('stepPercent',8);h.select('operation','adaptive3d');h.edit('feed',2300);h.submit();assert.equal(h.node('message').dataset.kind,'success',h.node('message').textContent);
+ const custom=h.records.find(record=>record.material.startsWith('custom-'));assert.ok(custom);assert.equal(custom.name,'Madeira teste');assert.equal(h.records.length,16);assert.equal(h.node('list').children.at(-1).textContent,'Madeira teste');assert.equal(custom.feed,2300);for(const operation of operationIds){assert.ok(fields.every(key=>Number.isFinite(profile(custom,operation)[key])));assert.equal(profile(custom,operation).feed,operation==='parallel'?1700:2300);assert.equal(profile(custom,operation).stepPercent,operation==='parallel'?8:20);}
+ assert.deepEqual(savedRecord(h,original.id),original);assert.equal(h.applications.length,0);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);h.node('use').click();assert.equal(h.current.feed,2300);
+ h.ui.edit(custom.id);h.select('operation','face');h.edit('feed',1900);h.submit();const revised=savedRecord(h,custom.id);assert.equal(profile(revised,'face').feed,1900);assert.equal(profile(revised,'rough').feed,2300);assert.equal(profile(revised,'parallel').feed,1700);assert.equal(revised.feed,2300);
+ h.node('export').click();const backup=JSON.parse(await h.blobs.at(-1).text());assert.equal(backup.version,2);assert.deepEqual(backup.presets.find(item=>item.id===custom.id).operations,revised.operations);
+ // Discarding an uncommitted material must not insert it into the library.
+ const count=h.records.length;h.node('new').click();h.edit('name','Não salvar');h.node('reload').click();h.node('confirm-no').click();assert.equal(h.node('name').value,'Não salvar');h.node('reload').click();h.node('confirm-yes').click();assert.equal(h.records.length,count);assert.equal(h.node('form').hidden,true);
+}
+
+// Choosing a different operation before typing must seed from that first edit,
+// not from the operation that happened to be active when the form opened.
+{
+ const h=harness();h.current.operation='parallel';h.choose();h.node('new').click();h.edit('name','Primeiro no desbaste');h.select('operation','adaptive3d');for(const [key,value] of Object.entries({stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500}))h.edit(key,value);h.submit();const record=h.records.find(item=>item.material.startsWith('custom-'));assert.ok(record);for(const id of operationIds)assert.deepEqual(profile(record,id),{stepPercent:18,depthPercent:120,feed:2120,plunge:220,rpm:17500});
+ const manual=harness();manual.current.operation='parallel';manual.choose(manual.tools[2].id,'aluminum');manual.select('operation','rough');manual.edit('feed',800);manual.edit('plunge',90);manual.edit('rpm',16000);manual.submit();const completed=manual.records.find(item=>item.toolId===manual.tools[2].id&&item.material==='aluminum');assert.equal(completed.needsReview,false);for(const id of operationIds)assert.equal(profile(completed,id).feed,800);
+}
+
+// Switching operation retains invalid drafts and creates no discard prompt.
+// Leaving a material, its cutter, or the library still protects the full draft.
+{
+ const h=harness({mounted:true}),first=h.choose(),before=structuredClone(h.current);h.edit('feed','');h.select('operation','parallel');assert.equal(h.node('confirm').hidden,true);h.edit('stepPercent',6);h.select('operation','adaptive3d');assert.equal(h.node('feed').value,'');assert.equal(h.ui.beforeLeave(()=>assert.fail('must not leave')),false);h.node('confirm-no').click();assert.equal(h.node('feed').value,'');
+ const second=h.records.find(item=>item.toolId===first.toolId&&item.material==='softwood');h.select('list',second.id);h.node('confirm-no').click();assert.equal(h.node('list').value,first.id);h.select('operation','parallel');assert.equal(h.node('stepPercent').value,'6');h.submit();assert.equal(h.node('message').dataset.kind,'error');assert.deepEqual(savedRecord(h,first.id),first,'invalid hidden operation cannot be saved');
+ h.select('tool',h.tools[1].id);h.node('confirm-no').click();assert.equal(h.node('tool').value,first.toolId);let resumed=0;h.ui.beforeLeave(()=>resumed++);h.node('confirm-yes').click();assert.equal(resumed,1);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.node('feed').value,String(first.feed));assert.deepEqual(h.current,before);
+ h.edit('rpm',19000);h.select('list',second.id);h.node('confirm-yes').click();assert.equal(h.node('list').value,second.id);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.applications.length,0);
+}
+
+// Typing while a material/cutter switch is awaiting confirmation cancels that
+// switch and restores its visible selectors to the draft actually being edited.
+{
+ const h=harness(),first=h.choose(),second=h.records.find(item=>item.toolId===first.toolId&&item.material==='softwood');h.edit('feed',2050);h.select('list',second.id);assert.equal(h.node('confirm').hidden,false);h.edit('feed',2150);assert.equal(h.node('confirm').hidden,true);assert.equal(h.node('list').value,first.id);h.submit();assert.equal(profile(savedRecord(h,first.id)).feed,2150);assert.deepEqual(savedRecord(h,second.id),second);
+ h.edit('rpm',19000);h.select('tool',h.tools[1].id);assert.equal(h.node('confirm').hidden,false);h.edit('rpm',19500);assert.equal(h.node('tool').value,first.toolId);assert.equal(h.node('list').value,first.id);h.submit();assert.equal(profile(savedRecord(h,first.id)).rpm,19500);assert.deepEqual(savedRecord(h,second.id),second);
+ h.node('new').click();h.edit('name','Novo durante confirmação');h.select('tool',h.tools[1].id);h.edit('feed',2250);assert.equal(h.node('tool').value,first.toolId);assert.equal(h.node('list').value,'');h.submit();const created=h.records.find(item=>item.name==='Novo durante confirmação');assert.equal(created.toolId,first.toolId);for(const id of operationIds)assert.equal(profile(created,id).feed,2250);
+}
+
+// Restoring reference rates affects the chosen operation only and preserves its
+// percentages. Invalid or failed writes leave the whole draft editable inline.
+{
+ const h=harness(),record=h.choose();h.edit('stepPercent',35);h.edit('depthPercent',125);h.edit('feed',1234);h.select('operation','parallel');h.edit('feed',1111);h.submit();const saved=structuredClone(h.records);h.select('operation','adaptive3d');h.node('restore').click();assert.equal(h.node('stepPercent').value,'35');assert.equal(h.node('depthPercent').value,'125');assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,saved);h.select('operation','parallel');assert.equal(h.node('feed').value,'1111');h.select('operation','adaptive3d');
+ h.edit('feed',3001);h.submit();assert.equal(h.node('message').dataset.kind,'error');assert.deepEqual(h.records,saved);h.edit('feed',1800);h.edit('rpm',24001);h.submit();assert.deepEqual(h.records,saved);h.edit('rpm',18000);h.failWrite=true;h.submit();assert.match(h.node('message').textContent,/Sem espaço/);assert.equal(h.ui.hasUnsavedChanges(),true);assert.deepEqual(h.records,saved);h.failWrite=false;h.submit();assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(profile(savedRecord(h,record.id),'parallel').feed,1111);
+}
+
+// Fresh Apply validation, concurrent edits and storage refreshes do not discard
+// local drafts. Notifications also refresh the host material picker.
+{
+ const h=harness(),record=h.choose();h.current.diameter=5;h.node('use').onclick();assert.equal(h.applications.length,0);assert.equal(h.node('message').dataset.kind,'error');h.current.diameter=4;h.ui.refresh();h.busy=true;h.ui.refresh();assert.equal(h.node('use').disabled,true);h.node('use').onclick();assert.match(h.node('message').textContent,/Aguarde/);h.busy=false;h.ui.refresh();h.applyFailure='Operação indisponível.';h.node('use').click();assert.match(h.node('message').textContent,/Operação indisponível/);h.applyFailure=null;
+ const updated={...record,operations:{...record.operations,adaptive3d:{...profile(record),feed:1700}}};savePreset(h.storage,updated,record.id);const count=h.changes.length;h.storageEvent();assert.equal(h.changes.length,count+1);assert.equal(h.node('feed').value,String(profile(record).feed));assert.equal(h.node('use').disabled,true);h.submit();assert.match(h.node('message').textContent,/outra aba/);assert.equal(profile(savedRecord(h,record.id)).feed,1700);h.ui.edit(record.id);assert.equal(h.node('feed').value,'1700');
+ h.edit('feed',1900);const custom={...record,id:'custom-storage-record',material:'custom-storage-material',name:'Outra aba'};savePreset(h.storage,custom);h.storageEvent();assert.equal(h.node('feed').value,'1900');assert.equal(h.ui.hasUnsavedChanges(),true);assert.equal(h.changes.at(-1).some(item=>item.material==='custom-storage-material'),true);
+}
+
+// Initially unsupported manual presets have blank profiles, not fabricated
+// cutting rates. The first completed profile seeds all initially blank profiles
+// and the incomplete legacy baseline, avoiding five duplicate entries.
+{
+ const h=harness(),record=h.choose(h.tools[2].id,'aluminum');assert.equal(record.needsReview,true);assert.equal(h.node('feed').value,'');assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);
+ h.edit('feed',900);h.edit('rpm',16000);h.edit('plunge',100);h.select('operation','parallel');assert.equal(h.node('feed').value,'900');h.edit('feed',700);h.select('operation','adaptive3d');h.edit('feed',1000);h.submit();assert.equal(h.node('message').dataset.kind,'success',h.node('message').textContent);
+ const manual=savedRecord(h,record.id);assert.equal(manual.needsReview,false);assert.equal(manual.feed,1000);for(const operation of operationIds)assert.equal(profile(manual,operation).feed,operation==='parallel'?700:1000);assert.equal(h.node('review').hidden,true);assert.equal(manual.notes,record.notes);assert.equal(h.applications.length,0);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
+}
+
+// Geometry review leaves independent profiles intact. Existing saved operations
+// continue to use their own cutter snapshot until explicitly changed.
+{
+ const h=harness(),record=h.choose();h.edit('depthPercent',600);h.submit();const originalTool=readToolLibrary(h.storage)[0],updated=saveLibraryTool(h.storage,{...originalTool,diameter:6},originalTool);h.ui.refresh();assert.equal(h.node('use').disabled,true);const marked=savedRecord(h,record.id);assert.equal(marked.needsReview,true);assert.equal(marked.referenceCutter.diameter,4);
+ h.ui.edit(record.id);assert.equal(h.node('review').hidden,false);h.submit();const reviewed=savedRecord(h,record.id);assert.equal(reviewed.needsReview,false);assert.equal(reviewed.referenceCutter.diameter,6);assert.equal(profile(reviewed).depthPercent,600);assert.equal(profile(reviewed,'parallel').depthPercent,150);assert.equal(h.current.diameter,4);assert.equal(h.node('use').disabled,true);Object.assign(h.current,updated,{libraryToolId:updated.id});h.ui.refresh();h.node('use').click();assert.equal(h.current.depth,15,'actual application still enforces flute depth');
+}
+
+// Backups serialize only saved operation profiles. Conflicts are confirmed and
+// imported atomically without replacing the in-progress editor or CAM state.
+{
+ const h=harness(),record=h.choose();h.edit('feed',1999);h.node('export').click();const exported=JSON.parse(await h.blobs[0].text());assert.equal(exported.presets.find(item=>item.id===record.id).operations.adaptive3d.feed,profile(record).feed);
+ await h.import(serializePresetLibrary(h.records));assert.equal(h.node('feed').value,'1999');assert.equal(h.ui.hasUnsavedChanges(),true);assert.match(h.node('message').textContent,/ignorad/);
+ const conflict=h.records.map(item=>item.id===record.id?{...item,operations:{...item.operations,adaptive3d:{...profile(item),feed:1888}}}:item),snapshot=h.storage.getItem(PRESET_LIBRARY_KEY);await h.import(serializePresetLibrary(conflict));assert.equal(h.node('confirm').hidden,false);assert.match(h.node('confirm-text').textContent,/Substituir 1 preset/);assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),snapshot);h.node('confirm-no').click();assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),snapshot);
+ await h.import(serializePresetLibrary(conflict));h.node('confirm-yes').click();assert.equal(profile(savedRecord(h,record.id)).feed,1888);assert.equal(h.node('feed').value,'1999');assert.equal(h.ui.hasUnsavedChanges(),true);assert.match(h.node('message').textContent,/1 substituído/);assert.equal(h.applications.length,0);const restored=h.storage.getItem(PRESET_LIBRARY_KEY);await h.import('{bad json');assert.equal(h.node('message').dataset.kind,'error');assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),restored);
+}
+
+// Default profiles, including graphite, still apply directly. New cutters add
+// defaults without overwriting the edited profiles of existing cutters.
+{
+ const h=harness(),record=h.choose(h.tools[0].id,'graphite');assert.equal(record.needsReview,false);assert.equal(h.node('feed').value,'1080');assert.equal(h.node('review').hidden,true);assert.equal(h.node('use').disabled,false);h.node('use').click();assert.equal(h.current.feed,1080);h.edit('depthPercent',50);h.edit('stepPercent',5);h.submit();h.node('use').click();assert.equal(h.current.adaptiveLoad,.2);assert.equal(h.current.depth,2);assert.equal(profile(savedRecord(h,record.id),'parallel').depthPercent,150);
+ saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(h.records.length,20);assert.equal(profile(savedRecord(h,record.id)).depthPercent,50);const empty=harness({empty:true});assert.equal(empty.records.length,0);assert.equal(empty.node('new').disabled,true);assert.equal(empty.node('use').disabled,true);
+}
+console.log('PASS: tool-linked preset editor, five materials per cutter, isolated save, per-operation profiles, custom material seeding, compact fields, current-operation apply, manual legacy initialization, guards, scoped restore, backups and concurrent changes.');

@@ -2,11 +2,23 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.63 · protótipo em desenvolvimento**
+**Versão 0.64 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Presets por material e operação (0.64)
+
+Na biblioteca de presets, escolha a fresa e o material. Logo abaixo de **Nome do material**, selecione a **Operação** para editar **Passo lateral**, **Descida máxima**, **Avanço**, **Mergulho** e **Rotação**. Passo lateral e descida continuam em porcentagem do diâmetro; avanços usam mm/min e rotação usa rpm. O cadastro ficou compacto, sem textos explicativos permanentes ou prévia de aplicação.
+
+Cada material guarda valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D. Presets existentes começam com uma cópia dos valores atuais em cada operação, preservando os ajustes já cadastrados. Novas fresas recebem os mesmos padrões de material usados anteriormente, inicialmente iguais nas cinco operações.
+
+Use **Novo material** para criar um cadastro para a fresa escolhida. Os primeiros valores preenchidos são replicados para as outras operações; depois, cada conjunto pode ser ajustado separadamente. Trocar a operação no formulário conserva as edições ainda não salvas. **Salvar preset** grava os conjuntos do material, sem alterar uma usinagem já programada.
+
+Em **Passadas → Presets para esta operação**, escolher um material e clicar em **Aplicar nesta operação** usa os valores cadastrados para o tipo da operação em edição. O mesmo vale ao aplicar pela biblioteca, mesmo que outro tipo esteja sendo consultado no cadastro. Apenas os campos usados por essa estratégia são aplicados, com os limites físicos existentes da ferramenta. As outras operações do projeto conservam seus parâmetros.
+
+O backup JSON inclui todos os conjuntos e os materiais personalizados. Backups anteriores continuam abrindo e recebem as cópias por operação. As observações antigas permanecem nos dados e no backup, embora não ocupem espaço no formulário.
 
 ## Simulação e controles da operação (0.63)
 
@@ -86,15 +98,15 @@ O aplicativo também ganhou um logotipo e um ícone de aba em SVG. Ambos estão 
 
 ## Presets por ferramenta (0.59)
 
-O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** do quadro **Presets para esta operação**, na aba **Passadas**. Cada fresa cadastrada recebe automaticamente cinco presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
+O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** do quadro **Presets para esta operação**, na aba **Passadas**. Cada fresa cadastrada recebe cinco materiais iniciais: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. É possível acrescentar materiais personalizados. Cada material guarda seus próprios parâmetros por operação.
 
-Os percentuais iniciais solicitados são **150% do diâmetro para descida máxima** e **25% para passo lateral**. Para Ø4, isso corresponde a **6 mm e 1 mm**; para a cônica com ponta Ø1, **1,5 mm e 0,25 mm**. Na cônica, usa-se o diâmetro da ponta. Edite os percentuais, avanço, mergulho, RPM, nome e observações, depois clique em **Salvar preset**. A biblioteca mantém esses dados no navegador. **Exportar/Importar presets .json** permite backup e transferência; leve também a biblioteca de ferramentas, que contém os IDs dos cadastros vinculados. A importação pede confirmação antes de substituir presets correspondentes.
+Os percentuais iniciais solicitados são **150% do diâmetro para descida máxima** e **25% para passo lateral**. Para Ø4, isso corresponde a **6 mm e 1 mm**; para a cônica com ponta Ø1, **1,5 mm e 0,25 mm**. Na cônica, usa-se o diâmetro da ponta. Escolha a operação no cadastro, edite os cinco parâmetros e clique em **Salvar preset**. A biblioteca mantém esses dados no navegador. **Exportar/Importar presets .json** permite backup e transferência; leve também a biblioteca de ferramentas, que contém os IDs dos cadastros vinculados. A importação pede confirmação antes de substituir presets correspondentes.
 
-**Salvar não aplica.** Na aba **Passadas** da operação, selecione o material no quadro **Presets para esta operação** e clique em **Aplicar nesta operação**. Consulte os valores e as observações em **Biblioteca de presets** quando precisar. O botão usa o preset salvo para aquela fresa e deixa seu percurso pendente. Outras operações e os parâmetros numéricos originais da biblioteca de ferramentas permanecem iguais. Projetos antigos conservam seus parâmetros; quando não há vínculo registrado, o app só reconhece uma correspondência física única na biblioteca. Caso contrário, aplique a fresa cadastrada antes de usar seus presets.
+**Salvar não aplica.** Na aba **Passadas** da operação, selecione o material no quadro **Presets para esta operação** e clique em **Aplicar nesta operação**. O botão usa o conjunto salvo para aquela fresa, material e tipo de operação e deixa seu percurso pendente. Outras operações e os parâmetros numéricos originais da biblioteca de ferramentas permanecem iguais. Projetos antigos conservam seus parâmetros; quando não há vínculo registrado, o app só reconhece uma correspondência física única na biblioteca. Caso contrário, aplique a fresa cadastrada antes de usar seus presets.
 
 A descida só é aplicada em desbastes por camadas e respeita o corte útil/comprimento livre, limitando o percentual quando necessário. Faceamento continua no topo do bloco; Paralelo 3D e Contornos 2D recebem velocidades e espaçamento lateral, sem criar camadas em Z. Hélice e rampa permanecem como configuradas. A subida intermediária é preservada, inclusive zero para desativá-la; apenas é ajustada se não couber na nova camada.
 
-As velocidades consideram **diâmetro, número de cortes e material**, sem fatores por operação ou redução automática pelo comprimento livre. Limites usados: **3.000 mm/min** para avanço/mergulho e **24.000 RPM**. Quando necessário, avanço e RPM são reduzidos juntos para preservar a carga por dente. Confira a rotação mínima real do spindle; ela não foi informada.
+As velocidades iniciais consideram **diâmetro, número de cortes e material**, sem redução automática pelo comprimento livre. Esses valores são copiados para todas as operações na criação do material e podem ser editados separadamente depois. Limites usados: **3.000 mm/min** para avanço/mergulho e **24.000 RPM**. Quando necessário, avanço e RPM iniciais são reduzidos juntos para preservar a carga por dente. Confira a rotação mínima real do spindle; ela não foi informada.
 
 Exemplos automáticos, duas arestas (avanço em mm/min):
 
@@ -105,7 +117,7 @@ Exemplos automáticos, duas arestas (avanço em mm/min):
 | Madeira dura | 1920 · 16000 RPM | 1080 · 18000 RPM |
 | Alumínio 6061 | 640 · 16000 RPM | Velocidades manuais |
 
-**Restaurar avanços e RPM** carrega as velocidades de referência no formulário, preservando os percentuais. Só grava após Salvar. Alterar a geometria, número de cortes ou montagem da fresa sinaliza os presets para revisão; não sobrescreve os ajustes salvos. Revise e salve antes de aplicar novamente. Presets órfãos importados são preservados até que o cadastro da ferramenta correspondente seja importado.
+**Restaurar avanços e RPM** carrega as velocidades de referência somente para a operação selecionada no formulário, preservando os percentuais. O comando depende de uma referência disponível para o material e só grava após Salvar. Alterar a geometria, número de cortes ou montagem da fresa sinaliza os presets para revisão; não sobrescreve os ajustes salvos. Revise e salve antes de aplicar novamente. Presets órfãos importados são preservados até que o cadastro da ferramenta correspondente seja importado.
 
 As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Fora da referência, os presets são criados com velocidades vazias para preenchimento manual. Isso também vale para cônica em alumínio: confirme uma ferramenta apropriada e os valores do fabricante antes de salvar esse cadastro.
 

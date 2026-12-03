@@ -4,7 +4,8 @@ import vm from 'node:vm';
 import {normalize,generate,validate} from './dist/engine.js';
 import {getMaterialPreset} from './dist/material-presets.js';
 import {serializeProject,parseProject} from './dist/project.js';
-import {defaultLibraryTools,serializeToolLibrary,TOOL_LIBRARY_KEY} from './dist/tool-library.js';
+import {defaultLibraryTools,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from './dist/tool-library.js';
+import {savePreset,defaultPresetForTool,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from './dist/preset-library.js';
 import {createProgram,snapshotOperationResult,operationNames} from './dist/program.js';
 import {CAM_HELP} from './dist/help-content.js';
 
@@ -89,6 +90,27 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  const h=harness('parallel',{editing:false}),c=h.c,entries=plain(c.entries);c.applyMaterialPreset({feed:1800,rpm:15000,plunge:300,step:.1});
  assert.equal(c.draftPending,true);assert.equal(c.editingDirty,false);assert.equal(c.selectedOperationId,null);assert.equal(c.result,null);assert.deepEqual(plain(c.entries),entries,'a new draft does not overwrite a selected saved operation');
  assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries.length,3);assert.deepEqual(plain(c.entries.slice(0,2)),entries);assert.equal(c.entries[2].parameters.feed,1800);
+}
+// Use the app's real lookup and application: one material carries independent
+// values for all strategies; only the current operation receives its profile.
+{
+ const tool=defaultLibraryTools()[0],operations=['face','rough','adaptive3d','contours2d','parallel'];
+ const record={...defaultPresetForTool(tool,'softwood'),id:'custom-integration-preset',material:'custom-integration',name:'Material de teste',needsReview:false,reviewReason:'',operations:Object.fromEntries(operations.map((operation,index)=>[operation,{stepPercent:5+index,depthPercent:30+index*10,feed:700+index*100,plunge:100+index*20,rpm:14000+index*1000}]))};
+ for(const operation of operations){
+  const h=harness(operation),c=h.c;c.$('libraryToolId').value=tool.id;
+  savePreset(c.window.localStorage,record);
+  Object.assign(c,{readToolLibrary,readPresetLibrary,getPresetForTool,presetReferenceCutter:value=>presetReferenceCutter(plain(value)),presetProposal:(input,p,options)=>presetProposal(plain(input),plain(p),plain(options))});
+  vm.runInContext(['resolvePresetTool','getOperationPreset','getOperationPresetMaterials'].map(appFunction).join('\n'),c);
+  const before=unchangedState(h),parameters=c.readParameters(),profile=record.operations[operation];
+  assert.deepEqual(plain(c.getOperationPresetMaterials(parameters)),[{id:'custom-integration',label:'Material de teste'}]);
+  const proposal=c.getOperationPreset('custom-integration',parameters);assert.equal(proposal.blocked,undefined);
+  assert.equal(proposal.changes.feed,profile.feed);assert.equal(proposal.changes.plunge,profile.plunge);assert.equal(proposal.changes.rpm,profile.rpm);
+  assert.equal(proposal.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],tool.diameter*profile.stepPercent/100);
+  assert.equal(proposal.changes.depth,['rough','adaptive3d'].includes(operation)?tool.diameter*profile.depthPercent/100:undefined);
+  c.applyMaterialPreset(proposal.changes);
+  assert.equal(c.readParameters().feed,profile.feed);assert.deepEqual(plain(c.entries),before.entries);assert.deepEqual([...h.stored],before.storage,'apply never mutates the preset profiles');
+  const noLink={...parameters,libraryToolId:'unknown'};assert.deepEqual(plain(c.getOperationPresetMaterials(noLink)),[]);
+ }
 }
 for(const key of ['flutes','library-flutes','material-preset-select','material-preset-apply'])assert.ok(CAM_HELP[key]?.title&&CAM_HELP[key]?.text,'contextual help for '+key);
 assert.equal(CAM_HELP['library-flutes'],CAM_HELP.flutes);
