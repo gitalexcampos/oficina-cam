@@ -168,7 +168,7 @@
 @media(max-width:520px){.cam-startup{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:10px}.cam-startup-header{padding:20px 18px 14px}.cam-startup h1{font-size:22px}.cam-startup-options{padding:12px;gap:10px}.cam-startup-option{padding:12px;gap:10px}.cam-startup-create-row{flex-direction:column}.cam-startup-create-row button{width:100%}.cam-startup-footer{padding:0 18px 14px}.cam-startup-message{margin:0 12px 12px}}
 @media(prefers-reduced-motion:reduce){.cam-startup button{transition:none}}
 </style></head><body>
-<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.65</span></div><button id="help">Guia rápido ↗</button></header>
+<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.66</span></div><button id="help">Guia rápido ↗</button></header>
 <main><aside><div class="intro"><span class="eyebrow">SEU PROJETO</span><h1>Da superfície<br>ao percurso.</h1><p>CAM de 3 eixos, direto no navegador.</p></div>
 <section><h2><b>01</b> Modelo</h2><label class="upload" for="file"><span class="upload-icon">↥</span><strong>Importar arquivo STL</strong><small>Binário ou ASCII · até 25 MB · unidades em mm</small><input id="file" type="file" accept=".stl"></label><button id="demo" class="textbutton">Carregar modelo de exemplo ↗</button><button id="demo-faces" class="textbutton">Exemplo com faces planas ↗</button><p id="filename" class="filename">Superfície de exemplo</p><div id="dimensions" class="dimensions"></div><p class="hint">A importação reposiciona o STL. Escolha abaixo onde ficará o zero da peça (G54).</p></section>
 <section class="rotation-panel"><h2>Orientação da peça</h2><p class="hint">Gire o STL em relação aos eixos da máquina. O bloco se ajusta à orientação, mantendo as margens configuradas.</p><div class="rotation-grid"><div><label>Rotação X · graus<input id="rotate-x" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="0" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em X">−90°</button><button data-rotate-axis="0" data-rotate-step="90" aria-label="Girar peça mais 90 graus em X">+90°</button></div></div><div><label>Rotação Y · graus<input id="rotate-y" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="1" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Y">−90°</button><button data-rotate-axis="1" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Y">+90°</button></div></div><div><label>Rotação Z · graus<input id="rotate-z" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="2" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Z">−90°</button><button data-rotate-axis="2" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Z">+90°</button></div></div></div><button id="apply-rotation">Aplicar orientação</button><button id="reset-rotation" class="textbutton">Restaurar orientação original</button><p id="rotation-summary" class="origin-summary" role="status"></p><p id="rotation-pending" class="limits-stock-note" hidden>Ângulos pendentes: aplique a orientação antes de calcular.</p><p id="rotation-locked" class="hint" hidden>Alterar a orientação deixa os percursos pendentes. Confira as regiões e recalcule as operações.</p><p class="hint">Ordem dos ângulos: X → Y → Z, relativos ao STL importado. Ao aplicar, os percursos ficam pendentes. Seleções reconhecidas são mantidas; confira as regiões sinalizadas, G54 e alturas antes de recalcular.</p></section><p id="setup-locked" class="setup-locked" hidden>Origem e margens são compartilhadas. Alterações exigem recalcular as operações.</p><section class="origin-section"><h2><b>02</b> Ponto zero · G54</h2><button id="pick-zero-from-panel" class="pick-zero-panel">⊙ Escolher diretamente na vista 3D</button>
@@ -762,10 +762,12 @@ function getMaterialPreset(material,p,options={}){
 
 
 const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
+const PRESET_T3_DEFAULTS_KEY='oficina-cam.t3-preset-rates.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
 const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'});
 const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
+const presetLibraryT3Rates=Object.freeze({feed:1800,plunge:333,rpm:18000});
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 // Version 0.62 marked complete graphite references as requiring a save. Remove
 // only that initial marker, never a review caused by changed cutter geometry.
@@ -860,12 +862,19 @@ function importPresetLibrary(storage,raw,{replaceExisting=false}={}){
 function defaultPresetForTool(tool,material){
  const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),referenceCutter=presetReferenceCutter(tool);
  if(!Object.hasOwn(presetLibraryMaterials,material))throw Error('Material do preset inválido.');
- const defaults=getToolMaterialDefaults(material,tool),needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
+ const defaults=getToolMaterialDefaults(material,tool);
+ // These are the user's explicit T3 rates, shared by its initial materials.
+ // Keep geometric/tool compatibility checks separate from rate generation.
+ if(tool.toolNumber===3)Object.assign(defaults,presetLibraryT3Rates,{blocked:undefined,needsReview:false,reviewReason:''});
+ const needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
  return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:presetLibraryMaterials[material]+' · '+(tool.name??presetLibraryTools[tool.tool]).slice(0,70),material,depthPercent:defaults.depthPercent,stepPercent:defaults.stepPercent,feed:defaults.feed,rpm:defaults.rpm,plunge:defaults.plunge,referenceCutter,notes:(Array.isArray(defaults.notes)?defaults.notes:[defaults.notes??'']).filter(Boolean).join('\n'),needsReview,reviewReason:defaults.blocked??defaults.reviewReason??''});
 }
 function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');
  const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version===1;
+ const migrationRaw=storage.getItem(PRESET_T3_DEFAULTS_KEY),migrated=migrationRaw===null?[]:JSON.parse(migrationRaw);
+ if(!Array.isArray(migrated)||migrated.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))throw Error('Controle de atualização dos presets T3 inválido.');
+ const migratedIds=new Set(migrated);let migrationChanged=false;
  for(const tool of tools){
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
   for(const material of Object.keys(presetLibraryMaterials)){
@@ -875,6 +884,14 @@ function syncToolPresets(storage,tools){
   // Custom materials retain the same cutter linkage and review behavior as
   // built-in recipes, including after restoring a backup on another computer.
   for(const existing of records.filter(record=>record.toolId===toolId)){
+   // Update every existing material/profile once, including custom materials.
+   // A later save or import remains authoritative; sync must not reset edits.
+   if(tool.toolNumber===3&&!migratedIds.has(toolId)){
+    Object.assign(existing,presetLibraryT3Rates);
+    for(const settings of Object.values(existing.operations))Object.assign(settings,presetLibraryT3Rates);
+    if(presetLibrarySameCutter(existing.referenceCutter,reference)){existing.needsReview=false;existing.reviewReason='';}
+    changed=true;
+   }
    if(!presetLibrarySameCutter(existing.referenceCutter,reference)){
     const reason='A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.';
     if(!existing.needsReview||existing.reviewReason!==reason){existing.needsReview=true;existing.reviewReason=reason;changed=true;}
@@ -884,10 +901,14 @@ function syncToolPresets(storage,tools){
     if(!defaults.blocked&&!defaults.needsReview){existing.needsReview=false;existing.reviewReason='';changed=true;}
    }
   }
+  if(tool.toolNumber===3&&!migratedIds.has(toolId)){migratedIds.add(toolId);migrationChanged=true;}
  }
  // Keep unmatched records for a backup restored on another computer. They do
  // not apply until an actual matching local tool is available.
- if(changed)writePresetLibrary(storage,records);return records;
+ if(changed)writePresetLibrary(storage,records);
+ // Commit the validated library before marking this tool migrated. A failed
+ // library write leaves its marker untouched and can be retried safely.
+ if(migrationChanged)storage.setItem(PRESET_T3_DEFAULTS_KEY,JSON.stringify([...migratedIds]));return records;
 }
 function presetCompatible(input,p,{tools}={}){
  try{
@@ -1059,7 +1080,7 @@ function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChanged=()=>
  find('new').onclick=()=>guard(()=>action(()=>{
   const tool=readTools().find(item=>item.id===find('tool').value);if(!tool)throw Error('Selecione uma ferramenta.');
   const operation=currentOperation(),source=original?latestSelected():null;
-  const reference=source?presetOperationSettings(source,operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
+  const reference=source?presetOperationSettings(source,operation):tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
   const seed={...reference};for(const key of presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
   const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(Object.keys(PRESET_OPERATION_NAMES).map(id=>[id,{...seed}]))};
   fill(record,{fresh:true,operation});renderMaterials();message('');find('name').focus?.();
@@ -2331,6 +2352,10 @@ function migrateToolCuttingDefaults(storage){
 }
 function defaultToolForOperation(tools,operation){
  const parallel=operation==='parallel',preset=defaultLibraryTools()[parallel?1:0];
+ // New operations use the user's numbered library registration, including its
+ // edited geometry and cutting data. Saved operations never call this lookup.
+ const numbered=tools.find(tool=>tool.toolNumber===(parallel?2:1));
+ if(numbered)return {...structuredClone(numbered),flutes:numbered.flutes===undefined?2:numbered.flutes};
  const sameShape=tool=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
  // Parallel starts with a registered Ø4 ball cutter, retaining its measured
  // geometry and edited feeds. An edited preset ID cannot override the diameter.
@@ -2343,7 +2368,7 @@ function defaultToolForOperation(tools,operation){
  const fallback={...preset,toolNumber};
  // A temporary fallback is not a library record. Avoid linking its Ø4 geometry
  // to a deleted or edited registration with the old preset ID.
- if(parallel)delete fallback.id;
+ delete fallback.id;
  return fallback;
 }
 function sameLibraryTool(a,b){return JSON.stringify(validateLibraryTool(a))===JSON.stringify(validateLibraryTool(b));}
@@ -2416,7 +2441,7 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.65</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.66</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -4820,7 +4845,7 @@ function setupChanged(reason='Montagem alterada'){
  renderProgram();draw();status(reason+'. '+(hasEntries?'Os percursos estão pendentes. Use Recalcular operações abaixo da árvore.':'Calcule novamente o percurso.'));
 }
 for(const id of ids)$(id).addEventListener('input',setupIds.includes(id)?setupChanged:invalidate);
-for(const b of document.querySelectorAll('[data-op]'))b.onclick=()=>{if(editingId!==null)return;operation=b.dataset.op;document.querySelectorAll('[data-op]').forEach(x=>x.classList.toggle('selected',x===b));$('depthlabel').style.display=['rough','adaptive3d'].includes(operation)?'block':'none';$('depth-caption').textContent=operation==='adaptive3d'?'Descida máxima por camada · mm':'Camada máxima · mm';$('face-fields').hidden=operation!=='face';$('contour-fields').hidden=operation!=='contours2d';$('adaptive3d-fields').hidden=operation!=='adaptive3d';$('step-field').hidden=operation==='adaptive3d';$('direction-field').hidden=['contours2d','adaptive3d'].includes(operation);if(operation==='contours2d'&&$('areaMode').value==='stock')$('areaMode').value='silhouette';$('surface-hint').hidden=operation==='face';$('allowance-field').hidden=operation==='face';$('resolution-label').textContent=operation==='face'?'Resolução da área e simulação · mm':'Resolução · mm';if(['face','contours2d','adaptive3d'].includes(operation))$('tool').value='flat';invalidate();};
+for(const b of document.querySelectorAll('[data-op]'))b.onclick=event=>{if(editingId!==null)return;const strategyChanged=operation!==b.dataset.op;operation=b.dataset.op;document.querySelectorAll('[data-op]').forEach(x=>x.classList.toggle('selected',x===b));$('depthlabel').style.display=['rough','adaptive3d'].includes(operation)?'block':'none';$('depth-caption').textContent=operation==='adaptive3d'?'Descida máxima por camada · mm':'Camada máxima · mm';$('face-fields').hidden=operation!=='face';$('contour-fields').hidden=operation!=='contours2d';$('adaptive3d-fields').hidden=operation!=='adaptive3d';$('step-field').hidden=operation==='adaptive3d';$('direction-field').hidden=['contours2d','adaptive3d'].includes(operation);if(operation==='contours2d'&&$('areaMode').value==='stock')$('areaMode').value='silhouette';$('surface-hint').hidden=operation==='face';$('allowance-field').hidden=operation==='face';$('resolution-label').textContent=operation==='face'?'Resolução da área e simulação · mm':'Resolução · mm';if(['face','contours2d','adaptive3d'].includes(operation))$('tool').value='flat';if(event?.isTrusted&&strategyChanged)applyNewOperationTool(operation);else invalidate();};
 $('generate').onclick=()=>{
  if(cavityWorker){status('Aguarde a seleção da cavidade ou cancele a busca.','busy');return;}
  invalidate();const current=version;let activeWorker=null;
@@ -4878,6 +4903,8 @@ function startNewOperation(op,resume){
 function applyNewOperationTool(op){
  const tool=toolLibrary.getDefaultForOperation(op);
  $('libraryToolId').value=tool.id??'';
+ $('operation-library-select').value=tool.id??'';
+ $('operation-library-use').disabled=!$('operation-library-select').value;
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
@@ -5165,6 +5192,8 @@ function applyLibraryTool(tool){
  tool={...tool,...validateLibraryTool({...tool,name:tool.name??'Ferramenta'})};
  if(['face','contours2d','adaptive3d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Selecione uma fresa de topo reto para aplicá-la.');
  $('libraryToolId').value=tool.id??'';
+ $('operation-library-select').value=tool.id??'';
+ $('operation-library-use').disabled=!$('operation-library-select').value;
  const notice=$('operation-library-message');if(notice){notice.textContent='';notice.hidden=true;}
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach===undefined||tool.reach===null?'':String(tool.reach);
