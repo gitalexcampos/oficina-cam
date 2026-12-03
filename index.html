@@ -109,6 +109,22 @@
 .cad-app .operation-library-compact .library-actions button{min-width:0;width:100%;margin:0;padding:7px 5px;font-size:10px;line-height:1.3}
 .cad-app .operation-library-compact #operation-library-message{margin:0;padding:7px;font-size:10px;line-height:1.4}
 .cad-app .operation-library-compact #operation-library-message[hidden]{display:none}
+
+/* Compact material/operation preset editor. Detailed help remains on hover. */
+.cad-app .preset-library-compact h2{font-size:14px;margin-bottom:10px}
+.cad-app .preset-library-compact label{font-size:10px}
+.cad-app .preset-library-compact label>input,.cad-app .preset-library-compact label>select{padding:7px 8px;margin-top:5px}
+.cad-app .preset-library-compact label>select{margin-bottom:9px}
+.cad-app .preset-library-compact .preset-library-material-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.cad-app .preset-library-compact #preset-library-new{padding:8px;margin-bottom:9px;font-size:10px;white-space:nowrap}
+.cad-app .preset-library-compact #preset-library-form>label{margin-bottom:9px}
+.cad-app .preset-library-compact .field-grid{gap:9px}
+.cad-app .preset-library-compact .preset-library-actions{gap:6px;margin:10px 0}
+.cad-app .preset-library-compact .preset-library-actions button,.cad-app .preset-library-compact .preset-library-import{font-size:10px;padding:7px 9px}
+.cad-app .preset-library-compact .preset-library-apply{margin-top:10px;padding-top:10px}
+.cad-app .preset-library-compact .preset-library-apply>button{font-size:11px;padding:9px}
+.cad-app .preset-library-compact .preset-library-message{margin:8px 0;padding:8px;font-size:10px;line-height:1.4}
+.cad-app .preset-library-compact .preset-library-backup{margin-top:12px;padding-top:0}
 </style><style>.cam-context-help{position:fixed;z-index:1000;width:310px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:15px 16px 10px;background:#202c39;color:#eaf4fc;border:1px solid #82b6d9;border-radius:7px;box-shadow:0 8px 28px #0008;font:12px/1.55 Segoe UI,Arial,sans-serif;text-align:left;overflow-wrap:anywhere;cursor:default}
 .cam-context-help[hidden]{display:none!important}.cam-context-help>strong{display:block;font-size:13px;line-height:1.35;color:#b9e4ff;margin-bottom:7px}.cam-context-help>p{margin:0;color:#e1e9f1;font-size:12px;line-height:1.6}.cam-context-help>small{display:block;color:#9fb4c8;font-size:10px;margin-top:9px;text-align:right}.cam-help-diagram{margin-top:11px;padding:5px;background:#17212d;border-radius:4px;border:1px solid #3f5368}.cam-help-diagram svg{display:block;width:100%;max-height:125px;fill:#a9d4ef;stroke:#a9d4ef;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cam-help-diagram text{fill:#c3d9e9;stroke:none;font:10px Segoe UI,Arial,sans-serif}.cam-help-diagram .stock{fill:#52647740;stroke:#8d9ba9;stroke-dasharray:4 3}.cam-help-diagram .part{fill:#688cab50;stroke:#abd8fa}.cam-help-diagram .part-line{fill:none;stroke:#a4bed3;stroke-width:5;opacity:.65}.cam-help-diagram .cut{fill:none;stroke:#54d994;stroke-width:2}.cam-help-diagram .entry{fill:none;stroke:#ff7777;stroke-width:2}.cam-help-diagram .dimension{fill:none;stroke:#f5cd78;stroke-width:1.6}.cam-help-diagram .zero{fill:#f5cd78;stroke:#f5cd78}.cam-help-diagram .tool{fill:#75bcf433;stroke:#9bd5ff}.cam-help-diagram .upper{stroke:#6fcff4}.cam-help-diagram .lower{stroke:#f4c370}.cam-help-diagram .samples{fill:#57e2a1;stroke:#17212d;stroke-width:1}
 @media(forced-colors:active){.cam-context-help{background:Canvas;color:CanvasText;border-color:CanvasText}.cam-context-help>strong,.cam-context-help>p,.cam-context-help>small{color:CanvasText}}
@@ -147,7 +163,7 @@
 @media(max-width:520px){.cam-startup{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:10px}.cam-startup-header{padding:20px 18px 14px}.cam-startup h1{font-size:22px}.cam-startup-options{padding:12px;gap:10px}.cam-startup-option{padding:12px;gap:10px}.cam-startup-create-row{flex-direction:column}.cam-startup-create-row button{width:100%}.cam-startup-footer{padding:0 18px 14px}.cam-startup-message{margin:0 12px 12px}}
 @media(prefers-reduced-motion:reduce){.cam-startup button{transition:none}}
 </style></head><body>
-<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.63</span></div><button id="help">Guia rápido ↗</button></header>
+<header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.64</span></div><button id="help">Guia rápido ↗</button></header>
 <main><aside><div class="intro"><span class="eyebrow">SEU PROJETO</span><h1>Da superfície<br>ao percurso.</h1><p>CAM de 3 eixos, direto no navegador.</p></div>
 <section><h2><b>01</b> Modelo</h2><label class="upload" for="file"><span class="upload-icon">↥</span><strong>Importar arquivo STL</strong><small>Binário ou ASCII · até 25 MB · unidades em mm</small><input id="file" type="file" accept=".stl"></label><button id="demo" class="textbutton">Carregar modelo de exemplo ↗</button><button id="demo-faces" class="textbutton">Exemplo com faces planas ↗</button><p id="filename" class="filename">Superfície de exemplo</p><div id="dimensions" class="dimensions"></div><p class="hint">A importação reposiciona o STL. Escolha abaixo onde ficará o zero da peça (G54).</p></section>
 <section class="rotation-panel"><h2>Orientação da peça</h2><p class="hint">Gire o STL em relação aos eixos da máquina. O bloco se ajusta à orientação, mantendo as margens configuradas.</p><div class="rotation-grid"><div><label>Rotação X · graus<input id="rotate-x" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="0" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em X">−90°</button><button data-rotate-axis="0" data-rotate-step="90" aria-label="Girar peça mais 90 graus em X">+90°</button></div></div><div><label>Rotação Y · graus<input id="rotate-y" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="1" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Y">−90°</button><button data-rotate-axis="1" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Y">+90°</button></div></div><div><label>Rotação Z · graus<input id="rotate-z" type="number" value="0" step="1" min="-360000" max="360000"></label><div class="rotation-steps"><button data-rotate-axis="2" data-rotate-step="-90" aria-label="Girar peça menos 90 graus em Z">−90°</button><button data-rotate-axis="2" data-rotate-step="90" aria-label="Girar peça mais 90 graus em Z">+90°</button></div></div></div><button id="apply-rotation">Aplicar orientação</button><button id="reset-rotation" class="textbutton">Restaurar orientação original</button><p id="rotation-summary" class="origin-summary" role="status"></p><p id="rotation-pending" class="limits-stock-note" hidden>Ângulos pendentes: aplique a orientação antes de calcular.</p><p id="rotation-locked" class="hint" hidden>Alterar a orientação deixa os percursos pendentes. Confira as regiões e recalcule as operações.</p><p class="hint">Ordem dos ângulos: X → Y → Z, relativos ao STL importado. Ao aplicar, os percursos ficam pendentes. Seleções reconhecidas são mantidas; confira as regiões sinalizadas, G54 e alturas antes de recalcular.</p></section><p id="setup-locked" class="setup-locked" hidden>Origem e margens são compartilhadas. Alterações exigem recalcular as operações.</p><section class="origin-section"><h2><b>02</b> Ponto zero · G54</h2><button id="pick-zero-from-panel" class="pick-zero-panel">⊙ Escolher diretamente na vista 3D</button>
@@ -743,7 +759,8 @@ function getMaterialPreset(material,p,options={}){
 const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
-const presetLibraryOperations={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'};
+const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'});
+const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 // Version 0.62 marked complete graphite references as requiring a save. Remove
 // only that initial marker, never a review caused by changed cutter geometry.
@@ -763,28 +780,49 @@ function presetReferenceCutter(tool){
  validateToolReachParameters(cutter);validateTaper(cutter);return cutter;
 }
 function presetLibrarySameCutter(a,b){return ['tool','diameter','flutes','flute','reach','taperAngle'].every(key=>a[key]===b[key]);}
+function presetLibrarySettings(input,needsReview,label){
+ presetLibraryObject(input,label);const settings={};
+ for(const [key,max] of [['stepPercent',80],['depthPercent',1000],['feed',3000],['plunge',3000],['rpm',24000]])settings[key]=needsReview&&['feed','plunge','rpm'].includes(key)&&input[key]===null?null:presetLibraryPositive(input[key],label+' · '+key,max);
+ return settings;
+}
+function presetLibraryComplete(record){return [record,...Object.values(record.operations)].every(settings=>['feed','rpm','plunge'].every(key=>Number.isFinite(settings[key])&&settings[key]>0));}
 function validatePreset(input){
- presetLibraryObject(input,'Preset');presetLibraryKeys(input,['id','toolId','name','material','depthPercent','stepPercent','feed','rpm','plunge','referenceCutter','notes','needsReview','reviewReason'],'Preset');
+ presetLibraryObject(input,'Preset');presetLibraryKeys(input,['id','toolId','name','material','depthPercent','stepPercent','feed','rpm','plunge','operations','referenceCutter','notes','needsReview','reviewReason'],'Preset');
  const record={...(input.id===undefined?{}:{id:presetLibraryId(input.id)}),toolId:presetLibraryId(input.toolId,'Identificador da ferramenta',80),name:presetLibraryText(input.name,'Nome do preset',120)};
- if(!Object.hasOwn(presetLibraryMaterials,input.material))throw Error('Escolha um material válido para o preset.');record.material=input.material;
- record.depthPercent=presetLibraryPositive(input.depthPercent,'Profundidade em % do diâmetro',1000);record.stepPercent=presetLibraryPositive(input.stepPercent,'Passo lateral em % do diâmetro',80);
+ if(!Object.hasOwn(presetLibraryMaterials,input.material)&&!(typeof input.material==='string'&&input.material.length<=80&&/^custom-[a-zA-Z0-9_-]+$/.test(input.material)))throw Error('Escolha um material válido para o preset.');record.material=input.material;
  if(input.needsReview!==undefined&&typeof input.needsReview!=='boolean')throw Error('Estado de revisão do preset inválido.');record.needsReview=input.needsReview??false;
- for(const [key,max] of [['feed',3000],['rpm',24000],['plunge',3000]])record[key]=record.needsReview&&input[key]===null?null:presetLibraryPositive(input[key],'Parâmetro '+key,max);
+ Object.assign(record,presetLibrarySettings(input,record.needsReview,'Parâmetro do preset'));
+ // Legacy records and new materials begin with independent copies of the
+ // baseline. An existing operation map must be complete; never refill a
+ // missing edited profile silently from a possibly unrelated baseline.
+ if(input.operations!==undefined){presetLibraryObject(input.operations,'Operações do preset');presetLibraryKeys(input.operations,Object.keys(PRESET_OPERATION_NAMES),'Operações do preset');}
+ record.operations={};
+ for(const [operation,label] of Object.entries(PRESET_OPERATION_NAMES)){
+  const settings=input.operations===undefined?record:input.operations[operation];
+  if(input.operations!==undefined){presetLibraryObject(settings,'Preset de '+label);presetLibraryKeys(settings,presetLibrarySettingKeys,'Preset de '+label);}
+  record.operations[operation]=presetLibrarySettings(settings,record.needsReview,label);
+ }
  presetLibraryObject(input.referenceCutter,'Ferramenta de referência');presetLibraryKeys(input.referenceCutter,['tool','diameter','flutes','flute','reach','taperAngle'],'Ferramenta de referência');
  record.referenceCutter=presetReferenceCutter(input.referenceCutter);
  record.notes=presetLibraryText(input.notes===undefined?'':input.notes,'Observações do preset',5000,true);
  record.reviewReason=presetLibraryText(input.reviewReason===undefined?'':input.reviewReason,'Motivo da revisão',1000,true);
  if(!record.needsReview)record.reviewReason='';return record;
 }
+function presetOperationSettings(input,operation){
+ if(!Object.hasOwn(PRESET_OPERATION_NAMES,operation))throw Error('Selecione uma operação válida.');
+ return {...validatePreset(input).operations[operation]};
+}
 function presetLibraryRecords(records){
  if(!Array.isArray(records)||records.length>presetLibraryLimit)throw Error('A biblioteca deve conter até '+presetLibraryLimit+' presets.');
  const ids=new Set(),pairs=new Set();return records.map(input=>{const record=validatePreset(input),pair=record.toolId+':'+record.material;presetLibraryId(record.id);if(ids.has(record.id))throw Error('A biblioteca contém identificadores de presets repetidos.');if(pairs.has(pair))throw Error('Cada ferramenta pode ter apenas um preset por material.');ids.add(record.id);pairs.add(pair);return record;});
 }
-function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:1,presets:presetLibraryRecords(records)},null,2);}
+function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:2,presets:presetLibraryRecords(records)},null,2);}
 function parsePresetLibrary(raw){
  if(typeof raw!=='string'||raw.length>presetLibraryMaxBytes)throw Error('A biblioteca de presets deve ter até 20 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de presets não é um JSON válido.');}
- if(data?.format!==presetLibraryFormat||data.version!==1||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');return presetLibraryRecords(data.presets);
+ if(data?.format!==presetLibraryFormat||![1,2].includes(data.version)||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');
+ if(data.version===2&&data.presets.some(record=>!record||record.operations===undefined))throw Error('O backup deve conter os parâmetros de todas as operações.');
+ return presetLibraryRecords(data.presets);
 }
 function readPresetLibrary(storage){const raw=storage.getItem(PRESET_LIBRARY_KEY);return raw===null?[]:parsePresetLibrary(raw);}
 function writePresetLibrary(storage,records){const raw=serializePresetLibrary(records);parsePresetLibrary(raw);storage.setItem(PRESET_LIBRARY_KEY,raw);return records;}
@@ -795,7 +833,7 @@ function savePreset(storage,input,existingId){
  const id=existingId??record.id??crypto.randomUUID();
  if(records.some((item,i)=>i!==index&&(item.id===id||item.toolId===record.toolId&&item.material===record.material)))throw Error('Já existe um preset desta ferramenta para este material.');
  // Saving valid rates acknowledges manual values or an actual cutter change.
- const complete=['feed','rpm','plunge'].every(key=>record[key]!==null),saved=validatePreset({...record,id,...(complete?{needsReview:false,reviewReason:''}:{})});
+ const complete=presetLibraryComplete(record),saved=validatePreset({...record,id,...(complete?{needsReview:false,reviewReason:''}:{})});
  if(index<0)records.push(saved);else records[index]=saved;writePresetLibrary(storage,records);return saved;
 }
 function importPresetLibrary(storage,raw,{replaceExisting=false}={}){
@@ -822,17 +860,21 @@ function defaultPresetForTool(tool,material){
 }
 function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');
- const records=readPresetLibrary(storage),ids=new Set();let changed=false;
+ const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version===1;
  for(const tool of tools){
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
   for(const material of Object.keys(presetLibraryMaterials)){
    const existing=getPresetForTool(records,toolId,material);
    if(!existing){records.push(defaultPresetForTool(tool,material));changed=true;}
-   else if(!presetLibrarySameCutter(existing.referenceCutter,reference)){
+  }
+  // Custom materials retain the same cutter linkage and review behavior as
+  // built-in recipes, including after restoring a backup on another computer.
+  for(const existing of records.filter(record=>record.toolId===toolId)){
+   if(!presetLibrarySameCutter(existing.referenceCutter,reference)){
     const reason='A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.';
     if(!existing.needsReview||existing.reviewReason!==reason){existing.needsReview=true;existing.reviewReason=reason;changed=true;}
    }
-   else if(material==='graphite'&&existing.id==='reference-'+toolId+'-graphite'&&existing.needsReview&&existing.reviewReason===presetLibraryGraphite062Reason&&['feed','rpm','plunge'].every(key=>Number.isFinite(existing[key])&&existing[key]>0)){
+   else if(existing.material==='graphite'&&existing.id==='reference-'+toolId+'-graphite'&&existing.needsReview&&existing.reviewReason===presetLibraryGraphite062Reason&&presetLibraryComplete(existing)){
     const defaults=getToolMaterialDefaults('graphite',tool);
     if(!defaults.blocked&&!defaults.needsReview){existing.needsReview=false;existing.reviewReason='';changed=true;}
    }
@@ -845,7 +887,7 @@ function syncToolPresets(storage,tools){
 function presetCompatible(input,p,{tools}={}){
  try{
   const record=validatePreset(input);presetLibraryObject(p,'Operação atual');
-  if(!Object.hasOwn(presetLibraryOperations,p.operation))return {compatible:false,reason:'Selecione uma operação válida.'};
+  if(!Object.hasOwn(PRESET_OPERATION_NAMES,p.operation))return {compatible:false,reason:'Selecione uma operação válida.'};
   if(record.needsReview)return {compatible:false,reason:record.reviewReason||'Revise os avanços e a ferramenta deste preset na biblioteca antes de aplicar.'};
   if(p.libraryToolId!==undefined&&p.libraryToolId!==null&&p.libraryToolId!==''&&p.libraryToolId!==record.toolId)return {compatible:false,reason:'O preset pertence a outra ferramenta cadastrada.'};
   if(tools!==undefined){if(!Array.isArray(tools))throw Error('Lista de ferramentas inválida.');const linked=tools.find(tool=>tool.id===record.toolId);if(!linked)return {compatible:false,reason:'A ferramenta vinculada não foi encontrada nesta biblioteca. Importe ou cadastre a ferramenta correspondente antes de usar este preset.'};if(!presetLibrarySameCutter(presetReferenceCutter(linked),record.referenceCutter))return {compatible:false,reason:'A ferramenta cadastrada mudou. Revise e salve o preset com a referência atual.'};}
@@ -857,8 +899,8 @@ function presetCompatible(input,p,{tools}={}){
 }
 function presetProposal(input,p,options={}){
  const compatibility=presetCompatible(input,p,options);if(!compatibility.compatible)return {blocked:compatibility.reason,changes:{}};
- const record=validatePreset(input),mapped=materialPresetChanges(record,p);if(mapped.blocked)return mapped;
- return {...mapped,label:record.name,notes:['Preset da ferramenta cadastrada. Os percentuais usam o diâmetro da ferramenta atual.',...(record.notes?[record.notes]:[]),...mapped.notes],sources:[],metrics:{flutes:record.referenceCutter.flutes,chipLoad:record.feed/(record.rpm*record.referenceCutter.flutes),radialPercent:record.stepPercent,axialPercent:mapped.changes.depth===undefined?null:mapped.changes.depth/p.diameter*100}};
+ const record=validatePreset(input),settings=record.operations[p.operation],mapped=materialPresetChanges(settings,p);if(mapped.blocked)return mapped;
+ return {...mapped,label:record.name,notes:['Preset da ferramenta cadastrada. Os percentuais usam o diâmetro da ferramenta atual.',...(record.notes?[record.notes]:[]),...mapped.notes],sources:[],metrics:{flutes:record.referenceCutter.flutes,chipLoad:settings.feed/(settings.rpm*record.referenceCutter.flutes),radialPercent:settings.stepPercent,axialPercent:mapped.changes.depth===undefined?null:mapped.changes.depth/p.diameter*100}};
 }
 
 const materialPresetUIFields={
@@ -869,7 +911,7 @@ const materialPresetUIFields={
 // Selecting a material only evaluates it until Apply is clicked. This compact
 // control has no access to library
 // storage or saved operations; the app receives only a validated change set.
-function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{},isBusy=()=>false,materials=[
+function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{},isBusy=()=>false,getMaterials,materials=[
  {id:'aluminum',label:'Alumínio'},
  {id:'softwood',label:'MDF / Pinus / Madeira macia'},
  {id:'plywood',label:'Compensado / Madeira média'},
@@ -881,7 +923,14 @@ function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{
  root.innerHTML='<h3>Presets para esta operação</h3><label>Material<select id="material-preset-select" aria-describedby="material-preset-message"></select></label><div class="material-preset-actions"><button id="material-preset-apply" type="button" disabled aria-describedby="material-preset-message">Aplicar nesta operação</button><button id="material-preset-library" type="button">Biblioteca de presets</button></div><p id="material-preset-message" class="material-preset-message" role="status" aria-live="polite" hidden></p>';
  const find=id=>root.querySelector('#'+id),select=find('material-preset-select'),apply=find('material-preset-apply'),message=find('material-preset-message');
  function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;return node;}
- select.append(option('','Selecione um material'));for(const material of materials)select.append(option(material.id,material.label));select.value='';
+ select.value='';let materialSignature=null;
+ function refreshMaterials(){
+  const available=getMaterials?getMaterials(getCurrent()):materials;
+  if(!Array.isArray(available)||available.some(item=>!item||typeof item.id!=='string'||typeof item.label!=='string'))throw Error('Não foi possível carregar os materiais desta fresa.');
+  const signature=JSON.stringify(available);if(signature===materialSignature)return;
+  const selected=select.value;select.replaceChildren(option('','Selecione um material'),...available.map(item=>option(item.id,item.label)));
+  select.value=available.some(item=>item.id===selected)?selected:'';materialSignature=signature;
+ }
  let displayedSignature=null,applying=false;
  function notice(text,kind='info'){message.textContent=text;message.hidden=!text;message.dataset.kind=kind;}
  function options(parameters){return {flutes:parameters.flutes===undefined?2:parameters.flutes};}
@@ -894,7 +943,7 @@ function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{
   const changes=proposal.changes;
   if(!changes||typeof changes!=='object'||Array.isArray(changes)||!Object.keys(changes).length)throw Error('Nenhum parâmetro disponível para aplicar.');
   for(const [key,value] of Object.entries(changes))if(!materialPresetUIFields[key]||!Number.isFinite(value)||value<0)throw Error('O preset retornou um parâmetro inválido.');
-  const context={operation:parameters.operation,tool:parameters.tool,diameter:parameters.diameter,taperAngle:parameters.taperAngle,flute:parameters.flute,reach:parameters.reach,...Object.fromEntries(Object.keys(materialPresetUIFields).map(key=>[key,parameters[key]]))};
+  const context={operation:parameters.operation,libraryToolId:parameters.libraryToolId,tool:parameters.tool,diameter:parameters.diameter,taperAngle:parameters.taperAngle,flute:parameters.flute,reach:parameters.reach,...Object.fromEntries(Object.keys(materialPresetUIFields).map(key=>[key,parameters[key]]))};
   const signature=JSON.stringify([select.value,settings,context,changes]);
   return {parameters,proposal,signature};
  }
@@ -902,7 +951,7 @@ function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{
   apply.disabled=!data.proposal||isBusy();displayedSignature=data.signature;
  }
  function refresh({clearMessage=false}={}){
-  try{const data=evaluate(),changed=data.signature!==displayedSignature;show(data);if(clearMessage||changed&&!applying)notice('');return data;}
+  try{refreshMaterials();const data=evaluate(),changed=data.signature!==displayedSignature;show(data);if(clearMessage||changed&&!applying)notice('');return data;}
   catch(error){displayedSignature=null;apply.disabled=true;notice(error.message,'error');return null;}
  }
  select.onchange=()=>refresh({clearMessage:true});find('material-preset-library').onclick=()=>openLibrary(select.value);
@@ -915,100 +964,137 @@ function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{
   finally{applying=false;apply.disabled=isBusy()||displayedSignature===null;}
  };
  refresh();
- return {element:root,refresh,choose(material){select.value=material;refresh({clearMessage:true});},reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
+ return {element:root,refresh,choose(material){try{refreshMaterials();select.value=material;refresh({clearMessage:true});}catch(error){apply.disabled=true;notice(error.message,'error');}},reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
 }
 
 
 const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'};
-const presetLibraryUICutters={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica com ponta esférica'};
-function presetLibraryUINumber(value){return Number.isFinite(value)?value.toLocaleString('pt-BR',{maximumFractionDigits:4}):'—';}
+const presetLibraryUIFields=['stepPercent','depthPercent','feed','plunge','rpm'];
+const presetLibraryUIRates=['feed','plunge','rpm'];
 
-// Editing this form only writes the tool-linked preset library. Applying is a
-// separate action and receives a fresh, compatible operation change set.
+// One draft owns all operation profiles. Changing the operation selector only
+// changes visible fields; library writes and operation changes stay explicit.
 function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChanged=()=>{},isBusy=()=>false}){
- const root=document.getElementById('preset-library')??document.createElement('section');root.id='preset-library';root.className='preset-library';
- root.innerHTML=`<h2>Presets das ferramentas</h2><p class="hint">Cada fresa cadastrada possui presets para cinco materiais. Salvar altera apenas o preset desta ferramenta; use Aplicar para copiar os parâmetros à operação atual.</p><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><p id="preset-library-cutter" class="preset-library-cutter"></p><label>Material<select id="preset-library-list"></select></label><form id="preset-library-form" hidden><h3 id="preset-library-form-title">Editar preset</h3><label>Nome do preset<input id="preset-library-name" maxlength="120" required></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" step="any" required><small id="preset-library-step-hint" class="preset-library-percent"></small></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" step="any" required><small id="preset-library-depth-hint" class="preset-library-percent"></small></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label></div><p class="hint">Os percentuais usam o diâmetro cadastrado da fresa; na cônica, usam o diâmetro da ponta. Ao aplicar, são convertidos em milímetros nos campos utilizados pela operação. A descida respeita o corte útil e o comprimento livre.</p><p class="hint">Limites da máquina: avanço e mergulho até 3.000 mm/min; rotação até 24.000 rpm. Os valores são pontos de partida; confira a ferramenta, a montagem e o material.</p><label>Condições de uso e observações<textarea id="preset-library-notes" maxlength="5000" rows="5"></textarea></label><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="hint"></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><h3>Backup e transferência</h3><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div><p class="hint">Os presets ficam neste navegador. Para outro computador, leve também o backup da biblioteca de ferramentas, que contém os cadastros aos quais estes presets pertencem.</p></div>`;
- const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??window.localStorage,readTools=()=>getTools?getTools():readToolLibrary(store()),fields=['name','stepPercent','depthPercent','feed','rpm','plunge','notes'];
- const review=document.createElement('p');review.id='preset-library-review';review.className='preset-library-message';review.dataset.kind='warning';review.setAttribute('role','status');review.hidden=true;find('form').prepend(review);
- const restore=document.createElement('button');restore.id='preset-library-restore';restore.type='button';restore.textContent='Restaurar avanços e RPM';find('save').parentElement.append(restore);
- const applyPreview=document.createElement('div');applyPreview.id='preset-library-preview';applyPreview.className='preset-library-preview';applyPreview.hidden=true;find('use').parentElement.prepend(applyPreview);
- find('stepPercent').max='80';find('depthPercent').max='1000';
- let records=[],tools=[],original=null,dirty=false,pending=null,importing=false;
+ const root=document.getElementById('preset-library')??document.createElement('section');root.id='preset-library';root.className='preset-library preset-library-compact';
+ root.innerHTML=`<h2>Presets das ferramentas</h2><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><div class="preset-library-material-row"><label>Material<select id="preset-library-list"></select></label><button id="preset-library-new" type="button">Novo material</button></div><form id="preset-library-form" hidden><label>Nome do material<input id="preset-library-name" maxlength="120" required></label><label>Operação<select id="preset-library-operation"></select></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" max="80" step="any" required></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" max="1000" step="any" required></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label></div><p id="preset-library-review" class="preset-library-message" data-kind="warning" role="status" hidden></p><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button><button id="preset-library-restore" type="button">Restaurar avanços e RPM</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="preset-library-message" hidden></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div></div>`;
+ const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??window.localStorage,readTools=()=>getTools?getTools():readToolLibrary(store());
+ let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;return element;}
+ for(const [id,label] of Object.entries(PRESET_OPERATION_NAMES))find('operation').append(option(id,label));
  function message(text,kind='info'){find('message').textContent=text;find('message').dataset.kind=kind;find('message').hidden=!text;}
  function action(fn){try{return fn();}catch(error){message('Não foi possível concluir: '+error.message,'error');return null;}}
- function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name+' · '+(presetLibraryUICutters[tool.tool]??'Fresa')+' Ø'+presetLibraryUINumber(tool.diameter)+' mm · '+(tool.flutes??2)+' cortes';}
- function linkedTool(){return tools.find(tool=>tool.id===(original?.toolId??find('tool').value));}
+ function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name;}
+ function linkedTool(){return tools.find(tool=>tool.id===(draft?.toolId??find('tool').value));}
+ function currentOperation(){try{const value=getCurrent()?.operation;return Object.hasOwn(PRESET_OPERATION_NAMES,value)?value:'face';}catch{return 'face';}}
  function latestSelected(){
   const record=readPresetLibrary(store()).find(item=>item.id===original?.id);if(!record)throw Error('Este preset não está mais na biblioteca. Selecione o material novamente.');
-  if(JSON.stringify(record)!==JSON.stringify(original))throw Error('O preset mudou em outra aba. Selecione o material novamente para carregar a versão atual.');return record;
+  if(JSON.stringify(record)!==JSON.stringify(original))throw Error('O preset mudou em outra aba. Selecione o material novamente.');return record;
  }
- function updateHints(){
-  const tool=linkedTool();find('cutter').textContent=tool?toolLabel(tool)+' · corte útil '+presetLibraryUINumber(tool.flute)+' mm · comprimento livre '+(tool.reach==null?'não informado':presetLibraryUINumber(tool.reach)+' mm')+(tool.tool==='tapered-ball'?' · ângulo por lado '+presetLibraryUINumber(tool.taperAngle)+'°':''):'Cadastre uma fresa na biblioteca de ferramentas para criar seus presets.';
-  const diameter=tool?.diameter;for(const [key,target] of [['stepPercent','step-hint'],['depthPercent','depth-hint']]){const value=Number(find(key).value);find(target).textContent=diameter>0&&value>0?presetLibraryUINumber(diameter*value/100)+' mm para Ø'+presetLibraryUINumber(diameter)+' mm':'';}
-  review.hidden=!original?.needsReview;review.textContent=original?.needsReview?(original.reviewReason||'Revise os valores para esta ferramenta.')+' Preencha os avanços e a rotação reais, confira os demais campos e salve para liberar a aplicação.':'';
+ function showProfile(){find('operation').value=selectedOperation;for(const key of presetLibraryUIFields)find(key).value=String(draft?.operations[selectedOperation]?.[key]??'');}
+ function captureProfile(){
+  if(!draft)return;draft.name=find('name').value;
+  const profile={};for(const key of presetLibraryUIFields){const text=find(key).value.trim();profile[key]=text===''?(presetLibraryUIRates.includes(key)?null:NaN):Number(text);}
+  draft.operations[selectedOperation]=profile;
+  if(selectedOperation===seedOperation)for(const operation of seedTargets)draft.operations[operation]={...profile};
  }
  function updateButtons(){
-  updateHints();let compatible=false,reason='Selecione uma ferramenta e um material para consultar o preset.';applyPreview.replaceChildren();applyPreview.hidden=true;
-  if(original&&dirty)reason='Salve as alterações deste preset antes de aplicar.';
-  else if(original)try{
-   const record=latestSelected(),current=getCurrent(),result=presetCompatible(record,current,{tools});compatible=result.compatible;reason=result.reason||'Compatível com a ferramenta da operação atual. Aplicar altera somente seus parâmetros de usinagem.';
-   if(compatible){const proposal=presetProposal(record,current,{tools});if(proposal.blocked){compatible=false;reason=proposal.blocked;}else{
-    const heading=document.createElement('p');heading.textContent='Ao aplicar: '+proposal.context;applyPreview.append(heading);
-    const labels={feed:['Avanço','mm/min'],plunge:['Mergulho','mm/min'],rpm:['Rotação','rpm'],step:['Passo lateral','mm'],adaptiveLoad:['Passo lateral XY','mm'],depth:['Descida máxima','mm'],adaptiveFineStep:['Subida nas paredes','mm']};
-    for(const [key,value] of Object.entries(proposal.changes)){const row=document.createElement('p'),[label,unit]=labels[key]??[key,''];row.textContent=label+': '+presetLibraryUINumber(value)+' '+unit;applyPreview.append(row);}
-    for(const note of proposal.notes??[])if(/^(Descida limitada|Esta operação não usa|Subida nas paredes ajustada|Acabamento pressupõe)/.test(note)){const row=document.createElement('p');row.className='hint';row.textContent=note;applyPreview.append(row);}applyPreview.hidden=false;
-   }}
-  }catch(error){reason=error.message;}
-  if(isBusy())reason='Aguarde o cálculo ou a atualização do projeto terminar para aplicar.';
-  find('compatibility').textContent=reason;find('use').disabled=!compatible||dirty||!!pending||importing||isBusy();find('save').disabled=!original||!!pending||importing;find('reload').disabled=!original||!dirty||!!pending||importing;restore.disabled=!original||!linkedTool()||!!pending||importing;
+  let compatible=false,reason='';
+  if(draft&&dirty)reason='Salve antes de aplicar.';
+  else if(original)try{const proposal=presetProposal(latestSelected(),getCurrent(),{tools});compatible=!proposal.blocked;reason=proposal.blocked??'';}catch(error){reason=error.message;}
+  if(isBusy()&&draft)reason='Aguarde o cálculo terminar.';
+  find('compatibility').textContent=reason;find('compatibility').hidden=!reason;
+  find('review').hidden=!draft?.needsReview;find('review').textContent=draft?.needsReview?'Revise os parâmetros e salve.':'';
+  find('use').disabled=!compatible||dirty||!!pending||importing||isBusy();
+  find('save').disabled=!draft||!!pending||importing;
+  find('reload').disabled=!draft||!dirty||!!pending||importing;
+  find('new').disabled=!tools.some(tool=>tool.id===find('tool').value)||!!pending||importing;
+  find('restore').hidden=!!draft&&!Object.hasOwn(presetLibraryUIMaterials,draft.material);
+  find('restore').disabled=!draft||!linkedTool()||!!pending||importing;
  }
- function fill(record=null){
-  original=record?structuredClone(record):null;for(const key of fields)find(key).value=String(record?.[key]??'');dirty=false;pending=null;find('confirm').hidden=true;find('form').hidden=!record;find('list').value=record?.id??'';find('form-title').textContent=record?presetLibraryUIMaterials[record.material]:'Editar preset';updateButtons();
+ function fill(record=null,{fresh=false,operation=currentOperation()}={}){
+  original=record&&!fresh?structuredClone(record):null;draft=record?structuredClone(record):null;
+  selectedOperation=Object.hasOwn(PRESET_OPERATION_NAMES,operation)?operation:'face';seedOperation=null;seedPending=false;seedTargets=new Set();
+  if(draft&&(fresh||Object.values(draft.operations).every(profile=>presetLibraryUIRates.every(key=>profile[key]===null)))){
+   seedPending=true;seedTargets=new Set(Object.keys(PRESET_OPERATION_NAMES));
+  }
+  find('name').value=draft?.name??'';showProfile();dirty=fresh;pending=null;find('confirm').hidden=true;find('form').hidden=!draft;find('list').value=original?.id??'';updateButtons();
  }
- function renderMaterials(){const selected=find('tool').value;find('list').replaceChildren(option('','Selecione o material'));for(const [material,label] of Object.entries(presetLibraryUIMaterials)){const record=records.find(item=>item.toolId===selected&&item.material===material);if(record)find('list').append(option(record.id,label));}find('list').value=original?.toolId===selected?original.id:'';updateButtons();}
+ function renderMaterials(){
+  const selected=find('tool').value;find('list').replaceChildren(option('','Selecione o material'));
+  const matching=records.filter(record=>record.toolId===selected);
+  for(const material of Object.keys(presetLibraryUIMaterials)){const record=matching.find(item=>item.material===material);if(record)find('list').append(option(record.id,presetLibraryUIMaterials[material]));}
+  for(const record of matching)if(!Object.hasOwn(presetLibraryUIMaterials,record.material))find('list').append(option(record.id,record.name));
+  find('list').value=original?.toolId===selected?original.id:'';updateButtons();
+ }
  function refresh(){return action(()=>{
   const selected=find('tool').value;tools=readTools();records=syncToolPresets(store(),tools);find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
  });}
  function changed(){refresh();onChanged(structuredClone(records));}
  function confirm(text,resume,{accept='Descartar e continuar',cancel='Continuar editando'}={}){pending=resume;find('confirm-text').textContent=text;find('confirm-yes').textContent=accept;find('confirm-no').textContent=cancel;find('confirm').hidden=false;updateButtons();}
- function guard(resume){if(dirty){confirm('Descartar as alterações não salvas deste preset?',resume);return false;}resume();return true;}
- function select(id){return action(()=>{const record=readPresetLibrary(store()).find(item=>item.id===id);if(!record)throw Error('Preset não encontrado.');find('tool').value=record.toolId;fill(record);renderMaterials();message('Edite e salve o preset, ou aplique-o na operação compatível.');return record;});}
+ function guard(resume){if(dirty){confirm('Descartar as alterações não salvas?',resume);return false;}resume();return true;}
+ function select(id,{operation=currentOperation()}={}){return action(()=>{const record=readPresetLibrary(store()).find(item=>item.id===id);if(!record)throw Error('Preset não encontrado.');find('tool').value=record.toolId;fill(record,{operation});renderMaterials();message('');return record;});}
  find('confirm-yes').onclick=()=>{const resume=pending;pending=null;find('confirm').hidden=true;if(resume)action(resume);updateButtons();};
- find('confirm-no').onclick=()=>{pending=null;find('confirm').hidden=true;find('tool').value=original?.toolId??'';renderMaterials();updateButtons();};
- find('tool').onchange=()=>{const id=find('tool').value;guard(()=>{fill();find('tool').value=id;renderMaterials();message('Selecione o material para editar o preset desta fresa.');});};
+ find('confirm-no').onclick=()=>{pending=null;find('confirm').hidden=true;find('tool').value=draft?.toolId??'';renderMaterials();updateButtons();};
+ find('tool').onchange=()=>{const id=find('tool').value;guard(()=>{fill();find('tool').value=id;renderMaterials();message('');});};
  find('list').onchange=()=>{const id=find('list').value;guard(()=>{if(id)select(id);else fill();});};
- find('form').oninput=()=>{dirty=true;pending=null;find('confirm').hidden=true;updateButtons();};
- find('form').onsubmit=event=>{event.preventDefault();if(!original||pending||importing)return;action(()=>{
-  const tool=readTools().find(item=>item.id===original.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');
-  const input={...latestSelected(),referenceCutter:presetReferenceCutter(tool)};for(const key of fields){const text=find(key).value;input[key]=key==='name'||key==='notes'?text:text.trim()===''?NaN:Number(text);}
-  const saved=savePreset(store(),input,original.id);fill(saved);changed();message('Preset salvo para esta fresa e material. Os parâmetros da operação permanecem como estavam.','success');
+ find('operation').onchange=()=>{
+  if(!draft)return;const next=find('operation').value;if(!Object.hasOwn(PRESET_OPERATION_NAMES,next)){find('operation').value=selectedOperation;return;}
+  captureProfile();selectedOperation=next;showProfile();message('');updateButtons();
+ };
+ find('form').oninput=event=>{
+  if(!draft||event?.target===find('operation'))return;
+  if(event?.target!==find('name')){
+   if(seedPending){seedOperation=selectedOperation;seedPending=false;}
+   if(selectedOperation!==seedOperation||seedTargets.has(selectedOperation))seedTargets.delete(selectedOperation);
+  }
+  captureProfile();dirty=true;const canceledPending=!!pending;pending=null;find('confirm').hidden=true;
+  if(canceledPending){find('tool').value=draft.toolId;renderMaterials();}
+  message('');updateButtons();
+ };
+ find('new').onclick=()=>guard(()=>action(()=>{
+  const tool=readTools().find(item=>item.id===find('tool').value);if(!tool)throw Error('Selecione uma ferramenta.');
+  const operation=currentOperation(),source=original?latestSelected():null;
+  const reference=source?presetOperationSettings(source,operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
+  const seed={...reference};for(const key of presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
+  const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(Object.keys(PRESET_OPERATION_NAMES).map(id=>[id,{...seed}]))};
+  fill(record,{fresh:true,operation});renderMaterials();message('');find('name').focus?.();
+ }));
+ find('form').onsubmit=event=>{event.preventDefault();if(!draft||pending||importing)return;action(()=>{
+  captureProfile();const tool=readTools().find(item=>item.id===draft.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');
+  if(original)latestSelected();
+  const input={...structuredClone(draft),referenceCutter:presetReferenceCutter(tool)};
+  // The baseline stays unchanged for complete records. Initially empty records
+  // use the first profile as their baseline when first saved.
+  if(!original||presetLibraryUIRates.some(key=>input[key]===null))Object.assign(input,draft.operations[seedOperation??selectedOperation]);
+  const saved=savePreset(store(),input,original?.id);fill(saved,{operation:selectedOperation});changed();message('Preset salvo.','success');
  });};
- find('reload').onclick=()=>{if(original)guard(()=>select(original.id));};
- restore.onclick=()=>action(()=>{
-  const tool=readTools().find(item=>item.id===original?.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');const defaults=defaultPresetForTool(tool,original.material);
-  for(const key of ['feed','rpm','plunge'])find(key).value=defaults[key]==null?'':String(defaults[key]);dirty=true;updateButtons();message(defaults.needsReview?(defaults.reviewReason||'Não há referência de avanços para esta combinação. Preencha os valores reais antes de salvar.'):'Avanços e RPM de referência carregados no formulário. Os percentuais foram mantidos. Confira e clique em Salvar preset.');
+ find('reload').onclick=()=>{if(draft)guard(()=>{if(original)select(original.id,{operation:selectedOperation});else{fill();renderMaterials();message('');}});};
+ find('restore').onclick=()=>action(()=>{
+  if(!draft||!Object.hasOwn(presetLibraryUIMaterials,draft.material))throw Error('Material sem referência padrão.');
+  const tool=readTools().find(item=>item.id===draft.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');const defaults=defaultPresetForTool(tool,draft.material),profile=presetOperationSettings(defaults,selectedOperation);
+  seedTargets.delete(selectedOperation);if(selectedOperation===seedOperation)seedOperation=null;
+  for(const key of presetLibraryUIRates)find(key).value=profile[key]==null?'':String(profile[key]);captureProfile();dirty=true;updateButtons();message(defaults.needsReview?'Preencha as velocidades desta operação.':'');
  });
  find('use').onclick=()=>action(()=>{
-  if(isBusy()||importing)throw Error('Aguarde o cálculo ou a atualização do projeto terminar.');if(dirty||pending)throw Error('Salve as alterações do preset antes de aplicar.');
-  const record=latestSelected(),currentTools=readTools(),proposal=presetProposal(record,getCurrent(),{tools:currentTools});if(proposal.blocked)throw Error(proposal.blocked);onApply({...proposal.changes},structuredClone(record));updateButtons();message('Preset aplicado somente nesta operação. Confira os parâmetros e recalcule o percurso.','success');
+  if(isBusy()||importing)throw Error('Aguarde o cálculo terminar.');if(dirty||pending)throw Error('Salve antes de aplicar.');
+  const record=latestSelected(),proposal=presetProposal(record,getCurrent(),{tools:readTools()});if(proposal.blocked)throw Error(proposal.blocked);
+  onApply({...proposal.changes},structuredClone(record));updateButtons();message('Preset aplicado somente nesta operação.','success');
  });
- find('export').onclick=()=>action(()=>{const data=serializePresetLibrary(readPresetLibrary(store())),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='oficina-cam-presets.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Presets exportados. O arquivo contém os cadastros salvos.','success');});
- function completeImport(raw,replaceExisting=false){const report=importPresetLibrary(store(),raw,{replaceExisting});changed();message(report.added+' preset(s) adicionado(s); '+(report.updated??0)+' substituído(s); '+report.skipped+' idêntico(s) ignorado(s). O formulário atual foi preservado.','success');}
+ find('export').onclick=()=>action(()=>{const data=serializePresetLibrary(readPresetLibrary(store())),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='oficina-cam-presets.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Presets exportados.','success');});
+ function completeImport(raw,replaceExisting=false){const report=importPresetLibrary(store(),raw,{replaceExisting});changed();message(report.added+' adicionado(s); '+(report.updated??0)+' substituído(s); '+report.skipped+' idêntico(s) ignorado(s).','success');}
  find('import').onchange=async event=>{
   const file=event.target.files?.[0];if(!file)return;
   try{
    if(importing)throw Error('Aguarde a importação em andamento.');if(file.size>20*1024*1024)throw Error('O backup deve ter até 20 MB.');importing=true;updateButtons();
    const raw=await file.text(),incoming=parsePresetLibrary(raw),existing=readPresetLibrary(store());
    const conflicts=incoming.filter(record=>{const local=existing.find(item=>item.toolId===record.toolId&&item.material===record.material);return local&&JSON.stringify({...record,id:local.id})!==JSON.stringify(local);}).length;
-   if(conflicts)confirm('Substituir '+conflicts+' preset(s) correspondentes pelos valores do backup? As operações e o formulário atual serão preservados.',()=>completeImport(raw,true),{accept:'Substituir presets',cancel:'Cancelar importação'});
-   else completeImport(raw);
+   if(conflicts)confirm('Substituir '+conflicts+' preset(s) pelos valores do backup?',()=>completeImport(raw,true),{accept:'Substituir presets',cancel:'Cancelar importação'});else completeImport(raw);
   }catch(error){message('Não foi possível importar: '+error.message,'error');}
   finally{importing=false;event.target.value='';updateButtons();}
  };
- if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){refresh();message('Biblioteca alterada em outra aba. O formulário atual foi preservado; selecione novamente o material para carregar a versão salva.');}});
+ if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){const updated=refresh();if(updated)onChanged(structuredClone(updated));message('Biblioteca alterada em outra aba. Selecione novamente o material.');}});
  fill();refresh();
- return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(){refresh();return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas deste preset e sair da biblioteca?',()=>{fill(original);resume();});return false;}};
+ return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(){refresh();return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas e sair?',()=>{fill(original);renderMaterials();resume();});return false;}};
 }
 
 // STL has no CAD face identifiers. A curved face is reconstructed as an
@@ -1085,8 +1171,8 @@ const CAM_COMMAND_HELP = {
  project:{title:'Salvar projeto',text:'Abre o painel do projeto. Defina o nome e clique em Salvar projeto .ofcam para gravar, use Salvar como para criar uma cópia ou consulte a recuperação local. O arquivo .ofcam inclui o STL, a montagem, as operações e as fresas.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
  setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. A montagem é compartilhada: alterações deixam todos os percursos pendentes, com contorno tracejado na árvore. Depois use Recalcular operações.',diagram:'stock-xy'},
- library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Cada cadastro recebe cinco presets de material, editáveis na Biblioteca de presets. Exporte as duas bibliotecas para levar ferramentas e presets a outro computador.',diagram:'tool-flat'},
- 'preset-library':{title:'Biblioteca de presets',text:'Edite os cinco presets de cada fresa cadastrada: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Os valores pertencem à fresa e ao material e são usados em qualquer operação compatível. Salvar guarda o preset neste navegador; Aplicar copia seus valores somente para a operação atual.'},
+ library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Cada cadastro recebe cinco materiais iniciais, com parâmetros por operação. Outros materiais podem ser criados na Biblioteca de presets. Exporte as duas bibliotecas para levar ferramentas e presets a outro computador.',diagram:'tool-flat'},
+ 'preset-library':{title:'Biblioteca de presets',text:'Escolha a fresa, o material e a operação para editar os cinco parâmetros desse conjunto. Novo material permite acrescentar um cadastro. Salvar guarda os valores neste navegador; Aplicar usa o conjunto correspondente ao tipo da operação atual.'},
  face:{title:'Faceamento',text:'Passa a fresa de topo reto sobre o topo do bloco. A altura é fixa: não desce, não remove espessura do bloco e não soma sobremetal.',diagram:'face'},
  rough:{title:'Desbaste em camadas',text:'Remove material com passadas paralelas em níveis de Z. A camada máxima controla a descida entre níveis, respeitando a superfície da peça e os limites da operação.',diagram:'stepdown'},
  adaptive3d:{title:'Desbaste Adaptativo 3D',text:'Desbasta por contornos em XY, descendo por camadas e subindo junto às paredes para reduzir degraus. Cavidades recebem entrada em hélice quando há espaço; o contato da fresa pode aumentar nos cantos.',diagram:'contour'},
@@ -1149,23 +1235,25 @@ const CAM_HELP = {
  taperAngle:{title:'Ângulo da fresa por lado',text:'É o ângulo entre a lateral do cone e o eixo da ferramenta. Se o fabricante informar o ângulo total, divida por dois; 4,18° por lado corresponde a 8,36° total.',diagram:'tool-taper'},
  flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa. Nos desbastes, a camada máxima não pode superar essa medida. Para verificar a profundidade total, informe separadamente o comprimento livre da montagem.',diagram:'tool-flat'},
  flutes:{title:'Número de cortes da fresa',text:'Quantidade de arestas cortantes, de 1 a 12. Os presets calculam o avanço usando rotação × número de cortes × carga por dente. Confira a ferramenta real ou a ficha do fabricante; este número é diferente do comprimento de corte útil.'},
- 'material-preset-select':{title:'Preset do material para esta fresa',text:'Consulta um dos cinco presets da fresa cadastrada e mostra os valores antes de aplicar. Os avanços e a rotação são os mesmos para qualquer operação compatível; os percentuais viram milímetros nos campos usados por ela. Apenas escolher o material preserva os parâmetros atuais. Revise as condições de uso na prévia.'},
- 'material-preset-apply':{title:'Aplicar preset nesta operação',text:'Copia somente os valores mostrados na prévia para a operação em edição e exige recalcular seu percurso. Descidas por camadas só se aplicam aos desbastes e respeitam o corte útil e o comprimento livre. A geometria da fresa, a biblioteca e as outras operações ficam preservadas. Salve ou atualize a operação para guardar os valores aplicados.'},
+ 'material-preset-select':{title:'Preset do material para esta fresa',text:'Escolha um material cadastrado para a fresa. Ao aplicar, o aplicativo usa os valores salvos para o tipo da operação atual. Os percentuais viram milímetros nos campos utilizados por ela. Apenas selecionar o material preserva os parâmetros atuais.'},
+ 'material-preset-apply':{title:'Aplicar preset nesta operação',text:'Copia os parâmetros do material e do tipo de operação em edição e exige recalcular seu percurso. Descidas por camadas só se aplicam aos desbastes e respeitam o corte útil e o comprimento livre. A geometria da fresa, a biblioteca e as outras operações ficam preservadas. Salve ou atualize a operação para guardar os valores aplicados.'},
  'material-preset-library':CAM_COMMAND_HELP['preset-library'],
  'preset-library':CAM_COMMAND_HELP['preset-library'],
- 'preset-library-tool':{title:'Fresa dos presets',text:'Escolha a ferramenta cadastrada cujos cinco presets deseja consultar ou editar. Cada fresa possui seus próprios valores por material. Selecionar outro cadastro aqui preserva a fresa e os parâmetros da operação atual.',diagram:'tool-flat'},
- 'preset-library-list':{title:'Material do preset',text:'Escolha alumínio, MDF/Pinus/madeira macia, compensado/madeira média ou madeira dura. O cadastro é compartilhado entre as operações que usam esta fresa. Se faltarem referências automáticas ou a fresa tiver mudado, revise e salve os valores antes de aplicar.'},
- 'preset-library-name':{title:'Nome do preset',text:'Identifica este conjunto de parâmetros da fresa e do material selecionados. Alterar o nome preserva o vínculo com ambos. Clique em Salvar preset para guardar a edição.'},
- 'preset-library-stepPercent':{title:'Passo lateral em porcentagem',text:'Define a distância entre passadas como porcentagem do diâmetro cadastrado. O valor inicial é 25%, editável até 80%: numa fresa de 4 mm, 25% vira 1 mm. Na cônica, usa o diâmetro da ponta. Ao aplicar, preenche o passo lateral da operação.',diagram:'stepover'},
- 'preset-library-depthPercent':{title:'Descida máxima em porcentagem',text:'O valor inicial editável é 150% do diâmetro: numa fresa de 4 mm, corresponde a 6 mm. Na cônica, usa o diâmetro da ponta. Aplicar limita a camada ao corte útil e ao comprimento livre, mostrando o ajuste na prévia. Vale para os desbastes; faceamento e acabamentos preservam suas alturas.',diagram:'stepdown'},
+ 'preset-library-tool':{title:'Fresa dos presets',text:'Escolha a ferramenta cadastrada cujos materiais deseja consultar ou editar. Cada fresa possui seus próprios valores por material e operação. Selecionar outro cadastro aqui preserva a fresa e os parâmetros da operação atual.',diagram:'tool-flat'},
+ 'preset-library-list':{title:'Material do preset',text:'Escolha um material inicial ou personalizado da fresa selecionada. Depois escolha a operação no formulário para editar seus valores. Se faltarem referências automáticas ou a fresa tiver mudado, revise e salve antes de aplicar.'},
+ 'preset-library-name':{title:'Nome do material',text:'Identifica este material no cadastro da fresa. Alterar o nome conserva os conjuntos por operação. Clique em Salvar preset para guardar a edição.'},
+ 'preset-library-new':{title:'Novo material',text:'Cria um material para a fresa selecionada. O primeiro conjunto de valores preenche as outras operações para facilitar o cadastro. Depois, cada operação pode receber seus próprios ajustes. Salvar preset guarda o novo material.'},
+ 'preset-library-operation':{title:'Operação do preset',text:'Escolha qual conjunto deseja editar dentro deste material. Trocar a operação preserva as edições pendentes do formulário. Ao aplicar um preset à usinagem, o aplicativo sempre usa o conjunto do tipo da operação em programação.'},
+ 'preset-library-stepPercent':{title:'Passo lateral em porcentagem',text:'Define a distância entre passadas para a operação escolhida no cadastro, como porcentagem do diâmetro da fresa. O valor inicial é 25%, editável até 80%: numa fresa de 4 mm, 25% vira 1 mm. Na cônica, usa o diâmetro da ponta.',diagram:'stepover'},
+ 'preset-library-depthPercent':{title:'Descida máxima em porcentagem',text:'O valor inicial editável é 150% do diâmetro: numa fresa de 4 mm, corresponde a 6 mm. Na cônica, usa o diâmetro da ponta. O valor pertence à operação escolhida no cadastro. Aplicar limita a camada ao corte útil e ao comprimento livre. Vale para os desbastes; faceamento e acabamentos preservam suas alturas.',diagram:'stepdown'},
  'preset-library-feed':{title:'Avanço do preset',text:'Velocidade de corte em mm/min, até 3.000. A referência considera material, diâmetro e número de cortes da fresa. Quando o avanço calculado excede o limite, o padrão reduz avanço e RPM juntos para preservar a carga por dente. Edições manuais são independentes; confira o par antes de salvar.'},
  'preset-library-rpm':{title:'Rotação do preset',text:'Rotação em rpm, até 24.000. Ao aplicar, substitui o RPM somente na operação atual. Considere o avanço e o número de cortes em conjunto: carga por dente = avanço ÷ (rpm × número de cortes). O valor deve ser compatível com a ferramenta e a faixa de trabalho do spindle.'},
  'preset-library-plunge':{title:'Mergulho do preset',text:'Velocidade de entrada e descida em mm/min, até 3.000. Também controla as entradas em hélice do Desbaste Adaptativo 3D. Esse campo muda a velocidade; os ajustes geométricos da hélice e da rampa permanecem na operação.',diagram:'helix'},
  'preset-library-notes':{title:'Condições de uso do preset',text:'Registre a referência da ferramenta, o material, a montagem e os ajustes que funcionaram no seu teste. As notas acompanham o preset e seu backup. São informações para consulta e preservam os valores numéricos.'},
- 'preset-library-save':{title:'Salvar preset desta fresa',text:'Grava os valores editados para esta fresa e material na biblioteca deste navegador. As operações existentes mantêm os parâmetros salvos nelas. Para usar a edição no trabalho atual, clique depois em Aplicar nesta operação.'},
+ 'preset-library-save':{title:'Salvar preset desta fresa',text:'Grava o material e os conjuntos de parâmetros de todas as suas operações na biblioteca deste navegador. As operações do projeto mantêm seus valores. Para usar a edição no trabalho atual, clique depois em Aplicar nesta operação.'},
  'preset-library-reload':{title:'Descartar alterações do preset',text:'Pede confirmação para descartar as edições do formulário e recarregar a versão salva deste preset. A biblioteca e as operações permanecem como estavam.'},
- 'preset-library-restore':{title:'Restaurar avanços e RPM',text:'Carrega no formulário os avanços de corte e mergulho e o RPM de referência para a fresa e o material. Mantém os percentuais de passo e descida. Confira e salve para guardar. Quando falta uma referência automática, os campos ficam vazios para você informar os valores adequados.'},
- 'preset-library-use':{title:'Aplicar nesta operação',text:'Aplica o preset salvo somente à operação em edição, se a fresa e o tipo de operação forem compatíveis. Confira a prévia em milímetros e os limites indicados. O percurso fica pendente de recálculo; salve ou atualize a operação para guardar os novos parâmetros.'},
+ 'preset-library-restore':{title:'Restaurar avanços e RPM',text:'Carrega os avanços e o RPM de referência somente para a operação selecionada no formulário. Mantém os percentuais de passo e descida e os conjuntos das outras operações. Confira e salve para guardar. Materiais personalizados não têm referência automática.'},
+ 'preset-library-use':{title:'Aplicar nesta operação',text:'Aplica os valores salvos para o tipo da operação em edição, mesmo quando outro tipo estiver selecionado no cadastro para consulta. A fresa precisa ser compatível. O percurso fica pendente de recálculo; salve ou atualize a operação para guardar os novos parâmetros.'},
  'preset-library-export':{title:'Exportar presets',text:'Baixa um backup .json dos presets salvos neste navegador. Edições ainda no formulário precisam ser salvas antes. Para transferir a outro computador, leve também o backup da biblioteca de ferramentas, que contém os cadastros vinculados.'},
  'preset-library-import':{title:'Importar presets',text:'Lê um backup .json dos presets. Valores idênticos são ignorados; se houver diferenças para a mesma fresa e material, pede confirmação para substituir. As operações e o formulário atual são preservados. As fresas correspondentes também precisam estar na biblioteca de ferramentas.'},
  'preset-library-confirm-yes':{title:'Confirmar ação nos presets',text:'Executa a ação descrita na mensagem: descartar edições do formulário ou substituir os presets correspondentes pelos valores do backup. Confira o texto da confirmação antes de continuar.'},
@@ -1240,7 +1328,7 @@ const CAM_HELP = {
  'library-name':{title:'Nome da ferramenta',text:'Dê um nome que facilite reconhecer a fresa, como Topo reto Ø4 ou Cônica R0,5. O nome não substitui as medidas e o número T do cadastro.'},
  'library-toolNumber':{title:'Número T no cadastro',text:'É o identificador da ferramenta na biblioteca, inteiro de 1 a 999. Cada cadastro da biblioteca tem um número único. Operações salvas mantêm suas próprias fresas e podem usar o mesmo número com outros dados; ao aplicar, o app avisa sem bloquear.'},
  'library-notes':{title:'Material e observações',text:'Anote fabricante, referência, material ou outras informações para consulta. Esse texto não muda os parâmetros de cálculo.'},
- 'library-save':{title:'Salvar ferramenta',text:'Guarda o cadastro neste navegador e cria os cinco presets de material para uma nova fresa. Alterações nas medidas ou no número de cortes pedem revisão dos presets existentes. Para levar os cadastros a outro computador, exporte as bibliotecas de ferramentas e de presets.'},
+ 'library-save':{title:'Salvar ferramenta',text:'Guarda o cadastro neste navegador e cria cinco materiais iniciais para uma nova fresa, com parâmetros editáveis por operação. Alterações nas medidas ou no número de cortes pedem revisão dos presets existentes. Para levar os cadastros a outro computador, exporte as bibliotecas de ferramentas e de presets.'},
  'library-use':{title:'Usar na operação',text:'Substitui a fresa da operação em edição pelos dados do cadastro salvo e exige recalcular o percurso. Outras operações mantêm suas próprias fresas. Se alguma usar o mesmo número T, o app avisa sem impedir a aplicação.'},
  'library-delete':{title:'Excluir cadastro',text:'Pede confirmação para remover a ferramenta da biblioteca. As fresas já copiadas para operações salvas são mantidas.'},
  'library-delete-yes':{title:'Confirmar exclusão do cadastro',text:'Remove esta ferramenta da biblioteca do navegador. As operações salvas não são alteradas.'},
@@ -2323,7 +2411,7 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.63</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.64</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -5086,7 +5174,7 @@ const toolLibrary=initToolLibrary({
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
 presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(window.localStorage),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
-materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,getMaterials:getOperationPresetMaterials,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 function resolvePresetTool(parameters,tools){
  if(parameters.libraryToolId)return tools.find(tool=>tool.id===parameters.libraryToolId)??null;
  let current;try{current=presetReferenceCutter(parameters);}catch{return null;}
@@ -5099,6 +5187,11 @@ function getOperationPreset(material,parameters){
  const record=getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material);
  if(!record)return {blocked:'O preset desta fresa não está disponível. Abra a biblioteca de presets.',changes:{}};
  return presetProposal(record,parameters,{tools});
+}
+function getOperationPresetMaterials(parameters){
+ const tools=readToolLibrary(window.localStorage),tool=resolvePresetTool(parameters,tools);if(!tool)return [];
+ const labels={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'};
+ return readPresetLibrary(window.localStorage).filter(record=>record.toolId===tool.id).map(record=>({id:record.material,label:labels[record.material]??record.name}));
 }
 function openPresetLibrary(material){
  camWorkspace.open('library','presetlibrary');presetLibraryUI.openForCurrent();
