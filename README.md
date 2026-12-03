@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.61 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.62 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.62 facilita a edição com Voltar à operação nas bibliotecas de fresas e presets, mantendo parâmetros e confirmações de alterações pendentes. Operações salvas mostram apenas o nome da estratégia na aba Passadas; a explicação permanente da tolerância foi ocultada. Novas operações de Paralelo 3D usam a fresa esférica da biblioteca, sem alterar operações salvas. Ao fechar a simulação, os percursos das operações marcadas voltam a aparecer. O README do código-fonte inclui capturas do aplicativo com modelos de exemplo.
 
 A versão 0.61 oferece uma janela inicial com três escolhas: começar sem salvar, criar e salvar um projeto ou recuperar uma cópia local disponível. O painel do modelo permite exportar o STL incorporado, antes da orientação CAM, e a legenda de cores permanece fixa ao girar a vista. A navegação por SpaceMouse tem conexão manual pelo SDK oficial 3DconnexionJS e pelo driver local 3DxWare; no Windows, requer 3DxWare 10.8.12 ou posterior. O SDK e sua licença acompanham o aplicativo e o HTML portátil. Conexão e câmera têm testes automatizados, sem validação com um dispositivo físico nesta versão.
 
