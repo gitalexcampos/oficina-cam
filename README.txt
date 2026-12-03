@@ -1,6 +1,8 @@
-OFICINA CAM 0.59 — PROTOTIPO
+OFICINA CAM 0.60 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
+
+O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
 
 Implementado: STL binário/ASCII; visualização rotacionável; acabamento paralelo X/Y com envelope superior conservador; fresas esféricas/retas; desbaste raster em camadas; faceamento; seleção do zero por pontos no bloco; parâmetros de bloco/ferramenta; exportação Mach3 .tap; simulação animada da ferramenta e remoção aproximada do bloco.
 
@@ -22,9 +24,9 @@ PROJETOS PORTÁTEIS (.OFCAM)
 
 Na barra superior, Abrir projeto abre o seletor de arquivos e Salvar projeto abre o painel do projeto. Nesse painel, edite o nome e clique em Salvar projeto .ofcam para gravar, ou use Salvar como… para criar outra cópia. Na primeira gravação, escolha onde guardar o .ofcam; se o navegador não permite gravar diretamente, o arquivo é baixado. O .ofcam pode ser transferido a outro computador ou aberto mais tarde.
 
-O projeto inclui a geometria original do STL antes da orientação aplicada, a orientação da peça, margens do bloco, zero G54 e sentido dos eixos, operações na ordem programada com parâmetros e fresas, seleções de área, rascunho atual e preferências de visualização. Cada operação e o rascunho guardam seus próprios dados de fresa. Um rascunho incompleto pode ser salvo; os parâmetros precisam ser válidos antes do cálculo.
+O projeto inclui todos os triângulos da malha STL antes da orientação aplicada, a orientação da peça, margens do bloco, zero G54 e sentido dos eixos, operações na ordem programada com parâmetros e fresas, seleções de área, rascunho atual e preferências de visualização. Cada operação e o rascunho guardam seus próprios dados de fresa. Um rascunho incompleto pode ser salvo; os parâmetros precisam ser válidos antes do cálculo.
 
-O STL externo não precisa acompanhar o .ofcam: a geometria já fica incorporada. Abrir projeto restaura esse conteúdo mesmo em outro computador. O programa pede confirmação antes de substituir um trabalho com alterações não salvas. Ao editar cada operação, a aba Ferramenta já mostra seus parâmetros de fresa salvos. A biblioteca local não é sobrescrita e não precisa conter essa fresa para abrir ou calcular a operação.
+Para continuar em outro computador, leve apenas o .ofcam. A geometria do STL já fica incorporada. Abrir projeto restaura a malha completa e sua orientação sem buscar o STL externo, consultar um vínculo de arquivo ou depender de cache do navegador. O programa pede confirmação antes de substituir um trabalho com alterações não salvas. Ao editar cada operação, a aba Ferramenta já mostra seus parâmetros de fresa salvos. A biblioteca local não é sobrescrita e não precisa conter essa fresa para abrir ou calcular a operação.
 
 Os percursos e a remoção simulada não são gravados no arquivo. Ao abrir, todas as operações ficam pendentes. Use Recalcular operações para gerar os caminhos com os parâmetros salvos; o recálculo não começa automaticamente. Depois confira a simulação antes de exportar o programa Mach3. O .tap executa na máquina, enquanto o .ofcam permite reabrir e editar o projeto.
 
@@ -32,7 +34,7 @@ SALVAMENTO AUTOMÁTICO: depois da primeira gravação, alterações são guardad
 
 A recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo; não é enviada à nuvem. Limpar os dados do navegador pode apagá-la. Alterações feitas pouco antes de uma falha podem não ter entrado na última cópia. Grave pelo botão Salvar projeto .ofcam do painel antes de fechar ou levar o trabalho a outro computador, principalmente quando o estado indicar que há apenas recuperação local.
 
-ATUALIZAR MODELO: clique no modelo da árvore e use Atualizar modelo no painel, ou clique com o botão direito no modelo ou na pasta Modelos e escolha Atualizar modelo. O app relê o STL vinculado e compara seu conteúdo. Se não mudou, conserva a peça e os percursos. Se mudou, mantém a orientação, as margens, o G54, as operações e seus parâmetros, mas invalida todos os percursos e simulações anteriores, mesmo se as dimensões forem iguais. Referências automáticas de alturas/zero acompanham o modelo atualizado; confira a montagem antes de recalcular.
+ATUALIZAR MODELO: comando opcional para conferir uma nova versão do STL externo. Clique no modelo da árvore e use Atualizar modelo no painel, ou clique com o botão direito no modelo ou na pasta Modelos e escolha Atualizar modelo. O app relê o STL vinculado e compara seu conteúdo. Se não mudou, conserva a peça e os percursos. Se mudou, mantém a orientação, as margens, o G54, as operações e seus parâmetros, mas invalida todos os percursos e simulações anteriores, mesmo se as dimensões forem iguais. Referências automáticas de alturas/zero acompanham o modelo atualizado; confira a montagem antes de recalcular. Salve novamente o .ofcam para incorporar a geometria atualizada.
 
 Quando o STL mudou, o aplicativo tenta reconhecer e preservar faces e cavidades que continuam existindo na peça. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e não pode ser recalculada. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use Confirmar região revisada antes de calcular e atualizar a operação. O modo Faces/Cavidades é mantido; a operação não muda automaticamente para Bloco inteiro. Mesmo quando todas as regiões são reconhecidas, os percursos anteriores são invalidados. Após revisar, use Recalcular operações e salve o projeto novamente para guardar a peça atualizada.
 
@@ -221,6 +223,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.60: abertura do .ofcam diretamente pela malha STL incorporada, independente de cache ou arquivo externo, inclusive em outro computador. Atualizar modelo continua opcional para conferir mudanças no STL de origem. Novo logotipo e ícone de aba em SVG incorporados, disponíveis offline e no HTML portátil.
 
 0.59: biblioteca de presets vinculados à fresa, quatro materiais automáticos por cadastro, percentuais 150%/25% editáveis, velocidades por diâmetro/arestas/material e limites de máquina. Salvar separado de aplicar; backup JSON com confirmação de substituição.
 

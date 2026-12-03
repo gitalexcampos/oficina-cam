@@ -16,6 +16,27 @@ assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.m
 assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
 assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
 assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,{...state.draft,parameters:{...state.draft.parameters,pathControl:'continuous',meshMode:'adaptive',flutes:2}});assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+// One geometry snapshot makes the document portable. Source metadata locates
+// an optional future refresh; it cannot replace or duplicate the saved mesh.
+assert.equal(Object.hasOwn(saved,'originalModel'),false);assert.equal(Object.hasOwn(saved,'stl'),false);
+assert.equal((raw.match(/triangles-f64le-base64/g)??[]).length,1,'the complete original mesh is encoded once');
+assert.equal(atob(saved.model.data).length,model.triangles.length*9*8,'all original coordinates are embedded as Float64');
+for(const source of [undefined,null,{...state.source,key:'from-another-computer',name:'renamed-or-moved.stl',size:1,lastModified:0}]){
+ const portable=parseProject(serializeProject({...state,source}));
+ assert.deepEqual(portable.originalModel,model,'missing or unrelated external metadata cannot change the embedded STL');
+ assert.deepEqual(portable.operations,opened.operations);assert.deepEqual(portable.draft,opened.draft);assert.deepEqual(portable.rotation,opened.rotation);
+}
+{
+ const localHandle={kind:'file',getFile(){throw Error('The original STL must not be read to save/open a project.');}};
+ const external={...state.source,path:'C:\\other-pc\\original.stl',handle:localHandle};
+ const portable=serializeProject({...state,source:external,sourceHandle:localHandle,linkedSTLHandle:localHandle,stl:'extra copy must not be stored'});
+ assert.equal(portable,raw,'local paths, browser handles and redundant STL copies are excluded');
+ assert.deepEqual(parseProject(portable).originalModel,model);
+ const revisedModel=normalize([[0,0,0,6,0,2,6,4,2],[0,0,0,6,4,2,0,4,0]]),updated=serializeProject({...state,originalModel:revisedModel});
+ assert.deepEqual(parseProject(updated).originalModel,revisedModel,'saving after an explicit model refresh embeds the replacement geometry');
+ assert.notEqual(JSON.parse(updated).model.data,saved.model.data);assert.deepEqual(parseProject(raw).originalModel,model,'the earlier document retains its own snapshot');
+ assert.equal((updated.match(/triangles-f64le-base64/g)??[]).length,1,'updating replaces the embedded mesh rather than appending another copy');
+}
 // Edge counts belong to each tool snapshot, not the same-number library entry.
 for(const flutes of [1,2,3,12]){
  const configured=structuredClone(state);configured.draft.parameters.flutes=flutes;configured.operations[0].parameters.flutes=flutes;configured.operations[1].parameters.flutes=2;configured.tools[0].flutes=flutes;

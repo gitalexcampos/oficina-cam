@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {normalize,parseSTL,rotateModel} from './dist/engine.js';
 import * as persistence from './dist/project-persistence.js';
+import {serializeProject as encodePortableProject,parseProject as decodePortableProject} from './dist/project.js';
 
 // Execute the app's file/session handlers with controlled I/O. The geometry is
 // synthetic; these regressions never read or write a user's project files.
@@ -187,6 +188,27 @@ const persistenceHandlers=['markProjectChanged','projectSaveStatus','projectDocu
 function projectFile(name='Projeto B',source=null){
  const data={name,source,originalModel:original,rotation:[0,0,0],draft:{name:'Rascunho de '+name,parameters:{feed:600}},operations:[]},raw=JSON.stringify(data);
  return {name:name+'.ofcam',size:raw.length,text:async()=>raw};
+}
+
+// Opening a real portable document must not depend on the originating PC's
+// STL, permissions or optional handle database, even when that DB never replies.
+for(const sourceState of ['missing','denied','changed','cache-error','cache-pending']){
+ const h=harness(persistenceHandlers),c=h.c,lookup=deferred();let lookups=0,sourceReads=0,sourcePrompts=0,settled=false;
+ const parameters={operation:'parallel',tool:'flat',diameter:4,flute:15,flutes:2,feed:600,step:.5,areaMode:'faces',areaFaces:[0]};
+ const state={name:'Projeto portátil',modelName:'STL incorporado.stl',originalModel:original,rotation:[20,-10,30],setup:{marginX:1,marginY:2,top:0,bottomMargin:0},source:{key:'outro-pc-stl',name:'original-removido.stl',size:1024,lastModified:1},draft:{name:'Acabamento',toolNumber:1,parameters},operations:[{id:7,name:'Região salva',toolNumber:1,parameters}],tools:[]};
+ const raw=encodePortableProject(state),file={name:'Transferido.ofcam',size:new TextEncoder().encode(raw).byteLength,text:async()=>raw},projectHandle={kind:'file',name:file.name};
+ const sourceHandle={kind:'file',name:state.source.name,queryPermission:async()=>{sourcePrompts++;return 'denied';},getFile:async()=>{sourceReads++;if(sourceState==='denied')throw namedError('NotAllowedError');return stlFile('changed.stl',[[0,0,0,2,0,1,2,2,1]],99);}};
+ c.parseProject=decodePortableProject;c.linkedSTLHandle=sourceHandle;
+ c.recallSTLHandle=async()=>{lookups++;if(sourceState==='cache-error')throw namedError('SecurityError');if(sourceState==='cache-pending')return lookup.promise;return sourceState==='missing'?null:sourceHandle;};
+ c.readLinkedSTL=async()=>{sourceReads++;throw Error('Opening a project must use its embedded model.');};
+ const task=c.openProjectFile(file,projectHandle).then(()=>{settled=true;});await flush();
+ assert.equal(settled,true,sourceState+': external source cache cannot delay project opening');await task;
+ assert.equal(lookups,0,sourceState+': source links are looked up only on explicit STL refresh');assert.equal(sourceReads,0);assert.equal(sourcePrompts,0);
+ assert.equal(c.projectIOBusy,false);assert.equal(c.projectFileHandle,projectHandle,'the .ofcam save destination remains linked');assert.equal(c.linkedSTLHandle,null,'an unrelated prior STL handle is discarded');
+ assert.deepEqual(plain(c.originalModel),original);assert.deepEqual(plain(c.model),rotateModel(original,state.rotation));assert.deepEqual(plain(c.entries),decodePortableProject(raw).operations);
+ assert.deepEqual(plain(c.projectSource),state.source,'source metadata remains available for a later explicit refresh');
+ assert.equal(c.$('project-name').value,state.name);assert.equal(c.$('feed').value,'600');assert.equal(c.projectDirty,false);assert.equal(h.messages.at(-1).kind,'success');
+ assert.equal(h.calls.some(call=>call[0]==='stlPicker'),false);assert.equal(c.$('stl-update-file').clicks,0);assert.equal(c.$('file').clicks,0);
 }
 
 // The first save activates autosave. Rapid edits coalesce into one snapshot,

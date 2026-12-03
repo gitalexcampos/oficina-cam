@@ -2,11 +2,19 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.59 · protótipo em desenvolvimento**
+**Versão 0.60 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Projeto com STL incorporado e identidade visual (0.60)
+
+**Para continuar em outro computador, leve apenas o arquivo `.ofcam`.** Salvar projeto já incorpora todos os triângulos da malha STL, além da orientação, montagem, operações, seleções e fresas de cada operação. Abra esse arquivo por **Abrir projeto**: a abertura usa a geometria incorporada, sem consultar o STL externo e sem depender de cache ou de arquivos do computador anterior. Os percursos precisam ser recalculados após abrir.
+
+**Atualizar modelo** é opcional: use-o quando quiser conferir uma nova versão do STL no disco. Somente esse comando procura o arquivo vinculado e, se não conseguir acessá-lo, permite selecionar o STL atualizado. Após atualizar e revisar o trabalho, salve novamente o `.ofcam` para incorporar a nova geometria.
+
+O aplicativo também ganhou um logotipo e um ícone de aba em SVG. Ambos estão incorporados ao aplicativo e funcionam offline, inclusive na versão HTML portátil.
 
 ## Presets por ferramenta (0.59)
 
@@ -157,12 +165,12 @@ No programa combinado, uma mudança de número T, geometria da fresa (tipo, diâ
 
 Na barra superior, **Abrir projeto** abre o seletor de arquivos; **Salvar projeto** abre o painel de projeto. Nesse painel, edite o nome e clique em **Salvar projeto .ofcam** para gravar, ou use **Salvar como…** para criar outra cópia. Na primeira gravação, escolha onde guardar o `.ofcam`; quando o navegador não permite gravar diretamente, o arquivo é baixado. O arquivo contém:
 
-- A geometria original importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
+- Todos os triângulos da malha STL importada, antes da orientação aplicada, para que o projeto abra sem depender do arquivo STL externo.
 - Orientação da peça, margens do bloco, ponto zero G54 e sentido dos eixos.
 - Operações na ordem programada, parâmetros, limites, regiões selecionadas e dados das fresas.
 - O rascunho atual, inclusive configurações ainda incompletas e os dados de sua fresa, e as preferências de visualização.
 
-Para continuar no mesmo computador ou em outro, escolha **Abrir projeto** e selecione o `.ofcam`. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
+Para continuar no mesmo computador ou em outro, leve apenas o `.ofcam`, escolha **Abrir projeto** e selecione esse arquivo. A abertura restaura a malha incorporada e a orientação sem buscar o STL externo, consultar um vínculo de arquivo ou depender de cache do navegador. O aplicativo pede confirmação antes de substituir um trabalho com alterações não salvas. Os percursos calculados não ficam no arquivo: as operações reabrem como pendentes. Use **Recalcular operações**, confira a simulação e então exporte o `.tap`. O recálculo não começa automaticamente. Um rascunho incompleto pode ser salvo, mas precisa de parâmetros válidos para calcular.
 
 Depois da primeira gravação, as alterações são salvas após cerca de **4 segundos sem editar**, ou a cada **30 segundos durante uma edição contínua**. O salvamento não recalcula percursos. Quando há acesso autorizado ao arquivo, o aplicativo atualiza o mesmo `.ofcam`. Se esse acesso não estiver disponível, mantém uma **cópia de recuperação local** no navegador. O estado aparece abaixo da árvore; para recuperar a cópia, abra **Salvar projeto → Recuperar cópia local** quando disponível. Não há envio do projeto para a nuvem.
 
@@ -170,7 +178,7 @@ Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo
 
 ### Atualizar a peça STL
 
-Clique no modelo da árvore para abrir **Atualizar modelo**. Esse comando relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**.
+**Atualizar modelo é opcional e serve para conferir uma nova versão do STL externo.** Clique no modelo da árvore para abrir esse comando. Ele relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**. Salve novamente o projeto para guardar a nova geometria no `.ofcam`.
 
 Quando o STL mudou, o aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, a alteração do STL exige recalcular todos os percursos. Depois da conferência, use **Recalcular operações** e salve o projeto.
 
