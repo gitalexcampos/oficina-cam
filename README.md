@@ -2,11 +2,17 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.68 · protótipo em desenvolvimento**
+**Versão 0.69 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Velocidade de corte Vc (0.69)
+
+**Velocidade de corte Vc · m/min** aparece nas ferramentas das operações e da biblioteca. É uma referência calculada por **π × diâmetro em mm × RPM ÷ 1000**, conforme a [fórmula de fresamento da Sandvik Coromant](https://www.sandvik.coromant.com/en-gb/knowledge/machining-formulas-definitions/milling-formulas-definitions). Editar Vc recalcula o RPM e o avanço, mantendo o avanço por dente. Editar o RPM atualiza Vc e o avanço; editar o diâmetro atualiza Vc, mantendo RPM e avanço.
+
+A referência usa o diâmetro informado: o nominal na fresa esférica e o da ponta na cônica. O diâmetro efetivo de contato pode variar durante o corte. Carregar projetos, ferramentas ou presets deriva Vc dos parâmetros recebidos, sem substituir seus valores gravados.
 
 ## Avanço por dente e acabamento paralelo (0.68)
 

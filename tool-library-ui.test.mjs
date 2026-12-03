@@ -175,3 +175,28 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
 }
 console.log('Tool library UI: inline failures, isolated copies, edge/reach editing, stable IDs and committed-only preset change notifications OK.');
 console.log('PASS: library tooth-feed editing, coupled RPM/edge changes, invalid-input recovery and unchanged snapshot/backup persistence.');
+
+// Real library events couple Vc to RPM/feed, while geometry edits leave the
+// existing spindle/feed settings unchanged and only update the reference.
+{
+ const h=harness(),n=h.nodes,form=n.get('library-form'),vc=n.get('library-cuttingSpeed'),tooth=n.get('library-feedPerTooth');
+ const input=(key,value)=>{const node=n.get('library-'+key);node.value=value;form.oninput({target:node});};
+ const approx=(actual,expected)=>assert.ok(Math.abs(Number(actual)-expected)<=Math.max(1,Math.abs(expected))*1e-11);
+ approx(vc.value,60*Math.PI);assert.equal(vc.getAttribute('step'),'any');
+ n.get('library-list').value='ball';n.get('library-list').onchange();const before=h.data.get(TOOL_LIBRARY_KEY);
+ input('cuttingSpeed',String(72*Math.PI));assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');assert.equal(tooth.value,'0.06');assert.equal(vc.value,String(72*Math.PI));
+ input('diameter','8');assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');approx(vc.value,144*Math.PI);
+ input('rpm','15000');assert.equal(n.get('library-feed').value,'1800');approx(vc.value,120*Math.PI);
+ assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);assert.equal(h.applications.length,0);assert.equal(n.get('library-use').disabled,true);
+ form.onsubmit({preventDefault(){}});const saved=readToolLibrary(h.storage)[0];assert.equal(saved.diameter,8);assert.equal(saved.rpm,15000);assert.equal(saved.feed,1800);
+ assert.doesNotMatch(h.data.get(TOOL_LIBRARY_KEY),/cuttingSpeed|"vc"|feedPerTooth/);
+ n.get('library-new').click();approx(vc.value,60*Math.PI);n.get('library-list').value='ball';n.get('library-list').onchange();approx(vc.value,120*Math.PI);assert.equal(tooth.value,'0.06');
+ const committed=h.data.get(TOOL_LIBRARY_KEY);input('cuttingSpeed','0');assert.equal(vc.value,'0');assert.equal(n.get('library-rpm').value,'');assert.equal(n.get('library-feed').value,'');assert.equal(tooth.value,'0.06');
+ form.onsubmit({preventDefault(){}});assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed,'invalid Vc cannot save the preceding RPM/feed');
+ input('cuttingSpeed',String(144*Math.PI));assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');
+ input('diameter','');assert.equal(vc.value,'');assert.equal(n.get('library-rpm').value,'18000');input('diameter','4');approx(vc.value,72*Math.PI);
+ input('rpm','');assert.equal(vc.value,'');assert.equal(n.get('library-feed').value,'');input('rpm','15000');approx(vc.value,60*Math.PI);assert.equal(n.get('library-feed').value,'1800');
+ n.get('library-from-operation').click();assert.equal(n.get('library-rpm').value,'12000');assert.equal(n.get('library-feed').value,'800');approx(vc.value,48*Math.PI);assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed);
+ h.first.tool='tapered-ball';h.first.diameter=1;h.first.taperAngle=4.18;h.first.flute=20;n.get('library-from-operation').click();approx(vc.value,12*Math.PI,'tapered tool uses its configured tip diameter');
+}
+console.log('PASS: library Vc editing, inverse RPM/feed updates, diameter reference, invalid-input recovery and derived-only persistence.');

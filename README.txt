@@ -1,8 +1,16 @@
-OFICINA CAM 0.68 — PROTOTIPO
+OFICINA CAM 0.69 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+VELOCIDADE DE CORTE VC (0.69)
+
+Velocidade de corte Vc · m/min aparece nas ferramentas das operações e da biblioteca. É uma referência calculada por π × diâmetro em mm × RPM / 1000. Editar Vc recalcula o RPM e o avanço, mantendo o avanço por dente. Editar RPM atualiza Vc e o avanço. Editar o diâmetro atualiza Vc, mantendo RPM e avanço.
+
+A referência usa o diâmetro informado: o nominal na fresa esférica e o da ponta na cônica. O diâmetro efetivo de contato pode variar durante o corte. Carregar projetos, ferramentas ou presets deriva Vc dos parâmetros recebidos sem alterar os valores gravados. Vc e avanço por dente são reconstruídos a partir dos parâmetros salvos; os arquivos existentes continuam compatíveis.
+
+Referência da fórmula: https://www.sandvik.coromant.com/en-gb/knowledge/machining-formulas-definitions/milling-formulas-definitions
 
 AVANÇO POR DENTE E ACABAMENTO PARALELO (0.68)
 

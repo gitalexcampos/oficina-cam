@@ -5,7 +5,7 @@ import * as machiningTime from './dist/time-estimate.js';
 import {normalize,rotateModel,generate,validate} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel,cutterProfile,validateTaper} from './dist/cutter.js';
-import {syncFeedPerTooth} from './dist/feed-per-tooth.js';
+import {syncCuttingParameters} from './dist/feed-per-tooth.js';
 import * as program from './dist/program.js';
 import {updateSetupParameters} from './dist/setup-update.js';
 import {serializeProject,parseProject} from './dist/project.js';
@@ -45,7 +45,7 @@ function harness(){
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,cutterProfile,validateTaper,syncFeedPerTooth,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
+  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,cutterProfile,validateTaper,syncCuttingParameters,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
   window:{localStorage:storage},
   $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,Object.assign(element(),{id}));return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
@@ -63,7 +63,7 @@ function harness(){
  vm.createContext(c);
  const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
  vm.runInContext([...names,'updateToolUI','applyMaterialPreset'].map(appFunction).join('\n'),c);
- const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener"));assert.equal(inputHandlers.length,2);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();
+ const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener")||line.startsWith("$('cuttingSpeed').addEventListener"));assert.equal(inputHandlers.length,3);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();
  const toolNumberHandler=source.split('\n').find(line=>line.startsWith("for(const id of ['operation-name','tool-number'])"));assert.ok(toolNumberHandler);vm.runInContext(toolNumberHandler,c);
  return {c,nodes,messages,calls,storage};
 }
@@ -194,5 +194,33 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  for(const [id,invalid,valid] of [['rpm','0','18000'],['flutes','1.5','2']]){input(id,invalid);assert.equal(c.$('feed').value,'');assert.equal(c.$('feedPerTooth').value,'0.05');input(id,valid);assert.equal(c.$('feed').value,'1800');}
  assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.feed,1800);assert.equal(Object.hasOwn(c.entries[0].parameters,'feedPerTooth'),false,'project schema keeps the authoritative feed/RPM/cutting-edge data');
  const reopened=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(reopened);c.editOperation(1);assert.equal(c.$('feed').value,'1800');assert.equal(c.$('feedPerTooth').value,'0.05');assert.deepEqual(plain(c.entries[1].parameters),{...other.parameters,meshMode:'adaptive'});
+}
+// Vc is a derived reference, but editing it updates the operation's actual
+// RPM/feed. Loading a preset or project must not reuse a preceding Vc value.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);
+ const other=plain(c.entries[1]),library=h.storage.getItem(TOOL_LIBRARY_KEY);
+ const input=(id,value)=>{c.$(id).value=value;c.$(id).dispatch('input');};
+ const close=(actual,expected)=>assert.ok(Math.abs(Number(actual)-expected)<=Math.max(1e-8,Math.abs(expected)*1e-10),`${actual} ≈ ${expected}`);
+ close(c.$('cuttingSpeed').value,Math.PI*4*12000/1000);
+ input('feedPerTooth','0.05');input('cuttingSpeed','240');
+ assert.equal(c.$('cuttingSpeed').value,'240','the source text is not rewritten');
+ const rotation=240000/(Math.PI*4);close(c.$('rpm').value,rotation);close(c.$('feed').value,rotation*.1);assert.equal(c.$('feedPerTooth').value,'0.05');
+ input('rpm','15000');close(c.$('cuttingSpeed').value,Math.PI*4*15);assert.equal(c.$('feed').value,'1500');
+ input('diameter','6');close(c.$('cuttingSpeed').value,Math.PI*6*15);assert.equal(c.$('rpm').value,'15000');assert.equal(c.$('feed').value,'1500');assert.equal(c.$('feedPerTooth').value,'0.05');
+ input('flutes','3');assert.equal(c.$('feed').value,'2250');close(c.$('cuttingSpeed').value,Math.PI*6*15);
+ input('feed','1800');assert.equal(c.$('feedPerTooth').value,'0.04');close(c.$('cuttingSpeed').value,Math.PI*6*15);
+ assert.equal(c.editingDirty,true);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[1]),other);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),library);
+ for(const invalid of ['',0,-10,'Infinity']){input('cuttingSpeed',invalid);assert.equal(c.$('rpm').value,'');assert.equal(c.$('feed').value,'');assert.equal(c.$('feedPerTooth').value,'0.04');assert.equal(c.saveOperation({allowPending:true}),false);}
+ input('cuttingSpeed','200');close(c.$('rpm').value,200000/(Math.PI*6));close(c.$('feed').value,200000/(Math.PI*6)*3*.04);
+ // Replacing the operation tool and applying material rates retain their
+ // authoritative values and derive both references from those values.
+ c.applyLibraryTool(libraryTool);assert.equal(c.$('rpm').value,'18000');assert.equal(c.$('feed').value,'1234');close(c.$('cuttingSpeed').value,Math.PI*2*18);
+ c.applyMaterialPreset({feed:1800,rpm:15000,plunge:300,step:.5});assert.equal(c.$('feed').value,'1800');assert.equal(c.$('rpm').value,'15000');close(c.$('cuttingSpeed').value,Math.PI*2*15);assert.equal(c.$('feedPerTooth').value,'0.06');
+ input('cuttingSpeed','120');const expected=c.readParameters();close(expected.rpm,120000/(Math.PI*2));close(expected.feed,expected.rpm*2*.06);
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(Object.hasOwn(c.entries[0].parameters,'cuttingSpeed'),false);
+ const reopened=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(reopened);c.editOperation(1);
+ assert.equal(c.readParameters().rpm,expected.rpm);assert.equal(c.readParameters().feed,expected.feed);close(c.$('cuttingSpeed').value,120);close(c.$('feedPerTooth').value,.06);
+ assert.deepEqual(plain(c.entries[1].parameters),{...other.parameters,meshMode:'adaptive'});
 }
 console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, cutting-edge counts, warning lifecycle and no project tool picker OK.');
