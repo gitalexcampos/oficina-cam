@@ -50,10 +50,14 @@ function projectCavity(input,budget){
  return {planeZ,seed,loops,bounds:{min,max},...(input.clippedToModelBounds===undefined?{}:{clippedToModelBounds:projectBool(input.clippedToModelBounds,'Limite de cavidade aberta')})};
 }
 function projectParameters(input,triangleCount,budget,{setup=false}={}){
- projectObject(input,setup?'Configuração':'Parâmetros');const out={};
+ projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
  if(setup)return out;
+ // Keep validating known legacy enum values before migrating. The application
+ // always uses continuous Mach3 motion and tolerance-based planning; importing
+ // an old exact/fixed choice must not restore an option hidden from its editor.
+ out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
  if(Object.hasOwn(input,'areaFaces')){if(!Array.isArray(input.areaFaces)||input.areaFaces.length>triangleCount)throw Error('Seleção de faces inválida.');const faces=input.areaFaces.map(v=>projectInteger(v,'Índice de face',0,triangleCount-1));if(new Set(faces).size!==faces.length)throw Error('Seleção de faces repetida.');out.areaFaces=faces;}
  if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}
