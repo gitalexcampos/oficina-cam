@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.51 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.52 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.52 oculta os seletores Movimento no Mach3 e Resolução do percurso nas operações. Todas as operações usam velocidade contínua G64 e resolução adaptativa por tolerância. Projetos antigos com G61 ou malha fixa são ajustados para esses padrões ao abrir e salvar, mantendo os valores disponíveis de tolerância e malha de apoio; os percursos precisam ser recalculados. Os campos Tolerância do percurso e Malha de apoio continuam editáveis conforme a estratégia.
 
 A versão 0.51 mostra Recalcular operações na árvore somente quando existe algum percurso pendente, incluindo operações desmarcadas ou com região a revisar. Os comandos + Nova operação e Opções do projeto foram removidos da árvore. Os ícones de operações na barra superior iniciam novas operações sem alterar o tipo de uma operação salva; alterações ainda não salvas continuam protegidas pela confirmação. Salvar projeto, no menu superior, abre o painel do projeto, onde o botão Salvar projeto .ofcam grava o arquivo e permanecem Salvar como e recuperação local. O salvamento automático continua disponível após a primeira gravação. As dimensões X × Y × Z do STL orientado e do bloco ficam no canto superior esquerdo da vista 3D, em vez de uma faixa abaixo da barra de ferramentas.
 
