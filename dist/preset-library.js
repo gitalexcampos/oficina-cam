@@ -2,8 +2,8 @@ import {validateTaper,validateToolReachParameters} from './cutter.js';
 import {getToolMaterialDefaults,materialPresetChanges} from './material-presets.js';
 
 export const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
-const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2000,presetLibraryMaxBytes=20*1024*1024;
-const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061'};
+const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
+const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
 const presetLibraryOperations={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'};
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 function presetLibraryObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -35,7 +35,7 @@ export function validatePreset(input){
  if(!record.needsReview)record.reviewReason='';return record;
 }
 function presetLibraryRecords(records){
- if(!Array.isArray(records)||records.length>presetLibraryLimit)throw Error('A biblioteca deve conter até 2000 presets.');
+ if(!Array.isArray(records)||records.length>presetLibraryLimit)throw Error('A biblioteca deve conter até '+presetLibraryLimit+' presets.');
  const ids=new Set(),pairs=new Set();return records.map(input=>{const record=validatePreset(input),pair=record.toolId+':'+record.material;presetLibraryId(record.id);if(ids.has(record.id))throw Error('A biblioteca contém identificadores de presets repetidos.');if(pairs.has(pair))throw Error('Cada ferramenta pode ter apenas um preset por material.');ids.add(record.id);pairs.add(pair);return record;});
 }
 export function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:1,presets:presetLibraryRecords(records)},null,2);}
@@ -76,8 +76,8 @@ export function importPresetLibrary(storage,raw,{replaceExisting=false}={}){
 export function defaultPresetForTool(tool,material){
  const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),referenceCutter=presetReferenceCutter(tool);
  if(!Object.hasOwn(presetLibraryMaterials,material))throw Error('Material do preset inválido.');
- const defaults=getToolMaterialDefaults(material,tool),needsReview=!!defaults.blocked||['feed','rpm','plunge'].some(key=>defaults[key]===null);
- return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:presetLibraryMaterials[material]+' · '+(tool.name??presetLibraryTools[tool.tool]).slice(0,70),material,depthPercent:defaults.depthPercent,stepPercent:defaults.stepPercent,feed:defaults.feed,rpm:defaults.rpm,plunge:defaults.plunge,referenceCutter,notes:(Array.isArray(defaults.notes)?defaults.notes:[defaults.notes??'']).filter(Boolean).join('\n'),needsReview,reviewReason:defaults.blocked??''});
+ const defaults=getToolMaterialDefaults(material,tool),needsReview=!!defaults.blocked||!!defaults.needsReview||['feed','rpm','plunge'].some(key=>defaults[key]===null);
+ return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:presetLibraryMaterials[material]+' · '+(tool.name??presetLibraryTools[tool.tool]).slice(0,70),material,depthPercent:defaults.depthPercent,stepPercent:defaults.stepPercent,feed:defaults.feed,rpm:defaults.rpm,plunge:defaults.plunge,referenceCutter,notes:(Array.isArray(defaults.notes)?defaults.notes:[defaults.notes??'']).filter(Boolean).join('\n'),needsReview,reviewReason:defaults.blocked??defaults.reviewReason??''});
 }
 export function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');

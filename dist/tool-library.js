@@ -65,14 +65,21 @@ export function migrateToolCuttingDefaults(storage){
  storage.setItem(TOOL_CUTTING_DEFAULTS_KEY,'1');return updated;
 }
 export function defaultToolForOperation(tools,operation){
- const preset=defaultLibraryTools()[operation==='parallel'?2:0];
+ const parallel=operation==='parallel',preset=defaultLibraryTools()[parallel?1:0];
  const sameShape=tool=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
- const selected=tools.find(tool=>tool.id===preset.id&&tool.tool===preset.tool)??tools.find(sameShape)??tools.find(tool=>tool.tool===preset.tool);
+ // Parallel starts with a registered Ø4 ball cutter, retaining its measured
+ // geometry and edited feeds. An edited preset ID cannot override the diameter.
+ const suitable=tool=>tool.tool===preset.tool&&(!parallel||tool.diameter===4);
+ const selected=tools.find(tool=>tool.id===preset.id&&suitable(tool))??tools.find(sameShape)??tools.find(suitable);
  if(selected)return {...structuredClone(selected),flutes:selected.flutes===undefined?2:selected.flutes};
  const available=number=>!tools.some(tool=>tool.toolNumber===number);
  const toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
  if(toolNumber===undefined)throw Error('Não há número T disponível para a ferramenta padrão.');
- return {...preset,toolNumber};
+ const fallback={...preset,toolNumber};
+ // A temporary fallback is not a library record. Avoid linking its Ø4 geometry
+ // to a deleted or edited registration with the old preset ID.
+ if(parallel)delete fallback.id;
+ return fallback;
 }
 function sameLibraryTool(a,b){return JSON.stringify(validateLibraryTool(a))===JSON.stringify(validateLibraryTool(b));}
 export function saveLibraryTool(storage,input,original=null){
