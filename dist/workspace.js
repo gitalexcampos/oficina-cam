@@ -1,12 +1,12 @@
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({library,importModel,onNewOperation,canCreateOperation=()=>true,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCreateOperation=()=>true,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.open='M3 10h10l3 4h13l-4 15H3z M3 22V6h11l4 4h9v4';icons.save='M5 3h20l4 4v24H3V3z M9 3v9h14V3 M8 31V19h16v12 M19 5v5';
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.58</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.59</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -23,7 +23,7 @@ export function initWorkspace({library,importModel,onNewOperation,canCreateOpera
  page('model','Arquivo STL',$('file').closest('section'));
  const modelRefresh=make('button','model-refresh','Atualizar modelo');modelRefresh.id='model-refresh';modelRefresh.type='button';modelRefresh.dataset.camHelp='stl-refresh';modelRefresh.onclick=()=>{if(!modelRefresh.disabled)onRefreshModel();};pages.model.node.querySelector('section').append(modelRefresh);
  const modelRefreshHint=make('p','hint','Atualizar modelo verifica se o STL vinculado mudou. Se estiver igual, os percursos são mantidos. Só pede o arquivo quando não consegue acessá-lo.');pages.model.node.querySelector('section').append(modelRefreshHint);
- page('library','Cadastro',library.element);
+ page('library','Fresas',library.element);if(presetLibrary)page('presetlibrary','Presets',presetLibrary.element);
  page('orientation','Orientação',q('.rotation-panel'));page('origin','Zero G54',q('.origin-section'));page('stock','Bloco',$('marginX').closest('section'));
  const strategy=$('direction').closest('section');page('strategy','Passadas',strategy);page('tool','Ferramenta',$('tool').closest('section'));page('area','Geometria',$('area-fields'));page('heights','Alturas',$('limits-section'));
  const toolWarning=make('p','tool-number-warning');toolWarning.id='tool-number-warning';toolWarning.hidden=true;toolWarning.setAttribute('role','status');toolWarning.setAttribute('aria-live','polite');pages.tool.node.querySelector('h2').after(toolWarning);
@@ -59,16 +59,27 @@ export function initWorkspace({library,importModel,onNewOperation,canCreateOpera
  oldAside.remove();q('.program-panel').remove();q('.bottom').remove();
  const locked=$('setup-locked'); // Was in the old sidebar: recreate its status in setup.
  if(!locked){const note=make('p','setup-locked','Origem, bloco e orientação são compartilhados. Alterações deixam os percursos pendentes de recálculo.');note.id='setup-locked';note.hidden=!$('file').disabled;pages.orientation.node.prepend(note);}
- const sets={project:{title:'Projeto de usinagem',pages:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock']},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC · Mach3',pages:['output']},library:{title:'Biblioteca de ferramentas',pages:['library']}};
+ const sets={project:{title:'Projeto de usinagem',pages:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock']},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC · Mach3',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
  let active=null,returnFocus=null;
- function selectTab(id){for(const [key,p] of Object.entries(pages))p.node.hidden=key!==id;for(const b of tabs.children){const selected=b.dataset.page===id;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;}onTabChange(id);}
+ function selectTab(id,{force=false}={}){
+  if(!force&&active==='library'&&id!=='presetlibrary'&&pages.presetlibrary?.node.hidden===false&&presetLibrary?.hasUnsavedChanges?.()){
+   if(presetLibrary.beforeLeave(()=>{selectTab(id,{force:true});tabs.children[sets.library.pages.indexOf(id)]?.focus();})===false){showPresetReview();return false;}
+  }
+  for(const [key,p] of Object.entries(pages))p.node.hidden=key!==id;for(const b of tabs.children){const selected=b.dataset.page===id;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;}
+  if(id==='presetlibrary')presetLibrary?.refresh?.();onTabChange(id);return true;
+ }
+ function showPresetReview(){
+  if(!presetLibrary?.hasUnsavedChanges?.())return;
+  if(active!=='library'||inspector.hidden)open('library','presetlibrary',{force:true});else selectTab('presetlibrary',{force:true});
+  const prompt=presetLibrary.element?.querySelector?.('#preset-library-confirm');if(prompt&&!prompt.hidden){prompt.scrollIntoView?.({block:'nearest'});presetLibrary.element?.querySelector?.('#preset-library-confirm-no')?.focus?.({preventScroll:true});}
+ }
  function pauseSimulation(){if(active==='simulation'&&$('sim-play').textContent.includes('Pausar'))$('sim-play').click();}
  // The application may defer navigation while asking about an unsaved operation.
- // Only the accepted resume callback bypasses the guard; opening another tab of
- // the same panel is ordinary editing and never asks to save.
- function canLeave(next,options,resume){return options.force||active===null||active===next||beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;}
+ // Only the accepted resume callback bypasses the guard. Operation parameter
+ // tabs remain ordinary editing; the separate preset editor guards its draft.
+ function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;for(const b of ribbon.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
- function open(which,tab,options={}){if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;selectTab(set.pages[index]);tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));onPanelChange(which);options.afterOpen?.();return true;}
+ function open(which,tab,options={}){if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;if(selectTab(set.pages[index])!==false)tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));onPanelChange(which);options.afterOpen?.();return true;}
  function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project'})[panel];b.setAttribute('aria-expanded','false');return b;}
  const fileCommands=group('ARQUIVO');
  for(const [id,label,image] of [['project-open','Abrir projeto','open'],['project-save','Salvar projeto','save']]){
@@ -78,10 +89,11 @@ export function initWorkspace({library,importModel,onNewOperation,canCreateOpera
  const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
  const syncImport=()=>{importButton.disabled=$('file').disabled;};new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
- panelCommand(group('BIBLIOTECA'),'Ferramentas','tool','library');
+ const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
+ if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
  const strategySync=[];
  const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']]){
-  const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation())return;const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});});button.dataset.camHelp=op;
+  const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation())return;showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
   const syncStrategy=()=>{button.disabled=!canCreateOperation();};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
  }
  const actions=group('AÇÕES');command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');

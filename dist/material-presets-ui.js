@@ -9,7 +9,7 @@ function materialPresetUINumber(value){return Number.isFinite(value)?value.toLoc
 
 // This panel is a preview until Apply is clicked. It has no access to library
 // storage or saved operations; the app receives only a validated change set.
-export function initMaterialPresets({getCurrent,getPreset,applyPreset,isBusy=()=>false,materials=[
+export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrary=()=>{},isBusy=()=>false,materials=[
  {id:'aluminum',label:'Alumínio'},
  {id:'softwood',label:'MDF / Pinus / Madeira macia'},
  {id:'plywood',label:'Compensado / Madeira média'},
@@ -17,7 +17,7 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,isBusy=()=
 ]}){
  const root=document.getElementById('material-presets');if(!root)return null;
  root.className='material-presets';
- root.innerHTML='<h3>Presets por material · ponto de partida</h3><p class="hint">Consulte uma sugestão para a operação e a fresa atuais. Os parâmetros só mudam ao clicar em Aplicar.</p><label>Material do preset<select id="material-preset-select" aria-describedby="material-preset-context material-preset-message"></select></label><p id="material-preset-flutes-hint" class="hint">O preset usa as arestas da ferramenta desta operação. Confira Número de cortes nos campos abaixo; o cadastro da biblioteca também guarda esse valor.</p><p id="material-preset-context" class="material-preset-context"></p><div id="material-preset-preview" hidden><table class="material-preset-table"><thead><tr><th scope="col">Parâmetro</th><th scope="col">Atual</th><th scope="col">Sugestão</th></tr></thead><tbody id="material-preset-values"></tbody></table><details><summary>Condições de uso e ajustes</summary><ul id="material-preset-notes" class="material-preset-notes"></ul></details><details id="material-preset-sources" hidden><summary>Referências do preset</summary><ul id="material-preset-source-list"></ul></details></div><p id="material-preset-message" class="material-preset-message" role="status" aria-live="polite" hidden></p><button id="material-preset-apply" type="button" disabled aria-describedby="material-preset-message">Aplicar nesta operação</button>';
+ root.innerHTML='<h3>Presets desta fresa</h3><p class="hint">Escolha o material para consultar o cadastro. Aplicar copia os valores somente para esta operação.</p><label>Material do preset<select id="material-preset-select" aria-describedby="material-preset-context material-preset-message"></select></label><p id="material-preset-flutes-hint" class="hint">Cada fresa tem quatro presets editáveis. Os percentuais usam o diâmetro da fresa; na cônica, o diâmetro da ponta.</p><p id="material-preset-context" class="material-preset-context"></p><div class="material-preset-actions"><button id="material-preset-apply" type="button" disabled aria-describedby="material-preset-message">Aplicar nesta operação</button><button id="material-preset-library" type="button">Biblioteca de presets</button></div><div id="material-preset-preview" hidden><table class="material-preset-table"><thead><tr><th scope="col">Parâmetro</th><th scope="col">Atual</th><th scope="col">Sugestão</th></tr></thead><tbody id="material-preset-values"></tbody></table><details><summary>Condições de uso e ajustes</summary><ul id="material-preset-notes" class="material-preset-notes"></ul></details><details id="material-preset-sources" hidden><summary>Referências do preset</summary><ul id="material-preset-source-list"></ul></details></div><p id="material-preset-message" class="material-preset-message" role="status" aria-live="polite" hidden></p>';
  const find=id=>root.querySelector('#'+id),select=find('material-preset-select'),apply=find('material-preset-apply'),message=find('material-preset-message'),preview=find('material-preset-preview');
  function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;return node;}
  select.append(option('','Selecione um material'));for(const material of materials)select.append(option(material.id,material.label));select.value='';
@@ -60,7 +60,7 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,isBusy=()=
   try{const data=evaluate(),changed=data.signature!==displayedSignature;show(data);if(clearMessage||changed&&!applying)notice('');return data;}
   catch(error){displayedSignature=null;preview.hidden=true;apply.disabled=true;notice(error.message,'error');return null;}
  }
- select.onchange=()=>refresh({clearMessage:true});
+ select.onchange=()=>refresh({clearMessage:true});find('material-preset-library').onclick=()=>openLibrary(select.value);
  apply.onclick=()=>{
   if(isBusy()){notice('Aguarde o cálculo terminar antes de aplicar um preset.','info');return;}
   const previous=displayedSignature,data=refresh();if(!data?.proposal)return;
@@ -70,5 +70,5 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,isBusy=()=
   finally{applying=false;apply.disabled=isBusy()||displayedSignature===null;}
  };
  refresh();
- return {element:root,refresh,reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
+ return {element:root,refresh,choose(material){select.value=material;refresh({clearMessage:true});},reset(){select.value='';displayedSignature=null;refresh({clearMessage:true});}};
 }

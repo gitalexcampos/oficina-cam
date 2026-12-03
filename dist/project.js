@@ -58,6 +58,13 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  // autosave can retain unfinished editing; saved operations still need a count.
  const flutes=Object.hasOwn(input,'flutes')?input.flutes:2;
  out.flutes=draft&&flutes===null?null:projectInteger(flutes,'Número de cortes da ferramenta',1,12);
+ // The local library link locates optional presets only. The operation's own
+ // physical tool and cutting parameters remain authoritative on every machine.
+ if(Object.hasOwn(input,'libraryToolId')){
+  const id=input.libraryToolId;
+  if(id!==null&&(typeof id!=='string'||id.length>80||id!==''&&!/^[a-zA-Z0-9_-]+$/.test(id)))throw Error('Vínculo da ferramenta na biblioteca inválido.');
+  out.libraryToolId=id;
+ }
  // Keep validating known legacy enum values before migrating. The application
  // always uses continuous Mach3 motion and tolerance-based planning; importing
  // an old exact/fixed choice must not restore an option hidden from its editor.

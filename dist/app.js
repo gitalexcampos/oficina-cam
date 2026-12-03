@@ -1,4 +1,5 @@
-import {getMaterialPreset} from './material-presets.js';
+import {syncToolPresets,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from './preset-library.js';
+import {initPresetLibraryUI} from './preset-library-ui.js';
 import {initMaterialPresets} from './material-presets-ui.js';
 import {selectedCavities} from './cavity.js';
 import {demoAdaptive3D} from './adaptive-3d.js';
@@ -7,7 +8,7 @@ import {cutterProfile,cutterLabel,validateTaper} from './cutter.js';
 import {createViewCube,projectViewDirection} from './view-cube.js';
 import {initWorkspace} from './workspace.js';
 import {initContextHelp} from './help.js';
-import {initToolLibrary,validateLibraryTool} from './tool-library.js';
+import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
 import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,createProjectAutosave} from './project-persistence.js';
@@ -27,7 +28,7 @@ let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false;
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
 let draftNeedsAreaReview=false;
-let materialPresetsUI=null;
+let materialPresetsUI=null,presetLibraryUI=null;
 let recalculationProgress=null;
 let projectDefaultParameters=null,projectDefaultView=null;
 let originalModel=null,appliedRotation=[0,0,0],rotationPending=false;
@@ -35,7 +36,7 @@ const rotationIds=['rotate-x','rotate-y','rotate-z'];
 const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
 const pathDisplayCache=new WeakMap();
-const $=id=>document.getElementById(id),ids=['faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,zoom=1,panX=0,panY=0,drag=null,version=0;
+const $=id=>document.getElementById(id),ids=['libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,zoom=1,panX=0,panY=0,drag=null,version=0;
 function status(s,kind='info'){$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
@@ -59,7 +60,7 @@ function applyRotation(angles=rotationInputs()){
 for(const id of rotationIds)$(id).addEventListener('input',()=>{rotationPending=true;setupChanged('Orientação pendente');updateRotationUI();status('Ângulos pendentes. Clique em Aplicar orientação para girar a peça.');});
 $('apply-rotation').onclick=()=>applyRotation();$('reset-rotation').onclick=()=>applyRotation([0,0,0]);
 for(const button of document.querySelectorAll('[data-rotate-axis]'))button.onclick=()=>{const angles=rotationInputs();angles[Number(button.dataset.rotateAxis)]+=Number(button.dataset.rotateStep);applyRotation(angles);};
-function readParameters(){const p={operation};for(const id of ids)p[id]=['faceSelectionMode','pathControl','meshMode','contourHeight','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);p.pathControl='continuous';p.meshMode='adaptive';p.faceSelectionMode='curved';if(operation==='face'){p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}if($('reach').value.trim()==='')p.reach=null;p.areaFaces=[...selectedFaces];if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}return p;}
+function readParameters(){const p={operation};for(const id of ids)p[id]=['libraryToolId','faceSelectionMode','pathControl','meshMode','contourHeight','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);p.pathControl='continuous';p.meshMode='adaptive';p.faceSelectionMode='curved';if(operation==='face'){p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}if($('reach').value.trim()==='')p.reach=null;p.areaFaces=[...selectedFaces];if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}return p;}
 function currentLimits(){try{return resolveMachiningLimits(model.size,readParameters());}catch{return null;}}
 function updateLimitsPreview(){
  for(const which of ['Top','Bottom'])$('limit'+which+'Label').textContent=$('limit'+which+'Ref').value==='custom'?'Altura Z em G54 · mm':'Deslocamento · mm';
@@ -147,12 +148,14 @@ function resetDraft(){if(typeof materialPresetsUI!=='undefined')materialPresetsU
 function startNewOperation(op,resume){
  if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
  const button=document.querySelector('[data-op="'+op+'"]');if(!button)return;
+ if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>startNewOperation(op,resume));return;}
  if(editingId===null&&draftPending&&op===operation){resume();return;}
  const start=()=>{resetDraft();button.disabled=false;button.click();applyNewOperationTool(op);resume();};
  if(editingDirty||draftPending){confirmOperationLeave(start);return;}start();
 }
 function applyNewOperationTool(op){
  const tool=toolLibrary.getDefaultForOperation(op);
+ $('libraryToolId').value=tool.id??'';
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
@@ -189,10 +192,10 @@ function confirmOperationLeave(resume){
  $('operation-confirm-cancel').onclick=()=>dialog.close();
  if(!dialog.open)dialog.showModal();
 }
-function beforePanelChange(next,{current,resume}){if(projectRestoring)return true;if((current==='operation'&&next==='library')||(current==='library'&&next==='operation'))return true;if(!['operation','library'].includes(current)||!(editingId!==null?editingDirty:draftPending))return true;confirmOperationLeave(resume);return false;}
+function beforePanelChange(next,{current,resume}){if(projectRestoring)return true;if(current==='library'&&typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){return presetLibraryUI.beforeLeave(()=>{if(beforePanelChange(next,{current,resume}))resume();});}if((current==='operation'&&next==='library')||(current==='library'&&next==='operation'))return true;if(!['operation','library'].includes(current)||!(editingId!==null?editingDirty:draftPending))return true;confirmOperationLeave(resume);return false;}
 
 function applyParameterInputs(p){
- p={...p,flutes:p.flutes===undefined?2:p.flutes};
+ p={...p,flutes:p.flutes===undefined?2:p.flutes,libraryToolId:p.libraryToolId??''};
  p={...projectDefaultParameters,reach:null,faceAngle:20,...p,faceSelectionMode:'curved',pathControl:'continuous',meshMode:'adaptive'};
  const toolMessage=$('operation-library-message');if(toolMessage){toolMessage.textContent='';toolMessage.hidden=true;}
  if($('operation-library-select')){$('operation-library-select').value='';$('operation-library-use').disabled=true;}
@@ -435,6 +438,7 @@ function updateToolNumberWarning(){
 function applyLibraryTool(tool){
  tool={...tool,...validateLibraryTool({...tool,name:tool.name??'Ferramenta'})};
  if(['face','contours2d','adaptive3d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Selecione uma fresa de topo reto para aplicá-la.');
+ $('libraryToolId').value=tool.id??'';
  const notice=$('operation-library-message');if(notice){notice.textContent='';notice.hidden=true;}
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(id==='flutes'?2:5));
  $('reach').value=tool.reach===undefined||tool.reach===null?'':String(tool.reach);
@@ -444,18 +448,41 @@ function applyLibraryTool(tool){
 const toolLibrary=initToolLibrary({
  getCurrent:()=>({toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
- applyTool:applyLibraryTool
+ applyTool:applyLibraryTool,
+ onChanged:tools=>{syncToolPresets(window.localStorage,tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();}
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
-materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getMaterialPreset,applyPreset:applyMaterialPreset,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(window.localStorage),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','tool');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+function resolvePresetTool(parameters,tools){
+ if(parameters.libraryToolId)return tools.find(tool=>tool.id===parameters.libraryToolId)??null;
+ let current;try{current=presetReferenceCutter(parameters);}catch{return null;}
+ const same=tools.filter(tool=>JSON.stringify(presetReferenceCutter(tool))===JSON.stringify(current));
+ return same.length===1?same[0]:null;
+}
+function getOperationPreset(material,parameters){
+ const tools=readToolLibrary(window.localStorage),tool=resolvePresetTool(parameters,tools);
+ if(!tool)return {blocked:'Aplique uma fresa cadastrada à operação para consultar os presets dela. Seus parâmetros atuais serão preservados até aplicar.',changes:{}};
+ const record=getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material);
+ if(!record)return {blocked:'O preset desta fresa não está disponível. Abra a biblioteca de presets.',changes:{}};
+ return presetProposal(record,parameters,{tools});
+}
+function openPresetLibrary(material){
+ camWorkspace.open('library','presetlibrary');presetLibraryUI.openForCurrent();
+ const p=readParameters(),tool=resolvePresetTool(p,readToolLibrary(window.localStorage));
+ const record=tool&&material?getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material):null;
+ if(record)presetLibraryUI.edit(record.id);
+}
 function applyMaterialPreset(changes){
  if(projectIOBusy||worker||cavityWorker||recalculationRun||rotationPending)throw Error('Aguarde a tarefa atual terminar.');
- const allowed=['feed','rpm','plunge',...(operation==='adaptive3d'?['adaptiveLoad','depth','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle']:['step',...(operation==='rough'?['depth']:[])])];
- if(!changes||!Object.keys(changes).length||Object.entries(changes).some(([key,value])=>!allowed.includes(key)||!Number.isFinite(value)||value<=0))throw Error('Parâmetros do preset inválidos para esta operação.');
+ const allowed=['feed','rpm','plunge',...(operation==='adaptive3d'?['adaptiveLoad','depth','adaptiveFineStep']:['step',...(operation==='rough'?['depth']:[])])];
+ if(!changes||!Object.keys(changes).length||Object.entries(changes).some(([key,value])=>!allowed.includes(key)||!Number.isFinite(value)||(key==='adaptiveFineStep'?value<0:value<=0)))throw Error('Parâmetros do preset inválidos para esta operação.');
+ const p=readParameters(),depth=changes.depth??p.depth;
+ if(changes.feed>3000||changes.plunge>3000||changes.rpm>24000||changes.step>p.diameter*.8+1e-9||changes.adaptiveLoad>p.diameter*.8+1e-9||changes.depth>Math.min(p.flute,p.reach??p.flute)+1e-9||changes.adaptiveFineStep>depth+1e-9)throw Error('O preset excede os limites da máquina ou da ferramenta.');
  for(const [key,value] of Object.entries(changes))$(key).value=String(value);
  invalidate();status('Preset aplicado somente na operação atual. Confira os valores e recalcule o percurso.','success');
 }
-camWorkspace=initWorkspace({library:toolLibrary,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
 updateRotationUI();
 initProjectControls();
 initContextHelp();
