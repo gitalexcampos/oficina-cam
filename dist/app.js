@@ -1,4 +1,9 @@
 import {initBrandUI} from './brand.js';
+import {initStartupUI} from './startup.js';
+import {_3Dconnexion} from './3dconnexion.min.js';
+import {initSpaceMouse,SPACEMOUSE_ATTRIBUTION} from './spacemouse.js';
+import {createSpaceMouseCamera} from './spacemouse-camera.js';
+import {exportBinarySTL,stlExportFilename} from './stl-export.js';
 import {syncToolPresets,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from './preset-library.js';
 import {initPresetLibraryUI} from './preset-library-ui.js';
 import {initMaterialPresets} from './material-presets-ui.js';
@@ -31,6 +36,7 @@ let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
 let draftNeedsAreaReview=false;
 let materialPresetsUI=null,presetLibraryUI=null;
+let startupUI=null,spaceMouse=null,spaceMouseCamera=null,cameraFrame=null;
 let recalculationProgress=null;
 let projectDefaultParameters=null,projectDefaultView=null;
 let originalModel=null,appliedRotation=[0,0,0],rotationPending=false;
@@ -38,10 +44,33 @@ const rotationIds=['rotate-x','rotate-y','rotate-z'];
 const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
 const pathDisplayCache=new WeakMap();
-const $=id=>document.getElementById(id),ids=['libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,zoom=1,panX=0,panY=0,drag=null,version=0;
+const $=id=>document.getElementById(id),ids=['libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','contourHeight','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','allowance','marginX','marginY','top','bottomMargin','tool','direction','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,roll=0,zoom=1,panX=0,panY=0,drag=null,version=0;
 function status(s,kind='info'){$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
+function exportEmbeddedModel(){
+ if(projectIOBusy||!originalModel)return;
+ try{
+  const bytes=exportBinarySTL(originalModel),name=stlExportFilename(projectSource?.name??$('filename').textContent);
+  const url=URL.createObjectURL(new Blob([bytes],{type:'model/stl'})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  status('Download do STL solicitado: '+name+'. Malha do projeto, antes da orientação CAM.','success');
+ }catch(error){status('Não foi possível exportar o STL: '+error.message,'error');}
+}
+function initSpaceMouseControls(){
+ const button=document.createElement('button');button.id='spacemouse-options';button.type='button';button.textContent='SpaceMouse';button.title='Navegar com o SpaceMouse pelo driver 3DxWare';$('help').before(button);
+ const panel=document.createElement('dialog');panel.id='spacemouse-panel';panel.className='spacemouse-panel';panel.setAttribute('aria-labelledby','spacemouse-title');
+ panel.innerHTML='<div class="spacemouse-heading"><h2 id="spacemouse-title">SpaceMouse · 3Dconnexion</h2><button type="button" id="spacemouse-close" aria-label="Fechar opções do SpaceMouse">×</button></div><p>Conecte seu SpaceMouse Compact e mantenha o driver 3DxWare em execução. No Windows, use a versão 10.8.12 ou mais recente.</p><p id="spacemouse-status" role="status" aria-live="polite"></p><div class="spacemouse-actions"><button type="button" id="spacemouse-connect">Conectar SpaceMouse</button><button type="button" id="spacemouse-disconnect" disabled>Desconectar</button></div><p class="hint">Depois de conectar, feche este painel e clique na vista 3D. Os seis eixos controlam deslocamento, zoom e rotação da vista. A orientação de usinagem da peça não é alterada. O mouse comum continua disponível.</p><p class="hint">A conexão usa o serviço local do 3DxWare. Se o navegador pedir acesso à rede local, ele será necessário para falar com o driver deste computador.</p><details><summary>Créditos e licença</summary><p id="spacemouse-attribution"></p><a id="spacemouse-license" href="3dconnexion-LICENSE.txt" target="_blank" rel="noopener">Licença do SDK 3Dconnexion e dependências</a></details>';
+ document.body.append(panel);$('spacemouse-attribution').textContent=SPACEMOUSE_ATTRIBUTION;
+ const license=$('spacemouse-sdk-license');if(license)$('spacemouse-license').href=URL.createObjectURL(new Blob([license.textContent],{type:'text/plain;charset=utf-8'}));
+ canvas.tabIndex=0;canvas.setAttribute('aria-label','Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse');
+ spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},getModelExtents:()=>{const [w,d,z]=model.size;return [0,0,-z,w,d,0];},redraw:()=>draw({frameOnly:true}),onChange:()=>{draw();markProjectChanged();}});
+ spaceMouse=initSpaceMouse({Driver:_3Dconnexion,viewport:canvas,navigation:spaceMouseCamera,canNavigate:()=>document.activeElement===canvas&&!startupUI?.isOpen()&&!panel.open&&!projectIOBusy&&!pickingArea&&!pickingZero&&!document.querySelector('dialog[open]'),onStatus:s=>{$('spacemouse-status').textContent=s.message;$('spacemouse-status').dataset.state=s.state;$('spacemouse-connect').disabled=s.connected||s.connecting;$('spacemouse-disconnect').disabled=!s.connected&&!s.connecting;button.dataset.connected=String(s.connected);button.setAttribute('aria-label',s.connected?'SpaceMouse conectado: opções':'SpaceMouse: opções de conexão');}});
+ button.onclick=()=>panel.showModal();$('spacemouse-close').onclick=()=>panel.close();
+ panel.addEventListener('close',()=>{canvas.focus({preventScroll:true});spaceMouse.refreshFocus();});
+ panel.addEventListener('keydown',e=>{e.stopPropagation();});
+ $('spacemouse-connect').onclick=()=>spaceMouse.connect();$('spacemouse-disconnect').onclick=()=>spaceMouse.disconnect();
+ window.addEventListener('pagehide',()=>spaceMouse.disconnect());
+}
 function updateRotationUI(){
  const locked=projectIOBusy;for(const id of [...rotationIds,'apply-rotation','reset-rotation'])$(id).disabled=locked;document.querySelectorAll('[data-rotate-axis]').forEach(b=>b.disabled=locked);
  const mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0,top=Number($('top').value)||0,bottomMargin=Number($('bottomMargin').value)||0,block=[model.size[0]+2*mx,model.size[1]+2*my,model.size[2]+top+bottomMargin];
@@ -246,7 +275,7 @@ function updateAreaUI(){
 }
 function setAreaPicking(active,mode=$('areaMode').value){
  const wasSearching=!!cavityWorker;cancelCavityDetection();const next=mode==='cavity'?'cavity':'faces',changed=active&&$('areaMode').value!==next;
- pickingArea=active;if(active){setZeroPicking(false);clearSimulation();$('areaMode').value=next;if(next==='cavity'){yaw=-workAxisAngle();pitch=Math.PI/2;}else $('faceSelectionMode').value='curved';}
+ pickingArea=active;if(active){setZeroPicking(false);clearSimulation();$('areaMode').value=next;if(next==='cavity'){yaw=-workAxisAngle();pitch=Math.PI/2;roll=0;}else $('faceSelectionMode').value='curved';}
  if(changed)invalidate();else{updateAreaUI();draw();}if(wasSearching){$('generate').disabled=false;renderProgram();status('Busca da cavidade cancelada.');}
 }
 function cavityHeightChanged(){cancelCavityDetection();invalidate();if($('areaMode').value==='cavity'){setAreaPicking(true,'cavity');status('Altura aplicada à próxima seleção. As cavidades já selecionadas foram mantidas.');}}
@@ -295,16 +324,18 @@ function visibleToolpathResults(){
 function setSimulationPanelOpen(open){
  if(open===simulationPanelOpen)return;
  simulationPanelOpen=open;
- if(open){simulationViewBefore={yaw,pitch,zoom,panX,panY,showLimits:$('showlimits').checked};$('sim-show-paths').checked=false;try{prepareSimulation(exportTarget());}catch(error){clearSimulation();status(error.message,'error');}}
- else{clearSimulation();$('showpath').checked=false;$('sim-show-paths').checked=false;if(simulationViewBefore){({yaw,pitch,zoom,panX,panY}=simulationViewBefore);$('showlimits').checked=simulationViewBefore.showLimits;simulationViewBefore=null;}}
+ if(open){simulationViewBefore={yaw,pitch,roll,zoom,panX,panY,showLimits:$('showlimits').checked};$('sim-show-paths').checked=false;try{prepareSimulation(exportTarget());}catch(error){clearSimulation();status(error.message,'error');}}
+ else{clearSimulation();$('showpath').checked=false;$('sim-show-paths').checked=false;if(simulationViewBefore){({yaw,pitch,roll,zoom,panX,panY}=simulationViewBefore);$('showlimits').checked=simulationViewBefore.showLimits;simulationViewBefore=null;}}
  updateSimulationUI();draw();
 }
-function draw(){$('showpath').closest('label').hidden=simActive||simulationPanelOpen;orientationCube?.update(yaw+workAxisAngle(),pitch);if(!model||!W)return;ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
-const raw=([x,y,v])=>projectViewDirection([x-w/2,y-d/2,v],yaw,pitch);
+function draw({frameOnly=false}={}){$('showpath').closest('label').hidden=simActive||simulationPanelOpen;orientationCube?.update(yaw+workAxisAngle(),pitch,roll);if(!model||!W)return;if(!frameOnly)ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
+const raw=([x,y,v])=>projectViewDirection([x-w/2,y-d/2,v],yaw,pitch,roll);
 const extent=Math.max(Number($('marginX').value)||0,Number($('marginY').value)||0)+(simActive&&sim&&!$('sim-show-tool').checked?0:operation==='face'?(Number($('diameter').value)||0)/2+(Number($('faceExtension').value)||0)+.01:simActive&&sim?Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>cutterProfile(e.result.p).radius)):0),upper=simActive&&sim&&$('sim-show-tool').checked?sim.result.p.safe+Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>e.result.p.tool==='tapered-ball'?e.result.p.flute:Math.max(e.result.p.diameter/2,Math.min(e.result.p.flute,Math.max(...model.size)*.32)))):Math.max(0,Number($('top').value)||0),bounds=[];
 const framingLimits=currentLimits();if(framingLimits)for(const x of [-extent,w+extent])for(const y of [-extent,d+extent])for(const v of [framingLimits.bottom,framingLimits.top])bounds.push(raw([x,y,v]));
 const zeroBounds=currentOrigin();if(zeroBounds){bounds.push(raw(zeroBounds.position));for(const axis of workAxes(zeroBounds))bounds.push(raw(zeroBounds.position.map((v,i)=>v+axis[i]*Math.max(w,d)*.16)));}
 for(const x of [-extent,w+extent])for(const y of [-extent,d+extent])for(const zz of [blockBottom,upper])bounds.push(raw([x,y,zz]));const minX=Math.min(...bounds.map(v=>v[0])),maxX=Math.max(...bounds.map(v=>v[0])),minY=Math.min(...bounds.map(v=>v[1])),maxY=Math.max(...bounds.map(v=>v[1])),scale=Math.min((W-80)/(maxX-minX||1),(H-(pickingZero?125:65))/(maxY-minY||1))*zoom;
+cameraFrame={width:W,height:H,center:[w/2,d/2,0],midX:(minX+maxX)/2,midY:(minY+maxY)/2,scale};
+if(frameOnly)return;
 const project=point=>{const [a,b,c]=raw(point);return [W/2+panX+(a-(minX+maxX)/2)*scale,H/2+panY-(pickingZero?10:0)+(b-(minY+maxY)/2)*scale,c];};
 faceProjection=project;
 const line=(a,b,color,width=1)=>{let p=project(a),q=project(b);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();};
@@ -327,7 +358,7 @@ if(['faces','cavity'].includes(displayMode)&&!pickingZero){const outline=display
 if(simActive&&sim&&!pickingZero&&$('sim-show-tool').checked)drawTool(project,line,scale);
 if($('showlimits').checked&&!pickingZero)drawLimits(project,box);
 updateZeroHandles(project,box,top);
-const zero=currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o),legend=document.querySelector('.legend');legend.style.top=q[1]>H/2?'70px':'auto';legend.style.bottom=q[1]>H/2?'auto':'43px';ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText('G54 · ZERO',q[0]+9,q[1]+14);}
+const zero=currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText('G54 · ZERO',q[0]+9,q[1]+14);}
 }
 function drawLimits(project,box){
  const limits=simActive&&sim?.result.operations?sim.result.operations[sim.operationIndex].result.limits:currentLimits(),origin=currentOrigin();if(!limits||!origin)return;
@@ -407,7 +438,7 @@ function endViewDrag(){drag=null;pointerStart=null;canvas.classList.remove('is-p
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerdown=e=>{
  if(drag||![0,2].includes(e.button))return;
- e.preventDefault();pointerStart=[e.clientX,e.clientY];
+ e.preventDefault();canvas.focus({preventScroll:true});pointerStart=[e.clientX,e.clientY];
  drag={id:e.pointerId,mode:e.button===2?'pan':'rotate',x:e.clientX,y:e.clientY,moved:false};
  canvas.classList.add(drag.mode==='pan'?'is-panning':'is-rotating');canvas.setPointerCapture(e.pointerId);
 };
@@ -417,7 +448,7 @@ canvas.onpointermove=e=>{
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
  if(Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>=5)drag.moved=true;
  if(drag.mode==='pan'){panX+=dx;panY+=dy;}
- else{yaw+=dx*.006;pitch=Math.max(.08,Math.min(Math.PI/2,pitch+dy*.006));}
+ else{yaw+=dx*.006;pitch=Math.max(-Math.PI/2,Math.min(Math.PI/2,pitch+dy*.006));}
  drag.x=e.clientX;drag.y=e.clientY;draw();
 };
 canvas.onpointerup=e=>{
@@ -427,9 +458,9 @@ canvas.onpointerup=e=>{
  if(select&&pickingArea){const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if($('areaMode').value==='cavity')pickCavityAt(x,y);else pickFaceAt(x,y);}
 };
 canvas.onpointercancel=endViewDrag;canvas.onlostpointercapture=endViewDrag;
-canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.25,Math.min(20,zoom*Math.exp(-e.deltaY*.001)));draw();},{passive:false});$('iso').onclick=()=>{yaw=-.65-workAxisAngle();pitch=.8;draw();};$('sideview').onclick=()=>{yaw=-workAxisAngle();pitch=0;draw();};$('view-limits').onclick=()=>{setZeroPicking(false);$('showlimits').checked=true;yaw=0;pitch=0;zoom=1;panX=panY=0;$('view').scrollIntoView({behavior:'smooth',block:'center'});draw();};$('showlimits').onchange=draw;$('topview').onclick=()=>{yaw=-workAxisAngle();pitch=Math.PI/2;draw();};$('fit').onclick=()=>{zoom=1;panX=panY=0;draw();};$('showpath').onchange=draw;setModel(model,'Superfície de exemplo');
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.25,Math.min(20,zoom*Math.exp(-e.deltaY*.001)));draw();},{passive:false});$('iso').onclick=()=>{yaw=-.65-workAxisAngle();pitch=.8;roll=0;draw();};$('sideview').onclick=()=>{yaw=-workAxisAngle();pitch=0;roll=0;draw();};$('view-limits').onclick=()=>{setZeroPicking(false);$('showlimits').checked=true;yaw=0;pitch=0;roll=0;zoom=1;panX=panY=0;$('view').scrollIntoView({behavior:'smooth',block:'center'});draw();};$('showlimits').onchange=draw;$('topview').onclick=()=>{yaw=-workAxisAngle();pitch=Math.PI/2;roll=0;draw();};$('fit').onclick=()=>{zoom=1;panX=panY=0;draw();};$('showpath').onchange=draw;setModel(model,'Superfície de exemplo');
 
-orientationCube=createViewCube(document.querySelector('.axis'),next=>{yaw=next.yaw-workAxisAngle();pitch=next.pitch;draw();});orientationCube.update(yaw,pitch);
+orientationCube=createViewCube(document.querySelector('.axis'),next=>{yaw=next.yaw-workAxisAngle();pitch=next.pitch;roll=0;draw();});orientationCube.update(yaw,pitch);
 let camWorkspace;
 function updateToolNumberWarning(){
  const number=Number($('tool-number').value),others=entries.filter(e=>e.id!==editingId&&e.toolNumber===number),notice=$('tool-number-warning');
@@ -484,9 +515,15 @@ function applyMaterialPreset(changes){
  for(const [key,value] of Object.entries(changes))$(key).value=String(value);
  invalidate();status('Preset aplicado somente na operação atual. Confira os valores e recalcule o percurso.','success');
 }
-camWorkspace=initWorkspace({library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
 updateRotationUI();
 initProjectControls();
+initSpaceMouseControls();
+startupUI=initStartupUI({
+ onContinue:()=>{projectAutosaveEnabled=false;projectAutosave?.reset();projectSaveStatus('Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.');},
+ onCreate:name=>{if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};$('project-name').value=name;markProjectChanged();return saveProjectFile();},
+ onRecover:record=>{projectRecovery=record;return recoverProject();}
+});
 initContextHelp();
 
 // Project documents contain editable inputs and the original mesh. Calculated
@@ -508,7 +545,7 @@ function collectProjectTools(){
 }
 function captureProjectState(){
  const draft=captureProjectDraft(),p=draft.parameters;
- return {name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
+ return {name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
 }
 function projectMessage(message,kind='info'){if($('project-summary')){$('project-summary').textContent=message;$('project-summary').dataset.kind=kind;}status(message,kind);}
 function updateProjectUI(){
@@ -517,7 +554,7 @@ function updateProjectUI(){
  $('program-recalculate').hidden=!needsRecalculation;
  $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
- for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy;for(const id of ['stl-refresh','model-refresh'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
+ for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy;for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: '+projectSource.name+'. ':'')+'A malha completa fica dentro do arquivo .ofcam. Abra o projeto em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
 }
@@ -600,7 +637,7 @@ function applyProjectState(data,rotated=rotateModel(data.originalModel,data.rota
   applyParameterInputs(data.draft.parameters);for(const [id,value] of Object.entries(data.setup))if($(id))$(id).value=value===null?'':String(value);
   recalculationProgress=null;entries=data.operations.map(e=>({...structuredClone(e),parameters:updateSetupParameters({...e.parameters,pathControl:'continuous',meshMode:'adaptive'},data.setup),result:null}));nextOperationId=Math.max(0,...entries.map(e=>e.id))+1;draftPending=!!data.draft.pending;editingId=data.draft.editingId;selectedOperationId=editingId;editingDirty=data.draft.editingDirty;draftNeedsAreaReview=!!data.draft.needsAreaReview;
   rotationPending=!!data.draft.rotationPending;rotationIds.forEach((id,i)=>$(id).value=(data.draft.rotationInputs??data.rotation)[i]??'');$('operation-name').value=data.draft.name;$('tool-number').value=data.draft.toolNumber??'';$('project-name').value=data.name;
-  const v={...projectDefaultView,...data.view};yaw=v.yaw??-.65;pitch=v.pitch??.8;zoom=v.zoom??1;panX=v.panX??0;panY=v.panY??0;for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))if(v[key]!==undefined)$(id).value=String(v[key]);$('showpath').checked=v.showPath??true;$('showlimits').checked=v.showLimits??true;$('sim-show-tool').checked=v.showTool??true;
+  const v={...projectDefaultView,...data.view};yaw=v.yaw??-.65;pitch=v.pitch??.8;roll=v.roll??0;zoom=v.zoom??1;panX=v.panX??0;panY=v.panY??0;for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))if(v[key]!==undefined)$(id).value=String(v[key]);$('showpath').checked=v.showPath??true;$('showlimits').checked=v.showLimits??true;$('sim-show-tool').checked=v.showTool??true;
   result=null;clearSimulation();updateModelLabels(data.modelName);updateMeshUI();updateToolUI();updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();
   document.querySelectorAll('[data-origin-point]').forEach(b=>{const selected=Number(b.dataset.originPoint)===Number($('originPoint').value);b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
   $('sim-light-angle-value').textContent=$('sim-light-angle').value+'°';$('sim-contrast-value').textContent=$('sim-contrast').value+'%';renderProgram();draw();
@@ -696,25 +733,26 @@ async function autosaveProject(token){
 }
 function downloadProject(raw,name){const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function saveProjectFile({saveAs=false}={}){
- if(projectIOBusy)return;const session=projectSessionVersion;projectIOBusy=true;updateProjectUI();
+ if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};const session=projectSessionVersion;projectIOBusy=true;updateProjectUI();
  let suspended=false;
  try{
   // Invoke the picker directly from the click; no asynchronous work precedes it.
   let handle=projectFileHandle;
   if((saveAs||!handle)&&canPickProjectSave())try{handle=await showProjectSavePicker(projectDocumentName());}catch(error){if(!['NotSupportedError','SecurityError'].includes(error.name))throw error;handle=null;}
   else if(saveAs)handle=null;
-  if(session!==projectSessionVersion)return;
+  if(session!==projectSessionVersion)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   projectAutosave?.reset();suspended=projectAutosaveEnabled;projectAutosaveEnabled=false;
   const revision=projectRevision,snapshot=projectSnapshot(handle),current=()=>session===projectSessionVersion;
   projectSaveStatus('Salvando projeto…');
   if(!handle)downloadProject(snapshot.raw,snapshot.name);
-  const outcome=await persistProjectSnapshot(snapshot,{interactive:true,isCurrent:current});if(!current()||!outcome)return;
+  const outcome=await persistProjectSnapshot(snapshot,{interactive:true,isCurrent:current});if(!current()||!outcome)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   // A failed Save As never replaces the previous file destination.
   if(outcome.fileSaved||!handle)projectFileHandle=handle;
   projectAutosaveEnabled=true;if(revision===projectRevision)projectDirty=false;else projectAutosave?.markDirty();
   projectSaveStatus(savedProjectMessage(outcome,false),outcome.fileError?'warning':'success');
   projectMessage(outcome.fileSaved?'Projeto salvo com o STL incorporado. O salvamento automático está ativo.':'A recuperação automática está ativa neste navegador. '+(outcome.fileError?outcome.fileError.message:'O download .ofcam com o STL incorporado foi solicitado; leve somente esse arquivo para outro PC.'),outcome.fileError?'error':'success');
- }catch(error){if(error.name!=='AbortError'){projectSaveStatus('Não salvo: '+error.message,'error');projectMessage('Não foi possível salvar o projeto: '+error.message,'error');}}
+  return {ok:!outcome.fileError,fileSaved:outcome.fileSaved,downloaded:!handle,message:outcome.fileError?.message};
+ }catch(error){if(error.name!=='AbortError'){projectSaveStatus('Não salvo: '+error.message,'error');projectMessage('Não foi possível salvar o projeto: '+error.message,'error');}return {ok:false,cancelled:error.name==='AbortError',message:error.message};}
  finally{if(session===projectSessionVersion&&suspended&&!projectAutosaveEnabled){projectAutosaveEnabled=true;if(projectDirty)projectAutosave?.markDirty();}projectIOBusy=false;updateProjectUI();}
 }
 function resetProjectPersistence(handle=null){
@@ -740,14 +778,15 @@ async function requestProjectOpen(){
  catch(error){if(error.name==='AbortError')return;if(['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))$('project-file').click();else projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
 }
 async function recoverProject(){
- if(projectIOBusy||!projectRecovery)return;const record=projectRecovery;
+ if(projectIOBusy||!projectRecovery)return {ok:false,message:'Não há uma cópia local disponível para recuperar.'};const record=projectRecovery;
  try{
   const data=parseProject(record.raw),rotated=rotateModel(data.originalModel,data.rotation);
-  if(projectDirty&&!window.confirm('Recuperar o backup substituirá o trabalho atual. Continuar?'))return;
+  if(projectDirty&&!window.confirm('Recuperar o backup substituirá o trabalho atual. Continuar?'))return {ok:false,cancelled:true};
   projectIOVersion++;resetProjectPersistence(record.projectHandle);applyProjectState(data,rotated);linkedSTLHandle=record.sourceHandle;
   projectAutosaveEnabled=true;camWorkspace.open('project');projectSaveStatus('Projeto recuperado. Proteção automática ativa.');
   projectMessage('Backup recuperado com modelo, operações e rascunho. Recalcule os percursos.','success');
- }catch(error){projectMessage('Não foi possível recuperar o projeto: '+error.message,'error');}
+  return {ok:true};
+ }catch(error){projectMessage('Não foi possível recuperar o projeto: '+error.message,'error');return {ok:false,message:error.message};}
 }
 function initProjectControls(){
  projectDefaultParameters=captureProjectParameters();projectDefaultView=captureProjectState().view;
@@ -770,6 +809,6 @@ function initProjectControls(){
   else if(state.state==='error')projectSaveStatus('Não salvo automaticamente: '+state.error.message,'error');
  }});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&projectAutosaveEnabled)void projectAutosave.flush().catch(()=>{});});
- const recoverySession=projectSessionVersion;void readProjectRecovery().then(record=>{if(projectSessionVersion===recoverySession&&!projectAutosaveEnabled){showProjectRecovery(record);if(record)projectSaveStatus('Há um backup disponível em Salvar projeto → Recuperar backup.');}}).catch(()=>{});
+ const recoverySession=projectSessionVersion;void readProjectRecovery().then(record=>{if(projectSessionVersion===recoverySession&&!projectAutosaveEnabled){showProjectRecovery(record);if(typeof startupUI!=='undefined')startupUI?.setRecovery(record);if(record)projectSaveStatus('Há um backup disponível em Salvar projeto → Recuperar backup.');}}).catch(error=>{if(typeof startupUI!=='undefined')startupUI?.setRecovery(null,{error});});
  projectDirty=false;projectRevision=0;projectSaveStatus(projectSaveMessage);updateProjectUI();
 }

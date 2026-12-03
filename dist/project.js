@@ -79,8 +79,8 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
 }
 function projectView(input){
  if(input===undefined)return undefined;projectObject(input,'Visualização');const out={};
- for(const key of ['yaw','pitch','zoom','panX','panY','simulationSpeed','lightAngle','contrast'])if(Object.hasOwn(input,key))out[key]=projectNumber(input[key],'Visualização '+key);
- const ranges={pitch:[0,Math.PI/2],zoom:[.25,20],lightAngle:[0,360],contrast:[0,100]};
+ for(const key of ['yaw','pitch','roll','zoom','panX','panY','simulationSpeed','lightAngle','contrast'])if(Object.hasOwn(input,key))out[key]=projectNumber(input[key],'Visualização '+key);
+ const ranges={pitch:[-Math.PI/2,Math.PI/2],roll:[-Math.PI,Math.PI],zoom:[.25,20],lightAngle:[0,360],contrast:[0,100]};
  for(const [key,[min,max]] of Object.entries(ranges))if(Object.hasOwn(out,key)&&(out[key]<min||out[key]>max))throw Error('Visualização '+key+' fora da faixa permitida.');
  if(Object.hasOwn(out,'simulationSpeed')&&![1,10,50,200].includes(out.simulationSpeed))throw Error('Velocidade da simulação inválida.');
  for(const key of ['showPath','showLimits','showTool'])if(Object.hasOwn(input,key))out[key]=projectBool(input[key],'Visualização '+key);

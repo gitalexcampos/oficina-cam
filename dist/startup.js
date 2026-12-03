@@ -1,0 +1,83 @@
+// This module does not touch the DOM or recovery storage until initialized.
+// Create/recover callbacks must return true or {ok:true} only after succeeding.
+// They run in the original click before the first await, preserving file-picker
+// user activation. Cancellation leaves the dialog and typed name untouched.
+export function initStartupUI({onContinue=()=>{},onCreate,onRecover,getRecovery}={}){
+ if(typeof onCreate!=='function'||typeof onRecover!=='function'||typeof onContinue!=='function'||getRecovery!==undefined&&typeof getRecovery!=='function')throw new TypeError('Informe as ações de início, criação e recuperação do projeto.');
+ const doc=document,previousFocus=doc.activeElement,overlay=doc.createElement('div'),root=doc.createElement('dialog');
+ overlay.className='cam-startup-overlay';overlay.hidden=true;
+ root.id='cam-startup';root.className='cam-startup';root.setAttribute('aria-labelledby','startup-title');root.setAttribute('aria-describedby','startup-description');root.setAttribute('aria-modal','true');root.setAttribute('role','dialog');root.tabIndex=-1;
+ root.innerHTML=`<header class="cam-startup-header"><span class="cam-startup-brand">OFICINA CAM</span><h1 id="startup-title">Como deseja começar?</h1><p id="startup-description">Escolha como iniciar seu trabalho.</p></header><div class="cam-startup-options"><section class="cam-startup-option" aria-labelledby="startup-continue-title"><span class="cam-startup-number" aria-hidden="true">1</span><div class="cam-startup-option-body"><h2 id="startup-continue-title">Começar sem salvar</h2><p>Entre com o modelo de exemplo. Você pode importar um STL e salvar o projeto depois.</p><button id="startup-continue" type="button">Começar sem salvar</button></div></section><section class="cam-startup-option" aria-labelledby="startup-create-title"><span class="cam-startup-number" aria-hidden="true">2</span><div class="cam-startup-option-body"><h2 id="startup-create-title">Criar e salvar um projeto</h2><p>Dê um nome ao trabalho e salve o arquivo .ofcam para começar.</p><form id="startup-create-form" novalidate><label for="startup-name">Nome do projeto</label><div class="cam-startup-create-row"><input id="startup-name" type="text" maxlength="120" autocomplete="off" required aria-describedby="startup-name-hint startup-message" placeholder="Ex.: Acabamento da peça"><button id="startup-create" type="submit">Criar e salvar</button></div><small id="startup-name-hint">O projeto inclui o modelo e os parâmetros de usinagem.</small></form></div></section><section class="cam-startup-option" aria-labelledby="startup-recover-title"><span class="cam-startup-number" aria-hidden="true">3</span><div class="cam-startup-option-body"><h2 id="startup-recover-title">Recuperar cópia local</h2><p id="startup-recovery-details" aria-live="polite">Procurando uma cópia neste navegador…</p><button id="startup-recover" type="button" disabled aria-describedby="startup-recovery-details">Recuperar cópia local</button></div></section></div><p id="startup-message" class="cam-startup-message" role="status" aria-live="polite" hidden></p><footer class="cam-startup-footer">Esc: começar sem salvar.</footer>`;
+ doc.body.append(overlay,root);
+ const find=id=>root.querySelector('#startup-'+id),continueButton=find('continue'),createButton=find('create'),recoverButton=find('recover'),nameInput=find('name'),message=find('message');
+ let opened=true,busy=false,destroyed=false,recovery=null,recoveryPending=true,recoveryError=null,lookupVersion=0,fallback=false;
+ const inertSiblings=[];
+ function notice(text='',kind='info'){message.textContent=text;message.dataset.kind=kind;message.hidden=!text;message.setAttribute('role',kind==='error'?'alert':'status');message.setAttribute('aria-live',kind==='error'?'assertive':'polite');}
+ function update(){
+  continueButton.disabled=createButton.disabled=nameInput.disabled=busy;recoverButton.disabled=busy||recoveryPending||!recovery||!!recoveryError;root.setAttribute('aria-busy',String(busy));
+  const details=find('recovery-details');
+  if(recoveryPending)details.textContent='Procurando uma cópia neste navegador…';
+  else if(recoveryError)details.textContent='Não foi possível consultar a cópia local. Você pode começar um novo trabalho.';
+  else if(!recovery)details.textContent='Nenhuma cópia local disponível neste navegador.';
+  else{
+   const name=typeof recovery.name==='string'&&recovery.name.trim()?recovery.name.trim().slice(0,180):'Projeto anterior';
+   const date=Number.isFinite(recovery.savedAt)?new Date(recovery.savedAt):null;
+   const when=date&&Number.isFinite(date.getTime())?date.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'data não informada';
+   details.textContent=name+' · '+when;
+  }
+ }
+ function restoreBackground(){for(const [node,inert] of inertSiblings)node.inert=inert;inertSiblings.length=0;overlay.hidden=true;}
+ function close(){
+  if(!opened)return;opened=false;busy=false;lookupVersion++;doc.removeEventListener('keydown',keydown,true);
+  if(typeof root.close==='function'&&!fallback)root.close();else root.removeAttribute('open');root.hidden=true;restoreBackground();
+  if(previousFocus&&previousFocus!==doc.body&&previousFocus.isConnected!==false)previousFocus.focus?.();
+ }
+ function validName(){
+  const name=nameInput.value.trim(),invalid=!name||name.length>120||/[\u0000-\u001f\u007f]/.test(name);
+  nameInput.setAttribute('aria-invalid',String(invalid));
+  if(invalid){notice('Informe um nome de projeto com 1 a 120 caracteres, sem quebras de linha.','error');nameInput.focus();return null;}return name;
+ }
+ async function act(action){
+  if(!opened||busy||destroyed)return false;
+  let name;if(action==='create'){name=validName();if(name===null)return false;}
+  if(action==='recover'&&(recoveryPending||!recovery||recoveryError))return false;
+  busy=true;update();notice(action==='create'?'Salvando o projeto…':action==='recover'?'Recuperando o projeto…':'Abrindo o espaço de trabalho…');
+  try{
+   // Do not defer this invocation: native save pickers need the user's click.
+   const result=await (action==='create'?onCreate(name):action==='recover'?onRecover(recovery):onContinue());
+   if(destroyed||!opened)return false;
+   const succeeded=result===true||result?.ok===true||action==='continue'&&result===undefined;
+   if(succeeded){close();return true;}
+   const cancelled=result?.cancelled===true||result?.status==='cancelled';
+   const detail=typeof result?.message==='string'?result.message:typeof result?.error==='string'?result.error:result?.error?.message;
+   notice(detail||(cancelled?'Salvamento cancelado. O nome foi mantido; escolha como deseja continuar.':'A ação não foi concluída. Tente novamente ou escolha outra opção.'),cancelled?'info':'error');return false;
+  }catch(error){
+   if(!destroyed&&opened)notice(error?.name==='AbortError'?'Salvamento cancelado. O nome foi mantido; escolha como deseja continuar.':'Não foi possível concluir: '+(error?.message||'tente novamente.'),error?.name==='AbortError'?'info':'error');return false;
+  }finally{if(!destroyed&&opened){busy=false;update();}}
+ }
+ function keydown(event){
+  if(!opened||destroyed)return;
+  if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();void act('continue');return;}
+  if(event.key!=='Tab')return;
+  const focusable=[continueButton,nameInput,createButton,recoverButton].filter(node=>!node.disabled&&!node.hidden),first=focusable[0],last=focusable.at(-1),current=doc.activeElement;
+  if(!first){event.preventDefault();event.stopImmediatePropagation();root.focus();return;}
+  if(!focusable.includes(current)||event.shiftKey&&current===first||!event.shiftKey&&current===last){event.preventDefault();event.stopImmediatePropagation();(event.shiftKey?last:first).focus();}
+ }
+ continueButton.onclick=()=>act('continue');find('create-form').onsubmit=event=>{event.preventDefault();return act('create');};recoverButton.onclick=()=>act('recover');
+ nameInput.oninput=()=>{nameInput.removeAttribute('aria-invalid');if(!busy)notice();};
+ root.addEventListener('cancel',event=>{event.preventDefault();void act('continue');});doc.addEventListener('keydown',keydown,true);
+ try{if(typeof root.showModal!=='function')throw Error('Modal indisponível');root.showModal();}
+ catch{fallback=true;root.dataset.fallback='true';root.setAttribute('open','');overlay.hidden=false;for(const node of Array.from(doc.body.children))if(node!==root&&node!==overlay){inertSiblings.push([node,node.inert]);node.inert=true;}}
+ update();continueButton.focus();
+ function setRecovery(record,{pending=false,error=null}={}){
+  if(destroyed)return;lookupVersion++;recovery=record&&typeof record==='object'&&!Array.isArray(record)?record:null;recoveryPending=!!pending;recoveryError=error;update();
+ }
+ function setRecoveryPending(){if(destroyed)return;lookupVersion++;recoveryPending=true;recoveryError=null;update();}
+ async function refreshRecovery(){
+  if(destroyed||typeof getRecovery!=='function')return null;const ticket=++lookupVersion;recoveryPending=true;recoveryError=null;update();
+  try{const record=await getRecovery();if(!destroyed&&ticket===lookupVersion)setRecovery(record);return record;}
+  catch(error){if(!destroyed&&ticket===lookupVersion)setRecovery(null,{error});return null;}
+ }
+ if(getRecovery)void refreshRecovery();
+ return {element:root,setRecovery,setRecoveryPending,refreshRecovery,isOpen:()=>opened,isBusy:()=>busy,destroy(){if(destroyed)return;close();destroyed=true;lookupVersion++;root.remove();overlay.remove();}};
+}
