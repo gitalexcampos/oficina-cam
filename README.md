@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.56 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.57 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.57 unifica o vínculo ao STL na importação e evita pedir o arquivo novamente quando ele está acessível. O comando Calcular da barra exige operações adicionadas. A árvore e o canto inferior direito mostram estimativas em horas, minutos e segundos, com subtotal quando há percursos pendentes. Novas operações Paralelo 3D usam a cônica da biblioteca; os padrões passam a avanço1800, mergulho300, comprimento livre40 e RPM18000 na cônica/15000 nas esféricas e retas. A mensagem de recuperação aponta para Salvar projeto.
 
 A versão 0.56 corrige o aviso indevido ao sair da orientação para criar uma operação. Importar o STL e alterar orientação, bloco ou origem não criam um rascunho de operação. A primeira estratégia abre diretamente pelo menu, mesmo com Configuração aberta; operações em andamento e edições não salvas continuam protegidas pelo aviso.
 
