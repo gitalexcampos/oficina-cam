@@ -57,6 +57,7 @@ function harness(){
  for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
  for(const id of c.rotationIds)c.$(id).value=0;
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;c.$('project-name').value='Projeto de teste';c.$('filename').textContent='teste.stl';
+ c.$('operation-library-select').options=[{value:''},...readToolLibrary(storage).map(tool=>({value:tool.id}))];
  for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
  vm.createContext(c);
  const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
@@ -88,6 +89,23 @@ function populate(c){
  const captured=c.captureProjectState();assert.equal(captured.tools.some(tool=>tool.toolNumber===99),false,'unused legacy tool pool does not become a second library');
  assert.equal(captured.tools.every(tool=>tool.diameter===4),true,'saved tool snapshots come from operations rather than same-number library entries');
  const reopened=parseProject(serializeProject(plain(captured)));assert.equal(reopened.operations[0].parameters.diameter,4);assert.equal(reopened.operations[1].parameters.feed,900);
+}
+
+// Editing restores a registered cutter in the picker without reapplying its
+// library geometry/rates over operation-specific changes or material presets.
+{
+ const h=harness(),c=h.c;populate(c);c.entries[0].parameters.libraryToolId=libraryTool.id;
+ const snapshot=plain(c.entries[0].parameters),libraryBefore=h.storage.getItem(TOOL_LIBRARY_KEY);
+ c.editOperation(1);
+ assert.equal(c.$('operation-library-select').value,libraryTool.id);assert.equal(c.$('operation-library-use').disabled,false);
+ for(const key of ['diameter','flute','feed','plunge','rpm'])assert.equal(c.$(key).value,String(snapshot[key]),key+' remains from the operation');
+ assert.deepEqual(plain(c.entries[0].parameters),snapshot);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),libraryBefore);
+ const state=parseProject(serializeProject(plain(c.captureProjectState())));c.applyProjectState(state);
+ assert.equal(c.$('operation-library-select').value,libraryTool.id,'reopening the project keeps its existing library link visible');
+ assert.equal(c.$('feed').value,String(snapshot.feed));
+ c.$('operation-library-select').options=[{value:''}];c.editOperation(1);
+ assert.equal(c.$('operation-library-select').value,'');assert.equal(c.$('operation-library-use').disabled,true);
+ assert.equal(c.$('feed').value,String(snapshot.feed),'a deleted registration leaves the project tool usable');
 }
 
 // Applying a same-number library tool is allowed and warns about the other

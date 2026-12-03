@@ -51,7 +51,7 @@ function harness(){
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
   markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));}terminate(){this.terminated=true;}},
-  camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
+  camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){},syncRecalculationProgress(progress){calls.push(['recalculation-popup',progress?structuredClone(progress):null]);}},
   clearSimulation(){c.sim=null;c.simPlaying=false;calls.push(['clearSimulation']);},prepareSimulation(){},showProgram(){calls.push(['showProgram']);},
   updateToolNumberWarning(){},updateProjectUI(){c.updateRecalculationProgress();},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},leaveGeometrySelection(){},setZeroPicking(){},updateModelLabels(){},
  };
@@ -148,6 +148,7 @@ for(const pending of [false,true]){
 {
  const h=harness(),c=h.c;populate(c);c.entries[1].parameters.areaMode='stock';c.$('marginX').value=2;c.setupChanged();c.draftPending=true;c.$('feed').value=1300;
  const pending=c.recalculateProgram();assert.equal(h.workers.length,1);assert.equal(h.workers[0].messages[0].p.marginX,2);assert.equal(h.workers[0].messages[0].p.feed,700);
+ assert.equal(h.calls.filter(call=>call[0]==='recalculation-popup').at(-1)[1].state,'running','starting the batch opens its progress popup');
  h.workers[0].onmessage({data:{progress:{message:'Faixa 1 de 2',percent:50}}});
  assert.equal(c.$('recalc-progress').hidden,false,'batch progress is visible while calculating');
  assert.match(c.$('recalc-progress-label').textContent,/Faixa 1 de 2/,'worker activity is reported while the current operation is pending');
@@ -156,6 +157,7 @@ for(const pending of [false,true]){
  h.workers[1].onmessage({data:{result:generate(original,h.workers[1].messages[0].p)}});await pending;
  assert.equal(c.entries.every(e=>e.result?.paths?.length),true);assert.equal(c.draftPending,true);assert.equal(c.$('feed').value,'1300');assert.equal(c.editingDirty,false);assert.equal(c.recalculationRun,null);
  assert.equal(Number(c.$('recalc-progress-bar').value),100);assert.equal(c.$('recalc-progress').dataset.state,'done');
+ const popup=h.calls.filter(call=>call[0]==='recalculation-popup').at(-1)[1];assert.equal(popup.state,'done');assert.equal(popup.completed,2);assert.equal(popup.total,2);assert.equal(popup.message,'Percursos atualizados.');
 }
 
 // Cancelling after one result arrived keeps that valid result and ignores an
@@ -166,6 +168,7 @@ for(const pending of [false,true]){
  h.workers[0].onmessage({data:{result:firstResult}});await flush();const interrupted=h.workers[1];assert.ok(interrupted);
  c.cancelProgramRecalculation();interrupted.onmessage({data:{result:oldResult}});await pending;
  assert.equal(interrupted.terminated,true);assert.equal(c.entries[0].result,firstResult,'completed result remains available after cancellation');assert.equal(c.entries[1].result,null,'cancelled operation remains pending');assert.equal(c.recalculationRun,null);assert.equal(c.recalculationProgress.completed,1);assert.equal(c.recalculationProgress.state,'cancelled');assert.deepEqual(c.entries.map(e=>e.selected),[true,false]);
+ assert.equal(h.calls.filter(call=>call[0]==='recalculation-popup').at(-1)[1].state,'cancelled','cancellation leaves its result visible in the popup');
 }
 
 // Import/update render the new model while project I/O is still busy. A final

@@ -2,11 +2,17 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.66 · protótipo em desenvolvimento**
+**Versão 0.67 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Edição da fresa e progresso do recálculo (0.67)
+
+Ao editar uma operação adicionada, **Escolher da biblioteca** mantém a fresa selecionada quando seu cadastro ainda existe. Essa seleção apenas identifica a ferramenta: a geometria e os avanços continuam sendo os valores salvos na operação. Se o cadastro não estiver disponível neste navegador, o seletor fica vazio e os parâmetros do projeto são mantidos.
+
+**Recalcular operações**, na árvore à esquerda, abre um popup com a operação atual, a barra de progresso, a contagem de operações processadas e a etapa do cálculo. **Cancelar recálculo** interrompe o trabalho e conserva os percursos concluídos. Ao terminar, o resultado ou os erros permanecem visíveis até clicar em **Fechar**.
 
 ## Ferramentas iniciais e presets da T3 (0.66)
 
@@ -177,7 +183,7 @@ A partir da versão 0.54, o cálculo usa internamente a **silhueta das faces sel
 
 Em **Configuração**, você pode alterar a orientação da peça, as margens do bloco, a origem G54 e os sentidos dos eixos mesmo com operações salvas. A montagem continua compartilhada por toda a sequência: uma alteração invalida todos os percursos e a simulação anterior, preservando as operações, suas fresas e seus parâmetros. Referências automáticas acompanham as novas dimensões; confira também as alturas e posições personalizadas.
 
-As operações pendentes aparecem com **contorno tracejado laranja** na árvore. O botão **Recalcular operações** aparece abaixo da lista somente quando há alguma operação pendente. Use-o e acompanhe a barra de progresso e a mensagem da operação em cálculo. **Cancelar recálculo** interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente ao alterar a montagem.
+As operações pendentes aparecem com **contorno tracejado laranja** na árvore. O botão **Recalcular operações** aparece abaixo da lista somente quando há alguma operação pendente. Use-o para abrir o popup com a barra de progresso, a contagem processada e a mensagem da operação em cálculo. O resultado permanece no popup até clicar em **Fechar**. **Cancelar recálculo** interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente ao alterar a montagem.
 
 Para atualizar apenas um percurso com os parâmetros salvos, clique com o botão direito na operação e escolha **Atualizar percurso**. Os menus também abrem pelo teclado com **Shift+F10** ou a tecla de menu de contexto. Ao aplicar uma nova orientação, o aplicativo tenta preservar as faces e cavidades reconhecidas. Se não puder confirmar alguma região, a operação recebe destaque de revisão: abra **Geometria**, confira a área e use **Confirmar região revisada** antes de recalcular. Simulação e exportação exigem percursos válidos para todas as operações marcadas.
 

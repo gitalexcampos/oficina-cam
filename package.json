@@ -6,6 +6,6 @@
     "build": "node build-pages.mjs"
   },
   "name": "oficina-cam",
-  "version": "0.66.0",
+  "version": "0.67.0",
   "private": true
 }

@@ -1,8 +1,14 @@
-OFICINA CAM 0.66 — PROTOTIPO
+OFICINA CAM 0.67 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+EDIÇÃO DA FRESA E PROGRESSO DO RECÁLCULO (0.67)
+
+Ao editar uma operação adicionada, Escolher da biblioteca conserva a fresa selecionada quando seu cadastro ainda existe. A seleção identifica o cadastro sem reaplicar seus valores: geometria e avanços continuam sendo os parâmetros salvos na operação. Sem o cadastro local, o seletor fica vazio e os dados do projeto são preservados.
+
+Recalcular operações, na árvore à esquerda, abre um popup com a operação atual, barra de progresso, contagem de operações processadas e etapa do cálculo. Cancelar recálculo interrompe o trabalho e mantém os percursos concluídos. O resultado ou os erros permanecem visíveis até clicar em Fechar.
 
 FERRAMENTAS INICIAIS E PRESETS DA T3 (0.66)
 
@@ -188,7 +194,7 @@ O bloco, a orientação da peça, a origem G54 e os sentidos dos eixos podem ser
 
 Importar o STL ou editar a montagem não inicia uma operação. Com o painel de Configuração aberto, clique diretamente na estratégia desejada no menu superior. O aviso para adicionar/atualizar é reservado a uma operação em criação ou edição ainda não salva; alterações de orientação, bloco ou origem preservam esse estado caso já exista uma operação em andamento.
 
-RECÁLCULO NA ÁRVORE: operações pendentes têm contorno tracejado laranja. O botão Recalcular operações aparece abaixo da lista somente quando há alguma operação pendente. Clique nele e acompanhe a barra de progresso e a mensagem da operação em cálculo. Cancelar recálculo interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente após uma alteração. Para atualizar somente uma operação com os parâmetros salvos, clique nela com o botão direito e escolha Atualizar percurso. Shift+F10 ou a tecla de menu de contexto também abrem essas ações pelo teclado. Percursos pendentes de operações marcadas impedem sua simulação e exportação.
+RECÁLCULO NA ÁRVORE: operações pendentes têm contorno tracejado laranja. O botão Recalcular operações aparece abaixo da lista somente quando há alguma operação pendente. Clique nele para abrir o popup com a barra de progresso, a contagem processada e a mensagem da operação em cálculo. O resultado permanece visível até clicar em Fechar. Cancelar recálculo interrompe o trabalho; as operações ainda não concluídas permanecem pendentes. O recálculo não começa automaticamente após uma alteração. Para atualizar somente uma operação com os parâmetros salvos, clique nela com o botão direito e escolha Atualizar percurso. Shift+F10 ou a tecla de menu de contexto também abrem essas ações pelo teclado. Percursos pendentes de operações marcadas impedem sua simulação e exportação.
 
 Ao atualizar o STL ou aplicar uma nova orientação, o aplicativo tenta preservar as faces e cavidades reconhecidas. Seleções não confirmadas deixam a operação destacada para revisão e impedem o recálculo. Abra Geometria, confira ou corrija a seleção e use Confirmar região revisada antes de recalcular. O modo da área é mantido; ele não muda automaticamente para Bloco inteiro.
 
@@ -292,6 +298,8 @@ DESBASTE ADAPTATIVO 3D
 - Curvas XY verificadas do Desbaste Adaptativo 3D podem ser exportadas em G2/G3; os demais trechos continuam em G1. Mantém G49, G54, o modo G64 contínuo e as pausas manuais de troca de ferramenta do programa completo. Sem análise de haste, porta-ferramenta ou fixações.
 
 Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento automático por tempo. Simulação e exportação conservam o percurso completo. O tempo de processamento e a capacidade prática dependem do computador e da complexidade da geometria; continuam as validações da ferramenta, da malha e do trabalho geométrico. O programa aceita até 20 operações; Desbaste Adaptativo 3D e Paralelo 3D ficam fora do orçamento acumulado de 2 milhões de pontos. Cálculos interrompidos não exportam percursos parciais. O residual é aproximado, não uma tolerância dimensional garantida.
+
+0.67: fresa vinculada permanece selecionada ao editar operações, preservando os parâmetros salvos; recálculo das operações em popup com progresso, cancelamento e resultado até fechar.
 
 0.66: T1 aplicada em novas operações e T2 no Paralelo 3D, com o cadastro visível em Passadas; parâmetros de projetos salvos preservados; presets de T3 preenchidos com avanço 1800, mergulho 333 e rotação 18000 em todos os materiais e operações.
 
