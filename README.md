@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.58 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.59 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.59 vincula os presets ao cadastro de cada fresa. São criados automaticamente quatro materiais por ferramenta, com descida inicial de 150% e passo lateral de 25% do diâmetro, ambos editáveis. O mesmo preset pode ser usado nas operações compatíveis, que recebem apenas os campos que utilizam. A biblioteca permite editar, salvar, restaurar avanços e RPM e transferir os presets por JSON, com confirmação antes de substituir dados. As referências respeitam os limites de 3.000 mm/min e 24.000 RPM; combinações sem referência exigem preenchimento e revisão manual. Salvar ou selecionar um preset não altera a operação: os parâmetros só mudam ao clicar em Aplicar. Operações existentes mantêm seus valores e ferramentas próprias até uma ação explícita.
 
 A versão 0.58 acrescenta presets por material na ferramenta da operação, com comparação dos parâmetros e aplicação explícita. Selecionar um material apenas mostra a proposta: os valores da operação só mudam ao clicar em Aplicar, sem alterar a biblioteca ou outras operações. Os presets consideram a estratégia, a geometria e o número de cortes da fresa; ferramentas antigas sem esse campo usam dois cortes como referência. Há sugestões para alumínio, MDF / Pinus / madeira macia, compensado / madeira média e madeira dura, com condições de uso e fontes do fabricante. Os parâmetros atuais e padrões numéricos são preservados até a aplicação.
 
