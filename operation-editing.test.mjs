@@ -46,7 +46,8 @@ function harness(){
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
- vm.runInContext(strategyLine,context);
+ const discardLine=source.split('\n').find(line=>line.startsWith("$('discard-edit').onclick="));assert.ok(discardLine);
+ vm.runInContext(strategyLine+'\n'+discardLine,context);
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
@@ -142,12 +143,13 @@ function harness(){
  assert.equal(c.entries[0].id,1);assert.equal(c.entries[0].selected,false);assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1250);assert.equal(c.entries[0].result,null);
 }
 
-// Discarding an edit reloads the saved parameters and result without changing
-// the checked state or creating a second operation.
+// Discarding an edit detaches the draft without changing the saved operation.
+// Opening that operation again restores the original parameters and result.
 {
  const h=harness(),c=h.context;assert.equal(c.saveOperation(),true);c.entries[0].selected=false;c.editOperation(1);const saved=plain(c.entries[0]);
  c.$('feed').value='1200';c.editingDirty=true;c.result=null;assert.equal(h.leave(),false);c.$('operation-confirm-discard').click();
- assert.equal(h.resumes(),1);assert.equal(c.editingId,1);assert.equal(c.editingDirty,false);assert.equal(c.$('feed').value,'800');assert.deepEqual(plain(c.entries[0]),saved);assert.deepEqual(plain(c.result.paths),plain(calculated.paths));
+ assert.equal(h.resumes(),1);assert.equal(c.editingId,null);assert.equal(c.editingDirty,false);assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
+ c.editOperation(1);assert.equal(c.$('feed').value,'800');assert.deepEqual(plain(c.result.paths),plain(calculated.paths));
 }
 
 // Locking is enforced in the real strategy handler, even if invoked directly;
@@ -189,3 +191,57 @@ for(const editing of [false,true]){
  c.worker={};assert.equal(h.leave(),false);assert.equal(c.$('operation-confirm-save').disabled,true);c.$('operation-confirm-save').click();assert.equal(c.entries.length,0);assert.equal(h.resumes(),0);
 }
 console.log('Operation editing: add/discard/cancel, pending drafts, failed saves, stable updates and immutable saved strategies OK.');
+
+// Face/cavity geometry is an operation snapshot, never a project-wide default.
+// Successful saves (including pending operations) and both discard controls
+// detach the draft. Failed saves and canceled navigation preserve it exactly.
+const cavity={planeZ:0,seed:[5,5],loops:[[[2,2],[10,2],[10,8],[2,8]]],bounds:{min:[2,2],max:[10,8]}};
+const selectedParameters={...base,meshMode:'adaptive',diameter:1,step:.5,resolution:.5,allowance:0,faceSelectionMode:'curved',faceAngle:20,areaMode:'faces',areaFaces:[0,1]};
+function freshGeometry(c){
+ assert.equal(c.editingId,null);assert.equal(c.editingDirty,false);assert.equal(c.draftPending,false);assert.equal(c.result,null);
+ assert.deepEqual([...c.selectedFaces],[]);assert.deepEqual(plain(c.cavitySelections),[]);assert.equal(c.pickingArea,false);
+ assert.equal(c.$('areaMode').value,'stock');assert.equal(c.$('faceSelectionMode').value,'curved');
+ assert.equal(c.$('cavity-height-mode').value,'auto');assert.equal(c.$('cavity-height').value,'0');
+ const draft=c.captureProjectParameters();assert.deepEqual(plain(draft.areaFaces),[]);assert.equal(draft.areaMode,'stock');assert.equal(draft.areaCavities,undefined);
+}
+function selectDraft(c,p=selectedParameters){
+ c.applyParameterInputs(p);c.result=null;c.pickingArea=true;
+ c.$('cavity-height-mode').value='manual';c.$('cavity-height').value='-1';
+ // Also clear inactive geometry when starting a different operation later.
+ if(p.areaMode!=='cavity')c.cavitySelections=[structuredClone(cavity)];
+}
+for(const pending of [false,true]){
+ const {context:c}=harness();selectDraft(c);
+ if(!pending)c.result=generate(model,selectedParameters);
+ assert.equal(c.saveOperation({allowPending:pending}),true);freshGeometry(c);
+ const saved=plain(c.entries[0]);assert.deepEqual(saved.parameters.areaFaces,[0,1]);assert.equal(saved.parameters.areaMode,'faces');assert.equal(saved.result===null,pending);
+ c.startNewOperation('parallel',()=>{});assert.deepEqual([...c.selectedFaces],[]);assert.deepEqual(plain(c.cavitySelections),[]);
+ assert.equal(c.$('areaMode').value,'stock');assert.deepEqual(plain(c.entries[0]),saved,'starting another operation cannot clear the saved faces');
+ c.draftPending=false;c.editOperation(saved.id);assert.deepEqual([...c.selectedFaces],[0,1]);assert.equal(c.$('areaMode').value,'faces');
+ c.selectedFaces.delete(0);c.invalidate();assert.deepEqual(plain(c.entries[0]),saved,'editing the draft must not mutate the saved face list');
+ assert.equal(c.saveOperation({allowPending:true}),true);freshGeometry(c);assert.equal(c.entries.length,1);assert.deepEqual(plain(c.entries[0].parameters.areaFaces),[1]);
+}
+{
+ const {context:c}=harness();selectDraft(c,{...selectedParameters,areaMode:'cavity',areaCavities:[structuredClone(cavity)]});
+ assert.equal(c.saveOperation({allowPending:true}),true);freshGeometry(c);const saved=plain(c.entries[0]);
+ assert.equal(saved.parameters.areaMode,'cavity');assert.deepEqual(saved.parameters.areaCavities,[cavity]);
+ c.editOperation(saved.id);assert.deepEqual(plain(c.cavitySelections),[cavity]);assert.equal(c.$('areaMode').value,'cavity');
+ c.cavitySelections[0].loops[0][0][0]=3;assert.deepEqual(plain(c.entries[0]),saved,'restored cavity geometry is a detached copy');
+ c.editingDirty=true;c.$('discard-edit').click();freshGeometry(c);assert.deepEqual(plain(c.entries[0]),saved);
+ c.editOperation(saved.id);assert.deepEqual(plain(c.cavitySelections),[cavity]);
+}
+for(const editing of [false,true]){
+ const h=harness(),c=h.context;selectDraft(c);
+ if(editing){assert.equal(c.saveOperation({allowPending:true}),true);c.editOperation(1);c.selectedFaces.delete(0);c.invalidate();}
+ const saved=plain(c.entries),faces=[...c.selectedFaces],cavities=plain(c.cavitySelections);
+ assert.equal(h.leave(),false);c.$('operation-confirm-cancel').click();
+ assert.deepEqual([...c.selectedFaces],faces);assert.deepEqual(plain(c.cavitySelections),cavities);assert.deepEqual(plain(c.entries),saved);
+ assert.equal(h.leave(),false);c.$('operation-confirm-discard').click();freshGeometry(c);assert.deepEqual(plain(c.entries),saved);
+ if(editing){c.editOperation(1);assert.deepEqual([...c.selectedFaces],[0,1]);}
+}
+{
+ const {context:c}=harness();selectDraft(c);c.$('tool-number').value='0';const before=plain(c.captureProjectParameters());
+ assert.equal(c.saveOperation({allowPending:true}),false);assert.deepEqual(plain(c.captureProjectParameters()),before);assert.equal(c.pickingArea,true);assert.equal(c.entries.length,0);
+ let opened=0;c.startNewOperation('parallel',()=>opened++);assert.equal(opened,1);assert.deepEqual(plain(c.captureProjectParameters()),before,'reopening the same live draft retains its geometry');
+}
+console.log('PASS: per-operation face/cavity snapshots, fresh geometry after add/update/discard, pending operations, immutable saved selections, restored edits and canceled/failed-save preservation.');

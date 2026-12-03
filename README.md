@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.54 · protótipo em desenvolvimento**
+**Versão 0.55 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -33,9 +33,11 @@ A simulação começa com os percursos ocultos. Use **Mostrar percursos** no pai
 
 Clique no nome de uma operação para editar seus parâmetros. Seu tipo fica bloqueado; clique no ícone da estratégia na barra superior para iniciar outra operação. Ao fechar ou sair de uma operação com alterações pendentes, escolha **Adicionar/Atualizar operação**, **Não adicionar/Descartar alterações** ou **Continuar editando**. Uma operação ainda não calculada pode ser adicionada como pendente para calcular depois.
 
-Em **Operação → Geometria**, use **Limitar por face**, **Limitar por face curva** ou **Limitar por cavidade** e clique nas regiões da peça. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
+Em **Operação → Geometria**, use **Limitar por faces** para superfícies planas ou curvas, ou **Limitar por cavidade** para aberturas. Esses comandos pertencem à operação em edição. O painel permanece aberto durante a seleção; **Concluir**, **Esc** ou sair da aba encerra a seleção por clique e preserva os contornos. **Limpar todas as seleções** remove todas as faces e cavidades dessa operação, sem alterar as demais. O modo da área é mantido; em Faces ou Cavidades, escolha uma nova região antes de calcular.
 
-**Limitar por face curva** acompanha os triângulos conectados pela curvatura, parando nas quinas conforme o **Ângulo de seleção**. Clique em várias superfícies para somá-las na mesma operação; clicar novamente numa região inteiramente selecionada a retira. Faces planas e curvas podem compor o mesmo limite por faces. O ângulo começa em **20°** e pode variar de **1° a 60°**: diminua se a cadeia incluir uma superfície vizinha, ou aumente se parar no meio da curva. Ajustar o ângulo afeta somente os próximos cliques, sem redefinir as regiões já escolhidas. A seleção e seus parâmetros são guardados no projeto.
+**Limitar por faces** reúne triângulos conectados, tanto em faces planas quanto curvas, parando nas quinas conforme o **Ângulo de seleção**. Clique em várias superfícies para somá-las na mesma operação; clicar novamente numa região inteiramente selecionada a retira. O ângulo começa em **20°** e pode variar de **1° a 60°**: diminua se a cadeia incluir uma superfície vizinha, ou aumente se parar no meio da curva. Ajustar o ângulo afeta somente os próximos cliques, sem redefinir as regiões já escolhidas.
+
+Ao **adicionar ou atualizar** uma operação, suas seleções ficam guardadas naquele item da árvore e o rascunho seguinte começa sem faces ou cavidades selecionadas. **Descartar** também limpa as seleções do rascunho, mantendo a versão salva da operação. Iniciar outra operação não copia a região anterior. Ao clicar em **Editar**, o aplicativo restaura somente as seleções daquela operação. O arquivo de projeto guarda esses limites junto aos respectivos parâmetros; eles não são uma seleção global da peça.
 
 O STL contém triângulos, sem os nomes ou limites originais das faces CAD. Superfícies unidas por uma transição suave podem formar a mesma cadeia; confira o destaque antes de calcular. O limite é a **união das projeções XY** das regiões selecionadas, combinada com as alturas da operação e a proteção do modelo completo. A seleção não cria acesso a faces inferiores ou reentrâncias: a máquina continua trabalhando em três eixos, aproximando por cima. Regiões sem área na projeção XY não podem delimitar um percurso. Após reorientar a peça, partes da seleção podem deixar de ter projeção XY; nesse caso, a operação exige revisão da região antes do recálculo.
 

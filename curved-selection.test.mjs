@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {curvedFace} from './dist/curved-faces.js';
-import {planarFace,faceOutline} from './dist/area.js';
+import {faceOutline} from './dist/area.js';
 import {selectedCavities} from './dist/cavity.js';
 import {createSelectionGeometry} from './dist/selection-geometry.js';
 import {normalize,generate} from './dist/engine.js';
@@ -27,7 +27,7 @@ for(const offset of [0,14])for(let x=0;x<8;x++){
  triangles.push([offset+x,0,z0,offset+x+1,0,z1,offset+x+1,8,z1],[offset+x,0,z0,offset+x+1,8,z1,offset+x,8,z0]);
 }
 const model=normalize(triangles),left=Array.from({length:16},(_,i)=>i),right=left.map(i=>i+16);
-const base={operation:'parallel',pathControl:'continuous',meshMode:'adaptive',faceSelectionMode:'planar',faceAngle:20,meshTolerance:.05,tool:'ball',diameter:1,flute:15,reach:null,taperAngle:4.18,step:.5,resolution:.5,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
+const base={operation:'parallel',pathControl:'continuous',meshMode:'adaptive',faceSelectionMode:'curved',faceAngle:20,meshTolerance:.05,tool:'ball',diameter:1,flute:15,reach:null,taperAngle:4.18,step:.5,resolution:.5,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
 function element(){return {value:'0',disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},listeners:{},style:{},
  setAttribute(name,value){this.attributes[name]=value;},replaceChildren(...items){this.children=items;},append(...items){this.children.push(...items);},
  addEventListener(name,callback){(this.listeners[name]??=[]).push(callback);},dispatch(name){for(const callback of this.listeners[name]??[])callback({target:this});},
@@ -37,7 +37,7 @@ function harness(){
  const context={model,operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,
   faceProjection:([x,y,z])=>[20+10*x,120-10*y,z],pitch:Math.PI/2,yaw:0,version:0,worker:null,result:null,calculationTimer:0,
   entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:structuredClone(base),projectRestoring:false,projectDirty:false,
-  outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,faceOutline,curvedFace,planarFace,
+  outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,faceOutline,curvedFace,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
   structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -51,8 +51,8 @@ function harness(){
  vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','updateAreaUI','setAreaPicking','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
- const events=source.split('\n').filter(line=>line.startsWith('for(const id of ids)$(id).addEventListener')||/^\s*\$\('(?:pick-boundary|pick-curved-boundary|pick-cavity|area-clear|areaMode)'\)\.(?:onclick|addEventListener)/.test(line));
- assert.equal(events.length,6,'real selection buttons, area change and parameter input handlers are installed');
+ const events=source.split('\n').filter(line=>line.startsWith('for(const id of ids)$(id).addEventListener')||/^\s*\$\('(?:pick-curved-boundary|pick-cavity|area-clear|areaMode)'\)\.(?:onclick|addEventListener)/.test(line));
+ assert.equal(events.length,5,'unified faces/cavities buttons, area change and parameter input handlers are installed');
  vm.runInContext(events.join('\n'),context);context.updateAreaUI();
  return {context,messages,selected:()=>[...context.selectedFaces].sort((a,b)=>a-b),click(x,y){context.pickFaceAt(20+10*x,120-10*y);}};
 }
@@ -60,7 +60,7 @@ function harness(){
 const h=harness(),c=h.context;
 c.$('pick-curved-boundary').click();
 assert.equal(c.$('areaMode').value,'faces');assert.equal(c.$('faceSelectionMode').value,'curved');assert.equal(c.pickingArea,true);
-assert.equal(c.$('pick-curved-boundary').attributes['aria-pressed'],'true');assert.equal(c.$('pick-boundary').attributes['aria-pressed'],'false');assert.equal(c.$('pick-cavity').attributes['aria-pressed'],'false');assert.equal(c.$('curved-face-fields').hidden,false);
+assert.equal(c.$('pick-curved-boundary').attributes['aria-pressed'],'true');assert.equal(c.$('pick-curved-boundary').textContent,'✓ Concluir faces');assert.equal(c.$('pick-cavity').attributes['aria-pressed'],'false');assert.equal(c.$('curved-face-fields').hidden,false);
 h.click(2.3,3.1);assert.deepEqual(h.selected(),left,'one click grows the complete connected curved patch');assert.equal(c.draftPending,true);assert.equal(c.pickingArea,true);
 h.click(16.3,3.1);assert.deepEqual(h.selected(),left.concat(right),'successive clicks add separate curved surfaces');
 const allParameters=plain(c.captureProjectParameters());assert.equal(allParameters.faceSelectionMode,'curved');assert.equal(allParameters.faceAngle,20);
@@ -81,8 +81,6 @@ const previousModel=c.model,previousProjection=c.faceProjection,versionBeforeFai
 c.model={size:[1,4,3],triangles:[[2,0,-3,2,4,-3,2,4,0]]};c.faceProjection=([x,y,z])=>[20+10*y,120+10*z,x];
 c.pickFaceAt(50,100);assert.match(h.messages.at(-1).message,/projeção XY/);assert.deepEqual(h.selected(),left.concat(right));assert.equal(c.version,versionBeforeFailure,'a geometrically unusable new surface preserves the completed selection');
 c.model=previousModel;c.faceProjection=previousProjection;
-c.$('pick-boundary').click();assert.equal(c.pickingArea,true);assert.equal(c.$('faceSelectionMode').value,'planar');assert.equal(c.$('pick-boundary').attributes['aria-pressed'],'true');assert.equal(c.$('pick-curved-boundary').attributes['aria-pressed'],'false');assert.equal(c.$('curved-face-fields').hidden,true);assert.deepEqual(h.selected(),left.concat(right));
-c.$('pick-curved-boundary').click();assert.equal(c.$('faceSelectionMode').value,'curved');assert.deepEqual(h.selected(),left.concat(right));
 c.$('pick-curved-boundary').click();assert.equal(c.pickingArea,false);assert.equal(c.$('pick-curved-boundary').attributes['aria-pressed'],'false');assert.deepEqual(h.selected(),left.concat(right));
 c.$('pick-curved-boundary').click();c.leaveGeometrySelection();assert.equal(c.pickingArea,false);assert.deepEqual(h.selected(),left.concat(right),'leaving the geometry panel completes selection without clearing it');
 c.cavitySelections=[{planeZ:0,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}}];
@@ -93,8 +91,26 @@ c.$('area-clear').click();assert.deepEqual(h.selected(),[]);assert.deepEqual(pla
 c.applyParameterInputs({...allParameters,faceAngle:31});c.updateAreaUI();assert.deepEqual(h.selected(),left.concat(right));assert.equal(c.$('faceAngle').value,'31');assert.equal(c.$('faceSelectionMode').value,'curved');assert.equal(c.pickingArea,false);
 const restored=plain(c.captureProjectParameters());assert.equal(restored.faceAngle,31);assert.deepEqual(restored.areaFaces,left.concat(right));
 const legacy={...allParameters};delete legacy.faceSelectionMode;delete legacy.faceAngle;c.applyParameterInputs(legacy);c.updateAreaUI();
-assert.equal(c.$('faceSelectionMode').value,'planar');assert.equal(c.$('faceAngle').value,'20');assert.equal(c.$('curved-face-fields').hidden,true);assert.deepEqual(h.selected(),left.concat(right),'legacy picker defaults must not discard already stored faces');
+assert.equal(c.$('faceSelectionMode').value,'curved');assert.equal(c.$('faceAngle').value,'20');assert.equal(c.$('curved-face-fields').hidden,false);assert.deepEqual(h.selected(),left.concat(right),'legacy picker defaults must not discard already stored faces');
 c.applyParameterInputs({...allParameters,faceAngle:null});assert.equal(c.$('faceAngle').value,'');assert.equal(c.captureProjectParameters().faceAngle,null);
+
+// Legacy mode metadata does not keep an obsolete planar-only picker active.
+// The same command selects flat patches and follows the curved test surface.
+for(const mode of ['planar','curved']){
+ const legacyParameters={...allParameters,faceSelectionMode:mode,areaFaces:[]};
+ const trial=harness(),d=trial.context;d.applyParameterInputs(legacyParameters);d.updateAreaUI();
+ assert.equal(d.$('faceSelectionMode').value,'curved');assert.equal(d.readParameters().faceSelectionMode,'curved');
+ d.$('pick-curved-boundary').click();trial.click(2.3,3.1);assert.deepEqual(trial.selected(),left,'old planar metadata still selects a complete curved patch');
+}
+{
+ const flat=harness(),d=flat.context;d.model={size:[8,8,1],triangles:[[0,0,0,8,0,0,8,8,0],[0,0,0,8,8,0,0,8,0]]};
+ d.$('pick-curved-boundary').click();flat.click(2.3,3.1);assert.deepEqual(flat.selected(),[0,1],'the unified picker also grows a connected planar face');
+ flat.click(2.3,3.1);assert.deepEqual(flat.selected(),[],'clicking a selected flat face removes its whole patch');
+ d.$('pick-curved-boundary').click();assert.equal(d.$('pick-curved-boundary').textContent,'◒ Limitar por faces');
+ const html=fs.readFileSync('dist/index.html','utf8');
+ assert.doesNotMatch(html,/id="pick-boundary"/,'the redundant planar-only control is removed');
+ assert.ok(html.includes('>◒ Limitar por faces</button>'));
+}
 
 // No screen-space bounding rectangle is used by machining. Query and sample
 // the generated cutting segments against the true union of both selected
@@ -108,4 +124,4 @@ for(const row of result.paths)for(let i=1;i<row.length;i++)for(let j=0;j<=4;j++)
 }
 assert(cutLeft&&cutRight&&checked>20,'both selected patches produce bounded cuts');
 assert.deepEqual(model.triangles.map(triangleKey),normalize(triangles).triangles.map(triangleKey),'selection and calculation never modify the source surface');
-console.log('PASS: curved-face UI multi-selection/toggle, planar/curved modes, immutable saved regions, angle errors, clear/exit, legacy restore defaults and real parallel containment across disconnected curved surfaces.',{checked,passes:result.paths.length});
+console.log('PASS: curved-face UI multi-selection/toggle, unified planar/curved picking, immutable saved regions, angle errors, clear/exit, legacy restore defaults and real parallel containment across disconnected curved surfaces.',{checked,passes:result.paths.length});

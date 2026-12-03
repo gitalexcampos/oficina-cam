@@ -50,7 +50,7 @@ assert.ok(bindingsStart>0&&bindingsEnd>bindingsStart);
 vm.runInContext(source.slice(bindingsStart,bindingsEnd),ctx);
 ctx.open('operation','area');const geometryGuardCount=guardCalls.length;
 assert.equal(tabChanges.at(-1),'area');
-for(const id of ['pick-boundary','pick-cavity']){ctx.$(id).dispatch('click');assert.equal(inspector.hidden,false);assert.equal(ctx.active,'operation');assert.equal(ctx.pages.area.node.hidden,false);}
+for(const id of ['pick-curved-boundary','pick-cavity']){ctx.$(id).dispatch('click');assert.equal(inspector.hidden,false);assert.equal(ctx.active,'operation');assert.equal(ctx.pages.area.node.hidden,false);}
 assert.equal(guardCalls.length,geometryGuardCount,'selecting an operation boundary never closes its geometry panel');
 ctx.selectTab('tool');assert.equal(tabChanges.at(-1),'tool');assert.equal(ctx.pages.area.node.hidden,true);
 ctx.document.dispatch('keydown',{key:'Escape',defaultPrevented:true});assert.equal(guardCalls.length,geometryGuardCount,'picker-consumed Escape does not trigger the save dialog');
