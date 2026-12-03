@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.47 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.48 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.48 adiciona botões diretos Abrir projeto e Salvar projeto na barra superior. Opções do projeto, abaixo da árvore, reúne nome, Salvar como e recuperação local. Após a primeira gravação, o salvamento automático aguarda cerca de 4 segundos sem editar, ou 30 segundos de edição contínua; atualiza o mesmo .ofcam quando há acesso autorizado, com cópia de recuperação no navegador quando não for possível. O estado do salvamento fica visível abaixo da árvore. Essa recuperação não é enviada à nuvem nem substitui o arquivo portátil para levar o projeto a outro computador. No painel do modelo, Atualizar modelo verifica o STL vinculado e preserva os percursos quando o conteúdo não mudou; se houver alteração, mantém parâmetros e seleções reconhecidas, exigindo recálculo. Só pede o arquivo se o vínculo não estiver acessível. Escolher outro STL abre sempre o seletor.
 
 A versão 0.47 simplifica o uso das fresas: cada operação mantém seus próprios parâmetros no projeto e os restaura diretamente nos campos de edição. Aplicar uma fresa da biblioteca substitui somente a da operação atual. Se outra operação usar o mesmo número T, o app avisa sem impedir a aplicação. Foi removido o seletor separado de fresas do projeto. O programa combinado insere pausa M0 para troca manual quando mudar o número T ou a geometria da fresa, inclusive com o mesmo número; alterações apenas de avanço ou rotação não acrescentam uma troca.
 
