@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.60 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.61 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.61 oferece uma janela inicial com três escolhas: começar sem salvar, criar e salvar um projeto ou recuperar uma cópia local disponível. O painel do modelo permite exportar o STL incorporado, antes da orientação CAM, e a legenda de cores permanece fixa ao girar a vista. A navegação por SpaceMouse tem conexão manual pelo SDK oficial 3DconnexionJS e pelo driver local 3DxWare; no Windows, requer 3DxWare 10.8.12 ou posterior. O SDK e sua licença acompanham o aplicativo e o HTML portátil. Conexão e câmera têm testes automatizados, sem validação com um dispositivo físico nesta versão.
 
 A versão 0.60 abre o projeto diretamente pela malha STL incorporada ao .ofcam, sem buscar o arquivo externo nem depender de cache. Para continuar em outro computador, leve apenas o .ofcam e recalcule as operações. A orientação, montagem, seleções e fresas das operações permanecem no projeto. Atualizar modelo é opcional para conferir uma nova versão do STL de origem; salve novamente para incorporar a atualização. O novo logotipo e o ícone de aba em SVG estão incorporados ao aplicativo e também funcionam offline no HTML portátil.
 
