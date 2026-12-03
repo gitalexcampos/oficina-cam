@@ -1,20 +1,20 @@
 # Oficina CAM — publicação
 
-**Versão 0.69 · protótipo em desenvolvimento**
+**Versão 0.70 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação e capturas de tela](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
 
 Esta branch `gh-pages` contém o aplicativo executável do GitHub Pages. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.69
+## Novidades da versão 0.70
 
-**Velocidade de corte Vc · m/min** nas ferramentas das operações e da biblioteca. Vc = π × diâmetro em mm × RPM ÷ 1000. Editar Vc recalcula RPM e avanço, mantendo o avanço por dente. Editar RPM atualiza Vc e avanço; editar diâmetro atualiza Vc, mantendo RPM e avanço. A referência usa o diâmetro informado: nominal na esférica e da ponta na cônica; o diâmetro efetivo de contato pode variar durante o corte.
+**Avanço por dente · mm/dente** e **Velocidade de corte Vc · m/min** também aparecem no cadastro de presets, por material e operação. Editar o valor por dente recalcula avanço; editar Vc recalcula RPM e avanço, mantendo o valor por dente. Editar RPM também mantém mm/dente. Aplicar o preset substitui os parâmetros da operação atual e atualiza as duas referências.
 
-Projetos, ferramentas e presets mantêm seus parâmetros gravados; as referências Vc e avanço por dente são recalculadas ao carregar. Novos **Paralelos 3D** continuam com **Sobremetal = 0 mm**; operações salvas mantêm seus valores.
+O bloco inferior da operação ficou compacto, com nome e número da ferramenta na mesma linha e botões de cálculo e adicionar/atualizar lado a lado. Projetos, bibliotecas e backups existentes continuam compatíveis.
 
 ## Uso atual
 
-Em **Passadas**, **Escolher da biblioteca** fica acima de **Presets para esta operação**. Geometria, medidas e avanços permanecem em **Ferramenta**. Na biblioteca de presets, escolha material e operação para editar passo lateral, descida máxima, avanço, mergulho e rotação. **Novo material** replica o primeiro conjunto para as demais operações.
+Em **Passadas**, **Escolher da biblioteca** fica acima de **Presets para esta operação**. Geometria, medidas e avanços permanecem em **Ferramenta**. Na biblioteca de presets, escolha material e operação para editar passo lateral, descida máxima, avanço, avanço por dente, mergulho, rotação e Vc. **Novo material** replica o primeiro conjunto para as demais operações. Salvar um preset conserva os dados da operação até clicar em **Aplicar nesta operação**.
 
 O progresso da simulação pode ser arrastado dentro da vista 3D. Seu cabeçalho oferece **Simular/Pausar** e **Reiniciar**. Em **Material do bloco**, escolha Padrão, Madeira, Grafite ou Alumínio; essa escolha muda somente a aparência. Ao fechar a simulação, os percursos marcados voltam a aparecer.
 
