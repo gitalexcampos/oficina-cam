@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.50 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.51 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.51 mostra Recalcular operações na árvore somente quando existe algum percurso pendente, incluindo operações desmarcadas ou com região a revisar. Os comandos + Nova operação e Opções do projeto foram removidos da árvore. Os ícones de operações na barra superior iniciam novas operações sem alterar o tipo de uma operação salva; alterações ainda não salvas continuam protegidas pela confirmação. Salvar projeto, no menu superior, abre o painel do projeto, onde o botão Salvar projeto .ofcam grava o arquivo e permanecem Salvar como e recuperação local. O salvamento automático continua disponível após a primeira gravação. As dimensões X × Y × Z do STL orientado e do bloco ficam no canto superior esquerdo da vista 3D, em vez de uma faixa abaixo da barra de ferramentas.
 
 A versão 0.50 remove o teto de 350 mil pontos do Paralelo 3D por tolerância, preservando a tolerância e o passo lateral solicitados. O cálculo mantém as verificações geométricas, o progresso e o cancelamento; simulação e exportação recebem o percurso completo. O tempo e a capacidade prática dependem do computador. Paralelo 3D, em ambos os modos, fica fora do orçamento acumulado de 2 milhões de pontos da sequência, junto com Desbaste Adaptativo 3D; o modo fixo continua com seus limites próprios. A faixa abaixo da barra de ferramentas mostra sempre as dimensões X × Y × Z do STL orientado e do bloco com suas margens, inclusive com os painéis abertos e durante a simulação. Foi removido o comando separado Escolher outro STL. Atualizar modelo continua verificando o arquivo vinculado e só pede para localizá-lo quando não consegue acessá-lo.
 
