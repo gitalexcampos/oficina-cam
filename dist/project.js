@@ -49,11 +49,15 @@ function projectCavity(input,budget){
  let min=[Infinity,Infinity],max=[-Infinity,-Infinity];for(const p of loops[0])for(let a=0;a<2;a++){min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);}
  return {planeZ,seed,loops,bounds:{min,max},...(input.clippedToModelBounds===undefined?{}:{clippedToModelBounds:projectBool(input.clippedToModelBounds,'Limite de cavidade aberta')})};
 }
-function projectParameters(input,triangleCount,budget,{setup=false}={}){
+function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
  if(setup)return out;
+ // Only absence migrates to two edges. Preserve an explicitly blank draft so
+ // autosave can retain unfinished editing; saved operations still need a count.
+ const flutes=Object.hasOwn(input,'flutes')?input.flutes:2;
+ out.flutes=draft&&flutes===null?null:projectInteger(flutes,'Número de cortes da ferramenta',1,12);
  // Keep validating known legacy enum values before migrating. The application
  // always uses continuous Mach3 motion and tolerance-based planning; importing
  // an old exact/fixed choice must not restore an option hidden from its editor.
@@ -87,7 +91,7 @@ function projectSourceMetadata(input){
 function projectState(input,originalModel){
  projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
- const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
+ const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
  if(draftInput.rotationPending!==undefined)draft.rotationPending=projectBool(draftInput.rotationPending,'Orientação pendente');
  if(!Array.isArray(input.operations)||input.operations.length>projectMaxOperations)throw Error('O projeto deve conter até 20 operações.');

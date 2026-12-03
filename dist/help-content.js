@@ -65,6 +65,9 @@ export const CAM_HELP = {
  diameter:{title:'Diâmetro da ferramenta',text:'Informe o diâmetro de corte em milímetros. Na fresa cônica, use o diâmetro da ponta esférica, não o raio: uma ponta R0,5 tem diâmetro de 1 mm.',diagram:'tool-ball'},
  taperAngle:{title:'Ângulo da fresa por lado',text:'É o ângulo entre a lateral do cone e o eixo da ferramenta. Se o fabricante informar o ângulo total, divida por dois; 4,18° por lado corresponde a 8,36° total.',diagram:'tool-taper'},
  flute:{title:'Comprimento de corte útil',text:'É o comprimento das arestas que realmente cortam, medido a partir da ponta. Não inclua a haste lisa. Nos desbastes, a camada máxima não pode superar essa medida. Para verificar a profundidade total, informe separadamente o comprimento livre da montagem.',diagram:'tool-flat'},
+ flutes:{title:'Número de cortes da fresa',text:'Quantidade de arestas cortantes, de 1 a 12. Os presets calculam o avanço usando rotação × número de cortes × carga por dente. Confira a ferramenta real ou a ficha do fabricante; este número é diferente do comprimento de corte útil.'},
+ 'material-preset-select':{title:'Preset por material',text:'Consulta uma sugestão para a operação e a fresa atuais e mostra os valores antes de aplicar. Selecionar um material não altera os parâmetros. As sugestões são pontos de partida adaptados das referências; confira as observações, a montagem e os limites da máquina.'},
+ 'material-preset-apply':{title:'Aplicar preset nesta operação',text:'Copia os avanços, a rotação e os passes indicados na prévia somente para a operação em edição e deixa o percurso pendente de recálculo. Não altera a geometria da fresa, a biblioteca, o bloco ou as outras operações. Salve ou atualize a operação para guardar os novos valores.'},
  reach:{title:'Comprimento livre abaixo da fixação',text:'Meça da ponta da fresa até a face inferior da pinça ou porta-ferramenta, como montada na máquina. Limita a profundidade vertical total abaixo do topo do bloco e deve ser pelo menos igual ao corte útil. Vazio mantém o corte útil como limite conservador. Não simula colisões da haste, do porta-ferramenta ou das fixações. Ao alterar a montagem real, confira e refaça o zero Z da ponta.'},
  feed:{title:'Avanço de corte',text:'É a velocidade programada para os movimentos de corte, em milímetros por minuto. Ajuste conforme ferramenta, material e máquina; esse valor também influencia o tempo estimado.'},
  plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas; no Adaptativo também é usado na hélice.',diagram:'helix'},
@@ -145,7 +148,7 @@ export const CAM_HELP = {
 };
 
 // These fields edit the same measurements in the persistent library form.
-for(const key of ['tool','diameter','taperAngle','flute','reach','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['tool','diameter','taperAngle','flute','flutes','reach','feed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 

@@ -6,7 +6,7 @@ export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Con
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
-export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
+export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
 export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
@@ -22,6 +22,8 @@ export function createProgram(entries){
   if((r.orientation??[0,0,0]).some((v,i)=>Math.abs(v-(first.orientation?.[i]??0))>1e-9))throw Error('Todas as operações devem usar a mesma orientação da peça.');
   if(r.modelSize.some((v,i)=>v!==first.modelSize[i])||stockMargins(r.p).some((v,i)=>v!==stockMargins(first.p)[i])||(r.p.bottomMargin??0)!==(first.p.bottomMargin??0)||r.p.top!==first.p.top||o.position.some((v,i)=>Math.abs(v-origin.position[i])>1e-9))throw Error('Todas as operações devem usar o mesmo modelo, bloco e ponto zero G54.');
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
+  const flutes=Object.hasOwn(r.p,'flutes')?r.p.flutes:2;
+  if(!Number.isInteger(flutes)||flutes<1||flutes>12)throw Error('Número de cortes da ferramenta: informe um inteiro de 1 a 12.');
   // Detailed parallel finishing and 3D contours stream their movements without
   // an arbitrary point cap. Keep the existing budget for other strategies.
   if(!['adaptive3d','parallel'].includes(r.p.operation))for(const row of r.paths)nonContourPoints+=row.length;
@@ -29,8 +31,8 @@ export function createProgram(entries){
  }
  // One shared clearance keeps every inter-operation XY move above all setups.
  const safe=Math.max(...entries.map(e=>e.result.p.safe));
- const operations=entries.map((e,i)=>({...e,name:(e.name||operationNames[e.result.p.operation]||'Operação').slice(0,80),result:{...e.result,p:{...e.result.p,safe}},index:i}));
- const paths=operations.flatMap(e=>e.result.paths),p={...first.p,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
+ const operations=entries.map((e,i)=>({...e,name:(e.name||operationNames[e.result.p.operation]||'Operação').slice(0,80),result:{...e.result,p:{...e.result.p,flutes:e.result.p.flutes??2,safe}},index:i}));
+ const paths=operations.flatMap(e=>e.result.paths),p={...first.p,flutes:first.p.flutes??2,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
  return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
 }
 export function* programGcodeLines(program){
