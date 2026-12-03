@@ -101,12 +101,28 @@ const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(
 const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
 const modelContext={pages:{model:{node:{querySelector(){return modelSection;}}}},
  make(tag,cls,text){return {tag,className:cls,textContent:text,dataset:{},disabled:false};},
- onRefreshModel(){modelCalls.push('refresh');},onChooseModel(){modelCalls.push('choose');}
+ onRefreshModel(){modelCalls.push('refresh');}
 };
 vm.createContext(modelContext);vm.runInContext(source.slice(modelStart,modelEnd),modelContext);
-const refreshButton=modelButtons.find(node=>node.id==='model-refresh'),chooseButton=modelButtons.find(node=>node.id==='model-choose-stl');
-refreshButton.onclick();chooseButton.onclick();assert.deepEqual(modelCalls,['refresh','choose'],'verify and replace model use distinct callbacks');
-refreshButton.disabled=true;chooseButton.disabled=true;refreshButton.onclick();chooseButton.onclick();assert.equal(modelCalls.length,2);
+const refreshButton=modelButtons.find(node=>node.id==='model-refresh');
+refreshButton.onclick();assert.deepEqual(modelCalls,['refresh'],'the model panel retains its linked-file refresh action');
+refreshButton.disabled=true;refreshButton.onclick();assert.equal(modelCalls.length,1);
+assert.equal(modelButtons.filter(node=>node.tag==='button').length,1,'model panel only adds Atualizar modelo');
+assert.doesNotMatch(source,/onChooseModel|model-choose-stl|Escolher outro STL|Abrir outro STL/,'separate replacement command has been removed');
+
+// Dimensions live outside both the inspector and canvas, so inspector overlays
+// and stock-removal rendering cannot hide them or replace the values.
+const dimensionsStart=source.indexOf(' const dimensions='),dimensionsEnd=source.indexOf(' const group=',dimensionsStart);
+assert.ok(dimensionsStart>0&&dimensionsEnd>dimensionsStart);
+let dimensionsNode;
+const dimensionsContext={make(tag,className,innerHTML){return {...element(),tag,className,innerHTML};},ribbon:{after(node){dimensionsNode=node;}}};
+vm.createContext(dimensionsContext);vm.runInContext(source.slice(dimensionsStart,dimensionsEnd),dimensionsContext);
+assert.equal(dimensionsNode.id,'viewport-dimensions');assert.equal(dimensionsNode.attributes.role,'group');
+assert.equal(dimensionsNode.dataset.camHelp,'viewport-dimensions');assert.equal(dimensionsNode.tabIndex,0);
+assert.match(dimensionsNode.attributes['aria-label'],/milímetros.*X, Y e Z/);
+assert.match(dimensionsNode.innerHTML,/>STL<.*id="viewport-stl-dimensions"/);
+assert.match(dimensionsNode.innerHTML,/>Bloco<.*id="viewport-stock-dimensions"/);
+assert.match(dimensionsNode.innerHTML,/X × Y × Z/);
 
 // Test the real context-menu bindings. They select a stable operation ID without
 // entering its editor, and use the same model refresh callback as the panel.
@@ -147,4 +163,4 @@ menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatc
 menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
 menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
 menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
-console.log('Workspace navigation: guarded panels, geometry context, strategy locks, direct file commands, model choose/refresh, context actions, disabled states, keyboard/focus and menu lifecycle OK.');
+console.log('Workspace navigation: guarded panels, geometry context, strategy locks, direct file commands, model refresh, permanent dimensions, context actions, disabled states, keyboard/focus and menu lifecycle OK.');

@@ -101,7 +101,13 @@ assert.ok(largeCount>350000);
 const largeNC=inspectNC(gcodeLines(largeResult),largeResult);assert.equal(largeNC.cuts,largeCuts);checkSimulation(largeResult,largeNC);
 const copies=Math.floor(2000000/largeCount)+1,total=largeCount*copies;
 assert.ok(copies>=2&&total>2000000);
-const program=createProgram(Array.from({length:copies},(_,i)=>({result:largeResult,toolNumber:i%2+1,name:'Adaptativo grande '+(i+1)})));
+const adaptiveProgram=createProgram(Array.from({length:copies},(_,i)=>({result:largeResult,toolNumber:i%2+1,name:'Adaptativo grande '+(i+1)})));
+assert.equal(adaptiveProgram.paths.reduce((sum,row)=>sum+row.length,0),total);
+// Reuse the same immutable coordinates to exercise the newly uncapped parallel
+// program through NC and simulation, without doubling the million-move replay.
+// Planner accuracy is covered separately; this fixture tests downstream capacity.
+const largeParallel={...largeResult,p:{...largeResult.p,operation:'parallel',meshMode:'adaptive',meshTolerance:.01}};
+const program=createProgram(Array.from({length:copies},(_,i)=>({result:largeParallel,toolNumber:i%2+1,name:'Paralelo grande '+(i+1)})));
 assert.equal(program.paths.reduce((sum,row)=>sum+row.length,0),total);
 const combinedNC=inspectNC(programGcodeLines(program),program);
 assert.equal(combinedNC.cuts,largeCuts*copies,'combined export must retain all operations in full');
@@ -113,10 +119,10 @@ const preview=toolpathDisplay(program,300);
 assert.ok(preview.simplified&&preview.segments.length<=300,'large colored previews must retain a bounded display sample');
 assert.ok(preview.count>=combinedNC.moves,'the preview must account for every decoded motion, including arcs replacing many original points');
 for(const kind of ['cut','travel'])assert.ok(preview.segments.some(segment=>segment.kind===kind),'the bounded preview retains '+kind+' movements');
-const ordinary={...largeResult,p:{...largeResult.p,operation:'parallel'}};
+const ordinary={...largeResult,p:{...largeResult.p,operation:'rough'}};
 assert.throws(()=>createProgram(Array.from({length:copies},()=>({result:ordinary,toolNumber:1}))),/2 milhões de pontos/,'the existing point budget still applies to other operations');
-const mixed=createProgram([...program.operations,{result:ordinary,toolNumber:1}]);
-assert.equal(mixed.paths.reduce((sum,row)=>sum+row.length,0),total+largeCount,'contour points must not consume the remaining budget of a mixed program');
-assert.throws(()=>createProgram([{result:result,toolNumber:1},...Array.from({length:copies},()=>({result:ordinary,toolNumber:1}))]),/2 milhões de pontos/,'contours must not bypass the ordinary-operation budget');
+const mixed=createProgram([...adaptiveProgram.operations,...program.operations,{result:ordinary,toolNumber:1}]);
+assert.equal(mixed.paths.reduce((sum,row)=>sum+row.length,0),2*total+largeCount,'adaptive and parallel points must not consume the remaining budget of a mixed program');
+assert.throws(()=>createProgram([{result:result,toolNumber:1},{result:largeParallel,toolNumber:1},...Array.from({length:copies},()=>({result:ordinary,toolNumber:1}))]),/2 milhões de pontos/,'adaptive and parallel operations must not bypass the ordinary-operation budget');
 assert.throws(()=>createProgram(Array.from({length:21},()=>({result,toolNumber:1}))),/20 operações/,'the independent operation-count limit remains in force');
-console.log('PASS: former capacity failure model, preserved levels/parameters, synthetic >350k operation and >2m combined NC/streaming simulation, bounded colored preview and mixed-program limits. '+JSON.stringify({generationMs,elapsedMs:performance.now()-start,points:count,capacityPoints:largeCount,programPoints:total,residualPercent:result.adaptive3d.residualPercent}));
+console.log('PASS: former capacity failure model, preserved levels/parameters, synthetic >350k operation, >2m adaptive and parallel programs, complete parallel NC/streaming simulation, bounded colored preview and mixed-program limits. '+JSON.stringify({generationMs,elapsedMs:performance.now()-start,points:count,capacityPoints:largeCount,programPoints:total,residualPercent:result.adaptive3d.residualPercent}));

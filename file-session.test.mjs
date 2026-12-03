@@ -72,12 +72,12 @@ function harness(names){
  return {c,nodes,messages,calls,writes,recoveries,timers,tick,enableAutosave};
 }
 
-// Choosing a replacement explicitly always displays the picker, even when the
-// old linked model still exists and has changed on disk.
+// A regular import displays the picker without reading an old source handle.
 {
  const h=harness(['loadSTLFile','requestSTL']),c=h.c;
- c.linkedSTLHandle={kind:'file',getFile:async()=>{throw Error('Explicit choosing must not read the old handle');}};
- await c.requestSTL(true,{choose:true});
+ c.entries=[];
+ c.linkedSTLHandle={kind:'file',getFile:async()=>{throw Error('Import must not read the old handle');}};
+ await c.requestSTL(false);
  assert.equal(h.calls.filter(call=>call[0]==='stlPicker').length,1);
  assert.equal(h.messages.at(-1).kind,'success');
 }
@@ -252,4 +252,4 @@ for(const phase of ['picker','read']){
  c.$('feed').value='700';c.markProjectChanged();await h.tick(4000);assert.equal(h.writes.at(-1).handle,handle);assert.equal(JSON.parse(h.writes.at(-1).raw).draft.parameters.feed,700);
 }
 
-console.log('File session: unchanged/changed STL refresh, explicit replacement, I/O races, debounced autosave, destination isolation and recovery OK.');
+console.log('File session: unchanged/changed STL refresh, regular import, I/O races, debounced autosave, destination isolation and recovery OK.');

@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.49 · protótipo em desenvolvimento**
+**Versão 0.50 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -11,6 +11,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 ## Recursos
 
 - Importação de STL binário e ASCII, orientação da peça e configuração do bloco com margens independentes em X, Y, topo e base.
+- Dimensões do STL orientado e do bloco em X × Y × Z sempre visíveis abaixo da barra de ferramentas, inclusive durante a simulação.
 - Ponto zero G54 selecionável nos cantos, meios das bordas ou centro do bloco, com ajuste da direção dos eixos.
 - Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D.
 - Resolução fixa ou refinamento por tolerância, conforme a operação.
@@ -56,7 +57,9 @@ Na versão 0.43, Contornos 2D agrupa contornos próximos respeitando os offsets 
 
 Faceamento, Desbaste em camadas, Contornos 2D e Paralelo 3D também reduzem entradas e retrações quando o estoque remanescente permite. A folga local é de 0,5 mm, com o perfil completo da fresa considerado. O certificado usa somente a remoção da própria operação, sem presumir um desbaste anterior. Início, fim e trocas de operação mantêm o Z seguro. Se o orçamento desse verificador for atingido, ele conserva uma altura acima do estoque e continua o cálculo. Recalcule operações salvas para aplicar as melhorias.
 
-O Paralelo 3D por tolerância usa buscas espaciais e soluções analíticas para os contatos da ferramenta com as arestas do STL. Isso reduz o trabalho repetido, inclusive com fresas cônicas, mantendo a consulta à geometria original e os parâmetros programados. O cálculo informa seu andamento e pode ser cancelado. Após 120 segundos, aparece um aviso de cálculo prolongado, sem interromper o trabalho; os limites geométricos e as validações continuam ativos.
+O Paralelo 3D por tolerância usa buscas espaciais e soluções analíticas para os contatos da ferramenta com as arestas do STL. Isso reduz o trabalho repetido, inclusive com fresas cônicas, mantendo a consulta à geometria original e os parâmetros programados. A partir da versão 0.50, ele não é interrompido pelo antigo teto de 350 mil pontos, sem aumentar automaticamente a tolerância ou o passo lateral. Simulação e exportação recebem o percurso completo. O cálculo informa seu andamento e pode ser cancelado. Após 120 segundos, aparece um aviso de cálculo prolongado, sem interromper o trabalho; as validações geométricas continuam ativas e a capacidade prática depende do computador.
+
+O programa aceita até 20 operações. O orçamento acumulado de 2 milhões de pontos considera Faceamento, Desbaste em camadas e Contornos 2D; Desbaste Adaptativo 3D e Paralelo 3D, em ambos os modos de resolução, ficam fora dessa contagem. O modo fixo do Paralelo 3D mantém seus limites próprios de cálculo.
 
 
 
@@ -117,11 +120,13 @@ Essa recuperação pertence ao mesmo navegador, perfil e endereço do aplicativo
 
 ### Atualizar a peça STL
 
-Clique no modelo da árvore para abrir **Atualizar modelo** e **Escolher outro STL…**. **Atualizar modelo** relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**.
+Clique no modelo da árvore para abrir **Atualizar modelo**. Esse comando relê o STL vinculado e compara o conteúdo do arquivo. Se ele não mudou, conserva a peça e os percursos calculados. Se mudou, mantém a orientação, as margens, o G54, a ordem das operações e seus parâmetros, e invalida **todos** os percursos, mesmo quando as dimensões gerais permanecem iguais. Confira o bloco, as alturas e o zero após uma alteração, pois referências automáticas acompanham as novas dimensões. O botão direito no modelo ou em **Modelos** também oferece **Atualizar modelo**.
 
 Quando o STL mudou, o aplicativo tenta reconhecer e preservar as faces e cavidades que continuam existindo. Se alguma região não puder ser confirmada, a operação fica marcada para revisão e seu recálculo é bloqueado. As partes reconhecidas permanecem selecionadas; na aba Geometria, acrescente ou corrija as regiões necessárias e use **Confirmar região revisada** antes de calcular e atualizar a operação. O modo de seleção é mantido; a operação não passa automaticamente a usinar o bloco inteiro. Mesmo com todas as regiões reconhecidas, a alteração do STL exige recalcular todos os percursos. Depois da conferência, use **Recalcular operações** e salve o projeto.
 
-Quando o navegador oferece acesso persistente a arquivos, o aplicativo lembra a referência autorizada ao STL neste navegador e endereço. **Atualizar modelo** só abre o seletor se não houver um vínculo acessível — por exemplo, se o arquivo não for encontrado, faltar autorização ou o projeto estiver em outro computador. **Escolher outro STL…**, no painel do modelo, abre sempre o seletor para substituir a peça ou indicar novamente o arquivo. O navegador não permite procurar livremente pelo caminho no computador. Esse vínculo facilita a atualização; o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar. Cancelar a seleção ou falhar na leitura preserva o trabalho atual.
+Quando o navegador oferece acesso persistente a arquivos, o aplicativo lembra a referência autorizada ao STL neste navegador e endereço. **Atualizar modelo** só abre o seletor se não houver um vínculo acessível — por exemplo, se o arquivo não for encontrado, faltar autorização ou o projeto estiver em outro computador. Não há um comando separado para abrir outro STL nesse painel. O navegador não permite procurar livremente pelo caminho no computador. Esse vínculo facilita a atualização; o `.ofcam` já contém a geometria necessária para abrir o trabalho em outro lugar. Cancelar a seleção ou falhar na leitura preserva o trabalho atual.
+
+As medidas **STL** e **Bloco**, abaixo da barra de ferramentas, ficam visíveis com os painéis abertos ou fechados e durante a simulação. Elas seguem a ordem **X × Y × Z**, em milímetros: STL corresponde à caixa da peça após a orientação aplicada; Bloco inclui todas as margens da montagem. Recortar uma região de usinagem ou remover material na simulação não modifica essas medidas.
 
 ## Executar localmente
 

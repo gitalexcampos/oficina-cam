@@ -77,6 +77,8 @@ function populate(c){
  const h=harness(),c=h.c;populate(c);c.editingId=4;c.selectedOperationId=4;c.result=oldResult;
  c.$('feed').value=1234;c.$('marginX').value=3;c.$('marginY').value=4;c.$('top').value=1;c.$('bottomMargin').value=2;c.$('originAxis').value='y-';c.$('originPoint').value=8;
  c.$('marginX').dispatch('input');
+ assert.equal(c.$('viewport-stl-dimensions').textContent,'12.00 × 10.00 × 4.00');
+ assert.equal(c.$('viewport-stock-dimensions').textContent,'18.00 × 18.00 × 7.00','persistent stock readout includes both side margins and top/bottom');
  assert.deepEqual(plain(c.entries.map(({id,name,toolNumber,selected})=>({id,name,toolNumber,selected}))),[{id:4,name:'Desbaste',toolNumber:2,selected:true},{id:7,name:'Acabamento',toolNumber:2,selected:false}]);
  for(const entry of c.entries){assert.equal(entry.result,null);for(const [key,value] of Object.entries({marginX:3,marginY:4,top:1,bottomMargin:2,originAxis:'y-',originPoint:8}))assert.equal(entry.parameters[key],value);}
  assert.deepEqual(c.entries.map(e=>e.parameters.feed),[700,900]);assert.equal(c.entries[1].parameters.step,.5);assert.equal(c.entries[1].parameters.direction,'y');assert.deepEqual(plain(c.entries[1].parameters.areaCavities),[cavity]);
@@ -166,6 +168,8 @@ for(const updating of [false,true]){
  const h=harness(),c=h.c;populate(c);c.rotationPending=true;
  assert.throws(()=>c.exportTarget(),/orientação|Recalcule/i);await c.recalculateProgram(4);assert.equal(h.workers.length,0);
  c.$('rotate-z').value=90;c.applyRotation();assert.equal(c.rotationPending,false);assert.deepEqual(plain(c.appliedRotation),[0,0,90]);assert.equal(c.entries.every(e=>e.result===null),true);assert.deepEqual(plain(c.entries.map(e=>[e.id,e.name,e.selected])),[[4,'Desbaste',true],[7,'Acabamento',false]]);
+ assert.equal(c.$('viewport-stl-dimensions').textContent,'10.00 × 12.00 × 4.00','applied orientation updates persistent STL dimensions');
+ assert.equal(c.$('viewport-stock-dimensions').textContent,'12.00 × 16.00 × 4.00');
  assert.equal(c.entries[1].parameters.areaMode,'cavity','an unconfirmed cavity never falls back to the whole stock');assert.equal(c.entries[1].needsAreaReview,true,'a chain absent from the actual rotated geometry requires review');
  await c.recalculateProgram(7);assert.equal(h.workers.length,0,'an individual recalc cannot bypass geometry review');
 }
