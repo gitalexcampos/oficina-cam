@@ -38,7 +38,7 @@ assert.equal(readToolLibrary(restored)[2].taperAngle,4.18);
 for(const taperAngle of [null,0,NaN,46])assert.throws(()=>validateLibraryTool({...cone,taperAngle}));
 const copy=defaultLibraryTools();copy[0].diameter=99;assert.equal(defaultLibraryTools()[0].diameter,4);
 const html=fs.readFileSync('dist/index.html','utf8');
-assert.match(html,/<option value="flat" selected>/);assert.match(html,/id="diameter" type="number" value="4"/);assert.match(html,/id="flute" type="number" value="15"/);
+assert.match(html,/<option value="ball" selected>/);assert.match(html,/id="diameter" type="number" value="4"/);assert.match(html,/id="flute" type="number" value="12"/);
 for(const [id,value] of [['feed',1800],['plunge',300],['rpm',15000],['reach',40]])assert.match(html,new RegExp('id="'+id+'" type="number" value="'+value+'"'));
 console.log('PASS: requested defaults and cone angle, non-destructive persistent seeding, occupied T numbers, edits/deletions, retry/quota/corrupt storage and backup round trip.');
 
@@ -53,24 +53,29 @@ console.log('PASS: requested defaults and cone angle, non-destructive persistent
  assert.deepEqual(updated.map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000],[1800,300,40,15000]]);
  assert.deepEqual(operation,before[2]);assert.deepEqual(legacy,before,'migration cannot mutate existing project data');
  assert.equal(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY),'1');
- const edited=saveLibraryTool(storage,{...updated[2],feed:1900,rpm:17500,reach:38},updated[2]);deleteLibraryTool(storage,updated[1]);
+ const edited=saveLibraryTool(storage,{...updated[1],feed:1900,rpm:17500,reach:38},updated[1]);deleteLibraryTool(storage,updated[2]);
  const raw=storage.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(storage);migrateToolCuttingDefaults(storage);
  assert.equal(storage.getItem(TOOL_LIBRARY_KEY),raw,'later edits and deletions must survive reload');
  assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).feed,1900);
- const chosen=defaultToolForOperation(readToolLibrary(storage),'parallel');assert.equal(chosen.id,edited.id);assert.equal(chosen.toolNumber,14);assert.equal(chosen.feed,1900);assert.equal(chosen.rpm,17500);
- chosen.flute=1;assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).flute,20);
+ const chosen=defaultToolForOperation(readToolLibrary(storage),'parallel');assert.equal(chosen.id,edited.id);assert.equal(chosen.toolNumber,13);assert.equal(chosen.feed,1900);assert.equal(chosen.rpm,17500);
+ chosen.flute=1;assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).flute,12);
 }
 
-// Prefer a matching existing cone when the preset has been removed or renamed.
-// A fallback uses a free T number without adding a library record.
+// Parallel prefers the registered Ø4 ball cutter, including a renamed/replaced
+// record with its own cutting length and rates. A different diameter cannot be
+// selected by a stale preset ID. Temporary fallbacks never recreate a record.
 {
- const match={...cone,id:'my-cone',toolNumber:81,feed:2200},other={...cone,id:'another-cone',toolNumber:82,diameter:2};
+ const match={...presets[1],id:'my-ball',toolNumber:81,feed:2200},other={...presets[1],id:'another-ball',toolNumber:82,diameter:6};
  assert.deepEqual(defaultToolForOperation([other,match],'parallel'),match);
- assert.deepEqual(defaultToolForOperation([other],'parallel'),other);
- const occupied=[{...presets[0],toolNumber:3}];const before=structuredClone(occupied),fallback=defaultToolForOperation(occupied,'parallel');
- assert.equal(fallback.tool,'tapered-ball');assert.equal(fallback.toolNumber,1);assert.equal(fallback.reach,40);assert.deepEqual(occupied,before);
- assert.equal(defaultToolForOperation(presets,'face').id,presets[0].id);
- assert.equal(defaultToolForOperation([],'parallel').taperAngle,4.18);
+ const customized={...other,diameter:4,flute:18,reach:36,flutes:3,feed:1750,rpm:14000};assert.deepEqual(defaultToolForOperation([cone,customized],'parallel'),customized);
+ const editedPreset={...presets[1],diameter:6};assert.deepEqual(defaultToolForOperation([editedPreset,match],'parallel'),match);
+ const sameIdCustomized={...presets[1],flute:14,feed:1630};assert.deepEqual(defaultToolForOperation([match,sameIdCustomized],'parallel'),sameIdCustomized,'preserve user edits on the matching default registration');
+ const occupied=[{...presets[0],toolNumber:2},other];const before=structuredClone(occupied),fallback=defaultToolForOperation(occupied,'parallel');
+ assert.equal(fallback.tool,'ball');assert.equal(fallback.diameter,4);assert.equal(fallback.flute,12);assert.equal(fallback.toolNumber,1);assert.equal(fallback.reach,40);assert.equal(fallback.rpm,15000);assert.equal(Object.hasOwn(fallback,'id'),false);assert.deepEqual(occupied,before);
+ const unavailable=defaultToolForOperation([editedPreset],'parallel');assert.equal(unavailable.diameter,4);assert.equal(Object.hasOwn(unavailable,'id'),false,'fallback cannot link Ø4 parameters to an edited Ø6 library record');
+ for(const op of ['face','rough','adaptive3d','contours2d'])assert.equal(defaultToolForOperation(presets,op).id,presets[0].id);
+ const empty=defaultToolForOperation([],'parallel');assert.deepEqual([empty.tool,empty.diameter,empty.flute,empty.flutes,empty.toolNumber,empty.feed,empty.plunge,empty.rpm],['ball',4,12,2,2,1800,300,15000]);
+ const snapshot=structuredClone(cone),storageRaw=fresh.getItem(TOOL_LIBRARY_KEY);defaultToolForOperation(readToolLibrary(fresh),'parallel');assert.equal(fresh.getItem(TOOL_LIBRARY_KEY),storageRaw);assert.deepEqual(snapshot,cone,'selecting a new default cannot rewrite existing operation snapshots');
 }
 
 // Validate all changes before writing; retrying a marker failure is harmless.
@@ -84,4 +89,4 @@ console.log('PASS: requested defaults and cone angle, non-destructive persistent
  const invalid=memory();invalid.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([{...presets[0],flute:45,reach:50}]));const original=invalid.getItem(TOOL_LIBRARY_KEY);
  assert.throws(()=>migrateToolCuttingDefaults(invalid),/corte útil maior que 40/);assert.equal(invalid.getItem(TOOL_LIBRARY_KEY),original);assert.equal(invalid.getItem(TOOL_CUTTING_DEFAULTS_KEY),null);
 }
-console.log('PASS: requested cutting-default migration, preserved identities and project snapshots, current-library conical defaults, isolated copies, edits/deletions and atomic retry handling.');
+console.log('PASS: requested cutting-default migration, preserved identities and project snapshots, current-library ball defaults, isolated copies, edits/deletions and atomic retry handling.');

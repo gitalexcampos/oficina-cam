@@ -2,11 +2,38 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.61 · protótipo em desenvolvimento**
+**Versão 0.62 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
 O aplicativo processa os modelos no próprio navegador. Não precisa de servidor de cálculo nem de envio do STL para um serviço externo. Também pode ser usado como um único arquivo HTML portátil.
+
+## Programação e revisão dos percursos (0.62)
+
+Ao abrir **Gerenciar fresas** ou a biblioteca de presets dentro de uma operação, use **Voltar à operação** para retornar à aba **Ferramenta**, mantendo os parâmetros que estava editando. Se houver alterações não salvas no preset, resolva essa confirmação antes de voltar. O botão aparece somente quando a biblioteca foi aberta a partir da operação.
+
+Ao editar uma operação já adicionada, a aba **Passadas** mostra apenas o nome da estratégia atual. Seus parâmetros continuam editáveis; uma estratégia diferente começa pelo ícone correspondente na barra superior. O texto explicativo permanente da tolerância foi ocultado para deixar o painel mais compacto; o campo e a ajuda ao passar o mouse continuam disponíveis.
+
+Novas operações de **Paralelo 3D** começam com a fresa de **topo esférico Ø4 mm** da biblioteca. Operações salvas e os parâmetros de uma edição em andamento conservam suas próprias ferramentas.
+
+A simulação continua iniciando com os percursos ocultos para facilitar a inspeção do material. Ao fechá-la, o bloco, o STL e a vista anteriores são restaurados, e os percursos das operações marcadas na árvore voltam a aparecer.
+
+![Área de trabalho do Oficina CAM com modelo de exemplo e árvore de operações](screenshot-oficina-cam-workspace.jpg)
+
+![Simulação de remoção de material no Oficina CAM com modelo de exemplo](screenshot-oficina-cam-simulation.jpg)
+
+### Grafite com fresas de metal duro
+
+O quinto material, **Grafite**, é acrescentado às ferramentas cadastradas sem substituir os quatro presets existentes. As sugestões para duas arestas são pontos de partida adaptados; o anúncio **55 HRC** não identifica uma geometria ou um revestimento específico para grafite.
+
+| Ferramenta Ø4, dois cortes | Avanço sugerido | Rotação | Mergulho provisório |
+|---|---:|---:|---:|
+| Topo reto | 1.080 mm/min | 18.000 RPM | 150 mm/min |
+| Esférica | 720 mm/min | 18.000 RPM | 100 mm/min |
+
+As referências são as famílias [MOLDINO GSR/GSL/GXR, página A461](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=462) e [GBR/GBL/GXB, página A445](https://data.moldino.com/catalog_pdf/mdctlg25-26_endmill.pdf#page=446). O app reduz a carga por dente derivada do menor avanço tabelado e adapta RPM aos limites da máquina. Interpola apenas entre Ø2 e Ø8 mm; essas adaptações e o mergulho não são recomendações do fabricante para a sua fresa.
+
+**Revise antes de aplicar.** Os percentuais iniciais de 150% de descida e 25% de passo lateral são os padrões escolhidos para a biblioteca, e não as condições dessas tabelas. A referência da reta usa descida de 50% e lateral de 5%; a da esférica, 10% e 30%. Por isso, os novos presets de grafite exigem revisão e **Salvar preset** antes de liberar **Aplicar**. Confira grau do grafite, ferramenta, montagem e captação do pó. Fresas cônicas e ferramentas fora da faixa pesquisada recebem o cadastro de Grafite com velocidades em branco para preenchimento manual, pois não há referência compatível confirmada. Nenhuma operação recebe esses valores automaticamente.
 
 ## Início do trabalho, STL e navegação (0.61)
 
@@ -40,7 +67,7 @@ O aplicativo também ganhou um logotipo e um ícone de aba em SVG. Ambos estão 
 
 ## Presets por ferramenta (0.59)
 
-O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** dentro da ferramenta de cada operação. Cada fresa cadastrada recebe automaticamente quatro presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média e madeira dura. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
+O botão **Presets** na barra superior abre a biblioteca. Ela também está na aba **Presets** de Ferramentas e no botão **Biblioteca de presets** dentro da ferramenta de cada operação. Cada fresa cadastrada recebe automaticamente cinco presets: alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. Eles pertencem ao cadastro da fresa, sem vínculo com um tipo de operação.
 
 Os percentuais iniciais solicitados são **150% do diâmetro para descida máxima** e **25% para passo lateral**. Para Ø4, isso corresponde a **6 mm e 1 mm**; para a cônica com ponta Ø1, **1,5 mm e 0,25 mm**. Na cônica, usa-se o diâmetro da ponta. Edite os percentuais, avanço, mergulho, RPM, nome e observações, depois clique em **Salvar preset**. A biblioteca mantém esses dados no navegador. **Exportar/Importar presets .json** permite backup e transferência; leve também a biblioteca de ferramentas, que contém os IDs dos cadastros vinculados. A importação pede confirmação antes de substituir presets correspondentes.
 
@@ -61,7 +88,7 @@ Exemplos automáticos, duas arestas (avanço em mm/min):
 
 **Restaurar avanços e RPM** carrega as velocidades de referência no formulário, preservando os percentuais. Só grava após Salvar. Alterar a geometria, número de cortes ou montagem da fresa sinaliza os presets para revisão; não sobrescreve os ajustes salvos. Revise e salve antes de aplicar novamente. Presets órfãos importados são preservados até que o cadastro da ferramenta correspondente seja importado.
 
-As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Fora da referência, os quatro presets são criados com velocidades vazias para preenchimento manual. Isso também vale para cônica em alumínio: confirme uma ferramenta apropriada e os valores do fabricante antes de salvar esse cadastro.
+As referências automáticas cobrem Ø2–8 mm para retas/esféricas e ponta Ø0,5–2 mm, duas arestas e até 10° por lado para cônicas. Fora da referência, os presets são criados com velocidades vazias para preenchimento manual. Isso também vale para cônica em alumínio: confirme uma ferramenta apropriada e os valores do fabricante antes de salvar esse cadastro.
 
 A carga por dente parte da [Mekanika](https://www.mekanika.io/en/blog/cnc-milling/cnc-feeds-speeds-explained); a referência de ponta Ø1 vem da [Amana](https://www.amanatool.com/pub/media/productattachments/ZrN-3D-Profiling-Feed-Chip-Load-Chart-v9.pdf), com condições de aplicação da [Sienci](https://resources.sienci.com/view/cnc-feeds-speeds/?print=print). Interpolação por diâmetro e RPM são adaptações do app. **150%/25% são os padrões escolhidos pelo usuário, não uma receita universal de fabricante.** O algoritmo por contornos não garante engajamento constante; esses percentuais não garantem máximo desempenho. Confirme os valores no conjunto ferramenta, montagem, máquina e material. Não há tabela específica validada para Ipê/Jatobá/Roxinho com essas fresas.
 
@@ -87,7 +114,7 @@ O **Faceamento** passa somente sobre o topo do bloco, sem descida, remoção de 
 
 Na árvore à esquerda, marque as caixas das operações para mostrar seus percursos e incluí-las na simulação e no G-code, sempre na ordem da árvore. A seleção é salva no `.ofcam`; operações novas e projetos antigos começam marcados. Operações desmarcadas não são simuladas nem exportadas. Se uma operação marcada estiver pendente, recalcule antes de simular ou exportar.
 
-A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos ficam ocultos e as operações continuam marcadas. Marque/desmarque uma operação ou use **Mostrar percurso** para voltar a exibi-los. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
+A simulação começa com os percursos ocultos. Use **Mostrar percursos** no painel direito para exibi-los. Ao fechar a simulação, o bloco e o STL originais, a câmera e os limites anteriores são restaurados; os percursos das operações marcadas voltam a aparecer. A remoção acumulada considera apenas as operações selecionadas, desde o bloco completo.
 
 O botão **Calcular** da barra superior trabalha apenas com as operações adicionadas à árvore. Se a sequência estiver vazia, informa que não há operações para calcular. Para gerar o percurso de uma nova operação antes de adicioná-la, use **Calcular percurso** no painel da própria operação.
 
@@ -155,7 +182,7 @@ Importar o STL ou alterar orientação, bloco e origem não inicia uma operaçã
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
-Novas operações de **Paralelo 3D** recebem a fresa cônica da biblioteca, com cópia independente dos parâmetros atuais desse cadastro. Reabrir uma operação salva conserva a ferramenta do projeto. Os padrões solicitados são **avanço de 1800 mm/min**, **mergulho de 300 mm/min** e **comprimento livre de 40 mm** nas ferramentas; rotação de **18000 rpm na cônica** e **15000 rpm nas esféricas e retas**. A biblioteca existente recebe esses ajustes uma única vez, preservando nomes, números T e geometria. Edições posteriores e ferramentas excluídas não são recriadas; operações já salvas não são alteradas por essa atualização. Um cadastro com corte útil maior que 40 mm exige revisão, pois não admite comprimento livre inferior às arestas.
+Novas operações de **Paralelo 3D** recebem a fresa de topo esférico da biblioteca, com cópia independente dos parâmetros atuais desse cadastro. Reabrir uma operação salva conserva a ferramenta do projeto. Os padrões solicitados são **avanço de 1800 mm/min**, **mergulho de 300 mm/min** e **comprimento livre de 40 mm** nas ferramentas; rotação de **18000 rpm na cônica** e **15000 rpm nas esféricas e retas**. A biblioteca existente recebe esses ajustes uma única vez, preservando nomes, números T e geometria. Edições posteriores e ferramentas excluídas não são recriadas; operações já salvas não são alteradas por essa atualização. Um cadastro com corte útil maior que 40 mm exige revisão, pois não admite comprimento livre inferior às arestas.
 
 ### Corte útil e comprimento livre
 

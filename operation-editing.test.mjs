@@ -146,8 +146,8 @@ for(const next of ['parallel','face']){
 {
  const {context:c}=harness();c.draftPending=false;c.result=null;
  c.startNewOperation('parallel',()=>{});
- assert.deepEqual(['tool','diameter','flute','taperAngle','feed','plunge','rpm','reach','tool-number'].map(id=>c.$(id).value),['tapered-ball','1','20','4.18','1800','300','18000','40','3']);
- assert.equal(c.$('step').value,'0.8','new smaller cutter receives a valid lateral step');
+ assert.deepEqual(['tool','diameter','flute','feed','plunge','rpm','reach','tool-number'].map(id=>c.$(id).value),['ball','4','12','1800','300','15000','40','2']);
+ assert.equal(c.$('step').value,String(base.step),'new Ø4 cutter retains the valid configured lateral step');
  c.$('feed').value='1250';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');
  c.draftPending=false;c.startNewOperation('face',()=>{});
  assert.deepEqual(['tool','diameter','flute','rpm','tool-number'].map(id=>c.$(id).value),['flat','4','15','15000','1']);

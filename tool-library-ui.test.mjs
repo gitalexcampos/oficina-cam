@@ -75,8 +75,8 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'18000');
  n.get('library-tool').value='ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'15000');
  n.get('library-rpm').value='12345';n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'12345','an explicitly typed speed is not replaced');
- const cone=h.ui.getDefaultForOperation('parallel');assert.equal(cone.tool,'tapered-ball');assert.equal(cone.feed,1800);assert.equal(cone.rpm,18000);assert.equal(readToolLibrary(h.storage).length,1,'fallback selection does not recreate deleted library tools');
- h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),cone);
+ const ball=h.ui.getDefaultForOperation('parallel');assert.equal(ball.id,'ball');assert.equal(ball.tool,'ball');assert.equal(ball.diameter,4);assert.equal(ball.flute,15);assert.equal(ball.feed,1800);assert.equal(ball.rpm,15000);assert.equal(readToolLibrary(h.storage).length,1,'default selection does not recreate deleted library tools');
+ h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),ball);
 }
 
 // The editable edge count survives saving, reopening, copying and applying.
@@ -134,12 +134,12 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  const context={window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
- assert.equal(readPresetLibrary(h.storage).length,4);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
+ assert.equal(readPresetLibrary(h.storage).length,5);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
  n.get('library-name').value='Nova ferramenta com presets';n.get('library-form').onsubmit({preventDefault(){}});
  const created=readToolLibrary(h.storage).find(tool=>tool.name==='Nova ferramenta com presets');assert.ok(created);
  let linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
- assert.equal(linked.length,4,'saving a cutter creates its four recipes before opening the preset manager');
- assert.deepEqual(new Set(linked.map(record=>record.material)),new Set(['softwood','plywood','hardwood','aluminum']));
+ assert.equal(linked.length,5,'saving a cutter creates its five recipes before opening the preset manager');
+ assert.deepEqual(new Set(linked.map(record=>record.material)),new Set(['softwood','plywood','hardwood','aluminum','graphite']));
  assert.ok(linked.every(record=>record.depthPercent===150&&record.stepPercent===25));
  assert.equal(managerRefreshes,2);assert.equal(operationRefreshes,2);assert.equal(h.applications.length,0);
  const before=linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]);

@@ -33,7 +33,7 @@ function harness(){
 {
  const h=harness(),n=h.nodes,before=structuredClone(h.current);
  assert.equal(h.requests.length,0,'startup must not pick a material');assert.equal(h.applications.length,0);assert.equal(n.get('material-preset-apply').disabled,true);
- assert.equal(n.get('material-preset-select').value,'');assert.equal(n.get('material-preset-select').children.length,5);
+ assert.equal(n.get('material-preset-select').value,'');assert.equal(n.get('material-preset-select').children.length,6);
  assert.equal(n.has('material-preset-flutes'),false,'the preset has no separate temporary tooth-count input');assert.match(n.get('material-preset-context').textContent,/2 arestas/);assert.equal(n.get('material-preset-message').getAttribute('role'),'status');
  h.choose('hardwood');assert.equal(h.requests.at(-1).material,'hardwood');assert.equal(h.requests.at(-1).options.flutes,2);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before,'selecting a material is preview-only');assert.equal(n.get('material-preset-apply').disabled,false);

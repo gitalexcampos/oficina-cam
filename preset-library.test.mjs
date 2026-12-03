@@ -5,28 +5,28 @@ import {PRESET_LIBRARY_KEY,validatePreset,readPresetLibrary,savePreset,serialize
 
 function memory(){const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};}
 function freeze(value){if(value&&typeof value==='object'){Object.freeze(value);for(const child of Object.values(value))freeze(child);}return value;}
-const tools=defaultLibraryTools(),materials=['softwood','plywood','hardwood','aluminum'];
+const tools=defaultLibraryTools(),materials=['softwood','plywood','hardwood','aluminum','graphite'];
 const storage=memory(),records=syncToolPresets(storage,tools),flat=getPresetForTool(records,tools[0].id,'hardwood'),cone=getPresetForTool(records,tools[2].id,'softwood');
 const target=(record,operation='adaptive3d')=>({...record.referenceCutter,libraryToolId:record.toolId,operation,feed:321,rpm:12345,plunge:99,step:.123,depth:1,adaptiveLoad:.5,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,safe:40,allowance:.2,areaMode:'faces',areaFaces:[2,8],toolNumber:15});
 
-// Every registered cutter receives exactly four material recipes, independent
+// Every registered cutter receives exactly five material recipes, independent
 // of operation. Missing manufacturer data stays visible but never applicable.
-assert.equal(records.length,12);assert.equal(new Set(records.map(item=>item.id)).size,12);
-assert.equal(new Set(records.map(item=>item.toolId+':'+item.material)).size,12);
-assert.equal(records.filter(item=>item.needsReview).length,1);
+assert.equal(records.length,15);assert.equal(new Set(records.map(item=>item.id)).size,15);
+assert.equal(new Set(records.map(item=>item.toolId+':'+item.material)).size,15);
+assert.equal(records.filter(item=>item.needsReview).length,4);
 for(const tool of tools)for(const material of materials){
  const record=getPresetForTool(records,tool.id,material),reference=getToolMaterialDefaults(material,tool);
  assert.ok(record);assert.equal(record.depthPercent,150);assert.equal(record.stepPercent,25);assert.equal(Object.hasOwn(record,'operation'),false);
  for(const key of ['feed','rpm','plunge'])assert.equal(record[key],reference[key]);
  assert.deepEqual(record.referenceCutter,presetReferenceCutter(tool));
- assert.equal(record.needsReview,!!reference.blocked);
- if(record.needsReview){assert.equal(record.feed,null);assert.equal(record.rpm,null);assert.equal(record.plunge,null);assert.ok(record.reviewReason);assert.ok(presetProposal(record,target(record,'parallel'),{tools}).blocked);}
+ assert.equal(record.needsReview,!!reference.blocked||!!reference.needsReview);
+ if(record.needsReview){if(reference.blocked){assert.equal(record.feed,null);assert.equal(record.rpm,null);assert.equal(record.plunge,null);}else assert.ok(record.feed>0&&record.rpm>0&&record.plunge>0);assert.ok(record.reviewReason);assert.ok(presetProposal(record,target(record,'parallel'),{tools}).blocked);}
  else{assert.ok(record.feed<=3000&&record.rpm<=24000&&record.plunge<=3000);assert.deepEqual(presetCompatible(record,target(record,'parallel'),{tools}),{compatible:true,reason:''});}
 }
 assert.deepEqual(defaultLibraryTools(),tools,'creating recipes does not edit registered tool defaults');
 const originalRaw=storage.getItem(PRESET_LIBRARY_KEY);syncToolPresets(storage,tools);assert.equal(storage.getItem(PRESET_LIBRARY_KEY),originalRaw,'unchanged sync does not rewrite storage');
 const extraTool={...tools[0],id:'custom-6',toolNumber:9,name:'Reta6',diameter:6};
-const expanded=syncToolPresets(storage,[...tools,extraTool]);assert.equal(expanded.length,16);assert.deepEqual(expanded.slice(0,12),records);
+const expanded=syncToolPresets(storage,[...tools,extraTool]);assert.equal(expanded.length,20);assert.deepEqual(expanded.slice(0,15),records);
 
 // Editing is explicit and limited to the recipe; an update to one material
 // does not change another material, a cutter or a previously held copy.
@@ -45,7 +45,7 @@ assert.throws(()=>savePreset(storage,edited,'missing'),/não existe/);
 const changedTools=tools.map((tool,index)=>index===0?{...tool,diameter:5}:tool);
 const flagged=syncToolPresets(storage,changedTools),pending=getPresetForTool(flagged,flat.toolId,flat.material);
 assert.equal(pending.needsReview,true);assert.equal(pending.feed,2222);assert.equal(pending.stepPercent,30);assert.equal(pending.depthPercent,125);assert.equal(pending.referenceCutter.diameter,4);
-assert.equal(flagged.filter(record=>record.toolId===flat.toolId&&record.needsReview).length,4);
+assert.equal(flagged.filter(record=>record.toolId===flat.toolId&&record.needsReview).length,5);
 const pendingRaw=storage.getItem(PRESET_LIBRARY_KEY);syncToolPresets(storage,changedTools);assert.equal(storage.getItem(PRESET_LIBRARY_KEY),pendingRaw);
 assert.ok(presetProposal(pending,{...target(pending),diameter:5},{tools:changedTools}).blocked);
 const reviewed=savePreset(storage,{...pending,referenceCutter:presetReferenceCutter(changedTools[0])},pending.id);
@@ -90,7 +90,7 @@ assert.equal(presetCompatible(cone,{...target(cone,'parallel'),taperAngle:5},{to
 // Conflicting IDs or tool/material pairs reject the complete import atomically.
 const backup=serializePresetLibrary(readPresetLibrary(storage)),destination=memory();
 assert.deepEqual(parsePresetLibrary('\uFEFF'+backup),readPresetLibrary(storage));
-assert.deepEqual(importPresetLibrary(destination,backup),{added:16,updated:0,skipped:0});assert.deepEqual(importPresetLibrary(destination,backup),{added:0,updated:0,skipped:16});
+assert.deepEqual(importPresetLibrary(destination,backup),{added:20,updated:0,skipped:0});assert.deepEqual(importPresetLibrary(destination,backup),{added:0,updated:0,skipped:20});
 assert.equal(getPresetForTool(readPresetLibrary(destination),tools[0].id,'softwood').needsReview,true);
 const original=destination.getItem(PRESET_LIBRARY_KEY),laterConflict=serializePresetLibrary([{...reviewed,id:'brand-new',toolId:'brand-new-tool'}, {...reviewed,feed:2000}]);
 assert.throws(()=>importPresetLibrary(destination,laterConflict),/Nenhum preset/);assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original);
@@ -131,4 +131,33 @@ const quota={getItem:destination.getItem,setItem(){throw Error('QuotaExceededErr
 const denied=memory();assert.throws(()=>syncToolPresets({getItem:denied.getItem,setItem(){throw Error('Quota');}},tools),/Quota/);assert.equal(denied.getItem(PRESET_LIBRARY_KEY),null);
 assert.throws(()=>syncToolPresets(destination,[...tools,tools[0]]),/repetido/);assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original,'sync validates all tools before committing any new records');
 
-console.log('Tool material preset library: four records per cutter, editable percentages/rates, explicit review, persistent isolation, atomic imports, machine caps and operation-time mapping OK.');
+// Upgrading an existing four-material library appends only missing graphite.
+// User names, notes, rates, percentages and acknowledged review states survive.
+const oldRecords=records.filter(record=>record.material!=='graphite').map((record,index)=>({...record,name:'Personalizado '+index,notes:'Observação '+index,feed:1000+index,rpm:14000+index,plunge:200+index,stepPercent:10+index,depthPercent:80+index,needsReview:false,reviewReason:''}));
+const migrationStore=memory();migrationStore.setItem(PRESET_LIBRARY_KEY,serializePresetLibrary(oldRecords));
+const migrationBefore=structuredClone(oldRecords),upgraded=syncToolPresets(migrationStore,tools);
+assert.equal(upgraded.length,15);assert.deepEqual(upgraded.slice(0,12),migrationBefore,'migration never regenerates the existing four recipes');
+assert.deepEqual(upgraded.slice(12).map(record=>record.material),['graphite','graphite','graphite']);
+assert.ok(upgraded.slice(12).every(record=>record.needsReview));
+const upgradedRaw=migrationStore.getItem(PRESET_LIBRARY_KEY);syncToolPresets(migrationStore,tools);assert.equal(migrationStore.getItem(PRESET_LIBRARY_KEY),upgradedRaw);
+assert.deepEqual(parsePresetLibrary(upgradedRaw),upgraded);
+const graphite=getPresetForTool(upgraded,tools[0].id,'graphite');assert.equal(graphite.feed,1080);assert.equal(graphite.rpm,18000);assert.ok(graphite.reviewReason);
+assert.ok(presetProposal(graphite,target(graphite),{tools}).blocked,'populated rates cannot bypass the review requirement');
+const graphiteBackup=memory();importPresetLibrary(graphiteBackup,upgradedRaw);assert.ok(getPresetForTool(readPresetLibrary(graphiteBackup),tools[0].id,'graphite').needsReview,'backup import does not acknowledge review');
+const graphiteReviewed=savePreset(migrationStore,{...graphite,stepPercent:5,depthPercent:50},graphite.id);
+assert.equal(graphiteReviewed.needsReview,false);assert.equal(graphiteReviewed.reviewReason,'');
+const graphiteApplied=presetProposal(graphiteReviewed,target(graphiteReviewed),{tools});assert.equal(graphiteApplied.blocked,undefined);assert.equal(graphiteApplied.changes.depth,2);assert.equal(graphiteApplied.changes.adaptiveLoad,.2);
+const reviewedSync=syncToolPresets(migrationStore,tools);assert.deepEqual(getPresetForTool(reviewedSync,tools[0].id,'graphite'),graphiteReviewed,'future sync preserves reviewed graphite values');
+assert.deepEqual(reviewedSync.filter(record=>record.material!=='graphite'),migrationBefore);
+const graphiteManual=getPresetForTool(upgraded,tools[2].id,'graphite');assert.equal(graphiteManual.feed,null);assert.equal(graphiteManual.rpm,null);
+const graphiteManualReady=savePreset(migrationStore,{...graphiteManual,feed:360,rpm:18000,plunge:60,depthPercent:10,stepPercent:10},graphiteManual.id);
+assert.equal(presetProposal(graphiteManualReady,target(graphiteManualReady,'parallel'),{tools}).changes.step,.1,'manual confirmed cone recipe remains available');
+
+// Five records for each of the existing maximum 500 tools remain supported.
+const fullTools=Array.from({length:500},(_,index)=>({...tools[0],id:'max-'+index})),full=memory();
+const fullRecords=syncToolPresets(full,fullTools);assert.equal(fullRecords.length,2500);assert.equal(parsePresetLibrary(full.getItem(PRESET_LIBRARY_KEY)).length,2500);
+assert.throws(()=>serializePresetLibrary([...fullRecords,{...flat,id:'overflow',toolId:'overflow'}]),/2500/);
+const migrationDenied={getItem:key=>key===PRESET_LIBRARY_KEY?serializePresetLibrary(oldRecords):null,setItem(){throw Error('Quota');}};
+assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqual(parsePresetLibrary(migrationDenied.getItem(PRESET_LIBRARY_KEY)),oldRecords,'a failed migration does not overwrite the previous backup');
+
+console.log('Tool material preset library: five records per cutter, editable percentages/rates, explicit review, persistent isolation, atomic imports, machine caps and operation-time mapping OK.');

@@ -37,12 +37,12 @@ function harness({mounted=false,empty=false}={}){
  };
 }
 
-// Four presets are linked to each registered cutter, without an operation or
+// Five presets are linked to each registered cutter, without an operation or
 // duplicated editable geometry. Selecting, editing and saving never apply.
 {
- const h=harness(),before=structuredClone(h.current);assert.equal(h.ui.element.id,'preset-library');assert.equal(h.records.length,12);assert.equal(h.node('tool').children.length,4);assert.equal(h.node('form').hidden,true);assert.equal(h.node('use').disabled,true);
+ const h=harness(),before=structuredClone(h.current);assert.equal(h.ui.element.id,'preset-library');assert.equal(h.records.length,15);assert.equal(h.node('tool').children.length,4);assert.equal(h.node('form').hidden,true);assert.equal(h.node('use').disabled,true);
  for(const id of ['operation','diameter','flutes','flute','reach','taperAngle','new','duplicate','delete'])assert.equal(h.nodes.has('preset-library-'+id),false,'no operation/geometry editor or variant creation: '+id);
- const selected=h.choose();assert.equal(h.node('list').children.length,5);assert.equal(h.node('stepPercent').value,'25');assert.equal(h.node('depthPercent').value,'150');assert.match(h.node('step-hint').textContent,/1 mm para Ø4 mm/);assert.match(h.node('depth-hint').textContent,/6 mm para Ø4 mm/);assert.match(h.node('cutter').textContent,/2 cortes/);assert.equal(h.node('use').disabled,false);
+ const selected=h.choose();assert.equal(h.node('list').children.length,6);assert.equal(h.node('stepPercent').value,'25');assert.equal(h.node('depthPercent').value,'150');assert.match(h.node('step-hint').textContent,/1 mm para Ø4 mm/);assert.match(h.node('depth-hint').textContent,/6 mm para Ø4 mm/);assert.match(h.node('cutter').textContent,/2 cortes/);assert.equal(h.node('use').disabled,false);
  assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);h.edit('feed',2222);h.edit('stepPercent',30);assert.equal(h.ui.hasUnsavedChanges(),true);assert.equal(h.node('use').disabled,true);assert.equal(h.records.find(item=>item.id===selected.id).feed,selected.feed);
  h.submit();assert.equal(h.records.find(item=>item.id===selected.id).feed,2222);assert.equal(h.ui.hasUnsavedChanges(),false);assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);assert.equal(h.changes.length,1);assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);
  h.node('use').click();assert.equal(h.applications.length,1);assert.equal(h.current.feed,2222);assert.equal(h.current.adaptiveLoad,1.2);assert.equal(h.current.depth,6);assert.equal(h.current.safe,10);assert.equal(h.current.allowance,.2);assert.equal(h.current.diameter,4);assert.deepEqual(h.saved,[before]);assert.match(h.node('message').textContent,/somente nesta operação/);
@@ -100,9 +100,23 @@ function harness({mounted=false,empty=false}={}){
  await h.import(serializePresetLibrary(conflict));h.node('confirm-yes').click();assert.equal(h.records.find(item=>item.id===record.id).feed,1888);assert.equal(h.node('feed').value,'1999');assert.equal(h.ui.hasUnsavedChanges(),true);assert.match(h.node('message').textContent,/1 substituído/);assert.equal(h.applications.length,0);const restored=h.storage.getItem(PRESET_LIBRARY_KEY);await h.import('{bad json');assert.equal(h.node('message').dataset.kind,'error');assert.equal(h.storage.getItem(PRESET_LIBRARY_KEY),restored);
 }
 
-// A new cutter adds its own four materials while edited values remain intact.
+// A new cutter adds its own five materials while edited values remain intact.
 {
- const h=harness();h.choose();h.edit('feed',2111);h.submit();const existing=h.node('list').value;saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(readToolLibrary(h.storage).length,4);assert.equal(h.records.length,16);assert.equal(h.records.find(item=>item.id===existing).feed,2111);assert.equal(h.applications.length,0);
+ const h=harness();h.choose();h.edit('feed',2111);h.submit();const existing=h.node('list').value;saveLibraryTool(h.storage,{...h.tools[0],toolNumber:9,name:'Fresa personalizada',diameter:6});h.ui.refresh();assert.equal(readToolLibrary(h.storage).length,4);assert.equal(h.records.length,20);assert.equal(h.records.find(item=>item.id===existing).feed,2111);assert.equal(h.applications.length,0);
  const empty=harness({empty:true});assert.equal(empty.records.length,0);assert.match(empty.node('cutter').textContent,/Cadastre uma fresa/);assert.equal(empty.node('use').disabled,true);
 }
-console.log('PASS: tool-linked preset editor, four materials per cutter, isolated save, explicit compatible apply, percentage hints, draft guards, manual references, rate restore, backups, inline failures and geometry read-only.');
+// Graphite is visible but its suggested carbide values require explicit review.
+{
+ const h=harness(),before=structuredClone(h.current),record=h.choose(h.tools[0].id,'graphite');
+ assert.equal(record.material,'graphite');assert.equal(record.needsReview,true);
+ assert.equal(h.node('feed').value,'1080');assert.equal(h.node('rpm').value,'18000');
+ assert.equal(h.node('review').hidden,false);assert.equal(h.node('use').disabled,true);
+ assert.equal(h.applications.length,0);assert.deepEqual(h.current,before);
+ h.edit('depthPercent',50);h.edit('stepPercent',5);h.submit();
+ assert.equal(h.records.find(item=>item.id===record.id).needsReview,false);
+ assert.equal(h.node('use').disabled,false);assert.equal(h.applications.length,0);
+ h.node('use').click();assert.equal(h.current.feed,1080);assert.equal(h.current.adaptiveLoad,.2);assert.equal(h.current.depth,2);
+ assert.equal(h.storage.getItem(TOOL_LIBRARY_KEY),h.toolSnapshot);assert.deepEqual(h.saved,[before]);
+}
+
+console.log('PASS: tool-linked preset editor, five materials per cutter, isolated save, explicit compatible apply, percentage hints, draft guards, manual references, rate restore, backups, inline failures and geometry read-only.');

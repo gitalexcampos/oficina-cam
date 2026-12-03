@@ -14,7 +14,7 @@ function functionSource(name){
 function element(){return {children:[],dataset:{},attributes:{},listeners:{},classList:{add(){},remove(){}},setAttribute(key,value){this.attributes[key]=value;},replaceChildren(){this.children=[];},append(child){this.children.push(child);},focus(){},addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);},dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler(event);}};}
 const nodes=new Map(),calls=[],tabChanges=[],guardCalls=[],main=element(),inspector={hidden:false},tabs=element(),content={scrollTop:52},operationFooter={hidden:false};
 let decision=false;
-const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,presetLibrary:null,
+const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,presetLibrary:null,libraryReturnContext:false,libraryReturn:element(),syncStrategyPresentation(){},
  sets:{operation:{title:'Operação',pages:['strategy','tool','area']},simulation:{title:'Simulação',pages:['simulation']},project:{title:'Projeto',pages:['project']}},
  pages:Object.fromEntries(['strategy','tool','area','simulation','project'].map(id=>[id,{label:id,node:{...element(),id:'panel-'+id}}])),
  $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -22,7 +22,7 @@ const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,i
  pauseSimulation(){calls.push('pause');},onPanelChange(panel){calls.push(panel);},onTabChange(id){tabChanges.push(id);},
  beforePanelChange(next,details){guardCalls.push({next,...details});return decision;},
 };
-vm.createContext(ctx);vm.runInContext(['selectTab','showPresetReview','canLeave','close','open'].map(functionSource).join('\n'),ctx);
+vm.createContext(ctx);vm.runInContext(['selectTab','showPresetReview','canLeave','close','open','returnToOperation'].map(functionSource).join('\n'),ctx);
 
 assert.equal(ctx.close(),false);assert.equal(ctx.active,'operation');assert.equal(inspector.hidden,false);assert.deepEqual(calls,[]);
 assert.equal(guardCalls[0].next,null);assert.equal(guardCalls[0].reason,'close');assert.equal(guardCalls[0].current,'operation');
@@ -198,4 +198,38 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  ctx.close({force:true});assert.equal(ctx.inspector.hidden,true);ctx.showPresetReview();assert.equal(ctx.active,'library');assert.equal(ctx.inspector.hidden,false);assert.equal(ctx.pages.presetlibrary.node.hidden,false,'new-operation review can reveal an editor hidden by a temporary forced close');
  dirty=false;prompt.hidden=true;ctx.open('library','library');assert.equal(ctx.pages.library.node.hidden,false);
 }
-console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus and menu lifecycle OK.');
+// Library navigation returns to the live operation form, with no snapshot or
+// parameter write. Preset edits must be resolved before that return can run.
+{
+ const params={operation:'parallel',feed:2175,step:.15,tool:'taperball'},savedOperation={id:17,name:'Paredes',parameters:{feed:1800}};
+ ctx.operationParameters=params;ctx.savedOperation=savedOperation;ctx.beforePanelChange=()=>true;ctx.presetLibrary=null;
+ ctx.close({force:true});ctx.open('library');assert.equal(ctx.libraryReturn.hidden,true,'a standalone library has no operation-return button');assert.equal(ctx.returnToOperation(),false);
+ for(const target of ['library','presetlibrary']){
+  ctx.open('operation','area');ctx.open('library',target);assert.equal(ctx.libraryReturn.hidden,false);
+  ctx.selectTab(target==='library'?'presetlibrary':'library');assert.equal(ctx.libraryReturn.hidden,false,'return context survives library tab switches');
+  assert.equal(ctx.returnToOperation(),true);assert.equal(ctx.active,'operation');assert.equal(ctx.pages.tool.node.hidden,false);assert.equal(ctx.libraryReturn.hidden,true);
+  assert.equal(ctx.operationParameters,params);assert.equal(ctx.savedOperation,savedOperation);assert.equal(params.feed,2175);assert.equal(savedOperation.parameters.feed,1800);
+ }
+ let dirty=true,resumeReturn=null;const prompt={hidden:true,scrollIntoView(){}},cancel={focus(){}};
+ ctx.presetLibrary={hasUnsavedChanges:()=>dirty,refresh(){},element:{querySelector(selector){return selector==='#preset-library-confirm'?prompt:cancel;}},beforeLeave(resume){resumeReturn=resume;prompt.hidden=false;return false;}};
+ ctx.beforePanelChange=(next,{current,resume})=>current==='library'&&dirty?ctx.presetLibrary.beforeLeave(resume):true;
+ ctx.open('library','presetlibrary');assert.equal(ctx.returnToOperation(),false);assert.equal(ctx.active,'library');assert.equal(ctx.libraryReturn.hidden,false);assert.equal(ctx.pages.presetlibrary.node.hidden,false);assert.equal(prompt.hidden,false);
+ // Cancel means the continuation is not called; all operation values stay put.
+ assert.equal(ctx.operationParameters,params);assert.equal(params.step,.15);assert.equal(savedOperation.parameters.feed,1800);
+ dirty=false;prompt.hidden=true;resumeReturn();assert.equal(ctx.active,'operation');assert.equal(ctx.pages.tool.node.hidden,false);assert.equal(ctx.operationParameters,params);
+ ctx.open('library');ctx.open('project');ctx.open('library');assert.equal(ctx.libraryReturn.hidden,true,'leaving for another panel clears the return context');
+ ctx.open('operation');ctx.open('library');ctx.close({force:true});ctx.open('library');assert.equal(ctx.libraryReturn.hidden,true,'closing clears context before a later standalone visit');
+}
+
+// A saved operation displays only its current strategy name. A new operation
+// still has the normal picker, even when its buttons are disabled by busy work.
+{
+ let editingName=null;const picker={hidden:false,buttons:[{disabled:true},{disabled:true}]},name={hidden:true,textContent:''};
+ const context={getEditingOperation:()=>editingName,strategyPicker:picker,strategyName:name};vm.createContext(context);vm.runInContext(functionSource('syncStrategyPresentation'),context);
+ context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);
+ for(const label of ['Faceamento','Paralelo 3D','Contornos 2D','Desbaste Adaptativo 3D','Desbaste em camadas']){
+  editingName=label;context.syncStrategyPresentation();assert.equal(picker.hidden,true);assert.equal(name.hidden,false);assert.equal(name.textContent,label);
+ }
+ editingName=null;context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);assert.equal(name.textContent,'');assert.equal(picker.buttons[0].disabled,true,'presentation does not unlock a control');
+}
+console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards and saved-strategy presentation OK.');

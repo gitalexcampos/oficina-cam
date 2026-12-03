@@ -134,14 +134,14 @@ toggle(c,2,false);assert.equal(c.sim,null);assert.deepEqual(h.draw(),[]);
 toggle(c,1,true);assert.deepEqual(ids(c.sim.result.operations),[1]);
 
 // Closing exits material preview, restores the pre-simulation camera/limits,
-// and leaves paths hidden without clearing the checkboxes.
+// and shows the checked operations without changing their checkboxes.
 c.yaw=2;c.pitch=1.2;c.roll=-.8;c.zoom=3;c.panX=-80;c.panY=25;c.$('showlimits').checked=false;c.$('sim-show-paths').checked=true;
 c.setSimulationPanelOpen(false);
 assert.equal(c.sim,null);assert.equal(c.simActive,false);assert.equal(c.simPlaying,false);
-assert.equal(c.$('showpath').checked,false);assert.equal(c.$('sim-show-paths').checked,false);
+assert.equal(c.$('showpath').checked,true);assert.equal(c.$('sim-show-paths').checked,false);
 assert.deepEqual(plain({yaw:c.yaw,pitch:c.pitch,roll:c.roll,zoom:c.zoom,panX:c.panX,panY:c.panY}),beforeView);
 assert.equal(c.$('showlimits').checked,true);assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
-assert.deepEqual(h.draw(),[]);assert.equal(h.scene.model,1);assert.equal(h.scene.stock,0,'closing restores the unmachined model/stock scene');
+assert.deepEqual(pathShapes(h.draw()),pathShapes([first]));assert.equal(h.scene.model,1);assert.equal(h.scene.stock,0,'closing restores the unmachined model/stock scene');
 assert.ok(h.scene.clears>0,'removed stock renderer cache is cleared');
 c.$('showpath').checked=true;assert.deepEqual(pathShapes(h.draw()),pathShapes([first]));
 c.setSimulationPanelOpen(true);assert.equal(c.$('sim-show-paths').checked,false);assert.deepEqual(h.draw(),[],'reopening starts with hidden paths');
@@ -179,5 +179,5 @@ assert.deepEqual(plain(s.entries.map(entry=>entry.parameters)),[...originalEntri
 const draft=harness(functions),d=draft.context;d.entries=[];d.editingId=null;d.selectedOperationId=null;d.result=first;
 assert.deepEqual(pathShapes(draft.draw()),pathShapes([first]));assert.equal(d.exportTarget(),first);
 d.setSimulationPanelOpen(true);assert.equal(d.sim.result,first);assert.deepEqual(draft.draw(),[]);
-d.setSimulationPanelOpen(false);assert.deepEqual(draft.draw(),[]);
+d.setSimulationPanelOpen(false);assert.equal(d.$('showpath').checked,true);assert.deepEqual(pathShapes(draft.draw()),pathShapes([first]));
 console.log('PASS: actual operation checkboxes drive multi-path rendering, selected-only G-code/simulation, pending/empty selection guards, paused selection rebuild, simulation overlay/scene restoration, stable reorder/removal and save/edit selection semantics.');
