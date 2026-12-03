@@ -123,4 +123,13 @@ function populate(c){
  c.operation='face';const untouched=plain(c.readParameters()),entries=plain(c.entries);assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(plain(c.readParameters()),untouched);assert.deepEqual(plain(c.entries),entries);
 }
 assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
+// Mounted reach belongs to this operation and must not leak into legacy tools.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);c.$('operation-library-message').textContent='Erro anterior';c.$('operation-library-message').hidden=false;c.applyLibraryTool({...libraryTool,reach:30});assert.equal(c.$('operation-library-message').hidden,true);assert.equal(c.$('operation-library-message').textContent,'');assert.equal(c.$('reach').value,'30');assert.equal(c.captureProjectParameters().reach,30);
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.reach,30);assert.equal(c.entries[1].parameters.reach,undefined);
+ const reopened=parseProject(serializeProject(plain(c.captureProjectState())));assert.equal(reopened.operations[0].parameters.reach,30);assert.ok(reopened.tools.some(t=>t.reach===30));
+ c.editOperation(1);assert.equal(c.$('reach').value,'30');c.editingDirty=false;c.editOperation(2);assert.equal(c.$('reach').value,'','a legacy operation cannot inherit another mounting');
+ c.applyLibraryTool({...libraryTool,reach:40});c.applyLibraryTool(libraryTool);assert.equal(c.$('reach').value,'','applying a legacy library tool clears a previously measured reach');
+ c.operation='adaptive3d';const before=c.captureProjectParameters(),openCalls=h.calls.length;assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(c.captureProjectParameters(),before);assert.equal(h.calls.length,openCalls,'an incompatible tool cannot navigate away or alter the draft');
+}
 console.log('Operation tools: portable per-operation snapshots, nonblocking same-number replacement, isolated edits, warning lifecycle and no project tool picker OK.');

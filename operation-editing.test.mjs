@@ -38,6 +38,9 @@ function harness(){
   cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
+ // The optional measurement starts blank in the real form; the generic DOM
+ // double's numeric '0' would instead represent an explicitly invalid reach.
+ context.$('reach').value='';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
  vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','applyParameterInputs','editOperation','invalidate'];

@@ -30,7 +30,7 @@ const tall={size:[40,32,45],triangles:faces.triangles.map(t=>t.map((v,i)=>i%3===
 for(const operation of ['parallel','rough']){
  const shallow=generate(tall,{...p,operation,areaMode:'faces',areaFaces:top,flute:2});
  assert(shallow.paths.length);assert(shallow.paths.every(row=>row.every(v=>v[2]>-1)));
- assert.throws(()=>generate(tall,{...p,operation,areaMode:'stock',flute:25}),/corte útil informado 25\.000 mm; profundidade do percurso/);
+ assert.throws(()=>generate(tall,{...p,operation,areaMode:'stock',flute:25}),/Comprimento livre não informado: o percurso exige alcance de 40\.798 mm.*Corte útil de 25\.000 mm usado como limite conservador/);
  const limited=generate(tall,{...p,operation,areaMode:'stock',flute:2,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-top',limitBottomOffset:0});assert(limited.paths.length);
 }
 console.log('PASS: three operations X/Y, concavities, holes, subcell slits, full rounded cutter containment, simulation, planar connected face selection, disconnected regions, invalid selection and adaptive removal.');

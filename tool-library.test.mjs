@@ -14,6 +14,13 @@ const conflict=serializeToolLibrary([{...second,id:'new-tool',toolNumber:3},{...
 const sameId=serializeToolLibrary([{...first,toolNumber:3}]);importToolLibrary(destination,sameId);assert.equal(new Set(readToolLibrary(destination).map(t=>t.id)).size,3);
 deleteLibraryTool(storage,changed);assert.deepEqual(readToolLibrary(storage),[second]);assert.equal(operation.p.diameter,6);assert.throws(()=>saveLibraryTool(storage,first,changed),/outra aba/);
 for(const input of [{name:''},{toolNumber:0},{toolNumber:1.5},{tool:'drill'},{diameter:0},{flute:Infinity},{feed:NaN},{rpm:'12000'},{plunge:-1},{notes:'x'.repeat(501)}])assert.throws(()=>validateLibraryTool({...flat,...input}));
+// Cutting-edge length and measured free reach remain separate. Older library
+// documents have no reach; an unknown measurement must never be invented.
+for(const reach of [undefined,null,''])assert.equal(Object.hasOwn(validateLibraryTool({...flat,reach}),'reach'),false);
+for(const reach of [0,-1,24,2001,Infinity,NaN,'30',[],{}])assert.throws(()=>validateLibraryTool({...flat,reach}),/comprimento livre/i);
+const measured=validateLibraryTool({...flat,reach:30});assert.equal(measured.flute,25);assert.equal(measured.reach,30);
+assert.equal(parseToolLibrary(serializeToolLibrary([{id:'measured',...measured}]))[0].reach,30);
+assert.equal(validateLibraryTool({...flat,reach:25}).reach,25,'reach may equal cutting-edge length');
 for(const raw of ['{',JSON.stringify({format:'other',version:1,tools:[]}),JSON.stringify({format:'oficina-cam-tool-library',version:2,tools:[]}),serializeToolLibrary([first,first]),serializeToolLibrary([{...first,id:'<script>'}]),serializeToolLibrary([{...first,diameter:null}])])assert.throws(()=>parseToolLibrary(raw));
 // Storage access/quotas and corrupt data never silently become an empty library.
 const quota={getItem:k=>destination.getItem(k),setItem:()=>{throw Error('QuotaExceededError');}};assert.throws(()=>saveLibraryTool(quota,{...flat,toolNumber:4}),/Quota/);assert.equal(destination.getItem(TOOL_LIBRARY_KEY),serializeToolLibrary(readToolLibrary(destination)));

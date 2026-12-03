@@ -32,6 +32,10 @@ assert.equal(requiresToolChange(flat,ball),true);
 assert.equal(requiresToolChange(cone,otherAngle),true);
 assert.equal(requiresToolChange(flat,longer),true);
 assert.equal(requiresToolChange(flat,wider),true);
+const extended=entry('Outra montagem',{reach:25}),sameReach=entry('Mesmo alcance',{reach:p.flute});
+assert.equal(requiresToolChange(flat,sameReach),false,'explicit conservative reach matches the legacy default');
+assert.equal(requiresToolChange(flat,extended),true,'different protrusion requires a mounting change even with the same T');
+const reachProgram=createProgram([flat,extended]);assert.equal(reachProgram.toolChanges,1);assert.equal(programGcode(reachProgram).split('\n').filter(line=>line==='M0').length,1);assert.match(programGcode(reachProgram),/LIVRE 25\.000/);assert.deepEqual(motionPlan(reachProgram).boundaries.map(b=>b.toolChange),[false,true]);
 
 // Selection is applied by the app. Pause counts must use actual neighboring
 // selected entries, not the skipped tool that originally sat between them.

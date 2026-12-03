@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.48 · protótipo em desenvolvimento**
+**Versão 0.49 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -74,6 +74,14 @@ No Desbaste Adaptativo 3D, a escolha dos contornos favorece regiões próximas e
 
 O STL não informa sua unidade: o aplicativo interpreta as medidas em milímetros. As três ferramentas iniciais são uma fresa reta de 4 mm com 15 mm de corte útil, uma esférica de 4 mm com 12 mm de corte útil e uma cônica de ponta R0,5 mm, 20 mm de corte útil e ângulo de 4,18° por lado. Confira os dados da ferramenta física antes de programar.
 
+### Corte útil e comprimento livre
+
+Na aba **Ferramenta** e na biblioteca, **Corte útil** é o comprimento das arestas que cortam. **Comprimento livre** é a distância da ponta até a face inferior da pinça ou porta-ferramenta, medida com a fresa montada. São medidas diferentes: nos desbastes, a camada máxima deve caber nas arestas, enquanto a profundidade total abaixo do topo do bloco deve caber no comprimento livre.
+
+Por exemplo, uma fresa com corte útil de 15 mm, comprimento livre medido de 25 mm e camada de 5 mm pode atingir um percurso com 15,434 mm de profundidade sem ser recusada apenas por ultrapassar os 15 mm das arestas. O comprimento livre deve ser pelo menos igual ao corte útil. Se o campo ficar vazio, inclusive em projetos e cadastros antigos, o aplicativo conserva o corte útil como limite de alcance; informe a medida real para permitir uma profundidade maior.
+
+Essa verificação é vertical e usa o topo do bloco como referência. Ela não representa a geometria da haste, do porta-ferramenta ou das fixações, nem comprova sua folga lateral. Uma camada pequena, por si só, não garante que essas partes passem junto às paredes. Paralelo 3D e Contornos 2D continuam sendo estratégias de acabamento sobre material previamente desbastado.
+
 ### Ajuda sobre cada opção
 
 Deixe o mouse parado sobre um campo ou comando por cerca de **1,5 segundo** para abrir a explicação. As dicas abrangem os ícones da barra superior e os ajustes de operações, ferramentas, bloco, orientação e origem, além dos comandos de projeto e simulação. Alguns ajustes incluem um pequeno desenho ilustrativo.
@@ -88,7 +96,9 @@ Cada operação guarda seus próprios dados de fresa no projeto. Ao abrir o `.of
 
 Para trocar a fresa, use **Escolher da biblioteca → Aplicar ferramenta** ou **Usar na operação** no cadastro. Os dados substituem a fresa da operação em edição, mantendo as demais operações e a biblioteca intactas. Recalcule e atualize a operação para salvar a troca. Se outra operação já usar o mesmo número T, aparece um aviso que identifica a coincidência, sem impedir a aplicação. Não há um seletor separado de fresas do projeto.
 
-No programa combinado, uma mudança de número T ou de geometria da fresa — tipo, diâmetro, corte útil ou ângulo cônico — gera pausa **M0** para troca manual, inclusive quando duas fresas diferentes têm o mesmo número. Alterar somente avanços ou rotação entre operações com a mesma fresa não acrescenta uma troca. Cada operação mantém sua própria geometria na simulação e no G-code.
+Se a aplicação da ferramenta falhar na aba da operação, o erro aparece junto ao seletor, sem abrir a biblioteca nem alterar a fresa atual. Erros de **Usar na operação** dentro da biblioteca permanecem no cadastro. Assim, a mensagem fica no local onde o comando foi acionado.
+
+No programa combinado, uma mudança de número T, geometria da fresa (tipo, diâmetro, corte útil ou ângulo cônico) ou comprimento livre da montagem gera pausa **M0** para troca ou ajuste manual, inclusive com o mesmo número T. Confira e refaça o zero Z da ponta após alterar a montagem. Alterar somente avanços ou rotação entre operações com a mesma fresa não acrescenta uma troca. Cada operação mantém seus próprios dados de ferramenta na simulação e no G-code.
 
 ## Salvar, abrir e atualizar projetos
 
