@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.53 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.54 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.54 calcula os limites por faces pela silhueta da união das projeções XY, evitando a fragmentação temporária por célula que podia falhar em superfícies curvas com muitos triângulos. A fronteira preserva furos, concavidades e espaços entre regiões. As faces escolhidas e os parâmetros do projeto permanecem; Alturas controla a profundidade. Recalcule as operações para aplicar a correção.
 
 A versão 0.53 acrescenta Limitar por face curva à aba Geometria de cada operação. Cliques selecionam cadeias de triângulos conectados, permitindo reunir várias superfícies no mesmo limite por faces. O ângulo de seleção é ajustável e vale para os próximos cliques. As regiões e os parâmetros ficam no projeto. O limite usa a projeção XY e mantém as alturas e a proteção do modelo completo; o STL não conserva as divisões originais das faces CAD, e transições suaves podem formar a mesma cadeia.
 
