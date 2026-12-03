@@ -1,10 +1,12 @@
 # Oficina CAM — publicação
 
-Versão 0.48 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
+Versão 0.49 · [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/)
 
 Esta branch `gh-pages` contém a versão executável gerada para o GitHub Pages. Os fontes modulares, testes, scripts e a documentação completa ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
 O Pages está configurado para publicar `gh-pages`, pasta `/ (root)`. O arquivo `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+
+A versão 0.49 separa Corte útil (comprimento das arestas) de Comprimento livre (da ponta à face inferior da pinça ou porta-ferramenta, na montagem real). A descida por camada dos desbastes continua limitada pelas arestas; a profundidade total usa o comprimento livre informado. Sem essa medida, permanece o limite conservador pelo corte útil. A verificação é vertical e não simula colisões da haste, do porta-ferramenta ou das fixações. Mudar a montagem entre operações gera pausa para ajuste e novo zero da ponta. Erros ao aplicar uma ferramenta na operação aparecem junto ao seletor, sem abrir a biblioteca.
 
 A versão 0.48 adiciona botões diretos Abrir projeto e Salvar projeto na barra superior. Opções do projeto, abaixo da árvore, reúne nome, Salvar como e recuperação local. Após a primeira gravação, o salvamento automático aguarda cerca de 4 segundos sem editar, ou 30 segundos de edição contínua; atualiza o mesmo .ofcam quando há acesso autorizado, com cópia de recuperação no navegador quando não for possível. O estado do salvamento fica visível abaixo da árvore. Essa recuperação não é enviada à nuvem nem substitui o arquivo portátil para levar o projeto a outro computador. No painel do modelo, Atualizar modelo verifica o STL vinculado e preserva os percursos quando o conteúdo não mudou; se houver alteração, mantém parâmetros e seleções reconhecidas, exigindo recálculo. Só pede o arquivo se o vínculo não estiver acessível. Escolher outro STL abre sempre o seletor.
 
