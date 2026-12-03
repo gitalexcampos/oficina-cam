@@ -21,7 +21,7 @@ for(const item of [modern.draft,modern.operations[0]])checkTop(item);
 assert.equal(modern.faceTopMigration,undefined,'new documents do not display a legacy warning');
 assert.equal(face.faceZ,-.5,'serialization does not mutate live parameters');
 assert.equal(face.allowance,.7);
-assert.deepEqual(modern.operations[1].parameters,state.operations[1].parameters,'unrelated operations retain allowance and other parameters');
+assert.deepEqual(modern.operations[1].parameters,{...state.operations[1].parameters,pathControl:'continuous',meshMode:'adaptive'},'unrelated operations retain allowance and other parameters');
 assert.equal(serializeProject(modern),raw,'new format round-trip is stable');
 
 function oldFile(patches={}){
@@ -34,7 +34,7 @@ assert.equal(converted.faceTopMigration,true,'opening an old facing document sig
 for(const item of [converted.draft,converted.operations[0]])checkTop(item);
 assert.deepEqual(converted.originalModel,model);
 assert.deepEqual(converted.setup,state.setup);
-assert.deepEqual(converted.operations[1].parameters,state.operations[1].parameters);
+assert.deepEqual(converted.operations[1].parameters,{...state.operations[1].parameters,pathControl:'continuous',meshMode:'adaptive'});
 const upgraded=serializeProject(converted);
 assert.equal(JSON.parse(upgraded).version,2);
 assert.ok(!upgraded.includes('faceTopMigration'),'one-time UI migration notice is not saved as project data');

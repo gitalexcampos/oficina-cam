@@ -2,7 +2,7 @@
 
 CAM no navegador para fresadoras CNC de **3 eixos XYZ**, com importação de STL, programação de operações, simulação de remoção de material e exportação de G-code para **Mach3**.
 
-**Versão 0.51 · protótipo em desenvolvimento**
+**Versão 0.52 · protótipo em desenvolvimento**
 
 [Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam) · [Manual detalhado](README.txt)
 
@@ -14,7 +14,7 @@ O aplicativo processa os modelos no próprio navegador. Não precisa de servidor
 - Dimensões do STL orientado e do bloco em X × Y × Z no canto superior esquerdo da vista 3D, inclusive durante a simulação.
 - Ponto zero G54 selecionável nos cantos, meios das bordas ou centro do bloco, com ajuste da direção dos eixos.
 - Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Contornos 2D e Paralelo 3D.
-- Resolução fixa ou refinamento por tolerância, conforme a operação.
+- Resolução adaptativa por tolerância em todas as operações, com tolerância e malha de apoio ajustáveis.
 - Limites superior e inferior em Z; restrição da região XY pela silhueta, faces ou abertura de uma ou mais cavidades.
 - Fresas de topo reto, topo esférico e cônicas com ponta esférica; biblioteca de ferramentas com importação e exportação em JSON.
 - Sequência de operações na árvore lateral, simulação acumulada e exportação de um programa `.tap` com pausas para troca manual de ferramenta.
@@ -45,9 +45,15 @@ Para atualizar apenas um percurso com os parâmetros salvos, clique com o botão
 
 ## Movimento no Mach3
 
-Em **Passadas → Movimento no Mach3**, escolha **Velocidade contínua · G64** (padrão) ou **Parada exata · G61**. O G61 força paradas entre movimentos e pode tornar polilinhas detalhadas muito lentas. Com G21 e G94, `F1500` significa **1500 mm/min**, equivalentes a **25 mm/s**. O pós usa comandos modais, sem repetir G1 e F desnecessariamente. No Desbaste Adaptativo 3D e nos Contornos 2D, trechos circulares em XY podem sair como G2/G3 (G17). O Paralelo 3D por tolerância também pode usar arcos nos planos ZX (G18, I/K) e YZ (G19, J/K). Os centros são incrementais (G91.1), e o pós retorna a G17 ao terminar a operação. A conversão respeita a tolerância e verifica o espaço da ferramenta; trechos sem verificação suficiente continuam em G1. As hélices permanecem segmentadas.
+Todas as operações usam **velocidade contínua · G64**. O seletor de movimento não aparece na aba Passadas. Projetos antigos que usavam G61 são ajustados para G64 ao abrir; os percursos devem ser recalculados. Com G21 e G94, `F1500` significa **1500 mm/min**, equivalentes a **25 mm/s**. O pós usa comandos modais, sem repetir G1 e F desnecessariamente. No Desbaste Adaptativo 3D e nos Contornos 2D, trechos circulares em XY podem sair como G2/G3 (G17). O Paralelo 3D por tolerância também pode usar arcos nos planos ZX (G18, I/K) e YZ (G19, J/K). Os centros são incrementais (G91.1), e o pós retorna a G17 ao terminar a operação. A conversão respeita a tolerância e verifica o espaço da ferramenta; trechos sem verificação suficiente continuam em G1. As hélices permanecem segmentadas.
 
 O G64 pode arredondar cantos segundo as configurações de CV, aceleração e controlador da máquina. A tolerância do CAM não configura essa suavização; o pós não emite `G64 P...`. A simulação geométrica acompanha o percurso programado e não prevê esses desvios nem o tempo real com acelerações. Confira o [manual do Mach3](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf) e as [notas oficiais de CV](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf). Valide o novo programa em teste no ar antes da usinagem.
+
+## Resolução por tolerância
+
+Todas as operações usam **resolução adaptativa por tolerância**, sem seletor de modo. Na aba Passadas, **Tolerância do percurso** e **Malha de apoio** continuam editáveis quando se aplicam à estratégia. A tolerância controla o refinamento geométrico e não muda o passo lateral. A malha de apoio ajuda a localizar regiões e limitar seleções. No faceamento, as passadas retas são calculadas diretamente.
+
+Projetos antigos configurados com malha fixa são ajustados para o modo por tolerância ao abrir, preservando os valores de tolerância e malha de apoio disponíveis. Recalcule os percursos antes de simular ou exportar. As novas gravações usam sempre G64 e resolução por tolerância.
 
 ## Visualização do STL
 
@@ -59,7 +65,7 @@ Faceamento, Desbaste em camadas, Contornos 2D e Paralelo 3D também reduzem entr
 
 O Paralelo 3D por tolerância usa buscas espaciais e soluções analíticas para os contatos da ferramenta com as arestas do STL. Isso reduz o trabalho repetido, inclusive com fresas cônicas, mantendo a consulta à geometria original e os parâmetros programados. A partir da versão 0.50, ele não é interrompido pelo antigo teto de 350 mil pontos, sem aumentar automaticamente a tolerância ou o passo lateral. Simulação e exportação recebem o percurso completo. O cálculo informa seu andamento e pode ser cancelado. Após 120 segundos, aparece um aviso de cálculo prolongado, sem interromper o trabalho; as validações geométricas continuam ativas e a capacidade prática depende do computador.
 
-O programa aceita até 20 operações. O orçamento acumulado de 2 milhões de pontos considera Faceamento, Desbaste em camadas e Contornos 2D; Desbaste Adaptativo 3D e Paralelo 3D, em ambos os modos de resolução, ficam fora dessa contagem. O modo fixo do Paralelo 3D mantém seus limites próprios de cálculo.
+O programa aceita até 20 operações. O orçamento acumulado de 2 milhões de pontos considera Faceamento, Desbaste em camadas e Contornos 2D; Desbaste Adaptativo 3D e Paralelo 3D ficam fora dessa contagem.
 
 
 
@@ -206,7 +212,7 @@ Não copie o código modular por cima da página publicada nem edite o HTML gera
 
 Este é um protótipo de CAM geométrico, ainda sem qualificação em máquina real. A simulação aproxima a remoção de material; ela não certifica o acabamento físico nem detecta colisões com haste, porta-ferramenta, fixações ou limites de curso da máquina. O cálculo XYZ usa o envelope superior do modelo e não resolve reentrâncias inacessíveis por cima.
 
-Os percursos exportados usam segmentos lineares, arcos XY verificados nos contornos e arcos ZX/YZ verificados no paralelo por tolerância, com G64 contínuo por padrão ou G61 conforme a opção da operação. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
+Os percursos exportados usam segmentos lineares, arcos XY verificados nos contornos e arcos ZX/YZ verificados no paralelo por tolerância, com G64 contínuo em todas as operações. O tempo exibido supõe avanços constantes e não inclui aceleração, desaceleração, pausas ou tempo do spindle. Nas trocas manuais, confira o novo zero da ponta: o programa cancela a compensação de comprimento com `G49`.
 
 O faceamento passa no topo nominal do bloco e não reduz sua espessura. O acabamento pressupõe desbaste adequado. Confira montagem, alturas, ferramentas e G-code; valide em um simulador independente e faça teste no ar antes de usinar.
 

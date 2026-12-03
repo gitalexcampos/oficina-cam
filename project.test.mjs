@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalize,rotateModel,generate} from './dist/engine.js';
+import {normalize,rotateModel,generate,gcodeLines} from './dist/engine.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from './dist/project.js';
 
@@ -14,7 +14,7 @@ assert.equal(saved.format,PROJECT_FORMAT);assert.equal(saved.version,PROJECT_VER
 assert.equal(saved.model.encoding,'triangles-f64le-base64');assert.equal(saved.model.triangleCount,2);
 assert.deepEqual(opened.originalModel,model,'Float64 geometry must round-trip exactly without float32 STL quantization');
 assert.deepEqual(rotateModel(opened.originalModel,opened.rotation),rotateModel(model,state.rotation),'restored orientation uses the embedded original mesh');
-assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,state.draft);assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
+assert.deepEqual(opened.setup,state.setup);assert.deepEqual(opened.draft,{...state.draft,parameters:{...state.draft.parameters,pathControl:'continuous',meshMode:'adaptive'}});assert.deepEqual(opened.tools,state.tools);assert.deepEqual(opened.view,state.view);assert.deepEqual(opened.source,state.source);
 const fingerprint='0123456789abcdef'.repeat(4),fingerprintedRaw=serializeProject({...state,source:{...state.source,fingerprint}});
 assert.equal(parseProject(fingerprintedRaw).source.fingerprint,fingerprint,'optional SHA-256 survives portable save/open');
 assert.equal(serializeProject(parseProject(fingerprintedRaw)),fingerprintedRaw,'SHA-256 reference remains stable across repeated saves');
@@ -33,18 +33,39 @@ assert.equal(serializeProject(opened),raw,'save/open/save is deterministic');
 assert.equal(opened.draft.parameters.meshTolerance,null,'unfinished numeric fields preserved');
 assert.equal(saved.draft.pending,true);assert.equal(opened.draft.pending,true,'a configured draft keeps its pending state across computers');
 assert.equal(parseProject(serializeProject({...state,draft:{...state.draft,pending:false}})).draft.pending,false,'a clean draft remains clean');
-assert.equal(saved.draft.parameters.pathControl,'exact');assert.equal(opened.draft.parameters.pathControl,'exact','unsaved draft keeps its own motion mode');
-assert.deepEqual(saved.operations.map(o=>o.parameters.pathControl),['continuous','exact']);
-assert.deepEqual(opened.operations.map(o=>o.parameters.pathControl),['continuous','exact'],'motion mode belongs to each saved operation');
-const legacy=JSON.parse(raw);legacy.version=1;delete legacy.draft.parameters.pathControl;for(const entry of legacy.operations)delete entry.parameters.pathControl;
-const legacyOpened=parseProject(JSON.stringify(legacy));assert.equal(legacyOpened.draft.parameters.pathControl,undefined);assert(legacyOpened.operations.every(o=>o.parameters.pathControl===undefined),'legacy projects remain valid; application supplies the continuous default');
+assert.equal(saved.draft.parameters.pathControl,'continuous');assert.equal(opened.draft.parameters.pathControl,'continuous','draft uses the application motion mode');
+assert.deepEqual(saved.operations.map(o=>o.parameters.pathControl),['continuous','continuous']);
+assert.deepEqual(opened.operations.map(o=>o.parameters.pathControl),['continuous','continuous']);
+// Legacy strategies migrate without changing tolerance, step, support grid or selection.
+for(const version of [1,PROJECT_VERSION])for(const operation of ['parallel','rough','face','contours2d','adaptive3d']){
+ const legacy=JSON.parse(raw);legacy.version=version;
+ for(const item of [legacy.draft,...legacy.operations])Object.assign(item.parameters,{operation,pathControl:'exact',meshMode:'fixed',meshTolerance:.01,step:.1,resolution:.75});
+ const migrated=parseProject(JSON.stringify(legacy));
+ for(const item of [migrated.draft,...migrated.operations]){
+  assert.equal(item.parameters.pathControl,'continuous');assert.equal(item.parameters.meshMode,'adaptive');
+  assert.equal(item.parameters.meshTolerance,.01);assert.equal(item.parameters.step,.1);assert.equal(item.parameters.resolution,.75);
+  assert.equal('result' in item,false);assert.equal('paths' in item.parameters,false);
+ }
+ assert.deepEqual(migrated.operations.map(item=>item.selected),[false,true]);
+ const savedAgain=serializeProject(migrated);assert.equal(serializeProject(parseProject(savedAgain)),savedAgain);
+}
+for(const version of [1,PROJECT_VERSION]){
+ const legacy=JSON.parse(raw);legacy.version=version;
+ for(const item of [legacy.draft,...legacy.operations]){delete item.parameters.pathControl;delete item.parameters.meshMode;}
+ const imported=parseProject(JSON.stringify(legacy));
+ for(const item of [imported.draft,...imported.operations]){
+  assert.equal(item.parameters.pathControl,'continuous');assert.equal(item.parameters.meshMode,'adaptive');
+ }
+}
+assert.equal(state.draft.parameters.pathControl,'exact','serialization never changes the live input draft');
 for(const version of [1,PROJECT_VERSION]){const older=JSON.parse(raw);older.version=version;delete older.draft.pending;assert.equal(parseProject(JSON.stringify(older)).draft.pending,false,'older projects do not create a spurious draft prompt');for(const entry of older.operations)delete entry.selected;assert.deepEqual(parseProject(JSON.stringify(older)).operations.map(o=>o.selected),[true,true],'projects before checkboxes select every saved operation');}
 for(const toolNumber of [null,0,1000,1.5])assert.equal(parseProject(serializeProject({...state,draft:{...state.draft,toolNumber}})).draft.toolNumber,toolNumber,'unfinished tool number remains editable');
 
 // Source-less examples and old in-memory entries can be saved without STL bytes.
-const oldShape={...state,source:null,operations:[{id:10,name:'Operação pronta',toolNumber:2,result:{p:base,paths:[[[0,0,0],[1,1,0]]]}}],draft:{...state.draft,editingId:null},tools:[state.tools[0],{...state.tools[0],id:'another-version',feed:1000}]};
+const oldShape={...state,source:null,operations:[{id:10,name:'Operação pronta',toolNumber:2,result:{p:{...base,pathControl:'exact',meshMode:'fixed'},paths:[[[0,0,0],[1,1,0]]]}}],draft:{...state.draft,editingId:null},tools:[state.tools[0],{...state.tools[0],id:'another-version',feed:1000}]};
 const oldOpened=parseProject(serializeProject(oldShape));assert.equal(oldOpened.operations[0].selected,true,'old in-memory operation shape defaults to selected');assert.equal(oldOpened.source,null);assert.deepEqual(oldOpened.operations[0].parameters,base);assert.equal(oldOpened.tools[1].feed,1000,'tool snapshots with reused T numbers remain independent');
 const recalculated=generate(oldOpened.originalModel,oldOpened.operations[0].parameters);assert(recalculated.paths.length>0,'restored parameters can generate a new toolpath');
+assert.equal(recalculated.mesh.mode,'adaptive');const rebuiltNC=[...gcodeLines(recalculated)];assert.ok(rebuiltNC.includes('G54 G64'));assert.equal(rebuiltNC.some(line=>/(?:^|\s)G61(?:\s|$)/.test(line)),false,'legacy exact-stop projects recalculate/export in G64');
 assert.notEqual(opened.operations[0].parameters,state.operations[0].parameters);opened.operations[0].parameters.feed=1;assert.equal(state.operations[0].parameters.feed,800,'opened data is independent');
 
 const rejects=(change,pattern=/inválid|reconhecid|não confere|não existe|repetid|até 20|muito grand/i)=>{const value=JSON.parse(raw);change(value);assert.throws(()=>parseProject(JSON.stringify(value)),pattern);};
@@ -53,6 +74,11 @@ for(const invalid of ['G64','G61','',1,null]){
  rejects(v=>v.draft.parameters.pathControl=invalid,/pathControl.*inválido/);
  rejects(v=>v.operations[0].parameters.pathControl=invalid,/pathControl.*inválido/);
  assert.throws(()=>serializeProject({...state,draft:{...state.draft,parameters:{...state.draft.parameters,pathControl:invalid}}}),/pathControl.*inválido/);
+}
+for(const invalid of ['tolerance','',1,null]){
+ rejects(v=>v.draft.parameters.meshMode=invalid,/meshMode.*inválido/);
+ rejects(v=>v.operations[0].parameters.meshMode=invalid,/meshMode.*inválido/);
+ assert.throws(()=>serializeProject({...state,draft:{...state.draft,parameters:{...state.draft.parameters,meshMode:invalid}}}),/meshMode.*inválido/);
 }
 for(const pending of [null,0,1,'true','false',[],{}]){
  rejects(v=>v.draft.pending=pending,/Operação atual pendente.*inválido/);
@@ -74,4 +100,4 @@ assert.throws(()=>serializeProject({...state,setup:poison.operations[0].paramete
 const parsedPoison=JSON.parse(raw);Object.defineProperty(parsedPoison.operations[0].parameters,'__proto__',{value:{polluted:'bad'},enumerable:true});parsedPoison.operations[0].parameters.paths=[['cached']];
 const sanitized=parseProject(JSON.stringify(parsedPoison));assert.equal({}.polluted,undefined);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'__proto__'),false);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'paths'),false);
 assert.throws(()=>serializeProject({...state,originalModel:{...model,triangles:[[NaN,0,0,1,1,1,2,2,2]]}}),/Coordenada/);
-console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools, per-operation selection, motion modes and view round-trip; no stale paths; recalculation and malformed project rejection.');
+console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools, per-operation selection, view round-trip and legacy G64/tolerance mode migration; no stale paths; recalculation and malformed project rejection.');

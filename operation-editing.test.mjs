@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {generate,normalize,validate} from './dist/engine.js';
+import {generate,normalize,validate,gcodeLines} from './dist/engine.js';
 import {createProgram,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
 import {selectedCavities} from './dist/cavity.js';
 import {updateSetupParameters} from './dist/setup-update.js';
@@ -50,6 +50,23 @@ function harness(){
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
+}
+
+// Hidden legacy fields cannot restore exact-stop or fixed-grid operation modes.
+// Keep editable tolerance/support resolution, including when editing old data.
+{
+ const {context:c}=harness();
+ c.applyParameterInputs({...base,pathControl:'exact',meshMode:'fixed',meshTolerance:.035,resolution:.25});
+ assert.equal(c.$('pathControl').value,'continuous');assert.equal(c.$('meshMode').value,'adaptive');
+ assert.equal(c.$('meshTolerance').value,'0.035');assert.equal(c.$('resolution').value,'0.25');
+ c.$('pathControl').value='exact';c.$('meshMode').value='fixed';
+ for(const op of ['face','rough','adaptive3d','contours2d','parallel']){c.operation=op;const p=c.readParameters();assert.equal(p.pathControl,'continuous');assert.equal(p.meshMode,'adaptive');assert.equal(c.captureProjectParameters().meshMode,'adaptive');}
+ const saved=c.operationParameters({parameters:{...base,pathControl:'exact',meshMode:'fixed'}});
+ assert.equal(saved.pathControl,'continuous');assert.equal(saved.meshMode,'adaptive');
+ const calculated=generate(model,c.readParameters()),lines=[...gcodeLines(calculated)];
+ assert.equal(calculated.mesh.mode,'adaptive');assert.equal(calculated.mesh.tolerance,.035);assert.ok(lines.includes('G54 G64'));assert.ok(!lines.some(line=>/\bG61\b/.test(line))); 
+ const html=fs.readFileSync('dist/index.html','utf8');
+ for(const [id,value] of [['pathControl','continuous'],['meshMode','adaptive']]){assert.match(html,new RegExp('<input id="'+id+'" type="hidden" value="'+value+'">'));assert.doesNotMatch(html,new RegExp('<select[^>]*id="'+id+'"'));}
 }
 
 // The toolbar creates a separate operation even when editing a saved one.
