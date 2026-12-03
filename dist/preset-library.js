@@ -6,6 +6,9 @@ const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
 const presetLibraryOperations={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'};
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
+// Version 0.62 marked complete graphite references as requiring a save. Remove
+// only that initial marker, never a review caused by changed cutter geometry.
+const presetLibraryGraphite062Reason='Grafite: revise e salve este preset antes de aplicar. A indicação 55 HRC não identifica o revestimento nem valida os passos de 150%/25% para este material.';
 function presetLibraryObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
 function presetLibraryKeys(value,allowed,label){for(const key of Object.keys(value))if(!allowed.includes(key))throw Error(label+': campo não permitido '+key+'.');}
 function presetLibraryText(value,label,max,empty=false){if(typeof value!=='string'||value.trim().length>max||(!empty&&!value.trim())||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw Error(label+' inválido.');return value.trim();}
@@ -52,8 +55,7 @@ export function savePreset(storage,input,existingId){
  if(existingId!==undefined){presetLibraryId(existingId);index=records.findIndex(item=>item.id===existingId);if(index<0)throw Error('O preset não existe mais. Selecione novamente antes de salvar.');if(record.id!==undefined&&record.id!==existingId)throw Error('Não é possível alterar o identificador de um preset existente.');if(record.toolId!==records[index].toolId||record.material!==records[index].material)throw Error('Não é possível mudar a ferramenta ou o material de um preset existente.');}
  const id=existingId??record.id??crypto.randomUUID();
  if(records.some((item,i)=>i!==index&&(item.id===id||item.toolId===record.toolId&&item.material===record.material)))throw Error('Já existe um preset desta ferramenta para este material.');
- // Saving valid rates is the user's explicit review of a recipe. Merely
- // opening, syncing, importing or previewing never acknowledges that review.
+ // Saving valid rates acknowledges manual values or an actual cutter change.
  const complete=['feed','rpm','plunge'].every(key=>record[key]!==null),saved=validatePreset({...record,id,...(complete?{needsReview:false,reviewReason:''}:{})});
  if(index<0)records.push(saved);else records[index]=saved;writePresetLibrary(storage,records);return saved;
 }
@@ -90,6 +92,10 @@ export function syncToolPresets(storage,tools){
    else if(!presetLibrarySameCutter(existing.referenceCutter,reference)){
     const reason='A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.';
     if(!existing.needsReview||existing.reviewReason!==reason){existing.needsReview=true;existing.reviewReason=reason;changed=true;}
+   }
+   else if(material==='graphite'&&existing.id==='reference-'+toolId+'-graphite'&&existing.needsReview&&existing.reviewReason===presetLibraryGraphite062Reason&&['feed','rpm','plunge'].every(key=>Number.isFinite(existing[key])&&existing[key]>0)){
+    const defaults=getToolMaterialDefaults('graphite',tool);
+    if(!defaults.blocked&&!defaults.needsReview){existing.needsReview=false;existing.reviewReason='';changed=true;}
    }
   }
  }

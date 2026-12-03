@@ -84,7 +84,7 @@ function projectView(input){
  for(const [key,[min,max]] of Object.entries(ranges))if(Object.hasOwn(out,key)&&(out[key]<min||out[key]>max))throw Error('Visualização '+key+' fora da faixa permitida.');
  if(Object.hasOwn(out,'simulationSpeed')&&![1,10,50,200].includes(out.simulationSpeed))throw Error('Velocidade da simulação inválida.');
  for(const key of ['showPath','showLimits','showTool'])if(Object.hasOwn(input,key))out[key]=projectBool(input[key],'Visualização '+key);
- const enums={simulationQuality:['standard','detail','finish'],simulationView:['stock','model'],lighting:['studio','raking']};
+ const enums={simulationQuality:['standard','detail','finish'],simulationView:['stock','model'],simulationMaterial:['default','wood','graphite','aluminum'],lighting:['studio','raking']};
  for(const [key,values] of Object.entries(enums))if(Object.hasOwn(input,key))out[key]=projectEnum(input[key],values,'Visualização '+key);
  return out;
 }

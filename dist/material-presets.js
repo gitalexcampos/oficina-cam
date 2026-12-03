@@ -27,11 +27,10 @@ function presetCutterError(p){
  return null;
 }
 function graphiteMaterialDefaults(p,base){
- const reason='Grafite: revise e salve este preset antes de aplicar. A indicação 55 HRC não identifica o revestimento nem valida os passos de 150%/25% para este material.';
  const notes=['Ponto de partida adaptado para metal duro; não é uma velocidade ideal nem uma tabela validada para a fresa genérica anunciada como 55 HRC. Não pressupõe revestimento diamantado.',
   'Os 150% de descida e 25% de lateral foram mantidos do cadastro escolhido. NÃO correspondem às condições da referência: reta GSR/GSL/GXR usa ap=0,5D e ae=0,05D; esférica GBR/GBL/GXB usa ap=0,1D e ae=0,3D. Revise esses passos antes de aplicar.',
   'Confira o fabricante, o grau do grafite e a rigidez da montagem, sobretudo com 40 mm livres. O desgaste de metal duro comum pode ser rápido no grafite abrasivo. Use captação de pó apropriada à máquina.'];
- const review={...base,label:'Grafite',needsReview:true,reviewReason:reason,notes,sources:[]};
+ const review={...base,label:'Grafite',needsReview:true,notes,sources:[]};
  if(p.tool==='tapered-ball'){
   const message='Grafite com cônica esférica: preencha os avanços e RPM do fabricante. Não foi encontrada referência compatível para a ponta R0,5 mm, 4,18° por lado e metal duro 55 HRC sem revestimento identificado.';
   return {...review,blocked:message,reviewReason:message,notes:[...notes,message]};
@@ -52,7 +51,7 @@ function graphiteMaterialDefaults(p,base){
  notes.push('Referência para 2 cortes, Ø2–8 mm; carga por dente interpolada entre os diâmetros tabelados. A adaptação usa '+(ball?'88%':'90%')+' da carga calculada a partir do menor avanço da tabela; rotação adaptada de 72.000/diâmetro, limitada a 24.000 RPM e 3.000 mm/min.');
  notes.push('Mergulho provisório: até 15% do avanço, arredondado para baixo e limitado a 150 mm/min; confirme a capacidade de entrada da fresa. Esses ajustes não validam corte de canal cheio nem profundidade elevada.');
  notes.push('Fonte: '+source.title+' — '+source.url);
- return {...review,feed,rpm,plunge,sources:[{...source}],metrics:{chipLoad:feed/(rpm*2),flutes:2}};
+ return {...review,needsReview:false,reviewReason:'',feed,rpm,plunge,sources:[{...source}],metrics:{chipLoad:feed/(rpm*2),flutes:2}};
 }
 export function getToolMaterialDefaults(material,p){
  const base={depthPercent:150,stepPercent:25,feed:null,rpm:null,plunge:null};
