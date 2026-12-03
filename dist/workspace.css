@@ -93,3 +93,8 @@
 .cad-app .preset-library-compact .preset-library-apply>button{font-size:11px;padding:9px}
 .cad-app .preset-library-compact .preset-library-message{margin:8px 0;padding:8px;font-size:10px;line-height:1.4}
 .cad-app .preset-library-compact .preset-library-backup{margin-top:12px;padding-top:0}
+.simulation-timeline-heading .timeline-drag-hint{display:none}
+.simulation-timeline-heading #sim-play,.simulation-timeline-heading #sim-reset{flex:none;padding:5px 7px;font-size:10px;line-height:16px;border:1px solid #60798d;cursor:pointer;white-space:nowrap}
+.simulation-timeline-heading #sim-play{min-width:85px;background:#94cffa;border-color:#94cffa;color:#142d40}
+.simulation-timeline-heading #sim-reset{background:#344554;color:#d8eafa}
+.simulation-timeline-heading #sim-play:disabled,.simulation-timeline-heading #sim-reset:disabled{opacity:.45;cursor:default}
