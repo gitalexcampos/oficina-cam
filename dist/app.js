@@ -563,6 +563,7 @@ initProjectControls();
 initSpaceMouseControls();
 startupUI=initStartupUI({
  onContinue:()=>{projectAutosaveEnabled=false;projectAutosave?.reset();projectSaveStatus('Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.');},
+ onOpen:input=>requestProjectOpen({input}),
  onCreate:name=>{if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};$('project-name').value=name;markProjectChanged();return saveProjectFile();},
  onRecover:record=>{projectRecovery=record;return recoverProject();}
 });
@@ -804,22 +805,41 @@ function resetProjectPersistence(handle=null){
  projectSaveStatus('Clique em Salvar projeto para ativar a proteção automática.');
 }
 async function openProjectFile(file,handle=null){
- if(!file||projectIOBusy)return;projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
+ if(!file)return {ok:false,cancelled:true};if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
  try{
   if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation);
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
-  if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return;
+  if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return {ok:false,cancelled:true};
   resetProjectPersistence(handle);applyProjectState(data,rotated);camWorkspace.open('project');
   projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. Clique em Salvar projeto para ativar a proteção automática.','success');
   // Opening a project is entirely self-contained. Resolve the optional original
   // STL handle only on an explicit Atualizar STL request, never while opening.
- }catch(error){projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
+  return {ok:true};
+ }catch(error){projectMessage('Não foi possível abrir o projeto: '+error.message,'error');return {ok:false,message:'Não foi possível abrir o projeto: '+error.message};}
  finally{projectIOBusy=false;renderProgram();}
 }
-async function requestProjectOpen(){
- if(projectIOBusy)return;const session=projectSessionVersion,revision=projectRevision;
- try{if(canPickProjectOpen()){const chosen=await showProjectOpenPicker();if(session!==projectSessionVersion||revision!==projectRevision){projectMessage('O projeto mudou enquanto o seletor estava aberto. Abra o projeto novamente.','error');return;}await openProjectFile(chosen.file,chosen.handle);}else $('project-file').click();}
- catch(error){if(error.name==='AbortError')return;if(['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))$('project-file').click();else projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
+async function requestProjectOpen({input=null}={}){
+ if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};const session=projectSessionVersion,revision=projectRevision;
+ const fallback=()=>{
+  if(!input){$('project-file').click();return {pending:true};}
+  // Startup owns this input inside its modal. Wait for selection or dismissal,
+  // keeping that modal busy until the file has actually been read and applied.
+  return new Promise((resolve,reject)=>{
+   const cleanup=()=>{input.removeEventListener('change',change);input.removeEventListener('cancel',cancel);input.value='';};
+   const change=()=>{const file=input.files?.[0]??null;cleanup();resolve({file,handle:null});};
+   const cancel=event=>{event.stopPropagation?.();cleanup();resolve({file:null});};
+   input.value='';input.addEventListener('change',change);input.addEventListener('cancel',cancel);
+   try{input.click();}catch(error){cleanup();reject(error);}
+  });
+ };
+ try{
+  let chosen;
+  try{chosen=canPickProjectOpen()?await showProjectOpenPicker():await fallback();}
+  catch(error){if(['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))chosen=await fallback();else throw error;}
+  if(chosen?.pending)return {ok:false,pending:true};if(!chosen?.file)return {ok:false,cancelled:true};
+  if(session!==projectSessionVersion||revision!==projectRevision){const message='O projeto mudou enquanto o seletor estava aberto. Abra o projeto novamente.';projectMessage(message,'error');return {ok:false,message};}
+  return await openProjectFile(chosen.file,chosen.handle);
+ }catch(error){if(error.name==='AbortError')return {ok:false,cancelled:true};const message='Não foi possível abrir o projeto: '+error.message;projectMessage(message,'error');return {ok:false,message};}
 }
 async function recoverProject(){
  if(projectIOBusy||!projectRecovery)return {ok:false,message:'Não há uma cópia local disponível para recuperar.'};const record=projectRecovery;
