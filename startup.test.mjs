@@ -26,7 +26,7 @@ function harness(callbacks={},nativeDialog=true){
  doc.removeEventListener=(type,fn)=>{listeners.set(type,(listeners.get(type)??[]).filter(item=>item.fn!==fn));};
  const main=element('main'),alreadyInert=element('aside'),previous=element('button');alreadyInert.inert=true;main.append(previous);doc.body.append(main,alreadyInert);previous.focus();
  globalThis.document=doc;
- const options={onContinue(){calls.push(['continue']);},onCreate(name){calls.push(['create',name]);return true;},onRecover(record){calls.push(['recover',record]);return true;},...callbacks};
+ const options={onOpen(input){calls.push(['open',input]);return true;},onContinue(){calls.push(['continue']);},onCreate(name){calls.push(['create',name]);return true;},onRecover(record){calls.push(['recover',record]);return true;},...callbacks};
  const ui=initStartupUI(options),n=id=>nodes.get('startup-'+id);
  const event=(extra={})=>({defaultPrevented:false,stopped:false,preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;},...extra});
  function key(key,shiftKey=false){const e=event({key,shiftKey});for(const capture of [true,false])for(const listener of listeners.get('keydown')??[]){if(e.stopped)break;if(!!listener.capture===capture)listener.fn(e);}return e;}
@@ -47,7 +47,7 @@ function harness(callbacks={},nativeDialog=true){
 {
  const saving=deferred(),calls=[],h=harness({onCreate(name){calls.push(name);return saving.promise;}});
  h.n('name').value='  Projeto da cruz  ';const task=h.submit();assert.deepEqual(calls,['Projeto da cruz'],'file-picker callback keeps user activation');
- assert.equal(h.ui.isBusy(),true);assert.equal(h.ui.element.getAttribute('aria-busy'),'true');for(const id of ['continue','create','recover','name'])assert.equal(h.n(id).disabled,true);
+ assert.equal(h.ui.isBusy(),true);assert.equal(h.ui.element.getAttribute('aria-busy'),'true');for(const id of ['continue','open','create','recover','name'])assert.equal(h.n(id).disabled,true);
  await h.submit();await h.n('continue').onclick();h.key('Escape');assert.equal(calls.length,1);assert.equal(h.calls.length,0);assert.equal(h.ui.isOpen(),true);
  const tab=h.key('Tab');assert.equal(tab.defaultPrevented,true);assert.equal(h.doc.activeElement,h.ui.element);
  saving.resolve({ok:true});assert.equal(await task,true);assert.equal(h.ui.isOpen(),false);assert.equal(h.ui.isBusy(),false);h.ui.destroy();
@@ -71,6 +71,24 @@ for(const error of [Object.assign(Error('Cancelado'),{name:'AbortError'}),Error(
   h.n('name').value=value;await h.submit();assert.equal(h.calls.length,0);assert.equal(h.ui.isOpen(),true);assert.equal(h.n('name').getAttribute('aria-invalid'),'true');assert.equal(h.doc.activeElement,h.n('name'));assert.equal(h.n('message').getAttribute('role'),'alert');
  }
  h.n('name').value='x'.repeat(120);h.n('name').oninput();assert.equal(h.n('name').getAttribute('aria-invalid'),null);assert.equal(h.n('message').hidden,true);await h.submit();assert.equal(h.calls[0][1].length,120);h.ui.destroy();
+}
+
+// Opening starts in the initiating click and remains modal through the complete
+// file-read callback; cancellation and errors never become successful opens.
+{
+ const loading=deferred(),received=[],h=harness({onOpen(input){received.push(input);return loading.promise;}});
+ const task=h.n('open').click();assert.equal(received[0],h.n('file'));assert.equal(h.n('file').getAttribute('accept'),'.ofcam,.json');assert.equal(h.n('file').hidden,true);
+ assert.equal(h.ui.isBusy(),true);for(const id of ['continue','open','create','recover','name'])assert.equal(h.n(id).disabled,true);
+ await h.n('open').onclick();h.key('Escape');assert.equal(received.length,1);assert.equal(h.ui.isOpen(),true);
+ loading.resolve({ok:true});assert.equal(await task,true);assert.equal(h.ui.isOpen(),false);h.ui.destroy();
+}
+for(const failure of [undefined,false,{ok:false,cancelled:true},{ok:false,message:'Projeto inválido.'},Object.assign(Error('Cancelado'),{name:'AbortError'}),Error('Falha de leitura')]){
+ const h=harness({onOpen(){if(failure instanceof Error)throw failure;return failure;}});h.n('name').value='Nome preservado';
+ assert.equal(await h.n('open').click(),false);assert.equal(h.ui.isOpen(),true);assert.equal(h.ui.isBusy(),false);assert.equal(h.n('open').disabled,false);assert.equal(h.n('name').value,'Nome preservado');
+ assert.doesNotMatch(h.n('message').textContent,/Salvamento cancelado/);if(failure?.cancelled||failure?.name==='AbortError')assert.match(h.n('message').textContent,/Abertura cancelada/);h.ui.destroy();
+}
+{
+ const h=harness();h.n('open').focus();assert.equal(h.key('Tab').defaultPrevented,false,'the new open button is inside the focus trap');h.ui.destroy();
 }
 
 // Recovery is an explicit action. Its read-only metadata is rendered as text,

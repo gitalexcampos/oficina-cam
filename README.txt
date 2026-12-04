@@ -1,8 +1,14 @@
-OFICINA CAM 0.71 — PROTOTIPO
+OFICINA CAM 0.72 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+ABRIR PROJETO NA JANELA INICIAL (0.72)
+
+A janela Como deseja começar? inclui Abrir projeto existente. Selecione um arquivo .ofcam para restaurar o STL incorporado, a montagem, as operações e os dados de ferramentas. A janela só fecha depois da abertura concluída; cancelar o seletor ou falhar na leitura mantém as opções disponíveis e mostra o resultado ali. O comando Abrir projeto da barra superior continua disponível.
+
+O formato .ofcam guarda a programação editável, mas não os percursos calculados nem a remoção simulada. As operações reabrem pendentes e precisam de Recalcular operações antes de simular ou exportar. O recálculo não é automático e não significa que os parâmetros ou o STL tenham sido perdidos.
 
 ORIGEM NO TOPO OU BASE E PADRÕES DE SOBREMETAL (0.71)
 
@@ -90,10 +96,11 @@ APLICAÇÃO DO GRAFITE CORRIGIDA EM 0.63: presets com velocidades e demais parâ
 
 INÍCIO DO TRABALHO
 
-Ao abrir o aplicativo, escolha uma das três opções da janela Como deseja começar?:
+Ao abrir o aplicativo, escolha uma das quatro opções da janela Como deseja começar?:
 1. Começar sem salvar: entra com o modelo de exemplo; você pode importar STL e salvar depois. Esc também começa sem salvar.
 2. Criar e salvar um projeto: informe um nome e grave o .ofcam. Cancelar mantém o nome e a janela para escolher como continuar.
-3. Recuperar cópia local: restaura o backup disponível neste navegador e endereço, somente após seu clique. Sem backup, a opção fica indisponível.
+3. Abrir projeto existente: escolha um .ofcam para restaurar o modelo e a programação; cancelamentos e erros mantêm a janela inicial aberta.
+4. Recuperar cópia local: restaura o backup disponível neste navegador e endereço, somente após seu clique. Sem backup, a opção fica indisponível.
 
 EXPORTAR STL E LEGENDA FIXA
 

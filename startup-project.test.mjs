@@ -44,7 +44,7 @@ function harness(){
    append(...children){for(const child of children){child.parentElement=this;this.children.push(child);if(child.id)nodes.set(child.id,child);}},
    remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(child=>child!==this);this.parentElement=null;},
    querySelector(selector){return nodes.get(selector.replace(/^#/,''))??null;},focus(){doc.activeElement=this;},click(){if(!this.disabled)return this.onclick?.();},
-   addEventListener(type,fn){this.listeners[type]=fn;},
+   addEventListener(type,fn){this.listeners[type]=fn;},removeEventListener(type,fn){if(this.listeners[type]===fn)delete this.listeners[type];},
    get isConnected(){let n=this;while(n){if(n===doc.body)return true;n=n.parentElement;}return false;},
    set innerHTML(html){for(const match of html.matchAll(/<([a-z]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){const child=element(match[1]);child.id=match[3];for(const attr of match[2].matchAll(/([\w-]+)="([^"]*)"/g))child.setAttribute(attr[1],attr[2]);child.hidden=/\bhidden(?:\s|$)/.test(match[2]);child.disabled=/\bdisabled(?:\s|$)/.test(match[2]);this.append(child);}}
   };
@@ -64,14 +64,14 @@ function harness(){
   window:{confirm(){calls.push('confirm');return true;}},
   status(message,kind='info'){messages.push({message,kind});},updateProjectUI(){},renderProgram(){},draw(){},clearSimulation(){},setZeroPicking(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
   camWorkspace:{open(...args){calls.push(['workspace',...args]);},sync(){}},invalidate(){c.version++;c.result=null;},
-  canPickProjectSave:()=>true,showProjectSavePicker:async()=>{throw abort();},writeProjectHandle,
+  PROJECT_MAX_BYTES:40*1024*1024,canPickProjectOpen:()=>true,showProjectOpenPicker:async()=>{throw abort();},canPickProjectSave:()=>true,showProjectSavePicker:async()=>{throw abort();},writeProjectHandle,
   saveProjectRecovery:async snapshot=>{recoveries.push(snapshot);store.latest=snapshot;return snapshot;},downloadProject(raw,name){downloads.push({raw,name});},
   setTimeout(callback,ms){const id=++timerId;timers.set(id,{at:now+ms,callback});return id;},clearTimeout(id){timers.delete(id);}
  };
  for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
  for(const id of c.rotationIds)c.$(id).value=0;c.$('project-name').value='Projeto CAM';c.$('filename').textContent='Modelo de exemplo';c.$('operation-name').value='';c.$('tool-number').value=2;
  for(const [id,value] of [['sim-quality','detail'],['sim-view','stock'],['sim-speed','50'],['sim-lighting','studio'],['sim-light-angle','315'],['sim-contrast','60']])c.$(id).value=value;
- const functions=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','projectToolKey','collectProjectTools','captureProjectState','operationParameters','projectMessage','markProjectChanged','projectSaveStatus','projectDocumentName','queueProjectWrite','showProjectRecovery','persistProjectSnapshot','projectSnapshot','savedProjectMessage','autosaveProject','saveProjectFile','resetProjectPersistence','recoverProject','applyProjectState','applyParameterInputs','updateModelLabels'];
+ const functions=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','projectToolKey','collectProjectTools','captureProjectState','operationParameters','projectMessage','markProjectChanged','projectSaveStatus','projectDocumentName','queueProjectWrite','showProjectRecovery','persistProjectSnapshot','projectSnapshot','savedProjectMessage','autosaveProject','saveProjectFile','resetProjectPersistence','requestProjectOpen','openProjectFile','recoverProject','applyProjectState','applyParameterInputs','updateModelLabels'];
  vm.createContext(c);vm.runInContext(functions.map(appFunction).join('\n'),c);
  c.projectAutosave=createProjectAutosave({save:token=>c.autosaveProject(token),setTimer:c.setTimeout,clearTimer:c.clearTimeout,now:()=>now});
  globalThis.document=doc;vm.runInContext(startupStatement,c);c.startupUI.setRecovery(record);
@@ -114,6 +114,43 @@ function harness(){
  c.window.confirm=()=>true;assert.equal(await h.n('recover').click(),true);assert.equal(c.startupUI.isOpen(),false);assert.equal(c.projectAutosaveEnabled,true);assert.equal(c.projectDirty,false);assert.deepEqual(c.originalModel,backupModel);assert.deepEqual(plain(c.model),rotateModel(backupModel,backupState.rotation));
  assert.deepEqual(plain(c.appliedRotation),backupState.rotation);assert.equal(c.$('project-name').value,backupState.name);assert.equal(c.$('operation-name').value,'Rascunho anterior');assert.equal(c.$('feed').value,'1100');assert.equal(c.$('marginX').value,'2');assert.equal(c.draftPending,true);
  assert.deepEqual(plain(c.entries.map(entry=>[entry.id,entry.name,entry.selected,entry.parameters.feed,entry.parameters.flutes])),[[4,'Desbaste anterior',false,1350,3],[7,'Acabamento anterior',true,1450,2]]);assert.ok(c.entries.every(entry=>entry.result===null));assert.deepEqual(plain(c.entries[1].parameters.areaFaces),[0]);assert.equal(c.linkedSTLHandle,h.record.sourceHandle);assert.equal(h.store.latest,h.record);assert.equal(h.recoveries.length,0);assert.equal(h.downloads.length,0);h.dispose();
+}
+
+// Opening the file through the startup callback uses its embedded STL and saved
+// tool/operation snapshots, without replacing recovery or arming autosave.
+function portableFile(raw=backupRaw){return {name:'Anterior.ofcam',size:new TextEncoder().encode(raw).byteLength,text:async()=>raw};}
+for(const native of [true,false]){
+ const h=harness(),c=h.c,read=deferred(),file={...portableFile(),text:()=>read.promise},handle={kind:'file',name:file.name};let picks=0;
+ c.canPickProjectOpen=()=>native;c.showProjectOpenPicker=()=>{picks++;return Promise.resolve({file,handle});};h.n('file').onclick=()=>{picks++;};
+ const task=h.n('open').click();assert.equal(picks,1,'open picker starts synchronously');assert.equal(c.startupUI.isBusy(),true);
+ if(!native){h.n('file').files=[file];h.n('file').listeners.change();assert.equal(Object.keys(h.n('file').listeners).length,0);assert.equal(h.n('file').value,'');}
+ await settle();assert.equal(c.startupUI.isOpen(),true);assert.equal(c.projectIOBusy,true);assert.deepEqual(c.originalModel,model);assert.equal(h.store.latest,h.record);
+ read.resolve(backupRaw);assert.equal(await task,true);assert.equal(c.startupUI.isOpen(),false);assert.equal(c.projectFileHandle,native?handle:null);assert.equal(c.projectAutosaveEnabled,false);assert.equal(c.projectDirty,false);
+ assert.deepEqual(c.originalModel,backupModel);assert.deepEqual(plain(c.appliedRotation),backupState.rotation);assert.equal(c.$('project-name').value,backupState.name);assert.equal(c.entries.length,2);assert.equal(c.entries[1].parameters.feed,1450);assert.equal(c.entries[1].parameters.step,.1);assert.ok(c.entries.every(entry=>entry.result===null));
+ assert.equal(h.store.latest,h.record);assert.equal(h.recoveries.length,0);assert.equal(h.downloads.length,0);h.dispose();
+}
+// Dismissed native and fallback pickers retain the initial choices. Retrying
+// the same file works because the input and temporary listeners are reset.
+for(const native of [true,false]){
+ const h=harness(),c=h.c;c.canPickProjectOpen=()=>native;h.n('name').value='Nome que permanece';let clicks=0;h.n('file').onclick=()=>clicks++;
+ let task=h.n('open').click();if(!native){assert.equal(clicks,1);h.n('file').listeners.cancel({stopPropagation(){}});}assert.equal(await task,false);
+ assert.equal(c.startupUI.isOpen(),true);assert.equal(c.startupUI.isBusy(),false);assert.match(h.n('message').textContent,/Abertura cancelada/);assert.equal(h.n('name').value,'Nome que permanece');assert.deepEqual(c.originalModel,model);assert.equal(h.store.latest,h.record);
+ c.showProjectOpenPicker=async()=>({file:portableFile(),handle:null});task=h.n('open').click();if(!native){h.n('file').files=[portableFile()];h.n('file').listeners.change();}assert.equal(await task,true);h.dispose();
+}
+for(const native of [true,false])for(const failure of ['invalid','too-large','read','declined','changed']){
+ const h=harness(),c=h.c;c.canPickProjectOpen=()=>native;
+ let file=portableFile();if(failure==='invalid')file=portableFile('{"invalid":true}');if(failure==='too-large')file={...file,size:40*1024*1024+1};if(failure==='read')file={...file,text:async()=>{throw Error('Falha ao ler o arquivo.');}};
+ if(failure==='declined'){c.projectDirty=true;c.window.confirm=()=>false;}
+ c.showProjectOpenPicker=async()=>{if(failure==='changed')c.projectRevision++;return {file,handle:null};};
+ const task=h.n('open').click();if(!native){if(failure==='changed')c.projectRevision++;h.n('file').files=[file];h.n('file').listeners.change();}
+ assert.equal(await task,false);assert.equal(c.startupUI.isOpen(),true);assert.equal(c.projectIOBusy,false);assert.equal(c.startupUI.isBusy(),false);assert.equal(c.projectAutosaveEnabled,false);assert.deepEqual(c.originalModel,model);assert.equal(c.entries.length,0);assert.equal(h.store.latest,h.record);assert.equal(h.recoveries.length,0);assert.equal(c.projectFileHandle,null);
+ assert.equal(h.n('message').dataset.kind,failure==='declined'?'info':'error');h.dispose();
+}
+// If the native API is restricted, the modal's own input provides the fallback,
+// without relying on the inert page behind it or dismissing the modal early.
+{
+ const h=harness(),c=h.c;c.showProjectOpenPicker=async()=>{throw Object.assign(Error('Restrito'),{name:'SecurityError'});};let clicks=0;h.n('file').onclick=()=>clicks++;
+ const task=h.n('open').click();await settle();assert.equal(clicks,1);assert.equal(c.startupUI.isBusy(),true);h.n('file').files=[portableFile()];h.n('file').listeners.change();assert.equal(await task,true);h.dispose();
 }
 
 // Invalid recovery and total save failure are visible failures, never success

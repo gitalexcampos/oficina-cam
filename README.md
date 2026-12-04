@@ -2,13 +2,13 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.71 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.72 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
 
 ## Acesse o aplicativo
 
 **[Abrir o Oficina CAM no navegador](https://gitalexcampos.github.io/oficina-cam/)**
 
-Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io/oficina-cam/). Use Chrome ou Edge. Você pode começar sem salvar, criar um projeto ou recuperar a cópia local de um trabalho anterior.
+Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io/oficina-cam/). Use Chrome ou Edge. A janela inicial permite começar sem salvar, criar e salvar um projeto, **abrir um projeto existente** ou recuperar a cópia local de um trabalho anterior.
 
 ## Capturas de tela
 
@@ -88,7 +88,9 @@ Ao manter o cursor sobre campos e comandos, aparecem explicações e, quando apl
 
 ### Projetos portáteis e recuperação
 
-O arquivo **`.ofcam` incorpora o STL**, a orientação, o bloco, a origem, as operações, as seleções e os parâmetros das fresas. Leve esse arquivo para outro computador e abra por **Abrir projeto**, sem precisar procurar o STL original. Os percursos são recalculados ao abrir. O painel do modelo também permite exportar a malha incorporada como STL binário.
+O arquivo **`.ofcam` incorpora o STL**, a orientação, o bloco, a origem, as operações, as seleções e os parâmetros das fresas. Leve esse arquivo para outro computador e abra por **Abrir projeto existente** na janela inicial ou **Abrir projeto** na barra superior, sem precisar procurar o STL original. Cancelar a escolha ou selecionar um arquivo inválido mantém a janela inicial aberta, com a mensagem do resultado. O painel do modelo também permite exportar a malha incorporada como STL binário.
+
+O projeto guarda os dados editáveis da usinagem, **mas não os percursos calculados nem a remoção simulada**. Por isso, as operações reabrem como pendentes: use **Recalcular operações** para gerar os caminhos com os parâmetros salvos. O recálculo não começa automaticamente. Esse é o formato atual do aplicativo; a programação e o STL permanecem no arquivo.
 
 Depois da primeira gravação, o aplicativo agenda salvamentos das alterações. Quando o navegador permite escrita persistente, atualiza o arquivo autorizado; caso contrário, mantém uma cópia local de recuperação. Use **Salvar projeto** para conferir o estado e gravar um arquivo antes de transferir o trabalho. A recuperação pertence ao mesmo navegador, perfil e endereço; limpar seus dados pode apagá-la.
 
