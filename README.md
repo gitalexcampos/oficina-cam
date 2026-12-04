@@ -1,20 +1,18 @@
 # Oficina CAM — publicação
 
-**Versão 0.76 · protótipo em desenvolvimento**
+**Versão 0.77 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
-[Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Funcionalidades, capturas de tela e instalação](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md) · [Manual detalhado](https://github.com/gitalexcampos/oficina-cam/blob/main/README.txt)
+[Abrir o aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Documentação ilustrada](https://gitalexcampos.github.io/oficina-cam/manual.html) · [Funcionalidades, capturas de tela e instalação](https://github.com/gitalexcampos/oficina-cam/blob/main/README.md)
 
-Esta branch `gh-pages` contém o aplicativo executável. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
+Esta branch `gh-pages` contém o aplicativo executável e o manual. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.76
+## Novidades da versão 0.77
 
-O **Faceamento** tem margens externas independentes em X e Y, adicionadas dos dois lados para cobrir um bloco real um pouco maior. Elas ampliam o percurso em **Bloco inteiro**, sem alterar a montagem. Áreas selecionadas conservam seus limites.
+O novo **manual ilustrado** reúne instruções para projetos, modelos, montagem, origem, seleções, ferramentas, presets, as seis operações, simulação e G-code. Ele oferece índice por capítulos, busca, exemplos geométricos, tabelas de parâmetros, ilustrações e referência dos campos do aplicativo.
 
-A opção **Múltiplas passagens** permite remover material em camadas: além da passagem inicial no topo, escolha a quantidade de passagens extras e a **Descida máxima por camada**. Por exemplo, três extras de 0,5 mm dão quatro níveis e removem 1,5 mm. Desmarcada, a operação continua apenas sobre o topo, como antes. Os parâmetros ficam salvos por operação, e projetos anteriores abrem com essa opção desativada.
-
-O cabeçalho agora mostra **Desenvolvido por Alex Campos** e um ícone com link do projeto no GitHub.
+O botão **Documentação** no cabeçalho abre o manual em outra aba. A página também pode ser salva e aberta localmente: textos, figuras e capturas estão incorporados no arquivo `manual.html`.
 
 ## Uso
 
@@ -26,4 +24,4 @@ O cálculo é local no navegador. O GitHub não recebe os STL nem os projetos. B
 
 ## Atualizar a publicação
 
-Na branch `main`, execute `npm test` e `npm run build`. Confira o HTML gerado e copie `site/index.html` e `site/.nojekyll` para a raiz de `gh-pages`, mantendo este resumo atualizado. O Pages publica `gh-pages`, pasta `/ (root)`; alterações em `main` não publicam automaticamente. O `index.html` também pode ser aberto diretamente no Chrome ou Edge.
+Na branch `main`, execute `npm test` e `npm run build`. Confira o aplicativo e o manual gerados e copie `site/index.html`, `site/manual.html` e `site/.nojekyll` para a raiz de `gh-pages`, mantendo este resumo atualizado. O Pages publica `gh-pages`, pasta `/ (root)`; alterações em `main` não publicam automaticamente. O `index.html` e o `manual.html` também podem ser abertos diretamente no Chrome ou Edge.
