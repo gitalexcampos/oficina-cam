@@ -22,20 +22,20 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
-const base={operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
+const base={profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabs:false,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[],operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const savedResult=generate(model,base);
 function harness(operation='parallel',{editing=true}={}){
  const parameters={...structuredClone(base),operation},nodes=new Map(),messages=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary(defaultLibraryTools())]]);
  const c={operation,model,entries:[{id:1,name:'Operação atual',toolNumber:1,selected:true,parameters:structuredClone(parameters),result:savedResult},{id:2,name:'Outra operação',toolNumber:1,selected:false,parameters:{...structuredClone(base),feed:900},result:savedResult}],
   editingId:editing?1:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:1,nextOperationId:3,result:savedResult,
   worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,projectIOBusy:false,projectRestoring:false,projectDefaultParameters:structuredClone(base),projectDirty:false,
-  selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,calculationTimer:0,version:0,sim:{running:true},marks:0,
+  selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],pickingProfileTabs:false,pickingArea:false,pickingZero:false,calculationTimer:0,version:0,sim:{running:true},marks:0,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
   structuredClone,Math,Number,Array,Object,Set,Error,JSON,validate,createProgram,snapshotOperationResult,operationNames,
   window:{localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)}},
   $(id){if(!nodes.has(id))nodes.set(id,{get value(){return this._value??'';},set value(value){this._value=String(value);},hidden:false,disabled:false,textContent:'',checked:false});return nodes.get(id);},
   status(message,kind='info'){messages.push({message,kind});},markProjectChanged(){c.projectDirty=true;c.marks++;},clearTimeout(){},
-  cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},clearSimulation(){c.sim=null;},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},renderProgram(){},draw(){},showProgram(){},
+  cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},clearSimulation(){c.sim=null;},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},updateProfileUI(){},renderProgram(){},draw(){},showProgram(){},
   selectedEntries(){return c.entries.filter(entry=>entry.selected!==false);}
  };
  for(const [key,value] of Object.entries(parameters))if(c.ids.includes(key))c.$(key).value=value;
@@ -49,11 +49,11 @@ function unchangedState(h){const {c}=h;return {parameters:plain(c.captureProject
 // Validation is atomic even when a valid field precedes the invalid field.
 for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  const h=harness(operation),c=h.c;
- const forbidden=['operation','tool','libraryToolId','diameter','flute','flutes','reach','taperAngle','safe','top','originX','areaFaces','allowance','faceZ','limitBottomOffset','adaptiveHelixDiameter','adaptiveRampAngle',...(operation==='adaptive3d'?['step']:['adaptiveLoad','adaptiveFineStep']),...(['rough','adaptive3d'].includes(operation)?[]:['depth'])];
+ const forbidden=['operation','tool','libraryToolId','diameter','flute','flutes','reach','taperAngle','safe','top','originX','areaFaces','allowance','faceZ','limitBottomOffset','adaptiveHelixDiameter','adaptiveRampAngle',...(operation==='adaptive3d'?['step']:['adaptiveLoad','adaptiveFineStep']),...(['rough','adaptive3d','profile2d'].includes(operation)?[]:['depth'])];
  for(const key of forbidden){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({feed:1900,[key]:1}),/preset inválidos/);assert.deepEqual(unchangedState(h),before,key+' cannot partially apply a preset');}
  for(const value of [NaN,Infinity,-Infinity,0,-1,'1800',null,true]){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({rpm:16000,feed:value}),/preset inválidos/);assert.deepEqual(unchangedState(h),before);}
  for(const value of [null,undefined,{},[],{unknown:1}]){const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset(value),/preset inválidos/);assert.deepEqual(unchangedState(h),before);}
- for(const [key,value] of [['feed',3000.001],['plunge',3000.001],['rpm',24000.001],[operation==='adaptive3d'?'adaptiveLoad':'step',3.201],...(['rough','adaptive3d'].includes(operation)?[['depth',15.001]]:[])]){
+ for(const [key,value] of [['feed',3000.001],['plunge',3000.001],['rpm',24000.001],[operation==='adaptive3d'?'adaptiveLoad':'step',3.201],...(['rough','adaptive3d','profile2d'].includes(operation)?[['depth',15.001]]:[])]){
   const before=unchangedState(h);assert.throws(()=>c.applyMaterialPreset({feed:1800,[key]:value}),/limites da máquina ou da ferramenta/);assert.deepEqual(unchangedState(h),before,key+' must respect machine/cutter limits before any fields are changed');
  }
  if(operation==='adaptive3d'){
@@ -61,7 +61,7 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  }
 }
 for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
- const h=harness(operation),changes={feed:3000,plunge:3000,rpm:24000,[operation==='adaptive3d'?'adaptiveLoad':'step']:3.2,...(['rough','adaptive3d'].includes(operation)?{depth:15}:{}),...(operation==='adaptive3d'?{adaptiveFineStep:0}:{})};
+ const h=harness(operation),changes={feed:3000,plunge:3000,rpm:24000,[operation==='adaptive3d'?'adaptiveLoad':'step']:3.2,...(['rough','adaptive3d','profile2d'].includes(operation)?{depth:15}:{}),...(operation==='adaptive3d'?{adaptiveFineStep:0}:{})};
  h.c.applyMaterialPreset(changes);const after=plain(h.c.readParameters());for(const [key,value] of Object.entries(changes))assert.equal(after[key],value,'inclusive maximum/disabled wall passes: '+key);
 }
 for(const busy of ['projectIOBusy','worker','cavityWorker','recalculationRun','rotationPending']){
@@ -94,7 +94,7 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
 // Use the app's real lookup and application: one material carries independent
 // values for all strategies; only the current operation receives its profile.
 {
- const tool=defaultLibraryTools()[0],operations=['face','rough','adaptive3d','contours2d','parallel'];
+ const tool=defaultLibraryTools()[0],operations=['face','rough','adaptive3d','contours2d','profile2d','parallel'];
  const record={...defaultPresetForTool(tool,'softwood'),id:'custom-integration-preset',material:'custom-integration',name:'Material de teste',needsReview:false,reviewReason:'',operations:Object.fromEntries(operations.map((operation,index)=>[operation,{stepPercent:5+index,depthPercent:30+index*10,feed:700+index*100,plunge:100+index*20,rpm:14000+index*1000}]))};
  for(const operation of operations){
   const h=harness(operation),c=h.c;c.$('libraryToolId').value=tool.id;
@@ -106,7 +106,7 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
   const proposal=c.getOperationPreset('custom-integration',parameters);assert.equal(proposal.blocked,undefined);
   assert.equal(proposal.changes.feed,profile.feed);assert.equal(proposal.changes.plunge,profile.plunge);assert.equal(proposal.changes.rpm,profile.rpm);
   assert.equal(proposal.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],tool.diameter*profile.stepPercent/100);
-  assert.equal(proposal.changes.depth,['rough','adaptive3d'].includes(operation)?tool.diameter*profile.depthPercent/100:undefined);
+  assert.equal(proposal.changes.depth,['rough','adaptive3d','profile2d'].includes(operation)?tool.diameter*profile.depthPercent/100:undefined);
   c.applyMaterialPreset(proposal.changes);
   assert.equal(c.readParameters().feed,profile.feed);assert.deepEqual(plain(c.entries),before.entries);assert.deepEqual([...h.stored],before.storage,'apply never mutates the preset profiles');
   const noLink={...parameters,libraryToolId:'unknown'};assert.deepEqual(plain(c.getOperationPresetMaterials(noLink)),[]);

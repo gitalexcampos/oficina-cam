@@ -20,12 +20,13 @@ const handlers=[
  between('function setZeroPicking(','function chooseZeroOnBlock(')
 ].join('\n');
 const plain=value=>JSON.parse(JSON.stringify(value));
-function node(){return {value:'',disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},
+function node(){return {value:'',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
  setAttribute(name,value){this.attributes[name]=value;},replaceChildren(...items){this.children=items;},append(...items){this.children.push(...items);},
  parentElement:{classList:{toggle(){}}}};}
 function harness(){
  const nodes=new Map(),workers=[],messages=[];
  const context={
+  operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,
   cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,
   model:{size:[30,20,10],triangles:[]},version:0,worker:null,result:null,calculationTimer:0,
@@ -47,6 +48,8 @@ function harness(){
  context.$('areaMode').value='cavity';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
  vm.createContext(context);vm.runInContext(handlers,context);
  context.updateAreaUI();
+ assert.equal(context.$('profile-geometry').hidden,true,'cavity operations keep the shared geometry controls');
+ assert.equal(context.$('common-area-fields').hidden,false);
  return {context,nodes,workers,messages,
   click(x,y){context.pickCavityAt(20+2*x,100-2*y);return workers.at(-1);},
   complete(worker,cavity){worker.onmessage({data:{cavity:structuredClone(cavity)}});},

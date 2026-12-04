@@ -233,7 +233,7 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  const fields=Object.fromEntries(Object.entries({feed:1800,rpm:15000,flutes:2,diameter:2,tooth:'',vc:''}).map(([key,value])=>[key,{value:String(value)}]));
  syncCuttingParameters(fields);fields.tooth.value='0.04';syncCuttingParameters(fields,'tooth');fields.vc.value='120';syncCuttingParameters(fields,'vc');
  const baseline={stepPercent:25,depthPercent:150,feed:1000,plunge:150,rpm:15000};
- const profiles=Object.fromEntries(['face','rough','adaptive3d','contours2d','parallel'].map(op=>[op,{...baseline}]));
+ const profiles=Object.fromEntries(['face','rough','adaptive3d','contours2d','profile2d','parallel'].map(op=>[op,{...baseline}]));
  profiles.parallel={...baseline,stepPercent:10,feed:Number(fields.feed.value),rpm:Number(fields.rpm.value)};
  const saved=savePreset(h.storage,{toolId:libraryTool.id,name:'Preset com fz e Vc',material:'custom-cutting-references',...baseline,referenceCutter:cutter,operations:profiles});
  const [reopened]=parsePresetLibrary(serializePresetLibrary([saved]));

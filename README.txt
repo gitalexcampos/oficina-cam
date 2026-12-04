@@ -1,8 +1,24 @@
-OFICINA CAM 0.73 — PROTOTIPO
+OFICINA CAM 0.74 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+CONTORNO EXTERNO 2D (0.74)
+
+Nova estratégia para recortar ou acabar o exterior da silhueta inteira do STL, com fresa de topo reto (T1 inicialmente), sobremetal inicial zero e compensação do raio no cálculo. Contornos 2D continua disponível para seus passes em regiões internas; a nova estratégia ignora furos e contornos aninhados.
+
+Passadas: Passagem única chega à linha inferior em rampa e conclui uma volta nessa altura. Múltiplas passagens usam Descida máxima por camada. Largura adicional zero abre o canal da fresa; um valor maior acrescenta passes externos limitados pelo Passo lateral. Ângulo da rampa controla a entrada em cada camada, usando Mergulho como avanço. As transições sobre guias retangulares também movem XY e Z, mas podem ser mais inclinadas que a entrada. A passagem precisa respeitar o corte útil; o alcance total é verificado pelo comprimento livre.
+
+Geometria: Silhueta inteira do STL seleciona o exterior. Guias habilita ligações retangulares ou triangulares, com largura e altura configuráveis. Distribua por distância ou quantidade, ou escolha Manual e clique no contorno na vista superior. Clique novamente numa posição para remover, use a lista ou Limpar guias manuais. Esc termina a seleção. As posições pertencem à operação e são salvas no .ofcam; adicionar/descartar limpa o próximo rascunho.
+
+As guias são protegidas nas entradas, voltas, alturas e passes laterais. A altura é contada acima do limite inferior. Deixe margem no bloco para existir material do outro lado do canal, e confira se a guia alcança a base do STL. O resultado informa guias sem conexão com o bloco ou abaixo da base da peça. A simulação mostra o material remanescente; não avalia a resistência mecânica da fixação. Esta operação pode usar a margem inferior do bloco, respeitando sua base. Outras operações conservam seus limites anteriores.
+
+Ao atualizar o STL, guias manuais que continuam sobre a silhueta são mantidas; posições perdidas exigem revisão. Rotações no plano XY transformam suas posições; inclinações exigem selecionar novamente. Presets antigos recebem um perfil independente de Contorno externo 2D, inicialmente copiado de Contornos 2D; os parâmetros das operações existentes não mudam.
+
+Referências das opções: Autodesk, 2D Contour e Tabs:
+https://help.autodesk.com/cloudhelp/ENU/Fusion-CAM/files/GUID75B6821B-DE26-4E3B-AF10-4A54131CD9E4.htm
+https://help.autodesk.com/cloudhelp/ENU/Fusion-CAM/files/MFG-REF-2D-CONTOUR-TABS.htm
 
 VELOCIDADE NO PAINEL FLUTUANTE (0.73)
 

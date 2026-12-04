@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {getToolMaterialDefaults,materialPresetChanges,getMaterialPreset} from './dist/material-presets.js';
 
 const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,step:.1,depth:10,adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,meshTolerance:.01,resolution:.5,pathControl:'continuous',allowance:.2,top:0,bottomMargin:0,marginX:0,marginY:0,safe:45,areaMode:'faces',areaFaces:[3,6,7],toolNumber:1,libraryToolId:'flat-4'};
-const materials=['softwood','plywood','hardwood','aluminum'],operations=['face','rough','adaptive3d','contours2d','parallel'];
+const materials=['softwood','plywood','hardwood','aluminum'],operations=['face','rough','adaptive3d','contours2d','profile2d','parallel'];
 const rates={softwood:[2400,20000],plywood:[2160,18000],hardwood:[1920,16000],aluminum:[640,16000]};
-const expectedKeys={face:['feed','plunge','rpm','step'],rough:['depth','feed','plunge','rpm','step'],adaptive3d:['adaptiveLoad','depth','feed','plunge','rpm'],contours2d:['feed','plunge','rpm','step'],parallel:['feed','plunge','rpm','step']};
+const expectedKeys={face:['feed','plunge','rpm','step'],rough:['depth','feed','plunge','rpm','step'],adaptive3d:['adaptiveLoad','depth','feed','plunge','rpm'],contours2d:['feed','plunge','rpm','step'],profile2d:['depth','feed','plunge','rpm','step'],parallel:['feed','plunge','rpm','step']};
 function freeze(value){if(value&&typeof value==='object'){Object.freeze(value);for(const child of Object.values(value))freeze(child);}return value;}
 function close(actual,expected,label){assert.ok(Math.abs(actual-expected)<=1e-9,`${label}: expected ${expected}, got ${actual}`);}
 function defaults(material,p=base){
@@ -55,13 +55,13 @@ for(const material of materials)for(const operation of operations)for(const tool
  assert.equal(result.blocked,undefined);assert.deepEqual(Object.keys(result.changes).sort(),expectedKeys[operation]);supported++;
  for(const value of Object.values(result.changes))assert.ok(Number.isFinite(value)&&value>0);
  close(result.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],p.diameter*.25,'25% radial mapping');
- if(['rough','adaptive3d'].includes(operation))close(result.changes.depth,p.diameter*1.5,'150% axial mapping');
+ if(['rough','adaptive3d','profile2d'].includes(operation))close(result.changes.depth,p.diameter*1.5,'150% axial mapping');
  for(const key of ['adaptiveHelixDiameter','adaptiveRampAngle','safe','top','bottomMargin','allowance','meshTolerance','resolution','pathControl','areaMode','areaFaces','tool','diameter','flute','flutes','reach','toolNumber','libraryToolId'])assert.ok(!Object.hasOwn(result.changes,key),operation+' preserves '+key);
 }
-assert.equal(supported,34);assert.equal(unsupported,26);
+assert.equal(supported,38);assert.equal(unsupported,34);
 const settings=defaults('softwood',{...base});
 for(const operation of ['face','contours2d','parallel']){const result=mapped(settings,{...base,operation});for(const key of ['depth','adaptiveFineStep','adaptiveLoad'])assert.ok(!Object.hasOwn(result.changes,key));assert.match(result.notes.join(' '),/não usa descida por camadas/);}
-for(const operation of ['rough','adaptive3d']){
+for(const operation of ['rough','adaptive3d','profile2d']){
  const result=mapped(settings,{...base,operation,flute:2,reach:40});assert.equal(result.changes.depth,2);assert.match(result.notes.join(' '),/limitada de 6 para 2/);assert.equal(result.changes.feed,2400,'an axial cap does not silently reduce feed');
 }
 for(const adaptiveFineStep of [0,.2,1,6]){const result=mapped(settings,{...base,adaptiveFineStep});assert.ok(!Object.hasOwn(result.changes,'adaptiveFineStep'),'a valid existing wall-step setting stays unchanged, including disabled passes');}

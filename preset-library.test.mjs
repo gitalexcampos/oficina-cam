@@ -60,14 +60,14 @@ assert.equal(presetCompatible(manual,target(manual,'parallel'),{tools}).compatib
 
 // One stored tool recipe maps to each applicable strategy at application time.
 // There are no stored Z limits, geometry changes, helix or ramp overrides.
-const allowed={face:['feed','rpm','plunge','step'],rough:['feed','rpm','plunge','step','depth'],adaptive3d:['feed','rpm','plunge','adaptiveLoad','depth'],contours2d:['feed','rpm','plunge','step'],parallel:['feed','rpm','plunge','step']};
+const allowed={face:['feed','rpm','plunge','step'],rough:['feed','rpm','plunge','step','depth'],adaptive3d:['feed','rpm','plunge','adaptiveLoad','depth'],contours2d:['feed','rpm','plunge','step'],profile2d:['feed','rpm','plunge','step','depth'],parallel:['feed','rpm','plunge','step']};
 for(const operation of Object.keys(allowed)){
  const p=target(flat,operation),before=structuredClone(p);freeze(p);freeze(flat);
  const proposal=presetProposal(flat,p,{tools});assert.equal(proposal.blocked,undefined);
  assert.deepEqual(Object.keys(proposal.changes).sort(),allowed[operation].sort());
  assert.deepEqual(proposal.changes,materialPresetChanges(flat,p).changes);
  assert.equal(proposal.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],1);
- if(['rough','adaptive3d'].includes(operation))assert.equal(proposal.changes.depth,6);else assert.equal(Object.hasOwn(proposal.changes,'depth'),false);
+ if(['rough','adaptive3d','profile2d'].includes(operation))assert.equal(proposal.changes.depth,6);else assert.equal(Object.hasOwn(proposal.changes,'depth'),false);
  assert.deepEqual(p,before);assert.equal(proposal.metrics.chipLoad,flat.feed/(flat.rpm*flat.referenceCutter.flutes));
  for(const key of ['tool','diameter','flutes','flute','reach','taperAngle','toolNumber','safe','allowance','top','bottom','areaFaces','areaMode','meshMode','resolution','pathControl','adaptiveHelixDiameter','adaptiveRampAngle'])assert.equal(Object.hasOwn(proposal.changes,key),false);
  proposal.changes.feed=1;assert.notEqual(flat.feed,1);
@@ -75,7 +75,7 @@ for(const operation of Object.keys(allowed)){
 const shortTool={...tools[0],flute:1,reach:2},short=defaultPresetForTool(shortTool,'softwood'),shortTarget={...target(short),adaptiveFineStep:2};
 const capped=presetProposal(short,shortTarget,{tools:[shortTool]});assert.equal(capped.changes.depth,1);assert.equal(capped.changes.adaptiveFineStep,1);assert.match(capped.notes.join(' '),/limitad|corte útil/);
 const finishCone=presetProposal(cone,target(cone,'parallel'),{tools});assert.equal(finishCone.changes.step,.25,'cone stepover uses its 1mm tip');assert.equal(Object.hasOwn(finishCone.changes,'depth'),false);
-for(const operation of ['face','contours2d','adaptive3d'])assert.ok(presetProposal(cone,target(cone,operation),{tools}).blocked);
+for(const operation of ['face','contours2d','profile2d','adaptive3d'])assert.ok(presetProposal(cone,target(cone,operation),{tools}).blocked);
 
 // A physical mismatch or a missing local link is not repaired by silently
 // changing the cutter or scaling saved feed rates during selection.
@@ -125,7 +125,7 @@ assert.throws(()=>validatePreset({...flat,referenceCutter:{...flat.referenceCutt
 assert.throws(()=>validatePreset({...cone,referenceCutter:{...cone.referenceCutter,flute:.1}}));
 assert.throws(()=>validatePreset({...flat,referenceCutter:{...flat.referenceCutter,allowance:1}}));
 const doc=JSON.parse(backup);
-for(const raw of ['{','[]',JSON.stringify({...doc,format:'other'}),JSON.stringify({...doc,version:3})]){assert.throws(()=>parsePresetLibrary(raw));assert.throws(()=>importPresetLibrary(destination,raw));assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original);}
+for(const raw of ['{','[]',JSON.stringify({...doc,format:'other'}),JSON.stringify({...doc,version:4})]){assert.throws(()=>parsePresetLibrary(raw));assert.throws(()=>importPresetLibrary(destination,raw));assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original);}
 assert.throws(()=>parsePresetLibrary(' '.repeat(20*1024*1024+1)),/20 MB/);
 const broken=memory();broken.setItem(PRESET_LIBRARY_KEY,'broken');assert.throws(()=>syncToolPresets(broken,tools),/JSON/);assert.equal(broken.getItem(PRESET_LIBRARY_KEY),'broken');
 assert.throws(()=>readPresetLibrary({getItem(){throw Error('SecurityError');}}),/Security/);
@@ -192,7 +192,7 @@ assert.throws(()=>syncToolPresets(migration062Denied,tools),/Quota/);assert.equa
 
 // Version 1 libraries preserve every saved number and seed each strategy with
 // independent copies. A read is non-writing; synchronization persists version
-// 2 once, without regenerating edited names, notes or values.
+// 3 once, without regenerating edited names, notes or values.
 const legacyProfileRecords=records.map((record,index)=>{
  const copy={...record,name:'Material salvo '+index,notes:'Origem anterior '+index};delete copy.operations;return copy;
 });
@@ -207,11 +207,11 @@ for(let index=0;index<parsedProfiles.length;index++){
 }
 parsedProfiles[0].operations.parallel.feed=123;assert.notEqual(parsedProfiles[0].operations.rough.feed,123);assert.notEqual(parsedProfiles[0].feed,123);
 const migratedProfiles=syncToolPresets(legacyProfilesStore,tools),profilesRaw=legacyProfilesStore.getItem(PRESET_LIBRARY_KEY);
-assert.equal(JSON.parse(profilesRaw).version,2);assert.deepEqual(parsePresetLibrary(profilesRaw),migratedProfiles);
+assert.equal(JSON.parse(profilesRaw).version,3);assert.deepEqual(parsePresetLibrary(profilesRaw),migratedProfiles);
 syncToolPresets(legacyProfilesStore,tools);assert.equal(legacyProfilesStore.getItem(PRESET_LIBRARY_KEY),profilesRaw);
 const legacyProfilesDenied={getItem:key=>key===PRESET_LIBRARY_KEY?legacyProfilesRaw:null,setItem(){throw Error('Quota');}};
 assert.throws(()=>syncToolPresets(legacyProfilesDenied,tools),/Quota/);assert.equal(legacyProfilesDenied.getItem(PRESET_LIBRARY_KEY),legacyProfilesRaw);
-const legacyImported=memory();assert.deepEqual(importPresetLibrary(legacyImported,legacyProfilesRaw),{added:15,updated:0,skipped:0});assert.equal(JSON.parse(legacyImported.getItem(PRESET_LIBRARY_KEY)).version,2);
+const legacyImported=memory();assert.deepEqual(importPresetLibrary(legacyImported,legacyProfilesRaw),{added:15,updated:0,skipped:0});assert.equal(JSON.parse(legacyImported.getItem(PRESET_LIBRARY_KEY)).version,3);
 
 // A new custom material starts with the first complete profile replicated.
 // Subsequent edits are per strategy, with no references shared among them.
@@ -225,7 +225,7 @@ for(const operation of Object.keys(PRESET_OPERATION_NAMES)){
  const p=target(customSaved,operation),settings=customSaved.operations[operation],proposal=presetProposal(customSaved,p,{tools});
  assert.equal(proposal.blocked,undefined);assert.equal(proposal.changes.feed,settings.feed);assert.equal(proposal.changes.plunge,settings.plunge);assert.equal(proposal.changes.rpm,settings.rpm);
  assert.equal(proposal.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],Math.round(settings.stepPercent*.04*1e4)/1e4);
- if(['rough','adaptive3d'].includes(operation))assert.equal(proposal.changes.depth,Math.round(settings.depthPercent*.04*1e4)/1e4);else assert.equal(Object.hasOwn(proposal.changes,'depth'),false);
+ if(['rough','adaptive3d','profile2d'].includes(operation))assert.equal(proposal.changes.depth,Math.round(settings.depthPercent*.04*1e4)/1e4);else assert.equal(Object.hasOwn(proposal.changes,'depth'),false);
  assert.equal(proposal.metrics.chipLoad,settings.feed/(settings.rpm*2));
  const copy=presetOperationSettings(customSaved,operation);copy.feed=1;assert.equal(customSaved.operations[operation].feed,settings.feed);
 }
@@ -307,5 +307,5 @@ assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqu
 }
 
 console.log('Tool material preset library: five records per cutter, editable percentages/rates, explicit review, persistent isolation, atomic imports, machine caps and operation-time mapping OK.');
-console.log('PASS: per-operation preset values, v1-to-v2 migration, independent initial copies, custom materials, exact strategy mapping, backup roundtrip and atomic profile validation.');
+console.log('PASS: per-operation preset values, v1-to-v3 migration, independent initial copies, custom materials, exact strategy mapping, backup roundtrip and atomic profile validation.');
 console.log('PASS: T3 rates across all materials/strategies, one-time existing/custom migration, later edit/import preservation, number-based selection, cutter review and failed-write retry.');

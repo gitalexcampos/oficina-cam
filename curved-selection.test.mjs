@@ -28,13 +28,13 @@ for(const offset of [0,14])for(let x=0;x<8;x++){
 }
 const model=normalize(triangles),left=Array.from({length:16},(_,i)=>i),right=left.map(i=>i+16);
 const base={operation:'parallel',pathControl:'continuous',meshMode:'adaptive',faceSelectionMode:'curved',faceAngle:20,meshTolerance:.05,tool:'ball',diameter:1,flute:15,reach:null,taperAngle:4.18,step:.5,resolution:.5,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
-function element(){return {value:'0',disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},listeners:{},style:{},
+function element(){return {value:'0',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},listeners:{},style:{},
  setAttribute(name,value){this.attributes[name]=value;},replaceChildren(...items){this.children=items;},append(...items){this.children.push(...items);},
  addEventListener(name,callback){(this.listeners[name]??=[]).push(callback);},dispatch(name){for(const callback of this.listeners[name]??[])callback({target:this});},
  click(){if(!this.disabled)this.onclick?.();},parentElement:{classList:{toggle(){}}}};}
 function harness(){
  const nodes=new Map(),messages=[],strategy=element();
- const context={model,operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,
+ const context={model,operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,
   faceProjection:([x,y,z])=>[20+10*x,120-10*y,z],pitch:Math.PI/2,yaw:0,version:0,worker:null,result:null,calculationTimer:0,
   entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:structuredClone(base),projectRestoring:false,projectDirty:false,
   outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,faceOutline,curvedFace,
@@ -51,7 +51,7 @@ function harness(){
  context.$('flutes').value='2';
  context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','updateAreaUI','setAreaPicking','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
+ const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','updateProfileUI','updateAreaUI','setAreaPicking','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const events=source.split('\n').filter(line=>line.startsWith('for(const id of ids)$(id).addEventListener')||/^\s*\$\('(?:pick-curved-boundary|pick-cavity|area-clear|areaMode)'\)\.(?:onclick|addEventListener)/.test(line));
  assert.equal(events.length,5,'unified faces/cavities buttons, area change and parameter input handlers are installed');
