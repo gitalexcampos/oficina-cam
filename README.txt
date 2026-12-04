@@ -1,8 +1,18 @@
-OFICINA CAM 0.76 — PROTOTIPO
+OFICINA CAM 0.77 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+DOCUMENTAÇÃO ILUSTRADA (0.77)
+
+Manual completo: https://gitalexcampos.github.io/oficina-cam/manual.html
+
+O botão Documentação no cabeçalho abre o manual em outra aba. Há 22 capítulos, 12 diagramas, capturas de tela, exemplos e uma referência alfabética de 189 campos e comandos. Busque por função ou parâmetro, navegue pelo índice lateral e compartilhe o endereço de um capítulo ou seção. Imprimir / PDF usa a impressão do navegador para o manual completo.
+
+O manual cobre projetos, STL e orientação, bloco e G54, áreas e alturas, ferramentas, presets, seis estratégias, simulação, G-code, solução de problemas e instalação. Os desenhos são esquemáticos: explicam o controle sem representar um percurso pronto para usinar. A documentação descreve os algoritmos implementados, incluindo suas diferenças em relação a outros CAMs.
+
+npm run build gera site/index.html, site/manual.html e site/.nojekyll. O manual reúne imagens, estilos, busca e diagramas em um só arquivo para publicação ou consulta offline. Textos em manual-workflow.mjs, manual-operations.mjs e manual-tools.mjs; diagramas em manual-diagrams.mjs; apresentação em manual-ui.mjs. build-manual.mjs reúne o conteúdo e a referência atual da ajuda do app.
 
 FACEAMENTO COM MARGENS E PASSAGENS EXTRAS (0.76)
 

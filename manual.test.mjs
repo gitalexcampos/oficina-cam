@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {renderManual} from './build-manual.mjs';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
+
+const result=renderManual(),html=result.html;
+assert.equal(result.chapters.length,22);
+for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','contorno-externo','paralelo-3d']){
+ assert.ok(result.chapters.some(chapter=>chapter.id===id),'Operation has its own chapter: '+id);
+ assert.ok(result.diagrams.includes(id),'Operation has its own illustration: '+id);
+ const article=html.match(new RegExp('<article[^>]*id="'+id+'"[\\s\\S]*?<\\/article>'))?.[0];
+ assert.ok(article&&article.includes('<table')&&article.includes('<ol>'),'Operation includes parameters and a procedure: '+id);
+}
+assert.equal(result.diagrams.length,12);
+assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'Screenshots are available offline');
+for(const item of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}))assert.ok(html.includes(item.title.replaceAll('&','&amp;')),'Help field included: '+item.title);
+assert.ok(result.fields>=180);
+assert.ok(!/\{\{(?:diagram|screenshot):/.test(html));
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);assert.equal(new Set(ids).size,ids.length);
+for(const [,id] of html.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(id),'All deep links resolve: '+id);
+for(const [,src] of html.matchAll(/<img[^>]*\bsrc="([^"]+)"/g))assert.ok(src.startsWith('data:'),'No image network dependency');
+assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(html),'Manual is a standalone file');
+const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];assert.ok(script);new vm.Script(script,{filename:'manual-navigation.js'});
+assert.ok(script.includes("target?.closest('.article')"),'Deep section links activate their parent chapter');
+assert.ok(script.includes("normalize('NFD')"),'Search handles accent variants');
+const app=fs.readFileSync('dist/index.html','utf8');
+const link=app.match(/<a\b[^>]*\bid="documentation"[^>]*>/)?.[0];assert.ok(link);
+assert.match(link,/href="https:\/\/gitalexcampos\.github\.io\/oficina-cam\/manual\.html"/);assert.match(link,/target="_blank"/);assert.match(link,/rel="[^\"]*noopener/);
+assert.ok(fs.readFileSync('build-pages.mjs','utf8').includes('build-manual.mjs'),'Pages build includes the manual');
+console.log('PASS: complete illustrated manual, six strategy chapters, 12 schematics, embedded screenshots, full help-field reference, unique anchors, valid deep links, standalone navigation/search syntax and application documentation link.');

@@ -2,13 +2,15 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.76 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.77 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
 
-Nesta versão, o **Faceamento** ganha margens externas independentes em X e Y e a opção de múltiplas passagens para remover material em camadas. O cabeçalho apresenta **Desenvolvido por Alex Campos** e um acesso direto ao projeto no GitHub.
+Nesta versão, o botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **189 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
 ## Acesse o aplicativo
 
 **[Abrir o Oficina CAM no navegador](https://gitalexcampos.github.io/oficina-cam/)**
+
+**[Ler a documentação completa e ilustrada](https://gitalexcampos.github.io/oficina-cam/manual.html)** — acesse também pelo botão **Documentação** no cabeçalho do aplicativo. Cada capítulo e seção tem um endereço direto para compartilhar. A busca aceita palavras com ou sem acentos, e **Imprimir / PDF** permite imprimir o manual completo ou salvar pelo navegador.
 
 Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io/oficina-cam/). Use Chrome ou Edge. A janela inicial permite começar sem salvar, criar e salvar um projeto, **abrir um projeto existente** ou recuperar a cópia local de um trabalho anterior.
 
@@ -111,8 +113,8 @@ A tolerância do CAM não configura a suavização G64 do controlador. O tempo e
 
 O código modular editável está em **`dist/`**. Os módulos da interface, geometria, estratégias, simulação, projetos e bibliotecas são separados; os testes ficam na raiz. `serve.mjs`, `portable.mjs` e `build-pages.mjs` cuidam da execução local e da geração do HTML.
 
-- **`main`** contém fonte, testes, scripts, documentação e imagens.
-- **`gh-pages`** contém a página gerada publicada pelo GitHub Pages.
+- **`main`** contém fonte, testes, scripts, documentação e imagens. Os textos do manual ficam em `manual-workflow.mjs`, `manual-operations.mjs` e `manual-tools.mjs`; os diagramas SVG editáveis ficam em `manual-diagrams.mjs`, e a apresentação em `manual-ui.mjs`.
+- **`gh-pages`** contém o aplicativo e o manual gerados, publicados pelo GitHub Pages.
 
 A publicação é manual: alterações em `main` não atualizam automaticamente o site. Depois de testar e gerar a versão, publique o conteúdo de `site/` na raiz de `gh-pages`. Edite sempre os módulos de origem e gere novamente o HTML.
 
@@ -142,7 +144,9 @@ Abra [http://127.0.0.1:4173](http://127.0.0.1:4173). O servidor usa os módulos 
 npm run build
 ```
 
-O build cria **`site/index.html`** e **`site/.nojekyll`**. O HTML reúne interface, estilos, módulos e Worker em um único arquivo, pronto para uso local ou publicação. `site/` é uma saída gerada, não o local de edição do código.
+O build cria **`site/index.html`**, **`site/manual.html`** e **`site/.nojekyll`**. O aplicativo reúne interface, estilos, módulos e Worker em um único HTML. O manual também é independente: incorpora estilos, busca, diagramas e capturas de tela, e pode ser aberto offline. `site/` é uma saída gerada, não o local de edição do código.
+
+Para atualizar somente o manual, execute `node build-manual.mjs`. A referência de campos é gerada a partir da ajuda contextual do aplicativo; os capítulos e exemplos são mantidos nos módulos do manual.
 
 Para gerar o arquivo com o nome `Oficina-CAM.html` em outra pasta:
 

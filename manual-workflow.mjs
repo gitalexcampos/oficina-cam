@@ -1,0 +1,272 @@
+// Authored against the current interface and project/setup implementation.
+export const workflowChapters = [
+  {
+    id: 'inicio', title: 'Primeiros passos', group: 'Comece aqui',
+    summary: 'Do STL ao projeto salvo, com uma sequência simples para programar, conferir e exportar.',
+    html: `
+<p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de um modelo STL. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3. O cálculo acontece no próprio navegador; importar uma peça não envia seu STL ao GitHub.</p>
+{{screenshot:workspace}}
+<h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho</h2>
+<ol>
+<li><strong>Escolha como começar.</strong> Na janela inicial, <strong>Começar sem salvar</strong> abre uma peça de exemplo. Para trabalhar em um arquivo desde o começo, use <strong>Criar e salvar um projeto</strong>, informe o nome e escolha o destino do <code>.ofcam</code>.</li>
+<li><strong>Importe o STL.</strong> <strong>Importar STL</strong> abre o seletor de arquivos diretamente. Após carregar a peça, o painel de orientação aparece. Confira as dimensões X × Y × Z no canto superior esquerdo da vista.</li>
+<li><strong>Oriente a peça.</strong> A face que será acessada pela ferramenta precisa estar voltada para cima. Digite as rotações ou use os botões de 90° e aplique a orientação. Girar a câmera com o mouse não muda a montagem.</li>
+<li><strong>Defina bloco e origem.</strong> Em <strong>Configuração</strong>, ajuste as margens e escolha o zero G54. Você pode selecionar um ponto no topo ou na base do bloco. Veja <a href="#bloco-origem">Bloco e origem</a> para distinguir a referência do STL da referência da máquina.</li>
+<li><strong>Crie uma operação.</strong> Clique no ícone da estratégia na barra superior. Use <strong>Passadas</strong> para escolher a fresa, o preset e os parâmetros. Revise também <strong>Ferramenta</strong>, <strong>Geometria</strong> e <strong>Alturas</strong>.</li>
+<li><strong>Calcule e adicione.</strong> Clique em <strong>Calcular percurso</strong> dentro do painel. Confira o resultado e use <strong>Adicionar operação</strong> para guardar a etapa na árvore. Calcular sozinho não equivale a salvar o projeto.</li>
+<li><strong>Monte a sequência.</strong> Repita para as outras etapas. Um trabalho pode combinar faceamento, desbaste, acabamento e recorte externo. A escolha e a ordem dependem da peça e da fixação.</li>
+<li><strong>Confira e exporte.</strong> Marque as operações desejadas, execute a <a href="#simulacao">simulação</a> e abra <strong>Pós-processar</strong> para gerar o <code>.tap</code>. Salve também o <code>.ofcam</code> para continuar a programação depois.</li>
+</ol>
+<h2 id="inicio-escolher-estrategia">Qual estratégia abrir?</h2>
+<table><thead><tr><th>Intenção</th><th>Capítulo</th></tr></thead><tbody>
+<tr><td>Passar sobre o topo do bloco ou rebaixar uma face plana</td><td><a href="#faceamento">Faceamento</a></td></tr>
+<tr><td>Remover material por linhas em camadas</td><td><a href="#desbaste-camadas">Desbaste em camadas</a></td></tr>
+<tr><td>Desbastar por contornos em várias alturas e reduzir degraus nas paredes</td><td><a href="#adaptativo-3d">Desbaste Adaptativo 3D</a></td></tr>
+<tr><td>Fazer contornos de uma região em uma altura fixa</td><td><a href="#desbaste-2d">Desbaste 2D</a></td></tr>
+<tr><td>Cortar pelo lado de fora da peça, com guias opcionais</td><td><a href="#contorno-externo">Contorno externo 2D</a></td></tr>
+<tr><td>Acabar uma superfície tridimensional</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
+</tbody></table>
+<h2 id="inicio-tres-arquivos">Três arquivos, três finalidades</h2>
+<p><strong>STL</strong> é a geometria da peça. <strong>OFCAM</strong> é o projeto editável, com esse STL incorporado e a programação. <strong>TAP</strong> é o programa de movimentos para a CNC; não substitui o projeto. As bibliotecas pessoais de <a href="#ferramentas">fresas</a> e <a href="#presets">presets</a> possuem seus próprios backups JSON.</p>
+<p>Os valores iniciais servem para preencher a interface; confira sua ferramenta, o material e a montagem. A simulação é uma prévia geométrica e não verifica fixações, porta-ferramenta ou curso da máquina. Os capítulos de cada operação explicam os pressupostos do cálculo.</p>`
+  },
+  {
+    id: 'interface', title: 'Conhecendo a interface', group: 'Comece aqui',
+    summary: 'Barra superior, árvore, painel de parâmetros, vista 3D, ajuda e atalhos.',
+    html: `
+<p>A tela se organiza em quatro áreas: comandos na barra superior, projeto na árvore esquerda, vista 3D central e opções no painel direito. Cada comando abre o contexto correspondente. O mesmo botão pode fechar um painel já aberto; alterações pendentes de uma operação passam pela confirmação de adicionar, atualizar ou descartar.</p>
+<h2 id="interface-barra">Comandos da barra superior</h2>
+<table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody>
+<tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado.</td></tr>
+<tr><td>Salvar projeto</td><td>Abre o painel de nome, gravação, Salvar como e recuperação. Use o botão de gravação dentro desse painel para salvar o arquivo.</td></tr>
+<tr><td>Importar STL</td><td>Abre diretamente a procura do arquivo. Com operações já cadastradas, use Atualizar modelo para revisar o STL vinculado.</td></tr>
+<tr><td>Configuração</td><td>Abre Orientação, Origem e Bloco, compartilhados por todas as operações.</td></tr>
+<tr><td>Ferramentas / Presets</td><td>Abre os cadastros reutilizáveis deste navegador.</td></tr>
+<tr><td>Ícones das operações</td><td>Inicia uma nova operação com a estratégia escolhida. Para editar uma existente, use a árvore.</td></tr>
+<tr><td>Calcular</td><td>Recalcula as operações já adicionadas. Com a árvore vazia, informa que não há operações; o rascunho é calculado dentro do seu painel.</td></tr>
+<tr><td>Simular / Pós-processar</td><td>Abre a inspeção da remoção e a exportação do programa Mach3.</td></tr>
+</tbody></table>
+<p>No cabeçalho, <strong>Documentação</strong> abre este manual. O ícone do GitHub ao lado de <strong>Desenvolvido por Alex Campos</strong> leva ao código-fonte e às informações do projeto.</p>
+<h2 id="interface-arvore">Árvore do projeto</h2>
+<p><strong>Modelos</strong> abre os comandos do STL; <strong>Bloco e orientação</strong> e <strong>Origem G54</strong> levam à montagem. Cada cartão de operação mostra seu nome, tipo, ferramenta, resultado e estimativa de tempo quando calculada. Use as setas para mudar a ordem, <strong>Editar</strong> para abrir os parâmetros e <strong>×</strong> para remover a etapa.</p>
+<p>A caixa de seleção de uma operação controla o percurso exibido e a inclusão na simulação e na exportação. É possível marcar várias. Clicar no nome para editar não equivale a marcar ou desmarcar. O menu do botão direito oferece <strong>Atualizar percurso</strong>; nos modelos, oferece <strong>Atualizar modelo</strong>. Pelo teclado, use <strong>Shift+F10</strong> no item.</p>
+<h2 id="interface-painel">Abas de uma operação</h2>
+<table><thead><tr><th>Aba</th><th>Conteúdo</th></tr></thead><tbody>
+<tr><td>Passadas</td><td>Estratégia, escolha da biblioteca, preset, tolerância, espaçamentos e ajustes próprios da operação.</td></tr>
+<tr><td>Ferramenta</td><td>Geometria e medidas da fresa, avanços, RPM, referências de corte e Z seguro.</td></tr>
+<tr><td>Geometria</td><td>Área XY, faces, cavidades ou, no contorno externo, silhueta e guias.</td></tr>
+<tr><td>Alturas</td><td>Linhas superior e inferior que delimitam o corte.</td></tr>
+</tbody></table>
+<p>O rodapé do painel reúne nome, número T, cálculo e gravação da operação. Em uma operação salva, aparece somente o nome da estratégia em vez do seletor completo. <strong>Gerenciar biblioteca</strong> e <strong>Biblioteca de presets</strong> oferecem <strong>Voltar para a operação</strong> quando foram abertos a partir dela.</p>
+<h2 id="interface-vista">Vista 3D e ajuda</h2>
+<p>Arraste com o <strong>botão esquerdo</strong> para girar a câmera e com o <strong>direito</strong> para deslocar a vista; a roda controla o zoom. <strong>3D</strong>, <strong>Topo</strong>, <strong>Lateral</strong>, <strong>Ajustar</strong> e o cubo de orientação facilitam o enquadramento. Esses controles não alteram a peça, o zero ou o programa. As dimensões exibidas são X × Y × Z, em milímetros.</p>
+<p>Deixe o cursor parado cerca de 1,5 segundo sobre um campo ou ícone para abrir sua explicação. O foco pelo teclado também pode mostrar a ajuda. <strong>Esc</strong> fecha o popup. As abas aceitam setas, Home e End. A legenda identifica vermelho para hélice/rampa, verde para corte e amarelo para deslocamentos. Veja <a href="#simulacao">Simulação e navegação</a> para SpaceMouse e controles de inspeção.</p>`
+  },
+  {
+    id: 'projetos', title: 'Projetos, salvamento e recuperação', group: 'Projeto e montagem',
+    summary: 'O que o OFCAM guarda, como levar o trabalho para outro PC e como funciona a proteção automática.',
+    html: `
+<p>O arquivo <code>.ofcam</code> reúne os dados editáveis do trabalho e o STL incorporado. Para continuar em outro computador, basta levar esse arquivo; o STL original só volta a ser necessário se você quiser verificar uma atualização externa do modelo.</p>
+<h2 id="projetos-inicio">As quatro opções da janela inicial</h2>
+<table><thead><tr><th>Opção</th><th>Resultado</th></tr></thead><tbody>
+<tr><td>Começar sem salvar</td><td>Abre o modelo de exemplo e mantém a proteção automática desativada até a primeira gravação. Esc tem o mesmo efeito.</td></tr>
+<tr><td>Abrir projeto existente</td><td>Escolhe um OFCAM já criado. Cancelar a escolha ou encontrar um arquivo inválido mantém a janela inicial aberta, com a mensagem correspondente.</td></tr>
+<tr><td>Criar e salvar um projeto</td><td>Recebe um nome e já solicita o destino do arquivo. Se o salvamento for cancelado, conserva o nome digitado.</td></tr>
+<tr><td>Recuperar cópia local</td><td>Restaura a cópia disponível neste navegador. A opção fica indisponível quando não existe recuperação acessível.</td></tr>
+</tbody></table>
+<h2 id="projetos-conteudo">O que acompanha o projeto</h2>
+<table><thead><tr><th>Guardado no OFCAM</th><th>Separado ou recalculado</th></tr></thead><tbody>
+<tr><td>Malha STL incorporada, nome e orientação da peça</td><td>O vínculo autorizado ao arquivo original depende deste navegador.</td></tr>
+<tr><td>Margens do bloco, origem e sentidos dos eixos</td><td>Não ajusta nem mede fisicamente o zero na CNC.</td></tr>
+<tr><td>Operações, ordem, seleção, parâmetros e dados das fresas usadas</td><td>A biblioteca inteira de ferramentas não é transferida.</td></tr>
+<tr><td>Faces, cavidades, guias manuais e rascunho atual</td><td>Regiões podem precisar de revisão após modificar o STL.</td></tr>
+<tr><td>Preferências de visualização suportadas, incluindo material simulado</td><td>Percursos calculados e remoção simulada não são armazenados.</td></tr>
+</tbody></table>
+<p>Por isso, <strong>reabrir um projeto deixa as operações pendentes</strong>. Use <strong>Recalcular operações</strong> antes de simular ou exportar. O recálculo não começa sozinho. Os parâmetros continuam preenchidos; não é necessário refazer a programação. Ao abrir, clique em <strong>Salvar projeto</strong> e conclua a gravação para ativar a proteção automática nessa sessão.</p>
+<h2 id="projetos-gravar">Salvar, Salvar como e cópia local</h2>
+<ol>
+<li>Abra <strong>Salvar projeto</strong> na barra superior e confira o nome.</li>
+<li>Use <strong>Salvar projeto .ofcam</strong>. Na primeira gravação, escolha o arquivo quando o navegador oferecer esse recurso; em outros casos, ele inicia um download.</li>
+<li>Confira a mensagem de resultado abaixo da árvore. Ela distingue arquivo atualizado de recuperação salva somente no navegador.</li>
+<li>Use <strong>Salvar como</strong> para criar outra versão do trabalho ou escolher outro destino, sem depender de renomear o arquivo baixado depois.</li>
+</ol>
+<p>Após uma gravação, as alterações são agrupadas para evitar salvar o STL inteiro a cada tecla: normalmente há um intervalo de quatro segundos depois da última alteração, com tentativa de gravação em até trinta segundos enquanto você continua editando. Isso é um agendamento, não uma garantia de conclusão em tempo fixo. Cálculos, permissões e o armazenamento do navegador podem afetar o resultado.</p>
+<p>Quando existe permissão de escrita persistente, o aplicativo tenta atualizar o arquivo vinculado e guardar uma cópia local. Sem esse recurso, a proteção mantém a cópia de recuperação; <strong>um arquivo já baixado não é substituído automaticamente</strong>. Clique em Salvar projeto para baixar uma versão atual antes de transferir o trabalho.</p>
+<h2 id="projetos-recuperar">Recuperar e trocar de computador</h2>
+<p>A recuperação fica no mesmo navegador, perfil e endereço do aplicativo. Pode ser acessada na janela inicial ou em <strong>Salvar projeto → Recuperar backup</strong>. Ela não é um histórico de versões nem uma cópia na sua conta GitHub. Apagar os dados do site, usar navegação privada ou mudar de navegador pode torná-la indisponível.</p>
+<p>Para levar um trabalho completo, salve o OFCAM e abra-o no outro computador. Se quiser também os cadastros reutilizáveis, exporte separadamente as bibliotecas de <a href="#ferramentas">ferramentas</a> e <a href="#presets">presets</a>. Uma fresa que não existe na nova biblioteca continua preenchida na operação com seus dados do projeto.</p>
+<p>O formato aceita projetos de até 40 MB e até 20 operações. Se a mensagem disser que não foi possível gravar, mantenha a sessão aberta, corrija a condição indicada e use Salvar como ou um download. Não confunda um percurso calculado, uma operação adicionada e um projeto gravado: são três etapas diferentes.</p>`
+  },
+  {
+    id: 'modelo', title: 'STL e orientação da peça', group: 'Projeto e montagem',
+    summary: 'Importar, orientar, atualizar e exportar a malha incorporada sem confundir peça e câmera.',
+    html: `
+<p>O STL fornece os triângulos usados para calcular o CAM. O aplicativo aceita STL binário ou ASCII e interpreta as coordenadas em milímetros. Como o formato não traz uma unidade confiável para esse fluxo, confira o tamanho exibido antes de programar. Se o modelo estiver na escala errada, ajuste-o no programa que gerou o STL e exporte novamente; não há ferramenta de escala no Oficina CAM.</p>
+<h2 id="modelo-importar">Importar e conferir</h2>
+<ol>
+<li>Clique em <strong>Importar STL</strong> e selecione o arquivo.</li>
+<li>Confira nome, dimensões X × Y × Z e quantidade de faces.</li>
+<li>Ajuste a orientação no painel aberto após a importação.</li>
+<li>Defina as margens e a origem, depois crie as operações.</li>
+</ol>
+<p>A entrada aceita arquivos de até 25 MB e 250 mil triângulos. O modelo precisa ter dimensões válidas em seus três eixos, de pelo menos 0,001 mm e no máximo 2.000 mm. O importador reposiciona a malha: X e Y mínimos ficam em zero e o ponto mais alto do STL fica em Z0. Isso não significa que o zero G54 da máquina obrigatoriamente ficará nesse ponto.</p>
+<h2 id="modelo-orientacao">Controles de orientação</h2>
+<table><thead><tr><th>Campo ou comando</th><th>Unidade / início</th><th>Uso</th></tr></thead><tbody>
+<tr><td>Rotação X, Y e Z</td><td>Graus; 0° no STL importado</td><td>Define ângulos absolutos em relação à malha original. A ordem aplicada é X → Y → Z.</td></tr>
+<tr><td>−90° / +90°</td><td>Incremento por eixo</td><td>Faz um giro de quarto de volta e aplica a montagem.</td></tr>
+<tr><td>Aplicar orientação</td><td>Após digitar ângulos</td><td>Transforma a malha usada no cálculo e ajusta o bloco, conservando as margens.</td></tr>
+<tr><td>Restaurar orientação original</td><td>Retorna a 0°, 0°, 0°</td><td>Volta à orientação de entrada sem acumular giros sucessivos.</td></tr>
+</tbody></table>
+<p>Exemplo: para colocar a outra face da peça voltada para cima, uma rotação de 180° em X pode ser adequada à geometria. Depois de aplicar, confira novamente Z+, as dimensões e a posição do zero. O aplicativo não movimenta eixos A, B ou C; a peça precisa ser montada fisicamente na posição programada.</p>
+<p>Digitar um ângulo deixa uma orientação pendente e impede calcular até aplicá-la. Alterar a montagem marca os percursos existentes para recálculo. As seleções que podem ser reconhecidas são mantidas, mas inclinações podem invalidar cavidades e guias definidas no plano XY. A câmera continua independente: arrastar a imagem só muda a maneira de enxergar a mesma montagem.</p>
+<h2 id="modelo-atualizar">Atualizar o arquivo vinculado</h2>
+<p>Clique no modelo da árvore e use <strong>Atualizar modelo</strong>, ou escolha o mesmo comando no menu do botão direito. O aplicativo tenta reler o STL previamente autorizado. Se a geometria não mudou, conserva os percursos; se mudou, atualiza a malha, tenta manter as regiões reconhecíveis e deixa as operações pendentes.</p>
+<p>Quando não há vínculo disponível, o arquivo não existe mais ou o navegador não consegue reabri-lo, será necessário localizar o STL. Uma permissão negada pode exigir autorizar o arquivo novamente. Esse acesso depende do navegador e não é transportado livremente para outro PC pelo OFCAM. Cancelar a escolha ou falhar na leitura preserva o trabalho atual.</p>
+<h2 id="modelo-exportar">Exportar o STL incorporado</h2>
+<p><strong>Exportar STL</strong>, no painel do modelo, baixa a malha incorporada em STL binário. Exporta a geometria de entrada reposicionada pelo importador, <strong>antes da rotação CAM</strong>. Não inclui margens do bloco, zero G54, percursos, guias de usinagem ou a forma removida pela simulação. Use-o para recuperar a geometria contida no projeto; o OFCAM continua sendo o formato para preservar a programação.</p>`
+  },
+  {
+    id: 'bloco-origem', title: 'Bloco e ponto zero G54', group: 'Projeto e montagem',
+    summary: 'Margens independentes, pontos no topo e na base e o sentido dos eixos exportados.',
+    html: `
+<p>O bloco representa o material inicial e a origem define como suas coordenadas serão expressas no programa. Esses ajustes são compartilhados pela sequência. Mudar a montagem depois de criar operações é permitido, mas os percursos precisam ser recalculados.</p>
+{{diagram:bloco-origem}}
+<h2 id="bloco-origem-margens">Dimensões e margens</h2>
+<table><thead><tr><th>Campo</th><th>Padrão</th><th>O que acrescenta</th></tr></thead><tbody>
+<tr><td>Margem X · mm</td><td>0</td><td>Material em cada lado de X; 2 mm aumentam a dimensão total em 4 mm.</td></tr>
+<tr><td>Margem Y · mm</td><td>0</td><td>Material em cada lado de Y, independentemente de X.</td></tr>
+<tr><td>Margem superior · mm</td><td>0</td><td>Material acima do ponto mais alto do STL.</td></tr>
+<tr><td>Margem inferior · mm</td><td>0</td><td>Material abaixo da base do STL; não desloca a peça.</td></tr>
+</tbody></table>
+<p>Para um STL de 60 × 40 × 12 mm, margens X = 2, Y = 3, superior = 1 e inferior = 2 produzem um bloco de <strong>64 × 46 × 15 mm</strong>. No sistema reposicionado do modelo, esse bloco vai de X−2 a X62, de Y−3 a Y43 e de Z−14 a Z+1. As dimensões permanecem visíveis na vista 3D.</p>
+<p>A margem inferior não libera automaticamente corte abaixo do STL. As estratégias conservam seus limites de profundidade; o <a href="#contorno-externo">Contorno externo 2D</a> permite usar essa margem para o recorte, respeitando a base do bloco. A <strong>margem externa do Faceamento</strong> tem outra finalidade: amplia só a cobertura daquela operação e não muda estas dimensões.</p>
+<h2 id="bloco-origem-campos">Configuração da origem</h2>
+<table><thead><tr><th>Campo</th><th>Padrão / opções</th><th>Significado</th></tr></thead><tbody>
+<tr><td>Referência XY</td><td>Limites do bloco</td><td>Usa a caixa do bloco, a caixa do STL ou uma posição personalizada para escolher X0 e Y0.</td></tr>
+<tr><td>Grade de nove pontos</td><td>Canto X mínimo / Y mínimo</td><td>Quatro cantos, quatro meios de borda ou centro da referência XY.</td></tr>
+<tr><td>Zero X / Zero Y no modelo</td><td>mm; exibidos no modo personalizado</td><td>Coordenadas do zero no STL reposicionado, cujos mínimos XY são zero.</td></tr>
+<tr><td>Referência Z</td><td>Topo do modelo STL</td><td>Topo ou base do modelo, topo ou base do bloco, ou altura personalizada.</td></tr>
+<tr><td>Zero Z no modelo</td><td>mm; modo personalizado</td><td>Altura do zero em relação ao topo do STL: positiva acima e negativa abaixo.</td></tr>
+<tr><td>Direção de X positivo</td><td>X+ da peça</td><td>Pode apontar para X+, Y+, X− ou Y− da peça; Y acompanha a rotação e Z continua para cima.</td></tr>
+<tr><td>Inverter X e Y · 180°</td><td>Comando</td><td>Gira os dois eixos no plano; não espelha a geometria.</td></tr>
+</tbody></table>
+<h2 id="bloco-origem-clique">Escolher diretamente na vista</h2>
+<ol>
+<li>Use <strong>Escolher diretamente na vista 3D</strong> no painel ou <strong>Definir zero</strong> sobre a vista.</li>
+<li>Observe os nove pontos no topo e os nove na base do bloco. Gire a câmera se precisar separar pontos sobrepostos.</li>
+<li>Clique no canto, meio ou centro desejado. A referência XY passa a ser o bloco e a referência Z muda automaticamente para o topo ou a base escolhida.</li>
+<li>Confira as setas e o resumo G54 antes de recalcular.</li>
+</ol>
+<p>No exemplo do bloco anterior, escolher o canto mínimo do topo coloca o zero no modelo em X−2, Y−3, Z+1. O topo do STL passa a estar em G54 Z−1. Escolher a base do bloco coloca Z0 em −14 no modelo e o topo do STL passa a G54 Z+14. A peça não se move: o referencial muda.</p>
+<p>A mesma referência precisa ser definida na máquina. O aplicativo calcula e exporta coordenadas, mas não mede nem configura automaticamente G54 no Mach3. Veja <a href="#alturas">Alturas e limites</a> para separar zero, plano de corte e Z seguro.</p>`
+  },
+  {
+    id: 'operacoes', title: 'Criar e organizar operações', group: 'Programação',
+    summary: 'Rascunhos, edição, seleção, recálculo e a ordem usada na simulação e no G-code.',
+    html: `
+<p>Uma operação guarda uma estratégia, uma cópia dos dados da fresa, parâmetros de corte, limites e seleções próprias. A árvore reúne essas etapas na ordem de execução. O aplicativo permite até vinte operações no mesmo projeto.</p>
+<h2 id="operacoes-criar">Da programação ao cartão da árvore</h2>
+<ol>
+<li>Clique na estratégia desejada na barra superior para abrir um rascunho.</li>
+<li>Confira a ferramenta. Novas operações usam a T1 da biblioteca; <a href="#paralelo-3d">Paralelo 3D</a> usa T2. Se esses cadastros mudaram, confira os valores efetivamente preenchidos.</li>
+<li>Configure Passadas, Ferramenta, Geometria e Alturas. Dê um nome que identifique a etapa e confira o número T.</li>
+<li>Use <strong>Calcular percurso</strong> no próprio painel. O cálculo mostra andamento e permite cancelar; um resultado incompleto não fica disponível para exportação.</li>
+<li>Confira o percurso e clique em <strong>Adicionar operação</strong>. Ela aparece marcada na árvore.</li>
+</ol>
+<p>É possível sair de um rascunho ainda não calculado. A confirmação permite <strong>Adicionar</strong> com percurso pendente, <strong>Não adicionar</strong> ou <strong>Continuar editando</strong>. Isso evita perder parâmetros que você já preencheu, mas a operação pendente ainda precisa ser calculada.</p>
+<h2 id="operacoes-editar">Editar sem mudar a estratégia</h2>
+<p>Clique no cartão ou em <strong>Editar</strong>. Os campos e as seleções daquela operação são restaurados. O tipo fica fixo e aparece como nome compacto na aba Passadas. Para usar outra estratégia, crie outra operação pelo menu superior.</p>
+<p>Alterar parâmetros invalida o resultado da edição. Calcule e use <strong>Atualizar operação</strong> para substituir a versão guardada. <strong>Descartar edição</strong> abandona as mudanças do painel e mantém a operação salva. Ao trocar de painel ou fechar, a confirmação oferece atualizar, descartar ou continuar. A fresa do projeto continua preenchida mesmo que não exista na biblioteca local.</p>
+<h2 id="operacoes-controles">Controles da sequência</h2>
+<table><thead><tr><th>Controle</th><th>Efeito</th></tr></thead><tbody>
+<tr><td>Caixa de seleção</td><td>Inclui a etapa na exibição dos percursos, na simulação e na exportação; não a remove do projeto.</td></tr>
+<tr><td>Subir / Descer</td><td>Muda a posição na sequência. O programa e a simulação seguem essa ordem.</td></tr>
+<tr><td>Editar</td><td>Carrega os parâmetros no painel sem mudar as caixas marcadas.</td></tr>
+<tr><td>Remover</td><td>Retira a operação. O arquivo de projeto salvo anteriormente não é um desfazer automático da sessão.</td></tr>
+<tr><td>Botão direito → Atualizar percurso</td><td>Recalcula somente aquela operação, com seus parâmetros salvos.</td></tr>
+<tr><td>Recalcular operações</td><td>Aparece quando há resultado pendente e recalcula a sequência inteira, inclusive operações desmarcadas.</td></tr>
+</tbody></table>
+<h2 id="operacoes-recalculo">Quando recalcular</h2>
+<p>Editar origem, margens ou orientação atualiza a montagem compartilhada e destaca os cartões que perderam seu percurso válido. Alterar o STL também exige recálculo e pode exigir revisar Geometria. Abrir um OFCAM restaura os parâmetros, mas seus percursos são sempre recalculados.</p>
+<p>O botão <strong>Calcular</strong> da barra superior e <strong>Recalcular operações</strong> trabalham sobre <strong>todas as operações salvas</strong>, não apenas as marcadas ou pendentes. A janela de progresso informa a etapa atual e a quantidade processada. Erros deixam a operação correspondente pendente; as mensagens indicam o que corrigir. Use o menu de contexto para atualizar apenas uma.</p>
+<p>Resolva uma edição pendente e aplique ângulos de orientação digitados antes de iniciar um recálculo geral. Depois, confira a seleção das operações e a <a href="#simulacao">remoção acumulada</a>. As caixas controlam simulação e exportação, enquanto o cálculo de cada operação parte das hipóteses de material daquela estratégia, sem reaproveitar automaticamente o estoque removido pelas anteriores.</p>
+<h2 id="operacoes-tempo">Tempo estimado e arquivo final</h2>
+<p>Quando há percurso calculado, o cartão mostra horas, minutos e segundos. O total no canto inferior direito soma todas as operações do projeto, incluindo desmarcadas; uma operação atual ainda não adicionada é indicada separadamente. O tempo é ideal, com avanços constantes e rápidos de referência, sem aceleração, pausas nem duração da troca manual. O <a href="#gcode">arquivo final</a>, por sua vez, contém apenas as operações marcadas.</p>`
+  },
+  {
+    id: 'geometria', title: 'Limites por silhueta, faces e cavidades', group: 'Programação',
+    summary: 'Selecionar áreas em cadeia, reunir várias regiões e compreender a projeção XY usada pelo cálculo.',
+    html: `
+<p>A aba <strong>Geometria</strong> delimita onde a operação pode trabalhar em X e Y. A profundidade é definida separadamente em <a href="#alturas">Alturas</a>. Cada operação possui suas próprias faces, cavidades ou guias; não há uma seleção global que obrigatoriamente se aplique às etapas seguintes.</p>
+{{diagram:geometria}}
+<h2 id="geometria-modos">Modos de área</h2>
+<p>O cálculo usa somente o modo de área ativo. É possível selecionar várias faces ou várias cavidades, mas os dois conjuntos não são combinados. Ao alternar o modo, as seleções inativas permanecem guardadas para edição.</p>
+<table><thead><tr><th>Modo</th><th>Região usada</th><th>Quando considerar</th></tr></thead><tbody>
+<tr><td>Bloco inteiro</td><td>Área XY do bloco da montagem.</td><td>Quando a estratégia deve cobrir toda a área disponível. No Faceamento, aceita as margens externas próprias da operação.</td></tr>
+<tr><td>Silhueta da peça inteira</td><td>Projeção superior do STL.</td><td>Limitar à forma vista de cima sem selecionar faces individualmente.</td></tr>
+<tr><td>Faces planas ou curvas</td><td>União das projeções das superfícies escolhidas.</td><td>Usinar uma ou várias partes da peça, preservando recortes entre elas.</td></tr>
+<tr><td>Cavidades</td><td>Aberturas detectadas em cadeia, incluindo ilhas internas.</td><td>Trabalhar dentro de uma ou várias cavidades com os mesmos parâmetros.</td></tr>
+</tbody></table>
+<p>O <a href="#contorno-externo">Contorno externo 2D</a> tem controles próprios: usa o exterior da silhueta inteira, compensa a fresa para fora e oferece guias. Ele não usa a seleção interna de faces e cavidades descrita aqui.</p>
+<h2 id="geometria-faces">Selecionar faces planas ou curvas</h2>
+<ol>
+<li>Na operação, abra Geometria e clique em <strong>Limitar por faces</strong>.</li>
+<li>Clique na superfície desejada. O aplicativo reúne triângulos conectados até as quinas reconhecidas.</li>
+<li>Clique em outras superfícies para acrescentar regiões. Clicar novamente em uma região selecionada permite retirá-la.</li>
+<li>Confira o destaque e o contorno rosa. Use <strong>Concluir faces</strong> ou Esc para encerrar a seleção.</li>
+</ol>
+<p><strong>Ângulo entre triângulos</strong> usa graus, aceita 1° a 60° e começa em 20°. Diminua quando a seleção atravessar uma quina e alcançar uma face vizinha; aumente quando parar no meio de uma curva facetada. Alterar esse campo afeta os próximos cliques e preserva as regiões já selecionadas. O STL não possui os nomes ou limites paramétricos das faces do CAD: a seleção é reconstruída a partir de seus triângulos.</p>
+<h2 id="geometria-cavidades">Selecionar várias cavidades</h2>
+<ol>
+<li>Clique em <strong>Limitar por cavidade</strong>. A vista muda para Topo.</li>
+<li>Clique dentro de uma abertura. O aplicativo busca seu contorno em cadeia, mantendo as ilhas no interior.</li>
+<li>Clique nas outras aberturas para incluí-las. Clicar novamente na mesma cadeia e altura remove a seleção.</li>
+<li>Confira a lista de cavidades e conclua a seleção. As regiões recebem a mesma ferramenta e os mesmos parâmetros da operação.</li>
+</ol>
+<table><thead><tr><th>Controle da cavidade</th><th>Comportamento</th></tr></thead><tbody>
+<tr><td>Altura da próxima seleção: Automática</td><td>Procura a abertura acima da superfície atingida pelo clique.</td></tr>
+<tr><td>Altura da próxima seleção: Manual</td><td>Usa o plano Z informado para detectar a próxima cadeia.</td></tr>
+<tr><td>Z da silhueta sobre o topo STL · mm</td><td>0 fica no topo do STL; negativo desce. É o plano da seleção, não o limite inferior de usinagem.</td></tr>
+<tr><td>Lista de cavidades</td><td>Identifica as regiões selecionadas e permite retirar uma delas.</td></tr>
+<tr><td>Limpar todas as seleções</td><td>Apaga faces e cavidades deste rascunho, inclusive as guardadas no outro modo; não altera outras operações.</td></tr>
+</tbody></table>
+<h2 id="geometria-interpretar">Como interpretar o desenho</h2>
+<p>O contorno rosa é mostrado no topo do bloco para facilitar a conferência. Sua altura de desenho não determina onde a fresa corta. O cálculo usa a projeção XY da região e recua o centro da ferramenta para que seu volume de corte caiba na área. Regiões menores que a fresa ou muito estreitas podem não produzir percurso.</p>
+<p>Uma face inclinada selecionada não transforma a máquina em cinco eixos: paredes ocultas e reentrâncias ainda dependem de acesso por cima. Uma parede sem área na projeção XY não define, sozinha, uma faixa utilizável. Furos passantes e cavidades com fundo podem ter silhuetas diferentes; escolha o modo de cavidade quando a intenção for a abertura.</p>
+<p>Ao adicionar ou descartar, a próxima operação começa sem seleções. Ao editar uma salva, suas regiões reaparecem. Se o STL mudar, o aplicativo tenta reconhecer triângulos e contornos ainda existentes; mudanças de forma, posição ou triangulação podem exigir uma nova seleção. Revise os cartões sinalizados antes de recalcular.</p>`
+  },
+  {
+    id: 'alturas', title: 'Alturas, sobremetal e tolerância', group: 'Programação',
+    summary: 'Separar zero G54, linhas de corte, Z seguro, descida por camada e aproximação geométrica.',
+    html: `
+<p>A <strong>origem</strong> informa onde estão as coordenadas zero; as <strong>linhas superior e inferior</strong> definem a faixa permitida para a ponta da fresa em corte. O <strong>Z seguro</strong> é usado nas aproximações e retrações. A <strong>descida por camada</strong> divide uma operação em alturas intermediárias. Alterar um desses conceitos não substitui a configuração dos outros.</p>
+{{diagram:alturas}}
+<h2 id="alturas-campos">Linhas superior e inferior</h2>
+<table><thead><tr><th>Campo</th><th>Padrão</th><th>Interpretação</th></tr></thead><tbody>
+<tr><td>Referência do limite superior</td><td>Topo do bloco</td><td>Também pode usar topo ou base do STL, ou Z personalizado em G54.</td></tr>
+<tr><td>Deslocamento superior · mm</td><td>0</td><td>Soma à referência. Positivo sobe a linha; negativo desce.</td></tr>
+<tr><td>Referência do limite inferior</td><td>Base do modelo STL</td><td>Escolhe a referência da profundidade máxima da ponta.</td></tr>
+<tr><td>Deslocamento inferior · mm</td><td>0</td><td>Positivo deixa o fundo mais alto; negativo aprofunda, dentro dos limites permitidos.</td></tr>
+<tr><td>Z personalizado (G54)</td><td>Alternativa em cada referência</td><td>O valor informado é a coordenada Z desejada no zero de trabalho, não a distância ao topo do STL.</td></tr>
+<tr><td>Ver linhas na vista lateral</td><td>Comando</td><td>Ajuda a comparar faixa, peça e bloco sem alterar os parâmetros.</td></tr>
+<tr><td>Mostrar limites Z</td><td>Marcado inicialmente</td><td>Controla apenas a visibilidade das linhas azul e laranja.</td></tr>
+</tbody></table>
+<h2 id="alturas-exemplo">Exemplo de referências</h2>
+<p>Considere um STL com 10 mm de altura, margem superior de 2 mm e zero G54 no topo do bloco. O topo do STL está em G54 Z−2 e sua base em Z−12. Para parar 1 mm acima da base, escolha <strong>Base do modelo STL + 1 mm</strong>: a linha inferior fica em G54 Z−11. Usar <strong>Z personalizado = −11</strong> define a mesma altura nessa montagem.</p>
+<p>Se o campo <strong>Z seguro sobre topo STL</strong> estiver em 10 mm, a coordenada correspondente será G54 Z+8 nesse exemplo. Esse campo fica em Ferramenta, mede altura sobre o STL e precisa ficar acima do bloco e da linha superior. Trocar a origem pode mudar o número exportado sem mudar a distância física.</p>
+<h2 id="alturas-camadas">Profundidade, passos e sobremetal</h2>
+<table><thead><tr><th>Parâmetro</th><th>O que controla</th><th>Não confundir com</th></tr></thead><tbody>
+<tr><td>Descida máxima por camada</td><td>Maior descida entre camadas. O Faceamento a usa somente com múltiplas passagens ativadas; o Contorno externo a usa no modo múltiplo.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
+<tr><td>Subida nas paredes</td><td>Passes intermediários do Desbaste Adaptativo 3D, após uma camada principal.</td><td>Descida principal; zero desativa as subidas.</td></tr>
+<tr><td>Sobremetal</td><td>Material deixado para acabamento. Em superfície acrescenta altura; nos contornos também afasta o corte das bordas.</td><td>Margens do bloco, que representam o material inicial.</td></tr>
+<tr><td>Passo lateral</td><td>Distância entre passadas vizinhas em XY.</td><td>Tolerância ou tamanho da malha de apoio.</td></tr>
+</tbody></table>
+<p>Paralelo 3D, Desbaste 2D e Contorno externo 2D novos começam com sobremetal zero; os dois desbastes em camadas começam com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
+<h2 id="alturas-faixa">Regras que afetam o resultado</h2>
+<p>As alturas são arredondadas conservadoramente na precisão de 0,001 mm exportada ao Mach3. A linha inferior normalmente não pode ultrapassar a base do STL; Contorno externo 2D permite a base do bloco com margem inferior. As passagens extras de Faceamento precisam caber integralmente na faixa: uma quantidade excessiva causa erro, em vez de remover menos passagens silenciosamente.</p>
+<p>Nos demais cálculos, uma linha superior abaixo do topo do bloco pode representar material já preparado acima dela. A prévia isolada considera essa hipótese; não cria uma operação que remova esse excesso. Na simulação conjunta, o bloco começa cheio e a remoção é acumulada pelas operações marcadas. Faceamento sempre começa no topo original do bloco e não aceita baixar a linha superior para substituir sua opção de passagens extras.</p>
+<h2 id="alturas-tolerancia">Tolerância e malha de apoio</h2>
+<p><strong>Tolerância do percurso</strong>, em milímetros, controla o alvo de aproximação das curvas e da superfície. Valores menores podem gerar mais pontos e trabalho de cálculo. A <strong>Malha de apoio</strong> controla a busca de regiões, detalhes estreitos e alguns limites de seleção; reduza seu espaçamento quando um detalhe não estiver sendo encontrado. Trechos retos, como no Faceamento, não precisam de pontos adicionais só porque a tolerância diminuiu.</p>
+<p>A tolerância não é o passo lateral, não muda o tamanho dos triângulos do STL e não configura o G64 do Mach3. Consulte o capítulo da estratégia para seu uso específico e <a href="#solucao-problemas">Solução de problemas</a> quando a faixa, a ferramenta ou a região não produzirem um percurso.</p>`
+  }
+];
