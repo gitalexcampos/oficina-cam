@@ -2,7 +2,9 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.74 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.75 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+
+Nesta versão, a operação antes chamada Contornos 2D passa a se chamar **Desbaste 2D**, preservando os parâmetros e a compatibilidade dos projetos. A ajuda do **Desbaste Adaptativo 3D** ganhou uma ilustração própria das camadas de corte, da entrada em hélice e das subidas menores junto às paredes.
 
 ## Acesse o aplicativo
 
@@ -37,13 +39,13 @@ Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io
 | **Faceamento** | Passadas sobre o topo nominal do bloco, com direção, espaçamento e extensão ajustáveis. Não desce nem remove uma espessura do bloco. |
 | **Desbaste em camadas** | Remoção por passadas e níveis sucessivos em Z. |
 | **Desbaste Adaptativo 3D** | Contornos por camadas, entrada em hélice em cavidades quando possível e passes intermediários de baixo para cima junto às paredes. |
-| **Contornos 2D** | Passadas de contorno em XY para regiões arredondadas, ovais e outras silhuetas. |
+| **Desbaste 2D** | Passadas de contorno em XY para regiões arredondadas, ovais e outras silhuetas. |
 | **Contorno externo 2D** | Recorte e acabamento exterior da silhueta inteira, entrada em rampa, múltiplas profundidades, ampliação lateral e guias de fixação. |
 | **Paralelo 3D** | Acabamento por linhas paralelas que acompanham a superfície do STL. |
 
 O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Ele não implementa controle industrial de engajamento constante: o contato com o material pode aumentar em cantos e ligações.
 
-Novas operações de **Paralelo 3D**, **Contornos 2D** e **Contorno externo 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento mantém sua passagem no topo do bloco, sem sobremetal.
+Novas operações de **Paralelo 3D**, **Desbaste 2D** e **Contorno externo 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento mantém sua passagem no topo do bloco, sem sobremetal.
 
 Todas as estratégias usam resolução adaptativa por tolerância. A **Tolerância do percurso** controla o refinamento geométrico; a **Malha de apoio** ajuda a localizar regiões e tratar os limites de seleção. O passo lateral continua independente. O cálculo mostra seu andamento e pode ser cancelado.
 
