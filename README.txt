@@ -1,8 +1,12 @@
-OFICINA CAM 0.72 — PROTOTIPO
+OFICINA CAM 0.73 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+VELOCIDADE NO PAINEL FLUTUANTE (0.73)
+
+Velocidade fica ao lado de Reiniciar no painel flutuante da simulação, com opções 1×, 10×, 50× e 200×. O controle sai do painel de informações à direita.
 
 ABRIR PROJETO NA JANELA INICIAL (0.72)
 
@@ -54,7 +58,7 @@ Todos os materiais e operações dos presets da T3 recebem avanço 1800 mm/min, 
 
 REPRODUÇÃO NO PAINEL FLUTUANTE (0.65)
 
-Simular/Pausar e Reiniciar ficam no cabeçalho do painel flutuante de progresso. Simular reproduz os movimentos; Pausar interrompe no ponto atual. Reiniciar volta ao começo e recompõe o bloco. A alça move o painel, e o botão de reposicionar apenas muda sua posição. Velocidade, resultado final, qualidade e aparência do material permanecem no painel direito.
+Simular/Pausar e Reiniciar ficam no cabeçalho do painel flutuante de progresso. Simular reproduz os movimentos; Pausar interrompe no ponto atual. Reiniciar volta ao começo e recompõe o bloco. A alça move o painel, e o botão de reposicionar apenas muda sua posição. Desde a versão 0.73, Velocidade fica ao lado de Reiniciar. Resultado final, qualidade e aparência do material permanecem no painel direito.
 
 PRESETS POR MATERIAL E OPERAÇÃO (0.64)
 
@@ -72,7 +76,7 @@ SIMULAÇÃO E CONTROLES DA OPERAÇÃO (0.63)
 
 Na aba Passadas, Escolher da biblioteca de ferramentas fica imediatamente acima de Presets para esta operação. Os dois quadros são compactos, com seletores e botões, sem explicações fixas ou tabela de prévia. Consulte e edite os detalhes na Biblioteca de presets. Geometria, medidas e avanços da fresa continuam na aba Ferramenta. Ao abrir as bibliotecas por esses controles, Voltar à operação retorna a Passadas, preservando os parâmetros em edição.
 
-O progresso da simulação fica na parte inferior da vista 3D, junto ao tempo, à posição da fresa e ao volume removido. Arraste a alça para reposicionar o painel dentro da vista. Com a alça em foco, use setas (Shift para passos maiores). Home ou o botão de reposicionar restaura a posição inferior central. A posição fica neste navegador e é ajustada ao espaço disponível; reaparece ao reabrir a simulação. Reproduzir/pausar e reiniciar ficam no cabeçalho do painel flutuante; velocidade, resultado final, qualidade e iluminação continuam à direita.
+O progresso da simulação fica na parte inferior da vista 3D, junto ao tempo, à posição da fresa e ao volume removido. Arraste a alça para reposicionar o painel dentro da vista. Com a alça em foco, use setas (Shift para passos maiores). Home ou o botão de reposicionar restaura a posição inferior central. A posição fica neste navegador e é ajustada ao espaço disponível; reaparece ao reabrir a simulação. Reproduzir/pausar, reiniciar e velocidade ficam no cabeçalho do painel flutuante; resultado final, qualidade e iluminação continuam à direita.
 
 Material do bloco oferece Padrão (aparência anterior), Madeira (tons e veios ancorados à peça), Grafite (escuro e fosco) e Alumínio (metálico com reflexo moderado). A escolha acompanha o projeto .ofcam e muda somente o desenho do material simulado. Não altera a geometria, a remoção, os percursos, os avanços nem o G-code; não aplica presets de ferramentas. O modelo STL de referência mantém sua própria aparência. As texturas são geradas no aplicativo, sem internet; o modo de compatibilidade usa cores simplificadas.
 
@@ -180,7 +184,7 @@ O acabamento exige desbaste prévio. Entradas verticais exigem ferramenta com co
 
 VISUALIZAÇÃO DO STL: a peça é renderizada inteira, sem pular triângulos. Superfície sólida com profundidade WebGL e iluminação; normais suavizadas preservam quinas e não alteram a geometria de usinagem. Se WebGL não estiver disponível, o desenho alternativo também conserva todos os triângulos.
 
-SIMULAÇÃO: calcule o percurso e clique em Simular. Reproduza/pause e reinicie pelos botões do painel flutuante de progresso. Use velocidade (1x a 200x) ou Ver resultado final no painel direito. Alterar parâmetros invalida a simulação. A visualização permite alternar o STL e o material simulado.
+SIMULAÇÃO: calcule o percurso e clique em Simular. Reproduza/pause e reinicie pelos botões do painel flutuante de progresso. Ajuste Velocidade (1× a 200×) ao lado de Reiniciar ou use Ver resultado final no painel direito. Alterar parâmetros invalida a simulação. A visualização permite alternar o STL e o material simulado.
 
 A prévia isolada começa com um bloco cheio até o topo inicial da operação, mesmo no acabamento. Simular selecionadas começa no bloco original e acumula somente a remoção das operações marcadas, na ordem da árvore, sem repor material entre elas. Calcula a varredura da parte cortante da fresa sobre amostras XY. A qualidade Rápida usa até 100 amostras no lado maior, Detalhada até 400 e Acabamento até 900. A malha considera tamanho do bloco, ferramentas e passo do acabamento, independentemente da resolução usada para calcular o percurso. O painel informa o espaçamento efetivo: detalhes menores podem não aparecer. O volume removido é aproximado. O resultado não certifica ausência de colisões, esforço de corte ou precisão dimensional.
 
@@ -308,7 +312,7 @@ CONTORNOS 2D - ACABAMENTO EM XY
 
 IMPORTACAO E SIMULACAO NO PAINEL DIREITO
 Importar STL na barra superior abre diretamente a janela para procurar o arquivo. Após importar com sucesso, Configuração abre na aba Orientação. Novo modelo inicia Margem X, Margem Y, Margem superior e Margem inferior em 0 mm. Cancelar ou falhar preserva o modelo, as margens e o painel anterior.
-Simular na barra superior abre o painel direito com visualização, simular selecionadas, velocidade, resultado final, qualidade e material. O painel flutuante na vista 3D reúne reproduzir/pausar, reiniciar e progresso. Fechar a simulação ou trocar de painel encerra a reprodução, restaura o bloco, o STL e a vista anteriores e mostra os percursos das operações marcadas. Reabrir inicia uma nova simulação das selecionadas.
+Simular na barra superior abre o painel direito com visualização, simular selecionadas, resultado final, qualidade e material. O painel flutuante na vista 3D reúne reproduzir/pausar, reiniciar, velocidade e progresso. Fechar a simulação ou trocar de painel encerra a reprodução, restaura o bloco, o STL e a vista anteriores e mostra os percursos das operações marcadas. Reabrir inicia uma nova simulação das selecionadas.
 
 RESOLUÇÃO POR TOLERÂNCIA EM TODAS AS OPERAÇÕES
 A resolução adaptativa por tolerância é usada em todas as operações, sem seletor de modo na aba Passadas. O valor inicial da tolerância é 0,10 mm. Tolerância do percurso e Malha de apoio continuam editáveis quando se aplicam à estratégia. A tolerância controla a aproximação geométrica ao longo dos percursos; não altera o passo lateral, a profundidade de camada, as alturas, o sobremetal ou a fresa. Valores menores podem exigir mais tempo de cálculo. Não representa rugosidade real nem a precisão dimensional total da máquina.

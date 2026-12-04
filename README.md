@@ -2,7 +2,7 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.72 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.73 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
 
 ## Acesse o aplicativo
 
@@ -78,7 +78,7 @@ A estimativa em **horas, minutos e segundos** aparece em cada operação e no ca
 
 ### Simulação e navegação 3D
 
-Simule a remoção acumulada pelas operações selecionadas e escolha níveis de qualidade para inspecionar o resultado. A aparência do bloco pode ser **padrão, madeira, grafite ou alumínio**. O painel de progresso pode ser arrastado pela vista 3D e contém os controles de reprodução, pausa e reinício.
+Simule a remoção acumulada pelas operações selecionadas e escolha níveis de qualidade para inspecionar o resultado. A aparência do bloco pode ser **padrão, madeira, grafite ou alumínio**. O painel de progresso pode ser arrastado pela vista 3D e contém os controles de reprodução, pausa e reinício. O seletor de velocidade **1×, 10×, 50× ou 200×** fica ao lado de **Reiniciar**, no mesmo painel.
 
 Os percursos começam ocultos na simulação; **Mostrar percursos** permite exibi-los. Ao fechar, a vista restaura o bloco e o STL originais e mostra novamente os percursos das operações marcadas. As cores distinguem **vermelho para entradas em hélice/rampa**, **verde para cortes** e **amarelo para deslocamentos**.
 
