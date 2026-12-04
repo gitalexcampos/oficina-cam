@@ -119,3 +119,5 @@
 
 @media(max-width:760px){.cad-app header{gap:9px;padding:0 9px}.header-credit{gap:5px;font-size:10px}.cad-app header .document-title{min-width:0}.cad-app header .header-meta{display:none}}
 @media(max-width:540px){.cad-app header{height:auto;min-height:38px;flex-wrap:wrap;padding:5px 9px;row-gap:3px}.cad-app header .document-title{display:none}.header-credit{margin-left:auto}.cad-app header #spacemouse-options{padding:4px;font-size:10px}}
+.cad-app header #documentation{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:5px 9px;border:1px solid #8298aa;border-radius:4px;color:#d3edff;text-decoration:none;font-size:11px;white-space:nowrap;background:#233546;margin-right:6px}.cad-app header #documentation:hover{background:#36536b;color:#fff}.cad-app header #documentation:focus-visible{outline:2px solid #9bd7ff;outline-offset:2px}.cad-app header #documentation svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}.cad-app header #documentation span{display:inline}
+@media(max-width:760px){.cad-app header #documentation{padding:4px 6px;font-size:10px;margin-right:2px}.cad-app header #documentation svg{display:none}}

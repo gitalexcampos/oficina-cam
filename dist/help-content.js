@@ -1,5 +1,6 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
 export const CAM_COMMAND_HELP = {
+ documentation:{title:'Documentação do Oficina CAM',text:'Abre o manual ilustrado em outra aba, com busca, explicações dos campos, exemplos das operações, projetos, ferramentas, simulação e exportação. A versão online é hospedada no GitHub Pages.'},
  project:{title:'Salvar projeto',text:'Abre o painel do projeto. Defina o nome e clique em Salvar projeto .ofcam para gravar, use Salvar como para criar uma cópia ou consulte a recuperação local. O arquivo .ofcam inclui o STL, a montagem, as operações e as fresas.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
  setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. A montagem é compartilhada: alterações deixam todos os percursos pendentes, com contorno tracejado na árvore. Depois use Recalcular operações.',diagram:'stock-xy'},
