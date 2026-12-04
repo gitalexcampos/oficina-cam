@@ -2,9 +2,11 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.77 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.78 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
 
-Nesta versão, o botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **189 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
+Nesta versão, o **Paralelo 3D** conecta faixas vizinhas em avanço de corte quando a passagem é verificada contra o STL inteiro, a área selecionada e os limites Z. Isso evita elevações desnecessárias no zigue-zague; quando há obstáculo ou não se consegue comprovar a passagem, mantém a retração. O cálculo do contato da fresa cônica também foi estabilizado para faces quase verticais.
+
+O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **189 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
 ## Acesse o aplicativo
 

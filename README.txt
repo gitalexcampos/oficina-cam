@@ -1,8 +1,14 @@
-OFICINA CAM 0.77 — PROTOTIPO
+OFICINA CAM 0.78 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+LIGAÇÕES DO PARALELO 3D E CONTATO CÔNICO (0.78)
+
+Faixas vizinhas podem se conectar por um movimento lateral G1 no avanço de corte, sem levantar antes a ferramenta. A conexão curta exige verificação contínua do volume da fresa contra o STL inteiro, a seleção XY e os limites Z. Obstáculos, regiões separadas e verificações inconclusivas mantêm a retração. A simulação e o G-code usam as mesmas ligações.
+
+O contato da fresa cônica com planos quase verticais foi estabilizado para evitar perda de precisão numérica. O limite inferior restringe a ponta; paredes acima da faixa continuam protegidas pelo perfil cônico informado até o Corte útil. A geometria da haste e do porta-ferramenta não faz parte dessa verificação.
 
 DOCUMENTAÇÃO ILUSTRADA (0.77)
 
