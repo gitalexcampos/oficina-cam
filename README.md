@@ -1,6 +1,6 @@
 # Oficina CAM — publicação
 
-**Versão 0.77 · protótipo em desenvolvimento**
+**Versão 0.78 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
@@ -8,11 +8,13 @@ CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações
 
 Esta branch `gh-pages` contém o aplicativo executável e o manual. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.77
+## Novidades da versão 0.78
 
-O novo **manual ilustrado** reúne instruções para projetos, modelos, montagem, origem, seleções, ferramentas, presets, as seis operações, simulação e G-code. Ele oferece índice por capítulos, busca, exemplos geométricos, tabelas de parâmetros, ilustrações e referência dos campos do aplicativo.
+O **Paralelo 3D** pode conectar passadas vizinhas por um movimento lateral curto em **G1**, no avanço de corte, sem subir entre elas. A ligação precisa passar pela verificação geométrica da superfície completa da fresa contra o STL e respeitar os limites da seleção. Quando essa condição não é comprovada, o programa conserva a retração e a aproximação.
 
-O botão **Documentação** no cabeçalho abre o manual em outra aba. A página também pode ser salva e aberta localmente: textos, figuras e capturas estão incorporados no arquivo `manual.html`.
+O cálculo de contato da fresa cônica recebeu um tratamento numérico mais estável em paredes muito íngremes. A versão inclui regressões geométricas e verificações de consistência entre o percurso, a simulação e o G-code exportado. Essas verificações não substituem a conferência da montagem e dos parâmetros na máquina.
+
+O **manual ilustrado**, com busca, exemplos das seis operações e referência dos campos, continua acessível pelo botão **Documentação**. O aplicativo e o manual permanecem em arquivos HTML independentes.
 
 ## Uso
 
