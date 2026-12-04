@@ -142,15 +142,15 @@
 </style><style>.cam-context-help{position:fixed;z-index:1000;width:310px;max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto;box-sizing:border-box;padding:15px 16px 10px;background:#202c39;color:#eaf4fc;border:1px solid #82b6d9;border-radius:7px;box-shadow:0 8px 28px #0008;font:12px/1.55 Segoe UI,Arial,sans-serif;text-align:left;overflow-wrap:anywhere;cursor:default}
 .cam-context-help[hidden]{display:none!important}.cam-context-help>strong{display:block;font-size:13px;line-height:1.35;color:#b9e4ff;margin-bottom:7px}.cam-context-help>p{margin:0;color:#e1e9f1;font-size:12px;line-height:1.6}.cam-context-help>small{display:block;color:#9fb4c8;font-size:10px;margin-top:9px;text-align:right}.cam-help-diagram{margin-top:11px;padding:5px;background:#17212d;border-radius:4px;border:1px solid #3f5368}.cam-help-diagram svg{display:block;width:100%;max-height:125px;fill:#a9d4ef;stroke:#a9d4ef;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.cam-help-diagram text{fill:#c3d9e9;stroke:none;font:10px Segoe UI,Arial,sans-serif}.cam-help-diagram .stock{fill:#52647740;stroke:#8d9ba9;stroke-dasharray:4 3}.cam-help-diagram .part{fill:#688cab50;stroke:#abd8fa}.cam-help-diagram .part-line{fill:none;stroke:#a4bed3;stroke-width:5;opacity:.65}.cam-help-diagram .cut{fill:none;stroke:#54d994;stroke-width:2}.cam-help-diagram .entry{fill:none;stroke:#ff7777;stroke-width:2}.cam-help-diagram .dimension{fill:none;stroke:#f5cd78;stroke-width:1.6}.cam-help-diagram .zero{fill:#f5cd78;stroke:#f5cd78}.cam-help-diagram .tool{fill:#75bcf433;stroke:#9bd5ff}.cam-help-diagram .upper{stroke:#6fcff4}.cam-help-diagram .lower{stroke:#f4c370}.cam-help-diagram .samples{fill:#57e2a1;stroke:#17212d;stroke-width:1}
 @media(forced-colors:active){.cam-context-help{background:Canvas;color:CanvasText;border-color:CanvasText}.cam-context-help>strong,.cam-context-help>p,.cam-context-help>small{color:CanvasText}}
-</style><style>.cam-startup{box-sizing:border-box;width:min(660px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #536473;border-radius:14px;background:#252e38;color:#e8f0f5;box-shadow:0 24px 90px #0009;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto;color-scheme:dark}
-.cam-startup[hidden],.cam-startup-overlay[hidden]{display:none!important}
+</style><style>.cam-startup{box-sizing:border-box;width:min(800px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #536473;border-radius:14px;background:#252e38;color:#e8f0f5;box-shadow:0 24px 90px #0009;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto;color-scheme:dark}
+.cam-startup[hidden],.cam-startup [hidden],.cam-startup-overlay[hidden]{display:none!important}
 .cad-app .cam-startup .cam-startup-header{display:block;height:auto;min-height:0;padding:24px 28px 16px;white-space:normal}
 .cam-startup::backdrop{background:#10161dbd;backdrop-filter:blur(3px)}
 .cam-startup-header{padding:24px 28px 16px;border-bottom:1px solid #465362;background:linear-gradient(125deg,#334250,#27313d)}
 .cam-startup-brand{display:block;margin-bottom:8px;color:#91d1f3;font-size:11px;letter-spacing:.17em;font-weight:700}
 .cam-startup h1{margin:0;font-size:25px;line-height:1.25;font-weight:650;color:#f4f8fb}
 .cam-startup-header p{margin:8px 0 0;color:#bdcbd5}
-.cam-startup-options{display:grid;gap:12px;padding:18px 22px 12px}
+.cam-startup-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px 22px 12px}
 .cam-startup-option{display:flex;gap:14px;align-items:flex-start;margin:0;padding:16px;border:1px solid #455463;border-radius:10px;background:#2c3642}
 .cam-startup-number{display:grid;place-items:center;flex:0 0 28px;height:28px;border:1px solid #637b8e;border-radius:8px;background:#344857;color:#a9ddf9;font-size:13px;font-weight:700}
 .cam-startup-option-body{min-width:0;flex:1}
@@ -163,7 +163,7 @@
 .cam-startup #startup-create{background:#91d0f3;border-color:#a7ddfb;color:#152935;flex-shrink:0}
 .cam-startup #startup-create:hover:not(:disabled){background:#b0e1fc}
 .cam-startup label{display:block;margin:0 0 6px;color:#e3edf4;font-size:12px;font-weight:600}
-.cam-startup-create-row{display:flex;align-items:stretch;gap:8px}
+.cam-startup-create-row{display:flex;flex-direction:column;align-items:stretch;gap:8px}
 .cam-startup input{box-sizing:border-box;min-width:0;flex:1;min-height:38px;padding:8px 10px;border:1px solid #718395;border-radius:6px;background:#1e2832;color:#f1f6fa;font:14px system-ui,-apple-system,"Segoe UI",sans-serif}
 .cam-startup input::placeholder{color:#9faeba}
 .cam-startup input[aria-invalid="true"]{border-color:#f3a7a7}
@@ -174,7 +174,7 @@
 .cam-startup-footer{padding:0 28px 18px;color:#aabaca;font-size:11px}
 .cam-startup-overlay{position:fixed;inset:0;z-index:10001;background:#10161dbd;backdrop-filter:blur(3px)}
 .cam-startup[data-fallback="true"]{position:fixed;inset:auto;top:50%;left:50%;z-index:10002;margin:0;transform:translate(-50%,-50%)}
-@media(max-width:520px){.cam-startup{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:10px}.cam-startup-header{padding:20px 18px 14px}.cam-startup h1{font-size:22px}.cam-startup-options{padding:12px;gap:10px}.cam-startup-option{padding:12px;gap:10px}.cam-startup-create-row{flex-direction:column}.cam-startup-create-row button{width:100%}.cam-startup-footer{padding:0 18px 14px}.cam-startup-message{margin:0 12px 12px}}
+@media(max-width:620px){.cam-startup-options{grid-template-columns:minmax(0,1fr)}.cam-startup{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:10px}.cam-startup-header{padding:20px 18px 14px}.cam-startup h1{font-size:22px}.cam-startup-options{padding:12px;gap:10px}.cam-startup-option{padding:12px;gap:10px}.cam-startup-create-row{flex-direction:column}.cam-startup-create-row button{width:100%}.cam-startup-footer{padding:0 18px 14px}.cam-startup-message{margin:0 12px 12px}}
 @media(prefers-reduced-motion:reduce){.cam-startup button{transition:none}}
 </style></head><body>
 <header><a class="brand" href="./"><span class="mark">O/</span> OFICINA<span class="muted">CAM</span></a><div class="header-meta">STL → PERCURSO → MACH3 <span class="badge">OFICINA CAM 0.70</span></div><button id="help">Guia rápido ↗</button></header>
@@ -411,22 +411,22 @@ function stlExportFilename(modelName){
 }
 
 // This module does not touch the DOM or recovery storage until initialized.
-// Create/recover callbacks must return true or {ok:true} only after succeeding.
+// Open/create/recover callbacks return true or {ok:true} only after succeeding.
 // They run in the original click before the first await, preserving file-picker
 // user activation. Cancellation leaves the dialog and typed name untouched.
-function initStartupUI({onContinue=()=>{},onCreate,onRecover,getRecovery}={}){
- if(typeof onCreate!=='function'||typeof onRecover!=='function'||typeof onContinue!=='function'||getRecovery!==undefined&&typeof getRecovery!=='function')throw new TypeError('Informe as ações de início, criação e recuperação do projeto.');
+function initStartupUI({onContinue=()=>{},onOpen,onCreate,onRecover,getRecovery}={}){
+ if(typeof onOpen!=='function'||typeof onCreate!=='function'||typeof onRecover!=='function'||typeof onContinue!=='function'||getRecovery!==undefined&&typeof getRecovery!=='function')throw new TypeError('Informe as ações de início, abertura, criação e recuperação do projeto.');
  const doc=document,previousFocus=doc.activeElement,overlay=doc.createElement('div'),root=doc.createElement('dialog');
  overlay.className='cam-startup-overlay';overlay.hidden=true;
  root.id='cam-startup';root.className='cam-startup';root.setAttribute('aria-labelledby','startup-title');root.setAttribute('aria-describedby','startup-description');root.setAttribute('aria-modal','true');root.setAttribute('role','dialog');root.tabIndex=-1;
- root.innerHTML=`<header class="cam-startup-header"><span class="cam-startup-brand">OFICINA CAM</span><h1 id="startup-title">Como deseja começar?</h1><p id="startup-description">Escolha como iniciar seu trabalho.</p></header><div class="cam-startup-options"><section class="cam-startup-option" aria-labelledby="startup-continue-title"><span class="cam-startup-number" aria-hidden="true">1</span><div class="cam-startup-option-body"><h2 id="startup-continue-title">Começar sem salvar</h2><p>Entre com o modelo de exemplo. Você pode importar um STL e salvar o projeto depois.</p><button id="startup-continue" type="button">Começar sem salvar</button></div></section><section class="cam-startup-option" aria-labelledby="startup-create-title"><span class="cam-startup-number" aria-hidden="true">2</span><div class="cam-startup-option-body"><h2 id="startup-create-title">Criar e salvar um projeto</h2><p>Dê um nome ao trabalho e salve o arquivo .ofcam para começar.</p><form id="startup-create-form" novalidate><label for="startup-name">Nome do projeto</label><div class="cam-startup-create-row"><input id="startup-name" type="text" maxlength="120" autocomplete="off" required aria-describedby="startup-name-hint startup-message" placeholder="Ex.: Acabamento da peça"><button id="startup-create" type="submit">Criar e salvar</button></div><small id="startup-name-hint">O projeto inclui o modelo e os parâmetros de usinagem.</small></form></div></section><section class="cam-startup-option" aria-labelledby="startup-recover-title"><span class="cam-startup-number" aria-hidden="true">3</span><div class="cam-startup-option-body"><h2 id="startup-recover-title">Recuperar cópia local</h2><p id="startup-recovery-details" aria-live="polite">Procurando uma cópia neste navegador…</p><button id="startup-recover" type="button" disabled aria-describedby="startup-recovery-details">Recuperar cópia local</button></div></section></div><p id="startup-message" class="cam-startup-message" role="status" aria-live="polite" hidden></p><footer class="cam-startup-footer">Esc: começar sem salvar.</footer>`;
+ root.innerHTML=`<header class="cam-startup-header"><span class="cam-startup-brand">OFICINA CAM</span><h1 id="startup-title">Como deseja começar?</h1><p id="startup-description">Escolha como iniciar seu trabalho.</p></header><div class="cam-startup-options"><section class="cam-startup-option" aria-labelledby="startup-continue-title"><span class="cam-startup-number" aria-hidden="true">1</span><div class="cam-startup-option-body"><h2 id="startup-continue-title">Começar sem salvar</h2><p>Entre com o modelo de exemplo. Você pode importar um STL e salvar o projeto depois.</p><button id="startup-continue" type="button">Começar sem salvar</button></div></section><section class="cam-startup-option" aria-labelledby="startup-open-title"><span class="cam-startup-number" aria-hidden="true">2</span><div class="cam-startup-option-body"><h2 id="startup-open-title">Abrir projeto existente</h2><p>Continue um trabalho salvo em arquivo .ofcam, com o STL e suas operações.</p><button id="startup-open" type="button">Abrir projeto existente</button><input id="startup-file" type="file" accept=".ofcam,.json" hidden></div></section><section class="cam-startup-option" aria-labelledby="startup-create-title"><span class="cam-startup-number" aria-hidden="true">3</span><div class="cam-startup-option-body"><h2 id="startup-create-title">Criar e salvar um projeto</h2><p>Dê um nome ao trabalho e salve o arquivo .ofcam para começar.</p><form id="startup-create-form" novalidate><label for="startup-name">Nome do projeto</label><div class="cam-startup-create-row"><input id="startup-name" type="text" maxlength="120" autocomplete="off" required aria-describedby="startup-name-hint startup-message" placeholder="Ex.: Acabamento da peça"><button id="startup-create" type="submit">Criar e salvar</button></div><small id="startup-name-hint">O projeto inclui o modelo e os parâmetros de usinagem.</small></form></div></section><section class="cam-startup-option" aria-labelledby="startup-recover-title"><span class="cam-startup-number" aria-hidden="true">4</span><div class="cam-startup-option-body"><h2 id="startup-recover-title">Recuperar cópia local</h2><p id="startup-recovery-details" aria-live="polite">Procurando uma cópia neste navegador…</p><button id="startup-recover" type="button" disabled aria-describedby="startup-recovery-details">Recuperar cópia local</button></div></section></div><p id="startup-message" class="cam-startup-message" role="status" aria-live="polite" hidden></p><footer class="cam-startup-footer">Esc: começar sem salvar.</footer>`;
  doc.body.append(overlay,root);
- const find=id=>root.querySelector('#startup-'+id),continueButton=find('continue'),createButton=find('create'),recoverButton=find('recover'),nameInput=find('name'),message=find('message');
+ const find=id=>root.querySelector('#startup-'+id),continueButton=find('continue'),openButton=find('open'),fileInput=find('file'),createButton=find('create'),recoverButton=find('recover'),nameInput=find('name'),message=find('message');
  let opened=true,busy=false,destroyed=false,recovery=null,recoveryPending=true,recoveryError=null,lookupVersion=0,fallback=false;
  const inertSiblings=[];
  function notice(text='',kind='info'){message.textContent=text;message.dataset.kind=kind;message.hidden=!text;message.setAttribute('role',kind==='error'?'alert':'status');message.setAttribute('aria-live',kind==='error'?'assertive':'polite');}
  function update(){
-  continueButton.disabled=createButton.disabled=nameInput.disabled=busy;recoverButton.disabled=busy||recoveryPending||!recovery||!!recoveryError;root.setAttribute('aria-busy',String(busy));
+  continueButton.disabled=openButton.disabled=createButton.disabled=nameInput.disabled=busy;recoverButton.disabled=busy||recoveryPending||!recovery||!!recoveryError;root.setAttribute('aria-busy',String(busy));
   const details=find('recovery-details');
   if(recoveryPending)details.textContent='Procurando uma cópia neste navegador…';
   else if(recoveryError)details.textContent='Não foi possível consultar a cópia local. Você pode começar um novo trabalho.';
@@ -451,31 +451,32 @@ function initStartupUI({onContinue=()=>{},onCreate,onRecover,getRecovery}={}){
  }
  async function act(action){
   if(!opened||busy||destroyed)return false;
+  const cancelText=action==='open'?'Abertura cancelada. Escolha como deseja continuar.':'Salvamento cancelado. O nome foi mantido; escolha como deseja continuar.';
   let name;if(action==='create'){name=validName();if(name===null)return false;}
   if(action==='recover'&&(recoveryPending||!recovery||recoveryError))return false;
-  busy=true;update();notice(action==='create'?'Salvando o projeto…':action==='recover'?'Recuperando o projeto…':'Abrindo o espaço de trabalho…');
+  busy=true;update();notice(action==='open'?'Abrindo o projeto…':action==='create'?'Salvando o projeto…':action==='recover'?'Recuperando o projeto…':'Abrindo o espaço de trabalho…');
   try{
-   // Do not defer this invocation: native save pickers need the user's click.
-   const result=await (action==='create'?onCreate(name):action==='recover'?onRecover(recovery):onContinue());
+   // Do not defer this invocation: native file pickers need the user's click.
+   const result=await (action==='open'?onOpen(fileInput):action==='create'?onCreate(name):action==='recover'?onRecover(recovery):onContinue());
    if(destroyed||!opened)return false;
    const succeeded=result===true||result?.ok===true||action==='continue'&&result===undefined;
    if(succeeded){close();return true;}
    const cancelled=result?.cancelled===true||result?.status==='cancelled';
    const detail=typeof result?.message==='string'?result.message:typeof result?.error==='string'?result.error:result?.error?.message;
-   notice(detail||(cancelled?'Salvamento cancelado. O nome foi mantido; escolha como deseja continuar.':'A ação não foi concluída. Tente novamente ou escolha outra opção.'),cancelled?'info':'error');return false;
+   notice(detail||(cancelled?cancelText:'A ação não foi concluída. Tente novamente ou escolha outra opção.'),cancelled?'info':'error');return false;
   }catch(error){
-   if(!destroyed&&opened)notice(error?.name==='AbortError'?'Salvamento cancelado. O nome foi mantido; escolha como deseja continuar.':'Não foi possível concluir: '+(error?.message||'tente novamente.'),error?.name==='AbortError'?'info':'error');return false;
+   if(!destroyed&&opened)notice(error?.name==='AbortError'?cancelText:'Não foi possível concluir: '+(error?.message||'tente novamente.'),error?.name==='AbortError'?'info':'error');return false;
   }finally{if(!destroyed&&opened){busy=false;update();}}
  }
  function keydown(event){
   if(!opened||destroyed)return;
   if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();void act('continue');return;}
   if(event.key!=='Tab')return;
-  const focusable=[continueButton,nameInput,createButton,recoverButton].filter(node=>!node.disabled&&!node.hidden),first=focusable[0],last=focusable.at(-1),current=doc.activeElement;
+  const focusable=[continueButton,openButton,nameInput,createButton,recoverButton].filter(node=>!node.disabled&&!node.hidden),first=focusable[0],last=focusable.at(-1),current=doc.activeElement;
   if(!first){event.preventDefault();event.stopImmediatePropagation();root.focus();return;}
   if(!focusable.includes(current)||event.shiftKey&&current===first||!event.shiftKey&&current===last){event.preventDefault();event.stopImmediatePropagation();(event.shiftKey?last:first).focus();}
  }
- continueButton.onclick=()=>act('continue');find('create-form').onsubmit=event=>{event.preventDefault();return act('create');};recoverButton.onclick=()=>act('recover');
+ continueButton.onclick=()=>act('continue');openButton.onclick=()=>act('open');find('create-form').onsubmit=event=>{event.preventDefault();return act('create');};recoverButton.onclick=()=>act('recover');
  nameInput.oninput=()=>{nameInput.removeAttribute('aria-invalid');if(!busy)notice();};
  root.addEventListener('cancel',event=>{event.preventDefault();void act('continue');});doc.addEventListener('keydown',keydown,true);
  try{if(typeof root.showModal!=='function')throw Error('Modal indisponível');root.showModal();}
@@ -2506,7 +2507,7 @@ function initWorkspace({library,presetLibrary,importModel,onNewOperation,canCrea
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.71</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.72</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -5368,6 +5369,7 @@ initProjectControls();
 initSpaceMouseControls();
 startupUI=initStartupUI({
  onContinue:()=>{projectAutosaveEnabled=false;projectAutosave?.reset();projectSaveStatus('Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.');},
+ onOpen:input=>requestProjectOpen({input}),
  onCreate:name=>{if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};$('project-name').value=name;markProjectChanged();return saveProjectFile();},
  onRecover:record=>{projectRecovery=record;return recoverProject();}
 });
@@ -5609,22 +5611,41 @@ function resetProjectPersistence(handle=null){
  projectSaveStatus('Clique em Salvar projeto para ativar a proteção automática.');
 }
 async function openProjectFile(file,handle=null){
- if(!file||projectIOBusy)return;projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
+ if(!file)return {ok:false,cancelled:true};if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
  try{
   if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation);
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
-  if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return;
+  if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return {ok:false,cancelled:true};
   resetProjectPersistence(handle);applyProjectState(data,rotated);camWorkspace.open('project');
   projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. Clique em Salvar projeto para ativar a proteção automática.','success');
   // Opening a project is entirely self-contained. Resolve the optional original
   // STL handle only on an explicit Atualizar STL request, never while opening.
- }catch(error){projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
+  return {ok:true};
+ }catch(error){projectMessage('Não foi possível abrir o projeto: '+error.message,'error');return {ok:false,message:'Não foi possível abrir o projeto: '+error.message};}
  finally{projectIOBusy=false;renderProgram();}
 }
-async function requestProjectOpen(){
- if(projectIOBusy)return;const session=projectSessionVersion,revision=projectRevision;
- try{if(canPickProjectOpen()){const chosen=await showProjectOpenPicker();if(session!==projectSessionVersion||revision!==projectRevision){projectMessage('O projeto mudou enquanto o seletor estava aberto. Abra o projeto novamente.','error');return;}await openProjectFile(chosen.file,chosen.handle);}else $('project-file').click();}
- catch(error){if(error.name==='AbortError')return;if(['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))$('project-file').click();else projectMessage('Não foi possível abrir o projeto: '+error.message,'error');}
+async function requestProjectOpen({input=null}={}){
+ if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};const session=projectSessionVersion,revision=projectRevision;
+ const fallback=()=>{
+  if(!input){$('project-file').click();return {pending:true};}
+  // Startup owns this input inside its modal. Wait for selection or dismissal,
+  // keeping that modal busy until the file has actually been read and applied.
+  return new Promise((resolve,reject)=>{
+   const cleanup=()=>{input.removeEventListener('change',change);input.removeEventListener('cancel',cancel);input.value='';};
+   const change=()=>{const file=input.files?.[0]??null;cleanup();resolve({file,handle:null});};
+   const cancel=event=>{event.stopPropagation?.();cleanup();resolve({file:null});};
+   input.value='';input.addEventListener('change',change);input.addEventListener('cancel',cancel);
+   try{input.click();}catch(error){cleanup();reject(error);}
+  });
+ };
+ try{
+  let chosen;
+  try{chosen=canPickProjectOpen()?await showProjectOpenPicker():await fallback();}
+  catch(error){if(['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))chosen=await fallback();else throw error;}
+  if(chosen?.pending)return {ok:false,pending:true};if(!chosen?.file)return {ok:false,cancelled:true};
+  if(session!==projectSessionVersion||revision!==projectRevision){const message='O projeto mudou enquanto o seletor estava aberto. Abra o projeto novamente.';projectMessage(message,'error');return {ok:false,message};}
+  return await openProjectFile(chosen.file,chosen.handle);
+ }catch(error){if(error.name==='AbortError')return {ok:false,cancelled:true};const message='Não foi possível abrir o projeto: '+error.message;projectMessage(message,'error');return {ok:false,message};}
 }
 async function recoverProject(){
  if(projectIOBusy||!projectRecovery)return {ok:false,message:'Não há uma cópia local disponível para recuperar.'};const record=projectRecovery;

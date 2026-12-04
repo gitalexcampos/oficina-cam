@@ -1,6 +1,6 @@
 # Oficina CAM — publicação
 
-**Versão 0.71 · protótipo em desenvolvimento**
+**Versão 0.72 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
@@ -8,21 +8,21 @@ CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações
 
 Esta branch `gh-pages` contém o aplicativo executável. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.71
+## Novidades da versão 0.72
 
-A **Referência XY** de uma montagem nova usa os **limites do bloco**. Na vista 3D, os comandos de escolha do zero mostram pontos no **topo e na base do bloco**; clicar em um deles também muda a referência Z para o plano escolhido. Projetos existentes mantêm sua montagem salva.
+A janela inicial inclui **Abrir projeto existente**. Escolha um `.ofcam` para restaurar o STL incorporado, a montagem, as operações e os parâmetros de ferramentas. A janela fecha somente após a abertura concluída; cancelar ou selecionar um arquivo inválido mantém as opções disponíveis e mostra a mensagem ali.
 
-Novas operações de **Paralelo 3D** e **Contorno 2D** começam com **sobremetal de 0 mm**; Desbaste Adaptativo 3D e Desbaste em camadas começam com **0,4 mm**. O Faceamento continua passando exatamente no topo do bloco. Operações existentes conservam seus valores.
-
-A aba **Passadas** tem mais espaço entre a tolerância e os campos abaixo. O README principal foi reorganizado com apresentação, acesso, capturas, funcionalidades e instalação.
+O projeto guarda a programação, mas não os percursos calculados nem a remoção simulada. Por isso, as operações reabrem pendentes: use **Recalcular operações** antes de simular ou exportar. O recálculo não começa automaticamente.
 
 ## Uso
 
-Use **Salvar projeto** para gravar o `.ofcam`, que inclui STL, montagem, operações, seleções e ferramentas. **Abrir projeto** restaura o trabalho sem procurar o STL original; recalcule os percursos após abrir. No painel do modelo, **Exportar STL** baixa a malha incorporada e **Atualizar modelo** verifica o STL vinculado.
+Use **Salvar projeto** para gravar o `.ofcam`, que inclui STL, montagem, operações, seleções e ferramentas. O comando **Abrir projeto** da barra superior também restaura o trabalho sem procurar o STL original. No painel do modelo, **Exportar STL** baixa a malha incorporada e **Atualizar modelo** verifica o STL vinculado.
 
-As caixas na árvore definem as operações exibidas, simuladas e exportadas, na ordem da árvore. A simulação oferece aparências Padrão, Madeira, Grafite e Alumínio, além de progresso móvel com reprodução e reinício. A biblioteca de ferramentas mantém presets por material e operação, com avanço por dente e velocidade de corte sincronizados aos avanços e à rotação.
+Novas montagens usam **Referência XY** nos limites do bloco. Os comandos de escolha do zero mostram pontos no **topo e na base**; clicar também muda a referência Z. Novas operações de **Paralelo 3D** e **Contornos 2D** começam com sobremetal de **0 mm**; os desbastes, com **0,4 mm**. O Faceamento continua passando no topo do bloco. Projetos existentes conservam os valores programados.
 
-O cálculo é local no navegador. O GitHub não recebe os STL nem os projetos. Bibliotecas pessoais ficam no navegador; exporte os backups JSON para transferi-las.
+As caixas na árvore definem as operações exibidas, simuladas e exportadas, na ordem da árvore. A simulação oferece aparências Padrão, Madeira, Grafite e Alumínio, além de progresso móvel com reprodução e reinício. As bibliotecas de ferramentas e presets podem ser exportadas e importadas em JSON. Presets guardam parâmetros por fresa, material e operação, incluindo avanço por dente e Vc.
+
+O cálculo é local no navegador. O GitHub não recebe os STL nem os projetos. Bibliotecas pessoais e cópias de recuperação ficam neste navegador e endereço.
 
 ## Atualizar a publicação
 
