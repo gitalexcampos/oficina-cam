@@ -1,6 +1,6 @@
 # Oficina CAM — publicação
 
-**Versão 0.75 · protótipo em desenvolvimento**
+**Versão 0.76 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
@@ -8,11 +8,13 @@ CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações
 
 Esta branch `gh-pages` contém o aplicativo executável. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.75
+## Novidades da versão 0.76
 
-A operação antes chamada Contornos 2D passa a se chamar **Desbaste 2D** em toda a interface, nos presets e nos comentários do G-code. O identificador interno e os parâmetros permanecem os mesmos, preservando a compatibilidade dos projetos. **Contorno externo 2D** continua com seu nome e funcionamento.
+O **Faceamento** tem margens externas independentes em X e Y, adicionadas dos dois lados para cobrir um bloco real um pouco maior. Elas ampliam o percurso em **Bloco inteiro**, sem alterar a montagem. Áreas selecionadas conservam seus limites.
 
-A ajuda do **Desbaste Adaptativo 3D** recebeu uma ilustração própria: contornos em camadas de Z, entrada em hélice e passes menores de baixo para cima junto às paredes. Vermelho representa a entrada e verde, o corte.
+A opção **Múltiplas passagens** permite remover material em camadas: além da passagem inicial no topo, escolha a quantidade de passagens extras e a **Descida máxima por camada**. Por exemplo, três extras de 0,5 mm dão quatro níveis e removem 1,5 mm. Desmarcada, a operação continua apenas sobre o topo, como antes. Os parâmetros ficam salvos por operação, e projetos anteriores abrem com essa opção desativada.
+
+O cabeçalho agora mostra **Desenvolvido por Alex Campos** e um ícone com link do projeto no GitHub.
 
 ## Uso
 
