@@ -7,7 +7,7 @@ export function initWorkspace({library,presetLibrary,importModel,onNewOperation,
  const icon=name=>`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.74</span>';
+ q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.75</span>';
  const title=make('span','document-title');header.insertBefore(title,$('help'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
@@ -124,7 +124,7 @@ export function initWorkspace({library,presetLibrary,importModel,onNewOperation,
  const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
  if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
  const strategySync=[];
- const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['profile2d','Contorno externo 2D','profile'],['contours2d','Contornos 2D','contour'],['parallel','Paralelo 3D','parallel']]){
+ const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['profile2d','Contorno externo 2D','profile'],['contours2d','Desbaste 2D','contour'],['parallel','Paralelo 3D','parallel']]){
   const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation())return;showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
   const syncStrategy=()=>{button.disabled=!canCreateOperation();};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
  }

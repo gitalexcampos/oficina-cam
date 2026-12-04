@@ -16,6 +16,18 @@ const camHelpDrawings={
  helix:'<path d="M81 31v60c0 18 98 18 98 0V31" class="stock"/><ellipse cx="130" cy="31" rx="49" ry="14" class="stock"/><path d="M159 27c-53-22-79 12-29 17s50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29 50-18 0-18-50 24 0 29" class="entry"/><path d="M103 94h54" class="dimension"/><text x="83" y="113">órbita do centro da fresa</text>',
  parallel:'<path d="M38 74q38-70 82-22t101-16M38 85q38-70 82-22t101-16M38 96q38-70 82-22t101-16" class="cut"/><text x="74" y="113">acompanha a superfície</text>',
  contour:'<rect x="52" y="18" width="156" height="83" rx="36" class="stock"/><rect x="62" y="28" width="136" height="63" rx="27" class="cut"/><rect x="72" y="38" width="116" height="43" rx="19" class="cut"/><rect x="82" y="48" width="96" height="23" rx="11" class="cut"/>',
+ adaptive3d:`<text x="12" y="13">1 · Contornos em camadas de Z</text>
+  <path d="m34 50 96-25 96 25-96 25Z M34 50v40l96 25 96-25V50 M130 75v40" class="stock"/>
+  <g transform="matrix(1 .26 -1 .26 130 52)" opacity=".4"><rect x="-47" y="-38" width="94" height="76" rx="14" class="cut"/></g>
+  <g transform="matrix(1 .26 -1 .26 130 70)" opacity=".65"><rect x="-47" y="-38" width="94" height="76" rx="14" class="cut"/></g>
+  <g transform="matrix(1 .26 -1 .26 130 88)"><rect x="-47" y="-38" width="94" height="76" rx="14" class="cut"/><rect x="-34" y="-25" width="68" height="50" rx="12" class="cut"/><rect x="-21" y="-12" width="42" height="24" rx="10" class="cut"/></g>
+  <path d="M95 47c-26-9-32 7-11 10s25-10 5-10-23 17-3 20 25-10 5-10-23 17-3 20 25-10 5-10-23 17-3 20" class="entry"/>
+  <path d="M17 43v51m-5-7 5 7 5-7" class="dimension"/><text x="9" y="36">Z</text>
+  <path d="M12 124h236" fill="none" stroke="#3f5368" stroke-width="1"/>
+  <text x="12" y="142">2 · Subidas menores junto à parede</text>
+  <path d="M34 156h55l70 43h65v9H34Z" class="part"/>
+  <path d="M151 194h27M135 184h27M119 174h27M102 164h27" class="cut"/>
+  <path d="m216 190-43-27m3 8-3-8 9-1" class="dimension"/>`,
  face:'<path d="M55 46h141v53H55z" class="stock"/><path d="M37 46h180" class="cut"/><path d="M77 8h24v38H77z" class="part"/><text x="113" y="23">topo do bloco</text>',
  tolerance:'<path d="M31 92q53-112 106-42t94-21" class="part-line"/><path d="M31 92 46 65 63 45 81 35 99 36 118 45 137 50 158 69 180 72 199 63 217 47 231 29" class="cut"/><g class="samples"><circle cx="31" cy="92" r="3"/><circle cx="63" cy="45" r="3"/><circle cx="81" cy="35" r="3"/><circle cx="99" cy="36" r="3"/><circle cx="137" cy="50" r="3"/><circle cx="180" cy="72" r="3"/><circle cx="199" cy="63" r="3"/><circle cx="231" cy="29" r="3"/></g><text x="57" y="112">mais pontos onde a curva muda</text>'
 };
@@ -51,7 +63,7 @@ export function initContextHelp(){
  function show(item){
   if(anchor?.node!==item.node||dismissed===item.node||!visible(item.node))return;
   const title=doc.createElement('strong'),body=doc.createElement('p'),hint=doc.createElement('small');title.textContent=item.info.title;body.textContent=item.info.text;hint.textContent='Esc para fechar';popup.replaceChildren(title,body);
-  if(camHelpDrawings[item.info.diagram]){const drawing=doc.createElement('div');drawing.className='cam-help-diagram';drawing.setAttribute('aria-hidden','true');drawing.innerHTML='<svg viewBox="0 0 260 120" xmlns="http://www.w3.org/2000/svg">'+camHelpDrawings[item.info.diagram]+'</svg>';popup.append(drawing);}
+  if(camHelpDrawings[item.info.diagram]){const drawing=doc.createElement('div');drawing.className='cam-help-diagram';drawing.setAttribute('aria-hidden','true');drawing.dataset.diagram=item.info.diagram;drawing.innerHTML='<svg viewBox="0 0 260 '+(item.info.diagram==='adaptive3d'?218:120)+'" xmlns="http://www.w3.org/2000/svg">'+camHelpDrawings[item.info.diagram]+'</svg>';popup.append(drawing);}
   popup.append(hint);popup.hidden=false;shown=item.node;
   const ids=new Set((shown.getAttribute('aria-describedby')??'').split(/\s+/).filter(Boolean));ids.add(popup.id);shown.setAttribute('aria-describedby',[...ids].join(' '));position(shown);
  }

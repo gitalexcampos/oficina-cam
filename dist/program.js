@@ -2,7 +2,7 @@ import {getToolReach} from './cutter.js';
 import {stockMargins,stockBottom} from './stock.js';
 import {gcodeLines,ncTextChunks,resolveOrigin,workAxes} from './engine.js';
 
-export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',profile2d:'Contorno externo 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Desbaste 2D',profile2d:'Contorno externo 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}

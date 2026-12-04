@@ -5,7 +5,7 @@ export const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
 export const PRESET_T3_DEFAULTS_KEY='oficina-cam.t3-preset-rates.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
-export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',profile2d:'Contorno externo 2D',parallel:'Paralelo 3D'});
+export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Desbaste 2D',profile2d:'Contorno externo 2D',parallel:'Paralelo 3D'});
 const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryT3Rates=Object.freeze({feed:1800,plunge:333,rpm:18000});
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};

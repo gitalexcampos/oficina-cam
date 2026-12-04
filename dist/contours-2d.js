@@ -43,8 +43,8 @@ export function contourIsolines(field,nx,ny,h,level){
 }
 export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null}){
  validateAdaptiveGeometryOptions(p);
- if(p.tool!=='flat')throw Error('Contornos 2D usa fresa de topo reto.');
- if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Contornos 2D.');
+ if(p.tool!=='flat')throw Error('Desbaste 2D usa fresa de topo reto.');
+ if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
  if(!Number.isInteger(p.contourPasses)||p.contourPasses<1||p.contourPasses>100)throw Error('Passadas XY: informe um inteiro entre 1 e 100.');
  if(!['surface','lower'].includes(p.contourHeight))throw Error('Escolha a referência de altura dos contornos.');
  const cavities=p.areaMode==='cavity'?selectedCavities(p):[];
