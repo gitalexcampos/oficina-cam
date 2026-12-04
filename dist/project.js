@@ -4,8 +4,8 @@ export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
 export const PROJECT_MAX_BYTES=40*1024*1024;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
-const projectNumericParameters=['meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
-const projectParameterEnums={operation:['parallel','rough','face','contours2d','adaptive3d'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
+const projectNumericParameters=['profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectParameterEnums={operation:['parallel','rough','face','contours2d','profile2d','adaptive3d'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
 function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -70,6 +70,12 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
+ if(Object.hasOwn(input,'profileTabs'))out.profileTabs=projectBool(input.profileTabs,'Guias do contorno externo');
+ if(Object.hasOwn(input,'profileTabPoints')){
+  if(!Array.isArray(input.profileTabPoints)||input.profileTabPoints.length>2000)throw Error('Posições das guias inválidas.');
+  budget.points+=input.profileTabPoints.length;if(budget.points>1000000)throw Error('Projeto com seleções muito grandes.');
+  out.profileTabPoints=input.profileTabPoints.map(point=>projectVector(point,2,'Posição da guia'));
+ }
  if(out.faceAngle!==undefined&&out.faceAngle!==null&&(out.faceAngle<1||out.faceAngle>60))throw Error('Parâmetro faceAngle fora da faixa de 1 a 60 graus.');
  if(Object.hasOwn(input,'areaFaces')){if(!Array.isArray(input.areaFaces)||input.areaFaces.length>triangleCount)throw Error('Seleção de faces inválida.');const faces=input.areaFaces.map(v=>projectInteger(v,'Índice de face',0,triangleCount-1));if(new Set(faces).size!==faces.length)throw Error('Seleção de faces repetida.');out.areaFaces=faces;}
  if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}

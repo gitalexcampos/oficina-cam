@@ -5,7 +5,7 @@ export const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
 export const PRESET_T3_DEFAULTS_KEY='oficina-cam.t3-preset-rates.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
-export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'});
+export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',profile2d:'Contorno externo 2D',parallel:'Paralelo 3D'});
 const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryT3Rates=Object.freeze({feed:1800,plunge:333,rpm:18000});
 const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
@@ -63,13 +63,19 @@ function presetLibraryRecords(records){
  if(!Array.isArray(records)||records.length>presetLibraryLimit)throw Error('A biblioteca deve conter até '+presetLibraryLimit+' presets.');
  const ids=new Set(),pairs=new Set();return records.map(input=>{const record=validatePreset(input),pair=record.toolId+':'+record.material;presetLibraryId(record.id);if(ids.has(record.id))throw Error('A biblioteca contém identificadores de presets repetidos.');if(pairs.has(pair))throw Error('Cada ferramenta pode ter apenas um preset por material.');ids.add(record.id);pairs.add(pair);return record;});
 }
-export function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:2,presets:presetLibraryRecords(records)},null,2);}
+export function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:3,presets:presetLibraryRecords(records)},null,2);}
 export function parsePresetLibrary(raw){
  if(typeof raw!=='string'||raw.length>presetLibraryMaxBytes)throw Error('A biblioteca de presets deve ter até 20 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de presets não é um JSON válido.');}
- if(data?.format!==presetLibraryFormat||![1,2].includes(data.version)||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');
- if(data.version===2&&data.presets.some(record=>!record||record.operations===undefined))throw Error('O backup deve conter os parâmetros de todas as operações.');
- return presetLibraryRecords(data.presets);
+ if(data?.format!==presetLibraryFormat||![1,2,3].includes(data.version)||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');
+ if(data.version>=2&&data.presets.some(record=>!record||record.operations===undefined))throw Error('O backup deve conter os parâmetros de todas as operações.');
+ // Version 2 predates external profiles. Copy the existing contour recipe
+ // only for that new strategy; missing or malformed older strategies still fail.
+ const records=data.version===2?data.presets.map(record=>{
+  if(!record||!record.operations||typeof record.operations!=='object'||Array.isArray(record.operations)||Object.hasOwn(record.operations,'profile2d'))return record;
+  return {...record,operations:{...record.operations,profile2d:{...record.operations.contours2d}}};
+ }):data.presets;
+ return presetLibraryRecords(records);
 }
 export function readPresetLibrary(storage){const raw=storage.getItem(PRESET_LIBRARY_KEY);return raw===null?[]:parsePresetLibrary(raw);}
 function writePresetLibrary(storage,records){const raw=serializePresetLibrary(records);parsePresetLibrary(raw);storage.setItem(PRESET_LIBRARY_KEY,raw);return records;}
@@ -111,7 +117,7 @@ export function defaultPresetForTool(tool,material){
 }
 export function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');
- const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version===1;
+ const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version!==3;
  const migrationRaw=storage.getItem(PRESET_T3_DEFAULTS_KEY),migrated=migrationRaw===null?[]:JSON.parse(migrationRaw);
  if(!Array.isArray(migrated)||migrated.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))throw Error('Controle de atualização dos presets T3 inválido.');
  const migratedIds=new Set(migrated);let migrationChanged=false;
@@ -159,7 +165,7 @@ export function presetCompatible(input,p,{tools}={}){
   if(tools!==undefined){if(!Array.isArray(tools))throw Error('Lista de ferramentas inválida.');const linked=tools.find(tool=>tool.id===record.toolId);if(!linked)return {compatible:false,reason:'A ferramenta vinculada não foi encontrada nesta biblioteca. Importe ou cadastre a ferramenta correspondente antes de usar este preset.'};if(!presetLibrarySameCutter(presetReferenceCutter(linked),record.referenceCutter))return {compatible:false,reason:'A ferramenta cadastrada mudou. Revise e salve o preset com a referência atual.'};}
   const current=presetReferenceCutter(p);
   if(!presetLibrarySameCutter(current,record.referenceCutter))return {compatible:false,reason:'A geometria, o número de cortes ou o comprimento livre da operação não corresponde à ferramenta de referência do preset. Aplique a ferramenta cadastrada ou revise o preset.'};
-  if(['face','contours2d','adaptive3d'].includes(p.operation)&&current.tool!=='flat')return {compatible:false,reason:'Esta operação exige fresa de topo reto.'};
+  if(['face','contours2d','profile2d','adaptive3d'].includes(p.operation)&&current.tool!=='flat')return {compatible:false,reason:'Esta operação exige fresa de topo reto.'};
   return {compatible:true,reason:''};
  }catch(error){return {compatible:false,reason:error.message};}
 }

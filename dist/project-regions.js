@@ -1,4 +1,5 @@
 import {detectCavity,selectedCavities} from './cavity.js';
+import {profileSilhouetteLoops} from './profile-2d.js';
 
 // Both models use the same oriented, normalized coordinates. We deliberately
 // do not guess translations or scale changes when an STL's extents change.
@@ -80,6 +81,23 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  // Clear inactive selections too: they refer to the old triangulation and must
  // not reappear later merely by switching the region mode.
  copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];
+ if(copy.operation==='profile2d'){
+  const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
+  if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+  // A manual bridge is attached to an exterior contour, not an arbitrary XY
+  // point. Never silently project a lost bridge onto a different wall.
+  const cache=projectRegionsForModel(nextModel);
+  if(cache.profileLoops===undefined){try{cache.profileLoops=profileSilhouetteLoops(nextModel);}catch{cache.profileLoops=null;}}
+  for(const point of points){
+   let distance=Infinity;
+   if(Array.isArray(point)&&point.length===2&&point.every(Number.isFinite))for(const loop of cache.profileLoops??[])for(let i=1;i<loop.length;i++){
+    const a=loop[i-1],b=loop[i],dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/q)):0;
+    distance=Math.min(distance,Math.hypot(point[0]-a[0]-t*dx,point[1]-a[1]-t*dy));
+   }
+   if(distance<=projectRegionsEpsilon){copy.profileTabPoints.push(point.slice());keptCount++;}else lostCount++;
+  }
+  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+ }
  if(mode==='faces'){
   const faces=Array.isArray(parameters.areaFaces)?parameters.areaFaces:[],mapped=projectRegionsFaces(previousModel,nextModel,faces);copy.areaFaces=mapped.faces;keptCount=mapped.kept;lostCount=mapped.lost;
   return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};

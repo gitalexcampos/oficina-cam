@@ -62,6 +62,14 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
+ if(copy.operation==='profile2d'){
+  const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
+  if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+  const transform=setupRotationTransform(previousModel,nextModel);
+  if(!transform?.preservesUp)return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:points.length};
+  copy.profileTabPoints=points.map(point=>setupRotationPoint(transform,[...point,0]).slice(0,2));
+  return remapProjectRegions(nextModel,nextModel,copy);
+ }
  if(mode!=='faces'&&mode!=='cavity')return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
  const transform=setupRotationTransform(previousModel,nextModel);
  if(mode==='faces'){

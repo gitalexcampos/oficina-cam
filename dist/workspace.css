@@ -112,3 +112,7 @@
 .simulation-timeline-heading .simulation-timeline-speed{display:flex;align-items:center;gap:5px;flex:none;margin:0;font-size:10px;color:#c3dcf0}
 .simulation-timeline-heading #sim-speed{width:65px;min-width:0;margin:0;padding:5px 4px;border:1px solid #60798d;border-radius:3px;background:#344554;color:#d8eafa;font:600 10px/16px 'Segoe UI',sans-serif}
 .simulation-timeline-heading #sim-speed:focus-visible{outline:2px solid #9ed8ff;outline-offset:2px}
+
+.cad-app #profile-fields{margin-top:14px}.cad-app .profile-tabs-toggle{display:flex;align-items:center;gap:8px;margin:18px 0 12px;font-weight:600}.cad-app .profile-tabs-toggle input{width:auto;margin:0}.cad-app #profile-silhouette{width:100%;font-size:12px}.cad-app #profile-tab-list{margin-top:8px}.cad-app #profile-tab-summary{margin:8px 0}.cad-app #profile-geometry[hidden],.cad-app #common-area-fields[hidden],.cad-app #profile-fields[hidden],.cad-app #profile-tab-fields[hidden],.cad-app #profile-tab-manual[hidden]{display:none!important}
+
+.cad-app .viewport .view-tools{pointer-events:none}.cad-app .viewport .view-tools button{pointer-events:auto}

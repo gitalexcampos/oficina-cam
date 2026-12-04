@@ -15,7 +15,7 @@ const presetMaterials={
  aluminum:{label:'Alumínio · referência 6061',rpm:16000,chip:[.01,.02,.02,.03,.04]},
  graphite:{label:'Grafite'}
 };
-const presetOperationNames={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',parallel:'Paralelo 3D'};
+const presetOperationNames={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Contornos 2D',profile2d:'Contorno externo 2D',parallel:'Paralelo 3D'};
 const presetToolNames={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 function presetInterpolate(d,values){const ds=[2,3,4,6,8];for(let i=1;i<ds.length;i++)if(d<=ds[i])return values[i-1]+(values[i]-values[i-1])*(d-ds[i-1])/(ds[i]-ds[i-1]);return values.at(-1);}
 function presetRound(value){return Math.floor((value+1e-10)*1000)/1000;}
@@ -82,13 +82,13 @@ export function materialPresetChanges(settings,p){
  if(invalid)return fail(invalid);
  if(settings?.needsReview)return fail(settings.reviewReason||'Revise e salve este preset na biblioteca antes de aplicar.');
  if(!Object.hasOwn(presetOperationNames,p.operation))return fail('Operação inválida.');
- if(['face','contours2d','adaptive3d'].includes(p.operation)&&p.tool!=='flat')return fail('Esta operação exige fresa de topo reto.');
+ if(['face','contours2d','profile2d','adaptive3d'].includes(p.operation)&&p.tool!=='flat')return fail('Esta operação exige fresa de topo reto.');
  for(const [key,max] of [['feed',3000],['plunge',3000],['rpm',24000],['depthPercent',1000],['stepPercent',80]])if(!settings||!Object.hasOwn(settings,key)||!Number.isFinite(settings[key])||settings[key]<=0||settings[key]>max)return fail('Confira '+key+': valor maior que zero e até '+max+'.');
  const d=p.diameter,changes={feed:settings.feed,rpm:settings.rpm,plunge:settings.plunge},notes=[];
  const lateral=presetRound(d*settings.stepPercent/100);
  if(lateral<=0)return fail('Passo lateral abaixo da precisão suportada.');
  changes[p.operation==='adaptive3d'?'adaptiveLoad':'step']=lateral;
- if(['rough','adaptive3d'].includes(p.operation)){
+ if(['rough','adaptive3d','profile2d'].includes(p.operation)){
   const requested=d*settings.depthPercent/100,depth=presetRound(Math.min(requested,p.flute,getToolReach(p)));
   if(depth<=0)return fail('Descida abaixo da precisão suportada.');changes.depth=depth;
   if(depth+1e-9<requested)notes.push('Descida limitada de '+presetRound(requested)+' para '+depth+' mm pelo corte útil/comprimento livre informado.');
