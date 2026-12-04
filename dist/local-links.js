@@ -1,6 +1,8 @@
 import {cutterProfile} from './cutter.js';
 import {stockMargins} from './stock.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
+import {createSurfaceOracle} from './surface-resolution.js';
+import {restrictArea} from './area.js';
 
 function localWork(point,origin){const d=point.map((v,i)=>v-origin.position[i]);return (origin.axes??[[1,0,0],[0,1,0],[0,0,1]]).map(axis=>axis.reduce((s,v,i)=>s+v*d[i],0));}
 function localModel(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
@@ -12,7 +14,7 @@ function localProjection(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,
 // square. No prior operation or point-sampled removal grid is assumed cleared.
 // The certificate deliberately uses the tool's complete radial envelope for
 // rapids, including a tapered tool's wider cutting section.
-export function applyLocalLinks(model,result,progress=()=>{}){
+export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null){
  const {p,paths,origin}=result;
  if(p.operation==='adaptive3d'||!paths?.length||!origin)return result;
  // Facing can intentionally cover stock that is wider than the setup. Its
@@ -28,7 +30,31 @@ export function applyLocalLinks(model,result,progress=()=>{}){
  // A uniform upper envelope also protects them, at the cost of some clearance.
  if(result.limits?.assumesClearedAbove)for(const triangle of model.triangles)for(const k of [2,5,8])initialTop=Math.max(initialTop,triangle[k]+p.allowance);
  const remaining=new Float64Array(nx*ny).fill(initialTop),oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
- const maxWork=12000000;let testedCells=0,replayLimited=false,localRetracts=0,localEntries=0,savedVerticalDistance=0;
+ const maxWork=12000000;let testedCells=0,replayLimited=false,localRetracts=0,localEntries=0,savedVerticalDistance=0,directLinks=0,directDistance=0,directLimited=false,directWorkStart=null;
+ const connections=new Array(paths.length).fill(null),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),alongAxis=alongX?0:1,crossAxis=1-alongAxis;
+ // A short cross-feed between adjacent finishing rows is a CUT, not a rapid
+ // through assumed empty stock. Certify its continuous full-cutter sweep
+ // against every STL facet, retaining peaks outside the selected Z band.
+ // Small scallops between rows can be removed at the programmed cutting feed.
+ const directConnection=(a,b)=>{
+  if(p.operation!=='parallel'||!Number.isFinite(p.step))return false;
+  const across=Math.abs(b[crossAxis]-a[crossAxis]),along=Math.abs(b[alongAxis]-a[alongAxis]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  // A Z-clipped or sloping boundary shifts the row endpoint along the raster.
+  // Allow up to two stepovers diagonally, but never skip the adjacent row.
+  if(across<.0005||across>p.step+.002||along>p.step*2+.002||length>p.step*2+.004)return false;
+  if(result.limits?.enabled&&(Math.min(a[2],b[2])<result.limits.bottom-1e-9||Math.max(a[2],b[2])>result.limits.top+1e-9))return false;
+  if(result.area){
+   const pieces=restrictArea([[a,b]],result.area,true);let current=a;
+   for(const piece of pieces){if(Math.hypot(...piece[0].map((n,i)=>n-current[i]))>1e-8)return false;current=piece.at(-1);}
+   if(Math.hypot(...b.map((n,i)=>n-current[i]))>1e-8)return false;
+  }
+  surfaceOracle??=createSurfaceOracle(model,p,progress);
+  directWorkStart??=surfaceOracle.stats.facetChecks;
+  // This is an optional travel optimization. Keep every finishing pass and
+  // fall back to the existing approach when its independent budget is spent.
+  if(surfaceOracle.stats.facetChecks-directWorkStart>5000000){directLimited=true;return false;}
+  return surfaceOracle.violation(a,b,true)<=1e-8;
+ };
  const bounds=(a,b,r)=>({loX:Math.max(0,Math.floor((Math.min(a[0],b[0])-r-x0)/h)),hiX:Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/h)),loY:Math.max(0,Math.floor((Math.min(a[1],b[1])-r-y0)/h)),hiY:Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+r-y0)/h))});
  const upperAlong=(a,b)=>{
   const box=bounds(a,b,radius+roundGuard);let upper=-Infinity;
@@ -65,8 +91,14 @@ export function applyLocalLinks(model,result,progress=()=>{}){
    if(Number.isFinite(entry)&&entry<=p.safe&&entry>=row[0][2])entries[index]=entry;
    const retract=ceilZ(Math.max(paths[index-1].at(-1)[2],old[2],row[0][2],first[2],entries[index],upperAlong(old,first)+clearance));
    if(Number.isFinite(retract)&&retract<=p.safe&&retract>=entries[index])retracts[index]=retract;
-   if(entries[index]<p.safe-.0005)localEntries++;
-   if(retracts[index]<p.safe-.0005){localRetracts++;savedVerticalDistance+=2*(p.safe-retracts[index]);}
+   if(directConnection(old,first)){
+    connections[index]={from:old,to:first};directLinks++;directDistance+=Math.hypot(...first.map((n,i)=>n-old[i]));
+    savedVerticalDistance+=Math.max(0,2*p.safe-old[2]-first[2]-Math.abs(first[2]-old[2]));
+    cut(old,first);
+   }else{
+    if(entries[index]<p.safe-.0005)localEntries++;
+    if(retracts[index]<p.safe-.0005){localRetracts++;savedVerticalDistance+=2*(p.safe-retracts[index]);}
+   }
   }
   // The actual plunge reaches the first point; only that final position is
   // needed to certify a (conservative) subset of its removal.
@@ -84,6 +116,7 @@ export function applyLocalLinks(model,result,progress=()=>{}){
   }
  }
  result.pathEntryHeights=entries;result.pathRetractHeights=retracts;
- result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts,savedVerticalDistance,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
+ if(p.operation==='parallel')result.pathDirectLinks=connections;
+ result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,directMethod:'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart,directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
  return result;
 }

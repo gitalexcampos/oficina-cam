@@ -1,6 +1,6 @@
 import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
-import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight} from './engine.js';
+import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink} from './engine.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {requiresToolChange} from './program.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
@@ -27,7 +27,9 @@ function* simulationOperationSegments(result,rapidFeed){
  const add=(to,kind,feed,arcLength)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
  for(pathIndex=0;pathIndex<paths.length;pathIndex++){
   const row=paths[pathIndex];let segment;
-  if(!pathContinues(result,pathIndex)){
+  if(pathDirectLink(result,pathIndex)){
+   segment=add(row[0],'cut',p.feed);if(segment)yield {...segment,pointIndex:0,link:true};
+  }else if(!pathContinues(result,pathIndex)){
    const retract=pathRetractHeight(result,pathIndex);
    segment=add([pos[0],pos[1],retract],'rapid',rapidFeed);if(segment)yield segment;
    segment=add([row[0][0],row[0][1],retract],'rapid',rapidFeed);if(segment)yield segment;

@@ -3,7 +3,7 @@ import {generateContours2D} from './contours-2d.js';
 import {generateProfile2D,validateProfile2D} from './profile-2d.js';
 import {generateAdaptive3D,validateAdaptive3D} from './adaptive-3d.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive-geometry.js';
-import {generateToleranceSurface} from './surface-resolution.js';
+import {generateToleranceSurface,createSurfaceOracle} from './surface-resolution.js';
 import {applyFaceResolution} from './face-resolution.js';
 import {compactLinearPaths} from './path-compaction.js';
 import {applyLocalLinks} from './local-links.js';
@@ -152,6 +152,19 @@ export function pathContinues(result,index){
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),qa=toWork(a,origin),qb=toWork(b,origin);
  return qa.every((v,i)=>Number(v.toFixed(3))===Number(qb[i].toFixed(3)));
 }
+// Only planner-certified, short adjacent-row links can replace an approach.
+// Endpoint snapshots bind the certificate to the actual rounded NC geometry;
+// altered or stale paths therefore revert to the normal retract sequence.
+export function pathDirectLink(result,index){
+ if(index<1||result.p.operation!=='parallel')return false;
+ const link=result.pathDirectLinks?.[index],a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0];
+ if(!link||!a||!b||![link.from,link.to].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)))return false;
+ const origin=result.origin??resolveOrigin(result.modelSize,result.p),round=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin),aa=round(a),bb=round(b);
+ if(!aa.every((v,i)=>Math.abs(v-link.from[i])<1e-9)||!bb.every((v,i)=>Math.abs(v-link.to[i])<1e-9))return false;
+ const alongAxis=(result.p.direction==='x')!==['y+','y-'].includes(origin.axisX)?0:1,across=Math.abs(bb[1-alongAxis]-aa[1-alongAxis]),along=Math.abs(bb[alongAxis]-aa[alongAxis]);
+ if(!Number.isFinite(result.p.step)||across<.0005||across>result.p.step+.002||along>result.p.step*2+.002||Math.hypot(bb[0]-aa[0],bb[1]-aa[1])>result.p.step*2+.004)return false;
+ return !result.limits?.enabled||(Math.min(aa[2],bb[2])>=result.limits.bottom-1e-9&&Math.max(aa[2],bb[2])<=result.limits.top+1e-9);
+}
 export function pathRetractHeight(result,index){
  const value=result.pathRetractHeights?.[index],a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0],entry=pathEntryHeight(result,index);
  return index>0&&a&&b&&Number.isFinite(value)&&value>=Math.max(a[2],b[2],entry)&&value<=result.p.safe?value:result.p.safe;
@@ -165,7 +178,9 @@ function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin?
  yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.profile2d?[`(CONTORNO EXTERNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(DESBASTE 2D / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(DESBASTE 2D / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)?['G91.1',(result.pathArcs.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
  let activeArcPlane='G17';
  for(const [pathIndex,row] of paths.entries()){
-  if(!pathContinues(result,pathIndex)){
+  if(pathDirectLink(result,pathIndex)){
+   const [x,y,z]=toWork(row[0],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(p.feed)}`;
+  }else if(!pathContinues(result,pathIndex)){
    const retract=pathRetractHeight(result,pathIndex);yield `G0 Z${f(retract-oz)}`;
    yield `G0 X${f(toWork(row[0],origin)[0])} Y${f(toWork(row[0],origin)[1])}`;
    const entry=pathEntryHeight(result,pathIndex);if(entry<p.safe)yield `G0 Z${f(entry-oz)}`;
@@ -225,10 +240,11 @@ export function generate(model,p,progress){
  const h=planned?boundedResolution(model.size,p,adaptive?Math.min(p.resolution,p.adaptiveLoad/3,p.diameter/16):p.resolution,adaptive||surfaceTolerance?65000:155000):p.resolution;
  const area=faceTolerance||profile?null:buildArea(model,{...p,resolution:h},contours||adaptive);
  const context=planned?{area,origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),grid:heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits}:null;
+ if(surfaceTolerance&&p.operation==='parallel')context.oracle=createSurfaceOracle(model,p,progress);
  const result=profile?generateProfile2D(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):adaptive?generateAdaptive3D(model,p,context,progress):contours?generateContours2D(model,p,context):surfaceTolerance?generateToleranceSurface(model,p,context,progress):faceTolerance?applyFaceResolution(model,p,generateFace(model,p)):generateUnrestricted(model,p);
  if(area&&!planned){result.paths=restrictArea(result.paths,area);result.area=area;if(result.face)result.face.cutPasses=result.paths.length;}
  if(p.operation==='parallel'&&!surfaceTolerance){const ordered=orderParallelPaths(result.paths);result.paths=ordered.paths;result.parallelOptimization=ordered.stats;}
- if(!adaptive&&!profile){compactLinearPaths(result);applyLocalLinks(model,result,progress);}
+ if(!adaptive&&!profile){compactLinearPaths(result);applyLocalLinks(model,result,progress,context?.oracle);}
  result.orientation=model.orientation?.slice()??[0,0,0];
  const oz=result.origin.position[2],roundedZ=v=>Number((v-oz).toFixed(3))+oz;let lowest=Infinity;for(const row of result.paths)for(const point of row)lowest=Math.min(lowest,roundedZ(point[2]));
  // A lower machining top assumes cleared stock, but preserves taller model
