@@ -1,6 +1,6 @@
 # Oficina CAM — publicação
 
-**Versão 0.73 · protótipo em desenvolvimento**
+**Versão 0.74 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
@@ -8,19 +8,21 @@ CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações
 
 Esta branch `gh-pages` contém o aplicativo executável. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.73
+## Novidades da versão 0.74
 
-O seletor **Velocidade** fica ao lado de **Reiniciar**, no painel flutuante da simulação. Escolha **1×, 10×, 50× ou 200×** no mesmo lugar dos controles de reprodução e progresso. O controle saiu do painel de informações à direita.
+A nova operação **Contorno externo 2D** acompanha a silhueta inteira do STL por fora, com compensação do raio da fresa de topo reto. Escolha passagem única ou múltiplas passagens em profundidade. A entrada em cada camada ocorre em rampa; a largura adicional e o passo lateral permitem ampliar o canal externo. Furos internos não são incluídos neste contorno.
+
+Na aba **Geometria**, as **Guias** podem ser retangulares ou triangulares, com largura e altura próprias. Distribua por distância, por quantidade ou por seleção manual na vista 3D. As guias são preservadas em todas as alturas e passagens laterais e acompanham cada operação no arquivo de projeto. Confira se existe material de apoio fora do corte; o aplicativo informa quando as posições não têm bloco externo suficiente. O ângulo de rampa controla a entrada, não as transições curtas das guias retangulares.
+
+A operação participa da árvore, da simulação e da exportação conjunta. Começa com a fresa T1, sobremetal zero e presets próprios. Bibliotecas de presets anteriores são migradas preservando os ajustes existentes. A operação **Contornos 2D** anterior continua disponível.
 
 ## Uso
 
-Use **Salvar projeto** para gravar o `.ofcam`, que inclui STL, montagem, operações, seleções e ferramentas. O comando **Abrir projeto** da barra superior também restaura o trabalho sem procurar o STL original. No painel do modelo, **Exportar STL** baixa a malha incorporada e **Atualizar modelo** verifica o STL vinculado.
+Use **Salvar projeto** para gravar o `.ofcam`, que inclui STL, montagem, operações, seleções e ferramentas. **Abrir projeto** restaura o trabalho sem procurar o STL original; os percursos devem ser recalculados antes de simular ou exportar. No painel do modelo, **Exportar STL** baixa a malha incorporada e **Atualizar modelo** verifica o STL vinculado.
 
-Novas montagens usam **Referência XY** nos limites do bloco. Os comandos de escolha do zero mostram pontos no **topo e na base**; clicar também muda a referência Z. Novas operações de **Paralelo 3D** e **Contornos 2D** começam com sobremetal de **0 mm**; os desbastes, com **0,4 mm**. O Faceamento continua passando no topo do bloco. Projetos existentes conservam os valores programados.
+As caixas na árvore definem as operações exibidas, simuladas e exportadas, na ordem da árvore. A simulação oferece aparências Padrão, Madeira, Grafite e Alumínio. O painel de progresso pode ser movido e reúne reprodução, reinício e velocidade de 1× a 200×. As bibliotecas de ferramentas e presets podem ser exportadas e importadas em JSON.
 
-As caixas na árvore definem as operações exibidas, simuladas e exportadas, na ordem da árvore. A simulação oferece aparências Padrão, Madeira, Grafite e Alumínio, além de progresso móvel com reprodução, reinício e velocidade. As bibliotecas de ferramentas e presets podem ser exportadas e importadas em JSON. Presets guardam parâmetros por fresa, material e operação, incluindo avanço por dente e Vc.
-
-O cálculo é local no navegador. O GitHub não recebe os STL nem os projetos. Bibliotecas pessoais e cópias de recuperação ficam neste navegador e endereço.
+O cálculo é local no navegador. O GitHub não recebe os STL nem os projetos. Bibliotecas pessoais e cópias de recuperação ficam neste navegador e endereço. A simulação é uma prévia geométrica e não verifica fixações, haste ou porta-ferramenta.
 
 ## Atualizar a publicação
 
