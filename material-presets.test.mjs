@@ -61,6 +61,25 @@ for(const material of materials)for(const operation of operations)for(const tool
 assert.equal(supported,38);assert.equal(unsupported,34);
 const settings=defaults('softwood',{...base});
 for(const operation of ['face','contours2d','parallel']){const result=mapped(settings,{...base,operation});for(const key of ['depth','adaptiveFineStep','adaptiveLoad'])assert.ok(!Object.hasOwn(result.changes,key));assert.match(result.notes.join(' '),/não usa descida por camadas/);}
+// Facing consumes the preset's layer depth only after the operator explicitly
+// enables material-removing passes. Presets do not enable that option, change
+// its pass count, or turn operation-only margins into shared stock settings.
+for(const faceMultiPass of [undefined,false,0,'true']){
+ const result=mapped(settings,{...base,operation:'face',faceMultiPass,faceExtraPasses:3,faceMarginX:2,faceMarginY:4});
+ assert.deepEqual(Object.keys(result.changes).sort(),expectedKeys.face);
+ assert.match(result.notes.join(' '),/não usa descida por camadas/);
+}
+for(const material of [...materials,'graphite']){
+ const p={...base,operation:'face',faceMultiPass:true,faceExtraPasses:3,faceMarginX:2,faceMarginY:4},before=structuredClone(p),result=getMaterialPreset(material,p);
+ assert.equal(result.blocked,undefined);assert.equal(result.changes.depth,6);
+ assert.deepEqual(Object.keys(result.changes).sort(),['depth','feed','plunge','rpm','step']);
+ assert.ok(!result.notes.some(note=>note.includes('não usa descida por camadas')));
+ assert.deepEqual(p,before,'applying a facing recipe does not mutate the operation or enable additional cuts');
+}
+const shallowFace=mapped(settings,{...base,operation:'face',faceMultiPass:true,faceExtraPasses:3,flute:2});
+assert.equal(shallowFace.changes.depth,2,'facing preset depth respects the cutter edge length per layer');
+assert.match(shallowFace.notes.join(' '),/limitada de 6 para 2/);
+for(const key of ['faceMultiPass','faceExtraPasses','faceMarginX','faceMarginY','top','marginX','marginY'])assert.equal(Object.hasOwn(shallowFace.changes,key),false,'preset preserves facing geometry '+key);
 for(const operation of ['rough','adaptive3d','profile2d']){
  const result=mapped(settings,{...base,operation,flute:2,reach:40});assert.equal(result.changes.depth,2);assert.match(result.notes.join(' '),/limitada de 6 para 2/);assert.equal(result.changes.feed,2400,'an axial cap does not silently reduce feed');
 }

@@ -1,8 +1,16 @@
-OFICINA CAM 0.75 — PROTOTIPO
+OFICINA CAM 0.76 — PROTOTIPO
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 
 O logotipo e o ícone da aba do navegador são desenhos SVG incorporados ao aplicativo. Ambos funcionam offline, inclusive neste HTML portátil.
+
+FACEAMENTO COM MARGENS E PASSAGENS EXTRAS (0.76)
+
+Margem externa X e Y ampliam a cobertura do faceamento dos dois lados de cada eixo, sem alterar o bloco da montagem ou outras operações. Os valores começam em zero e valem para Bloco inteiro. Silhueta, faces e cavidades conservam seus limites selecionados. A extensão além da fresa continua controlando o espaço de entrada e saída no sentido de corte.
+
+Múltiplas passagens começa desmarcado: a fresa passa somente sobre o topo do bloco, sem remover espessura nominal. Ative para programar Passagens extras além do topo. Cada extra desce usando Descida máxima por camada; três extras de 0,5 mm dão quatro passagens ao todo e 1,5 mm removido. O cálculo verifica limite inferior, corte útil por camada e comprimento livre total. As alturas são arredondadas conservadoramente para a precisão de 0,001 mm do G-code. O resumo informa níveis e altura final. A simulação usa o bloco nominal; as margens de cobertura não inventam material fora dele.
+
+Os parâmetros pertencem à operação, ficam no .ofcam e retornam ao editar. Projetos anteriores continuam com margens zero e sem passagens extras. O cabeçalho exibe Desenvolvido por Alex Campos e o ícone com link do projeto no GitHub, no lugar do botão Guia rápido.
 
 NOME E ILUSTRAÇÃO DAS OPERAÇÕES (0.75)
 
@@ -40,7 +48,7 @@ ORIGEM NO TOPO OU BASE E PADRÕES DE SOBREMETAL (0.71)
 
 Novas montagens começam com Referência XY em Limites do bloco. Escolher diretamente na vista 3D e Definir zero mostram cantos, meios das bordas e centro no topo e na base do bloco. O ponto escolhido define XY pelos limites do bloco e muda Referência Z para Topo do bloco ou Base do bloco. A base inclui a margem inferior. Projetos abertos preservam sua origem programada; alterar a montagem deixa os percursos pendentes de recálculo.
 
-Novas operações de Paralelo 3D e Desbaste 2D começam com Sobremetal 0 mm. Desbaste em camadas e Desbaste Adaptativo 3D começam com 0,4 mm. Faceamento continua passando no topo nominal do bloco sem descida ou sobremetal. Editar operações salvas mantém os valores existentes.
+Novas operações de Paralelo 3D e Desbaste 2D começam com Sobremetal 0 mm. Desbaste em camadas e Desbaste Adaptativo 3D começam com 0,4 mm. Faceamento não usa sobremetal e começa com passagem apenas no topo; a opção de múltiplas passagens permite descer. Editar operações salvas mantém os valores existentes.
 
 REFERÊNCIAS DE CORTE NOS PRESETS E PAINEL COMPACTO (0.70)
 
@@ -182,9 +190,9 @@ Quando disponível, o aplicativo lembra uma referência autorizada ao arquivo ST
 
 DIMENSÕES NA VISTA 3D: no canto superior esquerdo da vista 3D, STL e Bloco mostram X × Y × Z em milímetros, inclusive com um painel aberto ou durante a simulação. STL mede a caixa da peça na orientação aplicada. Bloco inclui as margens X, Y, superior e inferior da montagem. Selecionar uma região de usinagem ou remover material na simulação não altera essas medidas.
 
-LIMITES DE USINAGEM: as linhas superior (azul) e inferior (laranja) delimitam a altura da ponta em corte para todas as estratégias. Escolha uma referência (topo do bloco, topo/base do modelo) e um deslocamento, ou Z personalizado relativo ao zero G54. Positivo sobe; negativo desce. Use Ver linhas na vista lateral para comparar com o modelo. Retrações e deslocamentos rápidos em XY podem usar alturas locais mais baixas quando o estoque remanescente permite; início, fim e trocas de operação conservam o Z seguro. No Desbaste Adaptativo 3D, aproximações verticais podem descer em rápido por espaço comprovadamente removido antes de iniciar o corte. Os limites são arredondados para dentro da faixa na precisão de 0,001 mm do Mach3. No paralelo, os trechos fora da faixa são omitidos. O desbaste para na linha inferior; o faceamento mantém o topo do bloco e exige que ele esteja dentro da faixa.
+LIMITES DE USINAGEM: as linhas superior (azul) e inferior (laranja) delimitam a altura da ponta em corte para todas as estratégias. Escolha uma referência (topo do bloco, topo/base do modelo) e um deslocamento, ou Z personalizado relativo ao zero G54. Positivo sobe; negativo desce. Use Ver linhas na vista lateral para comparar com o modelo. Retrações e deslocamentos rápidos em XY podem usar alturas locais mais baixas quando o estoque remanescente permite; início, fim e trocas de operação conservam o Z seguro. No Desbaste Adaptativo 3D, aproximações verticais podem descer em rápido por espaço comprovadamente removido antes de iniciar o corte. Os limites são arredondados para dentro da faixa na precisão de 0,001 mm do Mach3. No paralelo, os trechos fora da faixa são omitidos. O desbaste para na linha inferior; o faceamento começa no topo do bloco e exige que ele e todas as passagens extras estejam dentro da faixa.
 
-TOPO PREVIAMENTE PREPARADO: se a linha superior ficar abaixo do topo do bloco, a operação pressupõe que o excesso acima já foi removido. A simulação inicia na área preparada e preserva as partes altas do STL com sobremetal. O faceamento não permite preparar uma altura mais baixa: passa no topo original do bloco. Isso vale para a prévia isolada. Em Simular selecionadas, o bloco começa cheio e mantém o material removido pelas operações anteriores. Os limites controlam a ponta, não a altura da haste/porta-ferramenta.
+TOPO PREVIAMENTE PREPARADO: se a linha superior ficar abaixo do topo do bloco, a operação pressupõe que o excesso acima já foi removido. A simulação inicia na área preparada e preserva as partes altas do STL com sobremetal. O faceamento começa no topo original do bloco; para rebaixá-lo, ative Múltiplas passagens e configure a quantidade extra e a descida. Isso vale para a prévia isolada. Em Simular selecionadas, o bloco começa cheio e mantém o material removido pelas operações anteriores. Os limites controlam a ponta, não a altura da haste/porta-ferramenta.
 
 Ainda não implementado: suavização industrial de trajetórias, colisões com haste/porta-ferramenta/fixação, escala do STL, verificação de curso da máquina.
 
@@ -233,7 +241,7 @@ Referência de comandos Mach3: https://www.machsupport.com/wp-content/uploads/20
 
 SELEÇÃO DE ÁREA: na aba Geometria de cada operação, Bloco inteiro mantém o percurso completo. Silhueta usa a união da projeção XY dos triângulos STL, preservando concavidades e furos passantes. Limitar por faces permite adicionar/remover várias superfícies planas ou curvas conectadas, clicando na vista 3D. Limitar por cavidade seleciona as aberturas em cadeia. Os botões ficam nas opções da operação, e o painel permanece aberto durante a seleção. Concluir, Esc ou sair da aba encerra a seleção por clique e mantém os contornos escolhidos. Limpar todas as seleções remove todas as faces e cavidades da operação em edição, inclusive as guardadas no outro modo, sem alterar as demais operações. O modo da área é mantido; em Faces ou Cavidades, escolha outra região antes de calcular. A seleção aparece em roxo; importação de outro STL a limpa. Exemplo com faces planas permite experimentar.
 
-CONTENÇÃO: a malha mantém somente células integralmente cobertas pela área e recua o percurso pelo raio da fresa, com folga de arredondamento. Pode deixar uma faixa sem corte junto à borda; reduza a resolução para aproximar. Furos cegos continuam dentro da silhueta se houver fundo projetado; use faces para restringir uma região específica. A seleção limita XY e combina com os limites Z. Faceamento usa sempre o topo do bloco, independentemente da altura da face clicada. Nas estratégias tradicionais com área restrita, entradas ocorrem verticalmente dentro da região; valide o material prévio e a fresa. Simulação e G-code usam o mesmo percurso recortado.
+CONTENÇÃO: a malha mantém somente células integralmente cobertas pela área e recua o percurso pelo raio da fresa, com folga de arredondamento. Pode deixar uma faixa sem corte junto à borda; reduza a resolução para aproximar. Furos cegos continuam dentro da silhueta se houver fundo projetado; use faces para restringir uma região específica. A seleção limita XY e combina com os limites Z. Faceamento começa no topo do bloco, independentemente da altura da face clicada; as passagens extras seguem a descida programada. Nas estratégias tradicionais com área restrita, entradas ocorrem verticalmente dentro da região; valide o material prévio e a fresa. Simulação e G-code usam o mesmo percurso recortado.
 
 
 RETORNO DO CÁLCULO: progresso, sucesso e falhas aparecem junto ao botão Calcular percurso. O comprimento livre é comparado à profundidade dos pontos que restaram após os limites de área e Z, medida abaixo do topo do bloco. Se não foi informado, o corte útil continua sendo usado como limite conservador. Se insuficiente, o aviso informa a profundidade necessária e a medida usada; informe o comprimento livre real ou ajuste a área/limite inferior. O cálculo pode ser cancelado. As operações continuam até terminar, encontrar um erro de geometria/parâmetros ou ser canceladas. Após 120 segundos, o aplicativo avisa que o cálculo continua; não descarta mais um percurso apenas pelo tempo decorrido. Os limites geométricos de cada estratégia permanecem.

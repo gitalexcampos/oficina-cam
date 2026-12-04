@@ -22,7 +22,7 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
-const base={profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabs:false,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[],operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
+const base={profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabs:false,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[],operation:'parallel',pathControl:'continuous',tool:'flat',libraryToolId:'flat-4',diameter:4,flute:15,flutes:2,reach:40,taperAngle:4.18,step:.5,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,faceSelectionMode:'curved',faceAngle:20,contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const savedResult=generate(model,base);
 function harness(operation='parallel',{editing=true}={}){
  const parameters={...structuredClone(base),operation},nodes=new Map(),messages=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary(defaultLibraryTools())]]);
@@ -71,6 +71,14 @@ for(const busy of ['projectIOBusy','worker','cavityWorker','recalculationRun','r
 
 // A real suggestion changes only its advertised fields. Existing operation
 // snapshots/library stay untouched until explicit save of the edited item.
+{
+ const h=harness('face'),c=h.c;c.$('faceMultiPass').checked=true;
+ const before=plain(c.entries);c.applyMaterialPreset({feed:1800,depth:.5});
+ assert.equal(c.readParameters().depth,.5);assert.equal(c.readParameters().faceMultiPass,true);
+ assert.deepEqual(plain(c.entries),before,'face preset depth only changes the current draft');
+ c.$('faceMultiPass').checked=false;
+ assert.throws(()=>c.applyMaterialPreset({depth:1}),/preset inválidos/,'top-only face keeps the current depth inactive');
+}
 for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
  const h=harness(operation),c=h.c,before=plain(c.readParameters()),entriesBefore=plain(c.entries),libraryBefore=[...h.stored];
  const proposal=getMaterialPreset('plywood',before);assert.equal(proposal.blocked,undefined);const changes=structuredClone(proposal.changes),version=c.version;
