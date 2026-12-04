@@ -107,3 +107,8 @@
 .cad-app #mesh-resolution-fields{margin-bottom:14px}
 .zero-handle[data-zero-plane="stock-bottom"]{border-color:#a5ddff;background:#193549ed;color:#a5ddff;box-shadow:0 0 0 4px #8bcfff1b}
 .zero-handle[data-zero-plane="stock-bottom"]:hover,.zero-handle[data-zero-plane="stock-bottom"]:focus-visible,.zero-handle[data-zero-plane="stock-bottom"][aria-pressed="true"]{background:#a5ddff;color:#142e42;box-shadow:0 0 0 5px #8bcfff50}
+
+.simulation-timeline-heading{flex-wrap:wrap}
+.simulation-timeline-heading .simulation-timeline-speed{display:flex;align-items:center;gap:5px;flex:none;margin:0;font-size:10px;color:#c3dcf0}
+.simulation-timeline-heading #sim-speed{width:65px;min-width:0;margin:0;padding:5px 4px;border:1px solid #60798d;border-radius:3px;background:#344554;color:#d8eafa;font:600 10px/16px 'Segoe UI',sans-serif}
+.simulation-timeline-heading #sim-speed:focus-visible{outline:2px solid #9ed8ff;outline-offset:2px}
