@@ -1,6 +1,6 @@
 # Oficina CAM — publicação
 
-**Versão 0.74 · protótipo em desenvolvimento**
+**Versão 0.75 · protótipo em desenvolvimento**
 
 CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações, simulação de remoção de material e exportação de G-code para Mach3.
 
@@ -8,13 +8,11 @@ CAM no navegador para máquinas CNC de três eixos, com modelos STL, operações
 
 Esta branch `gh-pages` contém o aplicativo executável. O código-fonte modular, os testes e os scripts de construção ficam na [branch main](https://github.com/gitalexcampos/oficina-cam/tree/main).
 
-## Novidades da versão 0.74
+## Novidades da versão 0.75
 
-A nova operação **Contorno externo 2D** acompanha a silhueta inteira do STL por fora, com compensação do raio da fresa de topo reto. Escolha passagem única ou múltiplas passagens em profundidade. A entrada em cada camada ocorre em rampa; a largura adicional e o passo lateral permitem ampliar o canal externo. Furos internos não são incluídos neste contorno.
+A operação antes chamada Contornos 2D passa a se chamar **Desbaste 2D** em toda a interface, nos presets e nos comentários do G-code. O identificador interno e os parâmetros permanecem os mesmos, preservando a compatibilidade dos projetos. **Contorno externo 2D** continua com seu nome e funcionamento.
 
-Na aba **Geometria**, as **Guias** podem ser retangulares ou triangulares, com largura e altura próprias. Distribua por distância, por quantidade ou por seleção manual na vista 3D. As guias são preservadas em todas as alturas e passagens laterais e acompanham cada operação no arquivo de projeto. Confira se existe material de apoio fora do corte; o aplicativo informa quando as posições não têm bloco externo suficiente. O ângulo de rampa controla a entrada, não as transições curtas das guias retangulares.
-
-A operação participa da árvore, da simulação e da exportação conjunta. Começa com a fresa T1, sobremetal zero e presets próprios. Bibliotecas de presets anteriores são migradas preservando os ajustes existentes. A operação **Contornos 2D** anterior continua disponível.
+A ajuda do **Desbaste Adaptativo 3D** recebeu uma ilustração própria: contornos em camadas de Z, entrada em hélice e passes menores de baixo para cima junto às paredes. Vermelho representa a entrada e verde, o corte.
 
 ## Uso
 
