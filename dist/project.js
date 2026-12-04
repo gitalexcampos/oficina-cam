@@ -4,7 +4,7 @@ export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
 export const PROJECT_MAX_BYTES=40*1024*1024;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
-const projectNumericParameters=['profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectNumericParameters=['profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','contourPasses','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
 const projectParameterEnums={operation:['parallel','rough','face','contours2d','profile2d','adaptive3d'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
@@ -70,6 +70,17 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
+ // Facing margins and extra layers belong to this operation, not to the setup.
+ // Missing fields retain the legacy top-only behavior; a blank draft remains
+ // editable without silently enabling or repairing an incomplete cut.
+ if(out.operation==='face'||Object.hasOwn(input,'faceMultiPass'))out.faceMultiPass=Object.hasOwn(input,'faceMultiPass')?projectBool(input.faceMultiPass,'Múltiplas passagens do faceamento'):false;
+ for(const [key,fallback] of Object.entries({faceMarginX:0,faceMarginY:0,faceExtraPasses:1})){
+  if(out.operation!=='face'&&!Object.hasOwn(input,key))continue;
+  const value=Object.hasOwn(input,key)?input[key]:fallback;
+  if(draft&&value===null){out[key]=null;continue;}
+  out[key]=key==='faceExtraPasses'?projectInteger(value,'Passagens extras do faceamento',1,100000):projectNumber(value,'Parâmetro '+key,10000);
+  if(out[key]<0)throw Error('Parâmetro '+key+' inválido.');
+ }
  if(Object.hasOwn(input,'profileTabs'))out.profileTabs=projectBool(input.profileTabs,'Guias do contorno externo');
  if(Object.hasOwn(input,'profileTabPoints')){
   if(!Array.isArray(input.profileTabPoints)||input.profileTabPoints.length>2000)throw Error('Posições das guias inválidas.');
@@ -118,8 +129,8 @@ function projectState(input,originalModel){
 }
 
 function projectFaceReferences(state){
- // Facing now skims only the stock top. Old depth/allowance fields cannot
- // restore a lower plane, even when they remain in an imported document.
+ // Facing starts at the stock top. Old depth/allowance fields cannot restore
+ // a lower plane; only the explicit new multiple-pass option enables removal.
  for(const item of [state.draft,...state.operations]){
   const p=item.parameters;if(p.operation!=='face')continue;
   if(!Object.hasOwn(p,'top')&&Object.hasOwn(state.setup,'top'))p.top=state.setup.top;

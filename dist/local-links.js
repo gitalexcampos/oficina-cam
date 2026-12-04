@@ -15,7 +15,9 @@ function localProjection(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,
 export function applyLocalLinks(model,result,progress=()=>{}){
  const {p,paths,origin}=result;
  if(p.operation==='adaptive3d'||!paths?.length||!origin)return result;
- const profile=cutterProfile(p),radius=profile.radius,[mx,my]=stockMargins(p),width=model.size[0]+2*mx,height=model.size[1]+2*my;
+ // Facing can intentionally cover stock that is wider than the setup. Its
+ // extra strip is real uncut stock for clearance certificates, not empty air.
+ const profile=cutterProfile(p),radius=profile.radius,[stockX,stockY]=stockMargins(p),expandedFace=p.operation==='face'&&(p.areaMode??'stock')==='stock',mx=stockX+(expandedFace?p.faceMarginX??0:0),my=stockY+(expandedFace?p.faceMarginY??0:0),width=model.size[0]+2*mx,height=model.size[1]+2*my;
  if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(width*height)||width<=0||height<=0)return result;
  const x0=-mx,y0=-my,roundGuard=.004,clearance=.5;
  let h=Math.max(.05,Math.min(.5,radius/8),Math.sqrt(width*height/65000));

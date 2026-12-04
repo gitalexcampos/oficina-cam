@@ -88,7 +88,7 @@ export function materialPresetChanges(settings,p){
  const lateral=presetRound(d*settings.stepPercent/100);
  if(lateral<=0)return fail('Passo lateral abaixo da precisão suportada.');
  changes[p.operation==='adaptive3d'?'adaptiveLoad':'step']=lateral;
- if(['rough','adaptive3d','profile2d'].includes(p.operation)){
+ if(['rough','adaptive3d','profile2d'].includes(p.operation)||p.operation==='face'&&p.faceMultiPass===true){
   const requested=d*settings.depthPercent/100,depth=presetRound(Math.min(requested,p.flute,getToolReach(p)));
   if(depth<=0)return fail('Descida abaixo da precisão suportada.');changes.depth=depth;
   if(depth+1e-9<requested)notes.push('Descida limitada de '+presetRound(requested)+' para '+depth+' mm pelo corte útil/comprimento livre informado.');
