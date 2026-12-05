@@ -1,0 +1,29 @@
+[package]
+name = "oficina-cam"
+version = "0.79.0"
+description = "Oficina CAM: programação de usinagem CNC de três eixos"
+authors = ["Alex Campos"]
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "oficina_cam_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+tempfile = "3"
+open = "5"
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
