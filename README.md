@@ -2,7 +2,9 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.78 · protótipo em desenvolvimento.** O cálculo acontece no próprio navegador, sem enviar seu STL para um servidor. Também existe uma versão portátil em um único arquivo HTML para trabalhar offline.
+**Versão 0.79 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux.
+
+A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
 
 Nesta versão, o **Paralelo 3D** conecta faixas vizinhas em avanço de corte quando a passagem é verificada contra o STL inteiro, a área selecionada e os limites Z. Isso evita elevações desnecessárias no zigue-zague; quando há obstáculo ou não se consegue comprovar a passagem, mantém a retração. O cálculo do contato da fresa cônica também foi estabilizado para faces quase verticais.
 
@@ -11,6 +13,8 @@ O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 ca
 ## Acesse o aplicativo
 
 **[Abrir o Oficina CAM no navegador](https://gitalexcampos.github.io/oficina-cam/)**
+
+**[Baixar os instaladores desktop nas Releases](https://github.com/gitalexcampos/oficina-cam/releases)** — Windows x64, macOS Apple Silicon/Intel e Linux x64. Consulte as instruções de instalação abaixo.
 
 **[Ler a documentação completa e ilustrada](https://gitalexcampos.github.io/oficina-cam/manual.html)** — acesse também pelo botão **Documentação** no cabeçalho do aplicativo. Cada capítulo e seção tem um endereço direto para compartilhar. A busca aceita palavras com ou sem acentos, e **Imprimir / PDF** permite imprimir o manual completo ou salvar pelo navegador.
 
@@ -118,11 +122,51 @@ O código modular editável está em **`dist/`**. Os módulos da interface, geom
 - **`main`** contém fonte, testes, scripts, documentação e imagens. Os textos do manual ficam em `manual-workflow.mjs`, `manual-operations.mjs` e `manual-tools.mjs`; os diagramas SVG editáveis ficam em `manual-diagrams.mjs`, e a apresentação em `manual-ui.mjs`.
 - **`gh-pages`** contém o aplicativo e o manual gerados, publicados pelo GitHub Pages.
 
-A publicação é manual: alterações em `main` não atualizam automaticamente o site. Depois de testar e gerar a versão, publique o conteúdo de `site/` na raiz de `gh-pages`. Edite sempre os módulos de origem e gere novamente o HTML.
+A publicação do **site** é manual: alterações em `main` não atualizam automaticamente o GitHub Pages. Depois de testar e gerar a versão, publique o conteúdo de `site/` na raiz de `gh-pages`. Edite sempre os módulos de origem e gere novamente o HTML. Os **instaladores desktop** têm uma automação separada em `.github/workflows/release.yml`.
 
 Para relatar um problema, informe operação, parâmetros, navegador e passos para reproduzir. Em contribuições, execute os testes e atualize a documentação quando mudar o comportamento. Compartilhe somente modelos e projetos que possam ser disponibilizados publicamente.
 
 ## Instalação e execução local
+
+### Instalar no Windows, macOS ou Linux
+
+Baixe o instalador correspondente na [página de Releases](https://github.com/gitalexcampos/oficina-cam/releases):
+
+| Sistema | Arquivo |
+| --- | --- |
+| Windows 64 bits | `windows-x64.exe` (NSIS) ou `windows-x64.msi` |
+| macOS Apple Silicon, M1 ou posterior | `macos-arm64.dmg` |
+| macOS Intel | `macos-x64.dmg` |
+| Linux 64 bits | `linux-x64.AppImage` ou `linux-x64.deb` |
+
+O nome completo inclui `Oficina-CAM` e a versão. No Windows, execute um dos instaladores; o WebView2 pode precisar ser instalado na primeira instalação. No macOS, abra o DMG e copie o aplicativo para Aplicativos. No Linux, instale o DEB pelo gerenciador de pacotes ou habilite a execução do AppImage. O Linux usa WebKitGTK 4.1; o pacote DEB declara suas dependências.
+
+O aplicativo instalado calcula percursos e abre o manual local sem internet. A instalação inicial de dependências e os links externos podem exigir conexão. Os dados locais ficam na pasta de dados do aplicativo, separada dos arquivos instalados. Para transferir o trabalho do navegador, salve o projeto `.ofcam` e exporte as bibliotecas de ferramentas e presets; importe esses arquivos no desktop. A instalação não lê automaticamente os dados privados do navegador.
+
+Esta primeira edição usa assinatura **ad-hoc** no macOS, sem notarização Apple, e não possui certificado comercial de assinatura no Windows. A compilação automática não substitui a validação com o equipamento: especialmente o SpaceMouse depende do driver e da integração disponível no sistema. Os arquivos `SHA256SUMS.txt` da Release permitem conferir a integridade dos instaladores baixados.
+
+### Compilar a edição desktop
+
+Instale Node.js 24, Rust estável e os [pré-requisitos oficiais do Tauri para seu sistema](https://v2.tauri.app/start/prerequisites/). Depois:
+
+```sh
+npm ci
+npm run desktop:dev
+```
+
+Para gerar instaladores localmente:
+
+```sh
+npm run desktop:build
+```
+
+`build-desktop.mjs` copia somente os recursos públicos de `dist/` e o manual gerado para `desktop-dist/`, substituindo o ponto de entrada pelo bootstrap desktop. O motor CAM permanece em JavaScript. `src-tauri/` contém a janela e a integração nativa; `desktop-dist/` e `src-tauri/target/` são saídas geradas e não devem ser editadas ou versionadas.
+
+### Criar uma Release automática
+
+Mantenha a mesma versão em `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`. Publique também `package-lock.json` e `src-tauri/Cargo.lock`. Se o primeiro build ainda não tiver `Cargo.lock`, o job de verificação gera uma única cópia e a distribui aos quatro builds, que usam dependências travadas; baixe o artefato `rust-lockfile` para versioná-lo nas próximas alterações. Em **Actions → Release desktop → Run workflow**, informe a tag, por exemplo `v0.79.0`. A opção de rascunho começa ativada para permitir conferir os instaladores antes de tornar a Release pública. Outra opção é enviar uma tag `v*`, que publica após todos os testes e builds passarem.
+
+A automação executa os testes do CAM, prepara os recursos locais e compila Windows x64, Linux x64 e as duas arquiteturas do macOS em máquinas correspondentes do GitHub. Os instaladores ficam primeiro como artefatos da execução; a Release recebe todos os seis instaladores e os hashes somente quando todas as compilações terminam com sucesso. Uma versão já publicada não é sobrescrita: correções devem receber nova versão. Os instaladores desta edição não têm atualização automática interna; baixe e instale uma Release nova para atualizar.
 
 ### Usar sem instalar
 
@@ -130,7 +174,7 @@ Acesse a [versão online](https://gitalexcampos.github.io/oficina-cam/). Para us
 
 ### Executar o código-fonte
 
-Tenha **Git e Node.js** instalados. O projeto usa módulos ES e APIs nativas, sem dependências npm para instalar; a versão é testada com Node.js 24.
+Tenha **Git e Node.js** instalados. A versão web usa módulos ES e APIs nativas; os cálculos não dependem do Tauri. A versão é testada com Node.js 24. `npm ci` instala as ferramentas de desenvolvimento da edição desktop.
 
 ```sh
 git clone https://github.com/gitalexcampos/oficina-cam.git

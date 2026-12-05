@@ -1,4 +1,18 @@
-OFICINA CAM 0.78 — PROTOTIPO
+OFICINA CAM 0.79 — PROTOTIPO
+
+EDIÇÃO DESKTOP (0.79)
+
+Instaladores: https://github.com/gitalexcampos/oficina-cam/releases
+
+Windows x64: .exe ou .msi. macOS: .dmg separado para Apple Silicon e Intel. Linux x64: .AppImage ou .deb. A edição Tauri compartilha o motor CAM e os arquivos .ofcam com a versão web; acrescenta abertura/salvamento nativos, dados locais das bibliotecas, recuperação e manual incluído.
+
+O uso do CAM e do manual é offline; a primeira instalação de dependências pode exigir internet. Para transferir dados do navegador, exporte e importe as bibliotecas de ferramentas e presets e abra o projeto .ofcam. O desktop não importa automaticamente o armazenamento privado do navegador.
+
+Esta primeira edição não possui certificado comercial de assinatura Windows nem notarização Apple. O macOS usa assinatura ad-hoc. SpaceMouse depende do driver instalado e precisa de validação com o equipamento em cada sistema.
+
+Desenvolvimento: instale Node.js 24, Rust estável e os pré-requisitos Tauri do sistema; execute npm ci e npm run desktop:dev. Para instaladores locais: npm run desktop:build. Recursos gerados ficam em desktop-dist/; o código nativo em src-tauri/.
+
+GitHub Actions: Release desktop aceita execução manual com tag v0.79.0 e opção de rascunho, ou uma tag v* enviada ao repositório. Os testes e os quatro builds devem passar antes de reunir seis instaladores e SHA256SUMS.txt na Release. A versão precisa coincidir em package.json, tauri.conf.json e Cargo.toml. Versões publicadas não são sobrescritas. O GitHub Pages continua com seu processo de publicação separado.
 
 Abra Oficina-CAM.html em Chrome ou Edge. A versão portátil não exige instalação ou servidor. Arquivos STL são processados localmente.
 

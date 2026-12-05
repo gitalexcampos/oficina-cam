@@ -38,6 +38,7 @@ function harness(operation='parallel',{editing=true}={}){
   cancelProgramRecalculation(){},cancelCavityDetection(){},updateMeshUI(){},updateToolUI(){},clearSimulation(){c.sim=null;},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},updateProfileUI(){},renderProgram(){},draw(){},showProgram(){},
   selectedEntries(){return c.entries.filter(entry=>entry.selected!==false);}
  };
+ c.appStorage=()=>c.window.localStorage;
  for(const [key,value] of Object.entries(parameters))if(c.ids.includes(key))c.$(key).value=value;
  c.$('libraryToolId').value=parameters.libraryToolId;
  c.$('operation-name').value='Operação atual';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;

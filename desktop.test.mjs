@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {getDesktop,initializeDesktop,appStorage,saveDownload} from './dist/desktop.js';
+import {installDesktopLinks} from './dist/desktop-ui.js';
+import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './dist/project-files.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,removeProjectRecovery} from './dist/project-persistence.js';
+
+// Exercise the real native branches without granting Node filesystem access.
+// The backend mock enforces picker grants, just like the Rust command boundary.
+function harness({data={},files={}}={}){
+ const calls=[],events=new Map(),notifications=[],grants=new Set(),open=[],save=[],disk=new Map(Object.entries(files)),state=structuredClone(data);
+ let rejectWrite=null,acceptClose=true,closed=0;
+ const host={dispatchEvent:event=>notifications.push(event),__TAURI__:{event:{async listen(name,fn){events.set(name,fn);return ()=>events.delete(name);}},core:{async invoke(command,args){
+  calls.push({command,args:structuredClone(args)});
+  switch(command){
+   case 'read_app_data':return structuredClone(state[args.key]??null);
+   case 'write_app_data':if(rejectWrite)throw rejectWrite;state[args.key]=structuredClone(args.value);return;
+   case 'pick_open':case 'pick_save':{const path=(command==='pick_open'?open:save).shift();if(!path)return null;grants.add(path);return {path,name:path.split('/').pop()};}
+   case 'read_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(!disk.has(args.path))throw 'NotFoundError: Arquivo não encontrado.';return {name:args.path.split('/').pop(),bytesBase64:Buffer.from(disk.get(args.path)).toString('base64'),lastModified:123456789};
+   case 'write_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(rejectWrite)throw rejectWrite;disk.set(args.path,new Uint8Array(Buffer.from(args.bytesBase64,'base64')));return;
+   case 'confirm_close':return acceptClose;
+   case 'close_window':closed++;return;
+   case 'desktop_ready':case 'open_external':return;
+   default:throw Error('Unexpected command '+command);
+  }
+ }}}};
+ return {host,calls,events,notifications,grants,open,save,disk,state,get closed(){return closed;},set acceptClose(value){acceptClose=value;},set rejectWrite(value){rejectWrite=value;}};
+}
+
+// Browser operation remains unchanged and no native storage is initialized.
+{
+ const localStorage={getItem:()=> 'browser'},browser={localStorage};
+ assert.equal(getDesktop(browser),null);assert.equal(appStorage(browser),localStorage);
+ assert.equal(await initializeDesktop(browser),null);
+ assert.equal(canPickSTL(browser),false);assert.equal(canPickProjectSave(browser),false);
+}
+
+// Settings are loaded before the application starts, persisted outside WebView
+// caches, and failed disk writes remain retryable instead of being marked saved.
+{
+ const h=harness({data:{settings:{tools:'saved cutters',presets:'saved recipes',invalid:7}}}),bridge=await initializeDesktop(h.host);
+ assert.equal(appStorage(h.host),bridge.storage);assert.equal(bridge.storage.getItem('tools'),'saved cutters');assert.equal(bridge.storage.getItem('invalid'),null);
+ assert.ok(h.events.has('desktop-close-requested'));await bridge.ready();
+ bridge.storage.setItem('tools','new cutters');bridge.storage.setItem('presets','new recipes');await bridge.flush();
+ assert.deepEqual(h.state.settings,{tools:'new cutters',presets:'new recipes'});
+ const writes=h.calls.filter(c=>c.command==='write_app_data');assert.equal(writes.length,1,'rapid library updates share one committed settings snapshot');
+ bridge.storage.removeItem('tools');h.rejectWrite='NotAllowedError: Disco protegido.';
+ await assert.rejects(bridge.flush(),{name:'NotAllowedError'});assert.equal(h.state.settings.tools,'new cutters');
+ h.rejectWrite=null;await bridge.flush();assert.deepEqual(h.state.settings,{presets:'new recipes'});
+ const reopened=harness({data:h.state}),restarted=await initializeDesktop(reopened.host);assert.equal(restarted.storage.getItem('presets'),'new recipes');assert.equal(restarted.storage.getItem('tools'),null);
+}
+
+// Native STL reads retain a grant and re-read the same path for updates without
+// opening another dialog. Path strings from imported data cannot authorize I/O.
+{
+ const bytes=Uint8Array.from([0,255,128,13,10,1]),h=harness({files:{'/models/Peça.stl':bytes}});
+ h.open.push('/models/Peça.stl');assert.equal(canPickSTL(h.host),true);
+ const chosen=await showSTLPicker(h.host);assert.deepEqual(new Uint8Array(await chosen.file.arrayBuffer()),bytes);assert.equal(chosen.file.lastModified,123456789);
+ await rememberSTLHandle('source-1',chosen.handle,h.host);assert.deepEqual(h.state.links['source-1'],{path:'/models/Peça.stl',name:'Peça.stl'});
+ const linked=await recallSTLHandle('source-1',h.host);h.disk.set('/models/Peça.stl',Uint8Array.of(42));assert.deepEqual(new Uint8Array(await (await readLinkedSTL(linked)).arrayBuffer()),Uint8Array.of(42));
+ assert.equal(h.calls.filter(c=>c.command==='pick_open').length,1);
+ h.disk.delete('/models/Peça.stl');await assert.rejects(readLinkedSTL(linked),{name:'NotFoundError'});
+ await assert.rejects(getDesktop(h.host).handle({path:'/private/unapproved.stl'}).getFile(),{name:'NotAllowedError'});
+ const before=h.calls.length;assert.equal(await rememberSTLHandle('../bad',chosen.handle,h.host),false);assert.equal(h.calls.length,before);
+ await assert.rejects(showSTLPicker(h.host),{name:'AbortError'});
+}
+
+// Project writes preserve Unicode and embedded STL bytes. Recovery stores only
+// handle records locally, hydrates them on reopen, and updates the original file.
+{
+ const h=harness(),raw=JSON.stringify({name:'Peça de alumínio',stl:'AP+A',operations:[{name:'Paralelo'}]});
+ h.save.push('/work/Peça.ofcam');assert.equal(canPickProjectSave(h.host),true);assert.equal(canPickProjectOpen(h.host),true);
+ const handle=await showProjectSavePicker('Peça.ofcam',h.host);await writeProjectHandle(handle,raw);
+ assert.equal(new TextDecoder().decode(h.disk.get('/work/Peça.ofcam')),raw);
+ h.open.push('/work/Peça.ofcam');const opened=await showProjectOpenPicker(h.host);assert.equal(await opened.file.text(),raw);
+ await saveProjectRecovery({raw,name:'Peça.ofcam',savedAt:100,projectHandle:handle,sourceHandle:null},h.host);
+ assert.deepEqual(h.state.recovery.projectHandle,{path:'/work/Peça.ofcam',name:'Peça.ofcam'});assert.equal(JSON.stringify(h.state.recovery).includes('nativePath'),false);
+ const recovery=await readProjectRecovery(h.host);assert.equal(recovery.raw,raw);await writeProjectHandle(recovery.projectHandle,raw+' ');assert.equal(await (await recovery.projectHandle.getFile()).text(),raw+' ');
+ assert.equal(h.calls.filter(c=>c.command==='pick_save').length,1,'autosave reuses its native destination');
+ h.rejectWrite='NotAllowedError: Disco protegido.';await assert.rejects(writeProjectHandle(handle,raw),{name:'NotAllowedError'});assert.equal(await (await handle.getFile()).text(),raw+' ');
+ h.rejectWrite=null;await removeProjectRecovery(h.host);assert.equal(await readProjectRecovery(h.host),null);
+}
+
+// Every exported artifact uses a native save dialog, and cancellation neither
+// writes a file nor falls through to a browser download.
+{
+ const h=harness();
+ for(const [kind,name,value] of [['gcode','programa.tap','G21\nG64\nM30\n'],['tools','fresas.json','{"nome":"Cônica"}'],['presets','presets.json','[]'],['stl','modelo.stl',new Blob([Uint8Array.from([0,7,255])])]]){
+  h.save.push('/exports/'+name);assert.equal(await saveDownload(value,name,{kind,environment:h.host}),true);
+  const bytes=value instanceof Blob?new Uint8Array(await value.arrayBuffer()):new TextEncoder().encode(value);assert.deepEqual(h.disk.get('/exports/'+name),bytes);
+ }
+ const writes=h.calls.filter(c=>c.command==='write_file').length;assert.equal(await saveDownload('cancelled','cancelled.tap',{kind:'gcode',environment:h.host}),false);assert.equal(h.calls.filter(c=>c.command==='write_file').length,writes);
+}
+
+// Closing waits for persistence and respects a native cancellation. A write
+// failure must be presented as dirty; a rapid second close never duplicates it.
+{
+ const h=harness(),bridge=await initializeDesktop(h.host);let clean=false,checks=0;
+ bridge.setCloseHandler(async()=>{checks++;return clean;});h.acceptClose=false;
+ bridge.storage.setItem('tools','unsaved');await h.events.get('desktop-close-requested')();assert.equal(h.closed,0);assert.equal(h.state.settings.tools,'unsaved');assert.equal(h.calls.findLast(c=>c.command==='confirm_close').args.dirty,true);
+ clean=true;h.acceptClose=true;await h.events.get('desktop-close-requested')();assert.equal(h.closed,1);assert.equal(h.calls.findLast(c=>c.command==='confirm_close').args.dirty,false);assert.equal(checks,2);
+ h.rejectWrite='NotAllowedError: Disco cheio.';bridge.storage.setItem('tools','later');h.acceptClose=false;await h.events.get('desktop-close-requested')();assert.equal(h.closed,1);assert.equal(h.calls.findLast(c=>c.command==='confirm_close').args.dirty,true);h.rejectWrite=null;await bridge.flush();
+ let release;bridge.setCloseHandler(()=>new Promise(resolve=>{release=resolve;}));const pending=h.events.get('desktop-close-requested')();await h.events.get('desktop-close-requested')();release(true);await pending;assert.equal(h.calls.filter(c=>c.command==='confirm_close').length,4);
+}
+
+// Entry point order is crucial: loading the app before restoring native settings
+// would seed default tools over an existing user's library.
+{
+ const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8');assert.ok(bootstrap.indexOf('await initializeDesktop()')<bootstrap.indexOf("await import('./app.js')"));assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await desktop.ready()'));
+ const app=fs.readFileSync('dist/app.js','utf8');assert.match(app,/if\(!getDesktop\(\)\)window.addEventListener\('beforeunload'/);assert.match(app,/setCloseHandler/);assert.match(app,/toolLibrary.hasUnsavedChanges\(\)/);
+}
+// The manual is local and closable without reloading or replacing the working
+// project. Internet links leave the WebView through the native command only.
+{
+ const handlers=new Map(),insideHandlers=new Map(),nodes=[],external=[];let restored=0,prevented=0;
+ const doc={activeElement:{focus(){restored++;}},defaultView:{dispatchEvent(){}},addEventListener:(name,fn)=>handlers.set(name,fn),body:{append:node=>nodes.push(node)},createElement(tag){const listeners=new Map(),node={tag,style:{},children:[],setAttribute(){},append(...children){this.children.push(...children);},addEventListener:(name,fn)=>listeners.set(name,fn),focus(){},showModal(){this.visible=true;},close(){this.visible=false;listeners.get('close')?.();},remove(){this.removed=true;},listeners};if(tag==='iframe')node.contentDocument={addEventListener:(name,fn)=>insideHandlers.set(name,fn)};return node;}};
+ const click=(link,fn=handlers.get('click'))=>fn({target:{closest:()=>link},preventDefault(){prevented++;}}),link=(id,href,classes=[])=>({id,href,classList:{contains:value=>classes.includes(value)}});
+ installDesktopLinks({openExternal:async url=>external.push(url)},doc);
+ click(link('documentation','https://example.test/manual.html'));assert.equal(nodes.length,1);const dialog=nodes[0],frame=dialog.children[1];assert.equal(frame.src,'./manual.html');assert.equal(dialog.visible,true);
+ click(link('documentation','https://example.test/manual.html'));assert.equal(nodes.length,1,'manual cannot duplicate');frame.listeners.get('load')();
+ click(link('','https://github.com/gitalexcampos/oficina-cam'),insideHandlers.get('click'));assert.deepEqual(external,['https://github.com/gitalexcampos/oficina-cam']);
+ click(link('','https://gitalexcampos.github.io/oficina-cam/',['open-app']),insideHandlers.get('click'));assert.equal(dialog.removed,true);assert.equal(restored,1);assert.equal(external.length,1,'return to app keeps the current local project');
+ click(link('','./',['brand']));assert.equal(external.length,1);assert.equal(prevented,5);
+}
+console.log('PASS: native settings durability, binary/Unicode file dialogs, remembered STL updates, project autosave/recovery, all exports, error propagation and close guards; browser fallback unchanged.');

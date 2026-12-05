@@ -133,6 +133,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  assert.ok(body,'application must wire committed tool changes to preset synchronization');
  let managerRefreshes=0,operationRefreshes=0;
  const context={window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
+ context.appStorage=()=>context.window.localStorage;
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
  assert.equal(readPresetLibrary(h.storage).length,5);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);

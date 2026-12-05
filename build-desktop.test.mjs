@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {prepareDesktop} from './build-desktop.mjs';
+
+const root=path.dirname(fileURLToPath(import.meta.url)),source=path.join(root,'dist'),output=path.join(root,'desktop-dist');
+const original=fs.readFileSync(path.join(source,'index.html'),'utf8');
+const fixtures=['desktop-private-test.stl','desktop-private-test.tap','desktop-private-test.ofcam','desktop-private-test.json'];
+for(const name of fixtures)assert.equal(fs.existsSync(path.join(source,name)),false);
+try{
+ for(const name of fixtures)fs.writeFileSync(path.join(source,name),'PRIVATE TEST DATA — MUST NOT SHIP');
+ const result=prepareDesktop();
+ assert.equal(result.version,JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version);
+ assert.equal(fs.readFileSync(path.join(source,'index.html'),'utf8'),original,'Packaging must not modify the browser entry');
+ const html=fs.readFileSync(path.join(output,'index.html'),'utf8');
+ assert.match(html,/<script type="module" src="desktop-bootstrap\.js"><\/script>/);
+ assert.doesNotMatch(html,/<script type="module" src="app\.js"><\/script>/);
+ for(const name of fixtures)assert.equal(fs.existsSync(path.join(output,name)),false,'Private fixtures must not enter installer: '+name);
+ for(const name of ['engine.js','worker.js','simulation.js','program.js','surface-resolution.js','cutter.js','3dconnexion-LICENSE.txt'])assert.deepEqual(fs.readFileSync(path.join(output,name)),fs.readFileSync(path.join(source,name)),'Shared CAM/runtime file changed during packaging: '+name);
+ for(const name of fs.readdirSync(output).filter(name=>name.endsWith('.js'))){
+  const text=fs.readFileSync(path.join(output,name),'utf8');
+  for(const match of text.matchAll(/(?:from\s*|import\s*\()(['"])(\.\.?\/[^'"]+)\1/g))assert.ok(fs.existsSync(path.resolve(output,match[2])),'Missing runtime dependency: '+name+' → '+match[2]);
+ }
+ const manual=fs.readFileSync(path.join(output,'manual.html'),'utf8');
+ assert.match(manual,/Manual do Oficina CAM/);
+ assert.match(manual,/<script src="manual-desktop\.js"><\/script>/);
+ assert.doesNotMatch(manual,/<script>/,'Desktop CSP must not block inline manual code');
+ assert.ok(fs.readFileSync(path.join(output,'manual-desktop.js'),'utf8').length>100,'Manual needs local navigation/search code');
+ console.log('Desktop packaging: private files excluded, shared CAM unchanged, bootstrap and module dependencies present.');
+}finally{
+ for(const name of fixtures)fs.rmSync(path.join(source,name),{force:true});
+}

@@ -2,6 +2,9 @@
 /site/
 /portable-output/
 /node_modules/
+/desktop-dist/
+/src-tauri/target/
+/release-assets/
 
 # Local editor metadata and private machining fixtures.
 /.openai/
