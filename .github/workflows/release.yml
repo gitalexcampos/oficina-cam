@@ -1,0 +1,217 @@
+name: Release desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versão a publicar (igual ao package.json, por exemplo v0.79.0)'
+        required: true
+        default: 'v0.79.0'
+        type: string
+      draft:
+        description: 'Manter como rascunho para conferir os instaladores antes de publicar'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Testes e versão
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Conferir versão da Release
+        id: version
+        env:
+          REQUESTED_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
+          const cargo=fs.readFileSync('src-tauri/Cargo.toml','utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+          const tag=process.env.REQUESTED_TAG;
+          if(!/^v\d+\.\d+\.\d+$/.test(tag)||tag!=='v'+pkg.version||config.version!==pkg.version||cargo!==pkg.version)throw Error('Tag e versões de package.json/Tauri/Cargo devem ser iguais.');
+          let tagged=null;
+          try{tagged=execFileSync('git',['rev-parse','--verify',`refs/tags/${tag}^{commit}`],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}
+          if(tagged&&tagged!==process.env.GITHUB_SHA)throw Error('A tag existente aponta para outro commit; publique uma nova versão.');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,`tag=${tag}\nversion=${pkg.version}\ncommit=${process.env.GITHUB_SHA}\n`);
+          NODE
+      - run: npm ci
+      - run: npm test
+      - run: npm run desktop:prepare
+      - run: npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Fixar dependências Rust para todos os sistemas
+        run: |
+          if [ ! -f src-tauri/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+          fi
+          cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-lockfile
+          path: src-tauri/Cargo.lock
+          if-no-files-found: error
+          retention-days: 30
+
+  build:
+    name: Instalador ${{ matrix.id }}
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - id: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+          - id: macos-arm64
+            os: macos-15
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - id: macos-x64
+            os: macos-15-intel
+            target: x86_64-apple-darwin
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Dependências Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust-lockfile
+          path: src-tauri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.target }}
+      - run: npm ci
+      - run: npm run desktop:prepare
+      - name: Testes da integração nativa
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
+      - name: Compilar instaladores
+        run: npm run desktop:build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
+      - name: Executável Windows para validação sem instalação
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-validation
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/oficina-cam.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Separar instaladores e calcular hashes
+        run: node collect-desktop-artifacts.mjs ${{ matrix.id }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.id }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Reunir e publicar Release
+    needs: [verify, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validar os quatro pacotes e checksums
+        env:
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+          RELEASE_SHA: ${{ needs.verify.outputs.commit }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const ids=['windows-x64','linux-x64','macos-arm64','macos-x64'],checks=[];
+          for(const id of ids){
+            const m=JSON.parse(fs.readFileSync(`release-assets/manifest-${id}.json`,'utf8'));
+            if(m.platform!==id||m.version!==process.env.RELEASE_VERSION||m.commit!==process.env.RELEASE_SHA)throw Error('Manifesto divergente: '+id);
+            for(const f of m.files){
+              if(!/^Oficina-CAM_[\w.-]+$/.test(f.name))throw Error('Nome inválido');
+              const b=fs.readFileSync('release-assets/'+f.name),hash=crypto.createHash('sha256').update(b).digest('hex');
+              if(hash!==f.sha256||b.length!==f.bytes)throw Error('Checksum divergente: '+f.name);
+              checks.push(`${hash}  ${f.name}`);
+            }
+          }
+          if(checks.length!==6)throw Error('Esperados seis instaladores para três sistemas.');
+          fs.writeFileSync('release-assets/SHA256SUMS.txt',checks.sort().join('\n')+'\n');
+          NODE
+      - name: Criar Release completa
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.verify.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+          RELEASE_SHA: ${{ needs.verify.outputs.commit }}
+          KEEP_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
+        run: |
+          cat > release-notes.md <<'NOTES'
+          Primeira edição desktop do Oficina CAM com Tauri, mantendo as operações, o formato .ofcam com STL incorporado e o cálculo local dos percursos.
+
+          - Windows x64: instalador .exe (NSIS) ou .msi.
+          - macOS: .dmg separado para Apple Silicon (arm64) e Intel (x64).
+          - Linux x64: .AppImage ou .deb (WebKitGTK 4.1).
+          - Abertura/salvamento nativos, biblioteca local de fresas e presets, recuperação de projeto e manual incluído.
+
+          Os seis instaladores são gerados do mesmo commit após os testes. SHA256SUMS.txt permite conferir os downloads.
+
+          Esta primeira edição não possui certificado comercial de assinatura para Windows nem notarização Apple. O macOS usa assinatura ad-hoc; não representa validação da Apple. O SpaceMouse continua dependendo do driver e deve ser validado no sistema em que será usado. Os projetos e bibliotecas do navegador podem ser transferidos por .ofcam e pelos backups exportados, respectivamente.
+          NOTES
+          if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json 2>/dev/null; then
+            node -e "if(!JSON.parse(require('fs').readFileSync('existing-release.json')).isDraft)throw Error('Esta versão já foi publicada; use uma nova versão.')"
+            gh release edit "$RELEASE_TAG" --title "Oficina CAM $RELEASE_VERSION" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Oficina CAM $RELEASE_VERSION" --notes-file release-notes.md --draft
+          fi
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          if [ "$KEEP_DRAFT" != "true" ]; then
+            gh release edit "$RELEASE_TAG" --draft=false
+          fi
