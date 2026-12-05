@@ -1,0 +1,219 @@
+mod storage;
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::Serialize;
+use serde_json::Value;
+use std::{path::Path, sync::atomic::{AtomicBool, Ordering}, time::UNIX_EPOCH};
+use storage::{error, io_error, path_string, DesktopStorage, MAX_FILE_BYTES};
+use tauri::{Emitter, Manager, State};
+
+struct NativeState {
+    storage: DesktopStorage,
+    ready: AtomicBool,
+    allow_exit: AtomicBool,
+}
+
+#[derive(Serialize)]
+struct SelectedFile { path: String, name: String }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
+
+fn file_kind(kind: &str) -> Result<(&'static str, &'static [&'static str]), String> {
+    match kind {
+        "stl" => Ok(("Modelo STL", &["stl"])),
+        "project" => Ok(("Projeto Oficina CAM", &["ofcam", "json"])),
+        "gcode" => Ok(("Programa CNC", &["tap", "nc", "gcode"])),
+        "tools" => Ok(("Biblioteca de ferramentas", &["json"])),
+        "presets" => Ok(("Presets de usinagem", &["json"])),
+        "export" => Ok(("Arquivo Oficina CAM", &["stl", "tap", "ofcam", "json"])),
+        _ => Err(error("DataError", "Tipo de arquivo inválido.")),
+    }
+}
+
+fn selected_file(path: &Path) -> Result<SelectedFile, String> {
+    let name = path.file_name().and_then(|n| n.to_str())
+        .ok_or_else(|| error("DataError", "Nome de arquivo inválido."))?.to_owned();
+    Ok(SelectedFile { path: path_string(path)?, name })
+}
+
+fn suggested_filename(name: &str) -> String {
+    name.rsplit(['/', '\\']).next().unwrap_or("projeto.ofcam")
+        .chars().filter(|c| !c.is_control()).take(240).collect()
+}
+
+#[tauri::command]
+async fn pick_open(kind: String, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
+    let (label, extensions) = file_kind(&kind)?;
+    let selected = rfd::AsyncFileDialog::new().set_title(format!("Abrir {label}"))
+        .add_filter(label, extensions).pick_file().await;
+    match selected {
+        Some(file) => {
+            let path = state.storage.grant_selected(file.path(), kind == "project")?;
+            Ok(Some(selected_file(&path)?))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+async fn pick_save(kind: String, suggested_name: String, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
+    let (label, extensions) = file_kind(&kind)?;
+    let selected = rfd::AsyncFileDialog::new().set_title(format!("Salvar {label}"))
+        .add_filter(label, extensions).set_file_name(suggested_filename(&suggested_name)).save_file().await;
+    match selected {
+        Some(file) => {
+            let path = state.storage.grant_selected(file.path(), true)?;
+            Ok(Some(selected_file(&path)?))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+async fn read_file(path: String, state: State<'_, NativeState>) -> Result<FileContents, String> {
+    let (bytes, metadata) = state.storage.read_file(Path::new(&path))?;
+    let last_modified = metadata.modified().ok().and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis().min(u64::MAX as u128) as u64).unwrap_or(0);
+    Ok(FileContents { bytes_base64: STANDARD.encode(bytes), name: selected_file(Path::new(&path))?.name, last_modified })
+}
+
+#[tauri::command]
+async fn write_file(path: String, bytes_base64: String, state: State<'_, NativeState>) -> Result<(), String> {
+    if bytes_base64.len() > MAX_FILE_BYTES.div_ceil(3) * 4 {
+        return Err(error("DataError", "O arquivo excede 256 MB."));
+    }
+    let bytes = STANDARD.decode(bytes_base64).map_err(|e| error("DataError", e))?;
+    state.storage.write_file(Path::new(&path), &bytes)
+}
+
+#[tauri::command]
+async fn read_app_data(key: String, state: State<'_, NativeState>) -> Result<Value, String> {
+    state.storage.read_data(&key)
+}
+
+#[tauri::command]
+async fn write_app_data(key: String, value: Value, state: State<'_, NativeState>) -> Result<(), String> {
+    state.storage.write_data(&key, &value)
+}
+
+fn external_url(url: &str) -> Result<tauri::Url, String> {
+    let parsed = tauri::Url::parse(url).map_err(|_| error("DataError", "Endereço inválido."))?;
+    if parsed.scheme() != "https" || parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(error("NotAllowedError", "Somente páginas HTTPS podem ser abertas no navegador externo."));
+    }
+    Ok(parsed)
+}
+
+#[tauri::command]
+async fn open_external(url: String) -> Result<(), String> {
+    let parsed = external_url(&url)?;
+    open::that_detached(parsed.as_str()).map_err(io_error)
+}
+
+#[tauri::command]
+fn desktop_ready(state: State<'_, NativeState>) {
+    state.ready.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn confirm_close(dirty: bool) -> Result<bool, String> {
+    if !dirty { return Ok(true); }
+    let answer = rfd::AsyncMessageDialog::new()
+        .set_title("Fechar Oficina CAM?")
+        .set_description("Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?")
+        .set_level(rfd::MessageLevel::Warning)
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show().await;
+    Ok(answer == rfd::MessageDialogResult::Yes)
+}
+
+#[tauri::command]
+fn close_window(app: tauri::AppHandle, state: State<'_, NativeState>) {
+    state.allow_exit.store(true, Ordering::SeqCst);
+    app.exit(0);
+}
+
+fn local_navigation(url: &tauri::Url) -> bool {
+    match (url.scheme(), url.host_str()) {
+        ("tauri", Some("localhost")) => true,
+        ("http" | "https", Some("tauri.localhost")) => url.port().is_none(),
+        _ => false,
+    }
+}
+
+pub fn run() {
+    let app = tauri::Builder::default()
+        .setup(|app| {
+            let storage = DesktopStorage::new(app.path().app_data_dir()?)
+                .map_err(std::io::Error::other)?;
+            app.manage(NativeState { storage, ready: AtomicBool::new(false), allow_exit: AtomicBool::new(false) });
+            let config = app.config().app.windows.first()
+                .ok_or_else(|| std::io::Error::other("Configuração da janela principal ausente."))?.clone();
+            tauri::WebviewWindowBuilder::from_config(app, &config)?
+                .on_navigation(local_navigation)
+                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+                .build()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
+            read_app_data, write_app_data, open_external, desktop_ready, confirm_close, close_window])
+        .on_window_event(|window, event| {
+            if window.label() != "main" { return; }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if let Some(state) = window.try_state::<NativeState>() {
+                    if state.ready.load(Ordering::SeqCst) && !state.allow_exit.load(Ordering::SeqCst) {
+                        api.prevent_close();
+                        let _ = window.emit("desktop-close-requested", ());
+                    }
+                }
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("Não foi possível iniciar o Oficina CAM");
+    app.run(|app, event| {
+        // macOS Quit/Cmd+Q goes through ExitRequested instead of CloseRequested.
+        if let tauri::RunEvent::ExitRequested { api, .. } = event {
+            let state = app.state::<NativeState>();
+            if state.ready.load(Ordering::SeqCst) && !state.allow_exit.load(Ordering::SeqCst)
+                && app.get_webview_window("main").is_some() {
+                api.prevent_exit();
+                let _ = app.emit_to("main", "desktop-close-requested", ());
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn external_links_never_launch_files_or_commands() {
+        assert!(external_url("https://gitalexcampos.github.io/oficina-cam/").is_ok());
+        for url in ["file:///C:/secret", "javascript:alert(1)", "cmd:/c", "http://localhost", "https://user:password@example.com"] {
+            assert!(external_url(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn only_packaged_origin_can_navigate_privileged_window() {
+        for url in ["tauri://localhost/index.html", "http://tauri.localhost/index.html", "https://tauri.localhost/"] {
+            assert!(local_navigation(&tauri::Url::parse(url).unwrap()));
+        }
+        for url in ["https://example.com", "file:///tmp/project.html", "https://tauri.localhost.evil.test", "http://tauri.localhost:3000"] {
+            assert!(!local_navigation(&tauri::Url::parse(url).unwrap()));
+        }
+    }
+
+    #[test]
+    fn filenames_and_kinds_are_bounded() {
+        assert_eq!(suggested_filename("../../modelo.stl"), "modelo.stl");
+        assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
+        assert!(file_kind("arbitrary").is_err());
+        for kind in ["stl", "project", "gcode", "tools", "presets", "export"] {
+            assert!(file_kind(kind).is_ok());
+        }
+    }
+}

@@ -1,0 +1,230 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::{collections::BTreeMap, fs, io::Write, path::{Path, PathBuf}, sync::Mutex};
+
+pub const MAX_FILE_BYTES: usize = 256 * 1024 * 1024;
+const MAX_STATE_BYTES: usize = 128 * 1024 * 1024;
+
+pub fn error(name: &str, message: impl std::fmt::Display) -> String {
+    format!("{name}: {message}")
+}
+
+pub fn io_error(err: std::io::Error) -> String {
+    let name = match err.kind() {
+        std::io::ErrorKind::NotFound => "NotFoundError",
+        std::io::ErrorKind::PermissionDenied => "NotAllowedError",
+        _ => "OperationError",
+    };
+    error(name, err)
+}
+
+// Resolve the selected identity, not a lexical path prefix. A later symlink
+// replacement must not grant access to a different file on the computer.
+pub fn canonical_file(path: &Path) -> Result<PathBuf, String> {
+    if !path.is_absolute() {
+        return Err(error("NotAllowedError", "O caminho do arquivo deve ser absoluto."));
+    }
+    match fs::metadata(path) {
+        Ok(metadata) => {
+            if !metadata.is_file() {
+                return Err(error("NotAllowedError", "Selecione um arquivo, não uma pasta ou dispositivo."));
+            }
+            fs::canonicalize(path).map_err(io_error)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let parent = path.parent().ok_or_else(|| error("NotFoundError", "Pasta não encontrada."))?;
+            let name = path.file_name().ok_or_else(|| error("DataError", "Nome de arquivo inválido."))?;
+            Ok(fs::canonicalize(parent).map_err(io_error)?.join(name))
+        }
+        Err(e) => Err(io_error(e)),
+    }
+}
+
+pub fn path_string(path: &Path) -> Result<String, String> {
+    path.to_str().map(str::to_owned).ok_or_else(|| error("DataError", "O nome do arquivo não pode ser representado em Unicode."))
+}
+
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path.parent().ok_or_else(|| error("NotFoundError", "Pasta de destino não encontrada."))?;
+    let mut pending = tempfile::NamedTempFile::new_in(parent).map_err(io_error)?;
+    if let Ok(old) = fs::metadata(path) {
+        if !old.is_file() { return Err(error("NotAllowedError", "O destino não é um arquivo.")); }
+        pending.as_file().set_permissions(old.permissions()).map_err(io_error)?;
+    }
+    pending.write_all(bytes).map_err(io_error)?;
+    pending.as_file().sync_all().map_err(io_error)?;
+    pending.persist(path).map_err(|e| io_error(e.error))?;
+    Ok(())
+}
+
+#[derive(Clone, Default, Deserialize, Serialize)]
+struct Access {
+    read: bool,
+    write: bool,
+}
+
+pub struct DesktopStorage {
+    root: PathBuf,
+    grants: Mutex<BTreeMap<String, Access>>,
+    io: Mutex<()>,
+}
+
+impl DesktopStorage {
+    pub fn new(root: PathBuf) -> Result<Self, String> {
+        fs::create_dir_all(&root).map_err(io_error)?;
+        let path = root.join("file-access.json");
+        let grants = match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| error("DataError", format!("Não foi possível ler os vínculos de arquivos: {e}")))?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+            Err(e) => return Err(io_error(e)),
+        };
+        Ok(Self { root, grants: Mutex::new(grants), io: Mutex::new(()) })
+    }
+
+    // Only native file dialogs call this. A path loaded from a .ofcam, settings,
+    // recovery record, or arbitrary frontend command never creates a grant.
+    pub fn grant_selected(&self, path: &Path, writable: bool) -> Result<PathBuf, String> {
+        let canonical = canonical_file(path)?;
+        let key = path_string(&canonical)?;
+        let _io = self.io.lock().map_err(|_| error("OperationError", "Armazenamento ocupado."))?;
+        let mut grants = self.grants.lock().map_err(|_| error("OperationError", "Vínculos ocupados."))?;
+        let mut next = grants.clone();
+        let access = next.entry(key).or_default();
+        access.read = true;
+        access.write |= writable;
+        let bytes = serde_json::to_vec(&next).map_err(|e| error("DataError", e))?;
+        atomic_write(&self.root.join("file-access.json"), &bytes)?;
+        *grants = next;
+        Ok(canonical)
+    }
+
+    pub fn allowed_file(&self, path: &Path, writable: bool) -> Result<PathBuf, String> {
+        let canonical = canonical_file(path)?;
+        let key = path_string(&canonical)?;
+        let grants = self.grants.lock().map_err(|_| error("OperationError", "Vínculos ocupados."))?;
+        let allowed = grants.get(&key).map(|a| if writable { a.write } else { a.read }).unwrap_or(false);
+        if !allowed {
+            return Err(error("NotAllowedError", "Selecione este arquivo na janela de abrir ou salvar do Oficina CAM."));
+        }
+        Ok(canonical)
+    }
+
+    pub fn read_file(&self, path: &Path) -> Result<(Vec<u8>, fs::Metadata), String> {
+        let path = self.allowed_file(path, false)?;
+        let metadata = fs::metadata(&path).map_err(io_error)?;
+        if metadata.len() > MAX_FILE_BYTES as u64 { return Err(error("DataError", "O arquivo excede 256 MB.")); }
+        let bytes = fs::read(path).map_err(io_error)?;
+        if bytes.len() > MAX_FILE_BYTES { return Err(error("DataError", "O arquivo excede 256 MB.")); }
+        Ok((bytes, metadata))
+    }
+
+    pub fn write_file(&self, path: &Path, bytes: &[u8]) -> Result<(), String> {
+        if bytes.len() > MAX_FILE_BYTES { return Err(error("DataError", "O arquivo excede 256 MB.")); }
+        let path = self.allowed_file(path, true)?;
+        let _io = self.io.lock().map_err(|_| error("OperationError", "Armazenamento ocupado."))?;
+        atomic_write(&path, bytes)
+    }
+
+    fn state_path(&self, key: &str) -> Result<PathBuf, String> {
+        if !matches!(key, "settings" | "recovery" | "links") {
+            return Err(error("NotAllowedError", "Área de armazenamento inválida."));
+        }
+        Ok(self.root.join(format!("{key}.json")))
+    }
+
+    pub fn read_data(&self, key: &str) -> Result<Value, String> {
+        let path = self.state_path(key)?;
+        let _io = self.io.lock().map_err(|_| error("OperationError", "Armazenamento ocupado."))?;
+        match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| error("DataError", format!("Dados locais inválidos ({key}): {e}"))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Value::Null),
+            Err(e) => Err(io_error(e)),
+        }
+    }
+
+    pub fn write_data(&self, key: &str, value: &Value) -> Result<(), String> {
+        let path = self.state_path(key)?;
+        let bytes = serde_json::to_vec(value).map_err(|e| error("DataError", e))?;
+        if bytes.len() > MAX_STATE_BYTES { return Err(error("DataError", "Os dados locais excedem 128 MB.")); }
+        let _io = self.io.lock().map_err(|_| error("OperationError", "Armazenamento ocupado."))?;
+        atomic_write(&path, &bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn file_access_requires_native_selection_and_survives_restart() {
+        let root = tempfile::tempdir().unwrap();
+        let files = tempfile::tempdir().unwrap();
+        let chosen = files.path().join("modelo.stl");
+        fs::write(&chosen, b"STL").unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        assert!(store.read_file(&chosen).is_err());
+        let selected = store.grant_selected(&chosen, false).unwrap();
+        assert_eq!(store.read_file(&selected).unwrap().0, b"STL");
+        assert!(store.write_file(&selected, b"changed").is_err());
+        let reopened = DesktopStorage::new(root.path().to_owned()).unwrap();
+        assert_eq!(reopened.read_file(&selected).unwrap().0, b"STL");
+        assert!(reopened.write_file(&selected, b"changed").is_err());
+    }
+
+    #[test]
+    fn project_save_is_atomic_and_state_cannot_grant_access() {
+        let root = tempfile::tempdir().unwrap();
+        let files = tempfile::tempdir().unwrap();
+        let chosen = files.path().join("projeto.ofcam");
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        store.write_data("links", &json!({"injected": {"path": chosen}})).unwrap();
+        assert!(store.write_file(&chosen, b"denied").is_err());
+        let selected = store.grant_selected(&chosen, true).unwrap();
+        store.write_file(&selected, b"first").unwrap();
+        store.write_file(&selected, b"second").unwrap();
+        assert_eq!(fs::read(&selected).unwrap(), b"second");
+        assert_eq!(fs::read_dir(files.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn state_keys_are_separate_and_cannot_traverse() {
+        let root = tempfile::tempdir().unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        assert_eq!(store.read_data("settings").unwrap(), Value::Null);
+        store.write_data("settings", &json!({"fresas": "kept"})).unwrap();
+        store.write_data("recovery", &json!({"raw": "project"})).unwrap();
+        store.write_data("recovery", &Value::Null).unwrap();
+        assert_eq!(store.read_data("settings").unwrap(), json!({"fresas": "kept"}));
+        assert_eq!(store.read_data("recovery").unwrap(), Value::Null);
+        assert!(store.write_data("../outside", &Value::Null).is_err());
+        assert!(store.write_data("file-access", &json!({})).is_err());
+    }
+
+    #[test]
+    fn malformed_state_is_reported_and_preserved() {
+        let root = tempfile::tempdir().unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        fs::write(root.path().join("settings.json"), b"{broken").unwrap();
+        assert!(store.read_data("settings").unwrap_err().starts_with("DataError:"));
+        assert_eq!(fs::read(root.path().join("settings.json")).unwrap(), b"{broken");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_selected_path_with_symlink_does_not_expand_access() {
+        let root = tempfile::tempdir().unwrap();
+        let files = tempfile::tempdir().unwrap();
+        let chosen = files.path().join("selected");
+        let other = files.path().join("other");
+        fs::write(&chosen, b"selected").unwrap();
+        fs::write(&other, b"private").unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        store.grant_selected(&chosen, true).unwrap();
+        fs::remove_file(&chosen).unwrap();
+        std::os::unix::fs::symlink(&other, &chosen).unwrap();
+        assert!(store.read_file(&chosen).is_err());
+        assert!(store.write_file(&chosen, b"denied").is_err());
+        assert_eq!(fs::read(other).unwrap(), b"private");
+    }
+}
