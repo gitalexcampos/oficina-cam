@@ -1,3 +1,4 @@
+import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {validateTaper,cutterProfile} from './cutter.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 export const TOOL_LIBRARY_KEY='oficina-cam.tools.v1';
@@ -110,12 +111,13 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged}){
  const find=id=>root.querySelector('#'+id),fields=['name','toolNumber','tool','diameter','taperAngle','flute','flutes','reach','feed','plunge','rpm','notes'];
  let original=null,records=[],dirty=false;
  const message=(text,error=false)=>{find('library-message').textContent=text;find('library-message').dataset.kind=error?'error':'success';};
- const storage=()=>window.localStorage;
+ if(getDesktop())root.querySelector('.hint').textContent='Salva neste computador. Exporte um backup para levar a outro computador.';
+ const storage=()=>appStorage();
  const cuttingFields=()=>({feed:find('library-feed'),rpm:find('library-rpm'),flutes:find('library-flutes'),tooth:find('library-feedPerTooth'),diameter:find('library-diameter'),vc:find('library-cuttingSpeed')});
  // Preset synchronization observes committed data only. A downstream failure
  // must not report that an already saved tool was rolled back or left unchanged.
  function notifyChanged(){if(typeof onChanged!=='function')return;try{onChanged(structuredClone(records));}catch(error){message('Biblioteca atualizada, mas não foi possível atualizar os presets: '+error.message,true);}}
- const tryAction=fn=>{try{return fn();}catch(error){message('Não foi possível concluir: '+error.message+' Os cadastros existentes foram preservados.',true);return null;}};
+ const tryAction=fn=>{const failed=error=>{if(error.name!=='AbortError')message('Não foi possível concluir: '+error.message+' Os cadastros existentes foram preservados.',true);return null;};try{const value=fn();return value?.catch?value.catch(failed):value;}catch(error){return failed(error);}};
  const picker=document.createElement('div');picker.className='operation-library operation-library-compact';picker.innerHTML='<label>Escolher da biblioteca<select id="operation-library-select" aria-describedby="operation-library-message"><option value="">Selecione uma ferramenta</option></select></label><div class="library-actions"><button id="operation-library-use" type="button" aria-describedby="operation-library-message" disabled>Aplicar ferramenta</button><button id="operation-library-open" type="button">Gerenciar biblioteca</button></div><p id="operation-library-message" role="status" aria-live="polite" aria-atomic="true" hidden></p>';
  $('tool').closest('section').prepend(picker);
  const operationMessage=text=>{const notice=$('operation-library-message');notice.textContent=text;notice.dataset.kind=text?'error':'';notice.hidden=!text;};
@@ -132,13 +134,15 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged}){
  find('library-from-operation').onclick=()=>{fill();const tool=getCurrent();for(const key of fields)if(tool[key]!==undefined)find('library-'+key).value=String(tool[key]??'');find('library-name').value='';syncCuttingParameters(cuttingFields());updateTaper();message('Dados copiados da operação. Informe o nome; use outro número se já existir.');};
  find('library-form').oninput=event=>{const field=event?.target?.id?.replace(/^library-/,'');if(['feed','rpm','flutes','feedPerTooth','diameter','cuttingSpeed'].includes(field))syncCuttingParameters(cuttingFields(),field==='feedPerTooth'?'tooth':field==='cuttingSpeed'?'vc':field);dirty=true;find('library-delete-confirm').hidden=true;updateButtons();};
  find('library-tool').onchange=()=>{if(!original&&[15000,18000].includes(Number(find('library-rpm').value)))find('library-rpm').value=String(find('library-tool').value==='tapered-ball'?18000:15000);syncCuttingParameters(cuttingFields());updateButtons();};
- find('library-form').onsubmit=e=>{e.preventDefault();tryAction(()=>{const saved=saveLibraryTool(storage(),readForm(),original);fill(saved);refresh();message('T'+saved.toolNumber+' salva neste navegador. Ficará disponível nos próximos trabalhos neste endereço.');notifyChanged();});};
+ find('library-form').onsubmit=e=>{e.preventDefault();tryAction(()=>{const saved=saveLibraryTool(storage(),readForm(),original);fill(saved);refresh();message('T'+saved.toolNumber+(getDesktop()?' salva neste computador. Ficará disponível nos próximos trabalhos.':' salva neste navegador. Ficará disponível nos próximos trabalhos neste endereço.'));notifyChanged();});};
  find('library-use').onclick=()=>tryAction(()=>{const current=readToolLibrary(storage()).find(t=>t.id===original?.id);if(!current||!sameLibraryTool(current,original))throw Error('O cadastro mudou. Selecione a ferramenta novamente.');applyTool(structuredClone(current));operationMessage('');message('Ferramenta copiada para a operação.');});
  find('library-delete').onclick=()=>{find('library-delete-text').textContent='Excluir T'+original.toolNumber+' — '+original.name+' da biblioteca? As operações salvas permanecem iguais.';find('library-delete-confirm').hidden=false;};
  find('library-delete-no').onclick=()=>find('library-delete-confirm').hidden=true;
  find('library-delete-yes').onclick=()=>tryAction(()=>{deleteLibraryTool(storage(),original);fill();refresh();message('Ferramenta excluída da biblioteca. Operações salvas não foram alteradas.');notifyChanged();});
- find('library-export').onclick=()=>tryAction(()=>{const data=serializeToolLibrary(readToolLibrary(storage())),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='oficina-cam-ferramentas.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Backup exportado. Guarde esse arquivo para restaurar ou transferir a biblioteca.');});
- find('library-import').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('O backup deve ter até 1 MB.');const report=importToolLibrary(storage(),await file.text());refresh();message(report.added+' ferramenta(s) importada(s); '+report.skipped+' idêntica(s) ignorada(s).');notifyChanged();}catch(error){message(error.message+' Os cadastros existentes foram preservados.',true);}finally{e.target.value='';}};
+ find('library-export').onclick=()=>tryAction(async()=>{const data=serializeToolLibrary(readToolLibrary(storage()));if(getDesktop()){if(await saveDownload(data,'oficina-cam-ferramentas.json',{kind:'tools'}))message('Backup de ferramentas salvo.');return;}const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='oficina-cam-ferramentas.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Backup exportado. Guarde esse arquivo para restaurar ou transferir a biblioteca.');});
+ async function importLibraryFile(file){if(!file)return;try{if(file.size>1024*1024)throw Error('O backup deve ter até 1 MB.');const report=importToolLibrary(storage(),await file.text());refresh();message(report.added+' ferramenta(s) importada(s); '+report.skipped+' idêntica(s) ignorada(s).');notifyChanged();}catch(error){message(error.message+' Os cadastros existentes foram preservados.',true);}}
+ find('library-import').onchange=async e=>{await importLibraryFile(e.target.files[0]);e.target.value='';};
+ if(getDesktop())find('library-import').onclick=e=>{e.preventDefault();void tryAction(async()=>{const handle=await getDesktop().pick('tools');await importLibraryFile(await handle.getFile());});};
  $('operation-library-open').onclick=openLibrary;
  $('operation-library-select').onchange=()=>{operationMessage('');$('operation-library-use').disabled=!$('operation-library-select').value;};
  $('operation-library-use').onclick=()=>{operationMessage('');try{const tool=readToolLibrary(storage()).find(t=>t.id===$('operation-library-select').value);if(!tool)throw Error('A ferramenta não está mais na biblioteca.');applyTool(structuredClone(tool));}catch(error){operationMessage('Não foi possível aplicar: '+error.message);}};
@@ -146,5 +150,5 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged}){
  tryAction(()=>seedDefaultTools(storage()));tryAction(()=>migrateToolCuttingDefaults(storage()));tryAction(()=>{refresh();notifyChanged();});fill();
  const defaultToolNumber=records.find(tool=>tool.tool==='flat'&&tool.diameter===4&&tool.flute===15)?.toolNumber??Array.from({length:999},(_,i)=>i+1).find(number=>!records.some(tool=>tool.toolNumber===number))??1;
  function getDefaultForOperation(operation){let current;try{current=readToolLibrary(storage());}catch{current=records;}return defaultToolForOperation(current,operation);}
- return {element:root,defaultToolNumber,getDefaultForOperation,clearOperationMessage:()=>operationMessage('')};
+ return {element:root,defaultToolNumber,getDefaultForOperation,hasUnsavedChanges:()=>dirty,clearOperationMessage:()=>operationMessage('')};
 }

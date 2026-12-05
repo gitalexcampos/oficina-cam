@@ -1,3 +1,4 @@
+import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {initBrandUI} from './brand.js';
 import {initStartupUI} from './startup.js';
 import {_3Dconnexion} from './3dconnexion.min.js';
@@ -53,10 +54,11 @@ const $=id=>document.getElementById(id),ids=['libraryToolId','faceSelectionMode'
 function status(s,kind='info'){$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
-function exportEmbeddedModel(){
+async function exportEmbeddedModel(){
  if(projectIOBusy||!originalModel)return;
  try{
   const bytes=exportBinarySTL(originalModel),name=stlExportFilename(projectSource?.name??$('filename').textContent);
+  if(getDesktop()){if(await saveDownload(bytes,name,{kind:'stl'}))status('STL salvo: '+name+'. Malha do projeto, antes da orientação CAM.','success');return;}
   const url=URL.createObjectURL(new Blob([bytes],{type:'model/stl'})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   status('Download do STL solicitado: '+name+'. Malha do projeto, antes da orientação CAM.','success');
  }catch(error){status('Não foi possível exportar o STL: '+error.message,'error');}
@@ -165,7 +167,7 @@ function exportTarget(){if(rotationPending)throw Error('Aplique a orientação e
 function setOperationSelected(id,selected){const entry=entries.find(e=>e.id===id);if(!entry)return;entry.selected=!!selected;markProjectChanged();if(simulationPanelOpen){clearSimulation();try{prepareSimulation(exportTarget());}catch(error){status(error.message,'error');}}else{$('showpath').checked=true;clearSimulation();}renderProgram();draw();}
 function exportLines(r){return r.operations?programGcodeLines(r):gcodeLines(r);}
 function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(r))){text+=chunk;if(text.length>180000)return text.slice(0,180000)+'\n(PRÉVIA LIMITADA — EXPORTAÇÃO CONTÉM TODO O CÓDIGO)';}return text;}
-$('export').onclick=()=>{try{const r=exportTarget(),blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=r.operations?'oficina-operacoes-selecionadas-mach3.tap':'oficina-'+r.p.operation+'-mach3.tap';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message,'error');}};
+$('export').onclick=async()=>{try{const r=exportTarget();if(getDesktop()){const name=r.operations?'oficina-operacoes-selecionadas-mach3.tap':'oficina-'+r.p.operation+'-mach3.tap';if(await saveDownload(new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'}),name,{kind:'gcode'}))status('G-code salvo: '+name,'success');return;}const blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=r.operations?'oficina-operacoes-selecionadas-mach3.tap':'oficina-'+r.p.operation+'-mach3.tap';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message,'error');}};
 $('code').onclick=()=>{try{const r=exportTarget();$('modalbody').replaceChildren();const h=document.createElement('h2');h.textContent=r.operations?'Operações selecionadas · '+r.operations.length+' operações':'Operação atual · Mach3';const pre=document.createElement('pre'),s=previewCode(r);pre.textContent=s;$('modalbody').append(h,pre);$('modal').showModal();}catch(e){status(e.message,'error');}};$('close').onclick=()=>$('modal').close();
 function operationOptimizationText(value){if(!value)return '';const arcs=(value.pathArcs??[]).flat(),planes=[...new Set(arcs.map(arc=>arc.plane==='G18'?'XZ':arc.plane==='G19'?'YZ':'XY'))].join('/');const parts=[];if(arcs.length)parts.push(arcs.length+' arcos '+planes);if(value.links?.directLinks)parts.push(value.links.directLinks+' ligações sem retração');if(value.links?.localRetracts)parts.push(value.links.localRetracts+' ligações com retração reduzida');if(value.motionOptimization?.linearPointsRemoved)parts.push(value.motionOptimization.linearPointsRemoved+' pontos redundantes removidos');return parts.length?' '+parts.join(' · ')+'.':'';}
 function renderProgram(){if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.refresh();updateRotationUI();$('mesh-result').hidden=!result?.mesh;if(result?.mesh){const m=result.mesh;$('mesh-result').textContent='Resolução por tolerância · '+m.tolerance.toFixed(3)+' mm'+(m.exactStraightPaths?' · passadas retas calculadas diretamente.':'.')+(m.selectedBoundaries?' Limites calculados pelo contorno selecionado.':'')+(m.emittedFallbackContours?' '+m.emittedFallbackContours+' contorno(s) mantido(s) na aproximação da malha de apoio.':'')+(!result.contours&&!result.adaptive3d?operationOptimizationText(result):'');}$('contour-result').hidden=!result?.contours;if(result?.contours){const c=result.contours;$('contour-result').textContent='Desbaste 2D · '+c.passes+'/'+c.requestedPasses+' passadas XY · '+c.loops+' contornos · '+((c.zs?.length??0)>1?'Z por cavidade (G54): '+c.zs.map(z=>(z-result.origin.position[2]).toFixed(3)).join(' / '):'Z fixo G54 '+(c.z-result.origin.position[2]).toFixed(3))+' mm. '+(result.mesh?.mode==='adaptive'?'Malha de apoio '+c.resolution.toFixed(3)+' mm.':'Malha efetiva '+c.resolution.toFixed(3)+' mm; margem adicional de aproximação '+c.approximationMargin.toFixed(3)+' mm.')+operationOptimizationText(result);}
@@ -579,10 +581,10 @@ const toolLibrary=initToolLibrary({
  getCurrent:()=>({toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
  applyTool:applyLibraryTool,
- onChanged:tools=>{syncToolPresets(window.localStorage,tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();}
+ onChanged:tools=>{syncToolPresets(appStorage(),tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();}
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
-presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(window.localStorage),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(appStorage()),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,getMaterials:getOperationPresetMaterials,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 function resolvePresetTool(parameters,tools){
  if(parameters.libraryToolId)return tools.find(tool=>tool.id===parameters.libraryToolId)??null;
@@ -591,21 +593,21 @@ function resolvePresetTool(parameters,tools){
  return same.length===1?same[0]:null;
 }
 function getOperationPreset(material,parameters){
- const tools=readToolLibrary(window.localStorage),tool=resolvePresetTool(parameters,tools);
+ const tools=readToolLibrary(appStorage()),tool=resolvePresetTool(parameters,tools);
  if(!tool)return {blocked:'Aplique uma fresa cadastrada à operação para consultar os presets dela. Seus parâmetros atuais serão preservados até aplicar.',changes:{}};
- const record=getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material);
+ const record=getPresetForTool(readPresetLibrary(appStorage()),tool.id,material);
  if(!record)return {blocked:'O preset desta fresa não está disponível. Abra a biblioteca de presets.',changes:{}};
  return presetProposal(record,parameters,{tools});
 }
 function getOperationPresetMaterials(parameters){
- const tools=readToolLibrary(window.localStorage),tool=resolvePresetTool(parameters,tools);if(!tool)return [];
+ const tools=readToolLibrary(appStorage()),tool=resolvePresetTool(parameters,tools);if(!tool)return [];
  const labels={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'};
- return readPresetLibrary(window.localStorage).filter(record=>record.toolId===tool.id).map(record=>({id:record.material,label:labels[record.material]??record.name}));
+ return readPresetLibrary(appStorage()).filter(record=>record.toolId===tool.id).map(record=>({id:record.material,label:labels[record.material]??record.name}));
 }
 function openPresetLibrary(material){
  camWorkspace.open('library','presetlibrary');presetLibraryUI.openForCurrent();
- const p=readParameters(),tool=resolvePresetTool(p,readToolLibrary(window.localStorage));
- const record=tool&&material?getPresetForTool(readPresetLibrary(window.localStorage),tool.id,material):null;
+ const p=readParameters(),tool=resolvePresetTool(p,readToolLibrary(appStorage()));
+ const record=tool&&material?getPresetForTool(readPresetLibrary(appStorage()),tool.id,material):null;
  if(record)presetLibraryUI.edit(record.id);
 }
 function applyMaterialPreset(changes){
@@ -809,7 +811,7 @@ function projectDocumentName(){return ($('project-name').value.trim()||'Projeto 
 function queueProjectWrite(task){const pending=projectWriteTail.catch(()=>{}).then(task);projectWriteTail=pending.catch(()=>{});return pending;}
 function showProjectRecovery(record){
  projectRecovery=record;const button=$('project-recover'),label=$('project-recovery-status');if(button)button.hidden=!record;
- if(label)label.textContent=record?'Recuperação disponível: '+record.name+' · '+new Date(record.savedAt).toLocaleString('pt-BR')+'.':'Nenhuma recuperação neste navegador.';
+ if(label)label.textContent=record?'Recuperação disponível: '+record.name+' · '+new Date(record.savedAt).toLocaleString('pt-BR')+'.':getDesktop()?'Nenhuma recuperação neste computador.':'Nenhuma recuperação neste navegador.';
 }
 async function persistProjectSnapshot(snapshot,{interactive=false,isCurrent=()=>true}={}){
  return queueProjectWrite(async()=>{
@@ -927,7 +929,9 @@ function initProjectControls(){
  document.addEventListener('input',e=>{if(['operation-name','tool-number','showpath','showlimits'].includes(e.target.id)||e.target.id.startsWith('sim-'))markProjectChanged();});
  document.addEventListener('click',e=>{if(['iso','topview','sideview','fit','sim-inspect'].includes(e.target.closest('button')?.id))markProjectChanged();});
  canvas.addEventListener('wheel',()=>markProjectChanged(),{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markProjectChanged();});
- window.addEventListener('beforeunload',event=>{if(projectDirty){event.preventDefault();event.returnValue='';}});
+ if(!getDesktop())window.addEventListener('beforeunload',event=>{if(projectDirty){event.preventDefault();event.returnValue='';}});
+ getDesktop()?.setCloseHandler(async()=>{if(projectIOBusy)return false;if(projectAutosaveEnabled)await projectAutosave.flush();return !projectDirty&&!editingDirty&&!presetLibraryUI?.hasUnsavedChanges()&&!toolLibrary.hasUnsavedChanges();});
+ window.addEventListener('desktop-storage-error',event=>{status('Não foi possível salvar os dados do aplicativo: '+event.detail.message,'error');});
  projectAutosave=createProjectAutosave({save:autosaveProject,onState:state=>{
   if(!projectAutosaveEnabled)return;
   if(state.state==='pending')projectSaveStatus('Alterações pendentes · salvamento automático em instantes.');

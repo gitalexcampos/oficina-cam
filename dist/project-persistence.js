@@ -1,21 +1,24 @@
-// File handles and recovery data stay in this browser. A portable .ofcam never
+import {getDesktop} from './desktop.js';
+// File handles and recovery data stay in this installation. A portable .ofcam never
 // contains a filesystem path or grants access to files on another computer.
 const projectRecoveryLimit=40*1024*1024;
 function persistenceError(name,message){return Object.assign(new Error(message),{name});}
 function persistenceHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
-function persistencePicker(environment,name){try{return typeof environment[name]==='function'&&environment.isSecureContext!==false;}catch{return false;}}
+function persistencePicker(environment,name){try{return !!getDesktop(environment)||(typeof environment[name]==='function'&&environment.isSecureContext!==false);}catch{return false;}}
 function persistenceProjectName(name){return (typeof name==='string'&&name.trim()?name.trim():'Projeto CAM.ofcam').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,160);}
 function persistenceRaw(raw){if(typeof raw!=='string'||!raw.length||raw.length>projectRecoveryLimit||new TextEncoder().encode(raw).byteLength>projectRecoveryLimit)throw persistenceError('DataError','Projeto vazio, inválido ou maior que 40 MB.');return raw;}
 
 export function canPickProjectOpen(environment=globalThis){return persistencePicker(environment,'showOpenFilePicker');}
 export function canPickProjectSave(environment=globalThis){return persistencePicker(environment,'showSaveFilePicker');}
 export function showProjectOpenPicker(environment=globalThis){
+ const desktop=getDesktop(environment);if(desktop)return desktop.pick('project').then(async handle=>({handle,file:await handle.getFile()}));
  if(!canPickProjectOpen(environment))return Promise.reject(persistenceError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
  // The native picker is called before the first await, while click activation
  // is still available. Reading the chosen file happens after that interaction.
  return (async()=>{const handles=await environment.showOpenFilePicker({id:'oficina-cam-project',multiple:false,types:[{description:'Projeto Oficina CAM',accept:{'application/json':['.ofcam','.json']}}]});const handle=handles?.[0];if(!persistenceHandle(handle))throw persistenceError('AbortError','Nenhum projeto selecionado.');return {handle,file:await handle.getFile()};})();
 }
 export function showProjectSavePicker(suggestedName,environment=globalThis){
+ const desktop=getDesktop(environment);if(desktop)return desktop.pick('project',true,persistenceProjectName(suggestedName));
  if(!canPickProjectSave(environment))return Promise.reject(persistenceError('NotSupportedError','Este navegador salva o projeto por download.'));
  return (async()=>{const handle=await environment.showSaveFilePicker({id:'oficina-cam-project',suggestedName:persistenceProjectName(suggestedName),types:[{description:'Projeto Oficina CAM',accept:{'application/json':['.ofcam']}}]});if(!persistenceHandle(handle)||typeof handle.createWritable!=='function')throw persistenceError('AbortError','Nenhum arquivo de projeto selecionado.');return handle;})();
 }
@@ -38,6 +41,7 @@ function persistenceRecoveryRecord(input){
  return {raw:persistenceRaw(input.raw),name:persistenceProjectName(input.name),savedAt,projectHandle:persistenceHandle(input.projectHandle)?input.projectHandle:null,sourceHandle:persistenceHandle(input.sourceHandle)?input.sourceHandle:null};
 }
 function persistenceRecoveryStore(action,record,environment){
+ const desktop=getDesktop(environment);if(desktop){if(action==='read')return desktop.readRecovery().then(value=>value?persistenceRecoveryRecord(value):null);if(action==='write')return desktop.saveRecovery(record);return desktop.removeRecovery().then(()=>true);}
  return new Promise((resolve,reject)=>{
   let database=null,settled=false,request;
   const finish=(error,value)=>{if(settled)return;settled=true;database?.close();error?reject(error):resolve(value);};

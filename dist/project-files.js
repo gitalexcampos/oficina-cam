@@ -1,14 +1,17 @@
-// A source link is a browser-granted handle, never a serialized filesystem path.
+import {getDesktop} from './desktop.js';
+// A source link is a browser-granted handle, or a desktop-local native grant.
 // Project files remain portable without this optional, origin-local cache.
 function projectFileError(name,message){const error=new Error(message);error.name=name;return error;}
 function projectSourceFileHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
 function projectFileKey(key){return typeof key==='string'&&key.length>0&&key.length<=120&&/^[a-zA-Z0-9_.:-]+$/.test(key);}
 
 export function canPickSTL(environment=globalThis){
+ if(getDesktop(environment))return true;
  try{return typeof environment.showOpenFilePicker==='function'&&environment.isSecureContext!==false;}catch{return false;}
 }
 
 export function showSTLPicker(environment=globalThis){
+ const desktop=getDesktop(environment);if(desktop)return desktop.pick('stl').then(async handle=>({handle,file:await handle.getFile()}));
  // Invoke the picker before the first await so the button's user activation is
  // available. Unsupported browsers should use the ordinary input[type=file].
  if(!canPickSTL(environment))return Promise.reject(projectFileError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
@@ -38,6 +41,7 @@ export function readLinkedSTL(handle){
 function projectFileStore(key,handle,write,environment){
  const unavailable=write?false:null;
  if(!projectFileKey(key)||(write&&!projectSourceFileHandle(handle)))return Promise.resolve(unavailable);
+ const desktop=getDesktop(environment);if(desktop)return write?desktop.remember(key,handle).catch(error=>{desktop.reportError(error);return false;}):desktop.recall(key);
  return new Promise(resolve=>{
   let database=null,settled=false,request;
   const finish=value=>{if(settled)return;settled=true;database?.close();resolve(value);};

@@ -1,3 +1,4 @@
+import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool} from './preset-library.js';
 import {TOOL_LIBRARY_KEY,readToolLibrary} from './tool-library.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
@@ -11,12 +12,12 @@ const presetLibraryUIRates=['feed','plunge','rpm'];
 export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChanged=()=>{},isBusy=()=>false}){
  const root=document.getElementById('preset-library')??document.createElement('section');root.id='preset-library';root.className='preset-library preset-library-compact';
  root.innerHTML=`<h2>Presets das ferramentas</h2><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><div class="preset-library-material-row"><label>Material<select id="preset-library-list"></select></label><button id="preset-library-new" type="button">Novo material</button></div><form id="preset-library-form" hidden><label>Nome do material<input id="preset-library-name" maxlength="120" required></label><label>Operação<select id="preset-library-operation"></select></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" max="80" step="any" required></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" max="1000" step="any" required></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Avanço por dente · mm/dente<input id="preset-library-feedPerTooth" type="number" min="0" step="any"></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="preset-library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="preset-library-review" class="preset-library-message" data-kind="warning" role="status" hidden></p><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button><button id="preset-library-restore" type="button">Restaurar avanços e RPM</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="preset-library-message" hidden></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div></div>`;
- const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??window.localStorage,readTools=()=>getTools?getTools():readToolLibrary(store());
+ const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??appStorage(),readTools=()=>getTools?getTools():readToolLibrary(store());
  let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;return element;}
  for(const [id,label] of Object.entries(PRESET_OPERATION_NAMES))find('operation').append(option(id,label));
  function message(text,kind='info'){find('message').textContent=text;find('message').dataset.kind=kind;find('message').hidden=!text;}
- function action(fn){try{return fn();}catch(error){message('Não foi possível concluir: '+error.message,'error');return null;}}
+ function action(fn){const failed=error=>{if(error.name!=='AbortError')message('Não foi possível concluir: '+error.message,'error');return null;};try{const value=fn();return value?.catch?value.catch(failed):value;}catch(error){return failed(error);}}
  function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name;}
  function linkedTool(){return tools.find(tool=>tool.id===(draft?.toolId??find('tool').value));}
  function currentOperation(){try{const value=getCurrent()?.operation;return Object.hasOwn(PRESET_OPERATION_NAMES,value)?value:'face';}catch{return 'face';}}
@@ -125,18 +126,20 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   const record=latestSelected(),proposal=presetProposal(record,getCurrent(),{tools:readTools()});if(proposal.blocked)throw Error(proposal.blocked);
   onApply({...proposal.changes},structuredClone(record));updateButtons();message('Preset aplicado somente nesta operação.','success');
  });
- find('export').onclick=()=>action(()=>{const data=serializePresetLibrary(readPresetLibrary(store())),url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='oficina-cam-presets.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Presets exportados.','success');});
+ find('export').onclick=()=>action(async()=>{const data=serializePresetLibrary(readPresetLibrary(store()));if(getDesktop()){if(await saveDownload(data,'oficina-cam-presets.json',{kind:'presets'}))message('Presets salvos.','success');return;}const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download='oficina-cam-presets.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Presets exportados.','success');});
  function completeImport(raw,replaceExisting=false){const report=importPresetLibrary(store(),raw,{replaceExisting});changed();message(report.added+' adicionado(s); '+(report.updated??0)+' substituído(s); '+report.skipped+' idêntico(s) ignorado(s).','success');}
- find('import').onchange=async event=>{
-  const file=event.target.files?.[0];if(!file)return;
+ async function importPresetFile(file){
+  if(!file)return;
   try{
    if(importing)throw Error('Aguarde a importação em andamento.');if(file.size>20*1024*1024)throw Error('O backup deve ter até 20 MB.');importing=true;updateButtons();
    const raw=await file.text(),incoming=parsePresetLibrary(raw),existing=readPresetLibrary(store());
    const conflicts=incoming.filter(record=>{const local=existing.find(item=>item.toolId===record.toolId&&item.material===record.material);return local&&JSON.stringify({...record,id:local.id})!==JSON.stringify(local);}).length;
    if(conflicts)confirm('Substituir '+conflicts+' preset(s) pelos valores do backup?',()=>completeImport(raw,true),{accept:'Substituir presets',cancel:'Cancelar importação'});else completeImport(raw);
   }catch(error){message('Não foi possível importar: '+error.message,'error');}
-  finally{importing=false;event.target.value='';updateButtons();}
- };
+  finally{importing=false;updateButtons();}
+ }
+ find('import').onchange=async event=>{await importPresetFile(event.target.files?.[0]);event.target.value='';};
+ if(getDesktop())find('import').onclick=event=>{event.preventDefault();void action(async()=>{const handle=await getDesktop().pick('presets');await importPresetFile(await handle.getFile());});};
  if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){const updated=refresh();if(updated)onChanged(structuredClone(updated));message('Biblioteca alterada em outra aba. Selecione novamente o material.');}});
  fill();refresh();
  return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(){refresh();return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas e sair?',()=>{fill(original);renderMaterials();resume();});return false;}};

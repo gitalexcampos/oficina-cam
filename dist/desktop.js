@@ -1,0 +1,58 @@
+// The CAM stays browser-only. This adapter is activated only by the Tauri shell.
+// Native paths are local grants, never part of a portable .ofcam project.
+const desktopInstances=new WeakMap();
+function desktopHost(environment){return environment?.window??environment;}
+function desktopFailure(error){if(error instanceof Error)return error;const text=String(error),match=text.match(/^([A-Za-z]+Error):\s*(.*)$/s);return Object.assign(new Error(match?match[2]:text),{name:match?match[1]:'Error'});}
+function desktopBytes(value){if(value instanceof Uint8Array)return value;if(value instanceof ArrayBuffer)return new Uint8Array(value);if(typeof value==='string')return new TextEncoder().encode(value);throw new TypeError('Conteúdo de arquivo inválido.');}
+function desktopEncode(bytes){let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text);}
+function desktopDecode(text){const raw=atob(text),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes;}
+export function getDesktop(environment=globalThis){
+ const host=desktopHost(environment);if(!host||typeof host.__TAURI__?.core?.invoke!=='function')return null;
+ if(desktopInstances.has(host))return desktopInstances.get(host);
+ const bridge=createDesktopBridge(host);desktopInstances.set(host,bridge);return bridge;
+}
+export function createDesktopBridge(host){
+ const invoke=async(command,args={})=>{try{return await host.__TAURI__.core.invoke(command,args);}catch(error){throw desktopFailure(error);}};
+ let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),closeHandler=null,closing=false;
+ const settings=new Map();
+ const announce=error=>{try{host.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:desktopFailure(error)}));}catch{}};
+ function schedule(){if(storageTimer!==null)clearTimeout(storageTimer);storageTimer=setTimeout(()=>{storageTimer=null;void flush().catch(announce);},250);}
+ const storage={get length(){return settings.size;},key:index=>[...settings.keys()][index]??null,getItem:key=>settings.get(String(key))??null,setItem(key,value){settings.set(String(key),String(value));settingsRevision++;schedule();},removeItem(key){if(settings.delete(String(key))){settingsRevision++;schedule();}},clear(){if(settings.size){settings.clear();settingsRevision++;schedule();}}};
+ function flush(){
+  if(storageTimer!==null){clearTimeout(storageTimer);storageTimer=null;}
+  const run=async()=>{while(savedRevision<settingsRevision){const revision=settingsRevision,value=Object.fromEntries(settings);await invoke('write_app_data',{key:'settings',value});savedRevision=revision;}};
+  const result=settingsTail.catch(()=>{}).then(run);settingsTail=result;return result;
+ }
+ function handle(record){
+  if(!record||typeof record.path!=='string'||!record.path)throw Object.assign(new Error('Arquivo não vinculado.'),{name:'NotFoundError'});
+  const nativePath=record.path,name=record.name??nativePath.split(/[\\/]/).pop();
+  return {kind:'file',name,nativePath,queryPermission:async()=> 'granted',requestPermission:async()=> 'granted',
+   async getFile(){const data=await invoke('read_file',{path:nativePath});return new File([desktopDecode(data.bytesBase64)],data.name??name,{lastModified:data.lastModified??0});},
+   async createWritable(){let data=null,closed=false;return {async write(value){if(closed)throw Error('Arquivo já fechado.');data=value instanceof Blob?new Uint8Array(await value.arrayBuffer()):desktopBytes(value);},async close(){if(closed)throw Error('Arquivo já fechado.');closed=true;if(data===null)throw Error('Nenhum conteúdo para salvar.');await invoke('write_file',{path:nativePath,bytesBase64:desktopEncode(data)});},async abort(){closed=true;data=null;}};}
+  };
+ }
+ const record=handle=>handle?.nativePath?{path:handle.nativePath,name:handle.name}:null;
+ async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',save?{kind,suggestedName}:{kind});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
+ const links=()=>linksPromise??=(invoke('read_app_data',{key:'links'}).then(value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{}));
+ async function remember(key,file){const task=async()=>{const data=await links();data[key]=record(file);await invoke('write_app_data',{key:'links',value:{...data}});return true;};const result=linksTail.catch(()=>{}).then(task);linksTail=result;return result;}
+ async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
+ async function readRecovery(){const value=await invoke('read_app_data',{key:'recovery'});return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;}
+ async function saveRecovery(value){await invoke('write_app_data',{key:'recovery',value:value?{...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)}:null});return value;}
+ async function closeRequested(){if(closing)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
+ async function initialize(){
+  if(initialized)return;if(initializing)return initializing;
+  initializing=(async()=>{const values=await invoke('read_app_data',{key:'settings'});if(values&&typeof values==='object'&&!Array.isArray(values))for(const [key,value]of Object.entries(values))if(typeof value==='string')settings.set(key,value);
+   if(typeof host.__TAURI__.event?.listen==='function')await host.__TAURI__.event.listen('desktop-close-requested',closeRequested);else throw Error('A comunicação de fechamento do aplicativo não está disponível.');
+   initialized=true;
+  })();return initializing;
+ }
+ return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,saveRecovery,reportError:announce,removeRecovery:()=>saveRecovery(null),setCloseHandler:fn=>{closeHandler=fn;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+  async save(value,name,kind='export'){const file=await pick(kind,true,name),writer=await file.createWritable();await writer.write(value);await writer.close();return file.name;}
+ };
+}
+export function appStorage(environment=globalThis){return getDesktop(environment)?.storage??desktopHost(environment)?.localStorage;}
+export async function initializeDesktop(environment=globalThis){const desktop=getDesktop(environment);if(desktop)await desktop.initialize();return desktop;}
+export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis}={}){
+ const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+ const blob=value instanceof Blob?value:new Blob([value],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
+}
