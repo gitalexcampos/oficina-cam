@@ -15,7 +15,7 @@ const presetMaterials={
  aluminum:{label:'Alumínio · referência 6061',rpm:16000,chip:[.01,.02,.02,.03,.04]},
  graphite:{label:'Grafite'}
 };
-const presetOperationNames={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Desbaste 2D',profile2d:'Contorno externo 2D',parallel:'Paralelo 3D'};
+const presetOperationNames={face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Acabamento Plano',profile2d:'Contorno 2D',parallel:'Paralelo 3D'};
 const presetToolNames={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
 function presetInterpolate(d,values){const ds=[2,3,4,6,8];for(let i=1;i<ds.length;i++)if(d<=ds[i])return values[i-1]+(values[i]-values[i-1])*(d-ds[i-1])/(ds[i]-ds[i-1]);return values.at(-1);}
 function presetRound(value){return Math.floor((value+1e-10)*1000)/1000;}

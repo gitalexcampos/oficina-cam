@@ -1,7 +1,9 @@
 import {createSelectionGeometry} from './selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive-geometry.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
-import {selectedCavities} from './cavity.js';
+import {selectedCavities,createCavityGeometry} from './cavity.js';
+import {profileSilhouetteLoops} from './profile-2d.js';
+import {stockMargins} from './stock.js';
 import {buildArea} from './area.js';
 import {visitAdaptiveFronts} from './adaptive-order.js';
 import {fitMach3Arcs} from './arc-motion.js';
@@ -41,10 +43,31 @@ export function contourIsolines(field,nx,ny,h,level){
   if(loop.length>3)loops.push(loop);
  }return loops;
 }
+// Outside finishing is the stock rectangle minus the filled outer outlines.
+// Through holes are not outside the part. Shift a padded polygon into positive
+// coordinates to reuse the exact chain certificates, then intersect the real
+// stock rectangle. The padding also handles zero setup margins without touching
+// polygon chains. No synthetic geometry is sent back to the UI or saved.
+export function buildOutsideContourArea(model,p){
+ const [mx,my]=stockMargins(p),[w,d]=model.size,h=p.resolution,x0=-mx,y0=-my,width=w+2*mx,height=d+2*my;
+ const pad=Math.max(1,p.diameter),sx=mx+pad,sy=my+pad,W=width+2*pad,H=height+2*pad;
+ const outer=[[0,0],[W,0],[W,H],[0,H]],holes=profileSilhouetteLoops(model,p).map(loop=>loop.slice(0,-1).map(([x,y])=>[x+sx,y+sy]));
+ const chain=createCavityGeometry({size:[W,H,model.size[2]],triangles:model.triangles},{areaMode:'cavity',areaCavities:[{planeZ:0,seed:[pad/4,pad/4],bounds:{min:[0,0],max:[W,H]},loops:[outer,...holes]}]});
+ const rectangle=(x,y)=>{
+  const choices=[{distance:x-x0,nearest:[x0,y]},{distance:x0+width-x,nearest:[x0+width,y]},{distance:y-y0,nearest:[x,y0]},{distance:y0+height-y,nearest:[x,y0+height]}];
+  return choices.reduce((a,b)=>a.distance<=b.distance?a:b);
+ };
+ const selection={mode:'silhouette',stats:chain.stats,query(x,y){const hit=chain.query(x+sx,y+sy),edge=rectangle(x,y);return edge.distance<=hit.distance?edge:{distance:hit.distance,nearest:hit.nearest.map((v,i)=>v-(i?sy:sx))};},segmentClearance(a,b){return Math.min(rectangle(...a).distance,rectangle(...b).distance,chain.segmentClearance([a[0]+sx,a[1]+sy],[b[0]+sx,b[1]+sy]));}};
+ const nx=Math.ceil(width/h),ny=Math.ceil(height/h),rawMask=new Uint8Array(nx*ny),diagonal=h*Math.SQRT2/2;
+ if(!Number.isFinite(h)||h<.02||nx*ny>170000)throw Error('A área externa excede a malha de apoio. Aumente a malha em mm.');
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(selection.query(x0+(x+.5)*h,y0+(y+.5)*h).distance>=diagonal+1e-9)rawMask[y*nx+x]=1;
+ if(!rawMask.some(Boolean))throw Error('Não há espaço externo entre a silhueta e o bloco. Aumente as margens X/Y do bloco ou reduza a malha de apoio.');
+ return {area:{mode:'silhouette',silhouetteSide:'outside',h,nx,ny,x0,y0,mask:rawMask,rawMask,selected:model.triangles.length},selection};
+}
 export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null}){
  validateAdaptiveGeometryOptions(p);
- if(p.tool!=='flat')throw Error('Desbaste 2D usa fresa de topo reto.');
- if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
+ if(p.tool!=='flat')throw Error('Acabamento Plano usa fresa de topo reto.');
+ if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Acabamento Plano.');
  if(!Number.isInteger(p.contourPasses)||p.contourPasses<1||p.contourPasses>100)throw Error('Passadas XY: informe um inteiro entre 1 e 100.');
  if(!['surface','lower'].includes(p.contourHeight))throw Error('Escolha a referência de altura dos contornos.');
  const cavities=p.areaMode==='cavity'?selectedCavities(p):[];
@@ -94,25 +117,25 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   if(z>inwardTop&&z-inwardTop<=.001+1e-8)z=inwardTop;
  }
  if(z<limits.bottom-1e-8||z>limits.top+1e-8)throw Error('A altura do acabamento com sobremetal está fora das linhas superior e inferior. Ajuste as alturas.');
- const adaptive=p.meshMode==='adaptive',tolerance=p.meshTolerance??.1;
- const selected=adaptive?(selection??createSelectionGeometry(model,p)):null,protectedGeometry=adaptive?createAdaptiveGeometry(model,p):null;
+ const adaptive=p.meshMode==='adaptive',outside=p.areaMode==='silhouette'&&p.silhouetteSide==='outside',exact=adaptive||outside,tolerance=p.meshTolerance??.1;
+ const selected=exact?(selection??createSelectionGeometry(model,p)):null,protectedGeometry=exact&&!outside?createAdaptiveGeometry(model,p):null;
  // The equal-height face itself is allowed at this constant tip Z. The
  // shared oracle's 0.002 axial roughing guard is canceled for this strategy.
- const protectedLevel=adaptive?protectedGeometry.level(z+.002):null;
- const boundary=adaptive?{query(x,y){const a=selected.query(x,y),b=protectedLevel.query(x,y);return a.distance<=b.distance?a:b;},segmentClearance(a,b){return Math.min(selected.segmentClearance(a,b),protectedLevel.segmentClearance(a,b));}}:null;
+ const protectedLevel=protectedGeometry?protectedGeometry.level(z+.002):null;
+ const boundary=outside?selected:exact?{query(x,y){const a=selected.query(x,y),b=protectedLevel.query(x,y);return a.distance<=b.distance?a:b;},segmentClearance(a,b){return Math.min(selected.segmentClearance(a,b),protectedLevel.segmentClearance(a,b));}}:null;
  const meshStats={projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,emittedRefinedContours:0,emittedFallbackContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
  const h=area.h,nx=area.nx+2,ny=area.ny+2,mask=new Uint8Array(nx*ny);
- for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8)mask[(y+1)*nx+x+1]=1;
+ for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(outside||grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8))mask[(y+1)*nx+x+1]=1;
  const field=squaredBoundaryDistance(mask,nx,ny);for(let i=0;i<field.length;i++)field[i]=Math.sqrt(field[i])*h;
  // Distance samples can overestimate distance between grid nodes. Two cell
  // diagonals conservatively cover interpolation, cell size and NC rounding.
  const extra=Math.SQRT2*h+.003,start=p.diameter/2+p.allowance+extra,paths=[],groups=[];let actualPasses=0,points=0;
  for(let pass=0;pass<p.contourPasses;pass++){
-  const loops=contourIsolines(field,nx,ny,h,start+pass*p.step);if(!loops.length)break;actualPasses++;
+  const loops=contourIsolines(field,nx,ny,h,start+pass*p.step).map(loop=>loop.map(([x,y])=>[x+(area.x0??0),y+(area.y0??0)]));if(!loops.length)break;actualPasses++;
   const fronts=[];groups.push({offset:pass*p.step,fronts});
   for(const loop of loops){
    let xy=loop,refined=null;
-   if(adaptive){
+   if(exact){
     refined=refineAdaptiveContour({points:loop,closed:true},boundary,p.diameter/2+p.allowance+tolerance*.5+.004+pass*p.step,tolerance,Math.max(4*h,2*tolerance),meshStats);
     const clear=row=>{for(let i=1;i<row.length;i++)if(boundary.segmentClearance(row[i-1],row[i])<p.diameter/2+p.allowance+.003)return false;return true;};
     if(refined&&clear(refined)){xy=refined;meshStats.emittedRefinedContours++;}
@@ -138,7 +161,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   catch{arcEnabled=false;return [];}
  });
  if(adaptive){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}
- return {paths,pathArcs,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,contours:{z,passes:actualPasses,requestedPasses:p.contourPasses,loops:paths.length,resolution:h,approximationMargin:extra,passIndices,optimization:{orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,rapidXYAfter:contourTravel(paths,startPosition)}},...(adaptive?{mesh:{mode:'adaptive',tolerance,method:'exact-selection-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,selection:{...selected.stats},geometry:{...protectedGeometry.stats},limitations:['coarse-region-discovery']}}:{})};
+ return {paths,pathArcs,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,contours:{z,passes:actualPasses,requestedPasses:p.contourPasses,loops:paths.length,resolution:h,approximationMargin:extra,passIndices,optimization:{orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,rapidXYAfter:contourTravel(paths,startPosition)}},...(adaptive?{mesh:{mode:'adaptive',tolerance,method:'exact-selection-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,selection:{...selected.stats},geometry:{...(protectedGeometry?.stats??{kind:'filled-silhouette-protection',sourceTriangles:model.triangles.length})},limitations:['coarse-region-discovery']}}:{})};
 }
 export function demoContours2D(){
  // Reuse the exact first vertex at closure; sin(2*pi) otherwise leaves a
