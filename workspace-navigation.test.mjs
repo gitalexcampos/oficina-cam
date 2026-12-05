@@ -239,7 +239,7 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  let editingName=null;const picker={hidden:false,buttons:[{disabled:true},{disabled:true}]},name={hidden:true,textContent:''};
  const context={getEditingOperation:()=>editingName,strategyPicker:picker,strategyName:name};vm.createContext(context);vm.runInContext(functionSource('syncStrategyPresentation'),context);
  context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);
- for(const label of ['Faceamento','Paralelo 3D','Desbaste 2D','Desbaste Adaptativo 3D','Desbaste em camadas']){
+ for(const label of ['Faceamento','Paralelo 3D','Acabamento Plano','Desbaste Adaptativo 3D','Desbaste em camadas']){
   editingName=label;context.syncStrategyPresentation();assert.equal(picker.hidden,true);assert.equal(name.hidden,false);assert.equal(name.textContent,label);
  }
  editingName=null;context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);assert.equal(name.textContent,'');assert.equal(picker.buttons[0].disabled,true,'presentation does not unlock a control');

@@ -2,13 +2,13 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão 0.79 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux.
+**Versão web 0.80 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 descritas aqui são da versão web.
 
 A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
 
-Nesta versão, o **Paralelo 3D** conecta faixas vizinhas em avanço de corte quando a passagem é verificada contra o STL inteiro, a área selecionada e os limites Z. Isso evita elevações desnecessárias no zigue-zague; quando há obstáculo ou não se consegue comprovar a passagem, mantém a retração. O cálculo do contato da fresa cônica também foi estabilizado para faces quase verticais.
+Na versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. O Acabamento Plano mantém Z fixo para acabar uma área já desbastada. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
 
-O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **189 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
+O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **mais de 180 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
 ## Acesse o aplicativo
 
@@ -47,13 +47,13 @@ Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io
 | **Faceamento** | Passagem no topo do bloco, margens externas X/Y e, opcionalmente, passagens extras com descida por camada para remover espessura. |
 | **Desbaste em camadas** | Remoção por passadas e níveis sucessivos em Z. |
 | **Desbaste Adaptativo 3D** | Contornos por camadas, entrada em hélice em cavidades quando possível e passes intermediários de baixo para cima junto às paredes. |
-| **Desbaste 2D** | Passadas de contorno em XY para regiões arredondadas, ovais e outras silhuetas. |
-| **Contorno externo 2D** | Recorte e acabamento exterior da silhueta inteira, entrada em rampa, múltiplas profundidades, ampliação lateral e guias de fixação. |
+| **Acabamento Plano** | Passadas em XY a uma altura fixa, dentro ou fora da silhueta, para acabar uma área já desbastada com fresa de topo reto. |
+| **Contorno 2D** | Canal no lado interno ou externo da silhueta inteira, entrada sempre em rampa, uma ou várias profundidades, ampliação lateral e guias. |
 | **Paralelo 3D** | Acabamento por linhas paralelas que acompanham a superfície do STL. |
 
 O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Ele não implementa controle industrial de engajamento constante: o contato com o material pode aumentar em cantos e ligações.
 
-Novas operações de **Paralelo 3D**, **Desbaste 2D** e **Contorno externo 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento não usa sobremetal.
+Novas operações de **Paralelo 3D**, **Acabamento Plano** e **Contorno 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento não usa sobremetal.
 
 No **Faceamento**, a margem externa X/Y acrescenta cobertura dos dois lados de cada eixo, além dos limites do bloco, sem alterar a montagem ou as outras operações. Vale para **Bloco inteiro**; áreas selecionadas continuam limitadas à sua geometria. As margens começam em zero. Com **Múltiplas passagens** desmarcado, a fresa passa apenas sobre o topo nominal, como antes. Quando marcado, programe quantas passagens extras deseja além dessa passagem e a **Descida máxima por camada**. Por exemplo, três extras de 0,5 mm produzem quatro níveis e removem 1,5 mm. A altura final deve respeitar o limite inferior e o alcance da ferramenta. O resumo mostra o total e a altura final; os valores ficam salvos nessa operação. A simulação representa o bloco nominal da montagem, não um tamanho real desconhecido maior que ele.
 
@@ -61,7 +61,9 @@ Todas as estratégias usam resolução adaptativa por tolerância. A **Tolerânc
 
 Nas operações de superfície, na aba **Geometria**, limite a usinagem pela silhueta, por **uma ou várias faces planas ou curvas**, ou pelas aberturas de **uma ou várias cavidades**. Cada operação guarda suas próprias seleções; adicionar ou descartar uma operação limpa a seleção do próximo rascunho. Na aba **Alturas**, ajuste os limites superior e inferior em Z.
 
-O **Contorno externo 2D** usa somente os limites externos da projeção do STL, com compensação do raio da fresa; os furos internos não são recortados. Em **Passadas**, escolha passagem única ou múltiplas descidas, ângulo da entrada em rampa, largura adicional do canal e passo lateral. Em **Geometria**, ative guias retangulares ou triangulares, ajuste largura e altura, e posicione por distância, quantidade ou cliques na silhueta. As guias são preservadas também durante as rampas e os passes laterais. Deixe material de bloco ao redor para que elas se conectem. A altura da guia é medida a partir do limite inferior; confira se alcança a base da peça.
+No **Acabamento Plano**, use **Geometria → Usar silhueta inteira do STL** e escolha **Interna** ou **Externa**. O padrão é Interna; Externa utiliza o espaço entre a silhueta e o limite do bloco, exigindo margem para a fresa. Defina quantas **Passadas XY** deseja e o passo lateral; todas ficam na altura de acabamento escolhida. Faces e cavidades continuam disponíveis para outras seleções. O campo de lado vale para a silhueta inteira e não altera o zero nem Z.
+
+O **Contorno 2D** usa o contorno inteiro visto de cima. **Externa**, o padrão, abre o canal fora desse limite; **Interna** abre o canal dentro dele. Interna não significa usinar somente os furos. Em **Passadas**, escolha passagem única ou múltiplas descidas, ângulo da rampa, largura adicional do canal e passo lateral. A largura adicional cresce para o lado escolhido. Em **Geometria**, configure guias retangulares ou triangulares por distância, quantidade ou cliques. Elas atravessam o canal no lado escolhido e são preservadas também nas rampas e nos passes laterais. Confira na simulação o lado cortado e o material que liga os dois lados de cada guia.
 
 As faces selecionadas delimitam a união de suas projeções XY. O STL contém triângulos, sem os nomes originais das faces CAD; o ângulo de seleção controla como superfícies conectadas são agrupadas. A seleção não cria acesso a reentrâncias ou superfícies inferiores inacessíveis por cima.
 

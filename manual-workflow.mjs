@@ -22,8 +22,8 @@ export const workflowChapters = [
 <tr><td>Passar sobre o topo do bloco ou rebaixar uma face plana</td><td><a href="#faceamento">Faceamento</a></td></tr>
 <tr><td>Remover material por linhas em camadas</td><td><a href="#desbaste-camadas">Desbaste em camadas</a></td></tr>
 <tr><td>Desbastar por contornos em várias alturas e reduzir degraus nas paredes</td><td><a href="#adaptativo-3d">Desbaste Adaptativo 3D</a></td></tr>
-<tr><td>Fazer contornos de uma região em uma altura fixa</td><td><a href="#desbaste-2d">Desbaste 2D</a></td></tr>
-<tr><td>Cortar pelo lado de fora da peça, com guias opcionais</td><td><a href="#contorno-externo">Contorno externo 2D</a></td></tr>
+<tr><td>Fazer contornos de uma região em uma altura fixa</td><td><a href="#desbaste-2d">Acabamento Plano</a></td></tr>
+<tr><td>Cortar por dentro ou por fora da silhueta inteira, com guias opcionais</td><td><a href="#contorno-externo">Contorno 2D</a></td></tr>
 <tr><td>Acabar uma superfície tridimensional</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Três arquivos, três finalidades</h2>
@@ -139,7 +139,7 @@ export const workflowChapters = [
 <tr><td>Margem inferior · mm</td><td>0</td><td>Material abaixo da base do STL; não desloca a peça.</td></tr>
 </tbody></table>
 <p>Para um STL de 60 × 40 × 12 mm, margens X = 2, Y = 3, superior = 1 e inferior = 2 produzem um bloco de <strong>64 × 46 × 15 mm</strong>. No sistema reposicionado do modelo, esse bloco vai de X−2 a X62, de Y−3 a Y43 e de Z−14 a Z+1. As dimensões permanecem visíveis na vista 3D.</p>
-<p>A margem inferior não libera automaticamente corte abaixo do STL. As estratégias conservam seus limites de profundidade; o <a href="#contorno-externo">Contorno externo 2D</a> permite usar essa margem para o recorte, respeitando a base do bloco. A <strong>margem externa do Faceamento</strong> tem outra finalidade: amplia só a cobertura daquela operação e não muda estas dimensões.</p>
+<p>A margem inferior não libera automaticamente corte abaixo do STL. As estratégias conservam seus limites de profundidade; o <a href="#contorno-externo">Contorno 2D</a> permite usar essa margem para o recorte, respeitando a base do bloco. A <strong>margem externa do Faceamento</strong> tem outra finalidade: amplia só a cobertura daquela operação e não muda estas dimensões.</p>
 <h2 id="bloco-origem-campos">Configuração da origem</h2>
 <table><thead><tr><th>Campo</th><th>Padrão / opções</th><th>Significado</th></tr></thead><tbody>
 <tr><td>Referência XY</td><td>Limites do bloco</td><td>Usa a caixa do bloco, a caixa do STL ou uma posição personalizada para escolher X0 e Y0.</td></tr>
@@ -207,7 +207,8 @@ export const workflowChapters = [
 <tr><td>Faces planas ou curvas</td><td>União das projeções das superfícies escolhidas.</td><td>Usinar uma ou várias partes da peça, preservando recortes entre elas.</td></tr>
 <tr><td>Cavidades</td><td>Aberturas detectadas em cadeia, incluindo ilhas internas.</td><td>Trabalhar dentro de uma ou várias cavidades com os mesmos parâmetros.</td></tr>
 </tbody></table>
-<p>O <a href="#contorno-externo">Contorno externo 2D</a> tem controles próprios: usa o exterior da silhueta inteira, compensa a fresa para fora e oferece guias. Ele não usa a seleção interna de faces e cavidades descrita aqui.</p>
+<p>No <a href="#desbaste-2d">Acabamento Plano</a> e no <a href="#contorno-externo">Contorno 2D</a>, o botão <strong>Usar silhueta inteira do STL</strong> mostra a opção <strong>Lado da silhueta</strong>. <strong>Interna</strong> trabalha dentro do limite inteiro; <strong>Externa</strong> trabalha fora dele. A escolha é salva em cada operação e não altera o zero ou a altura. Interna não significa selecionar somente furos.</p>
+<p>O Acabamento Plano começa em Interna e também aceita as seleções de faces e cavidades abaixo. Seu modo Externa é limitado pelo bloco. O Contorno 2D começa em Externa, usa o contorno inteiro e oferece guias; não seleciona faces ou cavidades separadas. No Contorno 2D, mudar para Interna desloca o canal para dentro do mesmo contorno, sem criar percursos individuais nos furos.</p>
 <h2 id="geometria-faces">Selecionar faces planas ou curvas</h2>
 <ol>
 <li>Na operação, abra Geometria e clique em <strong>Limitar por faces</strong>.</li>
@@ -256,14 +257,14 @@ export const workflowChapters = [
 <p>Se o campo <strong>Z seguro sobre topo STL</strong> estiver em 10 mm, a coordenada correspondente será G54 Z+8 nesse exemplo. Esse campo fica em Ferramenta, mede altura sobre o STL e precisa ficar acima do bloco e da linha superior. Trocar a origem pode mudar o número exportado sem mudar a distância física.</p>
 <h2 id="alturas-camadas">Profundidade, passos e sobremetal</h2>
 <table><thead><tr><th>Parâmetro</th><th>O que controla</th><th>Não confundir com</th></tr></thead><tbody>
-<tr><td>Descida máxima por camada</td><td>Maior descida entre camadas. O Faceamento a usa somente com múltiplas passagens ativadas; o Contorno externo a usa no modo múltiplo.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
+<tr><td>Descida máxima por camada</td><td>Maior descida entre camadas. O Faceamento a usa somente com múltiplas passagens ativadas; o Contorno 2D a usa no modo múltiplo.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
 <tr><td>Subida nas paredes</td><td>Passes intermediários do Desbaste Adaptativo 3D, após uma camada principal.</td><td>Descida principal; zero desativa as subidas.</td></tr>
 <tr><td>Sobremetal</td><td>Material deixado para acabamento. Em superfície acrescenta altura; nos contornos também afasta o corte das bordas.</td><td>Margens do bloco, que representam o material inicial.</td></tr>
 <tr><td>Passo lateral</td><td>Distância entre passadas vizinhas em XY.</td><td>Tolerância ou tamanho da malha de apoio.</td></tr>
 </tbody></table>
-<p>Paralelo 3D, Desbaste 2D e Contorno externo 2D novos começam com sobremetal zero; os dois desbastes em camadas começam com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
+<p>Paralelo 3D, Acabamento Plano e Contorno 2D novos começam com sobremetal zero; os dois desbastes em camadas começam com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
 <h2 id="alturas-faixa">Regras que afetam o resultado</h2>
-<p>As alturas são arredondadas conservadoramente na precisão de 0,001 mm exportada ao Mach3. A linha inferior normalmente não pode ultrapassar a base do STL; Contorno externo 2D permite a base do bloco com margem inferior. As passagens extras de Faceamento precisam caber integralmente na faixa: uma quantidade excessiva causa erro, em vez de remover menos passagens silenciosamente.</p>
+<p>As alturas são arredondadas conservadoramente na precisão de 0,001 mm exportada ao Mach3. A linha inferior normalmente não pode ultrapassar a base do STL; Contorno 2D permite a base do bloco com margem inferior. As passagens extras de Faceamento precisam caber integralmente na faixa: uma quantidade excessiva causa erro, em vez de remover menos passagens silenciosamente.</p>
 <p>Nos demais cálculos, uma linha superior abaixo do topo do bloco pode representar material já preparado acima dela. A prévia isolada considera essa hipótese; não cria uma operação que remova esse excesso. Na simulação conjunta, o bloco começa cheio e a remoção é acumulada pelas operações marcadas. Faceamento sempre começa no topo original do bloco e não aceita baixar a linha superior para substituir sua opção de passagens extras.</p>
 <h2 id="alturas-tolerancia">Tolerância e malha de apoio</h2>
 <p><strong>Tolerância do percurso</strong>, em milímetros, controla o alvo de aproximação das curvas e da superfície. Valores menores podem gerar mais pontos e trabalho de cálculo. A <strong>Malha de apoio</strong> controla a busca de regiões, detalhes estreitos e alguns limites de seleção; reduza seu espaçamento quando um detalhe não estiver sendo encontrado. Trechos retos, como no Faceamento, não precisam de pontos adicionais só porque a tolerância diminuiu.</p>

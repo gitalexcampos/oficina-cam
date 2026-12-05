@@ -8,13 +8,19 @@ const model={size:[10,8,2],triangles:[[0,0,-2,10,0,0,10,8,0],[0,0,-2,10,8,0,0,8,
 const parameters={operation:'profile2d',tool:'flat',diameter:4,flute:15,reach:40,flutes:2,feed:1800,plunge:300,rpm:15000,step:1,depth:1,safe:10,resolution:.5,meshMode:'adaptive',meshTolerance:.05,pathControl:'continuous',direction:'x',allowance:0,top:0,bottomMargin:0,marginX:3,marginY:3,areaMode:'silhouette',profilePassMode:'multiple',profileWidth:2,profileRampAngle:2,profileTabs:true,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'manual',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[[0,4],[10,4]]};
 const state={name:'Perfil com guias',modelName:'Modelo.stl',originalModel:model,setup:{marginX:3,marginY:3,bottomMargin:0,top:0},draft:{parameters:{...parameters,profileTabShape:'triangular',profileTabPoints:[[5,0]],profileWidth:null},name:'Em edição',toolNumber:1,editingId:null},operations:[{id:1,name:'Perfil exterior',toolNumber:1,parameters},{id:2,name:'Sem guias',toolNumber:1,parameters:{...parameters,profilePassMode:'single',profileTabs:false,profileTabPosition:'count',profileTabCount:6,profileTabPoints:[]}}],tools:defaultLibraryTools()};
 const raw=serializeProject(state),opened=parseProject(raw);
-assert.equal(operationNames.profile2d,'Contorno externo 2D');
+assert.equal(operationNames.profile2d,'Contorno 2D');
 assert.equal(defaultToolForOperation(defaultLibraryTools(),'profile2d').toolNumber,1);
 assert.deepEqual(opened.operations[0].parameters,parameters,'every profile parameter survives save/open without being applied from a library');
 assert.equal(opened.draft.parameters.profileWidth,null,'an unfinished numeric draft remains unfinished');
 assert.deepEqual(opened.draft.parameters.profileTabPoints,[[5,0]]);
 assert.equal(opened.operations[1].parameters.profileTabs,false);
 assert.equal(opened.operations[1].parameters.profilePassMode,'single');
+assert.equal(opened.operations[0].parameters.silhouetteSide,undefined,'legacy projects retain their unspecified side for the strategy default');
+for(const operation of ['profile2d','contours2d'])for(const silhouetteSide of ['inside','outside']){
+ const copy=JSON.parse(raw);copy.operations[0].parameters.operation=operation;copy.operations[0].parameters.silhouetteSide=silhouetteSide;copy.draft.parameters.operation=operation;copy.draft.parameters.silhouetteSide=silhouetteSide;
+ const result=parseProject(serializeProject(parseProject(JSON.stringify(copy))));assert.equal(result.operations[0].parameters.silhouetteSide,silhouetteSide);assert.equal(result.draft.parameters.silhouetteSide,silhouetteSide);assert.equal(result.operations[1].parameters.silhouetteSide,undefined,'another operation is not rewritten');
+}
+for(const silhouetteSide of ['holes','',null,1]){const copy=JSON.parse(raw);copy.operations[0].parameters.silhouetteSide=silhouetteSide;assert.throws(()=>parseProject(JSON.stringify(copy)),/silhouetteSide.*inválido/);}
 opened.operations[0].parameters.profileTabPoints[0][0]=123;
 assert.deepEqual(state.operations[0].parameters.profileTabPoints,[[0,4],[10,4]],'manual positions are not shared with the original or another operation');
 assert.deepEqual(opened.draft.parameters.profileTabPoints,[[5,0]]);

@@ -1,4 +1,18 @@
-OFICINA CAM 0.79 — PROTOTIPO
+OFICINA CAM WEB 0.80 — PROTOTIPO
+
+ACABAMENTO PLANO E CONTORNO 2D (WEB 0.80)
+
+As novidades desta seção pertencem à versão web. A Release desktop publicada continua sendo a 0.79.0; esta atualização não gera novos instaladores.
+
+Acabamento Plano é o novo nome de Desbaste 2D. Usa fresa de topo reto e faz passadas lado a lado em XY, em uma altura fixa por região, sobre uma área já desbastada. Passadas XY é a quantidade de contornos, não de camadas. A altura padrão usa a face selecionada, a abertura de cada cavidade ou o topo do STL; Linha inferior permite escolher outro plano.
+
+Em Geometria, Usar silhueta inteira do STL disponibiliza Lado da silhueta: Interna trabalha dentro do contorno inteiro, mantendo os furos da projeção; Externa trabalha ao redor do contorno externo, sem entrar nos furos. Externa fica limitada ao bloco e exige espaço para a fresa inteira. O padrão do Acabamento Plano é Interna. Faces e cavidades continuam disponíveis para outras regiões.
+
+Contorno 2D é o novo nome de Contorno externo 2D. Também usa a silhueta inteira: Externa, o padrão, corta por fora; Interna corta por dentro do mesmo contorno. Interna não significa selecionar somente os furos. O centro da fresa fica afastado pelo raio e pelo sobremetal para o lado escolhido. A largura adicional aumenta o canal nessa mesma direção, conforme o passo lateral.
+
+No Contorno 2D, a entrada é sempre em rampa, tanto na passagem única quanto nas múltiplas profundidades. As guias podem atravessar o canal interno ou externo e são preservadas nas rampas e em todos os passes laterais. Confira o lado cortado e o material que permanece ligando os dois lados da guia na simulação.
+
+O lado pertence à operação, fica salvo no projeto e não altera o zero nem a altura. Projetos anteriores mantêm Interna no Acabamento Plano e Externa no Contorno 2D. Os identificadores contours2d e profile2d, além dos endereços antigos dos capítulos do manual, são preservados para compatibilidade. Os popups e diagramas mostram o lado do contorno e a diferença entre passadas XY e profundidade.
 
 EDIÇÃO DESKTOP (0.79)
 
@@ -44,13 +58,13 @@ Os parâmetros pertencem à operação, ficam no .ofcam e retornam ao editar. Pr
 
 NOME E ILUSTRAÇÃO DAS OPERAÇÕES (0.75)
 
-Contornos 2D passa a se chamar Desbaste 2D nos menus, parâmetros, presets e comentários do G-code. O identificador interno continua contours2d; os projetos e parâmetros existentes permanecem compatíveis. Contorno externo 2D conserva seu nome e funcionamento.
+Na versão 0.75, Contornos 2D passou a se chamar Desbaste 2D. Na versão web 0.80, seu nome passa a ser Acabamento Plano. O identificador interno continua contours2d; os projetos e parâmetros existentes permanecem compatíveis. A estratégia profile2d, antes Contorno externo 2D, passa a se chamar Contorno 2D na versão web 0.80.
 
 A ajuda do Desbaste Adaptativo 3D usa uma ilustração própria, mostrando contornos em camadas de Z, entrada em hélice e passes menores de baixo para cima junto às paredes. As cores acompanham o percurso: vermelho para entrada e verde para corte.
 
 CONTORNO EXTERNO 2D (0.74)
 
-Nova estratégia para recortar ou acabar o exterior da silhueta inteira do STL, com fresa de topo reto (T1 inicialmente), sobremetal inicial zero e compensação do raio no cálculo. Desbaste 2D continua disponível para seus passes em regiões internas; a nova estratégia ignora furos e contornos aninhados.
+Nova estratégia para recortar ou acabar o exterior da silhueta inteira do STL, com fresa de topo reto (T1 inicialmente), sobremetal inicial zero e compensação do raio no cálculo. Acabamento Plano continua disponível para seus passes em regiões internas; a nova estratégia ignora furos e contornos aninhados.
 
 Passadas: Passagem única chega à linha inferior em rampa e conclui uma volta nessa altura. Múltiplas passagens usam Descida máxima por camada. Largura adicional zero abre o canal da fresa; um valor maior acrescenta passes externos limitados pelo Passo lateral. Ângulo da rampa controla a entrada em cada camada, usando Mergulho como avanço. As transições sobre guias retangulares também movem XY e Z, mas podem ser mais inclinadas que a entrada. A passagem precisa respeitar o corte útil; o alcance total é verificado pelo comprimento livre.
 
@@ -58,7 +72,7 @@ Geometria: Silhueta inteira do STL seleciona o exterior. Guias habilita ligaçõ
 
 As guias são protegidas nas entradas, voltas, alturas e passes laterais. A altura é contada acima do limite inferior. Deixe margem no bloco para existir material do outro lado do canal, e confira se a guia alcança a base do STL. O resultado informa guias sem conexão com o bloco ou abaixo da base da peça. A simulação mostra o material remanescente; não avalia a resistência mecânica da fixação. Esta operação pode usar a margem inferior do bloco, respeitando sua base. Outras operações conservam seus limites anteriores.
 
-Ao atualizar o STL, guias manuais que continuam sobre a silhueta são mantidas; posições perdidas exigem revisão. Rotações no plano XY transformam suas posições; inclinações exigem selecionar novamente. Presets antigos recebem um perfil independente de Contorno externo 2D, inicialmente copiado de Desbaste 2D; os parâmetros das operações existentes não mudam.
+Ao atualizar o STL, guias manuais que continuam sobre a silhueta são mantidas; posições perdidas exigem revisão. Rotações no plano XY transformam suas posições; inclinações exigem selecionar novamente. Presets antigos recebem um perfil independente de Contorno 2D, inicialmente copiado de Acabamento Plano; os parâmetros das operações existentes não mudam.
 
 Referências das opções: Autodesk, 2D Contour e Tabs:
 https://help.autodesk.com/cloudhelp/ENU/Fusion-CAM/files/GUID75B6821B-DE26-4E3B-AF10-4A54131CD9E4.htm
@@ -78,7 +92,7 @@ ORIGEM NO TOPO OU BASE E PADRÕES DE SOBREMETAL (0.71)
 
 Novas montagens começam com Referência XY em Limites do bloco. Escolher diretamente na vista 3D e Definir zero mostram cantos, meios das bordas e centro no topo e na base do bloco. O ponto escolhido define XY pelos limites do bloco e muda Referência Z para Topo do bloco ou Base do bloco. A base inclui a margem inferior. Projetos abertos preservam sua origem programada; alterar a montagem deixa os percursos pendentes de recálculo.
 
-Novas operações de Paralelo 3D e Desbaste 2D começam com Sobremetal 0 mm. Desbaste em camadas e Desbaste Adaptativo 3D começam com 0,4 mm. Faceamento não usa sobremetal e começa com passagem apenas no topo; a opção de múltiplas passagens permite descer. Editar operações salvas mantém os valores existentes.
+Novas operações de Paralelo 3D e Acabamento Plano começam com Sobremetal 0 mm. Desbaste em camadas e Desbaste Adaptativo 3D começam com 0,4 mm. Faceamento não usa sobremetal e começa com passagem apenas no topo; a opção de múltiplas passagens permite descer. Editar operações salvas mantém os valores existentes.
 
 REFERÊNCIAS DE CORTE NOS PRESETS E PAINEL COMPACTO (0.70)
 
@@ -124,7 +138,7 @@ PRESETS POR MATERIAL E OPERAÇÃO (0.64)
 
 Escolha a fresa e o material na biblioteca. Logo abaixo de Nome do material, escolha Operação para editar Passo lateral, Descida máxima, Avanço, Avanço por dente, Mergulho, Rotação e Vc. Passo lateral e descida são porcentagens do diâmetro; avanços usam mm/min e rotação usa rpm. O formulário não mostra explicações fixas, prévia de aplicação ou campo de observações.
 
-Cada material possui valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Desbaste 2D e Paralelo 3D. Presets antigos recebem uma cópia dos valores atuais para cada operação. Novas fresas começam com os padrões de material anteriores, copiados para as cinco operações. Os ajustes existentes são preservados.
+Cada material possui valores independentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Acabamento Plano e Paralelo 3D. Presets antigos recebem uma cópia dos valores atuais para cada operação. Novas fresas começam com os padrões de material anteriores, copiados para as cinco operações. Os ajustes existentes são preservados.
 
 Novo material cria um cadastro para a fresa selecionada. O primeiro conjunto de valores é replicado para as demais operações, que depois podem ser ajustadas separadamente. Trocar a operação no formulário preserva as edições pendentes; Salvar preset grava o material com os conjuntos de todas as operações. Trocar de material ou sair continua protegendo as edições não salvas.
 
@@ -226,7 +240,7 @@ TOPO PREVIAMENTE PREPARADO: se a linha superior ficar abaixo do topo do bloco, a
 
 Ainda não implementado: suavização industrial de trajetórias, colisões com haste/porta-ferramenta/fixação, escala do STL, verificação de curso da máquina.
 
-Os percursos usam segmentos lineares e arcos XY verificados no Desbaste Adaptativo 3D e no Desbaste 2D. No Paralelo 3D por tolerância, arcos ZX (G18) ou YZ (G19) também podem ser usados quando certificados contra o STL. Centros IJK são incrementais (G91.1); o programa retorna a G17 no fim da operação. As hélices continuam segmentadas. O botão Cancelar cálculo interrompe o processamento e descarta o percurso incompleto. No desbaste raster e nas estratégias tradicionais com áreas restritas, as entradas são verticais; o Desbaste Adaptativo 3D usa entrada helicoidal em bolsões fechados. A preparação do estoque e o corte ao centro da fresa devem ser conferidos.
+Os percursos usam segmentos lineares e arcos XY verificados no Desbaste Adaptativo 3D e no Acabamento Plano. No Paralelo 3D por tolerância, arcos ZX (G18) ou YZ (G19) também podem ser usados quando certificados contra o STL. Centros IJK são incrementais (G91.1); o programa retorna a G17 no fim da operação. As hélices continuam segmentadas. O botão Cancelar cálculo interrompe o processamento e descarta o percurso incompleto. No desbaste raster e nas estratégias tradicionais com áreas restritas, as entradas são verticais; o Desbaste Adaptativo 3D usa entrada helicoidal em bolsões fechados. A preparação do estoque e o corte ao centro da fresa devem ser conferidos.
 
 FACEAMENTO: passa a fresa de fundo plano somente sobre o topo do bloco, sem descida, espessura removida ou sobremetal. Defina o topo na configuração do bloco e ajuste passo lateral, direção X/Y, extensão e padrão. Há uma única altura; a camada máxima e o Z final não são opções desta operação. A extensão soma ao raio para aproximar e conectar linhas fora do bloco. Zigue-zague alterna a direção; sentido único retrai a cada linha. A faixa de alturas deve incluir o topo. O G-code arredonda esse plano para cima quando necessário, em menos de 0,001 mm, para não entrar no bloco. Projetos antigos são ajustados para essa passagem no topo e exigem recálculo.
 
@@ -278,7 +292,7 @@ RETORNO DO CÁLCULO: progresso, sucesso e falhas aparecem junto ao botão Calcul
 
 CORTE ÚTIL E COMPRIMENTO LIVRE: Corte útil é o comprimento das arestas que cortam, sem a haste lisa. Nos desbastes em camadas e Adaptativo 3D, a descida máxima de cada camada não pode superar essa medida. Comprimento livre é a distância da ponta até a face inferior da pinça ou porta-ferramenta, na montagem real; limita a profundidade total abaixo do topo do bloco e deve ser pelo menos igual ao corte útil. Informe os dois campos na aba Ferramenta ou no cadastro da biblioteca.
 
-Exemplo: corte útil 15 mm, comprimento livre medido 25 mm e camada 5 mm permitem um percurso de 15,434 mm de profundidade sem confundir alcance com comprimento das arestas. Projetos, cadastros e ferramentas iniciais sem comprimento livre continuam com esse campo vazio: o aplicativo usa o corte útil como alcance conservador até você informar a medida real. A verificação é somente vertical; não modela a haste, o porta-ferramenta nem as fixações. Confira a folga lateral dessas partes junto às paredes. Uma camada menor que o corte útil não comprova essa folga. Acabamentos Paralelo 3D e Desbaste 2D pressupõem material previamente desbastado.
+Exemplo: corte útil 15 mm, comprimento livre medido 25 mm e camada 5 mm permitem um percurso de 15,434 mm de profundidade sem confundir alcance com comprimento das arestas. Projetos, cadastros e ferramentas iniciais sem comprimento livre continuam com esse campo vazio: o aplicativo usa o corte útil como alcance conservador até você informar a medida real. A verificação é somente vertical; não modela a haste, o porta-ferramenta nem as fixações. Confira a folga lateral dessas partes junto às paredes. Uma camada menor que o corte útil não comprova essa folga. Acabamentos Paralelo 3D e Acabamento Plano pressupõem material previamente desbastado.
 
 
 PROGRAMA COM MÚLTIPLAS OPERAÇÕES:
@@ -299,7 +313,7 @@ RECÁLCULO NA ÁRVORE: operações pendentes têm contorno tracejado laranja. O 
 
 Ao atualizar o STL ou aplicar uma nova orientação, o aplicativo tenta preservar as faces e cavidades reconhecidas. Seleções não confirmadas deixam a operação destacada para revisão e impedem o recálculo. Abra Geometria, confira ou corrija a seleção e use Confirmar região revisada antes de recalcular. O modo da área é mantido; ele não muda automaticamente para Bloco inteiro.
 
-Limites da sequência: 20 operações. O orçamento de 2 milhões de pontos considera Faceamento, Desbaste em camadas e Desbaste 2D; pontos de Desbaste Adaptativo 3D e Paralelo 3D, em ambos os modos de resolução, não entram nessa contagem. Abra Salvar projeto na barra superior e grave pelo botão Salvar projeto .ofcam do painel antes de sair. Confira o estado do salvamento automático abaixo da árvore; alterações ainda não gravadas podem ser perdidas ao recarregar/fechar. O arquivo .tap não serve para reabrir/editar o projeto CAM; use o .ofcam.
+Limites da sequência: 20 operações. O orçamento de 2 milhões de pontos considera Faceamento, Desbaste em camadas e Acabamento Plano; pontos de Desbaste Adaptativo 3D e Paralelo 3D, em ambos os modos de resolução, não entram nessa contagem. Abra Salvar projeto na barra superior e grave pelo botão Salvar projeto .ofcam do painel antes de sair. Confira o estado do salvamento automático abaixo da árvore; alterações ainda não gravadas podem ser perdidas ao recarregar/fechar. O arquivo .tap não serve para reabrir/editar o projeto CAM; use o .ofcam.
 
 Referência M0/M5/M30 (manual Mach3, seção 10.8): https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf
 
@@ -328,7 +342,7 @@ FERRAMENTAS PADRÃO: novas operações recebem a T1 da biblioteca; Paralelo 3D r
 
 SELEÇÃO DE CAVIDADES EM CADEIA: abra a operação e, na aba Geometria, clique em Limitar por cavidade, ou escolha Cavidades · selecionar aberturas. A vista muda para Topo. Clique dentro da abertura; o programa procura o contorno da abertura mais alta acima da superfície atingida pelo ponto, projeta o contorno em rosa no topo do bloco e preserva ilhas internas. Essa projeção é apenas visual: a altura da abertura e os cálculos permanecem iguais. Funciona também em furos passantes, onde não há piso sob o clique. A seleção permanece ativa: clique nas outras aberturas para adicionar, ou novamente na mesma cadeia e altura para retirar. Use Concluir ou Esc quando terminar. A lista da aba Geometria permite remover cada cavidade, e Limpar todas as seleções esvazia as faces e cavidades desta operação. Todas usam a ferramenta e os parâmetros da mesma operação; para parâmetros diferentes, adicione outra operação.
 
-Em Altura da próxima seleção, use Automática para encontrar a abertura, ou Manual para escolher outra seção horizontal: 0 corresponde ao topo do STL, valores negativos descem na peça. A altura da silhueta define o limite XY; configure a profundidade e o topo de usinagem na aba Alturas. Em Desbaste 2D com altura automática, cada cavidade usa a altura da própria abertura; Linha inferior usa a mesma altura final para todas. As regiões separadas recebem retração entre os percursos. Confira sempre o contorno rosa antes de calcular. Quando a cavidade possui canais que se abrem pelas laterais, a seleção inclui esses canais e termina nas bordas do retângulo XY da peça. A lista identifica essas aberturas. O ponto deve atingir uma superfície abaixo do plano da abertura; cliques no espaço externo não selecionam uma cavidade aberta. Malhas com cadeias quebradas ou ramificadas continuam sendo recusadas: não há fechamento de fendas do STL. Pequenas descontinuidades ou defeitos podem impedir a seleção.
+Em Altura da próxima seleção, use Automática para encontrar a abertura, ou Manual para escolher outra seção horizontal: 0 corresponde ao topo do STL, valores negativos descem na peça. A altura da silhueta define o limite XY; configure a profundidade e o topo de usinagem na aba Alturas. Em Acabamento Plano com altura automática, cada cavidade usa a altura da própria abertura; Linha inferior usa a mesma altura final para todas. As regiões separadas recebem retração entre os percursos. Confira sempre o contorno rosa antes de calcular. Quando a cavidade possui canais que se abrem pelas laterais, a seleção inclui esses canais e termina nas bordas do retângulo XY da peça. A lista identifica essas aberturas. O ponto deve atingir uma superfície abaixo do plano da abertura; cliques no espaço externo não selecionam uma cavidade aberta. Malhas com cadeias quebradas ou ramificadas continuam sendo recusadas: não há fechamento de fendas do STL. Pequenas descontinuidades ou defeitos podem impedir a seleção.
 
 As cavidades e suas ilhas ficam guardadas com cada operação, são restauradas ao editar e aparecem na simulação. Alterar a altura da próxima seleção mantém os contornos anteriores, permitindo selecionar aberturas em níveis diferentes. Importar outro modelo ou aplicar uma rotação exige nova seleção. A busca ocorre separadamente da interface e pode ser cancelada pelo botão de cavidade na aba Geometria ou por Esc. Sair dessa aba também encerra a seleção por clique.
 
@@ -377,7 +391,7 @@ Simular na barra superior abre o painel direito com visualização, simular sele
 RESOLUÇÃO POR TOLERÂNCIA EM TODAS AS OPERAÇÕES
 A resolução adaptativa por tolerância é usada em todas as operações, sem seletor de modo na aba Passadas. O valor inicial da tolerância é 0,10 mm. Tolerância do percurso e Malha de apoio continuam editáveis quando se aplicam à estratégia. A tolerância controla a aproximação geométrica ao longo dos percursos; não altera o passo lateral, a profundidade de camada, as alturas, o sobremetal ou a fresa. Valores menores podem exigir mais tempo de cálculo. Não representa rugosidade real nem a precisão dimensional total da máquina.
 - Paralelo 3D e Desbaste em camadas: refinamento local da superfície do STL, incluindo a geometria da fresa. Regiões planas podem usar segmentos maiores; detalhes recebem mais pontos. A malha de apoio permanece usada para o estoque preparado e, quando aplicável, a seleção de área.
-- Desbaste 2D: refinamento das curvas pelo contorno da união das faces ou da silhueta, mantendo furos e concavidades. A busca inicial dos percursos ainda usa a malha de apoio; regiões estreitas podem exigir ajuste nela. Se algum contorno precisar manter a aproximação anterior, a quantidade aparece no resultado.
+- Acabamento Plano: refinamento das curvas pelo contorno da união das faces ou da silhueta, mantendo furos e concavidades. A busca inicial dos percursos ainda usa a malha de apoio; regiões estreitas podem exigir ajuste nela. Se algum contorno precisar manter a aproximação anterior, a quantidade aparece no resultado.
 - Faceamento: as passadas retas já são calculadas diretamente e não precisam de pontos intermediários. Com seleção, os trechos são recortados pelo contorno, considerando o afastamento circular da fresa em torno dos cantos. A tolerância não muda essas retas nem o passo lateral.
 - Desbaste Adaptativo 3D: mantém o refinamento e os passes intermediários da versão 0.29.
 Simulação, operações salvas e arquivo Mach3 completo usam o percurso calculado por tolerância. Projetos antigos com malha fixa são ajustados para resolução por tolerância ao abrir, preservando os valores de tolerância e malha de apoio disponíveis. As gravações usam sempre resolução por tolerância e G64. Recalcule após abrir um projeto ou alterar a tolerância.
@@ -448,7 +462,7 @@ Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento 
 
 0.44: Caixas de seleção na árvore controlam os percursos, a simulação e o G-code. Seleção salva no projeto. Mostrar percursos durante a simulação é opcional; fechar restaura bloco/STL e oculta os percursos, preservando as seleções. Aviso para adicionar ou atualizar ao fechar uma operação. Tipo bloqueado ao editar operações salvas.
 
-0.43: Arcos XY e contornos próximos em Desbaste 2D; arcos ZX/YZ certificados e passes próximos no Paralelo 3D por tolerância. Retas compactadas sem erro adicional, retrações locais nas demais operações e correspondência entre NC e simulação. Recalcule os projetos existentes.
+0.43: Arcos XY e contornos próximos em Acabamento Plano; arcos ZX/YZ certificados e passes próximos no Paralelo 3D por tolerância. Retas compactadas sem erro adicional, retrações locais nas demais operações e correspondência entre NC e simulação. Recalcule os projetos existentes.
 
 0.42: Desbaste Adaptativo 3D com arcos G2/G3 em XY quando a tolerância e a folga da ferramenta permitem; escolha de contornos por proximidade respeitando a ordem de remoção; retrações locais verificadas contra o material restante. Recalcule operações existentes. A simulação acompanha os movimentos exportados.
 
@@ -474,7 +488,7 @@ Desbaste Adaptativo 3D: sem limite fixo de alturas ou pontos e sem encerramento 
 
 0.31: percursos coloridos por movimento, incluindo hélices e rampas em vermelho, corte em verde e deslocamentos em amarelo. Visualização e simulação usam os mesmos movimentos do Mach3; coordenadas, avanços e tempos permanecem iguais. Atualização somente local.
 
-0.30: resolução por tolerância disponível também em Paralelo 3D, Desbaste em camadas, Desbaste 2D e Faceamento; controles compartilhados na aba Passadas. Atualização somente local.
+0.30: resolução por tolerância disponível também em Paralelo 3D, Desbaste em camadas, Acabamento Plano e Faceamento; controles compartilhados na aba Passadas. Atualização somente local.
 
 0.29: resolução adaptativa opcional no Desbaste Adaptativo 3D, refinamento local guiado por tolerância e consulta direta da geometria do STL. Mantém o modo fixo para comparação e compatibilidade.
 

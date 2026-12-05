@@ -11,7 +11,7 @@ export const toolChapters = [
  <h2 id="ferramentas-campos">Campos da ferramenta</h2>
  <table><thead><tr><th>Campo</th><th>Unidade e uso</th></tr></thead><tbody>
  <tr><td>Nome / Número T</td><td>Nome descritivo e identificador inteiro de 1 a 999. A biblioteca exige números T únicos.</td></tr>
- <tr><td>Tipo / Geometria</td><td>Topo reto, esférica ou cônica com ponta esférica. Faceamento, Desbaste 2D, Contorno externo 2D e Desbaste Adaptativo 3D exigem topo reto.</td></tr>
+ <tr><td>Tipo / Geometria</td><td>Topo reto, esférica ou cônica com ponta esférica. Faceamento, Acabamento Plano, Contorno 2D e Desbaste Adaptativo 3D exigem topo reto.</td></tr>
  <tr><td>Diâmetro</td><td>Milímetros. Na cônica é o <strong>diâmetro da ponta esférica</strong>: R0,5 significa Ø1,0 mm.</td></tr>
  <tr><td>Ângulo por lado</td><td>Graus entre a lateral do cone e o eixo da fresa. Um ângulo total de 8,36° corresponde a 4,18° por lado.</td></tr>
  <tr><td>Corte útil</td><td>Comprimento das arestas que cortam, em mm. Limita a descida por camada nas estratégias que fazem desbaste.</td></tr>
@@ -50,7 +50,7 @@ export const toolChapters = [
 {
  id:'presets',title:'Presets por fresa, material e operação',group:'Ferramentas e materiais',
  summary:'Edite receitas por operação, entenda os percentuais do diâmetro e aplique os valores somente à programação atual.',
- html:`<p>Um preset é um conjunto de parâmetros associado a uma <strong>fresa cadastrada</strong>, um <strong>material</strong> e uma <strong>operação</strong>. O mesmo material pode ter valores diferentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Desbaste 2D, Contorno externo 2D e Paralelo 3D.</p>
+ html:`<p>Um preset é um conjunto de parâmetros associado a uma <strong>fresa cadastrada</strong>, um <strong>material</strong> e uma <strong>operação</strong>. O mesmo material pode ter valores diferentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Acabamento Plano, Contorno 2D e Paralelo 3D.</p>
  <h2 id="presets-aplicar">Aplicar na operação</h2>
  <ol><li>Na aba <strong>Passadas</strong>, aplique a ferramenta desejada no quadro <strong>Escolher da biblioteca</strong>.</li><li>No quadro <strong>Presets para esta operação</strong>, selecione o <strong>Material</strong>.</li><li>Clique em <strong>Aplicar nesta operação</strong>. O programa usa o perfil correspondente à estratégia atual.</li><li>Confira os campos substituídos, recalcule e atualize a operação da árvore.</li></ol>
  <p>Selecionar um material não aplica valores por si só. Editar ou salvar um preset também não altera automaticamente as operações existentes. O preset não troca a fresa, não altera as seleções de geometria, não muda bloco, zero, sobremetal ou Z seguro.</p>
@@ -68,9 +68,9 @@ export const toolChapters = [
  </tbody></table>
  <p><strong>Exemplo geométrico:</strong> numa fresa Ø4, 25% correspondem a 1 mm lateral e 150% a 6 mm de descida. Se o corte útil informado for 4 mm, a descida aplicada é limitada a 4 mm. Essa conversão não significa que esses passos sejam apropriados a toda máquina, fresa e material.</p>
  <table><thead><tr><th>Estratégia</th><th>O que ocorre com a descida do preset</th></tr></thead><tbody>
- <tr><td>Desbaste em camadas / Adaptativo 3D / Contorno externo 2D</td><td>Recebe o valor em mm. No Contorno externo, só tem efeito quando o modo usa múltiplas passagens.</td></tr>
+ <tr><td>Desbaste em camadas / Adaptativo 3D / Contorno 2D</td><td>Recebe o valor em mm. No Contorno 2D, só tem efeito quando o modo usa múltiplas passagens.</td></tr>
  <tr><td>Faceamento</td><td>Recebe a descida somente quando <strong>Múltiplas passagens</strong> está marcado. O preset não ativa essa opção nem muda a quantidade extra.</td></tr>
- <tr><td>Paralelo 3D / Desbaste 2D</td><td>Não recebe descida por camadas; recebe velocidades e passo lateral.</td></tr>
+ <tr><td>Paralelo 3D / Acabamento Plano</td><td>Não recebe descida por camadas; recebe velocidades e passo lateral.</td></tr>
  </tbody></table>
  <p>No Adaptativo, a subida intermediária é ajustada caso precise caber na nova camada principal. Confira esse campo após aplicar.</p>
  <h2 id="presets-padroes">Materiais iniciais e revisão</h2>
@@ -140,7 +140,7 @@ export const toolChapters = [
  <tr><td>S… M3 / M5</td><td>Solicita a rotação e partida do spindle; encerra cada operação com parada. O código inclui uma espera inicial G4 P3.</td></tr>
  <tr><td>M0 / M30</td><td>Pausa para troca manual quando necessária; M30 encerra o programa completo.</td></tr>
  </tbody></table>
- <p>O exportador não garante arcos em toda curva. Alguns movimentos precisam permanecer lineares para respeitar a tolerância, a geometria ou a estratégia. Nesta versão, o <a href="#contorno-externo">Contorno externo 2D</a> usa segmentos lineares, inclusive nas rampas e guias. A ausência de G1 repetido também não modifica a trajetória.</p>
+ <p>O exportador não garante arcos em toda curva. Alguns movimentos precisam permanecer lineares para respeitar a tolerância, a geometria ou a estratégia. Nesta versão, o <a href="#contorno-externo">Contorno 2D</a> usa segmentos lineares, inclusive nas rampas e guias. A ausência de G1 repetido também não modifica a trajetória.</p>
  <h2 id="gcode-troca">Troca manual de ferramenta</h2>
  <p>A primeira ferramenta precisa estar montada e zerada antes do início. Entre operações, uma mudança do número T ou das características geométricas da fresa produz instruções de troca e <strong>M0</strong>. Reutilizar o mesmo número T com outra fresa também exige troca; apenas mudar avanço ou RPM não equivale a outra geometria.</p>
  <p>O programa retrai ao Z seguro compartilhado, para o spindle e pausa. Monte a ferramenta indicada e confira o Z da ponta no mesmo referencial G54, conservando X e Y, antes de retomar. O aplicativo não executa uma troca automática por M6. O comportamento físico de pausa, spindle e retomada depende da configuração da máquina.</p>
@@ -164,14 +164,14 @@ export const toolChapters = [
  <tr><td>“Malha muito grande” ou cálculo complexo</td><td>Confira a malha de apoio, a área selecionada e o tamanho do STL. Um espaçamento maior reduz o custo, mas pode perder detalhes estreitos. Teste primeiro uma região menor; não aumente a tolerância sem avaliar o resultado.</td></tr>
  <tr><td>“Nenhum percurso dentro dos limites”</td><td>Confira as referências e os deslocamentos das linhas Z, sobremetal, ferramenta e região. Uma seleção XY válida pode estar fora da faixa vertical.</td></tr>
  <tr><td>“A fresa não cabe na área”</td><td>A contenção considera o raio da ferramenta. Verifique largura da região, ilhas, diâmetro real e altura. Uma fresa menor pode ser necessária.</td></tr>
- <tr><td>“Selecione uma face, uma cavidade ou a silhueta” no Desbaste 2D</td><td>Essa estratégia precisa de uma área delimitada. Escolha-a na aba Geometria; Bloco inteiro não fornece o contorno exigido.</td></tr>
- <tr><td>Altura automática exige faces horizontais</td><td>No Desbaste 2D, faces em alturas distintas ou inclinadas não definem um único plano. Escolha uma face horizontal ou use a referência <strong>Linha inferior</strong>.</td></tr>
+ <tr><td>“Selecione uma face, uma cavidade ou a silhueta” no Acabamento Plano</td><td>Essa estratégia precisa de uma área delimitada. Escolha-a na aba Geometria; Bloco inteiro não fornece o contorno exigido.</td></tr>
+ <tr><td>Altura automática exige faces horizontais</td><td>No Acabamento Plano, faces em alturas distintas ou inclinadas não definem um único plano. Escolha uma face horizontal ou use a referência <strong>Linha inferior</strong>.</td></tr>
  <tr><td>Cavidade não reconhecida ou contorno aberto</td><td>Use a vista superior, clique dentro da abertura e confira o plano da seleção. Revise a malha STL se houver fendas ou cadeias quebradas; o aplicativo não fecha todos os defeitos automaticamente.</td></tr>
  <tr><td>Faces selecionadas projetam uma área inesperada</td><td>O limite é a união das projeções superiores em XY, não uma face CAD analítica. Ajuste o ângulo de seleção e confira o destaque; superfícies ocultas não ganham acesso por serem selecionadas.</td></tr>
  <tr><td>“As passagens extras… ultrapassam o limite inferior”</td><td>No faceamento, multiplique quantidade extra pela descida. Reduza uma delas ou corrija a faixa apenas se corresponder à usinagem pretendida.</td></tr>
  <tr><td>Faceamento não remove material</td><td>Com Múltiplas passagens desmarcado, ele passa no topo nominal. Para remover espessura, ative a opção e programe passagens extras.</td></tr>
  <tr><td>Margens externas do faceamento indisponíveis</td><td>Elas valem para Bloco inteiro. Silhueta, faces e cavidades conservam seus limites selecionados.</td></tr>
- <tr><td>Guias sem apoio ou abaixo da base da peça</td><td>No Contorno externo, confira margem do bloco, largura do canal, posição e altura da guia em relação à linha inferior e à base do STL.</td></tr>
+ <tr><td>Guias sem apoio ou abaixo da base da peça</td><td>No Contorno 2D, confira margem do bloco, largura do canal, posição e altura da guia em relação à linha inferior e à base do STL.</td></tr>
  <tr><td>Erro de limite de pontos</td><td>Confira qual estratégia gerou a mensagem. Os antigos limites gerais de 350 mil pontos foram removidos de Adaptativo 3D e Paralelo 3D; outras estratégias e seleções ainda têm limites específicos. Reduza passadas/região quando indicado, preservando o detalhe necessário.</td></tr>
  </tbody></table>
  <h2 id="solucao-problemas-ferramentas">Ferramentas e presets</h2>
@@ -251,7 +251,7 @@ npm run build</code></pre>
  <tr><td>Tolerância</td><td>Alvo de aproximação geométrica do CAM; não configura CV do Mach3 nem representa toda a precisão da máquina.</td></tr>
  <tr><td>Malha de apoio</td><td>Espaçamento auxiliar usado para localizar regiões e apoiar o cálculo geométrico.</td></tr>
  <tr><td>Silhueta</td><td>Projeção do contorno da peça ou da região sobre XY.</td></tr>
- <tr><td>Guia</td><td>Ligação de material preservada entre peça e bloco no Contorno externo 2D.</td></tr>
+ <tr><td>Guia</td><td>Ligação de material preservada entre peça e bloco no Contorno 2D.</td></tr>
  <tr><td>Corte útil / comprimento livre</td><td>Comprimento das arestas / distância da ponta até a fixação. Verificam requisitos distintos.</td></tr>
  <tr><td>Avanço F</td><td>Velocidade linear programada em mm/min.</td></tr>
  <tr><td>Mergulho</td><td>Avanço usado nas entradas, em mm/min, conforme a estratégia.</td></tr>

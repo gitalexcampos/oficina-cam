@@ -115,4 +115,19 @@ function harness(){
  h.emit('pointerover',field);h.tick(1500);assert.equal(h.popup.hidden,false);
  assert.match(h.popup.children[1].textContent,/não pode ser alterado/);assert.match(h.popup.children[1].textContent,/Nova operação/);
 }
+{
+ const h=harness(),field=h.control('silhouetteSide','select');
+ h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.children[0].textContent,'Lado da silhueta');
+ assert.match(h.popup.children[1].textContent,/Interna trabalha dentro do contorno inteiro/);
+ assert.match(h.popup.children[1].textContent,/Externa trabalha por fora/);
+ assert.ok(h.popup.children.some(node=>node.dataset.diagram==='contour-side'),'Side selector shows the inside/outside illustration');
+}
+for(const [id,title,diagram] of [['contours-silhouette','Silhueta inteira para acabamento','flat-finish'],['profile-silhouette','Silhueta inteira do STL','contour-side']]){
+ const h=harness(),field=h.control(id,'button');h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.children[0].textContent,title);
+ assert.ok(h.popup.children.some(node=>node.dataset.diagram===diagram),'Silhouette shortcut has operation-specific help: '+id);
+}
+assert.equal(CAM_COMMAND_HELP.contours2d.title,'Acabamento Plano');
+assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');
 console.log('PASS: contextual help delay, stationary pointer, cancellation, disabled labels, popup hover, Escape isolation, ARIA preservation, dynamic keyboard tabs, input/scroll dismissal and touch behavior.');

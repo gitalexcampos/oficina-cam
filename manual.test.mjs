@@ -13,6 +13,13 @@ for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','
  assert.ok(article&&article.includes('<table')&&article.includes('<ol>'),'Operation includes parameters and a procedure: '+id);
 }
 assert.equal(result.diagrams.length,12);
+for(const [id,title] of [['desbaste-2d','Acabamento Plano'],['contorno-externo','Contorno 2D']]){
+ assert.equal(result.chapters.find(chapter=>chapter.id===id).title,title,'Renaming preserves existing manual deep links');
+ const article=html.match(new RegExp('<article[^>]*id="'+id+'"[\\s\\S]*?<\\/article>'))?.[0];
+ for(const term of ['Interna','Externa','Lado da silhueta','Usar silhueta inteira do STL'])assert.ok(article.includes(term),title+' documents '+term);
+}
+assert.ok(html.includes('Interna não significa selecionar somente os furos'),'Inside means the whole silhouette, not just holes');
+assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os limites do bloco'),'Planar exterior is bounded by the stock');
 assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'Screenshots are available offline');
 for(const item of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}))assert.ok(html.includes(item.title.replaceAll('&','&amp;')),'Help field included: '+item.title);
 assert.ok(result.fields>=180);

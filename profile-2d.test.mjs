@@ -17,7 +17,7 @@ const plan=motionPlan(plain);assert.ok(plan.segments.every(segment=>segment.kind
 assert.ok(plan.segments.some(segment=>segment.a[2]>segment.b[2]&&Math.hypot(segment.a[0]-segment.b[0],segment.a[1]-segment.b[1])>1));
 assert.ok(plan.segments.some(segment=>motionDisplayParts(segment,plain).some(part=>part.kind==='entry')),'ramps use existing red display category');
 assert.ok(plan.segments.filter(segment=>segment.kind==='cut'&&plain.pathRampEnds[segment.pathIndex]).every(segment=>segment.feed===base.plunge));
-assert.ok(gcode(plain).includes('CONTORNO EXTERNO 2D'));
+assert.ok(gcode(plain).includes('CONTORNO 2D /'));assert.ok(gcode(plain).includes('LADO DA SILHUETA: EXTERNO'));
 
 const tabParams={...base,profileTabs:true,profileTabPosition:'manual',profileTabPoints:[[20,0]],profileTabWidth:4,profileTabHeight:1,profileWidth:3};
 for(const shape of ['rectangular','triangular']){

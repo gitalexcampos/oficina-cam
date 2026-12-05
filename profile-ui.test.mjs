@@ -32,7 +32,7 @@ const c={$,model,operation:'profile2d',profileTabPoints:[],pickingProfileTabs:fa
 for(const [key,value] of Object.entries(base))if(c.ids.includes(key))$(key).value=String(value);
 $('profileTabs').checked=true;$('operation-library-select').options=[{value:'tool-flat'}];
 vm.createContext(c);
-const functions=['readParameters','captureProjectParameters','resetDraft','applyParameterInputs','profileGeometryLoops','updateProfileUI','setProfileTabPicking','profileNearestPoint','pickProfileTabAt','leaveGeometrySelection'];
+const functions=['readParameters','captureProjectParameters','resetDraft','applyParameterInputs','profileGeometryLoops','updateProfileUI','setProfileTabPicking','profileNearestPoint','pickProfileTabAt','leaveGeometrySelection','drawProfileGeometry'];
 vm.runInContext(functions.map(appFunction).join('\n'),c);
 vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
 const bindingStart=source.indexOf("$('profile-silhouette').onclick="),bindingEnd=source.indexOf('function updateAreaUI(){',bindingStart);
@@ -73,4 +73,16 @@ review.click();assert.equal(c.draftNeedsAreaReview,true);assert.match(messages.a
 c.profileTabPoints=[[40,20]];review.click();assert.equal(c.draftNeedsAreaReview,false);
 
 c.resetDraft();c.operation='parallel';c.updateProfileUI();assert.equal($('profile-geometry').hidden,true);assert.equal($('common-area-fields').hidden,false);assert.equal($('profileTabs').checked,false);assert.deepEqual(plain(c.profileTabPoints),[]);
+
+// Silhouette side is local to the two contour strategies, not a global setup.
+// Old projects keep their previous geometry: planar finish inside, profile outside.
+assert.equal($('silhouette-side-field').hidden,true);assert.equal($('contours-silhouette').hidden,true);assert.equal(c.readParameters().silhouetteSide,undefined);
+c.applyParameterInputs(base);assert.equal($('silhouetteSide').value,'outside');assert.equal(c.readParameters().silhouetteSide,'outside');c.updateProfileUI();assert.equal($('silhouette-side-field').hidden,false);
+$('silhouetteSide').value='inside';const insideProfile=c.captureProjectParameters();assert.equal(insideProfile.silhouetteSide,'inside');c.resetDraft();assert.equal($('silhouetteSide').value,'outside');c.applyParameterInputs(insideProfile);assert.equal(c.readParameters().silhouetteSide,'inside');c.updateProfileUI();assert.match($('profile-silhouette-status').textContent,/lado interno/);
+c.applyParameterInputs({...base,operation:'contours2d',areaMode:'faces',areaFaces:[0]});c.updateProfileUI();assert.equal($('silhouetteSide').value,'inside');assert.equal($('silhouette-side-field').hidden,true);assert.equal($('contours-silhouette').hidden,false);
+c.selectedFaces=new Set([0]);c.cavitySelections=[{seed:[1,1]}];c.pickingArea=true;c.pickingProfileTabs=true;
+const previousInvalidations=c.invalidations;$('contours-silhouette').click();assert.equal(c.invalidations,previousInvalidations+1);assert.equal($('areaMode').value,'silhouette');assert.equal(c.selectedFaces.size,0);assert.equal(c.cavitySelections.length,0);assert.equal(c.pickingArea,false);assert.equal(c.pickingProfileTabs,false);assert.equal($('silhouette-side-field').hidden,false);assert.equal(c.readParameters().silhouetteSide,'inside');
+$('silhouetteSide').value='outside';const outsideFinish=c.captureProjectParameters();c.applyParameterInputs(insideProfile);assert.equal(c.readParameters().silhouetteSide,'inside');c.applyParameterInputs(outsideFinish);assert.equal(c.readParameters().silhouetteSide,'outside');assert.equal(c.readParameters().profileTabs,undefined);
+const drawn=[];c.drawProfileGeometry(point=>point,(...line)=>drawn.push(line));assert.ok(drawn.length>=4,'the whole silhouette is visible for planar finishing');
+c.resetDraft();assert.equal($('silhouetteSide').value,'inside','new planar finish cannot inherit another operation side');
 console.log('PASS: profile editor restores independent guide snapshots, resets new drafts, toggles applicable controls, snaps manual guides to external chains and requires review after model changes.');
