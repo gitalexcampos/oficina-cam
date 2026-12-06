@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {withPreviousPlanarHeight} from './dist/program.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
@@ -24,6 +25,7 @@ function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
  const context={
+  withPreviousPlanarHeight,entries:[],
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,
   rotationPending:false,editingId:null,editingDirty:false,selectedOperationId:null,pickingZero:false,

@@ -20,7 +20,7 @@ for(const meshMode of ['adaptive','fixed']){
  assert.ok(r.paths.length);assert.equal(r.area.silhouetteSide,'outside');assert.ok(r.paths.some(row=>row.some(point=>point[0]<0||point[1]<0)),'setup margins are included');
  assert.match(text,/ACABAMENTO PLANO/);assert.match(text,/LADO DA SILHUETA: EXTERNO/);
  assert.ok(Math.abs(ncDuration(text.split('\n'))-plan.duration)<1e-7,'simulation uses the exported motions');
- for(const row of r.paths){assert.deepEqual(row[0],row.at(-1));assert.ok(row.every(p=>p[2]===r.contours.z));}
+ for(const [i,row] of r.paths.entries()){if(!r.contours.residualPathIndices.includes(i))assert.deepEqual(row[0],row.at(-1));assert.ok(row.every(p=>p[2]===r.contours.z));}
  let last=fromWork(nc.start,r.origin),cuts=0;
  for(const [mode,x,y,z] of nc.moves){const point=fromWork([x,y,z],r.origin);if(mode==='G1'){for(const t of [0,.25,.5,.75,1])audit(last.map((v,i)=>v+(point[i]-v)*t),p);cuts++;}last=point;}
  assert.ok(cuts>20);assert.ok(structuredClone(r).paths.length,'worker result contains no geometry functions');

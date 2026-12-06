@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as planarContext from './dist/program.js';
 import {generate,normalize,validate,gcodeLines} from './dist/engine.js';
 import {createProgram,snapshotOperationResult,operationNames,toolSignature} from './dist/program.js';
 import {selectedCavities} from './dist/cavity.js';
@@ -30,7 +31,7 @@ function harness(){
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
-  structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,updateSetupParameters,
+  ...planarContext,structuredClone,Math,Number,Array,Object,Set,Map,Error,console,validate,createProgram,snapshotOperationResult,operationNames,toolSignature,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(button=>selector.includes('"'+button.dataset.op+'"'));}},
   status(message,kind){messages.push({message,kind});context.$('status').textContent=message;},
@@ -62,6 +63,7 @@ function harness(){
 // Keep editable tolerance/support resolution, including when editing old data.
 {
  const {context:c}=harness();
+ c.$('contourHeight').value='lower';c.resetDraft();assert.equal(c.$('contourHeight').value,'previous','new operations reset height to the preceding operation');
  c.applyParameterInputs({...base,pathControl:'exact',meshMode:'fixed',meshTolerance:.035,resolution:.25});
  assert.equal(c.$('pathControl').value,'continuous');assert.equal(c.$('meshMode').value,'adaptive');
  assert.equal(c.$('meshTolerance').value,'0.035');assert.equal(c.$('resolution').value,'0.25');

@@ -20,6 +20,16 @@ for(const [id,title] of [['desbaste-2d','Acabamento Plano'],['contorno-externo',
 }
 assert.ok(html.includes('Interna não significa selecionar somente os furos'),'Inside means the whole silhouette, not just holes');
 assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os limites do bloco'),'Planar exterior is bounded by the stock');
+{
+ const article=html.match(/<article[^>]*id="desbaste-2d"[\s\S]*?<\/article>/)?.[0];
+ assert.ok(article);
+ for(const term of ['cobrir a região','Operação anterior','imediatamente anterior na ordem da árvore','desmarcada','recalcule a operação anterior','não calcula o material residual','passagem livre','retração segura'])assert.ok(article.includes(term),'Planar finish explains '+term);
+ assert.ok(article.includes('Se não houver uma operação anterior'),'Manual explains the explicit surface fallback');
+ assert.ok(article.includes('Soma o sobremetal e enquadra o resultado'),'Manual describes the bounded previous-height reference');
+ assert.ok(!article.includes('Passadas XY'),'Removed count is absent from the operation guide');
+ assert.ok(!html.includes('campo-contourPasses'),'Removed control is absent from the generated field index');
+ assert.ok(article.includes('cobertura, ligações e altura anterior'),'Illustration explains the new operation behavior');
+}
 assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'Screenshots are available offline');
 for(const item of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}))assert.ok(html.includes(item.title.replaceAll('&','&amp;')),'Help field included: '+item.title);
 assert.ok(result.fields>=180);

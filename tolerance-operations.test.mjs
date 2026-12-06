@@ -91,7 +91,7 @@ else{
    assertProfileProtection(result,model);
   }else if(name==='face')assert.ok(result.paths.every(row=>row.every(point=>point[2]>=p.top&&point[2]<=p.top+.0011)),'face remains at nominal stock top');
   else{
-   assert.equal(result.contours.passes,p.contourPasses);assert.equal(result.paths.length,p.contourPasses*2,'both inner and outer offsets remain present');
+   assert.equal(result.contours.automaticPasses,true);assert.ok(result.contours.passes>=p.contourPasses);assert.equal(result.contours.coverage.remainingCells,0,'automatic offsets and residual strokes cover every checked cell');
    const nc=ncMotionRecords(gcodeLines(result));let previous=fromWork(nc.start,result.origin);
    for(const [mode,x,y,z] of nc.moves){const next=fromWork([x,y,z],result.origin);if(mode==='G1'&&Math.hypot(next[0]-previous[0],next[1]-previous[1])>1e-9)for(const t of [0,.5,1])for(let n=0;n<32;n++){
     const xx=previous[0]+(next[0]-previous[0])*t+p.diameter/2*Math.cos(n*Math.PI/16)-32,yy=previous[1]+(next[1]-previous[1])*t+p.diameter/2*Math.sin(n*Math.PI/16)-24;
@@ -153,9 +153,9 @@ else{
  console.log('PASS: source-surface tolerance, planar improvement, flat/ball/taper protection, narrow/vertical walls, variable spacing, rough-layer order and rounded Z limits. '+JSON.stringify({summary,spacing}));
 
  const oval=demoContours2D(),fixedOval=generate(oval,contourP),adaptiveOval=generate(oval,{...contourP,...adaptive});meshContract(adaptiveOval);
- const extremeX=result=>Math.max(...result.paths.flat().map(point=>point[0]));
+ const extremeX=result=>Math.max(...result.paths.filter((_,i)=>!result.contours.residualPathIndices.includes(i)).flat().map(point=>point[0]));
  assert.ok(extremeX(adaptiveOval)>extremeX(fixedOval)+.2,'adaptive Contornos2D must actually approach the outer wall more closely');
- for(const row of adaptiveOval.paths){assert.deepEqual(row[0],row.at(-1));for(let i=1;i<row.length;i++){
+ for(const [index,row] of adaptiveOval.paths.entries()){if(!adaptiveOval.contours.residualPathIndices.includes(index))assert.deepEqual(row[0],row.at(-1));for(let i=1;i<row.length;i++){
   const a=round(row[i-1],adaptiveOval),b=round(row[i],adaptiveOval),parts=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.15));
   for(let k=0;k<=parts;k++){const t=k/parts;for(let n=0;n<32;n++){const x=a[0]+(b[0]-a[0])*t+Math.cos(n*Math.PI/16)-32,y=a[1]+(b[1]-a[1])*t+Math.sin(n*Math.PI/16)-24;assert.ok((x/32)**2+(y/24)**2<=1+1e-6);assert.ok((x/14)**2+(y/10)**2>=1-1e-6);}}
  }}

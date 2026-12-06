@@ -22,7 +22,7 @@ export const workflowChapters = [
 <tr><td>Passar sobre o topo do bloco ou rebaixar uma face plana</td><td><a href="#faceamento">Faceamento</a></td></tr>
 <tr><td>Remover material por linhas em camadas</td><td><a href="#desbaste-camadas">Desbaste em camadas</a></td></tr>
 <tr><td>Desbastar por contornos em várias alturas e reduzir degraus nas paredes</td><td><a href="#adaptativo-3d">Desbaste Adaptativo 3D</a></td></tr>
-<tr><td>Fazer contornos de uma região em uma altura fixa</td><td><a href="#desbaste-2d">Acabamento Plano</a></td></tr>
+<tr><td>Cobrir uma área acessível na altura de acabamento</td><td><a href="#desbaste-2d">Acabamento Plano</a></td></tr>
 <tr><td>Cortar por dentro ou por fora da silhueta inteira, com guias opcionais</td><td><a href="#contorno-externo">Contorno 2D</a></td></tr>
 <tr><td>Acabar uma superfície tridimensional</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
 </tbody></table>
@@ -189,6 +189,7 @@ export const workflowChapters = [
 <h2 id="operacoes-recalculo">Quando recalcular</h2>
 <p>Editar origem, margens ou orientação atualiza a montagem compartilhada e destaca os cartões que perderam seu percurso válido. Alterar o STL também exige recálculo e pode exigir revisar Geometria. Abrir um OFCAM restaura os parâmetros, mas seus percursos são sempre recalculados.</p>
 <p>O botão <strong>Calcular</strong> da barra superior e <strong>Recalcular operações</strong> trabalham sobre <strong>todas as operações salvas</strong>, não apenas as marcadas ou pendentes. A janela de progresso informa a etapa atual e a quantidade processada. Erros deixam a operação correspondente pendente; as mensagens indicam o que corrigir. Use o menu de contexto para atualizar apenas uma.</p>
+<p>O Acabamento Plano pode depender da altura da operação imediatamente anterior, mesmo desmarcada. Com a referência <strong>Operação anterior</strong>, mudanças nessa etapa ou na ordem da árvore exigem recalcular os acabamentos dependentes. Se a antecessora estiver pendente, recalcule primeiro essa etapa ou use o recálculo da sequência.</p>
 <p>Resolva uma edição pendente e aplique ângulos de orientação digitados antes de iniciar um recálculo geral. Depois, confira a seleção das operações e a <a href="#simulacao">remoção acumulada</a>. As caixas controlam simulação e exportação, enquanto o cálculo de cada operação parte das hipóteses de material daquela estratégia, sem reaproveitar automaticamente o estoque removido pelas anteriores.</p>
 <h2 id="operacoes-tempo">Tempo estimado e arquivo final</h2>
 <p>Quando há percurso calculado, o cartão mostra horas, minutos e segundos. O total no canto inferior direito soma todas as operações do projeto, incluindo desmarcadas; uma operação atual ainda não adicionada é indicada separadamente. O tempo é ideal, com avanços constantes e rápidos de referência, sem aceleração, pausas nem duração da troca manual. O <a href="#gcode">arquivo final</a>, por sua vez, contém apenas as operações marcadas.</p>`
@@ -263,6 +264,7 @@ export const workflowChapters = [
 <tr><td>Passo lateral</td><td>Distância entre passadas vizinhas em XY.</td><td>Tolerância ou tamanho da malha de apoio.</td></tr>
 </tbody></table>
 <p>Paralelo 3D, Acabamento Plano e Contorno 2D novos começam com sobremetal zero; os dois desbastes em camadas começam com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
+<p>No Acabamento Plano, <strong>Altura do acabamento → Operação anterior</strong> usa o menor Z de corte efetivo da antecessora imediata, soma o sobremetal atual e enquadra o plano na faixa atual. Sem antecessora, informa o uso da face, abertura ou topo do STL; se a antecessora está pendente, exige seu recálculo. A referência não mede o material residual nem remove a proteção do modelo.</p>
 <h2 id="alturas-faixa">Regras que afetam o resultado</h2>
 <p>As alturas são arredondadas conservadoramente na precisão de 0,001 mm exportada ao Mach3. A linha inferior normalmente não pode ultrapassar a base do STL; Contorno 2D permite a base do bloco com margem inferior. As passagens extras de Faceamento precisam caber integralmente na faixa: uma quantidade excessiva causa erro, em vez de remover menos passagens silenciosamente.</p>
 <p>Nos demais cálculos, uma linha superior abaixo do topo do bloco pode representar material já preparado acima dela. A prévia isolada considera essa hipótese; não cria uma operação que remova esse excesso. Na simulação conjunta, o bloco começa cheio e a remoção é acumulada pelas operações marcadas. Faceamento sempre começa no topo original do bloco e não aceita baixar a linha superior para substituir sua opção de passagens extras.</p>

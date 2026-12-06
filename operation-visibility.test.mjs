@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as planarContext from './dist/program.js';
 import * as machiningTime from './dist/time-estimate.js';
 import {generate,normalize} from './dist/engine.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,requiresToolChange,toolSignature} from './dist/program.js';
@@ -43,7 +44,7 @@ function harness(names){
   pathDisplayCache:new WeakMap(),PATH_COLORS:{travel:'yellow',cut:'green',entry:'red'},
   projectDefaultParameters:{...base,faceZ:0,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag'},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
-  ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
+  ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
@@ -168,6 +169,7 @@ assert.deepEqual(pathShapes(h.draw()),pathShapes([first,second]));
 
 // Selection follows stable operation IDs across reorder/removal, and the
 // selected program follows the visible project sequence rather than click order.
+for(const active of ['worker','cavityWorker']){c[active]={};c.moveOperation(0,1);c.removeOperation(2);assert.deepEqual(ids(c.entries),[1,2],'active '+active+' preserves the sequence used to resolve previous height');c[active]=null;}
 c.moveOperation(0,1);assert.deepEqual(ids(c.entries),[2,1]);assert.deepEqual(ids(c.exportTarget().operations),[2,1]);
 assert.deepEqual(pathShapes(h.draw()),pathShapes([second,first]));
 c.removeOperation(2);assert.deepEqual(ids(c.exportTarget().operations),[1]);

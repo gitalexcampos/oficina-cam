@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as planarContext from './dist/program.js';
 import * as machiningTime from './dist/time-estimate.js';
 import {normalize,rotateModel,generate,validate,parseSTL} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
@@ -34,14 +35,14 @@ function harness(names){
  const context={
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
-  projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourPasses:5,contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
+  projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
   originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),outlineModel:null,outlineKey:'',draftOutline:null,
   operation:'parallel',yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  ...machiningTime,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
+  ...planarContext,...machiningTime,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},
@@ -167,6 +168,33 @@ const malformedPromise=x.recalculateProgram();cancelling.workers.at(-1).onmessag
 assert.equal(x.entries[0].result,null);assert.match(cancelling.messages.at(-1).message,/percurso válido/);
 const count=cancelling.workers.length;x.editingDirty=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);x.editingDirty=false;x.rotationPending=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);
 x.rotationPending=false;x.entries[0].needsAreaReview=true;await x.recalculateProgram();assert.equal(cancelling.workers.length,count);assert.equal(x.entries[0].needsAreaReview,true);assert.equal(x.entries[0].result,null,'unmatched geometry remains pending rather than calculating a broader area');assert.equal(x.recalculationProgress.state,'error');assert.match(cancelling.messages.at(-1).message,/Revise e confirme/);
+
+// Previous-height finishing resolves the live tree at each worker dispatch.
+// A selected subset never changes its predecessor, and a failed predecessor
+// must not send a consumer to the worker with cached or guessed coordinates.
+{
+ const h=harness(projectHandlers),c=h.context;
+ const rough={...base,operation:'rough',tool:'flat'},planar={...base,operation:'contours2d',tool:'flat',contourHeight:'previous'};
+ const firstCut={...oldResult,p:rough,paths:[[[2,2,-2],[3,2,-.5]]]},secondCut={...oldResult,p:planar,paths:[[[2,2,-1],[3,2,-1]]]},thirdCut={...secondCut};
+ const populate=()=>{c.entries=[{id:10,name:'Desbaste',toolNumber:1,selected:false,parameters:rough,result:firstCut},{id:20,name:'Primeiro plano',toolNumber:1,parameters:planar,result:secondCut},{id:30,name:'Segundo plano',toolNumber:1,parameters:planar,result:thirdCut}];};
+ const turn=()=>new Promise(resolve=>setImmediate(resolve));
+ populate();const batch=c.recalculateProgram();assert.equal(h.workers.length,1);
+ h.workers[0].onmessage({data:{result:firstCut}});await turn();assert.equal(h.workers.length,2);
+ assert.equal(h.workers[1].messages[0].p.contourPreviousZ,planarContext.minimumCutHeight(firstCut));
+ assert.equal(h.workers[1].messages[0].p.contourPreviousName,'Desbaste');
+ h.workers[1].onmessage({data:{result:secondCut}});await turn();assert.equal(h.workers.length,3);
+ assert.equal(h.workers[2].messages[0].p.contourPreviousZ,planarContext.minimumCutHeight(secondCut),'second finish resolves the freshly calculated first finish');
+ h.workers[2].onmessage({data:{result:thirdCut}});await batch;
+ assert.equal(c.recalculationProgress.state,'done');assert.equal(c.entries[0].selected,false);
+ const count=h.workers.length,recalculateProvider=c.recalculateProgram(10);
+ assert.equal(c.entries[1].result,null);assert.equal(c.entries[2].result,null,'targeted provider update invalidates every dependent finish');
+ h.workers.at(-1).onmessage({data:{result:firstCut}});await recalculateProvider;assert.equal(h.workers.length,count+1,'targeted refresh leaves dependent operations pending');
+ populate();c.entries[0].result=null;const before=h.workers.length;await c.recalculateProgram(20);
+ assert.equal(h.workers.length,before,'pending predecessor prevents worker dispatch');assert.match(h.messages.at(-1).message,/Recalcule primeiro a operação anterior/);
+ populate();const failed=c.recalculateProgram();h.workers.at(-1).onmessage({data:{error:'Falha no desbaste'}});await failed;
+ assert.equal(h.workers.length,before+1,'failed batch predecessor blocks the dependent chain');assert.ok(c.entries.every(e=>e.result===null));
+ assert.match(h.messages.at(-1).message,/Falha no desbaste/);assert.equal(c.recalculationProgress.state,'error');
+}
 
 const loading=harness(projectHandlers),l=loading.context;
 let releaseRead;const stlText='solid test\n'+original.triangles.map(t=>'facet normal 0 0 1\nouter loop\n'+[0,3,6].map(i=>'vertex '+t.slice(i,i+3).join(' ')).join('\n')+'\nendloop\nendfacet').join('\n')+'\nendsolid test';

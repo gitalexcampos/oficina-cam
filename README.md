@@ -2,11 +2,11 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão web 0.80 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 descritas aqui são da versão web.
+**Versão web 0.81 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 e 0.81 descritas aqui são da versão web.
 
 A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
 
-Na versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. O Acabamento Plano mantém Z fixo para acabar uma área já desbastada. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
+Desde a versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. Na versão web **0.81**, o Acabamento Plano cobre toda a área acessível em Z fixo, usa por padrão a altura da operação anterior e liga contornos sem subir quando comprova passagem livre. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
 
 O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **mais de 180 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
@@ -47,7 +47,7 @@ Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io
 | **Faceamento** | Passagem no topo do bloco, margens externas X/Y e, opcionalmente, passagens extras com descida por camada para remover espessura. |
 | **Desbaste em camadas** | Remoção por passadas e níveis sucessivos em Z. |
 | **Desbaste Adaptativo 3D** | Contornos por camadas, entrada em hélice em cavidades quando possível e passes intermediários de baixo para cima junto às paredes. |
-| **Acabamento Plano** | Passadas em XY a uma altura fixa, dentro ou fora da silhueta, para acabar uma área já desbastada com fresa de topo reto. |
+| **Acabamento Plano** | Cobertura da área acessível em XY, com altura da operação anterior por padrão e ligações livres entre contornos. Fresa de topo reto, dentro ou fora da silhueta. |
 | **Contorno 2D** | Canal no lado interno ou externo da silhueta inteira, entrada sempre em rampa, uma ou várias profundidades, ampliação lateral e guias. |
 | **Paralelo 3D** | Acabamento por linhas paralelas que acompanham a superfície do STL. |
 
@@ -61,7 +61,9 @@ Todas as estratégias usam resolução adaptativa por tolerância. A **Tolerânc
 
 Nas operações de superfície, na aba **Geometria**, limite a usinagem pela silhueta, por **uma ou várias faces planas ou curvas**, ou pelas aberturas de **uma ou várias cavidades**. Cada operação guarda suas próprias seleções; adicionar ou descartar uma operação limpa a seleção do próximo rascunho. Na aba **Alturas**, ajuste os limites superior e inferior em Z.
 
-No **Acabamento Plano**, use **Geometria → Usar silhueta inteira do STL** e escolha **Interna** ou **Externa**. O padrão é Interna; Externa utiliza o espaço entre a silhueta e o limite do bloco, exigindo margem para a fresa. Defina quantas **Passadas XY** deseja e o passo lateral; todas ficam na altura de acabamento escolhida. Faces e cavidades continuam disponíveis para outras seleções. O campo de lado vale para a silhueta inteira e não altera o zero nem Z.
+No **Acabamento Plano**, use **Geometria → Usar silhueta inteira do STL** e escolha **Interna** ou **Externa**. O padrão é Interna; Externa utiliza o espaço entre a silhueta e o limite do bloco, exigindo margem para a fresa. Ajuste o **Passo lateral**: o cálculo cria os contornos necessários para cobrir toda a área acessível, sem definir uma quantidade de passadas. Ligações verificadas contra o STL e os limites podem manter a ferramenta na altura de corte. São movimentos G1 que podem remover pequeno residual, sem comprovar estoque vazio; caso a passagem geométrica não seja confirmada, o percurso conserva uma retração segura. Faces e cavidades continuam disponíveis para outras seleções. O campo de lado vale para a silhueta inteira e não altera o zero nem Z.
+
+Em novas operações de Acabamento Plano, **Altura do acabamento → Operação anterior** usa o menor Z de corte efetivo da antecessora imediata na árvore, mesmo desmarcada. Soma o sobremetal e enquadra a altura entre os limites atuais. A antecessora precisa estar calculada; sem uma operação anterior, o aplicativo informa que usará a face, a abertura selecionada ou o topo do STL. As referências de superfície e Linha inferior continuam disponíveis. Isso escolhe um plano: não calcula o material residual nem garante que toda a área já foi desbastada. A geometria do STL e os limites continuam protegidos.
 
 O **Contorno 2D** usa o contorno inteiro visto de cima. **Externa**, o padrão, abre o canal fora desse limite; **Interna** abre o canal dentro dele. Interna não significa usinar somente os furos. Em **Passadas**, escolha passagem única ou múltiplas descidas, ângulo da rampa, largura adicional do canal e passo lateral. A largura adicional cresce para o lado escolhido. Em **Geometria**, configure guias retangulares ou triangulares por distância, quantidade ou cliques. Elas atravessam o canal no lado escolhido e são preservadas também nas rampas e nos passes laterais. Confira na simulação o lado cortado e o material que liga os dois lados de cada guia.
 

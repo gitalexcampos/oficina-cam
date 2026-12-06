@@ -1,18 +1,26 @@
-OFICINA CAM WEB 0.80 — PROTOTIPO
+OFICINA CAM WEB 0.81 — PROTOTIPO
 
-ACABAMENTO PLANO E CONTORNO 2D (WEB 0.80)
+COBERTURA E ALTURA DO ACABAMENTO PLANO (WEB 0.81)
 
 As novidades desta seção pertencem à versão web. A Release desktop publicada continua sendo a 0.79.0; esta atualização não gera novos instaladores.
 
-Acabamento Plano é o novo nome de Desbaste 2D. Usa fresa de topo reto e faz passadas lado a lado em XY, em uma altura fixa por região, sobre uma área já desbastada. Passadas XY é a quantidade de contornos, não de camadas. A altura padrão usa a face selecionada, a abertura de cada cavidade ou o topo do STL; Linha inferior permite escolher outro plano.
+O Acabamento Plano usa fresa de topo reto e preenche toda a área acessível em XY na altura escolhida. O passo lateral define o espaçamento e o cálculo acrescenta os contornos necessários para a cobertura. O campo Passadas XY foi removido; sua quantidade antiga não limita o novo cálculo.
 
-Em Geometria, Usar silhueta inteira do STL disponibiliza Lado da silhueta: Interna trabalha dentro do contorno inteiro, mantendo os furos da projeção; Externa trabalha ao redor do contorno externo, sem entrar nos furos. Externa fica limitada ao bloco e exige espaço para a fresa inteira. O padrão do Acabamento Plano é Interna. Faces e cavidades continuam disponíveis para outras regiões.
+Em novas operações, Altura do acabamento começa em Operação anterior. A referência é o menor Z efetivamente cortado pela operação imediatamente anterior na árvore, mesmo que esteja desmarcada. O sobremetal atual é somado à referência, e o resultado é limitado às linhas inferior e superior atuais. Um novo rascunho no fim da árvore usa a última operação adicionada. Se a antecessora estiver pendente, recalcule-a primeiro. Alterar, remover ou reordenar a antecessora pode exigir recalcular os acabamentos dependentes.
 
-Contorno 2D é o novo nome de Contorno externo 2D. Também usa a silhueta inteira: Externa, o padrão, corta por fora; Interna corta por dentro do mesmo contorno. Interna não significa selecionar somente os furos. O centro da fresa fica afastado pelo raio e pelo sobremetal para o lado escolhido. A largura adicional aumenta o canal nessa mesma direção, conforme o passo lateral.
+Sem antecessora, o aplicativo informa que usará a face selecionada, a abertura de cada cavidade ou o topo do STL. Face / aberturas selecionadas / topo STL e Linha inferior continuam disponíveis como referências explícitas. Projetos anteriores conservam a referência de altura gravada. Usar a altura anterior não calcula o material residual e não é usinagem de resíduos; uma profundidade alcançada em um ponto não prova que toda a área tenha sido desbastada.
 
-No Contorno 2D, a entrada é sempre em rampa, tanto na passagem única quanto nas múltiplas profundidades. As guias podem atravessar o canal interno ou externo e são preservadas nas rampas e em todos os passes laterais. Confira o lado cortado e o material que permanece ligando os dois lados da guia na simulação.
+O percurso ordena contornos por proximidade e procura ligá-los sem levantar Z quando comprova passagem livre para a fresa, sem atravessar os limites da área selecionada nem as ilhas e paredes protegidas do STL. São movimentos de corte G1 que podem remover pequeno residual entre contornos; não comprovam estoque vazio. Se a passagem geométrica não for comprovada, conserva uma retração segura. Confira o acabamento junto às operações anteriores na simulação.
 
-O lado pertence à operação, fica salvo no projeto e não altera o zero nem a altura. Projetos anteriores mantêm Interna no Acabamento Plano e Externa no Contorno 2D. Os identificadores contours2d e profile2d, além dos endereços antigos dos capítulos do manual, são preservados para compatibilidade. Os popups e diagramas mostram o lado do contorno e a diferença entre passadas XY e profundidade.
+LADO DA SILHUETA E NOMES DAS OPERAÇÕES (WEB 0.80)
+
+Na versão web 0.80, Desbaste 2D passou a se chamar Acabamento Plano e Contorno externo 2D passou a se chamar Contorno 2D. Os identificadores contours2d e profile2d e os endereços antigos dos capítulos do manual são preservados.
+
+Em Geometria, Usar silhueta inteira do STL disponibiliza Lado da silhueta: Interna trabalha dentro do contorno inteiro; Externa trabalha por fora. Interna não significa selecionar somente os furos. No Acabamento Plano, o padrão é Interna e os furos da projeção continuam preservados. Externa fica limitada ao bloco e exige espaço para a fresa inteira. Faces e cavidades continuam disponíveis para outras regiões.
+
+No Contorno 2D, Externa é o padrão. O centro da fresa fica afastado pelo raio e pelo sobremetal para o lado escolhido; a largura adicional amplia o canal nessa direção, conforme o passo lateral. A entrada é sempre em rampa, tanto na passagem única quanto nas múltiplas profundidades. As guias podem atravessar o canal interno ou externo e são preservadas nas rampas e em todos os passes laterais. Confira o lado cortado e a ligação de material de cada guia na simulação.
+
+O lado pertence à operação, fica salvo no projeto e não altera o zero nem a altura. Projetos anteriores mantêm Interna no Acabamento Plano e Externa no Contorno 2D.
 
 EDIÇÃO DESKTOP (0.79)
 

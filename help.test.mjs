@@ -130,4 +130,21 @@ for(const [id,title,diagram] of [['contours-silhouette','Silhueta inteira para a
 }
 assert.equal(CAM_COMMAND_HELP.contours2d.title,'Acabamento Plano');
 assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');
+{
+ const h=harness(),field=h.control('contourHeight','select');
+ h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.hidden,false);
+ assert.match(h.popup.children[1].textContent,/antecessora imediata na árvore, mesmo desmarcada/);
+ assert.match(h.popup.children[1].textContent,/Soma o sobremetal e enquadra na faixa atual/);
+ assert.match(h.popup.children[1].textContent,/pendente, recalcule-a; sem antecessora/);
+ assert.ok(h.popup.children.some(node=>node.dataset.diagram==='flat-finish'),'Previous-height control illustrates coverage and height');
+ assert.equal(CAM_HELP.contourPasses,undefined,'Removed pass count must not remain in contextual help or generated field reference');
+ const app=fs.readFileSync('dist/index.html','utf8');
+ assert.ok(!/id="contourPasses"/.test(app),'Automatic coverage has no count input');
+ const options=app.match(/<select id="contourHeight">([\s\S]*?)<\/select>/)?.[1];
+ assert.ok(options);
+ assert.match(options,/<option value="previous" selected>Operação anterior<\/option>/);
+ assert.match(options,/<option value="surface">/);
+ assert.match(options,/<option value="lower">/);
+}
 console.log('PASS: contextual help delay, stationary pointer, cancellation, disabled labels, popup hover, Escape isolation, ARIA preservation, dynamic keyboard tabs, input/scroll dismissal and touch behavior.');
