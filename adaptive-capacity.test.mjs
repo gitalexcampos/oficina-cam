@@ -95,7 +95,7 @@ checkSimulation(result,singleNC);
 // Repeating actual rows is an intentional synthetic capacity fixture, not a
 // machining recommendation or a claim that the improved planner needs them.
 const repeats=Math.ceil(400000/count),repeat=key=>result[key]?Array.from({length:repeats},()=>result[key]).flat():undefined;
-const largeResult={...result,paths:repeat('paths'),pathFeeds:repeat('pathFeeds'),pathEntryHeights:repeat('pathEntryHeights'),pathRetractHeights:repeat('pathRetractHeights'),pathContinuations:repeat('pathContinuations'),pathRampEnds:repeat('pathRampEnds'),pathArcs:repeat('pathArcs')};
+const largeResult={...result,paths:repeat('paths'),pathFeeds:repeat('pathFeeds'),pathEntryHeights:repeat('pathEntryHeights'),pathRetractHeights:repeat('pathRetractHeights'),pathContinuations:repeat('pathContinuations'),pathRampEnds:repeat('pathRampEnds'),pathArcs:repeat('pathArcs'),pathMicroLifts:repeat('pathMicroLifts'),pathSegmentFeeds:repeat('pathSegmentFeeds')};
 const largeCount=count*repeats,largeCuts=cutCommands*repeats;
 assert.ok(largeCount>350000);
 const largeNC=inspectNC(gcodeLines(largeResult),largeResult);assert.equal(largeNC.cuts,largeCuts);checkSimulation(largeResult,largeNC);
@@ -107,13 +107,14 @@ assert.equal(adaptiveProgram.paths.reduce((sum,row)=>sum+row.length,0),total);
 // program through NC and simulation, without doubling the million-move replay.
 // Planner accuracy is covered separately; this fixture tests downstream capacity.
 const largeParallel={...largeResult,p:{...largeResult.p,operation:'parallel',meshMode:'adaptive',meshTolerance:.01}};
+const parallelReference={...result,p:{...largeParallel.p}},parallelNC=inspectNC(gcodeLines(parallelReference),parallelReference);
 const program=createProgram(Array.from({length:copies},(_,i)=>({result:largeParallel,toolNumber:i%2+1,name:'Paralelo grande '+(i+1)})));
 assert.equal(program.paths.reduce((sum,row)=>sum+row.length,0),total);
 const combinedNC=inspectNC(programGcodeLines(program),program);
-assert.equal(combinedNC.cuts,largeCuts*copies,'combined export must retain all operations in full');
+assert.equal(combinedNC.cuts,parallelNC.cuts*repeats*copies,'combined export must retain all operations in full; adaptive-only micro/feed certificates are ignored for parallel');
 assert.equal(combinedNC.operations,copies);assert.equal(combinedNC.stops,copies-1);
 assert.equal(combinedNC.ends,1);assert.equal(combinedNC.last,'M30');
-assert.equal(combinedNC.lastCut,singleNC.lastCut);assert.deepEqual(combinedNC.position,singleNC.position);
+assert.equal(combinedNC.lastCut,parallelNC.lastCut);assert.deepEqual(combinedNC.position,parallelNC.position);
 checkSimulation(program,combinedNC);
 const preview=toolpathDisplay(program,300);
 assert.ok(preview.simplified&&preview.segments.length<=300,'large colored previews must retain a bounded display sample');

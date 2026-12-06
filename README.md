@@ -2,11 +2,13 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão web 0.81 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 e 0.81 descritas aqui são da versão web.
+**Versão web 0.82 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 a 0.82 descritas aqui são da versão web.
 
 A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
 
 Desde a versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. Na versão web **0.81**, o Acabamento Plano cobre toda a área acessível em Z fixo, usa por padrão a altura da operação anterior e liga contornos sem subir quando comprova passagem livre. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
+
+Na versão web **0.82**, o **Desbaste Adaptativo 3D** acrescenta microelevação de **0,3 mm** nas ligações rápidas comprovadamente livres e ajuste local de avanço nos cantos. Trechos livres consecutivos na mesma altura compartilham uma subida e um retorno. Pequenos arredondamentos são usados quando a geometria permite; o avanço nos cantos fica entre **60% e 100%** do valor programado.
 
 O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **mais de 180 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
@@ -51,7 +53,9 @@ Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io
 | **Contorno 2D** | Canal no lado interno ou externo da silhueta inteira, entrada sempre em rampa, uma ou várias profundidades, ampliação lateral e guias. |
 | **Paralelo 3D** | Acabamento por linhas paralelas que acompanham a superfície do STL. |
 
-O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Ele não implementa controle industrial de engajamento constante: o contato com o material pode aumentar em cantos e ligações.
+O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Nas ligações certificadas como livres pelo material removido nesta própria operação, sobe 0,3 mm em G0, desloca em XY em G0 e retorna à altura de corte em G1 com o avanço de **Mergulho**. A verificação considera a fresa inteira; não supõe que operações anteriores tenham aberto a passagem. Quando não há comprovação, mantém os movimentos de corte ou a retração necessária.
+
+Nos cantos, a redução local de avanço usa a mudança de direção do percurso; nas retas, volta ao avanço nominal. Pequenos arredondamentos respeitam a tolerância e a proteção geométrica da peça. Esses ajustes **não implementam controle industrial de engajamento constante**: o contato com o material ainda pode aumentar em cantos e ligações. A estimativa e a simulação incluem os novos movimentos e avanços; o tempo real também depende da aceleração e das configurações do Mach3.
 
 Novas operações de **Paralelo 3D**, **Acabamento Plano** e **Contorno 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento não usa sobremetal.
 

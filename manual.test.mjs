@@ -13,6 +13,11 @@ for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','
  assert.ok(article&&article.includes('<table')&&article.includes('<ol>'),'Operation includes parameters and a procedure: '+id);
 }
 assert.equal(result.diagrams.length,12);
+{
+ const article=html.match(/<article[^>]*id="adaptativo-3d"[\s\S]*?<\/article>/)?.[0];assert.ok(article);
+ for(const term of ['adaptativo-3d-ligacoes','0,3 mm','G0','G1','Mergulho · mm/min','Trechos livres consecutivos','100%, 90%, 80%, 70% e 60%','regra geométrica baseada no ângulo','não garante uma operação mais rápida'])assert.ok(article.includes(term),'Adaptive guide explains '+term);
+ assert.ok(article.includes('não implementa controle industrial de engajamento constante'),'Corner heuristics must not be documented as constant engagement');
+}
 for(const [id,title] of [['desbaste-2d','Acabamento Plano'],['contorno-externo','Contorno 2D']]){
  assert.equal(result.chapters.find(chapter=>chapter.id===id).title,title,'Renaming preserves existing manual deep links');
  const article=html.match(new RegExp('<article[^>]*id="'+id+'"[\\s\\S]*?<\\/article>'))?.[0];

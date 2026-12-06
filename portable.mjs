@@ -8,6 +8,7 @@ const area=fs.readFileSync('dist/area.js','utf8').replace(/^import[^\n]*\n/gm,''
 const contours=fs.readFileSync('dist/contours-2d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const profile2d=fs.readFileSync('dist/profile-2d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const adaptiveLinks=fs.readFileSync('dist/adaptive-links.js','utf8').replaceAll('export function','function');
+const adaptiveCorners=fs.readFileSync('dist/adaptive-corners.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const adaptiveOrder=fs.readFileSync('dist/adaptive-order.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const arcMotion=fs.readFileSync('dist/arc-motion.js','utf8').replaceAll('export function','function');
 const adaptiveFronts=fs.readFileSync('dist/adaptive-fronts.js','utf8').replaceAll('export function','function');
@@ -23,7 +24,7 @@ const localLinks=fs.readFileSync('dist/local-links.js','utf8').replace(/^import[
 const faceResolution=fs.readFileSync('dist/face-resolution.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const adaptive3d=fs.readFileSync('dist/adaptive-3d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const engine=arcMotion+'\n'+cavity+'\n'+surfaceArcs+'\n'+parallelOrder+'\n'+surfaceResolution+'\n'+selectionGeometry+'\n'+faceResolution+'\n'+adaptiveGeometry+'\n'+adaptiveRefinement+'\n'+adaptiveFronts+'\n'+adaptiveLinks+'\n'+adaptiveOrder+'\n'+contours+'\n'+profile2d+'\n'+stock+'\n'+adaptive3d+'\n'+cutter+'\n'+pathCompaction+'\n'+localLinks+'\n'+area+'\n'+fs.readFileSync('dist/engine.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
-const worker=engine+'\n'+fs.readFileSync('dist/worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
+const worker=adaptiveCorners+'\n'+engine+'\n'+fs.readFileSync('dist/worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
 let app=fs.readFileSync('dist/app.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
 const simulation=fs.readFileSync('dist/simulation.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export class','class');
 const timeEstimate=fs.readFileSync('dist/time-estimate.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
@@ -42,7 +43,7 @@ const extras=['simulation-timeline.js','stl-export.js','startup.js','spacemouse-
 const vendor=fs.readFileSync('dist/3dconnexion.min.js','utf8');
 if(!vendor.includes('export default n;')||!vendor.match(/export\{n as _3Dconnexion\};\s*$/))throw Error('SDK 3Dconnexion inesperado.');
 const driver='const _3Dconnexion=(()=>{'+vendor.replace('export default n;','').replace(/export\{n as _3Dconnexion\};\s*$/,'return n;')+'})();';
-const script=desktop+'\n'+extras+'\n'+brand+'\n'+materialPresets+'\n'+curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+feedPerToothModule+'\n'+library+'\n'+workspace+'\n'+program+'\n'+engine+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+driver+'\n'+app;
+const script=desktop+'\n'+extras+'\n'+brand+'\n'+materialPresets+'\n'+curvedFaces+'\n'+contextualHelp+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+feedPerToothModule+'\n'+library+'\n'+workspace+'\n'+program+'\n'+adaptiveCorners+'\n'+engine+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\n'+driver+'\n'+app;
 const css=fs.readFileSync('dist/style.css','utf8').replace(/^@import[^\n]*\n/,'');
 const html=fs.readFileSync('dist/index.html','utf8').replace('<link rel="stylesheet" href="startup.css">',()=>'<style>'+fs.readFileSync('dist/startup.css','utf8')+'</style>').replace('<link rel="stylesheet" href="help.css">',()=>'<style>'+fs.readFileSync('dist/help.css','utf8')+'</style>').replace('<link rel="stylesheet" href="workspace.css">',()=>'<style>'+fs.readFileSync('dist/workspace.css','utf8')+'</style>').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script type="module" src="app.js"></script>',()=>'<script type="text/plain" id="spacemouse-sdk-license">'+fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8').replaceAll('</script','<\\/script')+'</script><script>'+script.replaceAll('</script','<\\/script')+'</script>');
 fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');

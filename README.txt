@@ -1,4 +1,14 @@
-OFICINA CAM WEB 0.81 — PROTOTIPO
+OFICINA CAM WEB 0.82 — PROTOTIPO
+
+LIGAÇÕES E CANTOS DO DESBASTE ADAPTATIVO 3D (WEB 0.82)
+
+Nas ligações comprovadamente livres pelo material já removido nesta própria operação, a ferramenta sobe 0,3 mm em G0, percorre XY em G0 e retorna à altura de corte em G1 com o avanço de Mergulho. Trechos livres consecutivos na mesma altura compartilham uma única subida e um único retorno. A verificação considera toda a largura da fresa e as coordenadas arredondadas do G-code. Sem comprovação, não transforma corte em rápido; mantém o movimento de corte ou a retração necessária. A microelevação não substitui o Z seguro do início, do fim ou das trocas de operação.
+
+Nos cantos, pequenos arredondamentos são aceitos somente quando respeitam a tolerância e a passagem da fresa inteira, sem invadir o modelo protegido. Não há um raio fixo: onde falta espaço, a geometria original é mantida. O avanço local usa patamares de 100%, 90%, 80%, 70% ou 60% do avanço nominal conforme a mudança de direção. Volta ao nominal nas retas e preserva o avanço de Mergulho nas hélices. Por exemplo, um avanço nominal de 1800 mm/min pode chegar a 1080 mm/min num canto; o exemplo explica o cálculo e não recomenda parâmetros para uma ferramenta ou material.
+
+A redução é uma regra geométrica baseada no ângulo, não uma medição da carga da fresa nem controle de engajamento constante. A remoção de operações anteriores não é usada para certificar essas ligações. Simulação, estimativa e G-code incluem os mesmos movimentos e avanços. Os rápidos aparecem em amarelo e o retorno em avanço aparece como entrada vermelha. A microelevação acrescenta movimentos em Z e não garante redução do tempo total; aceleração e G64 do Mach3 continuam influindo na execução.
+
+Esta atualização é da versão web. A Release desktop publicada continua sendo a 0.79.0.
 
 COBERTURA E ALTURA DO ACABAMENTO PLANO (WEB 0.81)
 

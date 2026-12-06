@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
-import {generate,gcodeLines,toWork,fromWork} from './dist/engine.js';
+import {generate,gcodeLines,toWork,fromWork,validatedPathMicroLifts} from './dist/engine.js';
+import {validatedPathArcs} from './dist/arc-motion.js';
 import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {snapshotOperationResult} from './dist/program.js';
 import {refineAdaptiveContour} from './dist/adaptive-contour-refinement.js';
@@ -99,16 +100,30 @@ assert.deepEqual(large.p,stressParameters);assert.ok(large.pathRampEnds[0]>15000
 const snapshot=snapshotOperationResult(large);
 assert.equal(snapshot.paths[0],large.paths[0],'saving a large operation shares immutable coordinate rows');
 assert.notEqual(snapshot.paths,large.paths);assert.notEqual(snapshot.pathRampEnds,large.pathRampEnds);assert.deepEqual(snapshot.pathRampEnds,large.pathRampEnds);
-let cuts=0,ends=0,last='',lastCut='',mode=null,arcs=0;
-for(const line of gcodeLines(large)){last=line;const clean=line.replace(/\([^)]*\)/g,'');const command=clean.match(/^G([0123])\s/);if(command)mode=+command[1];if(mode>=1&&/\bX[-\d.]+.*\bY[-\d.]+/.test(clean)){cuts++;lastCut=line;if(mode===2||mode===3)arcs++;}if(line==='M30')ends++;}
-let expectedCuts=0,expectedArcs=0;
+// An original horizontal segment can now be a certified raised rapid. Count
+// every such replacement explicitly and match its rounded start AND endpoint
+// in the streamed NC, rather than mistaking safe transfers for missing
+// helix points. The million-point ramp must still remain ordinary feed moves.
+const workRounded=point=>toWork(point,large.origin).map(v=>+v.toFixed(3)),rapidKey=(a,b)=>a.join(',')+'>'+b.join(','),expectedRapidMoves=new Map();
+let expectedCuts=0,expectedArcs=0,expectedMicroMoves=0;
 for(let pathIndex=0;pathIndex<large.paths.length;pathIndex++){
- const row=large.paths[pathIndex],fitted=large.pathArcs[pathIndex],byStart=new Map(fitted.map(a=>[a.start,a]));
- for(let index=0;index<row.length-1;){const arc=byStart.get(index);if(arc){expectedCuts++;expectedArcs++;index=arc.end;}else{const a=toWork(row[index],large.origin).map(v=>+v.toFixed(3)),b=toWork(row[++index],large.origin).map(v=>+v.toFixed(3));if(a.some((v,k)=>v!==b[k]))expectedCuts++;}}
+ const row=large.paths[pathIndex],fitted=validatedPathArcs(large,pathIndex,large.origin),byStart=new Map(fitted.map(a=>[a.start,a])),micro=validatedPathMicroLifts(large,pathIndex),microStarts=new Set(micro.map(link=>link.start));
+ for(const link of micro){assert.ok(link.start<0||link.start>=(large.pathRampEnds[pathIndex]??0),'the enormous helix is never replaced by rapid moves');const a=workRounded([link.from[0],link.from[1],link.z]),b=workRounded([link.to[0],link.to[1],link.z]),key=rapidKey(a,b);expectedRapidMoves.set(key,(expectedRapidMoves.get(key)??0)+1);expectedMicroMoves++;}
+ for(let index=0;index<row.length-1;){const arc=byStart.get(index);if(arc){for(let i=index;i<arc.end;i++)assert.ok(!microStarts.has(i),'an arc cannot hide a certified rapid');expectedCuts++;expectedArcs++;index=arc.end;}else{const microMove=microStarts.has(index),a=workRounded(row[index]),b=workRounded(row[++index]);if(!microMove&&a.some((v,k)=>v!==b[k]))expectedCuts++;}}
 }
-assert.equal(cuts,expectedCuts,'streamed NC covers all original nonzero segments or their explicitly bounded fitted arcs');assert.equal(arcs,expectedArcs);
+let cuts=0,ends=0,last='',lastFeedPoint=null,mode=null,arcs=0,actualMicroMoves=0,position=[null,null,null];
+for(const line of gcodeLines(large)){
+ last=line;const clean=line.replace(/\([^)]*\)/g,''),command=clean.match(/^G([0123])\s/);if(command)mode=+command[1];const next=position.slice(),words=[...clean.matchAll(/\b([XYZ])(-?\d+(?:\.\d+)?)/g)];for(const [,axis,value] of words)next['XYZ'.indexOf(axis)]=+value;
+ if(mode>=1&&/\bX[-\d.]+.*\bY[-\d.]+/.test(clean)){cuts++;if(mode===2||mode===3)arcs++;}
+ if(mode>=1&&words.length&&next.every(Number.isFinite))lastFeedPoint=next.slice();
+ if(mode===0&&words.some(([,axis])=>axis==='X'||axis==='Y')&&position.every(Number.isFinite)){
+  const key=rapidKey(position,next),remaining=expectedRapidMoves.get(key)??0;if(remaining){actualMicroMoves++;expectedRapidMoves.set(key,remaining-1);}
+ }
+ position=next;if(line==='M30')ends++;
+}
+assert.equal(cuts,expectedCuts,'streamed NC covers every original nonzero segment as a cut, a bounded arc or an explicitly certified micro-lift');assert.equal(arcs,expectedArcs);
+assert.ok(expectedMicroMoves>0,'stress fixture also exercises certified transfers');assert.equal(actualMicroMoves,expectedMicroMoves,'every certified transfer is present at its exact raised start and endpoint');assert.ok([...expectedRapidMoves.values()].every(count=>count===0));
 assert.ok(cuts>1500000,'the million-point helix is neither truncated nor collapsed into unsupported helical arcs');
 assert.equal(ends,1);assert.equal(last,'M30');
-const end=toWork(large.paths.at(-1).at(-1),large.origin).map(v=>v.toFixed(3));
-for(const [i,axis] of ['X','Y','Z'].entries())assert.ok(lastCut.includes(axis+end[i]),'last feed endpoint remains the programmed endpoint');
+assert.deepEqual(lastFeedPoint,workRounded(large.paths.at(-1).at(-1)),'last feed endpoint, including a micro-lift return, remains the programmed endpoint');
 console.log('PASS: analytically checked small-pocket coverage and rapid safety, 160 actual primary layers, 201 primary/fine levels on a slope, and a real >1.5m-point contour with complete streamed export. '+JSON.stringify({mainPoints:countPoints(manyMain),finePoints:countPoints(manyFine),fineCuts:manyFine.adaptive3d.fineLayers,largePoints,elapsedMs:performance.now()-started}));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {visitAdaptiveFronts} from './dist/adaptive-order.js';
-import {generate,toWork,fromWork,pathContinues} from './dist/engine.js';
-import {mach3ArcSamples} from './dist/arc-motion.js';
+import {generate,gcode,fromWork,pathContinues,validatedPathMicroLifts} from './dist/engine.js';
+import {ncMotionRecords} from './nc-test-parser.mjs';
 import {createStock,removeSweep} from './dist/simulation.js';
 
 const front=(x,n)=>({id:(x?'B':'A')+n,closed:false,points:[[x+n,n],[x+10-n,n]]});
@@ -17,19 +17,19 @@ const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,step:1,resolu
 // Replay actual rounded vertices and fitted arcs, not the planner's shrunken
 // removal grid. Rapid sweeps must remove zero material from this finer grid.
 function audit(result){
- const {p,origin}=result,stock=createStock(result,{quality:'finish'}),round=a=>fromWork(toWork(a,origin).map(v=>+v.toFixed(3)),origin);
- let current=round([result.paths[0][0][0],result.paths[0][0][1],p.safe]),rapidCount=0,lowTransfers=0,arcCount=0;
- const move=(target,rapid)=>{const next=round(target),before=stock.removed;removeSweep(stock,current,next,p);if(rapid){assert.ok(stock.removed-before<1e-7,'rapid removed material '+JSON.stringify({current,next,removed:stock.removed-before}));rapidCount++;}current=next;};
+ const {p,origin}=result,stock=createStock(result,{quality:'finish'}),lines=gcode(result).split('\n'),nc=ncMotionRecords(lines);
+ let current=fromWork(nc.start,origin),rapidCount=0,lowTransfers=0;
+ const arcCount=result.pathArcs.reduce((sum,list)=>sum+list.length,0);if(arcCount)assert(lines.some(line=>/^G[23] /.test(line)),'fitted arcs reach the controller');
  for(let index=0;index<result.paths.length;index++){
-  const row=result.paths[index],first=row[0];
-  if(!pathContinues(result,index)){
+  if(!pathContinues(result,index)&&!validatedPathMicroLifts(result,index).some(link=>link.start===-1)){
    const retract=result.pathRetractHeights[index],entry=result.pathEntryHeights[index];
    assert.ok(Number.isFinite(retract)&&retract<=p.safe&&retract>=entry-.001);
    if(index){assert.ok(retract>=result.paths[index-1].at(-1)[2]-.001);if(retract<p.safe-.001)lowTransfers++;}
-   move([current[0],current[1],retract],true);move([first[0],first[1],retract],true);move([first[0],first[1],entry],true);move(first,false);
   }
-  const arcs=result.pathArcs[index],byStart=new Map(arcs.map(a=>[a.start,a]));
-  for(let i=0;i<row.length-1;){const arc=byStart.get(i);if(arc){arcCount++;const samples=[...mach3ArcSamples(arc,origin,.00005)];for(let j=1;j<samples.length;j++){const next=samples[j];removeSweep(stock,current,next,p);current=next;}i=arc.end;}else move(row[++i],false);}
+ }
+ for(const [mode,x,y,z] of nc.moves){
+  const next=fromWork([x,y,z],origin),before=stock.removed;removeSweep(stock,current,next,p);
+  if(mode==='G0'){assert.ok(stock.removed-before<1e-7,'actual rapid removed material '+JSON.stringify({current,next,removed:stock.removed-before}));rapidCount++;}current=next;
  }
  assert.ok(rapidCount>0);assert.equal(lowTransfers,result.adaptive3d.links.localRetracts);assert.ok(lowTransfers>0,'fixture exercises shorter certified retracts');
  return {lowTransfers,arcCount,removed:stock.removed,heights:stock.heights};

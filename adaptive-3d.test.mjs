@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from './nc-test-parser.mjs';
-import {generate,gcode,toWork,fromWork} from './dist/engine.js';
+import {generate,gcode,toWork,fromWork,pathSegmentFeed} from './dist/engine.js';
+import {validatedPathArcs} from './dist/arc-motion.js';
 import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {createProgram,programGcode} from './dist/program.js';
 
@@ -53,7 +54,7 @@ assert.ok(horizontalRows>0,'open stock must have horizontal clearing passes; clo
 
 // Reconstruct material independently using actual rounded motions. Fine steps
 // must remove real material after the deeper pass, rather than replay air paths.
-const plan=motionPlan(r),stock=createStock(r);let fineRemoved=0,mainRemoved=0,fineWallCells=0;
+const plan=motionPlan(r),stock=createStock(r),arcsByEnd=r.paths.map((_,i)=>new Map(validatedPathArcs(r,i,r.origin).map(arc=>[arc.end,arc])));let fineRemoved=0,mainRemoved=0,fineWallCells=0,reducedCutSegments=0,nominalCutSegments=0;
 for(const segment of plan.segments){
  if(segment.kind==='rapid'){
   if(Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8)assert.ok(Math.abs(segment.a[2]-segment.b[2])<.0011,'XY transfer remains horizontal');
@@ -73,8 +74,14 @@ for(const segment of plan.segments){
    assert.ok(distance<=band,'fine passes on the analytic slope must stay near the newly exposed wall');fineWallCells++;
   }
  }else mainRemoved+=stock.removed-before;
- if(segment.kind==='cut')assert.equal(segment.feed,r.pathFeeds[segment.pathIndex]);
+ if(segment.kind==='cut'){
+  const arc=segment.arc?arcsByEnd[segment.pathIndex].get(segment.pointIndex):null;
+  if(segment.arc)assert.ok(arc,'every simulated arc maps to a certified NC arc');
+  assert.equal(segment.feed,pathSegmentFeed(r,segment.pathIndex,arc?arc.start+1:segment.pointIndex,segment.pointIndex),'simulation uses the programmed destination feed, including the complete arc span');
+  if(r.pathFeeds[segment.pathIndex]===p.feed){assert.ok(segment.feed>=p.feed*.6&&segment.feed<=p.feed,'corner slowdown stays inside the programmed feed range');if(segment.feed<p.feed)reducedCutSegments++;else nominalCutSegments++;}
+ }
 }
+assert.ok(reducedCutSegments>0&&nominalCutSegments>0,'corner feeds slow locally and return to nominal on straight cuts');
 assert.ok(mainRemoved>1&&fineRemoved>.01&&fineWallCells>0,'fine stepups must make additional cuts in remaining wall steps');
 const noFine=generate(model,{...p,adaptiveFineStep:0}),noFineStock=createStock(noFine);
 assert.equal(noFine.adaptive3d.fineLayers,0);assert.ok(noFine.adaptive3d.levels.every(l=>l.kind==='main'));
