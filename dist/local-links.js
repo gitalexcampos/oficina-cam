@@ -4,6 +4,8 @@ import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {createSurfaceOracle} from './surface-resolution.js';
 import {restrictArea} from './area.js';
 import {pathDirectLink} from './engine.js';
+import {parallelFrame} from './parallel-frame.js';
+import {createParallelLoop} from './parallel-loops.js';
 
 function localWork(point,origin){const d=point.map((v,i)=>v-origin.position[i]);return (origin.axes??[[1,0,0],[0,1,0],[0,0,1]]).map(axis=>axis.reduce((s,v,i)=>s+v*d[i],0));}
 function localModel(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
@@ -32,14 +34,15 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
  if(result.limits?.assumesClearedAbove)for(const triangle of model.triangles)for(const k of [2,5,8])initialTop=Math.max(initialTop,triangle[k]+p.allowance);
  const remaining=new Float64Array(nx*ny).fill(initialTop),oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
  const maxWork=12000000;let testedCells=0,replayLimited=false,localRetracts=0,localEntries=0,savedVerticalDistance=0,directLinks=0,directDistance=0,directLimited=false,directWorkStart=null;
- const connections=new Array(paths.length).fill(null),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),alongAxis=alongX?0:1,crossAxis=1-alongAxis;
+ const connections=new Array(paths.length).fill(null),smoothConnections=new Array(paths.length).fill(null),frame=p.operation==='parallel'?parallelFrame(p,origin):null;
+ let smoothLoops=0,loopArcs=0,loopSegments=0,smoothLimited=false,arcOracle=null;
  // A short cross-feed between adjacent finishing rows is a CUT, not a rapid
  // through assumed empty stock. Certify its continuous full-cutter sweep
  // against every STL facet, retaining peaks outside the selected Z band.
  // Small scallops between rows can be removed at the programmed cutting feed.
  const directConnection=(a,b)=>{
   if(p.operation!=='parallel'||!Number.isFinite(p.step))return false;
-  const across=Math.abs(b[crossAxis]-a[crossAxis]),along=Math.abs(b[alongAxis]-a[alongAxis]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const aa=frame.toScan(a),bb=frame.toScan(b),across=Math.abs(bb[1]-aa[1]),along=Math.abs(bb[0]-aa[0]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
   // A Z-clipped or sloping boundary shifts the row endpoint along the raster.
   // Allow up to two stepovers diagonally, but never skip the adjacent row.
   if(across<.0005||across>p.step+.002||along>p.step*2+.002||length>p.step*2+.004)return false;
@@ -53,8 +56,22 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
   directWorkStart??=surfaceOracle.stats.facetChecks;
   // This is an optional travel optimization. Keep every finishing pass and
   // fall back to the existing approach when its independent budget is spent.
-  if(surfaceOracle.stats.facetChecks-directWorkStart>5000000){directLimited=true;return false;}
+  if(surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0)>5000000){directLimited=true;return false;}
   return surfaceOracle.violation(a,b,true)<=1e-8;
+ };
+ const certifyLoop=(a,b,sagitta)=>{
+  if(surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0)>5000000){smoothLimited=true;return false;}
+  if(!sagitta)return surfaceOracle.violation(a,b,true)<=1e-8;
+  const dilation=.00102;
+  if(sagitta>dilation)return false;
+  // A sphere of R+delta with tip lowered delta encloses every horizontally
+  // displaced sphere of R. The tangent cone expands by delta/cos(angle) at
+  // its top when flute also increases delta, hence includes Rmax+delta. A
+  // flat cutter simply expands its radius. Reserve .002 of the oracle's .004
+  // internal guard: the requested STL/allowance remains protected throughout.
+  arcOracle??=createSurfaceOracle(model,{...p,diameter:p.diameter+2*dilation,flute:p.flute+dilation,allowance:p.allowance-.002},progress);
+  const offset=p.tool==='ball'||p.tool==='tapered-ball'?dilation:0;
+  return arcOracle.violation([a[0],a[1],a[2]-offset],[b[0],b[1],b[2]-offset],true)<=1e-8;
  };
  const bounds=(a,b,r)=>({loX:Math.max(0,Math.floor((Math.min(a[0],b[0])-r-x0)/h)),hiX:Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/h)),loY:Math.max(0,Math.floor((Math.min(a[1],b[1])-r-y0)/h)),hiY:Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+r-y0)/h))});
  const upperAlong=(a,b)=>{
@@ -95,7 +112,16 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
    if(p.operation==='contours2d'&&pathDirectLink(result,index)||directConnection(old,first)){
     connections[index]={from:old,to:first};directLinks++;directDistance+=Math.hypot(...first.map((n,i)=>n-old[i]));
     savedVerticalDistance+=Math.max(0,2*p.safe-old[2]-first[2]-Math.abs(first[2]-old[2]));
-    cut(old,first);
+    const loop=p.operation==='parallel'?createParallelLoop(result,index,certifyLoop):null;
+    if(loop){
+     smoothConnections[index]=loop;smoothLoops++;loopArcs+=loop.arcs.length;
+     const turns=new Map(loop.arcs.map(arc=>[arc.start,arc]));
+     for(let k=1;k<loop.points.length;k++){
+      const arc=turns.get(k-1);loopSegments++;
+      if(arc){for(const sample of mach3ArcSamples(arc,origin,.02))cut(sample,sample);k=arc.end;}
+      else cut(loop.points[k-1],loop.points[k]);
+     }
+    }else cut(old,first);
    }else{
     if(entries[index]<p.safe-.0005)localEntries++;
     if(retracts[index]<p.safe-.0005){localRetracts++;savedVerticalDistance+=2*(p.safe-retracts[index]);}
@@ -117,7 +143,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
   }
  }
  result.pathEntryHeights=entries;result.pathRetractHeights=retracts;
- if(p.operation==='parallel')result.pathDirectLinks=connections;
- result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart,directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
+ if(p.operation==='parallel'){result.pathDirectLinks=connections;result.pathSmoothLinks=smoothConnections;}
+ result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,smoothLoops,loopArcs,loopSegments,smoothLimited,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0),directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
  return result;
 }

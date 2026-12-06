@@ -1,4 +1,5 @@
 import {fitMach3Arcs,mach3ArcPlane} from './arc-motion.js';
+import {parallelFrame} from './parallel-frame.js';
 
 function surfaceArcModel(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
 function surfaceArcRounded(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],d=point.map((v,i)=>v-origin.position[i]);return surfaceArcModel(axes.map(axis=>+axis.reduce((s,v,i)=>s+v*d[i],0).toFixed(3)),origin);}
@@ -21,8 +22,11 @@ function surfaceArcEnvelope(a,b,axis,center,radius,sign){
 // Accept only monotone circular sections with a proved finishing-error bound
 // and a continuous swept-cutter certificate against the original triangles.
 export function fitSurfaceArcs(paths,p,origin,oracle,limits,progress=()=>{}){
- const axis=(p.direction==='x')!==['y+','y-'].includes(origin.axisX)?0:1;
+ const frame=parallelFrame(p,origin),axis=frame.along[0]!==0?0:1;
  const tolerance=p.meshTolerance??.1,budget=tolerance*.2,stats={arcs:0,replacedSegments:0,certifiedIntervals:0,budgetExhausted:false},pathArcs=[];
+ // Mach3's G18/G19 planes are cardinal. An oblique raster's vertical plane
+ // cannot be represented by those circular blocks, so retain certified G1.
+ if(frame.along[0]!==0&&frame.along[1]!==0)return {pathArcs:paths.map(()=>[]),stats:{...stats,reason:'oblique-scan-plane'}};
  for(let pathIndex=0;pathIndex<paths.length;pathIndex++){
   if(stats.budgetExhausted){pathArcs.push([]);continue;}
   const row=paths[pathIndex],rounded=row.map(point=>surfaceArcRounded(point,origin));

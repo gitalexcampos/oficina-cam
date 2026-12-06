@@ -3,6 +3,7 @@ import {cutterProfile} from './cutter.js';
 import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue} from './engine.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {requiresToolChange} from './program.js';
+import {validatedParallelLoop} from './parallel-loops.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
 // It is a height-field preview, not a machine, fixture or holder collision solver.
 export function motionPlan(result, rapidFeed=3000){
@@ -26,12 +27,13 @@ function* simulationOperationSegments(result,rapidFeed){
  const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0;
  const add=(to,kind,feed,arcLength)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
  function* microLiftSegments(link){let segment=add([pos[0],pos[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};for(const point of link.points){segment=add([point[0],point[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};}segment=add(link.to,'plunge',motionFeedValue(p.plunge));if(segment)yield {...segment,microLift:true,pointIndex:link.end};}
+ function* smoothLoopSegments(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=motionFeedValue(p.feed);for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1);for(let k=1;k<points.length;k++){const segment=add(points[k],'cut',feed,length);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true,arc:true};}i=arc.end;}else{const segment=add(loop.points[i],'cut',feed);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true};}}}
  for(pathIndex=0;pathIndex<paths.length;pathIndex++){
   const row=paths[pathIndex];let segment;
   const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));let firstPoint=1;
   if(microLifts.has(-1)){const lift=microLifts.get(-1);yield* microLiftSegments(lift);firstPoint=lift.end+1;}
   else if(pathDirectLink(result,pathIndex)){
-   segment=add(row[0],'cut',motionFeedValue(p.feed));if(segment)yield {...segment,pointIndex:0,link:true};
+   const loop=validatedParallelLoop(result,pathIndex,origin);if(loop)yield* smoothLoopSegments(loop);else{segment=add(row[0],'cut',motionFeedValue(p.feed));if(segment)yield {...segment,pointIndex:0,link:true};}
   }else if(!pathContinues(result,pathIndex)){
    const retract=pathRetractHeight(result,pathIndex);
    segment=add([pos[0],pos[1],retract],'rapid',rapidFeed);if(segment)yield segment;
