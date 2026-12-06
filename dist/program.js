@@ -1,8 +1,57 @@
 import {getToolReach} from './cutter.js';
 import {stockMargins,stockBottom} from './stock.js';
-import {gcodeLines,ncTextChunks,resolveOrigin,workAxes} from './engine.js';
+import {gcodeLines,ncTextChunks,resolveOrigin,workAxes,toWork} from './engine.js';
+import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 
 export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Acabamento Plano',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&(p.contourHeight??'previous')==='previous';}
+// Read the actual exported cutting geometry, excluding safe moves. In vertical
+// planes an arc can reach lower than either endpoint, so include its extremum.
+export function minimumCutHeight(result){
+ if(!result?.paths?.length)return null;
+ const origin=result.origin??resolveOrigin(result.modelSize,result.p);let lowest=Infinity;
+ const take=point=>{lowest=Math.min(lowest,Number(toWork(point,origin)[2].toFixed(3)));};
+ for(let index=0;index<result.paths.length;index++){
+  const row=result.paths[index],arcs=new Map(validatedPathArcs(result,index,origin).map(arc=>[arc.start,arc]));
+  if(row.length)take(row[0]);
+  for(let i=1;i<row.length;i++){
+   const arc=arcs.get(i-1);if(!arc){take(row[i]);continue;}
+   lowest=Math.min(lowest,arc.startPoint[2],arc.endPoint[2]);
+   const basis=mach3ArcPlane(arc),zAxis=basis.axes.indexOf(2);
+   if(zAxis!==-1){
+    const angle=Math.atan2(arc.startPoint[basis.axes[1]]-arc.center[1],arc.startPoint[basis.axes[0]]-arc.center[0]),bottom=zAxis===0?Math.PI:Math.PI*1.5;
+    const distance=((arc.clockwise?angle-bottom:bottom-angle)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+    if(distance<=arc.sweep+1e-10)lowest=Math.min(lowest,arc.center[zAxis]-arc.radius);
+   }
+   i=arc.end;
+  }
+ }
+ return Number.isFinite(lowest)?origin.position[2]+lowest:null;
+}
+export function withPreviousPlanarHeight(p,entries,operationId=null){
+ const clean={...p};delete clean.contourPreviousZ;delete clean.contourPreviousName;
+ if(!usesPreviousPlanarHeight(clean))return clean;
+ const index=operationId===null?entries.length:entries.findIndex(entry=>entry.id===operationId);
+ if(index<0)throw Error('Operação não encontrada na sequência.');
+ const previous=entries[index-1];if(!previous)return clean;
+ if(previous.needsAreaReview||!previous.result?.paths?.length)throw Error('Recalcule primeiro a operação anterior: '+previous.name+'.');
+ const z=minimumCutHeight(previous.result);
+ if(!Number.isFinite(z))throw Error('A operação anterior não tem uma altura de corte válida. Recalcule '+previous.name+'.');
+ return {...clean,contourPreviousZ:z,contourPreviousName:previous.name};
+}
+// Reordering/removing/recalculating a predecessor invalidates the dependent
+// finish and any finishes that depend on it. Visibility checkboxes do not matter.
+export function invalidatePlanarDependencies(next,previous,changedIds=[]){
+ const changed=new Set(changedIds),old=new Map(previous.map((entry,index)=>[entry.id,{entry,before:previous[index-1]}]));
+ return next.map((entry,index)=>{
+  if(!usesPreviousPlanarHeight(entry.parameters??entry.result?.p))return entry;
+  const before=next[index-1],saved=old.get(entry.id);
+  if(saved&&((saved.before?.id??null)!==(before?.id??null)||before&&(changed.has(before.id)||saved.before?.result!==before.result||!before.result?.paths?.length||before.needsAreaReview))){
+   changed.add(entry.id);return {...entry,result:null,staleReason:'Altura da operação anterior alterada. Recalcule o acabamento.'};
+  }
+  return entry;
+ });
+}
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}

@@ -152,15 +152,17 @@ export function pathContinues(result,index){
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),qa=toWork(a,origin),qb=toWork(b,origin);
  return qa.every((v,i)=>Number(v.toFixed(3))===Number(qb[i].toFixed(3)));
 }
-// Only planner-certified, short adjacent-row links can replace an approach.
+// Only planner-certified adjacent raster or constant-Z contour links replace
+// an approach. These are cutting-feed moves, not rapids through uncut stock.
 // Endpoint snapshots bind the certificate to the actual rounded NC geometry;
 // altered or stale paths therefore revert to the normal retract sequence.
 export function pathDirectLink(result,index){
- if(index<1||result.p.operation!=='parallel')return false;
+ if(index<1||!['parallel','contours2d'].includes(result.p.operation))return false;
  const link=result.pathDirectLinks?.[index],a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0];
  if(!link||!a||!b||![link.from,link.to].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)))return false;
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),round=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin),aa=round(a),bb=round(b);
  if(!aa.every((v,i)=>Math.abs(v-link.from[i])<1e-9)||!bb.every((v,i)=>Math.abs(v-link.to[i])<1e-9))return false;
+ if(result.p.operation==='contours2d')return link.kind==='planar-contour'&&result.p.tool==='flat'&&link.diameter===result.p.diameter&&link.allowance===result.p.allowance&&Math.abs(aa[2]-bb[2])<1e-9&&(!result.limits?.enabled||(aa[2]>=result.limits.bottom-1e-9&&aa[2]<=result.limits.top+1e-9));
  const alongAxis=(result.p.direction==='x')!==['y+','y-'].includes(origin.axisX)?0:1,across=Math.abs(bb[1-alongAxis]-aa[1-alongAxis]),along=Math.abs(bb[alongAxis]-aa[alongAxis]);
  if(!Number.isFinite(result.p.step)||across<.0005||across>result.p.step+.002||along>result.p.step*2+.002||Math.hypot(bb[0]-aa[0],bb[1]-aa[1])>result.p.step*2+.004)return false;
  return !result.limits?.enabled||(Math.min(aa[2],bb[2])>=result.limits.bottom-1e-9&&Math.max(aa[2],bb[2])<=result.limits.top+1e-9);

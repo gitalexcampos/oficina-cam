@@ -3,6 +3,7 @@ import {stockMargins} from './stock.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {createSurfaceOracle} from './surface-resolution.js';
 import {restrictArea} from './area.js';
+import {pathDirectLink} from './engine.js';
 
 function localWork(point,origin){const d=point.map((v,i)=>v-origin.position[i]);return (origin.axes??[[1,0,0],[0,1,0],[0,0,1]]).map(axis=>axis.reduce((s,v,i)=>s+v*d[i],0));}
 function localModel(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
@@ -91,7 +92,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
    if(Number.isFinite(entry)&&entry<=p.safe&&entry>=row[0][2])entries[index]=entry;
    const retract=ceilZ(Math.max(paths[index-1].at(-1)[2],old[2],row[0][2],first[2],entries[index],upperAlong(old,first)+clearance));
    if(Number.isFinite(retract)&&retract<=p.safe&&retract>=entries[index])retracts[index]=retract;
-   if(directConnection(old,first)){
+   if(p.operation==='contours2d'&&pathDirectLink(result,index)||directConnection(old,first)){
     connections[index]={from:old,to:first};directLinks++;directDistance+=Math.hypot(...first.map((n,i)=>n-old[i]));
     savedVerticalDistance+=Math.max(0,2*p.safe-old[2]-first[2]-Math.abs(first[2]-old[2]));
     cut(old,first);
@@ -117,6 +118,6 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
  }
  result.pathEntryHeights=entries;result.pathRetractHeights=retracts;
  if(p.operation==='parallel')result.pathDirectLinks=connections;
- result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,directMethod:'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart,directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
+ result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart,directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
  return result;
 }
