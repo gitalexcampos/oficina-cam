@@ -59,13 +59,16 @@ export function* mach3ArcSamples(arc,origin,maxSagitta=.001){
 export function fitMach3Arcs(row,origin,tolerance,acceptArc,options={}){
  if(!Array.isArray(row)||row.length<5||typeof acceptArc!=='function')return [];
  const limit=Math.min(.02,(Number.isFinite(tolerance)?tolerance:.1)/4);if(limit<.00001)return [];
- const planes=[...new Set(options.planes??['G17'])].filter(plane=>mach3ArcPlane(plane)),points=row.map(point=>arcRound(arcWork(point,origin))),arcs=[];
+ const planes=[...new Set(options.planes??['G17'])].filter(plane=>mach3ArcPlane(plane)),points=row.map(point=>arcRound(arcWork(point,origin))),arcs=[],blocked=new Set(options.blockedSegments??[]),feeds=options.segmentFeeds;
  if(!planes.length)return arcs;
  let start=0;
  while(start+4<points.length){
+  if(blocked.has(start+1)){start++;continue;}
   let best=null;
   // Bounded lookahead prevents quadratic work on million-point paths.
-  const last=Math.min(points.length-1,start+512);
+  let last=Math.min(points.length-1,start+512);
+  // Arc fitting must not hide a rapid transfer or a local feed transition.
+  for(let i=start+2;i<=last;i++)if(blocked.has(i)||feeds&&feeds[i]!==feeds[start+1]){last=i-1;break;}
   for(const plane of planes){
    let length=4,candidateBest=null,bestEnd=start,failed=0;
    while(start+length<=last){const candidate=arcCandidate(points,start,start+length,limit,plane);if(!candidate){failed=start+length;break;}candidateBest=candidate;bestEnd=start+length;if(bestEnd===last)break;length=Math.min(length*2,last-start);}
@@ -79,10 +82,16 @@ export function fitMach3Arcs(row,origin,tolerance,acceptArc,options={}){
 }
 export function validatedPathArcs(result,index,origin){
  const row=result.paths[index],source=result.pathArcs?.[index];if(!Array.isArray(source)||!row)return [];
+ const microSource=result.pathMicroLifts?.[index],blockedEnds=Array.isArray(microSource)?microSource.filter(link=>Number.isInteger(link?.end)&&link.end>0&&link.end<row.length).map(link=>link.end).sort((a,b)=>a-b):[];
  const accepted=[];let previous=-1;
  for(const arc of source){
   if(!arc||!Number.isInteger(arc.start)||!Number.isInteger(arc.end)||arc.start<0||arc.start<previous||arc.end<arc.start+4||arc.end>=row.length||!Array.isArray(arc.center)||arc.center.length!==2||!arc.center.every(Number.isFinite)||typeof arc.clockwise!=='boolean'||!Number.isFinite(arc.tolerance)||arc.tolerance<=0||arc.tolerance>.02)continue;
   if(!mach3ArcPlane(arc))continue;
+  const feeds=result.p?.operation==='adaptive3d'?result.pathSegmentFeeds?.[index]:null,base=result.pathFeeds?.[index]??result.p?.feed;
+  const feedAt=i=>{const value=feeds?.[i];return Number((Number.isFinite(value)&&value>0&&value<=base?value:base)?.toFixed(3));};
+  let blockedLo=0,blockedHi=blockedEnds.length;while(blockedLo<blockedHi){const middle=(blockedLo+blockedHi)>>>1;if(blockedEnds[middle]<=arc.start)blockedLo=middle+1;else blockedHi=middle;}
+  if(blockedEnds[blockedLo]<=arc.end)continue;
+  if(Array.isArray(feeds)){let mismatch=false;const feed=feedAt(arc.start+1);for(let i=arc.start+2;i<=arc.end;i++)if(feedAt(i)!==feed){mismatch=true;break;}if(mismatch)continue;}
   const points=row.slice(arc.start,arc.end+1).map(point=>arcRound(arcWork(point,origin))),checked=arcCandidate(points,0,points.length-1,arc.tolerance,arc.plane??'G17');
   if(!checked||checked.clockwise!==arc.clockwise||checked.center.some((v,i)=>Math.abs(v-arc.center[i])>1e-8))continue;
   accepted.push({...checked,start:arc.start,end:arc.end});previous=arc.end;

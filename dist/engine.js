@@ -171,26 +171,74 @@ export function pathRetractHeight(result,index){
  const value=result.pathRetractHeights?.[index],a=result.paths[index-1]?.at(-1),b=result.paths[index]?.[0],entry=pathEntryHeight(result,index);
  return index>0&&a&&b&&Number.isFinite(value)&&value>=Math.max(a[2],b[2],entry)&&value<=result.p.safe?value:result.p.safe;
 }
+// Feed values are per destination vertex, matching G1 and arc endpoint indices.
+// Invalid/stale reductions cannot increase the nominal feed. Quantize once so
+// the simulation uses exactly the F word emitted by the Mach3 post.
+export function motionFeedValue(feed){if(!Number.isFinite(feed)||feed<=0)throw Error('Avanço inválido: informe um valor positivo em mm/min.');return Math.max(.001,Number(feed.toFixed(3)));}
+export function pathSegmentFeed(result,pathIndex,pointIndex,endIndex=pointIndex){
+ const nominal=result.pathFeeds?.[pathIndex]??result.p.feed,feeds=result.p.operation==='adaptive3d'?result.pathSegmentFeeds?.[pathIndex]:null;
+ let feed=nominal;
+ if(Array.isArray(feeds))for(let i=pointIndex;i<=endIndex;i++){const value=feeds[i];if(Number.isFinite(value)&&value>0&&value<=nominal)feed=Math.min(feed,value);}
+ return motionFeedValue(feed);
+}
+// A micro-lift is not an air-cut inference made by the post. It requires a
+// planner certificate from the stock BEFORE the move. Bind it to the rounded
+// cutter/endpoints; stale metadata falls back to the ordinary cutting move.
+export function validatedPathMicroLifts(result,index,origin=result.origin??resolveOrigin(result.modelSize,result.p)){
+ if(result.p.operation!=='adaptive3d'||result.p.tool!=='flat')return [];
+ const row=result.paths[index],source=result.pathMicroLifts?.[index];if(!row||!Array.isArray(source))return [];
+ const round=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin),safe=round([0,0,result.p.safe])[2],accepted=[],seen=new Set();
+ for(const link of source){
+  if(!link||!Number.isInteger(link.start)||link.start< -1||link.end!==link.start+1||link.end>=row.length||seen.has(link.start)||link.diameter!==result.p.diameter||link.allowance!==result.p.allowance)continue;
+  const a=link.start===-1?result.paths[index-1]?.at(-1):row[link.start],b=row[link.end];
+  if(!a||!b||![link.from,link.to].every(point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite)))continue;
+  const aa=round(a),bb=round(b);
+  if(!aa.every((v,k)=>Math.abs(v-link.from[k])<1e-9)||!bb.every((v,k)=>Math.abs(v-link.to[k])<1e-9)||Math.abs(aa[2]-bb[2])>1e-9||Math.hypot(aa[0]-bb[0],aa[1]-bb[1])<.001)continue;
+  const rampEnd=result.pathRampEnds?.[index]??0;
+  if(!Number.isFinite(link.z)||Math.abs(link.z-aa[2]-.3)>1e-9||link.z>safe+1e-9||link.start===-1&&rampEnd>0||link.end<=rampEnd&&link.start>=0)continue;
+  if((result.pathFeeds?.[index]??result.p.feed)!==result.p.feed)continue;
+  accepted.push({...link,from:aa,to:bb,z:aa[2]+.3});seen.add(link.start);
+ }
+ return accepted;
+}
+// Consecutive certified transfers share one lift and one return. No chord is
+// invented: every original XY destination remains a separate rapid movement.
+export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrigin(result.modelSize,result.p)){
+ const runs=[];
+ for(const link of validatedPathMicroLifts(result,index,origin).sort((a,b)=>a.start-b.start)){
+  const previous=runs.at(-1);
+  if(previous&&previous.end===link.start&&Math.abs(previous.z-link.z)<1e-9&&previous.to.every((v,k)=>Math.abs(v-link.from[k])<1e-9)){
+   previous.end=link.end;previous.to=link.to;previous.points.push(link.to);
+  }else runs.push({...link,points:[link.to]});
+ }
+ return runs;
+}
 function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
  const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
  if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
+ if(a3?.links?.microLifts)adaptiveComments.push('(LIGACOES INTERNAS LIVRES: MICRO-ELEVACAO Z 0.300 MM / RETORNO EM AVANCO DE MERGULHO)');
+ if(a3?.corners?.reducedSegments)adaptiveComments.push('(CANTOS: REDUCAO LOCAL DE AVANCO E CONCORDANCIA QUANDO GEOMETRICAMENTE LIVRE)');
  const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
  const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
  yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...adaptiveComments,...(result.profile2d?[`(CONTORNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(contourZs.length>1?`(ACABAMENTO PLANO / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(ACABAMENTO PLANO / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)']:[]),...(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'?[`(LADO DA SILHUETA: ${(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'))==='outside'?'EXTERNO':'INTERNO'})`]:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)','(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)','G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)?['G91.1',(result.pathArcs.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
  let activeArcPlane='G17';
+ function* microLiftLines(link){yield `G0 Z${f(link.z-oz)}`;for(const point of link.points){const [x,y]=toWork(point,origin);yield `G0 X${f(x)} Y${f(y)}`;}yield `G1 Z${f(link.to[2]-oz)} F${f(motionFeedValue(p.plunge))}`;}
  for(const [pathIndex,row] of paths.entries()){
-  if(pathDirectLink(result,pathIndex)){
-   const [x,y,z]=toWork(row[0],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(p.feed)}`;
+  const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));let firstPoint=1;
+  if(microLifts.has(-1)){const lift=microLifts.get(-1);yield* microLiftLines(lift);firstPoint=lift.end+1;}
+  else if(pathDirectLink(result,pathIndex)){
+   const [x,y,z]=toWork(row[0],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(motionFeedValue(p.feed))}`;
   }else if(!pathContinues(result,pathIndex)){
    const retract=pathRetractHeight(result,pathIndex);yield `G0 Z${f(retract-oz)}`;
    yield `G0 X${f(toWork(row[0],origin)[0])} Y${f(toWork(row[0],origin)[1])}`;
    const entry=pathEntryHeight(result,pathIndex);if(entry<p.safe)yield `G0 Z${f(entry-oz)}`;
-   yield `G1 Z${f(row[0][2]-oz)} F${f(p.plunge)}`;
+   yield `G1 Z${f(row[0][2]-oz)} F${f(motionFeedValue(p.plunge))}`;
   }
   const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
-  for(let i=1;i<row.length;i++){
-   const arc=arcs.get(i-1),feed=f(result.pathFeeds?.[pathIndex]??p.feed);
+  for(let i=firstPoint;i<row.length;i++){
+   const lift=microLifts.get(i-1);if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
+   const arc=arcs.get(i-1),feed=f(pathSegmentFeed(result,pathIndex,i,arc?.end??i));
    if(arc){const [x,y,z]=arc.endPoint,plane=mach3ArcPlane(arc);if(activeArcPlane!==plane.code){yield plane.code;activeArcPlane=plane.code;}const offsets=arc.center.map((v,k)=>plane.offsets[k]+(v-arc.startPoint[plane.axes[k]]).toFixed(6));yield `${arc.clockwise?'G2':'G3'} X${f(x)} Y${f(y)} Z${f(z)} ${offsets.join(' ')} F${feed}`;i=arc.end;}
    else{const [x,y,z]=toWork(row[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}
   }

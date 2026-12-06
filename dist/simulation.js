@@ -1,6 +1,6 @@
 import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
-import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink} from './engine.js';
+import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue} from './engine.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {requiresToolChange} from './program.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
@@ -25,20 +25,24 @@ function* simulationOperationSegments(result,rapidFeed){
  const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),round=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
  const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0;
  const add=(to,kind,feed,arcLength)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
+ function* microLiftSegments(link){let segment=add([pos[0],pos[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};for(const point of link.points){segment=add([point[0],point[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};}segment=add(link.to,'plunge',motionFeedValue(p.plunge));if(segment)yield {...segment,microLift:true,pointIndex:link.end};}
  for(pathIndex=0;pathIndex<paths.length;pathIndex++){
   const row=paths[pathIndex];let segment;
-  if(pathDirectLink(result,pathIndex)){
-   segment=add(row[0],'cut',p.feed);if(segment)yield {...segment,pointIndex:0,link:true};
+  const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));let firstPoint=1;
+  if(microLifts.has(-1)){const lift=microLifts.get(-1);yield* microLiftSegments(lift);firstPoint=lift.end+1;}
+  else if(pathDirectLink(result,pathIndex)){
+   segment=add(row[0],'cut',motionFeedValue(p.feed));if(segment)yield {...segment,pointIndex:0,link:true};
   }else if(!pathContinues(result,pathIndex)){
    const retract=pathRetractHeight(result,pathIndex);
    segment=add([pos[0],pos[1],retract],'rapid',rapidFeed);if(segment)yield segment;
    segment=add([row[0][0],row[0][1],retract],'rapid',rapidFeed);if(segment)yield segment;
    segment=add([row[0][0],row[0][1],pathEntryHeight(result,pathIndex)],'rapid',rapidFeed);if(segment)yield segment;
-   segment=add(row[0],'plunge',p.plunge);if(segment)yield segment;
+   segment=add(row[0],'plunge',motionFeedValue(p.plunge));if(segment)yield segment;
   }
   const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
-  for(let index=1;index<row.length;index++){
-   const arc=arcs.get(index-1),feed=result.pathFeeds?.[pathIndex]??p.feed;
+  for(let index=firstPoint;index<row.length;index++){
+   const lift=microLifts.get(index-1);if(lift){yield* microLiftSegments(lift);index=lift.end;continue;}
+   const arc=arcs.get(index-1),feed=pathSegmentFeed(result,pathIndex,index,arc?.end??index);
    if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1);for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
    else{segment=add(row[index],'cut',feed);if(segment)yield {...segment,pointIndex:index};}
   }
