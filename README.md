@@ -2,13 +2,15 @@
 
 O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
 
-**Versão web 0.82 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 a 0.82 descritas aqui são da versão web.
+**Versão web 0.83 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 a 0.83 descritas aqui são da versão web.
 
 A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
 
 Desde a versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. Na versão web **0.81**, o Acabamento Plano cobre toda a área acessível em Z fixo, usa por padrão a altura da operação anterior e liga contornos sem subir quando comprova passagem livre. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
 
 Na versão web **0.82**, o **Desbaste Adaptativo 3D** acrescenta microelevação de **0,3 mm** nas ligações rápidas comprovadamente livres e ajuste local de avanço nos cantos. Trechos livres consecutivos na mesma altura compartilham uma subida e um retorno. Pequenos arredondamentos são usados quando a geometria permite; o avanço nos cantos fica entre **60% e 100%** do valor programado.
+
+Na versão web **0.83**, o **Paralelo 3D** aceita um ângulo livre para os passes em relação ao X de G54: **0°** segue X, **90°** segue Y e **45°** cria diagonais. Quando há espaço e a passagem da fresa inteira é certificada, conecta faixas por viradas suaves, mantendo a passagem completa. Curvas em XY com Z constante usam arcos; sem espaço, mantém a ligação de corte ou a retração necessária. Projetos antigos preservam a direção X/Y e cada operação guarda seu ângulo.
 
 O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **mais de 180 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
 
@@ -51,7 +53,7 @@ Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io
 | **Desbaste Adaptativo 3D** | Contornos por camadas, entrada em hélice em cavidades quando possível e passes intermediários de baixo para cima junto às paredes. |
 | **Acabamento Plano** | Cobertura da área acessível em XY, com altura da operação anterior por padrão e ligações livres entre contornos. Fresa de topo reto, dentro ou fora da silhueta. |
 | **Contorno 2D** | Canal no lado interno ou externo da silhueta inteira, entrada sempre em rampa, uma ou várias profundidades, ampliação lateral e guias. |
-| **Paralelo 3D** | Acabamento por linhas paralelas que acompanham a superfície do STL. |
+| **Paralelo 3D** | Acabamento por linhas no ângulo escolhido em G54, acompanhando a superfície do STL e com viradas suaves onde a geometria permite. |
 
 O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Nas ligações certificadas como livres pelo material removido nesta própria operação, sobe 0,3 mm em G0, desloca em XY em G0 e retorna à altura de corte em G1 com o avanço de **Mergulho**. A verificação considera a fresa inteira; não supõe que operações anteriores tenham aberto a passagem. Quando não há comprovação, mantém os movimentos de corte ou a retração necessária.
 

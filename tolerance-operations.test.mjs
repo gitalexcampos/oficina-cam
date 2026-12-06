@@ -73,7 +73,20 @@ function flatSelectedFrame(){
 const frame=flatSelectedFrame(),faceP={...base,operation:'face',faceZ:-base.top,faceExtension:2,facePattern:'zigzag',allowance:0},contourP={...base,operation:'contours2d',areaMode:'silhouette',contourPasses:2,contourHeight:'surface',allowance:0};
 const legacyFixtures=[['parallel',plane,base],['rough',plane,{...base,operation:'rough'}],['face',frame,faceP],['contours2d',demoContours2D(),contourP]];
 const legacyHashes={};
-for(const [name,model,p] of legacyFixtures){const r=generate(model,p),fixed=generate(model,{...p,meshMode:'fixed',meshTolerance:.00001});assert.deepEqual(fixed.paths,r.paths,'explicit fixed mode must retain legacy points');assert.equal(gcode(fixed),gcode(r),'fixed mode must retain legacy NC byte for byte');legacyHashes[name]=createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(r)))).digest('hex');}
+for(const [name,model,p] of legacyFixtures){
+ const r=generate(model,p),fixed=generate(model,{...p,meshMode:'fixed'}),tightTurns=generate(model,{...p,meshMode:'fixed',meshTolerance:.00001});
+ assert.deepEqual(fixed.paths,r.paths,'explicit fixed mode must retain legacy points');assert.equal(gcode(fixed),gcode(r),'explicit fixed mode with the same settings retains legacy NC byte for byte');
+ // Fixed raster spacing is still independent of tolerance. Optional smooth
+ // turns now use it to bound arc fitting and may retain more G1 vertices;
+ // requiring byte identity would prohibit that intentional refinement.
+ assert.deepEqual(tightTurns.paths,r.paths,'turn tolerance cannot change fixed-mode cutting passes');
+ if(name==='parallel'){
+  checkNCAndSimulation(tightTurns);
+  const actualCuts=motionPlan(tightTurns).segments.filter(segment=>segment.kind!=='rapid').map(segment=>[segment.a,segment.b]);
+  assertProfileProtection({...tightTurns,paths:actualCuts},model);
+ }
+ legacyHashes[name]=createHash('sha256').update(JSON.stringify(ncMotionRecords(gcodeLines(r)))).digest('hex');
+}
 if(process.argv.includes('--baseline'))console.log(JSON.stringify(legacyHashes));
 else{
  // Old whole-NC hashes also froze rapid heights, contour seams and redundant

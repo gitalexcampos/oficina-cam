@@ -14,6 +14,12 @@ for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','
 }
 assert.equal(result.diagrams.length,12);
 {
+ const article=html.match(/<article[^>]*id="paralelo-3d"[\s\S]*?<\/article>/)?.[0];assert.ok(article);
+ for(const term of ['Ângulo dos passes · °','Padrão 0°','90°','45°','positivo ou negativo','perpendicular','G54','Projetos antigos','semicírculo tangente','sem encurtar','até um passo lateral','G2/G3 em G17','G18/G19','G1 em XYZ','plano vertical oblíquo','Nem toda transição'])assert.ok(article.includes(term),'Parallel guide documents '+term);
+ assert.ok(html.includes('campo-parallelAngle'),'New angle has a field-reference entry');
+}
+
+{
  const article=html.match(/<article[^>]*id="adaptativo-3d"[\s\S]*?<\/article>/)?.[0];assert.ok(article);
  for(const term of ['adaptativo-3d-ligacoes','0,3 mm','G0','G1','Mergulho · mm/min','Trechos livres consecutivos','100%, 90%, 80%, 70% e 60%','regra geométrica baseada no ângulo','não garante uma operação mais rápida'])assert.ok(article.includes(term),'Adaptive guide explains '+term);
  assert.ok(article.includes('não implementa controle industrial de engajamento constante'),'Corner heuristics must not be documented as constant engagement');

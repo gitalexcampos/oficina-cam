@@ -1,4 +1,12 @@
-OFICINA CAM WEB 0.82 — PROTOTIPO
+OFICINA CAM WEB 0.83 — PROTOTIPO
+
+ÂNGULO DOS PASSES E VIRADAS DO PARALELO 3D (WEB 0.83)
+
+Ângulo dos passes, em Passadas, orienta as linhas em relação ao X do zero G54: 0° segue X, 90° segue Y e 45° cria diagonais. Aceita valores negativos e voltas completas; o motor usa o ângulo equivalente entre 0° e 360°. O STL não é girado e o passo lateral é medido perpendicularmente às linhas. O valor fica salvo em cada operação. Projetos antigos mantêm X como 0° e Y como 90°; aplicar uma ferramenta ou preset não muda esse ângulo.
+
+O aplicativo pode unir faixas vizinhas por um semicírculo tangente em XY, sem encurtar a passada, quando a varredura da fresa inteira preserva STL, seleção e limites Z. Em Bloco inteiro, a virada pode ultrapassar brevemente o bloco em até um passo lateral. Seleções explícitas precisam conter a varredura completa. Viradas com Z constante usam G2/G3 em G17; com variação em Z, usam segmentos G1 certificados. Sem espaço ou sem comprovação, mantém a ligação lateral de corte ou a retração existente. A operação pressupõe desbaste anterior e não mede engajamento constante.
+
+Nos passes 0°/90°, o ajuste de curvas verticais pode usar arcos nos planos XZ/YZ (G18/G19). Passes oblíquos usam G1 em XYZ, pois o Mach3 não interpola arcos em um plano vertical oblíquo. Percursos, simulação e G-code mantêm a mesma geometria; nem toda transição vira arco ou dispensa retração. Esta versão web não gera novos instaladores desktop.
 
 LIGAÇÕES E CANTOS DO DESBASTE ADAPTATIVO 3D (WEB 0.82)
 

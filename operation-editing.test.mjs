@@ -59,6 +59,17 @@ function harness(){
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
 }
 
+// Saved operations keep independent angles when reopened from the tree.
+{
+ const {context:c}=harness();
+ c.applyParameterInputs({...base,parallelAngle:45});c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.parallelAngle,45);
+ c.resetDraft();c.applyParameterInputs({...base,parallelAngle:-22.5});c.$('operation-name').value='Diagonal oposta';c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[1].parameters.parallelAngle,-22.5);
+ c.editOperation(1);assert.equal(c.$('parallelAngle').value,'45');
+ c.editOperation(2);assert.equal(c.$('parallelAngle').value,'-22.5');
+ assert.equal(c.entries[0].parameters.parallelAngle,45,'editing another operation never overwrites the saved angle');
+}
 // Hidden legacy fields cannot restore exact-stop or fixed-grid operation modes.
 // Keep editable tolerance/support resolution, including when editing old data.
 {

@@ -9,10 +9,11 @@ import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
 const model={size:[30,12,5],triangles:[[0,0,-5,30,0,-5,30,12,-5],[0,0,-5,30,12,-5,0,12,-5]]};
 const base={operation:'parallel',tool:'ball',diameter:4,flute:20,reach:40,taperAngle:4.18,step:.5,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:8,depth:2,allowance:0,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.02,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'x+'};
 const verticalDistance=plan=>plan.segments.reduce((n,s)=>n+(s.kind==='cut'?0:Math.abs(s.b[2]-s.a[2])),0);
+function linkGroups(plan){const groups=new Map();for(const segment of plan.segments)if(segment.link){const key=(segment.operationIndex??0)+':'+segment.pathIndex;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(segment);}return [...groups.values()];}
 function parity(result){
  const raw=[...gcodeLines(result)],records=ncMotionRecords(raw),plan=motionPlan(result);
- assert.equal(records.moves.length,plan.segments.length,'each emitted NC motion has the same simulation segment');
- for(let i=0;i<records.moves.length;i++)assert.ok(Math.hypot(...toWork(plan.segments[i].b,result.origin).map((v,k)=>v-records.moves[i][k+1]))<1e-8);
+ assert.equal(records.moves.length,plan.segments.length,'independently expanded NC arcs match the simulation intervals');
+ for(let i=0;i<records.moves.length;i++){assert.ok(Math.hypot(...toWork(plan.segments[i].b,result.origin).map((v,k)=>v-records.moves[i][k+1]))<1e-8);assert.equal(records.moves[i][4],plan.segments[i].feed);assert.equal(records.moves[i][0]==='G0',plan.segments[i].kind==='rapid');}
  assert.ok(Math.abs(ncDuration(raw,toWork(plan.start,result.origin))-plan.duration)<1e-8);
  for(const segment of plan.segments.filter(s=>s.link)){
   assert.equal(segment.kind,'cut');assert.equal(segment.feed,result.p.feed);
@@ -28,12 +29,13 @@ for(const direction of ['x','y'])for(const originAxis of ['x+','y-'])for(const t
  assert.equal(result.links.directLinks,result.paths.length-1,'every adjacent row on the flat fixture can cross-feed without a lift');
  assert.equal(result.pathDirectLinks[0],null,'first approach remains at safe Z');
  const plan=parity(result),oldPlan=motionPlan({...result,pathDirectLinks:undefined});
- assert.equal(plan.segments.filter(s=>s.link).length,result.paths.length-1);
+ assert.equal(linkGroups(plan).length,result.paths.length-1,'one connection per adjacent row, possibly containing several curved intervals');
+ assert.ok(plan.segments.some(s=>s.smoothLoop&&s.arc),'flat fixture exercises circular turn playback');
  assert.equal(plan.segments.filter(s=>s.kind==='plunge').length,1,'one initial plunge instead of one per row');
  assert.ok(verticalDistance(plan)<verticalDistance(oldPlan));assert.ok(plan.duration<oldPlan.duration);
  assert.ok(Math.abs(plan.segments.at(-1).b[2]-(Number((base.safe-result.origin.position[2]).toFixed(3))+result.origin.position[2]))<1e-8);
- const display=toolpathDisplay(result,100000);assert.ok(display.segments.some(s=>s.kind==='cut'&&Math.abs(s.b[direction==='x'?1:0]-s.a[direction==='x'?1:0])>.1));
- const snapshot=snapshotOperationResult(result);assert.deepEqual(snapshot.pathDirectLinks,result.pathDirectLinks);assert.notEqual(snapshot.pathDirectLinks,result.pathDirectLinks);
+ const display=toolpathDisplay(result,100000),visibleTurn=plan.segments.find(s=>s.link&&s.smoothLoop);assert.ok(display.segments.some(s=>s.kind==='cut'&&Math.hypot(...s.a.map((v,k)=>v-visibleTurn.a[k]))<1e-8&&Math.hypot(...s.b.map((v,k)=>v-visibleTurn.b[k]))<1e-8),'display preserves the actual curved-link intervals');
+ const snapshot=snapshotOperationResult(result);assert.deepEqual(snapshot.pathDirectLinks,result.pathDirectLinks);assert.notEqual(snapshot.pathDirectLinks,result.pathDirectLinks);assert.deepEqual(snapshot.pathSmoothLinks,result.pathSmoothLinks);assert.notEqual(snapshot.pathSmoothLinks,result.pathSmoothLinks);
  if(tool==='ball'&&direction==='x'&&originAxis==='x+')metrics.push({rows:result.paths.length,links:result.links.directLinks,plungesBefore:oldPlan.segments.filter(s=>s.kind==='plunge').length,plungesAfter:plan.segments.filter(s=>s.kind==='plunge').length,verticalBefore:verticalDistance(oldPlan),verticalAfter:verticalDistance(plan),secondsBefore:oldPlan.duration,secondsAfter:plan.duration});
 }
 
@@ -42,9 +44,9 @@ for(const direction of ['x','y'])for(const originAxis of ['x+','y-'])for(const t
 // contact height = .1*y - 5 + r*(sqrt(1+.1²)-1).
 const slope=.1,r=base.diameter/2,tilted={...model,triangles:[[0,0,-5,30,0,-5,30,12,-3.8],[0,0,-5,30,12,-3.8,0,12,-3.8]]},tiltedResult=generate(tilted,base),tiltedPlan=parity(tiltedResult);
 assert.ok(tiltedResult.links.directLinks>=tiltedResult.paths.length-2,'interior rows connect; a clipped contact at the final edge may require retraction');
-for(const s of tiltedPlan.segments.filter(s=>s.link)){
- assert.ok(Math.abs(s.b[2]-s.a[2])>.01,'the linked move follows the tilted surface');
- for(const point of [s.a,s.b])assert.ok(point[2]>=slope*point[1]-5+r*(Math.sqrt(1+slope*slope)-1)-1e-8);
+for(const group of linkGroups(tiltedPlan)){
+ assert.ok(Math.abs(group.at(-1).b[2]-group[0].a[2])>.01,'the complete connection follows the tilted surface');
+ for(const s of group)for(const point of [s.a,s.b])assert.ok(point[2]>=slope*point[1]-5+r*(Math.sqrt(1+slope*slope)-1)-1e-8);
 }
 
 function synthetic(paths,changes={},area=null,geometry=model){const p={...base,originX:0,originY:0,originZValue:0,...changes},result={paths:structuredClone(paths),p,modelSize:geometry.size,origin:resolveOrigin(geometry.size,p),limits:{enabled:false,stockTop:0,top:0,bottom:-5},area};applyLocalLinks(geometry,result);return result;}
@@ -90,7 +92,7 @@ const clippedNc=[...gcodeLines(clipped)];assert.ok(Math.abs(ncDuration(clippedNc
 // direct links survive metadata snapshots and remain internal to each operation.
 const first=generate(model,base),second=generate(model,{...base,safe:12}),program=createProgram([{id:1,name:'Primeira',toolNumber:1,result:first},{id:2,name:'Segunda',toolNumber:1,result:second}]);
 const programPlan=motionPlan(program),nc=[...programGcodeLines(program)];
-assert.equal(programPlan.segments.filter(s=>s.link).length,first.links.directLinks+second.links.directLinks);
+assert.equal(linkGroups(programPlan).length,first.links.directLinks+second.links.directLinks);
 assert.ok(Math.abs(ncDuration(nc,toWork(programPlan.start,program.origin))-programPlan.duration)<1e-8);
 for(const i of [0,1]){const initial=programPlan.segments.find(s=>s.operationIndex===i);assert.ok(initial.a[2]>11.999,'each operation starts from shared safe Z');}
 console.log('PASS: certified adjacent parallel cross-feeds, full-surface obstacle and selection-gap rejection, rounded endpoints, all tools/XY directions/G54, stale-certificate fallback, NC/simulation/display and multi-operation parity. '+JSON.stringify(metrics));
