@@ -109,6 +109,20 @@ function harness({data={},files={}}={}){
  const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8');assert.ok(bootstrap.indexOf('await initializeDesktop()')<bootstrap.indexOf("await import('./app.js')"));assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await desktop.ready()'));
  const app=fs.readFileSync('dist/app.js','utf8');assert.match(app,/if\(!getDesktop\(\)\)window.addEventListener\('beforeunload'/);assert.match(app,/setCloseHandler/);assert.match(app,/toolLibrary.hasUnsavedChanges\(\)/);
 }
+
+// The CAD adapter exposes a fixed identity-guarded native command. It accepts no
+// caller-supplied export path, server address, credential, or engine command.
+{
+ const calls=[],status={connected:true,activeDocumentId:'doc-1',busy:false,documents:[]};let fail=false;
+ const bridge=getDesktop({__TAURI__:{core:{async invoke(command,args){calls.push({command,args});if(fail)throw 'BusyError: CAD em edição.';return command==='solidcraft_status'?status:{bytesBase64:'c3Rs'};}}}});
+ assert.equal(await bridge.solidcraftStatus(),status);
+ assert.deepEqual(await bridge.solidcraftExport({documentId:'doc-1',bodyId:'feature:1:Body',revision:4,path:'ignored.stl',host:'ignored',token:'ignored',command:'ignored'}),{bytesBase64:'c3Rs'});
+ assert.deepEqual(calls,[{command:'solidcraft_status',args:{}},{command:'solidcraft_export',args:{selection:{documentId:'doc-1',bodyId:'feature:1:Body',revision:4}}}]);
+ const handlers={getContext(){},applyModel(){},setLink(){}},controller={updateNow(){},show(){}};
+ bridge.setSolidCraftHandlers(handlers);assert.equal(bridge.getSolidCraftHandlers(),handlers);bridge.setSolidCraftController(controller);assert.equal(bridge.getSolidCraftController(),controller);bridge.setSolidCraftController(null);assert.equal(bridge.getSolidCraftController(),null);
+ fail=true;await assert.rejects(bridge.solidcraftStatus(),{name:'BusyError',message:'CAD em edição.'});
+ const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8'),page=fs.readFileSync('dist/index.html','utf8');assert.match(bootstrap,/if\(desktop\)installSolidCraftUI\(desktop\)/);assert.doesNotMatch(page,/solidcraft-desktop\.js/);
+}
 // The manual is local and closable without reloading or replacing the working
 // project. Internet links leave the WebView through the native command only.
 {

@@ -14,6 +14,7 @@ import {defaultLibraryTools} from './dist/tool-library.js';
 import {cutterLabel} from './dist/cutter.js';
 import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from './dist/program.js';
 import * as setupHelpers from './dist/setup-update.js';
+import {exportBinarySTL,stlExportFilename} from './dist/stl-export.js';
 
 // Execute the actual app functions; a controlled worker boundary lets us
 // deliver stale replies and failures without relying on browser timing.
@@ -219,4 +220,38 @@ assert.equal(acceptedFiles,0,'a picker opened for an earlier model cannot update
 const pendingIO=l.requestSTL(true);l.projectIOVersion++;resolvePicker({file,handle:link});await pendingIO;assert.equal(acceptedFiles,0,'a newer project open invalidates the pending picker');
 let resolveLinked;l.linkedSTLHandle=link;l.readLinkedSTL=()=>new Promise(resolve=>resolveLinked=resolve);
 const pendingPermission=l.requestSTL(true);l.invalidate();resolveLinked(file);await pendingPermission;assert.equal(acceptedFiles,0,'an earlier handle permission request cannot update a changed project');
-console.log('Project session: portable restore, model refresh, pending paths, batch failure/cancellation and stale reads OK');
+// Desktop CAD updates use the same geometry replacement/remapping transaction.
+// Test the actual application hooks with an operation already calculated.
+{
+ const cad=harness([...projectHandlers,'solidCraftContext','setSolidCraftLink','applySolidCraftModel']),c=cad.context;
+ Object.assign(c,{solidCraftContextModel:null,solidCraftContextSession:-1,solidCraftContextId:0,projectSessionVersion:1,startupUI:null,pickingProfileTabs:false,atob,Uint8Array,stlExportFilename});
+ const identity={documentId:'design-1',bodyId:'2:Plate',documentName:'Plate design',bodyName:'Plate',revision:7,automatic:true};
+ c.projectSource={key:'cad-source',name:'Plate.stl',size:1,lastModified:0,solidcraft:identity};
+ c.entries=[{id:5,name:'Parede',toolNumber:2,parameters:structuredClone(faceParameters),result:oldResult},{id:8,name:'Geral',toolNumber:2,parameters:structuredClone(base),result:oldResult}];
+ c.appliedRotation=[0,0,90];c.model=rotateModel(original,c.appliedRotation);
+ const key=c.solidCraftContext().key;
+ const exported={name:'Plate.stl',bytesBase64:Buffer.from(exportBinarySTL(replacement)).toString('base64')};
+ const paramsBefore=plain(c.entries[1].parameters),rotationBefore=c.appliedRotation.slice();
+ const updated=await c.applySolidCraftModel(exported,{isCurrent:()=>c.solidCraftContext().key===key,link:{...identity,revision:8}});
+ assert.equal(updated.unchanged,false);assert.ok(updated.reviewCount>0);
+ assert.equal(c.entries.every(e=>e.result===null),true,'changed CAD geometry invalidates every calculated operation');
+ assert.equal(c.entries[0].needsAreaReview,true,'unmatched face selection is flagged rather than broadened');
+ assert.deepEqual(plain(c.entries[1].parameters),{...paramsBefore,meshMode:'adaptive',areaCavities:[]},'tool and setup parameters remain intact, with the existing legacy-mode migration');
+ assert.deepEqual(c.appliedRotation,rotationBefore);assert.equal(c.projectSource.solidcraft.revision,8);
+ assert.equal(c.projectIOBusy,false);assert.notEqual(c.solidCraftContext().key,key);
+ c.entries[1].result=oldResult;
+ const same=await c.applySolidCraftModel(exported,{isCurrent:()=>true,link:{...identity,revision:9}});
+ assert.equal(same.unchanged,true);assert.equal(c.entries[1].result,oldResult,'non-geometric CAD changes preserve paths');
+ assert.equal(c.projectSource.solidcraft.revision,9);
+ for(const field of ['editingDirty','rotationPending','simActive','simulationPanelOpen']){
+  c[field]=true;await assert.rejects(c.applySolidCraftModel(exported,{isCurrent:()=>true,link:identity}),/Conclua/);c[field]=false;
+ }
+ let finishHash;c.stlFingerprint=()=>new Promise(resolve=>finishHash=resolve);
+ const before=c.originalModel,pending=c.applySolidCraftModel(exported,{isCurrent:()=>true,link:identity});
+ c.projectSessionVersion++;finishHash(null);await assert.rejects(pending,/projeto mudou/);
+ assert.equal(c.originalModel,before);assert.equal(c.entries[1].result,oldResult);assert.equal(c.projectIOBusy,false);
+ let refreshes=0;c.getDesktop=()=>({getSolidCraftController:()=>({async updateNow(){refreshes++;}})});
+ await c.requestSTL(true);assert.equal(refreshes,1,'Update model routes to CAD without asking for an STL path');
+ c.setSolidCraftLink(null);assert.equal(c.projectSource.solidcraft,undefined);assert.equal(c.originalModel,before);assert.equal(c.entries[1].result,oldResult,'disconnect retains the embedded model and all operations');
+}
+console.log('Project session: portable restore, model refresh, CAD update guards/remapping, pending paths, batch failure/cancellation and stale reads OK');

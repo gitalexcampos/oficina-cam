@@ -34,6 +34,16 @@ These screenshots show the Portuguese interface. The same workflow is available 
 - Set axis directions and edit the setup after creating operations. Affected toolpaths are marked for recalculation while their parameters are retained.
 - Update a linked STL from its panel or context menu. Unchanged content keeps calculated paths. Changed content invalidates paths, preserves recognized selections and flags unrecognized regions for review. File linking depends on browser capabilities and permissions.
 
+### SolidCraft connection (desktop only)
+
+Use the **SolidCraft** toolbar button to select a body from the active SolidCraft document and connect it to the CAM project. Both applications run on the same computer. If needed, enable **Preferences → Assistant → Agents through MCP → Let AI agents connect** in SolidCraft; see its [official control protocol](https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md). Activate another document in SolidCraft to choose one of its bodies.
+
+Automatic updates are enabled initially; the connection dialog also provides manual refresh and disconnect. Synchronization waits during calculations, simulation, pending edits or when another CAD tab is active. Geometry changes preserve machining parameters, invalidate toolpaths and retain recognizable region selections; review flagged regions and recalculate before exporting. Unchanged geometry keeps calculated paths. Deleted or recreated bodies require explicit selection.
+
+The project keeps its embedded mesh, so CAM continues working with SolidCraft closed. Reopening or recovering a project requires explicit reconnection; matching a body name alone never restores a live connection. Tokens and local connection paths are excluded from portable projects.
+
+Transfer uses an STL mesh in millimeters with **0.01 mm requested tessellation deviation**, independently of CAM tolerance. It does not create persistent B-rep face associations. The ordinary STL normalization still places minimum X/Y at zero and the top at Z0 before CAM orientation; global CAD translations do not move G54, and changed bounds may require setup/selection review. This connector is not included in the web version.
+
 ### Machining strategies
 
 | Operation | Purpose |

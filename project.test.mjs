@@ -81,6 +81,41 @@ assert.equal(serializeProject(blankFlutesOpened),blankFlutesRaw,'blank drafts su
 assert.equal(blankFlutesState.draft.parameters.flutes,null,'saving does not repair the live input silently');
 assert.throws(()=>generate(blankFlutesOpened.originalModel,blankFlutesOpened.draft.parameters),/Número de cortes/,'a blank draft can be saved but cannot calculate a toolpath');
 const fingerprint='0123456789abcdef'.repeat(4),fingerprintedRaw=serializeProject({...state,source:{...state.source,fingerprint}});
+// The embedded mesh remains authoritative while a CAD application is closed or
+// on another computer. A link is bounded provenance; native credentials and
+// connection state cannot become portable project data.
+{
+ const solidcraft={documentId:'session-123-1',bodyId:JSON.stringify([12,'Peça principal']),documentName:'Montagem',bodyName:'Peça principal',revision:25,automatic:true};
+ const linkedSource={...state.source,fingerprint,solidcraft},linkedRaw=serializeProject({...state,source:linkedSource}),linked=parseProject(linkedRaw);
+ assert.deepEqual(linked.source,linkedSource);
+ assert.deepEqual(linked.originalModel,opened.originalModel);
+ assert.deepEqual(linked.operations,opened.operations,'linking CAD preserves operation parameters and does not serialize cached paths');
+ assert.deepEqual(linked.setup,opened.setup);assert.deepEqual(linked.rotation,opened.rotation);assert.deepEqual(linked.draft,opened.draft);
+ assert.equal(serializeProject(linked),linkedRaw,'CAD metadata has stable repeated serialization');
+ for(const automatic of [undefined,false,true]){
+  const metadata={...solidcraft};if(automatic===undefined)delete metadata.automatic;else metadata.automatic=automatic;
+  const roundTrip=parseProject(serializeProject({...state,source:{...state.source,solidcraft:metadata}}));
+  assert.deepEqual(roundTrip.source.solidcraft,metadata,'an absent automatic preference is not silently enabled');
+ }
+ const privateData={token:'secret-token',path:'C:/private/design.scad',endpoint:'127.0.0.1:27878',connected:true};
+ const privateSource={...linkedSource,...privateData,solidcraft:{...solidcraft,...privateData}};
+ assert.equal(serializeProject({...state,source:privateSource}),linkedRaw,'whitelist excludes credentials, local paths and connection state');
+ const injected=JSON.parse(linkedRaw);Object.assign(injected.source.solidcraft,privateData);Object.assign(injected.source,privateData);
+ assert.deepEqual(parseProject(JSON.stringify(injected)).source,linkedSource,'opening cannot restore serialized native authority');
+ const badMetadata=[null,[],1,'SolidCraft',{},...['documentId','bodyId','documentName','bodyName'].flatMap(key=>['',' ',7,null,[],{},'bad\ntext','bad\ttext','bad\u007ftext','x'.repeat(key==='bodyId'?601:key==='documentId'?257:256)].map(value=>({...solidcraft,[key]:value}))),...[-1,.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1,'25',null,true].map(revision=>({...solidcraft,revision})),...[null,0,1,'true',[],{}].map(automatic=>({...solidcraft,automatic}))];
+ for(const metadata of badMetadata){
+  assert.throws(()=>serializeProject({...state,source:{...state.source,solidcraft:metadata}}),/SolidCraft/);
+  const invalid=JSON.parse(raw);invalid.source.solidcraft=metadata;
+  assert.throws(()=>parseProject(JSON.stringify(invalid)),/SolidCraft/);
+ }
+ const boundary={...solidcraft,documentId:'d'.repeat(256),bodyId:'b'.repeat(600),documentName:'n'.repeat(255),bodyName:'n'.repeat(255),revision:Number.MAX_SAFE_INTEGER};
+ assert.deepEqual(parseProject(serializeProject({...state,source:{...state.source,solidcraft:boundary}})).source.solidcraft,boundary);
+ for(const version of [1,PROJECT_VERSION]){
+  const legacy=JSON.parse(raw);legacy.version=version;
+  assert.equal(Object.hasOwn(parseProject(JSON.stringify(legacy)).source,'solidcraft'),false);
+  assert.equal(serializeProject(parseProject(JSON.stringify(legacy))),raw,'legacy project metadata remains equivalent');
+ }
+}
 assert.equal(parseProject(fingerprintedRaw).source.fingerprint,fingerprint,'optional SHA-256 survives portable save/open');
 assert.equal(serializeProject(parseProject(fingerprintedRaw)),fingerprintedRaw,'SHA-256 reference remains stable across repeated saves');
 for(const version of [1,PROJECT_VERSION]){const oldSource=JSON.parse(raw);oldSource.version=version;assert.equal(Object.hasOwn(parseProject(JSON.stringify(oldSource)).source,'fingerprint'),false,'legacy source references remain valid without a hash');}
