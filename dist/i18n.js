@@ -4,16 +4,17 @@ import {I18N_EXTRA} from './i18n-extra.js';
 import {I18N_HELP} from './i18n-help.js';
 
 export const LANGUAGE_STORAGE_KEY='oficina-cam.language.v1';
+export const DEFAULT_LANGUAGE='en';
 const i18nLanguages=new Set(['pt','en','es']),i18nSubscribers=new Set(),i18nRoots=new Set(),i18nTextSources=new WeakMap(),i18nAttributeSources=new WeakMap();
-let i18nLanguage='pt',i18nLoaded=false,i18nStorageProvider=appStorage;
-const i18nNormalizeLanguage=value=>i18nLanguages.has(value)?value:'pt';
+let i18nLanguage=DEFAULT_LANGUAGE,i18nLoaded=false,i18nStorageProvider=appStorage;
+const i18nNormalizeLanguage=value=>i18nLanguages.has(value)?value:DEFAULT_LANGUAGE;
 const i18nCatalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP};
 const i18nExact=new Map(Object.entries(i18nCatalog).map(([source,value])=>[source.normalize('NFC'),value]));
 const i18nFragments=Object.entries(i18nCatalog).filter(([source])=>source.length>=3).sort((a,b)=>b[0].length-a[0].length);
 const i18nEscaped=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const i18nFragmentPattern=new RegExp(i18nFragments.map(([source])=>i18nEscaped(source)).join('|'),'gu');
 const i18nWordChar=char=>!!char&&/[\p{L}\p{N}_]/u.test(char);
-export function getLanguage(){if(!i18nLoaded){i18nLoaded=true;try{i18nLanguage=i18nNormalizeLanguage(i18nStorageProvider().getItem(LANGUAGE_STORAGE_KEY));}catch{}}return i18nLanguage;}
+export function getLanguage(){if(!i18nLoaded){i18nLoaded=true;i18nLanguage=DEFAULT_LANGUAGE;try{i18nLanguage=i18nNormalizeLanguage(i18nStorageProvider().getItem(LANGUAGE_STORAGE_KEY));}catch{}}return i18nLanguage;}
 export function translateText(value,target=getLanguage()){
  if(typeof value!=='string'||target==='pt'||!i18nLanguages.has(target)||!value)return value;
  const source=value,trimmed=source.trim(),entry=i18nExact.get(trimmed.normalize('NFC'));

@@ -13,7 +13,7 @@ export function getDesktop(environment=globalThis){
 }
 export function createDesktopBridge(host){
  const invoke=async(command,args={})=>{try{return await host.__TAURI__.core.invoke(command,args);}catch(error){throw desktopFailure(error);}};
- let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),closeHandler=null,updateHandler=null,closing=false,updating=false,solidCraftHandlers=null,solidCraftController=null;
+ let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),recoveryTail=Promise.resolve(),closeHandler=null,updateHandler=null,closing=false,updating=false,solidCraftHandlers=null,solidCraftController=null;
  const settings=new Map();
  const announce=error=>{try{host.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:desktopFailure(error)}));}catch{}};
  function schedule(){if(storageTimer!==null)clearTimeout(storageTimer);storageTimer=setTimeout(()=>{storageTimer=null;void flush().catch(announce);},250);}
@@ -36,15 +36,52 @@ export function createDesktopBridge(host){
  const links=()=>linksPromise??=(invoke('read_app_data',{key:'links'}).then(value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{}));
  async function remember(key,file){const task=async()=>{const data=await links();data[key]=record(file);await invoke('write_app_data',{key:'links',value:{...data}});return true;};const result=linksTail.catch(()=>{}).then(task);linksTail=result;return result;}
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
- async function readRecovery(){const value=await invoke('read_app_data',{key:'recovery'});return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;}
- async function saveRecovery(value){await invoke('write_app_data',{key:'recovery',value:value?{...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)}:null});return value;}
- async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
+ const recoverySlot=value=>{if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value))throw Object.assign(Error('Identificador da cópia de recuperação inválido.'),{name:'DataError'});return value;};
+ const recoveryKey=slot=>slot==='legacy'?'recovery':'recovery-tab-'+recoverySlot(slot);
+ function recoveryIndex(value){
+  if(value==null)return null;
+  if(value.version!==1||!Array.isArray(value.slots)||value.slots.length>10000)throw Object.assign(Error('Índice de recuperação inválido.'),{name:'DataError'});
+  const slots=value.slots.map(item=>{const slotId=recoverySlot(item?.slotId);if(typeof item.name!=='string'||!Number.isFinite(item.savedAt)||item.savedAt<0)throw Object.assign(Error('Índice de recuperação inválido.'),{name:'DataError'});return {slotId,name:item.name,savedAt:item.savedAt};});
+  if(new Set(slots.map(item=>item.slotId)).size!==slots.length||value.latest!==null&&!slots.some(item=>item.slotId===value.latest))throw Object.assign(Error('Índice de recuperação inválido.'),{name:'DataError'});
+  return {version:1,latest:value.latest,slots};
+ }
+ async function loadRecoveryIndex(){
+  const index=recoveryIndex(await invoke('read_app_data',{key:'recovery-index'}));if(index)return index;
+  const legacy=await invoke('read_app_data',{key:'recovery'});
+  return {version:1,latest:legacy?'legacy':null,slots:legacy?[{slotId:'legacy',name:legacy.name,savedAt:legacy.savedAt}]:[]};
+ }
+ function recoveryTask(task){const pending=recoveryTail.catch(()=>{}).then(task);recoveryTail=pending;return pending;}
+ function readRecovery(slotId=null){return recoveryTask(async()=>{
+  if(slotId!==null)recoverySlot(slotId);const slot=slotId??(await loadRecoveryIndex()).latest;if(slot===null)return null;
+  const value=await invoke('read_app_data',{key:recoveryKey(slot)});
+  return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;
+ });}
+ function listRecoveries(){return recoveryTask(async()=>{const index=await loadRecoveryIndex();return index.slots.slice().sort((a,b)=>b.savedAt-a.savedAt);});}
+ function saveRecovery(value){
+  if(!value)return removeRecovery();
+  const slot=recoverySlot(value.slotId??'legacy'),snapshot={...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)};
+  return recoveryTask(async()=>{
+   const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next={version:1,latest:slot,slots:[...index.slots.filter(item=>item.slotId!==slot),metadata]};
+   // Commit the independent snapshot first. If indexing fails, existing slots
+   // and the old latest pointer remain intact; retry can repair the index.
+   await invoke('write_app_data',{key:recoveryKey(slot),value:snapshot});
+   await invoke('write_app_data',{key:'recovery-index',value:next});return value;
+  });
+ }
+ function removeRecovery(slotId=null){return recoveryTask(async()=>{
+  if(slotId!==null)recoverySlot(slotId);const index=await loadRecoveryIndex(),slot=slotId??index.latest;
+  if(slot===null)return true;
+  const slots=index.slots.filter(item=>item.slotId!==slot),latest=index.latest===slot?(slots.slice().sort((a,b)=>b.savedAt-a.savedAt)[0]?.slotId??null):index.latest;
+  await invoke('write_app_data',{key:'recovery-index',value:{version:1,latest,slots}});
+  await invoke('write_app_data',{key:recoveryKey(slot),value:null});return true;
+ });}
+ async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;await recoveryTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
  async function prepareForUpdate(){
   if(updating||closing)return false;updating=true;
   try{
    const result=updateHandler?await updateHandler():closeHandler?await closeHandler():false;
    if(result!==true&&result?.ok!==true){updating=false;return result??false;}
-   await flush();await linksTail;return true;
+   await flush();await linksTail;await recoveryTail;return true;
   }catch(error){updating=false;throw error;}
  }
  async function initialize(){
@@ -54,7 +91,7 @@ export function createDesktopBridge(host){
    initialized=true;
   })();return initializing;
  }
- return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,saveRecovery,reportError:announce,removeRecovery:()=>saveRecovery(null),setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+ return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
   getUpdateInfo:()=>invoke('desktop_update_info'),checkUpdate:()=>invoke('check_desktop_update'),installUpdate:update=>invoke('install_desktop_update',{token:update.token,version:update.version}),restartAfterUpdate:()=>invoke('restart_desktop_after_update'),onUpdateProgress:callback=>host.__TAURI__.event.listen('desktop-update-progress',event=>callback(event.payload)),
   solidcraftStatus:()=>invoke('solidcraft_status'),solidcraftExport:selection=>invoke('solidcraft_export',{selection:{documentId:selection.documentId,bodyId:selection.bodyId,revision:selection.revision,...(selection.documentKey===undefined?{}:{documentKey:selection.documentKey})}}),
   setSolidCraftHandlers:handlers=>{solidCraftHandlers=handlers;},getSolidCraftHandlers:()=>solidCraftHandlers,

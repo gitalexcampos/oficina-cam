@@ -59,5 +59,14 @@ export function initToolReachUI({getModel,getTools,getCurrentTool,onMapChange=()
  find('reach-map-toggle').onclick=()=>{if(!analysis)return;mapVisible=!mapVisible;updateButtons();onMapChange();};
  refresh();
  const getDisplayModel=({simulation=false}={})=>!simulation&&mapVisible&&sourceModel===getModel()&&sourceChoice===find('reach-tool').value&&sourceSignature===signature(tool())?displayModel:null;
- return {element:root,refresh,sync,analyze,cancel:()=>discard('Análise cancelada.'),getDisplayModel,getMapLegend:(options={})=>getDisplayModel(options)?{toolLabel:toolLabel(),coverageLabel:coverageLabel(analysis)}:null};
+ const captureSession=()=>({analysis,displayModel,sourceModel,sourceSignature,sourceChoice,mapVisible,choice:find('reach-tool').value,resolution:find('reach-resolution').value,message:find('reach-message').textContent,kind:find('reach-message').dataset.kind});
+ function restoreSession(saved){
+  discard('',false);refresh();find('reach-tool').value=saved?.choice==='current'||records.some(value=>value.id===saved?.choice)?saved.choice:'current';
+  if(saved?.resolution!==undefined)find('reach-resolution').value=saved.resolution;
+  if(saved?.analysis&&saved.sourceModel===getModel()&&saved.sourceChoice===find('reach-tool').value&&saved.sourceSignature===signature(tool())){
+   ({analysis,displayModel,sourceModel,sourceSignature,sourceChoice,mapVisible}=saved);renderReport(analysis);
+  }
+  message(saved?.message??'Escolha a ferramenta e analise a peça orientada.',saved?.kind??'info');sync(false);
+ }
+ return {element:root,refresh,sync,analyze,isBusy:()=>!!active,captureSession,restoreSession,cancel:()=>discard('Análise cancelada.'),getDisplayModel,getMapLegend:(options={})=>getDisplayModel(options)?{toolLabel:toolLabel(),coverageLabel:coverageLabel(analysis)}:null};
 }

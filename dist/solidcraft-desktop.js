@@ -107,8 +107,18 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
   const link={...target,automatic:!!value};if(live)live=link;setLink({...link});publish({link:live?{...live}:null,savedLink:{...link},mode:live?value?'linked':'notAutomatic':savedMode(link)});return true;
  }
  function disconnect(){generation++;live=null;contextKey=null;setLink(null);publish({link:null,savedLink:null,mode:'retained',error:null,reviewCount:0});}
+ // Only the in-memory tab controller uses these hooks. A portable project's
+ // metadata still cannot establish a keyless connection without user selection.
+ function captureBinding(){context();return live?{...live}:null;}
+ function restoreBinding(binding){
+  generation++;live=null;contextKey=null;const value=getContext(),saved=value.link;
+  if(binding&&saved&&binding.documentId===saved.documentId&&binding.bodyId===saved.bodyId&&(binding.documentKey??null)===(saved.documentKey??null)&&revision(binding.revision)){
+   live={...binding,automatic:saved.automatic===true};contextKey=value.key;
+  }
+  publish({link:live?{...live}:null,savedLink:saved?{...saved}:null,mode:live?live.automatic?'linked':'notAutomatic':savedMode(saved),error:null,reviewCount:0});
+ }
  function arm(){if(!started||destroyed)return;timer=schedule(async()=>{timer=null;const value=context();if(live?.automatic||!live&&value.link?.automatic===true&&stableKey(value.link.documentKey))await updateNow({force:false});else refreshContext();arm();},interval);}
- return {refresh,connect,updateNow,setAutomatic,disconnect,refreshContext,getState:snapshot,isBusy:()=>busy,start(){if(started||destroyed)return;started=true;refreshContext();arm();},destroy(){destroyed=true;generation++;if(timer!==null)cancelSchedule(timer);}};
+ return {refresh,connect,updateNow,setAutomatic,disconnect,refreshContext,captureBinding,restoreBinding,getState:snapshot,isBusy:()=>busy,start(){if(started||destroyed)return;started=true;refreshContext();arm();},destroy(){destroyed=true;generation++;if(timer!==null)cancelSchedule(timer);}};
 }
 
 export function installSolidCraftUI(desktop,{doc=globalThis.document,schedule,cancelSchedule}={}){

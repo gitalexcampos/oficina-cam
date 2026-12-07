@@ -54,13 +54,25 @@ export async function writeProjectHandle(handle,raw,{interactive=false}={}){
  return {name:typeof handle.name==='string'?handle.name:''};
 }
 
+function persistenceRecoverySlot(value,{allowLegacy=true}={}){
+ if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value)||!allowLegacy&&value==='legacy')throw persistenceError('DataError','Identificador da cópia de recuperação inválido.');return value;
+}
 function persistenceRecoveryRecord(input){
  if(!input||typeof input!=='object')throw persistenceError('DataError','Cópia de recuperação inválida.');
  const savedAt=input.savedAt??Date.now();if(!Number.isFinite(savedAt)||savedAt<0)throw persistenceError('DataError','Data da recuperação inválida.');
- return {raw:persistenceRaw(input.raw),name:persistenceProjectName(input.name),savedAt,projectHandle:persistenceHandle(input.projectHandle)?input.projectHandle:null,sourceHandle:persistenceHandle(input.sourceHandle)?input.sourceHandle:null};
+ const slotId=input.slotId===undefined?undefined:persistenceRecoverySlot(input.slotId);
+ return {raw:persistenceRaw(input.raw),name:persistenceProjectName(input.name),savedAt,projectHandle:persistenceHandle(input.projectHandle)?input.projectHandle:null,sourceHandle:persistenceHandle(input.sourceHandle)?input.sourceHandle:null,...(slotId===undefined?{}:{slotId})};
 }
-function persistenceRecoveryStore(action,record,environment){
- const desktop=getDesktop(environment);if(desktop){if(action==='read')return desktop.readRecovery().then(value=>value?persistenceRecoveryRecord(value):null);if(action==='write')return desktop.saveRecovery(record);return desktop.removeRecovery().then(()=>true);}
+function persistenceRecoveryIndex(input){
+ if(input===undefined||input===null)return null;
+ if(input.version!==1||!Array.isArray(input.slots)||input.slots.length>10000)throw persistenceError('DataError','Índice de recuperação inválido.');
+ const slots=input.slots.map(item=>{const slotId=persistenceRecoverySlot(item?.slotId);if(typeof item.name!=='string'||!Number.isFinite(item.savedAt)||item.savedAt<0)throw persistenceError('DataError','Índice de recuperação inválido.');return {slotId,name:persistenceProjectName(item.name),savedAt:item.savedAt};});
+ if(new Set(slots.map(item=>item.slotId)).size!==slots.length||input.latest!==null&&!slots.some(item=>item.slotId===input.latest))throw persistenceError('DataError','Índice de recuperação inválido.');
+ return {version:1,latest:input.latest,slots};
+}
+function persistenceRecoveryStore(action,record,environment,requestedSlot=null){
+ if(requestedSlot!==null)persistenceRecoverySlot(requestedSlot);
+ const desktop=getDesktop(environment);if(desktop){if(action==='read')return desktop.readRecovery(requestedSlot).then(value=>value?persistenceRecoveryRecord(value):null);if(action==='list')return desktop.listRecoveries();if(action==='write')return desktop.saveRecovery(record);return desktop.removeRecovery(requestedSlot).then(()=>true);}
  return new Promise((resolve,reject)=>{
   let database=null,settled=false,request;
   const finish=(error,value)=>{if(settled)return;settled=true;database?.close();error?reject(error):resolve(value);};
@@ -74,21 +86,48 @@ function persistenceRecoveryStore(action,record,environment){
    request.onsuccess=()=>{
     database=request.result;if(settled){database.close();return;}
     try{
-     const tx=database.transaction('projects',action==='read'?'readonly':'readwrite'),store=tx.objectStore('projects');let value=null;
+     const tx=database.transaction('projects',['read','list'].includes(action)?'readonly':'readwrite'),store=tx.objectStore('projects');let value=null;
+     const abort=error=>{try{tx.abort();}catch{}finish(error);};
      tx.onabort=()=>finish(tx.error??persistenceError('AbortError','A gravação da recuperação foi interrompida.'));
-     tx.onerror=()=>{const error=tx.error??persistenceError('UnknownError','Falha no armazenamento da recuperação.');try{tx.abort();}catch{}finish(error);};
+     tx.onerror=()=>abort(tx.error??persistenceError('UnknownError','Falha no armazenamento da recuperação.'));
      tx.oncomplete=()=>finish(null,value);
-     const op=action==='read'?store.get('latest'):action==='write'?store.put(record,'latest'):store.delete('latest');
-     op.onerror=()=>{const error=op.error??persistenceError('UnknownError','Falha ao acessar a recuperação automática.');try{tx.abort();}catch{}finish(error);};
-     op.onsuccess=()=>{try{value=action==='read'?(op.result===undefined?null:persistenceRecoveryRecord(op.result)):action==='write'?record:true;}catch(error){finish(error);}};
+     const run=(op,callback=()=>{})=>{op.onerror=()=>abort(op.error??persistenceError('UnknownError','Falha ao acessar a recuperação automática.'));op.onsuccess=()=>{try{callback(op.result);}catch(error){abort(error);}};};
+     const slotKey=slot=>slot==='legacy'?'latest':'tab:'+slot;
+     run(store.get('recovery-index'),stored=>{
+      const index=persistenceRecoveryIndex(stored);
+      // Preserve the pre-tabs backup in its original entry. The index only
+      // contains metadata and a latest pointer; meshes are never duplicated.
+      const withIndex=current=>{
+       if(action==='read'){
+        const slot=requestedSlot??current.latest;
+        if(slot===null){value=null;return;}
+        run(store.get(slotKey(slot)),item=>{value=item==null?null:persistenceRecoveryRecord(item);});return;
+       }
+       if(action==='list'){value=current.slots.slice().sort((a,b)=>b.savedAt-a.savedAt);return;}
+       if(action==='write'){
+        const slot=record.slotId??'legacy',metadata={slotId:slot,name:record.name,savedAt:record.savedAt};
+        const next={version:1,latest:slot,slots:[...current.slots.filter(item=>item.slotId!==slot),metadata]};
+        run(store.put(record,slotKey(slot)));run(store.put(next,'recovery-index'));value=record;return;
+       }
+       const slot=requestedSlot??current.latest;if(slot!==null)run(store.delete(slotKey(slot)));
+       const slots=current.slots.filter(item=>item.slotId!==slot),latest=current.latest===slot?(slots.slice().sort((a,b)=>b.savedAt-a.savedAt)[0]?.slotId??null):current.latest;
+       run(store.put({version:1,latest,slots},'recovery-index'));value=true;
+      };
+      if(index)withIndex(index);
+      else run(store.get('latest'),legacy=>{
+       const valid=legacy==null?null:persistenceRecoveryRecord(legacy);
+       withIndex({version:1,latest:valid?'legacy':null,slots:valid?[{slotId:'legacy',name:valid.name,savedAt:valid.savedAt}]:[]});
+      });
+     });
     }catch(error){finish(error);}
    };
   }catch(error){finish(error);}
  });
 }
 export function saveProjectRecovery(record,environment=globalThis){try{return persistenceRecoveryStore('write',persistenceRecoveryRecord(record),environment);}catch(error){return Promise.reject(error);}}
-export function readProjectRecovery(environment=globalThis){return persistenceRecoveryStore('read',null,environment);}
-export function removeProjectRecovery(environment=globalThis){return persistenceRecoveryStore('remove',null,environment);}
+export function readProjectRecovery(environment=globalThis,slotId=null){try{return persistenceRecoveryStore('read',null,environment,slotId);}catch(error){return Promise.reject(error);}}
+export function listProjectRecoveries(environment=globalThis){return persistenceRecoveryStore('list',null,environment);}
+export function removeProjectRecovery(environment=globalThis,slotId=null){try{return persistenceRecoveryStore('remove',null,environment,slotId);}catch(error){return Promise.reject(error);}}
 
 // One serial save lane. Debouncing avoids serializing a large mesh on each
 // keystroke; maxDelay bounds postponement while the user keeps changing inputs.

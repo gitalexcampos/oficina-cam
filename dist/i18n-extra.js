@@ -1,6 +1,21 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ 'Conclua ou cancele o cálculo ou a operação de arquivo antes de trocar de projeto.':{en:'Finish or cancel the calculation or file operation before switching projects.',es:'Termine o cancele el cálculo o la operación de archivo antes de cambiar de proyecto.'},
+ 'Salve ou descarte as alterações da biblioteca antes de trocar de projeto.':{en:'Save or discard library changes before switching projects.',es:'Guarde o descarte los cambios de la biblioteca antes de cambiar de proyecto.'},
+ 'Não foi possível proteger o projeto atual:':{en:'Could not back up the current project:',es:'No se pudo respaldar el proyecto actual:'},
+ 'Não foi possível trocar de projeto:':{en:'Could not switch projects:',es:'No se pudo cambiar de proyecto:'},
+ 'Não foi possível criar o projeto:':{en:'Could not create the project:',es:'No se pudo crear el proyecto:'},
+ 'Este arquivo já está aberto em outra aba. Salve com outro nome para manter os projetos independentes.':{en:'This file is already open in another tab. Save with a different filename to keep the projects independent.',es:'Este archivo ya está abierto en otra pestaña. Guarde con otro nombre de archivo para mantener los proyectos independientes.'},
+ 'Arquivo aberto em outra aba.':{en:'File open in another tab.',es:'Archivo abierto en otra pestaña.'},
+ 'Projeto aberto em uma aba independente. Recalcule as operações para simular ou exportar.':{en:'Project opened in an independent tab. Recalculate operations to simulate or export.',es:'Proyecto abierto en una pestaña independiente. Recalcule las operaciones para simular o exportar.'},
+ 'Backup recuperado em uma aba independente. Recalcule os percursos.':{en:'Backup restored in an independent tab. Recalculate the toolpaths.',es:'Copia recuperada en una pestaña independiente. Recalcule las trayectorias.'},
+ 'Salve ou feche as alterações das outras abas antes de atualizar o aplicativo.':{en:'Save or close changes in other tabs before updating the application.',es:'Guarde o cierre los cambios de las otras pestañas antes de actualizar la aplicación.'},
+ 'O projeto foi alterado durante o salvamento. Confira as alterações antes de fechar a aba.':{en:'The project changed while saving. Review the changes before closing the tab.',es:'El proyecto cambió durante el guardado. Revise los cambios antes de cerrar la pestaña.'},
+ 'Novo':{en:'New',es:'Nuevo'},
+ 'Novo projeto':{en:'New project',es:'Nuevo proyecto'},
+ 'Cópia de recuperação':{en:'Recovery copy',es:'Copia de recuperación'},
+ 'Cópia mais recente':{en:'Latest copy',es:'Copia más reciente'},
  'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.':{en:'The project embeds the complete mesh. Open it on another computer without locating the original STL.',es:'El proyecto incorpora la malla completa. Ábralo en otro equipo sin buscar el STL original.'},
  'A recuperação automática está ativa neste navegador.':{en:'Automatic local recovery is active in this browser.',es:'La recuperación local automática está activa en este navegador.'},
  'O download':{en:'The download',es:'La descarga'},
