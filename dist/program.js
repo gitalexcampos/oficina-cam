@@ -145,14 +145,22 @@ export function createProgram(entries){
 }
 export function* programGcodeLines(program){
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
- yield* ['(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)', '(PAUSAS M0 EXIGEM TROCA MANUAL E CONFERENCIA ANTES DE CYCLE START)'];
+ // T was previously a comment-only label (1..999). A real Mach3 tool-select
+ // word is limited to 0..255; keep old projects readable, but reject an invalid
+ // export before yielding any NC, including when a later operation is invalid.
+ for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
+ yield* ['(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)', '(MACH3: STOP SPINDLE - WAIT FOR CYCLE START)', '(M6: TROCAR FRESA E REZERAR Z ANTES DE CYCLE START)', '(CONFERIR M6START / M6END - NAO IGNORAR TROCA COM T REPETIDO)'];
  for(const [i,entry] of program.operations.entries()){
   const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''} / LIVRE ${r.p.reach==null||r.p.reach===''?'NAO INFORMADO':r.p.reach.toFixed(3)})`];
   if(i&&requiresToolChange(program.operations[i-1],entry)){
    if(toolNumber===program.operations[i-1].toolNumber)yield `(MESMO NUMERO T${toolNumber} - FRESA DIFERENTE - TROCA OBRIGATORIA)`;
-   yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', 'M0'];
+   yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', `T${toolNumber} M6`];
   }
-  else if(!i)yield `(INICIAR COM T${toolNumber} MONTADA E PONTA ZERADA)`;
+  else if(!i){
+   // A bare T selects the requested cutter; it does not execute M6Start or
+   // synchronize a controller's current-tool register. No extra initial pause.
+   yield* [`(INICIAR COM T${toolNumber} MONTADA E PONTA ZERADA)`, `(CONFERIR FERRAMENTA ATUAL T${toolNumber} NO MACH3 - T APENAS PRESELECIONA)`, `T${toolNumber}`];
+  }
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
   for(const line of gcodeLines(r))if(line!=='M30')yield line;
  }

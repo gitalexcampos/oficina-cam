@@ -24,7 +24,7 @@ import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-librar
 import {syncCuttingParameters} from './feed-per-tooth.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,createProjectAutosave} from './project-persistence.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectSuggestedFilename,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,createProjectAutosave} from './project-persistence.js';
 import {remapProjectRegions} from './project-regions.js';
 import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
@@ -609,7 +609,7 @@ let camWorkspace;
 function updateToolNumberWarning(){
  const number=Number($('tool-number').value),others=entries.filter(e=>e.id!==editingId&&e.toolNumber===number),notice=$('tool-number-warning');
  let message='';
- if(others.length){const p=readParameters(),different=others.some(e=>toolSignature(operationParameters(e))!==toolSignature(p));message='Atenção: T'+number+' também é usada em '+others.map(e=>'“'+e.name+'”').join(', ')+'. Cada operação mantém os seus próprios parâmetros de fresa.'+(different?' Há fresas diferentes com esse número; o G-code incluirá pausa para troca manual quando mudar a fresa.':'');}
+ if(others.length){const p=readParameters(),different=others.some(e=>toolSignature(operationParameters(e))!==toolSignature(p));message='Atenção: T'+number+' também é usada em '+others.map(e=>'“'+e.name+'”').join(', ')+'. Cada operação mantém os seus próprios parâmetros de fresa.'+(different?' Há fresas diferentes com esse número; o G-code usará Tn M6. As macros do Mach3 precisam executar a troca mesmo quando T se repete.':'');}
  if(notice){notice.hidden=!message;notice.textContent=message;notice.dataset.kind='warning';}return message;
 }
 function applyLibraryTool(tool){
@@ -868,7 +868,7 @@ function markProjectChanged(){
 function projectSaveStatus(message,kind='info'){
  projectSaveMessage=message;const node=$('project-autosave-status');if(node){node.textContent=message;node.dataset.kind=kind;}
 }
-function projectDocumentName(){return projectFileHandle?.name||$('project-name').dataset.fileName||($('project-name').value.trim()||'Projeto CAM').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-')+'.ofcam';}
+function projectDocumentName(){return projectFileHandle?.name||$('project-name').dataset.fileName||projectSuggestedFilename($('project-name').value);}
 function queueProjectWrite(task){const pending=projectWriteTail.catch(()=>{}).then(task);projectWriteTail=pending.catch(()=>{});return pending;}
 function showProjectRecovery(record){
  projectRecovery=record;const button=$('project-recover'),label=$('project-recovery-status');if(button){button.hidden=false;button.disabled=projectIOBusy||!record;}
@@ -888,10 +888,11 @@ async function persistProjectSnapshot(snapshot,{interactive=false,isCurrent=()=>
   return {fileSaved,recoverySaved,fileError,recoveryError};
  });
 }
-function projectSnapshot(handle=projectFileHandle,filename=handle?.name||projectDocumentName()){
- const state=captureProjectState(),previousName=projectDocumentName();state.name=projectFileTitle(filename);
- return {raw:serializeProject(state),name:filename,savedAt:Date.now(),projectHandle:handle,fallbackProjectHandle:projectFileHandle,sourceHandle:linkedSTLHandle,
-  fallbackDocument:filename!==previousName?{raw:serializeProject({...state,name:projectFileTitle(previousName)}),name:previousName}:null};
+function projectSnapshot(handle=projectFileHandle,filename=handle?.name||projectDocumentName(),name){
+ const state=captureProjectState(),previousName=projectDocumentName(),previousTitle=state.name;if(name!==undefined)state.name=name;
+ const raw=serializeProject(state);
+ return {raw,name:filename,savedAt:Date.now(),projectHandle:handle,fallbackProjectHandle:projectFileHandle,sourceHandle:linkedSTLHandle,
+  fallbackDocument:filename!==previousName||name!==undefined?{raw:name===undefined?raw:serializeProject({...state,name:previousTitle}),name:previousName}:null};
 }
 function savedProjectMessage(outcome,automatic){
  const time=new Date().toLocaleTimeString('pt-BR');
@@ -911,22 +912,22 @@ async function saveProjectFile({saveAs=false}={}){
  let suspended=false;
  try{
   // Invoke the picker directly from the click; no asynchronous work precedes it.
-  let handle=projectFileHandle,filename=projectDocumentName();
-  if((saveAs||!handle)&&canPickProjectSave())try{handle=await showProjectSavePicker(projectDocumentName());}catch(error){if(!['NotSupportedError','SecurityError'].includes(error.name))throw error;handle=null;}
+  let handle=projectFileHandle,filename=projectDocumentName(),name;const previousTitle=$('project-name').value;
+  if((saveAs||!handle)&&canPickProjectSave())try{handle=await showProjectSavePicker(projectSuggestedFilename($('project-name').value));}catch(error){if(!['NotSupportedError','SecurityError'].includes(error.name))throw error;handle=null;}
   else if(saveAs)handle=null;
   if(handle)filename=handle.name||filename;
   else if((saveAs||!$('project-name').dataset.fileName)&&typeof window.prompt==='function'){
-   const entered=window.prompt('Nome do arquivo do projeto',filename);if(entered===null)return {ok:false,cancelled:true};
-   filename=(entered.trim()||filename).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-');if(!/\.ofcam$/i.test(filename))filename+='.ofcam';
+   const entered=window.prompt('Nome do projeto',previousTitle.trim()||'Projeto CAM');if(entered===null)return {ok:false,cancelled:true};
+   name=entered.trim()||previousTitle.trim()||'Projeto CAM';filename=projectSuggestedFilename(name);
   }
   if(session!==projectSessionVersion)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   projectAutosave?.reset();suspended=projectAutosaveEnabled;projectAutosaveEnabled=false;
-  const revision=projectRevision,snapshot=projectSnapshot(handle,filename),current=()=>session===projectSessionVersion;
+  const revision=projectRevision,snapshot=projectSnapshot(handle,filename,name),current=()=>session===projectSessionVersion;
   projectSaveStatus('Salvando projeto…');
   if(!handle)downloadProject(snapshot.raw,snapshot.name);
   const outcome=await persistProjectSnapshot(snapshot,{interactive:true,isCurrent:current});if(!current()||!outcome)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   // A failed Save As never replaces the previous file destination.
-  if(outcome.fileSaved||!handle){projectFileHandle=handle;$('project-name').dataset.fileName=snapshot.name;$('project-name').value=projectFileTitle(snapshot.name);camWorkspace.sync();}
+  if(outcome.fileSaved||!handle){projectFileHandle=handle;$('project-name').dataset.fileName=snapshot.name;if(name!==undefined&&$('project-name').value===previousTitle)$('project-name').value=name;camWorkspace.sync();}
   projectAutosaveEnabled=true;if(revision===projectRevision)projectDirty=false;else projectAutosave?.markDirty();
   projectSaveStatus(savedProjectMessage(outcome,false),outcome.fileError?'warning':'success');
   projectMessage(outcome.fileSaved?'Projeto salvo com o STL incorporado. O salvamento automático está ativo.':'A recuperação automática está ativa neste navegador. '+(outcome.fileError?outcome.fileError.message:'O download .ofcam com o STL incorporado foi solicitado; leve somente esse arquivo para outro PC.'),outcome.fileError?'error':'success');
@@ -944,7 +945,7 @@ async function openProjectFile(file,handle=null){
   if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation),writable=await projectWritePermission(handle),filename=file.name||handle?.name||data.name+'.ofcam';
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
   if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return {ok:false,cancelled:true};
-  data.name=projectFileTitle(filename);resetProjectPersistence(handle);applyProjectState(data,rotated);$('project-name').dataset.fileName=filename;projectAutosaveEnabled=true;camWorkspace.sync();
+  resetProjectPersistence(handle);applyProjectState(data,rotated);$('project-name').dataset.fileName=filename;projectAutosaveEnabled=true;camWorkspace.sync();
   projectSaveStatus(writable?'Projeto aberto. Salvamento automático no arquivo ativo.':handle?'Projeto aberto. Recuperação local automática ativa; sem permissão para atualizar o arquivo. Use Salvar projeto para autorizar.':'Projeto aberto. Recuperação local automática ativa; este navegador atualiza o arquivo somente ao usar Salvar projeto.',writable?'success':'warning');
   projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. '+projectSaveMessage,'success');
   // Opening a project is entirely self-contained. Resolve the optional original
@@ -981,7 +982,7 @@ async function recoverProject(){
  try{
   const data=parseProject(record.raw),rotated=rotateModel(data.originalModel,data.rotation);
   if(projectDirty&&!window.confirm('Recuperar o backup substituirá o trabalho atual. Continuar?'))return {ok:false,cancelled:true};
-  const filename=record.projectHandle?.name||record.name||data.name+'.ofcam';data.name=projectFileTitle(filename);
+  const filename=record.projectHandle?.name||record.name||projectSuggestedFilename(data.name);
   projectIOVersion++;resetProjectPersistence(record.projectHandle);applyProjectState(data,rotated);$('project-name').dataset.fileName=filename;linkedSTLHandle=record.sourceHandle;
   projectAutosaveEnabled=true;camWorkspace.open('project');projectSaveStatus('Projeto recuperado. Proteção automática ativa.');
   projectMessage('Backup recuperado com modelo, operações e rascunho. Recalcule os percursos.','success');

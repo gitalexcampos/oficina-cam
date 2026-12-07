@@ -12,6 +12,13 @@ export function projectFileTitle(filename,fallback='Projeto CAM'){
  const leaf=typeof filename==='string'?filename.split(/[\\/]/).pop().trim():'';
  return (leaf.replace(/\.(?:ofcam|json)$/i,'').trim()||fallback).slice(0,120);
 }
+// The document title is portable project data. Sanitize only its suggested
+// filename; choosing or renaming a file must not overwrite the saved title.
+export function projectSuggestedFilename(name){
+ const title=typeof name==='string'&&name.trim()?name.trim():'Projeto CAM';
+ const stem=title.replace(/\.ofcam$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').replace(/[. ]+$/,'').slice(0,154)||'Projeto CAM';
+ return stem+'.ofcam';
+}
 // Ask for edit access once, in the explicit Open interaction. An unavailable or
 // declined grant must not prevent reading a portable project. Autosave itself
 // only queries permission and always keeps a local recovery fallback.
