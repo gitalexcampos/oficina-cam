@@ -1,8 +1,9 @@
 [package]
 name = "oficina-cam"
-version = "0.82.0"
+version = "0.84.0"
 description = "Oficina CAM: programação de usinagem CNC de três eixos"
 authors = ["Alex Campos"]
+license = "MIT"
 edition = "2021"
 rust-version = "1.85"
 

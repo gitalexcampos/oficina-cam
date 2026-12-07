@@ -2179,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "oficina-cam"
-version = "0.82.0"
+version = "0.84.0"
 dependencies = [
  "base64 0.22.1",
  "open",
