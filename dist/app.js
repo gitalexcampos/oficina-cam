@@ -900,7 +900,8 @@ async function applySolidCraftModel(exported,{isCurrent,link}){
   const fingerprint=await stlFingerprint(buffer),identical=!!fingerprint&&fingerprint===projectSource?.fingerprint;
   const m=identical?originalModel:parseSTL(buffer);
   if(!isCurrent()||generation!==version||session!==projectSessionVersion||ticket!==projectIOVersion)throw Error('O projeto mudou durante a leitura do SolidCraft. Tente novamente.');
-  const old=projectSource?.solidcraft,sameLink=old?.documentId===link.documentId&&old?.bodyId===link.bodyId;
+  const old=projectSource?.solidcraft,sameDocument=old?.documentKey&&link.documentKey?old.documentKey===link.documentKey:old?.documentId===link.documentId;
+  const sameLink=sameDocument&&old?.bodyId===link.bodyId;
   const name=stlExportFilename(exported.name||link.bodyName),source={key:sameLink?projectSource.key:crypto.randomUUID(),name,lastModified:0,size:bytes.length,...(fingerprint?{fingerprint}:{}),solidcraft:structuredClone(link)};
   let reviewCount=0;const unchanged=identical||sameSTLGeometry(originalModel,m);
   if(unchanged){projectSource=source;linkedSTLHandle=null;markProjectChanged();updateModelLabels(name);}

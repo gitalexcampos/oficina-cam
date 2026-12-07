@@ -8,21 +8,28 @@ const messages={
 const t=(key,values={})=>(messages[getLanguage()]??messages.pt)[key].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
 const id=value=>typeof value==='string'&&value.length>0&&value.length<=4096;
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
+const stableKey=value=>typeof value==='string'&&/^file-sha256:[a-f0-9]{64}$/.test(value);
+messages.pt.reconnecting='Reconectando ao arquivo original do SolidCraft quando ele estiver disponível.';
+messages.en.reconnecting='Reconnecting to the original SolidCraft file when it becomes available.';
+messages.es.reconnecting='Reconectando al archivo original de SolidCraft cuando esté disponible.';
+const savedMode=link=>!link?'idle':stableKey(link.documentKey)?link.automatic===true?'reconnecting':'notAutomatic':'reconnect';
 function documentsOf(reply){
  if(!reply||!Array.isArray(reply.documents)||reply.documents.length>1000)throw Error(t('invalid'));
  const documents=reply.documents.map(document=>{
   if(!id(document.id)||typeof document.name!=='string'||!Array.isArray(document.bodies))throw Error(t('invalid'));
+  if(document.documentKey!==undefined&&!stableKey(document.documentKey))throw Error(t('invalid'));
   const bodies=document.bodies.map(body=>{if(!id(body.id)||typeof body.name!=='string')throw Error(t('invalid'));return {id:body.id,name:body.name};});
   if(new Set(bodies.map(body=>body.id)).size!==bodies.length)throw Error(t('invalid'));
   const active=document.id===reply.activeDocumentId||document.active===true;
-  return {id:document.id,name:document.name,active,revision:document.revision,bodies,inProgress:document.inProgress===true||active&&reply.busy===true};
+  return {id:document.id,name:document.name,...(document.documentKey?{documentKey:document.documentKey}:{}),active,revision:document.revision,bodies,inProgress:document.inProgress===true||active&&reply.busy===true};
  });
  if(new Set(documents.map(document=>document.id)).size!==documents.length)throw Error(t('invalid'));
  return documents;
 }
 
-// Only a deliberate connection creates a live binding. Project metadata never
-// silently retargets a document with a matching name after a CAD restart.
+// Runtime IDs may change after closing a document. Reconnect only through the
+// unique native fingerprint of its saved file and the same body identity. Names
+// never authorize a connection, and keyless legacy links require explicit input.
 export function createSolidCraftController({status,exportModel,getContext,applyModel,setLink,onChange=()=>{},schedule=setTimeout,cancelSchedule=clearTimeout,interval=2000}){
  let state={mode:'idle',documents:[],link:null,savedLink:null,error:null,reviewCount:0},live=null,contextKey=null,busy=false,destroyed=false,generation=0,timer=null,started=false;
  const snapshot=()=>({...state,documents:state.documents.map(document=>({...document,bodies:document.bodies.map(body=>({...body}))})),link:state.link?{...state.link}:null,savedLink:state.savedLink?{...state.savedLink}:null});
@@ -31,19 +38,19 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
  function settleContext(key,epoch){
   if(destroyed||generation!==epoch)return;
   const value=getContext();if(value.key===key||live&&contextKey===value.key)return;
-  live=null;contextKey=null;generation++;publish({mode:value.link?'reconnect':'idle',link:null,savedLink:value.link?{...value.link}:null,error:null,reviewCount:0});
+  live=null;contextKey=null;generation++;publish({mode:savedMode(value.link),link:null,savedLink:value.link?{...value.link}:null,error:null,reviewCount:0});
  }
  function context(){
   const value=getContext();
-  if(live&&contextKey!==value.key){live=null;contextKey=null;generation++;publish({mode:value.link?'reconnect':'idle',link:null,error:null,reviewCount:0});}
+  if(live&&contextKey!==value.key){live=null;contextKey=null;generation++;publish({mode:savedMode(value.link),link:null,error:null,reviewCount:0});}
   state.savedLink=value.link?{...value.link}:null;
   return value;
  }
- function refreshContext(){const value=context();publish({savedLink:value.link?{...value.link}:null,...(!live&&['idle','reconnect'].includes(state.mode)?{mode:value.link?'reconnect':'idle'}:{})});}
+ function refreshContext(){const value=context();publish({savedLink:value.link?{...value.link}:null,...(!live&&['idle','reconnect','reconnecting','notAutomatic'].includes(state.mode)?{mode:savedMode(value.link)}:{})});}
  function fail(error,key,epoch){if(!current(key,epoch))return;const offline=error?.name==='NotFoundError'||/^(NotFoundError|NetworkError):/.test(error?.message??''),pending=error?.name==='BusyError'||/^BusyError:/.test(error?.message??'');publish({mode:pending?'pending':offline?'offline':'error',error:pending?null:error?.message??String(error)});}
  async function refresh(){
   if(busy||destroyed)return false;const value=context(),key=value.key,epoch=generation;busy=true;publish({mode:'checking',error:null});
-  try{const documents=documentsOf(await status());if(!current(key,epoch))return false;publish({documents,mode:live?'linked':value.link?'reconnect':'ready'});return true;}
+  try{const documents=documentsOf(await status());if(!current(key,epoch))return false;publish({documents,mode:live?live.automatic?'linked':'notAutomatic':value.link?savedMode(value.link):'ready'});return true;}
   catch(error){fail(error,key,epoch);return false;}finally{busy=false;settleContext(key,epoch);}
  }
  async function transfer(document,body,{automatic=true,connecting=false}={}){
@@ -51,11 +58,11 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
   if(value.busy){publish({mode:'pending',error:null});return false;}
   if(!revision(document.revision)||document.inProgress){publish({mode:'pending',error:null});return false;}
   publish({mode:'syncing',error:null});
-  const output=await exportModel({documentId:document.id,bodyId:body.id,revision:document.revision});
+  const output=await exportModel({documentId:document.id,bodyId:body.id,revision:document.revision,...(document.documentKey?{documentKey:document.documentKey}:{})});
   if(!current(key,epoch))return false;
   if(getContext().busy){publish({mode:'pending'});return false;}
-  if(output?.documentId!==document.id||output?.bodyId!==body.id||output?.revision!==document.revision||typeof output.bytesBase64!=='string'||!output.bytesBase64)throw Error(t('invalid'));
-  const link={documentId:document.id,bodyId:body.id,documentName:document.name,bodyName:body.name,revision:document.revision,automatic};
+  if(output?.documentId!==document.id||output?.bodyId!==body.id||output?.revision!==document.revision||(output?.documentKey??null)!==(document.documentKey??null)||typeof output.bytesBase64!=='string'||!output.bytesBase64)throw Error(t('invalid'));
+  const link={documentId:document.id,bodyId:body.id,documentName:document.name,bodyName:body.name,revision:document.revision,automatic,...(document.documentKey?{documentKey:document.documentKey}:{})};
   const isCurrent=()=>current(key,epoch);
   const result=await applyModel(output,{link,isCurrent,connecting});
   if(!result||result?.applied===false||destroyed||generation!==epoch){if(current(key,epoch))publish({mode:'pending'});return false;}
@@ -67,6 +74,7 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
  }
  async function connect(documentId,bodyId,{automatic=true}={}){
   if(busy||destroyed)return false;const value=context(),key=value.key,epoch=generation;if(value.busy){publish({mode:'pending'});return false;}busy=true;
+  publish({mode:'checking',error:null});
   try{
    const documents=documentsOf(await status());if(!current(key,epoch))return false;publish({documents});
    const document=documents.find(item=>item.id===documentId),body=document?.bodies.find(item=>item.id===bodyId);
@@ -76,25 +84,30 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
  }
  async function updateNow({force=true}={}){
   if(busy||destroyed)return false;const value=context(),key=value.key,epoch=generation;
-  if(!live){publish({mode:value.link?'reconnect':'idle'});return false;}
+  const target=live??(stableKey(value.link?.documentKey)&&(force||value.link.automatic===true)?value.link:null);
+  if(!target){publish({mode:savedMode(value.link)});return false;}
   if(value.busy){publish({mode:'pending',error:null});return false;}busy=true;
   try{
    const documents=documentsOf(await status());if(!current(key,epoch))return false;publish({documents});
-   const document=documents.find(item=>item.id===live.documentId);
+   const matches=stableKey(target.documentKey)?documents.filter(item=>item.documentKey===target.documentKey):documents.filter(item=>item.id===target.documentId);
+   const document=matches.length===1?matches[0]:null;
    if(!document){publish({mode:'missing',error:null});return false;}
    if(!document.active){publish({mode:'inactive',error:null});return false;}
-   const body=document.bodies.find(item=>item.id===live.bodyId);
+   const body=document.bodies.find(item=>item.id===target.bodyId);
    if(!body){publish({mode:'missing',error:null});return false;}
    if(document.inProgress){publish({mode:'pending'});return false;}
-   if(!force&&document.revision===live.revision){publish({mode:live.automatic?'linked':'notAutomatic',error:null});return true;}
-   return await transfer(document,body,{automatic:live.automatic});
+   const sameIdentity=!!live&&document.id===live.documentId&&(document.documentKey??null)===(live.documentKey??null);
+   if(!force&&sameIdentity&&document.revision===target.revision){publish({mode:target.automatic?'linked':'notAutomatic',error:null});return true;}
+   return await transfer(document,body,{automatic:target.automatic===true});
   }catch(error){fail(error,key,epoch);return false;}finally{busy=false;settleContext(key,epoch);}
  }
  function setAutomatic(value){
-  context();if(!live)return false;live={...live,automatic:!!value};setLink({...live});publish({link:{...live},savedLink:{...live},mode:value?'linked':'notAutomatic'});return true;
+  const ctx=context(),target=live??(stableKey(ctx.link?.documentKey)?ctx.link:null);if(!target)return false;
+  if(target.automatic!==!!value)generation++;
+  const link={...target,automatic:!!value};if(live)live=link;setLink({...link});publish({link:live?{...live}:null,savedLink:{...link},mode:live?value?'linked':'notAutomatic':savedMode(link)});return true;
  }
  function disconnect(){generation++;live=null;contextKey=null;setLink(null);publish({link:null,savedLink:null,mode:'retained',error:null,reviewCount:0});}
- function arm(){if(!started||destroyed)return;timer=schedule(async()=>{timer=null;context();if(live?.automatic)await updateNow({force:false});else refreshContext();arm();},interval);}
+ function arm(){if(!started||destroyed)return;timer=schedule(async()=>{timer=null;const value=context();if(live?.automatic||!live&&value.link?.automatic===true&&stableKey(value.link.documentKey))await updateNow({force:false});else refreshContext();arm();},interval);}
  return {refresh,connect,updateNow,setAutomatic,disconnect,refreshContext,getState:snapshot,isBusy:()=>busy,start(){if(started||destroyed)return;started=true;refreshContext();arm();},destroy(){destroyed=true;generation++;if(timer!==null)cancelSchedule(timer);}};
 }
 
@@ -111,11 +124,11 @@ export function installSolidCraftUI(desktop,{doc=globalThis.document,schedule,ca
  function render(state){
   const busy=['checking','syncing'].includes(state.mode),language=getLanguage(),signature=JSON.stringify([language,state.documents.map(item=>[item.id,item.name,item.active,item.bodies])]);
   if(signature!==listSignature){listSignature=signature;if(!state.documents.some(item=>item.id===selectedDocument&&item.active))selectedDocument=state.documents.find(item=>item.active)?.id??'';options(documents,state.documents.map(item=>({value:item.id,label:item.name+(item.active?'':' · '+t('activate')),disabled:!item.active})),selectedDocument);fillBodies(state);}
-  button.title=t('version')+' · '+t(state.mode in messages.pt?state.mode:'error');button.setAttribute('aria-label',t('title'));button.dataset.connected=String(!!state.link&&!['offline','missing','error'].includes(state.mode));heading.textContent=t('title');documentLabel.textContent=t('document');bodyLabel.textContent=t('body');autoLabel.textContent=t('automatic');if(state.link)automatic.checked=state.link.automatic!==false;
+  button.title=t('version')+' · '+t(state.mode in messages.pt?state.mode:'error');button.setAttribute('aria-label',t('title'));button.dataset.connected=String(!!state.link&&!['offline','missing','error'].includes(state.mode));heading.textContent=t('title');documentLabel.textContent=t('document');bodyLabel.textContent=t('body');autoLabel.textContent=t('automatic');const chosenLink=state.link??state.savedLink;if(chosenLink)automatic.checked=chosenLink.automatic!==false;
   status.textContent=t(state.mode in messages.pt?state.mode:'error');status.dataset.error=String(['error','offline','missing'].includes(state.mode));
   detail.textContent=state.error||(state.reviewCount?t('review',{count:state.reviewCount}):state.link?state.link.documentName+' · '+state.link.bodyName:state.savedLink?t('saved')+': '+state.savedLink.documentName+' · '+state.savedLink.bodyName:'');detail.hidden=!detail.textContent;help.textContent=t('help');kept.textContent=t('kept');
   for(const [node,key] of [[refresh,'refresh'],[connect,'connect'],[update,'update'],[disconnect,'disconnect'],[close,'close']])node.textContent=t(key);
-  refresh.disabled=busy;connect.disabled=busy||!selectedDocument||!selectedBody;update.disabled=busy||!state.link;disconnect.disabled=!state.link&&!state.savedLink;documents.disabled=busy;bodies.disabled=busy;automatic.disabled=busy;dialog.setAttribute('aria-busy',String(busy));
+  refresh.disabled=busy;connect.disabled=busy||!selectedDocument||!selectedBody;update.disabled=busy||!state.link&&!stableKey(state.savedLink?.documentKey);disconnect.disabled=!state.link&&!state.savedLink;documents.disabled=busy;bodies.disabled=busy;automatic.disabled=busy;dialog.setAttribute('aria-busy',String(busy));
  }
  const handlers=()=>desktop.getSolidCraftHandlers();
  controller=createSolidCraftController({status:()=>desktop.solidcraftStatus(),exportModel:request=>desktop.solidcraftExport(request),getContext:()=>handlers().getContext(),applyModel:(output,options)=>handlers().applyModel(output,options),setLink:link=>handlers().setLink(link),onChange:render,...(schedule?{schedule}:{}),...(cancelSchedule?{cancelSchedule}:{})});

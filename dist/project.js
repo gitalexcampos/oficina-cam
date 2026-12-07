@@ -111,9 +111,10 @@ function projectView(input){
  return out;
 }
 function projectSolidCraftSource(input){
- // This is portable provenance, not a live connection or permission to reconnect.
- // Tokens, local paths and endpoints must never leave the native adapter. On
- // another session the desktop connector explicitly confirms the body again.
+ // This is portable provenance, never a native credential. A saved-file digest
+ // can locate the same document after its session ID changes; the connector
+ // still verifies body identity before replacing the embedded geometry.
+ // Tokens, local paths and endpoints must never leave the native adapter.
  projectObject(input,'Vínculo do SolidCraft');const out={};
  for(const key of ['documentId','bodyId','documentName','bodyName']){
   const value=projectText(input[key],'SolidCraft: '+key,key==='bodyId'?600:key==='documentId'?256:255);
@@ -121,6 +122,10 @@ function projectSolidCraftSource(input){
   out[key]=value;
  }
  out.revision=projectInteger(input.revision,'Revisão do SolidCraft',0,Number.MAX_SAFE_INTEGER);
+ if(Object.hasOwn(input,'documentKey')){
+  if(typeof input.documentKey!=='string'||!/^file-sha256:[a-f0-9]{64}$/.test(input.documentKey))throw Error('Identificador persistente do SolidCraft inválido.');
+  out.documentKey=input.documentKey;
+ }
  if(Object.hasOwn(input,'automatic'))out.automatic=projectBool(input.automatic,'Atualização automática do SolidCraft');
  return out;
 }
