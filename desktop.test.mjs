@@ -2,19 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {getDesktop,initializeDesktop,appStorage,saveDownload} from './dist/desktop.js';
 import {installDesktopLinks} from './dist/desktop-ui.js';
+import {setLanguage} from './dist/i18n.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './dist/project-files.js';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,removeProjectRecovery} from './dist/project-persistence.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery} from './dist/project-persistence.js';
 
 // Exercise the real native branches without granting Node filesystem access.
 // The backend mock enforces picker grants, just like the Rust command boundary.
 function harness({data={},files={}}={}){
  const calls=[],events=new Map(),notifications=[],grants=new Set(),open=[],save=[],disk=new Map(Object.entries(files)),state=structuredClone(data);
- let rejectWrite=null,acceptClose=true,closed=0;
+ let rejectWrite=null,rejectKey=null,acceptClose=true,closed=0;
  const host={dispatchEvent:event=>notifications.push(event),__TAURI__:{event:{async listen(name,fn){events.set(name,fn);return ()=>events.delete(name);}},core:{async invoke(command,args){
   calls.push({command,args:structuredClone(args)});
   switch(command){
    case 'read_app_data':return structuredClone(state[args.key]??null);
-   case 'write_app_data':if(rejectWrite)throw rejectWrite;state[args.key]=structuredClone(args.value);return;
+   case 'write_app_data':if(rejectWrite&&(!rejectKey||rejectKey===args.key))throw rejectWrite;state[args.key]=structuredClone(args.value);return;
    case 'pick_open':case 'pick_save':{const path=(command==='pick_open'?open:save).shift();if(!path)return null;grants.add(path);return {path,name:path.split('/').pop()};}
    case 'read_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(!disk.has(args.path))throw 'NotFoundError: Arquivo não encontrado.';return {name:args.path.split('/').pop(),bytesBase64:Buffer.from(disk.get(args.path)).toString('base64'),lastModified:123456789};
    case 'write_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(rejectWrite)throw rejectWrite;disk.set(args.path,new Uint8Array(Buffer.from(args.bytesBase64,'base64')));return;
@@ -24,7 +25,7 @@ function harness({data={},files={}}={}){
    default:throw Error('Unexpected command '+command);
   }
  }}}};
- return {host,calls,events,notifications,grants,open,save,disk,state,get closed(){return closed;},set acceptClose(value){acceptClose=value;},set rejectWrite(value){rejectWrite=value;}};
+ return {host,calls,events,notifications,grants,open,save,disk,state,get closed(){return closed;},set acceptClose(value){acceptClose=value;},set rejectWrite(value){rejectWrite=value;},set rejectKey(value){rejectKey=value;}};
 }
 
 // Browser operation remains unchanged and no native storage is initialized.
@@ -81,6 +82,29 @@ function harness({data={},files={}}={}){
  h.rejectWrite=null;await removeProjectRecovery(h.host);assert.equal(await readProjectRecovery(h.host),null);
 }
 
+// Native project slots share a serial index lane but never share mesh files.
+{
+ const h=harness(),bridge=getDesktop(h.host),legacy={raw:'legacy',name:'Legacy.ofcam',savedAt:1,projectHandle:null,sourceHandle:null};
+ await saveProjectRecovery(legacy,h.host);
+ const a={...legacy,slotId:'tab-a',raw:'A',name:'A.ofcam',savedAt:2},b={...legacy,slotId:'tab-b',raw:'B',name:'B.ofcam',savedAt:3};
+ await Promise.all([saveProjectRecovery(a,h.host),saveProjectRecovery(b,h.host)]);
+ assert.equal(h.state['recovery-tab-tab-a'].raw,'A');assert.equal(h.state['recovery-tab-tab-b'].raw,'B');assert.equal(h.state.recovery.raw,'legacy');
+ assert.deepEqual(await readProjectRecovery(h.host,'tab-a'),a);assert.deepEqual(await readProjectRecovery(h.host),b);
+ assert.deepEqual(await listProjectRecoveries(h.host),[{slotId:'tab-b',name:'B.ofcam',savedAt:3},{slotId:'tab-a',name:'A.ofcam',savedAt:2},{slotId:'legacy',name:'Legacy.ofcam',savedAt:1}]);
+ h.rejectWrite='NotAllowedError: Disk full.';await assert.rejects(saveProjectRecovery({...a,raw:'lost',savedAt:4},h.host));h.rejectWrite=null;
+ assert.deepEqual(await readProjectRecovery(h.host,'tab-a'),a);assert.deepEqual(await readProjectRecovery(h.host,'tab-b'),b);
+ h.rejectKey='recovery-index';h.rejectWrite='NotAllowedError: Index unavailable.';
+ await assert.rejects(saveProjectRecovery({...a,raw:'A pending index',savedAt:4},h.host));h.rejectWrite=null;h.rejectKey=null;
+ assert.deepEqual(await readProjectRecovery(h.host),b,'failed index update must preserve the previous latest project');
+ assert.equal((await readProjectRecovery(h.host,'tab-a')).raw,'A pending index','the independent snapshot remains recoverable even if indexing fails');
+ assert.deepEqual(await readProjectRecovery(h.host,'tab-b'),b);
+ assert.equal((await readProjectRecovery(h.host,'legacy')).raw,'legacy');
+ await saveProjectRecovery({...a,raw:'A2',savedAt:4},h.host);assert.equal((await readProjectRecovery(h.host)).raw,'A2');
+ const restarted=harness({data:h.state});assert.equal((await readProjectRecovery(restarted.host,'tab-b')).raw,'B');assert.equal((await listProjectRecoveries(restarted.host)).length,3);
+ for(const slot of ['../bad','a/b','a\\b','', 'x'.repeat(81)])await assert.rejects(bridge.readRecovery(slot),{name:'DataError'});
+ await removeProjectRecovery(h.host,'tab-a');assert.equal((await readProjectRecovery(h.host)).raw,'B');assert.equal((await readProjectRecovery(h.host,'legacy')).raw,'legacy');
+}
+
 // Every exported artifact uses a native save dialog, and cancellation neither
 // writes a file nor falls through to a browser download.
 {
@@ -129,6 +153,7 @@ function harness({data={},files={}}={}){
 // The manual is local and closable without reloading or replacing the working
 // project. Internet links leave the WebView through the native command only.
 {
+ setLanguage('pt',{persist:false});
  const handlers=new Map(),insideHandlers=new Map(),nodes=[],external=[];let restored=0,prevented=0;
  const doc={activeElement:{focus(){restored++;}},defaultView:{dispatchEvent(){}},addEventListener:(name,fn)=>handlers.set(name,fn),body:{append:node=>nodes.push(node)},createElement(tag){const listeners=new Map(),node={tag,style:{},children:[],setAttribute(){},append(...children){this.children.push(...children);},addEventListener:(name,fn)=>listeners.set(name,fn),focus(){},showModal(){this.visible=true;},close(){this.visible=false;listeners.get('close')?.();},remove(){this.removed=true;},listeners};if(tag==='iframe')node.contentDocument={addEventListener:(name,fn)=>insideHandlers.set(name,fn)};return node;}};
  const click=(link,fn=handlers.get('click'))=>fn({target:{closest:()=>link},preventDefault(){prevented++;}}),link=(id,href,classes=[])=>({id,href,classList:{contains:value=>classes.includes(value)}});

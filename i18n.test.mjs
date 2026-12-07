@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY} from './dist/i18n.js';
+import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './dist/i18n.js';
 import {operationNames} from './dist/program.js';
 
 function harness(){
@@ -22,12 +22,12 @@ const materialOptions=[];for(const id of ['preset-library-list','material-preset
 const machine=h.add('p','No projeto: Madeira','machine-current');machine.e.setAttribute('data-i18n-prefix','No projeto:');
 const operationInput=h.add('input','','operation-name');operationInput.e.value='Madeira';operationInput.e.setAttribute('placeholder','Ex.: Acabamento final');
 const prior=structuredClone(operationNames),changes=[],cleanup=initI18n({root:h.doc,storage:h.storage}),unsubscribe=subscribeLanguage(code=>changes.push(code));
-assert.equal(getLanguage(),'pt');assert.equal(button.t.nodeValue,'Calcular percurso');setLanguage('en');
+assert.equal(DEFAULT_LANGUAGE,'en');assert.equal(getLanguage(),'en');assert.equal(button.t.nodeValue,'Calculate toolpath');assert.equal(h.data.has(LANGUAGE_STORAGE_KEY),false,'the default is not written over an explicit preference');setLanguage('en');
 assert.equal(button.t.nodeValue,'Calculate toolpath');assert.equal(label.t.nodeValue,'Stepover · mm');assert.equal(status.t.nodeValue,'Could not calculate: Select a tool.');assert.equal(input.e.getAttribute('placeholder'),'Project name');assert.equal(h.doc.documentElement.lang,'en');assert.equal(h.data.get(LANGUAGE_STORAGE_KEY),'en');
 assert.equal(input.e.value,'Projeto Madeira');assert.equal(name.t.nodeValue,'Madeira');assert.equal(code.t.nodeValue,'G1 X1 Y2 F1800\n(Operação atual)');assert.equal(custom.t.nodeValue,'Máquina');assert.equal(title.children[0].nodeValue,'Madeira');assert.equal(option.children[0].nodeValue,'Madeira');assert.equal(operation.getAttribute('aria-label'),'Edit Madeira');assert.equal(machine.t.nodeValue,'In project: Madeira');
 assert.equal(operationInput.e.value,'Madeira');assert.equal(operationInput.e.getAttribute('placeholder'),'E.g. Final finishing');assert.equal(translateText('G54 · ZERO','en'),'G54 · ORIGIN');
 assert.equal(documentTitle.t.nodeValue,'Projeto Madeira · Ferramenta');assert.equal(documentTitle.e.getAttribute('title'),'Projeto Madeira · Ferramenta');for(const {custom,builtin} of materialOptions){assert.equal(custom.children[0].nodeValue,'Madeira');assert.equal(custom.getAttribute('title'),'Madeira');assert.equal(builtin.children[0].nodeValue,'Graphite');}
-setLanguage('es');assert.equal(button.t.nodeValue,'Calcular trayectoria');assert.equal(input.e.getAttribute('placeholder'),'Nombre del proyecto');assert.equal(machine.t.nodeValue,'En el proyecto: Madeira');assert.deepEqual(changes,['en','es']);setLanguage('es');assert.equal(changes.length,2,'no duplicate notification');
+setLanguage('es');assert.equal(button.t.nodeValue,'Calcular trayectoria');assert.equal(input.e.getAttribute('placeholder'),'Nombre del proyecto');assert.equal(machine.t.nodeValue,'En el proyecto: Madeira');assert.deepEqual(changes,['es']);setLanguage('es');assert.equal(changes.length,1,'no duplicate notification');
 assert.equal(operationInput.e.value,'Madeira');assert.equal(operationInput.e.getAttribute('placeholder'),'Ej.: Acabado final');assert.equal(translateText('G54 · ZERO','es'),'G54 · ORIGEN');
 setLanguage('pt');assert.equal(button.t.nodeValue,'Calcular percurso');assert.equal(label.t.nodeValue,'Passo lateral · mm');assert.equal(operation.getAttribute('aria-label'),'Editar Madeira');assert.equal(input.e.getAttribute('placeholder'),'Nome do projeto');assert.equal(machine.t.nodeValue,'No projeto: Madeira');
 setLanguage('en');status.t.nodeValue='Recalcular operações';h.observers[0].callback([{type:'characterData',target:status.t}]);assert.equal(status.t.nodeValue,'Recalculate operations');setLanguage('es');assert.equal(status.t.nodeValue,'Recalcular operaciones','new authored text replaces the original source');
@@ -35,6 +35,11 @@ const late=h.add('button','Aplicar ao projeto');h.observers[0].callback([{type:'
 h.doc.defaultView.confirm('Descartar as alterações não salvas?');assert.equal(h.calls.at(-1),'¿Descartar los cambios sin guardar?');h.events.get('storage')({key:LANGUAGE_STORAGE_KEY,newValue:'en'});assert.equal(getLanguage(),'en');assert.equal(button.t.nodeValue,'Calculate toolpath');assert.deepEqual(operationNames,prior,'language switching does not mutate operation identifiers or NC names');
 assert.equal(translateText('“Madeira” · Remover','en'),'“Madeira” · Remove');assert.equal(translateText('Madeira.stl','en'),'Madeira.stl');assert.equal(translateText('STL salvo: Madeira Acabamento.stl. Malha do projeto, antes da orientação CAM.','en'),'STL saved: Madeira Acabamento.stl. Project mesh, before CAM orientation.');assert.equal(translateText('C:\\Users\\Alex\\Madeira.stl','es'),'C:\\Users\\Alex\\Madeira.stl');assert.equal(translateText('G1 X2 Y3 F1800','es'),'G1 X2 Y3 F1800');assert.equal(translateText('Sobremetal · mm','pt'),'Sobremetal · mm');assert.throws(()=>setLanguage('fr'),/Unsupported/);
 unsubscribe();cleanup();assert.ok(h.observers[0].disconnected);h.doc.defaultView.confirm('Texto original');assert.equal(h.calls.at(-1),'Texto original');
-const reloaded=harness();reloaded.data.set(LANGUAGE_STORAGE_KEY,'es');const restored=initI18n({root:reloaded.doc,storage:reloaded.storage});assert.equal(getLanguage(),'es');restored();
-const blocked=initI18n({root:null,storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});assert.doesNotThrow(()=>setLanguage('en'));blocked();setLanguage('pt');
-console.log('PASS: PT/EN/ES persistence, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');
+for(const language of ['pt','en','es']){
+ const reloaded=harness();reloaded.data.set(LANGUAGE_STORAGE_KEY,language);const restored=initI18n({root:reloaded.doc,storage:reloaded.storage});assert.equal(getLanguage(),language,'an explicit saved language remains selected');assert.equal(reloaded.doc.documentElement.lang,language);assert.equal(reloaded.data.get(LANGUAGE_STORAGE_KEY),language);restored();
+}
+for(const saved of [undefined,'fr','',null]){
+ const fresh=harness();if(saved!==undefined)fresh.data.set(LANGUAGE_STORAGE_KEY,saved);const reset=initI18n({root:fresh.doc,storage:fresh.storage});assert.equal(getLanguage(),'en','missing or invalid saved language falls back to English');assert.equal(fresh.doc.documentElement.lang,'en');reset();
+}
+setLanguage('es',{persist:false});const blocked=initI18n({root:null,storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});assert.equal(getLanguage(),'en','unavailable storage uses English instead of a previous context language');assert.doesNotThrow(()=>setLanguage('en'));blocked();setLanguage('pt');
+console.log('PASS: English default, saved PT/EN/ES preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');

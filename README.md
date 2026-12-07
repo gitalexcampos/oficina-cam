@@ -8,7 +8,7 @@ Calculations run locally on your computer: the application does not upload your 
 
 **Illustrated manuals:** [English](https://gitalexcampos.github.io/oficina-cam/manual-en.html) · [Spanish](https://gitalexcampos.github.io/oficina-cam/manual-es.html) · [Portuguese](https://gitalexcampos.github.io/oficina-cam/manual.html)
 
-The interface supports **Portuguese, English and Spanish**, with Portuguese as the default. Choose a language beside **Documentation**, in the startup dialog or through the **settings gear to the right of GitHub**. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code. Compact toolbar commands remain accessible on smaller screens by wrapping when needed.
+The interface supports **English, Portuguese and Spanish**, with English as the default for a new installation. An explicitly saved language preference is retained. Choose a language beside **Documentation**, in the startup dialog or through the **settings gear to the right of GitHub**. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code. Compact toolbar commands remain accessible on smaller screens by wrapping when needed.
 
 The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Its **Import settings** card also accepts a settings JSON exported on another computer, with a preview and an explicit **Apply import** step; importing keeps the dialog open and does not start a project. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
 
@@ -125,6 +125,10 @@ Toolpaths start hidden during simulation. **Show toolpaths** reveals them. Closi
 Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. SpaceMouse integration uses the official **3DconnexionJS** SDK and the local **3DxWare** driver service. Connection depends on driver and browser support and has not been validated with physical hardware. SDK terms are in [3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt).
 
 ### Portable projects and recovery
+
+Use **New**, to the left of **Open**, to start another project. If the current tab already contains work, **New** and **Open project** create another tab instead of replacing it. Each tab keeps its own model, setup, operations, draft parameters, calculated paths, file destination and autosave state. Switching between open tabs preserves calculated paths; reopening a project from an OFCAM still requires recalculation. Tool, machine and preset libraries remain shared application settings.
+
+Close a project with its tab's **×**. For unsaved changes, choose **Save**, **Discard** or **Cancel**; canceling or failing to save keeps the tab open. A calculation or file operation must finish or be canceled before switching projects. Each project's local backup is stored independently; the recovery selector under **Application settings → Project and recovery** lets you choose which project to recover.
 
 A **.ofcam project embeds the STL**, setup, origin, operations, selections, tool parameters and applied machine. Open it on another computer without locating the original STL. The model panel can export the embedded mesh as binary STL.
 

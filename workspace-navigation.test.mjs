@@ -99,13 +99,13 @@ const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources
  MutationObserver:class{constructor(callback){this.callback=callback;fileObservers.push(this);}observe(){}}
 };
 vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
-assert.deepEqual(fileCommands.map(button=>button.label),['Abrir projeto','Salvar projeto']);
+assert.deepEqual(fileCommands.map(button=>button.label),['Novo','Abrir projeto','Salvar projeto']);
 const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
 assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
 assert.equal(saveButton.dataset.panel,undefined);assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],'dialog');
 openButton.onclick();assert.equal(fileContext.$('project-open').clicks,1);assert.deepEqual(filePanels,[]);
 saveButton.onclick();assert.deepEqual(filePanels,[]);assert.equal(fileContext.$('project-save').clicks,1,'top save delegates to the save action without opening settings');
-for(const id of ['project-open','project-save']){
+for(const id of ['project-new','project-open','project-save']){
  const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id),clicks=control.clicks,panels=filePanels.length;
  assert.equal(button.attributes['aria-label'],button.label);
  control.disabled=true;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,true);

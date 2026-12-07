@@ -5,7 +5,7 @@ export const workflowChapters = [
  summary:'From STL to saved project: a straightforward sequence for programming, checking and exporting.',
  html:`
 <p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from an STL model. Define the setup, choose tools and operations, inspect simulated material removal, and export a Mach3 program. Calculations run in your browser; importing a part does not upload your STL to GitHub.</p>
-<p>The initial language is Portuguese. Use the selector beside <strong>Documentation</strong>, the startup dialog or <strong>Application settings</strong> to choose English or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
+<p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Documentation</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Your first job</h2>
 <ol>
@@ -38,7 +38,8 @@ export const workflowChapters = [
 <p>The screen has four areas: commands in the top toolbar, the project in the left tree, the central 3D view, and options in the right panel. Each command opens the corresponding context. The same button may close an already open panel; pending operation changes trigger a confirmation to add, update or discard them.</p>
 <h2 id="interface-barra">Top toolbar commands</h2>
 <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
-<tr><td>Open project</td><td>Selects an <code>.ofcam</code> file and restores its machining setup and embedded STL.</td></tr>
+<tr><td>New</td><td>Starts a project. If the current tab already contains work, creates another tab and preserves the previous project.</td></tr>
+<tr><td>Open project</td><td>Selects an <code>.ofcam</code> file and restores its machining setup and embedded STL. Opens another tab when the current one already contains work.</td></tr>
 <tr><td>Save project</td><td>Saves the project directly. The first save asks for a destination; later saves update the linked file when supported. The project name is stored inside the OFCAM and may differ from the filename.</td></tr>
 <tr><td>Import STL</td><td>Opens the file picker directly. When operations already exist, use Update model to check the linked STL.</td></tr>
 <tr><td>Setup</td><td>Opens Orientation, Origin and Stock, shared by all operations.</td></tr>
@@ -73,6 +74,10 @@ export const workflowChapters = [
  summary:'What OFCAM stores, how to move your work to another PC, and how automatic protection works.',
  html:`
 <p>The <code>.ofcam</code> file contains the job's editable data and the embedded STL. To continue on another computer, take that file with you; the original STL is only needed again when you want to check for an external model update.</p>
+<h2 id="projetos-abas">Multiple projects in tabs</h2>
+<p><strong>New</strong>, to the left of <strong>Open</strong>, starts another project. If the current tab already contains work, New and Open project create another tab. Click a tab title to return to that project: each keeps its own model, setup, operations, draft parameters, calculated paths, file destination and autosave state. Switching tabs does not require recalculating valid paths. Tool, machine and preset libraries remain shared application settings.</p>
+<p>A tab's <strong>×</strong> closes only that project. If it has unsaved changes, choose <strong>Save</strong>, <strong>Discard</strong> or <strong>Cancel</strong>. Canceling or failing to save keeps the tab open. Finish or cancel a calculation or file operation before switching projects.</p>
+<p>Each project has its own recovery copy. Under <strong>Application settings → Project and recovery</strong>, use the local-copy selector to choose the job to recover. Recovering another copy preserves the current project in its tab. Switching tabs keeps results in memory; reopening a saved OFCAM still requires the recalculation described below.</p>
 <h2 id="projetos-inicio">Startup options</h2>
 <table><thead><tr><th>Option</th><th>Result</th></tr></thead><tbody>
 <tr><td>Start without saving</td><td>Opens the example model and leaves automatic protection disabled until the first save. Esc has the same effect when no settings import is being reviewed.</td></tr>

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {createSolidCraftController,installSolidCraftUI} from './dist/solidcraft-desktop.js';
 import {setLanguage} from './dist/i18n.js';
 
+setLanguage('pt',{persist:false}); // This fixture checks authored Portuguese UI labels.
+
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function harness(overrides={}){
@@ -136,6 +138,44 @@ for(const outputKey of [undefined,fileB]){
 }
 {
  const wait=deferred(),h=harness({exportModel:async request=>({...request,...await wait.promise})});h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.controller.start();const syncing=h.tick();await settle();h.ctx={key:'new-project',busy:false,link:null};wait.resolve({bytesBase64:'c3Rs'});await syncing;assert.equal(appliesOf(h).length,0);assert.equal(h.controller.getState().link,null);assert.equal(h.controller.getState().mode,'idle');h.controller.destroy();
+}
+
+// A trusted, unsaved CAD document keeps its runtime binding while another CAM
+// tab is active. Portable metadata alone still cannot recreate that trust.
+{
+ const h=harness();h.controller.start();assert.equal(h.controller.isBusy(),false);assert.equal(h.controller.captureBinding(),null);
+ await h.connect();const projectA={...h.ctx},bindingA=h.controller.captureBinding();assert.equal(bindingA.documentKey,undefined);assert.equal(h.controller.isBusy(),false);
+ h.ctx={key:'project-2',busy:false,link:null};h.controller.restoreBinding(null);
+ assert.equal(h.controller.captureBinding(),null);assert.equal(h.controller.getState().mode,'idle');assert.equal(await h.controller.updateNow(),false);
+ h.ctx=projectA;h.controller.restoreBinding(null);assert.equal(h.controller.getState().mode,'reconnect');assert.equal(await h.controller.updateNow(),false,'saved keyless metadata is not a trusted runtime');
+ h.controller.restoreBinding(bindingA);assert.equal(h.controller.getState().mode,'linked');assert.deepEqual(h.controller.captureBinding(),bindingA);
+ await h.tick();assert.equal(exportsOf(h).length,1,'returning to an unchanged tab does not retessellate its model');
+ h.reply.documents[0].revision=8;await h.tick();assert.equal(h.ctx.link.revision,8);assert.equal(appliesOf(h).length,2,'the restored keyless binding resumes automatic updates');
+ const latest=h.controller.captureBinding();h.ctx={...h.ctx,link:{...h.ctx.link,automatic:false}};h.controller.restoreBinding(latest);
+ assert.equal(h.controller.getState().mode,'notAutomatic');assert.equal(h.controller.captureBinding().automatic,false,'current project preferences override the runtime snapshot');
+ h.ctx={key:'project-2',busy:false,link:{...h.ctx.link,bodyId:'different-body'}};h.controller.restoreBinding(latest);
+ assert.equal(h.controller.captureBinding(),null,'another body cannot adopt the previous project runtime');assert.equal(h.controller.getState().mode,'reconnect');h.controller.destroy();
+}
+
+// Every status/export reply is fenced by the binding generation as well as
+// project identity. Leaving and returning to the same tab cannot revive it.
+for(const phase of ['status','export'])for(const returnToA of [false,true]){
+ const wait=deferred();let delayed=false;
+ const h=harness({
+  status:async()=>{h.calls.push('status');if(delayed&&phase==='status')return wait.promise;return structuredClone(h.reply);},
+  exportModel:async request=>{h.calls.push(['export',request]);if(delayed&&phase==='export')await wait.promise;return {...request,bytesBase64:'c3Rs'};}
+ });
+ h.controller.start();await h.connect();const projectA={...h.ctx},bindingA=h.controller.captureBinding();delayed=true;h.reply.documents[0].revision++;
+ const pending=h.controller.updateNow();assert.equal(h.controller.isBusy(),true);await settle();assert.equal(h.controller.isBusy(),true);
+ h.ctx={key:'project-2',busy:false,link:null};h.controller.restoreBinding(null);
+ if(returnToA){h.ctx=projectA;h.controller.restoreBinding(bindingA);}
+ const before=appliesOf(h).length;wait.resolve(phase==='status'?structuredClone(h.reply):undefined);
+ assert.equal(await pending,false,phase+' reply belongs to the old binding generation');assert.equal(h.controller.isBusy(),false);
+ assert.equal(appliesOf(h).length,before,'a previous tab reply must never apply a model');assert.equal(exportsOf(h).length,phase==='status'?1:2);
+ assert.equal(h.controller.getState().mode,returnToA?'linked':'idle');assert.deepEqual(h.ctx.link,returnToA?projectA.link:null);
+ delayed=false;
+ if(returnToA){assert.equal(await h.controller.updateNow(),true);assert.equal(h.ctx.link.revision,8,'a fresh request on the restored tab still works');}
+ h.controller.destroy();
 }
 
 function uiHarness({link:initialLink=null}={}){

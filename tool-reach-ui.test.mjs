@@ -54,6 +54,36 @@ const done=(h,value=complete)=>h.workers.at(-1).onmessage({data:{reachAnalysis:s
  h.tools=[];h.ui.refresh();assert.equal(n.get('reach-tool').value,'current');assert.equal(h.ui.getDisplayModel(),null,'deleting the selected tool cannot leave a stale map');
 }
 for(const invalid of ['',0,-1,'NaN']){const h=harness();h.nodes.get('reach-resolution').value=invalid;h.ui.analyze();assert.equal(h.workers.length,0);assert.match(h.nodes.get('reach-message').textContent,/resolução maior/);}
+// Completed inspection maps belong to a model/tab, including its visibility,
+// selected library cutter and resolution. Switching never shares map data.
+{
+ const h=harness(),n=h.nodes,modelA=h.model,toolA=h.current;
+ assert.equal(h.ui.isBusy(),false);h.ui.analyze();assert.equal(h.ui.isBusy(),true);done(h);assert.equal(h.ui.isBusy(),false);
+ const displayA=h.ui.getDisplayModel(),sessionA=h.ui.captureSession();
+ const modelB={size:[6,6,3],triangles:[[0,0,0,6,0,-3,0,6,-1]]};h.model=modelB;h.ui.restoreSession(null);
+ assert.equal(h.ui.getDisplayModel(),null);assert.equal(h.ui.getMapLegend(),null);assert.equal(n.get('reach-components').children.length,0);
+ n.get('reach-tool').value='tool-2';n.get('reach-tool').onchange();n.get('reach-resolution').value='0.2';n.get('reach-resolution').oninput();
+ h.ui.analyze();done(h,{...complete,statuses:['unreachable','unknown']});const displayB=h.ui.getDisplayModel();
+ n.get('reach-map-toggle').click();const sessionB=h.ui.captureSession();assert.equal(h.ui.getDisplayModel(),null);
+ h.model=modelA;h.current=toolA;h.ui.restoreSession(sessionA);
+ assert.equal(h.ui.getDisplayModel(),displayA);assert.equal(n.get('reach-tool').value,'current');assert.equal(n.get('reach-resolution').value,'0.5');assert.match(h.ui.getMapLegend().toolLabel,/T1/);
+ assert.equal(n.get('reach-warnings').children.length,complete.warnings.length,'restoring a report does not append the other project report');
+ h.model=modelB;h.ui.restoreSession(sessionB);assert.equal(h.ui.getDisplayModel(),null,'hidden map remains hidden in its tab');
+ assert.equal(n.get('reach-tool').value,'tool-2');assert.equal(n.get('reach-resolution').value,'0.2');n.get('reach-map-toggle').click();assert.equal(h.ui.getDisplayModel(),displayB);
+ h.ui.restoreSession(sessionA);assert.equal(h.ui.getDisplayModel(),null,'a map from another model cannot be restored');assert.equal(n.get('reach-map-toggle').disabled,true);
+ h.model=modelA;h.current={...toolA,diameter:6};h.ui.restoreSession(sessionA);assert.equal(h.ui.getDisplayModel(),null,'changed operation cutter geometry rejects its previous map');
+ h.model=modelB;h.tools=h.tools.map(tool=>tool.id==='tool-2'?{...tool,diameter:6}:tool);h.ui.restoreSession(sessionB);assert.equal(h.ui.getDisplayModel(),null,'changed library geometry also rejects a saved map');assert.equal(n.get('reach-map-toggle').disabled,true);
+}
+// Restoring a tab invalidates any in-flight worker, even when switching back
+// to the same model before its late result arrives. Busy state is never saved.
+{
+ const h=harness();h.ui.analyze();const pending=h.workers[0],session=h.ui.captureSession();assert.equal(h.ui.isBusy(),true);
+ h.ui.restoreSession(null);assert.equal(pending.terminated,true);assert.equal(h.ui.isBusy(),false);h.ui.restoreSession(session);
+ pending.onmessage({data:{reachAnalysis:complete}});assert.equal(h.ui.getDisplayModel(),null);assert.equal(h.ui.isBusy(),false);
+ h.ui.analyze();const fresh=h.workers.at(-1);pending.onmessage({data:{reachAnalysis:complete}});assert.equal(h.ui.isBusy(),true,'stale worker cannot finish the current analysis');
+ fresh.onmessage({data:{error:'Reference failure'}});assert.equal(h.ui.isBusy(),false);assert.equal(h.ui.getDisplayModel(),null);
+ h.ui.analyze();assert.equal(h.ui.isBusy(),true);h.ui.cancel();assert.equal(h.ui.isBusy(),false);
+}
 {
  const h=harness();h.ui.analyze();h.workers[0].onmessage({data:{error:'Malha inválida'}});assert.equal(h.ui.getDisplayModel(),null);assert.match(h.nodes.get('reach-message').textContent,/Malha inválida/);assert.equal(h.nodes.get('reach-analyze').disabled,false);
  h.ui.analyze();done(h,{...complete,statuses:['reachable']});assert.equal(h.ui.getDisplayModel(),null);assert.match(h.nodes.get('reach-message').textContent,/mapa válido/);

@@ -5,7 +5,7 @@ export const workflowChapters = [
     summary: 'Do STL ao projeto salvo, com uma sequência simples para programar, conferir e exportar.',
     html: `
 <p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de um modelo STL. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3. O cálculo acontece no próprio navegador; importar uma peça não envia seu STL ao GitHub.</p>
-<p>O idioma inicial é português. Use o seletor ao lado de <strong>Documentação</strong>, a janela inicial ou <strong>Configurações do aplicativo</strong> para escolher inglês ou espanhol; a documentação também está disponível nos três idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, abra a engrenagem à direita do GitHub e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
+<p>O idioma padrão de uma instalação nova é inglês. Uma preferência de idioma já salva continua sendo respeitada. Use o seletor ao lado de <strong>Documentação</strong>, a janela inicial ou <strong>Configurações do aplicativo</strong> para escolher português, inglês ou espanhol; a documentação também está disponível nos três idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, abra a engrenagem à direita do GitHub e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho</h2>
 <ol>
@@ -38,7 +38,8 @@ export const workflowChapters = [
 <p>A tela se organiza em quatro áreas: comandos na barra superior, projeto na árvore esquerda, vista 3D central e opções no painel direito. Cada comando abre o contexto correspondente. O mesmo botão pode fechar um painel já aberto; alterações pendentes de uma operação passam pela confirmação de adicionar, atualizar ou descartar.</p>
 <h2 id="interface-barra">Comandos da barra superior</h2>
 <table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody>
-<tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado.</td></tr>
+<tr><td>Novo</td><td>Inicia um projeto. Se a aba atual já contém um trabalho, cria outra aba e conserva o projeto anterior.</td></tr>
+<tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado. Abre outra aba quando a atual já contém um trabalho.</td></tr>
 <tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto é salvo dentro do OFCAM e pode ser diferente do nome do arquivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre diretamente a procura do arquivo. Com operações já cadastradas, use Atualizar modelo para revisar o STL vinculado.</td></tr>
 <tr><td>Configuração</td><td>Abre Orientação, Origem e Bloco, compartilhados por todas as operações.</td></tr>
@@ -73,6 +74,10 @@ export const workflowChapters = [
     summary: 'O que o OFCAM guarda, como levar o trabalho para outro PC e como funciona a proteção automática.',
     html: `
 <p>O arquivo <code>.ofcam</code> reúne os dados editáveis do trabalho e o STL incorporado. Para continuar em outro computador, basta levar esse arquivo; o STL original só volta a ser necessário se você quiser verificar uma atualização externa do modelo.</p>
+<h2 id="projetos-abas">Vários projetos em abas</h2>
+<p><strong>Novo</strong>, à esquerda de <strong>Abrir</strong>, inicia outro projeto. Se a aba atual já tem um trabalho em andamento, Novo e Abrir projeto criam outra aba. Clique no título de uma aba para voltar ao projeto: cada uma conserva seu modelo, montagem, operações, rascunho, percursos calculados, destino de arquivo e estado de salvamento automático. Alternar abas não exige recalcular percursos válidos. As bibliotecas de fresas, máquinas e presets continuam compartilhadas pelo aplicativo.</p>
+<p>O <strong>×</strong> da aba fecha somente aquele projeto. Havendo alterações não salvas, escolha <strong>Salvar</strong>, <strong>Descartar</strong> ou <strong>Cancelar</strong>. Cancelar ou falhar no salvamento mantém a aba aberta. Durante um cálculo ou uma operação de arquivo, conclua ou cancele a tarefa antes de trocar de projeto.</p>
+<p>Cada projeto tem sua própria cópia de recuperação. Em <strong>Configurações do aplicativo → Projeto e recuperação</strong>, use o seletor de cópias locais para escolher o trabalho a recuperar. Recuperar outra cópia preserva o projeto em andamento em sua aba. Trocar de aba conserva os resultados em memória; reabrir um OFCAM salvo continua exigindo o recálculo explicado abaixo.</p>
 <h2 id="projetos-inicio">As opções da janela inicial</h2>
 <table><thead><tr><th>Opção</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Começar sem salvar</td><td>Abre o modelo de exemplo e mantém a proteção automática desativada até a primeira gravação. Esc tem o mesmo efeito quando não há uma importação de configurações em análise.</td></tr>

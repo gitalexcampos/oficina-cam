@@ -3,6 +3,8 @@ import {createDesktopUpdaterController,installDesktopUpdaterUI} from './dist/des
 import {createDesktopBridge} from './dist/desktop.js';
 import {setLanguage} from './dist/i18n.js';
 
+setLanguage('pt',{persist:false}); // This fixture checks authored Portuguese UI labels.
+
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function controllerHarness(options={}){

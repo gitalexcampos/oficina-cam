@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectSuggestedFilename,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,removeProjectRecovery,createProjectAutosave} from './dist/project-persistence.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectSuggestedFilename,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery,createProjectAutosave} from './dist/project-persistence.js';
 
 const failure=name=>Object.assign(new Error(name),{name});
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
@@ -66,15 +66,19 @@ function storage(initialMode='ok'){
    if(control.mode==='blocked'){request.onblocked();return;}
    if(control.mode==='open-error'){request.error=failure('SecurityError');request.onerror();return;}
    const database={objectStoreNames:{contains:()=>false},createObjectStore(name){calls.push(['store',name]);if(control.mode==='upgrade-error')throw failure('QuotaExceededError');},close(){calls.push(['close']);},transaction(name,access){
-    calls.push(['transaction',name,access]);let aborted=false;
-    const transaction={abort(){if(aborted)return;aborted=true;queueMicrotask(()=>transaction.onabort?.());},objectStore(){
+    calls.push(['transaction',name,access]);let aborted=false,completed=false,pending=0,revision=0;const staged=new Map();
+    const transaction={abort(){if(aborted||completed)return;aborted=true;queueMicrotask(()=>transaction.onabort?.());},objectStore(){
      function operation(action,key,value){
       if(control.mode==='clone-error')throw failure('DataCloneError');
-      const op={};queueMicrotask(()=>{
+      pending++;revision++;const op={};queueMicrotask(()=>{
+       if(aborted)return;
        if(control.mode==='request-error'){op.error=failure('QuotaExceededError');op.onerror();return;}
-       op.result=action==='read'?records.get(key):undefined;op.onsuccess();
+       op.result=action==='read'?(staged.has(key)?staged.get(key):records.get(key)):undefined;
+       if(action==='write')staged.set(key,value);if(action==='remove')staged.set(key,undefined);
+       op.onsuccess();pending--;
        if(control.mode==='abort'){transaction.error=failure('AbortError');transaction.abort();return;}
-       const commit=()=>{if(aborted)return;if(action==='write')records.set(key,value);if(action==='remove')records.delete(key);transaction.oncomplete();};
+       if(pending!==0)return;const ticket=revision;
+       const commit=()=>{if(aborted||completed||pending!==0||ticket!==revision)return;completed=true;for(const [key,value]of staged){if(value===undefined)records.delete(key);else records.set(key,value);}transaction.oncomplete();};
        if(control.mode==='deferred')control.commit=commit;else queueMicrotask(commit);
       });return op;
      }
@@ -96,8 +100,33 @@ local.control.mode='deferred';let recovered=false;const pendingRecovery=saveProj
 local.control.mode='abort';await assert.rejects(saveProjectRecovery({...record,raw:'lost'},local.environment),{name:'AbortError'});assert.equal(local.records.get('latest').raw,'next','an aborted replacement keeps the previously committed recovery');
 local.control.mode='ok';assert.equal(await removeProjectRecovery(local.environment),true);assert.equal(await readProjectRecovery(local.environment),null);
 for(const mode of ['blocked','open-error','upgrade-error','clone-error','request-error','abort'])await assert.rejects(saveProjectRecovery(record,storage(mode).environment),undefined,mode);
-local.records.set('latest',{raw:17,name:'bad',savedAt:1});await assert.rejects(readProjectRecovery(local.environment),{name:'DataError'});
+local.records.delete('recovery-index');local.records.set('latest',{raw:17,name:'bad',savedAt:1});await assert.rejects(readProjectRecovery(local.environment),{name:'DataError'});
 await assert.rejects(saveProjectRecovery({...record,savedAt:NaN},local.environment),{name:'DataError'});
+
+// Each project owns a durable recovery slot. The legacy recovery remains
+// separately selectable, and failed transactions cannot erase another project.
+{
+ const h=storage(),legacy={...record,name:'Legacy.ofcam',savedAt:1};
+ await saveProjectRecovery(legacy,h.environment);
+ const a={...record,slotId:'tab-a',raw:'A',name:'A.ofcam',savedAt:2},b={...record,slotId:'tab-b',raw:'B',name:'B.ofcam',savedAt:3};
+ await saveProjectRecovery(a,h.environment);await saveProjectRecovery(b,h.environment);
+ assert.deepEqual(await readProjectRecovery(h.environment,'tab-a'),a);
+ assert.deepEqual(await readProjectRecovery(h.environment,'tab-b'),b);
+ assert.deepEqual(await readProjectRecovery(h.environment,'legacy'),legacy);
+ assert.deepEqual(await readProjectRecovery(h.environment),b);
+ assert.deepEqual(await listProjectRecoveries(h.environment),[{slotId:'tab-b',name:'B.ofcam',savedAt:3},{slotId:'tab-a',name:'A.ofcam',savedAt:2},{slotId:'legacy',name:'Legacy.ofcam',savedAt:1}]);
+ const updated={...a,raw:'A2',savedAt:4};await saveProjectRecovery(updated,h.environment);
+ assert.deepEqual(await readProjectRecovery(h.environment),updated);assert.deepEqual(await readProjectRecovery(h.environment,'tab-b'),b);
+ assert.equal(h.records.get('latest').raw,legacy.raw,'new tabs never overwrite the legacy snapshot');
+ assert.equal(JSON.stringify(h.records.get('recovery-index')).includes('projectHandle'),false,'index only contains compact metadata');
+ assert.equal((await readProjectRecovery(h.environment,'tab-a')).sourceHandle,source);
+ h.control.mode='abort';await assert.rejects(saveProjectRecovery({...b,raw:'lost B',savedAt:5},h.environment));h.control.mode='ok';
+ assert.deepEqual(await readProjectRecovery(h.environment,'tab-b'),b);assert.deepEqual(await readProjectRecovery(h.environment),updated);
+ for(const slot of ['', '../a', 'a/b', 'a\\b', 'a.json', 'x'.repeat(81),null,7])await assert.rejects(saveProjectRecovery({...a,slotId:slot},h.environment),{name:'DataError'});
+ assert.equal(await readProjectRecovery(h.environment,'missing'),null);
+ await removeProjectRecovery(h.environment,'tab-a');assert.deepEqual(await readProjectRecovery(h.environment),b);assert.deepEqual(await readProjectRecovery(h.environment,'legacy'),legacy);
+ await removeProjectRecovery(h.environment,'tab-b');assert.deepEqual(await readProjectRecovery(h.environment),legacy);
+}
 
 function clock(){
  let time=0,id=0;const timers=new Map();

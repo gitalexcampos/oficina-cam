@@ -30,6 +30,6 @@ textNodes.add('Ilustração esquemática. Use a simulação do seu projeto para 
 for(const value of textNodes){assert.ok(Object.hasOwn(diagramTranslations,value),'missing SVG translation: '+value);assert.ok(typeof diagramTranslations[value]==='string'&&diagramTranslations[value].trim());}
 // «Máquina aplicada» is also valid Spanish and must not be treated as Portuguese.
 for(const chapter of [...workflowChapters,...operationChapters,...toolChapters])assert.doesNotMatch(chapter.html,/\b(?:sobremetal|ferramentas cadastradas|operação anterior|comprimento livre)\b/i,'untranslated technical paragraph');
-assert.match(workflowChapters[0].html,/idioma inicial es portugués/);
+assert.match(workflowChapters[0].html,/instalación nueva usa inglés de forma predeterminada/);
 assert.match(workflowChapters[0].html,/Mostrar ventana inicial al abrir/);
 console.log('PASS: complete Spanish manual; chapter structure, anchors, links and illustrations preserved, including machine documentation, startup preferences and every SVG text node.',{chapters,anchors,links,diagramTexts:textNodes.size});

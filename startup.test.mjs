@@ -7,6 +7,10 @@ import {defaultLibraryTools} from './dist/tool-library.js';
 import {defaultMachineProfile} from './dist/machine-profile.js';
 import {defaultPresetForTool} from './dist/preset-library.js';
 
+// These UI fixtures assert Portuguese labels and locale formatting explicitly.
+// Fresh-install English and stored language choices are covered by i18n.test.
+setLanguage('pt',{persist:false});
+
 // Importing the module needs neither a browser nor storage. Browser primitives
 // below exercise the real handlers, including synchronous file-picker entry.
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};

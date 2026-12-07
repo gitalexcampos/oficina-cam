@@ -4,7 +4,7 @@ export const workflowChapters = [
 id:'inicio',title:'Primeros pasos',group:'Empiece aquí',summary:'Del STL al proyecto guardado, con una secuencia sencilla para programar, comprobar y exportar.',
 html:`
 <p>Oficina CAM prepara trayectorias para una máquina CNC de tres ejes XYZ a partir de un modelo STL. Usted define la preparación, elige las herramientas y las operaciones, comprueba la eliminación simulada y exporta un programa para Mach3. El cálculo se realiza en el propio navegador; importar una pieza no envía su STL a GitHub.</p>
-<p>El idioma inicial es portugués. Puede elegir español o inglés en el selector junto a <strong>Documentación</strong>, en la ventana inicial o en <strong>Configuración de la aplicación</strong>; la documentación está disponible en los tres idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla, abra el engranaje a la derecha de GitHub y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
+<p>Una instalación nueva usa inglés de forma predeterminada. Se conserva cualquier preferencia de idioma guardada expresamente. Puede elegir español, inglés o portugués en el selector junto a <strong>Documentación</strong>, en la ventana inicial o en <strong>Configuración de la aplicación</strong>; la documentación está disponible en los tres idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla, abra el engranaje a la derecha de GitHub y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Su primer trabajo</h2>
 <ol>
@@ -36,7 +36,8 @@ html:`
 <p>La pantalla se organiza en cuatro áreas: comandos en la barra superior, proyecto en el árbol izquierdo, vista 3D central y opciones en el panel derecho. Cada comando abre el contexto correspondiente. El mismo botón puede cerrar un panel ya abierto; los cambios pendientes de una operación pasan por la confirmación de añadir, actualizar o descartar.</p>
 <h2 id="interface-barra">Comandos de la barra superior</h2>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
-<tr><td>Abrir proyecto</td><td>Elige un <code>.ofcam</code> y restaura su programación y el STL incorporado.</td></tr>
+<tr><td>Nuevo</td><td>Inicia un proyecto. Si la pestaña actual ya contiene trabajo, crea otra y conserva el proyecto anterior.</td></tr>
+<tr><td>Abrir proyecto</td><td>Elige un <code>.ofcam</code> y restaura su programación y el STL incorporado. Abre otra pestaña si la actual ya contiene trabajo.</td></tr>
 <tr><td>Guardar proyecto</td><td>Guarda directamente el proyecto. La primera vez solicita el destino; después actualiza el archivo vinculado cuando el navegador lo permite. El nombre del proyecto se guarda dentro del OFCAM y puede ser distinto del nombre del archivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre directamente la búsqueda del archivo. Si ya hay operaciones registradas, utilice Actualizar modelo para revisar el STL vinculado.</td></tr>
 <tr><td>Configuración</td><td>Abre Orientación, Origen y Bloque, compartidos por todas las operaciones.</td></tr>
@@ -70,6 +71,10 @@ html:`
 id:'projetos',title:'Proyectos, guardado y recuperación',group:'Proyecto y preparación',summary:'Qué guarda OFCAM, cómo llevar el trabajo a otro PC y cómo funciona la protección automática.',
 html:`
 <p>El archivo <code>.ofcam</code> reúne los datos editables del trabajo y el STL incorporado. Para continuar en otro ordenador basta con llevar ese archivo; el STL original solo vuelve a ser necesario si quiere comprobar una actualización externa del modelo.</p>
+<h2 id="projetos-abas">Varios proyectos en pestañas</h2>
+<p><strong>Nuevo</strong>, a la izquierda de <strong>Abrir</strong>, inicia otro proyecto. Si la pestaña actual ya contiene trabajo, Nuevo y Abrir proyecto crean otra pestaña. Haga clic en su título para volver al proyecto: cada una conserva su modelo, configuración, operaciones, borrador, trayectorias calculadas, destino de archivo y estado de guardado automático. Cambiar de pestaña no exige recalcular trayectorias válidas. Las bibliotecas de fresas, máquinas y presets siguen compartidas por la aplicación.</p>
+<p>La <strong>×</strong> de una pestaña cierra solo ese proyecto. Si hay cambios sin guardar, elija <strong>Guardar</strong>, <strong>Descartar</strong> o <strong>Cancelar</strong>. Cancelar o fallar el guardado mantiene abierta la pestaña. Termine o cancele un cálculo o una operación de archivo antes de cambiar de proyecto.</p>
+<p>Cada proyecto tiene su propia copia de recuperación. En <strong>Configuración de la aplicación → Proyecto y recuperación</strong>, use el selector de copias locales para elegir el trabajo que desea recuperar. Recuperar otra copia conserva el proyecto en curso en su pestaña. Cambiar de pestaña conserva los resultados en memoria; reabrir un OFCAM guardado sigue requiriendo el recálculo explicado a continuación.</p>
 <h2 id="projetos-inicio">Opciones de la ventana inicial</h2>
 <table><thead><tr><th>Opción</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Empezar sin guardar</td><td>Abre el modelo de ejemplo y mantiene desactivada la protección automática hasta el primer guardado. Esc tiene el mismo efecto cuando no se está revisando una importación de configuración.</td></tr>
