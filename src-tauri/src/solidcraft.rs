@@ -1,0 +1,416 @@
+//! Read-only CAD bridge. The webview cannot choose a host, command, token or path.
+//! SolidCraft's authenticated control channel is local JSON-lines, not HTTP.
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::{env, fs, io::{BufRead, BufReader, Read, Write}, net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+
+const MAX_REPLY: usize = 16 * 1024 * 1024;
+const MAX_STL: u64 = 25 * 1024 * 1024;
+const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+#[derive(Default)]
+pub struct SolidCraftState { lane: Arc<Mutex<()>> }
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Body { id: String, name: String }
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Document {
+    id: String,
+    name: String,
+    active: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<u64>,
+    bodies: Vec<Body>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Status {
+    connected: bool,
+    documents: Vec<Document>,
+    active_document_id: String,
+    busy: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Export {
+    bytes_base64: String,
+    name: String,
+    document_id: String,
+    document_name: String,
+    body_id: String,
+    body_name: String,
+    revision: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Selection { document_id: String, body_id: String, revision: u64 }
+
+fn failure(kind: &str, text: &str) -> String { format!("{kind}: {text}") }
+fn changed() -> String { failure("InvalidStateError", "O documento mudou no SolidCraft. Aguarde a edição terminar e tente novamente.") }
+fn malformed() -> String { failure("NotSupportedError", "O SolidCraft retornou dados incompatíveis com a conexão. Atualize o SolidCraft.") }
+
+fn text(value: &Value, max: usize) -> Result<String, String> {
+    let s = value.as_str().ok_or_else(malformed)?;
+    if s.is_empty() || s.len() > max || s.chars().any(char::is_control) { return Err(malformed()); }
+    Ok(s.to_owned())
+}
+
+fn control_directories() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(path) = env::var_os("SOLIDCRAFT_CONTROL_DIR") { dirs.push(PathBuf::from(path)); }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(path) = env::var_os("LOCALAPPDATA") { dirs.push(PathBuf::from(path).join("SolidCraft/control")); }
+        // A process hosted by an MSIX application can receive redirected AppData.
+        // The ordinary per-user desktop SolidCraft still writes in this folder.
+        if let Some(path) = env::var_os("USERPROFILE") { dirs.push(PathBuf::from(path).join("AppData/Local/SolidCraft/control")); }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = env::var_os("HOME") { dirs.push(PathBuf::from(path).join("Library/Application Support/SolidCraft/control")); }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        if let Some(path) = env::var_os("XDG_DATA_HOME") { dirs.push(PathBuf::from(path).join("solidcraft/control")); }
+        else if let Some(path) = env::var_os("HOME") { dirs.push(PathBuf::from(path).join(".local/share/solidcraft/control")); }
+    }
+    dirs.dedup();
+    dirs
+}
+
+fn small_file(path: &Path, max: usize) -> Result<String, String> {
+    let mut value = String::new();
+    fs::File::open(path).map_err(|_| failure("NotFoundError", "Abra o SolidCraft e habilite a conexão local nas preferências de Assistente / MCP."))?
+        .take(max as u64 + 1).read_to_string(&mut value).map_err(|_| malformed())?;
+    if value.len() > max { return Err(malformed()); }
+    Ok(value)
+}
+
+fn discover_in(dirs: &[PathBuf]) -> Result<(u16, String), String> {
+    for dir in dirs {
+        if !dir.join("current.port").is_file() { continue; }
+        let port = small_file(&dir.join("current.port"), 16)?.trim().parse::<u16>().map_err(|_| malformed())?;
+        if port == 0 { return Err(malformed()); }
+        let token = small_file(&dir.join(format!("{port}.token")), 256)?.trim().to_owned();
+        if !(32..=128).contains(&token.len()) || !token.bytes().all(|b| b.is_ascii_hexdigit()) { return Err(malformed()); }
+        return Ok((port, token));
+    }
+    Err(failure("NotFoundError", "SolidCraft não encontrado. Abra-o e ative Preferências → Assistente → Agents through MCP → Let AI agents connect."))
+}
+
+struct Client {
+    reader: BufReader<TcpStream>,
+    token: String,
+    next_id: u64,
+    in_progress: bool,
+    subscribed: bool,
+}
+
+impl Client {
+    fn discover() -> Result<Self, String> {
+        let (port, token) = discover_in(&control_directories())?;
+        Self::connect(port, token)
+    }
+
+    fn connect(port: u16, token: String) -> Result<Self, String> {
+        let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+        let stream = TcpStream::connect_timeout(&addr, Duration::from_secs(2))
+            .map_err(|_| failure("NotFoundError", "Não foi possível conectar ao SolidCraft. Verifique se ele está aberto e com a conexão local habilitada."))?;
+        stream.set_write_timeout(Some(Duration::from_secs(5))).map_err(|_| malformed())?;
+        stream.set_read_timeout(Some(Duration::from_secs(8))).map_err(|_| malformed())?;
+        Ok(Self { reader: BufReader::new(stream), token, next_id: 0, in_progress: false, subscribed: false })
+    }
+
+    fn receive(&mut self, id: u64) -> Result<Value, String> {
+        let deadline = Instant::now() + Duration::from_secs(70);
+        let mut events = 0usize;
+        loop {
+            if Instant::now() > deadline || events > 4096 { return Err(failure("TimeoutError", "O SolidCraft não concluiu a resposta. Tente novamente após terminar a edição.")); }
+            let mut line = Vec::new();
+            // take() keeps a broken/malicious endpoint from allocating indefinitely.
+            let len = self.reader.by_ref().take(MAX_REPLY as u64 + 1).read_until(b'\n', &mut line)
+                .map_err(|_| failure("TimeoutError", "O SolidCraft não respondeu. Aguarde o cálculo da peça terminar e tente novamente."))?;
+            if len == 0 { return Err(failure("NotFoundError", "A conexão com o SolidCraft foi encerrada.")); }
+            if len > MAX_REPLY || line.last() != Some(&b'\n') { return Err(malformed()); }
+            let reply: Value = serde_json::from_slice(&line).map_err(|_| malformed())?;
+            if let Some(event) = reply.get("event").and_then(Value::as_str) {
+                events += 1;
+                if event == "design.changed" { self.in_progress = reply["params"]["in_progress"].as_bool().unwrap_or(false); }
+                continue;
+            }
+            if reply["ok"] == false && reply["error"].as_str().is_some_and(|e| e.starts_with("unauthorized")) {
+                return Err(failure("NotAllowedError", "O SolidCraft recusou a autenticação local. Reinicie a conexão depois de reabrir o SolidCraft."));
+            }
+            if reply["id"].as_u64() != Some(id) { return Err(malformed()); }
+            return Ok(reply);
+        }
+    }
+
+    fn exchange(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut request = json!({"id":id,"method":method,"params":params});
+        if id == 1 { request["token"] = Value::String(self.token.clone()); }
+        let mut bytes = serde_json::to_vec(&request).map_err(|_| malformed())?;
+        bytes.push(b'\n');
+        self.reader.get_mut().write_all(&bytes).map_err(|_| failure("NotFoundError", "A conexão com o SolidCraft foi encerrada."))?;
+        self.receive(id)
+    }
+
+    fn reply_result(&self, reply: Value) -> Result<Value, String> {
+        if reply["ok"] == true { return Ok(reply["result"].clone()); }
+        let message = reply["error"].as_str().unwrap_or("Resposta inválida.");
+        // Do not reflect authentication material even if an endpoint echoes it.
+        let safe = message.replace(&self.token, "[credencial omitida]").chars().take(500).collect::<String>();
+        Err(failure(if reply["busy"] == true { "BusyError" } else { "NotSupportedError" }, &safe))
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        let reply = self.exchange(method, params)?;
+        self.reply_result(reply)
+    }
+
+    fn revision(&mut self) -> Result<(String, u64), String> {
+        let result = self.request("document.revision", json!({}))?;
+        let revision = result["revision"].as_u64().filter(|v| *v <= MAX_SAFE_INTEGER).ok_or_else(malformed)?;
+        Ok((text(&result["document_id"], 160)?, revision))
+    }
+
+    fn snapshot(&mut self) -> Result<Status, String> {
+        if !self.subscribed {
+            self.request("control.subscribe", json!({}))?;
+            self.subscribed = true;
+        }
+        let before = self.revision()?;
+        let listed = self.request("engine.execute", json!({"command":"document.list","params":{}}))?;
+        let inspected = self.request("document.inspect", json!({"bodies":true,"measure":false,"timeline":false}))?;
+        let after = self.revision()?;
+        if before != after || listed["active_document_id"].as_str() != Some(before.0.as_str()) { return Err(changed()); }
+        let rows = listed["documents"].as_array().filter(|rows| rows.len() <= 256).ok_or_else(malformed)?;
+        let bodies = parse_bodies(&inspected["bodies"])?;
+        let mut documents = Vec::new();
+        for row in rows {
+            let id = text(&row["document_id"], 160)?;
+            let active = id == before.0;
+            documents.push(Document { id, name: text(&row["name"], 255)?, active, revision: active.then_some(before.1), bodies: if active { bodies.clone() } else { Vec::new() } });
+        }
+        if !documents.iter().any(|doc| doc.active) { return Err(changed()); }
+        Ok(Status { connected: true, documents, active_document_id: before.0, busy: self.in_progress || !inspected["active_sketch"].is_null() })
+    }
+
+    fn export_command(&mut self, path: &Path, body: &str) -> Result<(), String> {
+        self.reader.get_ref().set_read_timeout(Some(Duration::from_secs(65))).map_err(|_| malformed())?;
+        let mut reply = self.exchange("engine.execute", json!({"command":"file.export_stl","params":{"path":path,"ascii":false,"bodies":[body],"chord":0.01,"lay_on_print_faces":false},"param_check":"strict"}))?;
+        let deadline = Instant::now() + Duration::from_secs(180);
+        while reply["running"] == true {
+            if Instant::now() >= deadline {
+                let _ = self.exchange("control.cancel", json!({}));
+                return Err(failure("TimeoutError", "A exportação do SolidCraft demorou demais. O modelo do CAM foi mantido."));
+            }
+            std::thread::sleep(Duration::from_millis(250));
+            let pending = self.request("control.pending", json!({}))?;
+            if pending["done"] == true { reply = pending["reply"].clone(); }
+            else if pending["pending"].is_null() { return Err(malformed()); }
+        }
+        self.reply_result(reply)?;
+        Ok(())
+    }
+}
+
+fn parse_bodies(value: &Value) -> Result<Vec<Body>, String> {
+    let rows = value.as_array().filter(|rows| rows.len() <= 4096).ok_or_else(malformed)?;
+    let mut bodies = Vec::<Body>::new();
+    for row in rows {
+        let name = text(&row["name"], 255)?;
+        let feature = row["feature"].as_u64().filter(|v| *v <= MAX_SAFE_INTEGER).ok_or_else(malformed)?;
+        // A name alone would silently retarget a deleted/recreated body. The
+        // creating feature stays stable through later operations on the body.
+        let id = format!("feature:{feature}:{name}");
+        if bodies.iter().any(|body| body.name == name || body.id == id) { return Err(malformed()); }
+        bodies.push(Body { id, name });
+    }
+    Ok(bodies)
+}
+
+fn selected<'a>(status: &'a Status, document_id: &str, body_id: &str, revision: u64) -> Result<(&'a Document, &'a Body), String> {
+    if status.busy { return Err(failure("BusyError", "Conclua a edição ativa no SolidCraft antes de atualizar o modelo.")); }
+    let document = status.documents.iter().find(|doc| doc.id == document_id)
+        .ok_or_else(|| failure("NotFoundError", "O documento vinculado não está aberto. Selecione o documento e o corpo novamente."))?;
+    if !document.active { return Err(failure("InvalidStateError", "Ative a aba do documento vinculado no SolidCraft para atualizar o modelo.")); }
+    if document.revision != Some(revision) { return Err(changed()); }
+    let body = document.bodies.iter().find(|body| body.id == body_id)
+        .ok_or_else(|| failure("NotFoundError", "O corpo vinculado foi removido ou renomeado. Selecione o corpo novamente."))?;
+    Ok((document, body))
+}
+
+fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64) -> Result<Export, String> {
+    if document_id.len() > 160 || body_id.len() > 600 || revision > MAX_SAFE_INTEGER { return Err(malformed()); }
+    let before = client.snapshot()?;
+    let (document, body) = selected(&before, document_id, body_id, revision)?;
+    let temp = tempfile::Builder::new().prefix("oficina-cam-solidcraft-").tempdir()
+        .map_err(|_| failure("NotAllowedError", "Não foi possível criar o arquivo temporário da conexão."))?;
+    let path = temp.path().join("body.stl");
+    client.export_command(&path, &body.name)?;
+    let after = client.snapshot()?;
+    selected(&after, document_id, body_id, revision)?;
+    // An edit or tab switch during tessellation must never replace the CAM model.
+    if after.active_document_id != before.active_document_id { return Err(changed()); }
+    let metadata = fs::symlink_metadata(&path).map_err(|_| failure("NotFoundError", "O SolidCraft não gerou o STL solicitado."))?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_STL {
+        return Err(failure("DataError", "O STL exportado deve ser um arquivo regular de até 25 MB."));
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    fs::File::open(&path).map_err(|_| malformed())?.take(MAX_STL + 1).read_to_end(&mut bytes).map_err(|_| malformed())?;
+    if bytes.len() as u64 > MAX_STL || bytes.len() < 84 { return Err(failure("DataError", "O STL exportado está vazio ou excede 25 MB.")); }
+    let triangles = u32::from_le_bytes(bytes[80..84].try_into().map_err(|_| malformed())?) as u64;
+    if triangles == 0 || bytes.len() as u64 != 84 + 50 * triangles {
+        return Err(failure("DataError", "O SolidCraft retornou um STL binário incompleto ou vazio."));
+    }
+    let clean_name: String = body.name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c }).collect();
+    Ok(Export { bytes_base64: STANDARD.encode(bytes), name: format!("{clean_name}.stl"), document_id: document.id.clone(), document_name: document.name.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
+}
+
+#[tauri::command]
+pub async fn solidcraft_status(state: tauri::State<'_, SolidCraftState>) -> Result<Status, String> {
+    let lane = state.lane.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lane.try_lock().map_err(|_| failure("BusyError", "A conexão com o SolidCraft está ocupada."))?;
+        Client::discover()?.snapshot()
+    }).await.map_err(|_| failure("OperationError", "Falha na conexão com o SolidCraft."))?
+}
+
+#[tauri::command]
+pub async fn solidcraft_export(selection: Selection, state: tauri::State<'_, SolidCraftState>) -> Result<Export, String> {
+    let lane = state.lane.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lane.try_lock().map_err(|_| failure("BusyError", "A conexão com o SolidCraft está ocupada."))?;
+        export(&mut Client::discover()?, &selection.document_id, &selection.body_id, selection.revision)
+    }).await.map_err(|_| failure("OperationError", "Falha na exportação do SolidCraft."))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+
+    #[test]
+    fn discovery_is_bounded_and_does_not_accept_arbitrary_addresses() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = vec![dir.path().to_owned()];
+        assert!(discover_in(&paths).is_err());
+        fs::write(dir.path().join("current.port"), "27878\n").unwrap();
+        fs::write(dir.path().join("27878.token"), "a".repeat(64)).unwrap();
+        assert_eq!(discover_in(&paths).unwrap().0, 27878);
+        for invalid in ["0", "65536", "example.com:80", "../../token"] {
+            fs::write(dir.path().join("current.port"), invalid).unwrap();
+            assert!(discover_in(&paths).is_err());
+        }
+    }
+
+    #[test]
+    fn body_identity_includes_creator_and_does_not_follow_reused_names() {
+        let a = parse_bodies(&json!([{"name":"Plate","feature":2}])).unwrap();
+        let b = parse_bodies(&json!([{"name":"Plate","feature":20}])).unwrap();
+        assert_ne!(a[0].id, b[0].id);
+        assert!(parse_bodies(&json!([{"name":"Plate"}])).is_err());
+        assert!(parse_bodies(&json!([{"name":"Plate","feature":2},{"name":"Plate","feature":3}])).is_err());
+    }
+
+    #[test]
+    fn selection_requires_same_active_document_revision_and_body() {
+        let mut status = Status { connected: true, active_document_id: "doc".into(), busy: false, documents: vec![Document { id:"doc".into(),name:"Part".into(),active:true,revision:Some(4),bodies:vec![Body{id:"feature:1:Body".into(),name:"Body".into()}] }] };
+        assert!(selected(&status,"doc","feature:1:Body",4).is_ok());
+        assert!(selected(&status,"doc","feature:1:Body",3).is_err());
+        assert!(selected(&status,"other","feature:1:Body",4).is_err());
+        assert!(selected(&status,"doc","feature:2:Body",4).is_err());
+        status.documents[0].active=false;
+        assert!(selected(&status,"doc","feature:1:Body",4).is_err());
+        status.documents[0].active=true;status.busy=true;
+        assert!(selected(&status,"doc","feature:1:Body",4).is_err());
+    }
+
+    fn server(replies: Vec<Value>) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
+        let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
+        let port=listener.local_addr().unwrap().port();
+        let task=std::thread::spawn(move || {
+            let (stream,_)=listener.accept().unwrap();
+            let mut reader=BufReader::new(stream);let mut requests=Vec::new();
+            for mut reply in replies {
+                let mut line=String::new();reader.read_line(&mut line).unwrap();
+                let request:Value=serde_json::from_str(&line).unwrap();
+                reply["id"]=request["id"].clone();requests.push(request);
+                writeln!(reader.get_mut(),"{}",reply).unwrap();
+            }
+            requests
+        });
+        (port,task)
+    }
+
+    #[test]
+    fn protocol_authenticates_first_request_only_and_rejects_racing_revision() {
+        let revision=|n| json!({"ok":true,"result":{"document_id":"doc","revision":n}});
+        let (port,task)=server(vec![revision(4),revision(4),json!({"ok":true,"result":{"active_document_id":"doc","documents":[{"document_id":"doc","name":"Part"}]}}),json!({"ok":true,"result":{"bodies":[{"name":"Body","feature":1}],"active_sketch":null}}),revision(5)]);
+        let token="c".repeat(64);let mut client=Client::connect(port,token.clone()).unwrap();
+        assert!(client.snapshot().unwrap_err().starts_with("InvalidStateError:"));
+        let requests=task.join().unwrap();
+        assert_eq!(requests[0]["token"],token);
+        assert!(requests.iter().skip(1).all(|request|request.get("token").is_none()));
+    }
+
+    #[test]
+    fn authentication_error_never_reflects_secret() {
+        let token="d".repeat(64);
+        let (port,task)=server(vec![json!({"ok":false,"error":format!("unauthorized: {token}")})]);
+        let mut client=Client::connect(port,token.clone()).unwrap();
+        let error=client.revision().unwrap_err();assert!(!error.contains(&token));
+        assert!(error.starts_with("NotAllowedError:"));task.join().unwrap();
+    }
+
+    #[test]
+    fn export_uses_private_stl_and_discards_a_model_changed_during_export() {
+        for race in [false,true] {
+            let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
+            let port=listener.local_addr().unwrap().port();
+            let task=std::thread::spawn(move || {
+                let (stream,_)=listener.accept().unwrap();let mut reader=BufReader::new(stream);
+                let mut exported_path=None;let mut did_export=false;
+                loop {
+                    let mut line=String::new();if reader.read_line(&mut line).unwrap()==0 { break; }
+                    let request:Value=serde_json::from_str(&line).unwrap();
+                    let method=request["method"].as_str().unwrap();
+                    let result=match method {
+                        "control.subscribe"|"document.revision"=>json!({"document_id":"doc","revision":if race&&did_export {5}else{4}}),
+                        "document.inspect"=>json!({"active_sketch":null,"bodies":[{"name":"Body","feature":1}]}),
+                        "engine.execute" if request["params"]["command"]=="document.list"=>json!({"active_document_id":"doc","documents":[{"document_id":"doc","name":"Part"}]}),
+                        "engine.execute" if request["params"]["command"]=="file.export_stl"=>{
+                            let params=&request["params"]["params"];
+                            assert_eq!(params["bodies"],json!(["Body"]));
+                            assert_eq!(params["lay_on_print_faces"],false);
+                            assert_eq!(params["ascii"],false);
+                            assert_eq!(params["chord"],0.01);
+                            let path=PathBuf::from(params["path"].as_str().unwrap());
+                            assert_eq!(path.file_name().unwrap(),"body.stl");
+                            assert!(path.parent().unwrap().file_name().unwrap().to_string_lossy().starts_with("oficina-cam-solidcraft-"));
+                            let mut bytes=vec![0u8;134];bytes[80..84].copy_from_slice(&1u32.to_le_bytes());
+                            fs::write(&path,bytes).unwrap();exported_path=Some(path);did_export=true;
+                            json!({"bytes":134})
+                        },
+                        _=>panic!("unexpected method {method}"),
+                    };
+                    writeln!(reader.get_mut(),"{}",json!({"id":request["id"],"ok":true,"result":result})).unwrap();
+                }
+                exported_path.unwrap()
+            });
+            let mut client=Client::connect(port,"e".repeat(64)).unwrap();
+            let result=export(&mut client,"doc","feature:1:Body",4);drop(client);
+            if race { assert!(result.unwrap_err().starts_with("InvalidStateError:")); }
+            else { let value=result.unwrap();assert_eq!(value.body_id,"feature:1:Body");assert_eq!(STANDARD.decode(value.bytes_base64).unwrap().len(),134); }
+            let path=task.join().unwrap();assert!(!path.exists(),"temporary STL must be removed after success and rejection");
+        }
+    }
+}
