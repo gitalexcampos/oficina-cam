@@ -14,13 +14,13 @@ The startup dialog can open an existing project, start without saving, create an
 
 ## Screenshots
 
-**Toolpath programming and the operation tree**
+**Cross model: machining toolpaths and the operation tree**
 
-![Oficina CAM workspace showing a sample model and machining operation tree](screenshot-oficina-cam-workspace.jpg)
+![Oficina CAM showing machining toolpaths for a cross STL and its operation tree](screenshot-oficina-cam-workspace.jpg)
 
-**Material removal simulation**
+**Cross model: material removal simulation**
 
-![Oficina CAM material removal simulation with an example model](screenshot-oficina-cam-simulation.jpg)
+![Oficina CAM simulating material removal for the cross STL](screenshot-oficina-cam-simulation.jpg)
 
 These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
