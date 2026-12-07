@@ -126,7 +126,10 @@ impl DesktopStorage {
     }
 
     fn state_path(&self, key: &str) -> Result<PathBuf, String> {
-        if !matches!(key, "settings" | "recovery" | "links") {
+        let recovery_slot = key.strip_prefix("recovery-tab-").is_some_and(|slot| {
+            !slot.is_empty() && slot.len() <= 80 && slot.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        });
+        if !matches!(key, "settings" | "recovery" | "recovery-index" | "links") && !recovery_slot {
             return Err(error("NotAllowedError", "Área de armazenamento inválida."));
         }
         Ok(self.root.join(format!("{key}.json")))
@@ -199,6 +202,24 @@ mod tests {
         assert_eq!(store.read_data("recovery").unwrap(), Value::Null);
         assert!(store.write_data("../outside", &Value::Null).is_err());
         assert!(store.write_data("file-access", &json!({})).is_err());
+    }
+
+    #[test]
+    fn recovery_slots_are_independent_and_reject_path_traversal() {
+        let root = tempfile::tempdir().unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        store.write_data("recovery", &json!({"raw":"legacy"})).unwrap();
+        store.write_data("recovery-tab-a-1", &json!({"raw":"project A"})).unwrap();
+        store.write_data("recovery-tab-b_2", &json!({"raw":"project B"})).unwrap();
+        store.write_data("recovery-index", &json!({"latest":"a-1"})).unwrap();
+        store.write_data("recovery-tab-a-1", &json!({"raw":"updated A"})).unwrap();
+        assert_eq!(store.read_data("recovery-tab-a-1").unwrap(),json!({"raw":"updated A"}));
+        assert_eq!(store.read_data("recovery-tab-b_2").unwrap(),json!({"raw":"project B"}));
+        assert_eq!(store.read_data("recovery").unwrap(),json!({"raw":"legacy"}));
+        for key in ["recovery-tab-", "recovery-tab-../settings", "recovery-tab-a/b", "recovery-tab-a\\b", "recovery-tab-a.json", "recovery-other"] {
+            assert!(store.write_data(key,&Value::Null).is_err());
+        }
+        assert!(store.write_data(&format!("recovery-tab-{}","a".repeat(81)),&Value::Null).is_err());
     }
 
     #[test]
