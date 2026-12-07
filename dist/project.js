@@ -1,10 +1,11 @@
 import {validateLibraryTool} from './tool-library.js';
+import {validateMachineProfile} from './machine-profile.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
 export const PROJECT_MAX_BYTES=40*1024*1024;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
-const projectNumericParameters=['parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectNumericParameters=['smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
 const projectParameterEnums={silhouetteSide:['inside','outside'],operation:['parallel','rough','face','contours2d','profile2d','adaptive3d'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
@@ -70,6 +71,10 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])if(out[key]!==undefined&&out[key]!==null&&(!(out[key]>0)||out[key]>2000))throw Error('Geometria da montagem: '+key+' deve ser maior que zero e até 2000 mm, ou ficar em branco.');
+ if(Object.hasOwn(input,'smoothPath')){out.smoothPath=projectBool(input.smoothPath,'Suavizar percurso');if(out.smoothPath&&out.operation!=='parallel')throw Error('Suavização do percurso disponível somente no Paralelo 3D.');}
+ if(Object.hasOwn(input,'smoothingTolerance')){if(draft&&input.smoothingTolerance===null)out.smoothingTolerance=null;else if(!(out.smoothingTolerance>0))throw Error('Tolerância da suavização deve ser positiva.');}
+ if(Object.hasOwn(input,'restMachining')){out.restMachining=projectBool(input.restMachining,'Usar estoque das operações anteriores');if(out.restMachining&&out.operation!=='adaptive3d')throw Error('Estoque das operações anteriores disponível somente no Desbaste Adaptativo 3D.');}
  // Facing margins and extra layers belong to this operation, not to the setup.
  // Missing fields retain the legacy top-only behavior; a blank draft remains
  // editable without silently enabling or repairing an incomplete cut.
@@ -125,7 +130,7 @@ function projectState(input,originalModel){
  if(draft.editingId!==null&&!ids.has(draft.editingId))throw Error('A operação em edição não existe no projeto.');
  if(!Array.isArray(input.tools)||input.tools.length>projectMaxTools)throw Error('Ferramentas do projeto inválidas.');
  const tools=input.tools.map(item=>{const tool=validateLibraryTool(item);if(item.id!==undefined){const id=projectText(item.id,'Identificador da ferramenta',80);if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');return {id,...tool};}return tool;});
- return {name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,machine:validateMachineProfile(input.machine),source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){

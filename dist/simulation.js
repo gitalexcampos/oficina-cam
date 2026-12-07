@@ -1,9 +1,11 @@
 import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
 import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue} from './engine.js';
-import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
+import {validatedPathArcs,mach3ArcSamples,mach3ArcPlane} from './arc-motion.js';
 import {requiresToolChange} from './program.js';
 import {validatedParallelLoop} from './parallel-loops.js';
+import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from './machine-motion.js';
+import {validateMachineProfile,machineProfileKey} from './machine-profile.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
 // It is a height-field preview, not a machine, fixture or holder collision solver.
 export function motionPlan(result, rapidFeed=3000){
@@ -14,20 +16,32 @@ export function motionPlan(result, rapidFeed=3000){
 // One segment at a time: neither playback nor a program needs a second copy of
 // every toolpath point. motionPlan keeps its eager inspection API for callers.
 export function* simulationMotionSegments(result,rapidFeed=3000){
+ if(rapidFeed&&typeof rapidFeed==='object'){const {factory,timing}=simulationMachineTiming(result,rapidFeed);return yield* timedMachineMotionSegments(factory,timing);}
  if(!Number.isFinite(rapidFeed)||rapidFeed<=0)throw Error('Avanço rápido inválido.');
  return yield* (result.operations?simulationProgramSegments(result,rapidFeed):simulationOperationSegments(result,rapidFeed));
 }
+const simulationMachineCache=new WeakMap();
+function simulationMachineTiming(result,input){
+ const machine=validateMachineProfile(input),key=machineProfileKey(machine);let cache=simulationMachineCache.get(result);if(!cache){cache=new Map();simulationMachineCache.set(result,cache);}
+ if(cache.has(key))return cache.get(key);
+ const factory=()=>result.operations?simulationProgramSegments(result,machine.rapidFeed,machine):simulationOperationSegments(result,machine.rapidFeed,machine),timing=createMachineMotionTiming(factory,machine),entry={factory,timing};
+ // Avoid accumulating many full timing tables while editing machine settings.
+ if(cache.size>=2)cache.delete(cache.keys().next().value);cache.set(key,entry);return entry;
+}
+function simulationLineGeometry(a,b,origin,commandId,exactStop){const delta=b.map((x,i)=>x-a[i]),length=Math.hypot(...delta),axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],tangent=axes.map(axis=>axis.reduce((s,x,i)=>s+x*delta[i],0)/(length||1));return {length,tangentStart:tangent,tangentEnd:tangent,commandId,exactStop};}
+function simulationArcGeometry(arc,index,count,commandId,exactStop){const basis=mach3ArcPlane(arc),[u,v]=basis.axes,angle=Math.atan2(arc.startPoint[v]-arc.center[1],arc.startPoint[u]-arc.center[0]),sign=arc.clockwise?-1:1,tangent=at=>{const theta=angle+sign*arc.sweep*at/count,out=[0,0,0];out[u]=-sign*Math.sin(theta);out[v]=sign*Math.cos(theta);return out;};return {length:arc.radius*arc.sweep/count,tangentStart:tangent(index-1),tangentEnd:tangent(index),radius:arc.radius,arcAxes:basis.axes,commandId,exactStop};}
 function simulationStartPoint(result){
  const {paths,p}=result;if(!paths.length||!paths[0].length)throw Error('Percurso vazio.');
  const origin=result.origin??resolveOrigin(result.modelSize,p),first=paths[0][0];
  return fromWork(toWork([first[0],first[1],p.safe],origin).map(n=>Number(n.toFixed(3))),origin);
 }
-function* simulationOperationSegments(result,rapidFeed){
+function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell=true){
  const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),round=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
- const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0;
- const add=(to,kind,feed,arcLength)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};time+=duration;}pos=to;return segment;};
+ const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0,commandIndex=0;
+ const add=(to,kind,feed,arcLength,geometry)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=geometry??simulationLineGeometry(pos,to,origin,commandIndex++,p.pathControl==='exact');time+=duration;}pos=to;return segment;};
+ if(machine&&includeDwell){yield {a:pos.slice(),b:pos.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:0,start:time,end:time+3};time+=3;}
  function* microLiftSegments(link){let segment=add([pos[0],pos[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};for(const point of link.points){segment=add([point[0],point[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};}segment=add(link.to,'plunge',motionFeedValue(p.plunge));if(segment)yield {...segment,microLift:true,pointIndex:link.end};}
- function* smoothLoopSegments(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=motionFeedValue(p.feed);for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1);for(let k=1;k<points.length;k++){const segment=add(points[k],'cut',feed,length);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true,arc:true};}i=arc.end;}else{const segment=add(loop.points[i],'cut',feed);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true};}}}
+ function* smoothLoopSegments(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=motionFeedValue(p.feed);for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1),command='arc-'+commandIndex++;for(let k=1;k<points.length;k++){const segment=add(points[k],'cut',feed,length,machine?simulationArcGeometry(arc,k,points.length-1,command,p.pathControl==='exact'):null);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true,arc:true};}i=arc.end;}else{const segment=add(loop.points[i],'cut',feed);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true};}}}
  for(pathIndex=0;pathIndex<paths.length;pathIndex++){
   const row=paths[pathIndex];let segment;
   const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));let firstPoint=1;
@@ -45,26 +59,28 @@ function* simulationOperationSegments(result,rapidFeed){
   for(let index=firstPoint;index<row.length;index++){
    const lift=microLifts.get(index-1);if(lift){yield* microLiftSegments(lift);index=lift.end;continue;}
    const arc=arcs.get(index-1),feed=pathSegmentFeed(result,pathIndex,index,arc?.end??index);
-   if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1);for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
+   if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1),command='arc-'+commandIndex++;for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length,machine?simulationArcGeometry(arc,i,points.length-1,command,p.pathControl==='exact'):null);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
    else{segment=add(row[index],'cut',feed);if(segment)yield {...segment,pointIndex:index};}
   }
  }
  const segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
  return {duration:time,start,rapidFeed};
 }
-function* simulationProgramSegments(result,rapidFeed){
+function* simulationProgramSegments(result,rapidFeed,machine=null){
  const boundaries=[];let time=0,pos=null,start=null,pathOffset=0;
  for(let operationIndex=0;operationIndex<result.operations.length;operationIndex++){
   const entry=result.operations[operationIndex],opStart=simulationStartPoint(entry.result);if(!start)start=opStart.slice();
   boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:requiresToolChange(result.operations[operationIndex-1],entry)});
-  if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){yield {a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};time+=duration;}}
-  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed);let item=cursor.next();pos=opStart;
+  if(machine){const point=(pos??opStart).slice(),toolChange=requiresToolChange(result.operations[operationIndex-1],entry);if(toolChange&&machine.toolChangeSeconds>0){yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'tool-change',pauseSeconds:machine.toolChangeSeconds,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+machine.toolChangeSeconds};time+=machine.toolChangeSeconds;}yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+3};time+=3;}
+  if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){const segment={a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=simulationLineGeometry(pos,opStart,entry.result.origin??resolveOrigin(entry.result.modelSize,entry.result.p),'connector',entry.result.p.pathControl==='exact');yield segment;time+=duration;}}
+  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed,machine,false);let item=cursor.next();pos=opStart;
   while(!item.done){const s=item.value;yield {...s,operationIndex,localPathIndex:s.pathIndex,pathIndex:s.pathIndex+pathOffset,start:s.start+offset,end:s.end+offset};pos=s.b;item=cursor.next();}
   time+=item.value.duration;pathOffset+=entry.result.paths.length;
  }
  return {duration:time,start,rapidFeed,boundaries};
 }
-function simulationPlanSummary(result,rapidFeed=3000){
+export function simulationTimingSummary(result,rapidFeed=3000){
+ if(rapidFeed&&typeof rapidFeed==='object')return simulationMachineTiming(result,rapidFeed).timing.summary;
  const cursor=simulationMotionSegments(result,rapidFeed);let item=cursor.next(),segmentCount=0;
  while(!item.done){segmentCount++;item=cursor.next();}
  const summary={...item.value,segmentCount};
@@ -72,6 +88,7 @@ function simulationPlanSummary(result,rapidFeed=3000){
  Object.defineProperty(summary,'segments',{enumerable:false,configurable:true,get(){const segments=motionPlan(result,rapidFeed).segments;Object.defineProperty(summary,'segments',{value:segments,enumerable:false});return segments;}});
  return summary;
 }
+function simulationPlanSummary(result,rapidFeed=3000){const summary={...simulationTimingSummary(result,rapidFeed)};if(!Object.getOwnPropertyDescriptor(summary,'segments'))Object.defineProperty(summary,'segments',{enumerable:false,configurable:true,get(){const segments=motionPlan(result,rapidFeed).segments;Object.defineProperty(summary,'segments',{value:segments,enumerable:false});return segments;}});return summary;}
 // Minimum cutter surface at (x,y) swept along a linear XYZ motion.
 export function sweptHeight(x,y,a,b,r,ball){
  const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy;
@@ -119,7 +136,8 @@ function stockSampling(result,options,width,depth){
 export function createStock(result,options={}){
  const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p),width=w+2*mx,depth=d+2*my;
  const sampling=stockSampling(result,options,width,depth),{nx,ny}=sampling;
- const top=result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,x0=-mx,y0=-my,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
+ const restSeed=result.restStock??result.operations?.[0]?.result?.restStock;
+ const top=restSeed?p.top:result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,x0=-mx,y0=-my,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
  // Preparing the accessible material down to the top limit does not erase
  // protected peaks of the STL. Keep their conservative height in the preview.
  if(envelope){for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
@@ -127,8 +145,24 @@ export function createStock(result,options={}){
   let surface=-z;for(let yy=Math.max(0,Math.floor(ya/envelope.h));yy<=Math.min(envelope.ny-1,Math.ceil(yb/envelope.h)-1);yy++)for(let xx=Math.max(0,Math.floor(xa/envelope.h));xx<=Math.min(envelope.nx-1,Math.ceil(xb/envelope.h)-1);xx++)surface=Math.max(surface,envelope.cells[yy*envelope.nx+xx]);
   heights[j*nx+i]=Math.max(top,Math.min(p.top,surface+p.allowance));
  }}
+ // A standalone rest operation starts with the certified predecessor stock.
+ // A combined program seeds only its FIRST operation; never reset accumulated
+ // removal when reaching a later rest operation. Display cells take the maximum
+ // of every intersecting source cell, preserving thin residual strips.
+ if(restSeed){
+  const s=restSeed;
+  if(!(s.h>0)||!Number.isInteger(s.nx)||!Number.isInteger(s.ny)||s.nx*s.ny!==s.heights?.length||![s.x0,s.y0].every(Number.isFinite))throw Error('Estoque restante inválido. Recalcule a operação.');
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const xa=x0+i*dx,xb=xa+dx,ya=y0+j*dy,yb=ya+dy;
+   const loX=Math.floor((xa-s.x0)/s.h+1e-10),hiX=Math.ceil((xb-s.x0)/s.h-1e-10)-1,loY=Math.floor((ya-s.y0)/s.h+1e-10),hiY=Math.ceil((yb-s.y0)/s.h-1e-10)-1;
+   let height=-Infinity;
+   if(loX<0||loY<0||hiX>=s.nx||hiY>=s.ny)height=top;
+   else for(let yy=loY;yy<=hiY;yy++)for(let xx=loX;xx<=hiX;xx++){const value=s.heights[yy*s.nx+xx];height=Math.max(height,Number.isFinite(value)?value:top);}
+   heights[j*nx+i]=Math.max(stockBottom(result.modelSize,p),Math.min(top,Number.isFinite(height)?height:top));
+  }
+ }
  let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
- return {...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,heights,initialHeights:heights.slice(),maxInitialHeight,removed:0,revision:0};
+ return {...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,heights,initialHeights:heights.slice(),maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})};
 }
 export function removeSweep(stock,a,b,p){
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
@@ -147,15 +181,15 @@ export function removeSweep(stock,a,b,p){
  if(changed)stock.revision=(stock.revision??0)+1;
 }
 export class Simulation {
- constructor(result,options={}){this.result=result;this.options={...options};this.plan=simulationPlanSummary(result);this.stock=createStock(result,this.options);this.reset();}
- reset(){this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.plan.rapidFeed);this.segment=null;this.lastSegment=null;}
+ constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);this.reset();}
+ reset(){this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
  get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
  get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
  advance(target,maxSegments=300,budgetMs=12){
  target=Math.max(0,Math.min(this.plan.duration,target));if(target<this.time-1e-8)this.reset();
  const started=performance.now();let count=0;
- while(this.time<target-1e-9&&this.index<this.plan.segmentCount){const s=this.currentSegment,end=Math.min(target,s.end),t=(end-s.start)/(s.end-s.start),next=s.a.map((v,i)=>v+(s.b[i]-v)*t);
- this.operationIndex=s.operationIndex??0;if(s.kind!=='rapid')removeSweep(this.stock,this.position,next,this.currentParameters);
+ while(this.time<target-1e-9&&this.index<this.plan.segmentCount){const s=this.currentSegment,end=Math.min(target,s.end),t=segmentMotionFraction(s,end),next=s.a.map((v,i)=>v+(s.b[i]-v)*t);
+ this.operationIndex=s.operationIndex??0;if(s.kind!=='rapid'&&s.kind!=='dwell')removeSweep(this.stock,this.position,next,this.currentParameters);
  this.position=next;this.kind=s.kind;this.pathIndex=s.pathIndex;this.time=end;if(end>=s.end-1e-9){this.index++;this.lastSegment=s;this.segment=null;}
  if(++count>=maxSegments||performance.now()-started>=budgetMs)break;
  }

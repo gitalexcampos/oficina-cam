@@ -121,3 +121,15 @@
 @media(max-width:540px){.cad-app header{height:auto;min-height:38px;flex-wrap:wrap;padding:5px 9px;row-gap:3px}.cad-app header .document-title{display:none}.header-credit{margin-left:auto}.cad-app header #spacemouse-options{padding:4px;font-size:10px}}
 .cad-app header #documentation{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;padding:5px 9px;border:1px solid #8298aa;border-radius:4px;color:#d3edff;text-decoration:none;font-size:11px;white-space:nowrap;background:#233546;margin-right:6px}.cad-app header #documentation:hover{background:#36536b;color:#fff}.cad-app header #documentation:focus-visible{outline:2px solid #9bd7ff;outline-offset:2px}.cad-app header #documentation svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5}.cad-app header #documentation span{display:inline}
 @media(max-width:760px){.cad-app header #documentation{padding:4px 6px;font-size:10px;margin-right:2px}.cad-app header #documentation svg{display:none}}
+
+/* Reach colors stay anchored in the viewport, including when its inspector closes. */
+.cad-app .legend.reach-map-active{display:grid;max-width:calc(100% - 30px)}
+.legend.reach-map-active>span{display:none}
+.reach-map-legend{display:grid;gap:6px}
+.reach-map-legend[hidden]{display:none}
+.reach-map-legend strong{color:#e1e7ec;overflow-wrap:anywhere;max-width:260px}
+.reach-map-legend small{max-width:260px;color:#bac6d1;line-height:1.4}
+.reach-map-legend small:empty{display:none}
+.reach-map-legend [data-reach-status="reachable"]{background:#5ec99b}
+.reach-map-legend [data-reach-status="unreachable"]{background:#ef5c5c}
+.reach-map-legend [data-reach-status="unknown"]{background:#e6b94c}

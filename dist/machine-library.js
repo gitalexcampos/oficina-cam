@@ -1,0 +1,48 @@
+import {appStorage} from './desktop.js';
+import {defaultMachineProfile,validateMachineProfile} from './machine-profile.js';
+export const MACHINE_LIBRARY_KEY='oficina-cam.machines.v1';
+export const MACHINE_DEFAULTS_KEY='oficina-cam.default-machines.v1';
+const machineLibraryFormat='oficina-cam-machine-library',machineLibraryLimit=100;
+const machineNameKey=name=>name.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
+function machineRecord(input){const profile=validateMachineProfile(input);if(!profile.id)throw Error('Identificador de máquina inválido.');return profile;}
+function machineRecords(records){
+ if(!Array.isArray(records)||records.length>machineLibraryLimit)throw Error('A biblioteca deve conter até 100 máquinas.');const names=new Set(),ids=new Set();
+ return records.map(input=>{const profile=machineRecord(input),name=machineNameKey(profile.name);if(names.has(name)||ids.has(profile.id))throw Error('A biblioteca contém nomes ou identificadores de máquina repetidos.');names.add(name);ids.add(profile.id);return profile;});
+}
+function machineSameRecord(a,b){const left=validateMachineProfile(a),right=validateMachineProfile(b);delete left.id;delete right.id;return JSON.stringify(left)===JSON.stringify(right);}
+export function parseMachineLibrary(raw){
+ let data;try{data=JSON.parse(raw);}catch{throw Error('Arquivo da biblioteca de máquinas não é um JSON válido.');}
+ if(data?.format!==machineLibraryFormat||data.version!==1)throw Error('Formato ou versão da biblioteca de máquinas não reconhecido.');return machineRecords(data.machines);
+}
+export function serializeMachineLibrary(machines){return JSON.stringify({format:machineLibraryFormat,version:1,machines:machineRecords(machines)},null,2);}
+export function readMachineLibrary(storage=appStorage()){const raw=storage.getItem(MACHINE_LIBRARY_KEY);return raw===null?[]:parseMachineLibrary(raw);}
+function writeMachineLibrary(storage,machines){const raw=serializeMachineLibrary(machines);storage.setItem(MACHINE_LIBRARY_KEY,raw);return parseMachineLibrary(raw);}
+export function seedDefaultMachines(storage=appStorage()){
+ const machines=readMachineLibrary(storage);if(storage.getItem(MACHINE_DEFAULTS_KEY)==='1')return machines;
+ const preset={id:'default-machine-3axis',...defaultMachineProfile()};
+ if(!machines.some(machine=>machine.id===preset.id||machineNameKey(machine.name)===machineNameKey(preset.name))){machines.push(preset);writeMachineLibrary(storage,machines);}
+ // Commit the data before marking seeding complete. A failed marker write is
+ // retryable; subsequent intentional deletion/edits are never undone.
+ storage.setItem(MACHINE_DEFAULTS_KEY,'1');return machines;
+}
+export function saveLibraryMachine(storage,input,original=null){
+ const profile=validateMachineProfile(input),machines=readMachineLibrary(storage);let index=-1;
+ if(original){index=machines.findIndex(machine=>machine.id===original.id);if(index<0||!machineSameRecord(machines[index],original))throw Error('Este cadastro mudou em outra aba. Selecione a máquina novamente antes de salvar.');}
+ if(machines.some((machine,i)=>i!==index&&machineNameKey(machine.name)===machineNameKey(profile.name)))throw Error('Já existe uma máquina com esse nome. Edite o cadastro ou escolha outro nome.');
+ const saved={...profile,id:original?.id??crypto.randomUUID()};if(index<0)machines.push(saved);else machines[index]=saved;
+ writeMachineLibrary(storage,machines);return saved;
+}
+export function deleteLibraryMachine(storage,original){
+ const machines=readMachineLibrary(storage),current=machines.find(machine=>machine.id===original?.id);
+ if(!current||!machineSameRecord(current,original))throw Error('Este cadastro mudou em outra aba. Selecione a máquina novamente antes de excluir.');
+ return writeMachineLibrary(storage,machines.filter(machine=>machine.id!==original.id));
+}
+export function importMachineLibrary(storage,raw){
+ const incoming=parseMachineLibrary(raw),machines=readMachineLibrary(storage);let added=0,skipped=0;
+ for(const machine of incoming){
+  const sameId=machines.find(item=>item.id===machine.id),sameName=machines.find(item=>machineNameKey(item.name)===machineNameKey(machine.name));
+  if(sameName){if(machineSameRecord(sameName,machine)){skipped++;continue;}throw Error('Importação cancelada: a máquina “'+machine.name+'” já existe com outros dados. Nenhuma máquina foi alterada.');}
+  machines.push({...machine,id:sameId?crypto.randomUUID():machine.id});added++;
+ }
+ writeMachineLibrary(storage,machines);return {added,skipped};
+}

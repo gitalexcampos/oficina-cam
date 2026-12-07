@@ -17,7 +17,7 @@ export function initMaterialPresets({getCurrent,getPreset,applyPreset,openLibrar
  root.className='material-presets material-presets-compact';
  root.innerHTML='<h3>Presets para esta operação</h3><label>Material<select id="material-preset-select" aria-describedby="material-preset-message"></select></label><div class="material-preset-actions"><button id="material-preset-apply" type="button" disabled aria-describedby="material-preset-message">Aplicar nesta operação</button><button id="material-preset-library" type="button">Biblioteca de presets</button></div><p id="material-preset-message" class="material-preset-message" role="status" aria-live="polite" hidden></p>';
  const find=id=>root.querySelector('#'+id),select=find('material-preset-select'),apply=find('material-preset-apply'),message=find('material-preset-message');
- function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;return node;}
+ function option(value,label){const node=document.createElement('option');node.value=value;node.textContent=label;if(({aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'})[value]===label)node.setAttribute('data-i18n-authored','');return node;}
  select.value='';let materialSignature=null;
  function refreshMaterials(){
   const available=getMaterials?getMaterials(getCurrent()):materials;

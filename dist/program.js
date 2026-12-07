@@ -5,6 +5,25 @@ import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 
 export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Acabamento Plano',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&(p.contourHeight??'previous')==='previous';}
+export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
+export function usesMachiningDependencies(p){return usesPreviousPlanarHeight(p)||usesPreviousStock(p);}
+// The physical sequence includes unchecked entries: visibility/export selection
+// does not change the stock the programmer says will precede this operation.
+// Context is transient worker input, never nested into project parameters.
+export function prepareMachiningContext(p,entries,operationId=null){
+ if(!usesPreviousStock(p))return {};
+ const index=operationId===null?entries.length:entries.findIndex(entry=>entry.id===operationId);
+ if(index<0)throw Error('Operação não encontrada na sequência.');
+ if(index===0)throw Error('Usar estoque das operações anteriores exige pelo menos uma operação anterior calculada.');
+ const before=entries.slice(0,index),first=before[0]?.result;
+ for(const entry of before){
+  const r=entry.result;
+  if(entry.needsAreaReview||!r?.paths?.some(row=>row.length>1))throw Error('Estoque restante: recalcule primeiro a operação “'+entry.name+'”.');
+  const o=r.origin??resolveOrigin(r.modelSize,r.p),currentOrigin=resolveOrigin(r.modelSize,p);
+  if(stockMargins(r.p).some((value,i)=>value!==stockMargins(p)[i])||(r.p.bottomMargin??0)!==(p.bottomMargin??0)||r.p.top!==p.top||JSON.stringify(workAxes(o))!==JSON.stringify(workAxes(currentOrigin))||o.position.some((value,i)=>Math.abs(value-currentOrigin.position[i])>1e-9)||r.modelSize.some((value,i)=>value!==first.modelSize[i])||(r.orientation??[0,0,0]).some((value,i)=>Math.abs(value-(first.orientation?.[i]??0))>1e-9))throw Error('Estoque restante: a operação “'+entry.name+'” usa outra montagem. Recalcule as operações no mesmo bloco e G54.');
+ }
+ return {previousOperations:before.map(({id,name,result})=>({id,name,result}))};
+}
 // Read the actual exported cutting geometry, excluding safe moves. In vertical
 // planes an arc can reach lower than either endpoint, so include its extremum.
 export function minimumCutHeight(result){
@@ -52,6 +71,28 @@ export function invalidatePlanarDependencies(next,previous,changedIds=[]){
   return entry;
  });
 }
+// Traverse in execution order so a changed rest operation also invalidates a
+// following planar-height reference, and vice versa. Compare entire preceding
+// sequences for stock: a changed non-adjacent operation matters just as much.
+export function invalidateMachiningDependencies(next,previous,changedIds=[]){
+ const changed=new Set(changedIds),oldIndex=new Map(previous.map((entry,index)=>[entry.id,index])),done=[];
+ const parameters=entry=>entry?.parameters??entry?.result?.p;
+ const changedEntry=(entry,old)=>!old||changed.has(entry.id)||entry.result!==old.result||entry.needsAreaReview||!entry.result?.paths?.length||JSON.stringify(parameters(entry))!==JSON.stringify(parameters(old));
+ for(const entry of next){
+  const index=done.length,savedIndex=oldIndex.get(entry.id);let reason=null;
+  if(savedIndex!==undefined){
+   if(usesPreviousStock(parameters(entry))){
+    const oldBefore=previous.slice(0,savedIndex);
+    if(oldBefore.length!==index||done.some((before,i)=>before.id!==oldBefore[i]?.id||changedEntry(before,oldBefore[i])))reason='Estoque das operações anteriores alterado. Recalcule o desbaste restante.';
+   }else if(usesPreviousPlanarHeight(parameters(entry))){
+    const before=done[index-1],oldBefore=previous[savedIndex-1];
+    if((before?.id??null)!==(oldBefore?.id??null)||before&&changedEntry(before,oldBefore))reason='Altura da operação anterior alterada. Recalcule o acabamento.';
+   }
+  }
+  if(reason){changed.add(entry.id);done.push({...entry,result:null,staleReason:reason});}else done.push(entry);
+ }
+ return done;
+}
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
@@ -63,6 +104,20 @@ export function createProgram(entries){
  if(!entries.length)throw Error('Adicione pelo menos uma operação calculada.');
  if(entries.length>20)throw Error('Limite de 20 operações por programa.');
  const first=entries[0].result;if(!first?.paths?.length)throw Error('Calcule todas as operações antes de gerar o programa.');
+ for(const entry of entries)if(usesPreviousStock(entry.result?.p)){
+  const ids=entry.result?.restMachining?.sourceOperationIds;
+  if(!entry.result?.restStock||!Array.isArray(ids)||!ids.length||ids.some(id=>id===null||id===undefined||typeof id!=='string'&&typeof id!=='number')||new Set(ids).size!==ids.length)throw Error('Recalcule o estoque restante da operação “'+entry.name+'”: fontes de estoque indisponíveis.');
+ }
+ // Starting with a rest operation explicitly assumes its predecessor stock.
+ // A partially selected sequence must not silently acquire missing machining
+ // halfway through playback/export: include those entries or start at REST.
+ const executed=new Set(first.restStock?first.restMachining?.sourceOperationIds??[]:[]);
+ for(const entry of entries){
+  const ids=entry.result?.restMachining?.sourceOperationIds??[];
+  const missing=ids.find(id=>!executed.has(id));
+  if(missing!==undefined)throw Error('Estoque restante de “'+entry.name+'”: a seleção omite uma operação anterior necessária. Inclua as anteriores ou inicie a seleção por esse desbaste para usar o estoque previsto.');
+  executed.add(entry.id);
+ }
  const origin=first.origin??resolveOrigin(first.modelSize,first.p);let nonContourPoints=0;
  for(const entry of entries){
   const r=entry.result;if(!r?.paths?.length)throw Error('Há uma operação sem percurso. Calcule e atualize a operação.');

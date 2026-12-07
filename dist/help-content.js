@@ -3,7 +3,7 @@ export const CAM_COMMAND_HELP = {
  documentation:{title:'Documentação do Oficina CAM',text:'Abre o manual ilustrado em outra aba, com busca, explicações dos campos, exemplos das operações, projetos, ferramentas, simulação e exportação. A versão online é hospedada no GitHub Pages.'},
  project:{title:'Salvar projeto',text:'Abre o painel do projeto. Defina o nome e clique em Salvar projeto .ofcam para gravar, use Salvar como para criar uma cópia ou consulte a recuperação local. O arquivo .ofcam inclui o STL, a montagem, as operações e as fresas.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
- setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. A montagem é compartilhada: alterações deixam todos os percursos pendentes, com contorno tracejado na árvore. Depois use Recalcular operações.',diagram:'stock-xy'},
+ setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. Essas alterações deixam os percursos pendentes; depois use Recalcular operações. Na aba Máquina, cadastre limites de velocidade e aceleração para a simulação. Aplicar uma máquina atualiza somente os tempos, sem invalidar percursos.',diagram:'stock-xy'},
  library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Cada cadastro recebe cinco materiais iniciais, com parâmetros por operação. Outros materiais podem ser criados na Biblioteca de presets. Exporte as duas bibliotecas para levar ferramentas e presets a outro computador.',diagram:'tool-flat'},
  'preset-library':{title:'Biblioteca de presets',text:'Escolha a fresa, o material e a operação para editar os cinco parâmetros desse conjunto. Novo material permite acrescentar um cadastro. Salvar guarda os valores neste navegador; Aplicar usa o conjunto correspondente ao tipo da operação atual.'},
  face:{title:'Faceamento',text:'Passa a fresa de topo reto sobre o topo do bloco. Margens externas X e Y ampliam a área faceada. Ative Múltiplas passagens para remover material em passagens extras usando a Descida máxima por camada. Desativada, passa somente no topo, sem remover espessura.',diagram:'face'},
@@ -20,6 +20,16 @@ export const CAM_COMMAND_HELP = {
 };
 
 export const CAM_HELP = {
+ 'machine-list':{title:'Biblioteca de máquinas',text:'Escolha os dados de uma máquina cadastrada. Confira os campos e use Aplicar ao projeto. O projeto mantém uma cópia independente da biblioteca.'},
+ 'machine-name':{title:'Nome da máquina',text:'Identifica a CNC no cadastro e no projeto. O nome não afeta o cálculo do tempo.'},
+ 'machine-maxFeed':{title:'Velocidade máxima',text:'Limite de velocidade da estimativa, em mm/min. O avanço pedido pela operação também é respeitado. A máquina inicial usa 3.000 mm/min; os eixos podem ter limites individuais.'},
+ 'machine-acceleration':{title:'Aceleração da máquina',text:'Limite de aceleração e frenagem, em mm/s². Movimentos curtos podem terminar antes de atingir o avanço nominal. O padrão é 150 mm/s²; use os valores reais da CNC.'},
+ 'machine-rapidFeed':{title:'Avanço rápido estimado',text:'Velocidade de referência para movimentos G0, sujeita à aceleração e aos limites de cada eixo. Não altera os rápidos no controlador.'},
+ 'machine-junctionDeviation':{title:'Desvio nos cantos da estimativa',text:'Controla a velocidade estimada nas mudanças de direção. Menor valor estima mais frenagem; zero estima parada nos cantos. É uma aproximação para calcular tempo, não configura CV/G64 do Mach3 nem arredonda o percurso.'},
+ 'machine-toolChangeSeconds':{title:'Duração estimada da troca manual',text:'Acrescenta estes segundos apenas quando o programa exige trocar a fresa. Zero não contabiliza a espera humana. Os 3 segundos de G4 P3 por operação já são incluídos separadamente.'},
+ 'machine-apply':{title:'Aplicar máquina ao projeto',text:'Guarda uma cópia destes dados no trabalho e atualiza os tempos. Reinicia a simulação, preservando os percursos e o G-code.'},
+ 'machine-save':{title:'Salvar máquina na biblioteca',text:'Guarda o cadastro para outros trabalhos neste navegador ou instalação. Não altera a máquina do projeto até clicar em Aplicar ao projeto.'},
+ 'machine-project':{title:'Dados da máquina do projeto',text:'Volta a mostrar os valores aplicados ao projeto. Eles são preservados no arquivo .ofcam, mesmo quando o cadastro não existe neste computador.'},
  file:CAM_COMMAND_HELP.import,
  demo:{title:'Modelo de exemplo',text:'Carrega uma superfície de demonstração para experimentar as operações. Ela substitui o modelo atual quando não há operações na sequência.'},
  'demo-faces':{title:'Exemplo com faces planas',text:'Carrega uma peça de demonstração com faces planas. Use-a para experimentar a seleção de faces como limite da usinagem.'},
@@ -38,6 +48,11 @@ export const CAM_HELP = {
  originAxis:{title:'Direção de X positivo',text:'Escolhe para qual lado da peça aponta X+ no programa. Y acompanha essa rotação e Z+ continua para cima, sem espelhar a peça.',diagram:'origin'},
  'flip-origin-axes':{title:'Inverter X e Y',text:'Gira os sentidos de X e Y em 180° ao redor do zero. Confira as setas na vista e monte a peça na máquina com esses mesmos sentidos.',diagram:'origin'},
  meshTolerance:{title:'Tolerância do percurso',text:'Define o alvo de aproximação geométrica do percurso em milímetros. Valores menores refinam curvas e detalhes, mas podem gerar mais pontos e aumentar o cálculo.',diagram:'tolerance'},
+ smoothPath:{title:'Suavizar percurso',text:'Filtra pontos de corte compatíveis no Paralelo 3D. Só aceita atalhos que preservam a tolerância e passam pela verificação contínua da fresa contra o STL. Conserva divisões de passes, entradas, saídas e mudanças de avanço. A prévia, a simulação e a exportação usam o mesmo resultado.',diagram:'tolerance'},
+ smoothingTolerance:{title:'Tolerância da suavização',text:'Desvio máximo solicitado para o filtro, inicialmente 0,01 mm. O motor pode usar um limite menor para respeitar também a tolerância da operação. Não configura a suavização G64 do Mach3.',diagram:'tolerance'},
+ shankDiameter:{title:'Diâmetro da haste',text:'Diâmetro real da parte lisa, representada como cilindro entre o fim do corte útil e a fixação. É usado no mapa de alcance. Deixe vazio se não souber; regiões dependentes dessa medida poderão ficar inconclusivas.'},
+ holderDiameter:{title:'Diâmetro do porta-ferramenta',text:'Diâmetro do envelope cilíndrico do porta-ferramenta para o mapa de alcance. O cilindro começa à distância do Comprimento livre desde a ponta. Informe também o comprimento do porta-ferramenta; não inclui fixações da mesa.'},
+ holderLength:{title:'Comprimento do porta-ferramenta',text:'Altura do envelope cilíndrico de fixação, medida para cima a partir da face inferior do porta-ferramenta. Usada junto ao seu diâmetro na análise de alcance; não altera o comprimento de corte útil.'},
  direction:{title:'Direção das passadas',text:'No Faceamento e Desbaste em camadas, escolhe se as linhas de corte seguem X ou Y do zero G54. O Paralelo 3D usa seu próprio campo Ângulo dos passes.',diagram:'parallel'},
  parallelAngle:{title:'Ângulo dos passes',text:'Orienta as linhas do Paralelo 3D em relação ao X do zero G54: 0° segue X, 90° segue Y e 45° cria passadas diagonais. O sentido positivo é anti-horário visto de cima (+Z), de X para Y. Aceita ângulos negativos e voltas completas. Não gira o STL; o passo lateral é medido perpendicularmente às linhas. Fica salvo somente nesta operação.',diagram:'parallel'},
  step:{title:'Passo lateral',text:'É a distância em XY entre passadas vizinhas. Um passo menor aproxima os cortes, reduz marcas no acabamento e aumenta a quantidade de passadas.',diagram:'stepover'},
@@ -63,6 +78,7 @@ export const CAM_HELP = {
  contourHeight:{title:'Altura do acabamento plano',text:'Operação anterior usa o menor Z efetivamente cortado pela antecessora imediata na árvore, mesmo desmarcada. Soma o sobremetal e enquadra na faixa atual. Se ela estiver pendente, recalcule-a; sem antecessora, usa face, abertura ou topo do STL e informa essa escolha. Face / aberturas / topo STL e Linha inferior continuam alternativas. A referência não calcula o material restante do desbaste.',diagram:'flat-finish'},
  'demo-adaptive3d':{title:'Exemplo de desbaste 3D',text:'Carrega uma ilha curva e parâmetros para testar contornos por camadas. Observe a descida principal e os passes de subida junto às paredes.',diagram:'stepdown'},
  adaptiveLoad:{title:'Passo lateral dos contornos',text:'Define a distância em XY entre contornos de desbaste. Um valor menor gera mais passadas; o espaçamento não garante engajamento constante da fresa nos cantos.',diagram:'stepover'},
+ restMachining:{title:'Usar estoque das operações anteriores',text:'Calcula o material restante desde o bloco inicial, usando as trajetórias finais e a geometria cortante das ferramentas anteriores na ordem da árvore, inclusive operações desmarcadas. Procura excesso acessível à fresa atual, incluindo cantos e áreas que ficaram fora de uma seleção anterior. Todas as anteriores devem estar calculadas na mesma montagem. Alterar ou reordenar uma delas exige recalcular as dependentes. O estado previsto pressupõe que esses programas tenham sido executados; não mede a peça real.',diagram:'stepdown'},
  adaptiveFineStep:{title:'Subida nas paredes',text:'Após cada camada principal, sobe por esse incremento para retirar os degraus liberados junto às paredes. Use 0 para desativar esses passes intermediários.',diagram:'stepup'},
  adaptiveHelixDiameter:{title:'Diâmetro da hélice',text:'É o diâmetro da órbita percorrida pelo centro da fresa na entrada, não o diâmetro total do corte. A cavidade precisa comportar a hélice mais a fresa; o valor deve ser de até 80% do diâmetro da ferramenta.',diagram:'helix'},
  adaptiveRampAngle:{title:'Ângulo da rampa',text:'Controla a inclinação da descida na entrada helicoidal. Um ângulo menor desce mais suavemente, mas precisa de mais voltas para atingir a mesma profundidade.',diagram:'helix'},
@@ -197,11 +213,12 @@ export const CAM_HELP = {
 };
 
 // These fields edit the same measurements in the persistent library form.
-for(const key of ['tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','cuttingSpeed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['shankDiameter','holderDiameter','holderLength','tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','cuttingSpeed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 
 export const CAM_TAB_HELP = {
+ machine:{title:'Máquina e estimativa de tempo',text:'Cadastre velocidade máxima, aceleração, rápidos e limites dos eixos. Aplicar ao projeto atualiza a estimativa e a simulação, sem modificar os percursos nem configurar o controlador.'},
  project:CAM_COMMAND_HELP.project,
  model:CAM_COMMAND_HELP.import,
  library:CAM_COMMAND_HELP.library,

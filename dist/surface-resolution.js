@@ -170,6 +170,19 @@ function surfaceCoverage(a,b,contacts,certificates,p,oracle,alongX,tolerance){co
  covered.sort((a,b)=>a[0]-b[0]);let end=u0;for(const [lo,hi] of covered){if(lo>end+1e-8)return false;end=Math.max(end,hi);if(end>=u1-1e-8)return true;}return false;
 }
 
+// A finishing shortcut must meet the TOTAL operation tolerance against the
+// source surface, not add another tolerance budget to its original polyline.
+// Continuous facet/edge contact witnesses certify the whole chord. Failure to
+// cover an interval is conservative: retain its original finishing segments.
+export function surfaceSegmentWithinTolerance(oracle,p,a,b,tolerance){
+ const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!(length>1e-12)||!(tolerance>0))return false;
+ const along=[dx/length,dy/length],cross=[-along[1],along[0]],frame={along,cross,toScan:point=>[point[0]*along[0]+point[1]*along[1],point[0]*cross[0]+point[1]*cross[1],point[2]]};
+ const aa=frame.toScan(a),bb=frame.toScan(b);bb[1]=aa[1];
+ const certificates=surfaceCertificateIndex(oracle.rowCertificates(frame,aa[1])),contacts=[];
+ for(const t of [0,.5,1]){const x=a[0]+dx*t,y=a[1]+dy*t,hit=oracle.contact(x,y);contacts.push({witness:hit.witness?frame.toScan(hit.witness):null});}
+ return surfaceCoverage(aa,bb,contacts,certificates,p,oracle,true,tolerance);
+}
+
 export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLimits,oracle:sharedOracle},progress=()=>{}){
  const modelOracle=sharedOracle??createSurfaceOracle(model,p,progress),frame=p.operation==='parallel'?parallelFrame(p,origin):null,oblique=frame&&frame.along[0]!==0&&frame.along[1]!==0;
  // Refine in an orthonormal scan plane, but every contact and complete cutter

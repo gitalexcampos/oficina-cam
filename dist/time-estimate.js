@@ -1,19 +1,23 @@
-import {simulationMotionSegments} from './simulation.js';
+import {simulationMotionSegments,simulationTimingSummary} from './simulation.js';
+import {machineProfileKey} from './machine-profile.js';
 
 // Worker results are immutable. Reuse their estimates while the tree is
 // rendered, without retaining another array of toolpath segments.
 const machiningTimeCache=new WeakMap();
 export function operationTimeEstimate(result,safe=result?.p?.safe,rapidFeed=3000){
- if(!result?.paths?.length||!Number.isFinite(safe)||!Number.isFinite(rapidFeed)||rapidFeed<=0)return null;
+ const machine=rapidFeed&&typeof rapidFeed==='object'?rapidFeed:null;
+ if(!result?.paths?.length||!Number.isFinite(safe)||!machine&&(!Number.isFinite(rapidFeed)||rapidFeed<=0))return null;
  let cached=machiningTimeCache.get(result);if(!cached){cached=new Map();machiningTimeCache.set(result,cached);}
- const key=safe+':'+rapidFeed;if(cached.has(key))return cached.get(key);
+ let key;try{key=safe+':'+(machine?machineProfileKey(machine):rapidFeed);}catch{return null;}if(cached.has(key))return cached.get(key);
  let estimate=null;
  try{
-  const target=safe===result.p.safe?result:{...result,p:{...result.p,safe}},cursor=simulationMotionSegments(target,rapidFeed);
+  const target=safe===result.p.safe?result:{...result,p:{...result.p,safe}};
+  if(machine){const summary=simulationTimingSummary(target,machine);if(Number.isFinite(summary.duration)&&summary.duration>=0)estimate={duration:summary.duration,start:summary.start.slice(),end:summary.end.slice(),timingModel:summary.timingModel};}
+  else {const cursor=simulationMotionSegments(target,rapidFeed);
   let item=cursor.next(),end=null;
   while(!item.done){end=item.value.b;item=cursor.next();}
   const {duration,start}=item.value;
-  if(Number.isFinite(duration)&&duration>=0)estimate={duration,start:start.slice(),end:(end??start).slice()};
+  if(Number.isFinite(duration)&&duration>=0)estimate={duration,start:start.slice(),end:(end??start).slice()};}
  }catch{/* A stale or incomplete result has no usable estimate. */}
  cached.set(key,estimate);return estimate;
 }
@@ -22,8 +26,22 @@ export function formatMachiningHours(seconds){
  const rounded=Math.round(seconds),hours=Math.floor(rounded/3600),minutes=Math.floor(rounded%3600/60),rest=rounded%60;
  return hours+' h '+String(minutes).padStart(2,'0')+' min '+String(rest).padStart(2,'0')+' s';
 }
-export function machiningTimeSummary(entries,{draftResult=null,editingId=null,editingDirty=false,rapidFeed=3000}={}){
+let machiningMachineSummaryCache=null;
+function machineSequenceSummary(entries,machine,safe){
+ const key=machineProfileKey(machine)+':'+safe,signature=entries.map(entry=>[entry.id,entry.result,!!entry.needsAreaReview,entry.toolNumber??1]);
+ const saved=machiningMachineSummaryCache;if(saved?.key===key&&saved.signature.length===signature.length&&signature.every((row,i)=>row.every((value,j)=>value===saved.signature[i][j])))return saved.value;
+ const perOperation=entries.map(entry=>({id:entry.id,duration:null}));let duration=0,computed=0,group=[];
+ const flush=()=>{if(!group.length)return;try{
+  const operations=group.map(({entry})=>({...entry,toolNumber:entry.toolNumber??1,result:entry.result.p.safe===safe?entry.result:{...entry.result,p:{...entry.result.p,safe}}}));
+  const summary=simulationTimingSummary({operations},machine);
+  for(let i=0;i<group.length;i++){const seconds=summary.operationDurations[i]??0;perOperation[group[i].index].duration=seconds;computed++;duration+=seconds;}
+ }catch{/* Keep stale/invalid groups pending instead of displaying a false time. */}group=[];};
+ entries.forEach((entry,index)=>{if(!entry.needsAreaReview&&entry.result?.paths?.length)group.push({entry,index});else flush();});flush();
+ const value={duration,computed,perOperation};machiningMachineSummaryCache={key,signature,value};return value;
+}
+export function machiningTimeSummary(entries,{draftResult=null,editingId=null,editingDirty=false,rapidFeed=3000,machine=null}={}){
  const ready=entries.filter(entry=>!entry.needsAreaReview&&entry.result?.paths?.length),safe=ready.length?Math.max(...ready.map(entry=>entry.result.p.safe)):0;
+ if(machine){const summary=machineSequenceSummary(entries,machine,safe),draft=(editingId===null||editingDirty)?operationTimeEstimate(draftResult,undefined,machine):null;return {...summary,pending:entries.length-summary.computed,count:entries.length,draft,draftIsEdit:editingId!==null&&editingDirty,timingModel:'acceleration-lookahead'};}
  let duration=0,computed=0,previous=null;
  for(const entry of entries){
   const estimate=!entry.needsAreaReview?operationTimeEstimate(entry.result,safe,rapidFeed):null;
@@ -45,6 +63,6 @@ export function renderMachiningEstimate(node,entries,options={}){
  }
  if(summary.draft)parts.push((summary.count?(summary.draftIsEdit?'Edição':'Nova operação'):'Operação atual')+': '+formatMachiningHours(summary.draft.duration));
  node.hidden=!parts.length;node.textContent=parts.join(' · ');
- node.title='Estimativa de todas as operações do projeto, incluindo as desmarcadas. Soma movimentos em avanço constante e rápidos de 3000 mm/min; não inclui aceleração, pausas ou tempo de troca manual. A operação atual ainda não adicionada aparece separadamente.';
+ node.title=options.machine?'Estimativa de todas as operações, incluindo as desmarcadas, com limites de avanço/eixos, aceleração, aproximação das junções contínuas, pausas G4 de 3 segundos e o tempo de troca manual cadastrado. As conexões e pausas entram no tempo da operação seguinte. Não configura o CV do Mach3 nem prevê todas as limitações reais do controlador. A operação atual não adicionada aparece separadamente.':'Estimativa de todas as operações do projeto, incluindo as desmarcadas. Soma movimentos em avanço constante e rápidos de 3000 mm/min; não inclui aceleração, pausas ou tempo de troca manual. A operação atual ainda não adicionada aparece separadamente.';
  return summary;
 }

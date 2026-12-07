@@ -26,6 +26,17 @@ export function modelRendererMesh(model,creaseDegrees=45){
  return {vertices,bounds,triangles:count,vertexCount:count*3};
 }
 
+// Reach analysis uses a separate subdivided display mesh. Never recolor or
+// replace the machining model, and never interpolate a status across a patch.
+export function reachStatusColor(status){return status==='reachable'?'#5ec99b':status==='unreachable'?'#ef5c5c':'#e6b94c';}
+export function modelReachFlags(model,vertexCount,selection=new Set()){
+ const flags=new Float32Array(vertexCount);
+ if(Array.isArray(model.reachStatuses)){
+  for(let i=0;i<vertexCount/3;i++){const status=model.reachStatuses[i];flags.fill(status==='reachable'?2:status==='unreachable'?3:4,i*3,i*3+3);}
+ }else for(const index of selection)if(Number.isInteger(index)&&index>=0&&index<vertexCount/3)flags.fill(1,index*3,index*3+3);
+ return flags;
+}
+
 export function createModelRenderer(configuration={}){
  let canvas=configuration.canvas??null,gl=null,program=null,locations=null,webgl2=false,lost=false,disposed=false,cache=null,failed=null;
  const stats={builds:0,draws:0,triangles:0,vertices:0,gpuBytes:0,buildMs:0,selectionUploads:0,reason:null};
@@ -41,7 +52,7 @@ export function createModelRenderer(configuration={}){
   const header=webgl2?'#version 300 es\n':'',attribute=webgl2?'in':'attribute',varyingOut=webgl2?'out':'varying',varyingIn=webgl2?'in':'varying';let vertex=null,fragment=null;
   try{
    vertex=shader(gl.VERTEX_SHADER,header+`precision highp float;${attribute} vec3 aPosition;${attribute} vec3 aNormal;${attribute} float aSelected;uniform vec4 uX;uniform vec4 uY;uniform vec4 uZ;${varyingOut} vec3 vNormal;${varyingOut} float vSelected;void main(){vec4 p=vec4(aPosition,1.0);gl_Position=vec4(dot(uX,p),dot(uY,p),dot(uZ,p),1.0);vNormal=aNormal;vSelected=aSelected;}`);
-   fragment=shader(gl.FRAGMENT_SHADER,header+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} float vSelected;uniform vec3 uLight;uniform vec3 uView;uniform float uHighlightAll;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(dot(n,uView)<0.0)n=-n;float diffuse=max(dot(n,uLight),0.0);vec3 h=normalize(uLight+uView);float specular=pow(max(dot(n,h),0.0),54.0);float rim=pow(1.0-max(dot(n,uView),0.0),3.0);vec3 color=vec3(0.57,0.60,0.64)*(0.28+0.68*diffuse)+vec3(0.25)*specular+vec3(0.045)*rim;color=pow(max(color,vec3(0.0)),vec3(0.454545));color=mix(color,vec3(0.90,0.59,0.87),0.45*max(vSelected,uHighlightAll));${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
+   fragment=shader(gl.FRAGMENT_SHADER,header+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} float vSelected;uniform vec3 uLight;uniform vec3 uView;uniform float uHighlightAll;${webgl2?'out vec4 outColor;':''}void main(){vec3 n=normalize(vNormal);if(dot(n,uView)<0.0)n=-n;float diffuse=max(dot(n,uLight),0.0);vec3 h=normalize(uLight+uView);float specular=pow(max(dot(n,h),0.0),54.0);float rim=pow(1.0-max(dot(n,uView),0.0),3.0);vec3 color=vec3(0.57,0.60,0.64)*(0.28+0.68*diffuse)+vec3(0.25)*specular+vec3(0.045)*rim;color=pow(max(color,vec3(0.0)),vec3(0.454545));if(vSelected>1.5){vec3 reachColor=vSelected<2.5?vec3(0.369,0.788,0.608):vSelected<3.5?vec3(0.937,0.361,0.361):vec3(0.902,0.725,0.298);color=reachColor*(0.60+0.40*diffuse);}else{color=mix(color,vec3(0.90,0.59,0.87),0.45*max(vSelected,uHighlightAll));}${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);}`);
    program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Renderização do modelo indisponível.');
   }catch(error){if(program)gl.deleteProgram(program);program=null;throw error;}finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
   locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),selected:gl.getAttribLocation(program,'aSelected')};for(const name of ['X','Y','Z','Light','View','HighlightAll'])locations[name]=gl.getUniformLocation(program,'u'+name);return true;
@@ -52,7 +63,7 @@ export function createModelRenderer(configuration={}){
    cache={model,triangles:model.triangles,vertexBuffer,selectionBuffer,bounds:mesh.bounds,count:mesh.vertexCount,selected:null};stats.builds++;stats.triangles=mesh.triangles;stats.vertices=mesh.vertexCount;stats.gpuBytes=mesh.vertices.byteLength+mesh.vertexCount*4;stats.buildMs=performance.now()-started;
   }
   const selected=selection??new Set();let changed=!cache.selected||cache.selected.size!==selected.size;if(!changed)for(const index of selected)if(!cache.selected.has(index)){changed=true;break;}
-  if(changed){const flags=new Float32Array(cache.count);for(const index of selected)if(Number.isInteger(index)&&index>=0&&index<cache.count/3)flags.fill(1,index*3,index*3+3);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,flags,gl.DYNAMIC_DRAW);cache.selected=new Set(selected);stats.selectionUploads++;}
+  if(changed){const flags=modelReachFlags(model,cache.count,selected);gl.bindBuffer(gl.ARRAY_BUFFER,cache.selectionBuffer);gl.bufferData(gl.ARRAY_BUFFER,flags,gl.DYNAMIC_DRAW);cache.selected=new Set(selected);stats.selectionUploads++;}
  };
  const draw=(ctx,model,project,W,H,options={})=>{
   try{
