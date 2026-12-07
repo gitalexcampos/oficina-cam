@@ -2,7 +2,7 @@
 
 **Oficina CAM** is a CAM application for **3-axis XYZ CNC milling machines**. Import STL models, prepare machining operations, preview toolpaths, simulate material removal and export **Mach3 G-code**. A manufacturing toolbar, operation tree and interactive 3D viewport keep the workflow in one place.
 
-Calculations run locally on your computer: the application does not upload your STL to a machining server. It is available as a browser application, a portable HTML file and a shared-source Tauri desktop application. The web source contains features added after the first desktop release; updating the website does not create a desktop installer release.
+Calculations run locally on your computer: the application does not upload your STL to a machining server. It is available as a browser application, a portable HTML file and a Tauri desktop application sharing the same CAM source. Desktop installers are published separately; updating the website does not update an installed desktop application.
 
 **[Open Oficina CAM](https://gitalexcampos.github.io/oficina-cam/)** · **[Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases)**
 
@@ -151,6 +151,12 @@ Website publishing is separate from desktop releases. Build and test first, then
 
 When reporting a bug, include operation, parameters, browser and reproducible steps. Share only models and projects you are entitled to publish. Run tests and update documentation when contributing behavior changes.
 
+## License
+
+Original Oficina CAM code and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 Alex Campos.
+
+Third-party components retain their own licenses and notices. In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [dist/3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
+
 ## Installation and local use
 
 ### Install on Windows, macOS or Linux
@@ -168,7 +174,7 @@ Full filenames include the application name and version. Windows may require Web
 
 The installed app calculates paths and opens its bundled manual offline. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
 
-The first desktop edition uses ad-hoc macOS signing without Apple notarization and has no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. Installers are not updated automatically inside the app.
+Desktop packages use ad-hoc macOS signing without Apple notarization and have no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. Installers are not updated automatically inside the app.
 
 ### Run the source
 

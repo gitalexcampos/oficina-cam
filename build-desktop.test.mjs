@@ -14,6 +14,7 @@ try{
  assert.equal(result.version,JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version);
  assert.equal(fs.readFileSync(path.join(source,'index.html'),'utf8'),original,'Packaging must not modify the browser entry');
  const html=fs.readFileSync(path.join(output,'index.html'),'utf8');
+ assert.deepEqual(fs.readFileSync(path.join(output,'LICENSE.txt')),fs.readFileSync(path.join(root,'LICENSE')),'Desktop distribution must retain the application MIT license');
  assert.match(html,/<script type="module" src="desktop-bootstrap\.js"><\/script>/);
  assert.doesNotMatch(html,/<script type="module" src="app\.js"><\/script>/);
  for(const name of fixtures)assert.equal(fs.existsSync(path.join(output,name)),false,'Private fixtures must not enter installer: '+name);
