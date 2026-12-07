@@ -43,7 +43,7 @@ jobs:
         run: npm run desktop:build -- --no-bundle
       - uses: actions/upload-artifact@v4
         with:
-          name: oficina-cam-solidcraft-windows-test
+          name: oficina-cam-solidcraft-reconnect-windows-test
           path: src-tauri/target/release/oficina-cam.exe
           if-no-files-found: error
           retention-days: 7
