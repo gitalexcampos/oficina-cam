@@ -10,7 +10,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const icon=name=>name==='flatFinish'?flatFinishIcon():`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
- q('.header-meta').innerHTML='MANUFATURA <span class="badge">OFICINA CAM 0.84</span>';
+ q('.header-meta').textContent='MANUFATURA';
  const title=make('span','document-title');title.setAttribute('data-i18n-skip','');header.insertBefore(title,$('header-credit'));
  const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span>STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);

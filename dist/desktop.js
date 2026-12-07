@@ -13,7 +13,7 @@ export function getDesktop(environment=globalThis){
 }
 export function createDesktopBridge(host){
  const invoke=async(command,args={})=>{try{return await host.__TAURI__.core.invoke(command,args);}catch(error){throw desktopFailure(error);}};
- let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),closeHandler=null,closing=false;
+ let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),closeHandler=null,updateHandler=null,closing=false,updating=false;
  const settings=new Map();
  const announce=error=>{try{host.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:desktopFailure(error)}));}catch{}};
  function schedule(){if(storageTimer!==null)clearTimeout(storageTimer);storageTimer=setTimeout(()=>{storageTimer=null;void flush().catch(announce);},250);}
@@ -38,7 +38,15 @@ export function createDesktopBridge(host){
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
  async function readRecovery(){const value=await invoke('read_app_data',{key:'recovery'});return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;}
  async function saveRecovery(value){await invoke('write_app_data',{key:'recovery',value:value?{...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)}:null});return value;}
- async function closeRequested(){if(closing)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
+ async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
+ async function prepareForUpdate(){
+  if(updating||closing)return false;updating=true;
+  try{
+   const result=updateHandler?await updateHandler():closeHandler?await closeHandler():false;
+   if(result!==true&&result?.ok!==true){updating=false;return result??false;}
+   await flush();await linksTail;return true;
+  }catch(error){updating=false;throw error;}
+ }
  async function initialize(){
   if(initialized)return;if(initializing)return initializing;
   initializing=(async()=>{const values=await invoke('read_app_data',{key:'settings'});if(values&&typeof values==='object'&&!Array.isArray(values))for(const [key,value]of Object.entries(values))if(typeof value==='string')settings.set(key,value);
@@ -46,7 +54,8 @@ export function createDesktopBridge(host){
    initialized=true;
   })();return initializing;
  }
- return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,saveRecovery,reportError:announce,removeRecovery:()=>saveRecovery(null),setCloseHandler:fn=>{closeHandler=fn;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+ return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,saveRecovery,reportError:announce,removeRecovery:()=>saveRecovery(null),setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+  getUpdateInfo:()=>invoke('desktop_update_info'),checkUpdate:()=>invoke('check_desktop_update'),installUpdate:update=>invoke('install_desktop_update',{token:update.token,version:update.version}),restartAfterUpdate:()=>invoke('restart_desktop_after_update'),onUpdateProgress:callback=>host.__TAURI__.event.listen('desktop-update-progress',event=>callback(event.payload)),
   async save(value,name,kind='export'){const file=await pick(kind,true,name),writer=await file.createWritable();await writer.write(value);await writer.close();return file.name;}
  };
 }

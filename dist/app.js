@@ -86,6 +86,7 @@ async function exportEmbeddedModel(){
 }
 function initSpaceMouseControls(){
  const button=document.createElement('button');button.id='spacemouse-options';button.type='button';button.textContent='SpaceMouse';button.title='Navegar com o SpaceMouse pelo driver 3DxWare';$('header-credit').before(button);
+ if(getDesktop()){const update=document.createElement('button');update.id='desktop-update';update.type='button';update.className='desktop-update';update.textContent='Atualizações';button.after(update);}
  const panel=document.createElement('dialog');panel.id='spacemouse-panel';panel.className='spacemouse-panel';panel.setAttribute('aria-labelledby','spacemouse-title');
  panel.innerHTML='<div class="spacemouse-heading"><h2 id="spacemouse-title">SpaceMouse · 3Dconnexion</h2><button type="button" id="spacemouse-close" aria-label="Fechar opções do SpaceMouse">×</button></div><p>Conecte seu SpaceMouse Compact e mantenha o driver 3DxWare em execução. No Windows, use a versão 10.8.12 ou mais recente.</p><p id="spacemouse-status" role="status" aria-live="polite"></p><div class="spacemouse-actions"><button type="button" id="spacemouse-connect">Conectar SpaceMouse</button><button type="button" id="spacemouse-disconnect" disabled>Desconectar</button></div><p class="hint">Depois de conectar, feche este painel e clique na vista 3D. Os seis eixos controlam deslocamento, zoom e rotação da vista. A orientação de usinagem da peça não é alterada. O mouse comum continua disponível.</p><p class="hint">A conexão usa o serviço local do 3DxWare. Se o navegador pedir acesso à rede local, ele será necessário para falar com o driver deste computador.</p><details><summary>Créditos e licença</summary><p id="spacemouse-attribution"></p><a id="spacemouse-license" href="3dconnexion-LICENSE.txt" target="_blank" rel="noopener">Licença do SDK 3Dconnexion e dependências</a></details>';
  document.body.append(panel);$('spacemouse-attribution').textContent=SPACEMOUSE_ATTRIBUTION;
@@ -669,13 +670,14 @@ function applyMaterialPreset(changes){
 }
 toolReachUI=initToolReachUI({getModel:()=>model,getTools:()=>readToolLibrary(appStorage()),getCurrentTool:()=>({...readParameters(),toolNumber:Number($('tool-number').value)}),onMapChange:()=>draw()});
 machineLibraryUI=initMachineLibraryUI({getCurrent:()=>selectedMachine,onApply:applyProjectMachine,isBusy:()=>projectIOBusy});
+function refreshImportedAppSettings(data){
+ toolLibrary.refresh({reset:true});presetLibraryUI.refresh({sync:false,reset:true});materialPresetsUI.refresh();machineLibraryUI.refresh();toolReachUI.refresh();
+ setLanguage(data.preferences.language,{persist:false});refreshLanguagePreferences();
+}
 const settingsBackupUI=initAppSettingsUI({
  isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending,
  canImport:()=>!toolLibrary.hasUnsavedChanges()&&!presetLibraryUI?.hasUnsavedChanges(),
- onImported:data=>{
-  toolLibrary.refresh({reset:true});presetLibraryUI.refresh({sync:false,reset:true});materialPresetsUI.refresh();machineLibraryUI.refresh();toolReachUI.refresh();
-  setLanguage(data.preferences.language,{persist:false});refreshLanguagePreferences();
- }
+ onImported:refreshImportedAppSettings
 });
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Acabamento Plano</span>';
 camWorkspace=initWorkspace({settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
@@ -686,6 +688,7 @@ initProjectControls();
 initSpaceMouseControls();
 initI18n();subscribeLanguage(()=>draw());
 startupUI=initStartupUI({
+ onSettingsImported:refreshImportedAppSettings,
  onContinue:()=>{projectAutosaveEnabled=false;projectAutosave?.reset();projectSaveStatus('Projeto sem arquivo. Use Salvar projeto quando quiser guardar este trabalho.');},
  onOpen:input=>requestProjectOpen({input}),
  onCreate:name=>{if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};$('project-name').value=name;markProjectChanged();return saveProjectFile();},
@@ -1004,6 +1007,13 @@ function initProjectControls(){
  canvas.addEventListener('wheel',()=>markProjectChanged(),{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markProjectChanged();});
  if(!getDesktop())window.addEventListener('beforeunload',event=>{if(projectDirty){event.preventDefault();event.returnValue='';}});
  getDesktop()?.setCloseHandler(async()=>{if(projectIOBusy)return false;if(projectAutosaveEnabled)await projectAutosave.flush();return !projectDirty&&!editingDirty&&!presetLibraryUI?.hasUnsavedChanges()&&!toolLibrary.hasUnsavedChanges();});
+ getDesktop()?.setUpdateHandler(async()=>{
+  if(projectIOBusy||worker||cavityWorker||recalculationRun||rotationPending||startupUI?.isBusy())return {ok:false,message:'Conclua a tarefa atual antes de atualizar o aplicativo.'};
+  if(editingDirty||draftPending||presetLibraryUI?.hasUnsavedChanges()||toolLibrary.hasUnsavedChanges()||settingsBackupUI.hasPendingImport())return {ok:false,message:'Salve ou descarte as edições pendentes antes de atualizar o aplicativo.'};
+  if(projectAutosaveEnabled)await projectAutosave.flush();
+  if(projectDirty){const saved=await saveProjectFile();if(!saved.ok)return {ok:false,message:'Salve o projeto antes de atualizar o aplicativo.'};}
+  return {ok:!projectDirty};
+ });
  window.addEventListener('desktop-storage-error',event=>{status('Não foi possível salvar os dados do aplicativo: '+event.detail.message,'error');});
  projectAutosave=createProjectAutosave({save:autosaveProject,onState:state=>{
   if(!projectAutosaveEnabled)return;

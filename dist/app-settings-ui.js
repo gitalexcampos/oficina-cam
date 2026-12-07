@@ -1,13 +1,16 @@
 import {appStorage,getDesktop,saveDownload} from './desktop.js';
 import {APP_SETTINGS_MAX_BYTES,captureAppSettings,serializeAppSettings,parseAppSettings,appSettingsCounts,appSettingsSnapshot,importAppSettings} from './app-settings.js';
 
-export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=()=>false,canImport=()=>true,download=saveDownload,doc=document}={}){
+export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=()=>false,canImport=()=>true,download=saveDownload,doc=document,idPrefix='app-settings',importOnly=false,onStateChange=()=>{}}={}){
+ if(!/^[a-z][a-z0-9-]*$/.test(idPrefix))throw new TypeError('Prefixo de interface inválido.');
  const root=doc.createElement('section');root.className='app-settings-backup';
- root.innerHTML='<h3>Transferir configurações</h3><div class="library-actions"><button id="app-settings-export" type="button">Exportar configurações</button><button id="app-settings-import" type="button">Importar configurações</button></div><input id="app-settings-file" type="file" accept=".json,application/json" aria-label="Escolher backup das configurações" hidden><p class="hint">Fresas, máquinas, presets, idioma e janela inicial em um único arquivo.</p><div id="app-settings-preview" class="settings-import-preview" hidden><h3>Substituir configurações?</h3><p id="app-settings-counts"></p><p id="app-settings-unlinked" class="hint" hidden></p><p class="hint">As bibliotecas atuais serão substituídas. O projeto aberto mantém suas ferramentas, máquina e operações.</p><div class="library-actions"><button id="app-settings-apply" type="button">Aplicar importação</button><button id="app-settings-cancel" type="button">Cancelar</button></div></div><p id="app-settings-message" role="status" aria-live="polite"></p>';
- const find=id=>root.querySelector('#app-settings-'+id),store=()=>typeof storage==='function'?storage():storage;
- let pending=null,busy=false,version=0;
+ const markup='<h3>Transferir configurações</h3><div class="library-actions"><button id="app-settings-export" type="button">Exportar configurações</button><button id="app-settings-import" type="button">Importar configurações</button></div><input id="app-settings-file" type="file" accept=".json,application/json" aria-label="Escolher backup das configurações" hidden><p class="hint">Fresas, máquinas, presets, idioma e janela inicial em um único arquivo.</p><div id="app-settings-preview" class="settings-import-preview" hidden><h3>Substituir configurações?</h3><p id="app-settings-counts"></p><p id="app-settings-unlinked" class="hint" hidden></p><p class="hint">As bibliotecas atuais serão substituídas. O projeto aberto mantém suas ferramentas, máquina e operações.</p><div class="library-actions"><button id="app-settings-apply" type="button">Aplicar importação</button><button id="app-settings-cancel" type="button">Cancelar</button></div></div><p id="app-settings-message" role="status" aria-live="polite"></p>';
+ root.innerHTML=(importOnly?markup.replace('<h3>Transferir configurações</h3>',''):markup).replaceAll('id="app-settings-','id="'+idPrefix+'-');
+ const find=id=>root.querySelector('#'+idPrefix+'-'+id),store=()=>typeof storage==='function'?storage():storage;
+ if(importOnly)find('export').hidden=true;
+ let pending=null,busy=false,version=0,lastState='';
  const message=(text,error=false)=>{find('message').textContent=text;find('message').dataset.kind=error?'error':'success';};
- function refresh(){const blocked=busy||isBusy();for(const id of ['export','import','apply'])find(id).disabled=blocked||(id==='apply'&&!pending);find('cancel').disabled=busy;}
+ function refresh(){const blocked=busy||isBusy();for(const id of ['export','import','apply'])find(id).disabled=blocked||(id==='apply'&&!pending);find('cancel').disabled=busy;const state=JSON.stringify([busy,!!pending]);if(state!==lastState){lastState=state;onStateChange({busy,pending:!!pending});}}
  function guardImport(){if(isBusy())throw Error('Conclua o cálculo ou a operação de arquivo antes de importar.');const allowed=canImport();if(allowed!==true)throw Error(typeof allowed==='string'?allowed:'Salve ou descarte as alterações da biblioteca antes de importar configurações.');}
  function cancel(){if(busy)return;version++;pending=null;find('preview').hidden=true;find('file').value='';message('Importação cancelada.');refresh();}
  async function importFile(file){
@@ -30,8 +33,9 @@ export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=(
  };
  find('import').onclick=async()=>{
   if(busy||isBusy())return;
-  try{guardImport();const desktop=getDesktop();if(desktop){const handle=await desktop.pick('tools');await importFile(await handle.getFile());}else find('file').click();}
+  try{guardImport();const desktop=getDesktop();if(desktop){busy=true;refresh();const handle=await desktop.pick('tools'),file=await handle.getFile();busy=false;await importFile(file);}else find('file').click();}
   catch(error){if(error.name!=='AbortError')message(error.message,true);}
+  finally{busy=false;refresh();}
  };
  find('file').onchange=async event=>{const file=event.target.files?.[0];event.target.value='';await importFile(file);};
  find('apply').onclick=async()=>{
@@ -43,5 +47,5 @@ export function initAppSettingsUI({storage=appStorage,onImported=()=>{},isBusy=(
   finally{busy=false;refresh();}
  };
  find('cancel').onclick=cancel;refresh();
- return {element:root,refresh,hasPendingImport:()=>!!pending||busy,importFile,cancel};
+ return {element:root,refresh,hasPendingImport:()=>!!pending||busy,isBusy:()=>busy,focusableElements:()=>[...(!importOnly?[find('export')]:[]),find('import'),...(pending?[find('apply'),find('cancel')]:[])],importFile,cancel};
 }
