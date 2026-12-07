@@ -243,6 +243,11 @@ const pendingPermission=l.requestSTL(true);l.invalidate();resolveLinked(file);aw
  const same=await c.applySolidCraftModel(exported,{isCurrent:()=>true,link:{...identity,revision:9}});
  assert.equal(same.unchanged,true);assert.equal(c.entries[1].result,oldResult,'non-geometric CAD changes preserve paths');
  assert.equal(c.projectSource.solidcraft.revision,9);
+ const durable={...identity,documentKey:'file-sha256:'+'a'.repeat(64)};
+ c.setSolidCraftLink(durable);const sourceKey=c.projectSource.key;
+ const resumed=await c.applySolidCraftModel(exported,{isCurrent:()=>true,link:{...durable,documentId:'new-session-1',revision:0}});
+ assert.equal(resumed.unchanged,true);assert.equal(c.projectSource.key,sourceKey,'CAD restart retains the source identity for the same saved file and body');
+ assert.equal(c.projectSource.solidcraft.documentId,'new-session-1');assert.equal(c.entries[1].result,oldResult,'reconnecting unchanged geometry does not invalidate paths');
  for(const field of ['editingDirty','rotationPending','simActive','simulationPanelOpen']){
   c[field]=true;await assert.rejects(c.applySolidCraftModel(exported,{isCurrent:()=>true,link:identity}),/Conclua/);c[field]=false;
  }

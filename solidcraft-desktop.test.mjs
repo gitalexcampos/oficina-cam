@@ -10,7 +10,7 @@ function harness(overrides={}){
  const controller=createSolidCraftController(deps);return {controller,calls,states,get ctx(){return ctx;},set ctx(value){ctx=value;},get reply(){return reply;},set reply(value){reply=value;},connect:()=>controller.connect('doc-1','feature-1:Body'),tick:async()=>{const callback=timer;timer=null;await callback?.();}};
 }
 
-// Opening a CAM project never binds to a similarly named design or contacts CAD.
+// Legacy project links never bind to a similarly named design or contact CAD.
 {
  const h=harness();h.ctx.link={documentId:'doc-old',bodyId:'old-body',documentName:'Part',bodyName:'Body',revision:1,automatic:true};h.controller.start();assert.deepEqual(h.calls,[]);assert.equal(h.controller.getState().mode,'reconnect');await h.tick();assert.deepEqual(h.calls,[]);assert.equal(await h.controller.updateNow(),false);h.controller.destroy();
 }
@@ -64,16 +64,90 @@ for(const alter of [reply=>{reply.documentId='other';},reply=>{reply.bodyId='oth
  const h=harness();h.controller.start();await h.connect();h.ctx={key:'other',busy:false,link:null};await h.tick();assert.equal(h.controller.getState().link,null);assert.equal(h.controller.getState().mode,'idle');const n=h.calls.length;await h.tick();assert.equal(h.calls.length,n);h.controller.destroy();
 }
 
-function uiHarness(){
+const fileA='file-sha256:'+'a'.repeat(64),fileB='file-sha256:'+'b'.repeat(64);
+const savedLink=(values={})=>({documentId:'doc-old',bodyId:'feature-1:Body',documentName:'Part',bodyName:'Body',revision:7,automatic:true,documentKey:fileA,...values});
+const exportsOf=h=>h.calls.filter(value=>Array.isArray(value)&&value[0]==='export');
+const appliesOf=h=>h.calls.filter(value=>Array.isArray(value)&&value[0]==='apply');
+
+// A saved file survives CAD close/reopen and revision reset. Every new runtime
+// identity is exported even when its revision happens to equal the last one.
+{
+ let offline=false;const h=harness({status:async()=>{if(offline)throw Object.assign(Error('closed'),{name:'NotFoundError'});return structuredClone(h.reply);}});h.reply.documents[0].documentKey=fileA;h.controller.start();await h.connect();assert.equal(h.ctx.link.documentKey,fileA);
+ offline=true;await h.tick();assert.equal(h.controller.getState().mode,'offline');offline=false;h.reply.documents[0].id='reopened-1';h.reply.activeDocumentId='reopened-1';await h.tick();assert.equal(exportsOf(h).length,2);assert.equal(h.ctx.link.documentId,'reopened-1');assert.equal(exportsOf(h).at(-1)[1].documentKey,fileA);
+ h.reply.documents[0].id='reopened-2';h.reply.documents[0].revision=0;h.reply.activeDocumentId='reopened-2';await h.tick();assert.equal(exportsOf(h).length,3);assert.equal(h.ctx.link.revision,0);h.controller.destroy();
+}
+
+// Restored projects resume only their unique file fingerprint and body. No
+// saved revision is considered a verified current mesh until export succeeds.
+for(const documentId of ['doc-old','different-session']){
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.reply.documents[0].id=documentId;h.reply.activeDocumentId=documentId;h.controller.start();assert.equal(h.controller.getState().mode,'reconnecting');assert.equal(h.calls.length,0);await h.tick();assert.equal(appliesOf(h).length,1);assert.equal(h.ctx.link.documentId,documentId);await h.tick();assert.equal(exportsOf(h).length,1);h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.controller.start();h.ctx.busy=true;await h.tick();assert.equal(h.calls.length,0);assert.equal(h.controller.getState().mode,'pending');h.ctx.busy=false;await h.tick();assert.equal(appliesOf(h).length,1);h.controller.destroy();
+}
+
+// Equal display names, or a reused runtime ID for a different file, are not a
+// match. An ambiguous fingerprint cannot silently choose one open copy either.
+for(const runtimeId of ['doc-old','doc-new']){
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].id=runtimeId;h.reply.activeDocumentId=runtimeId;h.reply.documents[0].documentKey=fileB;h.controller.start();await h.tick();assert.equal(h.controller.getState().mode,'missing');assert.equal(exportsOf(h).length,0);assert.equal(h.ctx.link.documentKey,fileA);h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.reply.documents.push({...structuredClone(h.reply.documents[0]),id:'doc-old'});h.controller.start();await h.tick();assert.equal(h.controller.getState().mode,'missing');assert.equal(exportsOf(h).length,0);h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.reply.documents[0].bodies=[{id:'new-feature:Body',name:'Body'}];h.controller.start();await h.tick();assert.equal(h.controller.getState().mode,'missing');assert.equal(exportsOf(h).length,0);h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.reply.documents[0].active=false;h.reply.activeDocumentId='another-doc';h.controller.start();await h.tick();assert.equal(h.controller.getState().mode,'inactive');assert.equal(exportsOf(h).length,0);h.controller.destroy();
+}
+{
+ const h=harness();h.reply.documents[0].documentKey=fileA;h.controller.start();await h.connect();h.reply.documents[0].documentKey=fileB;await h.tick();assert.equal(h.controller.getState().mode,'missing','even a live runtime ID must keep the expected saved-file key');assert.equal(exportsOf(h).length,1);h.controller.destroy();
+}
+
+// Export must return precisely the fingerprint validated in the status query.
+for(const outputKey of [undefined,fileB]){
+ const h=harness({exportModel:async request=>{const output={...request,bytesBase64:'c3Rs'};if(outputKey)output.documentKey=outputKey;else delete output.documentKey;return output;}});h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.controller.start();await h.tick();assert.equal(h.controller.getState().mode,'error');assert.equal(appliesOf(h).length,0);assert.equal(h.ctx.link.documentId,'doc-old');h.controller.destroy();
+}
+{
+ const h=harness({exportModel:async request=>({...request,documentKey:fileA,bytesBase64:'c3Rs'})});assert.equal(await h.connect(),false);assert.equal(h.controller.getState().mode,'error','a file saved between keyless status and export must be re-read');assert.equal(appliesOf(h).length,0);h.controller.destroy();
+}
+
+// Manual mode never polls on project restore or reconnect. Its explicit Update
+// action can resolve the same stable file; opting in later enables auto updates.
+{
+ const h=harness();h.ctx.link=savedLink({automatic:false});h.reply.documents[0].documentKey=fileA;h.controller.start();await h.tick();assert.equal(h.calls.length,0);assert.equal(h.controller.getState().mode,'notAutomatic');assert.equal(await h.controller.updateNow(),true);assert.equal(h.ctx.link.automatic,false);h.reply.documents[0].revision++;const count=h.calls.length;await h.tick();assert.equal(h.calls.length,count);h.controller.setAutomatic(true);await h.tick();assert.equal(h.ctx.link.revision,8);h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink({automatic:false});h.reply.documents[0].documentKey=fileA;h.controller.start();assert.equal(h.controller.setAutomatic(true),true);await h.tick();assert.equal(appliesOf(h).length,1);h.controller.destroy();
+}
+
+// An already verified, keyless runtime can acquire the file key on its first
+// save. A restored legacy link, even with the same runtime ID, cannot do so.
+{
+ const h=harness();h.controller.start();await h.connect();assert.equal(h.ctx.link.documentKey,undefined);h.reply.documents[0].documentKey=fileA;await h.tick();assert.equal(h.ctx.link.documentKey,fileA);assert.equal(exportsOf(h).length,2,'identity enrichment forces a guarded export despite equal revision');h.controller.destroy();
+}
+{
+ const h=harness();h.ctx.link=savedLink({documentId:'doc-1',documentKey:undefined});h.reply.documents[0].documentKey=fileA;h.controller.start();await h.tick();assert.equal(h.calls.length,0);assert.equal(await h.controller.updateNow(),false);h.controller.destroy();
+}
+
+// A delayed automatic reconnect remains fenced to the CAM project that asked.
+{
+ const wait=deferred(),h=harness({exportModel:async request=>({...request,...await wait.promise})});h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.controller.start();const syncing=h.tick();await settle();h.ctx={key:'new-project',busy:false,link:null};wait.resolve({bytesBase64:'c3Rs'});await syncing;assert.equal(appliesOf(h).length,0);assert.equal(h.controller.getState().link,null);assert.equal(h.controller.getState().mode,'idle');h.controller.destroy();
+}
+
+function uiHarness({link:initialLink=null}={}){
  const nodes=new Map(),doc={activeElement:{focus(){}}};
  const element=tag=>({tag,attributes:{},children:[],dataset:{},hidden:false,disabled:false,listeners:new Map(),textContent:'',open:false,value:'',setAttribute(key,value){this.attributes[key]=String(value);},append(...children){this.children.push(...children);for(const child of children)if(child.id)nodes.set(child.id,child);},replaceChildren(...children){this.children=[];this.append(...children);},after(child){if(child.id)nodes.set(child.id,child);},addEventListener(name,fn){this.listeners.set(name,fn);},showModal(){this.open=true;},close(){this.open=false;this.listeners.get('close')?.();},focus(){doc.activeElement=this;},remove(){this.removed=true;}});
- doc.body=element('body');doc.createElement=element;doc.getElementById=id=>nodes.get(id);nodes.set('spacemouse-options',element('button'));let link=null,registered=null;
+ doc.body=element('body');doc.createElement=element;doc.getElementById=id=>nodes.get(id);nodes.set('spacemouse-options',element('button'));let link=structuredClone(initialLink),registered=null;
  const desktop={solidcraftStatus:async()=>({activeDocumentId:'d',documents:[{id:'d',name:'Piece',revision:2,bodies:[{id:'b',name:'Part'}]}]}),solidcraftExport:async request=>({...request,bytesBase64:'c3Rs',name:'Part.stl'}),getSolidCraftHandlers:()=>({getContext:()=>({key:'k',busy:false,link}),applyModel:async(_,{link:next})=>{link=next;return {applied:true};},setLink:value=>{link=value;}}),setSolidCraftController:value=>{registered=value;}};
  const ui=installSolidCraftUI(desktop,{doc,schedule:()=>1,cancelSchedule:()=>{}});return {ui,nodes,desktop,get registered(){return registered;}};
 }
 assert.equal(installSolidCraftUI(null,{doc:{}}),null,'no UI or service on the web');
 {
+ const h=uiHarness({link:savedLink({automatic:false})});assert.equal(h.nodes.get('solidcraft-automatic').checked,false);const actions=h.ui.element.children.at(-1);assert.equal(actions.children.find(button=>button.textContent==='Atualizar agora').disabled,false,'saved file links can reconnect manually while automatic is off');assert.match(h.nodes.get('solidcraft-status').textContent,/desativada/);h.ui.destroy();
+}
+{
  const h=uiHarness();assert.ok(h.registered);assert.equal(h.ui.element.open,false);await h.nodes.get('solidcraft-connect').onclick();assert.equal(h.ui.element.open,true);assert.match(h.nodes.get('solidcraft-status').textContent,/Escolha o corpo/);assert.equal(h.nodes.get('solidcraft-body').value,'b');
  setLanguage('en',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Connect to SolidCraft');setLanguage('es',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Conectar con SolidCraft');setLanguage('pt',{persist:false});h.ui.destroy();assert.equal(h.registered,null);
 }
-console.log('PASS: SolidCraft desktop lifecycle, explicit session binding, identity/revision guards, coalescing, busy and stale exports, offline resume, manual/automatic sync, PT/EN/ES UI and no browser connector.');
+console.log('PASS: SolidCraft desktop lifecycle, exact file/body reconnect across restarts, legacy migration, revision resets, wrong/ambiguous file rejection, busy/stale export guards, manual/automatic sync, PT/EN/ES UI and no browser connector.');

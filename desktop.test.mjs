@@ -118,6 +118,9 @@ function harness({data={},files={}}={}){
  assert.equal(await bridge.solidcraftStatus(),status);
  assert.deepEqual(await bridge.solidcraftExport({documentId:'doc-1',bodyId:'feature:1:Body',revision:4,path:'ignored.stl',host:'ignored',token:'ignored',command:'ignored'}),{bytesBase64:'c3Rs'});
  assert.deepEqual(calls,[{command:'solidcraft_status',args:{}},{command:'solidcraft_export',args:{selection:{documentId:'doc-1',bodyId:'feature:1:Body',revision:4}}}]);
+ const documentKey='file-sha256:'+ 'a'.repeat(64);
+ await bridge.solidcraftExport({documentId:'doc-2',documentKey,bodyId:'feature:1:Body',revision:0,path:'ignored.stl',token:'ignored'});
+ assert.deepEqual(calls.at(-1),{command:'solidcraft_export',args:{selection:{documentId:'doc-2',documentKey,bodyId:'feature:1:Body',revision:0}}});
  const handlers={getContext(){},applyModel(){},setLink(){}},controller={updateNow(){},show(){}};
  bridge.setSolidCraftHandlers(handlers);assert.equal(bridge.getSolidCraftHandlers(),handlers);bridge.setSolidCraftController(controller);assert.equal(bridge.getSolidCraftController(),controller);bridge.setSolidCraftController(null);assert.equal(bridge.getSolidCraftController(),null);
  fail=true;await assert.rejects(bridge.solidcraftStatus(),{name:'BusyError',message:'CAD em edição.'});

@@ -92,6 +92,20 @@ const fingerprint='0123456789abcdef'.repeat(4),fingerprintedRaw=serializeProject
  assert.deepEqual(linked.operations,opened.operations,'linking CAD preserves operation parameters and does not serialize cached paths');
  assert.deepEqual(linked.setup,opened.setup);assert.deepEqual(linked.rotation,opened.rotation);assert.deepEqual(linked.draft,opened.draft);
  assert.equal(serializeProject(linked),linkedRaw,'CAD metadata has stable repeated serialization');
+ const documentKey='file-sha256:'+'0123456789abcdef'.repeat(4),persistentMetadata={...solidcraft,documentKey};
+ const persistentRaw=serializeProject({...state,source:{...linkedSource,solidcraft:persistentMetadata}}),persistent=parseProject(persistentRaw);
+ assert.deepEqual(persistent.source.solidcraft,persistentMetadata,'saved-file identity survives closing and reopening the project');
+ assert.deepEqual(persistent.originalModel,linked.originalModel);assert.deepEqual(persistent.operations,linked.operations);
+ assert.equal(serializeProject(persistent),persistentRaw,'saved-file identity has deterministic serialization');
+ assert.equal(Object.hasOwn(linked.source.solidcraft,'documentKey'),false,'legacy CAD references remain valid without a persistent document key');
+ assert.equal(serializeProject(parseProject(linkedRaw)),linkedRaw,'adding optional saved-file identity does not rewrite older references');
+ for(const documentKey of [null,undefined,1,true,[],{},'','file-sha256:','file-sha256:'+'a'.repeat(63),'file-sha256:'+'a'.repeat(65),'file-sha256:'+'A'.repeat(64),'file-sha256:'+'g'.repeat(64),'sha256:'+'a'.repeat(64),'C:/private/design.scad','https://example.com/design','file-sha256:'+'a'.repeat(64)+'\n']){
+  const invalidMetadata={...solidcraft,documentKey};
+  assert.throws(()=>serializeProject({...state,source:{...state.source,solidcraft:invalidMetadata}}),/persistente do SolidCraft/,'save rejects a malformed or raw-path document identity');
+  if(documentKey!==undefined){const invalid=JSON.parse(raw);invalid.source.solidcraft=invalidMetadata;assert.throws(()=>parseProject(JSON.stringify(invalid)),/persistente do SolidCraft/,'open rejects invalid persistent identity');}
+ }
+ const privatePersistent=JSON.parse(persistentRaw);Object.assign(privatePersistent.source.solidcraft,{path:'C:/private/design.scad',token:'secret',endpoint:'127.0.0.1:27878'});
+ assert.equal(serializeProject(parseProject(JSON.stringify(privatePersistent))),persistentRaw,'persistent linking never serializes raw path, token or endpoint');
  for(const automatic of [undefined,false,true]){
   const metadata={...solidcraft};if(automatic===undefined)delete metadata.automatic;else metadata.automatic=automatic;
   const roundTrip=parseProject(serializeProject({...state,source:{...state.source,solidcraft:metadata}}));
