@@ -44,7 +44,7 @@ function harness(){
  const nodes=new Map(),workers=[],messages=[],calls=[];
  const c={
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:9,result:null,worker:null,cavityWorker:null,
-  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),outlineModel:null,outlineKey:'',draftOutline:null,
   operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,simulationPanelOpen:false,
@@ -131,7 +131,7 @@ for(const pending of [false,true]){
 // The tree offers recalculation only for pending work, including unchecked
 // operations and regions that still require review.
 {
- const {c}=harness();c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);
+ const {c}=harness();c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);assert.equal(c.$('project-recover').disabled,true);c.projectRecovery={name:'copy.ofcam'};c.updateProjectUI();assert.equal(c.$('project-recover').disabled,false);
  populate(c);c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,true);
  c.entries[1].result=null;c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,false);assert.equal(c.$('program-recalculate').disabled,false);
  c.worker={};c.updateProjectUI();assert.equal(c.$('program-recalculate').hidden,false);assert.equal(c.$('program-recalculate').disabled,true);

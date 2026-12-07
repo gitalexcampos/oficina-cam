@@ -9,7 +9,7 @@ import {cutterLabel} from './dist/cutter.js';
 import {updateSetupParameters} from './dist/setup-update.js';
 import {defaultLibraryTools,validateLibraryTool} from './dist/tool-library.js';
 import {serializeProject,parseProject} from './dist/project.js';
-import {writeProjectHandle,createProjectAutosave} from './dist/project-persistence.js';
+import {writeProjectHandle,createProjectAutosave,projectFileTitle,projectWritePermission} from './dist/project-persistence.js';
 
 // Real startup callbacks, project capture/save/recover/apply functions and
 // portable encoding run together. Only browser DOM and file/storage I/O are
@@ -65,7 +65,7 @@ function harness(){
   window:{confirm(){calls.push('confirm');return true;}},
   status(message,kind='info'){messages.push({message,kind});},updateProjectUI(){},renderProgram(){},draw(){},clearSimulation(){},setZeroPicking(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
   camWorkspace:{open(...args){calls.push(['workspace',...args]);},sync(){}},invalidate(){c.version++;c.result=null;},
-  PROJECT_MAX_BYTES:40*1024*1024,canPickProjectOpen:()=>true,showProjectOpenPicker:async()=>{throw abort();},canPickProjectSave:()=>true,showProjectSavePicker:async()=>{throw abort();},writeProjectHandle,
+  PROJECT_MAX_BYTES:40*1024*1024,canPickProjectOpen:()=>true,showProjectOpenPicker:async()=>{throw abort();},canPickProjectSave:()=>true,showProjectSavePicker:async()=>{throw abort();},writeProjectHandle,projectFileTitle,projectWritePermission,
   saveProjectRecovery:async snapshot=>{recoveries.push(snapshot);store.latest=snapshot;return snapshot;},downloadProject(raw,name){downloads.push({raw,name});},
   setTimeout(callback,ms){const id=++timerId;timers.set(id,{at:now+ms,callback});return id;},clearTimeout(id){timers.delete(id);}
  };
@@ -99,7 +99,7 @@ function harness(){
  c.writeProjectHandle=async(...args)=>{writes++;if(writes===1)await commit.promise;return writeProjectHandle(...args);};
  h.n('name').value='Cruz de teste';const task=h.submit();await settle();assert.equal(c.startupUI.isOpen(),true);assert.equal(c.startupUI.isBusy(),true,JSON.stringify(h.messages));assert.equal(h.store.latest,h.record);assert.equal(disk.raw,null);
  commit.resolve();assert.equal(await task,true);assert.equal(c.startupUI.isOpen(),false);assert.equal(c.projectAutosaveEnabled,true);assert.equal(c.projectFileHandle,disk.handle);assert.equal(c.projectDirty,false);
- const saved=parseProject(disk.raw);assert.equal(saved.name,'Cruz de teste');assert.deepEqual(saved.originalModel,model);assert.equal(saved.modelName,'Modelo de exemplo');assert.equal(saved.draft.parameters.feed,1800);assert.equal(JSON.parse(disk.raw).model.encoding,'triangles-f64le-base64');assert.equal(Object.hasOwn(JSON.parse(disk.raw),'originalModel'),false);assert.equal(h.store.latest.raw,disk.raw);
+ const saved=parseProject(disk.raw);assert.equal(saved.name,'Cruz');assert.equal(c.$('project-name').value,'Cruz');assert.deepEqual(saved.originalModel,model);assert.equal(saved.modelName,'Modelo de exemplo');assert.equal(saved.draft.parameters.feed,1800);assert.equal(JSON.parse(disk.raw).model.encoding,'triangles-f64le-base64');assert.equal(Object.hasOwn(JSON.parse(disk.raw),'originalModel'),false);assert.equal(h.store.latest.raw,disk.raw);
  c.$('feed').value=1950;c.markProjectChanged();await h.tick(3999);assert.equal(writes,1);await h.tick(1);assert.equal(writes,2);assert.equal(parseProject(disk.raw).draft.parameters.feed,1950);assert.deepEqual(parseProject(disk.raw).originalModel,model);assert.equal(c.projectDirty,false);h.dispose();
 }
 
@@ -120,7 +120,7 @@ function harness(){
 }
 
 // Opening the file through the startup callback uses its embedded STL and saved
-// tool/operation snapshots, without replacing recovery or arming autosave.
+// tool/operation snapshots, arming autosave without replacing recovery until an edit.
 function portableFile(raw=backupRaw){return {name:'Anterior.ofcam',size:new TextEncoder().encode(raw).byteLength,text:async()=>raw};}
 for(const native of [true,false]){
  const h=harness(),c=h.c,read=deferred(),file={...portableFile(),text:()=>read.promise},handle={kind:'file',name:file.name};let picks=0;
@@ -128,9 +128,10 @@ for(const native of [true,false]){
  const task=h.n('open').click();assert.equal(picks,1,'open picker starts synchronously');assert.equal(c.startupUI.isBusy(),true);
  if(!native){h.n('file').files=[file];h.n('file').listeners.change();assert.equal(Object.keys(h.n('file').listeners).length,0);assert.equal(h.n('file').value,'');}
  await settle();assert.equal(c.startupUI.isOpen(),true);assert.equal(c.projectIOBusy,true);assert.deepEqual(c.originalModel,model);assert.equal(h.store.latest,h.record);
- read.resolve(backupRaw);assert.equal(await task,true);assert.equal(c.startupUI.isOpen(),false);assert.equal(c.projectFileHandle,native?handle:null);assert.equal(c.projectAutosaveEnabled,false);assert.equal(c.projectDirty,false);
- assert.deepEqual(c.originalModel,backupModel);assert.deepEqual(plain(c.appliedRotation),backupState.rotation);assert.equal(c.$('project-name').value,backupState.name);assert.equal(c.entries.length,2);assert.equal(c.entries[1].parameters.feed,1450);assert.equal(c.entries[1].parameters.step,.1);assert.ok(c.entries.every(entry=>entry.result===null));
- assert.equal(h.store.latest,h.record);assert.equal(h.recoveries.length,0);assert.equal(h.downloads.length,0);h.dispose();
+ read.resolve(backupRaw);assert.equal(await task,true);assert.equal(c.startupUI.isOpen(),false);assert.equal(c.projectFileHandle,native?handle:null);assert.equal(c.projectAutosaveEnabled,true);assert.equal(c.projectDirty,false);
+ assert.deepEqual(c.originalModel,backupModel);assert.deepEqual(plain(c.appliedRotation),backupState.rotation);assert.equal(c.$('project-name').value,'Anterior');assert.equal(c.entries.length,2);assert.equal(c.entries[1].parameters.feed,1450);assert.equal(c.entries[1].parameters.step,.1);assert.ok(c.entries.every(entry=>entry.result===null));
+ assert.equal(h.store.latest,h.record);assert.equal(h.recoveries.length,0);assert.equal(h.downloads.length,0);
+ c.$('feed').value=1200;c.markProjectChanged();await h.tick(4000);assert.equal(h.recoveries.length,1);assert.equal(parseProject(h.recoveries[0].raw).name,'Anterior');assert.equal(parseProject(h.recoveries[0].raw).draft.parameters.feed,1200);assert.equal(h.downloads.length,0);h.dispose();
 }
 // Dismissed native and fallback pickers retain the initial choices. Retrying
 // the same file works because the input and temporary listeners are reset.

@@ -208,7 +208,7 @@ for(const sourceState of ['missing','denied','changed','cache-error','cache-pend
  assert.equal(c.projectIOBusy,false);assert.equal(c.projectFileHandle,projectHandle,'the .ofcam save destination remains linked');assert.equal(c.linkedSTLHandle,null,'an unrelated prior STL handle is discarded');
  assert.deepEqual(plain(c.originalModel),original);assert.deepEqual(plain(c.model),rotateModel(original,state.rotation));assert.deepEqual(plain(c.entries),decodePortableProject(raw).operations);
  assert.deepEqual(plain(c.projectSource),state.source,'source metadata remains available for a later explicit refresh');
- assert.equal(c.$('project-name').value,state.name);assert.equal(c.$('feed').value,'600');assert.equal(c.projectDirty,false);assert.equal(h.messages.at(-1).kind,'success');
+ assert.equal(c.$('project-name').value,'Transferido');assert.equal(c.$('feed').value,'600');assert.equal(c.projectDirty,false);assert.equal(c.projectAutosaveEnabled,true);assert.equal(h.messages.at(-1).kind,'success');
  assert.equal(h.calls.some(call=>call[0]==='stlPicker'),false);assert.equal(c.$('stl-update-file').clicks,0);assert.equal(c.$('file').clicks,0);
 }
 
@@ -224,6 +224,44 @@ for(const sourceState of ['missing','denied','changed','cache-error','cache-pend
  await h.tick(1);assert.equal(h.writes.length,2);assert.equal(JSON.parse(h.writes[1].raw).draft.parameters.feed,1002);
  assert.equal(JSON.parse(h.writes[1].raw).draft.name,'Rascunho não salvo');assert.equal(h.recoveries.at(-1).sourceHandle,sourceHandle);assert.equal(c.projectDirty,false);
  assert.deepEqual(plain(JSON.parse(h.writes[1].raw).source),{key:'source-A',name:'model.stl'});
+}
+
+// The actual filename, including a Save As destination, owns the project title.
+// Saving again writes that handle without showing a second picker.
+{
+ const h=harness(persistenceHandlers),c=h.c;h.enableAutosave();let picks=0;
+ const first={kind:'file',name:'Nome escolhido.ofcam'},second={kind:'file',name:'Outro nome.ofcam'};
+ c.showProjectSavePicker=async()=>{picks++;return picks===1?first:second;};
+ await c.saveProjectFile();assert.equal(picks,1);assert.equal(c.$('project-name').value,'Nome escolhido');assert.equal(h.writes[0].handle,first);assert.equal(JSON.parse(h.writes[0].raw).name,'Nome escolhido');assert.equal(h.recoveries[0].name,first.name);
+ c.$('feed').value=1200;c.markProjectChanged();await c.saveProjectFile();assert.equal(picks,1);assert.equal(h.writes.at(-1).handle,first);
+ await c.saveProjectFile({saveAs:true});assert.equal(picks,2);assert.equal(c.$('project-name').value,'Outro nome');assert.equal(c.projectFileHandle,second);assert.equal(JSON.parse(h.writes.at(-1).raw).name,'Outro nome');
+}
+
+// Opening a project enables autosave immediately. A write permission request
+// belongs to the opening gesture, and is never repeated by background saves.
+for(const granted of [true,false]){
+ const h=harness(persistenceHandlers),c=h.c;h.enableAutosave();let permission='prompt',prompts=0,picks=0,diskWrites=0;
+ const file=projectFile('Nome do arquivo'),handle={kind:'file',name:file.name,getFile:async()=>file,queryPermission:async()=>permission,requestPermission:async()=>{prompts++;return permission=granted?'granted':'denied';},createWritable:async()=>({write:async()=>{diskWrites++;},close:async()=>{}})};
+ c.showProjectOpenPicker=()=>persistence.showProjectOpenPicker({showOpenFilePicker:async()=>{picks++;return [handle];}});c.writeProjectHandle=persistence.writeProjectHandle;
+ const result=await c.requestProjectOpen();assert.equal(result.ok,true);assert.equal(c.projectAutosaveEnabled,true);assert.equal(prompts,1);assert.equal(picks,1);assert.equal(diskWrites,0);assert.equal(c.$('project-name').value,'Nome do arquivo');
+ c.$('feed').value=1400;c.markProjectChanged();await h.tick(4000);assert.equal(diskWrites,granted?1:0);assert.equal(h.recoveries.length,1);assert.equal(JSON.parse(h.recoveries[0].raw).draft.parameters.feed,1400);assert.equal(prompts,1);assert.equal(picks,1);assert.equal(c.projectDirty,false);
+ if(granted)assert.match(c.projectSaveMessage,/Salvo automaticamente.*no arquivo/);else{assert.match(c.projectSaveMessage,/arquivo não foi atualizado/);assert.equal(c.$('project-autosave-status').dataset.kind,'warning');}
+ c.$('feed').value=1500;c.markProjectChanged();await h.tick(4000);assert.equal(prompts,1);assert.equal(h.recoveries.length,2);assert.equal(diskWrites,granted?2:0);
+}
+
+// First-save cancellation leaves the name, destination and pending state intact.
+for(const native of [true,false]){
+ const h=harness(persistenceHandlers),c=h.c;h.enableAutosave();const before=c.$('project-name').value;let downloads=0;
+ c.canPickProjectSave=()=>native;c.showProjectSavePicker=async()=>{throw namedError('AbortError');};c.window.prompt=()=>null;c.downloadProject=()=>downloads++;
+ const result=await c.saveProjectFile();assert.equal(result.cancelled,true);assert.equal(c.$('project-name').value,before);assert.equal(c.projectFileHandle,null);assert.equal(c.projectAutosaveEnabled,false);assert.equal(c.projectDirty,true);assert.equal(h.recoveries.length,0);assert.equal(downloads,0);
+}
+
+// A download-only browser can choose a filename once without a separate editor.
+{
+ const h=harness(persistenceHandlers),c=h.c;h.enableAutosave();const downloads=[];let prompts=0;
+ c.canPickProjectSave=()=>false;c.window.prompt=()=>{prompts++;return 'Projeto portátil';};c.downloadProject=(raw,name)=>downloads.push({raw,name});
+ await c.saveProjectFile();assert.equal(prompts,1);assert.equal(downloads[0].name,'Projeto portátil.ofcam');assert.equal(c.$('project-name').value,'Projeto portátil');assert.equal(JSON.parse(downloads[0].raw).name,'Projeto portátil');
+ await c.saveProjectFile();assert.equal(prompts,1);assert.equal(downloads.length,2);assert.equal(downloads[1].name,downloads[0].name);
 }
 
 // An edit made while the disk is writing must remain pending, and the next
@@ -247,11 +285,11 @@ for(const sourceState of ['missing','denied','changed','cache-error','cache-pend
  c.projectFileHandle=handleA;c.projectAutosaveEnabled=true;
  c.writeProjectHandle=async(handle,raw)=>{h.writes.push({handle,raw});if(handle===handleA)await firstWrite.promise;};
  c.markProjectChanged();await h.tick(4000);assert.equal(h.writes.length,1);
- await c.openProjectFile(projectFile(),handleB);assert.equal(c.projectFileHandle,handleB);assert.equal(c.$('project-name').value,'Projeto B');assert.equal(c.projectDirty,false);
+ await c.openProjectFile(projectFile('B'),handleB);assert.equal(c.projectFileHandle,handleB);assert.equal(c.$('project-name').value,'B');assert.equal(c.projectDirty,false);
  const newSave=c.saveProjectFile();await flush();assert.equal(h.writes.length,1,'new project save waits for old write to finish');
  firstWrite.resolve();await newSave;await flush();
- assert.deepEqual(h.writes.map(write=>[write.handle.name,JSON.parse(write.raw).name]),[['A.ofcam','Projeto A'],['B.ofcam','Projeto B']]);
- assert.equal(h.recoveries.length,1,'the stale session does not write a recovery record');assert.equal(JSON.parse(h.recoveries[0].raw).name,'Projeto B');
+ assert.deepEqual(h.writes.map(write=>[write.handle.name,JSON.parse(write.raw).name]),[['A.ofcam','A'],['B.ofcam','B']]);
+ assert.equal(h.recoveries.length,1,'the stale session does not write a recovery record');assert.equal(JSON.parse(h.recoveries[0].raw).name,'B');
  assert.equal(c.projectFileHandle,handleB);assert.equal(c.projectDirty,false);
 }
 
@@ -264,6 +302,7 @@ for(const sourceState of ['missing','denied','changed','cache-error','cache-pend
  c.showProjectSavePicker=async()=>handleB;c.writeProjectHandle=async()=>{throw namedError('NotAllowedError','Sem permissão');};
  await c.saveProjectFile({saveAs:true});assert.equal(c.projectFileHandle,handleA,'failed Save As retains previous destination');assert.equal(h.recoveries.length,1);
  assert.equal(h.recoveries[0].projectHandle,handleA,'recovery retains the existing destination when Save As fails');
+ assert.equal(h.recoveries[0].name,'A.ofcam');assert.equal(JSON.parse(h.recoveries[0].raw).name,'A','failed Save As does not rename the recovered project to the uncommitted destination');assert.equal(c.$('project-name').value,'Projeto A');
  assert.match(c.projectSaveMessage,/arquivo não foi atualizado/);assert.equal(c.$('project-autosave-status').dataset.kind,'warning');
 }
 
@@ -306,7 +345,7 @@ for(const phase of ['picker','read']){
  const h=harness(persistenceHandlers),c=h.c;h.enableAutosave();const handle={kind:'file',name:'B.ofcam'},sourceHandle={kind:'file',name:'linked.stl'};
  c.projectRecovery={raw:await projectFile('Recuperado',{key:'source-B',name:'linked.stl'}).text(),name:'B.ofcam',savedAt:1,projectHandle:handle,sourceHandle};
  c.window.confirm=()=>false;await c.recoverProject();assert.equal(c.$('project-name').value,'Projeto A');assert.equal(c.projectSessionVersion,0);
- c.window.confirm=()=>true;await c.recoverProject();assert.equal(c.$('project-name').value,'Recuperado');assert.equal(c.projectFileHandle,handle);assert.equal(c.linkedSTLHandle,sourceHandle);assert.equal(c.projectAutosaveEnabled,true);assert.equal(c.$('operation-name').value,'Rascunho de Recuperado');
+ c.window.confirm=()=>true;await c.recoverProject();assert.equal(c.$('project-name').value,'B');assert.equal(c.projectFileHandle,handle);assert.equal(c.linkedSTLHandle,sourceHandle);assert.equal(c.projectAutosaveEnabled,true);assert.equal(c.$('operation-name').value,'Rascunho de Recuperado');
  c.$('feed').value='700';c.markProjectChanged();await h.tick(4000);assert.equal(h.writes.at(-1).handle,handle);assert.equal(JSON.parse(h.writes.at(-1).raw).draft.parameters.feed,700);
 }
 

@@ -5,7 +5,7 @@ export const workflowChapters = [
     summary: 'Do STL ao projeto salvo, com uma sequência simples para programar, conferir e exportar.',
     html: `
 <p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de um modelo STL. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3. O cálculo acontece no próprio navegador; importar uma peça não envia seu STL ao GitHub.</p>
-<p>O idioma inicial é português. Use o seletor de idioma no cabeçalho ou na janela inicial para escolher inglês ou espanhol; a documentação também está disponível nos três idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, ative “Mostrar janela inicial ao abrir” em <strong>Salvar projeto</strong>.</p>
+<p>O idioma inicial é português. Use o seletor ao lado de <strong>Documentação</strong>, a janela inicial ou <strong>Configurações do aplicativo</strong> para escolher inglês ou espanhol; a documentação também está disponível nos três idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, abra a engrenagem à direita do GitHub e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho</h2>
 <ol>
@@ -39,7 +39,7 @@ export const workflowChapters = [
 <h2 id="interface-barra">Comandos da barra superior</h2>
 <table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody>
 <tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado.</td></tr>
-<tr><td>Salvar projeto</td><td>Abre o painel de nome, gravação, Salvar como e recuperação. Use o botão de gravação dentro desse painel para salvar o arquivo.</td></tr>
+<tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o arquivo de destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto acompanha o nome do arquivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre diretamente a procura do arquivo. Com operações já cadastradas, use Atualizar modelo para revisar o STL vinculado.</td></tr>
 <tr><td>Configuração</td><td>Abre Orientação, Origem e Bloco, compartilhados por todas as operações.</td></tr>
 <tr><td>Ferramentas / Presets</td><td>Abre os cadastros reutilizáveis deste navegador.</td></tr>
@@ -47,7 +47,7 @@ export const workflowChapters = [
 <tr><td>Calcular</td><td>Recalcula as operações já adicionadas. Com a árvore vazia, informa que não há operações; o rascunho é calculado dentro do seu painel.</td></tr>
 <tr><td>Simular / Pós-processar</td><td>Abre a inspeção da remoção e a exportação do programa Mach3.</td></tr>
 </tbody></table>
-<p>No cabeçalho, <strong>Documentação</strong> abre este manual. O ícone do GitHub ao lado de <strong>Desenvolvido por Alex Campos</strong> leva ao código-fonte e às informações do projeto.</p>
+<p>No cabeçalho, <strong>Documentação</strong> abre este manual no idioma selecionado ao lado. O ícone do GitHub ao lado de <strong>Desenvolvido por Alex Campos</strong> leva ao código-fonte e às informações do projeto. A engrenagem à direita abre <strong>Configurações do aplicativo</strong>: transferência de cadastros, idioma, janela inicial, atualização do STL e recuperação local. Os ícones compactos da barra se reorganizam em mais linhas quando a largura não é suficiente, sem ocultar comandos.</p>
 <h2 id="interface-arvore">Árvore do projeto</h2>
 <p><strong>Modelos</strong> abre os comandos do STL; <strong>Bloco e orientação</strong> e <strong>Origem G54</strong> levam à montagem. Cada cartão de operação mostra seu nome, tipo, ferramenta, resultado e estimativa de tempo quando calculada. Use as setas para mudar a ordem, <strong>Editar</strong> para abrir os parâmetros e <strong>×</strong> para remover a etapa.</p>
 <p>A caixa de seleção de uma operação controla o percurso exibido e a inclusão na simulação e na exportação. É possível marcar várias. Clicar no nome para editar não equivale a marcar ou desmarcar. O menu do botão direito oferece <strong>Atualizar percurso</strong>; nos modelos, oferece <strong>Atualizar modelo</strong>. Pelo teclado, use <strong>Shift+F10</strong> no item.</p>
@@ -83,19 +83,28 @@ export const workflowChapters = [
 <tr><td>Faces, cavidades, guias manuais e rascunho atual</td><td>Regiões podem precisar de revisão após modificar o STL.</td></tr>
 <tr><td>Preferências de visualização suportadas, incluindo material simulado</td><td>Percursos calculados e remoção simulada não são armazenados.</td></tr>
 </tbody></table>
-<p>Por isso, <strong>reabrir um projeto deixa as operações pendentes</strong>. Use <strong>Recalcular operações</strong> antes de simular ou exportar. O recálculo não começa sozinho. Os parâmetros continuam preenchidos; não é necessário refazer a programação. Ao abrir, clique em <strong>Salvar projeto</strong> e conclua a gravação para ativar a proteção automática nessa sessão.</p>
+<p>Por isso, <strong>reabrir um projeto deixa as operações pendentes</strong>. Use <strong>Recalcular operações</strong> antes de simular ou exportar. O recálculo não começa sozinho. Os parâmetros continuam preenchidos; não é necessário refazer a programação. <strong>Abrir um projeto já ativa o salvamento automático</strong>, sem exigir um primeiro clique em Salvar projeto. A mensagem abaixo da árvore informa se as alterações irão para o arquivo ou apenas para a cópia local.</p>
 <h2 id="projetos-gravar">Salvar, Salvar como e cópia local</h2>
 <ol>
-<li>Abra <strong>Salvar projeto</strong> na barra superior e confira o nome.</li>
-<li>Use <strong>Salvar projeto .ofcam</strong>. Na primeira gravação, escolha o arquivo quando o navegador oferecer esse recurso; em outros casos, ele inicia um download.</li>
+<li>Clique em <strong>Salvar projeto</strong> na barra superior. Na primeira gravação, escolha o destino e o nome do <code>.ofcam</code>. O nome mostrado na árvore passa a ser o nome desse arquivo, sem a extensão.</li>
+<li>Nos próximos cliques, o aplicativo salva no mesmo arquivo autorizado. Não é necessário abrir um painel de opções. Sem acesso persistente a arquivos, ele solicita o nome na primeira vez e usa um download.</li>
 <li>Confira a mensagem de resultado abaixo da árvore. Ela distingue arquivo atualizado de recuperação salva somente no navegador.</li>
-<li>Use <strong>Salvar como</strong> para criar outra versão do trabalho ou escolher outro destino, sem depender de renomear o arquivo baixado depois.</li>
+<li>Na engrenagem, use <strong>Salvar projeto como…</strong> para criar outra versão do trabalho ou escolher outro destino. O novo nome do arquivo também passa a ser o nome do projeto.</li>
 </ol>
-<p>Após uma gravação, as alterações são agrupadas para evitar salvar o STL inteiro a cada tecla: normalmente há um intervalo de quatro segundos depois da última alteração, com tentativa de gravação em até trinta segundos enquanto você continua editando. Isso é um agendamento, não uma garantia de conclusão em tempo fixo. Cálculos, permissões e o armazenamento do navegador podem afetar o resultado.</p>
-<p>Quando existe permissão de escrita persistente, o aplicativo tenta atualizar o arquivo vinculado e guardar uma cópia local. Sem esse recurso, a proteção mantém a cópia de recuperação; <strong>um arquivo já baixado não é substituído automaticamente</strong>. Clique em Salvar projeto para baixar uma versão atual antes de transferir o trabalho.</p>
+<p>Depois de abrir um projeto ou concluir a primeira gravação, as alterações são agrupadas para evitar salvar o STL inteiro a cada tecla: normalmente há um intervalo de quatro segundos depois da última alteração, com tentativa de gravação em até trinta segundos enquanto você continua editando. Isso é um agendamento, não uma garantia de conclusão em tempo fixo. Cálculos, permissões e o armazenamento do navegador podem afetar o resultado.</p>
+<p>Quando existe permissão de escrita persistente, o aplicativo tenta atualizar o arquivo vinculado e guardar uma cópia local. A autorização só é solicitada quando necessária; se não for concedida, a mensagem orienta como usar <strong>Salvar projeto</strong> para autorizar. Sem acesso persistente, a proteção mantém a cópia de recuperação; <strong>um arquivo já baixado não é substituído automaticamente</strong>. Clique em Salvar projeto para baixar uma versão atual antes de transferir o trabalho.</p>
 <h2 id="projetos-recuperar">Recuperar e trocar de computador</h2>
-<p>A recuperação fica no mesmo navegador, perfil e endereço do aplicativo. Pode ser acessada na janela inicial ou em <strong>Salvar projeto → Recuperar backup</strong>. Ela não é um histórico de versões nem uma cópia na sua conta GitHub. Apagar os dados do site, usar navegação privada ou mudar de navegador pode torná-la indisponível.</p>
-<p>Para levar um trabalho completo, salve o OFCAM e abra-o no outro computador. Se quiser também os cadastros reutilizáveis, exporte separadamente as bibliotecas de <a href="#ferramentas">ferramentas</a> e <a href="#presets">presets</a>. Uma fresa que não existe na nova biblioteca continua preenchida na operação com seus dados do projeto.</p>
+<p>A recuperação fica no mesmo navegador, perfil e endereço do aplicativo. Pode ser acessada na janela inicial ou em <strong>Configurações do aplicativo → Recuperar cópia local</strong>. Ela não é um histórico de versões nem uma cópia na sua conta GitHub. Apagar os dados do site, usar navegação privada ou mudar de navegador pode torná-la indisponível.</p>
+<p>Para levar um trabalho completo, salve o OFCAM e abra-o no outro computador. Uma fresa que não existe na nova biblioteca continua preenchida na operação com seus dados do projeto. Para transferir também os cadastros reutilizáveis, use o backup conjunto descrito abaixo.</p>
+<h2 id="projetos-configuracoes">Transferir configurações do aplicativo</h2>
+<ol>
+<li>Abra a <strong>engrenagem à direita do GitHub</strong> e clique em <strong>Exportar configurações</strong>.</li>
+<li>O JSON reúne as bibliotecas de <strong>fresas, máquinas e presets</strong>, além do idioma e da preferência da janela inicial. Leve esse arquivo ao outro computador.</li>
+<li>No destino, abra a engrenagem, clique em <strong>Importar configurações</strong> e escolha o JSON. Confira a prévia com as quantidades antes de aplicar.</li>
+<li><strong>Aplicar importação</strong> substitui essas bibliotecas locais; não faz uma mesclagem. Cancele para mantê-las ou exporte-as antes se quiser uma cópia.</li>
+</ol>
+<p>O projeto aberto conserva suas operações, parâmetros de ferramenta e máquina aplicada. O backup de configurações não inclui seu STL, projetos, cópia de recuperação ou permissões de acesso a arquivos. Leve também o <code>.ofcam</code> quando precisar transferir a usinagem. Presets sem uma ferramenta correspondente são indicados na prévia e conservados para quando a ferramenta estiver disponível.</p>
+<p>Esse mesmo painel permite trocar o idioma, ativar <strong>Mostrar janela inicial ao abrir</strong>, usar <strong>Atualizar STL atual</strong> e <strong>Recuperar cópia local</strong>. A atualização do STL segue as mesmas regras do painel do modelo: preserva percursos se a geometria não mudou e exige recálculo quando mudou.</p>
 <p>O formato aceita projetos de até 40 MB e até 20 operações. Se a mensagem disser que não foi possível gravar, mantenha a sessão aberta, corrija a condição indicada e use Salvar como ou um download. Não confunda um percurso calculado, uma operação adicionada e um projeto gravado: são três etapas diferentes.</p>`
   },
   {

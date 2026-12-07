@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,removeProjectRecovery,createProjectAutosave} from './dist/project-persistence.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,removeProjectRecovery,createProjectAutosave} from './dist/project-persistence.js';
 
 const failure=name=>Object.assign(new Error(name),{name});
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
@@ -10,6 +10,15 @@ function fileHandle(permission='granted'){
   async requestPermission(options){calls.push(['request',options]);return 'granted';},
   async createWritable(){calls.push(['create']);return {async write(raw){calls.push(['write',raw]);},async close(){calls.push(['close']);},async abort(){calls.push(['abort']);}};}
  };return {handle,file,calls};
+}
+
+assert.equal(projectFileTitle('Suporte final.OFCAM'),'Suporte final');assert.equal(projectFileTitle('exportacao.json'),'exportacao');assert.equal(projectFileTitle('C:\\Projetos\\Peça revisada.ofcam'),'Peça revisada');assert.equal(projectFileTitle(''),'Projeto CAM');assert.equal(projectFileTitle('.ofcam'),'Projeto CAM');assert.equal(projectFileTitle('A'.repeat(130)+'.ofcam').length,120);
+assert.equal(await projectWritePermission(null),false);
+const readOnly=fileHandle('prompt');assert.equal(await projectWritePermission(readOnly.handle),false);assert.deepEqual(readOnly.calls,[['query',{mode:'readwrite'}]],'background permission check never prompts');
+const openEditable=fileHandle('prompt');assert.deepEqual(await showProjectOpenPicker({showOpenFilePicker:async()=>[openEditable.handle]}),{handle:openEditable.handle,file:openEditable.file});assert.deepEqual(openEditable.calls,[['query',{mode:'readwrite'}],['request',{mode:'readwrite'}]],'explicit open requests write access once before reading');
+for(const unavailable of ['denied','SecurityError']){
+ const readable=fileHandle('prompt');readable.handle.requestPermission=async()=>{readable.calls.push(['request']);if(unavailable==='SecurityError')throw failure(unavailable);return unavailable;};
+ const result=await showProjectOpenPicker({showOpenFilePicker:async()=>[readable.handle]});assert.equal(result.file,readable.file,'declined or unavailable write permission does not block read access');assert.equal(readable.calls.filter(call=>call[0]==='request').length,1);
 }
 
 for(const capability of [canPickProjectOpen,canPickProjectSave]){

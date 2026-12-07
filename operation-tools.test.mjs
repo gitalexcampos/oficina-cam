@@ -45,7 +45,7 @@ function harness(){
  const nodes=new Map(),messages=[],calls=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary([libraryTool])]]);
  const storage={getItem:key=>stored.get(key)??null,setItem(key,value){stored.set(key,value);}};
  const c={entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:3,result:null,worker:null,cavityWorker:null,
-  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),projectDefaultView:structuredClone(view),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],

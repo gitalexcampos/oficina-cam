@@ -14,7 +14,7 @@ function functionSource(name){
 function element(){return {children:[],dataset:{},attributes:{},listeners:{},classList:{add(){},remove(){}},setAttribute(key,value){this.attributes[key]=value;},replaceChildren(){this.children=[];},append(child){this.children.push(child);},focus(){},addEventListener(type,handler){(this.listeners[type]??=[]).push(handler);},dispatch(type,event={}){for(const handler of this.listeners[type]??[])handler(event);}};}
 const nodes=new Map(),calls=[],tabChanges=[],guardCalls=[],main=element(),inspector={hidden:false},tabs=element(),content={scrollTop:52},operationFooter={hidden:false};
 let decision=false;
-const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,presetLibrary:null,libraryReturnContext:false,libraryReturn:element(),syncStrategyPresentation(){},
+const ctx={active:'operation',returnFocus:{focus(){calls.push('focus');}},main,inspector,tabs,content,operationFooter,presetLibrary:null,settingsBackup:null,libraryReturnContext:false,libraryReturn:element(),syncStrategyPresentation(){},
  sets:{operation:{title:'Operação',pages:['strategy','tool','area']},simulation:{title:'Simulação',pages:['simulation']},project:{title:'Projeto',pages:['project']}},
  pages:Object.fromEntries(['strategy','tool','area','simulation','project'].map(id=>[id,{label:id,node:{...element(),id:'panel-'+id}}])),
  $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -89,8 +89,7 @@ assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-proj
  vm.runInNewContext(actionLine,context);buttons.find(button=>button.label==='Calcular').onclick();assert.equal(calculations,1);
 }
 
-// Open retains its direct file action. Save opens the project options panel
-// without writing a file until the user chooses the button inside that panel.
+// Open and Save delegate directly to file actions; settings have their own gear.
 const fileStart=source.indexOf(" const fileCommands=group('ARQUIVO');"),fileEnd=source.indexOf(' const importButton=',fileStart);
 assert.ok(fileStart>0&&fileEnd>fileStart);
 const fileSources=new Map(),fileCommands=[],fileObservers=[],filePanels=[];
@@ -103,9 +102,9 @@ vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fi
 assert.deepEqual(fileCommands.map(button=>button.label),['Abrir projeto','Salvar projeto']);
 const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
 assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
-assert.equal(saveButton.dataset.panel,'project');assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],undefined);
+assert.equal(saveButton.dataset.panel,undefined);assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],'dialog');
 openButton.onclick();assert.equal(fileContext.$('project-open').clicks,1);assert.deepEqual(filePanels,[]);
-saveButton.onclick();assert.deepEqual(filePanels,['project']);assert.equal(fileContext.$('project-save').clicks,0,'top save is navigation, not a write');
+saveButton.onclick();assert.deepEqual(filePanels,[]);assert.equal(fileContext.$('project-save').clicks,1,'top save delegates to the save action without opening settings');
 for(const id of ['project-open','project-save']){
  const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id),clicks=control.clicks,panels=filePanels.length;
  assert.equal(button.attributes['aria-label'],button.label);
@@ -113,7 +112,7 @@ for(const id of ['project-open','project-save']){
  button.onclick();assert.equal(control.clicks,clicks);assert.equal(filePanels.length,panels,'disabled navigation and file actions do nothing');
  control.disabled=false;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,false);
 }
-assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings use the Save command rather than an extra ribbon item');
+assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings use a header gear rather than an extra ribbon item');
 
 const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(" page('library'",modelStart);
 const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
@@ -269,4 +268,4 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  ctx.open('setup','machine',{force:true});assert.equal(ctx.pages.machine.node.hidden,false);assert.equal(refreshes,1);assert.equal(operationFooter.hidden,true);assert.equal(tabs.children[0].dataset.page,'machine');
  assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);assert.match(source,/setup:\{[^\n]+machineLibrary\?\['orientation','origin','stock','machine'\]/);
 }
-console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');
+console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, direct Save delegation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');

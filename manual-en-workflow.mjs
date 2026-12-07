@@ -5,7 +5,7 @@ export const workflowChapters = [
  summary:'From STL to saved project: a straightforward sequence for programming, checking and exporting.',
  html:`
 <p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from an STL model. Define the setup, choose tools and operations, inspect simulated material removal, and export a Mach3 program. Calculations run in your browser; importing a part does not upload your STL to GitHub.</p>
-<p>The initial language is Portuguese. Use the language selector in the header or startup dialog to choose English or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, enable “Show startup window on opening” under <strong>Save project</strong>.</p>
+<p>The initial language is Portuguese. Use the selector beside <strong>Documentation</strong>, the startup dialog or <strong>Application settings</strong> to choose English or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Your first job</h2>
 <ol>
@@ -39,7 +39,7 @@ export const workflowChapters = [
 <h2 id="interface-barra">Top toolbar commands</h2>
 <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
 <tr><td>Open project</td><td>Selects an <code>.ofcam</code> file and restores its machining setup and embedded STL.</td></tr>
-<tr><td>Save project</td><td>Opens the panel for the name, saving, Save as and recovery. Use the save button inside that panel to write the file.</td></tr>
+<tr><td>Save project</td><td>Saves the project directly. The first save asks for a destination; later saves update the linked file when supported. The project name follows the filename.</td></tr>
 <tr><td>Import STL</td><td>Opens the file picker directly. When operations already exist, use Update model to check the linked STL.</td></tr>
 <tr><td>Setup</td><td>Opens Orientation, Origin and Stock, shared by all operations.</td></tr>
 <tr><td>Tools / Presets</td><td>Opens this browser's reusable library records.</td></tr>
@@ -47,7 +47,7 @@ export const workflowChapters = [
 <tr><td>Calculate</td><td>Recalculates operations that have already been added. With an empty tree, it reports that there are no operations; calculate the draft inside its own panel.</td></tr>
 <tr><td>Simulate / Post-process</td><td>Opens material-removal inspection and Mach3 program export.</td></tr>
 </tbody></table>
-<p>In the header, <strong>Documentation</strong> opens this manual. The GitHub icon beside <strong>Developed by Alex Campos</strong> links to the source code and project information.</p>
+<p>In the header, <strong>Documentation</strong> opens this manual in the language selected beside it. The GitHub icon beside <strong>Developed by Alex Campos</strong> links to the source code and project information. The gear to its right opens <strong>Application settings</strong>: library transfer, language, startup preferences, STL refresh and local recovery. Compact toolbar commands wrap onto additional rows when needed, without hiding commands.</p>
 <h2 id="interface-arvore">Project tree</h2>
 <p><strong>Models</strong> opens the STL commands; <strong>Stock and orientation</strong> and <strong>G54 origin</strong> lead to the setup. Each operation card shows its name, type, tool, result and estimated time when calculated. Use the arrows to change the order, <strong>Edit</strong> to open the parameters, and <strong>×</strong> to remove the step.</p>
 <p>An operation's checkbox controls its displayed toolpath and inclusion in simulation and export. You can check several operations. Clicking its name to edit it does not check or uncheck it. The right-click menu offers <strong>Update toolpath</strong>; on models, it offers <strong>Update model</strong>. From the keyboard, use <strong>Shift+F10</strong> on the item.</p>
@@ -83,19 +83,28 @@ export const workflowChapters = [
 <tr><td>Faces, cavities, manual tabs and the current draft</td><td>Regions may require review after the STL changes.</td></tr>
 <tr><td>Supported view preferences, including simulated material</td><td>Calculated toolpaths and simulated removal are not stored.</td></tr>
 </tbody></table>
-<p>Therefore, <strong>reopening a project leaves its operations pending</strong>. Use <strong>Recalculate operations</strong> before simulating or exporting. Recalculation does not start automatically. The parameters remain populated; you do not need to program everything again. After opening, click <strong>Save project</strong> and complete the save to enable automatic protection for that session.</p>
+<p>Therefore, <strong>reopening a project leaves its operations pending</strong>. Use <strong>Recalculate operations</strong> before simulating or exporting. Recalculation does not start automatically. The parameters remain populated; you do not need to program everything again. <strong>Opening a project already enables autosave</strong>, without requiring an initial Save project click. The message below the tree indicates whether changes will update the file or only the local recovery copy.</p>
 <h2 id="projetos-gravar">Save, Save as and local copy</h2>
 <ol>
-<li>Open <strong>Save project</strong> in the top toolbar and check the name.</li>
-<li>Use <strong>Save project .ofcam</strong>. On the first save, choose the file when the browser supports this; otherwise, it starts a download.</li>
+<li>Click <strong>Save project</strong> in the top toolbar. On the first save, choose the destination and <code>.ofcam</code> filename. The name in the tree becomes that filename without its extension.</li>
+<li>Later clicks save to the same authorized file, without opening an options panel. Without persistent file access, the first save asks for a filename and uses a download.</li>
 <li>Check the result message below the tree. It distinguishes an updated file from recovery data saved only in the browser.</li>
-<li>Use <strong>Save as</strong> to create another job version or choose another destination, without having to rename a downloaded file afterward.</li>
+<li>Open the gear and use <strong>Save project as…</strong> to create another version or choose another destination. The new filename also becomes the project name.</li>
 </ol>
-<p>After a save, changes are grouped to avoid saving the whole STL on every keystroke: normally there is a four-second delay after the last change, with a save attempt within thirty seconds while you continue editing. This is a schedule, not a guarantee of completion within a fixed time. Calculations, permissions and browser storage can affect the result.</p>
-<p>When persistent write permission is available, the app attempts to update the linked file and keep a local copy. Without that capability, protection maintains the recovery copy; <strong>an already downloaded file is not automatically replaced</strong>. Click Save project to download an up-to-date version before transferring your work.</p>
+<p>After opening a project or completing the first save, changes are grouped to avoid saving the whole STL on every keystroke: normally there is a four-second delay after the last change, with a save attempt within thirty seconds while you continue editing. This is a schedule, not a guarantee of completion within a fixed time. Calculations, permissions and browser storage can affect the result.</p>
+<p>When persistent write permission is available, the app attempts to update the linked file and keep a local copy. Authorization is requested only when needed; if it is unavailable, the status explains how to use <strong>Save project</strong> to authorize access. Without persistent file access, protection maintains the recovery copy; <strong>an already downloaded file is not automatically replaced</strong>. Click Save project to download an up-to-date version before transferring your work.</p>
 <h2 id="projetos-recuperar">Recovering and moving to another computer</h2>
-<p>Recovery belongs to the same browser, profile and app address. Access it in the startup dialog or under <strong>Save project → Recover backup</strong>. It is neither a version history nor a copy in your GitHub account. Clearing site data, using private browsing or changing browsers can make it unavailable.</p>
-<p>To transfer a complete job, save the OFCAM file and open it on the other computer. To also transfer reusable records, separately export the <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries. A tool that is missing from the new library still populates the operation with its project data.</p>
+<p>Recovery belongs to the same browser, profile and app address. Access it in the startup dialog or under <strong>Application settings → Recover local copy</strong>. It is neither a version history nor a copy in your GitHub account. Clearing site data, using private browsing or changing browsers can make it unavailable.</p>
+<p>To transfer a complete job, save the OFCAM file and open it on the other computer. A tool missing from the destination library still populates the operation with its project data. To transfer reusable records as well, use the combined backup below.</p>
+<h2 id="projetos-configuracoes">Transferring application settings</h2>
+<ol>
+<li>Open the <strong>gear to the right of GitHub</strong> and click <strong>Export settings</strong>.</li>
+<li>The JSON contains the <strong>tool, machine and preset libraries</strong>, language and startup-window preference. Transfer this file to the other computer.</li>
+<li>At the destination, open the gear, click <strong>Import settings</strong> and choose the JSON. Review the preview counts before applying it.</li>
+<li><strong>Apply import</strong> replaces those local libraries rather than merging them. Cancel to keep them, or export them first if you want a backup.</li>
+</ol>
+<p>The open project retains its operations, tool parameters and applied machine. The settings backup does not contain your STL, projects, recovery copy or file-access permissions. Transfer the <code>.ofcam</code> as well to move a machining job. Presets without a matching tool are flagged in the preview and retained for when that tool becomes available.</p>
+<p>The same panel lets you change language, enable <strong>Show startup window on opening</strong>, <strong>Update current STL</strong> and <strong>Recover local copy</strong>. STL refresh follows the model panel's rules: unchanged geometry keeps paths; changed geometry requires recalculation.</p>
 <p>The format accepts projects up to 40 MB and up to 20 operations. If a message says saving failed, keep the session open, correct the reported condition, and use Save as or download a copy. A calculated toolpath, an added operation and a saved project are three different steps.</p>`
 },
 {

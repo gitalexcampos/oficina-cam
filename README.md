@@ -8,9 +8,9 @@ Calculations run locally on your computer: the application does not upload your 
 
 **Illustrated manuals:** [English](https://gitalexcampos.github.io/oficina-cam/manual-en.html) · [Spanish](https://gitalexcampos.github.io/oficina-cam/manual-es.html) · [Portuguese](https://gitalexcampos.github.io/oficina-cam/manual.html)
 
-The interface supports **Portuguese, English and Spanish**, with Portuguese as the default. Choose a language beside **Documentation** or in the startup dialog. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code.
+The interface supports **Portuguese, English and Spanish**, with Portuguese as the default. Choose a language beside **Documentation**, in the startup dialog or through the **settings gear to the right of GitHub**. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code. Compact toolbar commands remain accessible on smaller screens by wrapping when needed.
 
-The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on launch** in the **Save project** panel. Skipping the dialog does not automatically recover or overwrite a project.
+The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
 
 ## Screenshots
 
@@ -118,7 +118,17 @@ A **.ofcam project embeds the STL**, setup, origin, operations, selections, tool
 
 Projects store editable programming, **not calculated toolpaths or simulated removal**. Reopened operations therefore need **Recalculate operations** before simulation or export. Recalculation is not started automatically.
 
-After the first save, changes are saved on a debounced schedule. Where supported, the authorized file is updated; otherwise a local recovery copy is maintained. Recovery belongs to the same browser, profile and address and may be erased when clearing browser data. Export a project and library backups before transferring work. Language and startup preferences are local application settings, not machining parameters.
+**Save project** writes directly from the toolbar. The first save asks for a filename and destination; later saves update the same authorized file. The displayed project name comes from the filename, without its extension. Use **Save project as…** in Application settings to choose a different file. Browsers without persistent file access use a filename prompt and download instead.
+
+**Opening an existing project enables autosave immediately**, without requiring a manual save first. After opening or the first save, changes are saved on a debounced schedule. Where supported and authorized, the linked file is updated; otherwise a local recovery copy is maintained. Permission is requested only when needed. The status below the tree distinguishes file updates from local-only recovery; autosave cannot replace a previously downloaded file in a browser without persistent file access.
+
+Recovery is available in the startup dialog and under **Application settings → Recover local copy**. It belongs to the same browser, profile and address and may be erased when clearing browser data. Save a current OFCAM before transferring work.
+
+### Transfer application settings
+
+Open the **gear to the right of GitHub → Export settings** to download one JSON containing the **tool, machine and material preset libraries**, selected language and startup-window preference. On another computer, choose **Import settings**, inspect the counts in the preview and click **Apply import**. Import replaces the local libraries rather than merging them; export the destination's settings first if you want to keep a copy.
+
+The open project retains its own operations, tool parameters and applied machine. The settings file does not contain STL models, projects, the local recovery copy or file-access permissions; transfer the OFCAM separately for a machining job. Presets whose tool is unavailable are flagged and retained. The gear also provides language selection, **Update current STL**, **Show startup window on opening** and **Recover local copy**.
 
 ## Limitations
 

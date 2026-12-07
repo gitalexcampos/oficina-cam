@@ -4,7 +4,7 @@ export const workflowChapters = [
 id:'inicio',title:'Primeros pasos',group:'Empiece aquí',summary:'Del STL al proyecto guardado, con una secuencia sencilla para programar, comprobar y exportar.',
 html:`
 <p>Oficina CAM prepara trayectorias para una máquina CNC de tres ejes XYZ a partir de un modelo STL. Usted define la preparación, elige las herramientas y las operaciones, comprueba la eliminación simulada y exporta un programa para Mach3. El cálculo se realiza en el propio navegador; importar una pieza no envía su STL a GitHub.</p>
-<p>El idioma inicial es portugués. Puede elegir español o inglés en el selector del encabezado o de la ventana inicial; la documentación también está disponible en los tres idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla más adelante, active «Mostrar ventana inicial al abrir» en <strong>Guardar proyecto</strong>.</p>
+<p>El idioma inicial es portugués. Puede elegir español o inglés en el selector junto a <strong>Documentación</strong>, en la ventana inicial o en <strong>Configuración de la aplicación</strong>; la documentación está disponible en los tres idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla, abra el engranaje a la derecha de GitHub y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Su primer trabajo</h2>
 <ol>
@@ -37,7 +37,7 @@ html:`
 <h2 id="interface-barra">Comandos de la barra superior</h2>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
 <tr><td>Abrir proyecto</td><td>Elige un <code>.ofcam</code> y restaura su programación y el STL incorporado.</td></tr>
-<tr><td>Guardar proyecto</td><td>Abre el panel de nombre, guardado, Guardar como y recuperación. Utilice el botón de guardado dentro de ese panel para guardar el archivo.</td></tr>
+<tr><td>Guardar proyecto</td><td>Guarda directamente el proyecto. La primera vez solicita el destino; después actualiza el archivo vinculado cuando el navegador lo permite. El nombre del proyecto sigue al nombre del archivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre directamente la búsqueda del archivo. Si ya hay operaciones registradas, utilice Actualizar modelo para revisar el STL vinculado.</td></tr>
 <tr><td>Configuración</td><td>Abre Orientación, Origen y Bloque, compartidos por todas las operaciones.</td></tr>
 <tr><td>Herramientas / Ajustes predefinidos</td><td>Abre las bibliotecas reutilizables de este navegador.</td></tr>
@@ -45,7 +45,7 @@ html:`
 <tr><td>Calcular</td><td>Recalcula las operaciones ya añadidas. Con el árbol vacío, informa de que no hay operaciones; el borrador se calcula dentro de su panel.</td></tr>
 <tr><td>Simular / Posprocesar</td><td>Abre la inspección de la eliminación y la exportación del programa Mach3.</td></tr>
 </tbody></table>
-<p>En la cabecera, <strong>Documentación</strong> abre este manual. El icono de GitHub junto a <strong>Desarrollado por Alex Campos</strong> lleva al código fuente y a la información del proyecto.</p>
+<p>En la cabecera, <strong>Documentación</strong> abre este manual en el idioma seleccionado a su lado. El icono de GitHub junto a <strong>Desarrollado por Alex Campos</strong> lleva al código fuente y a la información del proyecto. El engranaje a su derecha abre <strong>Configuración de la aplicación</strong>: transferencia de bibliotecas, idioma, ventana inicial, actualización del STL y recuperación local. Los comandos compactos se distribuyen en más filas cuando no hay suficiente espacio, sin ocultarlos.</p>
 <h2 id="interface-arvore">Árbol del proyecto</h2>
 <p><strong>Modelos</strong> abre los comandos del STL; <strong>Bloque y orientación</strong> y <strong>Origen G54</strong> llevan a la preparación. Cada tarjeta de operación muestra su nombre, tipo, herramienta, resultado y estimación de tiempo cuando está calculada. Utilice las flechas para cambiar el orden, <strong>Editar</strong> para abrir los parámetros y <strong>×</strong> para eliminar la etapa.</p>
 <p>La casilla de una operación controla la trayectoria mostrada y su inclusión en la simulación y la exportación. Se pueden marcar varias. Pulsar el nombre para editar no equivale a marcar o desmarcar. El menú del botón derecho ofrece <strong>Actualizar trayectoria</strong>; en los modelos ofrece <strong>Actualizar modelo</strong>. Con el teclado, utilice <strong>Shift+F10</strong> sobre el elemento.</p>
@@ -80,19 +80,28 @@ html:`
 <tr><td>Caras, cavidades, puentes manuales y borrador actual</td><td>Las regiones pueden necesitar revisión después de modificar el STL.</td></tr>
 <tr><td>Preferencias de visualización admitidas, incluido el material simulado</td><td>No se almacenan las trayectorias calculadas ni la eliminación simulada.</td></tr>
 </tbody></table>
-<p>Por eso, <strong>volver a abrir un proyecto deja las operaciones pendientes</strong>. Utilice <strong>Recalcular operaciones</strong> antes de simular o exportar. El recálculo no empieza por sí solo. Los parámetros siguen rellenados; no es necesario rehacer la programación. Al abrir, pulse <strong>Guardar proyecto</strong> y complete el guardado para activar la protección automática en esa sesión.</p>
+<p>Por eso, <strong>volver a abrir un proyecto deja las operaciones pendientes</strong>. Utilice <strong>Recalcular operaciones</strong> antes de simular o exportar. El recálculo no empieza por sí solo. Los parámetros siguen rellenados; no es necesario rehacer la programación. <strong>Abrir un proyecto ya activa el guardado automático</strong>, sin tener que pulsar Guardar proyecto primero. El mensaje bajo el árbol indica si los cambios actualizarán el archivo o solo la copia local.</p>
 <h2 id="projetos-gravar">Guardar, Guardar como y copia local</h2>
 <ol>
-<li>Abra <strong>Guardar proyecto</strong> en la barra superior y compruebe el nombre.</li>
-<li>Utilice <strong>Guardar proyecto .ofcam</strong>. En el primer guardado, elija el archivo cuando el navegador ofrezca ese recurso; en otros casos se inicia una descarga.</li>
+<li>Pulse <strong>Guardar proyecto</strong> en la barra superior. La primera vez, elija el destino y el nombre del <code>.ofcam</code>. El árbol mostrará ese nombre de archivo sin la extensión.</li>
+<li>Los siguientes clics guardan en el mismo archivo autorizado, sin abrir un panel de opciones. Sin acceso persistente a archivos, la primera vez solicita un nombre y utiliza una descarga.</li>
 <li>Compruebe el mensaje de resultado debajo del árbol. Distingue entre archivo actualizado y recuperación guardada solo en el navegador.</li>
-<li>Utilice <strong>Guardar como</strong> para crear otra versión del trabajo o elegir otro destino, sin depender de renombrar después el archivo descargado.</li>
+<li>Abra el engranaje y utilice <strong>Guardar proyecto como…</strong> para crear otra versión o elegir otro destino. El nuevo nombre del archivo también pasa a ser el nombre del proyecto.</li>
 </ol>
-<p>Después de guardar, los cambios se agrupan para evitar guardar todo el STL con cada tecla: normalmente hay un intervalo de cuatro segundos desde el último cambio, con un intento de guardado en un máximo de treinta segundos mientras continúa editando. Es una programación temporal, no una garantía de finalización en un tiempo fijo. Los cálculos, los permisos y el almacenamiento del navegador pueden afectar al resultado.</p>
-<p>Cuando existe un permiso persistente de escritura, la aplicación intenta actualizar el archivo vinculado y guardar una copia local. Sin ese recurso, la protección mantiene la copia de recuperación; <strong>un archivo ya descargado no se sustituye automáticamente</strong>. Pulse Guardar proyecto para descargar una versión actualizada antes de transferir el trabajo.</p>
+<p>Después de abrir un proyecto o completar el primer guardado, los cambios se agrupan para evitar guardar todo el STL con cada tecla: normalmente hay un intervalo de cuatro segundos desde el último cambio, con un intento de guardado en un máximo de treinta segundos mientras continúa editando. Es una programación temporal, no una garantía de finalización en un tiempo fijo. Los cálculos, los permisos y el almacenamiento del navegador pueden afectar al resultado.</p>
+<p>Cuando existe un permiso persistente de escritura, la aplicación intenta actualizar el archivo vinculado y guardar una copia local. La autorización se solicita solo cuando es necesaria; si no se concede, el mensaje indica cómo autorizar con <strong>Guardar proyecto</strong>. Sin acceso persistente, la protección mantiene la copia de recuperación; <strong>un archivo ya descargado no se sustituye automáticamente</strong>. Pulse Guardar proyecto para descargar una versión actualizada antes de transferir el trabajo.</p>
 <h2 id="projetos-recuperar">Recuperar y cambiar de ordenador</h2>
-<p>La recuperación permanece en el mismo navegador, perfil y dirección de la aplicación. Se puede acceder desde la ventana inicial o desde <strong>Guardar proyecto → Recuperar copia de seguridad</strong>. No es un historial de versiones ni una copia en su cuenta de GitHub. Borrar los datos del sitio, utilizar navegación privada o cambiar de navegador puede hacer que deje de estar disponible.</p>
-<p>Para llevar un trabajo completo, guarde el OFCAM y ábralo en el otro ordenador. Si también quiere las bibliotecas reutilizables, exporte por separado las de <a href="#ferramentas">herramientas</a> y <a href="#presets">ajustes predefinidos</a>. Una fresa que no exista en la nueva biblioteca sigue rellenada en la operación con sus datos del proyecto.</p>
+<p>La recuperación permanece en el mismo navegador, perfil y dirección de la aplicación. Se puede acceder desde la ventana inicial o desde <strong>Configuración de la aplicación → Recuperar copia local</strong>. No es un historial de versiones ni una copia en su cuenta de GitHub. Borrar los datos del sitio, utilizar navegación privada o cambiar de navegador puede hacer que deje de estar disponible.</p>
+<p>Para llevar un trabajo completo, guarde el OFCAM y ábralo en el otro ordenador. Una fresa que no exista en la nueva biblioteca sigue rellenada en la operación con sus datos del proyecto. Para transferir también las bibliotecas reutilizables, utilice la copia conjunta descrita a continuación.</p>
+<h2 id="projetos-configuracoes">Transferir la configuración de la aplicación</h2>
+<ol>
+<li>Abra el <strong>engranaje a la derecha de GitHub</strong> y pulse <strong>Exportar configuración</strong>.</li>
+<li>El JSON reúne las bibliotecas de <strong>fresas, máquinas y ajustes predefinidos</strong>, el idioma y la preferencia de la ventana inicial. Lleve el archivo al otro ordenador.</li>
+<li>En el destino, abra el engranaje, pulse <strong>Importar configuración</strong> y elija el JSON. Revise las cantidades de la vista previa antes de aplicarlo.</li>
+<li><strong>Aplicar importación</strong> sustituye esas bibliotecas locales; no las combina. Cancele para conservarlas o expórtelas antes si quiere una copia.</li>
+</ol>
+<p>El proyecto abierto conserva sus operaciones, parámetros de herramienta y máquina aplicada. La copia de configuración no incluye su STL, proyectos, copia de recuperación ni permisos de acceso a archivos. Lleve también el <code>.ofcam</code> para transferir el mecanizado. Los ajustes predefinidos sin herramienta correspondiente se indican en la vista previa y se conservan para cuando la herramienta esté disponible.</p>
+<p>El mismo panel permite cambiar el idioma, activar <strong>Mostrar ventana inicial al abrir</strong>, <strong>Actualizar STL actual</strong> y <strong>Recuperar copia local</strong>. La actualización del STL sigue las reglas del panel del modelo: conserva las trayectorias si la geometría no cambió y exige recalcular si cambió.</p>
 <p>El formato admite proyectos de hasta 40 MB y hasta 20 operaciones. Si el mensaje indica que no se pudo guardar, mantenga abierta la sesión, corrija la condición indicada y utilice Guardar como o una descarga. No confunda una trayectoria calculada, una operación añadida y un proyecto guardado: son tres etapas diferentes.</p>`
 },
 {

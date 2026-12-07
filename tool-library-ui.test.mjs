@@ -7,8 +7,8 @@ import {syncToolPresets,readPresetLibrary} from './dist/preset-library.js';
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
-function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
- const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
+function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed}={}){
+ const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
    setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name]??null;},
@@ -25,9 +25,9 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
- return {nodes,data,storage,first,ui,section,applications,choose,notifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
+ return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
 
 {
@@ -124,8 +124,8 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  const incoming={...h.first,id:'imported-88',toolNumber:88,name:'Importada'};const importFile=raw=>({target:{files:[{size:raw.length,text:async()=>raw}],value:'file.json'}});
  await n.get('library-import').onchange(importFile(serializeToolLibrary([incoming])));assert.equal(h.notifications.length,4);assert.ok(h.notifications.at(-1).tools.some(tool=>tool.id==='imported-88'));assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
  await n.get('library-import').onchange(importFile(serializeToolLibrary([{...incoming,name:'Conflito'}])));assert.equal(h.notifications.length,4,'conflicting import never announces an update');
- const external=readToolLibrary(h.storage).map(tool=>tool.id==='ball'?{...tool,flutes:3}:tool);h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary(external));h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,5);assert.equal(h.notifications.at(-1).tools.find(tool=>tool.id==='ball').flutes,3);
- h.storageFailure=true;h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,5,'failed external reads do not propagate stale data');
+ const external=readToolLibrary(h.storage).map(tool=>tool.id==='ball'?{...tool,flutes:3}:tool);h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary(external));h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'external reads are not local mutations and must not reseed presets');assert.equal(h.refreshNotifications.length,1);assert.equal(h.refreshNotifications[0].find(tool=>tool.id==='ball').flutes,3);
+ h.storageFailure=true;h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'failed external reads do not propagate stale data');assert.equal(h.refreshNotifications.length,1);
 }
 {
  const h=harness({observe:true,initialStorageFailure:true});assert.equal(h.notifications.length,0,'an unreadable initial library is not reported as an empty committed library');
@@ -138,7 +138,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
 // Exercise the callback actually wired by app.js. Refresh stubs deliberately
 // do not synchronize presets, so a missing immediate-save hook cannot pass.
 {
- const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\}\s*\r?\n\}\);/)?.[1];
+ const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\},\s*\r?\n\s*onRefreshed:/)?.[1];
  assert.ok(body,'application must wire committed tool changes to preset synchronization');
  let managerRefreshes=0,operationRefreshes=0;
  const context={toolReachUI:null,window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
