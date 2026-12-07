@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão a publicar (igual ao package.json, por exemplo v0.79.0)'
+        description: 'Versão a publicar (igual ao package.json, por exemplo v0.84.0)'
         required: true
-        default: 'v0.79.0'
+        default: 'v0.84.0'
         type: string
       draft:
         description: 'Manter como rascunho para conferir os instaladores antes de publicar'
@@ -50,9 +50,11 @@ jobs:
           import {execFileSync} from 'node:child_process';
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
+          const npmLock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const cargoLock=fs.readFileSync('src-tauri/Cargo.lock','utf8').match(/name = "oficina-cam"\r?\nversion = "([^"]+)"/)?.[1];
           const cargo=fs.readFileSync('src-tauri/Cargo.toml','utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
           const tag=process.env.REQUESTED_TAG;
-          if(!/^v\d+\.\d+\.\d+$/.test(tag)||tag!=='v'+pkg.version||config.version!==pkg.version||cargo!==pkg.version)throw Error('Tag e versões de package.json/Tauri/Cargo devem ser iguais.');
+          if(!/^v\d+\.\d+\.\d+$/.test(tag)||tag!=='v'+pkg.version||config.version!==pkg.version||cargo!==pkg.version||cargoLock!==pkg.version||npmLock.version!==pkg.version||npmLock.packages?.['']?.version!==pkg.version)throw Error('Tag e versões de package.json, Tauri, Cargo e lockfiles devem ser iguais.');
           let tagged=null;
           try{tagged=execFileSync('git',['rev-parse','--verify',`refs/tags/${tag}^{commit}`],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}
           if(tagged&&tagged!==process.env.GITHUB_SHA)throw Error('A tag existente aponta para outro commit; publique uma nova versão.');
@@ -194,16 +196,23 @@ jobs:
           KEEP_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
         run: |
           cat > release-notes.md <<'NOTES'
-          Primeira edição desktop do Oficina CAM com Tauri, mantendo as operações, o formato .ofcam com STL incorporado e o cálculo local dos percursos.
+          Oficina CAM desktop brings the current browser workflow to Windows, macOS and Linux. Toolpaths are calculated locally and portable OFCAM projects include their STL models.
 
-          - Windows x64: instalador .exe (NSIS) ou .msi.
-          - macOS: .dmg separado para Apple Silicon (arm64) e Intel (x64).
-          - Linux x64: .AppImage ou .deb (WebKitGTK 4.1).
-          - Abertura/salvamento nativos, biblioteca local de fresas e presets, recuperação de projeto e manual incluído.
+          What's updated:
+          - Manual tool changes now emit Tn M6 after safe retract and spindle stop. In Mach3, select Config > General Config > Tool Change > Stop Spindle, Wait for Cycle Start. Re-zero the tool tip in the same G54 before resuming. Installed M6Start/M6End macros and the motion-controller plugin govern jogging and resumption, including repeated T numbers.
+          - Improved machining strategies, rest-stock support, verified path smoothing, tool-reach analysis and machine-aware time estimates.
+          - Tool, material preset and machine libraries, portable settings backup, multilingual interface and illustrated manuals.
+          - Project names are stored independently of filenames. Native project saving, autosave and local recovery retain the project and its embedded STL.
+          - Original Oficina CAM code is now MIT-licensed. Bundled third-party components retain their own notices and license terms.
 
-          Os seis instaladores são gerados do mesmo commit após os testes. SHA256SUMS.txt permite conferir os downloads.
+          Downloads:
+          - Windows x64: .exe (NSIS) or .msi installer.
+          - macOS: separate .dmg installers for Apple Silicon (arm64) and Intel (x64).
+          - Linux x64: .AppImage or .deb (WebKitGTK 4.1).
 
-          Esta primeira edição não possui certificado comercial de assinatura para Windows nem notarização Apple. O macOS usa assinatura ad-hoc; não representa validação da Apple. O SpaceMouse continua dependendo do driver e deve ser validado no sistema em que será usado. Os projetos e bibliotecas do navegador podem ser transferidos por .ofcam e pelos backups exportados, respectivamente.
+          All six installers are generated from the same commit after automated tests. SHA256SUMS.txt provides download integrity checks. Export a current OFCAM and settings backup before transferring work between installations.
+
+          Windows packages do not have a commercial code-signing certificate. macOS packages use ad-hoc signing without Apple notarization. SpaceMouse support still depends on the installed driver. Software tests and simulation are not physical CNC validation; check generated programs and the Mach3 tool-change workflow on your machine before cutting.
           NOTES
           if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json 2>/dev/null; then
             node -e "if(!JSON.parse(require('fs').readFileSync('existing-release.json')).isDraft)throw Error('Esta versão já foi publicada; use uma nova versão.')"
