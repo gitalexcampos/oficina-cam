@@ -69,4 +69,13 @@ assert.equal(config.plugins.updater.windows.installMode,'passive');
 assert.equal(config.plugins.updater.endpoints[0],'https://github.com/gitalexcampos/oficina-cam/releases/latest/download/latest.json');
 const workflow=fs.readFileSync(new URL('./.github/workflows/release.yml',import.meta.url),'utf8');
 assert.match(workflow,/secrets\.TAURI_SIGNING_PRIVATE_KEY/);assert.match(workflow,/desktop-release-manifest.mjs/);
+// Tauri 2.13 creates the signed macOS .app.tar.gz only when app is an explicit
+// bundle target. A DMG's temporary app alone is not an updater-enabled target.
+const macEntry=id=>workflow.split('- id: '+id)[1]?.split(/\n\s*- id:|\n    runs-on:/)[0]??'';
+for(const id of ['macos-arm64','macos-x64'])assert.match(macEntry(id),/bundles: app,dmg/);
+assert.match(macEntry('macos-arm64'),/os: macos-15-intel/);
+assert.match(macEntry('macos-arm64'),/target: aarch64-apple-darwin/);
+assert.match(macEntry('macos-arm64'),/test_target: x86_64-apple-darwin/);
+assert.match(workflow,/cargo test --locked[^\n]+matrix\.test_target \|\| matrix\.target/);
+assert.match(workflow,/cargo test --locked[^\n]+matrix\.target[^\n]+ --no-run/);
 console.log('PASS: signed artifact collection and six bundle-specific update targets; mismatched versions, tampered artifacts, invalid signatures, wrong targets and private extras rejected. Native source and release signing contracts checked.');
