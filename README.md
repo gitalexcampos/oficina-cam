@@ -10,7 +10,7 @@ Calculations run locally on your computer: the application does not upload your 
 
 The interface supports **Portuguese, English and Spanish**, with Portuguese as the default. Choose a language beside **Documentation**, in the startup dialog or through the **settings gear to the right of GitHub**. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code. Compact toolbar commands remain accessible on smaller screens by wrapping when needed.
 
-The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
+The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Its **Import settings** card also accepts a settings JSON exported on another computer, with a preview and an explicit **Apply import** step; importing keeps the dialog open and does not start a project. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
 
 ## Screenshots
 
@@ -128,7 +128,7 @@ Recovery is available in the startup dialog and under **Application settings →
 
 ### Transfer application settings
 
-Open the **gear to the right of GitHub → Export settings** to download one JSON containing the **tool, machine and material preset libraries**, selected language and startup-window preference. On another computer, choose **Import settings**, inspect the counts in the preview and click **Apply import**. Import replaces the local libraries rather than merging them; export the destination's settings first if you want to keep a copy.
+Open the **gear to the right of GitHub → Export settings** to download one JSON containing the **tool, machine and material preset libraries**, selected language and startup-window preference. On another computer, use **Import settings** in the startup dialog or the settings gear, inspect the counts in the preview and click **Apply import**. Canceling or pressing Esc during the startup preview abandons that import while keeping the startup dialog and typed project name. Applying updates the libraries and preferences without opening, creating or recovering a project. Import replaces the local libraries rather than merging them; export the destination's settings first if you want to keep a copy.
 
 The open project retains its own operations, tool parameters and applied machine. The settings file does not contain STL models, projects, the local recovery copy or file-access permissions; transfer the OFCAM separately for a machining job. Presets whose tool is unavailable are flagged and retained. The gear also provides language selection, **Update current STL**, **Show startup window on opening** and **Recover local copy**.
 
@@ -174,7 +174,15 @@ Full filenames include the application name and version. Windows may require Web
 
 The installed app calculates paths and opens its bundled manual offline. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
 
-Desktop packages use ad-hoc macOS signing without Apple notarization and have no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. Installers are not updated automatically inside the app.
+Desktop packages use ad-hoc macOS signing without Apple notarization and have no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. The updater has its own signature verification; this is separate from operating-system code signing.
+
+### Update an installed desktop app
+
+Starting with **0.85.0**, the button beside **SpaceMouse** displays the installed version. The desktop app checks the latest stable GitHub release on startup. When a newer release is available, the button offers **Update**. Clicking it checks again, saves the project and settings when possible, downloads the matching package, verifies its signature and starts installation. Finish calculations and save or discard pending operation/library edits first; canceled or failed saving prevents installation. The app then restarts, with a retry button if automatic restart fails.
+
+No update is installed just by launching the app. If a successful check finds no newer version, the dialog says the installed version is current. A connection or server error is shown as a failed check, never as confirmation that you have the latest version. The browser application does not show the desktop updater.
+
+Updates cover Windows NSIS/MSI, Linux AppImage/DEB, and macOS Apple Silicon/Intel installations. The operating system may request installation permissions or an administrator password, particularly for DEB packages. Keep the app installed in a writable or authorized location. **Version 0.84.0 and earlier need a one-time manual installation of 0.85.0 or later** from [Releases](https://github.com/gitalexcampos/oficina-cam/releases) to obtain the updater. Projects and libraries stay in their existing data location; keep OFCAM and settings backups for transfer or recovery.
 
 ### Run the source
 
@@ -223,6 +231,8 @@ npm run desktop:build
 `build-desktop.mjs` copies public application assets and generated manuals into `desktop-dist/` and switches to the desktop bootstrap. `src-tauri/` contains the native window and file integration. Do not edit or commit generated `desktop-dist/` or `src-tauri/target/` content.
 
 For a desktop release, keep versions synchronized in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, together with their lockfiles. Use **Actions → Release desktop → Run workflow**, or a `v*` tag when deliberately publishing a release. The workflow tests the application and builds Windows x64, Linux x64 and both macOS architectures. A published version is not overwritten; fixes need a new release version. Ordinary web updates do not require this workflow.
+
+Signed updater artifacts require the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password used for that key). The matching public key is configured in `src-tauri/tauri.conf.json`. Keep the private key and password out of source, logs and release assets, and retain a secure backup: installed versions trust that public key for future updates. The release workflow publishes signed packages and `latest.json` for the official latest-release endpoint only after validation. See the [Tauri updater documentation](https://v2.tauri.app/plugin/updater/) for key generation and signing configuration. Operating-system signing/notarization is a separate process.
 
 ### Validate changes
 

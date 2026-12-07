@@ -48,6 +48,11 @@ export const workflowChapters = [
 <tr><td>Simulate / Post-process</td><td>Opens material-removal inspection and Mach3 program export.</td></tr>
 </tbody></table>
 <p>In the header, <strong>Documentation</strong> opens this manual in the language selected beside it. The GitHub icon beside <strong>Developed by Alex Campos</strong> links to the source code and project information. The gear to its right opens <strong>Application settings</strong>: library transfer, language, startup preferences, STL refresh and local recovery. Compact toolbar commands wrap onto additional rows when needed, without hiding commands.</p>
+<h2 id="interface-atualizacoes">Updating the desktop application</h2>
+<p>Starting with <strong>0.85.0</strong>, the button beside <strong>SpaceMouse</strong> displays the installed version. When the desktop app starts, it checks the latest stable release in the official GitHub repository. A newer release enables <strong>Update</strong>; this initial check does not install anything on its own.</p>
+<ol><li>Finish calculations and save or discard pending operation and library edits.</li><li>Click the version button. If an update is available, the app checks the release again and attempts to save the project and settings before proceeding. Canceled or failed saving prevents installation.</li><li>Follow download, signature verification and installation progress. The package matches your operating system, architecture and installation type.</li><li>The app restarts after installation. If automatic restart fails, use <strong>Restart application</strong>. The operating system may request permission or an administrator password to install, particularly for DEB packages.</li></ol>
+<p>A successful check with no newer version reports that you are using the latest available version. A connection or server error appears as a failed check, never as confirmation that you are current. This feature is available in Windows NSIS/MSI, Linux AppImage/DEB and macOS Apple Silicon/Intel desktop installations; it is absent from the browser app. Update signatures are verified before installation and are separate from operating-system signing/notarization.</p>
+<p><strong>Version 0.84.0 and earlier need a one-time manual installation of 0.85.0 or later</strong> using the <a href="https://github.com/gitalexcampos/oficina-cam/releases" target="_blank" rel="noopener">GitHub installers</a>. Then use the new button for future releases. Keep your OFCAM files and settings backups for transfer and recovery; local data remains separate from installed application files.</p>
 <h2 id="interface-arvore">Project tree</h2>
 <p><strong>Models</strong> opens the STL commands; <strong>Stock and orientation</strong> and <strong>G54 origin</strong> lead to the setup. Each operation card shows its name, type, tool, result and estimated time when calculated. Use the arrows to change the order, <strong>Edit</strong> to open the parameters, and <strong>×</strong> to remove the step.</p>
 <p>An operation's checkbox controls its displayed toolpath and inclusion in simulation and export. You can check several operations. Clicking its name to edit it does not check or uncheck it. The right-click menu offers <strong>Update toolpath</strong>; on models, it offers <strong>Update model</strong>. From the keyboard, use <strong>Shift+F10</strong> on the item.</p>
@@ -68,12 +73,13 @@ export const workflowChapters = [
  summary:'What OFCAM stores, how to move your work to another PC, and how automatic protection works.',
  html:`
 <p>The <code>.ofcam</code> file contains the job's editable data and the embedded STL. To continue on another computer, take that file with you; the original STL is only needed again when you want to check for an external model update.</p>
-<h2 id="projetos-inicio">The four startup options</h2>
+<h2 id="projetos-inicio">Startup options</h2>
 <table><thead><tr><th>Option</th><th>Result</th></tr></thead><tbody>
-<tr><td>Start without saving</td><td>Opens the example model and leaves automatic protection disabled until the first save. Esc has the same effect.</td></tr>
+<tr><td>Start without saving</td><td>Opens the example model and leaves automatic protection disabled until the first save. Esc has the same effect when no settings import is being reviewed.</td></tr>
 <tr><td>Open existing project</td><td>Selects an existing OFCAM file. Canceling the picker or encountering an invalid file keeps the startup dialog open with the corresponding message.</td></tr>
 <tr><td>Create and save a project</td><td>Accepts a name and immediately asks for the file destination. If saving is canceled, the entered name is retained.</td></tr>
 <tr><td>Recover local copy</td><td>Restores the copy available in this browser. The option is unavailable when no accessible recovery copy exists.</td></tr>
+<tr><td>Import settings</td><td>Opens a settings JSON exported from another computer, previews tools, machines and presets, and replaces settings only after Apply import. The startup dialog remains open.</td></tr>
 </tbody></table>
 <h2 id="projetos-conteudo">What travels with the project</h2>
 <table><thead><tr><th>Stored in OFCAM</th><th>Separate or recalculated</th></tr></thead><tbody>
@@ -102,9 +108,10 @@ export const workflowChapters = [
 <ol>
 <li>Open the <strong>gear to the right of GitHub</strong> and click <strong>Export settings</strong>.</li>
 <li>The JSON contains the <strong>tool, machine and preset libraries</strong>, language and startup-window preference. Transfer this file to the other computer.</li>
-<li>At the destination, open the gear, click <strong>Import settings</strong> and choose the JSON. Review the preview counts before applying it.</li>
+<li>At the destination, use the <strong>Import settings</strong> card in the startup dialog or the same command in the gear. Choose the JSON and review the preview counts before applying it.</li>
 <li><strong>Apply import</strong> replaces those local libraries rather than merging them. Cancel to keep them, or export them first if you want a backup.</li>
 </ol>
+<p>Importing settings at startup does not create, open or recover a project. The typed name is preserved. Other actions wait while the file is read or applied. During the preview, <strong>Cancel</strong> or <strong>Esc</strong> abandons only the import and keeps the startup dialog open. Applying updates the language and startup preference; then choose how to start your job.</p>
 <p>The open project retains its operations, tool parameters and applied machine. The settings backup does not contain your STL, projects, recovery copy or file-access permissions. Transfer the <code>.ofcam</code> as well to move a machining job. Presets without a matching tool are flagged in the preview and retained for when that tool becomes available.</p>
 <p>The same panel lets you change language, enable <strong>Show startup window on opening</strong>, <strong>Update current STL</strong> and <strong>Recover local copy</strong>. STL refresh follows the model panel's rules: unchanged geometry keeps paths; changed geometry requires recalculation.</p>
 <p>The format accepts projects up to 40 MB and up to 20 operations. If a message says saving failed, keep the session open, correct the reported condition, and use Save as or download a copy. A calculated toolpath, an added operation and a saved project are three different steps.</p>`

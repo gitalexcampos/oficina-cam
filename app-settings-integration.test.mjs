@@ -43,6 +43,8 @@ context.presetLibraryUI=initPresetLibraryUI({storage,getCurrent:()=>project.oper
 context.machineLibraryUI=initMachineLibraryUI({storage,getCurrent:()=>project.machine,onApply(){machineApplications++;}});
 node('library-list').value=tools[0].id;node('library-list').onchange();node('preset-library-tool').value=tools[0].id;node('preset-library-tool').onchange();node('preset-library-list').value=firstPreset.id;node('preset-library-list').onchange();
 const settingsOptions=source.match(/const settingsBackupUI=initAppSettingsUI\((\{[\s\S]*?\n\})\);/)?.[1];assert.ok(settingsOptions);
+const refreshSettings=source.match(/function refreshImportedAppSettings\(data\)\{[\s\S]*?\n\}/)?.[0];assert.ok(refreshSettings);
+context.refreshImportedAppSettings=vm.runInNewContext('('+refreshSettings+')',context);
 const callbacks=vm.runInNewContext('('+settingsOptions+')',context),ui=initAppSettingsUI({...callbacks,storage,doc:h.document});
 const incoming=structuredClone(original);incoming.tools[0].feed=2200;incoming.machines[0].acceleration=350;incoming.presets[0].operations.parallel.feed=2333;incoming.preferences={language:'es',showStartup:false};const raw=serializeAppSettings(incoming);
 const file={size:raw.length,text:async()=>raw};await ui.importFile(file);assert.equal(node('app-settings-preview').hidden,false);await node('app-settings-apply').onclick();

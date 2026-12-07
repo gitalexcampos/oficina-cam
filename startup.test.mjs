@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {initStartupUI} from './dist/startup.js';
 import {setLanguage,getLanguage} from './dist/i18n.js';
 import {STARTUP_HIDDEN_KEY} from './dist/ui-preferences.js';
+import {captureAppSettings,serializeAppSettings} from './dist/app-settings.js';
+import {defaultLibraryTools} from './dist/tool-library.js';
+import {defaultMachineProfile} from './dist/machine-profile.js';
+import {defaultPresetForTool} from './dist/preset-library.js';
 
 // Importing the module needs neither a browser nor storage. Browser primitives
 // below exercise the real handlers, including synchronous file-picker entry.
@@ -143,5 +147,38 @@ for(const failure of [undefined,false,{ok:false,cancelled:true},{ok:false,messag
 {
  const h=harness({storage:{getItem(){throw Error('blocked');},setItem(){throw Error('storage unavailable');}}});assert.equal(h.ui.isOpen(),true);h.n('hide').checked=true;h.n('hide').onchange();assert.equal(h.n('hide').checked,false);assert.match(h.n('message').textContent,/storage unavailable/);h.ui.destroy();
 }
+// Startup imports share the settings validator/transaction, but do not open,
+// create or recover a project. Preview is explicit and Escape cancels only it.
+function settingsStorage(){const values=new Map();return {values,getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};}
+const incoming=captureAppSettings(settingsStorage());incoming.preferences={language:'en',showStartup:false};incoming.tools=defaultLibraryTools();incoming.tools[0].feed=2150;incoming.machines=[{...defaultMachineProfile(),id:'imported-machine'}];incoming.presets=[defaultPresetForTool(incoming.tools[0],'hardwood')];
+const settingsRaw=serializeAppSettings(incoming),settingsFile=raw=>({size:new TextEncoder().encode(raw).byteLength,text:async()=>raw});
+{
+ const storage=settingsStorage(),applied=[],h=harness({storage,onSettingsImported(data){applied.push(data);setLanguage(data.preferences.language,{persist:false});}}),before=Array.from(storage.values);
+ let picks=0;h.n('settings-file').onclick=()=>{picks++;};await h.n('settings-import').click();assert.equal(picks,1);assert.equal(h.n('settings-file').getAttribute('accept'),'.json,application/json');assert.equal(h.n('settings-export').hidden,true);
+ h.n('name').value='Nome preservado';await h.n('settings-file').onchange({target:{files:[settingsFile(settingsRaw)],value:'backup.json'}});
+ assert.equal(h.n('settings-preview').hidden,false);assert.equal(h.n('settings-apply').disabled,false);assert.equal(h.n('continue').disabled,true);assert.equal(h.n('language').disabled,true);assert.equal(h.ui.isOpen(),true);assert.equal(h.ui.isBusy(),false);
+ assert.deepEqual(Array.from(storage.values),before);assert.deepEqual(h.calls,[]);assert.equal(applied.length,0);await h.n('open').onclick();assert.deepEqual(h.calls,[],'unconfirmed import cannot be lost by opening a project');
+ h.n('settings-apply').focus();assert.equal(h.key('Tab').defaultPrevented,false,'import controls belong to the modal focus trap');
+ h.key('Escape');assert.equal(h.n('settings-preview').hidden,true);assert.equal(h.ui.isOpen(),true);assert.equal(h.n('continue').disabled,false);assert.deepEqual(Array.from(storage.values),before);assert.deepEqual(h.calls,[]);
+ await h.n('settings-file').onchange({target:{files:[settingsFile(settingsRaw)],value:'backup.json'}});await h.n('settings-apply').click();
+ assert.deepEqual(captureAppSettings(storage),incoming);assert.equal(applied.length,1);assert.equal(h.ui.isOpen(),true);assert.equal(h.n('name').value,'Nome preservado');assert.deepEqual(h.calls,[]);assert.equal(h.n('hide').checked,true);assert.equal(h.n('language').value,'en');assert.equal(h.n('continue').disabled,false);
+ await h.n('settings-apply').onclick();assert.equal(applied.length,1);await h.n('continue').click();assert.deepEqual(h.calls,[['continue']]);h.ui.destroy();setLanguage('pt',{persist:false});
+}
+for(const raw of ['{',JSON.stringify({...incoming,version:999})]){
+ const storage=settingsStorage(),h=harness({storage}),before=Array.from(storage.values);await h.n('settings-file').onchange({target:{files:[settingsFile(raw)],value:'bad.json'}});
+ assert.equal(h.n('settings-message').dataset.kind,'error');assert.equal(h.n('settings-preview').hidden,true);assert.equal(h.ui.isOpen(),true);assert.equal(h.n('continue').disabled,false);assert.deepEqual(Array.from(storage.values),before);assert.deepEqual(h.calls,[]);h.ui.destroy();
+}
+{
+ const storage=settingsStorage(),read=deferred(),h=harness({storage}),file={size:settingsRaw.length,text:()=>read.promise};
+ const task=h.n('settings-file').onchange({target:{files:[file],value:'backup.json'}});assert.equal(h.ui.isBusy(),true);assert.equal(h.n('settings-import').disabled,true);assert.equal(h.n('continue').disabled,true);
+ h.key('Escape');h.cancel();await h.n('continue').onclick();assert.deepEqual(h.calls,[]);assert.equal(h.ui.isOpen(),true);read.resolve(settingsRaw);await task;assert.equal(h.n('settings-preview').hidden,false);assert.equal(h.ui.isBusy(),false);h.n('settings-cancel').click();assert.equal(h.n('continue').disabled,false);h.ui.destroy();
+}
+// Native file picking is busy too; dismissing it never dismisses startup.
+{
+ const pick=deferred(),storage=settingsStorage(),nativeCalls=[];globalThis.window={__TAURI__:{core:{invoke(command,args){nativeCalls.push([command,args]);if(command==='pick_open')return pick.promise;throw Error(command);}}}};
+ const h=harness({storage}),task=h.n('settings-import').click();assert.deepEqual(nativeCalls,[['pick_open',{kind:'tools'}]]);assert.equal(h.ui.isBusy(),true);h.key('Escape');assert.equal(h.ui.isOpen(),true);assert.deepEqual(h.calls,[]);
+ pick.resolve(null);await task;assert.equal(h.ui.isBusy(),false);assert.equal(h.n('continue').disabled,false);assert.equal(h.ui.isOpen(),true);h.ui.destroy();delete globalThis.window;
+}
+
 delete globalThis.document;
-console.log('PASS: startup choices, synchronous save activation, retained cancellation/error state, name validation, explicit recovery, async lookup races, keyboard focus/Escape, fallback modal and no automatic persistence.');
+console.log('PASS: startup choices, cancellation/errors, explicit recovery, keyboard focus/Escape, settings import preview/apply/cancel, native picker locking, language preferences and no implicit project action.');

@@ -19,8 +19,7 @@ export function prepareDesktop(){
  const original=fs.readFileSync(path.join(source,'index.html'),'utf8');
  const script='<script type="module" src="app.js"></script>';
  if(original.split(script).length!==2)throw Error('Ponto de entrada HTML inesperado.');
- const html=original.replace(script,'<script type="module" src="desktop-bootstrap.js"></script>')
-  .replace(/OFICINA CAM \d+\.\d+(?:\.\d+)?/g,'OFICINA CAM '+pkg.version.replace(/\.0$/,''));
+ const html=original.replace(script,'<script type="module" src="desktop-bootstrap.js"></script>');
  fs.rmSync(output,{recursive:true,force:true});
  fs.mkdirSync(output,{recursive:true});
  for(const name of files)fs.copyFileSync(path.join(source,name),path.join(output,name));

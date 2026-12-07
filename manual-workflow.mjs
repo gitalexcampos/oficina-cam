@@ -48,6 +48,11 @@ export const workflowChapters = [
 <tr><td>Simular / Pós-processar</td><td>Abre a inspeção da remoção e a exportação do programa Mach3.</td></tr>
 </tbody></table>
 <p>No cabeçalho, <strong>Documentação</strong> abre este manual no idioma selecionado ao lado. O ícone do GitHub ao lado de <strong>Desenvolvido por Alex Campos</strong> leva ao código-fonte e às informações do projeto. A engrenagem à direita abre <strong>Configurações do aplicativo</strong>: transferência de cadastros, idioma, janela inicial, atualização do STL e recuperação local. Os ícones compactos da barra se reorganizam em mais linhas quando a largura não é suficiente, sem ocultar comandos.</p>
+<h2 id="interface-atualizacoes">Atualizar o aplicativo desktop</h2>
+<p>A partir da versão <strong>0.85.0</strong>, o botão ao lado de <strong>SpaceMouse</strong> mostra a versão instalada. Ao abrir o desktop, o aplicativo consulta o último release estável do repositório oficial no GitHub. Havendo uma versão mais nova, o botão oferece <strong>Atualizar</strong>; a consulta inicial não instala nada sozinha.</p>
+<ol><li>Conclua os cálculos e salve ou descarte edições pendentes de operações e bibliotecas.</li><li>Clique no botão de versão. Se houver atualização, o aplicativo consulta novamente o release e tenta salvar o projeto e as configurações antes de prosseguir. Cancelar ou falhar no salvamento impede a instalação.</li><li>Acompanhe download, verificação da assinatura e instalação. O pacote corresponde ao sistema, à arquitetura e ao tipo de instalação.</li><li>O aplicativo reinicia ao concluir. Se o reinício automático falhar, use <strong>Reiniciar aplicativo</strong>. O sistema pode pedir permissão ou senha de administrador para instalar, especialmente em pacotes DEB.</li></ol>
+<p>Uma consulta bem-sucedida sem versão mais nova informa que você já usa a versão mais recente disponível. Falta de conexão ou erro no servidor aparece como falha de verificação, não como confirmação de versão atual. O recurso existe no desktop para Windows NSIS/MSI, Linux AppImage/DEB e macOS Apple Silicon/Intel; não aparece no navegador. A assinatura do atualizador é verificada antes da instalação e é diferente da assinatura/notarização do sistema operacional.</p>
+<p><strong>A versão 0.84.0 e as anteriores precisam receber 0.85.0 ou posterior por instalação manual uma vez</strong>, usando os <a href="https://github.com/gitalexcampos/oficina-cam/releases" target="_blank" rel="noopener">instaladores do GitHub</a>. A partir daí, use o novo botão para releases futuros. Mantenha seus arquivos OFCAM e backups de configurações para transferência e recuperação; os dados locais continuam separados dos arquivos instalados.</p>
 <h2 id="interface-arvore">Árvore do projeto</h2>
 <p><strong>Modelos</strong> abre os comandos do STL; <strong>Bloco e orientação</strong> e <strong>Origem G54</strong> levam à montagem. Cada cartão de operação mostra seu nome, tipo, ferramenta, resultado e estimativa de tempo quando calculada. Use as setas para mudar a ordem, <strong>Editar</strong> para abrir os parâmetros e <strong>×</strong> para remover a etapa.</p>
 <p>A caixa de seleção de uma operação controla o percurso exibido e a inclusão na simulação e na exportação. É possível marcar várias. Clicar no nome para editar não equivale a marcar ou desmarcar. O menu do botão direito oferece <strong>Atualizar percurso</strong>; nos modelos, oferece <strong>Atualizar modelo</strong>. Pelo teclado, use <strong>Shift+F10</strong> no item.</p>
@@ -68,12 +73,13 @@ export const workflowChapters = [
     summary: 'O que o OFCAM guarda, como levar o trabalho para outro PC e como funciona a proteção automática.',
     html: `
 <p>O arquivo <code>.ofcam</code> reúne os dados editáveis do trabalho e o STL incorporado. Para continuar em outro computador, basta levar esse arquivo; o STL original só volta a ser necessário se você quiser verificar uma atualização externa do modelo.</p>
-<h2 id="projetos-inicio">As quatro opções da janela inicial</h2>
+<h2 id="projetos-inicio">As opções da janela inicial</h2>
 <table><thead><tr><th>Opção</th><th>Resultado</th></tr></thead><tbody>
-<tr><td>Começar sem salvar</td><td>Abre o modelo de exemplo e mantém a proteção automática desativada até a primeira gravação. Esc tem o mesmo efeito.</td></tr>
+<tr><td>Começar sem salvar</td><td>Abre o modelo de exemplo e mantém a proteção automática desativada até a primeira gravação. Esc tem o mesmo efeito quando não há uma importação de configurações em análise.</td></tr>
 <tr><td>Abrir projeto existente</td><td>Escolhe um OFCAM já criado. Cancelar a escolha ou encontrar um arquivo inválido mantém a janela inicial aberta, com a mensagem correspondente.</td></tr>
 <tr><td>Criar e salvar um projeto</td><td>Recebe um nome e já solicita o destino do arquivo. Se o salvamento for cancelado, conserva o nome digitado.</td></tr>
 <tr><td>Recuperar cópia local</td><td>Restaura a cópia disponível neste navegador. A opção fica indisponível quando não existe recuperação acessível.</td></tr>
+<tr><td>Importar configurações</td><td>Abre o JSON exportado de outro computador, mostra a prévia de fresas, máquinas e presets e só substitui as configurações após Aplicar importação. A janela inicial permanece aberta.</td></tr>
 </tbody></table>
 <h2 id="projetos-conteudo">O que acompanha o projeto</h2>
 <table><thead><tr><th>Guardado no OFCAM</th><th>Separado ou recalculado</th></tr></thead><tbody>
@@ -102,9 +108,10 @@ export const workflowChapters = [
 <ol>
 <li>Abra a <strong>engrenagem à direita do GitHub</strong> e clique em <strong>Exportar configurações</strong>.</li>
 <li>O JSON reúne as bibliotecas de <strong>fresas, máquinas e presets</strong>, além do idioma e da preferência da janela inicial. Leve esse arquivo ao outro computador.</li>
-<li>No destino, abra a engrenagem, clique em <strong>Importar configurações</strong> e escolha o JSON. Confira a prévia com as quantidades antes de aplicar.</li>
+<li>No destino, use o quadro <strong>Importar configurações</strong> da janela inicial ou o mesmo comando na engrenagem. Escolha o JSON e confira a prévia com as quantidades antes de aplicar.</li>
 <li><strong>Aplicar importação</strong> substitui essas bibliotecas locais; não faz uma mesclagem. Cancele para mantê-las ou exporte-as antes se quiser uma cópia.</li>
 </ol>
+<p>Na janela inicial, importar configurações não cria, abre nem recupera um projeto. O nome digitado é preservado. Durante a leitura ou aplicação, as outras ações aguardam. Na prévia, <strong>Cancelar</strong> ou <strong>Esc</strong> abandona somente a importação e mantém a janela inicial aberta. Depois de aplicar, idioma e preferência da janela inicial são atualizados; escolha então como começar o trabalho.</p>
 <p>O projeto aberto conserva suas operações, parâmetros de ferramenta e máquina aplicada. O backup de configurações não inclui seu STL, projetos, cópia de recuperação ou permissões de acesso a arquivos. Leve também o <code>.ofcam</code> quando precisar transferir a usinagem. Presets sem uma ferramenta correspondente são indicados na prévia e conservados para quando a ferramenta estiver disponível.</p>
 <p>Esse mesmo painel permite trocar o idioma, ativar <strong>Mostrar janela inicial ao abrir</strong>, usar <strong>Atualizar STL atual</strong> e <strong>Recuperar cópia local</strong>. A atualização do STL segue as mesmas regras do painel do modelo: preserva percursos se a geometria não mudou e exige recálculo quando mudou.</p>
 <p>O formato aceita projetos de até 40 MB e até 20 operações. Se a mensagem disser que não foi possível gravar, mantenha a sessão aberta, corrija a condição indicada e use Salvar como ou um download. Não confunda um percurso calculado, uma operação adicionada e um projeto gravado: são três etapas diferentes.</p>`

@@ -62,7 +62,7 @@ function harness(){
   yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,projectDefaultParameters:{...base},projectDefaultView:{},
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   $(id){if(!nodes.has(id)){const n=element('input');n.id=id;doc.body.append(n);}return nodes.get(id);},
-  window:{confirm(){calls.push('confirm');return true;}},
+  window:{confirm(){calls.push('confirm');return true;}},refreshImportedAppSettings(){throw Error('Project startup must not import settings implicitly.');},
   status(message,kind='info'){messages.push({message,kind});},updateProjectUI(){},renderProgram(){},draw(){},clearSimulation(){},setZeroPicking(){},updateRotationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},
   camWorkspace:{open(...args){calls.push(['workspace',...args]);},sync(){}},invalidate(){c.version++;c.result=null;},
   PROJECT_MAX_BYTES:40*1024*1024,canPickProjectOpen:()=>true,showProjectOpenPicker:async()=>{throw abort();},canPickProjectSave:()=>true,showProjectSavePicker:async()=>{throw abort();},writeProjectHandle,projectSuggestedFilename,projectWritePermission,
