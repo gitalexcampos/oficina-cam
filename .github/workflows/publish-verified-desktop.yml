@@ -1,0 +1,149 @@
+name: Publish verified desktop artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Execução validada de origem dos instaladores 0.85.0'
+        required: true
+        default: '47845229423'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-v0.85.0
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Validar instaladores existentes e criar rascunho
+    if: github.repository == 'gitalexcampos/oficina-cam'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      RELEASE_VERSION: '0.85.0'
+      RELEASE_TAG: 'v0.85.0'
+      RELEASE_SHA: eae4a460e3ea9ff6135dcfe62d3540523efa7122
+    steps:
+      - name: Conferir origem, testes e quatro builds concluídos
+        uses: actions/github-script@v7
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        with:
+          script: |
+            const owner = 'gitalexcampos', repo = 'oficina-cam';
+            const expectedRun = 47845229423;
+            const expectedSha = 'eae4a460e3ea9ff6135dcfe62d3540523efa7122';
+            if (process.env.GITHUB_REPOSITORY !== `${owner}/${repo}` || process.env.BUILD_RUN_ID !== String(expectedRun)) {
+              throw Error('Esta recuperação aceita somente a execução 47845229423 do repositório oficial.');
+            }
+            const {data: run} = await github.rest.actions.getWorkflowRun({owner, repo, run_id: expectedRun});
+            if (run.id !== expectedRun || run.name !== 'Release desktop' || run.path !== '.github/workflows/release.yml' ||
+                run.head_sha !== expectedSha || run.head_branch !== 'main' || run.event !== 'workflow_dispatch' ||
+                run.repository?.full_name !== `${owner}/${repo}` || run.head_repository?.full_name !== `${owner}/${repo}` ||
+                run.status !== 'completed' || !['success', 'failure'].includes(run.conclusion)) {
+              throw Error('Origem, commit ou estado da execução não corresponde ao build aprovado.');
+            }
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {owner, repo, run_id: expectedRun, filter: 'latest', per_page: 100});
+            for (const name of ['Testes e versão', 'Instalador windows-x64', 'Instalador linux-x64', 'Instalador macos-arm64', 'Instalador macos-x64']) {
+              const matches = jobs.filter(job => job.name === name);
+              if (matches.length !== 1 || matches[0].status !== 'completed' || matches[0].conclusion !== 'success' ||
+                  matches[0].run_id !== expectedRun || matches[0].head_sha !== expectedSha) {
+                throw Error(`Job obrigatório sem sucesso comprovado: ${name}`);
+              }
+            }
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {owner, repo, run_id: expectedRun, per_page: 100});
+            const required = ['installers-windows-x64', 'installers-linux-x64', 'installers-macos-arm64', 'installers-macos-x64'];
+            const installers = artifacts.filter(artifact => artifact.name.startsWith('installers-'));
+            if (installers.length !== required.length) throw Error('Quantidade inesperada de artefatos de instaladores.');
+            for (const name of required) {
+              const matches = installers.filter(artifact => artifact.name === name);
+              if (matches.length !== 1 || matches[0].expired || !(matches[0].size_in_bytes > 0) ||
+                  (matches[0].workflow_run && (matches[0].workflow_run.id !== expectedRun || matches[0].workflow_run.head_sha !== expectedSha))) {
+                throw Error(`Artefato ausente, expirado ou de origem divergente: ${name}`);
+              }
+            }
+            core.info(`Origem confirmada: ${expectedSha}; cinco jobs aprovados; quatro artefatos válidos.`);
+
+      - uses: actions/checkout@v4
+        with:
+          # Execute the verifier and read the public key from the built source,
+          # not from the later infrastructure-only workflow commit.
+          ref: eae4a460e3ea9ff6135dcfe62d3540523efa7122
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: release-assets
+          merge-multiple: true
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+          repository: gitalexcampos/oficina-cam
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar verificador de assinaturas
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Validar pacotes, hashes, assinaturas e manifesto original
+        run: |
+          node -e "const p=require('./package.json');const t=require('./src-tauri/tauri.conf.json');if(p.version!==process.env.RELEASE_VERSION||t.version!==p.version)throw Error('Versão de origem divergente.');"
+          node desktop-release-manifest.mjs
+      - name: Criar somente rascunho no commit original
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const owner = 'gitalexcampos', repo = 'oficina-cam';
+            const tag = 'v0.85.0';
+            const sha = 'eae4a460e3ea9ff6135dcfe62d3540523efa7122';
+            let ref;
+            try { ref = (await github.rest.git.getRef({owner, repo, ref: `tags/${tag}`})).data; }
+            catch (error) { if (error.status !== 404) throw error; }
+            if (ref) {
+              let object = ref.object;
+              for (let depth = 0; object.type === 'tag' && depth < 4; depth++) {
+                object = (await github.rest.git.getTag({owner, repo, tag_sha: object.sha})).data.object;
+              }
+              if (object.type !== 'commit' || object.sha !== sha) throw Error('A tag já existe e aponta para outra origem.');
+            }
+            const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
+            const match = workflow.match(/cat > release-notes\.md <<'NOTES'\r?\n([\s\S]*?)^\s*NOTES\s*$/m);
+            if (!match) throw Error('Notas da versão original não encontradas.');
+            const notes = match[1].split(/\r?\n/).map(line => line.replace(/^ {10}/, '')).join('\n').trim();
+            let release;
+            try { release = (await github.rest.repos.getReleaseByTag({owner, repo, tag})).data; }
+            catch (error) { if (error.status !== 404) throw error; }
+            if (release) {
+              if (!release.draft || release.prerelease || release.target_commitish !== sha) throw Error('A versão existente não é um rascunho do commit aprovado.');
+              await github.rest.repos.updateRelease({owner, repo, release_id: release.id, name: `Oficina CAM 0.85.0`, body: notes});
+            } else {
+              release = (await github.rest.repos.createRelease({owner, repo, tag_name: tag, target_commitish: sha, name: `Oficina CAM 0.85.0`, body: notes, draft: true, prerelease: false})).data;
+            }
+            core.info(`Rascunho: ${release.html_url}`);
+      - name: Enviar os arquivos verificados ao rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: gitalexcampos/oficina-cam
+        run: gh release upload "$RELEASE_TAG" release-assets/* --clobber
+      - name: Conferir rascunho e lista final de arquivos
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const owner = 'gitalexcampos', repo = 'oficina-cam';
+            const {data: release} = await github.rest.repos.getReleaseByTag({owner, repo, tag: 'v0.85.0'});
+            const assets = await github.paginate(github.rest.repos.listReleaseAssets, {owner, repo, release_id: release.id, per_page: 100});
+            const expected = fs.readdirSync('release-assets').sort();
+            const actual = assets.map(asset => asset.name).sort();
+            if (!release.draft || release.target_commitish !== process.env.RELEASE_SHA || expected.length !== 20 ||
+                JSON.stringify(expected) !== JSON.stringify(actual)) throw Error('Rascunho ou arquivos publicados divergem dos pacotes validados.');
+            for (const asset of assets) {
+              if (asset.state !== 'uploaded' || asset.size !== fs.statSync(`release-assets/${asset.name}`).size) throw Error(`Upload incompleto: ${asset.name}`);
+            }
+            await core.summary.addHeading('Rascunho validado, aguardando publicação manual')
+              .addRaw(`Fonte: ${process.env.RELEASE_SHA}\n\nBuild: 47845229423\n\n20 arquivos conferidos; nenhum instalador recompilado.\n\n`)
+              .addLink('Abrir rascunho', release.html_url).write();
