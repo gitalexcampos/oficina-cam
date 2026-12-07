@@ -132,6 +132,9 @@ for(const outputKey of [undefined,fileB]){
 
 // A delayed automatic reconnect remains fenced to the CAM project that asked.
 {
+ const wait=deferred();let queries=0;const h=harness({status:async()=>++queries===1?structuredClone(h.reply):wait.promise});h.reply.documents[0].documentKey=fileA;h.controller.start();await h.connect();h.reply.documents[0].revision++;const syncing=h.tick();await settle();h.controller.setAutomatic(false);wait.resolve(structuredClone(h.reply));await syncing;assert.equal(exportsOf(h).length,1,'disabling automatic sync cancels a status query already in flight');assert.equal(h.ctx.link.automatic,false);assert.equal(h.controller.getState().mode,'notAutomatic');h.controller.destroy();
+}
+{
  const wait=deferred(),h=harness({exportModel:async request=>({...request,...await wait.promise})});h.ctx.link=savedLink();h.reply.documents[0].documentKey=fileA;h.controller.start();const syncing=h.tick();await settle();h.ctx={key:'new-project',busy:false,link:null};wait.resolve({bytesBase64:'c3Rs'});await syncing;assert.equal(appliesOf(h).length,0);assert.equal(h.controller.getState().link,null);assert.equal(h.controller.getState().mode,'idle');h.controller.destroy();
 }
 
