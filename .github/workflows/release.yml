@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão a publicar (igual ao package.json, por exemplo v0.84.0)'
+        description: 'Versão a publicar (igual ao package.json, por exemplo v0.85.0)'
         required: true
-        default: 'v0.84.0'
+        default: 'v0.85.0'
         type: string
       draft:
         description: 'Manter como rascunho para conferir os instaladores antes de publicar'
@@ -60,6 +60,11 @@ jobs:
           if(tagged&&tagged!==process.env.GITHUB_SHA)throw Error('A tag existente aponta para outro commit; publique uma nova versão.');
           fs.appendFileSync(process.env.GITHUB_OUTPUT,`tag=${tag}\nversion=${pkg.version}\ncommit=${process.env.GITHUB_SHA}\n`);
           NODE
+      - name: Conferir assinatura de atualizações
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          node -e "if(!process.env.TAURI_SIGNING_PRIVATE_KEY)throw Error('Configure o segredo TAURI_SIGNING_PRIVATE_KEY antes de compilar o release.');const c=require('./src-tauri/tauri.conf.json');if(!c.plugins?.updater?.pubkey||c.plugins.updater.pubkey.includes('REPLACE_')||c.plugins.updater.requireSignedVersion!==true||c.bundle.createUpdaterArtifacts!==true)throw Error('Configuração de assinatura incompleta.');"
       - run: npm ci
       - run: npm test
       - run: npm run desktop:prepare
@@ -67,9 +72,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Fixar dependências Rust para todos os sistemas
         run: |
-          if [ ! -f src-tauri/Cargo.lock ]; then
-            cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
-          fi
+          # Resolve once; every platform below uses this same lockfile with --locked.
+          cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
           cargo metadata --locked --no-deps --format-version 1 --manifest-path src-tauri/Cargo.toml > /dev/null
       - uses: actions/upload-artifact@v4
         with:
@@ -130,7 +134,10 @@ jobs:
       - run: npm run desktop:prepare
       - name: Testes da integração nativa
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
-      - name: Compilar instaladores
+      - name: Compilar instaladores assinados
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run desktop:build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} -- --locked
       - name: Executável Windows para validação sem instalação
         if: runner.os == 'Windows'
@@ -156,6 +163,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.commit }}
       - uses: actions/download-artifact@v4
         with:
           pattern: installers-*
@@ -164,28 +174,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Validar os quatro pacotes e checksums
+      - name: Instalar verificador de assinaturas
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Validar pacotes, assinaturas e manifesto de atualização
         env:
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}
           RELEASE_SHA: ${{ needs.verify.outputs.commit }}
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import crypto from 'node:crypto';
-          const ids=['windows-x64','linux-x64','macos-arm64','macos-x64'],checks=[];
-          for(const id of ids){
-            const m=JSON.parse(fs.readFileSync(`release-assets/manifest-${id}.json`,'utf8'));
-            if(m.platform!==id||m.version!==process.env.RELEASE_VERSION||m.commit!==process.env.RELEASE_SHA)throw Error('Manifesto divergente: '+id);
-            for(const f of m.files){
-              if(!/^Oficina-CAM_[\w.-]+$/.test(f.name))throw Error('Nome inválido');
-              const b=fs.readFileSync('release-assets/'+f.name),hash=crypto.createHash('sha256').update(b).digest('hex');
-              if(hash!==f.sha256||b.length!==f.bytes)throw Error('Checksum divergente: '+f.name);
-              checks.push(`${hash}  ${f.name}`);
-            }
-          }
-          if(checks.length!==6)throw Error('Esperados seis instaladores para três sistemas.');
-          fs.writeFileSync('release-assets/SHA256SUMS.txt',checks.sort().join('\n')+'\n');
-          NODE
+        run: node desktop-release-manifest.mjs
       - name: Criar Release completa
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,18 +194,19 @@ jobs:
           Oficina CAM desktop brings the current browser workflow to Windows, macOS and Linux. Toolpaths are calculated locally and portable OFCAM projects include their STL models.
 
           What's updated:
-          - Manual tool changes now emit Tn M6 after safe retract and spindle stop. In Mach3, select Config > General Config > Tool Change > Stop Spindle, Wait for Cycle Start. Re-zero the tool tip in the same G54 before resuming. Installed M6Start/M6End macros and the motion-controller plugin govern jogging and resumption, including repeated T numbers.
-          - Improved machining strategies, rest-stock support, verified path smoothing, tool-reach analysis and machine-aware time estimates.
-          - Tool, material preset and machine libraries, portable settings backup, multilingual interface and illustrated manuals.
-          - Project names are stored independently of filenames. Native project saving, autosave and local recovery retain the project and its embedded STL.
-          - Original Oficina CAM code is now MIT-licensed. Bundled third-party components retain their own notices and license terms.
+          - Import an exported application settings backup directly from the startup dialog. Preview and apply tool, machine and material preset libraries and interface preferences before starting a project.
+          - A desktop version/update button beside SpaceMouse checks the latest published GitHub release. It distinguishes up-to-date, available and offline/error states. Download and installation start only when requested.
+          - Update packages and their versions are signed. The app verifies them before installation, protects unsaved work, shows progress and restarts after a successful update.
+          - App version moved from the upper-left header to the desktop update button.
 
           Downloads:
           - Windows x64: .exe (NSIS) or .msi installer.
           - macOS: separate .dmg installers for Apple Silicon (arm64) and Intel (x64).
           - Linux x64: .AppImage or .deb (WebKitGTK 4.1).
 
-          All six installers are generated from the same commit after automated tests. SHA256SUMS.txt provides download integrity checks. Export a current OFCAM and settings backup before transferring work between installations.
+          All six installers are generated from the same commit and one resolved Rust lockfile after automated tests. Update archives, detached signatures and latest.json support the built-in updater. SHA256SUMS.txt provides download integrity checks.
+
+          Versions before 0.85.0 have no built-in updater: install this release once manually. Subsequent signed releases can be installed from the update button. OS authorization may be requested, especially for system-wide Linux DEB installations. Export a current OFCAM and settings backup before transferring work between installations.
 
           Windows packages do not have a commercial code-signing certificate. macOS packages use ad-hoc signing without Apple notarization. SpaceMouse support still depends on the installed driver. Software tests and simulation are not physical CNC validation; check generated programs and the Mach3 tool-change workflow on your machine before cutting.
           NOTES
