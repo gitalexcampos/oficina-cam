@@ -43,7 +43,7 @@ function inspectNC(lines,r){
  const first=r.paths[0][0],position=toWork([first[0],first[1],r.p.safe],r.origin).map(v=>+v.toFixed(3));
  let moves=0,duration=0,cuts=0,ends=0,stops=0,operations=0,last='',lastCut='',feed=0;
  for(const line of expandModalNC(lines)){
-  last=line;if(line==='M30')ends++;if(line==='M0')stops++;if(line.startsWith('(OPERACAO '))operations++;
+  last=line;if(line==='M30')ends++;if(/^T\d+ M6$/.test(line))stops++;if(line.startsWith('(OPERACAO '))operations++;
   if(line.startsWith('G1 X')){cuts++;lastCut=line;}
   if(!/^G[01] /.test(line))continue;
   const next=position.slice();

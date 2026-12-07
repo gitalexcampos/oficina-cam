@@ -39,7 +39,7 @@ const stock=createStock(result);removeSweep(stock,[6,6,-5],[6,6,-5],p);for(let j
 assert.ok(gcode(result).includes('CONICA ESFERICA / PONTA D2.000 / ANGULO POR LADO 12.000'));
 const entry={result,toolNumber:1,name:'Cônica'},other={result:{...result,p:{...p,taperAngle:8}},toolNumber:1};
 const sameNumber=createProgram([entry,other]);assert.equal(sameNumber.toolChanges,1);assert.ok(programGcode(sameNumber).includes('(MESMO NUMERO T1 - FRESA DIFERENTE - TROCA OBRIGATORIA)'));
-const program=createProgram([entry,{...other,toolNumber:2}]);assert.ok(programGcode(program).includes('M0'));
+const program=createProgram([entry,{...other,toolNumber:2}]);assert.deepEqual(programGcode(program).split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T2 M6']);
 const mem=()=>{let raw=null;return {getItem:()=>raw,setItem:(k,v)=>{raw=v}};},store=mem(),dest=mem();
 const saved=saveLibraryTool(store,{...p,name:'Cônica teste',toolNumber:31,notes:''});assert.equal(saved.taperAngle,12);importToolLibrary(dest,serializeToolLibrary(readToolLibrary(store)));assert.deepEqual(readToolLibrary(dest),readToolLibrary(store));
 assert.throws(()=>generate(ramp,{...p,operation:'face'}),/Faceamento/);

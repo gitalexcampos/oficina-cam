@@ -102,6 +102,8 @@ Add operations to the left-hand tree, edit their parameters and check which path
 
 Export checked operations as one **.tap** file in tree order, with manual tool-change pauses. The post uses millimeters, feed in **mm/min**, continuous **G64** and modal commands. Verified compatible curves use **G2/G3**; other sections remain linear. Proximity ordering and verified local retracts reduce travel. Program start, end and operation transitions retain safe clearance.
 
+Tool changes use **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://gitalexcampos.github.io/oficina-cam/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
+
 Each calculated operation and the footer display hours, minutes and seconds. The footer includes all saved operations, even unchecked ones; simulation and export use the selected subset. Pending paths produce a subtotal. Unsaved draft estimates appear separately.
 
 ### Simulation and 3D navigation
@@ -118,7 +120,7 @@ A **.ofcam project embeds the STL**, setup, origin, operations, selections, tool
 
 Projects store editable programming, **not calculated toolpaths or simulated removal**. Reopened operations therefore need **Recalculate operations** before simulation or export. Recalculation is not started automatically.
 
-**Save project** writes directly from the toolbar. The first save asks for a filename and destination; later saves update the same authorized file. The displayed project name comes from the filename, without its extension. Use **Save project as…** in Application settings to choose a different file. Browsers without persistent file access use a filename prompt and download instead.
+**Save project** writes directly from the toolbar. The **Project name** is stored inside the OFCAM and can be edited under **Application settings → Project and recovery**. It supplies the suggested filename, but remains independent of the actual filename: choosing another filename or opening an externally renamed file preserves the saved project name. The first save opens a destination picker where supported; later saves update the same authorized file. Use **Save project as…** to choose another destination. Browsers without persistent file access ask for **Project name** on the first save or Save as and download a file named after it.
 
 **Opening an existing project enables autosave immediately**, without requiring a manual save first. After opening or the first save, changes are saved on a debounced schedule. Where supported and authorized, the linked file is updated; otherwise a local recovery copy is maintained. Permission is requested only when needed. The status below the tree distinguishes file updates from local-only recovery; autosave cannot replace a previously downloaded file in a browser without persistent file access.
 

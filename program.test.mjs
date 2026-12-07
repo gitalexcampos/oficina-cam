@@ -9,14 +9,14 @@ const entries=[{name:'Face inicial',toolNumber:1,result:generate(model,p)},
  {name:'Desbaste',toolNumber:1,result:generate(model,{...p,operation:'rough',allowance:.5,limitTopRef:'model-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0})},
  {name:'Acabamento (teste)\nM30',toolNumber:2,result:generate(model,{...p,operation:'parallel',tool:'ball',diameter:4,step:1,safe:15,feed:1200,rpm:14000,areaMode:'silhouette'})}];
 const program=createProgram(entries),code=programGcode(program),lines=code.split('\n');
-assert.equal(program.toolChanges,1);assert.equal(lines.filter(l=>l==='M0').length,1);assert.equal(lines.filter(l=>l==='M30').length,1);assert.equal(lines.at(-1),'M30');assert(!/^M6\b/m.test(code));
+assert.equal(program.toolChanges,1);assert.deepEqual(lines.filter(l=>/^T\d+ M6$/.test(l)),['T2 M6']);assert.equal(lines.filter(l=>l==='M30').length,1);assert.equal(lines.at(-1),'M30');assert(!/^M0$/m.test(code));
 assert(code.indexOf('(OPERACAO 1: Face inicial)')<code.indexOf('(OPERACAO 2: Desbaste)'));assert(code.includes('S14000 M3'));
-const commands=lines.filter(l=>!l.startsWith('(')),pause=commands.indexOf('M0');assert.equal(commands[pause-1],'M5');assert.equal(commands[pause-2],'G0 Z14.543');assert.equal(entries[0].result.p.safe,10,'combining must not mutate saved settings');
+const commands=lines.filter(l=>!l.startsWith('(')),pause=commands.indexOf('T2 M6');assert.equal(commands[0],'T1');assert.equal(commands[pause-1],'M5');assert.equal(commands[pause-2],'G0 Z14.543');assert.equal(entries[0].result.p.safe,10,'combining must not mutate saved settings');
 assert.equal(program.p.safe,15);assert(program.operations.every(e=>e.result.p.safe===15));
 assert.equal(program.p.flutes,2);assert(program.operations.every(e=>e.result.p.flutes===2));assert.equal(Object.hasOwn(entries[0].result.p,'flutes'),false,'legacy migration does not mutate a saved result');
 const edgeEntries=[1,2,3].map(flutes=>({...entries[0],result:{...entries[0].result,p:{...entries[0].result.p,flutes}}})),edgeProgram=createProgram(edgeEntries);
 assert.deepEqual(edgeProgram.operations.map(entry=>entry.result.p.flutes),[1,2,3]);assert.equal(edgeProgram.toolChanges,2,'same number and dimensions with different cutting edges require manual cutter changes');
-assert.equal(programGcode(edgeProgram).split('\n').filter(line=>line==='M0').length,2);
+assert.deepEqual(programGcode(edgeProgram).split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T1 M6','T1 M6']);
 assert.equal(toolSignature(entries[0].result.p),toolSignature({...entries[0].result.p,flutes:2}),'legacy and explicit two-edge cutters are equivalent');
 const edgeSnapshot=snapshotOperationResult(edgeEntries[2].result);assert.equal(edgeSnapshot.p.flutes,3);edgeSnapshot.p.flutes=1;assert.equal(edgeEntries[2].result.p.flutes,3,'editing a cutting-edge snapshot leaves the saved operation untouched');
 for(const flutes of [0,13,-1,1.5,null,'2',true,NaN,Infinity])assert.throws(()=>createProgram([{...entries[0],result:{...entries[0].result,p:{...entries[0].result.p,flutes}}}]),/Número de cortes/);

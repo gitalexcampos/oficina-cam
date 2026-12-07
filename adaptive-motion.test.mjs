@@ -42,7 +42,7 @@ for(const axis of ['x+','x-','y+','y-']){
  assert.equal(validatedPathMicroLifts({...result,pathRampEnds:[5,0]},0).length,0);
  assert.equal(validatedPathMicroLifts({...result,p:{...p,safe:paths[0][0][2]+.2}},0).length,0);
  const last=structuredClone(result);last.pathMicroLifts=[];last.pathSegmentFeeds=[[1800,1800,1080,1080,1800,1800],[1800,1800,1800]];const normal=parity(last).plan.segments.filter(s=>s.kind==='cut');assert.equal(normal[4].feed,1800,'straight exits restore nominal feed');
- const program=createProgram([{name:'Micro-lift',toolNumber:1,result},{name:'Cantos',toolNumber:2,result:last}]);assert.ok(parity(program).text.includes('M0'));
+ const program=createProgram([{name:'Micro-lift',toolNumber:1,result},{name:'Cantos',toolNumber:2,result:last}]);assert.deepEqual(parity(program).text.split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T2 M6']);
 }
 // Even otherwise valid circles split at a feed transition or rapid certificate.
 const origin=resolveOrigin([40,30,10],base),row=Array.from({length:121},(_,i)=>[20+10*Math.cos(i*Math.PI/120),15+10*Math.sin(i*Math.PI/120),-3]),feeds=row.map((_,i)=>i>=41&&i<=80?1080:1800);

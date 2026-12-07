@@ -37,7 +37,7 @@ html:`
 <h2 id="interface-barra">Comandos de la barra superior</h2>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
 <tr><td>Abrir proyecto</td><td>Elige un <code>.ofcam</code> y restaura su programación y el STL incorporado.</td></tr>
-<tr><td>Guardar proyecto</td><td>Guarda directamente el proyecto. La primera vez solicita el destino; después actualiza el archivo vinculado cuando el navegador lo permite. El nombre del proyecto sigue al nombre del archivo.</td></tr>
+<tr><td>Guardar proyecto</td><td>Guarda directamente el proyecto. La primera vez solicita el destino; después actualiza el archivo vinculado cuando el navegador lo permite. El nombre del proyecto se guarda dentro del OFCAM y puede ser distinto del nombre del archivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre directamente la búsqueda del archivo. Si ya hay operaciones registradas, utilice Actualizar modelo para revisar el STL vinculado.</td></tr>
 <tr><td>Configuración</td><td>Abre Orientación, Origen y Bloque, compartidos por todas las operaciones.</td></tr>
 <tr><td>Herramientas / Ajustes predefinidos</td><td>Abre las bibliotecas reutilizables de este navegador.</td></tr>
@@ -83,11 +83,13 @@ html:`
 <p>Por eso, <strong>volver a abrir un proyecto deja las operaciones pendientes</strong>. Utilice <strong>Recalcular operaciones</strong> antes de simular o exportar. El recálculo no empieza por sí solo. Los parámetros siguen rellenados; no es necesario rehacer la programación. <strong>Abrir un proyecto ya activa el guardado automático</strong>, sin tener que pulsar Guardar proyecto primero. El mensaje bajo el árbol indica si los cambios actualizarán el archivo o solo la copia local.</p>
 <h2 id="projetos-gravar">Guardar, Guardar como y copia local</h2>
 <ol>
-<li>Pulse <strong>Guardar proyecto</strong> en la barra superior. La primera vez, elija el destino y el nombre del <code>.ofcam</code>. El árbol mostrará ese nombre de archivo sin la extensión.</li>
-<li>Los siguientes clics guardan en el mismo archivo autorizado, sin abrir un panel de opciones. Sin acceso persistente a archivos, la primera vez solicita un nombre y utiliza una descarga.</li>
+<li>Defina el <strong>Nombre del proyecto</strong> en la ventana de creación o en <strong>Configuración de la aplicación → Proyecto y recuperación</strong>. Este título se guarda dentro del OFCAM y aparece en el árbol; el archivo puede tener otro nombre.</li>
+<li>Pulse <strong>Guardar proyecto</strong> en la barra superior. La primera vez, el selector de destino propone el título como nombre del <code>.ofcam</code>. Elegir otro nombre de archivo no cambia el título del proyecto.</li>
+<li>Los siguientes clics guardan en el mismo archivo autorizado. Sin acceso persistente a archivos, la primera vez solicita <strong>Nombre del proyecto</strong> y descarga un archivo con ese nombre. Los siguientes clics no repiten la pregunta.</li>
 <li>Compruebe el mensaje de resultado debajo del árbol. Distingue entre archivo actualizado y recuperación guardada solo en el navegador.</li>
-<li>Abra el engranaje y utilice <strong>Guardar proyecto como…</strong> para crear otra versión o elegir otro destino. El nuevo nombre del archivo también pasa a ser el nombre del proyecto.</li>
+<li>Abra el engranaje y utilice <strong>Guardar proyecto como…</strong> para elegir otro destino. El selector conserva el título. En el modo de descarga, la pregunta <strong>Nombre del proyecto</strong> permite cambiarlo antes de descargar la copia.</li>
 </ol>
+<p>Abrir o recuperar un proyecto conserva el título guardado dentro de él, incluso si se cambió el nombre del archivo en el ordenador. Los caracteres incompatibles con nombres de archivo se adaptan solo en el nombre de archivo propuesto.</p>
 <p>Después de abrir un proyecto o completar el primer guardado, los cambios se agrupan para evitar guardar todo el STL con cada tecla: normalmente hay un intervalo de cuatro segundos desde el último cambio, con un intento de guardado en un máximo de treinta segundos mientras continúa editando. Es una programación temporal, no una garantía de finalización en un tiempo fijo. Los cálculos, los permisos y el almacenamiento del navegador pueden afectar al resultado.</p>
 <p>Cuando existe un permiso persistente de escritura, la aplicación intenta actualizar el archivo vinculado y guardar una copia local. La autorización se solicita solo cuando es necesaria; si no se concede, el mensaje indica cómo autorizar con <strong>Guardar proyecto</strong>. Sin acceso persistente, la protección mantiene la copia de recuperación; <strong>un archivo ya descargado no se sustituye automáticamente</strong>. Pulse Guardar proyecto para descargar una versión actualizada antes de transferir el trabajo.</p>
 <h2 id="projetos-recuperar">Recuperar y cambiar de ordenador</h2>

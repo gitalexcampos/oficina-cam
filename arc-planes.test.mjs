@@ -51,6 +51,6 @@ assert.equal(mach3ArcPlane('G18').normal,1);assert.equal(mach3ArcPlane('G99'),nu
 // Multiple planes in a single operation and then a manual tool change must
 // preserve modal plane, IJK mode, safe positioning and exact NC/sim duration.
 const combined={...examples[0],paths:examples.map(r=>r.paths[0]),pathArcs:examples.map(r=>r.pathArcs[0])},program=createProgram([{name:'Três planos',toolNumber:1,result:combined},{name:'Outro plano',toolNumber:2,result:examples[1]}]),nc=programGcode(program),sim=motionPlan(program);
-assert.equal(nc.split('\n').filter(line=>line==='M0').length,1);assert.ok(Math.abs(ncDuration(nc.split('\n'),toWork(sim.start,origin))-sim.duration)<1e-8);
+assert.deepEqual(nc.split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T2 M6']);assert.ok(Math.abs(ncDuration(nc.split('\n'),toWork(sim.start,origin))-sim.duration)<1e-8);
 assert.ok(nc.includes('\nG18\n')&&nc.includes('\nG19\n'));
 console.log('PASS: G17/XY, G18/ZX and G19/YZ planar arc fitting, clockwise convention, IJK centers, four G54 orientations, stale metadata fallback, linear/plane restoration, independent NC/simulation agreement and mixed-plane tool changes.',{totalArcs});

@@ -94,8 +94,8 @@ const radii=levels.filter(l=>l.kind==='main').map(l=>{let radius=Infinity;for(le
 assert.ok(radii.length>=2&&Math.max(...radii.map(v=>v.radius))-Math.min(...radii.map(v=>v.radius))>.5,'3D slices must follow the changing model section');
 
 const text=gcode(r);assert.ok(text.includes('DESBASTE ADAPTATIVO 3D'));assert.ok(text.includes('G54 G64'));
-const program=createProgram([{name:'Desbaste por contornos',toolNumber:1,result:r},{name:'Outra ferramenta',toolNumber:2,result:noFine}]),code=programGcode(program),commands=[...expandModalNC(code.split('\n'))].filter(l=>!l.startsWith('(')),pause=commands.indexOf('M0');
-assert.equal(commands.filter(l=>l==='M30').length,1);assert.equal(commands.filter(l=>l==='M0').length,1);assert.equal(commands[pause-1],'M5');assert.ok(commands[pause-2].startsWith('G0 Z'));
+const program=createProgram([{name:'Desbaste por contornos',toolNumber:1,result:r},{name:'Outra ferramenta',toolNumber:2,result:noFine}]),code=programGcode(program),commands=[...expandModalNC(code.split('\n'))].filter(l=>!l.startsWith('(')),pause=commands.indexOf('T2 M6');
+assert.equal(commands.filter(l=>l==='M30').length,1);assert.deepEqual(commands.filter(l=>/^T\d+ M6$/.test(l)),['T2 M6']);assert.equal(commands[pause-1],'M5');assert.ok(commands[pause-2].startsWith('G0 Z'));
 const combined=motionPlan(program);assert.equal(combined.boundaries.length,2);assert.equal(combined.boundaries[1].toolChange,true);
 // Compare every rounded exported coordinate and feed against simulation.
 let position=toWork(combined.start,program.origin),feed=0,index=0;

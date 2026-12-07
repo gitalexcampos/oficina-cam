@@ -39,7 +39,7 @@ export const workflowChapters = [
 <h2 id="interface-barra">Comandos da barra superior</h2>
 <table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody>
 <tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado.</td></tr>
-<tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o arquivo de destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto acompanha o nome do arquivo.</td></tr>
+<tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto é salvo dentro do OFCAM e pode ser diferente do nome do arquivo.</td></tr>
 <tr><td>Importar STL</td><td>Abre diretamente a procura do arquivo. Com operações já cadastradas, use Atualizar modelo para revisar o STL vinculado.</td></tr>
 <tr><td>Configuração</td><td>Abre Orientação, Origem e Bloco, compartilhados por todas as operações.</td></tr>
 <tr><td>Ferramentas / Presets</td><td>Abre os cadastros reutilizáveis deste navegador.</td></tr>
@@ -86,11 +86,13 @@ export const workflowChapters = [
 <p>Por isso, <strong>reabrir um projeto deixa as operações pendentes</strong>. Use <strong>Recalcular operações</strong> antes de simular ou exportar. O recálculo não começa sozinho. Os parâmetros continuam preenchidos; não é necessário refazer a programação. <strong>Abrir um projeto já ativa o salvamento automático</strong>, sem exigir um primeiro clique em Salvar projeto. A mensagem abaixo da árvore informa se as alterações irão para o arquivo ou apenas para a cópia local.</p>
 <h2 id="projetos-gravar">Salvar, Salvar como e cópia local</h2>
 <ol>
-<li>Clique em <strong>Salvar projeto</strong> na barra superior. Na primeira gravação, escolha o destino e o nome do <code>.ofcam</code>. O nome mostrado na árvore passa a ser o nome desse arquivo, sem a extensão.</li>
-<li>Nos próximos cliques, o aplicativo salva no mesmo arquivo autorizado. Não é necessário abrir um painel de opções. Sem acesso persistente a arquivos, ele solicita o nome na primeira vez e usa um download.</li>
+<li>Defina o <strong>Nome do projeto</strong> na janela de criação ou em <strong>Configurações do aplicativo → Projeto e recuperação</strong>. Esse título fica dentro do OFCAM e aparece na árvore; o arquivo pode ter outro nome.</li>
+<li>Clique em <strong>Salvar projeto</strong> na barra superior. Na primeira gravação, o seletor de destino sugere o título como nome do <code>.ofcam</code>. Escolher outro nome de arquivo não altera o título do projeto.</li>
+<li>Nos próximos cliques, o aplicativo salva no mesmo arquivo autorizado. Sem acesso persistente a arquivos, a primeira gravação pede <strong>Nome do projeto</strong> e baixa um arquivo com esse nome. Os próximos cliques não repetem a pergunta.</li>
 <li>Confira a mensagem de resultado abaixo da árvore. Ela distingue arquivo atualizado de recuperação salva somente no navegador.</li>
-<li>Na engrenagem, use <strong>Salvar projeto como…</strong> para criar outra versão do trabalho ou escolher outro destino. O novo nome do arquivo também passa a ser o nome do projeto.</li>
+<li>Na engrenagem, use <strong>Salvar projeto como…</strong> para escolher outro destino. O seletor preserva o título. No modo de download, a pergunta <strong>Nome do projeto</strong> permite alterá-lo antes de baixar a cópia.</li>
 </ol>
+<p>Abrir ou recuperar um projeto preserva o título guardado dentro dele, mesmo que o arquivo tenha sido renomeado no computador. Caracteres incompatíveis com nomes de arquivo são adaptados apenas no nome sugerido do arquivo.</p>
 <p>Depois de abrir um projeto ou concluir a primeira gravação, as alterações são agrupadas para evitar salvar o STL inteiro a cada tecla: normalmente há um intervalo de quatro segundos depois da última alteração, com tentativa de gravação em até trinta segundos enquanto você continua editando. Isso é um agendamento, não uma garantia de conclusão em tempo fixo. Cálculos, permissões e o armazenamento do navegador podem afetar o resultado.</p>
 <p>Quando existe permissão de escrita persistente, o aplicativo tenta atualizar o arquivo vinculado e guardar uma cópia local. A autorização só é solicitada quando necessária; se não for concedida, a mensagem orienta como usar <strong>Salvar projeto</strong> para autorizar. Sem acesso persistente, a proteção mantém a cópia de recuperação; <strong>um arquivo já baixado não é substituído automaticamente</strong>. Clique em Salvar projeto para baixar uma versão atual antes de transferir o trabalho.</p>
 <h2 id="projetos-recuperar">Recuperar e trocar de computador</h2>

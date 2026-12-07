@@ -39,7 +39,7 @@ export const workflowChapters = [
 <h2 id="interface-barra">Top toolbar commands</h2>
 <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
 <tr><td>Open project</td><td>Selects an <code>.ofcam</code> file and restores its machining setup and embedded STL.</td></tr>
-<tr><td>Save project</td><td>Saves the project directly. The first save asks for a destination; later saves update the linked file when supported. The project name follows the filename.</td></tr>
+<tr><td>Save project</td><td>Saves the project directly. The first save asks for a destination; later saves update the linked file when supported. The project name is stored inside the OFCAM and may differ from the filename.</td></tr>
 <tr><td>Import STL</td><td>Opens the file picker directly. When operations already exist, use Update model to check the linked STL.</td></tr>
 <tr><td>Setup</td><td>Opens Orientation, Origin and Stock, shared by all operations.</td></tr>
 <tr><td>Tools / Presets</td><td>Opens this browser's reusable library records.</td></tr>
@@ -86,11 +86,13 @@ export const workflowChapters = [
 <p>Therefore, <strong>reopening a project leaves its operations pending</strong>. Use <strong>Recalculate operations</strong> before simulating or exporting. Recalculation does not start automatically. The parameters remain populated; you do not need to program everything again. <strong>Opening a project already enables autosave</strong>, without requiring an initial Save project click. The message below the tree indicates whether changes will update the file or only the local recovery copy.</p>
 <h2 id="projetos-gravar">Save, Save as and local copy</h2>
 <ol>
-<li>Click <strong>Save project</strong> in the top toolbar. On the first save, choose the destination and <code>.ofcam</code> filename. The name in the tree becomes that filename without its extension.</li>
-<li>Later clicks save to the same authorized file, without opening an options panel. Without persistent file access, the first save asks for a filename and uses a download.</li>
+<li>Set the <strong>Project name</strong> in the creation dialog or under <strong>Application settings → Project and recovery</strong>. This title is stored inside the OFCAM and appears in the tree; the file may have a different name.</li>
+<li>Click <strong>Save project</strong> in the top toolbar. On the first save, the destination picker suggests the title as the <code>.ofcam</code> filename. Choosing another filename does not change the project title.</li>
+<li>Later clicks save to the same authorized file. Without persistent file access, the first save asks for <strong>Project name</strong> and downloads a file with that name. Later clicks do not repeat the question.</li>
 <li>Check the result message below the tree. It distinguishes an updated file from recovery data saved only in the browser.</li>
-<li>Open the gear and use <strong>Save project as…</strong> to create another version or choose another destination. The new filename also becomes the project name.</li>
+<li>Open the gear and use <strong>Save project as…</strong> to choose another destination. The picker preserves the title. In download mode, the <strong>Project name</strong> question lets you change it before downloading the copy.</li>
 </ol>
+<p>Opening or recovering a project preserves the title stored inside it, even if the file was renamed on the computer. Characters unsuitable for filenames are adapted only in the suggested filename.</p>
 <p>After opening a project or completing the first save, changes are grouped to avoid saving the whole STL on every keystroke: normally there is a four-second delay after the last change, with a save attempt within thirty seconds while you continue editing. This is a schedule, not a guarantee of completion within a fixed time. Calculations, permissions and browser storage can affect the result.</p>
 <p>When persistent write permission is available, the app attempts to update the linked file and keep a local copy. Authorization is requested only when needed; if it is unavailable, the status explains how to use <strong>Save project</strong> to authorize access. Without persistent file access, protection maintains the recovery copy; <strong>an already downloaded file is not automatically replaced</strong>. Click Save project to download an up-to-date version before transferring your work.</p>
 <h2 id="projetos-recuperar">Recovering and moving to another computer</h2>

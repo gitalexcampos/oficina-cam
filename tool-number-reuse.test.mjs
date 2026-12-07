@@ -11,7 +11,8 @@ const flat=entry('Reta'),ball=entry('Esférica',{tool:'ball'}),cone=entry('Côni
 const all=[flat,ball,cone,otherAngle,longer,wider,feedOnly];
 const snapshots=structuredClone(all),program=createProgram(all),code=programGcode(program),lines=code.split('\n');
 assert.equal(program.toolChanges,6);
-assert.equal(lines.filter(line=>line==='M0').length,6);
+assert.deepEqual(lines.filter(line=>/^T\d+ M6$/.test(line)),Array(6).fill('T7 M6'));
+assert.ok(!/^M0$/m.test(code),'manual changes use the Mach3 tool-change cycle, not a program stop');
 assert.equal(lines.filter(line=>line==='M30').length,1);
 assert.equal(lines.filter(line=>line==='(MESMO NUMERO T7 - FRESA DIFERENTE - TROCA OBRIGATORIA)').length,6);
 assert.ok(code.includes('CONICA ESFERICA / D2.000 / CORTE 12.000 / ANGULO POR LADO 4.180'));
@@ -20,7 +21,8 @@ assert.ok(code.includes('PLANA / D2.000 / CORTE 15.000'));
 assert.ok(code.includes('PLANA / D3.000 / CORTE 12.000'));
 assert.deepEqual(all,snapshots,'combining never rewrites operation-local cutters or paths');
 const commands=lines.filter(line=>line.trim()&&!line.startsWith('('));
-for(let i=0;i<commands.length;i++)if(commands[i]==='M0'){
+assert.equal(commands[0],'T7','the first mounted cutter is selected without an extra change pause');
+for(let i=0;i<commands.length;i++)if(/^T\d+ M6$/.test(commands[i])){
  assert.equal(commands[i-1],'M5','spindle is stopped before each physical cutter replacement');
  assert.equal(commands[i-2],'G0 Z9.654','previous operation retracts to shared safe Z in G54 before pause');
 }
@@ -35,14 +37,14 @@ assert.equal(requiresToolChange(flat,wider),true);
 const extended=entry('Outra montagem',{reach:25}),sameReach=entry('Mesmo alcance',{reach:p.flute});
 assert.equal(requiresToolChange(flat,sameReach),false,'explicit conservative reach matches the legacy default');
 assert.equal(requiresToolChange(flat,extended),true,'different protrusion requires a mounting change even with the same T');
-const reachProgram=createProgram([flat,extended]);assert.equal(reachProgram.toolChanges,1);assert.equal(programGcode(reachProgram).split('\n').filter(line=>line==='M0').length,1);assert.match(programGcode(reachProgram),/LIVRE 25\.000/);assert.deepEqual(motionPlan(reachProgram).boundaries.map(b=>b.toolChange),[false,true]);
+const reachProgram=createProgram([flat,extended]);assert.equal(reachProgram.toolChanges,1);assert.deepEqual(programGcode(reachProgram).split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T7 M6']);assert.match(programGcode(reachProgram),/LIVRE 25\.000/);assert.deepEqual(motionPlan(reachProgram).boundaries.map(b=>b.toolChange),[false,true]);
 
 // Selection is applied by the app. Pause counts must use actual neighboring
 // selected entries, not the skipped tool that originally sat between them.
 const selected=createProgram([flat,feedOnly]);
-assert.equal(selected.toolChanges,0);assert.ok(!/^M0$/m.test(programGcode(selected)));
+assert.equal(selected.toolChanges,0);assert.ok(!/^T\d+ M6$/m.test(programGcode(selected)));
 const differentSelected=createProgram([flat,cone]);
-assert.equal(differentSelected.toolChanges,1);assert.equal(programGcode(differentSelected).split('\n').filter(line=>line==='M0').length,1);
+assert.equal(differentSelected.toolChanges,1);assert.deepEqual(programGcode(differentSelected).split('\n').filter(line=>/^T\d+ M6$/.test(line)),['T7 M6']);
 
 const sim=new Simulation(program);
 assert.deepEqual(sim.plan.boundaries.map(boundary=>boundary.toolChange),[false,true,true,true,true,true,true]);
@@ -67,4 +69,4 @@ while(!sim.advance(sim.plan.duration,1000000,Infinity)){}
 const expected=createStock(program);
 for(const item of program.operations)for(const segment of motionPlan(item.result).segments)if(segment.kind!=='rapid')removeSweep(expected,segment.a,segment.b,item.result.p);
 expected.heights.forEach((height,index)=>assert.ok(Math.abs(height-sim.stock.heights[index])<1e-8,'stock removal uses each saved cutter, even when every T number is equal'));
-console.log('PASS: operation-local reused T numbers, physical-cutter change detection, mandatory M0 after safe Z/M5, selected-neighbor pauses, taper metadata, NC/simulation motion and per-tool cumulative removal.');
+console.log('PASS: operation-local reused T numbers, physical-cutter change detection, mandatory T/M6 after safe Z/M5, selected-neighbor changes, taper metadata, NC/simulation motion and per-tool cumulative removal.');

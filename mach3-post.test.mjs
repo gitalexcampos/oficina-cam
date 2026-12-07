@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {gcode,gcodeLines,resolveOrigin,toWork} from './dist/engine.js';
 import {motionPlan} from './dist/simulation.js';
 import {createProgram,programGcodeLines} from './dist/program.js';
+import {expandModalNC,ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
 
 // Decode raw NC directly, independently of both the post and the test adapter.
 // Each axis-only block must inherit the current G0/G1 and the last feed word.
@@ -49,8 +50,46 @@ assert.ok(exactLines.includes('G54 G61'));assert.ok(!exactLines.includes('G54 G6
 assert.throws(()=>gcode({...result,p:{...p,pathControl:'G64 P0.02'}}),/Modo de movimento/);
 const program=createProgram([{name:'Desbaste',result,toolNumber:1},{name:'Conferência exata',result:exact,toolNumber:2}]),combined=verify(program);
 assert.ok(combined.includes('G54 G64')&&combined.includes('G54 G61'),'each operation explicitly restores its selected path mode');
-const pause=combined.indexOf('M0');assert.ok(pause>0);assert.equal(combined[pause-1],'(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)');
+const pause=combined.indexOf('T2 M6');assert.ok(pause>0);assert.equal(combined[pause-1],'(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)');
 assert.ok(combined.slice(0,pause).includes('M5'),'manual change still stops the spindle');
+// Tool changes are controller events, not simulated motion. Exercise the first
+// selected cutter, repeated numbers with a different physical cutter, skipped
+// operations, and the modal state immediately before/after every M6.
+const first={name:'Primeira',result,toolNumber:1},same={name:'Outra passada',result:{...result,p:{...p,feed:900}},toolNumber:1},second={name:'Segunda',result:exact,toolNumber:2},reused={name:'Outra geometria T1',result:{...result,p:{...p,diameter:3}},toolNumber:1};
+for(const [entries,expected] of [
+ [[first],['T1']],[[first,same],['T1']],[[first,second],['T1','T2 M6']],
+ [[first,reused],['T1','T1 M6']],[[first,second,reused],['T1','T2 M6','T1 M6']],
+ [[second,reused],['T2','T1 M6']], // first operation unchecked
+ [[first,second],['T1','T2 M6']], // last operation unchecked
+ [[second],['T2']] // only a later operation selected
+]){
+ const selectedProgram=createProgram(entries),selectedLines=verify(selectedProgram),commands=selectedLines.filter(line=>line&&!line.startsWith('('));
+ assert.deepEqual(commands.filter(line=>/^T/.test(line)),expected);
+ assert.equal(commands.filter(line=>/\bM6$/.test(line)).length,selectedProgram.toolChanges);
+ assert.ok(!commands.some(line=>/^M0$|\bG43\b|\bG53\b|\bG28\b|\bG92\b/.test(line)),'no alternate stop, length compensation or guessed machine return is injected');
+ assert.ok(selectedLines.some(line=>line.includes(`CONFERIR FERRAMENTA ATUAL T${entries[0].toolNumber}`)),'initial T is only a preselection; operator confirms current tool');
+ for(let i=0;i<commands.length;i++)if(/\bM6$/.test(commands[i])){
+  assert.equal(commands[i-1],'M5','M5 must be a completed preceding block, not share an M6 block');
+  assert.equal(commands[i-2],'G0 Z9.543','retract to shared G54 clearance precedes spindle stop');
+  assert.equal(commands[i+1],'G21 G17 G90 G94 G40 G49 G80','restore manual-tip/G49 and absolute mode after the tool-change macro');
+  const next=commands.slice(i+1),clearance=next.indexOf('G0 Z9.543'),spindle=next.findIndex(line=>/\bM3$/.test(line)),xy=next.findIndex(line=>/\b[XY][-+\d]/.test(line));
+  assert.ok(next.slice(0,clearance).some(line=>/^G54 /.test(line)));
+  assert.ok(clearance>0&&spindle>clearance&&xy>spindle,'new cutter returns to safe Z before spindle restart and XY traverse');
+ }
+ const withoutToolWords=selectedLines.filter(line=>!/^T\d+(?: M6)?$/.test(line));
+ assert.deepEqual(ncMotionRecords(selectedLines),ncMotionRecords(withoutToolWords),'standalone T/M6 blocks contain no axis motion');
+ assert.deepEqual([...expandModalNC(selectedLines)].filter(line=>!/^T\d+(?: M6)?$/.test(line)),[...expandModalNC(withoutToolWords)],'tool commands do not change modal motion/feed');
+ const start=toWork(motionPlan(selectedProgram).start,selectedProgram.origin);
+ assert.equal(ncDuration(selectedLines,start),ncDuration(withoutToolWords,start),'manual wait duration remains operator-dependent and is not invented');
+}
+// A legacy T256..999 project remains editable/simulatable, but Mach3 rejects
+// that actual T word. Fail before even the first streamed NC line is delivered.
+assert.ok(verify(createProgram([{...first,toolNumber:255}])).includes('T255'));
+for(const toolNumber of [256,999])for(const entries of [[{...first,toolNumber}],[first,{...second,toolNumber}]]){
+ const legacy=createProgram(entries),stream=programGcodeLines(legacy);
+ assert.ok(motionPlan(legacy).segments.length>0);
+ assert.throws(()=>stream.next(),new RegExp(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${toolNumber} `));
+}
 // A zero-distance entry must not hide the first G1 or consume a changed feed.
 verify({...result,paths:[[[2,2,10],[2,2,10],[3,2,10],[4,2,10]]],pathContinuations:[],pathEntryHeights:[],pathFeeds:[1500]});
-console.log('PASS: Mach3 G64/G61 selection, G94 units, modal G1/F, duplicate-point omission, unchanged XYZ/feed/rapid simulation, continuous rows and mixed-mode manual tool changes.');
+console.log('PASS: Mach3 G64/G61, modal G1/F, unchanged simulated motion, initial T preselection, safe M6 sequence including reused T, selected operations, restore G49/G54 before safe Z/M3/XY, zero-axis tool words and pre-stream T1..255 validation.');
