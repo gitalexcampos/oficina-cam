@@ -79,6 +79,18 @@ const $=id=>document.getElementById(id),ids=['silhouetteSide','libraryToolId','f
 function status(s,kind='info'){$('status').dataset.sourceText=s;$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
+function modelSourceContext(){
+ const desktop=!!getDesktop(),name=$('filename').textContent,busy=!!(projectIOBusy||worker||cavityWorker||recalculationRun);
+ // Saving the initial example must not hide the first real STL import. Older
+ // projects without source metadata still configure their embedded model.
+ const imported=!!projectSource||name!=='Superfície de exemplo';
+ return {kind:desktop&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)?'solidcraft':imported?'file':'none',desktop,busy,canImport:!busy&&!entries.length,name,key:projectSessionVersion+':'+(projectSource?.key??'')+':'+name};
+}
+function openSolidCraftOptions(){
+ const controller=getDesktop()?.getSolidCraftController?.();
+ if(!controller?.show){projectMessage('A conexão com o SolidCraft ainda não está disponível. Tente novamente.','error');return false;}
+ return controller.show();
+}
 async function exportEmbeddedModel(){
  if(projectIOBusy||!originalModel)return;
  try{
@@ -686,7 +698,7 @@ const settingsBackupUI=initAppSettingsUI({
  onImported:refreshImportedAppSettings
 });
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Acabamento Plano</span>';
-camWorkspace=initWorkspace({settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -877,9 +889,11 @@ function updateProjectUI(){
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
  for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
- if(projectSource?.solidcraft){const cad=projectSource.solidcraft;$('project-source-label').textContent='SolidCraft: '+cad.documentName+' · '+cad.bodyName+'. O projeto mantém a malha incorporada. Use SolidCraft no menu superior para conectar ou atualizar o corpo.';}
+ if(projectSource?.solidcraft){const cad=projectSource.solidcraft;$('project-source-label').textContent='SolidCraft: '+cad.documentName+' · '+cad.bodyName+'. '+(getDesktop()?'O projeto mantém a malha incorporada. Use Configurar STL ou clique no modelo da árvore para acessar o vínculo.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');}
+ else if(projectSource?.solidcraftOrigin===true)$('project-source-label').textContent='SolidCraft: '+projectSource.name+'. '+(getDesktop()?'Use Configurar STL ou clique no modelo da árvore para reconectar o corpo no SolidCraft.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
  if($('project-new'))$('project-new').disabled=projectIOBusy;
+ if(typeof camWorkspace!=='undefined')camWorkspace?.sync();
  if(typeof syncProjectTabs==='function')syncProjectTabs();
 }
 function cancelProgramRecalculation(){
@@ -1006,11 +1020,11 @@ function requestSTLInput(event){
 }
 async function requestSTL(updating){
  if(projectIOBusy||worker||cavityWorker||recalculationRun||(!updating&&entries.length))return;
- if(updating&&projectSource?.solidcraft&&getDesktop()){
+ if(updating&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)&&getDesktop()){
   const controller=getDesktop().getSolidCraftController();
   controller?.refreshContext?.();
-  if(controller){if(!controller.getState?.().link&&controller.show)await controller.show();else await controller.updateNow();return;}
-  projectMessage('Abra SolidCraft no menu superior para reconectar o corpo do modelo.');return;
+  if(controller){if((!projectSource?.solidcraft||!controller.getState?.().link)&&controller.show)await controller.show();else await controller.updateNow();return;}
+  projectMessage('Use Configurar STL ou clique no modelo da árvore para reconectar o corpo no SolidCraft.');return;
  }
  const requestedVersion=version,requestedIO=projectIOVersion;
  const accept=async(file,handle)=>{if(version!==requestedVersion||projectIOVersion!==requestedIO){projectMessage('O projeto mudou enquanto o seletor estava aberto. Selecione o STL novamente.','error');return;}await loadSTLFile(file,handle,updating);};
@@ -1038,7 +1052,7 @@ function solidCraftContext(){
 }
 function setSolidCraftLink(link){
  if(!projectSource)return;
- const source={...projectSource};if(link)source.solidcraft=structuredClone(link);else delete source.solidcraft;
+ const source={...projectSource};if(link||source.solidcraft)source.solidcraftOrigin=true;if(link)source.solidcraft=structuredClone(link);else delete source.solidcraft;
  if(JSON.stringify(source)!==JSON.stringify(projectSource)){projectSource=source;markProjectChanged();updateProjectUI();}
 }
 async function applySolidCraftModel(exported,{isCurrent,link}){
@@ -1053,7 +1067,7 @@ async function applySolidCraftModel(exported,{isCurrent,link}){
   if(!isCurrent()||generation!==version||session!==projectSessionVersion||ticket!==projectIOVersion)throw Error('O projeto mudou durante a leitura do SolidCraft. Tente novamente.');
   const old=projectSource?.solidcraft,sameDocument=old?.documentKey&&link.documentKey?old.documentKey===link.documentKey:old?.documentId===link.documentId;
   const sameLink=sameDocument&&old?.bodyId===link.bodyId;
-  const name=stlExportFilename(exported.name||link.bodyName),source={key:sameLink?projectSource.key:crypto.randomUUID(),name,lastModified:0,size:bytes.length,...(fingerprint?{fingerprint}:{}),solidcraft:structuredClone(link)};
+  const name=stlExportFilename(exported.name||link.bodyName),source={key:sameLink?projectSource.key:crypto.randomUUID(),name,lastModified:0,size:bytes.length,...(fingerprint?{fingerprint}:{}),solidcraftOrigin:true,solidcraft:structuredClone(link)};
   let reviewCount=0;const unchanged=identical||sameSTLGeometry(originalModel,m);
   if(unchanged){projectSource=source;linkedSTLHandle=null;markProjectChanged();updateModelLabels(name);}
   else if(projectSource||entries.length)reviewCount=replaceProjectModel(m,name,source,null);
@@ -1206,7 +1220,7 @@ function initProjectControls(){
  canvas.addEventListener('wheel',()=>markProjectChanged(),{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markProjectChanged();});
  if(!getDesktop())window.addEventListener('beforeunload',event=>{if(typeof anyProjectTabUnsaved==='function'?anyProjectTabUnsaved():projectDirty){event.preventDefault();event.returnValue='';}});
  getDesktop()?.setCloseHandler(async()=>{if(projectIOBusy||typeof projectTabsBusy!=='undefined'&&projectTabsBusy)return false;if(projectAutosaveEnabled)await projectAutosave.flush();return !(typeof anyProjectTabUnsaved==='function'?anyProjectTabUnsaved():projectDirty||editingDirty)&&!presetLibraryUI?.hasUnsavedChanges()&&!toolLibrary.hasUnsavedChanges();});
- getDesktop()?.setSolidCraftHandlers({getContext:solidCraftContext,applyModel:applySolidCraftModel,setLink:setSolidCraftLink});
+ getDesktop()?.setSolidCraftHandlers({getContext:solidCraftContext,applyModel:applySolidCraftModel,setLink:setSolidCraftLink,openModelOptions:()=>camWorkspace.showSolidCraftOptions()});
  getDesktop()?.setUpdateHandler(async()=>{
   if(typeof projectTabs!=='undefined'&&projectTabs.some(tab=>tab.id!==activeProjectTabId&&tab.dirty))return {ok:false,message:'Salve ou feche as alterações das outras abas antes de atualizar o aplicativo.'};
   if(projectIOBusy||worker||cavityWorker||recalculationRun||rotationPending||startupUI?.isBusy())return {ok:false,message:'Conclua a tarefa atual antes de atualizar o aplicativo.'};

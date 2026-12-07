@@ -1,6 +1,14 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ 'Configurar STL':{en:'Configure STL',es:'Configurar STL'},
+ 'Do computador':{en:'From computer',es:'Del equipo'},
+ 'Do SolidCraft':{en:'From SolidCraft',es:'De SolidCraft'},
+ 'Orientar peça':{en:'Orient part',es:'Orientar pieza'},
+ 'A conexão com o SolidCraft ainda não está disponível. Tente novamente.':{en:'The SolidCraft connection is not available yet. Try again.',es:'La conexión con SolidCraft todavía no está disponible. Inténtelo de nuevo.'},
+ 'O projeto mantém a malha incorporada. Use Configurar STL ou clique no modelo da árvore para acessar o vínculo.':{en:'The project keeps its embedded mesh. Use Configure STL or click the model in the tree to access the link.',es:'El proyecto conserva la malla incorporada. Use Configurar STL o haga clic en el modelo del árbol para acceder al vínculo.'},
+ 'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.':{en:'The mesh is embedded. The SolidCraft connection is available only in the desktop version.',es:'La malla está incorporada. La conexión con SolidCraft solo está disponible en la versión de escritorio.'},
+ 'Use Configurar STL ou clique no modelo da árvore para reconectar o corpo no SolidCraft.':{en:'Use Configure STL or click the model in the tree to reconnect the SolidCraft body.',es:'Use Configurar STL o haga clic en el modelo del árbol para volver a conectar el cuerpo de SolidCraft.'},
  'Conclua ou cancele o cálculo ou a operação de arquivo antes de trocar de projeto.':{en:'Finish or cancel the calculation or file operation before switching projects.',es:'Termine o cancele el cálculo o la operación de archivo antes de cambiar de proyecto.'},
  'Salve ou descarte as alterações da biblioteca antes de trocar de projeto.':{en:'Save or discard library changes before switching projects.',es:'Guarde o descarte los cambios de la biblioteca antes de cambiar de proyecto.'},
  'Não foi possível proteger o projeto atual:':{en:'Could not back up the current project:',es:'No se pudo respaldar el proyecto actual:'},

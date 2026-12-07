@@ -2,7 +2,7 @@
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrary,settingsBackup,importModel,onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onExportModel=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrary,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onExportModel=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.profile='M5 5h22v24H5z M9 1v8 M23 1v8 M1 13h8 M23 21h8 M9 25v8 M23 25v8';
@@ -28,11 +28,39 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const recoveryPicker=make('label','project-recovery-picker','Cópia de recuperação<select id="project-recovery-select" aria-label="Cópia de recuperação"><option value="">Cópia mais recente</option></select>');$('project-recovery-status').before(recoveryPicker);
  if(settingsBackup)project.querySelector('#settings-backup').append(settingsBackup.element);
  const settingsButton=make('button','header-settings-button','<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5l.6 2.4 2 .9 2.2-.7 2.5 4.3-1.7 1.8v2.4l1.7 1.8-2.5 4.3-2.3-.7-2 .9-.5 2.4h-5l-.6-2.4-2-.9-2.2.7-2.5-4.3 1.7-1.8v-2.4L2.2 9.9 4.7 5.6l2.3.7 2-.9z" transform="translate(0 -1)"/><circle cx="12" cy="12" r="3.2"/></svg>');settingsButton.id='app-settings-button';settingsButton.type='button';settingsButton.dataset.panel='project';settingsButton.dataset.camHelp='app-settings';settingsButton.setAttribute('aria-label','Configurações do aplicativo');settingsButton.setAttribute('title','Configurações do aplicativo');settingsButton.setAttribute('aria-expanded','false');settingsButton.setAttribute('aria-controls','panel-project');$('github-project').after(settingsButton);settingsButton.onclick=()=>active==='project'?close():open('project');
- page('model','Arquivo STL',$('file').closest('section'));
+ page('model','Modelo',$('file').closest('section'));
+ const modelSection=pages.model.node.querySelector('section'),modelUpload=$('file').closest('label'),modelOriginalHint=modelSection.querySelector('.hint');
+ modelUpload.hidden=true;if(modelOriginalHint)modelOriginalHint.hidden=true;
+ const modelSources=make('div','model-sources'),modelComputer=make('button','model-source-button','Do computador'),modelSolidCraft=make('button','model-source-button','Do SolidCraft');
+ modelSources.id='model-source-chooser';modelComputer.id='model-import-computer';modelSolidCraft.id='model-import-solidcraft';modelComputer.type=modelSolidCraft.type='button';modelSources.append(modelComputer,modelSolidCraft);modelSection.prepend(modelSources);
+ const modelSolidCraftHost=make('div','model-solidcraft-host');modelSolidCraftHost.id='model-solidcraft-host';modelSolidCraftHost.hidden=true;modelSection.append(modelSolidCraftHost);
+ let modelChoice=null,modelSourceContext=null;
+ modelComputer.onclick=()=>{const source=getModelSource();if(source.busy||source.canImport===false)return;if(importModel)importModel();else $('file').click();};
+ modelSolidCraft.onclick=()=>{const source=getModelSource();if(!source.desktop||source.busy||source.canImport===false)return;showSolidCraftOptions({afterOpen:onOpenSolidCraft});};
  const modelRefresh=make('button','model-refresh','Atualizar modelo');modelRefresh.id='model-refresh';modelRefresh.type='button';modelRefresh.dataset.camHelp='stl-refresh';modelRefresh.onclick=()=>{if(!modelRefresh.disabled)onRefreshModel();};pages.model.node.querySelector('section').append(modelRefresh);
  const modelRefreshHint=make('p','hint','Atualizar modelo verifica se o STL vinculado mudou. Se estiver igual, os percursos são mantidos. Só pede o arquivo quando não consegue acessá-lo.');pages.model.node.querySelector('section').append(modelRefreshHint);
  const modelExport=make('button','model-export','Exportar STL');modelExport.id='model-export-stl';modelExport.type='button';modelExport.title='Exporta a malha incorporada ao projeto, antes da orientação CAM, sem o bloco ou o zero G54.';modelExport.onclick=()=>{if(!modelExport.disabled)onExportModel();};pages.model.node.querySelector('section').append(modelExport);
  const modelExportHint=make('p','hint','Baixa a malha STL incorporada, antes da orientação CAM. A posição já normalizada pelo aplicativo é mantida; o bloco e o zero G54 não são exportados.');pages.model.node.querySelector('section').append(modelExportHint);
+ const modelOrientation=make('button','model-orientation','Orientar peça');modelOrientation.id='model-orientation';modelOrientation.type='button';modelOrientation.onclick=()=>{if(!modelOrientation.disabled)open('setup','orientation');};modelSection.append(modelOrientation);
+ function syncModelSource(){
+  const source=getModelSource(),context=JSON.stringify([source.key??null,source.kind,!!source.desktop]);if(context!==modelSourceContext){modelSourceContext=context;modelChoice=null;}
+  const loaded=source.kind!=='none',cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
+  modelSources.hidden=loaded;modelSolidCraft.hidden=!source.desktop;modelComputer.disabled=modelSolidCraft.disabled=!!source.busy||source.canImport===false;
+  modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;
+  for(const id of ['filename','dimensions'])if($(id))$(id).hidden=!loaded;
+  for(const id of ['demo','demo-faces'])if($(id))$(id).hidden=loaded||cad;
+  modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
+  const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=!loaded;
+  if(typeof importButton!=='undefined'){
+   const label=loaded?'Configurar STL':'Importar STL';importButton.querySelector('span').textContent=label;importButton.dataset.camHelp=loaded?'model-configure':'import';importButton.setAttribute('aria-label',label);importButton.setAttribute('aria-haspopup',loaded||source.desktop?'false':'dialog');importButton.dataset.panel=loaded||source.desktop?'model':'';
+   importButton.disabled=!!source.busy||!loaded&&(source.canImport===false||$('file').disabled);
+  }
+  if(typeof sets!=='undefined'){sets.model.title=loaded?'Configurar STL':'Importar modelo';if(active==='model')$('inspector-title').textContent=sets.model.title;}
+ }
+ function showSolidCraftOptions(options={}){
+  if(!getModelSource().desktop)return false;
+  return open('model',undefined,{...options,afterOpen:()=>{syncModelSource();modelChoice='solidcraft';syncModelSource();options.afterOpen?.();}});
+ }
  let reachReturn=null,reachReturnContext=false;
  if(reachAnalysis){page('reach','Alcance',reachAnalysis.element);reachReturn=make('button','library-return','← Voltar à operação');reachReturn.id='reach-return-operation';reachReturn.type='button';reachReturn.hidden=true;reachReturn.onclick=()=>{const tab=reachReturnContext||'strategy';open('operation',tab);};reachAnalysis.element.prepend(reachReturn);const analyze=make('button','textbutton','Analisar alcance da ferramenta');analyze.id='model-analyze-reach';analyze.type='button';analyze.dataset.camHelp='analyze-reach';analyze.onclick=()=>open('reach');pages.model.node.querySelector('section').append(analyze);}
  page('library','Fresas',library.element);if(presetLibrary)page('presetlibrary','Presets',presetLibrary.element);
@@ -126,8 +154,8 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
   const source=$(id),isSave=id==='project-save',button=command(fileCommands,label,image,()=>{if(!source.disabled)source.click();});button.id='ribbon-'+id;button.dataset.camHelp=isSave?'project':id;button.setAttribute('aria-label',label);button.setAttribute('aria-haspopup','dialog');
   const syncFileCommand=()=>{button.disabled=source.disabled;};new MutationObserver(syncFileCommand).observe(source,{attributes:true,attributeFilter:['disabled']});syncFileCommand();
  }
- const importButton=command(fileCommands,'Importar STL','file',()=>{if(!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
- const syncImport=()=>{importButton.disabled=$('file').disabled;};new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
+ const importButton=command(fileCommands,'Importar STL','file',()=>{const source=getModelSource();if(source.busy)return;if(source.kind!=='none'||source.desktop){open('model',undefined,{afterOpen:syncModelSource});return;}if(source.canImport!==false&&!$('file').disabled){if(importModel)importModel();else $('file').click();}});importButton.id='ribbon-model';importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
+ const syncImport=()=>syncModelSource();new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
  const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
  if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
@@ -138,16 +166,16 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  }
  const actions=group('AÇÕES');if(reachAnalysis){const inspect=panelCommand(actions,'Analisar alcance','tool','reach');inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';}command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=()=>close();
- $('tree-model').onclick=()=>open('model');$('tree-setup').onclick=()=>open('setup');$('tree-origin').onclick=()=>open('setup','origin');
+ $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup');$('tree-origin').onclick=()=>open('setup','origin');
  $('program-list').addEventListener('click',e=>{if(e.target.closest('button')?.getAttribute('aria-label')?.startsWith('Editar '))open('operation');});
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&($('status').dataset.sourceText??$('status').textContent).startsWith('Operação salva'))close({force:true,reason:'saved'});});
  for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
  $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!inspector.hidden)close();});
- function sync(){for(const refresh of strategySync)refresh();syncStrategyPresentation();const name=$('filename').textContent,projectName=$('project-name').value.trim()||'Projeto CAM';title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
+ function sync(){for(const refresh of strategySync)refresh();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||'Projeto CAM';title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
  const getViewState=()=>({panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
  const restoreViewState=state=>{closeContextMenu();if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState};
+ return {open,close,sync,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
 }
