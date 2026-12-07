@@ -68,6 +68,7 @@ let startupUI=null,spaceMouse=null,spaceMouseCamera=null,cameraFrame=null;
 let recalculationProgress=null;
 let projectDefaultParameters=null,projectDefaultView=null;
 let originalModel=null,appliedRotation=[0,0,0],rotationPending=false;
+let solidCraftContextModel=null,solidCraftContextSession=-1,solidCraftContextId=0;
 const rotationIds=['rotate-x','rotate-y','rotate-z'];
 const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
@@ -728,6 +729,7 @@ function updateProjectUI(){
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
  for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
+ if(projectSource?.solidcraft){const cad=projectSource.solidcraft;$('project-source-label').textContent='SolidCraft: '+cad.documentName+' · '+cad.bodyName+'. O projeto mantém a malha incorporada. Use SolidCraft no menu superior para conectar ou atualizar o corpo.';}
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
 }
 function cancelProgramRecalculation(){
@@ -854,6 +856,12 @@ function requestSTLInput(event){
 }
 async function requestSTL(updating){
  if(projectIOBusy||worker||cavityWorker||recalculationRun||(!updating&&entries.length))return;
+ if(updating&&projectSource?.solidcraft&&getDesktop()){
+  const controller=getDesktop().getSolidCraftController();
+  controller?.refreshContext?.();
+  if(controller){if(!controller.getState?.().link&&controller.show)await controller.show();else await controller.updateNow();return;}
+  projectMessage('Abra SolidCraft no menu superior para reconectar o corpo do modelo.');return;
+ }
  const requestedVersion=version,requestedIO=projectIOVersion;
  const accept=async(file,handle)=>{if(version!==requestedVersion||projectIOVersion!==requestedIO){projectMessage('O projeto mudou enquanto o seletor estava aberto. Selecione o STL novamente.','error');return;}await loadSTLFile(file,handle,updating);};
  const fallback=()=>$(updating?'stl-update-file':'file').click();
@@ -869,6 +877,38 @@ async function requestSTL(updating){
 function markProjectChanged(){
  if(projectRestoring)return;projectDirty=true;projectRevision++;
  if(projectAutosaveEnabled)projectAutosave?.markDirty();
+}
+// These hooks are consumed only by the desktop bootstrap. A project carries the
+// last mesh and a descriptive CAD identity, never local authentication or paths.
+function solidCraftContext(){
+ if(solidCraftContextModel!==originalModel||solidCraftContextSession!==projectSessionVersion){solidCraftContextModel=originalModel;solidCraftContextSession=projectSessionVersion;solidCraftContextId++;}
+ return {key:solidCraftContextId+':'+projectIOVersion+':'+(projectSource?.key??''),link:projectSource?.solidcraft??null,
+  busy:projectIOBusy||projectRestoring||!!worker||!!cavityWorker||!!recalculationRun||editingDirty||rotationPending||simActive||simulationPanelOpen||pickingArea||pickingZero||pickingProfileTabs||!!startupUI?.isOpen()};
+}
+function setSolidCraftLink(link){
+ if(!projectSource)return;
+ const source={...projectSource};if(link)source.solidcraft=structuredClone(link);else delete source.solidcraft;
+ if(JSON.stringify(source)!==JSON.stringify(projectSource)){projectSource=source;markProjectChanged();updateProjectUI();}
+}
+async function applySolidCraftModel(exported,{isCurrent,link}){
+ if(!isCurrent()||solidCraftContext().busy)throw Error('Conclua a edição ou simulação antes de atualizar o modelo.');
+ const generation=version,session=projectSessionVersion,ticket=projectIOVersion;
+ projectIOBusy=true;updateProjectUI();
+ try{
+  if(typeof exported.bytesBase64!=='string'||exported.bytesBase64.length>Math.ceil(25*1024*1024/3)*4)throw Error('Modelo maior que 25 MB.');
+  const raw=atob(exported.bytesBase64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),buffer=bytes.buffer;
+  const fingerprint=await stlFingerprint(buffer),identical=!!fingerprint&&fingerprint===projectSource?.fingerprint;
+  const m=identical?originalModel:parseSTL(buffer);
+  if(!isCurrent()||generation!==version||session!==projectSessionVersion||ticket!==projectIOVersion)throw Error('O projeto mudou durante a leitura do SolidCraft. Tente novamente.');
+  const old=projectSource?.solidcraft,sameLink=old?.documentId===link.documentId&&old?.bodyId===link.bodyId;
+  const name=stlExportFilename(exported.name||link.bodyName),source={key:sameLink?projectSource.key:crypto.randomUUID(),name,lastModified:0,size:bytes.length,...(fingerprint?{fingerprint}:{}),solidcraft:structuredClone(link)};
+  let reviewCount=0;const unchanged=identical||sameSTLGeometry(originalModel,m);
+  if(unchanged){projectSource=source;linkedSTLHandle=null;markProjectChanged();updateModelLabels(name);}
+  else if(projectSource||entries.length)reviewCount=replaceProjectModel(m,name,source,null);
+  else{setModel(m,name);projectSource=source;linkedSTLHandle=null;camWorkspace.open('setup','orientation');}
+  projectMessage(unchanged?'SolidCraft: geometria sem alterações. Percursos mantidos.':'SolidCraft: modelo atualizado. Recalcule os percursos.'+(reviewCount?' Revise as regiões sinalizadas na aba Geometria.':''),'success');
+  return {unchanged,reviewCount};
+ }finally{projectIOBusy=false;renderProgram();}
 }
 function projectSaveStatus(message,kind='info'){
  projectSaveMessage=message;const node=$('project-autosave-status');if(node){node.textContent=message;node.dataset.kind=kind;}
@@ -1009,6 +1049,7 @@ function initProjectControls(){
  canvas.addEventListener('wheel',()=>markProjectChanged(),{passive:true});canvas.addEventListener('pointermove',()=>{if(drag?.moved)markProjectChanged();});
  if(!getDesktop())window.addEventListener('beforeunload',event=>{if(projectDirty){event.preventDefault();event.returnValue='';}});
  getDesktop()?.setCloseHandler(async()=>{if(projectIOBusy)return false;if(projectAutosaveEnabled)await projectAutosave.flush();return !projectDirty&&!editingDirty&&!presetLibraryUI?.hasUnsavedChanges()&&!toolLibrary.hasUnsavedChanges();});
+ getDesktop()?.setSolidCraftHandlers({getContext:solidCraftContext,applyModel:applySolidCraftModel,setLink:setSolidCraftLink});
  getDesktop()?.setUpdateHandler(async()=>{
   if(projectIOBusy||worker||cavityWorker||recalculationRun||rotationPending||startupUI?.isBusy())return {ok:false,message:'Conclua a tarefa atual antes de atualizar o aplicativo.'};
   if(editingDirty||draftPending||presetLibraryUI?.hasUnsavedChanges()||toolLibrary.hasUnsavedChanges()||settingsBackupUI.hasPendingImport())return {ok:false,message:'Salve ou descarte as edições pendentes antes de atualizar o aplicativo.'};
