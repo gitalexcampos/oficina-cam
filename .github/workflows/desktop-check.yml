@@ -1,0 +1,49 @@
+name: Desktop integration check
+
+on:
+  push:
+    paths:
+      - '.github/workflows/desktop-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Test desktop connection and project updates
+        run: |
+          node solidcraft-desktop.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node project.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node project-session.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node desktop.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: npm run desktop:prepare
+      - name: Resolve Rust dependencies
+        run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - name: Test native desktop commands
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Compile application without publishing a release
+        run: npm run desktop:build -- --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oficina-cam-solidcraft-windows-test
+          path: src-tauri/target/release/oficina-cam.exe
+          if-no-files-found: error
+          retention-days: 7
