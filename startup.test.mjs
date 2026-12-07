@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {initStartupUI} from './dist/startup.js';
+import {setLanguage,getLanguage} from './dist/i18n.js';
+import {STARTUP_HIDDEN_KEY} from './dist/ui-preferences.js';
 
 // Importing the module needs neither a browser nor storage. Browser primitives
 // below exercise the real handlers, including synchronous file-picker entry.
@@ -116,8 +118,8 @@ for(const failure of [undefined,false,{ok:false,cancelled:true},{ok:false,messag
 // Keyboard focus remains in the startup choices. Escape means continue without
 // saving, even for the native dialog's cancel event, never recovery or create.
 {
- const h=harness();h.ui.setRecovery({name:'Anterior',savedAt:1});h.n('recover').focus();assert.equal(h.key('Tab').defaultPrevented,true);assert.equal(h.doc.activeElement,h.n('continue'));
- h.key('Tab',true);assert.equal(h.doc.activeElement,h.n('recover'));const escape=h.key('Escape');await settle();assert.equal(escape.stopped,true);assert.deepEqual(h.calls,[['continue']]);assert.equal(h.ui.isOpen(),false);h.ui.destroy();
+ const h=harness();h.ui.setRecovery({name:'Anterior',savedAt:1});h.n('hide').focus();assert.equal(h.key('Tab').defaultPrevented,true);assert.equal(h.doc.activeElement,h.n('language'));
+ h.key('Tab',true);assert.equal(h.doc.activeElement,h.n('hide'));const escape=h.key('Escape');await settle();assert.equal(escape.stopped,true);assert.deepEqual(h.calls,[['continue']]);assert.equal(h.ui.isOpen(),false);h.ui.destroy();
 }
 {
  const h=harness();const cancel=h.cancel();await settle();assert.equal(cancel.defaultPrevented,true);assert.deepEqual(h.calls,[['continue']]);assert.equal(h.ui.isOpen(),false);h.ui.destroy();
@@ -128,6 +130,18 @@ for(const failure of [undefined,false,{ok:false,cancelled:true},{ok:false,messag
 }
 {
  const pending=deferred(),h=harness({getRecovery:()=>pending.promise});h.ui.destroy();pending.resolve({name:'Too late',savedAt:1});await settle();assert.equal(h.ui.isOpen(),false);assert.equal(h.doc.body.children.length,2);assert.equal(h.calls.length,0);
+}
+{
+ const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+ const h=harness({storage});assert.equal(h.n('language').value,'pt');h.n('language').value='en';h.n('language').onchange();assert.equal(getLanguage(),'en');h.n('name').value='Projeto literal';setLanguage('es',{persist:false});assert.equal(h.n('language').value,'es');assert.equal(h.n('name').value,'Projeto literal');
+ h.ui.setRecovery({name:'Projeto anterior',savedAt:NaN});assert.equal(h.n('recovery-details').getAttribute('data-i18n-skip'),'');assert.match(h.n('recovery-details').textContent,/^Projeto anterior/,'user backup name is preserved verbatim');
+ h.n('hide').checked=true;h.n('hide').onchange();assert.equal(storage.getItem(STARTUP_HIDDEN_KEY),'true');assert.equal(h.ui.isOpen(),true,'preference does not close current modal');h.ui.destroy();
+ const skipped=harness({storage,getRecovery:()=>{throw Error('must not auto-recover');}});assert.equal(skipped.ui.isOpen(),false);assert.deepEqual(skipped.calls,[['continue']]);assert.equal(skipped.ui.element,null);skipped.ui.setRecovery({name:'backup'});skipped.ui.destroy();
+ const forced=harness({storage,forceShow:true});assert.equal(forced.ui.isOpen(),true);forced.n('hide').checked=false;forced.n('hide').onchange();forced.ui.destroy();assert.equal(storage.getItem(STARTUP_HIDDEN_KEY),'false');
+ const reopened=harness({storage});assert.equal(reopened.ui.isOpen(),true);reopened.ui.destroy();setLanguage('pt',{persist:false});
+}
+{
+ const h=harness({storage:{getItem(){throw Error('blocked');},setItem(){throw Error('storage unavailable');}}});assert.equal(h.ui.isOpen(),true);h.n('hide').checked=true;h.n('hide').onchange();assert.equal(h.n('hide').checked,false);assert.match(h.n('message').textContent,/storage unavailable/);h.ui.destroy();
 }
 delete globalThis.document;
 console.log('PASS: startup choices, synchronous save activation, retained cancellation/error state, name validation, explicit recovery, async lookup races, keyboard focus/Escape, fallback modal and no automatic persistence.');

@@ -1,3 +1,4 @@
+import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -41,6 +42,8 @@ function harness(){
   toolLibrary:{getDefaultForOperation:op=>defaultToolForOperation(defaultLibraryTools(),op)},
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
+ context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  // The optional measurement starts blank in the real form; the generic DOM
  // double's numeric '0' would instead represent an explicitly invalid reach.
  context.$('reach').value='';
@@ -48,7 +51,7 @@ function harness(){
  // fixture without this field while matching the live input's actual default.
  context.$('flutes').value='2';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
- vm.createContext(context);
+ Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);
@@ -59,6 +62,27 @@ function harness(){
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
 }
 
+// Optional smoothing retains each saved operation's own setting and tolerance.
+{
+ const {context:c}=harness();
+ c.applyParameterInputs({...base,smoothPath:true,smoothingTolerance:.02});c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.smoothPath,true);assert.equal(c.entries[0].parameters.smoothingTolerance,.02);
+ assert.equal(c.$('smoothPath').checked,false);assert.equal(c.$('smoothingTolerance').value,'0.01','adding resets defaults only for the next draft');
+ c.applyParameterInputs({...base,smoothPath:false,smoothingTolerance:.035});c.$('operation-name').value='Sem suavização';c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);
+ c.editOperation(1);assert.equal(c.$('smoothPath').checked,true);assert.equal(c.$('smoothingTolerance').value,'0.02');
+ c.editOperation(2);assert.equal(c.$('smoothPath').checked,false);assert.equal(c.$('smoothingTolerance').value,'0.035');assert.equal(c.entries[0].parameters.smoothingTolerance,.02);
+}
+// Rest machining belongs to the saved operation, never the next draft or tool.
+{
+ const {context:c}=harness();
+ c.applyParameterInputs({...base,operation:'adaptive3d',tool:'flat',restMachining:true,adaptiveLoad:1,adaptiveFineStep:.5,adaptiveHelixDiameter:2,adaptiveRampAngle:2});c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.restMachining,true);assert.equal(c.$('restMachining').checked,false,'adding clears the choice for the next operation');
+ c.applyParameterInputs({...base,operation:'adaptive3d',tool:'flat',adaptiveLoad:1,adaptiveFineStep:.5,adaptiveHelixDiameter:2,adaptiveRampAngle:2});c.$('operation-name').value='Bloco completo';c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[1].parameters.restMachining,false);
+ c.editOperation(1);assert.equal(c.$('restMachining').checked,true);
+ c.editOperation(2);assert.equal(c.$('restMachining').checked,false);assert.equal(c.entries[0].parameters.restMachining,true);
+}
 // Saved operations keep independent angles when reopened from the tree.
 {
  const {context:c}=harness();

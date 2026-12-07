@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {modelRendererMesh,createModelRenderer} from './dist/model-renderer.js';
+import {modelRendererMesh,createModelRenderer,modelReachFlags,reachStatusColor} from './dist/model-renderer.js';
 
 const model={size:[2,2,1],triangles:[[0,0,0,2,0,0,0,2,0],[2,0,0,2,2,0,0,2,0],[0,0,0,0,0,-1,2,0,0]]};
 const original=structuredClone(model),mesh=modelRendererMesh(model);
@@ -44,4 +44,14 @@ renderer.draw(ctx,model,project,800,500);gpu.listeners.webglcontextlost({prevent
 assert.equal(createModelRenderer({canvas:{getContext:()=>null}}).draw(ctx,model,project,800,500),false);
 const legacy=fakeContext();legacy.canvas.getContext=kind=>kind==='webgl2'?null:legacy.gl;const compatible=createModelRenderer({canvas:legacy.canvas});assert.equal(compatible.draw(ctx,model,project,800,500),true,'WebGL1 has no32-bit-index extension requirement');compatible.dispose();
 const exhausted=fakeContext(),fallback=createModelRenderer({canvas:exhausted.canvas});exhausted.gl.getError=()=>1285;assert.equal(fallback.draw(ctx,model,project,800,500),false);assert.equal(exhausted.buffers.size,0,'failed upload releases buffers');const failures=exhausted.uploads;fallback.draw(ctx,model,project,800,500);assert.equal(exhausted.uploads,failures,'failed model is not rebuilt every redraw');fallback.clear();exhausted.gl.getError=()=>0;assert.equal(fallback.draw(ctx,model,project,800,500),true);
-console.log('PASS: complete dense STL, unmodified positions, crease-preserving/winding-tolerant normals, facet-index selections, GPU caching, DPI, WebGL1 and context/failure lifecycle.');
+const analysisView={triangles:model.triangles,reachStatuses:['reachable','unreachable','unknown']};
+assert.deepEqual([...modelReachFlags(analysisView,9,new Set([0,1,2]))],[2,2,2,3,3,3,4,4,4],'analysis colors take priority over unrelated facet selections');
+assert.deepEqual([...modelReachFlags({triangles:model.triangles,reachStatuses:['invalid']},9)],[4,4,4,4,4,4,4,4,4],'missing or invalid status never appears reachable');
+assert.deepEqual(['reachable','unreachable','unknown'].map(reachStatusColor),['#5ec99b','#ef5c5c','#e6b94c']);
+const reachGPU=fakeContext(),reachRenderer=createModelRenderer({canvas:reachGPU.canvas});
+assert.equal(reachRenderer.draw(ctx,analysisView,project,800,500),true);
+assert.deepEqual([...reachGPU.buffers].find(b=>b.data.length===9).data,new Float32Array([2,2,2,3,3,3,4,4,4]));
+const reachUploads=reachGPU.uploads;reachRenderer.draw(ctx,analysisView,project,800,500);assert.equal(reachGPU.uploads,reachUploads);
+reachRenderer.draw(ctx,model,project,800,500);assert.deepEqual([...reachGPU.buffers].find(b=>b.data.length===9).data,new Float32Array(9),'hiding analysis restores the original mesh colors');reachRenderer.dispose();
+assert.deepEqual(model,original,'reach overlays do not modify CAM geometry');
+console.log('PASS: complete dense STL, unmodified positions, crease-preserving/winding-tolerant normals, facet-index selections, GPU caching, DPI, WebGL1/context lifecycle and isolated reach patch colors with unknown fallback.');

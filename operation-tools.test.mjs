@@ -1,3 +1,4 @@
+import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -57,11 +58,13 @@ function harness(){
   updateRotationUI(){},updateMeshUI(){},setupChanged(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},draw(){},cancelCavityDetection(){},setZeroPicking(){},
  };
  for(const [key,value] of Object.entries(base))if(c.ids.includes(key))c.$(key).value=value;
+ c.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of c.rotationIds)c.$(id).value=0;
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;c.$('project-name').value='Projeto de teste';c.$('filename').textContent='teste.stl';
  c.$('operation-library-select').options=[{value:''},...readToolLibrary(storage).map(tool=>({value:tool.id}))];
  for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
- vm.createContext(c);
+ Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
  vm.runInContext([...names,'updateToolUI','applyMaterialPreset'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener")||line.startsWith("$('cuttingSpeed').addEventListener"));assert.equal(inputHandlers.length,3);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();
@@ -148,6 +151,15 @@ function populate(c){
 }
 assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
 // Mounted reach belongs to this operation and must not leak into legacy tools.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);const other=plain(c.entries[1]);
+ c.applyLibraryTool({...libraryTool,shankDiameter:4,holderDiameter:20,holderLength:30});
+ for(const [key,value] of Object.entries({shankDiameter:4,holderDiameter:20,holderLength:30}))assert.equal(c.captureProjectParameters()[key],value);
+ assert.equal(c.saveOperation({allowPending:true}),true);assert.deepEqual(plain(c.entries[1]),other);
+ const reopened=parseProject(serializeProject(plain(c.captureProjectState())));assert.equal(reopened.operations[0].parameters.holderDiameter,20);assert.ok(reopened.tools.some(t=>t.shankDiameter===4&&t.holderLength===30));
+ c.editOperation(1);assert.equal(c.$('holderLength').value,'30');c.editingDirty=false;c.editOperation(2);for(const key of ['shankDiameter','holderDiameter','holderLength'])assert.equal(c.$(key).value,'','legacy operation keeps assembly geometry unknown');
+ c.applyLibraryTool({...libraryTool,holderDiameter:20});c.applyLibraryTool(libraryTool);for(const key of ['shankDiameter','holderDiameter','holderLength'])assert.equal(c.$(key).value,'','applying an unmeasured library tool clears prior assembly measurements');
+}
 {
  const h=harness(),c=h.c;populate(c);c.editOperation(1);c.$('operation-library-message').textContent='Erro anterior';c.$('operation-library-message').hidden=false;c.applyLibraryTool({...libraryTool,reach:30});assert.equal(c.$('operation-library-message').hidden,true);assert.equal(c.$('operation-library-message').textContent,'');assert.equal(c.$('reach').value,'30');assert.equal(c.captureProjectParameters().reach,30);
  assert.equal(c.saveOperation({allowPending:true}),true);assert.equal(c.entries[0].parameters.reach,30);assert.equal(c.entries[1].parameters.reach,undefined);

@@ -71,6 +71,15 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
 // New forms use the requested defaults; an unavailable local-storage backend
 // cannot prevent creation of an operation with an independent fallback cutter.
 {
+ const h=harness(),n=h.nodes;for(const key of ['shankDiameter','holderDiameter','holderLength'])assert.equal(n.get('library-'+key).value,'');
+ n.get('library-name').value='Montagem medida';for(const [key,value] of Object.entries({shankDiameter:4,holderDiameter:20,holderLength:30}))n.get('library-'+key).value=String(value);
+ n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ const saved=readToolLibrary(h.storage).find(t=>t.name==='Montagem medida');assert.ok(saved);assert.equal(saved.shankDiameter,4);assert.equal(saved.holderDiameter,20);assert.equal(saved.holderLength,30);
+ n.get('library-list').value=saved.id;n.get('library-list').onchange();assert.equal(n.get('library-holderLength').value,'30');
+ n.get('library-holderLength').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).holderLength,undefined);
+ n.get('library-holderDiameter').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(n.get('library-message').dataset.kind,'error');assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).holderDiameter,20);
+}
+{
  const h=harness(),n=h.nodes;
  for(const [key,value] of [['feed',1800],['plunge',300],['reach',40],['rpm',15000]])assert.equal(n.get('library-'+key).value,String(value));
  n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'18000');
@@ -132,7 +141,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted}={}){
  const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\}\s*\r?\n\}\);/)?.[1];
  assert.ok(body,'application must wire committed tool changes to preset synchronization');
  let managerRefreshes=0,operationRefreshes=0;
- const context={window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
+ const context={toolReachUI:null,window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
  context.appStorage=()=>context.window.localStorage;
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;

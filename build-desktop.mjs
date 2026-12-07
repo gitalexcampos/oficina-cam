@@ -25,12 +25,14 @@ export function prepareDesktop(){
  fs.mkdirSync(output,{recursive:true});
  for(const name of files)fs.copyFileSync(path.join(source,name),path.join(output,name));
  fs.writeFileSync(path.join(output,'index.html'),html);
- const manual=renderManual().html,scripts=[...manual.matchAll(/<script>([\s\S]*?)<\/script>/g)];
- if(scripts.length!==1)throw Error('Script do manual inesperado.');
- // The desktop CSP permits local scripts only; the portable web manual stays unchanged.
- fs.writeFileSync(path.join(output,'manual-desktop.js'),scripts[0][1]);
- fs.writeFileSync(path.join(output,'manual.html'),manual.replace(scripts[0][0],'<script src="manual-desktop.js"></script>'));
- const result={version:pkg.version,files:files.length+2,output};
+ for(const language of ['pt','en','es']){
+  const manual=renderManual(language).html,scripts=[...manual.matchAll(/<script>([\s\S]*?)<\/script>/g)],stem=language==='pt'?'manual':'manual-'+language;
+  if(scripts.length!==1)throw Error('Script do manual inesperado.');
+  // The desktop CSP permits local scripts only; no installer is built here.
+  fs.writeFileSync(path.join(output,stem+'-desktop.js'),scripts[0][1]);
+  fs.writeFileSync(path.join(output,stem+'.html'),manual.replace(scripts[0][0],'<script src="'+stem+'-desktop.js"></script>'));
+ }
+ const result={version:pkg.version,files:files.length+6,output};
  console.log('Desktop preparado: '+JSON.stringify(result));
  return result;
 }

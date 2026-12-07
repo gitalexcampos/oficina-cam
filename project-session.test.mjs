@@ -1,3 +1,4 @@
+import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -56,9 +57,11 @@ function harness(names){
   markProjectChanged(){if(!context.projectRestoring)context.projectDirty=true;},
  };
  for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
+ context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
+ Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 
@@ -107,7 +110,9 @@ assert.equal(r.result,null);assert.equal(r.projectDirty,true);assert.equal(r.pro
 assert.equal(beforeEntries[0].result.paths.length>0,true,'old snapshot is independent');
 
 const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:original,rotation:[30,0,0],setup:{marginX:3,marginY:4,top:1,originRef:'stock',originPoint:8,originAxis:'x-'},source:sourceMetadata,tools:defaultLibraryTools(),operations:[{id:15,name:'Acabamento',toolNumber:2,parameters:structuredClone(base),needsAreaReview:false}],draft:{parameters:{...base,pathControl:'exact',feed:999,areaMode:'cavity',areaCavities:[cavity],cavityHeightMode:'manual',cavityHeight:-1},name:'Rascunho independente',toolNumber:3,editingId:15,editingDirty:true,rotationPending:true,rotationInputs:[45,null,0],needsAreaReview:true},view:{yaw:.4,pitch:.5,zoom:2,panX:10,panY:20,showPath:false,showLimits:false,simulationQuality:'finish',simulationView:'model',simulationSpeed:200,lighting:'raking',lightAngle:100,contrast:80,showTool:false}};
+restored.machine={...defaultMachineProfile(),id:'other-computer',name:'Máquina do arquivo',maxFeed:2400,acceleration:90,axes:{z:{acceleration:45}}};let machineRefreshes=0;r.machineLibraryUI={resetToProject(){machineRefreshes++;}};
 restored.view.simulationMaterial='wood';r.applyProjectState(restored);
+assert.deepEqual(r.selectedMachine,restored.machine);assert.notEqual(r.selectedMachine,restored.machine);assert.equal(machineRefreshes,1,'loading the project refreshes the machine editor from its snapshot');
 assert.equal(r.$('sim-material').value,'wood','opening a project restores its visual stock material');
 assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
@@ -121,7 +126,8 @@ r.editingDirty=false;r.editOperation(15);assert.equal(r.readParameters().pathCon
 const legacyOperations=structuredClone(restored.operations);for(const entry of legacyOperations){delete entry.parameters.pathControl;delete entry.parameters.meshMode;}
 const partial={...restored,operations:legacyOperations,setup:{},draft:{...restored.draft,parameters:{operation:'parallel',diameter:6},editingId:null,editingDirty:false,rotationPending:false,needsAreaReview:false},view:{zoom:1.25}};
 r.$('adaptiveLoad').value='55';r.$('facePattern').value='oneway';r.$('pathControl').value='exact';r.$('meshMode').value='fixed';
-r.applyProjectState(partial);
+r.applyProjectState({...partial,machine:undefined});
+assert.deepEqual(r.selectedMachine,defaultMachineProfile(),'legacy projects use the default machine, not the previous project or a library record');
 assert.equal(r.$('sim-material').value,'default','legacy projects reset to the original appearance');
 assert.equal(r.$('diameter').value,'6','explicit restored parameters override defaults');assert.equal(r.$('feed').value,'800','missing parameters use startup defaults, not the prior project');
 assert.equal(r.readParameters().pathControl,'continuous','legacy draft resets to continuous rather than inheriting the previous project');

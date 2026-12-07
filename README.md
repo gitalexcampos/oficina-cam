@@ -1,190 +1,166 @@
 # Oficina CAM
 
-O **Oficina CAM** é um aplicativo CAM para fresadoras CNC de **3 eixos XYZ**. Ele transforma modelos STL em percursos de usinagem, permite simular a remoção de material e exporta programas G-code para **Mach3**. A interface reúne os comandos na barra superior, as operações em uma árvore lateral e a peça em uma vista 3D.
+**Oficina CAM** is a CAM application for **3-axis XYZ CNC milling machines**. Import STL models, prepare machining operations, preview toolpaths, simulate material removal and export **Mach3 G-code**. A manufacturing toolbar, operation tree and interactive 3D viewport keep the workflow in one place.
 
-**Versão web 0.83 · protótipo em desenvolvimento.** O cálculo acontece no próprio computador, sem enviar seu STL para um servidor. Há uma versão para navegador, um HTML portátil e instaladores desktop para Windows, macOS e Linux. A Release desktop publicada é a **0.79.0**; as mudanças 0.80 a 0.83 descritas aqui são da versão web.
+Calculations run locally on your computer: the application does not upload your STL to a machining server. It is available as a browser application, a portable HTML file and a shared-source Tauri desktop application. The web source contains features added after the first desktop release; updating the website does not create a desktop installer release.
 
-A primeira edição desktop usa **Tauri** e compartilha o mesmo motor CAM da versão web. Ela acrescenta abertura e salvamento nativos, biblioteca local de fresas/presets, recuperação de projetos e documentação incluída no pacote. Os projetos `.ofcam` continuam portáteis e incluem o STL.
+**[Open Oficina CAM](https://gitalexcampos.github.io/oficina-cam/)** · **[Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases)**
 
-Desde a versão 0.80, **Acabamento Plano** e **Contorno 2D** permitem escolher o lado da silhueta inteira: **Interna**, dentro do limite, ou **Externa**, fora dele. Na versão web **0.81**, o Acabamento Plano cobre toda a área acessível em Z fixo, usa por padrão a altura da operação anterior e liga contornos sem subir quando comprova passagem livre. O Contorno 2D entra sempre em rampa e permite profundidades múltiplas, ampliação do canal e guias de fixação.
+**Illustrated manuals:** [English](https://gitalexcampos.github.io/oficina-cam/manual-en.html) · [Spanish](https://gitalexcampos.github.io/oficina-cam/manual-es.html) · [Portuguese](https://gitalexcampos.github.io/oficina-cam/manual.html)
 
-Na versão web **0.82**, o **Desbaste Adaptativo 3D** acrescenta microelevação de **0,3 mm** nas ligações rápidas comprovadamente livres e ajuste local de avanço nos cantos. Trechos livres consecutivos na mesma altura compartilham uma subida e um retorno. Pequenos arredondamentos são usados quando a geometria permite; o avanço nos cantos fica entre **60% e 100%** do valor programado.
+The interface supports **Portuguese, English and Spanish**, with Portuguese as the default. Choose a language beside **Documentation** or in the startup dialog. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code.
 
-Na versão web **0.83**, o **Paralelo 3D** aceita um ângulo livre para os passes em relação ao X de G54: **0°** segue X, **90°** segue Y e **45°** cria diagonais. Quando há espaço e a passagem da fresa inteira é certificada, conecta faixas por viradas suaves, mantendo a passagem completa. Curvas em XY com Z constante usam arcos; sem espaço, mantém a ligação de corte ou a retração necessária. Projetos antigos preservam a direção X/Y e cada operação guarda seu ângulo.
+The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on launch** in the **Save project** panel. Skipping the dialog does not automatically recover or overwrite a project.
 
-O botão **Documentação** abre um manual ilustrado em formato de wiki: **22 capítulos**, **12 diagramas**, capturas de tela, busca por assunto e uma referência de **mais de 180 campos e comandos**. O conteúdo explica o comportamento implementado de cada operação, com exemplos e solução de problemas.
+## Screenshots
 
-## Acesse o aplicativo
+**Toolpath programming and the operation tree**
 
-**[Abrir o Oficina CAM no navegador](https://gitalexcampos.github.io/oficina-cam/)**
+![Oficina CAM workspace showing a sample model and machining operation tree](screenshot-oficina-cam-workspace.jpg)
 
-**[Baixar os instaladores desktop nas Releases](https://github.com/gitalexcampos/oficina-cam/releases)** — Windows x64, macOS Apple Silicon/Intel e Linux x64. Consulte as instruções de instalação abaixo.
+**Material removal simulation**
 
-**[Ler a documentação completa e ilustrada](https://gitalexcampos.github.io/oficina-cam/manual.html)** — acesse também pelo botão **Documentação** no cabeçalho do aplicativo. Cada capítulo e seção tem um endereço direto para compartilhar. A busca aceita palavras com ou sem acentos, e **Imprimir / PDF** permite imprimir o manual completo ou salvar pelo navegador.
+![Oficina CAM material removal simulation with an example model](screenshot-oficina-cam-simulation.jpg)
 
-Endereço: [gitalexcampos.github.io/oficina-cam](https://gitalexcampos.github.io/oficina-cam/). Use Chrome ou Edge. A janela inicial permite começar sem salvar, criar e salvar um projeto, **abrir um projeto existente** ou recuperar a cópia local de um trabalho anterior.
+These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
-## Capturas de tela
+## Features
 
-**Programação e visualização dos percursos**
+### Model, stock and work origin
 
-![Área de trabalho do Oficina CAM com modelo de exemplo e árvore de operações](screenshot-oficina-cam-workspace.jpg)
+- Import binary or ASCII STL in millimeters and rotate the part about X, Y and Z.
+- Configure independent X, Y, top and bottom stock margins, initially zero. Model and stock dimensions remain visible in the viewport.
+- Pick a G54 origin at corners, edge midpoints or the center of the stock top or bottom. Clicking the bottom also updates the Z reference. XY defaults to stock bounds; model bounds and custom coordinates are available.
+- Set axis directions and edit the setup after creating operations. Affected toolpaths are marked for recalculation while their parameters are retained.
+- Update a linked STL from its panel or context menu. Unchanged content keeps calculated paths. Changed content invalidates paths, preserves recognized selections and flags unrecognized regions for review. File linking depends on browser capabilities and permissions.
 
-**Simulação da remoção de material**
+### Machining strategies
 
-![Simulação de remoção de material no Oficina CAM com modelo de exemplo](screenshot-oficina-cam-simulation.jpg)
-
-## Funcionalidades
-
-### Modelo, bloco e origem
-
-- Importe STL binário ou ASCII em milímetros e ajuste a orientação da peça nos eixos X, Y e Z.
-- Configure margens independentes em X, Y, topo e base, inicialmente em zero. As dimensões do STL orientado e do bloco ficam no canto superior esquerdo da vista 3D.
-- Defina o zero G54 nos cantos, meios das bordas ou centro do **topo ou da base do bloco**, clicando diretamente na vista. O clique atualiza a referência Z para o plano escolhido. A referência XY inicial usa os limites do bloco; também é possível usar os limites do modelo ou coordenadas personalizadas.
-- Ajuste os sentidos dos eixos e altere a montagem mesmo depois de criar operações. Os percursos afetados ficam destacados para recálculo, mantendo seus parâmetros.
-- Atualize o STL pelo painel do modelo ou pelo menu de contexto. Se o arquivo mudou, o aplicativo tenta reconhecer as seleções existentes e marca os percursos para recalcular; regiões não reconhecidas exigem revisão. Se não mudou, conserva os cálculos. O vínculo ao arquivo depende das permissões e dos recursos do navegador.
-
-### Estratégias de usinagem
-
-| Operação | Aplicação |
+| Operation | Purpose |
 | --- | --- |
-| **Faceamento** | Passagem no topo do bloco, margens externas X/Y e, opcionalmente, passagens extras com descida por camada para remover espessura. |
-| **Desbaste em camadas** | Remoção por passadas e níveis sucessivos em Z. |
-| **Desbaste Adaptativo 3D** | Contornos por camadas, entrada em hélice em cavidades quando possível e passes intermediários de baixo para cima junto às paredes. |
-| **Acabamento Plano** | Cobertura da área acessível em XY, com altura da operação anterior por padrão e ligações livres entre contornos. Fresa de topo reto, dentro ou fora da silhueta. |
-| **Contorno 2D** | Canal no lado interno ou externo da silhueta inteira, entrada sempre em rampa, uma ou várias profundidades, ampliação lateral e guias. |
-| **Paralelo 3D** | Acabamento por linhas no ângulo escolhido em G54, acompanhando a superfície do STL e com viradas suaves onde a geometria permite. |
+| **Face Milling** | Pass across stock top, optionally extending beyond X/Y bounds. Extra depth passes can remove stock thickness. |
+| **Layer Roughing** | Remove material with parallel passes at successive Z levels. |
+| **3D Adaptive Clearing** | Layered contours, helical pocket entries where possible, and intermediate upward passes along walls. |
+| **Flat Finishing** | Cover accessible XY areas at a fixed height, defaulting to the preceding operation's lowest cut. Works inside or outside the silhouette with a flat end mill. |
+| **2D Contour** | Cut along the inside or outside of the complete silhouette, always entering by ramp. Supports multiple depths, channel widening and holding tabs. |
+| **3D Parallel** | Finish the STL surface with passes at a configurable angle in G54, with smooth turnarounds where geometry permits. |
 
-O **Desbaste Adaptativo 3D**, anteriormente chamado Contorno 3D, usa contornos em camadas. Nas ligações certificadas como livres pelo material removido nesta própria operação, sobe 0,3 mm em G0, desloca em XY em G0 e retorna à altura de corte em G1 com o avanço de **Mergulho**. A verificação considera a fresa inteira; não supõe que operações anteriores tenham aberto a passagem. Quando não há comprovação, mantém os movimentos de corte ou a retração necessária.
+**3D Adaptive Clearing** uses layered contours. Verified clear internal rapid links lift by **0.3 mm**, travel in XY and return at plunge feed. Consecutive clear links at one height share a lift and return. Verification considers the complete cutting profile. Without a clearance certificate, cutting links or the required retract are retained.
 
-Nos cantos, a redução local de avanço usa a mudança de direção do percurso; nas retas, volta ao avanço nominal. Pequenos arredondamentos respeitam a tolerância e a proteção geométrica da peça. Esses ajustes **não implementam controle industrial de engajamento constante**: o contato com o material ainda pode aumentar em cantos e ligações. A estimativa e a simulação incluem os novos movimentos e avanços; o tempo real também depende da aceleração e das configurações do Mach3.
+Local corner feeds range from **60% to 100%** of the programmed feed based on direction changes. Small corner blends are accepted only when geometric checks permit. These heuristics **do not implement industrial constant-engagement control**: engagement can still increase at corners or links.
 
-Novas operações de **Paralelo 3D**, **Acabamento Plano** e **Contorno 2D** começam com **sobremetal de 0 mm**; Desbaste em camadas e Desbaste Adaptativo 3D começam com **0,4 mm**. Operações salvas conservam o valor programado. O Faceamento não usa sobremetal.
+Enable **Use stock from previous operations** under **3D Adaptive Clearing → Passes** to reconstruct remaining stock from actual preceding trajectories and cutter geometry. This includes unchecked predecessors in the same setup. It can detect both narrow corners a larger cutter missed and material outside an earlier operation's selected area. Missing or changed predecessor paths require dependent operations to be recalculated. This is predicted stock, assuming those programs have actually run, not a measurement of the physical part. The representation is a conservative height map for machining from above, with resolution limits.
 
-No **Faceamento**, a margem externa X/Y acrescenta cobertura dos dois lados de cada eixo, além dos limites do bloco, sem alterar a montagem ou as outras operações. Vale para **Bloco inteiro**; áreas selecionadas continuam limitadas à sua geometria. As margens começam em zero. Com **Múltiplas passagens** desmarcado, a fresa passa apenas sobre o topo nominal, como antes. Quando marcado, programe quantas passagens extras deseja além dessa passagem e a **Descida máxima por camada**. Por exemplo, três extras de 0,5 mm produzem quatro níveis e removem 1,5 mm. A altura final deve respeitar o limite inferior e o alcance da ferramenta. O resumo mostra o total e a altura final; os valores ficam salvos nessa operação. A simulação representa o bloco nominal da montagem, não um tamanho real desconhecido maior que ele.
+**3D Parallel** supports arbitrary pass angles: **0°** follows G54 X, **90°** follows Y and **45°** creates diagonal passes. Adjacent passes may use tangential loop links when the full cutter motion is verified clear against the model and selection. Compatible curves use G2/G3; otherwise verified linear links or retracts remain.
 
-Todas as estratégias usam resolução adaptativa por tolerância. A **Tolerância do percurso** controla o refinamento geométrico; a **Malha de apoio** ajuda a localizar regiões e tratar os limites de seleção. O passo lateral continua independente. O cálculo mostra seu andamento e pode ser cancelado.
+Enable **Smooth toolpath** in 3D Parallel to filter compatible cutting moves with a configurable tolerance, initially **0.01 mm**. It preserves pass boundaries, entries, exits, feed changes and machine-state transitions. Proposed shortcuts and arcs must pass geometric validation against the STL and complete cutting profile. Unsupported or uncertified sections retain their original moves. Preview, simulation, residual stock and post-processing use the final trajectory.
 
-Nas operações de superfície, na aba **Geometria**, limite a usinagem pela silhueta, por **uma ou várias faces planas ou curvas**, ou pelas aberturas de **uma ou várias cavidades**. Cada operação guarda suas próprias seleções; adicionar ou descartar uma operação limpa a seleção do próximo rascunho. Na aba **Alturas**, ajuste os limites superior e inferior em Z.
+### Geometry and height limits
 
-No **Acabamento Plano**, use **Geometria → Usar silhueta inteira do STL** e escolha **Interna** ou **Externa**. O padrão é Interna; Externa utiliza o espaço entre a silhueta e o limite do bloco, exigindo margem para a fresa. Ajuste o **Passo lateral**: o cálculo cria os contornos necessários para cobrir toda a área acessível, sem definir uma quantidade de passadas. Ligações verificadas contra o STL e os limites podem manter a ferramenta na altura de corte. São movimentos G1 que podem remover pequeno residual, sem comprovar estoque vazio; caso a passagem geométrica não seja confirmada, o percurso conserva uma retração segura. Faces e cavidades continuam disponíveis para outras seleções. O campo de lado vale para a silhueta inteira e não altera o zero nem Z.
+Limit each operation by the whole stock, part silhouette, selected faces or cavity openings. Select multiple connected flat or curved surfaces, or several cavities. Face selections use their top-view silhouette and preserve holes and gaps. Their chain angle controls where surface selection stops at edges. Selections belong to individual operations and are restored when editing them.
 
-Em novas operações de Acabamento Plano, **Altura do acabamento → Operação anterior** usa o menor Z de corte efetivo da antecessora imediata na árvore, mesmo desmarcada. Soma o sobremetal e enquadra a altura entre os limites atuais. A antecessora precisa estar calculada; sem uma operação anterior, o aplicativo informa que usará a face, a abertura selecionada ou o topo do STL. As referências de superfície e Linha inferior continuam disponíveis. Isso escolhe um plano: não calcula o material residual nem garante que toda a área já foi desbastada. A geometria do STL e os limites continuam protegidos.
+The full silhouette in Flat Finishing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
 
-O **Contorno 2D** usa o contorno inteiro visto de cima. **Externa**, o padrão, abre o canal fora desse limite; **Interna** abre o canal dentro dele. Interna não significa usinar somente os furos. Em **Passadas**, escolha passagem única ou múltiplas descidas, ângulo da rampa, largura adicional do canal e passo lateral. A largura adicional cresce para o lado escolhido. Em **Geometria**, configure guias retangulares ou triangulares por distância, quantidade ou cliques. Elas atravessam o canal no lado escolhido e são preservadas também nas rampas e nos passes laterais. Confira na simulação o lado cortado e o material que liga os dois lados de cada guia.
+### Tool reach analysis
 
-As faces selecionadas delimitam a união de suas projeções XY. O STL contém triângulos, sem os nomes originais das faces CAD; o ângulo de seleção controla como superfícies conectadas são agrupadas. A seleção não cria acesso a reentrâncias ou superfícies inferiores inacessíveis por cima.
+Use **Analyze tool reach** in the toolbar or model panel before programming a finish. Select a tool and run the analysis in the current setup orientation. The overlay shows **green** for certified accessible sample contact, **red** for identified obstruction and **amber** for inconclusive regions. Large triangles are subdivided and sampled; details below the chosen resolution may require a finer analysis.
 
-### Ferramentas e presets
+Analysis considers the cutting profile, including tapered sides and lateral contact, plus optional cylindrical shank and holder envelopes. The UI identifies the included components. Unknown dimensions are not invented. Repeat analysis after changing model or tool geometry.
 
-Cadastre fresas de **topo reto**, **topo esférico** e **cônicas com ponta esférica**, incluindo diâmetro, número de cortes, corte útil, comprimento livre, avanços e rotação. A biblioteca inicial contém T1 reta Ø4, T2 esférica Ø4 e T3 cônica R0,5. Novas operações recebem a T1; o Paralelo 3D recebe a T2. Reabrir uma operação conserva a ferramenta e os parâmetros gravados no projeto, mesmo sem o cadastro naquele computador.
+Reach and remaining stock are different: a reachable surface can still contain stock because no programmed trajectory passed over it. The map is a sampled geometric assessment of access from above, not a continuous-surface or complete CNC-program certification. It does not model fixtures, flex, machine travel or unremoved stock. The cutting planner retains its own separate checks.
 
-**Avanço por dente** e **Velocidade de corte Vc** ficam sincronizados com os demais campos, tanto nas ferramentas quanto nos presets:
+### Tools and material presets
 
-- Alterar avanço por dente recalcula o avanço em mm/min; alterar o avanço recalcula o valor por dente.
-- Alterar RPM ou número de cortes mantém o avanço por dente e recalcula o avanço.
-- Alterar Vc recalcula RPM e avanço. Alterar o diâmetro atualiza Vc, mantendo RPM e avanço. A referência usa o diâmetro informado, inclusive o da ponta na cônica; o diâmetro efetivo de contato pode variar durante o corte.
+Register **flat end mills**, **ball end mills** and **tapered ball end mills** with diameter, flute count, cutting length, stickout, feed and RPM. Initial tools are T1 flat Ø4, T2 ball Ø4 and T3 tapered R0.5. New operations default to T1; 3D Parallel defaults to T2. Saved operations retain their own tool data even when that library record is absent on another computer.
 
-A biblioteca de presets organiza valores por **fresa, material e operação**. Os materiais iniciais são alumínio, MDF/Pinus/madeira macia, compensado/madeira média, madeira dura e grafite. É possível editar os materiais ou criar outros, com passo lateral, descida máxima, avanço, avanço por dente, mergulho, RPM e Vc. O primeiro perfil de um novo material é replicado para as outras operações, que depois podem ser ajustadas separadamente.
+**Feed per tooth** and **cutting speed Vc** are synchronized in tool and preset editors:
 
-Em **Passadas → Presets para esta operação**, **Aplicar nesta operação** usa o perfil correspondente e substitui os parâmetros da operação atual. Salvar um preset não o aplica automaticamente às operações. Os percentuais iniciais de 150% de descida e 25% de passo lateral são padrões configuráveis da biblioteca; não representam condições universais para toda ferramenta ou material. As referências e seus limites estão no [manual detalhado](README.txt).
+- Editing feed per tooth recalculates feed; editing feed recalculates feed per tooth.
+- Editing RPM or flute count preserves feed per tooth and recalculates feed.
+- Editing Vc recalculates RPM and feed. Editing diameter updates Vc while keeping RPM and feed.
+- Vc uses the entered diameter, including tip diameter on tapered cutters; effective contact diameter varies during cutting.
 
-As bibliotecas ficam no armazenamento local do navegador. Exporte e importe seus arquivos JSON para fazer backup ou transferi-las entre computadores.
+Presets are organized by **tool, material and operation**. Initial materials include aluminum, MDF/pine/softwood, plywood/medium wood, hardwood and graphite. Each operation profile stores stepover, stepdown, feed, plunge, RPM, feed per tooth and Vc. The first profile entered for a new material populates other operations, which can then be edited independently.
 
-### Operações, cálculo e programa Mach3
+**Apply to this operation** copies only the profile matching the current operation. Saving a preset does not automatically alter operations. Initial 25% stepover and 150% stepdown values are editable library defaults, not universal machining recommendations. Applied depth is constrained by applicable tool lengths and operation behavior. Export and import JSON backups to transfer libraries between computers.
 
-Crie uma sequência na árvore lateral, edite os parâmetros de cada operação e marque quais percursos deseja visualizar, simular ou exportar. O tipo de uma operação salva permanece fixo; uma nova estratégia é criada pelos ícones superiores. Ao sair de uma edição pendente, o aplicativo permite adicionar/atualizar, descartar ou continuar editando.
+### Machine library and time estimates
 
-O botão **Recalcular operações** aparece quando há percursos pendentes e abre um painel com progresso. O menu de contexto também permite atualizar apenas uma operação. O **Calcular** da barra superior trabalha com as operações já adicionadas à árvore.
+Under **Configuration → Machine**, select or edit a machine and click **Apply to project**. The initial machine uses **3,000 mm/min** maximum speed and **150 mm/s²** acceleration. Advanced settings include rapid feed, X/Y/Z overrides, a corner-deviation parameter for the time model and estimated manual tool-change duration. Blank axis fields inherit general limits.
 
-Exporte as operações marcadas em um único arquivo **`.tap`**, na ordem da árvore, com pausas para troca manual de ferramenta. O pós-processador usa milímetros, avanços em **mm/min**, G64 contínuo e comandos modais. Quando a geometria pode ser verificada, usa **G2/G3** em trechos circulares; as demais partes permanecem lineares. A ordenação por proximidade e as retrações locais reduzem deslocamentos quando a passagem livre pode ser comprovada. Início, fim e troca de operação mantêm o Z seguro.
+Create, save, delete, import and export machine records. The project stores an independent snapshot of the applied machine. Library edits do not change existing projects. Applying a machine updates timing and restarts simulation without changing toolpaths or G-code.
 
-A estimativa em **horas, minutos e segundos** aparece em cada operação e no canto inferior direito. Ela considera os movimentos e avanços programados, sem acelerações, pausas ou duração das trocas de ferramenta; o tempo na máquina pode ser diferente.
+The time model includes acceleration, braking, continuity across collinear segments, corner slowdowns, arcs, axis limits, rapids and the exported **G4 P3** pause for each operation. Manual waiting is included only when a tool change is required and a duration has been configured. A value of zero excludes human waiting time. Travel from the machine's unknown position before program start is not included.
 
-### Simulação e navegação 3D
+This is a kinematic approximation, not an exact emulator of Mach3 CV, LookAhead, jerk, overrides or communication delay. Its corner-deviation field does not configure the controller or round the actual toolpath. Compare estimated times with measured CNC jobs. See the [Mach3 CV notes](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf).
 
-Simule a remoção acumulada pelas operações selecionadas e escolha níveis de qualidade para inspecionar o resultado. A aparência do bloco pode ser **padrão, madeira, grafite ou alumínio**. O painel de progresso pode ser arrastado pela vista 3D e contém os controles de reprodução, pausa e reinício. O seletor de velocidade **1×, 10×, 50× ou 200×** fica ao lado de **Reiniciar**, no mesmo painel.
+### Operation sequence and Mach3 output
 
-Os percursos começam ocultos na simulação; **Mostrar percursos** permite exibi-los. Ao fechar, a vista restaura o bloco e o STL originais e mostra novamente os percursos das operações marcadas. As cores distinguem **vermelho para entradas em hélice/rampa**, **verde para cortes** e **amarelo para deslocamentos**.
+Add operations to the left-hand tree, edit their parameters and check which paths to display, simulate or export. A saved operation's strategy is fixed. Leaving an unsaved edit offers add/update, discard or continue editing.
 
-Use o botão esquerdo do mouse para girar, o direito para pan e a roda para zoom. O cubo de orientação oferece vistas principais. O aplicativo também integra **SpaceMouse** pelo SDK oficial **3DconnexionJS** e pelo serviço local do driver **3DxWare**; a conexão é iniciada pelo botão SpaceMouse. Ela depende do driver e das permissões do navegador e ainda não foi validada com um dispositivo físico. Os termos do SDK estão em [3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt).
+**Recalculate operations** appears when paths are pending and opens a progress panel. Context menus can update one operation or the model. The toolbar **Calculate** command operates on saved tree entries.
 
-Ao manter o cursor sobre campos e comandos, aparecem explicações e, quando aplicável, pequenas ilustrações.
+Export checked operations as one **.tap** file in tree order, with manual tool-change pauses. The post uses millimeters, feed in **mm/min**, continuous **G64** and modal commands. Verified compatible curves use **G2/G3**; other sections remain linear. Proximity ordering and verified local retracts reduce travel. Program start, end and operation transitions retain safe clearance.
 
-### Projetos portáteis e recuperação
+Each calculated operation and the footer display hours, minutes and seconds. The footer includes all saved operations, even unchecked ones; simulation and export use the selected subset. Pending paths produce a subtotal. Unsaved draft estimates appear separately.
 
-O arquivo **`.ofcam` incorpora o STL**, a orientação, o bloco, a origem, as operações, as seleções e os parâmetros das fresas. Leve esse arquivo para outro computador e abra por **Abrir projeto existente** na janela inicial ou **Abrir projeto** na barra superior, sem precisar procurar o STL original. Cancelar a escolha ou selecionar um arquivo inválido mantém a janela inicial aberta, com a mensagem do resultado. O painel do modelo também permite exportar a malha incorporada como STL binário.
+### Simulation and 3D navigation
 
-O projeto guarda os dados editáveis da usinagem, **mas não os percursos calculados nem a remoção simulada**. Por isso, as operações reabrem como pendentes: use **Recalcular operações** para gerar os caminhos com os parâmetros salvos. O recálculo não começa automaticamente. Esse é o formato atual do aplicativo; a programação e o STL permanecem no arquivo.
+Simulate accumulated removal for selected operations and choose quality levels to inspect the result. Stock appearance can be **Default, Wood, Graphite or Aluminum**. The draggable progress panel contains play/pause, restart and **1×, 10×, 50× or 200×** playback controls. Playback speed does not change estimated CNC time.
 
-Depois da primeira gravação, o aplicativo agenda salvamentos das alterações. Quando o navegador permite escrita persistente, atualiza o arquivo autorizado; caso contrário, mantém uma cópia local de recuperação. Use **Salvar projeto** para conferir o estado e gravar um arquivo antes de transferir o trabalho. A recuperação pertence ao mesmo navegador, perfil e endereço; limpar seus dados pode apagá-la.
+Toolpaths start hidden during simulation. **Show toolpaths** reveals them. Closing restores the original model/stock view and checked operation paths. Colors are **red for entry ramps/helices**, **green for cutting** and **yellow for rapid or outside-stock travel**.
 
-## Limites do projeto
+Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. SpaceMouse integration uses the official **3DconnexionJS** SDK and the local **3DxWare** driver service. Connection depends on driver and browser support and has not been validated with physical hardware. SDK terms are in [3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt).
 
-O Oficina CAM é um protótipo de CAM geométrico. A simulação aproxima a remoção de material e não certifica o acabamento físico nem detecta colisões com haste, porta-ferramenta, fixações ou limites de curso. O cálculo XYZ trabalha com o envelope superior do STL; acabamento pressupõe desbaste adequado. Confira montagem, alturas e G-code e valide o programa antes de usinar.
+### Portable projects and recovery
 
-A tolerância do CAM não configura a suavização G64 do controlador. O tempo e os movimentos reais dependem também das configurações da máquina. Consulte o [manual detalhado](README.txt) para os pressupostos, referências e limites de cada recurso.
+A **.ofcam project embeds the STL**, setup, origin, operations, selections, tool parameters and applied machine. Open it on another computer without locating the original STL. The model panel can export the embedded mesh as binary STL.
 
-## Código-fonte e contribuições
+Projects store editable programming, **not calculated toolpaths or simulated removal**. Reopened operations therefore need **Recalculate operations** before simulation or export. Recalculation is not started automatically.
 
-O código modular editável está em **`dist/`**. Os módulos da interface, geometria, estratégias, simulação, projetos e bibliotecas são separados; os testes ficam na raiz. `serve.mjs`, `portable.mjs` e `build-pages.mjs` cuidam da execução local e da geração do HTML.
+After the first save, changes are saved on a debounced schedule. Where supported, the authorized file is updated; otherwise a local recovery copy is maintained. Recovery belongs to the same browser, profile and address and may be erased when clearing browser data. Export a project and library backups before transferring work. Language and startup preferences are local application settings, not machining parameters.
 
-- **`main`** contém fonte, testes, scripts, documentação e imagens. Os textos do manual ficam em `manual-workflow.mjs`, `manual-operations.mjs` e `manual-tools.mjs`; os diagramas SVG editáveis ficam em `manual-diagrams.mjs`, e a apresentação em `manual-ui.mjs`.
-- **`gh-pages`** contém o aplicativo e o manual gerados, publicados pelo GitHub Pages.
+## Limitations
 
-A publicação do **site** é manual: alterações em `main` não atualizam automaticamente o GitHub Pages. Depois de testar e gerar a versão, publique o conteúdo de `site/` na raiz de `gh-pages`. Edite sempre os módulos de origem e gere novamente o HTML. Os **instaladores desktop** têm uma automação separada em `.github/workflows/release.yml`.
+Oficina CAM is a geometric CAM prototype. Its height-field approach is intended for machining from above. Simulation approximates material removal and does not certify physical surface finish, fixtures, shank/holder clearance or machine travel. Finish operations assume suitable stock preparation. The separate reach-analysis map includes registered component envelopes but does not replace complete program collision checking.
 
-Para relatar um problema, informe operação, parâmetros, navegador e passos para reproduzir. Em contribuições, execute os testes e atualize a documentação quando mudar o comportamento. Compartilhe somente modelos e projetos que possam ser disponibilizados publicamente.
+CAM tolerance does not configure controller G64 smoothing. Real motion depends on the machine and controller. Check setup, depths, workholding and generated code before machining. Documentation describes implemented behavior and its limits; synthetic software tests are not physical CNC validation.
 
-## Instalação e execução local
+## Source and contributions
 
-### Instalar no Windows, macOS ou Linux
+Editable application modules are in **dist/**. Despite its name, this directory contains source, not generated build output. Tests are in the repository root.
 
-Baixe o instalador correspondente na [página de Releases](https://github.com/gitalexcampos/oficina-cam/releases):
+- **main** contains source, tests, documentation and public screenshots.
+- **gh-pages** contains generated website files.
+- Manual chapters are in `manual-workflow.mjs`, `manual-operations.mjs`, `manual-tools.mjs` and their `manual-en-*` / `manual-es-*` counterparts. Diagrams are editable SVG strings.
+- Interface translations are in `dist/i18n-ui.js` and `dist/i18n-help.js`; `dist/i18n.js` manages language selection and display translation. User-entered names, numeric values, internal strategy identifiers and NC code remain unchanged.
 
-| Sistema | Arquivo |
+Website publishing is separate from desktop releases. Build and test first, then publish `site/` at the root of `gh-pages`. Pushing ordinary source changes does not create installers. Desktop releases use `.github/workflows/release.yml`.
+
+When reporting a bug, include operation, parameters, browser and reproducible steps. Share only models and projects you are entitled to publish. Run tests and update documentation when contributing behavior changes.
+
+## Installation and local use
+
+### Install on Windows, macOS or Linux
+
+Download an installer from [Releases](https://github.com/gitalexcampos/oficina-cam/releases):
+
+| Platform | Package |
 | --- | --- |
-| Windows 64 bits | `windows-x64.exe` (NSIS) ou `windows-x64.msi` |
-| macOS Apple Silicon, M1 ou posterior | `macos-arm64.dmg` |
+| Windows x64 | `.exe` (NSIS) or `.msi` |
+| macOS Apple Silicon | `macos-arm64.dmg` |
 | macOS Intel | `macos-x64.dmg` |
-| Linux 64 bits | `linux-x64.AppImage` ou `linux-x64.deb` |
+| Linux x64 | `.AppImage` or `.deb` |
 
-O nome completo inclui `Oficina-CAM` e a versão. No Windows, execute um dos instaladores; o WebView2 pode precisar ser instalado na primeira instalação. No macOS, abra o DMG e copie o aplicativo para Aplicativos. No Linux, instale o DEB pelo gerenciador de pacotes ou habilite a execução do AppImage. O Linux usa WebKitGTK 4.1; o pacote DEB declara suas dependências.
+Full filenames include the application name and version. Windows may require WebView2 on first installation. On macOS, open the DMG and copy the app to Applications. On Linux, install the DEB with your package manager or allow execution of the AppImage; the DEB declares WebKitGTK 4.1 dependencies.
 
-O aplicativo instalado calcula percursos e abre o manual local sem internet. A instalação inicial de dependências e os links externos podem exigir conexão. Os dados locais ficam na pasta de dados do aplicativo, separada dos arquivos instalados. Para transferir o trabalho do navegador, salve o projeto `.ofcam` e exporte as bibliotecas de ferramentas e presets; importe esses arquivos no desktop. A instalação não lê automaticamente os dados privados do navegador.
+The installed app calculates paths and opens its bundled manual offline. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
 
-Esta primeira edição usa assinatura **ad-hoc** no macOS, sem notarização Apple, e não possui certificado comercial de assinatura no Windows. A compilação automática não substitui a validação com o equipamento: especialmente o SpaceMouse depende do driver e da integração disponível no sistema. Os arquivos `SHA256SUMS.txt` da Release permitem conferir a integridade dos instaladores baixados.
+The first desktop edition uses ad-hoc macOS signing without Apple notarization and has no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. Installers are not updated automatically inside the app.
 
-### Compilar a edição desktop
+### Run the source
 
-Instale Node.js 24, Rust estável e os [pré-requisitos oficiais do Tauri para seu sistema](https://v2.tauri.app/start/prerequisites/). Depois:
-
-```sh
-npm ci
-npm run desktop:dev
-```
-
-Para gerar instaladores localmente:
-
-```sh
-npm run desktop:build
-```
-
-`build-desktop.mjs` copia somente os recursos públicos de `dist/` e o manual gerado para `desktop-dist/`, substituindo o ponto de entrada pelo bootstrap desktop. O motor CAM permanece em JavaScript. `src-tauri/` contém a janela e a integração nativa; `desktop-dist/` e `src-tauri/target/` são saídas geradas e não devem ser editadas ou versionadas.
-
-### Criar uma Release automática
-
-Mantenha a mesma versão em `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`. Publique também `package-lock.json` e `src-tauri/Cargo.lock`. Se o primeiro build ainda não tiver `Cargo.lock`, o job de verificação gera uma única cópia e a distribui aos quatro builds, que usam dependências travadas; baixe o artefato `rust-lockfile` para versioná-lo nas próximas alterações. Em **Actions → Release desktop → Run workflow**, informe a tag, por exemplo `v0.79.0`. A opção de rascunho começa ativada para permitir conferir os instaladores antes de tornar a Release pública. Outra opção é enviar uma tag `v*`, que publica após todos os testes e builds passarem.
-
-A automação executa os testes do CAM, prepara os recursos locais e compila Windows x64, Linux x64 e as duas arquiteturas do macOS em máquinas correspondentes do GitHub. Os instaladores ficam primeiro como artefatos da execução; a Release recebe todos os seis instaladores e os hashes somente quando todas as compilações terminam com sucesso. Uma versão já publicada não é sobrescrita: correções devem receber nova versão. Os instaladores desta edição não têm atualização automática interna; baixe e instale uma Release nova para atualizar.
-
-### Usar sem instalar
-
-Acesse a [versão online](https://gitalexcampos.github.io/oficina-cam/). Para uso offline, gere o HTML portátil conforme as instruções abaixo; depois de gerado, ele pode ser aberto diretamente em Chrome ou Edge sem Node.js ou servidor. Recursos de acesso persistente a arquivos e SpaceMouse dependem do navegador e das permissões locais.
-
-### Executar o código-fonte
-
-Tenha **Git e Node.js** instalados. A versão web usa módulos ES e APIs nativas; os cálculos não dependem do Tauri. A versão é testada com Node.js 24. `npm ci` instala as ferramentas de desenvolvimento da edição desktop.
+Install Git and Node.js. The application is tested with Node.js 24. Browser calculations use JavaScript ES modules and native APIs, independently of Tauri.
 
 ```sh
 git clone https://github.com/gitalexcampos/oficina-cam.git
@@ -192,32 +168,49 @@ cd oficina-cam
 npm start
 ```
 
-Abra [http://127.0.0.1:4173](http://127.0.0.1:4173). O servidor usa os módulos de `dist/`; recarregue o navegador após editá-los. Encerre com `Ctrl+C`. Abra a versão modular pelo servidor local para carregar corretamente os módulos e o Worker.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `dist/`; reload after editing source. Stop it with Ctrl+C. Use the local server for the modular app so ES modules and Workers load correctly.
 
-### Gerar o aplicativo portátil
+### Build portable web files
 
 ```sh
 npm run build
 ```
 
-O build cria **`site/index.html`**, **`site/manual.html`** e **`site/.nojekyll`**. O aplicativo reúne interface, estilos, módulos e Worker em um único HTML. O manual também é independente: incorpora estilos, busca, diagramas e capturas de tela, e pode ser aberto offline. `site/` é uma saída gerada, não o local de edição do código.
+This creates **site/index.html**, **site/manual.html**, **site/manual-en.html**, **site/manual-es.html** and **site/.nojekyll**. The app bundles code, styles, translations and its Worker into one HTML file. Each manual embeds navigation, search, diagrams and screenshots and can be opened offline. `site/` is generated output, not the source-editing location.
 
-Para atualizar somente o manual, execute `node build-manual.mjs`. A referência de campos é gerada a partir da ajuda contextual do aplicativo; os capítulos e exemplos são mantidos nos módulos do manual.
-
-Para gerar o arquivo com o nome `Oficina-CAM.html` em outra pasta:
+To generate `Oficina-CAM.html` in another directory:
 
 ```sh
 node portable.mjs portable-output
+node build-manual.mjs portable-output
 ```
 
-Abra **`portable-output/Oficina-CAM.html`** no navegador. O computador que usa esse arquivo não precisa de Node.js.
+The generated files can be opened in a browser without Node.js or a server. Persistent file access and SpaceMouse still depend on browser features and local permissions. The app's Documentation link uses the published manual; generated manuals can also be opened directly offline.
 
-### Verificar a instalação e as alterações
+### Build the desktop application
+
+Install Node.js 24, stable Rust and the [official Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system, then:
+
+```sh
+npm ci
+npm run desktop:dev
+```
+
+To generate installers locally:
+
+```sh
+npm run desktop:build
+```
+
+`build-desktop.mjs` copies public application assets and generated manuals into `desktop-dist/` and switches to the desktop bootstrap. `src-tauri/` contains the native window and file integration. Do not edit or commit generated `desktop-dist/` or `src-tauri/target/` content.
+
+For a desktop release, keep versions synchronized in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, together with their lockfiles. Use **Actions → Release desktop → Run workflow**, or a `v*` tag when deliberately publishing a release. The workflow tests the application and builds Windows x64, Linux x64 and both macOS architectures. A published version is not overwritten; fixes need a new release version. Ordinary web updates do not require this workflow.
+
+### Validate changes
 
 ```sh
 npm test
 npm run build
-node verify-multi-cavity-portable.mjs site/index.html
 ```
 
-A suíte verifica geometria, origem, estratégias, ferramentas, simulação, projetos e exportação. O último comando confere a integração de múltiplas cavidades no HTML portátil. Os testes opcionais que exigem STL pessoal não fazem parte de `npm test`. Para conhecer os parâmetros e o comportamento de cada recurso, consulte o [manual detalhado](README.txt).
+The suite covers geometry, tool clearance, residual stock, post-processing, simulation, project persistence, libraries, timing and user-interface flows. The multilingual manual build also checks chapter IDs, internal links and standalone navigation scripts.

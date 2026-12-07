@@ -47,6 +47,8 @@ function harness(){
  };
  for(const name of ['cancelProgramRecalculation','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','renderProgram','draw','setupChanged'])context[name]=()=>{};
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=value===null?'':String(value);
+ context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  // Match the form's initial edge count instead of the generic numeric zero.
  context.$('flutes').value='2';
  context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';

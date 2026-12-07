@@ -41,6 +41,8 @@ function harness(operation='parallel',{editing=true}={}){
  };
  c.appStorage=()=>c.window.localStorage;
  for(const [key,value] of Object.entries(parameters))if(c.ids.includes(key))c.$(key).value=value;
+ c.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  c.$('libraryToolId').value=parameters.libraryToolId;
  c.$('operation-name').value='Operação atual';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','applyMaterialPreset','invalidate','operationParameters','checkOperationMetadata','saveOperation','resetDraft','programReady'].map(appFunction).join('\n'),c);

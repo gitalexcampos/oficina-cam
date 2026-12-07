@@ -85,7 +85,7 @@ assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-proj
 {
  const actionLine=source.split('\n').find(line=>line.startsWith(" const actions=group('AÇÕES');"));assert.ok(actionLine);
  let calculations=0;const buttons=[];
- const context={group(){return {};},command(parent,label,image,onclick){const button={label,onclick,dataset:{}};buttons.push(button);return button;},panelCommand(){},onCalculateProgram(){calculations++;},open(){throw Error('Calculate must not open a draft');},$(){throw Error('Calculate must not click the draft generator');}};
+ const context={reachAnalysis:null,group(){return {};},command(parent,label,image,onclick){const button={label,onclick,dataset:{}};buttons.push(button);return button;},panelCommand(){},onCalculateProgram(){calculations++;},open(){throw Error('Calculate must not open a draft');},$(){throw Error('Calculate must not click the draft generator');}};
  vm.runInNewContext(actionLine,context);buttons.find(button=>button.label==='Calcular').onclick();assert.equal(calculations,1);
 }
 
@@ -117,7 +117,7 @@ assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project setti
 
 const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(" page('library'",modelStart);
 const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
-const modelContext={pages:{model:{node:{querySelector(){return modelSection;}}}},
+const modelContext={reachAnalysis:null,pages:{model:{node:{querySelector(){return modelSection;}}}},
  make(tag,cls,text){return {tag,className:cls,textContent:text,dataset:{},disabled:false};},
  onRefreshModel(){modelCalls.push('refresh');},onExportModel(){modelCalls.push('export');}
 };
@@ -264,4 +264,9 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  anchor.hidden=true;c.syncRecalculationProgress({state:'running',completed:0,total:1});assert.equal(dialog.open,true);c.syncRecalculationProgress(null);assert.equal(dialog.open,false,'opening/resetting a project clears stale progress');assert.equal(c.recalcState,null);assert.equal(focuses.at(-1),'tree-model','a trigger hidden after completion falls back to a visible tree control');
  assert.match(source,/recalcDialog\.setAttribute\('aria-labelledby','recalc-dialog-title'\)/);assert.match(source,/recalcDialog\.setAttribute\('aria-describedby','recalc-progress-label'\)/);assert.match(source,/recalcDialog\.insertBefore\(recalcProgress,recalcActions\)/,'the original progress view lives inside the popup');
 }
-console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation and recalculation popup lifecycle OK.');
+{
+ let refreshes=0;ctx.machineLibrary={refresh(){refreshes++;}};ctx.sets.setup={title:'Configuração da montagem',pages:['machine']};ctx.pages.machine={label:'Máquina',node:{...element(),id:'panel-machine'}};
+ ctx.open('setup','machine',{force:true});assert.equal(ctx.pages.machine.node.hidden,false);assert.equal(refreshes,1);assert.equal(operationFooter.hidden,true);assert.equal(tabs.children[0].dataset.page,'machine');
+ assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);assert.match(source,/setup:\{[^\n]+machineLibrary\?\['orientation','origin','stock','machine'\]/);
+}
+console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, Save-panel navigation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');

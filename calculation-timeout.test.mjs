@@ -1,7 +1,8 @@
+import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {withPreviousPlanarHeight} from './dist/program.js';
+import {withPreviousPlanarHeight,prepareMachiningContext} from './dist/program.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
@@ -25,7 +26,7 @@ function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
  const context={
-  withPreviousPlanarHeight,entries:[],
+  withPreviousPlanarHeight,prepareMachiningContext,entries:[],
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,
   rotationPending:false,editingId:null,editingDirty:false,selectedOperationId:null,pickingZero:false,
@@ -44,7 +45,7 @@ function harness(meshMode='adaptive'){
   Promise,Error,Math,Number,Array,Object,
  };
  for(const name of ['cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','updateRecalculationProgress','renderProgram','draw','setAreaPicking','prepareSimulation'])context[name]=()=>{};
- vm.createContext(context);
+ Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);
  vm.runInContext([appFunction('cancelProgramRecalculation'),appFunction('invalidate'),appFunction('calculateProjectOperation'),generateHandler,cancelHandler].join('\n'),context);
  function tick(ms){const until=now+ms;for(;;){const due=[...timers].filter(([,timer])=>timer.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;timers.delete(due[0]);now=due[1].at;due[1].fn();}now=until;}
  return {context,workers,messages,tick,timers};

@@ -1,3 +1,4 @@
+import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -37,7 +38,7 @@ function harness(names){
  const context={
   model,entries:[{id:1,name:'Passadas X',toolNumber:1,selected:true,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,selected:true,parameters:structuredClone(second.p),result:second}],
   result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,
-  sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
+  toolReachUI:null,sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,draftNeedsAreaReview:false,draftPending:false,rotationPending:false,version:0,calculationTimer:0,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   yaw:0,pitch:.6,roll:0,zoom:1,panX:0,panY:0,W:500,H:400,orientationCube:null,faceProjection:null,cameraFrame:null,
@@ -61,8 +62,10 @@ function harness(names){
   camWorkspace:{open(){},close(){},sync(){}},
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
+ context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
+ for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
- vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
+ Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
  const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
  return {context,nodes,messages,prepared,scene,draw};
 }
@@ -192,4 +195,17 @@ const draft=harness(functions),d=draft.context;d.entries=[];d.editingId=null;d.s
 assert.deepEqual(pathShapes(draft.draw()),pathShapes([first]));assert.equal(d.exportTarget(),first);
 d.setSimulationPanelOpen(true);assert.equal(d.sim.result,first);assert.deepEqual(draft.draw(),[]);
 d.setSimulationPanelOpen(false);assert.equal(d.$('showpath').checked,true);assert.deepEqual(pathShapes(draft.draw()),pathShapes([first]));
-console.log('PASS: actual operation checkboxes drive multi-path rendering, selected-only G-code/simulation, pending/empty selection guards, paused selection rebuild, simulation overlay/scene restoration, stable reorder/removal and save/edit selection semantics.');
+{
+ const view=harness(functions),v=view.context,map={triangles:[model.triangles[0]],reachStatuses:['unknown']},before=plain(v.entries),seen=[];
+ let mapVisible=true;const legendClasses=new Map();v.$('reach-map-legend').parentElement.classList.toggle=(name,enabled)=>legendClasses.set(name,enabled);
+ v.toolReachUI={sync(){},getDisplayModel({simulation}){return simulation||!mapVisible?null:map;},getMapLegend(){return {toolLabel:'T2 · Esférica · Ø 4 mm',coverageLabel:'Área conclusiva: 35,0% · resolução 0,5 mm'};}};
+ v.modelRenderer.draw=(ctx,display)=>{seen.push(display);return true;};
+ view.draw();assert.equal(seen.at(-1),map);assert.equal(v.model,model);assert.deepEqual(plain(v.entries),before,'reach display never replaces CAM model or operations');
+ assert.equal(v.$('reach-map-legend').hidden,false);assert.equal(legendClasses.get('reach-map-active'),true);assert.equal(v.$('reach-map-tool').textContent,'T2 · Esférica · Ø 4 mm');assert.match(v.$('reach-map-coverage').textContent,/35,0%/);
+ v.yaw+=.3;v.pitch+=.2;view.draw();assert.equal(v.$('reach-map-legend').hidden,false);assert.deepEqual(v.$('reach-map-legend').style,{},'rotation changes the canvas, not the HTML viewport legend position');
+ v.simulationPanelOpen=true;view.draw();assert.equal(seen.at(-1),model,'opening simulation removes analysis colors from the model display');
+ assert.equal(v.$('reach-map-legend').hidden,true);assert.equal(legendClasses.get('reach-map-active'),false,'simulation restores the regular path legend');
+ v.simulationPanelOpen=false;const colored=[];v.modelRenderer.draw=()=>false;v.reachStatusColor=status=>{colored.push(status);return '#e6b94c';};view.draw();assert.deepEqual(colored,['unknown'],'Canvas fallback paints the analysis patches, not original face indices');
+ assert.equal(v.$('reach-map-legend').hidden,false);mapVisible=false;view.draw();assert.equal(v.$('reach-map-legend').hidden,true);assert.equal(legendClasses.get('reach-map-active'),false);
+}
+console.log('PASS: operation visibility, selected G-code/simulation, guards, scene restoration, stable operation edits and separate reach-map rendering.');

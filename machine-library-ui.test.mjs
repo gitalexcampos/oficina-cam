@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import {initMachineLibraryUI} from './dist/machine-library-ui.js';
+import {defaultMachineProfile} from './dist/machine-profile.js';
+import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary} from './dist/machine-library.js';
+
+function harness(){
+ const nodes=new Map(),data=new Map(),listeners=new Map(),applied=[];let current=defaultMachineProfile(),busy=false;
+ const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+ function element(tag='div'){return {tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},textContent:'',hidden:false,disabled:false,get value(){return this._value??'';},set value(v){this._value=String(v);},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this.attributes[k]=v;},querySelector:s=>nodes.get(s.replace(/^#/,'')),get innerHTML(){return this.html??'';},set innerHTML(html){this.html=html;for(const m of html.matchAll(/<([a-z]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){const el=element(m[1]);el.id=m[3];el.hidden=/\bhidden(?:\s|$)/.test(m[2]);nodes.set(el.id,el);}},click(){if(!this.disabled)return this.onclick?.();}};}
+ globalThis.document={createElement:element};globalThis.window={addEventListener:(key,fn)=>listeners.set(key,fn)};
+ const ui=initMachineLibraryUI({storage,getCurrent:()=>current,onApply:value=>{current=structuredClone(value);applied.push(value);},isBusy:()=>busy});
+ return {ui,nodes,data,storage,listeners,applied,get current(){return current;},set current(v){current=v;},set busy(v){busy=v;},field:key=>nodes.get('machine-'+key),apply:()=>nodes.get('machine-form').onsubmit({preventDefault(){}})};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+{
+ const h=harness();assert.equal(h.field('list').value,'default-machine-3axis');assert.equal(h.field('name').value,'CNC 3 eixos');assert.equal(h.field('maxFeed').value,'3000');assert.equal(h.field('acceleration').value,'150');assert.equal(h.field('x-maxFeed').value,'');
+ h.field('maxFeed').value='1800';h.field('acceleration').value='80';h.field('z-acceleration').value='35';h.field('junctionDeviation').value='0';h.field('toolChangeSeconds').value='20';h.apply();await tick();
+ assert.equal(h.current.maxFeed,1800);assert.deepEqual(h.current.axes,{z:{acceleration:35}});assert.equal(h.current.junctionDeviation,0);assert.equal(h.current.toolChangeSeconds,20);assert.equal(readMachineLibrary(h.storage)[0].maxFeed,3000,'project changes are independent of the library');
+ const saved=structuredClone(h.current);h.field('maxFeed').value='';h.apply();await tick();assert.deepEqual(h.current,saved);assert.match(h.field('message').textContent,/Avanço máximo/);
+ h.field('maxFeed').value='1800';await h.field('save').click();assert.equal(readMachineLibrary(h.storage)[0].maxFeed,1800);assert.equal(h.applied.length,1,'library save does not reapply or change project timing');
+ h.field('z-acceleration').value='';h.apply();await tick();assert.equal(h.current.axes,undefined,'blank per-axis input inherits global values');
+ h.busy=true;h.field('acceleration').value='20';h.apply();await tick();assert.equal(h.current.acceleration,80);assert.match(h.field('message').textContent,/Aguarde/);
+}
+{
+ const h=harness();await h.field('new').click();assert.equal(h.field('name').value,'');h.field('name').value='Router oficina';h.field('maxFeed').value='2500';await h.field('save').click();const record=readMachineLibrary(h.storage).find(v=>v.name==='Router oficina');assert.ok(record?.id);assert.equal(h.current.name,'CNC 3 eixos');h.apply();await tick();assert.equal(h.current.name,'Router oficina');
+ h.field('delete').click();assert.equal(h.field('delete-confirm').hidden,false);h.field('delete-no').click();assert.equal(h.field('delete-confirm').hidden,true);assert.equal(readMachineLibrary(h.storage).length,2);
+ h.field('delete').click();await h.field('delete-yes').click();assert.equal(readMachineLibrary(h.storage).length,1);assert.equal(h.current.name,'Router oficina');h.ui.resetToProject();assert.equal(h.field('list').value,'');assert.equal(h.field('maxFeed').value,'2500','project snapshot survives a missing library registration');
+ h.current={...defaultMachineProfile(),name:'Máquina de outro PC',axes:{x:{maxFeed:900}}};h.ui.resetToProject();assert.equal(h.field('x-maxFeed').value,'900');assert.equal(h.field('z-maxFeed').value,'');assert.equal(readMachineLibrary(h.storage).length,1,'opening a project does not import its snapshot into the library');
+}
+{
+ const h=harness(),original=readMachineLibrary(h.storage)[0];h.field('acceleration').value='90';saveLibraryMachine(h.storage,{...original,acceleration:120},original);h.listeners.get('storage')({key:null});await tick();assert.equal(h.field('acceleration').value,'90','another tab does not overwrite the editor');await h.field('save').click();assert.match(h.field('message').textContent,/outra aba/);assert.equal(readMachineLibrary(h.storage)[0].acceleration,120);assert.equal(h.current.acceleration,150);
+ h.field('list').value=original.id;h.field('list').onchange();assert.equal(h.field('acceleration').value,'120');assert.equal(h.current.acceleration,150,'selecting a library record is a preview until Apply');
+}
+{
+ const h=harness(),snapshot=structuredClone(h.current),raw=serializeMachineLibrary([{...defaultMachineProfile(),id:'imported',name:'Máquina importada',rapidFeed:2200}]);
+ await h.field('import').onchange({target:{files:[{size:raw.length,text:async()=>raw}],value:'backup.json'}});assert.equal(readMachineLibrary(h.storage).length,2);assert.deepEqual(h.current,snapshot,'import never replaces the selected project machine');
+ const before=readMachineLibrary(h.storage);await h.field('import').onchange({target:{files:[{size:3,text:async()=>'{xx'}],value:'broken.json'}});assert.deepEqual(readMachineLibrary(h.storage),before);assert.equal(h.field('message').dataset.kind,'error');
+}
+console.log('PASS: machine library CRUD, independent project snapshots, defaults, inherited axis limits, inline errors and concurrent edits.');
