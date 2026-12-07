@@ -1,4 +1,7 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {planarWallWarning} from './dist/planar-wall-warning.js';
+import {translateText} from './dist/i18n.js';
+import {flatFinishIcon} from './dist/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -28,7 +31,7 @@ function element(tag='div'){
  return {tagName:tag.toUpperCase(),value:'0',checked:false,disabled:false,hidden:false,textContent:'',children:[],attributes:{},dataset:{},style:{},
  parentElement:{hidden:false,classList:{toggle(){}}},closest(){return this.parentElement;},
  classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){}};
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){}};
 }
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,areaMode:'stock',areaFaces:[]};
@@ -65,7 +68,7 @@ function harness(names){
  context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
  for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
- Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
+ Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
  const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
  return {context,nodes,messages,prepared,scene,draw};
 }

@@ -1,4 +1,7 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {planarWallWarning} from './dist/planar-wall-warning.js';
+import {translateText} from './dist/i18n.js';
+import {flatFinishIcon} from './dist/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -26,7 +29,7 @@ function appFunction(name){
 const plain=value=>JSON.parse(JSON.stringify(value));
 function element(){return {get value(){return this._value??'';},set value(value){this._value=String(value);},disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},
  classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=value;},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){},
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){this.onclick?.();},focus(){},scrollIntoView(){},
  parentElement:{classList:{toggle(){}}}};}
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
 const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
@@ -61,7 +64,7 @@ function harness(names){
  for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
+ Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 

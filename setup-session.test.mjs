@@ -1,4 +1,7 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {planarWallWarning} from './dist/planar-wall-warning.js';
+import {translateText} from './dist/i18n.js';
+import {flatFinishIcon} from './dist/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -30,7 +33,7 @@ function element(){return {
  disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},listeners:{},
  addEventListener(type,handler){this.listeners[type]=handler;},dispatch(type){this.listeners[type]?.({target:this});},
  classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
+ replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
  parentElement:{classList:{toggle(){}}}
 };}
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
@@ -62,7 +65,7 @@ function harness(){
  for(const key of ['shankDiameter','holderDiameter','holderLength'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of c.rotationIds)c.$(id).value=0;
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
- Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
+ Object.assign(c,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
  vm.runInContext([...names,'stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').filter(line=>line.startsWith('const zeroPointNames=')||line.startsWith('const zeroHandleButtons=')||line.startsWith("$('pick-zero').onclick=")||line.startsWith("$('pick-zero-from-panel').onclick=")).join('\n'),c);

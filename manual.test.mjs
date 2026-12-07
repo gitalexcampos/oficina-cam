@@ -36,7 +36,9 @@ assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os lim
 {
  const article=html.match(/<article[^>]*id="desbaste-2d"[\s\S]*?<\/article>/)?.[0];
  assert.ok(article);
- for(const term of ['cobrir a região','Operação anterior','imediatamente anterior na ordem da árvore','desmarcada','recalcule a operação anterior','não calcula o material residual','passagem livre','retração segura'])assert.ok(article.includes(term),'Planar finish explains '+term);
+ for(const term of ['cobrir a região','Operação anterior','imediatamente anterior na ordem da árvore','desmarcada','recalcule a operação anterior','não seleciona apenas o material residual','passagem livre','retração segura'])assert.ok(article.includes(term),'Planar finish explains '+term);
+ assert.ok(article.includes('A proteção da haste descrita abaixo verifica o estoque previsto'),'Height reference and wall-stock protection are separate responsibilities');
+ for(const term of ['desbaste-2d-paredes','Corte útil','afasta os passes para que a haste não encoste','percursos válidos anteriores na sequência','Sem histórico anterior, o bloco inicial','O resultado informa quando a proteção reduz a região usinável','mapa de alturas do estoque previsto, não uma medição','assume o diâmetro da fresa e informa essa hipótese'])assert.ok(article.includes(term),'Wall protection guide explains '+term);
  assert.ok(article.includes('Se não houver uma operação anterior'),'Manual explains the explicit surface fallback');
  assert.ok(article.includes('Soma o sobremetal e enquadra o resultado'),'Manual describes the bounded previous-height reference');
  assert.ok(!article.includes('Passadas XY'),'Removed count is absent from the operation guide');

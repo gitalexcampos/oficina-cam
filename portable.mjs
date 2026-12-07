@@ -9,6 +9,7 @@ const cutter=fs.readFileSync('dist/cutter.js','utf8').replaceAll('export functio
 const curvedFaces=fs.readFileSync('dist/curved-faces.js','utf8').replaceAll('export function','function');
 const area=fs.readFileSync('dist/area.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const contours=fs.readFileSync('dist/contours-2d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const planarWallModule=fs.readFileSync('dist/planar-wall-clearance.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const profile2d=fs.readFileSync('dist/profile-2d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const adaptiveLinks=fs.readFileSync('dist/adaptive-links.js','utf8').replaceAll('export function','function');
 const adaptiveCorners=fs.readFileSync('dist/adaptive-corners.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
@@ -34,7 +35,7 @@ const program=fs.readFileSync('dist/program.js','utf8').replace(/^import[^\n]*\n
 const restStockModule=fs.readFileSync('dist/rest-stock.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const toolReachAnalysis=fs.readFileSync('dist/tool-reach-analysis.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const toolReachUI=fs.readFileSync('dist/tool-reach-ui.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
-const engine=toolReachAnalysis+'\n'+restStockModule+'\n'+parallelFrameModule+'\n'+parallelLoops+'\n'+arcMotion+'\n'+cavity+'\n'+surfaceArcs+'\n'+parallelOrder+'\n'+surfaceResolution+'\n'+selectionGeometry+'\n'+faceResolution+'\n'+adaptiveGeometry+'\n'+adaptiveRefinement+'\n'+adaptiveFronts+'\n'+adaptiveLinks+'\n'+adaptiveOrder+'\n'+contours+'\n'+profile2d+'\n'+stock+'\n'+adaptive3d+'\n'+cutter+'\n'+pathCompaction+'\n'+pathSmoothing+'\n'+localLinks+'\n'+area+'\n'+fs.readFileSync('dist/engine.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const engine=toolReachAnalysis+'\n'+restStockModule+'\n'+planarWallModule+'\n'+parallelFrameModule+'\n'+parallelLoops+'\n'+arcMotion+'\n'+cavity+'\n'+surfaceArcs+'\n'+parallelOrder+'\n'+surfaceResolution+'\n'+selectionGeometry+'\n'+faceResolution+'\n'+adaptiveGeometry+'\n'+adaptiveRefinement+'\n'+adaptiveFronts+'\n'+adaptiveLinks+'\n'+adaptiveOrder+'\n'+contours+'\n'+profile2d+'\n'+stock+'\n'+adaptive3d+'\n'+cutter+'\n'+pathCompaction+'\n'+pathSmoothing+'\n'+localLinks+'\n'+area+'\n'+fs.readFileSync('dist/engine.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const worker=machineProfile+'\n'+machineMotion+'\n'+program+'\n'+simulation+'\n'+adaptiveCorners+'\n'+engine+'\n'+fs.readFileSync('dist/worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
 let app=fs.readFileSync('dist/app.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
 const timeEstimate=fs.readFileSync('dist/time-estimate.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
@@ -49,7 +50,7 @@ const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n.js','ui-pre
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const materialPresets=['material-presets.js','preset-library.js','material-presets-ui.js','preset-library-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const brand=fs.readFileSync('dist/brand.js','utf8').replaceAll('export function','function').replaceAll('export const','const');
-const extras=['simulation-timeline.js','stl-export.js','startup.js','spacemouse-camera.js','spacemouse.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
+const extras=['planar-wall-warning.js','simulation-timeline.js','stl-export.js','startup.js','spacemouse-camera.js','spacemouse.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const vendor=fs.readFileSync('dist/3dconnexion.min.js','utf8');
 if(!vendor.includes('export default n;')||!vendor.match(/export\{n as _3Dconnexion\};\s*$/))throw Error('SDK 3Dconnexion inesperado.');
 const driver='const _3Dconnexion=(()=>{'+vendor.replace('export default n;','').replace(/export\{n as _3Dconnexion\};\s*$/,'return n;')+'})();';
