@@ -1,4 +1,5 @@
 mod storage;
+mod updater;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
@@ -145,10 +146,12 @@ fn local_navigation(url: &tauri::Url) -> bool {
 
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let storage = DesktopStorage::new(app.path().app_data_dir()?)
                 .map_err(std::io::Error::other)?;
             app.manage(NativeState { storage, ready: AtomicBool::new(false), allow_exit: AtomicBool::new(false) });
+            app.manage(updater::UpdateState::default());
             let config = app.config().app.windows.first()
                 .ok_or_else(|| std::io::Error::other("Configuração da janela principal ausente."))?.clone();
             tauri::WebviewWindowBuilder::from_config(app, &config)?
@@ -158,10 +161,16 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
-            read_app_data, write_app_data, open_external, desktop_ready, confirm_close, close_window])
+            read_app_data, write_app_data, open_external, desktop_ready, confirm_close, close_window,
+            updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
+            updater::restart_desktop_after_update])
         .on_window_event(|window, event| {
             if window.label() != "main" { return; }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<updater::UpdateState>().installing.load(Ordering::SeqCst) {
+                    api.prevent_close();
+                    return;
+                }
                 if let Some(state) = window.try_state::<NativeState>() {
                     if state.ready.load(Ordering::SeqCst) && !state.allow_exit.load(Ordering::SeqCst) {
                         api.prevent_close();
@@ -175,6 +184,10 @@ pub fn run() {
     app.run(|app, event| {
         // macOS Quit/Cmd+Q goes through ExitRequested instead of CloseRequested.
         if let tauri::RunEvent::ExitRequested { api, .. } = event {
+            if app.state::<updater::UpdateState>().installing.load(Ordering::SeqCst) {
+                api.prevent_exit();
+                return;
+            }
             let state = app.state::<NativeState>();
             if state.ready.load(Ordering::SeqCst) && !state.allow_exit.load(Ordering::SeqCst)
                 && app.get_webview_window("main").is_some() {
