@@ -1,6 +1,7 @@
 mod storage;
 mod updater;
 mod solidcraft;
+mod mcp;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
@@ -154,6 +155,7 @@ pub fn run() {
             app.manage(NativeState { storage, ready: AtomicBool::new(false), allow_exit: AtomicBool::new(false) });
             app.manage(updater::UpdateState::default());
             app.manage(solidcraft::SolidCraftState::default());
+            app.manage(mcp::McpState::new(app.path().app_data_dir()?));
             let config = app.config().app.windows.first()
                 .ok_or_else(|| std::io::Error::other("Configuração da janela principal ausente."))?.clone();
             tauri::WebviewWindowBuilder::from_config(app, &config)?
@@ -165,7 +167,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
             read_app_data, write_app_data, open_external, desktop_ready, confirm_close, close_window,
             updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
-            updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export])
+            updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export,
+            mcp::mcp_status, mcp::mcp_configure, mcp::mcp_rotate_token, mcp::mcp_claim, mcp::mcp_complete])
         .on_window_event(|window, event| {
             if window.label() != "main" { return; }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
