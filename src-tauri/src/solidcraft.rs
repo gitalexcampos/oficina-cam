@@ -3,6 +3,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::{env, fs, io::{BufRead, BufReader, Read, Write}, net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 const MAX_REPLY: usize = 16 * 1024 * 1024;
@@ -21,6 +22,8 @@ pub struct Body { id: String, name: String }
 pub struct Document {
     id: String,
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    document_key: Option<String>,
     active: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     revision: Option<u64>,
@@ -43,6 +46,8 @@ pub struct Export {
     name: String,
     document_id: String,
     document_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    document_key: Option<String>,
     body_id: String,
     body_name: String,
     revision: u64,
@@ -50,11 +55,45 @@ pub struct Export {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Selection { document_id: String, body_id: String, revision: u64 }
+pub struct Selection { document_id: String, body_id: String, revision: u64, document_key: Option<String> }
 
 fn failure(kind: &str, text: &str) -> String { format!("{kind}: {text}") }
 fn changed() -> String { failure("InvalidStateError", "O documento mudou no SolidCraft. Aguarde a edição terminar e tente novamente.") }
 fn malformed() -> String { failure("NotSupportedError", "O SolidCraft retornou dados incompatíveis com a conexão. Atualize o SolidCraft.") }
+
+fn valid_document_key(key: &str) -> bool {
+    key.strip_prefix("file-sha256:").is_some_and(|hash| hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+}
+
+fn normalized_file_identity(path: &str, windows: bool) -> String {
+    if !windows { return path.to_owned(); }
+    // canonicalize() uses the extended Windows prefix; an older installation or
+    // another entry point can spell the same drive/UNC location without it.
+    let path = path.replace('\\', "/");
+    let path = if let Some(unc) = path.strip_prefix("//?/UNC/") { format!("//{unc}") }
+        else { path.strip_prefix("//?/").unwrap_or(&path).to_owned() };
+    // Keep the filesystem's canonical spelling: Windows can enable case-
+    // sensitive directories, and folding the entire path could merge two files.
+    // Only a drive letter is intrinsically case-insensitive.
+    if path.as_bytes().get(1) == Some(&b':') && path.as_bytes()[0].is_ascii_alphabetic() {
+        format!("{}{}", path[..1].to_ascii_lowercase(), &path[1..])
+    } else { path }
+}
+
+fn hash_file_identity(path: &str, windows: bool) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"oficina-cam/solidcraft/saved-file/v1\0");
+    hash.update(normalized_file_identity(path, windows).as_bytes());
+    let encoded: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("file-sha256:{encoded}")
+}
+
+fn document_key(path: Option<&str>) -> Option<String> {
+    let path = Path::new(path?);
+    if !path.is_absolute() || !path.is_file() { return None; }
+    let canonical = fs::canonicalize(path).ok()?;
+    Some(hash_file_identity(canonical.to_str()?, cfg!(target_os = "windows")))
+}
 
 fn text(value: &Value, max: usize) -> Result<String, String> {
     let s = value.as_str().ok_or_else(malformed)?;
@@ -197,7 +236,7 @@ impl Client {
         for row in rows {
             let id = text(&row["document_id"], 160)?;
             let active = id == before.0;
-            documents.push(Document { id, name: text(&row["name"], 255)?, active, revision: active.then_some(before.1), bodies: if active { bodies.clone() } else { Vec::new() } });
+            documents.push(Document { id, name: text(&row["name"], 255)?, document_key: document_key(row["path"].as_str()), active, revision: active.then_some(before.1), bodies: if active { bodies.clone() } else { Vec::new() } });
         }
         if !documents.iter().any(|doc| doc.active) { return Err(changed()); }
         Ok(Status { connected: true, documents, active_document_id: before.0, busy: self.in_progress || !inspected["active_sketch"].is_null() })
@@ -237,29 +276,34 @@ fn parse_bodies(value: &Value) -> Result<Vec<Body>, String> {
     Ok(bodies)
 }
 
-fn selected<'a>(status: &'a Status, document_id: &str, body_id: &str, revision: u64) -> Result<(&'a Document, &'a Body), String> {
+fn selected<'a>(status: &'a Status, document_id: &str, body_id: &str, revision: u64, expected_key: Option<&str>) -> Result<(&'a Document, &'a Body), String> {
     if status.busy { return Err(failure("BusyError", "Conclua a edição ativa no SolidCraft antes de atualizar o modelo.")); }
     let document = status.documents.iter().find(|doc| doc.id == document_id)
         .ok_or_else(|| failure("NotFoundError", "O documento vinculado não está aberto. Selecione o documento e o corpo novamente."))?;
     if !document.active { return Err(failure("InvalidStateError", "Ative a aba do documento vinculado no SolidCraft para atualizar o modelo.")); }
+    if let Some(key) = expected_key {
+        if !valid_document_key(key) || document.document_key.as_deref() != Some(key) {
+            return Err(failure("InvalidStateError", "O arquivo do SolidCraft não corresponde ao vínculo salvo. Selecione o documento novamente."));
+        }
+    }
     if document.revision != Some(revision) { return Err(changed()); }
     let body = document.bodies.iter().find(|body| body.id == body_id)
         .ok_or_else(|| failure("NotFoundError", "O corpo vinculado foi removido ou renomeado. Selecione o corpo novamente."))?;
     Ok((document, body))
 }
 
-fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64) -> Result<Export, String> {
+fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64, expected_key: Option<&str>) -> Result<Export, String> {
     if document_id.len() > 160 || body_id.len() > 600 || revision > MAX_SAFE_INTEGER { return Err(malformed()); }
     let before = client.snapshot()?;
-    let (document, body) = selected(&before, document_id, body_id, revision)?;
+    let (document, body) = selected(&before, document_id, body_id, revision, expected_key)?;
     let temp = tempfile::Builder::new().prefix("oficina-cam-solidcraft-").tempdir()
         .map_err(|_| failure("NotAllowedError", "Não foi possível criar o arquivo temporário da conexão."))?;
     let path = temp.path().join("body.stl");
     client.export_command(&path, &body.name)?;
     let after = client.snapshot()?;
-    selected(&after, document_id, body_id, revision)?;
+    let (after_document, _) = selected(&after, document_id, body_id, revision, expected_key)?;
     // An edit or tab switch during tessellation must never replace the CAM model.
-    if after.active_document_id != before.active_document_id { return Err(changed()); }
+    if after.active_document_id != before.active_document_id || after_document.document_key != document.document_key { return Err(changed()); }
     let metadata = fs::symlink_metadata(&path).map_err(|_| failure("NotFoundError", "O SolidCraft não gerou o STL solicitado."))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_STL {
         return Err(failure("DataError", "O STL exportado deve ser um arquivo regular de até 25 MB."));
@@ -272,7 +316,7 @@ fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64) 
         return Err(failure("DataError", "O SolidCraft retornou um STL binário incompleto ou vazio."));
     }
     let clean_name: String = body.name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c }).collect();
-    Ok(Export { bytes_base64: STANDARD.encode(bytes), name: format!("{clean_name}.stl"), document_id: document.id.clone(), document_name: document.name.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
+    Ok(Export { bytes_base64: STANDARD.encode(bytes), name: format!("{clean_name}.stl"), document_id: document.id.clone(), document_name: document.name.clone(), document_key: document.document_key.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
 }
 
 #[tauri::command]
@@ -289,7 +333,7 @@ pub async fn solidcraft_export(selection: Selection, state: tauri::State<'_, Sol
     let lane = state.lane.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = lane.try_lock().map_err(|_| failure("BusyError", "A conexão com o SolidCraft está ocupada."))?;
-        export(&mut Client::discover()?, &selection.document_id, &selection.body_id, selection.revision)
+        export(&mut Client::discover()?, &selection.document_id, &selection.body_id, selection.revision, selection.document_key.as_deref())
     }).await.map_err(|_| failure("OperationError", "Falha na exportação do SolidCraft."))?
 }
 
@@ -323,15 +367,15 @@ mod tests {
 
     #[test]
     fn selection_requires_same_active_document_revision_and_body() {
-        let mut status = Status { connected: true, active_document_id: "doc".into(), busy: false, documents: vec![Document { id:"doc".into(),name:"Part".into(),active:true,revision:Some(4),bodies:vec![Body{id:"feature:1:Body".into(),name:"Body".into()}] }] };
-        assert!(selected(&status,"doc","feature:1:Body",4).is_ok());
-        assert!(selected(&status,"doc","feature:1:Body",3).is_err());
-        assert!(selected(&status,"other","feature:1:Body",4).is_err());
-        assert!(selected(&status,"doc","feature:2:Body",4).is_err());
+        let mut status = Status { connected: true, active_document_id: "doc".into(), busy: false, documents: vec![Document { id:"doc".into(),name:"Part".into(),document_key:None,active:true,revision:Some(4),bodies:vec![Body{id:"feature:1:Body".into(),name:"Body".into()}] }] };
+        assert!(selected(&status,"doc","feature:1:Body",4,None).is_ok());
+        assert!(selected(&status,"doc","feature:1:Body",3,None).is_err());
+        assert!(selected(&status,"other","feature:1:Body",4,None).is_err());
+        assert!(selected(&status,"doc","feature:2:Body",4,None).is_err());
         status.documents[0].active=false;
-        assert!(selected(&status,"doc","feature:1:Body",4).is_err());
+        assert!(selected(&status,"doc","feature:1:Body",4,None).is_err());
         status.documents[0].active=true;status.busy=true;
-        assert!(selected(&status,"doc","feature:1:Body",4).is_err());
+        assert!(selected(&status,"doc","feature:1:Body",4,None).is_err());
     }
 
     fn server(replies: Vec<Value>) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
@@ -372,8 +416,11 @@ mod tests {
     }
 
     #[test]
-    fn export_uses_private_stl_and_discards_a_model_changed_during_export() {
-        for race in [false,true] {
+    fn export_uses_private_stl_and_discards_model_or_saved_file_changed_during_export() {
+        for race in 0..3 {
+            let designs=tempfile::tempdir().unwrap();
+            let first_design=designs.path().join("first.sc");let second_design=designs.path().join("second.sc");
+            fs::write(&first_design,b"first").unwrap();fs::write(&second_design,b"second").unwrap();
             let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).unwrap();
             let port=listener.local_addr().unwrap().port();
             let task=std::thread::spawn(move || {
@@ -384,9 +431,9 @@ mod tests {
                     let request:Value=serde_json::from_str(&line).unwrap();
                     let method=request["method"].as_str().unwrap();
                     let result=match method {
-                        "control.subscribe"|"document.revision"=>json!({"document_id":"doc","revision":if race&&did_export {5}else{4}}),
+                        "control.subscribe"|"document.revision"=>json!({"document_id":"doc","revision":if race==1&&did_export {5}else{4}}),
                         "document.inspect"=>json!({"active_sketch":null,"bodies":[{"name":"Body","feature":1}]}),
-                        "engine.execute" if request["params"]["command"]=="document.list"=>json!({"active_document_id":"doc","documents":[{"document_id":"doc","name":"Part"}]}),
+                        "engine.execute" if request["params"]["command"]=="document.list"=>json!({"active_document_id":"doc","documents":[{"document_id":"doc","name":"Part","path":if race==2&&did_export {&second_design}else{&first_design}}]}),
                         "engine.execute" if request["params"]["command"]=="file.export_stl"=>{
                             let params=&request["params"]["params"];
                             assert_eq!(params["bodies"],json!(["Body"]));
@@ -407,10 +454,45 @@ mod tests {
                 exported_path.unwrap()
             });
             let mut client=Client::connect(port,"e".repeat(64)).unwrap();
-            let result=export(&mut client,"doc","feature:1:Body",4);drop(client);
-            if race { assert!(result.unwrap_err().starts_with("InvalidStateError:")); }
+            let result=export(&mut client,"doc","feature:1:Body",4,None);drop(client);
+            if race!=0 { assert!(result.unwrap_err().starts_with("InvalidStateError:")); }
             else { let value=result.unwrap();assert_eq!(value.body_id,"feature:1:Body");assert_eq!(STANDARD.decode(value.bytes_base64).unwrap().len(),134); }
             let path=task.join().unwrap();assert!(!path.exists(),"temporary STL must be removed after success and rejection");
         }
+    }
+
+    #[test]
+    fn saved_file_key_survives_restart_without_matching_a_same_named_file() {
+        let temp=tempfile::tempdir().unwrap();
+        let first=temp.path().join("first");let second=temp.path().join("second");
+        fs::create_dir(&first).unwrap();fs::create_dir(&second).unwrap();
+        let first=first.join("Part.sc");let second=second.join("Part.sc");
+        fs::write(&first,b"design A").unwrap();fs::write(&second,b"design B").unwrap();
+        let key=document_key(first.to_str()).unwrap();
+        assert!(valid_document_key(&key));assert!(!key.contains("Part.sc"));
+        assert_ne!(Some(key.clone()),document_key(second.to_str()));
+        let alias=first.parent().unwrap().join(".").join("Part.sc");
+        assert_eq!(Some(key.clone()),document_key(alias.to_str()));
+        // Saving changed model bytes does not change the identity of this file.
+        fs::write(&first,b"updated design A").unwrap();
+        assert_eq!(Some(key.clone()),document_key(first.to_str()));
+        let mut status=Status {connected:true,active_document_id:"old-session".into(),busy:false,documents:vec![Document{id:"old-session".into(),name:"Part".into(),document_key:Some(key.clone()),active:true,revision:Some(4),bodies:vec![Body{id:"feature:2:Body".into(),name:"Body".into()}]}]};
+        assert!(selected(&status,"old-session","feature:2:Body",4,Some(&key)).is_ok());
+        status.active_document_id="new-session".into();status.documents[0].id="new-session".into();
+        assert!(selected(&status,"old-session","feature:2:Body",4,Some(&key)).is_err());
+        assert!(selected(&status,"new-session","feature:2:Body",4,Some(&key)).is_ok());
+        status.documents[0].document_key=document_key(second.to_str());
+        assert!(selected(&status,"new-session","feature:2:Body",4,Some(&key)).is_err());
+        assert!(document_key(None).is_none());assert!(document_key(Some("Part.sc")).is_none());
+        assert!(document_key(temp.path().join("missing.sc").to_str()).is_none());
+    }
+
+    #[test]
+    fn file_key_normalizes_windows_prefix_but_preserves_case_sensitive_names() {
+        assert_eq!(hash_file_identity(r"C:\Parts\Part.sc",true),hash_file_identity(r"\\?\c:\Parts\Part.sc",true));
+        assert_eq!(hash_file_identity(r"\\server\share\Part.sc",true),hash_file_identity(r"\\?\UNC\server\share\Part.sc",true));
+        assert_ne!(hash_file_identity(r"C:\Parts\Part.sc",true),hash_file_identity(r"C:\Parts\part.sc",true));
+        assert_ne!(hash_file_identity("/parts/Part.sc",false),hash_file_identity("/parts/part.sc",false));
+        for key in ["Part", "file-sha256:../Part.sc", "file-sha256:ABCDEF"] { assert!(!valid_document_key(key)); }
     }
 }
