@@ -1,6 +1,9 @@
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {initBrandUI} from './brand.js';
 import {initStartupUI} from './startup.js';
+import {recoverAppSettingsImport} from './app-settings.js';
+import {initAppSettingsUI} from './app-settings-ui.js';
+import {refreshLanguagePreferences} from './language-ui.js';
 import {_3Dconnexion} from './3dconnexion.min.js';
 import {initSpaceMouse,SPACEMOUSE_ATTRIBUTION} from './spacemouse.js';
 import {createSpaceMouseCamera} from './spacemouse-camera.js';
@@ -21,7 +24,7 @@ import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-librar
 import {syncCuttingParameters} from './feed-per-tooth.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,createProjectAutosave} from './project-persistence.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,createProjectAutosave} from './project-persistence.js';
 import {remapProjectRegions} from './project-regions.js';
 import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
@@ -36,8 +39,20 @@ import {createModelRenderer,reachStatusColor} from './model-renderer.js';
 import {initToolReachUI} from './tool-reach-ui.js';
 import {defaultMachineProfile,validateMachineProfile} from './machine-profile.js';
 import {initMachineLibraryUI} from './machine-library-ui.js';
-import {initI18n,translateText,subscribeLanguage} from './i18n.js';
+import {initI18n,translateText,subscribeLanguage,setLanguage} from './i18n.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from './program.js';
+// Complete any interrupted library transaction before default migrations run.
+try{recoverAppSettingsImport(appStorage());}catch(error){
+ if(error.settingsRecoveryPending){
+  const notice=document.createElement('div');notice.setAttribute('role','alert');notice.className='settings-recovery-error';
+  const text=document.createElement('p');text.textContent=error.message;
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.onclick=()=>location.reload();
+  notice.append(text,retry);document.body.prepend(notice);throw error;
+ }
+ // Storage may be disabled by the browser. Keep the existing in-memory CAM
+ // fallback; only a known incomplete settings transaction must block startup.
+ console.warn('Não foi possível verificar o armazenamento das configurações.',error);
+}
 initBrandUI();
 let selectedMachine=defaultMachineProfile(),machineLibraryUI=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
@@ -613,7 +628,8 @@ const toolLibrary=initToolLibrary({
  getCurrent:()=>({...Object.fromEntries(['shankDiameter','holderDiameter','holderLength'].map(key=>[key,$(key).value.trim()===''?null:Number($(key).value)])),toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
  applyTool:applyLibraryTool,
- onChanged:tools=>{toolReachUI?.refresh();syncToolPresets(appStorage(),tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();}
+ onChanged:tools=>{toolReachUI?.refresh();syncToolPresets(appStorage(),tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();},
+ onRefreshed:()=>{toolReachUI?.refresh();presetLibraryUI?.refresh({sync:false});materialPresetsUI?.refresh();}
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
 presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(appStorage()),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
@@ -653,8 +669,16 @@ function applyMaterialPreset(changes){
 }
 toolReachUI=initToolReachUI({getModel:()=>model,getTools:()=>readToolLibrary(appStorage()),getCurrentTool:()=>({...readParameters(),toolNumber:Number($('tool-number').value)}),onMapChange:()=>draw()});
 machineLibraryUI=initMachineLibraryUI({getCurrent:()=>selectedMachine,onApply:applyProjectMachine,isBusy:()=>projectIOBusy});
+const settingsBackupUI=initAppSettingsUI({
+ isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending,
+ canImport:()=>!toolLibrary.hasUnsavedChanges()&&!presetLibraryUI?.hasUnsavedChanges(),
+ onImported:data=>{
+  toolLibrary.refresh({reset:true});presetLibraryUI.refresh({sync:false,reset:true});materialPresetsUI.refresh();machineLibraryUI.refresh();toolReachUI.refresh();
+  setLanguage(data.preferences.language,{persist:false});refreshLanguagePreferences();
+ }
+});
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Acabamento Plano</span>';
-camWorkspace=initWorkspace({machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -697,8 +721,8 @@ function updateProjectUI(){
  $('program-recalculate').hidden=!needsRecalculation;
  $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
- for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy;for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
- $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'A malha completa fica dentro do arquivo .ofcam. Abra o projeto em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
+ for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
+ $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
 }
 function cancelProgramRecalculation(){
@@ -844,10 +868,10 @@ function markProjectChanged(){
 function projectSaveStatus(message,kind='info'){
  projectSaveMessage=message;const node=$('project-autosave-status');if(node){node.textContent=message;node.dataset.kind=kind;}
 }
-function projectDocumentName(){return ($('project-name').value.trim()||'Projeto CAM').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-')+'.ofcam';}
+function projectDocumentName(){return projectFileHandle?.name||$('project-name').dataset.fileName||($('project-name').value.trim()||'Projeto CAM').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-')+'.ofcam';}
 function queueProjectWrite(task){const pending=projectWriteTail.catch(()=>{}).then(task);projectWriteTail=pending.catch(()=>{});return pending;}
 function showProjectRecovery(record){
- projectRecovery=record;const button=$('project-recover'),label=$('project-recovery-status');if(button)button.hidden=!record;
+ projectRecovery=record;const button=$('project-recover'),label=$('project-recovery-status');if(button){button.hidden=false;button.disabled=projectIOBusy||!record;}
  if(label)label.textContent=record?'Recuperação disponível: “'+record.name+'” · '+new Date(record.savedAt).toLocaleString('pt-BR')+'.':getDesktop()?'Nenhuma recuperação neste computador.':'Nenhuma recuperação neste navegador.';
 }
 async function persistProjectSnapshot(snapshot,{interactive=false,isCurrent=()=>true}={}){
@@ -857,14 +881,18 @@ async function persistProjectSnapshot(snapshot,{interactive=false,isCurrent=()=>
   if(snapshot.projectHandle)try{await writeProjectHandle(snapshot.projectHandle,snapshot.raw,{interactive});fileSaved=true;}catch(error){fileError=error;}
   // Writes from different sessions share this lane, so an old transaction can
   // never finish after (and overwrite) a newer recovery snapshot.
-  const recovery={...snapshot,projectHandle:fileSaved?snapshot.projectHandle:(snapshot.fallbackProjectHandle??null)};
+  const recovery={...snapshot,...(!fileSaved&&snapshot.projectHandle?snapshot.fallbackDocument:null),projectHandle:fileSaved?snapshot.projectHandle:(snapshot.fallbackProjectHandle??null)};
   if(isCurrent())try{await saveProjectRecovery(recovery);recoverySaved=true;}catch(error){recoveryError=error;}
   if(!fileSaved&&!recoverySaved)throw fileError||recoveryError||Error('O projeto mudou durante o salvamento.');
   if(isCurrent()&&recoverySaved)showProjectRecovery(recovery);
   return {fileSaved,recoverySaved,fileError,recoveryError};
  });
 }
-function projectSnapshot(handle=projectFileHandle){return {raw:serializeProject(captureProjectState()),name:projectDocumentName(),savedAt:Date.now(),projectHandle:handle,fallbackProjectHandle:projectFileHandle,sourceHandle:linkedSTLHandle};}
+function projectSnapshot(handle=projectFileHandle,filename=handle?.name||projectDocumentName()){
+ const state=captureProjectState(),previousName=projectDocumentName();state.name=projectFileTitle(filename);
+ return {raw:serializeProject(state),name:filename,savedAt:Date.now(),projectHandle:handle,fallbackProjectHandle:projectFileHandle,sourceHandle:linkedSTLHandle,
+  fallbackDocument:filename!==previousName?{raw:serializeProject({...state,name:projectFileTitle(previousName)}),name:previousName}:null};
+}
 function savedProjectMessage(outcome,automatic){
  const time=new Date().toLocaleTimeString('pt-BR');
  if(outcome.fileSaved)return (automatic?'Salvo automaticamente':'Projeto salvo')+' no arquivo · '+time+(outcome.recoveryError?' · cópia no navegador indisponível.':'');
@@ -883,17 +911,22 @@ async function saveProjectFile({saveAs=false}={}){
  let suspended=false;
  try{
   // Invoke the picker directly from the click; no asynchronous work precedes it.
-  let handle=projectFileHandle;
+  let handle=projectFileHandle,filename=projectDocumentName();
   if((saveAs||!handle)&&canPickProjectSave())try{handle=await showProjectSavePicker(projectDocumentName());}catch(error){if(!['NotSupportedError','SecurityError'].includes(error.name))throw error;handle=null;}
   else if(saveAs)handle=null;
+  if(handle)filename=handle.name||filename;
+  else if((saveAs||!$('project-name').dataset.fileName)&&typeof window.prompt==='function'){
+   const entered=window.prompt('Nome do arquivo do projeto',filename);if(entered===null)return {ok:false,cancelled:true};
+   filename=(entered.trim()||filename).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-');if(!/\.ofcam$/i.test(filename))filename+='.ofcam';
+  }
   if(session!==projectSessionVersion)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   projectAutosave?.reset();suspended=projectAutosaveEnabled;projectAutosaveEnabled=false;
-  const revision=projectRevision,snapshot=projectSnapshot(handle),current=()=>session===projectSessionVersion;
+  const revision=projectRevision,snapshot=projectSnapshot(handle,filename),current=()=>session===projectSessionVersion;
   projectSaveStatus('Salvando projeto…');
   if(!handle)downloadProject(snapshot.raw,snapshot.name);
   const outcome=await persistProjectSnapshot(snapshot,{interactive:true,isCurrent:current});if(!current()||!outcome)return {ok:false,message:'O projeto mudou durante o salvamento.'};
   // A failed Save As never replaces the previous file destination.
-  if(outcome.fileSaved||!handle)projectFileHandle=handle;
+  if(outcome.fileSaved||!handle){projectFileHandle=handle;$('project-name').dataset.fileName=snapshot.name;$('project-name').value=projectFileTitle(snapshot.name);camWorkspace.sync();}
   projectAutosaveEnabled=true;if(revision===projectRevision)projectDirty=false;else projectAutosave?.markDirty();
   projectSaveStatus(savedProjectMessage(outcome,false),outcome.fileError?'warning':'success');
   projectMessage(outcome.fileSaved?'Projeto salvo com o STL incorporado. O salvamento automático está ativo.':'A recuperação automática está ativa neste navegador. '+(outcome.fileError?outcome.fileError.message:'O download .ofcam com o STL incorporado foi solicitado; leve somente esse arquivo para outro PC.'),outcome.fileError?'error':'success');
@@ -903,16 +936,17 @@ async function saveProjectFile({saveAs=false}={}){
 }
 function resetProjectPersistence(handle=null){
  projectSessionVersion++;projectRevision=0;projectFileHandle=handle;projectAutosaveEnabled=false;projectAutosave?.reset();
- projectSaveStatus('Clique em Salvar projeto para ativar a proteção automática.');
+ delete $('project-name').dataset.fileName;
 }
 async function openProjectFile(file,handle=null){
  if(!file)return {ok:false,cancelled:true};if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
  try{
-  if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation);
+  if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation),writable=await projectWritePermission(handle),filename=file.name||handle?.name||data.name+'.ofcam';
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
   if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return {ok:false,cancelled:true};
-  resetProjectPersistence(handle);applyProjectState(data,rotated);camWorkspace.open('project');
-  projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. Clique em Salvar projeto para ativar a proteção automática.','success');
+  data.name=projectFileTitle(filename);resetProjectPersistence(handle);applyProjectState(data,rotated);$('project-name').dataset.fileName=filename;projectAutosaveEnabled=true;camWorkspace.sync();
+  projectSaveStatus(writable?'Projeto aberto. Salvamento automático no arquivo ativo.':handle?'Projeto aberto. Recuperação local automática ativa; sem permissão para atualizar o arquivo. Use Salvar projeto para autorizar.':'Projeto aberto. Recuperação local automática ativa; este navegador atualiza o arquivo somente ao usar Salvar projeto.',writable?'success':'warning');
+  projectMessage('Projeto aberto com o STL incorporado. Parâmetros e fresas restaurados, sem precisar do arquivo STL original. '+(data.faceTopMigration?'Os faceamentos antigos foram ajustados para passar somente no topo do bloco. ':'')+'Recalcule as operações para simular ou exportar. '+projectSaveMessage,'success');
   // Opening a project is entirely self-contained. Resolve the optional original
   // STL handle only on an explicit Atualizar STL request, never while opening.
   return {ok:true};
@@ -947,7 +981,8 @@ async function recoverProject(){
  try{
   const data=parseProject(record.raw),rotated=rotateModel(data.originalModel,data.rotation);
   if(projectDirty&&!window.confirm('Recuperar o backup substituirá o trabalho atual. Continuar?'))return {ok:false,cancelled:true};
-  projectIOVersion++;resetProjectPersistence(record.projectHandle);applyProjectState(data,rotated);linkedSTLHandle=record.sourceHandle;
+  const filename=record.projectHandle?.name||record.name||data.name+'.ofcam';data.name=projectFileTitle(filename);
+  projectIOVersion++;resetProjectPersistence(record.projectHandle);applyProjectState(data,rotated);$('project-name').dataset.fileName=filename;linkedSTLHandle=record.sourceHandle;
   projectAutosaveEnabled=true;camWorkspace.open('project');projectSaveStatus('Projeto recuperado. Proteção automática ativa.');
   projectMessage('Backup recuperado com modelo, operações e rascunho. Recalcule os percursos.','success');
   return {ok:true};
@@ -976,6 +1011,6 @@ function initProjectControls(){
   else if(state.state==='error')projectSaveStatus('Não salvo automaticamente: '+state.error.message,'error');
  }});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&projectAutosaveEnabled)void projectAutosave.flush().catch(()=>{});});
- const recoverySession=projectSessionVersion;void readProjectRecovery().then(record=>{if(projectSessionVersion===recoverySession&&!projectAutosaveEnabled){showProjectRecovery(record);if(typeof startupUI!=='undefined')startupUI?.setRecovery(record);if(record)projectSaveStatus('Há um backup disponível em Salvar projeto → Recuperar backup.');}}).catch(error=>{if(typeof startupUI!=='undefined')startupUI?.setRecovery(null,{error});});
+ const recoverySession=projectSessionVersion;void readProjectRecovery().then(record=>{if(projectSessionVersion===recoverySession&&!projectAutosaveEnabled){showProjectRecovery(record);if(typeof startupUI!=='undefined')startupUI?.setRecovery(record);if(record)projectSaveStatus('Há um backup disponível em Configurações → Recuperar cópia local.');}}).catch(error=>{if(typeof startupUI!=='undefined')startupUI?.setRecovery(null,{error});});
  projectDirty=false;projectRevision=0;projectSaveStatus(projectSaveMessage);updateProjectUI();
 }

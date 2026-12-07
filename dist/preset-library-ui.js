@@ -70,8 +70,8 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   for(const record of matching)if(!Object.hasOwn(presetLibraryUIMaterials,record.material))find('list').append(option(record.id,record.name));
   find('list').value=original?.toolId===selected?original.id:'';updateButtons();
  }
- function refresh(){return action(()=>{
-  const selected=find('tool').value;tools=readTools();records=syncToolPresets(store(),tools);find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
+ function refresh({sync=true,reset=false}={}){return action(()=>{
+  const selected=find('tool').value;tools=readTools();records=sync?syncToolPresets(store(),tools):readPresetLibrary(store());if(reset&&!dirty)fill(records.find(record=>record.id===original?.id)??null,{operation:selectedOperation});find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
  });}
  function changed(){refresh();onChanged(structuredClone(records));}
  function confirm(text,resume,{accept='Descartar e continuar',cancel='Continuar editando'}={}){pending=resume;find('confirm-text').textContent=text;find('confirm-yes').textContent=accept;find('confirm-no').textContent=cancel;find('confirm').hidden=false;updateButtons();}
@@ -140,7 +140,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  }
  find('import').onchange=async event=>{await importPresetFile(event.target.files?.[0]);event.target.value='';};
  if(getDesktop())find('import').onclick=event=>{event.preventDefault();void action(async()=>{const handle=await getDesktop().pick('presets');await importPresetFile(await handle.getFile());});};
- if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){const updated=refresh();if(updated)onChanged(structuredClone(updated));message('Biblioteca alterada em outra aba. Selecione novamente o material.');}});
+ if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){const updated=refresh({sync:false});if(updated)onChanged(structuredClone(updated));message('Biblioteca alterada em outra aba. Selecione novamente o material.');}});
  fill();refresh();
  return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(){refresh();return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas e sair?',()=>{fill(original);renderMaterials();resume();});return false;}};
 }

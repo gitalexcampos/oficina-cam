@@ -1,10 +1,11 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
 export const CAM_COMMAND_HELP = {
  documentation:{title:'Documentação do Oficina CAM',text:'Abre o manual ilustrado em outra aba, com busca, explicações dos campos, exemplos das operações, projetos, ferramentas, simulação e exportação. A versão online é hospedada no GitHub Pages.'},
- project:{title:'Salvar projeto',text:'Abre o painel do projeto. Defina o nome e clique em Salvar projeto .ofcam para gravar, use Salvar como para criar uma cópia ou consulte a recuperação local. O arquivo .ofcam inclui o STL, a montagem, as operações e as fresas.'},
+ project:{title:'Salvar projeto',text:'Salva o arquivo .ofcam com o STL, a montagem, as operações e as fresas. Na primeira vez, escolha o nome e o local do arquivo; nas próximas, grava no mesmo arquivo quando houver permissão. O nome do projeto acompanha o nome do arquivo. Abra a engrenagem para Salvar como e recuperar a cópia local.'},
+ 'app-settings':{title:'Configurações do aplicativo',text:'Exporte ou importe fresas, máquinas, presets e preferências em um único arquivo. Também permite escolher o idioma, mostrar a janela inicial, atualizar o STL, salvar uma cópia do projeto e recuperar o trabalho local. A importação substitui as bibliotecas após sua confirmação e preserva os parâmetros do projeto aberto.'},
  import:{title:'Importar STL',text:'Escolha o modelo que será usinado. O STL é interpretado em milímetros; depois da importação, ajuste a orientação da peça e confira suas dimensões.',diagram:'rotation'},
  setup:{title:'Configuração da montagem',text:'Edite orientação, zero G54 e margens mesmo com operações salvas. Essas alterações deixam os percursos pendentes; depois use Recalcular operações. Na aba Máquina, cadastre limites de velocidade e aceleração para a simulação. Aplicar uma máquina atualiza somente os tempos, sem invalidar percursos.',diagram:'stock-xy'},
- library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Cada cadastro recebe cinco materiais iniciais, com parâmetros por operação. Outros materiais podem ser criados na Biblioteca de presets. Exporte as duas bibliotecas para levar ferramentas e presets a outro computador.',diagram:'tool-flat'},
+ library:{title:'Biblioteca de ferramentas',text:'Cadastre as fresas para reutilizar em outros trabalhos neste navegador. Cada cadastro recebe cinco materiais iniciais, com parâmetros por operação. Outros materiais podem ser criados na Biblioteca de presets. Use a engrenagem para exportar todas as configurações e levar os cadastros a outro computador.',diagram:'tool-flat'},
  'preset-library':{title:'Biblioteca de presets',text:'Escolha a fresa, o material e a operação para editar os cinco parâmetros desse conjunto. Novo material permite acrescentar um cadastro. Salvar guarda os valores neste navegador; Aplicar usa o conjunto correspondente ao tipo da operação atual.'},
  face:{title:'Faceamento',text:'Passa a fresa de topo reto sobre o topo do bloco. Margens externas X e Y ampliam a área faceada. Ative Múltiplas passagens para remover material em passagens extras usando a Descida máxima por camada. Desativada, passa somente no topo, sem remover espessura.',diagram:'face'},
  rough:{title:'Desbaste em camadas',text:'Remove material com passadas paralelas em níveis de Z. A camada máxima controla a descida entre níveis, respeitando a superfície da peça e os limites da operação.',diagram:'stepdown'},
@@ -219,7 +220,7 @@ CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 
 export const CAM_TAB_HELP = {
  machine:{title:'Máquina e estimativa de tempo',text:'Cadastre velocidade máxima, aceleração, rápidos e limites dos eixos. Aplicar ao projeto atualiza a estimativa e a simulação, sem modificar os percursos nem configurar o controlador.'},
- project:CAM_COMMAND_HELP.project,
+ project:CAM_COMMAND_HELP['app-settings'],
  model:CAM_COMMAND_HELP.import,
  library:CAM_COMMAND_HELP.library,
  presetlibrary:CAM_COMMAND_HELP['preset-library'],

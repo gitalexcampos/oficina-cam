@@ -8,14 +8,26 @@ function persistencePicker(environment,name){try{return !!getDesktop(environment
 function persistenceProjectName(name){return (typeof name==='string'&&name.trim()?name.trim():'Projeto CAM.ofcam').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,160);}
 function persistenceRaw(raw){if(typeof raw!=='string'||!raw.length||raw.length>projectRecoveryLimit||new TextEncoder().encode(raw).byteLength>projectRecoveryLimit)throw persistenceError('DataError','Projeto vazio, inválido ou maior que 40 MB.');return raw;}
 
+export function projectFileTitle(filename,fallback='Projeto CAM'){
+ const leaf=typeof filename==='string'?filename.split(/[\\/]/).pop().trim():'';
+ return (leaf.replace(/\.(?:ofcam|json)$/i,'').trim()||fallback).slice(0,120);
+}
+// Ask for edit access once, in the explicit Open interaction. An unavailable or
+// declined grant must not prevent reading a portable project. Autosave itself
+// only queries permission and always keeps a local recovery fallback.
+export async function projectWritePermission(handle,{interactive=false}={}){
+ if(!persistenceHandle(handle)||typeof handle.createWritable!=='function'||typeof handle.queryPermission!=='function')return false;
+ try{const options={mode:'readwrite'};let permission=await handle.queryPermission(options);if(permission==='prompt'&&interactive&&typeof handle.requestPermission==='function')permission=await handle.requestPermission(options);return permission==='granted';}catch{return false;}
+}
+
 export function canPickProjectOpen(environment=globalThis){return persistencePicker(environment,'showOpenFilePicker');}
 export function canPickProjectSave(environment=globalThis){return persistencePicker(environment,'showSaveFilePicker');}
 export function showProjectOpenPicker(environment=globalThis){
  const desktop=getDesktop(environment);if(desktop)return desktop.pick('project').then(async handle=>({handle,file:await handle.getFile()}));
  if(!canPickProjectOpen(environment))return Promise.reject(persistenceError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
  // The native picker is called before the first await, while click activation
- // is still available. Reading the chosen file happens after that interaction.
- return (async()=>{const handles=await environment.showOpenFilePicker({id:'oficina-cam-project',multiple:false,types:[{description:'Projeto Oficina CAM',accept:{'application/json':['.ofcam','.json']}}]});const handle=handles?.[0];if(!persistenceHandle(handle))throw persistenceError('AbortError','Nenhum projeto selecionado.');return {handle,file:await handle.getFile()};})();
+ // is still available. Ask for edit permission before reading the chosen file.
+ return (async()=>{const handles=await environment.showOpenFilePicker({id:'oficina-cam-project',multiple:false,types:[{description:'Projeto Oficina CAM',accept:{'application/json':['.ofcam','.json']}}]});const handle=handles?.[0];if(!persistenceHandle(handle))throw persistenceError('AbortError','Nenhum projeto selecionado.');await projectWritePermission(handle,{interactive:true});return {handle,file:await handle.getFile()};})();
 }
 export function showProjectSavePicker(suggestedName,environment=globalThis){
  const desktop=getDesktop(environment);if(desktop)return desktop.pick('project',true,persistenceProjectName(suggestedName));

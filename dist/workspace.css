@@ -133,3 +133,36 @@
 .reach-map-legend [data-reach-status="reachable"]{background:#5ec99b}
 .reach-map-legend [data-reach-status="unreachable"]{background:#ef5c5c}
 .reach-map-legend [data-reach-status="unknown"]{background:#e6b94c}
+
+/* Compact commands keep their full labels; narrow screens wrap whole groups
+   instead of scrolling or clipping the toolbar. */
+.cad-app .ribbon{--ribbon-command-width:clamp(52px,calc((100vw - 160px)/16),68px);height:auto;min-height:76px;flex:0 0 auto;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:5px 8px;overflow:visible}
+.cad-app .workspace-label{flex:0 0 auto;padding:0 10px 0 2px;font-size:10px}
+.cad-app .workspace-label small{font-size:9px;margin-top:5px}
+.cad-app .ribbon-group{min-width:0;max-width:100%;padding-right:6px;flex:0 1 auto}
+.cad-app .ribbon-group:last-child{padding-right:0}
+.cad-app .ribbon-row{gap:2px;flex:1;flex-wrap:wrap;align-items:stretch}
+.cad-app .ribbon-command{width:var(--ribbon-command-width);min-width:0;flex:0 0 var(--ribbon-command-width);min-height:53px;padding:3px 4px;gap:3px;font-size:9.5px;line-height:1.15;white-space:normal}
+.cad-app .ribbon-command[data-cam-help=adaptive3d]{width:calc(var(--ribbon-command-width) + 14px);flex-basis:calc(var(--ribbon-command-width) + 14px)}
+.cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
+.cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
+.cad-app .ribbon-command svg{flex:0 0 auto;width:24px;height:26px}
+.cad-app .ribbon-caption{margin-top:2px;font-size:8px;letter-spacing:.6px;line-height:11px;white-space:normal}
+.cad-app>header{height:auto;min-height:38px;flex:0 0 auto;gap:8px;padding:4px 10px;flex-wrap:wrap}
+.cad-app>header .document-title{min-width:0;flex:1 1 40px}
+.cad-app>header .header-credit{min-width:0;max-width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.cad-app>header .header-language{display:flex;align-items:center;margin:0;flex:0 0 auto}
+.cad-app>header #documentation,.cad-app>header .header-language select{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:28px;min-height:28px;width:auto;max-width:100%;margin:0;padding:4px 8px;border:1px solid #8298aa;border-radius:4px;background:#233546;color:#d3edff;font:11px/18px Segoe UI,Arial,sans-serif;white-space:nowrap;color-scheme:dark}
+.cad-app>header .header-language select{min-width:94px;cursor:pointer}
+.cad-app>header .header-language select:hover,.cad-app>header #documentation:hover{background:#36536b;color:#fff}
+.cad-app>header .header-language select:focus-visible{outline:2px solid #9bd7ff;outline-offset:2px}
+.cad-app>header #spacemouse-options{height:28px;min-height:28px;padding:4px 7px;line-height:18px}
+.cad-app>header #app-settings-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;min-height:28px;margin:0;padding:4px;border:1px solid transparent;border-radius:4px;background:transparent;color:#dbe5ef}
+.cad-app>header #app-settings-button svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cad-app>header #app-settings-button:hover,.cad-app>header #app-settings-button[aria-expanded=true]{color:#b9e4ff;border-color:#82b6d9;background:#405063}
+@media(max-width:1400px){.cad-app .workspace-label{display:none}}
+@media(max-width:760px){.cad-app>header{padding:4px 8px;gap:6px}.cad-app>header .header-credit{gap:5px}.cad-app>header .header-credit>span{font-size:10px}.cad-app .ribbon{row-gap:7px}.cad-app .ribbon-caption{letter-spacing:.3px}}
+
+.app-settings-panel .app-preferences{display:grid;gap:10px}.app-settings-panel .startup-preference label{display:flex;gap:8px;align-items:center}.app-settings-panel .startup-preference input{width:auto;margin:0}.app-settings-panel .startup-preference p:empty{display:none}.app-settings-panel .settings-import-preview{border:1px solid #d3ab65;border-radius:4px;padding:10px;margin-top:12px;background:#3e382c}.app-settings-panel #app-settings-message:empty{display:none}.app-settings-panel #app-settings-message[data-kind=error]{color:#ffc198}.app-settings-panel #app-settings-message[data-kind=success]{color:#b3dfb9}.app-settings-panel .app-settings-backup{margin:14px 0}.settings-recovery-error{position:fixed;inset:20% 15%;z-index:10000;background:#303a48;border:2px solid #df9e61;border-radius:6px;padding:24px;color:#fff;box-shadow:0 0 0 100vmax #0009}
+
+.app-settings-panel .project-summary:empty{display:none}
