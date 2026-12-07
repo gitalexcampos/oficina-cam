@@ -1,5 +1,6 @@
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {initBrandUI} from './brand.js';
+import {initWebVersionUI} from './web-version.js';
 import {initStartupUI} from './startup.js';
 import {recoverAppSettingsImport} from './app-settings.js';
 import {initAppSettingsUI} from './app-settings-ui.js';
@@ -87,6 +88,7 @@ async function exportEmbeddedModel(){
 function initSpaceMouseControls(){
  const button=document.createElement('button');button.id='spacemouse-options';button.type='button';button.textContent='SpaceMouse';button.title='Navegar com o SpaceMouse pelo driver 3DxWare';$('header-credit').before(button);
  if(getDesktop()){const update=document.createElement('button');update.id='desktop-update';update.type='button';update.className='desktop-update';update.textContent='Atualizações';button.after(update);}
+ else initWebVersionUI(button);
  const panel=document.createElement('dialog');panel.id='spacemouse-panel';panel.className='spacemouse-panel';panel.setAttribute('aria-labelledby','spacemouse-title');
  panel.innerHTML='<div class="spacemouse-heading"><h2 id="spacemouse-title">SpaceMouse · 3Dconnexion</h2><button type="button" id="spacemouse-close" aria-label="Fechar opções do SpaceMouse">×</button></div><p>Conecte seu SpaceMouse Compact e mantenha o driver 3DxWare em execução. No Windows, use a versão 10.8.12 ou mais recente.</p><p id="spacemouse-status" role="status" aria-live="polite"></p><div class="spacemouse-actions"><button type="button" id="spacemouse-connect">Conectar SpaceMouse</button><button type="button" id="spacemouse-disconnect" disabled>Desconectar</button></div><p class="hint">Depois de conectar, feche este painel e clique na vista 3D. Os seis eixos controlam deslocamento, zoom e rotação da vista. A orientação de usinagem da peça não é alterada. O mouse comum continua disponível.</p><p class="hint">A conexão usa o serviço local do 3DxWare. Se o navegador pedir acesso à rede local, ele será necessário para falar com o driver deste computador.</p><details><summary>Créditos e licença</summary><p id="spacemouse-attribution"></p><a id="spacemouse-license" href="3dconnexion-LICENSE.txt" target="_blank" rel="noopener">Licença do SDK 3Dconnexion e dependências</a></details>';
  document.body.append(panel);$('spacemouse-attribution').textContent=SPACEMOUSE_ATTRIBUTION;
