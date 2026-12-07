@@ -114,18 +114,37 @@ for(const id of ['project-new','project-open','project-save']){
 }
 assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project settings use a header gear rather than an extra ribbon item');
 
-const modelStart=source.indexOf(' const modelRefresh='),modelEnd=source.indexOf(" page('library'",modelStart);
-const modelButtons=[],modelCalls=[],modelSection={append(node){modelButtons.push(node);}};
-const modelContext={reachAnalysis:null,pages:{model:{node:{querySelector(){return modelSection;}}}},
- make(tag,cls,text){return {tag,className:cls,textContent:text,dataset:{},disabled:false};},
- onRefreshModel(){modelCalls.push('refresh');},onExportModel(){modelCalls.push('export');}
+// The model entry point is source-aware. Web keeps its direct STL picker;
+// desktop chooses PC/SolidCraft, and loaded models share one configuration pane.
+const modelStart=source.indexOf(" page('model'"),modelEnd=source.indexOf(' let reachReturn=',modelStart),modelRibbonStart=source.indexOf(' const importButton='),modelRibbonEnd=source.indexOf(" panelCommand(group('PREPARAÇÃO')",modelRibbonStart);
+const modelNodes=new Map(),modelButtons=[],modelCalls=[],modelOpens=[];
+function modelElement(tag='div',text=''){return {...element(),tag,textContent:text,hidden:false,disabled:false,append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);}};}
+const modelHint=modelElement('p'),modelUpload=modelElement('label'),modelSection=modelElement('section');modelSection.querySelector=()=>modelHint;
+const modelNode=id=>{if(!modelNodes.has(id))modelNodes.set(id,modelElement());return modelNodes.get(id);};modelNode('file').closest=selector=>selector==='section'?modelSection:modelUpload;modelNode('file').click=()=>modelCalls.push('fallback-picker');
+let modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'initial'},modelNavigationAllowed=true,deferredModelOpen=null;
+const modelContext={pages:{},sets:{model:{title:''}},active:null,fileCommands:{},$:modelNode,getModelSource:()=>modelSource,
+ page(id,label,node){modelContext.pages[id]={label,node:{querySelector:()=>node}};},
+ make(tag,cls,text){const node=modelElement(tag,text);node.className=cls;modelButtons.push(node);return node;},
+ onRefreshModel(){modelCalls.push('refresh');},onExportModel(){modelCalls.push('export');},importModel(){modelCalls.push('picker');},onOpenSolidCraft(){modelCalls.push('solidcraft');},
+ open(panel,tab,options={}){if(!modelNavigationAllowed){deferredModelOpen=()=>{modelNavigationAllowed=true;modelContext.open(panel,tab,options);};return false;}modelOpens.push({panel,tab});modelContext.active=panel;options.afterOpen?.();return true;},
+ command(parent,label,image,onclick){const node=modelElement('button'),span=modelElement('span',label);node.onclick=onclick;node.querySelector=()=>span;modelButtons.push(node);return node;},
+ MutationObserver:class{observe(){}}
 };
-vm.createContext(modelContext);vm.runInContext(source.slice(modelStart,modelEnd),modelContext);
-const refreshButton=modelButtons.find(node=>node.id==='model-refresh');
-refreshButton.onclick();assert.deepEqual(modelCalls,['refresh'],'the model panel retains its linked-file refresh action');
-refreshButton.disabled=true;refreshButton.onclick();assert.equal(modelCalls.length,1);
-const exportButton=modelButtons.find(node=>node.id==='model-export-stl');assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.deepEqual(modelCalls,['refresh','export']);exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,2);
-assert.equal(modelButtons.filter(node=>node.tag==='button').length,2,'model panel offers linked refresh and explicit STL export');
+vm.createContext(modelContext);vm.runInContext(source.slice(modelStart,modelEnd)+'\n'+source.slice(modelRibbonStart,modelRibbonEnd),modelContext);
+const modelButton=id=>modelButtons.find(node=>node.id===id),refreshButton=modelButton('model-refresh'),exportButton=modelButton('model-export-stl'),orientationButton=modelButton('model-orientation'),ribbonModel=modelButton('ribbon-model'),cadHost=modelButton('model-solidcraft-host'),chooser=modelButton('model-source-chooser');
+assert.equal(modelUpload.hidden,true,'the native file input remains available without a duplicate visible upload block');
+assert.equal(modelButton('model-import-solidcraft').hidden,true);ribbonModel.onclick();assert.deepEqual(modelCalls,['picker']);assert.equal(modelOpens.length,0,'initial web import opens the picker directly');
+modelSource={...modelSource,desktop:true};modelContext.syncModelSource();ribbonModel.onclick();assert.equal(modelOpens.at(-1).panel,'model');assert.equal(chooser.hidden,false);assert.equal(modelButton('model-import-solidcraft').hidden,false);assert.equal(modelCalls.length,1,'desktop first offers the two model sources');
+modelButton('model-import-computer').onclick();assert.equal(modelCalls.at(-1),'picker');
+modelNavigationAllowed=false;modelButton('model-import-solidcraft').onclick();assert.equal(cadHost.hidden,true);assert.notEqual(modelCalls.at(-1),'solidcraft','a rejected/deferred draft guard never opens the connector');deferredModelOpen();assert.equal(cadHost.hidden,false);assert.equal(modelCalls.at(-1),'solidcraft');
+modelSource={...modelSource,key:'new-tab'};modelContext.syncModelSource();assert.equal(cadHost.hidden,true,'new project context clears an unfinished CAD choice');
+modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Configurar STL');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelOpens.at(-1).panel,'model');
+refreshButton.onclick();assert.equal(modelCalls.at(-1),'refresh');refreshButton.disabled=true;const callCount=modelCalls.length;refreshButton.onclick();assert.equal(modelCalls.length,callCount);
+assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.equal(modelCalls.at(-1),'export');exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,callCount+1);
+orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});
+modelSource={...modelSource,kind:'solidcraft',key:'cad-model'};modelContext.syncModelSource();assert.equal(cadHost.hidden,false);assert.equal(refreshButton.hidden,true);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);assert.equal(chooser.hidden,true);
+modelSource={...modelSource,busy:true};modelContext.syncModelSource();assert.equal(ribbonModel.disabled,true);assert.equal(exportButton.disabled,true);assert.equal(orientationButton.disabled,true);
+modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'new-web-tab'};modelNode('file').disabled=false;modelContext.syncModelSource();assert.equal(cadHost.hidden,true);assert.equal(exportButton.hidden,true);assert.equal(refreshButton.hidden,true);assert.equal(ribbonModel.querySelector('span').textContent,'Importar STL');
 assert.doesNotMatch(source,/onChooseModel|model-choose-stl|Escolher outro STL|Abrir outro STL/,'separate replacement command has been removed');
 
 // Dimensions are an HTML overlay inside the 3D viewport, independent of the

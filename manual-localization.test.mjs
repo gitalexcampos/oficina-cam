@@ -29,6 +29,11 @@ const operationTitles={
  en:['Face Milling','Layer Roughing','3D Adaptive Clearing','Flat Finishing','2D Contour','3D Parallel'],
  es:['Planeado','Desbaste por capas','Desbaste adaptativo 3D','Acabado plano','Contorno 2D','Paralelo 3D']
 };
+const modelWorkflow={
+ pt:['Importar STL → Do SolidCraft','Do computador','Configurar STL','mesmo painel','Orientar peça','Exportar STL','Somente a aba de projeto ativa no CAM sincroniza','Nomes iguais não bastam','Do corpo CAD ao projeto CAM','A versão web não oferece esse integrador'],
+ en:['Import STL → From SolidCraft','From computer','Configure STL','same panel','Orient part','Export STL','Only the active CAM project tab synchronizes','Matching names are insufficient','From CAD body to CAM project','The web version has no connector'],
+ es:['Importar STL → De SolidCraft','Del equipo','Configurar STL','mismo panel','Orientar pieza','Exportar STL','Solo se sincroniza la pestaña de proyecto activa en CAM','Los nombres iguales no bastan','Del cuerpo CAD al proyecto CAM','La versión web no ofrece este integrador']
+};
 
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
@@ -38,6 +43,11 @@ for(const language of languages){
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
  assert.deepEqual(diagrams,built.pt.diagrams);assert.equal(diagrams.length,12);
+ const model=articles(html).find(([,id])=>id==='modelo')?.[2];assert.ok(model);
+ for(const text of modelWorkflow[language])assert.ok(model.includes(text),language+': model source workflow: '+text);
+ for(const id of ['modelo-solidcraft','modelo-solidcraft-conectar','modelo-solidcraft-sincronizar','modelo-solidcraft-reconectar'])assert.ok(model.includes('id="'+id+'"'),language+': dedicated SolidCraft section '+id);
+ assert.ok(model.includes('aria-labelledby="modelo-solidcraft-fluxo-title"'),language+': accessible embedded SolidCraft diagram');
+ assert.doesNotMatch(model,/<strong>SolidCraft<\/strong> (?:na barra superior|button in the desktop toolbar|de la barra superior)/,'no obsolete dedicated header button instructions');
  assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'both screenshots work offline');
  assert.doesNotMatch(html,/\{\{(?:diagram|screenshot):/);
  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+rel="stylesheet"/,'manual remains standalone');

@@ -179,18 +179,45 @@ for(const phase of ['status','export'])for(const returnToA of [false,true]){
 }
 
 function uiHarness({link:initialLink=null}={}){
- const nodes=new Map(),doc={activeElement:{focus(){}}};
- const element=tag=>({tag,attributes:{},children:[],dataset:{},hidden:false,disabled:false,listeners:new Map(),textContent:'',open:false,value:'',setAttribute(key,value){this.attributes[key]=String(value);},append(...children){this.children.push(...children);for(const child of children)if(child.id)nodes.set(child.id,child);},replaceChildren(...children){this.children=[];this.append(...children);},after(child){if(child.id)nodes.set(child.id,child);},addEventListener(name,fn){this.listeners.set(name,fn);},showModal(){this.open=true;},close(){this.open=false;this.listeners.get('close')?.();},focus(){doc.activeElement=this;},remove(){this.removed=true;}});
- doc.body=element('body');doc.createElement=element;doc.getElementById=id=>nodes.get(id);nodes.set('spacemouse-options',element('button'));let link=structuredClone(initialLink),registered=null;
- const desktop={solidcraftStatus:async()=>({activeDocumentId:'d',documents:[{id:'d',name:'Piece',revision:2,bodies:[{id:'b',name:'Part'}]}]}),solidcraftExport:async request=>({...request,bytesBase64:'c3Rs',name:'Part.stl'}),getSolidCraftHandlers:()=>({getContext:()=>({key:'k',busy:false,link}),applyModel:async(_,{link:next})=>{link=next;return {applied:true};},setLink:value=>{link=value;}}),setSolidCraftController:value=>{registered=value;}};
- const ui=installSolidCraftUI(desktop,{doc,schedule:()=>1,cancelSchedule:()=>{}});return {ui,nodes,desktop,get registered(){return registered;}};
+ const nodes=new Map(),created=[],doc={activeElement:{focus(){}}};
+ const element=tag=>{created.push(tag);return {tag,attributes:{},children:[],dataset:{},hidden:false,disabled:false,listeners:new Map(),textContent:'',value:'',setAttribute(key,value){this.attributes[key]=String(value);},append(...children){this.children.push(...children);for(const child of children)if(child.id)nodes.set(child.id,child);},replaceChildren(...children){this.children=[];this.append(...children);},addEventListener(name,fn){this.listeners.set(name,fn);},focus(){doc.activeElement=this;},remove(){this.removed=true;}};};
+ doc.body=element('body');doc.createElement=element;doc.getElementById=id=>nodes.get(id);const host=element('div');host.hidden=true;nodes.set('model-solidcraft-host',host);let link=structuredClone(initialLink),contextKey='k',registered=null,openRequests=0,statusRequests=0,allowOpen=true,reply={activeDocumentId:'d',documents:[{id:'d',name:'Piece',revision:2,bodies:[{id:'b',name:'Part'}]}]};
+ const desktop={solidcraftStatus:async()=>{statusRequests++;return structuredClone(reply);},solidcraftExport:async request=>({...request,bytesBase64:'c3Rs',name:'Part.stl'}),getSolidCraftHandlers:()=>({getContext:()=>({key:contextKey,busy:false,link}),applyModel:async(_,{link:next})=>{link=next;return {applied:true};},setLink:value=>{link=value;},openModelOptions(){openRequests++;if(!allowOpen)return false;host.hidden=false;return true;}}),setSolidCraftController:value=>{registered=value;}};
+ const ui=installSolidCraftUI(desktop,{doc,schedule:()=>1,cancelSchedule:()=>{}});return {ui,nodes,desktop,host,doc,created,get registered(){return registered;},get link(){return link;},get ctx(){return {key:contextKey,busy:false,link};},set ctx(value){contextKey=value.key;link=value.link;},get reply(){return reply;},set reply(value){reply=value;},get openRequests(){return openRequests;},get statusRequests(){return statusRequests;},set allowOpen(value){allowOpen=value;}};
 }
 assert.equal(installSolidCraftUI(null,{doc:{}}),null,'no UI or service on the web');
+assert.equal(installSolidCraftUI({},{doc:{getElementById(){return null;}}}),null,'a desktop shell without the model host does not inject a header control');
 {
  const h=uiHarness({link:savedLink({automatic:false})});assert.equal(h.nodes.get('solidcraft-automatic').checked,false);const actions=h.ui.element.children.at(-1);assert.equal(actions.children.find(button=>button.textContent==='Atualizar agora').disabled,false,'saved file links can reconnect manually while automatic is off');assert.match(h.nodes.get('solidcraft-status').textContent,/desativada/);h.ui.destroy();
 }
 {
- const h=uiHarness();assert.ok(h.registered);assert.equal(h.ui.element.open,false);await h.nodes.get('solidcraft-connect').onclick();assert.equal(h.ui.element.open,true);assert.match(h.nodes.get('solidcraft-status').textContent,/Escolha o corpo/);assert.equal(h.nodes.get('solidcraft-body').value,'b');
- setLanguage('en',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Connect to SolidCraft');setLanguage('es',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Conectar con SolidCraft');setLanguage('pt',{persist:false});h.ui.destroy();assert.equal(h.registered,null);
+ const h=uiHarness();assert.ok(h.registered);assert.equal(h.ui.element.tag,'section');assert.equal(h.ui.element.id,'solidcraft-panel');assert.equal(h.host.children.includes(h.ui.element),true);assert.equal(h.host.hidden,true,'the workspace owns panel visibility');
+ assert.equal(h.nodes.has('solidcraft-connect'),false);assert.equal(h.nodes.has('solidcraft-dialog'),false);assert.equal(h.created.includes('dialog'),false);assert.equal(h.doc.body.children.length,0,'connector mounts entirely inside the model host');
+ assert.equal(h.ui.element.children.at(-1).children.length,4,'shared inspector owns closing; connector only has its four actions');
+ h.allowOpen=false;assert.equal(await h.registered.show(),false);assert.equal(h.host.hidden,true);assert.equal(h.statusRequests,0,'cancelled model navigation does not query CAD');
+ h.allowOpen=true;assert.equal(await h.registered.show(),true);assert.equal(h.openRequests,2);assert.equal(h.host.hidden,false);assert.equal(h.doc.activeElement,h.ui.element);assert.equal(h.ui.element.attributes.tabindex,'-1');assert.match(h.nodes.get('solidcraft-status').textContent,/Escolha o corpo/);assert.equal(h.nodes.get('solidcraft-body').value,'b');
+ assert.equal(await h.nodes.get('solidcraft-import').onclick(),true);assert.equal(h.link.bodyId,'b');assert.equal(h.ui.element.dataset.connected,'true');assert.equal(h.nodes.get('solidcraft-update').disabled,false);
+ h.nodes.get('solidcraft-automatic').checked=false;h.nodes.get('solidcraft-automatic').onchange();assert.equal(h.link.automatic,false);assert.equal(await h.nodes.get('solidcraft-update').onclick(),true,'manual update remains available inline');
+ h.nodes.get('solidcraft-unlink').onclick();assert.equal(h.link,null);assert.equal(h.ui.element.dataset.connected,'false');assert.equal(h.nodes.get('solidcraft-unlink').disabled,true);
+ setLanguage('en',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Connect to SolidCraft');assert.equal(h.nodes.get('solidcraft-import').textContent,'Import and link');setLanguage('es',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Conectar con SolidCraft');assert.equal(h.nodes.get('solidcraft-refresh').textContent,'Buscar documentos');setLanguage('pt',{persist:false});h.ui.destroy();assert.equal(h.registered,null);assert.equal(h.ui.element.removed,true);assert.equal(h.host.children[0].removed,true);
 }
-console.log('PASS: SolidCraft desktop lifecycle, exact file/body reconnect across restarts, legacy migration, revision resets, wrong/ambiguous file rejection, busy/stale export guards, manual/automatic sync, PT/EN/ES UI and no browser connector.');
+// Same document lists can back different project bodies. Restore the project's
+// source choice on a tab change, but preserve a deliberate pre-import choice.
+{
+ const linkA=savedLink({documentId:'d',bodyId:'body-1',documentKey:undefined}),linkB={...linkA,bodyId:'body-2'},h=uiHarness({link:linkA});
+ h.reply.documents[0].bodies=[{id:'body-1',name:'First'},{id:'body-2',name:'Second'}];await h.registered.show();
+ assert.equal(h.nodes.get('solidcraft-document').value,'d');assert.equal(h.nodes.get('solidcraft-body').value,'body-1','saved body is selected after the initial document query');
+ await h.nodes.get('solidcraft-import').onclick();const projectA=h.ctx,bindingA=h.registered.captureBinding();
+ h.ctx={key:'tab-B',busy:false,link:linkB};h.registered.restoreBinding(null);assert.equal(h.nodes.get('solidcraft-body').value,'body-2','B uses its body even when the document list did not change');
+ await h.nodes.get('solidcraft-import').onclick();const projectB=h.ctx,bindingB=h.registered.captureBinding();
+ h.ctx=projectA;h.registered.restoreBinding(bindingA);assert.equal(h.nodes.get('solidcraft-body').value,'body-1');
+ const body=h.nodes.get('solidcraft-body');body.value='body-2';body.onchange();await h.registered.refresh();assert.equal(body.value,'body-2','polling does not overwrite an explicit body choice');
+ h.reply.documents[0].bodies[1].name='Renamed second';await h.registered.refresh();assert.equal(body.value,'body-2','refreshed labels also preserve a pending import selection');
+ h.ctx=projectB;h.registered.restoreBinding(bindingB);assert.equal(body.value,'body-2');h.ctx=projectA;h.registered.restoreBinding(bindingA);assert.equal(body.value,'body-1','return to A restores its bound body instead of its uncommitted choice');
+ h.ctx={key:'missing-body-tab',busy:false,link:{...linkA,bodyId:'deleted'}};h.reply.documents[0].bodies=[{id:'body-2',name:'Only surviving body'}];h.registered.restoreBinding(null);await h.registered.refresh();assert.equal(body.value,'','a missing bound body cannot silently become the only remaining body');h.ui.destroy();
+}
+for(const active of [true,false]){
+ const h=uiHarness();h.reply={activeDocumentId:active?'active-doc':'not-present',documents:[{id:'inactive-doc',name:'Inactive',revision:1,bodies:[{id:'wrong-body',name:'Do not preselect'}]},{id:'active-doc',name:'Active',revision:1,bodies:[{id:'right-body',name:'Body'}]}]};
+ await h.registered.show();assert.equal(h.nodes.get('solidcraft-document').value,active?'active-doc':'');assert.equal(h.nodes.get('solidcraft-body').value,active?'right-body':'');assert.equal(h.nodes.get('solidcraft-import').disabled,!active);h.ui.destroy();
+}
+console.log('PASS: SolidCraft desktop lifecycle, exact file/body reconnect across restarts, legacy migration, revision resets, wrong/ambiguous file rejection, busy/stale export guards, manual/automatic sync, per-project source selection, inline model panel PT/EN/ES UI and no browser connector.');
