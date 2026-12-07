@@ -1,7 +1,7 @@
-# Oficina CAM — versão web 0.83
+# Oficina CAM — published web application
 
-[Abrir aplicativo](https://gitalexcampos.github.io/oficina-cam/) · [Manual ilustrado](https://gitalexcampos.github.io/oficina-cam/manual.html) · [Código-fonte](https://github.com/gitalexcampos/oficina-cam/tree/main)
+[Open Oficina CAM](https://gitalexcampos.github.io/oficina-cam/)
 
-O Paralelo 3D permite configurar o ângulo dos passes em relação ao G54 e conecta faixas adjacentes por viradas tangenciais quando a passagem da fresa inteira é certificada. Em altura constante, usa arcos XY G2/G3; em altura variável, segmentos XYZ. Preserva a seleção e as passadas completas, com alternativa segura quando a curva não cabe.
+Illustrated manuals: [English](https://gitalexcampos.github.io/oficina-cam/manual-en.html) · [Spanish](https://gitalexcampos.github.io/oficina-cam/manual-es.html) · [Portuguese](https://gitalexcampos.github.io/oficina-cam/manual.html).
 
-Este branch contém o aplicativo e o manual gerados a partir do código de `main`. A versão desktop permanece 0.79.0.
+This branch contains the standalone browser application and its documentation. See the [main branch](https://github.com/gitalexcampos/oficina-cam/tree/main) for source code, features, screenshots and installation instructions.
