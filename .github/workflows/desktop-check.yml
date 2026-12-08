@@ -24,8 +24,14 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - name: Test desktop connection and project updates
+      - name: Test desktop MCP, CAD connection and project updates
         run: |
+          node mcp-desktop.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node mcp-app.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node mcp-session.test.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node solidcraft-desktop.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node project.test.mjs
@@ -37,13 +43,19 @@ jobs:
       - run: npm run desktop:prepare
       - name: Resolve Rust dependencies
         run: cargo generate-lockfile --manifest-path src-tauri/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oficina-cam-mcp-rust-lock
+          path: src-tauri/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
       - name: Test native desktop commands
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: Compile application without publishing a release
         run: npm run desktop:build -- --no-bundle
       - uses: actions/upload-artifact@v4
         with:
-          name: oficina-cam-solidcraft-reconnect-windows-test
+          name: oficina-cam-mcp-windows-test
           path: src-tauri/target/release/oficina-cam.exe
           if-no-files-found: error
           retention-days: 7
