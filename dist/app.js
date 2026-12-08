@@ -1,3 +1,5 @@
+import {getPostProcessor} from './post-processors.js';
+import {renderPostProcessorUI} from './post-processor-ui.js';
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
@@ -58,6 +60,7 @@ try{recoverAppSettingsImport(appStorage());}catch(error){
  console.warn('Não foi possível verificar o armazenamento das configurações.',error);
 }
 initBrandUI();
+let selectedPostProcessor='mach3';
 let selectedMachine=defaultMachineProfile(),machineLibraryUI=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false,simulationTimeline=null;
@@ -208,10 +211,14 @@ $('generate').onclick=()=>{
 function selectedEntries(){return entries.filter(entry=>entry.selected!==false);}
 function exportTarget(){if(rotationPending)throw Error('Aplique a orientação e recalcule os percursos antes de simular ou exportar.');if(entries.length){if(editingDirty)throw Error('Atualize ou descarte a edição antes de exportar a sequência.');const chosen=selectedEntries();if(!chosen.length)throw Error('Selecione pelo menos uma operação na árvore.');if(!programReady(chosen))throw Error('Recalcule as operações selecionadas antes de simular ou exportar.');return createProgram(chosen);}if(!result)throw Error('Calcule uma operação ou adicione operações à sequência.');return result;}
 function setOperationSelected(id,selected){const entry=entries.find(e=>e.id===id);if(!entry)return;entry.selected=!!selected;markProjectChanged();if(simulationPanelOpen){clearSimulation();try{prepareSimulation(exportTarget());}catch(error){status(error.message,'error');}}else{$('showpath').checked=true;clearSimulation();}renderProgram();draw();}
-function exportLines(r){return r.operations?programGcodeLines(r):gcodeLines(r);}
+function setProjectPostProcessor(id,{dirty=true}={}){
+ const next=getPostProcessor(id).id,changed=next!==selectedPostProcessor;selectedPostProcessor=next;renderPostProcessorUI(document,next);if(changed&&dirty)markProjectChanged();
+}
+$('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
+function exportLines(r){const options={postProcessor:selectedPostProcessor};return r.operations?programGcodeLines(r,options):gcodeLines(r,options);}
 function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(r))){text+=chunk;if(text.length>180000)return text.slice(0,180000)+'\n(PRÉVIA LIMITADA — EXPORTAÇÃO CONTÉM TODO O CÓDIGO)';}return text;}
-$('export').onclick=async()=>{try{const r=exportTarget();if(getDesktop()){const name=r.operations?'oficina-operacoes-selecionadas-mach3.tap':'oficina-'+r.p.operation+'-mach3.tap';if(await saveDownload(new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'}),name,{kind:'gcode'}))status('G-code salvo: '+name,'success');return;}const blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=r.operations?'oficina-operacoes-selecionadas-mach3.tap':'oficina-'+r.p.operation+'-mach3.tap';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status(e.message,'error');}};
-$('code').onclick=()=>{try{const r=exportTarget();$('modalbody').replaceChildren();const h=document.createElement('h2');h.textContent=r.operations?'Operações selecionadas · '+r.operations.length+' operações':'Operação atual · Mach3';const pre=document.createElement('pre'),s=previewCode(r);pre.textContent=s;$('modalbody').append(h,pre);$('modal').showModal();}catch(e){status(e.message,'error');}};$('close').onclick=()=>$('modal').close();
+$('export').onclick=async()=>{try{const r=exportTarget(),post=getPostProcessor(selectedPostProcessor),name=(r.operations?'oficina-operacoes-selecionadas':'oficina-'+r.p.operation)+'-'+post.id+'.'+post.extension,blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'});if(await saveDownload(blob,name,{kind:'gcode'}))status('G-code salvo: '+name,'success');}catch(e){status(e.message,'error');}};
+$('code').onclick=()=>{try{const r=exportTarget();$('modalbody').replaceChildren();const h=document.createElement('h2');h.textContent=(r.operations?'Operações selecionadas · '+r.operations.length+' operações':'Operação atual')+' · '+getPostProcessor(selectedPostProcessor).name;const pre=document.createElement('pre'),s=previewCode(r);pre.textContent=s;$('modalbody').append(h,pre);$('modal').showModal();}catch(e){status(e.message,'error');}};$('close').onclick=()=>$('modal').close();
 function operationOptimizationText(value){
  if(!value)return '';
  const arcs=(value.pathArcs??[]).flat(),planes=[...new Set(arcs.map(arc=>arc.plane==='G18'?'XZ':arc.plane==='G19'?'YZ':'XY'))].join('/'),parts=[];
@@ -715,6 +722,7 @@ startupUI=initStartupUI({
  onCreate:name=>{if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};$('project-name').value=name;markProjectChanged();return saveProjectFile();},
  onRecover:record=>{projectRecovery=record;return recoverProject();}
 });
+renderPostProcessorUI(document,selectedPostProcessor);
 initContextHelp();
 if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
 
@@ -722,9 +730,9 @@ if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationP
 // JavaScript, trusts imported paths, or silently switches the destination tab.
 function mcpProjectState(id){
  const tab=projectTabs.find(item=>item.id===id);if(!tab)return null;
- if(id===activeProjectTabId)return {id,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
+ if(id===activeProjectTabId)return {id,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
  const saved=tab.snapshot,doc=saved.document;
- return {id,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
+ return {id,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor??'mach3',source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
 }
 function mcpBusy({simulation=false}={}){
  if(projectTabsBusy||projectRestoring||projectIOBusy||worker||cavityWorker||recalculationRun||toolReachUI?.isBusy?.())return 'Finish or cancel the current calculation, file operation or tab change.';
@@ -953,7 +961,7 @@ function collectProjectTools(){
 }
 function captureProjectState(){
  const draft=captureProjectDraft(),p=draft.parameters;
- return {machine:structuredClone(selectedMachine),name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
+ return {postProcessor:selectedPostProcessor,machine:structuredClone(selectedMachine),name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
 }
 function projectMessage(message,kind='info'){if($('project-summary')){$('project-summary').textContent=message;$('project-summary').dataset.kind=kind;}status(message,kind);}
 function updateProjectUI(){
@@ -1047,10 +1055,10 @@ function replaceProjectModel(m,name,source,handle,{isCurrent=()=>true}={}){
 }
 function updateModelLabels(name){$('filename').textContent=$('viewtitle').textContent=name;$('dimensions').textContent=model.size.map(v=>v.toFixed(1)).join(' × ')+' mm';$('triangles').textContent=model.triangles.length.toLocaleString('pt-BR')+' faces';updateRotationUI();camWorkspace?.sync();}
 function applyProjectState(data,rotated=rotateModel(data.originalModel,data.rotation)){
- const machine=validateMachineProfile(data.machine??defaultMachineProfile());
+ const machine=validateMachineProfile(data.machine??defaultMachineProfile()),post=getPostProcessor(data.postProcessor===undefined?'mach3':data.postProcessor);
  projectRestoring=true;
  try{
-  selectedMachine=machine;machineLibraryUI?.resetToProject();invalidate();entries=[];editingId=null;editingDirty=false;originalModel=data.originalModel;model=rotated;appliedRotation=data.rotation.slice();rotationPending=false;projectSource=data.source??null;linkedSTLHandle=null;simulationOutlines=new WeakMap();selectedFaces.clear();cavitySelections=[];setZeroPicking(false);
+  setProjectPostProcessor(post.id,{dirty:false});selectedMachine=machine;machineLibraryUI?.resetToProject();invalidate();entries=[];editingId=null;editingDirty=false;originalModel=data.originalModel;model=rotated;appliedRotation=data.rotation.slice();rotationPending=false;projectSource=data.source??null;linkedSTLHandle=null;simulationOutlines=new WeakMap();selectedFaces.clear();cavitySelections=[];setZeroPicking(false);
   applyParameterInputs(data.draft.parameters);for(const [id,value] of Object.entries(data.setup))if($(id))$(id).value=value===null?'':String(value);
   recalculationProgress=null;entries=data.operations.map(e=>({...structuredClone(e),parameters:updateSetupParameters({...e.parameters,pathControl:'continuous',meshMode:'adaptive'},data.setup),result:null}));nextOperationId=Math.max(0,...entries.map(e=>e.id))+1;draftPending=!!data.draft.pending;editingId=data.draft.editingId;selectedOperationId=editingId;editingDirty=data.draft.editingDirty;draftNeedsAreaReview=!!data.draft.needsAreaReview;
   rotationPending=!!data.draft.rotationPending;rotationIds.forEach((id,i)=>$(id).value=(data.draft.rotationInputs??data.rotation)[i]??'');$('operation-name').value=data.draft.name;$('tool-number').value=data.draft.toolNumber??'';$('project-name').value=data.name;

@@ -15,6 +15,7 @@ import {stockMargins,stockBottom,boundedResolution} from './stock.js';
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from './cutter.js';
 import {buildArea,restrictArea} from './area.js';
+import {getPostProcessor,postOutputLine,postProcessLines} from './post-processors.js';
 export function parseSTL(buffer){
  const v=new DataView(buffer), out=[]; let n=buffer.byteLength>=84?v.getUint32(80,true):0;
  if(n>0 && 84+n*50===buffer.byteLength){if(n>250000)throw Error('Limite: 250 mil triângulos.');for(let i=0;i<n;i++){let t=[];for(let j=0;j<9;j++)t.push(v.getFloat32(84+i*50+12+j*4,true));out.push(t);}}
@@ -283,9 +284,24 @@ function* compactMach3Motion(lines){
   motion=mode;feed=nextFeed;position=next;
  }
 }
-export function* gcodeLines(result){
+// Shared low-level iterator for program preflight/streaming. Public exports
+// preflight every operation before yielding any part of a new-controller file.
+export function* postOperationLines(result,options={}){
+ const post=getPostProcessor(options.postProcessor);
  if(!['continuous','exact'].includes(result.p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');
- yield* compactMach3Motion(gcodeVerboseLines(result));
+ if(post.id!=='mach3'){
+  // The modal formatter assumes valid coordinates and intentionally drops
+  // empty cuts. Reject corrupt input before NaN words could be discarded.
+  if(!Array.isArray(result.paths)||!result.paths.length||result.paths.some(row=>!Array.isArray(row)||!row.length||row.some(point=>!Array.isArray(point)||point.length!==3||point.some(value=>!Number.isFinite(value)))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
+ }
+ function* checkedSource(){for(const line of gcodeVerboseLines(result)){if(!line.startsWith('('))postOutputLine(line,post);yield line;}}
+ const lines=compactMach3Motion(post.id==='mach3'?gcodeVerboseLines(result):checkedSource());
+ if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p);
+}
+export function* gcodeLines(result,options={}){
+ const post=getPostProcessor(options.postProcessor);
+ if(post.id!=='mach3')for(const line of postOperationLines(result,options)){/* Validate before streaming. */}
+ yield* postOperationLines(result,options);
 }
 // Bounded chunks avoid retaining an object/string per NC command during export.
 export function* ncTextChunks(lines,chunkSize=65536){
@@ -295,7 +311,7 @@ export function* ncTextChunks(lines,chunkSize=65536){
  }
  if(buffer.length)yield buffer.join('');
 }
-export function gcode(result){return Array.from(ncTextChunks(gcodeLines(result))).join('');}
+export function gcode(result,options={}){return Array.from(ncTextChunks(gcodeLines(result,options))).join('');}
 
 export function generate(model,p,progress,jobContext={}){
  validatePathSmoothing(p);

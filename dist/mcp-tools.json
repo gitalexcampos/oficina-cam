@@ -1377,7 +1377,7 @@
     },
     {
       "name": "export_gcode",
-      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Uses the existing Mach3 post; never writes a disk file or runs CNC code.",
+      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Defaults to the project post (Mach3 for older projects); postProcessor optionally overrides it for this export only. GRBL and LinuxCNC require one physical tool per file. Never writes a disk file or runs CNC code.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1396,6 +1396,14 @@
             },
             "maxItems": 20,
             "uniqueItems": true
+          },
+          "postProcessor": {
+            "type": "string",
+            "enum": [
+              "mach3",
+              "grbl",
+              "linuxcnc"
+            ]
           }
         },
         "required": [

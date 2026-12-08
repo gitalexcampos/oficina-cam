@@ -1,3 +1,4 @@
+import {getPostProcessor} from './post-processors.js';
 import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
 
@@ -154,7 +155,7 @@ function projectState(input,originalModel){
  if(draft.editingId!==null&&!ids.has(draft.editingId))throw Error('A operação em edição não existe no projeto.');
  if(!Array.isArray(input.tools)||input.tools.length>projectMaxTools)throw Error('Ferramentas do projeto inválidas.');
  const tools=input.tools.map(item=>{const tool=validateLibraryTool(item);if(item.id!==undefined){const id=projectText(item.id,'Identificador da ferramenta',80);if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');return {id,...tool};}return tool;});
- return {name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,machine:validateMachineProfile(input.machine),source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,machine:validateMachineProfile(input.machine),source:projectSourceMetadata(input.source),...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){

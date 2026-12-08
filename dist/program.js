@@ -1,7 +1,8 @@
 import {getToolReach} from './cutter.js';
 import {stockMargins,stockBottom} from './stock.js';
-import {gcodeLines,ncTextChunks,resolveOrigin,workAxes,toWork} from './engine.js';
+import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from './engine.js';
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
+import {getPostProcessor,postComment} from './post-processors.js';
 
 export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Acabamento Plano',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&(p.contourHeight??'previous')==='previous';}
@@ -143,7 +144,40 @@ export function createProgram(entries){
  const paths=operations.flatMap(e=>e.result.paths),p={...first.p,flutes:first.p.flutes??2,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
  return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
 }
-export function* programGcodeLines(program){
+// New dialects retain the existing tip-zero/G49 convention. LinuxCNC's
+// ordinary manual M6 cannot promise manual touch-off while in Auto mode;
+// table-based G43 would require a separate explicit, configured workflow.
+// Refuse a multi-tool file instead of pretending an M0/M6 makes it safe.
+function controllerToolSignature(p){return [toolSignature(p),p.shankDiameter??'',p.holderDiameter??'',p.holderLength??''].join(':');}
+function validateControllerProgram(program,post){
+ if(!program?.operations?.length)throw Error('Adicione pelo menos uma operação calculada.');
+ const first=program.operations[0];
+ for(const entry of program.operations){
+  if(!entry.result?.paths?.length)throw Error('Há uma operação sem percurso. Calcule e atualize a operação.');
+  if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
+  if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p))throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
+ }
+}
+function* controllerProgramLines(program,post){
+ yield postComment('OFICINA CAM - '+post.name+' - PROGRAMA COMPLETO',post);
+ yield postComment(program.operations.length+' OPERACOES / UMA FRESA POR ARQUIVO',post);
+ yield postComment('G49 - INICIAR COM A FRESA MONTADA E PONTA ZERADA NO G54',post);
+ for(const [i,entry] of program.operations.entries()){
+  yield postComment('OPERACAO '+(i+1)+': '+entry.name,post);
+  yield postComment('FERRAMENTA T'+entry.toolNumber+' / '+entry.result.p.tool+' / D'+entry.result.p.diameter.toFixed(3),post);
+  for(const line of postOperationLines(entry.result,{postProcessor:post.id}))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
+ }
+ yield post.id==='linuxcnc'?'M2':'M30';
+}
+export function* programGcodeLines(program,options={}){
+ const post=getPostProcessor(options.postProcessor);
+ if(post.id!=='mach3'){
+  validateControllerProgram(program,post);
+  // Two bounded-memory passes catch even a malformed late operation before
+  // the download/stream receives its first line. No full NC copy is retained.
+  for(const line of controllerProgramLines(program,post)){/* Preflight. */}
+  yield* controllerProgramLines(program,post);return;
+ }
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
  // T was previously a comment-only label (1..999). A real Mach3 tool-select
  // word is limited to 0..255; keep old projects readable, but reject an invalid
@@ -167,4 +201,4 @@ export function* programGcodeLines(program){
  yield 'M30';
 }
 
-export function programGcode(program){return Array.from(ncTextChunks(programGcodeLines(program))).join('');}
+export function programGcode(program,options={}){return Array.from(ncTextChunks(programGcodeLines(program,options))).join('');}
