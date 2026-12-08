@@ -1,3 +1,5 @@
+import {defaultMachineProfile} from './dist/machine-profile.js';
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -20,7 +22,7 @@ function harness(){
  const nodes=new Map(),events=[],models={demo:{name:'demo',triangles:[],size:[10,10,2]}},ctx={};let uid=0,closeChoice='cancel',flush=async()=>true,save=async()=>({ok:true}),reach=null,binding=null,view=null;
  const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  Object.assign(ctx,{
-  projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,
+  machineHolderResultMatches,selectedMachine:defaultMachineProfile(),projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,
   projectSource:null,projectFileHandle:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectIOVersion:0,projectRecovery:null,projectSaveMessage:'',
   entries:[],result:null,selectedOperationId:null,nextOperationId:1,editingDirty:false,draftPending:false,rotationPending:false,worker:null,cavityWorker:null,recalculationRun:null,recalculationProgress:null,version:0,
   originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,

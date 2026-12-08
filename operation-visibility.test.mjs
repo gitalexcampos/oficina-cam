@@ -1,3 +1,4 @@
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
 import {translateText} from './dist/i18n.js';
@@ -38,7 +39,7 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const first=generate(model,base),second=generate(model,{...base,direction:'y',step:2.5});
 function harness(names){
  const nodes=new Map(),rendered=[],messages=[],prepared=[],scene={model:0,stock:0,clears:0};
- const context={
+ const context={fixtureManager:null,
   model,entries:[{id:1,name:'Passadas X',toolNumber:1,selected:true,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,selected:true,parameters:structuredClone(second.p),result:second}],
   result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,
   toolReachUI:null,sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
@@ -66,9 +67,9 @@ function harness(names){
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
- for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
+ for(const key of ['shankDiameter'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
- Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
+ Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
  const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
  return {context,nodes,messages,prepared,scene,draw};
 }

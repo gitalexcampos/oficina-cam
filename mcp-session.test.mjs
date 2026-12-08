@@ -28,7 +28,7 @@ function harness(){
  const setup=Object.fromEntries(['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis','originX','originY','originZValue'].map(key=>[key,base[key]]));
  const original=geometry(10),other=geometry(25),savedEntries=[{id:7,name:'Other finish',parameters:{...base},result:{paths:[[[1,1,-1],[2,1,-1]]]},selected:false}];
  const saved={projectRevision:17,model:other,nextOperationId:8,entries:savedEntries,simulationPanelOpen:false,sim:null,document:{name:'Other project',modelName:'other.stl',originalModel:other,setup:{...setup,marginX:2},rotation:[0,0,0],machine,source:{key:'other-source',name:'other.stl'},draft:{editingDirty:false,pending:false,rotationPending:false}}};
- const c={$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
+ const c={fixtureManager:null,$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
   activeProjectTabId:'active',projectTabs:[{id:'active',inProgress:true,snapshot:null},{id:'other',inProgress:true,snapshot:saved}],projectRevision:3,projectDirty:false,projectDefaultParameters:structuredClone(base),projectTabsBusy:false,projectTabTemplate:{document:{name:'New',modelName:'demo',originalModel:original}},
   projectRestoring:false,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,projectAutosaveEnabled:true,version:1,
   projectSource:{key:'original',name:'original.stl'},linkedSTLHandle:{nativePath:'private-original.stl'},originalModel:original,model:original,entries:[],nextOperationId:1,selectedMachine:machine,selectedPostProcessor:'mach3',appliedRotation:[0,0,0],

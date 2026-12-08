@@ -1,3 +1,5 @@
+import {defaultMachineProfile} from './dist/machine-profile.js';
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -27,7 +29,7 @@ const base={parallelAngle:0,profilePassMode:'multiple',profileWidth:0,profileRam
 const savedResult=generate(model,base);
 function harness(operation='parallel',{editing=true}={}){
  const parameters={...structuredClone(base),operation},nodes=new Map(),messages=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary(defaultLibraryTools())]]);
- const c={operation,model,entries:[{id:1,name:'Operação atual',toolNumber:1,selected:true,parameters:structuredClone(parameters),result:savedResult},{id:2,name:'Outra operação',toolNumber:1,selected:false,parameters:{...structuredClone(base),feed:900},result:savedResult}],
+ const c={machineHolderResultMatches,selectedMachine:defaultMachineProfile(),fixtureManager:null,operation,model,entries:[{id:1,name:'Operação atual',toolNumber:1,selected:true,parameters:structuredClone(parameters),result:savedResult},{id:2,name:'Outra operação',toolNumber:1,selected:false,parameters:{...structuredClone(base),feed:900},result:savedResult}],
   editingId:editing?1:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:1,nextOperationId:3,result:savedResult,
   worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,projectIOBusy:false,projectRestoring:false,projectDefaultParameters:structuredClone(base),projectDirty:false,
   selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],pickingProfileTabs:false,pickingArea:false,pickingZero:false,calculationTimer:0,version:0,sim:{running:true},marks:0,
@@ -42,7 +44,7 @@ function harness(operation='parallel',{editing=true}={}){
  c.appStorage=()=>c.window.localStorage;
  for(const [key,value] of Object.entries(parameters))if(c.ids.includes(key))c.$(key).value=value;
  c.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
- for(const key of ['shankDiameter','holderDiameter','holderLength'])c.$(key).value=''; // Optional assembly geometry starts unknown.
+ for(const key of ['shankDiameter'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  c.$('libraryToolId').value=parameters.libraryToolId;
  c.$('operation-name').value='Operação atual';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
  vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','applyMaterialPreset','invalidate','operationParameters','checkOperationMetadata','saveOperation','resetDraft','programReady'].map(appFunction).join('\n'),c);

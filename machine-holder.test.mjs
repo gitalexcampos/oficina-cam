@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {defaultMachineProfile,validateMachineProfile,machineProfileKey,machineHolderKey} from './dist/machine-profile.js';
+import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary,parseMachineLibrary,importMachineLibrary} from './dist/machine-library.js';
+import {serializeProject,parseProject} from './dist/project.js';
+import {captureAppSettings,serializeAppSettings,parseAppSettings} from './dist/app-settings.js';
+
+const old=defaultMachineProfile();
+assert.equal(Object.hasOwn(old,'holderDiameter'),false,'legacy absent holder remains identifiable for migration');
+assert.equal(Object.hasOwn(validateMachineProfile(old),'holderLength'),false);
+const unknown=validateMachineProfile({...old,holderDiameter:null,holderLength:''});
+assert.equal(unknown.holderDiameter,null);assert.equal(unknown.holderLength,null,'explicit empty geometry remains unknown, not guessed');
+assert.equal(machineHolderKey(old),machineHolderKey(unknown));
+const holder={...old,holderDiameter:52,holderLength:68};
+assert.equal(machineHolderKey(holder),'[52,68]');
+assert.equal(machineProfileKey(holder),machineProfileKey(old),'holder-only edits do not change kinematic timing cache identity');
+assert.equal(machineHolderKey({...holder,name:'Other machine',maxFeed:5000}),machineHolderKey(holder));
+for(const key of ['holderDiameter','holderLength']){
+ for(const value of [0,-1,2000.001,NaN,Infinity,true,'52',[],{}])assert.throws(()=>validateMachineProfile({...holder,[key]:value}),undefined,key+' must validate its physical measurement');
+ assert.equal(validateMachineProfile({...holder,[key]:2000})[key],2000);
+ assert.equal(validateMachineProfile({...holder,[key]:.001})[key],.001);
+ assert.equal(validateMachineProfile({...holder,[key]:null})[key],null,'unknown one-component input is preserved for partial reports');
+}
+const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
+const registered=saveLibraryMachine(storage,{...holder,name:'Router with holder'}),backup=serializeMachineLibrary(readMachineLibrary(storage));
+assert.deepEqual(parseMachineLibrary(backup),[registered]);
+const other=new Map(),otherStorage={getItem:key=>other.get(key)??null,setItem:(key,value)=>other.set(key,value)};
+assert.equal(importMachineLibrary(otherStorage,backup).added,1);
+assert.deepEqual(readMachineLibrary(otherStorage),[registered]);
+const edited=saveLibraryMachine(storage,{...registered,holderDiameter:60},registered);
+assert.equal(registered.holderDiameter,52);assert.equal(edited.holderDiameter,60);
+assert.throws(()=>saveLibraryMachine(storage,{...registered,holderLength:75},registered),/outra aba/,'concurrent holder changes cannot be silently overwritten');
+const settings=parseAppSettings(serializeAppSettings(captureAppSettings(otherStorage)));
+assert.equal(settings.machines[0].holderDiameter,52);assert.equal(settings.machines[0].holderLength,68,'general configuration export carries the machine holder');
+const state={name:'Holder machine',modelName:'Synthetic.stl',originalModel:{size:[4,4,2],triangles:[[0,0,-2,4,0,0,0,4,0]]},rotation:[0,0,0],setup:{top:0,marginX:0,marginY:0},draft:{parameters:{operation:'parallel',tool:'ball',diameter:4,flute:12,feed:1800,plunge:300,rpm:15000,step:.1,meshTolerance:.01},name:'Finish',toolNumber:2,editingId:null,pending:false},operations:[],tools:[],machine:registered};
+const opened=parseProject(serializeProject(state));
+assert.equal(opened.machine.holderDiameter,52);assert.equal(opened.machine.holderLength,68);
+opened.machine.holderDiameter=100;assert.equal(registered.holderDiameter,52,'project owns its machine holder snapshot');
+const explicitlyUnknown=parseProject(serializeProject({...state,machine:unknown}));
+assert.equal(explicitlyUnknown.machine.holderDiameter,null);assert.equal(explicitlyUnknown.machine.holderLength,null);
+console.log('PASS: optional machine-holder measurements, explicit unknown migration boundary, independent geometry/timing keys, library/settings/project portability and concurrent geometry edit protection.');

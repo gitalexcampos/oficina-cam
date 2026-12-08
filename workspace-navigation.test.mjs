@@ -285,6 +285,11 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
 {
  let refreshes=0;ctx.machineLibrary={refresh(){refreshes++;}};ctx.sets.setup={title:'Configuração da montagem',pages:['machine']};ctx.pages.machine={label:'Máquina',node:{...element(),id:'panel-machine'}};
  ctx.open('setup','machine',{force:true});assert.equal(ctx.pages.machine.node.hidden,false);assert.equal(refreshes,1);assert.equal(operationFooter.hidden,true);assert.equal(tabs.children[0].dataset.page,'machine');
- assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);assert.match(source,/setup:\{[^\n]+machineLibrary\?\['orientation','origin','stock','machine'\]/);
+ assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);
+ const declarations=source.split('\n').find(line=>line.startsWith(' const sets='));assert.ok(declarations);
+ for(const fixtures of [null,{}])for(const machineLibrary of [null,{}]){
+  const actual=vm.runInNewContext(declarations+'\nsets.setup.pages',{fixtures,machineLibrary,presetLibrary:null});
+  assert.deepEqual(Array.from(actual),['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])],'optional fixtures and machine tabs retain setup order');
+ }
 }
 console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, direct Save delegation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');

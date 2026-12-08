@@ -36,4 +36,18 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  await h.field('import').onchange({target:{files:[{size:raw.length,text:async()=>raw}],value:'backup.json'}});assert.equal(readMachineLibrary(h.storage).length,2);assert.deepEqual(h.current,snapshot,'import never replaces the selected project machine');
  const before=readMachineLibrary(h.storage);await h.field('import').onchange({target:{files:[{size:3,text:async()=>'{xx'}],value:'broken.json'}});assert.deepEqual(readMachineLibrary(h.storage),before);assert.equal(h.field('message').dataset.kind,'error');
 }
-console.log('PASS: machine library CRUD, independent project snapshots, defaults, inherited axis limits, inline errors and concurrent edits.');
+{
+ const h=harness();assert.equal(h.field('holderDiameter').value,'');assert.equal(h.field('holderLength').value,'');
+ assert.match(h.ui.element.innerHTML,/<h3>Porta-ferramenta<\/h3>/);
+ for(const key of ['holderDiameter','holderLength'])assert.doesNotMatch(h.ui.element.innerHTML.match(new RegExp('<input id="machine-'+key+'"[^>]*>'))[0],/required/,'unmeasured holder fields stay optional');
+ h.field('holderDiameter').value='52';h.field('holderLength').value='68';h.apply();await tick();
+ assert.equal(h.current.holderDiameter,52);assert.equal(h.current.holderLength,68);assert.match(h.field('message').textContent,/recalcule os percursos/);
+ assert.equal(readMachineLibrary(h.storage)[0].holderDiameter,undefined,'Apply does not silently edit the library');
+ await h.field('save').click();assert.equal(readMachineLibrary(h.storage)[0].holderLength,68);
+ h.field('holderDiameter').value='0';h.apply();await tick();assert.equal(h.current.holderDiameter,52);assert.match(h.field('message').textContent,/Diâmetro do porta-ferramenta/);
+ h.field('holderDiameter').value='';h.field('holderLength').value='';h.apply();await tick();
+ assert.equal(h.current.holderDiameter,null);assert.equal(h.current.holderLength,null,'clear is intentional unknown, not an inherited tool value');
+ h.ui.resetToProject();assert.equal(h.field('holderDiameter').value,'');assert.equal(h.field('holderLength').value,'');
+ h.field('maxFeed').value='2400';h.apply();await tick();assert.match(h.field('message').textContent,/percursos e G-code preservados/,'motion-only apply still reports preserved geometry');
+}
+console.log('PASS: machine library CRUD, holder measurements, independent project snapshots, defaults, inherited axis limits, inline errors and concurrent edits.');

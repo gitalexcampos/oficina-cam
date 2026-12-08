@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {validateFixtures} from './dist/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {serializeProject,parseProject,PROJECT_VERSION} from './dist/project.js';
@@ -32,7 +33,7 @@ function appFunction(name){const found=new RegExp('(?:^|\\n)((?:async )?function
 function harness(){
  const nodes=new Map(),events=[],saved=[],paths=[[[0,0,0],[4,0,0]]],result={p:{...parameters},paths},entry={...structuredClone(state.operations[0]),result};
  const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'0',textContent:'',dataset:{},checked:false,hidden:false});return nodes.get(id);};
- const c={selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,selectedMachine:defaultMachineProfile(),validateMachineProfile,defaultMachineProfile,machineLibraryUI:null,
+ const c={fixtureManager:null,validateFixtures,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,selectedMachine:defaultMachineProfile(),validateMachineProfile,defaultMachineProfile,machineLibraryUI:null,
   structuredClone,Date,Object,Math,Number,Array,WeakMap,Promise,serializeProject:value=>serializeProject(JSON.parse(JSON.stringify(value))),updateSetupParameters,entries:[entry],result,originalModel:model,model,appliedRotation:[0,0,0],setupIds:[],rotationIds:[],projectDefaultView:{},
   projectRestoring:false,projectDirty:false,editingDirty:true,draftPending:true,rotationPending:false,selectedFaces:new Set(),cavitySelections:[],simulationOutlines:new WeakMap(),projectSource:null,linkedSTLHandle:null,projectFileHandle:null,projectWriteTail:Promise.resolve(),
   yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,$:node,document:{getElementById:node,querySelectorAll:()=>[]},

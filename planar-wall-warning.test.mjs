@@ -43,7 +43,7 @@ for(const [language,expected] of [['en',/Wall clearance applied:.*predicted stoc
   find(id){if(this.id===id)return this;for(const child of this.children){const found=child.find(id);if(found)return found;}return null;}
  }
  const root=new Node('document'),oldAside=new Node('old-aside'),inspector=new Node('inspector'),draft=new Node('draft'),save=new Node('save'),resultbar=new Node('resultbar');root.append(oldAside,inspector);oldAside.append(draft,save,resultbar);
- for(const id of ['save-operation','generate','cancel-calc','discard-edit','calculation-status','planar-wall-warning','limits-result','contour-result','adaptive3d-result','mesh-result'])oldAside.append(new Node(id));
+ for(const id of ['save-operation','generate','cancel-calc','discard-edit','calculation-status','planar-wall-warning','fixture-planning-warning','limits-result','contour-result','adaptive3d-result','mesh-result'])oldAside.append(new Node(id));
  save.append(root.find('save-operation'));const notice=root.find('planar-wall-warning');notice.textContent=warning;notice.hidden=false;
  const source=fs.readFileSync('dist/workspace.js','utf8'),start=source.indexOf(" const draft=q('.draft-fields')"),end=source.indexOf(" const exportPanel=",start);assert.ok(start>=0&&end>start);
  const context={inspector,make:()=>new Node(),$:id=>root.find(id),q:selector=>({'.draft-fields':draft,'.resultbar':resultbar})[selector]};vm.createContext(context);vm.runInContext(source.slice(start,end),context);const footer=vm.runInContext('operationFooter',context);
@@ -52,6 +52,7 @@ for(const [language,expected] of [['en',/Wall clearance applied:.*predicted stoc
  assert.equal(notice.parentElement,footer,'warning belongs to the operation footer');
  assert.equal(footer.children[footer.children.indexOf(resultbar)+1],notice,'warning is immediately after calculation metrics');
  assert.equal(footer.children[footer.children.indexOf(notice)+1].id,'limits-result');
+ assert.equal(root.find('fixture-planning-warning')?.parentElement,footer,'fixture exclusions warning survives sidebar migration too');
  assert.equal(notice.textContent,warning,'moving the notice preserves its current warning text');
  assert.equal(notice.hidden,false,'migration preserves warning visibility');
 }

@@ -71,13 +71,23 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
 // New forms use the requested defaults; an unavailable local-storage backend
 // cannot prevent creation of an operation with an independent fallback cutter.
 {
- const h=harness(),n=h.nodes;for(const key of ['shankDiameter','holderDiameter','holderLength'])assert.equal(n.get('library-'+key).value,'');
- n.get('library-name').value='Montagem medida';for(const [key,value] of Object.entries({shankDiameter:4,holderDiameter:20,holderLength:30}))n.get('library-'+key).value=String(value);
+ const h=harness(),n=h.nodes;assert.equal(n.get('library-shankDiameter').value,'');
+ for(const key of ['holderDiameter','holderLength'])assert.equal(n.has('library-'+key),false,'holder dimensions belong to the machine');
+ n.get('library-name').value='Montagem medida';n.get('library-shankDiameter').value='4';
  n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
- const saved=readToolLibrary(h.storage).find(t=>t.name==='Montagem medida');assert.ok(saved);assert.equal(saved.shankDiameter,4);assert.equal(saved.holderDiameter,20);assert.equal(saved.holderLength,30);
- n.get('library-list').value=saved.id;n.get('library-list').onchange();assert.equal(n.get('library-holderLength').value,'30');
- n.get('library-holderLength').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).holderLength,undefined);
- n.get('library-holderDiameter').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(n.get('library-message').dataset.kind,'error');assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).holderDiameter,20);
+ const saved=readToolLibrary(h.storage).find(t=>t.name==='Montagem medida');assert.ok(saved);assert.equal(saved.shankDiameter,4);assert.equal(saved.holderDiameter,undefined);assert.equal(saved.holderLength,undefined);
+ n.get('library-list').value=saved.id;n.get('library-list').onchange();assert.equal(n.get('library-shankDiameter').value,'4');
+ n.get('library-shankDiameter').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).shankDiameter,undefined);
+ n.get('library-shankDiameter').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(n.get('library-message').dataset.kind,'error');assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).shankDiameter,undefined);
+}
+
+// Hidden fields in old backups remain recoverable; editing a tool never
+// creates new holder settings or discards the older migration information.
+{
+ const h=harness(),n=h.nodes,legacy={...readToolLibrary(h.storage)[0],holderDiameter:20,holderLength:30};
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([legacy]));h.ui.refresh();n.get('library-list').value=legacy.id;n.get('library-list').onchange();
+ n.get('library-name').value='Legacy holder metadata';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ const saved=readToolLibrary(h.storage).find(t=>t.id===legacy.id);assert.equal(saved.holderDiameter,20);assert.equal(saved.holderLength,30);
 }
 {
  const h=harness(),n=h.nodes;

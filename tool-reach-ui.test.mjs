@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {initToolReachUI} from './dist/tool-reach-ui.js';
 
-function harness(){
+function harness({machineAware=false}={}){
  const nodes=new Map(),workers=[],events=[];
  function element(tag='div'){
   return {tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},textContent:'',hidden:false,disabled:false,
@@ -17,11 +17,25 @@ function harness(){
  }
  globalThis.document={createElement:element};
  let model={size:[10,10,2],triangles:[[0,0,0,10,0,-2,0,10,-1]]},current={tool:'flat',toolNumber:1,diameter:4,flute:15,reach:40,feed:1800},tools=[{...current,id:'tool-1',name:'Reta'},{tool:'ball',toolNumber:2,id:'tool-2',name:'Esférica',diameter:4,flute:12,reach:40}];
- const ui=initToolReachUI({getModel:()=>model,getTools:()=>tools,getCurrentTool:()=>current,onMapChange:()=>events.push('draw'),workerFactory(){const worker={sent:[],terminated:false,postMessage(value){this.sent.push(structuredClone(value));},terminate(){this.terminated=true;}};workers.push(worker);return worker;}});
- return {ui,nodes,workers,events,get model(){return model;},set model(value){model=value;},get current(){return current;},set current(value){current=value;},get tools(){return tools;},set tools(value){tools=value;}};
+ let machine={name:'Fixture CNC',holderDiameter:20,holderLength:30};
+ const ui=initToolReachUI({getModel:()=>model,getTools:()=>tools,getCurrentTool:()=>current,...(machineAware?{getMachine:()=>machine}:{}),onMapChange:()=>events.push('draw'),workerFactory(){const worker={sent:[],terminated:false,postMessage(value){this.sent.push(structuredClone(value));},terminate(){this.terminated=true;}};workers.push(worker);return worker;}});
+ return {ui,nodes,workers,events,get machine(){return machine;},set machine(value){machine=value;},get model(){return model;},set model(value){model=value;},get current(){return current;},set current(value){current=value;},get tools(){return tools;},set tools(value){tools=value;}};
 }
 const complete={triangles:[[0,0,0,1,0,0,0,1,0],[1,0,0,1,1,0,0,1,0]],statuses:['reachable','unknown'],components:{cutter:{status:'included',message:'Perfil cortante.'},holder:{status:'conditional',message:'Dimensões incompletas.'}},warnings:['Geometria do porta-ferramenta não informada.'],stats:{samples:2,resolution:.5,totalArea:10,reachableArea:2.5,unreachableArea:0,unknownArea:7.5,certifiedAreaPercent:25}};
 const done=(h,value=complete)=>h.workers.at(-1).onmessage({data:{reachAnalysis:structuredClone(value)}});
+{
+ const h=harness({machineAware:true}),n=h.nodes;
+ h.current={...h.current,holderDiameter:99,holderLength:99};h.ui.analyze();
+ assert.equal(h.workers.at(-1).sent[0].tool.holderDiameter,20,'current cutter uses selected machine holder');
+ assert.equal(h.current.holderDiameter,99,'legacy cutter metadata is not mutated');done(h);
+ const before=h.ui.getDisplayModel();h.machine={...h.machine,maxFeed:2000};h.ui.sync();assert.equal(h.ui.getDisplayModel(),before,'speed-only machine edits do not alter reach geometry');
+ h.machine={...h.machine,holderDiameter:25};h.ui.sync();assert.equal(h.ui.getDisplayModel(),null,'machine holder changes invalidate the reach map');
+ h.tools=h.tools.map(t=>({...t,holderDiameter:88,holderLength:88}));h.ui.refresh();n.get('reach-tool').value='tool-2';n.get('reach-tool').onchange();h.ui.analyze();
+ assert.equal(h.workers.at(-1).sent[0].tool.holderDiameter,25);assert.equal(h.workers.at(-1).sent[0].tool.holderLength,30);done(h);
+ h.machine={name:'Unknown holder'};h.ui.sync();h.ui.analyze();
+ assert.equal(h.workers.at(-1).sent[0].tool.holderDiameter,null,'blank machine geometry never falls back to a legacy library holder');
+ assert.equal(h.workers.at(-1).sent[0].tool.holderLength,null);
+}
 {
  const h=harness(),n=h.nodes,snapshot=structuredClone(h.current);
  assert.equal(n.get('reach-resolution').value,'0.5');assert.equal(n.get('reach-tool').value,'current');assert.equal(n.get('reach-map-toggle').disabled,true);

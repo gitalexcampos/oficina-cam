@@ -1,3 +1,4 @@
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +29,7 @@ const calculated=generate(model,base);
 function element(){return {value:'0',checked:false,disabled:false,hidden:false,open:false,textContent:'',style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();},showModal(){this.open=true;},close(){this.open=false;}};}
 function harness(){
  const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel'].map(op=>({...element(),dataset:{op}}));
- const context={model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
+ const context={fixtureManager:null,model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
@@ -43,7 +44,7 @@ function harness(){
  };
  for(const [id,value] of Object.entries(base))if(context.ids.includes(id))context.$(id).value=String(value);
  context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
- for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
+ for(const key of ['shankDiameter'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  // The optional measurement starts blank in the real form; the generic DOM
  // double's numeric '0' would instead represent an explicitly invalid reach.
  context.$('reach').value='';
@@ -51,7 +52,7 @@ function harness(){
  // fixture without this field while matching the live input's actual default.
  context.$('flutes').value='2';
  context.$('operation-name').value='Acabamento';context.$('tool-number').value='1';
- Object.assign(context,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);
+ Object.assign(context,{machineHolderResultMatches,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);
  const functions=['readParameters','captureProjectParameters','captureSharedSetup','setupChanged','operationParameters','selectedEntries','programReady','checkOperationMetadata','saveOperation','confirmOperationLeave','beforePanelChange','resetDraft','startNewOperation','applyNewOperationTool','calculateSavedOperations','applyParameterInputs','editOperation','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
  const strategyLine=source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick="));assert.ok(strategyLine);

@@ -1,6 +1,7 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import {getPostProcessor} from './dist/post-processors.js';
 import assert from 'node:assert/strict';
+import {validateFixtures} from './dist/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {initStartupUI} from './dist/startup.js';
@@ -55,7 +56,7 @@ function harness(){
  doc.body=element('body');doc.activeElement=doc.body;doc.createElement=element;doc.getElementById=id=>nodes.get(id)??null;doc.querySelectorAll=()=>[];doc.querySelector=()=>element('button');
  doc.addEventListener=(type,fn)=>{if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);};doc.removeEventListener=(type,fn)=>listeners.set(type,(listeners.get(type)??[]).filter(item=>item!==fn));
  const record={name:'Trabalho anterior.ofcam',raw:backupRaw,savedAt:42,projectHandle:null,sourceHandle:{kind:'file',getFile(){throw Error('Recovery must use the embedded STL.');}}},store={latest:record};
- const c={document:doc,initStartupUI,TextEncoder,Date:class extends Date{static now(){return now;}},structuredClone,Math,Number,Array,Object,JSON,Set,Map,WeakMap,Error,Promise,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,
+ const c={fixtureManager:null,validateFixtures,document:doc,initStartupUI,TextEncoder,Date:class extends Date{static now(){return now;}},structuredClone,Math,Number,Array,Object,JSON,Set,Map,WeakMap,Error,Promise,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,
   serializeProject:input=>serializeProject(structuredClone(input)),parseProject,validateLibraryTool:input=>validateLibraryTool(structuredClone(input)),
   entries:[],operation:'parallel',editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,nextOperationId:1,result:null,version:0,projectRestoring:false,projectDirty:false,projectIOBusy:false,projectIOVersion:0,
   projectFileHandle:null,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectAutosave:null,projectWriteTail:Promise.resolve(),projectRecovery:record,projectSaveMessage:'',startupUI:null,

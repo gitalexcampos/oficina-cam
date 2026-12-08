@@ -34,7 +34,7 @@ function element(){return {value:'0',checked:false,disabled:false,hidden:false,t
  click(){if(!this.disabled)this.onclick?.();},parentElement:{classList:{toggle(){}}}};}
 function harness(){
  const nodes=new Map(),messages=[],strategy=element();
- const context={model,operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,
+ const context={fixtureManager:null,model,operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,
   faceProjection:([x,y,z])=>[20+10*x,120-10*y,z],pitch:Math.PI/2,yaw:0,version:0,worker:null,result:null,calculationTimer:0,
   entries:[],editingId:null,editingDirty:false,selectedOperationId:null,draftPending:false,projectDefaultParameters:structuredClone(base),projectRestoring:false,projectDirty:false,
   outlineModel:null,outlineKey:'',draftOutline:null,simulationOutlines:new WeakMap(),selectedCavities,faceOutline,curvedFace,

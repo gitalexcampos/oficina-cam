@@ -1,5 +1,7 @@
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import {getPostProcessor} from './dist/post-processors.js';
+import {validateFixtures} from './dist/fixtures.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
 import {translateText} from './dist/i18n.js';
 import {flatFinishIcon} from './dist/workspace.js';
@@ -38,7 +40,7 @@ const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
- const context={
+ const context={fixtureManager:null,validateFixtures,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
@@ -63,10 +65,10 @@ function harness(names){
  };
  for(const [key,value] of Object.entries(base))if(context.ids.includes(key))context.$(key).value=String(value);
  context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
- for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
+ for(const key of ['shankDiameter'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(context);vm.runInContext([...new Set([...names,'setProjectPostProcessor','readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
+ Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(context);vm.runInContext([...new Set([...names,'setProjectPostProcessor','readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 

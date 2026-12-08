@@ -24,6 +24,16 @@ The startup dialog can open an existing project, start without saving, create an
 
 These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
+## New in 0.87.0
+
+- **Fixture-aware machining on desktop and web:** visually position box/cylinder fixtures in the setup. Paths account for registered fixture geometry; detected collisions block G-code export. Check results depend on the supplied cutter, shank and holder dimensions.
+- **Fewer unnecessary Z lifts in 3D Parallel:** certified direct and curved links are retained away from fixtures; clearance checks still govern retractions near obstacles.
+- **Machine holder settings:** holder diameter and length now belong to the machine library, while cutting geometry and stickout remain properties of the tool.
+- **Localized fixture feedback:** English and Spanish now cover additional fixture errors and machining messages.
+- **Dedicated domains:** [oficinacam.com](https://www.oficinacam.com/) presents the project and downloads; [app.oficinacam.com](https://app.oficinacam.com/) runs the browser app.
+
+[Desktop release 0.87.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.87.0) includes Windows x64, Linux x64 and macOS Intel/Apple Silicon packages. Desktop 0.85.0 and newer can use the built-in updater. See the [release notes](release-notes-0.87.0.md) for validation and limitations.
+
 ## New in 0.86.0
 
 - **Independent project tabs:** keep several jobs open, each with its own model, setup, operations, calculated paths, save destination and SolidCraft link. **New** and **Open project** preserve work already in the current tab.

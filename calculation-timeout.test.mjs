@@ -25,7 +25,7 @@ assert.ok(cancelHandler);
 function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
- const context={
+ const context={fixtureManager:null,
   withPreviousPlanarHeight,prepareMachiningContext,entries:[],
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,

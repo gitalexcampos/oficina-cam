@@ -1,3 +1,4 @@
+import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ const previousResult=(p=base)=>({p:{...p},modelSize:model.size,origin:resolveOri
 const entry=(id,name,parameters={},selected=true)=>({id,name,toolNumber:1,selected,parameters:{...base,...parameters},result:previousResult({...base,...parameters})});
 function harness(){
  const nodes=new Map(),workers=[],messages=[],strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d'].map(op=>({...element(),dataset:{op}}));
- const c={...program,operation:'adaptive3d',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:{...base,restMachining:true},selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,recalculationProgress:null,entries:[],model,simulationPanelOpen:false,sim:null,selectedOperationId:null,
+ const c={fixtureManager:null,...program,operation:'adaptive3d',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:{...base,restMachining:true},selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,recalculationProgress:null,entries:[],model,simulationPanelOpen:false,sim:null,selectedOperationId:null,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),structuredClone,Set,selectedCavities,Promise,Error,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{querySelectorAll(){return strategies;},querySelector(selector){return strategies.find(b=>selector.includes('"'+b.dataset.op+'"'));}},
@@ -34,7 +35,7 @@ function harness(){
   Worker:class{constructor(){this.sent=[];workers.push(this);}postMessage(value){this.sent.push(value);}terminate(){this.terminated=true;}}
  };
  for(const id of c.ids)c.$(id).value=Object.hasOwn(base,id)?base[id]:0;
- Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
+ Object.assign(c,{machineHolderResultMatches,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','calculateProjectOperation','moveOperation','removeOperation','setOperationSelected','describeSimulation'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("$('restMachining').addEventListener")),c);
@@ -70,7 +71,7 @@ for(const invalid of ['pending','review','missing']){
  const {c,workers,messages}=harness();c.entries=invalid==='missing'?[]:[{...entry(1,'Parede pendente',{},false),...(invalid==='pending'?{result:null}:{needsAreaReview:true})}];c.$('restMachining').checked=true;c.$('generate').click();
  assert.equal(workers.length,0,'invalid predecessors are rejected before starting a worker');
  assert.match(messages.at(-1).message,invalid==='missing'?/operação anterior/:/Parede pendente/);
- c.$('restMachining').checked=false;c.$('generate').click();assert.equal(workers.length,1,'disabled REST retains independent operation calculation');assert.equal(Object.keys(workers[0].sent[0].context).length,0);
+ c.$('restMachining').checked=false;c.$('generate').click();assert.equal(workers.length,1,'disabled REST retains independent operation calculation');assert.deepEqual(Object.keys(workers[0].sent[0].context),['machine']);assert.deepEqual(workers[0].sent[0].context.machine,c.selectedMachine,'even independent calculations receive the setup holder');
 }
 // Batch entry uses its own ID even if the editor currently shows another item.
 {
