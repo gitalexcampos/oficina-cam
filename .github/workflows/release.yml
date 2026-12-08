@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Versão a publicar (igual ao package.json, por exemplo v0.85.0)'
+        description: 'Versão a publicar (igual ao package.json, por exemplo v0.86.0)'
         required: true
-        default: 'v0.85.0'
+        default: 'v0.86.0'
         type: string
       draft:
         description: 'Manter como rascunho para conferir os instaladores antes de publicar'
@@ -200,11 +200,18 @@ jobs:
           cat > release-notes.md <<'NOTES'
           Oficina CAM desktop brings the current browser workflow to Windows, macOS and Linux. Toolpaths are calculated locally and portable OFCAM projects include their STL models.
 
-          What's updated:
-          - Import an exported application settings backup directly from the startup dialog. Preview and apply tool, machine and material preset libraries and interface preferences before starting a project.
-          - A desktop version/update button beside SpaceMouse checks the latest published GitHub release. It distinguishes up-to-date, available and offline/error states. Download and installation start only when requested.
-          - Update packages and their versions are signed. The app verifies them before installation, protects unsaved work, shows progress and restarts after a successful update.
-          - App version moved from the upper-left header to the desktop update button.
+          What's new in 0.86.0:
+          - Independent project tabs: New and Open keep each project's model, setup, operations, calculated paths, recovery copy and file destination separate.
+          - English is the initial interface language; saved English, Portuguese and Spanish preferences are preserved.
+          - SolidCraft integration on desktop: choose Import STL > From SolidCraft, link a body and synchronize completed geometry changes. Configure STL and the model tree provide the same source-specific controls. Saved CAD files and bodies reconnect after a SolidCraft restart when uniquely identified; each CAM tab retains its own link.
+          - An optional desktop MCP server lets compatible local AI clients inspect CAM projects and, when separately allowed, edit operations and calculate paths. Enable it from the settings gear. The server is disabled by default, requires authentication and never runs CNC hardware.
+          - Select Mach3, GRBL 1.1 or LinuxCNC in Post process > Controller. Mach3 remains the initial default and its output is unchanged. The selection is saved per project. GRBL and LinuxCNC support multiple operations with the same physical cutter and T number; tool changes require separate files.
+          - Expanded English, Portuguese and Spanish manuals, including dedicated SolidCraft and MCP chapters and controller-specific export instructions.
+
+          Read the illustrated guides:
+          - SolidCraft: https://gitalexcampos.github.io/oficina-cam/manual-en.html#solidcraft-desktop
+          - MCP: https://gitalexcampos.github.io/oficina-cam/manual-en.html#mcp-desktop
+          - Post processors: https://gitalexcampos.github.io/oficina-cam/manual-en.html#gcode-pos-processador
 
           Downloads:
           - Windows x64: .exe (NSIS) or .msi installer.
@@ -215,9 +222,9 @@ jobs:
 
           Apple Silicon packages are cross-compiled on the Intel macOS runner. Native tests run on Intel; ARM test executables are compiled with --no-run, not executed on ARM hardware.
 
-          Versions before 0.85.0 have no built-in updater: install this release once manually. Subsequent signed releases can be installed from the update button. OS authorization may be requested, especially for system-wide Linux DEB installations. Export a current OFCAM and settings backup before transferring work between installations.
+          Existing 0.85.0 desktop installations can install this signed release from the version/update button beside SpaceMouse. The app checks on startup; click the button to check again while it is open. Versions before 0.85.0 require a manual installer download. OS authorization may be requested, especially for system-wide Linux DEB installations. Export a current OFCAM and settings backup before transferring work between installations.
 
-          Windows packages do not have a commercial code-signing certificate. macOS packages use ad-hoc signing without Apple notarization. SpaceMouse support still depends on the installed driver. Software tests and simulation are not physical CNC validation; check generated programs and the Mach3 tool-change workflow on your machine before cutting.
+          Windows packages do not have a commercial code-signing certificate. macOS packages use ad-hoc signing without Apple notarization. SpaceMouse support still depends on the installed driver. Software tests and simulation are not physical CNC validation; check generated programs and the selected controller workflow on your machine before cutting.
           NOTES
           if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json 2>/dev/null; then
             node -e "if(!JSON.parse(require('fs').readFileSync('existing-release.json')).isDraft)throw Error('Esta versão já foi publicada; use uma nova versão.')"
