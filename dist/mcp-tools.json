@@ -460,22 +460,6 @@
                 "minimum": 0.001,
                 "maximum": 2000
               },
-              "holderDiameter": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "minimum": 0.001,
-                "maximum": 2000
-              },
-              "holderLength": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "minimum": 0.001,
-                "maximum": 2000
-              },
               "feed": {
                 "type": "number",
                 "minimum": 0.001,
@@ -853,22 +837,6 @@
                 "description": "Stickout below collet, mm; null means unspecified"
               },
               "shankDiameter": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "minimum": 0.001,
-                "maximum": 2000
-              },
-              "holderDiameter": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "minimum": 0.001,
-                "maximum": 2000
-              },
-              "holderLength": {
                 "type": [
                   "number",
                   "null"

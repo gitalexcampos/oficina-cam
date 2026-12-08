@@ -9,7 +9,7 @@ function machineRecords(records){
  if(!Array.isArray(records)||records.length>machineLibraryLimit)throw Error('A biblioteca deve conter até 100 máquinas.');const names=new Set(),ids=new Set();
  return records.map(input=>{const profile=machineRecord(input),name=machineNameKey(profile.name);if(names.has(name)||ids.has(profile.id))throw Error('A biblioteca contém nomes ou identificadores de máquina repetidos.');names.add(name);ids.add(profile.id);return profile;});
 }
-function machineSameRecord(a,b){const left=validateMachineProfile(a),right=validateMachineProfile(b);delete left.id;delete right.id;return JSON.stringify(left)===JSON.stringify(right);}
+function machineSameRecord(a,b){const left=validateMachineProfile(a),right=validateMachineProfile(b);for(const value of [left,right]){const diameter=value.holderDiameter??null,length=value.holderLength??null;delete value.id;delete value.holderDiameter;delete value.holderLength;value.holderDiameter=diameter;value.holderLength=length;}return JSON.stringify(left)===JSON.stringify(right);}
 export function parseMachineLibrary(raw){
  let data;try{data=JSON.parse(raw);}catch{throw Error('Arquivo da biblioteca de máquinas não é um JSON válido.');}
  if(data?.format!==machineLibraryFormat||data.version!==1)throw Error('Formato ou versão da biblioteca de máquinas não reconhecido.');return machineRecords(data.machines);

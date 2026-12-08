@@ -55,8 +55,8 @@ export const CAM_HELP = {
  smoothPath:{title:'Suavizar percurso',text:'Filtra pontos de corte compatíveis no Paralelo 3D. Só aceita atalhos que preservam a tolerância e passam pela verificação contínua da fresa contra o STL. Conserva divisões de passes, entradas, saídas e mudanças de avanço. A prévia, a simulação e a exportação usam o mesmo resultado.',diagram:'tolerance'},
  smoothingTolerance:{title:'Tolerância da suavização',text:'Desvio máximo solicitado para o filtro, inicialmente 0,01 mm. O motor pode usar um limite menor para respeitar também a tolerância da operação. Não configura a suavização G64 do Mach3.',diagram:'tolerance'},
  shankDiameter:{title:'Diâmetro da haste',text:'Diâmetro real da parte lisa, representada como cilindro entre o fim do corte útil e a fixação. É usado no mapa de alcance. Deixe vazio se não souber; regiões dependentes dessa medida poderão ficar inconclusivas.'},
- holderDiameter:{title:'Diâmetro do porta-ferramenta',text:'Diâmetro do envelope cilíndrico do porta-ferramenta para o mapa de alcance. O cilindro começa à distância do Comprimento livre desde a ponta. Informe também o comprimento do porta-ferramenta; não inclui fixações da mesa.'},
- holderLength:{title:'Comprimento do porta-ferramenta',text:'Altura do envelope cilíndrico de fixação, medida para cima a partir da face inferior do porta-ferramenta. Usada junto ao seu diâmetro na análise de alcance; não altera o comprimento de corte útil.'},
+ holderDiameter:{title:'Diâmetro do porta-ferramenta',text:'Diâmetro do envelope cilíndrico do porta-ferramenta cadastrado nesta máquina. Usado na análise de alcance e nas verificações geométricas das operações. O cilindro começa à distância do Comprimento livre da fresa desde a ponta. Informe também o comprimento; em branco significa geometria desconhecida.'},
+ holderLength:{title:'Comprimento do porta-ferramenta',text:'Altura do envelope cilíndrico do porta-ferramenta desta máquina, medida para cima a partir da face inferior. Usada com seu diâmetro nas verificações de alcance e interferência; não altera o corte útil nem o comprimento livre da fresa. Alterar a montagem exige recalcular os percursos.'},
  direction:{title:'Direção das passadas',text:'No Faceamento e Desbaste em camadas, escolhe se as linhas de corte seguem X ou Y do zero G54. O Paralelo 3D usa seu próprio campo Ângulo dos passes.',diagram:'parallel'},
  parallelAngle:{title:'Ângulo dos passes',text:'Orienta as linhas do Paralelo 3D em relação ao X do zero G54: 0° segue X, 90° segue Y e 45° cria passadas diagonais. O sentido positivo é anti-horário visto de cima (+Z), de X para Y. Aceita ângulos negativos e voltas completas. Não gira o STL; o passo lateral é medido perpendicularmente às linhas. Fica salvo somente nesta operação.',diagram:'parallel'},
  step:{title:'Passo lateral',text:'É a distância em XY entre passadas vizinhas. Um passo menor aproxima os cortes, reduz marcas no acabamento e aumenta a quantidade de passadas.',diagram:'stepover'},
@@ -132,7 +132,7 @@ export const CAM_HELP = {
  'preset-library-import':{title:'Importar presets',text:'Lê um backup .json dos presets. Valores idênticos são ignorados; se houver diferenças para a mesma fresa e material, pede confirmação para substituir. As operações e o formulário atual são preservados. As fresas correspondentes também precisam estar na biblioteca de ferramentas.'},
  'preset-library-confirm-yes':{title:'Confirmar ação nos presets',text:'Executa a ação descrita na mensagem: descartar edições do formulário ou substituir os presets correspondentes pelos valores do backup. Confira o texto da confirmação antes de continuar.'},
  'preset-library-confirm-no':{title:'Cancelar ação nos presets',text:'Cancela a ação pendente e preserva as alterações do formulário e os presets salvos. Você pode continuar a edição.'},
- reach:{title:'Comprimento livre abaixo da fixação',text:'Meça da ponta da fresa até a face inferior da pinça ou porta-ferramenta, como montada na máquina. Limita a profundidade vertical total abaixo do topo do bloco e deve ser pelo menos igual ao corte útil. Vazio mantém o corte útil como limite conservador. Não simula colisões da haste, do porta-ferramenta ou das fixações. Ao alterar a montagem real, confira e refaça o zero Z da ponta.'},
+ reach:{title:'Comprimento livre abaixo da fixação',text:'Meça da ponta da fresa até a face inferior da pinça ou porta-ferramenta, como montada na máquina. Limita a profundidade vertical total abaixo do topo do bloco e deve ser pelo menos igual ao corte útil. Vazio mantém o corte útil como limite conservador. A geometria do porta-ferramenta vem da máquina selecionada; informe também o diâmetro da haste na fresa para verificar esses componentes. Ao alterar a montagem real, confira e refaça o zero Z da ponta.'},
  feed:{title:'Avanço de corte',text:'Velocidade nominal de corte, em mm/min. Ao editar, recalcula o avanço por dente; rotação e quantidade de cortes permanecem iguais. No Desbaste Adaptativo 3D, o percurso pode usar de 60% a 100% desse valor nos cantos, conforme a mudança de direção, sem alterar o campo. O avanço influencia o tempo estimado.'},
  feedPerTooth:{title:'Avanço por dente',text:'Deslocamento em milímetros por aresta cortante: avanço ÷ (rotação × número de cortes). Ao editar este valor, recalcula o avanço em mm/min. Ao editar rotação ou número de cortes, mantém o avanço por dente e recalcula o avanço. O mergulho é independente.'},
  plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas. No Adaptativo, também controla a hélice e o retorno à altura de corte após a microelevação de uma ligação rápida.',diagram:'helix'},
@@ -217,12 +217,13 @@ export const CAM_HELP = {
 };
 
 // These fields edit the same measurements in the persistent library form.
-for(const key of ['shankDiameter','holderDiameter','holderLength','tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','cuttingSpeed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['shankDiameter','tool','diameter','taperAngle','flute','flutes','reach','feed','feedPerTooth','cuttingSpeed','plunge','rpm'])CAM_HELP['library-'+key]=CAM_HELP[key];
+for(const key of ['holderDiameter','holderLength'])CAM_HELP['machine-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
 
 export const CAM_TAB_HELP = {
- machine:{title:'Máquina e estimativa de tempo',text:'Cadastre velocidade máxima, aceleração, rápidos e limites dos eixos. Aplicar ao projeto atualiza a estimativa e a simulação, sem modificar os percursos nem configurar o controlador.'},
+ machine:{title:'Máquina e estimativa de tempo',text:'Cadastre velocidade máxima, aceleração, rápidos, limites dos eixos e geometria do porta-ferramenta. Os valores de movimento atualizam a estimativa; alterar o porta-ferramenta exige recalcular os percursos. Não configura o controlador.'},
  project:CAM_COMMAND_HELP['app-settings'],
  model:CAM_COMMAND_HELP.import,
  library:CAM_COMMAND_HELP.library,

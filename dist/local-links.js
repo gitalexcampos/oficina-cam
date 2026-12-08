@@ -17,7 +17,7 @@ function localProjection(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,
 // square. No prior operation or point-sampled removal grid is assumed cleared.
 // The certificate deliberately uses the tool's complete radial envelope for
 // rapids, including a tapered tool's wider cutting section.
-export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null){
+export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,fixtureObstacles=null){
  const {p,paths,origin}=result;
  if(p.operation==='adaptive3d'||!paths?.length||!origin)return result;
  // Facing can intentionally cover stock that is wider than the setup. Its
@@ -35,13 +35,14 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
  const remaining=new Float64Array(nx*ny).fill(initialTop),oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
  const maxWork=12000000;let testedCells=0,replayLimited=false,localRetracts=0,localEntries=0,savedVerticalDistance=0,directLinks=0,directDistance=0,directLimited=false,directWorkStart=null;
  const connections=new Array(paths.length).fill(null),smoothConnections=new Array(paths.length).fill(null),frame=p.operation==='parallel'?parallelFrame(p,origin):null;
- let smoothLoops=0,loopArcs=0,loopSegments=0,smoothLimited=false,arcOracle=null;
+ let smoothLoops=0,loopArcs=0,loopSegments=0,smoothLimited=false,arcOracle=null,fixtureRetracts=0;
  // A short cross-feed between adjacent finishing rows is a CUT, not a rapid
  // through assumed empty stock. Certify its continuous full-cutter sweep
  // against every STL facet, retaining peaks outside the selected Z band.
  // Small scallops between rows can be removed at the programmed cutting feed.
  const directConnection=(a,b)=>{
   if(p.operation!=='parallel'||!Number.isFinite(p.step))return false;
+  if(fixtureObstacles&&!fixtureObstacles.segmentClear(a,b,0,{vertical:false,kind:'cut'}))return false;
   const aa=frame.toScan(a),bb=frame.toScan(b),across=Math.abs(bb[1]-aa[1]),along=Math.abs(bb[0]-aa[0]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
   // A Z-clipped or sloping boundary shifts the row endpoint along the raster.
   // Allow up to two stepovers diagonally, but never skip the adjacent row.
@@ -60,6 +61,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
   return surfaceOracle.violation(a,b,true)<=1e-8;
  };
  const certifyLoop=(a,b,sagitta)=>{
+  if(fixtureObstacles&&!fixtureObstacles.segmentClear(a,b,sagitta??0,{vertical:false,kind:'cut'}))return false;
   if(surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0)>5000000){smoothLimited=true;return false;}
   if(!sagitta)return surfaceOracle.violation(a,b,true)<=1e-8;
   const dilation=.00102;
@@ -123,6 +125,19 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
      }
     }else cut(old,first);
    }else{
+    if(fixtureObstacles){
+     // Replay was built from the retained cuts only. Its stock certificate
+     // is necessary but does not know clamps: validate each actual transfer
+     // too. The G0 query includes controller-specific XY dog-leg envelopes.
+     const highOld=[old[0],old[1],retracts[index]],highFirst=[first[0],first[1],retracts[index]],entryFirst=[first[0],first[1],entries[index]];
+     const clear=(a,b)=>fixtureObstacles.segmentClear(a,b,0,{vertical:false,kind:'rapid'});
+     if(!clear(old,highOld)||!clear(highOld,highFirst)||!clear(highFirst,entryFirst)){
+      retracts[index]=p.safe;fixtureRetracts++;
+      // The clipping stage certifies the whole access column. Keep a local
+      // descent only if this rounded vertical motion is independently clear.
+      if(!clear([first[0],first[1],p.safe],entryFirst))entries[index]=p.safe;
+     }
+    }
     if(entries[index]<p.safe-.0005)localEntries++;
     if(retracts[index]<p.safe-.0005){localRetracts++;savedVerticalDistance+=2*(p.safe-retracts[index]);}
    }
@@ -144,6 +159,6 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null)
  }
  result.pathEntryHeights=entries;result.pathRetractHeights=retracts;
  if(p.operation==='parallel'){result.pathDirectLinks=connections;result.pathSmoothLinks=smoothConnections;}
- result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,smoothLoops,loopArcs,loopSegments,smoothLimited,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0),directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited};
+ result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,smoothLoops,loopArcs,loopSegments,smoothLimited,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0),directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited,...(fixtureObstacles?{fixtureExclusion:true,fixtureRetracts}:{})};
  return result;
 }

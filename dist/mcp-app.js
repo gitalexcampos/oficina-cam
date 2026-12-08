@@ -5,11 +5,14 @@ import {validateOperationParameters} from './project.js';
 import {defaultToolForOperation} from './tool-library.js';
 import {presetProposal} from './preset-library.js';
 import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
-import {validateMachineProfile} from './machine-profile.js';
+import {validateMachineProfile,machineHolderKey} from './machine-profile.js';
 import {getPostProcessor} from './post-processors.js';
+import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from './fixtures.js';
+import {machineHolderResultMatches} from './machine-tool.js';
+import {simulationMotionSegments} from './simulation.js';
 
 const mcpTools=new Map(MCP_TOOLS.map(tool=>[tool.name,tool]));
-const toolFields=['tool','diameter','flute','flutes','taperAngle','reach','shankDiameter','holderDiameter','holderLength','feed','plunge','rpm'];
+const toolFields=['tool','diameter','flute','flutes','taperAngle','reach','shankDiameter','feed','plunge','rpm'];
 const artifactLimit=64*1024*1024,cacheLimit=128*1024*1024,artifactLifetime=30*60*1000;
 function failure(code,message){return Object.assign(Error(message),{code});}
 function mcpAssert(value,code,message){if(!value)throw failure(code,message);}
@@ -17,7 +20,7 @@ function publicParameters(parameters){const {areaFaces,areaCavity,areaCavities,p
 function output(value){return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value};}
 function safeFilename(name,extension){return (String(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/[.\s]+$/,'').slice(0,100)||'oficina-cam')+extension;}
 function publicOperation(entry){return {id:entry.id,name:entry.name,toolNumber:entry.toolNumber,selected:entry.selected!==false,parameters:publicParameters(entry.parameters??entry.result?.p??{}),calculated:!!entry.result?.paths?.length&&!entry.needsAreaReview,needsAreaReview:!!entry.needsAreaReview,staleReason:entry.staleReason??null,passes:entry.result?.paths?.length??0};}
-export function describeMCPProject(s){return {projectId:s.id,revision:s.revision,active:s.active,name:s.name,postProcessor:getPostProcessor(s.postProcessor??'mach3').id,model:{name:s.modelName,size:s.model.size,triangleCount:s.model.triangles.length,source:s.source?.solidcraft||s.source?.solidcraftOrigin?'solidcraft':s.source?'stl':'example'},setup:structuredClone(s.setup),rotation:s.rotation.slice(),machine:structuredClone(s.machine),operations:s.entries.map(publicOperation),pendingEdits:!!s.pendingEdits,simulation:s.simulation??null};}
+export function describeMCPProject(s){return {projectId:s.id,revision:s.revision,active:s.active,name:s.name,postProcessor:getPostProcessor(s.postProcessor??'mach3').id,model:{name:s.modelName,size:s.model.size,triangleCount:s.model.triangles.length,source:s.source?.solidcraft||s.source?.solidcraftOrigin?'solidcraft':s.source?'stl':'example'},setup:structuredClone(s.setup),rotation:s.rotation.slice(),fixtures:validateFixtures(s.fixtures),machine:structuredClone(s.machine),operations:s.entries.map(publicOperation),pendingEdits:!!s.pendingEdits,simulation:s.simulation??null};}
 
 // UI integration is a narrow adapter. Geometry/planning/export still use the
 // exact same validators and post-processor as manual programming.
@@ -29,7 +32,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
  function checkTarget(args,{active=true,revision=true}={}){const s=state(args.projectId);if(active)mcpAssert(s.active,'PROJECT_NOT_ACTIVE','Activate this project explicitly before changing it.');if(revision)mcpAssert(s.revision===args.expectedRevision,'REVISION_CONFLICT','Project changed. Call get_project and use its current revision.');return s;}
  function idle({simulation=false}={}){const reason=ports.busy({simulation});mcpAssert(!reason,'APP_BUSY',reason||'The application is busy.');}
  function defaults(s,strategy){
-  const t=defaultToolForOperation(ports.libraries().tools,strategy),p={...s.defaults,...s.setup,operation:strategy,...Object.fromEntries(toolFields.map(key=>[key,t[key]??(['reach','shankDiameter','holderDiameter','holderLength'].includes(key)?null:key==='flutes'?2:5)])),libraryToolId:t.id??'',
+  const t=defaultToolForOperation(ports.libraries().tools,strategy),p={...s.defaults,...s.setup,operation:strategy,...Object.fromEntries(toolFields.map(key=>[key,t[key]??(['reach','shankDiameter'].includes(key)?null:key==='flutes'?2:5)])),libraryToolId:t.id??'',
    allowance:['parallel','contours2d','profile2d','face'].includes(strategy)?0:.4,areaMode:['contours2d','profile2d'].includes(strategy)?'silhouette':'stock',areaFaces:[],areaCavities:[],faceSelectionMode:'curved',pathControl:'continuous',meshMode:'adaptive',
    parallelAngle:0,contourHeight:'previous',silhouetteSide:strategy==='profile2d'?'outside':'inside',faceMultiPass:false,faceZ:0,faceZRef:'stock-top',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,
    restMachining:false,smoothPath:false,smoothingTolerance:.01,profileTabs:false,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[]};
@@ -40,7 +43,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   const base=previous?{parameters:structuredClone(previous.parameters),toolNumber:previous.toolNumber}:defaults(s,strategy);
   let p=updateSetupParameters(base.parameters,s.setup),toolNumber=args.toolNumber??base.toolNumber;
   const libraries=ports.libraries();
-  if(args.toolId){const t=libraries.tools.find(item=>item.id===args.toolId);mcpAssert(t,'TOOL_NOT_FOUND','Unknown toolId. Call get_libraries.');for(const key of toolFields)p[key]=t[key]??(['reach','shankDiameter','holderDiameter','holderLength'].includes(key)?null:key==='flutes'?2:5);p.libraryToolId=t.id;if(args.toolNumber===undefined)toolNumber=t.toolNumber;}
+  if(args.toolId){const t=libraries.tools.find(item=>item.id===args.toolId);mcpAssert(t,'TOOL_NOT_FOUND','Unknown toolId. Call get_libraries.');for(const key of toolFields)p[key]=t[key]??(['reach','shankDiameter'].includes(key)?null:key==='flutes'?2:5);p.libraryToolId=t.id;if(args.toolNumber===undefined)toolNumber=t.toolNumber;}
   if(args.presetMaterial){const preset=libraries.presets.find(item=>item.toolId===p.libraryToolId&&item.material===args.presetMaterial);mcpAssert(preset,'PRESET_NOT_FOUND','No preset for this tool/material.');const proposal=presetProposal(preset,p,{tools:libraries.tools});mcpAssert(!proposal.blocked,'PRESET_INCOMPATIBLE',proposal.blocked);Object.assign(p,proposal.changes);}
   const patch=args.parameters??{};validateMCPInput(patch,mcpOperationSchema(strategy),'parameters');
   mcpAssert(!(patch.feed!==undefined&&patch.feedPerTooth!==undefined),'INVALID_ARGUMENT','Specify feed or feedPerTooth, not both.');
@@ -88,7 +91,19 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    while(end<item.bytes.length&&(item.bytes[end]&0xc0)===0x80)end--;return {artifactId:item.artifactId,projectId:item.projectId,revision:item.revision,name:item.name,mimeType:item.mimeType,byteLength:item.bytes.length,offset:start,nextOffset:end,eof:end===item.bytes.length,text:new TextDecoder('utf-8',{fatal:true}).decode(item.bytes.subarray(start,end))};
   }
   if(name==='export_project'){idle({simulation:true});const s=state(args.projectId);const raw=ports.exportProject(s.id);ensure(context);return artifact(s,safeFilename(s.name,'.ofcam'),'application/json',raw);}
-  if(name==='export_gcode'){idle({simulation:true});const s=state(args.projectId);mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),lines=[];let length=0;for(const line of programGcodeLines(program,{postProcessor:post.id})){length+=line.length+1;mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');lines.push(line);}ensure(context);return {...artifact(s,safeFilename(s.name,'.'+post.extension),'text/plain',lines.join('\n')),postProcessor:post.name,postProcessorId:post.id,operationIds:program.operations.map(item=>item.id),softwareOnly:true};}
+  if(name==='export_gcode'){
+   idle({simulation:true});const s=state(args.projectId);mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');
+   const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),fixtures=validateFixtures(s.fixtures),lines=[];
+   const fixtureFingerprint=JSON.stringify(fixtures);
+   mcpAssert(program.operations.every(({result})=>fixtures.length?result.fixtureAvoidance?.version===1&&result.fixtureFingerprint===fixtureFingerprint:!result.fixtureFingerprint||result.fixtureFingerprint===fixtureFingerprint),'STALE_FIXTURE_PATH','Fixtures changed or toolpaths were calculated without fixture avoidance. Recalculate the selected operations before exporting.');
+   // Inspect this exact selection, including transfers between operations. A
+   // cached per-operation check cannot establish clearance for a new program.
+   mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
+   const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
+   if(fixtureCheck)assertFixtureClearance(fixtureCheck);
+   let length=0;for(const line of programGcodeLines(program,{postProcessor:post.id})){length+=line.length+1;mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');lines.push(line);}
+   ensure(context);return {...artifact(s,safeFilename(s.name,'.'+post.extension),'text/plain',lines.join('\n')),postProcessor:post.name,postProcessorId:post.id,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
+  }
   if(name==='capture_view'){const s=checkTarget(args,{revision:false});const png=ports.captureView();mcpAssert(png.startsWith('data:image/png;base64,')&&png.length<3.5*1024*1024,'PREVIEW_UNAVAILABLE','The viewport image is unavailable or too large.');return {content:[{type:'image',mimeType:'image/png',data:png.slice(png.indexOf(',')+1)}],structuredContent:{projectId:s.id,revision:s.revision,softwareOnly:true}};}
   if(name==='create_project'){idle();ensure(context);const ok=await ports.newProject(args.name,()=>current(context));ensure(context);mcpAssert(ok,'APP_BUSY','Could not create the project. Check pending work.');return describeMCPProject(state(ports.activeProjectId()));}
   if(name==='activate_project'){checkTarget(args,{active:false});idle();ensure(context);const ok=await ports.activate(args.projectId,()=>current(context));ensure(context);mcpAssert(ok,'APP_BUSY','Could not activate the project.');return describeMCPProject(state(args.projectId));}
@@ -102,7 +117,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   if(name==='update_setup'){
    const setup={...s.setup,...args.setup},rotation=args.rotation??s.rotation,model=args.rotation?rotateModel(s.originalModel,rotation):s.model;
    resolveOrigin(model.size,setup);const machine=args.machineId?ports.libraries().machines.find(item=>item.id===args.machineId):s.machine;mcpAssert(machine,'MACHINE_NOT_FOUND','Unknown machineId.');const normalizedMachine=validateMachineProfile(machine);
-   const geometryChanged=JSON.stringify(setup)!==JSON.stringify(s.setup)||JSON.stringify(rotation)!==JSON.stringify(s.rotation);
+   const geometryChanged=JSON.stringify(setup)!==JSON.stringify(s.setup)||JSON.stringify(rotation)!==JSON.stringify(s.rotation)||machineHolderKey(normalizedMachine)!==machineHolderKey(s.machine);
    const regions=geometryChanged?s.entries.map(entry=>{const region=args.rotation?rotateOperationRegions(s.model,model,entry.parameters):{parameters:entry.parameters,needsAreaReview:false};return {...entry,parameters:updateSetupParameters(region.parameters,setup),result:null,staleReason:'MCP: montagem alterada',needsAreaReview:!!entry.needsAreaReview||!!region.needsAreaReview};}):s.entries;
    ensure(context);ports.commitSetup({setup,rotation,model,machine:normalizedMachine,name:args.name??s.name,entries:regions,geometryChanged});return describeMCPProject(state(s.id));
   }

@@ -13,7 +13,7 @@ export const MCP_SETUP_SCHEMA=object({
 });
 const common={
  tool:choice('flat','ball','tapered-ball'),diameter:number('Diameter; for tapered ball tools this is the spherical tip diameter, mm',.001,2000),flute:number('Cutting length, mm',.001,2000),flutes:integer(1,12),taperAngle:number('Cone half-angle per side, degrees',.001,45),
- reach:{type:['number','null'],minimum:.001,maximum:2000,description:'Stickout below collet, mm; null means unspecified'},shankDiameter:{type:['number','null'],minimum:.001,maximum:2000},holderDiameter:{type:['number','null'],minimum:.001,maximum:2000},holderLength:{type:['number','null'],minimum:.001,maximum:2000},
+ reach:{type:['number','null'],minimum:.001,maximum:2000,description:'Stickout below collet, mm; null means unspecified'},shankDiameter:{type:['number','null'],minimum:.001,maximum:2000},
  feed:number('Cutting feed, mm/min',.001),plunge:number('Axial feed, mm/min',.001),rpm:number('Spindle speed, rpm',.001),feedPerTooth:number('mm/tooth; updates feed',.000001,1000),cuttingSpeed:number('Vc in m/min; updates rpm and feed',.000001),
  safe:number('Clearance above normalized model top, mm',.001),step:number('Stepover, mm',.000001),depth:number('Maximum stepdown, mm',.000001),allowance:number('Stock to leave, mm',0,10000),meshTolerance:number('Geometric toolpath tolerance, mm',.000001,1000),resolution:number('Support mesh spacing, mm',.000001,2000),
  areaMode:choice('stock','silhouette','faces','cavity'),areaFaces:array(integer(0,249999),250000),

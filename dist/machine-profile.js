@@ -1,5 +1,6 @@
-// Machine motion values affect simulation/time estimates only. They do not
-// configure a controller, rewrite CAM geometry or change exported G64 settings.
+// Motion values affect simulation/time estimates; holder geometry belongs to
+// the setup machine and is used by reach/fixture checks. Neither configures a
+// controller or changes its exported G64 settings.
 export function defaultMachineProfile(){return {name:'CNC 3 eixos',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0};}
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -10,6 +11,9 @@ export function validateMachineProfile(input={}){
  const out={name:name.trim()};
  if(input.id!==undefined){if(typeof input.id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(input.id))throw Error('Identificador de máquina inválido.');out.id=input.id;}
  for(const [key,[label,max,zero]] of Object.entries(machineFields))out[key]=machineNumber(input[key]===undefined?defaults[key]:input[key],label,max,zero);
+ // Keep absence distinct from explicit unknown for one-time migration of old
+ // tool-local holders. Empty UI fields deliberately clear the machine geometry.
+ for(const [key,label] of [['holderDiameter','Diâmetro do porta-ferramenta'],['holderLength','Comprimento do porta-ferramenta']])if(Object.hasOwn(input,key))out[key]=input[key]===undefined||input[key]===null||input[key]===''?null:machineNumber(input[key],label,2000);
  if(input.axes!==undefined){
   machineObject(input.axes,'Limites por eixo');if(Object.keys(input.axes).some(key=>!['x','y','z'].includes(key)))throw Error('Limites por eixo: use somente X, Y e Z.');const axes={};
   for(const axis of ['x','y','z'])if(Object.hasOwn(input.axes,axis)){
@@ -28,3 +32,4 @@ export function machineProfileKey(profile){
 // sparse saved overrides which must follow later edits of the global fields.
  return JSON.stringify([p.maxFeed,p.acceleration,p.rapidFeed,p.junctionDeviation,p.toolChangeSeconds,...['x','y','z'].flatMap(axis=>[p.axes?.[axis]?.maxFeed??p.maxFeed,p.axes?.[axis]?.acceleration??p.acceleration])]);
 }
+export function machineHolderKey(profile){const p=validateMachineProfile(profile);return JSON.stringify([p.holderDiameter??null,p.holderLength??null]);}
