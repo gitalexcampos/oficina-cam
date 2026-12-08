@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {generate,gcode,toWork} from './dist/engine.js';
+import {generate,gcode,toWork,pathDirectLink} from './dist/engine.js';
 import {simulationMotionSegments} from './dist/simulation.js';
 import {ncMotionRecords,ncDuration} from './nc-test-parser.mjs';
 import {demoContours2D} from './dist/contours-2d.js';
@@ -75,6 +75,18 @@ assert.ok(Math.abs(ncDuration(ncLines)-portablePlan.duration)<1e-7,
  'independent NC arc-length timing equals portable simulation duration');
 const fixtures=[{operation:'adaptive3d',paths:computed.paths.length,arcs:arcCount,localRetracts:computed.adaptive3d.links.localRetracts,segments:portablePlan.segments.length,duration:portablePlan.duration}];
 
+// Independent capsule/polygon audit for demoContours2D's elliptical annulus.
+// Certified direct links may replace every local rapid in this fixture. They
+// still need the full cutter, not just the tip, to stay out of both walls.
+function verifyAnnulusLink(a,b,radius){
+ const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+ const distance=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],squared=dx*dx+dy*dy,t=squared?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/squared)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
+ const segmentDistance=(a,b,c,d)=>cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0?0:Math.min(distance(a,c,d),distance(b,c,d),distance(c,a,b),distance(d,a,b));
+ const polygon=(rx,ry)=>Array.from({length:128},(_,i)=>[32+rx*Math.cos(i*Math.PI/64),24+ry*Math.sin(i*Math.PI/64)]),outer=polygon(32,24),inner=polygon(14,10);
+ for(let i=0;i<outer.length;i++){const c=outer[i],d=outer[(i+1)%outer.length];assert.ok(Math.min(cross(c,d,a),cross(c,d,b))/Math.hypot(d[0]-c[0],d[1]-c[1])>=radius-1e-8,'direct link keeps the complete cutter inside the outer polygon');}
+ assert.ok(inner.some((c,i)=>cross(c,inner[(i+1)%inner.length],a)<0),'direct link starts outside the protected inner hole');
+ for(let i=0;i<inner.length;i++)assert.ok(segmentDistance(a,b,inner[i],inner[(i+1)%inner.length])>=radius-1e-8,'direct link keeps the complete cutter outside the protected inner hole');
+}
 function verifyFinishingFixture(name,model,p,plane){
  const expected=generate(model,p);computed=undefined;error=undefined;
  worker.onmessage({data:{model,p}});
@@ -91,7 +103,26 @@ function verifyFinishingFixture(name,model,p,plane){
  const actual=collect(portable.simulationMotionSegments,computed),source=collect(simulationMotionSegments,expected);
  assert.deepEqual(actual,source,name+': every interpolated arc and rapid segment matches modular simulation');
  assert.ok(actual.segments.some(segment=>segment.arc),name+': simulation includes arcs');
- assert.ok(actual.segments.some(segment=>segment.kind==='rapid'&&Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8&&segment.b[2]<p.safe-.001),name+': preview follows reduced XY clearance');
+ const localRapids=actual.segments.filter(segment=>segment.kind==='rapid'&&Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])>1e-8&&segment.b[2]<p.safe-.001),direct=actual.segments.filter(segment=>segment.link);
+ assert.ok(localRapids.length||direct.length,name+': preview uses a certified local retract or direct cutting-feed link');
+ for(const pathIndex of new Set(direct.map(segment=>segment.pathIndex))){
+  assert.ok(pathDirectLink(computed,pathIndex),name+': every simulated direct connection has a current endpoint/tool certificate');
+  const moves=direct.filter(segment=>segment.pathIndex===pathIndex),certificate=computed.pathDirectLinks[pathIndex];
+  assert.ok(moves[0].a.every((value,i)=>Math.abs(value-certificate.from[i])<1e-8));
+  assert.ok(moves.at(-1).b.every((value,i)=>Math.abs(value-certificate.to[i])<1e-8));
+  for(const segment of moves){
+   assert.equal(segment.kind,'cut');assert.equal(segment.feed,p.feed,'direct connections retain the cutting feed');
+   if(name==='contours2d'){assert.ok(Math.abs(segment.a[2]-segment.b[2])<1e-9,'planar direct connection has no lift');verifyAnnulusLink(segment.a,segment.b,p.diameter/2+p.allowance);}
+  }
+ }
+ if(direct.length){
+  const index=direct[0].pathIndex,stale={...computed,pathDirectLinks:computed.pathDirectLinks.map((link,i)=>i===index?{...link,from:[link.from[0]+1,...link.from.slice(1)]}:link)};
+  assert.equal(pathDirectLink(stale,index),false,'changed certificate endpoints cannot authorize a direct connection');
+  const fallback=collect(portable.simulationMotionSegments,stale);
+  assert.ok(!fallback.segments.some(segment=>segment.pathIndex===index&&segment.link),'portable preview retracts when a direct-link certificate is stale');
+  assert.ok(fallback.segments.some(segment=>segment.pathIndex===index&&segment.kind==='rapid'),'stale direct link restores a rapid clearance move');
+  assert.equal(portable.gcode(stale),gcode(stale),'stale-link fallback remains identical in the portable and modular post');
+ }
  const raw=nc.split('\n'),decoded=ncMotionRecords(raw),safeWork=+toWork([0,0,p.safe],computed.origin)[2].toFixed(3);
  assert.equal(decoded.start[2],safeWork);assert.equal(decoded.moves.at(-1)[0],'G0');assert.equal(decoded.moves.at(-1)[3],safeWork);
  assert.ok(Math.abs(ncDuration(raw)-actual.duration)<1e-7,name+': independently decoded arc length agrees with duration');
@@ -101,7 +132,7 @@ function verifyFinishingFixture(name,model,p,plane){
   assert.equal(mode,segment.kind==='rapid'?'G0':'G1');assert.equal(feed,segment.feed);
   assert.ok(Math.hypot(work[0]-x,work[1]-y,work[2]-z)<1e-8,name+': independent NC and portable segment endpoints agree');
  }
- fixtures.push({operation:name,plane,paths:computed.paths.length,arcs:arcs.length,localRetracts,segments:actual.segments.length,duration:actual.duration});
+ fixtures.push({operation:name,plane,paths:computed.paths.length,arcs:arcs.length,localRetracts,localRapidSegments:localRapids.length,directLinkSegments:direct.length,segments:actual.segments.length,duration:actual.duration});
 }
 
 verifyFinishingFixture('contours2d',demoContours2D(),{...p,operation:'contours2d',tool:'flat',diameter:4,step:.8,resolution:.25,allowance:0,top:1,areaMode:'silhouette',contourPasses:3,contourHeight:'surface'},'G17');
