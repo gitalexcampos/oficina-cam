@@ -27,7 +27,7 @@ fn file_kind(kind: &str) -> Result<(&'static str, &'static [&'static str]), Stri
     match kind {
         "stl" => Ok(("Modelo STL", &["stl"])),
         "project" => Ok(("Projeto Oficina CAM", &["ofcam", "json"])),
-        "gcode" => Ok(("Programa CNC", &["tap", "nc", "gcode"])),
+        "gcode" => Ok(("Programa CNC", &["tap", "nc", "ngc", "gcode"])),
         "tools" => Ok(("Biblioteca de ferramentas", &["json"])),
         "presets" => Ok(("Presets de usinagem", &["json"])),
         "export" => Ok(("Arquivo Oficina CAM", &["stl", "tap", "ofcam", "json"])),
