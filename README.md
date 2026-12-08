@@ -24,6 +24,16 @@ The startup dialog can open an existing project, start without saving, create an
 
 These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
+## New in 0.86.0
+
+- **Independent project tabs:** keep several jobs open, each with its own model, setup, operations, calculated paths, save destination and SolidCraft link. **New** and **Open project** preserve work already in the current tab.
+- **SolidCraft connection on desktop:** import and link a CAD body from **Import STL → From SolidCraft**, follow geometry changes, and reconnect a uniquely identified saved file and body after restarting SolidCraft. Review affected selections and recalculate changed toolpaths. The new [illustrated integration chapter](https://gitalexcampos.github.io/oficina-cam/manual-en.html#solidcraft-desktop) covers the complete workflow.
+- **Desktop MCP for AI assistants:** an opt-in, authenticated local server exposes project inspection and CAM commands. Project changes require a separate setting; it does not control CNC hardware. See the [MCP guide](https://gitalexcampos.github.io/oficina-cam/manual-en.html#mcp-desktop).
+- **Mach3, GRBL 1.1 and LinuxCNC export:** select the controller in **Post process → Controller**. Mach3 remains the initial default, and each project retains its selection. GRBL and LinuxCNC currently require the same physical cutter and T number throughout each file; export tool changes as separate files.
+- **English by default, with Portuguese and Spanish retained:** saved language preferences remain unchanged. The browser also displays its version, and all three manuals include the SolidCraft and post-processor guides.
+
+[Desktop release 0.86.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.86.0) provides Windows x64, Linux x64 and macOS Intel/Apple Silicon packages. Desktop 0.85.0 users can update through the version button beside SpaceMouse; older installations need a manual download. Software validation does not replace a machine-specific CNC check.
+
 ## Features
 
 ### Model, stock and work origin
@@ -45,7 +55,7 @@ Automatic updates are enabled initially. Only the active CAM project tab synchro
 
 The project keeps its embedded mesh, so CAM continues working with SolidCraft closed. For a saved CAD document, the link also stores an opaque saved-file identifier. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects when the same saved file and body are uniquely identified, even when the CAD session ID changes. With automatic updates disabled, **Update now** can reconnect that saved link explicitly. Matching names alone never restores a connection. Unsaved documents, moved files, older links without this identifier, or ambiguous matches require selecting and linking the body again. Tokens and raw local paths are excluded from portable projects.
 
-Transfer uses an STL mesh in millimeters with **0.01 mm requested tessellation deviation**, independently of CAM tolerance. It does not create persistent B-rep face associations. The ordinary STL normalization still places minimum X/Y at zero and the top at Z0 before CAM orientation; global CAD translations do not move G54, and changed bounds may require setup/selection review. The browser has no SolidCraft connector or CAD source choice. See the [illustrated SolidCraft integration guide](https://gitalexcampos.github.io/oficina-cam/manual-en.html#solidcraft-desktop) for setup, reconnection and limitations. The source documents this workflow; desktop installers have their own release cycle.
+Transfer uses an STL mesh in millimeters with **0.01 mm requested tessellation deviation**, independently of CAM tolerance. It does not create persistent B-rep face associations. The ordinary STL normalization still places minimum X/Y at zero and the top at Z0 before CAM orientation; global CAD translations do not move G54, and changed bounds may require setup/selection review. The browser has no SolidCraft connector or CAD source choice. See the [illustrated SolidCraft integration guide](https://gitalexcampos.github.io/oficina-cam/manual-en.html#solidcraft-desktop) for setup, reconnection and limitations. This connection is included in desktop 0.86.0 and later.
 
 ### MCP server for AI assistants (desktop only)
 
@@ -53,7 +63,7 @@ Open **the settings gear → MCP · AI assistants** to connect a compatible loca
 
 An assistant can inspect projects, setup, operations and libraries. With **Allow project changes** enabled, the exposed commands can create a project, import STL content, change setup and operations, organize the sequence and start calculation jobs. Calls identify the target `projectId`; mutations check its revision to avoid applying stale changes to another tab or a newer edit. Calculations return a job identifier for status/cancellation. Project and G-code exports return content in chunks; MCP does not accept arbitrary filesystem paths or run CNC hardware. The authoritative command schemas are published through `tools/list`. `export_gcode` uses the project's selected post unless its optional `postProcessor` argument overrides that export with `mach3`, `grbl` or `linuxcnc`; the override does not change project settings.
 
-The connection panel shows status, masks the key initially, can rotate it and reports the last command without its arguments. Preferences are remembered per desktop installation; the key is excluded from OFCAM files and exported application settings. Client configuration formats vary: adapt the copied HTTP configuration to the client's URL/header fields. Data returned to the client is handled by the chosen client and AI provider. This MCP server is separate from the SolidCraft mesh connection and is not included in the browser application. See the dedicated [MCP and AI assistants guide](https://gitalexcampos.github.io/oficina-cam/manual-en.html#mcp-desktop) for setup, project revisions, jobs and troubleshooting. Desktop installers have their own release cycle.
+The connection panel shows status, masks the key initially, can rotate it and reports the last command without its arguments. Preferences are remembered per desktop installation; the key is excluded from OFCAM files and exported application settings. Client configuration formats vary: adapt the copied HTTP configuration to the client's URL/header fields. Data returned to the client is handled by the chosen client and AI provider. This MCP server is separate from the SolidCraft mesh connection and is not included in the browser application. See the dedicated [MCP and AI assistants guide](https://gitalexcampos.github.io/oficina-cam/manual-en.html#mcp-desktop) for setup, project revisions, jobs and troubleshooting. This MCP server is included in desktop 0.86.0 and later.
 
 ### Machining strategies
 

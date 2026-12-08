@@ -69,7 +69,7 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ve
  }
  if(installerCount!==6||verified!==6||Object.keys(platforms).length!==6)throw Error('Esperados seis instaladores e seis destinos assinados.');
  for(const name of fs.readdirSync(directory))if(!allowed.has(name))throw Error('Arquivo fora da lista pública: '+name);
- const update={version,notes:'Oficina CAM '+version+' — startup settings import and signed desktop updates.',pub_date:date,platforms};
+ const update={version,notes:'Oficina CAM '+version+' — independent project tabs, SolidCraft integration, optional desktop MCP, and Mach3/GRBL/LinuxCNC export.',pub_date:date,platforms};
  fs.writeFileSync(path.join(directory,'latest.json'),JSON.stringify(update,null,2)+'\n');
  fs.writeFileSync(path.join(directory,'SHA256SUMS.txt'),checks.sort().join('\n')+'\n');
  return {installers:installerCount,signedTargets:verified,artifacts:checks.length,version};
