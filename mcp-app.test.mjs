@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createMCPApplication,describeMCPProject} from './dist/mcp-app.js';
+import {MCP_TOOLS,MCP_STRATEGIES,mcpOperationSchema,validateMCPInput} from './dist/mcp-schema.js';
+import {normalize,generate} from './dist/engine.js';
+import {defaultLibraryTools} from './dist/tool-library.js';
+import {defaultPresetForTool,presetProposal} from './dist/preset-library.js';
+import {defaultMachineProfile} from './dist/machine-profile.js';
+
+// The native tools/list catalog and renderer validation must have one contract.
+const catalog=JSON.parse(await readFile(new URL('./dist/mcp-tools.json',import.meta.url),'utf8'));
+assert.deepEqual(catalog.tools,MCP_TOOLS);
+assert.equal(new Set(MCP_TOOLS.map(tool=>tool.name)).size,MCP_TOOLS.length);
+for(const tool of MCP_TOOLS){assert.equal(tool.inputSchema.additionalProperties,false);assert.equal(tool.annotations.openWorldHint,false);}
+for(const strategy of MCP_STRATEGIES){assert.equal(mcpOperationSchema(strategy).additionalProperties,false);assert.throws(()=>validateMCPInput({operation:strategy},mcpOperationSchema(strategy)),/unsupported field/);}
+for(const strategy of MCP_STRATEGIES){validateMCPInput({taperAngle:45},mcpOperationSchema(strategy));assert.throws(()=>validateMCPInput({taperAngle:45.001},mcpOperationSchema(strategy)),/outside allowed range/);}
+for(const bad of [{diameter:NaN},{diameter:Infinity},{flutes:1.5},{diameter:'4'},{step:-1},{feed:0},{areaFaces:[0,0]},JSON.parse('{"__proto__":{}}')])assert.throws(()=>validateMCPInput(bad,mcpOperationSchema('parallel')));
+assert.throws(()=>validateMCPInput(Object.create({feed:100}),mcpOperationSchema('parallel')),/plain object/);
+
+const model=normalize([[0,0,2,12,0,2,12,8,2],[0,0,2,12,8,2,0,8,2],[0,0,0,12,8,0,12,0,0],[0,0,0,0,8,0,12,8,0]]);
+const setup={marginX:0,marginY:0,top:0,bottomMargin:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0};
+const defaults={...setup,operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:1,resolution:1,feed:1800,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],adaptiveLoad:1,adaptiveFineStep:0,adaptiveHelixDiameter:2,adaptiveRampAngle:2};
+const readContext={allowChanges:false,isCurrent:()=>true},writeContext={allowChanges:true,isCurrent:()=>true};
+function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
+function harness(){
+ let active='p1',serial=0,clock=1000,busyReason=null,createdPause=null;
+ const states=new Map(),calls=[],runs=[],tools=defaultLibraryTools(),presets=tools.map(tool=>defaultPresetForTool(tool,'softwood')),machines=[{id:'machine-1',...defaultMachineProfile()}];
+ function make(id,name=id){return {id,revision:0,active:id===active,name,modelName:'small.stl',model:structuredClone(model),originalModel:structuredClone(model),rotation:[0,0,0],setup:{...setup},defaults:{...defaults},machine:{...machines[0]},source:null,entries:[],nextOperationId:1,pendingEdits:false,simulation:null};}
+ states.set('p1',make('p1','Peça ç 🛠'));states.set('p2',make('p2','Other project'));
+ const state=id=>states.get(id),current=()=>state(active),bump=()=>current().revision++;
+ const ports={state,activeProjectId:()=>active,projects:()=>[...states.values()].map(({id,revision,active,name})=>({projectId:id,revision,active,name})),libraries:()=>({tools,presets,machines}),busy:()=>busyReason,
+  async newProject(name,isCurrent){if(createdPause)await createdPause.promise;if(!isCurrent())return false;for(const s of states.values())s.active=false;active='p'+(states.size+1);states.set(active,make(active,name));calls.push('new');return true;},
+  async activate(id,isCurrent){if(!isCurrent())return false;for(const s of states.values())s.active=s.id===id;active=id;calls.push('activate');return true;},
+  commitOperations(entries){calls.push('operations');current().entries=entries;current().nextOperationId=Math.max(0,...entries.map(entry=>entry.id))+1;bump();},
+  commitSelection(ids){calls.push('selection');current().entries=current().entries.map(entry=>({...entry,selected:ids.includes(entry.id)}));bump();},
+  commitSetup(change){calls.push('setup');Object.assign(current(),change);bump();},
+  importModel(next,name,bytes,replacing){calls.push(['import',name,bytes,replacing]);Object.assign(current(),{model:next,originalModel:next,modelName:name,source:{name},rotation:[0,0,0]});bump();},
+  calculate(operationId){const done=deferred(),run={operationId,projectId:active,progressValue:{state:'running',done:0,total:current().entries.length},completion:done.promise,progress(){return this.progressValue;},cancel(){this.cancelled=true;this.progressValue={...this.progressValue,state:'cancelled'};done.resolve();},resolve(){this.progressValue={...this.progressValue,state:'done',done:this.progressValue.total};state(this.projectId).revision++;done.resolve();},reject:done.reject};runs.push(run);calls.push('calculate');return run;},
+  exportProject(id){calls.push('export');return JSON.stringify({name:state(id).name,revision:state(id).revision,operations:state(id).entries});},
+  captureView:()=> 'data:image/png;base64,aGVsbG8=',setView(view){current().view=view;calls.push('view');},simulation(open,play){current().simulation=open?{playing:play}:null;calls.push('simulation');}
+ };
+ const app=createMCPApplication(ports,{uuid:()=>`test-${++serial}`,now:()=>clock});
+ return {app,states,state,current,calls,runs,tools,presets,machines,ports,target:()=>({projectId:active,expectedRevision:current().revision}),setBusy(value){busyReason=value;},pauseCreate(){createdPause=deferred();return createdPause;},advance(ms){clock+=ms;},call:(name,args={},context=writeContext)=>app.call(name,args,context)};
+}
+function success(result){assert.notEqual(result.isError,true,JSON.stringify(result.structuredContent));return result.structuredContent;}
+function error(result,code){assert.equal(result.isError,true,JSON.stringify(result));assert.equal(result.structuredContent.error.code,code);return result.structuredContent.error;}
+async function add(h,operation='parallel',extra={}){return success(await h.call('add_operation',{...h.target(),operation,...extra}));}
+async function readAll(h,artifactId,length=4){let offset=0,text='';for(let i=0;i<10000;i++){const chunk=success(await h.call('read_artifact',{artifactId,offset,length},readContext));text+=chunk.text;if(chunk.eof)return text;assert.ok(chunk.nextOffset>offset,'UTF-8 chunks must always progress');offset=chunk.nextOffset;}throw Error('Artifact did not terminate.');}
+
+// Permission, active-tab and revision checks happen before any mutating port.
+{
+ const h=harness(),before=structuredClone([...h.states]);
+ assert.equal(success(await h.call('get_status',{},readContext)).softwareOnly,true);
+ assert.equal(success(await h.call('list_projects',{},readContext)).projects.length,2);
+ assert.equal(success(await h.call('get_project',{projectId:'p2'},readContext)).active,false);
+ error(await h.call('add_operation',{...h.target(),operation:'parallel'},readContext),'READ_ONLY');
+ error(await h.call('add_operation',{...h.target(),expectedRevision:99,operation:'parallel'}),'REVISION_CONFLICT');
+ error(await h.call('add_operation',{projectId:'p2',expectedRevision:0,operation:'parallel'}),'PROJECT_NOT_ACTIVE');
+ error(await h.call('get_project',{projectId:'missing'}),'PROJECT_NOT_FOUND');
+ error(await h.call('run_shell',{command:'noop'}),'UNKNOWN_TOOL');
+ error(await h.call('get_status',{unexpected:true}),'INVALID_ARGUMENT');
+ error(await h.call('update_setup',{...h.target(),setup:{top:'1'}}),'INVALID_ARGUMENT');
+ h.setBusy('Manual calculation in progress');error(await h.call('add_operation',{...h.target(),operation:'parallel'}),'APP_BUSY');h.setBusy(null);
+ assert.deepEqual([...h.states],before);assert.deepEqual(h.calls,[]);
+ success(await h.call('activate_project',{projectId:'p2',expectedRevision:0}));assert.equal(h.current().id,'p2');
+}
+
+// Defaults and operation-specific presets use the same public CAM validators.
+{
+ const h=harness(),libraryBefore=structuredClone({tools:h.tools,presets:h.presets});
+ for(const strategy of MCP_STRATEGIES){
+  const schema=success(await h.call('get_operation_schema',{operation:strategy},readContext));
+  const expected=strategy==='parallel'?h.tools[1]:h.tools[0];assert.equal(schema.defaultToolNumber,expected.toolNumber);assert.equal(schema.defaultToolId,expected.id);
+  validateMCPInput(schema.defaults,schema.parameters,'returned defaults');
+  for(const key of ['operation','libraryToolId','geometry','marginX','originRef','pathControl','meshMode'])assert.equal(Object.hasOwn(schema.defaults,key),false,'discovery must not mix internal/setup keys with operation parameters');
+  assert.equal(schema.defaults.feedPerTooth,undefined);assert.equal(schema.defaults.cuttingSpeed,undefined,'derived aliases must not conflict with feed/rpm on replay');
+  // Clients can replay the complete published defaults without knowing which
+  // internal project fields to remove. Identity is passed separately.
+  const added=await add(h,strategy,{toolId:schema.defaultToolId,toolNumber:schema.defaultToolNumber,parameters:schema.defaults}),entry=h.current().entries.find(item=>item.id===added.operationId);
+  assert.equal(entry.parameters.libraryToolId,expected.id);assert.equal(entry.parameters.tool,expected.tool);assert.equal(entry.toolNumber,expected.toolNumber);
+  assert.equal(entry.parameters.pathControl,'continuous');assert.equal(entry.parameters.meshMode,'adaptive');assert.equal(entry.result,null);
+  assert.equal(entry.parameters.allowance,['parallel','contours2d','profile2d','face'].includes(strategy)?0:.4);
+ }
+ const t3=h.tools[2],preset=h.presets[2];preset.operations.parallel={stepPercent:10,depthPercent:100,feed:1234,plunge:222,rpm:17000};
+ const created=await add(h,'parallel',{toolId:t3.id,presetMaterial:'softwood',parameters:{feed:1400}}),entry=h.current().entries.find(item=>item.id===created.operationId),p=entry.parameters;
+ const expected=presetProposal(preset,{...defaults,operation:'parallel',...t3,libraryToolId:t3.id},{tools:h.tools}).changes;
+ for(const key of ['step','plunge','rpm'])assert.equal(p[key],expected[key]);
+ assert.equal(p.feed,1400,'explicit parameters override only the selected strategy preset');assert.equal(p.tool,'tapered-ball');assert.equal(entry.toolNumber,3);
+ assert.deepEqual(h.tools,libraryBefore.tools,'applying a library tool cannot edit its registration');
+ const prior=h.current().entries[0],oldType=prior.parameters.operation;
+ success(await h.call('update_operation',{...h.target(),operationId:prior.id,name:'Renamed',parameters:{feed:1600}}));
+ assert.equal(h.current().entries[0].parameters.operation,oldType);
+ const snapshot=structuredClone(h.current()),count=h.calls.length;
+ error(await h.call('update_operation',{...h.target(),operationId:prior.id,operation:'parallel'}),'INVALID_ARGUMENT');
+ error(await h.call('update_operation',{...h.target(),operationId:prior.id,parameters:{operation:'parallel'}}),'INVALID_ARGUMENT');
+ error(await h.call('update_operation',{...h.target(),operationId:prior.id,parameters:{parallelAngle:45}}),'INVALID_ARGUMENT');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',toolId:'absent'}),'TOOL_NOT_FOUND');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',presetMaterial:'custom-missing'}),'PRESET_NOT_FOUND');
+ error(await h.call('add_operation',{...h.target(),operation:'rough',parameters:{depth:100}}),'INVALID_ARGUMENT');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',parameters:{step:99}}),'INVALID_ARGUMENT');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',parameters:{feed:100,feedPerTooth:.1}}),'INVALID_ARGUMENT');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',parameters:{rpm:1000,cuttingSpeed:100}}),'INVALID_ARGUMENT');
+ error(await h.call('add_operation',{...h.target(),operation:'parallel',parameters:{areaMode:'faces',areaFaces:[]}}),'GEOMETRY_REQUIRED');
+ assert.deepEqual(h.current(),snapshot,'invalid candidate changes are atomic');assert.equal(h.calls.length,count);
+ const libs=success(await h.call('get_libraries',{kind:'tools',offset:1,limit:1},readContext));assert.equal(libs.tools.total,3);assert.equal(libs.tools.items[0].id,h.tools[1].id);assert.equal(libs.presets,undefined);libs.tools.items[0].feed=1;assert.notEqual(h.tools[1].feed,1);
+}
+
+// Linked cutting parameters preserve chip load exactly as in manual editing.
+{
+ const h=harness(),{operationId}=await add(h),entry=()=>h.current().entries[0];
+ success(await h.call('update_operation',{...h.target(),operationId,parameters:{feedPerTooth:.04}}));assert.equal(entry().parameters.feed,1200);
+ success(await h.call('update_operation',{...h.target(),operationId,parameters:{rpm:10000,flutes:3}}));assert.equal(entry().parameters.feed,1200);
+ success(await h.call('update_operation',{...h.target(),operationId,parameters:{cuttingSpeed:Math.PI*4*5000/1000}}));assert.ok(Math.abs(entry().parameters.rpm-5000)<1e-9);assert.ok(Math.abs(entry().parameters.feed-600)<1e-9);
+ assert.equal(entry().parameters.feedPerTooth,undefined);assert.equal(entry().parameters.cuttingSpeed,undefined);
+}
+
+// Revocation fences both synchronous validation and deferred tab creation.
+{
+ const h=harness();error(await h.call('add_operation',{...h.target(),operation:'parallel'},{allowChanges:true,isCurrent:()=>false}),'REQUEST_EXPIRED');assert.equal(h.calls.length,0);
+ let checks=0;error(await h.call('add_operation',{...h.target(),operation:'parallel'},{allowChanges:true,isCurrent:()=>++checks<3}),'REQUEST_EXPIRED');assert.equal(h.current().entries.length,0);
+ const pause=h.pauseCreate();let current=true;const creating=h.call('create_project',{name:'Deferred'},{allowChanges:true,isCurrent:()=>current});
+ error(await h.call('add_operation',{...h.target(),operation:'parallel'}),'APP_BUSY');assert.equal(success(await h.call('get_status',{},readContext)).ready,true,'read-only access remains available during a deferred mutation');
+ current=false;pause.resolve();error(await creating,'REQUEST_EXPIRED');assert.equal(h.states.size,2);assert.equal(h.calls.length,0);
+ success(await h.call('create_project',{name:'New project'}));assert.equal(h.states.size,3);assert.equal(h.current().name,'New project');
+}
+
+// Real ports can perform expensive prevalidation; receive a final lease fence.
+{
+ const h=harness();let current=true,guard;
+ h.ports.commitOperations=(entries,isCurrent)=>{current=false;guard=isCurrent;};
+ error(await h.call('add_operation',{...h.target(),operation:'parallel'},{allowChanges:true,isCurrent:()=>current}),'REQUEST_EXPIRED');
+ assert.equal(typeof guard,'function');assert.equal(guard(),false);assert.equal(h.current().entries.length,0);
+ const stl='solid small\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 4 0 0\nvertex 0 4 1\nendloop\nendfacet\nendsolid small';
+ current=true;guard=null;h.ports.importModel=(model,name,size,replacing,isCurrent)=>{current=false;guard=isCurrent;};
+ error(await h.call('import_stl',{...h.target(),name:'small.stl',dataBase64:Buffer.from(stl).toString('base64')},{allowChanges:true,isCurrent:()=>current}),'REQUEST_EXPIRED');
+ assert.equal(typeof guard,'function');assert.equal(guard(),false);assert.equal(h.current().source,null);
+}
+
+// Stock/setup changes invalidate previous paths, preserving other tab snapshots.
+{
+ const h=harness();await add(h);const other=structuredClone(h.state('p2'));h.current().entries[0].result={paths:[[[0,0,0],[1,1,0]]]};
+ success(await h.call('update_setup',{...h.target(),setup:{marginX:2}}));assert.equal(h.current().setup.marginX,2);assert.equal(h.current().entries[0].parameters.marginX,2);assert.equal(h.current().entries[0].result,null);assert.deepEqual(h.state('p2'),other);
+ const before=structuredClone(h.current());error(await h.call('update_setup',{...h.target(),setup:{marginY:3},machineId:'not-found'}),'MACHINE_NOT_FOUND');assert.deepEqual(h.current(),before);
+ const described=describeMCPProject({...h.current(),source:{path:'PRIVATE',solidcraftOrigin:{}},entries:[{...h.current().entries[0],parameters:{...h.current().entries[0].parameters,areaFaces:[0,1],areaCavities:[{loops:[]}],profileTabPoints:[[1,2]]}}]});
+ assert.equal(described.model.source,'solidcraft');assert.equal(JSON.stringify(described).includes('PRIVATE'),false);assert.deepEqual(described.operations[0].parameters.geometry,{faceCount:2,cavityCount:1,manualTabCount:1});assert.equal(described.operations[0].parameters.areaFaces,undefined);
+}
+
+// Portable STL import is byte based; paths and implicit model replacement fail.
+{
+ const h=harness(),stl='solid small\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 4 0 0\nvertex 0 4 1\nendloop\nendfacet\nendsolid small',dataBase64=Buffer.from(stl).toString('base64');
+ error(await h.call('import_stl',{...h.target(),name:'C:\\secret.stl',dataBase64}),'INVALID_ARGUMENT');
+ success(await h.call('import_stl',{...h.target(),name:'small.stl',dataBase64}));assert.equal(h.current().model.triangles.length,1);
+ error(await h.call('import_stl',{...h.target(),name:'small.stl',dataBase64}),'MODEL_EXISTS');
+ const snapshot=structuredClone(h.current());error(await h.call('import_stl',{...h.target(),name:'small.stl',replaceExisting:true,dataBase64:'bad!!'}),'INVALID_ARGUMENT');assert.deepEqual(h.current(),snapshot);
+}
+
+// Immutable export snapshots use byte offsets and do not split UTF-8 characters.
+{
+ const h=harness(),original=h.ports.exportProject('p1'),artifact=success(await h.call('export_project',{projectId:'p1'},readContext));
+ assert.equal(artifact.byteLength,Buffer.byteLength(original));assert.equal(artifact.mimeType,'application/json');h.current().name='Modified after export';
+ assert.equal(await readAll(h,artifact.artifactId),original);
+ const byteOffset=Buffer.from(original).indexOf(Buffer.from('ç'))+1;error(await h.call('read_artifact',{artifactId:artifact.artifactId,offset:byteOffset,length:4},readContext),'INVALID_OFFSET');
+ error(await h.call('read_artifact',{artifactId:artifact.artifactId,offset:artifact.byteLength+1},readContext),'INVALID_OFFSET');
+ assert.equal(success(await h.call('read_artifact',{artifactId:artifact.artifactId,offset:artifact.byteLength},readContext)).eof,true);
+ for(let i=0;i<4;i++)success(await h.call('export_project',{projectId:'p1'},readContext));error(await h.call('read_artifact',{artifactId:artifact.artifactId},readContext),'ARTIFACT_NOT_FOUND');
+ const expires=success(await h.call('export_project',{projectId:'p1'},readContext));h.advance(30*60*1000+1);error(await h.call('read_artifact',{artifactId:expires.artifactId},readContext),'ARTIFACT_NOT_FOUND');
+}
+
+// Use actual engine output and the shared Mach3 post, not a hand-made NC fixture.
+{
+ const h=harness();await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
+ for(const entry of h.current().entries)entry.result=generate(h.current().model,entry.parameters);
+ success(await h.call('select_operations',{...h.target(),operationIds:[2]}));
+ const exported=success(await h.call('export_gcode',{projectId:'p1'},readContext)),gcode=await readAll(h,exported.artifactId,200);
+ assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
+ const both=success(await h.call('export_gcode',{projectId:'p1',operationIds:[2,1]},readContext));assert.deepEqual(both.operationIds,[1,2],'explicit export IDs still follow tree execution order');
+ h.current().pendingEdits=true;error(await h.call('export_gcode',{projectId:'p1'},readContext),'APP_BUSY');h.current().pendingEdits=false;
+ h.current().entries[1].result=null;error(await h.call('export_gcode',{projectId:'p1'},readContext),'PATHS_REQUIRED');assert.equal(await readAll(h,exported.artifactId,200),gcode,'later path invalidation cannot change an exported artifact');
+}
+
+// Calculation ownership and async outcomes: no synchronous fake success.
+{
+ const h=harness();error(await h.call('calculate_operations',h.target()),'NO_OPERATIONS');await add(h);
+ const job=success(await h.call('calculate_operations',h.target()));assert.equal(job.state,'running');assert.equal(h.runs.length,1);
+ h.runs[0].progressValue.done=1;assert.equal(success(await h.call('get_job',{jobId:job.jobId},readContext)).progress.done,1);
+ h.runs[0].resolve();await Promise.resolve();const finished=success(await h.call('get_job',{jobId:job.jobId},readContext));assert.equal(finished.state,'completed');assert.equal(finished.revision,h.current().revision);
+ const cancelled=success(await h.call('calculate_operations',{...h.target(),operationId:1}));error(await h.call('cancel_job',{jobId:cancelled.jobId},readContext),'READ_ONLY');
+ success(await h.call('cancel_job',{jobId:cancelled.jobId}));await Promise.resolve();assert.equal(h.runs[1].cancelled,true);assert.equal(success(await h.call('get_job',{jobId:cancelled.jobId},readContext)).state,'cancelled');
+ error(await h.call('cancel_job',{jobId:'manual-job'}),'JOB_NOT_FOUND');error(await h.call('get_job',{jobId:'manual-job'},readContext),'JOB_NOT_FOUND');
+ const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.match(failedInfo.error,/Synthetic CAM failure/);
+ const closed=success(await h.call('calculate_operations',h.target()));h.runs[3].resolve();h.states.delete('p1');await Promise.resolve();assert.equal(success(await h.call('get_job',{jobId:closed.jobId},readContext)).state,'completed','closing a completed tab cannot produce an unhandled job callback rejection');
+}
+console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, UTF-8 artifacts, real Mach3 export and async jobs passed.');

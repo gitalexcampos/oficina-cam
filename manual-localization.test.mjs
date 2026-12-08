@@ -11,6 +11,7 @@ import {diagramTranslations as enDiagrams} from './manual-en-diagrams.mjs';
 import {diagramTranslations as esDiagrams} from './manual-es-diagrams.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
 import {translateText} from './dist/i18n.js';
+import {MCP_TOOLS} from './dist/mcp-schema.js';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
 const languages=['pt','en','es'];
@@ -34,11 +35,17 @@ const modelWorkflow={
  en:['Import STL → From SolidCraft','From computer','Configure STL','same panel','Orient part','Export STL','Only the active CAM project tab synchronizes','Matching names are insufficient','From CAD body to CAM project','The web version has no connector'],
  es:['Importar STL → De SolidCraft','Del equipo','Configurar STL','mismo panel','Orientar pieza','Exportar STL','Solo se sincroniza la pestaña de proyecto activa en CAM','Los nombres iguales no bastan','Del cuerpo CAD al proyecto CAM','La versión web no ofrece este integrador']
 };
+const mcpWorkflow={
+ pt:['MCP · Assistentes de IA','Ativar servidor MCP','Permitir alterações nos projetos','Copiar configuração HTTP','A versão web não inclui esse servidor','somente a aba ativa','UTF-8','não vincula um destino de salvamento automático'],
+ en:['MCP · AI assistants','Enable MCP server','Allow project changes','Copy HTTP configuration','The web version does not include this server','active tab only','UTF-8','does not bind an autosave destination'],
+ es:['MCP · Asistentes de IA','Activar servidor MCP','Permitir cambios en los proyectos','Copiar configuración HTTP','La versión web no incluye este servidor','solo a la pestaña activa','UTF-8','no vincula un destino de guardado automático']
+};
+const mcpKeyPlaceholder={pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,23,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,24,language+': complete manual, including generated field reference');
  assert.deepEqual(chapters.map(chapter=>chapter.id),built.pt.chapters.map(chapter=>chapter.id));
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
@@ -48,6 +55,14 @@ for(const language of languages){
  for(const id of ['modelo-solidcraft','modelo-solidcraft-conectar','modelo-solidcraft-sincronizar','modelo-solidcraft-reconectar'])assert.ok(model.includes('id="'+id+'"'),language+': dedicated SolidCraft section '+id);
  assert.ok(model.includes('aria-labelledby="modelo-solidcraft-fluxo-title"'),language+': accessible embedded SolidCraft diagram');
  assert.doesNotMatch(model,/<strong>SolidCraft<\/strong> (?:na barra superior|button in the desktop toolbar|de la barra superior)/,'no obsolete dedicated header button instructions');
+ const mcp=articles(html).find(([,id])=>id==='mcp-desktop')?.[2];assert.ok(mcp,language+': dedicated MCP chapter');
+ for(const text of mcpWorkflow[language])assert.ok(mcp.includes(text),language+': MCP workflow '+text);
+ for(const id of ['ativar','controles','configuracao','projetos','recursos','arquivos','problemas'])assert.ok(mcp.includes('id="mcp-desktop-'+id+'"'),language+': MCP deep link '+id);
+ for(const {name} of MCP_TOOLS)assert.ok(mcp.includes('<code>'+name+'</code>'),language+': documents published MCP command '+name);
+ for(const name of ['projectId','expectedRevision','jobId','nextOffset','eof','dataBase64'])assert.ok(mcp.includes('<code>'+name+'</code>'),language+': exact MCP contract field '+name);
+ assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
+ const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
+ assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
  assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'both screenshots work offline');
  assert.doesNotMatch(html,/\{\{(?:diagram|screenshot):/);
  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+rel="stylesheet"/,'manual remains standalone');
@@ -61,7 +76,7 @@ for(const language of languages){
   assert.ok(html.includes(escape(translateText(entry.text,language))),language+': complete help text '+entry.title);
  }
  const translated=articles(html),sourceArticles=articles(built.pt.html);
- for(let index=0;index<22;index++){
+ for(let index=0;index<23;index++){
   assert.equal(translated[index][1],sourceArticles[index][1]);
   assert.ok(translated[index][2].length>sourceArticles[index][2].length*.65,language+': no summarized chapter '+translated[index][1]);
  }
@@ -122,6 +137,10 @@ function runNavigation(language){
  nodes.get('manual-search').value=query;nodes.get('manual-search').listeners.get('input')();
  assert.ok(nodes.get('search-results').children.some(item=>item.children[0].href==='#maquinas'),'machine chapter found in the current language');
  nodes.get('print-manual').listeners.get('click')();assert.equal(printed,1);
+ location.hash='#mcp-desktop-projetos';windowEvents.get('hashchange')();
+ assert.equal(all.find(article=>!article.hidden).id,'mcp-desktop',language+': nested MCP deep link opens its chapter');
+ assert.ok(nodes.get('mcp-desktop-projetos').scrolled);
+ assert.equal(nav.find(link=>link.dataset.chapter==='mcp-desktop').attributes.get('aria-current'),'page');
  for(const hash of ['#adaptativo-3d','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
   location.hash=hash;
   for(const target of languages){const picker=nodes.get('manual-language');picker.value=target;picker.listeners.get('change')();assert.equal(location.href,(target==='pt'?'manual.html':'manual-'+target+'.html')+hash,'language switch preserves the original deep-link hash');}
@@ -143,4 +162,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('de'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES complete standalone manual builds, 23 chapters, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES complete standalone manual builds, 24 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

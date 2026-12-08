@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {normalize,rotateModel} from './dist/engine.js';
+import {remapProjectRegions} from './dist/project-regions.js';
+import {createMCPApplication} from './dist/mcp-app.js';
+import {defaultLibraryTools} from './dist/tool-library.js';
+import {defaultMachineProfile} from './dist/machine-profile.js';
+import {invalidateMachiningDependencies} from './dist/program.js';
+
+// Extract the actual application transactions. Browser controls are replaced by
+// small stateful ports, not copies of the code under test.
+const source=fs.readFileSync('dist/app.js','utf8');
+function appFunction(name){
+ const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
+ const start=match.index+(source[match.index]==='\n'?1:0);
+ for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
+  const text=source.slice(start,end);try{new vm.Script(text);return text;}catch{}
+ }
+ throw Error('Cannot isolate '+name);
+}
+const names=['mcpProjectState','mcpBusy','mcpSyncEditor','mcpCommitOperations','mcpCommitSetup','mcpImportModel','mcpCalculate','mcpApplicationPorts','sameSTLGeometry','replaceProjectModel','projectTabCanLeave','flushProjectTab','activateProjectTab','newProjectTab'];
+const geometry=width=>normalize([[0,0,0,width,0,0,0,10,0],[0,0,-2,0,10,-2,width,0,-2]]);
+const base={operation:'parallel',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:.5,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0,areaMode:'stock',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,adaptiveLoad:1,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:2,faceExtension:0,facePattern:'zigzag'};
+function harness(){
+ const nodes=new Map(),events=[],tools=defaultLibraryTools(),machine=defaultMachineProfile();let uid=0;
+ const $=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,textContent:'',dataset:{},click(){events.push(['click',id]);}});return nodes.get(id);};
+ const setup=Object.fromEntries(['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis','originX','originY','originZValue'].map(key=>[key,base[key]]));
+ const original=geometry(10),other=geometry(25),savedEntries=[{id:7,name:'Other finish',parameters:{...base},result:{paths:[[[1,1,-1],[2,1,-1]]]},selected:false}];
+ const saved={projectRevision:17,model:other,nextOperationId:8,entries:savedEntries,simulationPanelOpen:false,sim:null,document:{name:'Other project',modelName:'other.stl',originalModel:other,setup:{...setup,marginX:2},rotation:[0,0,0],machine,source:{key:'other-source',name:'other.stl'},draft:{editingDirty:false,pending:false,rotationPending:false}}};
+ const c={$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
+  activeProjectTabId:'active',projectTabs:[{id:'active',inProgress:true,snapshot:null},{id:'other',inProgress:true,snapshot:saved}],projectRevision:3,projectDirty:false,projectDefaultParameters:structuredClone(base),projectTabsBusy:false,projectTabTemplate:{document:{name:'New',modelName:'demo',originalModel:original}},
+  projectRestoring:false,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,projectAutosaveEnabled:true,version:1,
+  projectSource:{key:'original',name:'original.stl'},linkedSTLHandle:{nativePath:'private-original.stl'},originalModel:original,model:original,entries:[],nextOperationId:1,selectedMachine:machine,appliedRotation:[0,0,0],
+  editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,rotationPending:false,pickingArea:false,pickingZero:false,pickingProfileTabs:false,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],selectedOperationId:null,result:null,
+  simulationPanelOpen:false,simActive:false,simPlaying:false,sim:null,simulationOutlines:new WeakMap(),recalculationProgress:null,rotationIds:['rotate-x','rotate-y','rotate-z'],
+  toolLibrary:{hasUnsavedChanges:()=>false},presetLibraryUI:{hasUnsavedChanges:()=>false},settingsBackupUI:{hasPendingImport:()=>false},toolReachUI:{isBusy:()=>false,cancel(){events.push(['cancel-reach']);}},startupUI:{isOpen:()=>false},machineLibraryUI:{resetToProject(){events.push(['machine-ui']);}},
+  readToolLibrary:()=>tools,readPresetLibrary:()=>[],readMachineLibrary:()=>[{...machine,id:'machine-1'}],appStorage:()=>null,
+  getDesktop:()=>({getSolidCraftController:()=>({isBusy:()=>false,restoreBinding:value=>events.push(['binding',value])})}),
+  captureSharedSetup:()=>({...setup}),operationParameters:entry=>structuredClone(entry.parameters),
+  applyParameterInputs:p=>{c.operation=p.operation;for(const[key,value]of Object.entries(p))$(key).value=String(value??'');},
+  checkOperationMetadata:entries=>{if(entries.some(e=>!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>999))throw Error('Invalid tool number');},
+  markProjectChanged(){if(!c.projectRestoring){c.projectRevision++;c.projectDirty=true;events.push(['dirty']);}},
+  clearSimulation(){c.sim=null;c.simActive=false;events.push(['clear-simulation']);},
+  invalidate(){c.result=null;c.version++;events.push(['invalidate']);},
+  leaveGeometrySelection(){c.pickingArea=false;c.pickingProfileTabs=false;},
+  renderProgram(){events.push(['render']);},draw(){events.push(['draw']);},status:message=>events.push(['status',message]),
+  updateModelLabels:name=>{$('filename').textContent=name;},updateProjectUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateMeshUI(){},updateToolUI(){},updateFacePreview(){},updateAreaUI(){},
+  setZeroPicking:value=>{c.pickingZero=value;},rotateModel,remapProjectRegions,
+  captureProjectDraft:()=>({parameters:structuredClone(base),name:'Draft',toolNumber:2,editingId:null,editingDirty:false,pending:false,needsAreaReview:false}),
+  setModel(next,name){c.model=c.originalModel=next;c.entries=[];c.updateModelLabels(name);events.push(['set-model']);},
+  projectAutosave:{flush:async()=>true},projectMessage:(message,kind)=>events.push(['message',message,kind]),syncProjectTabs(){},
+  storeActiveProjectTab(){events.push(['store-tab',c.activeProjectTabId]);return c.projectTabs.find(tab=>tab.id===c.activeProjectTabId);},
+  createProjectTabRecord:()=>({id:`new-${++uid}`,inProgress:false}),
+  captureProjectTabState:()=>({document:{name:$('project-name').value}}),
+  restoreProjectTabState(snapshot){events.push(['restore-tab',c.activeProjectTabId]);$('project-name').value=snapshot.document.name;},
+  captureProjectState:()=>({name:$('project-name').value}),serializeProject:JSON.stringify,
+  canvas:{toDataURL:()=> 'data:image/png;base64,AA=='},camWorkspace:{open(){c.sim={time:0};return true;},close(){c.simulationPanelOpen=false;}},
+  cancelProgramRecalculation(){events.push(['cancel-run',c.recalculationRun]);},
+ };
+ $('project-name').value='Active project';$('filename').textContent='original.stl';
+ vm.createContext(c);vm.runInContext(names.map(appFunction).join('\n'),c);
+ return {c,$,events,tools,saved,setup,ports:c.mcpApplicationPorts()};
+}
+const count=(h,name)=>h.events.filter(event=>event[0]===name).length;
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+// Read every tab's own model/source/setup, not the currently displayed mesh.
+{
+ const h=harness(),{c}=h,active=c.mcpProjectState('active'),other=c.mcpProjectState('other');
+ assert.equal(active.model,c.model);assert.equal(active.source.key,'original');assert.equal(other.model,h.saved.model);assert.equal(other.source.key,'other-source');assert.equal(other.setup.marginX,2);assert.equal(other.revision,17);assert.equal(other.entries,h.saved.entries);assert.equal(other.active,false);assert.equal(c.mcpProjectState('missing'),null);
+ c.sim={time:12};c.simPlaying=true;assert.equal(c.mcpProjectState('active').simulation.playing,true);assert.equal(c.mcpProjectState('other').simulation.playing,false);
+ const list=h.ports.projects();assert.deepEqual(Array.from(list,item=>item.projectId),['active','other']);assert.equal(list[1].operations,1);
+}
+
+// Requests cannot replace pending edits, start during startup or race workers.
+{
+ const h=harness(),{c}=h;assert.equal(c.mcpBusy(),null);
+ for(const key of ['projectTabsBusy','projectRestoring','projectIOBusy','worker','cavityWorker','recalculationRun','editingDirty','draftPending','rotationPending','pickingArea','pickingZero','pickingProfileTabs']){c[key]=true;assert.equal(typeof c.mcpBusy(),'string',key);c[key]=false;}
+ c.startupUI.isOpen=()=>true;assert.match(c.mcpBusy(),/startup/);c.startupUI.isOpen=()=>false;
+ for(const component of [c.toolLibrary,c.presetLibraryUI]){component.hasUnsavedChanges=()=>true;assert.match(c.mcpBusy(),/library/);component.hasUnsavedChanges=()=>false;}
+ c.settingsBackupUI.hasPendingImport=()=>true;assert.match(c.mcpBusy(),/settings/);c.settingsBackupUI.hasPendingImport=()=>false;
+ c.simActive=true;assert.match(c.mcpBusy(),/simulation/);assert.equal(c.mcpBusy({simulation:true}),null);
+}
+
+// Real MCP parameter validation feeds real app commits. Each operation update
+// dirties once, keeps its strategy and its independent tool snapshot, and leaves
+// shared library records and inactive projects untouched.
+{
+ const h=harness(),{c}=h,beforeTools=JSON.stringify(h.tools),beforeOther=JSON.stringify(h.saved),api=createMCPApplication(h.ports),context={allowChanges:true,isCurrent:()=>true};
+ const first=await api.call('add_operation',{projectId:'active',expectedRevision:3,operation:'parallel'},context);
+ assert.equal(first.isError,undefined,first.content?.[0]?.text);assert.equal(c.entries.length,1);assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.tool,'ball');assert.equal(c.entries[0].parameters.libraryToolId,h.tools[1].id);assert.equal(count(h,'dirty'),1);assert.equal(c.projectRevision,4);
+ c.editingId=1;const second=await api.call('update_operation',{projectId:'active',expectedRevision:4,operationId:1,parameters:{feed:2100}},context);
+ assert.equal(second.isError,undefined,second.content?.[0]?.text);assert.equal(c.entries[0].parameters.feed,2100);assert.equal(c.operation,'parallel');assert.equal(h.$('feed').value,'2100');assert.equal(count(h,'dirty'),2);assert.equal(c.editingDirty,false);assert.equal(c.draftPending,false);
+ const rejected=await api.call('update_operation',{projectId:'active',expectedRevision:5,operationId:1,parameters:{operation:'adaptive3d'}},context);
+ assert.equal(rejected.isError,true);assert.equal(count(h,'dirty'),2);assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(JSON.stringify(h.tools),beforeTools);assert.equal(JSON.stringify(h.saved),beforeOther);
+ assert.throws(()=>c.mcpCommitOperations([],()=>false),/expired/);assert.equal(c.entries.length,1);assert.equal(count(h,'dirty'),2);
+}
+
+// The adapter applies already validated dependency updates atomically. Machine
+// changes keep paths; a setup change receives invalidated entries from the API.
+{
+ const h=harness(),{c}=h,path={paths:[[[0,0,-1],[1,0,-1]]]},entry={id:1,name:'A',toolNumber:1,parameters:{...base},result:path};c.entries=[entry];
+ c.mcpCommitSetup({model:c.model,rotation:[0,0,0],setup:h.setup,machine:{...c.selectedMachine,maxFeed:2000},name:'Machine edit',entries:c.entries,geometryChanged:false});
+ assert.equal(c.entries[0].result,path);assert.equal(c.selectedMachine.maxFeed,2000);assert.equal(count(h,'dirty'),1);assert.equal(count(h,'invalidate'),0);
+ const next=[{...entry,result:null,staleReason:'Setup changed'}];c.mcpCommitSetup({model:c.model,rotation:[0,0,0],setup:{...h.setup,marginX:2},machine:c.selectedMachine,name:'Stock edit',entries:next,geometryChanged:true});
+ assert.equal(c.entries,next);assert.equal(c.entries[0].result,null);assert.equal(h.$('marginX').value,'2');assert.equal(count(h,'dirty'),2);assert.equal(count(h,'invalidate'),1);
+}
+
+// Expiration or an intervening edit during autosave must stop New/Activate
+// before switching tabs or changing names. These are actual async tab functions.
+for(const action of ['new','activate']){
+ const h=harness(),{c}=h;let finish,current=true;c.projectAutosave.flush=()=>new Promise(resolve=>{finish=resolve;});
+ const pending=action==='new'?h.ports.newProject('Requested name',()=>current):h.ports.activate('other',()=>current);await tick();assert.equal(c.projectTabsBusy,true);current=false;finish();assert.equal(await pending,false);assert.equal(c.activeProjectTabId,'active');assert.equal(c.projectTabs.length,2);assert.equal(h.$('project-name').value,'Active project');assert.equal(count(h,'dirty'),0);assert.equal(count(h,'restore-tab'),0);assert.equal(c.projectTabsBusy,false);
+}
+{
+ const h=harness(),{c}=h;let finish;c.projectAutosave.flush=()=>new Promise(resolve=>{finish=resolve;});const pending=h.ports.activate('other',()=>true);await tick();h.saved.projectRevision++;finish();assert.equal(await pending,false);assert.equal(c.activeProjectTabId,'active');assert.equal(count(h,'restore-tab'),0,'target revision changes invalidate a queued activation');
+}
+
+// A cancellation capability owns exactly one calculation, not any later run.
+{
+ const h=harness(),{c}=h;let finish;c.recalculateProgram=id=>{c.recalculationRun={id};c.recalculationProgress={state:'running',completed:0};return new Promise(resolve=>{finish=resolve;});};
+ const run=c.mcpCalculate(7),owned=c.recalculationRun;assert.equal(owned.id,7);run.cancel();assert.equal(count(h,'cancel-run'),1);assert.equal(h.events.find(e=>e[0]==='cancel-run')[1],owned);
+ c.recalculationProgress={state:'complete',completed:1};finish();await run.completion;c.recalculationRun={id:8};c.recalculationProgress={state:'running',completed:0};run.cancel();assert.equal(count(h,'cancel-run'),1);assert.equal(run.progress().completed,1,'completed job retains its own progress snapshot');
+ c.recalculateProgram=()=>Promise.resolve();c.recalculationRun=null;assert.throws(()=>c.mcpCalculate(),/could not start/);
+}
+
+// Identical STL updates change provenance without discarding valid paths. A
+// changed mesh uses the actual region remapper and invalidates every operation.
+{
+ const h=harness(),{c}=h,oldModel=c.model,path={paths:[[[0,0,-1],[1,0,-1]]]},entry={id:1,name:'Finish',toolNumber:2,parameters:{...base,areaMode:'faces',areaFaces:[0]},result:path};c.entries=[entry];
+ c.mcpImportModel(structuredClone(c.originalModel),'same.stl',184,true);assert.equal(c.model,oldModel);assert.equal(c.entries[0].result,path);assert.equal(c.linkedSTLHandle,null);assert.equal(c.projectSource.name,'same.stl');assert.equal(count(h,'dirty'),1);assert.equal(h.events.at(-3)?.[0]==='binding'||h.events.some(e=>e[0]==='binding'&&e[1]===null),true);
+ const changed=geometry(12);c.mcpImportModel(changed,'changed.stl',184,true);assert.equal(c.originalModel,changed);assert.equal(c.model.size[0],12);assert.equal(c.entries[0].result,null);assert.equal(c.entries[0].needsAreaReview,true);assert.equal(c.entries[0].parameters.areaFaces.length,0);assert.equal(c.entries[0].name,'Finish');
+ const kept=c.originalModel,revision=c.projectRevision;assert.throws(()=>c.mcpImportModel(geometry(14),'expired.stl',184,true,()=>false),/expir/);assert.equal(c.originalModel,kept);assert.equal(c.projectRevision,revision);
+}
+
+// Downstream stock depends on every previous physical operation regardless of
+// checkbox visibility. Reorder/removal invalidates, selection alone does not.
+{
+ const first={id:1,name:'Rough',toolNumber:1,parameters:{...base,operation:'rough'},result:{paths:[[[0,0,-1],[1,0,-1]]]},selected:false};
+ const rest={id:2,name:'Rest',toolNumber:1,parameters:{...base,operation:'adaptive3d',restMachining:true},result:{paths:[[[0,0,-1],[1,0,-1]]]},selected:true};
+ const finish={id:3,name:'Planar',toolNumber:1,parameters:{...base,operation:'contours2d'},result:{paths:[[[0,0,-1],[1,0,-1]]]},selected:true};
+ const before=[first,rest,finish],changed=invalidateMachiningDependencies([{...first,result:null},rest,finish],before,[1]);assert.equal(changed[1].result,null);assert.equal(changed[2].result,null);
+ const removed=invalidateMachiningDependencies([rest,finish],before);assert.equal(removed[0].result,null);assert.equal(removed[1].result,null);
+ const selection=invalidateMachiningDependencies(before.map(e=>({...e,selected:!e.selected})),before);assert.equal(selection[1].result,rest.result);assert.equal(selection[2].result,finish.result);
+}
+
+console.log('PASS: actual MCP app transactions preserve project isolation and operation tool snapshots; dirty-once commits, busy guards, setup invalidation, autosave lease expiry, owned cancellation, STL equality/remapping and full stock dependency invalidation.');

@@ -49,6 +49,7 @@ export const workflowChapters = [
 <tr><td>Simulate / Post-process</td><td>Opens material-removal inspection and Mach3 program export.</td></tr>
 </tbody></table>
 <p>In the header, <strong>Documentation</strong> opens this manual in the language selected beside it. The GitHub icon links to the source code and project information. The gear to its right opens <strong>Application settings</strong>: library transfer, language, startup preferences, STL refresh and local recovery. Compact toolbar commands wrap onto additional rows when needed, without hiding commands.</p>
+<p>On desktop, the gear also provides <strong>MCP · AI assistants</strong>. See the <a href="#mcp-desktop">MCP and AI assistants</a> chapter to enable the local connection, choose permissions and configure the client.</p>
 <h2 id="interface-atualizacoes">Updating the desktop application</h2>
 <p>Starting with <strong>0.85.0</strong>, the button beside <strong>SpaceMouse</strong> displays the installed version. When the desktop app starts, it checks the latest stable release in the official GitHub repository. A newer release enables <strong>Update</strong>; this initial check does not install anything on its own.</p>
 <ol><li>Finish calculations and save or discard pending operation and library edits.</li><li>Click the version button. If an update is available, the app checks the release again and attempts to save the project and settings before proceeding. Canceled or failed saving prevents installation.</li><li>Follow download, signature verification and installation progress. The package matches your operating system, architecture and installation type.</li><li>The app restarts after installation. If automatic restart fails, use <strong>Restart application</strong>. The operating system may request permission or an administrator password to install, particularly for DEB packages.</li></ol>
@@ -323,5 +324,88 @@ export const workflowChapters = [
 <h2 id="alturas-tolerancia">Tolerance and support grid</h2>
 <p><strong>Toolpath tolerance</strong>, in millimeters, controls the target approximation of curves and the surface. Smaller values can generate more points and calculation work. The <strong>Support grid</strong> controls detection of regions, narrow details and some selection boundaries; reduce its spacing when a detail is not being found. Straight sections, such as those in Face Milling, do not need additional points merely because tolerance is reduced.</p>
 <p>Tolerance is not stepover, does not change the STL triangles' size, and does not configure Mach3 G64. Consult the strategy chapter for its specific use and <a href="#solucao-problemas">Troubleshooting</a> when the range, tool or region produces no toolpath.</p>`
-}
+},
+  {
+    id: 'mcp-desktop', title: "MCP and AI assistants on desktop", group: 'Consulta',
+    summary: "Connect a local AI client, control permissions and follow commands in identified projects.",
+    html: `
+<p>MCP lets a compatible AI assistant inspect Oficina CAM desktop and, when you allow it, program a project through structured commands. The assistant uses the tools published by the application; it does not need to click every field in the interface. The server runs on the same computer while Oficina CAM is open. The web version does not include this server.</p>
+<figure><svg viewBox="0 0 760 155" role="img" aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc" xmlns="http://www.w3.org/2000/svg"><title id="mcp-desktop-fluxo-title">From assistant to CAM project</title><desc id="mcp-desktop-fluxo-desc">The AI client sends authenticated commands to the local server. Project commands identify the work, and the application validates changes before calculating CAM.</desc><g fill="#eaf3fb" stroke="#6a879a" stroke-width="2"><rect x="8" y="30" width="165" height="80" rx="8"/><rect x="200" y="30" width="165" height="80" rx="8"/><rect x="392" y="30" width="165" height="80" rx="8"/><rect x="584" y="30" width="165" height="80" rx="8"/></g><g fill="#18384c" font-family="system-ui,sans-serif" font-size="14" text-anchor="middle"><text x="90" y="62">AI client</text><text x="90" y="89">MCP commands</text><text x="282" y="62">Local server</text><text x="282" y="89">Key + permission</text><text x="474" y="62">Identified project</text><text x="474" y="89">Revision checked</text><text x="666" y="62">Oficina CAM</text><text x="666" y="89">Data and toolpaths</text></g><g stroke="#4381a6" stroke-width="3" fill="none"><path d="M177 70h17m-7-6 7 6-7 6 M369 70h17m-7-6 7 6-7 6 M561 70h17m-7-6 7 6-7 6"/></g></svg><figcaption>The AI client interprets your request; Oficina CAM validates and executes the available commands.</figcaption></figure>
+<h2 id="mcp-desktop-ativar">Enable and connect</h2>
+<ol>
+<li>Open the desktop version and finish the startup dialog. Click the <strong>gear to the right of GitHub → MCP · AI assistants</strong>.</li>
+<li>Check <strong>Enable MCP server</strong>, review the port and click <strong>Apply</strong>. The default is <code>49731</code>, with address <code>http://127.0.0.1:49731/mcp</code>. Wait for the Active status before connecting the client.</li>
+<li>Use <strong>Copy HTTP configuration</strong> and configure an HTTP MCP server in your AI client. Configuration formats vary between clients; if yours has separate fields, enter the Local address and the <code>Authorization: Bearer YOUR_KEY</code> header.</li>
+<li>Connect the client and first request the project list and a summary of your intended project. The initial mode permits queries. To create or change programming and calculate toolpaths, check <strong>Allow project changes</strong> and apply.</li>
+<li>Keep the application open. To stop accepting new commands, uncheck Enable MCP server and apply. Preferences are remembered by this installation; an enabled server starts again after the application is ready.</li>
+</ol>
+<p>The key is required even in read-only mode. The server listens only on <code>127.0.0.1</code>; a client on the same computer can reach it. An AI service that runs its MCP connection on another server cannot reach this local address. Returned data is handled by your chosen client and AI provider.</p>
+<h2 id="mcp-desktop-controles">Connection controls</h2>
+<table><thead><tr><th>Control</th><th>Use</th></tr></thead><tbody>
+<tr><td>Enable MCP server</td><td>Initially unchecked. Apply starts or stops local service.</td></tr>
+<tr><td>Allow project changes</td><td>Initially unchecked. Enables commands that change projects, operations, selection or calculated results. It does not grant unrestricted file-system access.</td></tr>
+<tr><td>Port</td><td>Local TCP port from 1024 to 65535. If another program is using it, choose a different one and also update the client's address.</td></tr>
+<tr><td>Refresh status</td><td>Checks whether the server is actually running and displays its connection state. An enabled preference does not mean a startup failure has been resolved.</td></tr>
+<tr><td>Local address</td><td>URL the client must use, including <code>/mcp</code>.</td></tr>
+<tr><td>Show key / Hide key / Copy key</td><td>The key is initially hidden. Copy it only to the client that may access the application.</td></tr>
+<tr><td>Generate new key</td><td>Replaces the local key and invalidates the previous one. Update the configuration of clients that should keep connecting.</td></tr>
+<tr><td>Copy HTTP configuration</td><td>Copies the address and authentication to help register the server. It does not automatically install or configure another application.</td></tr>
+</tbody></table>
+<p>Settings and the key belong to this desktop installation. The key is not included in an OFCAM project or in <strong>Export settings</strong>. On another computer, configure the connection using that installation's key. The last-command indication helps you follow activity without showing its arguments.</p>
+<h2 id="mcp-desktop-configuracao">Client configuration example</h2>
+<pre><code>{
+  "mcpServers": {
+    "oficina-cam": {
+      "type": "http",
+      "url": "http://127.0.0.1:49731/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_KEY"
+      }
+    }
+  }
+}</code></pre>
+<p>This is a generic example. Replace <code>YOUR_KEY</code> with the key shown in the application and use the configured port. Some clients use a different structure to register the URL and headers. The connection uses <a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/transports" target="_blank" rel="noopener">MCP Streamable HTTP</a> with JSON responses. Opening the URL in a browser is not equivalent to connecting an MCP client. Clients that only support stdio transport need HTTP support or an external adapter; the application does not install that adapter.</p>
+<h2 id="mcp-desktop-projetos">Projects, revisions and calculations</h2>
+<p>Start with <code>get_status</code> and <code>list_projects</code>, then use the returned <code>projectId</code> in <code>get_project</code>. Names may repeat; the identifier distinguishes tabs. Reading an inactive project's snapshot is allowed. Project changes target the active tab only: use <code>activate_project</code> explicitly when needed. An addressed request is never redirected to whichever project happens to be open. <code>capture_view</code> also requires the identified project to be active.</p>
+<p>Before changing a project, read its current <code>revision</code> and send that value as <code>expectedRevision</code>. Read it again after changes. If the user or another command has already modified the work, a stale revision is rejected: query the project and review the action. Do not repeat an edit with invented numbers. Pending interface edits, calculations and other activities can block incompatible commands until they finish or are canceled.</p>
+<p><code>calculate_operations</code> starts work and returns <code>jobId</code>; poll <code>get_job</code> until its state changes from <code>running</code> to <code>completed</code>, <code>failed</code> or <code>cancelled</code>. Receiving the identifier does not mean paths are ready. A completed batch can contain individual operation failures: inspect the progress summary and project results. <code>cancel_job</code> cancels only an MCP calculation; completed operations remain and unfinished ones stay pending. Geometry, limit and tool errors still pass through the CAM engine.</p>
+<h2 id="mcp-desktop-recursos">Available commands</h2>
+<table><thead><tr><th>MCP command</th><th>Use and permission</th></tr></thead><tbody>
+<tr><td><code>get_status</code> / <code>list_projects</code></td><td>Read readiness, activity and open projects with their identifiers and revisions.</td></tr>
+<tr><td><code>get_project</code></td><td>Reads the identified project's model, setup, operations and results, including an inactive tab. It does not return the mesh or private computer paths.</td></tr>
+<tr><td><code>get_libraries</code> / <code>get_operation_schema</code></td><td>Read libraries and the strategy's parameters, units and defaults. Shared libraries are not edited through MCP. Library queries accept <code>kind</code>, <code>offset</code> and <code>limit</code> for pagination, with at most 100 records per group per page.</td></tr>
+<tr><td><code>create_project</code></td><td>Creates an independent tab without a saved file, preserving existing work. Requires changes to be allowed.</td></tr>
+<tr><td><code>activate_project</code></td><td>Explicitly activates the identified tab after checking its revision. Requires changes to be allowed; incompatible activities prevent switching.</td></tr>
+<tr><td><code>import_stl</code></td><td>Accepts a name and base64 STL content. Requires changes to be allowed. Replacing the existing model requires <code>replaceExisting: true</code>; it preserves programming and invalidates toolpaths when geometry changes.</td></tr>
+<tr><td><code>update_setup</code></td><td>Changes stock, G54 origin, absolute XYZ rotation, name or applied machine. Requires changes to be allowed. Geometry changes leave dependent toolpaths pending.</td></tr>
+<tr><td><code>add_operation</code> / <code>update_operation</code></td><td>Add or edit validated parameters, with tool and preset selection. Require changes to be allowed. Adding does not calculate the toolpath; editing does not change an existing strategy type.</td></tr>
+<tr><td><code>remove_operation</code></td><td>Removes exactly the identified operation and invalidates affected dependencies. Requires changes to be allowed.</td></tr>
+<tr><td><code>reorder_operations</code> / <code>select_operations</code></td><td>Reorder the sequence or select the operations shown, simulated and exported. Require changes to be allowed. Reordering receives every ID once, in the intended order.</td></tr>
+<tr><td><code>calculate_operations</code></td><td>Starts a calculation task and returns <code>jobId</code>. Without <code>operationId</code>, recalculates the sequence; with it, requests one operation. Requires changes to be allowed.</td></tr>
+<tr><td><code>get_job</code> / <code>cancel_job</code></td><td>Inspect or cancel an MCP task by <code>jobId</code>. Inspection is read-only; cancellation requires changes to be allowed. Cancellation retains completed operations and leaves unfinished ones pending.</td></tr>
+<tr><td><code>export_gcode</code> / <code>export_project</code></td><td>Create content for the client to download without directly writing to disk. G-code uses calculated operations in tree order: checked operations by default or the supplied IDs. OFCAM includes the embedded STL.</td></tr>
+<tr><td><code>read_artifact</code></td><td>Reads text chunks of an immutable export using its <code>artifactId</code>.</td></tr>
+<tr><td><code>capture_view</code></td><td>Returns a PNG of the active project's 3D view. It is an application preview, not a measurement of the machined part.</td></tr>
+<tr><td><code>set_view</code></td><td>Selects isometric, top, side or fit camera view. Requires changes to be allowed; it does not rotate the machining setup.</td></tr>
+<tr><td><code>show_simulation</code> / <code>close_simulation</code></td><td>Open simulation of selected calculated operations or restore the original view. Require changes to be allowed. <code>play: true</code> starts playback; opening simulation is not a completed program verification.</td></tr>
+</tbody></table>
+<p>The <code>tools/list</code> catalog provides exact schemas. Internal names remain English in every interface language. For <code>operation</code>, use <code>face</code> (Face Milling), <code>rough</code> (Layer Roughing), <code>adaptive3d</code> (3D Adaptive Clearing), <code>contours2d</code> (Flat Finishing), <code>profile2d</code> (2D Contour) or <code>parallel</code> (3D Parallel). Consult the strategy schema before sending specific fields.</p>
+<p>Values use CAM units: dimensions and tolerances in millimeters, feeds in mm/min, angles in degrees and spindle speed in rpm. <code>toolId</code> identifies the library record; <code>toolNumber</code> is the operation's T number. A <code>presetMaterial</code> applies the matching tool/strategy preset, and any accompanying <code>parameters</code> fields override the resulting values. An AI request does not turn initial values into cutting conditions validated for your machine.</p>
+<p>Face boundaries can use triangle IDs; a cavity selection must already exist in the project. MCP does not invent cavity chains or offer interactive selection of every CAD entity. Inspect regions in the 3D view. Operations retain their own tool parameters, and libraries remain shared and accessible through MCP for inspection only.</p>
+<p>One possible sequence is to query status and projects, explicitly activate the intended job, read its revision, inspect the strategy schema, add an operation and track its calculation. Then request simulation or a view capture and review the result. MCP does not send commands to a CNC, start the spindle or execute the program on the machine.</p>
+<h2 id="mcp-desktop-arquivos">Import and chunked exports</h2>
+<p><code>import_stl</code> accepts <code>dataBase64</code> containing binary or ASCII STL up to 25 MiB before encoding. Importer limits and normalization still apply. There is no local-path argument: the client supplies the content. For work exceeding the AI client's message limit, import the STL through the interface and use MCP with the already open project.</p>
+<p><code>export_project</code> and <code>export_gcode</code> return metadata and an <code>artifactId</code>. Use <code>read_artifact</code> starting at offset zero, concatenate text in the received order and continue at <code>nextOffset</code> until <code>eof</code>. Offsets and lengths count UTF-8 bytes; each read is at most 65,536 bytes and preserves complete character boundaries. Do not count visible characters to invent the next offset.</p>
+<p>Artifacts are immutable in-memory copies, not files saved by Oficina CAM. They expire after 30 minutes; the cache holds at most four artifacts and 128 MiB and may evict older ones. If an artifact expired or was evicted, export again and read the new identifier from the beginning. The client is responsible for writing content to a file. Exporting OFCAM through MCP does not bind an autosave destination; use Save project in the interface for that. Each export is limited to 64 MiB; for larger files, use the interface's export dialog.</p>
+<h2 id="mcp-desktop-problemas">When a connection or command fails</h2>
+<table><thead><tr><th>Situation</th><th>What to check</th></tr></thead><tbody>
+<tr><td>Connection refused or server disabled</td><td>Keep desktop open, enable the server, apply and use Refresh status. Check the port and complete address.</td></tr>
+<tr><td>Port occupied</td><td>Choose another free port and copy the configuration to the client again.</td></tr>
+<tr><td>Authentication rejected</td><td>Check the Bearer header. After generating another key, the old configuration no longer works.</td></tr>
+<tr><td>Changes not allowed</td><td>Enable Allow project changes only when you want the client to perform those actions; queries do not need this permission.</td></tr>
+<tr><td>Outdated project, revision or task</td><td>List and query the project or task again. Do not silently switch to another job or assume a calculation finished.</td></tr>
+<tr><td>Application busy or edit pending</td><td>Finish, save or discard the edit through the interface, or wait for the current activity. Then query state again.</td></tr>
+</tbody></table>
+<p>MCP and the <a href="#modelo-solidcraft">SolidCraft connection</a> are separate features. The CAD connection updates the mesh; MCP makes Oficina CAM commands available to the assistant. Having a link does not authorize the assistant to model in SolidCraft. Both features respect CAM tabs and working state.</p>`
+  }
 ];
