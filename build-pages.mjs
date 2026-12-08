@@ -15,6 +15,7 @@ const portable = path.join(output, 'Oficina-CAM.html');
 fs.copyFileSync(portable, path.join(output, 'index.html'));
 fs.unlinkSync(portable);
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
+fs.writeFileSync(path.join(output, 'CNAME'), 'app.oficinacam.com\n');
 const manual = spawnSync(process.execPath, ['build-manual.mjs', output], {cwd: root, stdio: 'inherit'});
 if (manual.error) throw manual.error;
 if (manual.status !== 0) process.exit(manual.status || 1);
