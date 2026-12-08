@@ -1,4 +1,6 @@
+import {fixtureChapter} from './manual-fixtures.mjs';
 export const toolChapters = [
+fixtureChapter('en'),
 {
  id:'maquinas',title:'Machines and machining time',group:'Tools and materials',
  summary:'Register machines, apply their limits to the project and estimate time including acceleration, corners and pauses.',

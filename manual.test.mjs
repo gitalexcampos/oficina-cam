@@ -5,7 +5,7 @@ import {renderManual} from './build-manual.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
 
 const result=renderManual(),html=result.html;
-assert.equal(result.chapters.length,25);
+assert.equal(result.chapters.length,26);
 const machineChapter=html.match(/<article[^>]*id="maquinas"[\s\S]*?<\/article>/)?.[0];assert.ok(machineChapter);
 for(const term of ['3.000 mm/min','150 mm/s²','Aplicar ao projeto','Limites por eixo','G4 P3','CV Distance Tolerance'])assert.ok(machineChapter.includes(term),'Machine guide explains '+term);
 for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','contorno-externo','paralelo-3d']){

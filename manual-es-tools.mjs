@@ -1,5 +1,7 @@
+import {fixtureChapter} from './manual-fixtures.mjs';
 // Complete Spanish reference chapters; all identifiers retain their source form.
 export const toolChapters = [
+fixtureChapter('es'),
 {
 id:'maquinas',title:'Máquinas y tiempo de mecanizado',group:'Herramientas y materiales',summary:'Registre máquinas, aplique sus límites al proyecto y estime el tiempo incluyendo aceleración, esquinas y pausas.',
 html:`<p>Abra <strong>Configuración → Máquina</strong>. El registro inicial <strong>CNC de 3 ejes</strong> utiliza una velocidad máxima de <strong>3.000 mm/min</strong>, una aceleración de <strong>150 mm/s²</strong> y rápidos de <strong>3.000 mm/min</strong>. Son valores de referencia editables.</p>

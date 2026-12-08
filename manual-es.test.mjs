@@ -24,7 +24,7 @@ for(const [source,translated] of [[sourceWorkflow,workflowChapters],[sourceOpera
   chapters++;anchors+=collect(b.html,/\bid="([^"]+)"/g).length;links+=collect(b.html,/\bhref="([^"]+)"/g).length;
  }
 }
-assert.equal(chapters,24);assert.ok(toolChapters.some(chapter=>chapter.id==='maquinas'));
+assert.equal(chapters,25);assert.ok(toolChapters.some(chapter=>chapter.id==='maquinas'));
 const textNodes=new Set(Object.values(manualDiagrams).flatMap(svg=>collect(svg,/<(?:text|title|desc)\b[^>]*>([^<]*)<\/(?:text|title|desc)>/g)));
 textNodes.add('Ilustração esquemática. Use a simulação do seu projeto para conferir o percurso calculado.');
 for(const value of textNodes){assert.ok(Object.hasOwn(diagramTranslations,value),'missing SVG translation: '+value);assert.ok(typeof diagramTranslations[value]==='string'&&diagramTranslations[value].trim());}

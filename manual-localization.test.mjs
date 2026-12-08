@@ -45,7 +45,7 @@ const mcpKeyPlaceholder={pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,25,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,26,language+': complete manual, including generated field reference');
  assert.deepEqual(chapters.map(chapter=>chapter.id),built.pt.chapters.map(chapter=>chapter.id));
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
@@ -81,7 +81,7 @@ for(const language of languages){
   assert.ok(html.includes(escape(translateText(entry.text,language))),language+': complete help text '+entry.title);
  }
  const translated=articles(html),sourceArticles=articles(built.pt.html);
- for(let index=0;index<24;index++){
+ for(let index=0;index<25;index++){
   assert.equal(translated[index][1],sourceArticles[index][1]);
   assert.ok(translated[index][2].length>sourceArticles[index][2].length*.65,language+': no summarized chapter '+translated[index][1]);
  }
@@ -172,4 +172,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('de'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES complete standalone manual builds, 25 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES complete standalone manual builds, 26 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

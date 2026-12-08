@@ -1,5 +1,7 @@
+import {fixtureChapter} from './manual-fixtures.mjs';
 // Manual chapters checked against the editable application modules.
 export const toolChapters = [
+fixtureChapter('pt'),
 {
  id:'maquinas',title:'Máquinas e tempo de usinagem',group:'Ferramentas e materiais',
  summary:'Cadastre máquinas, aplique seus limites ao projeto e estime o tempo incluindo aceleração, cantos e pausas.',
