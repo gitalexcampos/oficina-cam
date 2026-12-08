@@ -41,6 +41,8 @@ import {createModelRenderer,reachStatusColor} from './model-renderer.js';
 import {initToolReachUI} from './tool-reach-ui.js';
 import {defaultMachineProfile,validateMachineProfile} from './machine-profile.js';
 import {initMachineLibraryUI} from './machine-library-ui.js';
+import {readMachineLibrary} from './machine-library.js';
+import {createMCPApplication} from './mcp-app.js';
 import {initI18n,translateText,subscribeLanguage,setLanguage} from './i18n.js';
 import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from './program.js';
 // Complete any interrupted library transaction before default migrations run.
@@ -714,6 +716,79 @@ startupUI=initStartupUI({
  onRecover:record=>{projectRecovery=record;return recoverProject();}
 });
 initContextHelp();
+if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
+
+// MCP shares the live application transactions. It never evaluates arbitrary
+// JavaScript, trusts imported paths, or silently switches the destination tab.
+function mcpProjectState(id){
+ const tab=projectTabs.find(item=>item.id===id);if(!tab)return null;
+ if(id===activeProjectTabId)return {id,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:$('filename').textContent,model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
+ const saved=tab.snapshot,doc=saved.document;
+ return {id,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
+}
+function mcpBusy({simulation=false}={}){
+ if(projectTabsBusy||projectRestoring||projectIOBusy||worker||cavityWorker||recalculationRun||toolReachUI?.isBusy?.())return 'Finish or cancel the current calculation, file operation or tab change.';
+ if(startupUI?.isOpen())return 'Choose a project in the startup dialog first.';
+ if(editingDirty||draftPending||rotationPending||pickingArea||pickingZero||pickingProfileTabs)return 'Save or discard pending operation edits, orientation or geometry selection in the interface.';
+ if(toolLibrary.hasUnsavedChanges()||presetLibraryUI?.hasUnsavedChanges()||settingsBackupUI?.hasPendingImport())return 'Save or discard pending library/settings edits first.';
+ if(getDesktop()?.getSolidCraftController?.()?.isBusy?.())return 'Wait for the SolidCraft transfer.';
+ if(!simulation&&(simulationPanelOpen||simActive||simPlaying))return 'Close the simulation before changing the project.';
+ return null;
+}
+function mcpSyncEditor(){
+ const editing=entries.find(entry=>entry.id===editingId);
+ if(editing){editingId=null;applyParameterInputs(operationParameters(editing));editingId=editing.id;result=editing.result;$('operation-name').value=editing.name;$('tool-number').value=editing.toolNumber;draftNeedsAreaReview=!!editing.needsAreaReview;}
+ else {editingId=null;result=null;selectedFaces.clear();cavitySelections=[];profileTabPoints=[];draftNeedsAreaReview=false;}
+ if(!entries.some(entry=>entry.id===selectedOperationId))selectedOperationId=null;
+ editingDirty=false;draftPending=false;
+}
+function mcpCommitOperations(next,isCurrent=()=>true){
+ checkOperationMetadata(next);if(!isCurrent())throw Error('MCP request expired before applying the operation.');leaveGeometrySelection();projectRestoring=true;
+ try{entries=next;nextOperationId=Math.max(nextOperationId,...entries.map(entry=>entry.id+1));mcpSyncEditor();clearSimulation();version++;recalculationProgress=null;}
+ finally{projectRestoring=false;}
+ markProjectChanged();renderProgram();draw();status('Operações atualizadas via MCP. Confira os parâmetros e recalcule os percursos pendentes.');
+}
+function mcpCommitSetup(change){
+ projectRestoring=true;
+ try{
+  model=change.model;appliedRotation=(model.orientation??change.rotation).slice();rotationPending=false;entries=change.entries;selectedMachine=change.machine;$('project-name').value=change.name;
+  for(const [id,value]of Object.entries(change.setup))if($(id))$(id).value=value===null?'':String(value);
+  rotationIds.forEach((id,index)=>$(id).value=String(appliedRotation[index]));
+  if(change.geometryChanged){mcpSyncEditor();invalidate({operationChanged:false});recalculationProgress=null;toolReachUI?.cancel?.();}
+  else clearSimulation();
+  machineLibraryUI?.resetToProject();updateModelLabels($('filename').textContent);updateOriginPreview();updateLimitsPreview();
+ }finally{projectRestoring=false;}
+ markProjectChanged();renderProgram();draw();
+}
+function mcpImportModel(next,name,size,replacing,isCurrent=()=>true){
+ const source={key:crypto.randomUUID(),name,lastModified:0,size};
+ if(replacing&&sameSTLGeometry(originalModel,next)){projectSource=source;linkedSTLHandle=null;updateModelLabels(name);markProjectChanged();}
+ else if(replacing)replaceProjectModel(next,name,source,null,{isCurrent});
+ else {setModel(next,name);projectSource=source;markProjectChanged();}
+ getDesktop()?.getSolidCraftController?.()?.restoreBinding?.(null);updateProjectUI();renderProgram();draw();
+}
+function mcpCalculate(operationId){
+ const completion=recalculateProgram(operationId??null),ownedRun=recalculationRun;
+ if(!ownedRun)throw Error('The calculation could not start. Check the project state.');
+ let finished=null;
+ const settled=completion.finally(()=>{finished=structuredClone(recalculationProgress);});
+ return {completion:settled,progress:()=>finished??recalculationProgress,cancel:()=>{if(recalculationRun===ownedRun)cancelProgramRecalculation();}};
+}
+function mcpApplicationPorts(){
+ return {
+  activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,
+  projects:()=>projectTabs.map(tab=>{const s=mcpProjectState(tab.id);return {projectId:s.id,revision:s.revision,name:s.name,active:s.active,operations:s.entries.length,pendingEdits:s.pendingEdits};}),
+  libraries:()=>({tools:readToolLibrary(appStorage()),presets:readPresetLibrary(appStorage()),machines:readMachineLibrary(appStorage())}),
+  newProject:async(name,isCurrent)=>{const id=activeProjectTabId,revision=projectRevision,guard=()=>isCurrent()&&activeProjectTabId===id&&projectRevision===revision;const ok=await newProjectTab({isCurrent:guard});if(ok&&isCurrent()){$('project-name').value=name;markProjectChanged();}return ok;},
+  activate:(id,isCurrent)=>{const from=activeProjectTabId,revision=projectRevision,targetRevision=mcpProjectState(id)?.revision;return activateProjectTab(id,{isCurrent:()=>isCurrent()&&activeProjectTabId===from&&projectRevision===revision&&mcpProjectState(id)?.revision===targetRevision});},
+  commitOperations:mcpCommitOperations,commitSetup:mcpCommitSetup,importModel:mcpImportModel,calculate:mcpCalculate,
+  commitSelection:ids=>{entries=entries.map(entry=>({...entry,selected:ids.includes(entry.id)}));clearSimulation();markProjectChanged();renderProgram();draw();},
+  exportProject:id=>serializeProject(id===activeProjectTabId?captureProjectState():projectTabs.find(tab=>tab.id===id).snapshot.document),
+  captureView:()=>{draw();return canvas.toDataURL('image/png');},
+  setView:view=>{({isometric:$('iso'),top:$('topview'),side:$('sideview'),fit:$('fit')})[view].click();},
+  simulation:(show,play=false)=>{if(show){if(camWorkspace.open('simulation')===false)throw Error('Could not open simulation.');if(!sim)throw Error('Simulation could not be prepared.');if(play&&!simPlaying)$('sim-play').click();}else if(simulationPanelOpen)camWorkspace.close({force:true});}
+ };
+}
 
 // Tabs retain live, trusted in-memory results. Portable project loading still
 // discards imported paths; switching tabs never serializes or reparses a project.
@@ -774,18 +849,18 @@ async function flushProjectTab(){
  return true;
 }
 function createProjectTabRecord(){const id=crypto.randomUUID();return {id,recoverySlot:id,name:translateText('Projeto CAM'),dirty:false,inProgress:false,handle:null,snapshot:null};}
-async function activateProjectTab(id){
+async function activateProjectTab(id,{isCurrent=()=>true}={}){
  if(id===activeProjectTabId)return true;const target=projectTabs.find(tab=>tab.id===id);if(!target||projectTabsBusy)return false;
  if(!projectTabCanLeave())return false;projectTabsBusy=true;syncProjectTabs();let previous=null;
- try{if(!await flushProjectTab())return false;previous=storeActiveProjectTab();activeProjectTabId=id;restoreProjectTabState(target.snapshot);return true;}
+ try{if(!await flushProjectTab()||!isCurrent())return false;previous=storeActiveProjectTab();activeProjectTabId=id;restoreProjectTabState(target.snapshot);return true;}
  catch(error){if(previous?.snapshot){activeProjectTabId=previous.id;restoreProjectTabState(previous.snapshot);}projectMessage('Não foi possível trocar de projeto: '+error.message,'error');return false;}
  finally{projectTabsBusy=false;syncProjectTabs();}
 }
-async function newProjectTab(){
+async function newProjectTab({isCurrent=()=>true}={}){
  if(projectTabsBusy||!projectTabCanLeave())return false;projectTabsBusy=true;syncProjectTabs();
  let previous=null,target=null;
  try{
-  if(!await flushProjectTab())return false;previous=storeActiveProjectTab();
+  if(!await flushProjectTab()||!isCurrent())return false;previous=storeActiveProjectTab();
   target=previous&&!previous.inProgress?previous:createProjectTabRecord();if(target!==previous)projectTabs.push(target);activeProjectTabId=target.id;
   restoreProjectTabState(projectTabTemplate);target.snapshot=captureProjectTabState();syncProjectTabs();return true;
  }catch(error){if(target&&target!==previous)projectTabs=projectTabs.filter(tab=>tab!==target);if(previous?.snapshot){activeProjectTabId=previous.id;restoreProjectTabState(previous.snapshot);}projectMessage('Não foi possível criar o projeto: '+error.message,'error');return false;}
@@ -959,11 +1034,12 @@ async function recalculateProgram(operationId=null){
  }
 }
 
-function replaceProjectModel(m,name,source,handle){
+function replaceProjectModel(m,name,source,handle,{isCurrent=()=>true}={}){
  // Compute replacements before mutating state. Face IDs and cavity chains are
  // retained only when their geometry can be confirmed on the replacement mesh.
  const rotated=rotateModel(m,appliedRotation),draft=captureProjectDraft(),draftRegion=remapProjectRegions(model,rotated,draft.parameters);
  const updated=entries.map(e=>{const region=remapProjectRegions(model,rotated,operationParameters(e));return {...e,parameters:region.parameters,result:null,staleReason:'Modelo atualizado',needsAreaReview:!!e.needsAreaReview||region.needsAreaReview};});
+ if(!isCurrent())throw Error('A solicitação expirou antes da atualização do modelo.');
  invalidate();projectRestoring=true;
  try{entries=[];editingId=null;originalModel=m;model=rotated;projectSource=source;linkedSTLHandle=handle;selectedFaces.clear();cavitySelections=[];simulationOutlines=new WeakMap();setZeroPicking(false);applyParameterInputs(draftRegion.parameters);entries=updated;editingId=draft.editingId;editingDirty=draft.editingDirty;draftPending=!!draft.pending;recalculationProgress=null;draftNeedsAreaReview=draft.needsAreaReview||draftRegion.needsAreaReview;result=null;clearSimulation();$('operation-name').value=draft.name;$('tool-number').value=draft.toolNumber??'';updateModelLabels(name);updateMeshUI();updateToolUI();updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();renderProgram();draw();}
  finally{projectRestoring=false;markProjectChanged();}

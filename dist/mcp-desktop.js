@@ -1,0 +1,127 @@
+import {getLanguage,subscribeLanguage} from './i18n.js';
+
+const mcpMessages={
+ pt:{title:'MCP · Assistentes de IA',enable:'Ativar servidor MCP',changes:'Permitir alterações nos projetos',port:'Porta',apply:'Aplicar',refresh:'Atualizar estado',address:'Endereço local',token:'Chave de acesso',show:'Mostrar chave',hide:'Ocultar chave',copyToken:'Copiar chave',rotate:'Gerar nova chave',copyConfig:'Copiar configuração HTTP',loading:'Carregando configurações MCP…',saving:'Aplicando configurações MCP…',off:'Desativado',read:'Ativo · somente leitura',write:'Ativo · alterações permitidas',stopped:'Servidor parado',local:'Conexão local, disponível enquanto o Oficina CAM desktop estiver aberto.',access:'Com alterações permitidas, o assistente pode modificar projetos e calcular percursos. Revise o resultado antes de usinar.',config:'Use um cliente MCP com transporte HTTP e cabeçalho Authorization. A estrutura de configuração pode variar entre clientes.',secret:'A chave fica neste computador e não entra nos arquivos de projeto nem no backup de configurações.',invalid:'A resposta do servidor MCP é inválida.',invalidPort:'Use uma porta inteira entre 1024 e 65535.',unavailable:'O controle MCP do projeto ainda não está disponível.',error:'Não foi possível atualizar o MCP.',copiedToken:'Chave copiada.',copiedConfig:'Configuração HTTP copiada.',copyError:'Não foi possível copiar. Use o endereço e a chave exibidos para configurar o cliente.',rotated:'Nova chave gerada. Atualize a configuração dos clientes conectados.',last:'Última chamada',pending:'em execução',done:'concluída',failed:'não concluída',none:'Nenhuma chamada nesta sessão.'},
+ en:{title:'MCP · AI assistants',enable:'Enable MCP server',changes:'Allow project changes',port:'Port',apply:'Apply',refresh:'Refresh status',address:'Local address',token:'Access key',show:'Show key',hide:'Hide key',copyToken:'Copy key',rotate:'Generate new key',copyConfig:'Copy HTTP configuration',loading:'Loading MCP settings…',saving:'Applying MCP settings…',off:'Disabled',read:'Active · read only',write:'Active · changes allowed',stopped:'Server stopped',local:'Local connection, available while Oficina CAM desktop is open.',access:'When changes are allowed, the assistant can modify projects and calculate toolpaths. Review the result before machining.',config:'Use an MCP client with HTTP transport and an Authorization header. Configuration structure may differ between clients.',secret:'The key stays on this computer and is excluded from project files and settings backups.',invalid:'The MCP server response is invalid.',invalidPort:'Use an integer port between 1024 and 65535.',unavailable:'Project MCP control is not available yet.',error:'Could not update MCP.',copiedToken:'Key copied.',copiedConfig:'HTTP configuration copied.',copyError:'Could not copy. Use the displayed address and key to configure the client.',rotated:'New key generated. Update the configuration of connected clients.',last:'Last call',pending:'running',done:'completed',failed:'not completed',none:'No calls in this session.'},
+ es:{title:'MCP · Asistentes de IA',enable:'Activar servidor MCP',changes:'Permitir cambios en los proyectos',port:'Puerto',apply:'Aplicar',refresh:'Actualizar estado',address:'Dirección local',token:'Clave de acceso',show:'Mostrar clave',hide:'Ocultar clave',copyToken:'Copiar clave',rotate:'Generar nueva clave',copyConfig:'Copiar configuración HTTP',loading:'Cargando ajustes MCP…',saving:'Aplicando ajustes MCP…',off:'Desactivado',read:'Activo · solo lectura',write:'Activo · cambios permitidos',stopped:'Servidor detenido',local:'Conexión local, disponible mientras Oficina CAM de escritorio esté abierto.',access:'Al permitir cambios, el asistente puede modificar proyectos y calcular trayectorias. Revise el resultado antes de mecanizar.',config:'Use un cliente MCP con transporte HTTP y cabecera Authorization. La estructura de configuración puede variar entre clientes.',secret:'La clave permanece en este equipo y no se incluye en archivos de proyecto ni copias de configuración.',invalid:'La respuesta del servidor MCP no es válida.',invalidPort:'Use un puerto entero entre 1024 y 65535.',unavailable:'El control MCP del proyecto aún no está disponible.',error:'No se pudo actualizar MCP.',copiedToken:'Clave copiada.',copiedConfig:'Configuración HTTP copiada.',copyError:'No se pudo copiar. Use la dirección y la clave mostradas para configurar el cliente.',rotated:'Nueva clave generada. Actualice la configuración de los clientes conectados.',last:'Última llamada',pending:'en ejecución',done:'completada',failed:'no completada',none:'Ninguna llamada en esta sesión.'}
+};
+const text=key=>(mcpMessages[getLanguage()]??mcpMessages.en)[key];
+function mcpStatus(value){
+ if(!value||typeof value.enabled!=='boolean'||typeof value.running!=='boolean'||typeof value.allowChanges!=='boolean'||!Number.isInteger(value.port)||value.port<1024||value.port>65535||value.url!==`http://127.0.0.1:${value.port}/mcp`||typeof value.token!=='string'||value.running&&!value.enabled)throw Error(text('invalid'));
+ const unavailable=value.token===''&&typeof value.error==='string'&&value.error.length>0&&!value.running;
+ if(!unavailable&&(value.token.length<16||value.token.length>512||!/[A-Za-z0-9]/.test(value.token)||/[\r\n\s]/.test(value.token)))throw Error(text('invalid'));
+ return {...value};
+}
+export function mcpClientConfiguration(status){
+ const value=mcpStatus(status);
+ if(!value.token)throw Error(text('unavailable'));
+ return JSON.stringify({mcpServers:{'oficina-cam':{type:'http',url:value.url,headers:{Authorization:'Bearer '+value.token}}}},null,2);
+}
+const errorResult=message=>({isError:true,content:[{type:'text',text:message}]});
+const plainArguments=value=>value&&typeof value==='object'&&!Array.isArray(value);
+
+// Native claim is a lease: an expired request or an old server generation must
+// never reach the project adapter. Long calculations return a job, not a held
+// HTTP request. Reconfiguration also fences adapters that yield before commit.
+export function createMCPController({status,configure,rotate,listen,claim,complete,call,onChange=()=>{},now=()=>Date.now()}){
+ let state={native:null,busy:false,mode:'loading',error:null,notice:null,lastCall:null},started=false,destroyed=false,epoch=0,unlisten=null;
+ const seen=new Set(),inflight=new Set();
+ const snapshot=()=>({...state,native:state.native?{...state.native}:null,lastCall:state.lastCall?{...state.lastCall}:null});
+ const publish=patch=>{if(!destroyed){state={...state,...patch};onChange(snapshot());}};
+ const message=error=>String(error?.message??error).split(state.native?.token||'\u0000').join('[access key]');
+ async function receive(request){
+  if(destroyed||!request||typeof request.requestId!=='string'||!request.requestId||request.requestId.length>160||seen.has(request.requestId)||!Number.isSafeInteger(request.expiresAt)||request.expiresAt<=now())return;
+  const id=request.requestId,currentEpoch=epoch;seen.add(id);if(seen.size>512){for(const old of seen)if(!inflight.has(old)){seen.delete(old);if(seen.size<=256)break;}}inflight.add(id);
+  const isCurrent=()=>!destroyed&&epoch===currentEpoch&&now()<request.expiresAt;
+  try{
+   if(!await claim(id)||!isCurrent())return;
+   const valid=typeof request.name==='string'&&/^[a-zA-Z0-9_.-]{1,128}$/.test(request.name)&&plainArguments(request.arguments??{})&&typeof request.allowChanges==='boolean';
+   if(!valid){await complete(id,errorResult('Invalid MCP command envelope.'));return;}
+   publish({lastCall:{name:request.name,state:'pending'}});
+   let result;
+   try{
+    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,expiresAt:request.expiresAt,isCurrent});
+    if(!result||!Array.isArray(result.content))result=errorResult('The project returned an invalid MCP result.');
+   }catch(error){result=errorResult(message(error));}
+   if(!isCurrent())return;
+   if(await complete(id,result)!==true)throw Error('The MCP request is no longer active.');
+   publish({lastCall:{name:request.name,state:result.isError?'failed':'done'}});
+  }catch(error){if(isCurrent())publish({error:message(error),lastCall:state.lastCall?.name===request.name?{name:request.name,state:'failed'}:state.lastCall});}
+  finally{inflight.delete(id);}
+ }
+ async function syncNative(){const value=mcpStatus(await status());if(!destroyed)publish({native:value});return value;}
+ async function start(){
+  if(started||destroyed)return false;started=true;publish({busy:true,mode:'loading',error:null});
+  try{
+   unlisten=await listen(receive);if(destroyed){unlisten?.();return false;}
+   const saved=await syncNative();if(destroyed)return false;
+   // A saved enabled preference is resumed only after the adapter and event
+   // listener exist. The native service is constructed stopped on launch.
+   if(saved.enabled&&!saved.running)publish({native:mcpStatus(await configure({enabled:true,port:saved.port,allowChanges:saved.allowChanges}))});
+   return !destroyed;
+  }catch(error){publish({error:message(error)});return false;}
+  finally{publish({busy:false,mode:'ready'});}
+ }
+ async function refresh(){if(state.busy||destroyed)return false;publish({busy:true,error:null,notice:null});try{await syncNative();return !destroyed;}catch(error){publish({error:message(error)});return false;}finally{publish({busy:false,mode:'ready'});}}
+ async function change(action){
+  if(state.busy||destroyed)return false;epoch++;publish({busy:true,mode:'saving',error:null,notice:null});
+  try{const value=mcpStatus(await action());if(destroyed)return false;publish({native:value});return true;}
+  catch(error){const detail=message(error);try{await syncNative();}catch{}publish({error:detail});return false;}
+  finally{publish({busy:false,mode:'ready'});}
+ }
+ async function apply(options){
+  if(!options||typeof options.enabled!=='boolean'||typeof options.allowChanges!=='boolean'||!Number.isInteger(options.port)||options.port<1024||options.port>65535){publish({error:text('invalidPort'),notice:null});return false;}
+  return change(()=>configure({enabled:options.enabled,port:options.port,allowChanges:options.allowChanges}));
+ }
+ async function regenerate(){const done=await change(rotate);if(done)publish({notice:'rotated'});return done;}
+ return {start,refresh,apply,regenerate,getState:snapshot,receive,notify:notice=>publish({notice,error:null}),report:error=>publish({error:message(error),notice:null}),destroy(){destroyed=true;epoch++;unlisten?.();}};
+}
+
+export async function installMCPUI(desktop,{doc=globalThis.document,clipboard=globalThis.navigator?.clipboard}={}){
+ if(!desktop||!doc)return null;const host=doc.getElementById('mcp-settings-host');if(!host)return null;
+ const make=(tag,id)=>{const node=doc.createElement(tag);if(id)node.id=id;return node;};
+ const panel=make('section','mcp-settings'),heading=make('h3','mcp-title'),intro=make('p'),stateLabel=make('p','mcp-status'),detail=make('p','mcp-detail'),enabled=make('input','mcp-enabled'),enabledText=make('span'),changes=make('input','mcp-allow-changes'),changesText=make('span'),port=make('input','mcp-port'),portText=make('span'),apply=make('button','mcp-apply'),refresh=make('button','mcp-refresh'),address=make('input','mcp-url'),addressText=make('span'),token=make('input','mcp-token'),tokenText=make('span'),show=make('button','mcp-show-token'),copyToken=make('button','mcp-copy-token'),rotate=make('button','mcp-rotate-token'),copyConfig=make('button','mcp-copy-config'),accessHint=make('p'),configHint=make('p'),secretHint=make('p'),last=make('p','mcp-last-call'),style=make('style');
+ style.textContent='#mcp-settings{border-top:1px solid #536273;margin-top:18px;padding-top:14px;min-width:0}#mcp-settings .mcp-check{display:flex;gap:8px;align-items:center;margin:10px 0}#mcp-settings .mcp-check input{width:auto;margin:0}#mcp-settings .mcp-field{display:grid;gap:5px;margin:10px 0}#mcp-settings .mcp-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#mcp-settings .mcp-actions button{flex:1 1 auto;margin:0}#mcp-settings .mcp-detail{font-size:12px;line-height:1.45;color:#aabcca;overflow-wrap:anywhere}#mcp-settings input{min-width:0;width:100%;box-sizing:border-box}#mcp-status{padding:10px;background:#202b37;border-left:3px solid #86c8ed}#mcp-detail[data-error="true"]{color:#f3b0ac}#mcp-settings input[readonly]{font-size:12px}';
+ panel.setAttribute('data-i18n-skip','');panel.setAttribute('aria-labelledby','mcp-title');panel.className='mcp-settings';
+ stateLabel.setAttribute('role','status');stateLabel.setAttribute('aria-live','polite');detail.setAttribute('role','status');detail.setAttribute('aria-live','polite');
+ const field=(caption,input,check=false)=>{const label=make('label');label.className=check?'mcp-check':'mcp-field';label.append(...(check?[input,caption]:[caption,input]));return label;};
+ const actions=(...buttons)=>{const box=make('div');box.className='mcp-actions';box.append(...buttons);return box;};
+ enabled.type=changes.type='checkbox';port.type='number';port.min='1024';port.max='65535';port.step='1';port.value='49731';
+ address.readOnly=token.readOnly=true;address.type='text';token.type='password';token.autocomplete='off';token.spellcheck=false;address.spellcheck=false;
+ for(const button of [apply,refresh,show,copyToken,rotate,copyConfig])button.type='button';
+ for(const node of [intro,detail,accessHint,configHint,secretHint,last])node.className='mcp-detail';
+ panel.append(heading,intro,stateLabel,detail,field(enabledText,enabled,true),field(changesText,changes,true),accessHint,field(portText,port),actions(apply,refresh),field(addressText,address),field(tokenText,token),actions(show,copyToken,rotate),secretHint,copyConfig,configHint,last);host.append(style,panel);host.hidden=false;
+ let controller=null,nativeSignature='',tokenSignature='',draft=false,revealed=false,copying=false,available=false;
+ function render(state){
+  const value=state.native,signature=JSON.stringify(value?[value.enabled,value.port,value.allowChanges]:null);
+  if(signature!==nativeSignature){nativeSignature=signature;draft=false;if(value){enabled.checked=value.enabled;changes.checked=value.allowChanges;port.value=String(value.port);}}
+  if((value?.token??'')!==tokenSignature){tokenSignature=value?.token??'';revealed=false;}
+  heading.textContent=text('title');intro.textContent=text('local');enabledText.textContent=text('enable');changesText.textContent=text('changes');portText.textContent=text('port');addressText.textContent=text('address');tokenText.textContent=text('token');accessHint.textContent=text('access');configHint.textContent=text('config');secretHint.textContent=text('secret');
+  for(const [node,key] of [[apply,'apply'],[refresh,'refresh'],[copyToken,'copyToken'],[rotate,'rotate'],[copyConfig,'copyConfig']])node.textContent=text(key);
+  show.textContent=text(revealed?'hide':'show');show.setAttribute('aria-pressed',String(revealed));token.type=revealed?'text':'password';
+  address.value=value?.url??'';token.value=value?.token??'';
+  stateLabel.textContent=state.busy?text(state.mode==='saving'?'saving':'loading'):!value?text('unavailable'):value.running?text(value.allowChanges?'write':'read'):text(value.enabled?'stopped':'off');
+  detail.textContent=state.error||value?.error||(state.notice?text(state.notice):'');detail.hidden=!detail.textContent;detail.dataset.error=String(!!(state.error||value?.error));
+  for(const node of [enabled,changes,port,apply,refresh,rotate])node.disabled=state.busy||copying||!available;
+  apply.disabled=state.busy||copying||!available||!value;changes.disabled=state.busy||copying||!available||!enabled.checked;rotate.disabled=state.busy||copying||!available||!value;
+  for(const node of [show,copyToken,copyConfig])node.disabled=state.busy||!value?.token||copying;
+  last.textContent=state.lastCall?text('last')+': '+state.lastCall.name+' · '+text(state.lastCall.state):text('none');
+  panel.setAttribute('aria-busy',String(state.busy));panel.dataset.dirty=String(draft);
+ }
+ const handlers=()=>desktop.getMCPHandlers?.();
+ available=typeof handlers()?.call==='function';
+ controller=createMCPController({status:()=>desktop.mcpStatus(),configure:options=>desktop.mcpConfigure(options),rotate:()=>desktop.mcpRotateToken(),listen:callback=>desktop.onMCPToolCall(callback),claim:id=>desktop.mcpClaim(id),complete:(id,result)=>desktop.mcpComplete(id,result),call:(...args)=>{const handler=handlers()?.call;if(typeof handler!=='function')throw Error(text('unavailable'));return handler(...args);},onChange:render});
+ const changed=()=>{draft=true;controller.notify(null);};enabled.onchange=changes.onchange=port.oninput=changed;
+ apply.onclick=async()=>{const value=port.value.trim()===''?NaN:Number(port.value);const done=await controller.apply({enabled:enabled.checked,port:value,allowChanges:changes.checked});if(done){draft=false;render(controller.getState());}return done;};
+ refresh.onclick=()=>controller.refresh();show.onclick=()=>{revealed=!revealed;render(controller.getState());};rotate.onclick=async()=>{revealed=false;return controller.regenerate();};
+ async function copy(kind){
+  const value=controller.getState().native;if(copying||!value)return false;copying=true;render(controller.getState());
+  try{if(typeof clipboard?.writeText!=='function')throw Error(text('copyError'));await clipboard.writeText(kind==='token'?value.token:mcpClientConfiguration(value));controller.notify(kind==='token'?'copiedToken':'copiedConfig');return true;}
+  catch{controller.report(Error(text('copyError')));return false;}
+  finally{copying=false;render(controller.getState());}
+ }
+ copyToken.onclick=()=>copy('token');copyConfig.onclick=()=>copy('config');
+ const unsubscribe=subscribeLanguage(()=>render(controller.getState()));render(controller.getState());
+ if(typeof handlers()?.call==='function')await controller.start();else controller.report(Error(text('unavailable')));
+ return {element:panel,controller,destroy(){controller.destroy();unsubscribe();host.hidden=true;panel.remove();style.remove();}};
+}

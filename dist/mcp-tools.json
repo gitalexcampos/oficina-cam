@@ -1,0 +1,1607 @@
+{
+  "tools": [
+    {
+      "name": "get_status",
+      "description": "Read application readiness, active project and busy state. Start here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_projects",
+      "description": "List independent open CAM project tabs and their revision numbers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_project",
+      "description": "Read model dimensions, setup, operation parameters, selection and calculated state. No mesh or private filesystem paths.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_libraries",
+      "description": "Read paginated tools, material presets and machines. These shared libraries are not edited through MCP.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "tools",
+              "presets",
+              "machines"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_operation_schema",
+      "description": "Get supported parameters, units and defaults for a strategy. Existing strategy types cannot be changed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "face",
+              "rough",
+              "adaptive3d",
+              "contours2d",
+              "profile2d",
+              "parallel"
+            ]
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_project",
+      "description": "Create an independent unsaved project tab. Never replaces a project containing work.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "activate_project",
+      "description": "Explicitly activate an existing tab; pending library edits or calculations prevent switching.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "import_stl",
+      "description": "Import binary or ASCII STL bytes encoded as base64 (max25MiB). No filesystem path access. replaceExisting=true preserves operations and invalidates paths on geometry changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "dataBase64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 34952536
+          },
+          "replaceExisting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "name",
+          "dataBase64"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_setup",
+      "description": "Update stock/G54, absolute XYZ part rotation, project name or selected machine. Geometry/setup changes invalidate dependent toolpaths.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "setup": {
+            "type": "object",
+            "properties": {
+              "marginX": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra stock per X side, mm"
+              },
+              "marginY": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra stock per Y side, mm"
+              },
+              "top": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Stock above model, mm"
+              },
+              "bottomMargin": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Stock below model, mm"
+              },
+              "originRef": {
+                "type": "string",
+                "enum": [
+                  "model",
+                  "stock",
+                  "custom"
+                ]
+              },
+              "originPoint": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "originZ": {
+                "type": "string",
+                "enum": [
+                  "model-top",
+                  "stock-top",
+                  "bottom",
+                  "stock-bottom",
+                  "custom"
+                ]
+              },
+              "originAxis": {
+                "type": "string",
+                "enum": [
+                  "x+",
+                  "x-",
+                  "y+",
+                  "y-"
+                ]
+              },
+              "originX": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "G54 X origin, mm"
+              },
+              "originY": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "G54 Y origin, mm"
+              },
+              "originZValue": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "G54 Z origin, mm"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -360000,
+              "maximum": 360000,
+              "description": "Absolute XYZ angle, degrees"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "machineId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "add_operation",
+      "description": "Add a validated operation with pending toolpath. Defaults match the interface. Optional presetMaterial applies the matching tool/material/strategy preset, then parameters override it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "face",
+              "rough",
+              "adaptive3d",
+              "contours2d",
+              "profile2d",
+              "parallel"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "toolId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "presetMaterial": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "flat",
+                  "ball",
+                  "tapered-ball"
+                ]
+              },
+              "diameter": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Diameter; for tapered ball tools this is the spherical tip diameter, mm"
+              },
+              "flute": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Cutting length, mm"
+              },
+              "flutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "taperAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Cone half-angle per side, degrees"
+              },
+              "reach": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Stickout below collet, mm; null means unspecified"
+              },
+              "shankDiameter": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "holderDiameter": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "holderLength": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "feed": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Cutting feed, mm/min"
+              },
+              "plunge": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Axial feed, mm/min"
+              },
+              "rpm": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Spindle speed, rpm"
+              },
+              "feedPerTooth": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "mm/tooth; updates feed"
+              },
+              "cuttingSpeed": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Vc in m/min; updates rpm and feed"
+              },
+              "safe": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Clearance above normalized model top, mm"
+              },
+              "step": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Stepover, mm"
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Maximum stepdown, mm"
+              },
+              "allowance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Stock to leave, mm"
+              },
+              "meshTolerance": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "Geometric toolpath tolerance, mm"
+              },
+              "resolution": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 2000,
+                "description": "Support mesh spacing, mm"
+              },
+              "areaMode": {
+                "type": "string",
+                "enum": [
+                  "stock",
+                  "silhouette",
+                  "faces",
+                  "cavity"
+                ]
+              },
+              "areaFaces": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 249999
+                },
+                "maxItems": 250000,
+                "uniqueItems": true
+              },
+              "limitTopRef": {
+                "type": "string",
+                "enum": [
+                  "stock-top",
+                  "model-top",
+                  "model-bottom",
+                  "custom"
+                ]
+              },
+              "limitTopOffset": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "Top height offset, mm"
+              },
+              "limitBottomRef": {
+                "type": "string",
+                "enum": [
+                  "stock-top",
+                  "model-top",
+                  "model-bottom",
+                  "custom"
+                ]
+              },
+              "limitBottomOffset": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "Bottom height offset, mm"
+              },
+              "faceMultiPass": {
+                "type": "boolean"
+              },
+              "faceMarginX": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra facing margin X, mm"
+              },
+              "faceMarginY": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra facing margin Y, mm"
+              },
+              "faceExtraPasses": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "facePattern": {
+                "type": "string",
+                "enum": [
+                  "zigzag",
+                  "oneway"
+                ]
+              },
+              "faceExtension": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Facing overtravel, mm"
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              "adaptiveLoad": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Optimal radial load, mm"
+              },
+              "adaptiveFineStep": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000,
+                "description": "Intermediate upward step, mm; 0 disables"
+              },
+              "adaptiveHelixDiameter": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Helix diameter, mm"
+              },
+              "adaptiveRampAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Ramp angle, degrees"
+              },
+              "restMachining": {
+                "type": "boolean"
+              },
+              "contourHeight": {
+                "type": "string",
+                "enum": [
+                  "previous",
+                  "surface",
+                  "lower"
+                ]
+              },
+              "silhouetteSide": {
+                "type": "string",
+                "enum": [
+                  "inside",
+                  "outside"
+                ]
+              },
+              "profilePassMode": {
+                "type": "string",
+                "enum": [
+                  "single",
+                  "multiple"
+                ]
+              },
+              "profileWidth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra radial channel width, mm"
+              },
+              "profileRampAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Ramp entry angle, degrees"
+              },
+              "profileTabs": {
+                "type": "boolean"
+              },
+              "profileTabShape": {
+                "type": "string",
+                "enum": [
+                  "rectangular",
+                  "triangular"
+                ]
+              },
+              "profileTabWidth": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab width, mm"
+              },
+              "profileTabHeight": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab height, mm"
+              },
+              "profileTabPosition": {
+                "type": "string",
+                "enum": [
+                  "distance",
+                  "count"
+                ]
+              },
+              "profileTabSpacing": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab spacing, mm"
+              },
+              "profileTabCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2000
+              },
+              "parallelAngle": {
+                "type": "number",
+                "minimum": -360000,
+                "maximum": 360000,
+                "description": "Pass angle in G54 XY, degrees"
+              },
+              "smoothPath": {
+                "type": "boolean"
+              },
+              "smoothingTolerance": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "Smoothing tolerance, mm"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "operation"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "update_operation",
+      "description": "Edit an existing operation, preserving its strategy. Tool/preset changes affect this operation only. Recalculate afterward.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operationId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "toolNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "toolId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "presetMaterial": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "flat",
+                  "ball",
+                  "tapered-ball"
+                ]
+              },
+              "diameter": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Diameter; for tapered ball tools this is the spherical tip diameter, mm"
+              },
+              "flute": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Cutting length, mm"
+              },
+              "flutes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "taperAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Cone half-angle per side, degrees"
+              },
+              "reach": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000,
+                "description": "Stickout below collet, mm; null means unspecified"
+              },
+              "shankDiameter": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "holderDiameter": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "holderLength": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0.001,
+                "maximum": 2000
+              },
+              "feed": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Cutting feed, mm/min"
+              },
+              "plunge": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Axial feed, mm/min"
+              },
+              "rpm": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Spindle speed, rpm"
+              },
+              "feedPerTooth": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "mm/tooth; updates feed"
+              },
+              "cuttingSpeed": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Vc in m/min; updates rpm and feed"
+              },
+              "safe": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Clearance above normalized model top, mm"
+              },
+              "step": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Stepover, mm"
+              },
+              "depth": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Maximum stepdown, mm"
+              },
+              "allowance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Stock to leave, mm"
+              },
+              "meshTolerance": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "Geometric toolpath tolerance, mm"
+              },
+              "resolution": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 2000,
+                "description": "Support mesh spacing, mm"
+              },
+              "areaMode": {
+                "type": "string",
+                "enum": [
+                  "stock",
+                  "silhouette",
+                  "faces",
+                  "cavity"
+                ]
+              },
+              "areaFaces": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 249999
+                },
+                "maxItems": 250000,
+                "uniqueItems": true
+              },
+              "limitTopRef": {
+                "type": "string",
+                "enum": [
+                  "stock-top",
+                  "model-top",
+                  "model-bottom",
+                  "custom"
+                ]
+              },
+              "limitTopOffset": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "Top height offset, mm"
+              },
+              "limitBottomRef": {
+                "type": "string",
+                "enum": [
+                  "stock-top",
+                  "model-top",
+                  "model-bottom",
+                  "custom"
+                ]
+              },
+              "limitBottomOffset": {
+                "type": "number",
+                "minimum": -1000000,
+                "maximum": 1000000,
+                "description": "Bottom height offset, mm"
+              },
+              "faceMultiPass": {
+                "type": "boolean"
+              },
+              "faceMarginX": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra facing margin X, mm"
+              },
+              "faceMarginY": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra facing margin Y, mm"
+              },
+              "faceExtraPasses": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              "facePattern": {
+                "type": "string",
+                "enum": [
+                  "zigzag",
+                  "oneway"
+                ]
+              },
+              "faceExtension": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Facing overtravel, mm"
+              },
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              "adaptiveLoad": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000000,
+                "description": "Optimal radial load, mm"
+              },
+              "adaptiveFineStep": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000,
+                "description": "Intermediate upward step, mm; 0 disables"
+              },
+              "adaptiveHelixDiameter": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Helix diameter, mm"
+              },
+              "adaptiveRampAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Ramp angle, degrees"
+              },
+              "restMachining": {
+                "type": "boolean"
+              },
+              "contourHeight": {
+                "type": "string",
+                "enum": [
+                  "previous",
+                  "surface",
+                  "lower"
+                ]
+              },
+              "silhouetteSide": {
+                "type": "string",
+                "enum": [
+                  "inside",
+                  "outside"
+                ]
+              },
+              "profilePassMode": {
+                "type": "string",
+                "enum": [
+                  "single",
+                  "multiple"
+                ]
+              },
+              "profileWidth": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000,
+                "description": "Extra radial channel width, mm"
+              },
+              "profileRampAngle": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 45,
+                "description": "Ramp entry angle, degrees"
+              },
+              "profileTabs": {
+                "type": "boolean"
+              },
+              "profileTabShape": {
+                "type": "string",
+                "enum": [
+                  "rectangular",
+                  "triangular"
+                ]
+              },
+              "profileTabWidth": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab width, mm"
+              },
+              "profileTabHeight": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab height, mm"
+              },
+              "profileTabPosition": {
+                "type": "string",
+                "enum": [
+                  "distance",
+                  "count"
+                ]
+              },
+              "profileTabSpacing": {
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 1000000,
+                "description": "Tab spacing, mm"
+              },
+              "profileTabCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2000
+              },
+              "parallelAngle": {
+                "type": "number",
+                "minimum": -360000,
+                "maximum": 360000,
+                "description": "Pass angle in G54 XY, degrees"
+              },
+              "smoothPath": {
+                "type": "boolean"
+              },
+              "smoothingTolerance": {
+                "type": "number",
+                "minimum": 0.000001,
+                "maximum": 1000,
+                "description": "Smoothing tolerance, mm"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "operationId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "remove_operation",
+      "description": "Remove exactly one operation and invalidate downstream stock/height dependencies.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operationId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "operationId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "reorder_operations",
+      "description": "Provide every operation ID exactly once in execution order. Invalidates affected dependencies.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "operationIds"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "select_operations",
+      "description": "Select which operations appear in preview and are used by simulation and export.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "operationIds"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "calculate_operations",
+      "description": "Start an asynchronous CAM calculation, returning jobId. Omit operationId to recalculate the entire sequence. Poll get_job. Never executes on a CNC.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "operationId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_job",
+      "description": "Read an MCP calculation job and progress. Completion may include individual operation failures.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "cancel_job",
+      "description": "Cancel an MCP-owned calculation. Completed operations remain; unfinished operations stay pending.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "export_gcode",
+      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Uses the existing Mach3 post; never writes a disk file or runs CNC code.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "operationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "export_project",
+      "description": "Create an immutable OFCAM text artifact with embedded STL. Read it in chunks using read_artifact; no direct disk writes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "read_artifact",
+      "description": "Read text chunks of an immutable export. Offsets count UTF-8 bytes; use nextOffset until eof. Artifacts expire after30minutes; cache holds at most4 artifacts/128MiB and is not persistent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "artifactId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 65536
+          }
+        },
+        "required": [
+          "artifactId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "capture_view",
+      "description": "Capture the active project 3D canvas as PNG. This is a software preview, not a physical machining verification.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_view",
+      "description": "Change the active project camera to a standard view; does not rotate the machining setup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "isometric",
+              "top",
+              "side",
+              "fit"
+            ]
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision",
+          "view"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "show_simulation",
+      "description": "Open software simulation for selected calculated operations. Optionally start playback. Does not execute a machine.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "play": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "close_simulation",
+      "description": "Close simulation and restore the original model/stock view.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

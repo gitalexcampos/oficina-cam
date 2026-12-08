@@ -1,6 +1,10 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ 'Operações atualizadas via MCP. Confira os parâmetros e recalcule os percursos pendentes.':{en:'Operations updated through MCP. Review the parameters and recalculate pending toolpaths.',es:'Operaciones actualizadas mediante MCP. Revise los parámetros y recalcule las trayectorias pendientes.'},
+ 'MCP: parâmetros alterados':{en:'MCP: parameters changed',es:'MCP: parámetros modificados'},
+ 'MCP: montagem alterada':{en:'MCP: setup changed',es:'MCP: configuración modificada'},
+ 'A solicitação expirou antes da atualização do modelo.':{en:'The request expired before updating the model.',es:'La solicitud caducó antes de actualizar el modelo.'},
  'Modelo':{en:'Model',es:'Modelo'},
  'Configurar STL':{en:'Configure STL',es:'Configurar STL'},
  'Do computador':{en:'From computer',es:'Del equipo'},

@@ -99,6 +99,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(!out.areaCavities&&input.areaCavity!==undefined)out.areaCavities=[projectCavity(input.areaCavity,budget)];
  return out;
 }
+// Reuse the portable operation validator without re-encoding the complete mesh.
+export function validateOperationParameters(input,triangleCount){
+ projectInteger(triangleCount,'Quantidade de triângulos',1,projectMaxTriangles);
+ return projectParameters(input,triangleCount,{points:0});
+}
 function projectView(input){
  if(input===undefined)return undefined;projectObject(input,'Visualização');const out={};
  for(const key of ['yaw','pitch','roll','zoom','panX','panY','simulationSpeed','lightAngle','contrast'])if(Object.hasOwn(input,key))out[key]=projectNumber(input[key],'Visualização '+key);
