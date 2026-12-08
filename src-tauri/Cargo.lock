@@ -2305,7 +2305,7 @@ dependencies = [
 
 [[package]]
 name = "oficina-cam"
-version = "0.86.0"
+version = "0.87.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",

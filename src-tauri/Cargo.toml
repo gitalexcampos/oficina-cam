@@ -1,6 +1,6 @@
 [package]
 name = "oficina-cam"
-version = "0.86.0"
+version = "0.87.0"
 description = "Oficina CAM: programação de usinagem CNC de três eixos"
 authors = ["Alex Campos"]
 license = "MIT"
