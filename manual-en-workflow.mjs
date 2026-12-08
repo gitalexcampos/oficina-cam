@@ -4,7 +4,7 @@ export const workflowChapters = [
  id:'inicio',title:'Getting started',group:'Start here',
  summary:'From STL to saved project: a straightforward sequence for programming, checking and exporting.',
  html:`
-<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from an STL model. Define the setup, choose tools and operations, inspect simulated material removal, and export a Mach3 program. Calculations run in your browser; importing a part does not upload your STL to GitHub.</p>
+<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from an STL model. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; importing a part does not upload your STL to GitHub.</p>
 <p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Documentation</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Your first job</h2>
@@ -16,7 +16,7 @@ export const workflowChapters = [
 <li><strong>Create an operation.</strong> Click a strategy icon in the top toolbar. Use <strong>Passes</strong> to choose the cutter, preset and parameters. Also review <strong>Tool</strong>, <strong>Geometry</strong> and <strong>Heights</strong>.</li>
 <li><strong>Calculate and add.</strong> Click <strong>Calculate toolpath</strong> inside the panel. Inspect the result and use <strong>Add operation</strong> to store this step in the tree. Calculating alone does not save the project.</li>
 <li><strong>Build the sequence.</strong> Repeat for the other steps. A job can combine face milling, roughing, finishing and outside profiling. The choice and order depend on the part and workholding.</li>
-<li><strong>Check and export.</strong> Check the desired operations, run the <a href="#simulacao">simulation</a>, and open <strong>Post-process</strong> to generate the <code>.tap</code> file. Also save the <code>.ofcam</code> file to continue programming later.</li>
+<li><strong>Check and export.</strong> Check the desired operations, run the <a href="#simulacao">simulation</a>, and open <strong>Post process</strong> to choose a post-processor and generate the G-code file. Also save the <code>.ofcam</code> file to continue programming later.</li>
 </ol>
 <h2 id="inicio-escolher-estrategia">Which strategy should you open?</h2>
 <table><thead><tr><th>Goal</th><th>Chapter</th></tr></thead><tbody>
@@ -28,7 +28,7 @@ export const workflowChapters = [
 <tr><td>Finish a three-dimensional surface</td><td><a href="#paralelo-3d">3D Parallel</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Three files, three purposes</h2>
-<p><strong>STL</strong> is the part geometry. <strong>OFCAM</strong> is the editable project, containing the embedded STL and machining setup. <strong>TAP</strong> is the movement program for the CNC; it does not replace the project. Your personal <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries have their own JSON backups.</p>
+<p><strong>STL</strong> is the part geometry. <strong>OFCAM</strong> is the editable project, containing the embedded STL and machining setup. <strong>G-code (.tap, .nc or .ngc)</strong> is the movement program for the CNC; it does not replace the project. Your personal <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries have their own JSON backups.</p>
 <p>The initial values populate the interface; check your tool, material and setup. Simulation is a geometric preview and does not check workholding, the tool holder or machine travel. Each operation's chapter explains its calculation assumptions.</p>`
 },
 {
@@ -46,7 +46,7 @@ export const workflowChapters = [
 <tr><td>Tools / Presets</td><td>Opens this browser's reusable library records.</td></tr>
 <tr><td>Operation icons</td><td>Starts a new operation with the selected strategy. Use the tree to edit an existing operation.</td></tr>
 <tr><td>Calculate</td><td>Recalculates operations that have already been added. With an empty tree, it reports that there are no operations; calculate the draft inside its own panel.</td></tr>
-<tr><td>Simulate / Post-process</td><td>Opens material-removal inspection and Mach3 program export.</td></tr>
+<tr><td>Simulate / Post process</td><td>Opens material-removal inspection and G-code export with the selected post-processor.</td></tr>
 </tbody></table>
 <p>In the header, <strong>Documentation</strong> opens this manual in the language selected beside it. The GitHub icon links to the source code and project information. The gear to its right opens <strong>Application settings</strong>: library transfer, language, startup preferences, STL refresh and local recovery. Compact toolbar commands wrap onto additional rows when needed, without hiding commands.</p>
 <p>On desktop, the gear also provides <strong>MCP · AI assistants</strong>. See the <a href="#mcp-desktop">MCP and AI assistants</a> chapter to enable the local connection, choose permissions and configure the client.</p>
@@ -148,10 +148,17 @@ export const workflowChapters = [
 <h2 id="modelo-atualizar">Updating the linked file</h2>
 <p>For an STL imported from the computer, click Configure STL or the model in the tree and use <strong>Update model</strong>, also available in the right-click menu. The app attempts to reread the previously authorized STL. If the geometry is unchanged, it keeps the toolpaths; if it changed, it updates the mesh, attempts to preserve recognizable regions and leaves operations pending. The same panel offers Export STL and Orient part.</p>
 <p>When no link is available, the file no longer exists, or the browser cannot reopen it, you will need to locate the STL. Denied permission may require authorizing the file again. This access depends on the browser and does not transfer freely to another PC in the OFCAM file. Canceling the picker or a read failure preserves the current work.</p>
-<h2 id="modelo-solidcraft">SolidCraft integration on desktop</h2>
+<p>The desktop CAD connection has its own chapter: <a href="#solidcraft-desktop">SolidCraft integration</a>, covering body selection, synchronization, reconnection and limitations.</p>
+<h2 id="modelo-exportar">Exporting the embedded STL</h2>
+<p><strong>Export STL</strong> in the model panel downloads the embedded mesh as binary STL. It exports the input geometry repositioned by the importer, <strong>before the CAM rotation</strong>. It excludes stock margins, G54 zero, toolpaths, machining tabs and the shape produced by simulated removal. Use it to recover geometry contained in a project; OFCAM remains the format for preserving the machining setup.</p>`
+},
+{
+ id:'solidcraft-desktop',title:'SolidCraft integration',group:'Integration',
+ summary:'Import a CAD body, retain an independent link per project and review machining after part changes.',
+ html:`<h2 id="modelo-solidcraft">How the connection works</h2>
 <p>Use <strong>Import STL → From SolidCraft</strong> to connect both applications on the same computer. The connection reads one body from the active document; it does not edit the SolidCraft design. The web version has no connector and continues to open the STL file picker directly.</p>
 <figure><svg viewBox="0 0 760 150" role="img" aria-labelledby="modelo-solidcraft-fluxo-title"><title id="modelo-solidcraft-fluxo-title">From CAD body to CAM project</title><desc>The body in the active SolidCraft document updates the embedded mesh of the active CAM tab; changes require reviewing and recalculating operations.</desc><g fill="#e9f2fa" stroke="#66869e" stroke-width="2"><rect x="10" y="20" width="218" height="90" rx="10"/><rect x="270" y="20" width="218" height="90" rx="10"/><rect x="530" y="20" width="218" height="90" rx="10"/></g><path d="M234 65h28m-8-7 8 7-8 7M494 65h28m-8-7 8 7-8 7" fill="none" stroke="#367bb0" stroke-width="3"/><g fill="#183347" text-anchor="middle" font-family="sans-serif" font-size="17"><text x="119" y="54">SolidCraft</text><text x="119" y="82">Active document + body</text><text x="379" y="54">Embedded STL</text><text x="379" y="82">Active CAM tab</text><text x="639" y="54">Operations</text><text x="639" y="82">Review and recalculate</text></g></svg><figcaption>The link updates geometry; machining is programmed in the CAM project.</figcaption></figure>
-<h3 id="modelo-solidcraft-conectar">Choosing the body and controlling the link</h3>
+<h2 id="modelo-solidcraft-conectar">Choosing the body and controlling the link</h2>
 <ol>
 <li>Open the part in SolidCraft and keep its tab active. If the connection is unavailable, enable <strong>Preferences → Assistant → Agents through MCP → Let AI agents connect</strong>, as described in the <a href="https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md" target="_blank" rel="noopener">official SolidCraft protocol</a>.</li>
 <li>In Oficina CAM desktop, open <strong>Import STL → From SolidCraft</strong>, use Find documents and select the required body. To choose a body in another document, activate that tab in SolidCraft first.</li>
@@ -167,15 +174,23 @@ export const workflowChapters = [
 <tr><td>Unlink</td><td>Stops the connection and keeps the current mesh and machining setup.</td></tr>
 <tr><td>Export STL / Orient part</td><td>Exports the embedded mesh or opens its CAM orientation, as with a model imported from a file.</td></tr>
 </tbody></table>
-<h3 id="modelo-solidcraft-sincronizar">Synchronization, tabs and recalculation</h3>
+<h2 id="modelo-solidcraft-sincronizar">Synchronization, tabs and recalculation</h2>
 <p>Only the active CAM project tab synchronizes. Each tab keeps its own body, link and mesh; inactive tabs do not receive changes in the background. Updating also waits while CAM calculates, simulates or has a pending edit, and while another document is active in SolidCraft. Return to the desired CAM tab and the linked CAD document, and finish the pending activity to synchronize. A revision with unchanged geometry retains toolpaths. The application does not automatically switch to a same-named body when the original is deleted or recreated.</p>
 <p>When geometry changes, machining parameters are retained. The app attempts to preserve recognizable face and cavity selections and flags the others for review. Also check orientation, stock, origin and limits before recalculating; the link does not automatically recalculate or run machining.</p>
-<h3 id="modelo-solidcraft-reconectar">Reopening, transferring and connection limits</h3>
+<h2 id="modelo-solidcraft-reconectar">Reopening, transferring and connection limits</h2>
 <p>The <code>.ofcam</code> retains the embedded mesh: you can close SolidCraft and continue working in CAM. For a saved CAD document, the link also stores an opaque identifier for that file. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects the same file and body when the match is unique, even if the session ID has changed. With automatic updates disabled, use Update now to reconnect that link manually. Matching names are insufficient. Unsaved documents, moved files, older links without this identifier or ambiguous matches require selecting and linking the body again. Credentials and full local paths are not saved in the project.</p>
 <p>Transfer uses an STL mesh in millimeters with a requested tessellation deviation of <strong>0.01 mm</strong>. This value is independent of toolpath tolerance. It updates the mesh without an exact association to parametric CAD faces. Faces and cavities are retained only when their geometry can be recognized; other selections require review.</p>
 <p>As with STL import, the mesh is repositioned to minimum X/Y at zero and its top at Z0, before CAM orientation. A global body translation in CAD does not move the machine zero. Changed part bounds can change this repositioning; check stock, heights and selections after updating.</p>
-<h2 id="modelo-exportar">Exporting the embedded STL</h2>
-<p><strong>Export STL</strong> in the model panel downloads the embedded mesh as binary STL. It exports the input geometry repositioned by the importer, <strong>before the CAM rotation</strong>. It excludes stock margins, G54 zero, toolpaths, machining tabs and the shape produced by simulated removal. Use it to recover geometry contained in a project; OFCAM remains the format for preserving the machining setup.</p>`
+<h2 id="solidcraft-desktop-problemas">Troubleshooting synchronization</h2>
+<table><thead><tr><th>Situation</th><th>What to check</th></tr></thead><tbody>
+<tr><td>The SolidCraft option is missing</td><td>Open Oficina CAM desktop. In the browser, import an STL exported from CAD.</td></tr>
+<tr><td>No bodies available</td><td>Open SolidCraft, activate the required document, check connection permission in preferences and use Find documents. Select the body before Import and link.</td></tr>
+<tr><td>Update waiting</td><td>Complete or discard the edit, finish calculation or close simulation. Activate the linked CAM tab and the correct CAD document. Use Update now to check an individual change.</td></tr>
+<tr><td>SolidCraft was closed and reopened</td><td>Open and activate the original saved CAD file. Wait for automatic reconnection or use Update now. Without a unique match, select the original body and link it again.</td></tr>
+<tr><td>Selections to review</td><td>Open geometry in each flagged operation, check faces, cavities and tabs, confirm or reselect the region and recalculate toolpaths.</td></tr>
+<tr><td>Continue without following CAD changes</td><td>Use Unlink. The embedded mesh remains in the project and can be exported as STL. Configure STL still offers the SolidCraft source controls for linking again.</td></tr>
+</tbody></table>
+<p>The SolidCraft connection imports geometry. The <a href="#mcp-desktop">Oficina CAM MCP server</a> is a separate feature that exposes CAM commands to AI assistants; it does not need to be enabled to import a body.</p>`
 },
 {
  id:'bloco-origem',title:'Stock and G54 zero',group:'Project and setup',
@@ -210,7 +225,7 @@ export const workflowChapters = [
 <li>Check the arrows and G54 summary before recalculating.</li>
 </ol>
 <p>In the preceding stock example, selecting the minimum top corner places zero in the model at X−2, Y−3, Z+1. The STL top is then at G54 Z−1. Selecting the stock bottom puts Z0 at −14 in model coordinates, making the STL top G54 Z+14. The part does not move: the reference changes.</p>
-<p>Set the same reference on the machine. The app calculates and exports coordinates, but does not measure or automatically configure G54 in Mach3. See <a href="#alturas">Heights and limits</a> to distinguish zero, the cutting plane and safe Z.</p>`
+<p>Set the same reference on the machine. The app calculates and exports coordinates, but does not measure or automatically configure G54 in the controller. See <a href="#alturas">Heights and limits</a> to distinguish zero, the cutting plane and safe Z.</p>`
 },
 {
  id:'operacoes',title:'Creating and organizing operations',group:'Programming',
@@ -319,7 +334,7 @@ export const workflowChapters = [
 <p>In Flat Finishing, <strong>Finishing height → Previous operation</strong> uses the immediate predecessor's lowest actual cutting Z, adds the current stock to leave, and constrains the plane to the current range. Without a predecessor, it reports using the face, opening or STL top; if the predecessor is pending, it requires recalculation. This reference does not measure remaining material or remove model protection.</p>
 <p>In 3D Adaptive Clearing, the <a href="#adaptativo-3d-ligacoes">0.3 mm micro-lift</a> provides clearance for rapid links proven clear. It is a transfer movement, not another cutting layer or Wall step-up. It does not replace safe Z. Returning to cutting height uses the Plunge feed.</p>
 <h2 id="alturas-faixa">Rules that affect the result</h2>
-<p>Heights are rounded conservatively to the 0.001 mm precision exported to Mach3. The lower line normally cannot go below the STL bottom; 2D Contour allows the stock bottom with a bottom margin. Extra Face Milling passes must fit entirely inside the range: an excessive count causes an error instead of silently removing fewer passes.</p>
+<p>Heights are rounded conservatively to the 0.001 mm precision exported to G-code. The lower line normally cannot go below the STL bottom; 2D Contour allows the stock bottom with a bottom margin. Extra Face Milling passes must fit entirely inside the range: an excessive count causes an error instead of silently removing fewer passes.</p>
 <p>In other calculations, an upper line below the stock top may represent material already prepared above it. The isolated preview adopts that assumption; it does not create an operation to remove the excess. In combined simulation, the stock starts full and checked operations accumulate removal. Face Milling always starts at the original stock top and does not allow lowering the upper line to replace its extra-pass option.</p>
 <h2 id="alturas-tolerancia">Tolerance and support grid</h2>
 <p><strong>Toolpath tolerance</strong>, in millimeters, controls the target approximation of curves and the surface. Smaller values can generate more points and calculation work. The <strong>Support grid</strong> controls detection of regions, narrow details and some selection boundaries; reduce its spacing when a detail is not being found. Straight sections, such as those in Face Milling, do not need additional points merely because tolerance is reduced.</p>
@@ -393,6 +408,7 @@ export const workflowChapters = [
 <p>Values use CAM units: dimensions and tolerances in millimeters, feeds in mm/min, angles in degrees and spindle speed in rpm. <code>toolId</code> identifies the library record; <code>toolNumber</code> is the operation's T number. A <code>presetMaterial</code> applies the matching tool/strategy preset, and any accompanying <code>parameters</code> fields override the resulting values. An AI request does not turn initial values into cutting conditions validated for your machine.</p>
 <p>Face boundaries can use triangle IDs; a cavity selection must already exist in the project. MCP does not invent cavity chains or offer interactive selection of every CAD entity. Inspect regions in the 3D view. Operations retain their own tool parameters, and libraries remain shared and accessible through MCP for inspection only.</p>
 <p>One possible sequence is to query status and projects, explicitly activate the intended job, read its revision, inspect the strategy schema, add an operation and track its calculation. Then request simulation or a view capture and review the result. MCP does not send commands to a CNC, start the spindle or execute the program on the machine.</p>
+<p>In <code>export_gcode</code>, the optional <code>postProcessor</code> field accepts <code>mach3</code>, <code>grbl</code> or <code>linuxcnc</code>. When omitted, it uses the project choice; the initial default is Mach3. Providing this field changes only that export. The same one-cutter-per-file restrictions for GRBL/LinuxCNC apply. See <a href="#gcode-pos-processador">Post-processors</a>.</p>
 <h2 id="mcp-desktop-arquivos">Import and chunked exports</h2>
 <p><code>import_stl</code> accepts <code>dataBase64</code> containing binary or ASCII STL up to 25 MiB before encoding. Importer limits and normalization still apply. There is no local-path argument: the client supplies the content. For work exceeding the AI client's message limit, import the STL through the interface and use MCP with the already open project.</p>
 <p><code>export_project</code> and <code>export_gcode</code> return metadata and an <code>artifactId</code>. Use <code>read_artifact</code> starting at offset zero, concatenate text in the received order and continue at <code>nextOffset</code> until <code>eof</code>. Offsets and lengths count UTF-8 bytes; each read is at most 65,536 bytes and preserves complete character boundaries. Do not count visible characters to invent the next offset.</p>
@@ -406,6 +422,6 @@ export const workflowChapters = [
 <tr><td>Outdated project, revision or task</td><td>List and query the project or task again. Do not silently switch to another job or assume a calculation finished.</td></tr>
 <tr><td>Application busy or edit pending</td><td>Finish, save or discard the edit through the interface, or wait for the current activity. Then query state again.</td></tr>
 </tbody></table>
-<p>MCP and the <a href="#modelo-solidcraft">SolidCraft connection</a> are separate features. The CAD connection updates the mesh; MCP makes Oficina CAM commands available to the assistant. Having a link does not authorize the assistant to model in SolidCraft. Both features respect CAM tabs and working state.</p>`
+<p>MCP and the <a href="#solidcraft-desktop">SolidCraft connection</a> are separate features. The CAD connection updates the mesh; MCP makes Oficina CAM commands available to the assistant. Having a link does not authorize the assistant to model in SolidCraft. Both features respect CAM tabs and working state.</p>`
   }
 ];

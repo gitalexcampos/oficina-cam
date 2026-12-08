@@ -1,4 +1,5 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {getPostProcessor} from './dist/post-processors.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
 import {translateText} from './dist/i18n.js';
 import {flatFinishIcon} from './dist/workspace.js';
@@ -67,7 +68,7 @@ function harness(){
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=1;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;c.$('project-name').value='Projeto de teste';c.$('filename').textContent='teste.stl';
  c.$('operation-library-select').options=[{value:''},...readToolLibrary(storage).map(tool=>({value:tool.id}))];
  for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
- Object.assign(c,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
+ Object.assign(c,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(c);vm.runInContext(appFunction('setProjectPostProcessor'),c);
  const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
  vm.runInContext([...names,'updateToolUI','applyMaterialPreset'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener")||line.startsWith("$('cuttingSpeed').addEventListener"));assert.equal(inputHandlers.length,3);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();

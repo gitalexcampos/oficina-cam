@@ -3,7 +3,7 @@ export const workflowChapters = [
 {
 id:'inicio',title:'Primeros pasos',group:'Empiece aquí',summary:'Del STL al proyecto guardado, con una secuencia sencilla para programar, comprobar y exportar.',
 html:`
-<p>Oficina CAM prepara trayectorias para una máquina CNC de tres ejes XYZ a partir de un modelo STL. Usted define la preparación, elige las herramientas y las operaciones, comprueba la eliminación simulada y exporta un programa para Mach3. El cálculo se realiza en el propio navegador; importar una pieza no envía su STL a GitHub.</p>
+<p>Oficina CAM prepara trayectorias para una máquina CNC de tres ejes XYZ a partir de un modelo STL. Usted define la preparación, elige las herramientas y las operaciones, comprueba la eliminación simulada y exporta un programa para Mach3, GRBL 1.1 o LinuxCNC. El cálculo se realiza en el propio navegador; importar una pieza no envía su STL a GitHub.</p>
 <p>Una instalación nueva usa inglés de forma predeterminada. Se conserva cualquier preferencia de idioma guardada expresamente. Puede elegir español, inglés o portugués en el selector junto a <strong>Documentación</strong>, en la ventana inicial o en <strong>Configuración de la aplicación</strong>; la documentación está disponible en los tres idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla, abra el engranaje a la derecha de GitHub y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Su primer trabajo</h2>
@@ -15,7 +15,7 @@ html:`
 <li><strong>Cree una operación.</strong> Pulse el icono de la estrategia en la barra superior. Utilice <strong>Pasadas</strong> para elegir la fresa, el ajuste predefinido y los parámetros. Revise también <strong>Herramienta</strong>, <strong>Geometría</strong> y <strong>Alturas</strong>.</li>
 <li><strong>Calcule y añada.</strong> Pulse <strong>Calcular trayectoria</strong> dentro del panel. Compruebe el resultado y utilice <strong>Añadir operación</strong> para guardar la etapa en el árbol. Calcular por sí solo no equivale a guardar el proyecto.</li>
 <li><strong>Prepare la secuencia.</strong> Repita el proceso para las otras etapas. Un trabajo puede combinar planeado, desbaste, acabado y recorte exterior. La elección y el orden dependen de la pieza y de la fijación.</li>
-<li><strong>Compruebe y exporte.</strong> Marque las operaciones deseadas, ejecute la <a href="#simulacao">simulación</a> y abra <strong>Posprocesar</strong> para generar el <code>.tap</code>. Guarde también el <code>.ofcam</code> para continuar la programación más adelante.</li>
+<li><strong>Compruebe y exporte.</strong> Marque las operaciones deseadas, ejecute la <a href="#simulacao">simulación</a> y abra <strong>Posprocesar</strong> para elegir el posprocesador y generar el archivo G-code. Guarde también el <code>.ofcam</code> para continuar la programación más adelante.</li>
 </ol>
 <h2 id="inicio-escolher-estrategia">¿Qué estrategia abrir?</h2>
 <table><thead><tr><th>Objetivo</th><th>Capítulo</th></tr></thead><tbody>
@@ -27,7 +27,7 @@ html:`
 <tr><td>Acabar una superficie tridimensional</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Tres archivos, tres finalidades</h2>
-<p><strong>STL</strong> es la geometría de la pieza. <strong>OFCAM</strong> es el proyecto editable, con ese STL incorporado y la programación. <strong>TAP</strong> es el programa de movimientos para la CNC; no sustituye al proyecto. Las bibliotecas personales de <a href="#ferramentas">fresas</a> y <a href="#presets">ajustes predefinidos</a> tienen sus propias copias de seguridad JSON.</p>
+<p><strong>STL</strong> es la geometría de la pieza. <strong>OFCAM</strong> es el proyecto editable, con ese STL incorporado y la programación. <strong>G-code (.tap, .nc o .ngc)</strong> es el programa de movimientos para la CNC; no sustituye al proyecto. Las bibliotecas personales de <a href="#ferramentas">fresas</a> y <a href="#presets">ajustes predefinidos</a> tienen sus propias copias de seguridad JSON.</p>
 <p>Los valores iniciales sirven para rellenar la interfaz; compruebe su herramienta, el material y la preparación. La simulación es una vista previa geométrica y no comprueba fijaciones, portaherramientas o recorridos de la máquina. Los capítulos de cada operación explican los supuestos del cálculo.</p>`
 },
 {
@@ -44,7 +44,7 @@ html:`
 <tr><td>Herramientas / Ajustes predefinidos</td><td>Abre las bibliotecas reutilizables de este navegador.</td></tr>
 <tr><td>Iconos de las operaciones</td><td>Inicia una operación nueva con la estrategia elegida. Para editar una existente, utilice el árbol.</td></tr>
 <tr><td>Calcular</td><td>Recalcula las operaciones ya añadidas. Con el árbol vacío, informa de que no hay operaciones; el borrador se calcula dentro de su panel.</td></tr>
-<tr><td>Simular / Posprocesar</td><td>Abre la inspección de la eliminación y la exportación del programa Mach3.</td></tr>
+<tr><td>Simular / Posprocesar</td><td>Abre la inspección de la eliminación y la exportación de G-code con el posprocesador elegido.</td></tr>
 </tbody></table>
 <p>En la cabecera, <strong>Documentación</strong> abre este manual en el idioma seleccionado a su lado. El icono de GitHub lleva al código fuente y a la información del proyecto. El engranaje a su derecha abre <strong>Configuración de la aplicación</strong>: transferencia de bibliotecas, idioma, ventana inicial, actualización del STL y recuperación local. Los comandos compactos se distribuyen en más filas cuando no hay suficiente espacio, sin ocultarlos.</p>
 <p>En escritorio, el engranaje también ofrece <strong>MCP · Asistentes de IA</strong>. Consulte el capítulo <a href="#mcp-desktop">MCP y asistentes de IA</a> para habilitar la conexión local, elegir permisos y configurar el cliente.</p>
@@ -144,10 +144,17 @@ html:`
 <h2 id="modelo-atualizar">Actualizar el archivo vinculado</h2>
 <p>Para un STL importado del ordenador, pulse Configurar STL o el modelo del árbol y utilice <strong>Actualizar modelo</strong>, también disponible en el menú del botón derecho. La aplicación intenta volver a leer el STL autorizado previamente. Si la geometría no ha cambiado, conserva las trayectorias; si ha cambiado, actualiza la malla, intenta mantener las regiones reconocibles y deja pendientes las operaciones. El mismo panel ofrece Exportar STL y Orientar pieza.</p>
 <p>Cuando no hay un vínculo disponible, el archivo ya no existe o el navegador no puede volver a abrirlo, será necesario localizar el STL. Un permiso denegado puede exigir autorizar de nuevo el archivo. Este acceso depende del navegador y no se transporta libremente a otro PC mediante el OFCAM. Cancelar la selección o fallar en la lectura conserva el trabajo actual.</p>
-<h2 id="modelo-solidcraft">Integración con SolidCraft en escritorio</h2>
+<p>La conexión CAD del escritorio tiene su propio capítulo: <a href="#solidcraft-desktop">Integración con SolidCraft</a>, con selección del cuerpo, sincronización, reconexión y límites.</p>
+<h2 id="modelo-exportar">Exportar el STL incorporado</h2>
+<p><strong>Exportar STL</strong>, en el panel del modelo, descarga la malla incorporada como STL binario. Exporta la geometría de entrada recolocada por el importador, <strong>antes de la rotación CAM</strong>. No incluye márgenes del bloque, cero G54, trayectorias, puentes de mecanizado ni la forma eliminada por la simulación. Utilícelo para recuperar la geometría contenida en el proyecto; OFCAM sigue siendo el formato para preservar la programación.</p>`
+},
+{
+ id:'solidcraft-desktop',title:'Integración con SolidCraft',group:'Integración',
+ summary:'Importe un cuerpo CAD, mantenga un vínculo independiente por proyecto y revise el mecanizado después de cambiar la pieza.',
+ html:`<h2 id="modelo-solidcraft">Cómo funciona la conexión</h2>
 <p>Utilice <strong>Importar STL → De SolidCraft</strong> para conectar ambas aplicaciones en el mismo ordenador. La conexión lee un cuerpo del documento activo; no modifica el diseño en SolidCraft. La versión web no ofrece este integrador y sigue abriendo directamente el selector de STL.</p>
 <figure><svg viewBox="0 0 760 150" role="img" aria-labelledby="modelo-solidcraft-fluxo-title"><title id="modelo-solidcraft-fluxo-title">Del cuerpo CAD al proyecto CAM</title><desc>El cuerpo del documento activo de SolidCraft actualiza la malla incorporada de la pestaña CAM activa; los cambios requieren revisar y recalcular las operaciones.</desc><g fill="#e9f2fa" stroke="#66869e" stroke-width="2"><rect x="10" y="20" width="218" height="90" rx="10"/><rect x="270" y="20" width="218" height="90" rx="10"/><rect x="530" y="20" width="218" height="90" rx="10"/></g><path d="M234 65h28m-8-7 8 7-8 7M494 65h28m-8-7 8 7-8 7" fill="none" stroke="#367bb0" stroke-width="3"/><g fill="#183347" text-anchor="middle" font-family="sans-serif" font-size="17"><text x="119" y="54">SolidCraft</text><text x="119" y="82">Documento activo + cuerpo</text><text x="379" y="54">STL incorporado</text><text x="379" y="82">Pestaña CAM activa</text><text x="639" y="54">Operaciones</text><text x="639" y="82">Revisar y recalcular</text></g></svg><figcaption>El vínculo actualiza la geometría; la programación continúa en el proyecto CAM.</figcaption></figure>
-<h3 id="modelo-solidcraft-conectar">Elegir el cuerpo y controlar el vínculo</h3>
+<h2 id="modelo-solidcraft-conectar">Elegir el cuerpo y controlar el vínculo</h2>
 <ol>
 <li>Abra la pieza en SolidCraft y mantenga activa su pestaña. Si la conexión no está disponible, active <strong>Preferences → Assistant → Agents through MCP → Let AI agents connect</strong>, según el <a href="https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md" target="_blank" rel="noopener">protocolo oficial de SolidCraft</a>.</li>
 <li>En Oficina CAM de escritorio, abra <strong>Importar STL → De SolidCraft</strong>, utilice Buscar documentos y seleccione el cuerpo deseado. Para elegir un cuerpo de otro documento, active primero esa pestaña en SolidCraft.</li>
@@ -163,15 +170,23 @@ html:`
 <tr><td>Desvincular</td><td>Detiene la conexión y conserva la malla actual y la programación.</td></tr>
 <tr><td>Exportar STL / Orientar pieza</td><td>Exporta la malla incorporada o abre su orientación CAM, como con un modelo importado de archivo.</td></tr>
 </tbody></table>
-<h3 id="modelo-solidcraft-sincronizar">Sincronización, pestañas y recálculo</h3>
+<h2 id="modelo-solidcraft-sincronizar">Sincronización, pestañas y recálculo</h2>
 <p>Solo se sincroniza la pestaña de proyecto activa en CAM. Cada pestaña conserva su propio cuerpo, vínculo y malla; las pestañas inactivas no reciben cambios en segundo plano. La actualización también espera mientras CAM calcula, simula o mantiene una edición pendiente, y mientras otro documento está activo en SolidCraft. Vuelva a la pestaña CAM deseada y al documento CAD vinculado, y termine la actividad pendiente para sincronizar. Una revisión sin cambios geométricos conserva las trayectorias. La aplicación no cambia automáticamente a un cuerpo con el mismo nombre si el original se elimina o se recrea.</p>
 <p>Si cambia la geometría, se conservan los parámetros de mecanizado. La aplicación intenta preservar las selecciones reconocibles de caras y cavidades y señala las demás para revisión. Compruebe también orientación, bloque, origen y límites antes de recalcular; el vínculo no recalcula ni ejecuta el mecanizado automáticamente.</p>
-<h3 id="modelo-solidcraft-reconectar">Reabrir, trasladar y límites de la conexión</h3>
+<h2 id="modelo-solidcraft-reconectar">Reabrir, trasladar y límites de la conexión</h2>
 <p>El <code>.ofcam</code> conserva la malla incorporada: puede cerrar SolidCraft y seguir trabajando en CAM. Si el documento CAD está guardado, el vínculo también conserva un identificador opaco de ese archivo. Con la actualización automática activada, al reabrir SolidCraft o restaurar el proyecto CAM se reconectan el mismo archivo y cuerpo cuando la coincidencia es única, aunque cambie el identificador de sesión. Con la actualización automática desactivada, utilice Actualizar ahora para reconectar ese vínculo manualmente. Los nombres iguales no bastan. Los documentos sin guardar, archivos movidos, vínculos antiguos sin este identificador o coincidencias ambiguas requieren seleccionar y vincular el cuerpo otra vez. Las credenciales y rutas locales completas no se guardan en el proyecto.</p>
 <p>La transferencia utiliza una malla STL en milímetros, con una desviación de teselación solicitada de <strong>0,01 mm</strong>. Este valor es independiente de la tolerancia de la trayectoria. Actualiza la malla sin una asociación exacta a las caras paramétricas del CAD. Las caras y cavidades se conservan solo cuando se reconoce su geometría; las demás selecciones requieren revisión.</p>
 <p>Como al importar un STL, la malla se recoloca con el mínimo X/Y en cero y su parte superior en Z0, antes de la orientación CAM. Una traslación global del cuerpo en CAD no mueve el cero de la máquina. Los cambios en los límites de la pieza pueden cambiar esta colocación; compruebe bloque, alturas y selecciones después de actualizar.</p>
-<h2 id="modelo-exportar">Exportar el STL incorporado</h2>
-<p><strong>Exportar STL</strong>, en el panel del modelo, descarga la malla incorporada como STL binario. Exporta la geometría de entrada recolocada por el importador, <strong>antes de la rotación CAM</strong>. No incluye márgenes del bloque, cero G54, trayectorias, puentes de mecanizado ni la forma eliminada por la simulación. Utilícelo para recuperar la geometría contenida en el proyecto; OFCAM sigue siendo el formato para preservar la programación.</p>`
+<h2 id="solidcraft-desktop-problemas">Resolver problemas de sincronización</h2>
+<table><thead><tr><th>Situación</th><th>Qué comprobar</th></tr></thead><tbody>
+<tr><td>No aparece la opción SolidCraft</td><td>Abra Oficina CAM de escritorio. En el navegador, importe un STL exportado desde CAD.</td></tr>
+<tr><td>No hay cuerpos disponibles</td><td>Abra SolidCraft, active el documento deseado, compruebe el permiso de conexión en las preferencias y utilice Buscar documentos. Elija el cuerpo antes de Importar y vincular.</td></tr>
+<tr><td>Actualización en espera</td><td>Termine o descarte la edición, finalice el cálculo o cierre la simulación. Active la pestaña CAM vinculada y el documento CAD correcto. Utilice Actualizar ahora para comprobar un cambio concreto.</td></tr>
+<tr><td>SolidCraft se cerró y se volvió a abrir</td><td>Abra y active el archivo CAD original guardado. Espere la reconexión automática o utilice Actualizar ahora. Si no hay una coincidencia única, seleccione el cuerpo original y vincúlelo de nuevo.</td></tr>
+<tr><td>Selecciones por revisar</td><td>Abra la geometría de cada operación señalada, compruebe caras, cavidades y puentes, confirme o seleccione otra vez la región y recalcule las trayectorias.</td></tr>
+<tr><td>Continuar sin seguir los cambios CAD</td><td>Utilice Desvincular. La malla incorporada sigue en el proyecto y puede exportarse como STL. Configurar STL sigue ofreciendo los controles del origen SolidCraft para volver a vincular.</td></tr>
+</tbody></table>
+<p>La conexión SolidCraft importa geometría. El <a href="#mcp-desktop">servidor MCP de Oficina CAM</a> es otra función que ofrece comandos CAM a asistentes de IA; no es necesario activarlo para importar un cuerpo.</p>`
 },
 {
 id:'bloco-origem',title:'Bloque y punto cero G54',group:'Proyecto y preparación',summary:'Márgenes independientes, puntos en la parte superior y en la base y sentido de los ejes exportados.',
@@ -205,7 +220,7 @@ html:`
 <li>Compruebe las flechas y el resumen G54 antes de recalcular.</li>
 </ol>
 <p>En el ejemplo del bloque anterior, elegir la esquina mínima de la parte superior sitúa el cero en el modelo en X−2, Y−3, Z+1. La parte superior del STL pasa a estar en G54 Z−1. Elegir la base del bloque sitúa Z0 en −14 del modelo y la parte superior del STL pasa a G54 Z+14. La pieza no se mueve: cambia el sistema de referencia.</p>
-<p>Debe definir la misma referencia en la máquina. La aplicación calcula y exporta coordenadas, pero no mide ni configura automáticamente G54 en Mach3. Consulte <a href="#alturas">Alturas y límites</a> para distinguir cero, plano de corte y Z segura.</p>`
+<p>Debe definir la misma referencia en la máquina. La aplicación calcula y exporta coordenadas, pero no mide ni configura automáticamente G54 en el controlador. Consulte <a href="#alturas">Alturas y límites</a> para distinguir cero, plano de corte y Z segura.</p>`
 },
 {
 id:'operacoes',title:'Crear y organizar operaciones',group:'Programación',summary:'Borradores, edición, selección, recálculo y el orden utilizado en la simulación y en el G-code.',
@@ -311,7 +326,7 @@ html:`
 <p>En Acabado plano, <strong>Altura del acabado → Operación anterior</strong> utiliza la menor Z de corte efectiva de la predecesora inmediata, suma el sobrematerial actual y limita el plano al intervalo actual. Sin predecesora, informa del uso de la cara, la abertura o la parte superior del STL; si la predecesora está pendiente, exige recalcularla. La referencia no mide el material residual ni elimina la protección del modelo.</p>
 <p>En Desbaste adaptativo 3D, la <a href="#adaptativo-3d-ligacoes">microelevación de 0,3 mm</a> aporta holgura en las conexiones rápidas que se ha demostrado que están libres. Es un movimiento de desplazamiento, no una capa nueva de corte ni la Subida por las paredes. No sustituye la Z segura. El retorno a la altura de corte utiliza el avance de Penetración.</p>
 <h2 id="alturas-faixa">Reglas que afectan al resultado</h2>
-<p>Las alturas se redondean de forma conservadora a la precisión de 0,001 mm exportada a Mach3. Normalmente, la línea inferior no puede sobrepasar la base del STL; Contorno 2D permite la base del bloque con margen inferior. Las pasadas adicionales de Planeado deben caber íntegramente en el intervalo: una cantidad excesiva causa un error en lugar de eliminar menos pasadas de forma silenciosa.</p>
+<p>Las alturas se redondean de forma conservadora a la precisión de 0,001 mm exportada a G-code. Normalmente, la línea inferior no puede sobrepasar la base del STL; Contorno 2D permite la base del bloque con margen inferior. Las pasadas adicionales de Planeado deben caber íntegramente en el intervalo: una cantidad excesiva causa un error en lugar de eliminar menos pasadas de forma silenciosa.</p>
 <p>En los demás cálculos, una línea superior por debajo de la parte superior del bloque puede representar material ya preparado por encima de ella. La vista previa aislada considera ese supuesto; no crea una operación que elimine ese exceso. En la simulación conjunta, el bloque empieza lleno y la eliminación se acumula mediante las operaciones marcadas. Planeado siempre empieza en la parte superior original del bloque y no permite bajar la línea superior para sustituir su opción de pasadas adicionales.</p>
 <h2 id="alturas-tolerancia">Tolerancia y malla de apoyo</h2>
 <p>La <strong>Tolerancia de la trayectoria</strong>, en milímetros, controla el objetivo de aproximación de las curvas y la superficie. Los valores menores pueden generar más puntos y trabajo de cálculo. La <strong>Malla de apoyo</strong> controla la búsqueda de regiones, detalles estrechos y algunos límites de selección; reduzca su separación cuando no se encuentre un detalle. Los tramos rectos, como en Planeado, no necesitan puntos adicionales solo porque disminuya la tolerancia.</p>
@@ -385,6 +400,7 @@ html:`
 <p>Los valores utilizan las unidades del CAM: dimensiones y tolerancias en milímetros, avances en mm/min, ángulos en grados y rotación en rpm. <code>toolId</code> identifica el registro de la biblioteca; <code>toolNumber</code> es el número T de la operación. Un <code>presetMaterial</code> aplica el preset de la herramienta y la estrategia, y los campos de <code>parameters</code> enviados junto a él sustituyen los valores resultantes. Una solicitud de IA no convierte los valores iniciales en condiciones de corte validadas para su máquina.</p>
 <p>Los límites por caras pueden utilizar IDs de triángulos; una selección por cavidad debe existir ya en el proyecto. MCP no inventa cadenas de cavidad ni ofrece selección interactiva de todas las entidades CAD. Revise las regiones en la vista 3D. Las operaciones conservan sus propios parámetros de herramienta y las bibliotecas siguen compartidas y accesibles por MCP solo para consulta.</p>
 <p>Una secuencia posible es consultar el estado y los proyectos, activar explícitamente el trabajo deseado, leer su revisión, consultar el esquema de la estrategia, añadir la operación y seguir su cálculo. Después, solicite la simulación o una captura de la vista y revise el resultado. MCP no envía comandos a una CNC, no enciende el spindle ni ejecuta el programa en la máquina.</p>
+<p>En <code>export_gcode</code>, el campo opcional <code>postProcessor</code> acepta <code>mach3</code>, <code>grbl</code> o <code>linuxcnc</code>. Si se omite, usa la opción del proyecto; Mach3 es la predeterminada inicial. Indicar este campo cambia solo esa exportación. Se aplican las mismas restricciones de una fresa por archivo para GRBL/LinuxCNC. Consulte <a href="#gcode-pos-processador">Posprocesadores</a>.</p>
 <h2 id="mcp-desktop-arquivos">Importación y exportaciones por partes</h2>
 <p><code>import_stl</code> acepta <code>dataBase64</code> con STL binario o ASCII de hasta 25 MiB antes de codificarlo. Siguen aplicándose los límites y la normalización del importador. No existe un argumento de ruta local: el cliente proporciona el contenido. Para trabajos que superen el límite de mensajes del cliente de IA, importe el STL mediante la interfaz y utilice MCP con el proyecto ya abierto.</p>
 <p><code>export_project</code> y <code>export_gcode</code> devuelven metadatos y un <code>artifactId</code>. Utilice <code>read_artifact</code> desde el desplazamiento cero, concatene el texto en el orden recibido y continúe con <code>nextOffset</code> hasta <code>eof</code>. Los desplazamientos y tamaños cuentan bytes UTF-8; cada lectura tiene como máximo 65.536 bytes y respeta los límites de caracteres completos. No cuente los caracteres visibles para inventar el siguiente desplazamiento.</p>
@@ -398,6 +414,6 @@ html:`
 <tr><td>Proyecto, revisión o tarea desactualizados</td><td>Vuelva a listar y consultar el proyecto o la tarea. No cambie silenciosamente a otro trabajo ni dé por terminado un cálculo.</td></tr>
 <tr><td>Aplicación ocupada o edición pendiente</td><td>Termine, guarde o descarte la edición en la interfaz, o espere a que termine la actividad actual. Después consulte el estado otra vez.</td></tr>
 </tbody></table>
-<p>MCP y el <a href="#modelo-solidcraft">vínculo con SolidCraft</a> son funciones distintas. El vínculo CAD actualiza la malla; MCP pone los comandos de Oficina CAM a disposición del asistente. Tener un vínculo no autoriza al asistente a modelar en SolidCraft. Ambas funciones respetan las pestañas y el estado de trabajo del CAM.</p>`
+<p>MCP y el <a href="#solidcraft-desktop">vínculo con SolidCraft</a> son funciones distintas. El vínculo CAD actualiza la malla; MCP pone los comandos de Oficina CAM a disposición del asistente. Tener un vínculo no autoriza al asistente a modelar en SolidCraft. Ambas funciones respetan las pestañas y el estado de trabajo del CAM.</p>`
   }
 ];

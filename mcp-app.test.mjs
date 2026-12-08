@@ -6,6 +6,7 @@ import {normalize,generate} from './dist/engine.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {defaultPresetForTool,presetProposal} from './dist/preset-library.js';
 import {defaultMachineProfile} from './dist/machine-profile.js';
+import {createProgram,programGcode} from './dist/program.js';
 
 // The native tools/list catalog and renderer validation must have one contract.
 const catalog=JSON.parse(await readFile(new URL('./dist/mcp-tools.json',import.meta.url),'utf8'));
@@ -166,16 +167,39 @@ async function readAll(h,artifactId,length=4){let offset=0,text='';for(let i=0;i
  const expires=success(await h.call('export_project',{projectId:'p1'},readContext));h.advance(30*60*1000+1);error(await h.call('read_artifact',{artifactId:expires.artifactId},readContext),'ARTIFACT_NOT_FOUND');
 }
 
-// Use actual engine output and the shared Mach3 post, not a hand-made NC fixture.
+// Use actual engine output and shared posts, not hand-made NC fixtures.
 {
  const h=harness();await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
  for(const entry of h.current().entries)entry.result=generate(h.current().model,entry.parameters);
  success(await h.call('select_operations',{...h.target(),operationIds:[2]}));
  const exported=success(await h.call('export_gcode',{projectId:'p1'},readContext)),gcode=await readAll(h,exported.artifactId,200);
- assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
+ assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.postProcessorId,'mach3');assert.ok(exported.name.endsWith('.tap'));assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
+ assert.equal(gcode,programGcode(createProgram([h.current().entries[1]])),'legacy default output remains identical to the manual Mach3 export');
+ assert.equal(success(await h.call('get_project',{projectId:'p1'},readContext)).postProcessor,'mach3','older projects without a selection default to Mach3');
  const both=success(await h.call('export_gcode',{projectId:'p1',operationIds:[2,1]},readContext));assert.deepEqual(both.operationIds,[1,2],'explicit export IDs still follow tree execution order');
  h.current().pendingEdits=true;error(await h.call('export_gcode',{projectId:'p1'},readContext),'APP_BUSY');h.current().pendingEdits=false;
  h.current().entries[1].result=null;error(await h.call('export_gcode',{projectId:'p1'},readContext),'PATHS_REQUIRED');assert.equal(await readAll(h,exported.artifactId,200),gcode,'later path invalidation cannot change an exported artifact');
+}
+
+// Per-export overrides and inactive-tab defaults never mutate or activate a
+// project. Returned names, metadata and NC use the same controller dialect.
+{
+ const h=harness();await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
+ const entry=h.current().entries[0];entry.result=generate(h.current().model,entry.parameters);
+ h.state('p1').postProcessor='grbl';h.state('p2').postProcessor='linuxcnc';h.state('p2').entries=structuredClone(h.current().entries);
+ const before=structuredClone([...h.states]),beforeCalls=h.calls.slice();
+ for(const [projectId,override,id,label,ext] of [
+  ['p1',undefined,'grbl','GRBL 1.1','nc'],['p1','mach3','mach3','Mach3','tap'],
+  ['p1','linuxcnc','linuxcnc','LinuxCNC','ngc'],['p2',undefined,'linuxcnc','LinuxCNC','ngc'],
+  ['p2','grbl','grbl','GRBL 1.1','nc']
+ ]){
+  const args={projectId,...(override?{postProcessor:override}:{})},exported=success(await h.call('export_gcode',args,readContext)),text=await readAll(h,exported.artifactId,500);
+  assert.equal(exported.postProcessor,label);assert.equal(exported.postProcessorId,id);assert.ok(exported.name.endsWith('.'+ext));assert.equal(exported.projectId,projectId);
+  assert.equal(text,programGcode(createProgram(h.state(projectId).entries),{postProcessor:id}));
+  const described=success(await h.call('get_project',{projectId},readContext));assert.equal(described.postProcessor,h.state(projectId).postProcessor);assert.equal(described.active,projectId==='p1');
+ }
+ for(const postProcessor of ['unknown','Mach3',null,5])error(await h.call('export_gcode',{projectId:'p2',postProcessor},readContext),'INVALID_ARGUMENT');
+ assert.deepEqual([...h.states],before);assert.deepEqual(h.calls,beforeCalls);assert.equal(h.current().id,'p1');
 }
 
 // Calculation ownership and async outcomes: no synchronous fake success.
@@ -190,4 +214,4 @@ async function readAll(h,artifactId,length=4){let offset=0,text='';for(let i=0;i
  const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.match(failedInfo.error,/Synthetic CAM failure/);
  const closed=success(await h.call('calculate_operations',h.target()));h.runs[3].resolve();h.states.delete('p1');await Promise.resolve();assert.equal(success(await h.call('get_job',{jobId:closed.jobId},readContext)).state,'completed','closing a completed tab cannot produce an unhandled job callback rejection');
 }
-console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, UTF-8 artifacts, real Mach3 export and async jobs passed.');
+console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, UTF-8 artifacts, real Mach3/GRBL/LinuxCNC exports with immutable inactive-project overrides and async jobs passed.');

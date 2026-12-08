@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {getPostProcessor} from './dist/post-processors.js';
+import {renderPostProcessorUI} from './dist/post-processor-ui.js';
 
 // Exercise the real app transaction functions with controlled file/autosave
 // boundaries. Geometry algorithms and portable-file validation have their own
@@ -12,19 +14,19 @@ function appFunction(name){
  while(end>=0){const text=source.slice(start,end);try{new vm.Script(text);return text;}catch{}end=source.indexOf('\n',end+1);}
  throw Error('Cannot isolate '+name);
 }
-const functionNames=['activeProjectTab','projectTabHasWork','projectTabUnsaved','projectTabNavigationBusy','syncProjectTabs','projectTabFields','captureProjectTabState','storeActiveProjectTab','restoreProjectTabState','projectTabCanLeave','flushProjectTab','createProjectTabRecord','activateProjectTab','newProjectTab','findProjectTabForHandle','openProjectInTab','closeProjectTab','anyProjectTabUnsaved','refreshProjectRecoveries','initProjectTabs','setSimulationPanelOpen','openProjectFile'];
+const functionNames=['activeProjectTab','projectTabHasWork','projectTabUnsaved','projectTabNavigationBusy','syncProjectTabs','projectTabFields','captureProjectTabState','storeActiveProjectTab','restoreProjectTabState','projectTabCanLeave','flushProjectTab','createProjectTabRecord','activateProjectTab','newProjectTab','findProjectTabForHandle','openProjectInTab','closeProjectTab','anyProjectTabUnsaved','refreshProjectRecoveries','initProjectTabs','setSimulationPanelOpen','openProjectFile','setProjectPostProcessor'];
 function node(){return {value:'',checked:false,disabled:false,textContent:'',dataset:{},options:[],append(value){this.options.push(value);},replaceChildren(){this.options=[];}};}
 function harness(){
  const nodes=new Map(),events=[],models={demo:{name:'demo',triangles:[],size:[10,10,2]}},ctx={};let uid=0,closeChoice='cancel',flush=async()=>true,save=async()=>({ok:true}),reach=null,binding=null,view=null;
  const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
  Object.assign(ctx,{
-  projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,
+  projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,
   projectSource:null,projectFileHandle:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectIOVersion:0,projectRecovery:null,projectSaveMessage:'',
   entries:[],result:null,selectedOperationId:null,nextOperationId:1,editingDirty:false,draftPending:false,rotationPending:false,worker:null,cavityWorker:null,recalculationRun:null,recalculationProgress:null,version:0,
   originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,
   drag:null,pointerStart:null,faceProjection:null,outlineModel:null,outlineKey:'',draftOutline:null,ids:['feed','diameter','marginX'],setupIds:['marginX'],rotationIds:['rotate-x'],
   structuredClone,Array,Object,Number,Date,Map,Set,Math,Error,Promise,console,globalThis:null,crypto:{randomUUID:()=> 'tab-'+(++uid)},$: $,translateText:text=>text==='Projeto CAM'?'CAM Project':text,
-  document:{createElement:node},cancelAnimationFrame(){},draw(){},leaveGeometrySelection(){},
+  document:{createElement:node,getElementById:$},cancelAnimationFrame(){},draw(){},leaveGeometrySelection(){},markProjectChanged(){ctx.projectDirty=true;ctx.projectRevision++;},
   toolLibrary:{hasUnsavedChanges:()=>false},presetLibraryUI:{hasUnsavedChanges:()=>false},settingsBackupUI:{hasPendingImport:()=>false},
   toolReachUI:{isBusy:()=>false,cancel(){reach=null;},captureSession:()=>reach,restoreSession:value=>{reach=value;}},
   getDesktop:()=>({getSolidCraftController:()=>({captureBinding:()=>binding,restoreBinding:value=>{binding=value;}})}),
@@ -33,8 +35,8 @@ function harness(){
   simulationTimeline:{setVisible(){}},describeSimulation(){},updateSimulationUI(){},updateMeshUI(){},updateToolUI(){},updateOriginPreview(){},updateLimitsPreview(){},updateFacePreview(){},updateAreaUI(){},renderProgram(){},
   projectMessage(message,kind){events.push({message,kind});},projectSaveStatus(message){ctx.projectSaveMessage=message;},
   initProjectTabsUI(options){return {options,render(value){events.push({tabs:value});},async askClose(){return closeChoice;}};},
-  captureProjectState(){return {name:$('project-name').value,modelName:$('filename').textContent,originalModel:ctx.originalModel,source:ctx.projectSource,draft:{parameters:{feed:$('feed').value,diameter:$('diameter').value},editingDirty:ctx.editingDirty,pending:ctx.draftPending,rotationPending:ctx.rotationPending},operations:ctx.entries.map(e=>({...e,result:undefined}))};},
-  applyProjectState(data,model=data.originalModel){ctx.version++;ctx.originalModel=data.originalModel;ctx.model=model;ctx.entries=data.operations.map(e=>({...e,result:null}));ctx.result=null;ctx.projectSource=data.source;ctx.projectDirty=false;ctx.editingDirty=!!data.draft.editingDirty;ctx.draftPending=!!data.draft.pending;ctx.rotationPending=!!data.draft.rotationPending;ctx.sim=null;$('project-name').value=data.name;$('filename').textContent=data.modelName;for(const [key,value]of Object.entries(data.draft.parameters))$(key).value=value;},
+  captureProjectState(){return {postProcessor:ctx.selectedPostProcessor,name:$('project-name').value,modelName:$('filename').textContent,originalModel:ctx.originalModel,source:ctx.projectSource,draft:{parameters:{feed:$('feed').value,diameter:$('diameter').value},editingDirty:ctx.editingDirty,pending:ctx.draftPending,rotationPending:ctx.rotationPending},operations:ctx.entries.map(e=>({...e,result:undefined}))};},
+  applyProjectState(data,model=data.originalModel){ctx.setProjectPostProcessor(data.postProcessor===undefined?'mach3':data.postProcessor,{dirty:false});ctx.version++;ctx.originalModel=data.originalModel;ctx.model=model;ctx.entries=data.operations.map(e=>({...e,result:null}));ctx.result=null;ctx.projectSource=data.source;ctx.projectDirty=false;ctx.editingDirty=!!data.draft.editingDirty;ctx.draftPending=!!data.draft.pending;ctx.rotationPending=!!data.draft.rotationPending;ctx.sim=null;$('project-name').value=data.name;$('filename').textContent=data.modelName;for(const [key,value]of Object.entries(data.draft.parameters))$(key).value=value;},
   saveProjectFile:()=>save(),listProjectRecoveries:async()=>[],readProjectRecovery:async()=>null,
   resetProjectPersistence(handle){ctx.projectSessionVersion++;ctx.projectRevision=0;ctx.projectFileHandle=handle;ctx.projectAutosaveEnabled=false;ctx.projectAutosave.reset();delete $('project-name').dataset.fileName;},
   parseProject:JSON.parse,rotateModel:model=>model,projectWritePermission:async()=>true,PROJECT_MAX_BYTES:40*1024*1024,updateProjectUI(){},
@@ -48,6 +50,21 @@ function working(h,name='Part A'){
  const result={paths:[{x:1,y:2,z:3}],mesh:{tolerance:.01}};c.entries=[{id:1,name:'Finish',result,parameters:{feed:900}}];c.result=result;c.selectedOperationId=1;c.nextOperationId=7;return result;
 }
 const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringify(data)});
+
+// Controller dialect belongs to each document/tab, never a global preference.
+// A new tab always uses the initial Mach3 template, even after another export.
+{
+ const h=harness(),c=h.ctx,first=c.activeProjectTabId,result=working(h);
+ c.editingDirty=true;c.draftPending=true;c.setProjectPostProcessor('grbl');assert.equal(c.result,result);assert.equal(c.entries[0].result,result);
+ await c.newProjectTab();const second=c.activeProjectTabId;assert.equal(c.selectedPostProcessor,'mach3');assert.equal(h.$('post-processor').value,'mach3');
+ working(h,'Part B');c.setProjectPostProcessor('linuxcnc');const secondResult=c.result;
+ await c.activateProjectTab(first);assert.equal(c.selectedPostProcessor,'grbl');assert.equal(h.$('post-processor').value,'grbl');assert.equal(h.$('view-post-processor').textContent,'GRBL 1.1');assert.equal(c.result,result);assert.equal(c.editingDirty,true);assert.equal(c.draftPending,true);
+ await c.activateProjectTab(second);assert.equal(c.selectedPostProcessor,'linuxcnc');assert.equal(h.$('post-processor').value,'linuxcnc');assert.equal(c.result,secondResult);
+ const data={...c.captureProjectState(),name:'Saved GRBL',postProcessor:'grbl'};
+ assert.equal((await c.openProjectFile(file(data))).ok,true);assert.equal(c.selectedPostProcessor,'grbl');assert.equal(c.projectTabs.length,3);
+ const legacy={...data,name:'Old Mach3'};delete legacy.postProcessor;assert.equal((await c.openProjectFile(file(legacy,'Legacy.ofcam'))).ok,true);assert.equal(c.selectedPostProcessor,'mach3');
+ await c.activateProjectTab(second);assert.equal(c.selectedPostProcessor,'linuxcnc');assert.equal(c.result,secondResult,'opening another project cannot invalidate an existing tab');
+}
 
 // New reuses the initial untouched tab, then retains every live project.
 {

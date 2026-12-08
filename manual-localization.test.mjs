@@ -45,21 +45,26 @@ const mcpKeyPlaceholder={pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,24,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,25,language+': complete manual, including generated field reference');
  assert.deepEqual(chapters.map(chapter=>chapter.id),built.pt.chapters.map(chapter=>chapter.id));
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
  assert.deepEqual(diagrams,built.pt.diagrams);assert.equal(diagrams.length,12);
  const model=articles(html).find(([,id])=>id==='modelo')?.[2];assert.ok(model);
- for(const text of modelWorkflow[language])assert.ok(model.includes(text),language+': model source workflow: '+text);
- for(const id of ['modelo-solidcraft','modelo-solidcraft-conectar','modelo-solidcraft-sincronizar','modelo-solidcraft-reconectar'])assert.ok(model.includes('id="'+id+'"'),language+': dedicated SolidCraft section '+id);
- assert.ok(model.includes('aria-labelledby="modelo-solidcraft-fluxo-title"'),language+': accessible embedded SolidCraft diagram');
+ const solidcraft=articles(html).find(([,id])=>id==='solidcraft-desktop')?.[2];assert.ok(solidcraft,language+': dedicated SolidCraft chapter');
+ assert.ok(html.includes('<p class="nav-label">'+({pt:'Integração',en:'Integration',es:'Integración'}[language])+'</p>'),language+': dedicated integration navigation group');
+ assert.ok(solidcraft.includes('id="solidcraft-desktop-problemas"'),language+': SolidCraft troubleshooting');
+ const post=articles(html).find(([,id])=>id==='gcode')?.[2];assert.ok(post);
+ for(const term of ['gcode-pos-processador','gcode-grbl','gcode-linuxcnc','Mach3','GRBL 1.1','LinuxCNC','.tap','.nc','.ngc','G49','G91.1','G64 P… Q0','https://github.com/gnea/grbl/blob/master/README.md','https://linuxcnc.org/docs/html/gcode/m-code.html','https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64'])assert.ok(post.includes(term),language+': post-processor guide '+term);
+ for(const text of modelWorkflow[language])assert.ok((model+solidcraft).includes(text),language+': model source workflow: '+text);
+ for(const id of ['modelo-solidcraft','modelo-solidcraft-conectar','modelo-solidcraft-sincronizar','modelo-solidcraft-reconectar'])assert.ok(solidcraft.includes('id="'+id+'"'),language+': dedicated SolidCraft section '+id);
+ assert.ok(solidcraft.includes('aria-labelledby="modelo-solidcraft-fluxo-title"'),language+': accessible embedded SolidCraft diagram');
  assert.doesNotMatch(model,/<strong>SolidCraft<\/strong> (?:na barra superior|button in the desktop toolbar|de la barra superior)/,'no obsolete dedicated header button instructions');
  const mcp=articles(html).find(([,id])=>id==='mcp-desktop')?.[2];assert.ok(mcp,language+': dedicated MCP chapter');
  for(const text of mcpWorkflow[language])assert.ok(mcp.includes(text),language+': MCP workflow '+text);
  for(const id of ['ativar','controles','configuracao','projetos','recursos','arquivos','problemas'])assert.ok(mcp.includes('id="mcp-desktop-'+id+'"'),language+': MCP deep link '+id);
  for(const {name} of MCP_TOOLS)assert.ok(mcp.includes('<code>'+name+'</code>'),language+': documents published MCP command '+name);
- for(const name of ['projectId','expectedRevision','jobId','nextOffset','eof','dataBase64'])assert.ok(mcp.includes('<code>'+name+'</code>'),language+': exact MCP contract field '+name);
+ for(const name of ['projectId','expectedRevision','jobId','nextOffset','eof','dataBase64','postProcessor','mach3','grbl','linuxcnc'])assert.ok(mcp.includes('<code>'+name+'</code>'),language+': exact MCP contract field '+name);
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
@@ -76,7 +81,7 @@ for(const language of languages){
   assert.ok(html.includes(escape(translateText(entry.text,language))),language+': complete help text '+entry.title);
  }
  const translated=articles(html),sourceArticles=articles(built.pt.html);
- for(let index=0;index<23;index++){
+ for(let index=0;index<24;index++){
   assert.equal(translated[index][1],sourceArticles[index][1]);
   assert.ok(translated[index][2].length>sourceArticles[index][2].length*.65,language+': no summarized chapter '+translated[index][1]);
  }
@@ -141,6 +146,11 @@ function runNavigation(language){
  assert.equal(all.find(article=>!article.hidden).id,'mcp-desktop',language+': nested MCP deep link opens its chapter');
  assert.ok(nodes.get('mcp-desktop-projetos').scrolled);
  assert.equal(nav.find(link=>link.dataset.chapter==='mcp-desktop').attributes.get('aria-current'),'page');
+ for(const id of ['solidcraft-desktop','modelo-solidcraft','modelo-solidcraft-conectar','modelo-solidcraft-sincronizar','modelo-solidcraft-reconectar','solidcraft-desktop-problemas']){
+  location.hash='#'+id;windowEvents.get('hashchange')();
+  assert.equal(all.find(article=>!article.hidden).id,'solidcraft-desktop',language+': canonical and legacy SolidCraft links open the independent chapter');
+  assert.equal(nav.find(link=>link.dataset.chapter==='solidcraft-desktop').attributes.get('aria-current'),'page');
+ }
  for(const hash of ['#adaptativo-3d','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
   location.hash=hash;
   for(const target of languages){const picker=nodes.get('manual-language');picker.value=target;picker.listeners.get('change')();assert.equal(location.href,(target==='pt'?'manual.html':'manual-'+target+'.html')+hash,'language switch preserves the original deep-link hash');}
@@ -162,4 +172,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('de'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES complete standalone manual builds, 24 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES complete standalone manual builds, 25 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

@@ -1,4 +1,5 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {getPostProcessor} from './dist/post-processors.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
 import {translateText} from './dist/i18n.js';
 import {flatFinishIcon} from './dist/workspace.js';
@@ -65,7 +66,7 @@ function harness(names){
  for(const key of ['shankDiameter','holderDiameter','holderLength'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...new Set([...names,'readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
+ Object.assign(context,{planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(context);vm.runInContext([...new Set([...names,'setProjectPostProcessor','readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 

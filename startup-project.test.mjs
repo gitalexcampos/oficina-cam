@@ -1,4 +1,5 @@
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {getPostProcessor} from './dist/post-processors.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -75,7 +76,7 @@ function harness(){
  for(const id of c.rotationIds)c.$(id).value=0;c.$('project-name').value='Projeto CAM';c.$('filename').textContent='Modelo de exemplo';c.$('operation-name').value='';c.$('tool-number').value=2;
  for(const [id,value] of [['sim-quality','detail'],['sim-view','stock'],['sim-speed','50'],['sim-lighting','studio'],['sim-light-angle','315'],['sim-contrast','60']])c.$(id).value=value;
  const functions=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','projectToolKey','collectProjectTools','captureProjectState','operationParameters','projectMessage','markProjectChanged','projectSaveStatus','projectDocumentName','queueProjectWrite','showProjectRecovery','persistProjectSnapshot','projectSnapshot','savedProjectMessage','autosaveProject','saveProjectFile','resetProjectPersistence','requestProjectOpen','openProjectFile','recoverProject','applyProjectState','applyParameterInputs','updateModelLabels'];
- Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);vm.runInContext(functions.map(appFunction).join('\n'),c);
+ Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(c);vm.runInContext(['setProjectPostProcessor',...functions].map(appFunction).join('\n'),c);
  c.projectAutosave=createProjectAutosave({save:token=>c.autosaveProject(token),setTimer:c.setTimeout,clearTimer:c.clearTimeout,now:()=>now});
  globalThis.document=doc;vm.runInContext(startupStatement,c);c.startupUI.setRecovery(record);
  async function tick(ms){const until=now+ms;for(;;){const due=[...timers].filter(([,t])=>t.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;timers.delete(due[0]);now=due[1].at;due[1].callback();await settle();}now=until;await settle();}
