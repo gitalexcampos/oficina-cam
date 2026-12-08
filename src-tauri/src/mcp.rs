@@ -220,15 +220,21 @@ impl McpState {
                 match listener.accept() {
                     Ok((mut stream, peer)) => {
                         if !peer.ip().is_loopback() { continue; }
+                        // Winsock accept inherits the nonblocking listener mode.
+                        // Request workers intentionally use blocking I/O with
+                        // deadlines; otherwise partial uploads fail immediately
+                        // with WouldBlock instead of waiting for the next bytes.
+                        if stream.set_nonblocking(false).is_err() { continue; }
                         if core.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
-                            core.connections.fetch_sub(1, Ordering::SeqCst); let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+                            core.connections.fetch_sub(1, Ordering::SeqCst);
+                            if stream.set_write_timeout(Some(Duration::from_secs(1))).is_err() { continue; }
                             let _ = send_response(&mut stream, Response::message(503, "Too many local MCP connections.")); continue;
                         }
                         let child = core.clone(); let next_dispatch = dispatch.clone();
                         let spawn = thread::Builder::new().name("oficina-mcp-request".into()).spawn(move || {
                             let _guard = ConnectionGuard(child.clone());
-                            let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
-                            let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+                            if stream.set_read_timeout(Some(Duration::from_secs(3))).is_err()
+                                || stream.set_write_timeout(Some(Duration::from_secs(3))).is_err() { return; }
                             let response = match read_request(&mut stream, &child, config.port, generation) {
                                 Ok(request) => handle_request(request, &child, generation, &next_dispatch), Err(response) => response,
                             };
@@ -521,5 +527,26 @@ mod tests {
         let no_dispatch:Dispatch=Arc::new(|_|panic!("stale call dispatched"));
         let response=handle_request(Request{method:"POST".into(),body:json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":read_tool()}}).to_string().into_bytes()},&state.core,old_generation,&no_dispatch);
         assert_eq!(response.status,503);assert!(token_valid(&status.token));
+    }
+    #[test]
+    fn fragmented_http_headers_and_body_wait_for_remaining_bytes() {
+        let (_root,state)=fixture();let port=free_port();
+        let status=state.configure(Configuration{enabled:true,port,allow_changes:false},echo_dispatch(state.core.clone())).unwrap();
+        let body=json!({"jsonrpc":"2.0","id":"fragmented","method":"tools/call","params":{"name":read_tool(),"arguments":{"projectId":"fragmented-project"}}}).to_string();
+        let request=request_text(port,&status.token,"POST",&body,"");let header_end=request.find("\r\n\r\n").unwrap()+4;
+        let mut stream=TcpStream::connect((Ipv4Addr::LOCALHOST,port)).unwrap();stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        stream.write_all(&request.as_bytes()[..12]).unwrap();
+        let deadline=Instant::now()+Duration::from_secs(2);
+        while state.core.connections.load(Ordering::SeqCst)!=1 && Instant::now()<deadline {thread::sleep(Duration::from_millis(10));}
+        thread::sleep(Duration::from_millis(60));
+        assert_eq!(state.core.connections.load(Ordering::SeqCst),1,"an incomplete header waits rather than closing with WouldBlock");
+        let split=header_end+body.len()/2;stream.write_all(&request.as_bytes()[12..split]).unwrap();
+        thread::sleep(Duration::from_millis(60));
+        assert_eq!(state.core.connections.load(Ordering::SeqCst),1,"a partially uploaded body also remains bounded and open");
+        assert!(state.core.status().last_request.is_none(),"no tool dispatch before the complete body is received");
+        stream.write_all(&request.as_bytes()[split..]).unwrap();stream.shutdown(Shutdown::Write).unwrap();
+        let mut response=String::new();stream.read_to_string(&mut response).unwrap();let (head,body)=response.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("HTTP/1.1 200"));let value:Value=serde_json::from_str(body).unwrap();
+        assert_eq!(value["id"],"fragmented");assert_eq!(value["result"]["structuredContent"]["arguments"]["projectId"],"fragmented-project");
     }
 }
