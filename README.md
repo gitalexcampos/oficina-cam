@@ -12,6 +12,22 @@ The interface supports **English, Portuguese and Spanish**, with English as the 
 
 The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Its **Import settings** card also accepts a settings JSON exported on another computer, with a preview and an explicit **Apply import** step; importing keeps the dialog open and does not start a project. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
 
+## Privacy, local processing and ownership
+
+**Your work stays yours. Oficina CAM is free, open source and yours to keep.**
+
+- **Entirely local CAM:** toolpath calculations, material-removal simulation and G-code generation run on your own computer. The app does not upload your models or machining projects to an Oficina CAM server. Desktop and portable versions can perform CAM work offline.
+- **No usage monitoring:** the app has no usage analytics, telemetry or advertising trackers. Oficina CAM does not monitor your activity, and no account is required.
+- **No subscription or expiration:** there is no trial period or expiring license. The version you download remains yours to use under the [MIT license](LICENSE), which also permits studying, modifying and redistributing the software subject to its terms. This does not depend on an active subscription or an online license check.
+
+### Network connections and optional services
+
+Local CAM processing does not mean zero internet connections. The browser must load the web app from its host; the desktop app checks GitHub for updates and downloads installers when requested. Hosting and download providers may process technical connection data under their own policies. These requests do not upload your machining project for CAM calculation.
+
+The SolidCraft connection and the optional MCP server operate locally. If you enable MCP and connect an AI client, any data you choose to share with that client is handled according to the client and its provider; a cloud-based AI provider is not made local by connecting through MCP. SpaceMouse support communicates with the local 3DxWare driver.
+
+The official product website is separate from the CAM app. It embeds YouTube videos, queries GitHub for the latest downloads and links to external services. Those services have their own privacy policies; the app's no-tracking statement is not a promise that third-party websites or hosting providers keep no connection logs.
+
 ## Screenshots
 
 **Cross model: machining toolpaths and the operation tree**
