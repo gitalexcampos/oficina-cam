@@ -4,7 +4,7 @@
 
 Calculations run locally on your computer: the application does not upload your model to a machining server. It is available as a browser application, a portable HTML file and a Tauri desktop application sharing the same CAM source. Desktop installers are published separately; updating the website does not update an installed desktop application.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · **[Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases)**
+**[Open Oficina CAM](https://app.oficinacam.com/)** · **[Latest desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest)**
 
 **Illustrated manuals:** [English](https://app.oficinacam.com/manual-en.html) · [Spanish](https://app.oficinacam.com/manual-es.html) · [Portuguese](https://app.oficinacam.com/manual.html)
 
@@ -40,6 +40,15 @@ The official product website is separate from the CAM app. It embeds YouTube vid
 
 These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
+## New in 0.88.0
+
+- **Local model and drawing import** supports STL, STEP, IGES, OBJ and 2D DXF. Full-size STL sheets such as 2,440 × 1,220 × 18 mm keep their original scale.
+- **2D Contour** can follow several selected profiles, including original CAD edges from an imported STEP file or a STEP-capable SolidCraft link. Compatible planar arcs export as G2/G3.
+- **3D Parallel** can remove stock in multiple layers. **2D Roughing**, previously Flat Finishing, can work at one height or in multiple depth passes. **3D Roughing** is the new name for 3D Adaptive Clearing.
+- **Help** groups Documentation and the two optional feedback forms. SpaceMouse controls are in **Application settings → SpaceMouse**.
+
+[Desktop release 0.88.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.88.0) provides Windows x64, Linux x64 and macOS Intel and Apple Silicon installers.
+
 ## New in 0.87.0
 
 - **Fixture-aware machining on desktop and web:** visually position box/cylinder fixtures in the setup. Paths account for registered fixture geometry; detected collisions block G-code export. Check results depend on the supplied cutter, shank and holder dimensions.
@@ -64,15 +73,16 @@ These screenshots show the Portuguese interface. The same workflow is available 
 
 ### Model, stock and work origin
 
-- Import binary or ASCII STL in millimeters and rotate the part about X, Y and Z.
-- Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open Cascade reads the file units, converts to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Machining still uses the resulting mesh.
+- Import binary or ASCII STL in millimeters at its original scale, up to 3,000 mm per axis. Rotate the part about X, Y and Z.
+- Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open CASCADE converts the file units to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Surface strategies use the resulting mesh.
 - Import OBJ geometry with polygon faces, including concave faces. Select the source units and confirm the resulting dimensions before importing. Materials and textures are ignored.
+- Import 2D ASCII DXF drawings with lines, arcs, circles and planar polylines. Check the drawing units and enter the stock thickness. The project keeps the drawing vectors, and 2D Contour and 2D Roughing can use closed profiles.
 - A project with STEP stores the original bytes and their millimeter translation into the embedded mesh coordinates. The usual setup rotation is saved alongside the mesh. Use **Export original STEP** in the model panel to recover the file after reopening. These projects require a reader that supports the new project format.
 - In the browser, **Import model** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure model**. It opens the same model panel as clicking the model in the tree, with controls for that model's origin.
 - Configure independent X, Y, top and bottom stock margins, initially zero. Model and stock dimensions remain visible in the viewport.
 - Pick a G54 origin at corners, edge midpoints or the center of the stock top or bottom. Clicking the bottom also updates the Z reference. XY defaults to stock bounds; model bounds and custom coordinates are available.
 - Set axis directions and edit the setup after creating operations. Affected toolpaths are marked for recalculation while their parameters are retained.
-- Update a linked STL from its panel or context menu. Unchanged content keeps calculated paths. Changed content invalidates paths, preserves recognized selections and flags unrecognized regions for review. File linking depends on browser capabilities and permissions.
+- Update a linked mesh or CAD file from its panel or context menu. Geometry changes invalidate affected paths and flag selections that need review. File linking depends on browser capabilities and permissions.
 
 ### SolidCraft connection (desktop only)
 
@@ -99,11 +109,12 @@ The connection panel shows status, masks the key initially, can rotate it and re
 | Operation | Purpose |
 | --- | --- |
 | **Face Milling** | Pass across stock top, optionally extending beyond X/Y bounds. Extra depth passes can remove stock thickness. |
-| **Layer Roughing** | Remove material with parallel passes at successive Z levels. |
 | **3D Roughing** | Layered contours, helical pocket entries where possible, and intermediate upward passes along walls. |
-| **2D Roughing** | Cover accessible XY areas at a fixed height, defaulting to the preceding operation's lowest cut. Works inside or outside the silhouette with a flat end mill. |
-| **2D Contour** | Cut along the inside or outside of the complete silhouette, always entering by ramp. Supports multiple depths, channel widening and holding tabs. |
-| **3D Parallel** | Finish the STL surface with passes at a configurable angle in G54, with smooth turnarounds where geometry permits. |
+| **2D Roughing** | Clear a bounded XY region at one height or in multiple depth passes. A closed DXF region can use a fixed depth or the stock bottom. |
+| **2D Contour** | Follow a silhouette, face, cavity, closed DXF profile or original planar CAD profile. Supports inside and outside cuts, ramp entries, multiple depths and holding tabs. |
+| **3D Parallel** | Follow a relief at a configurable angle in G54. Use a single finishing stage or enable multiple layers and set the maximum stepdown. |
+
+Saved projects with the former **Layer Roughing** strategy can still be reopened. Use **3D Parallel → Passes → Multiple layers** for new layered raster operations.
 
 **3D Roughing** uses layered contours. Verified clear internal rapid links lift by **0.3 mm**, travel in XY and return at plunge feed. Consecutive clear links at one height share a lift and return. Verification considers the complete cutting profile. Without a clearance certificate, cutting links or the required retract are retained.
 
@@ -120,6 +131,14 @@ Enable **Smooth toolpath** in 3D Parallel to filter compatible cutting moves wit
 Limit each operation by the whole stock, part silhouette, selected faces or cavity openings. Select multiple connected flat or curved surfaces, or several cavities. Face selections use their top-view silhouette and preserve holes and gaps. Their chain angle controls where surface selection stops at edges. Selections belong to individual operations and are restored when editing them.
 
 The full silhouette in 2D Roughing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
+
+#### Use original CAD profiles in 2D Contour
+
+1. Import a STEP file, or link a SolidCraft body on desktop that can transfer as STEP.
+2. Open **2D Contour → Geometry → Select closed CAD profiles**. In Top view, click the edges of one or more closed profiles parallel to the XY plane.
+3. Choose **Inside** or **Outside**. The optional offset changes the target before cutter radius compensation. Configure the cutting depth under **Heights**.
+
+Eligible constant-depth CAD circles can export as G2/G3, and validated curves in mixed profiles can also use arcs. Ramps and sections without a validated arc use G1. After a model update, recheck any profiles flagged for review before recalculating. If a SolidCraft body transfers as STL, use the mesh silhouette, face or cavity pickers. [2D Contour guide](https://app.oficinacam.com/manual-en.html#contorno-externo)
 
 ### Tool reach analysis
 
@@ -182,7 +201,7 @@ Use **New**, to the left of **Open**, to start another project. If the current t
 
 Close a project with its tab's **×**. For unsaved changes, choose **Save**, **Discard** or **Cancel**; canceling or failing to save keeps the tab open. A calculation or file operation must finish or be canceled before switching projects. Each project's local backup is stored independently; the recovery selector under **Application settings → Project and recovery** lets you choose which project to recover.
 
-A **.ofcam project embeds the machining mesh**, setup, origin, operations, selections, tool parameters and applied machine. Open it on another computer without locating the original file. The model panel can export the embedded mesh as binary STL.
+A **.ofcam project embeds the geometry**, setup, origin, operations, selections, tool parameters and applied machine. It stores the mesh and original STEP where available, or the vectors for a DXF project. Open it on another computer without locating the original file. The model panel can export an embedded mesh as binary STL or recover the original STEP when present.
 
 Projects store editable programming, **not calculated toolpaths or simulated removal**. Reopened operations therefore need **Recalculate operations** before simulation or export. Recalculation is not started automatically.
 
