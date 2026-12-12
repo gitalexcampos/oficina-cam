@@ -82,8 +82,8 @@ function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
   const gx=(ez*dy-dz*ey)/det,gy=(ex*dz-dx*ez)/det,support=surfaceToolSupport(p,profile,gx,gy),vx=support.dx-a[0]+c[0],vy=support.dy-a[1]+c[1],u=(vx*dy-vy*dx)/det,t=(ey*vx-ex*vy)/det;
   if(u>=0&&u<=1&&t>=0&&t<=1)best=Math.max(best,a[2]-c[2]+ez*u-dz*t-profile.offset(Math.min(profile.radius,Math.hypot(support.dx,support.dy))));
  }
- // The input coordinates are limited to 2000 mm. Keep a conservative margin
- // above floating point roundoff, well below the 0.001 mm exported Z lattice.
+ // Keep a margin above floating-point roundoff and below the 0.001 mm
+ // exported Z grid.
  return best+1e-7;
 }
 

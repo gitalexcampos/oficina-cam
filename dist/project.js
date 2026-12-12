@@ -3,6 +3,7 @@ import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
 import {migrateLegacyMachineHolder} from './machine-tool.js';
 import {validateFixtures} from './fixtures.js';
+import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
@@ -25,10 +26,10 @@ function projectVector(value,length,label,max=100000000,blank=false){if(!Array.i
 function projectEnum(value,choices,label){if(typeof value!=='string'||!choices.includes(value))throw Error(label+' inválido.');return value;}
 
 function projectModelGeometry(model){
- projectObject(model,'Modelo do projeto');const size=projectVector(model.size,3,'Dimensões do modelo',2000);
- if(size.some(v=>v<.001)||!Array.isArray(model.triangles)||!model.triangles.length||model.triangles.length>projectMaxTriangles)throw Error('Modelo do projeto vazio, muito grande ou com dimensões inválidas.');
+ projectObject(model,'Modelo do projeto');const size=projectVector(model.size,3,'Dimensões do modelo',MODEL_MAX_DIMENSION_MM);
+ if(size.some(v=>v<MODEL_MIN_DIMENSION_MM)||!Array.isArray(model.triangles)||!model.triangles.length||model.triangles.length>projectMaxTriangles)throw Error('Modelo do projeto vazio, muito grande ou com dimensões inválidas.');
  const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
- for(const triangle of model.triangles){if(!Array.isArray(triangle)||triangle.length!==9)throw Error('Triângulo inválido no projeto.');for(let j=0;j<9;j++){const v=projectNumber(triangle[j],'Coordenada do modelo',2000.000001),a=j%3;low[a]=Math.min(low[a],v);high[a]=Math.max(high[a],v);}}
+ for(const triangle of model.triangles){if(!Array.isArray(triangle)||triangle.length!==9)throw Error('Triângulo inválido no projeto.');for(let j=0;j<9;j++){const v=projectNumber(triangle[j],'Coordenada do modelo',MODEL_MAX_DIMENSION_MM+.000001),a=j%3;low[a]=Math.min(low[a],v);high[a]=Math.max(high[a],v);}}
  const epsilon=1e-7;
  if(Math.abs(low[0])>epsilon||Math.abs(low[1])>epsilon||Math.abs(high[2])>epsilon||size.some((v,i)=>Math.abs(high[i]-low[i]-v)>epsilon))throw Error('Dimensões ou posição do modelo incorporado não conferem.');
  return size;

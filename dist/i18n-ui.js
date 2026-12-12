@@ -2990,7 +2990,7 @@ A comunicação de fechamento do aplicativo não está disponível.|App close co
 Limite: 250 mil triângulos.|Limit: 250,000 triangles.|Límite: 250 mil triángulos.
 STL incompleto.|Incomplete STL.|STL incompleto.
 STL inválido ou vazio.|Invalid or empty STL.|STL no válido o vacío.
-Dimensões inválidas: use STL em mm, até 2000 mm.|Invalid dimensions: use STL in mm, up to 2000 mm.|Dimensiones no válidas: use STL en mm, hasta 2000 mm.
+Dimensões inválidas: use STL em mm, até 3000 mm.|Invalid dimensions: use STL in mm, up to 3000 mm.|Dimensiones no válidas: use STL en mm, hasta 3000 mm.
 Ângulos X, Y e Z devem ser números entre -360000 e 360000 graus.|X, Y and Z angles must be numbers from -360000 to 360000 degrees.|Los ángulos X, Y y Z deben estar entre -360000 y 360000 grados.
 Modo de movimento Mach3 inválido.|Invalid Mach3 motion mode.|Modo de movimiento Mach3 no válido.
 Escolha o lado interno ou externo da silhueta.|Choose inside or outside of the silhouette.|Elija el lado interno o externo de la silueta.

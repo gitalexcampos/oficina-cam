@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createMCPApplication,describeMCPProject} from './dist/mcp-app.js';
 import {MCP_TOOLS,MCP_STRATEGIES,mcpOperationSchema,validateMCPInput} from './dist/mcp-schema.js';
-import {normalize,generate} from './dist/engine.js';
+import {normalize,parseSTL,rotateModel,generate} from './dist/engine.js';
+import {parseProject,serializeProject} from './dist/project.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {defaultPresetForTool,presetProposal} from './dist/preset-library.js';
 import {defaultMachineProfile} from './dist/machine-profile.js';
@@ -153,6 +154,40 @@ async function readAll(h,artifactId,length=4){let offset=0,text='';for(let i=0;i
  success(await h.call('import_stl',{...h.target(),name:'small.stl',dataBase64}));assert.equal(h.current().model.triangles.length,1);
  error(await h.call('import_stl',{...h.target(),name:'small.stl',dataBase64}),'MODEL_EXISTS');
  const snapshot=structuredClone(h.current());error(await h.call('import_stl',{...h.target(),name:'small.stl',replaceExisting:true,dataBase64:'bad!!'}),'INVALID_ARGUMENT');assert.deepEqual(h.current(),snapshot);
+}
+
+// A 12-triangle binary STL at its original dimensions through the regular
+// parser, the MCP command, rotation and the portable project format.
+function boxSTL([x,y,z]){
+ const vertices=[[0,0,0],[x,0,0],[x,y,0],[0,y,0],[0,0,z],[x,0,z],[x,y,z],[0,y,z]];
+ const faces=[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+ const stl=new DataView(new ArrayBuffer(84+12*50));
+ stl.setUint32(80,12,true);
+ let offset=84;
+ for(const [a,b,c,d] of faces)for(const indices of [[a,b,c],[a,c,d]]){
+  indices.flatMap(i=>vertices[i]).forEach((v,i)=>stl.setFloat32(offset+12+i*4,v,true));
+  offset+=50;
+ }
+ return stl.buffer;
+}
+for(const size of [[2000,1220,18],[2001,1220,18],[2440,1220,18],[3000,1220,18]]){
+ const h=harness(),buffer=boxSTL(size),model=parseSTL(buffer),name='sheet.stl';
+ assert.deepEqual(model.size,size);
+ assert.equal(model.triangles.length,12);
+ const imported=success(await h.call('import_stl',{...h.target(),name,dataBase64:Buffer.from(buffer).toString('base64')}));
+ assert.deepEqual(imported.model.size,size);
+ assert.deepEqual(h.current().originalModel,model);
+ const rotation=[0,0,90],turnedSize=[size[1],size[0],size[2]];
+ assert.deepEqual(rotateModel(model,rotation).size,turnedSize);
+ success(await h.call('update_setup',{...h.target(),rotation}));
+ assert.deepEqual(h.current().model.size,turnedSize);
+ const opened=parseProject(serializeProject({name:'Sheet',modelName:name,originalModel:h.current().originalModel,rotation:h.current().rotation,setup:h.current().setup,draft:{parameters:defaults,toolNumber:2},operations:[],tools:[]}));
+ assert.deepEqual(opened.originalModel,model);
+ assert.deepEqual(opened.rotation,rotation);
+ assert.deepEqual(rotateModel(opened.originalModel,opened.rotation).size,turnedSize);
+}
+for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
+ assert.throws(()=>parseSTL(boxSTL(size)),/Dimensões inválidas/);
 }
 
 // Immutable export snapshots use byte offsets and do not split UTF-8 characters.

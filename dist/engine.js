@@ -22,13 +22,22 @@ import {applyFixtureAvoidance} from './fixture-paths.js';
 import {simulationMotionSegments} from './simulation.js';
 import {machineHolderKey} from './machine-profile.js';
 import {withMachineHolder,machineHolderResultMatches} from './machine-tool.js';
+import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 export function parseSTL(buffer){
  const v=new DataView(buffer), out=[]; let n=buffer.byteLength>=84?v.getUint32(80,true):0;
  if(n>0 && 84+n*50===buffer.byteLength){if(n>250000)throw Error('Limite: 250 mil triângulos.');for(let i=0;i<n;i++){let t=[];for(let j=0;j<9;j++)t.push(v.getFloat32(84+i*50+12+j*4,true));out.push(t);}}
  else {const s=new TextDecoder().decode(buffer), re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g;let m,a=[];while((m=re.exec(s))){a.push(+m[1],+m[2],+m[3]);if(a.length===9){out.push(a);a=[];}if(out.length>250000)throw Error('Limite: 250 mil triângulos.');}if(a.length)throw Error('STL incompleto.');}
  if(!out.length||out.some(t=>t.some(x=>!Number.isFinite(x))))throw Error('STL inválido ou vazio.');return normalize(out);
 }
-export function normalize(ts){let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(const t of ts)for(let j=0;j<9;j++){let a=j%3;lo[a]=Math.min(lo[a],t[j]);hi[a]=Math.max(hi[a],t[j]);}let size=hi.map((v,i)=>v-lo[i]);if(size.some(x=>x<.001||x>2000))throw Error('Dimensões inválidas: use STL em mm, até 2000 mm.');return {triangles:ts.map(t=>t.map((v,i)=>v-(i%3===2?hi[2]:lo[i%3]))),size};}
+export function normalize(ts){
+ const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(const t of ts)for(let j=0;j<9;j++){
+  const a=j%3;lo[a]=Math.min(lo[a],t[j]);hi[a]=Math.max(hi[a],t[j]);
+ }
+ const size=hi.map((v,i)=>v-lo[i]);
+ if(size.some(x=>!Number.isFinite(x)||x<MODEL_MIN_DIMENSION_MM||x>MODEL_MAX_DIMENSION_MM))throw Error('Dimensões inválidas: use STL em mm, até '+MODEL_MAX_DIMENSION_MM+' mm.');
+ return {triangles:ts.map(t=>t.map((v,i)=>v-(i%3===2?hi[2]:lo[i%3]))),size};
+}
 // Absolute setup orientation from the original imported mesh. Rz * Ry * Rx;
 // the machining axes and the stock stay aligned with the machine XYZ axes.
 export function rotateModel(original,angles){
