@@ -1,3 +1,4 @@
+import {MODEL_MAX_BYTES,modelFileFormat} from './dist/model-import.js';
 import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import {getPostProcessor} from './dist/post-processors.js';
@@ -50,7 +51,7 @@ function harness(names){
   operation:'parallel',yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
-  ...planarContext,...machiningTime,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
+  ...planarContext,...machiningTime,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,validate,normalize,rotateModel,MODEL_MAX_BYTES,modelFileFormat,parseSTL,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'test-source-key'},
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
   document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   status(message,kind='info'){messages.push({message,kind});},

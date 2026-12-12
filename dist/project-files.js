@@ -10,13 +10,13 @@ export function canPickSTL(environment=globalThis){
  try{return typeof environment.showOpenFilePicker==='function'&&environment.isSecureContext!==false;}catch{return false;}
 }
 
-export function showSTLPicker(environment=globalThis){
- const desktop=getDesktop(environment);if(desktop)return desktop.pick('stl').then(async handle=>({handle,file:await handle.getFile()}));
+export function showSTLPicker(environment=globalThis,{allFormats=false}={}){
+ const desktop=getDesktop(environment);if(desktop)return desktop.pick(allFormats?'model':'stl').then(async handle=>({handle,file:await handle.getFile()}));
  // Invoke the picker before the first await so the button's user activation is
  // available. Unsupported browsers should use the ordinary input[type=file].
  if(!canPickSTL(environment))return Promise.reject(projectFileError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
  return (async()=>{
-  const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}]});
+  const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types:allFormats?[{description:'STL, STEP, IGES, OBJ',accept:{'application/octet-stream':['.stl','.step','.stp','.ste','.igs','.iges','.obj']}}]:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}]});
   const handle=handles?.[0];
   if(!projectSourceFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');
   const file=await handle.getFile();

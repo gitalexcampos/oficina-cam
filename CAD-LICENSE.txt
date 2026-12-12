@@ -1,0 +1,20 @@
+CAD import in Oficina CAM
+
+This distribution uses unmodified occt-import-js 0.0.23 and Open CASCADE
+Technology (OCCT) in a local WebAssembly module. They are distributed under
+the GNU LGPL 2.1. OCCT includes its additional exception. See the accompanying
+license.occt-import-js.txt, license.occt.txt and OCCT-LGPL-EXCEPTION.txt for the full texts and notices.
+The Oficina CAM application code is licensed separately under MIT.
+
+Corresponding source for occt-import-js, including build scripts:
+https://github.com/kovacsv/occt-import-js/tree/c2148e54b456b571238d35cac037d304053d64b2
+Exact OCCT revision used by that release:
+https://github.com/Open-Cascade-SAS/OCCT/tree/d2abb6d844231cb8f29be6894440874a4700e4a5
+The source tree includes the OCCT submodule. Clone the 0.0.23 tag with
+--recurse-submodules and follow its tools/build_wasm_win_dist.bat (or the
+equivalent CMake/Emscripten build). To use a compatible modified library,
+replace occt-import-js.js and occt-import-js.wasm in the local deployment.
+For desktop or single-file portable packages, rebuild from the Oficina CAM
+source with the replacement assets in node_modules/occt-import-js/dist.
+The LGPL permits modification for your own use and reverse engineering for
+debugging such modifications. This notice does not limit those rights.

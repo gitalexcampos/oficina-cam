@@ -1,3 +1,6 @@
+import {modelFileFormat,importCADInWorker,convertCADMesh,convertOBJTriangles,encodeSTEPSource,MODEL_MAX_BYTES} from './model-import.js';
+import {readOBJ} from './obj-import.js';
+import {chooseOBJUnit} from './obj-import-ui.js';
 import {getPostProcessor} from './post-processors.js';
 import {renderPostProcessorUI} from './post-processor-ui.js';
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
@@ -96,7 +99,7 @@ function modelSourceContext(){
  // Saving the initial example must not hide the first real STL import. Older
  // projects without source metadata still configure their embedded model.
  const imported=!!projectSource||name!=='Superfície de exemplo';
- return {kind:desktop&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)?'solidcraft':imported?'file':'none',desktop,busy,canImport:!busy&&!entries.length,name,key:projectSessionVersion+':'+(projectSource?.key??'')+':'+name};
+ return {kind:desktop&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)?'solidcraft':imported?'file':'none',desktop,busy,canImport:!busy&&!entries.length,name,format:projectSource?.format,hasSTEP:!!projectSource?.step,key:projectSessionVersion+':'+(projectSource?.key??'')+':'+name};
 }
 function openSolidCraftOptions(){
  const controller=getDesktop()?.getSolidCraftController?.();
@@ -111,6 +114,14 @@ async function exportEmbeddedModel(){
   const url=URL.createObjectURL(new Blob([bytes],{type:'model/stl'})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   status('Download do STL solicitado: '+name+'. Malha do projeto, antes da orientação CAM.','success');
  }catch(error){status('Não foi possível exportar o STL: '+error.message,'error');}
+}
+async function exportOriginalSTEP(){
+ if(projectIOBusy||!projectSource?.step)return;
+ try{
+  const {step,name}=projectSource,binary=atob(step.data);
+  const bytes=Uint8Array.from(binary,character=>character.charCodeAt(0));
+  if(await saveDownload(bytes,name,{kind:'step',type:'application/octet-stream'}))status('STEP original exportado.','success');
+ }catch(error){status('Não foi possível exportar o STEP original: '+error.message,'error');}
 }
 function initSpaceMouseControls(){
  const anchor=document.querySelector('.document-title');
@@ -739,7 +750,7 @@ const settingsBackupUI=initAppSettingsUI({
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Acabamento Plano</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -1006,8 +1017,12 @@ function updateProjectUI(){
  $('program-recalculate').hidden=!needsRecalculation;
  $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
- for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
+ for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl','model-export-step'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
+ if(projectSource?.format){
+  const source=projectSource, prefix=source.format.toUpperCase()+': “'+source.name+'”. ';
+  $('project-source-label').textContent=prefix+(source.step?'O projeto mantém a malha e o STEP original.':'O projeto mantém a malha em milímetros.');
+ }
  if(projectSource?.solidcraft){const cad=projectSource.solidcraft;$('project-source-label').textContent='SolidCraft: '+cad.documentName+' · '+cad.bodyName+'. '+(getDesktop()?'O projeto mantém a malha incorporada. Use Configurar STL ou clique no modelo da árvore para acessar o vínculo.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');}
  else if(projectSource?.solidcraftOrigin===true)$('project-source-label').textContent='SolidCraft: '+projectSource.name+'. '+(getDesktop()?'Use Configurar STL ou clique no modelo da árvore para reconectar o corpo no SolidCraft.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');
  const review=$('project-area-confirm');if(review){review.hidden=!draftNeedsAreaReview;review.disabled=!!worker||projectIOBusy;}
@@ -1112,24 +1127,48 @@ function sameSTLGeometry(a,b){
  return !!a&&!!b&&a.size.every((v,i)=>v===b.size[i])&&a.triangles.length===b.triangles.length&&a.triangles.every((t,i)=>t.every((v,j)=>v===b.triangles[i][j]));
 }
 async function loadSTLFile(file,handle,updating){
- if(projectIOBusy)return;projectIOBusy=true;const ticket=++projectIOVersion,generation=version;updateProjectUI();
+ if(projectIOBusy)return;
+ projectIOBusy=true;const ticket=++projectIOVersion,generation=version;updateProjectUI();
+ let format;
  try{
-  if(file.size>25*1024*1024)throw Error('Arquivo maior que 25 MB.');const buffer=await file.arrayBuffer(),fingerprint=await stlFingerprint(buffer);
-  const identical=updating&&fingerprint&&fingerprint===projectSource?.fingerprint,m=identical?originalModel:parseSTL(buffer);
+  format=modelFileFormat(file.name);
+  if(updating&&projectSource&&format!==(projectSource.format??'stl'))throw Error('Escolha um arquivo do mesmo formato do modelo vinculado.');
+  if(file.size>MODEL_MAX_BYTES)throw Error('Arquivo maior que 25 MB.');
+  const buffer=await file.arrayBuffer(),fingerprint=await stlFingerprint(buffer);
+  const identical=updating&&fingerprint&&fingerprint===projectSource?.fingerprint;
+  let m=originalModel,sourceFormat={};
+  if(format==='stl'){
+   if(!identical)m=parseSTL(buffer);
+  }else if(identical){
+   sourceFormat={format,...(projectSource.step?{step:projectSource.step}:{}),...(projectSource.objUnit?{objUnit:projectSource.objUnit}:{})};
+  }else if(format==='obj'){
+   const triangles=readOBJ(new TextDecoder().decode(buffer));
+   const unit=await chooseOBJUnit(triangles,{initial:updating?projectSource?.objUnit:''});
+   if(!unit)return;
+   m=convertOBJTriangles(triangles,unit).model;
+   sourceFormat={format,objUnit:unit};
+  }else{
+   status('Convertendo CAD em malha local…');
+   const converted=convertCADMesh(await importCADInWorker(buffer,format));
+   m=converted.model;
+   sourceFormat=format==='step'?{format,step:encodeSTEPSource(buffer,converted.translationMM)}:{format};
+  }
   if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a leitura. Selecione o arquivo novamente.');
   // Replacing a link must not retarget older projects that share its source key.
   const sameLink=updating&&projectSource?.name===file.name&&handle===linkedSTLHandle;
-  const source={key:sameLink&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{})};
+  const source={key:sameLink&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{}),...sourceFormat};
   if(updating&&(identical||sameSTLGeometry(originalModel,m))){
-   const metadataChanged=JSON.stringify(projectSource)!==JSON.stringify(source)||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
+   const metadataChanged=!identical||projectSource?.name!==source.name||projectSource?.lastModified!==source.lastModified||projectSource?.key!==source.key||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
    if(metadataChanged)markProjectChanged();if(handle)void rememberSTLHandle(source.key,handle);updateModelLabels(file.name);
-   projectMessage('STL sem alterações na geometria. Os percursos e as seleções foram mantidos.','success');return;
+   projectMessage(format==='stl'?'STL sem alterações na geometria. Os percursos e as seleções foram mantidos.':'Modelo sem alterações na geometria. Os percursos e as seleções foram mantidos.','success');return;
   }
   let review=0;if(updating)review=replaceProjectModel(m,file.name,source,handle);else{setModel(m,file.name);projectSource=source;linkedSTLHandle=handle;}
   if(handle)void rememberSTLHandle(source.key,handle);
+  if(format!=='stl')markProjectChanged();
   camWorkspace.open(updating?'model':'setup',updating?undefined:'orientation');
+  if(format!=='stl'){projectMessage(updating?'Modelo atualizado. Confira as seleções e recalcule os percursos.':'Modelo importado. Confira as dimensões e ajuste a orientação.','success');return;}
   projectMessage(updating?'STL atualizado. Todos os percursos precisam ser recalculados. '+(review?review+' seleção(ões) precisam de revisão na aba Geometria.':'As regiões reconhecidas foram mantidas. Confira o bloco e as alturas.'):'STL importado. Ajuste a orientação e salve o projeto para continuar depois.','success');
- }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+' o STL: '+error.message,'error');}
+ }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+(format==='stl'?' o STL: ':' o modelo: ')+error.message,'error');}
  finally{projectIOBusy=false;renderProgram();}
 }
 function requestSTLInput(event){
@@ -1154,7 +1193,7 @@ async function requestSTL(updating){
    if(!linkedSTLHandle&&projectSource?.key){const remembered=await recallSTLHandle(projectSource.key);if(version!==requestedVersion||projectIOVersion!==requestedIO)return;linkedSTLHandle=remembered;}
    if(linkedSTLHandle){const handle=linkedSTLHandle;let file;try{file=await readLinkedSTL(handle);}catch(error){if(error.name==='AbortError')return;if(['NotAllowedError','SecurityError'].includes(error.name)){projectMessage('O STL continua vinculado, mas o navegador não autorizou a leitura. Permita o acesso ao arquivo e tente Atualizar modelo novamente.','error');return;}if(!['NotFoundError','NotSupportedError'].includes(error.name))throw error;projectMessage('O STL vinculado não foi encontrado ou não pode ser reaberto neste navegador. Localize esse arquivo para refazer o vínculo.');}if(file){await accept(file,handle);return;}}
   }
-  if(canPickSTL()){try{const chosen=await showSTLPicker();await accept(chosen.file,chosen.handle);return;}catch(error){if(error.name==='AbortError')return;if(!['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))throw error;}}
+  if(canPickSTL()){try{const chosen=await showSTLPicker(globalThis,{allFormats:!updating||!!projectSource?.format});await accept(chosen.file,chosen.handle);return;}catch(error){if(error.name==='AbortError')return;if(!['NotSupportedError','SecurityError','NotAllowedError'].includes(error.name))throw error;}}
   fallback();
  }catch(error){projectMessage('Não foi possível ler o STL: '+error.message,'error');}
 }
@@ -1276,7 +1315,7 @@ function resetProjectPersistence(handle=null){
 async function openProjectFile(file,handle=null){
  if(!file)return {ok:false,cancelled:true};if(projectIOBusy)return {ok:false,message:'Aguarde a operação de arquivo em andamento.'};projectIOBusy=true;const ticket=++projectIOVersion,generation=version,revision=projectRevision;updateProjectUI();
  try{
-  if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation),writable=await projectWritePermission(handle),filename=file.name||handle?.name||data.name+'.ofcam';
+  if(file.size>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');const data=parseProject(await file.text()),rotated=rotateModel(data.originalModel,data.rotation),writable=await projectWritePermission(handle),filename=file.name||handle?.name||data.name+'.ofcam';
   if(ticket!==projectIOVersion||generation!==version||revision!==projectRevision)throw Error('O projeto mudou durante a leitura. Abra o arquivo novamente.');
   if(typeof projectTabUI!=='undefined'&&projectTabUI){const opened=await openProjectInTab(data,rotated,{handle,filename,writable});if(opened.ok&&!opened.existing)projectMessage('Projeto aberto em uma aba independente. Recalcule as operações para simular ou exportar.','success');return opened;}
   if(projectDirty&&!window.confirm('Abrir este projeto substituirá o trabalho atual. As alterações ainda não salvas serão perdidas. Continuar?'))return {ok:false,cancelled:true};

@@ -229,7 +229,7 @@ for(const faceSelectionMode of ['',null,'surface',1,true,[],{}]){
  rejects(v=>v.draft.parameters.faceSelectionMode=faceSelectionMode,/faceSelectionMode/);rejects(v=>v.operations[0].parameters.faceSelectionMode=faceSelectionMode,/faceSelectionMode/);
  assert.throws(()=>serializeProject({...curveState,draft:{...curveState.draft,parameters:{...curveState.draft.parameters,faceSelectionMode}}}),/faceSelectionMode/);
 }
-assert.throws(()=>parseProject('{'),/JSON/);assert.throws(()=>parseProject('[]'),/inválido/);assert.throws(()=>parseProject('x'.repeat(PROJECT_MAX_BYTES+1)),/40 MB/);
+assert.throws(()=>parseProject('{'),/JSON/);assert.throws(()=>parseProject('[]'),/inválido/);assert.throws(()=>parseProject('x'.repeat(PROJECT_MAX_BYTES+1)),/64 MB/);
 for(const invalid of ['G64','G61','',1,null]){
  rejects(v=>v.draft.parameters.pathControl=invalid,/pathControl.*inválido/);
  rejects(v=>v.operations[0].parameters.pathControl=invalid,/pathControl.*inválido/);
