@@ -4,13 +4,13 @@ export const workflowChapters = [
  id:'inicio',title:'Getting started',group:'Start here',
  summary:'From STL to saved project: a straightforward sequence for programming, checking and exporting.',
  html:`
-<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from an STL model. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; importing a part does not upload your STL to GitHub.</p>
+<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from STL, STEP, IGES and OBJ models or DXF drawings. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; the geometry stays on your computer.</p>
 <p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Documentation</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Your first job</h2>
 <ol>
 <li><strong>Choose how to begin.</strong> In the startup dialog, <strong>Start without saving</strong> opens an example part. To work in a file from the beginning, use <strong>Create and save a project</strong>, enter a name, and choose the destination for the <code>.ofcam</code> file.</li>
-<li><strong>Import the STL.</strong> In the browser, <strong>Import model</strong> opens the file picker directly. On desktop, choose From computer or From SolidCraft. Once loaded, use Configure model to review the model and orient the part. Check the X × Y × Z dimensions in the upper-left corner of the view.</li>
+<li><strong>Import the model.</strong> In the browser, <strong>Import model</strong> opens the file picker directly. On desktop, choose From computer or From SolidCraft. Once loaded, use Configure model to review the model and orient the part. Check the X × Y × Z dimensions in the upper-left corner of the view.</li>
 <li><strong>Orient the part.</strong> The face the tool will access must point upward. Enter rotations or use the 90° buttons and apply the orientation. Rotating the camera with the mouse does not change the setup.</li>
 <li><strong>Define stock and origin.</strong> Under <strong>Setup</strong>, adjust the margins and choose the G54 zero. You can select a point on the top or bottom of the stock. See <a href="#bloco-origem">Stock and origin</a> to distinguish the STL reference from the machine reference.</li>
 <li><strong>Create an operation.</strong> Click a strategy icon in the top toolbar. Use <strong>Passes</strong> to choose the cutter, preset and parameters. Also review <strong>Tool</strong>, <strong>Geometry</strong> and <strong>Heights</strong>.</li>
@@ -21,14 +21,13 @@ export const workflowChapters = [
 <h2 id="inicio-escolher-estrategia">Which strategy should you open?</h2>
 <table><thead><tr><th>Goal</th><th>Chapter</th></tr></thead><tbody>
 <tr><td>Skim the stock top or lower a flat face</td><td><a href="#faceamento">Face Milling</a></td></tr>
-<tr><td>Remove material using lines at successive levels</td><td><a href="#desbaste-camadas">Layer Roughing</a></td></tr>
 <tr><td>Rough using contours at several heights and reduce steps on walls</td><td><a href="#adaptativo-3d">3D Roughing</a></td></tr>
-<tr><td>Cover an accessible area at the finishing height</td><td><a href="#desbaste-2d">2D Roughing</a></td></tr>
-<tr><td>Cut inside or outside the complete silhouette, with optional tabs</td><td><a href="#contorno-externo">2D Contour</a></td></tr>
-<tr><td>Finish a three-dimensional surface</td><td><a href="#paralelo-3d">3D Parallel</a></td></tr>
+<tr><td>Clear an accessible region at one height or at multiple depths</td><td><a href="#desbaste-2d">2D Roughing</a></td></tr>
+<tr><td>Cut inside or outside silhouettes and selected profiles, with optional tabs</td><td><a href="#contorno-externo">2D Contour</a></td></tr>
+<tr><td>Finish a surface or remove stock in multiple layers</td><td><a href="#paralelo-3d">3D Parallel</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Three files, three purposes</h2>
-<p><strong>STL</strong> is the part geometry. <strong>OFCAM</strong> is the editable project, containing the embedded STL and machining setup. <strong>G-code (.tap, .nc or .ngc)</strong> is the movement program for the CNC; it does not replace the project. Your personal <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries have their own JSON backups.</p>
+<p><strong>A model or drawing</strong> supplies the part geometry. <strong>OFCAM</strong> is the editable project, containing the embedded geometry and machining setup. <strong>G-code (.tap, .nc or .ngc)</strong> is the movement program for the CNC; it does not replace the project. Your personal <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries have their own JSON backups.</p>
 <p>The initial values populate the interface; check your tool, material and setup. Simulation is a geometric preview and does not check workholding, the tool holder or machine travel. Each operation's chapter explains its calculation assumptions.</p>`
 },
 {
@@ -74,7 +73,7 @@ export const workflowChapters = [
  id:'projetos',title:'Projects, saving and recovery',group:'Project and setup',
  summary:'What OFCAM stores, how to move your work to another PC, and how automatic protection works.',
  html:`
-<p>The <code>.ofcam</code> file contains the job's editable data and the embedded STL. To continue on another computer, take that file with you; the original STL is only needed again when you want to check for an external model update.</p>
+<p>The <code>.ofcam</code> file contains the job's editable data and the embedded geometry. To continue on another computer, take that file with you; the source file is only needed again when you want to check for an external model update.</p>
 <h2 id="projetos-abas">Multiple projects in tabs</h2>
 <p><strong>New</strong>, to the left of <strong>Open</strong>, starts another project. If the current tab already contains work, New and Open project create another tab. Click a tab title to return to that project: each keeps its own model, setup, operations, draft parameters, calculated paths, file destination and autosave state. Switching tabs does not require recalculating valid paths. Tool, machine and preset libraries remain shared application settings.</p>
 <p>A tab's <strong>×</strong> closes only that project. If it has unsaved changes, choose <strong>Save</strong>, <strong>Discard</strong> or <strong>Cancel</strong>. Canceling or failing to save keeps the tab open. Finish or cancel a calculation or file operation before switching projects.</p>
@@ -120,13 +119,13 @@ export const workflowChapters = [
 <p>Importing settings at startup does not create, open or recover a project. The typed name is preserved. Other actions wait while the file is read or applied. During the preview, <strong>Cancel</strong> or <strong>Esc</strong> abandons only the import and keeps the startup dialog open. Applying updates the language and startup preference; then choose how to start your job.</p>
 <p>The open project retains its operations, tool parameters and applied machine. The settings backup does not contain your STL, projects, recovery copy or file-access permissions. Transfer the <code>.ofcam</code> as well to move a machining job. Presets without a matching tool are flagged in the preview and retained for when that tool becomes available.</p>
 <p>The same panel lets you change language, enable <strong>Show startup window on opening</strong>, <strong>Update current STL</strong> and <strong>Recover local copy</strong>. STL refresh follows the model panel's rules: unchanged geometry keeps paths; changed geometry requires recalculation.</p>
-<p>The format accepts projects up to 40 MB and up to 20 operations. If a message says saving failed, keep the session open, correct the reported condition, and use Save as or download a copy. A calculated toolpath, an added operation and a saved project are three different steps.</p>`
+<p>The format accepts projects up to 64 MB and up to 20 operations. If a message says saving failed, keep the session open, correct the reported condition, and use Save as or download a copy. A calculated toolpath, an added operation and a saved project are three different steps.</p>`
 },
 {
- id:'modelo',title:'STL and part orientation',group:'Project and setup',
+ id:'modelo',title:'Importing and orienting models',group:'Project and setup',
  summary:'Import, orient, update and export the embedded mesh without confusing the part with the camera.',
  html:`
-<p>The STL supplies the triangles used for CAM calculations. The app accepts binary or ASCII STL and interprets coordinates in millimeters. Because the format provides no reliable unit for this workflow, check the displayed size before programming. If the model has the wrong scale, adjust it in the software that created the STL and export it again; Oficina CAM has no scaling tool.</p>
+<p>Import binary or ASCII STL in millimeters, STEP (.step, .stp, .ste), IGES (.igs, .iges), OBJ, or 2D ASCII DXF. Single-part STEP and IGES files are converted to a mesh locally. For OBJ, choose the unit and verify the dimensions.</p>
 <h2 id="modelo-importar">Importing and checking</h2>
 <ol>
 <li>Click <strong>Import model</strong>. In the browser, select the file directly; on desktop, choose From computer for a file or From SolidCraft for a CAD body.</li>
@@ -134,7 +133,8 @@ export const workflowChapters = [
 <li>Adjust orientation in the panel opened after importing.</li>
 <li>Define margins and origin, then create the operations.</li>
 </ol>
-<p>Import accepts files up to 25 MB and 250,000 triangles. The model must have valid dimensions on all three axes, at least 0.001 mm and no greater than 2,000 mm. The importer repositions the mesh: minimum X and Y become zero, and the highest STL point becomes Z0. This does not mean the machine's G54 zero must be at that point.</p>
+<p>Mesh imports accept files up to 25 MB and 250,000 triangles. STL supports 0.001 to 3,000 mm per axis at its original scale, including a 2,440 × 1,220 × 18 mm sheet. STEP, IGES and OBJ support dimensions up to 2,000 mm per axis. The mesh is positioned with minima X and Y at zero and its top at Z0. Set the G54 zero separately.</p>
+<p>For DXF, check or choose the drawing unit and enter the stock thickness. The importer reads lines, arcs, circles and 2D polylines. The project keeps vector geometry. Use closed regions with 2D Contour or 2D Roughing. OFCAM saves the mesh and, when available, the original STEP positioned with it.</p>
 <p>With a model loaded, the command becomes <strong>Configure model</strong>. This command and clicking the model in the tree open the same panel, always for the active project tab. Its controls follow the model's origin: a computer file or a SolidCraft link. <strong>Orient part</strong> opens orientation; Export STL retrieves the embedded mesh. The browser keeps direct file import, without a CAD source selector.</p>
 <h2 id="modelo-orientacao">Orientation controls</h2>
 <table><thead><tr><th>Field or command</th><th>Unit / initial value</th><th>Use</th></tr></thead><tbody>
@@ -146,8 +146,8 @@ export const workflowChapters = [
 <p>Example: a 180° rotation around X may suit the geometry when you want the other side facing upward. After applying it, check Z+, the dimensions and zero position again. The app does not move A, B or C rotary axes; the part must be physically mounted in the programmed orientation.</p>
 <p>Entering an angle leaves a pending orientation and prevents calculation until it is applied. Changing the setup marks existing toolpaths for recalculation. Recognizable selections are retained, but tilting can invalidate cavities and tabs defined in the XY plane. The camera remains independent: dragging the image only changes how you view the same setup.</p>
 <h2 id="modelo-atualizar">Updating the linked file</h2>
-<p>For an STL imported from the computer, click Configure model or the model in the tree and use <strong>Update model</strong>, also available in the right-click menu. The app attempts to reread the previously authorized STL. If the geometry is unchanged, it keeps the toolpaths; if it changed, it updates the mesh, attempts to preserve recognizable regions and leaves operations pending. The same panel offers Export STL and Orient part.</p>
-<p>When no link is available, the file no longer exists, or the browser cannot reopen it, you will need to locate the STL. Denied permission may require authorizing the file again. This access depends on the browser and does not transfer freely to another PC in the OFCAM file. Canceling the picker or a read failure preserves the current work.</p>
+<p>For a mesh or CAD model imported from the computer, click Configure model or the model in the tree and use <strong>Update model</strong>, also available in the right-click menu. The app attempts to reread the previously authorized file. If the geometry is unchanged, it keeps the toolpaths; if it changed, it updates the mesh, attempts to preserve recognizable regions and leaves operations pending. The same panel offers Export STL and Orient part.</p>
+<p>When no link is available, the file no longer exists, or the browser cannot reopen it, you will need to locate a file of the same format. Denied permission may require authorizing the file again. This access depends on the browser and does not transfer freely to another PC in the OFCAM file. Canceling the picker or a read failure preserves the current work.</p>
 <p>The desktop CAD connection has its own chapter: <a href="#solidcraft-desktop">SolidCraft integration</a>, covering body selection, synchronization, reconnection and limitations.</p>
 <h2 id="modelo-exportar">Exporting the embedded STL</h2>
 <p><strong>Export STL</strong> in the model panel downloads the embedded mesh as binary STL. It exports the input geometry repositioned by the importer, <strong>before the CAM rotation</strong>. It excludes stock margins, G54 zero, toolpaths, machining tabs and the shape produced by simulated removal. Use it to recover geometry contained in a project; OFCAM remains the format for preserving the machining setup.</p>`
@@ -156,7 +156,7 @@ export const workflowChapters = [
  id:'solidcraft-desktop',title:'SolidCraft integration',group:'Integration',
  summary:'Import a CAD body, retain an independent link per project and review machining after part changes.',
  html:`<h2 id="modelo-solidcraft">How the connection works</h2>
-<p>Use <strong>Import model → From SolidCraft</strong> to connect both applications on the same computer. The connection reads one body from the active document; it does not edit the SolidCraft design. The web version has no connector and continues to open the STL file picker directly.</p>
+<p>Use <strong>Import model → From SolidCraft</strong> to connect both applications on the same computer. The connection reads one body from the active document; it does not edit the SolidCraft design. The web version has no connector and continues to open the local file picker directly.</p>
 <figure><svg viewBox="0 0 760 150" role="img" aria-labelledby="modelo-solidcraft-fluxo-title"><title id="modelo-solidcraft-fluxo-title">From CAD body to CAM project</title><desc>The body in the active SolidCraft document updates the embedded mesh of the active CAM tab; changes require reviewing and recalculating operations.</desc><g fill="#e9f2fa" stroke="#66869e" stroke-width="2"><rect x="10" y="20" width="218" height="90" rx="10"/><rect x="270" y="20" width="218" height="90" rx="10"/><rect x="530" y="20" width="218" height="90" rx="10"/></g><path d="M234 65h28m-8-7 8 7-8 7M494 65h28m-8-7 8 7-8 7" fill="none" stroke="#367bb0" stroke-width="3"/><g fill="#183347" text-anchor="middle" font-family="sans-serif" font-size="17"><text x="119" y="54">SolidCraft</text><text x="119" y="82">Active document + body</text><text x="379" y="54">Embedded STL</text><text x="379" y="82">Active CAM tab</text><text x="639" y="54">Operations</text><text x="639" y="82">Review and recalculate</text></g></svg><figcaption>The link updates geometry; machining is programmed in the CAM project.</figcaption></figure>
 <h2 id="modelo-solidcraft-conectar">Choosing the body and controlling the link</h2>
 <ol>
@@ -179,7 +179,7 @@ export const workflowChapters = [
 <p>When geometry changes, machining parameters are retained. The app attempts to preserve recognizable face and cavity selections and flags the others for review. Also check orientation, stock, origin and limits before recalculating; the link does not automatically recalculate or run machining.</p>
 <h2 id="modelo-solidcraft-reconectar">Reopening, transferring and connection limits</h2>
 <p>The <code>.ofcam</code> retains the embedded mesh: you can close SolidCraft and continue working in CAM. For a saved CAD document, the link also stores an opaque identifier for that file. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects the same file and body when the match is unique, even if the session ID has changed. With automatic updates disabled, use Update now to reconnect that link manually. Matching names are insufficient. Unsaved documents, moved files, older links without this identifier or ambiguous matches require selecting and linking the body again. Credentials and full local paths are not saved in the project.</p>
-<p>Transfer uses an STL mesh in millimeters with a requested tessellation deviation of <strong>0.01 mm</strong>. This value is independent of toolpath tolerance. It updates the mesh without an exact association to parametric CAD faces. Faces and cavities are retained only when their geometry can be recognized; other selections require review.</p>
+<p>When SolidCraft can export the selected body as <strong>STEP</strong>, the project retains the file and its matching mesh. 2D Contour can use original edges of closed profiles parallel to the XY plane. If STEP transfer fails or the body is a mesh, the link uses STL. The embedded geometry lets you reopen the project with SolidCraft closed.</p>
 <p>As with STL import, the mesh is repositioned to minimum X/Y at zero and its top at Z0, before CAM orientation. A global body translation in CAD does not move the machine zero. Changed part bounds can change this repositioning; check stock, heights and selections after updating.</p>
 <h2 id="solidcraft-desktop-problemas">Troubleshooting synchronization</h2>
 <table><thead><tr><th>Situation</th><th>What to check</th></tr></thead><tbody>
@@ -330,7 +330,7 @@ export const workflowChapters = [
 <tr><td>Stock to leave</td><td>Material left for finishing. It adds height over surfaces; for contours it also offsets cutting away from edges.</td><td>Stock margins, which represent the starting material.</td></tr>
 <tr><td>Stepover</td><td>XY distance between neighboring passes.</td><td>Tolerance or support-grid size.</td></tr>
 </tbody></table>
-<p>New 3D Parallel, 2D Roughing and 2D Contour operations start with zero stock to leave; the two layered roughing strategies start with 0.4 mm. Face Milling does not add stock to leave. Saved operations retain their programmed values.</p>
+<p>New 3D Parallel, 2D Roughing and 2D Contour operations start with zero stock to leave; 3D Roughing starts with 0.4 mm. Face Milling does not add stock to leave. Saved operations retain their programmed values.</p>
 <p>In 2D Roughing, <strong>Finishing height → Previous operation</strong> uses the immediate predecessor's lowest actual cutting Z, adds the current stock to leave, and constrains the plane to the current range. Without a predecessor, it reports using the face, opening or STL top; if the predecessor is pending, it requires recalculation. This reference does not measure remaining material or remove model protection.</p>
 <p>In 3D Roughing, the <a href="#adaptativo-3d-ligacoes">0.3 mm micro-lift</a> provides clearance for rapid links proven clear. It is a transfer movement, not another cutting layer or Wall step-up. It does not replace safe Z. Returning to cutting height uses the Plunge feed.</p>
 <h2 id="alturas-faixa">Rules that affect the result</h2>

@@ -4,13 +4,13 @@ export const workflowChapters = [
     id: 'inicio', title: 'Primeiros passos', group: 'Comece aqui',
     summary: 'Do STL ao projeto salvo, com uma sequência simples para programar, conferir e exportar.',
     html: `
-<p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de um modelo STL. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3, GRBL 1.1 ou LinuxCNC. O cálculo acontece no próprio navegador; importar uma peça não envia seu STL ao GitHub.</p>
+<p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de modelos STL, STEP, IGES e OBJ ou desenhos DXF. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3, GRBL 1.1 ou LinuxCNC. O cálculo acontece no próprio navegador; a geometria fica no seu computador.</p>
 <p>O idioma padrão de uma instalação nova é inglês. Uma preferência de idioma já salva continua sendo respeitada. Use o seletor ao lado de <strong>Documentação</strong>, a janela inicial ou <strong>Configurações do aplicativo</strong> para escolher português, inglês ou espanhol; a documentação também está disponível nos três idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, abra a engrenagem à direita do GitHub e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho</h2>
 <ol>
 <li><strong>Escolha como começar.</strong> Na janela inicial, <strong>Começar sem salvar</strong> abre uma peça de exemplo. Para trabalhar em um arquivo desde o começo, use <strong>Criar e salvar um projeto</strong>, informe o nome e escolha o destino do <code>.ofcam</code>.</li>
-<li><strong>Importe o STL.</strong> No navegador, <strong>Importar modelo</strong> abre o seletor de arquivos diretamente. No desktop, escolha Do computador ou Do SolidCraft. Depois de carregar, use Configurar modelo para revisar o modelo e orientar a peça. Confira as dimensões X × Y × Z no canto superior esquerdo da vista.</li>
+<li><strong>Importe o modelo.</strong> No navegador, <strong>Importar modelo</strong> abre o seletor de arquivos diretamente. No desktop, escolha Do computador ou Do SolidCraft. Depois de carregar, use Configurar modelo para revisar o modelo e orientar a peça. Confira as dimensões X × Y × Z no canto superior esquerdo da vista.</li>
 <li><strong>Oriente a peça.</strong> A face que será acessada pela ferramenta precisa estar voltada para cima. Digite as rotações ou use os botões de 90° e aplique a orientação. Girar a câmera com o mouse não muda a montagem.</li>
 <li><strong>Defina bloco e origem.</strong> Em <strong>Configuração</strong>, ajuste as margens e escolha o zero G54. Você pode selecionar um ponto no topo ou na base do bloco. Veja <a href="#bloco-origem">Bloco e origem</a> para distinguir a referência do STL da referência da máquina.</li>
 <li><strong>Crie uma operação.</strong> Clique no ícone da estratégia na barra superior. Use <strong>Passadas</strong> para escolher a fresa, o preset e os parâmetros. Revise também <strong>Ferramenta</strong>, <strong>Geometria</strong> e <strong>Alturas</strong>.</li>
@@ -21,14 +21,13 @@ export const workflowChapters = [
 <h2 id="inicio-escolher-estrategia">Qual estratégia abrir?</h2>
 <table><thead><tr><th>Intenção</th><th>Capítulo</th></tr></thead><tbody>
 <tr><td>Passar sobre o topo do bloco ou rebaixar uma face plana</td><td><a href="#faceamento">Faceamento</a></td></tr>
-<tr><td>Remover material por linhas em camadas</td><td><a href="#desbaste-camadas">Desbaste em camadas</a></td></tr>
 <tr><td>Desbastar por contornos em várias alturas e reduzir degraus nas paredes</td><td><a href="#adaptativo-3d">Desbaste 3D</a></td></tr>
-<tr><td>Cobrir uma área acessível na altura de acabamento</td><td><a href="#desbaste-2d">Desbaste 2D</a></td></tr>
-<tr><td>Cortar por dentro ou por fora da silhueta inteira, com guias opcionais</td><td><a href="#contorno-externo">Contorno 2D</a></td></tr>
-<tr><td>Acabar uma superfície tridimensional</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
+<tr><td>Cobrir uma região acessível em altura fixa ou em várias profundidades</td><td><a href="#desbaste-2d">Desbaste 2D</a></td></tr>
+<tr><td>Cortar por dentro ou por fora de silhuetas e perfis selecionados, com guias opcionais</td><td><a href="#contorno-externo">Contorno 2D</a></td></tr>
+<tr><td>Acabar superfícies ou remover material em múltiplas camadas</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Três arquivos, três finalidades</h2>
-<p><strong>STL</strong> é a geometria da peça. <strong>OFCAM</strong> é o projeto editável, com esse STL incorporado e a programação. <strong>G-code (.tap, .nc ou .ngc)</strong> é o programa de movimentos para a CNC; não substitui o projeto. As bibliotecas pessoais de <a href="#ferramentas">fresas</a> e <a href="#presets">presets</a> possuem seus próprios backups JSON.</p>
+<p><strong>Modelo ou desenho</strong> fornece a geometria da peça. <strong>OFCAM</strong> é o projeto editável, com a geometria incorporada e a programação. <strong>G-code (.tap, .nc ou .ngc)</strong> é o programa de movimentos para a CNC; não substitui o projeto. As bibliotecas pessoais de <a href="#ferramentas">fresas</a> e <a href="#presets">presets</a> possuem seus próprios backups JSON.</p>
 <p>Os valores iniciais servem para preencher a interface; confira sua ferramenta, o material e a montagem. A simulação é uma prévia geométrica e não verifica fixações, porta-ferramenta ou curso da máquina. Os capítulos de cada operação explicam os pressupostos do cálculo.</p>`
   },
   {
@@ -39,7 +38,7 @@ export const workflowChapters = [
 <h2 id="interface-barra">Comandos da barra superior</h2>
 <table><thead><tr><th>Comando</th><th>O que faz</th></tr></thead><tbody>
 <tr><td>Novo</td><td>Inicia um projeto. Se a aba atual já contém um trabalho, cria outra aba e conserva o projeto anterior.</td></tr>
-<tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e o STL incorporado. Abre outra aba quando a atual já contém um trabalho.</td></tr>
+<tr><td>Abrir projeto</td><td>Escolhe um <code>.ofcam</code> e restaura sua programação e a geometria incorporada. Abre outra aba quando a atual já contém um trabalho.</td></tr>
 <tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto é salvo dentro do OFCAM e pode ser diferente do nome do arquivo.</td></tr>
 <tr><td>Importar modelo / Configurar modelo</td><td>Sem modelo, abre o seletor de arquivo no navegador ou a escolha Do computador / Do SolidCraft no desktop. Após importar, abre o mesmo painel do modelo da árvore, com os controles da sua origem.</td></tr>
 <tr><td>Configuração</td><td>Abre Orientação, Origem e Bloco, compartilhados por todas as operações.</td></tr>
@@ -74,7 +73,7 @@ export const workflowChapters = [
     id: 'projetos', title: 'Projetos, salvamento e recuperação', group: 'Projeto e montagem',
     summary: 'O que o OFCAM guarda, como levar o trabalho para outro PC e como funciona a proteção automática.',
     html: `
-<p>O arquivo <code>.ofcam</code> reúne os dados editáveis do trabalho e o STL incorporado. Para continuar em outro computador, basta levar esse arquivo; o STL original só volta a ser necessário se você quiser verificar uma atualização externa do modelo.</p>
+<p>O arquivo <code>.ofcam</code> reúne os dados editáveis do trabalho e a geometria incorporada. Para continuar em outro computador, basta levar esse arquivo; o arquivo de origem só volta a ser necessário se você quiser verificar uma atualização externa do modelo.</p>
 <h2 id="projetos-abas">Vários projetos em abas</h2>
 <p><strong>Novo</strong>, à esquerda de <strong>Abrir</strong>, inicia outro projeto. Se a aba atual já tem um trabalho em andamento, Novo e Abrir projeto criam outra aba. Clique no título de uma aba para voltar ao projeto: cada uma conserva seu modelo, montagem, operações, rascunho, percursos calculados, destino de arquivo e estado de salvamento automático. Alternar abas não exige recalcular percursos válidos. As bibliotecas de fresas, máquinas e presets continuam compartilhadas pelo aplicativo.</p>
 <p>O <strong>×</strong> da aba fecha somente aquele projeto. Havendo alterações não salvas, escolha <strong>Salvar</strong>, <strong>Descartar</strong> ou <strong>Cancelar</strong>. Cancelar ou falhar no salvamento mantém a aba aberta. Durante um cálculo ou uma operação de arquivo, conclua ou cancele a tarefa antes de trocar de projeto.</p>
@@ -120,13 +119,13 @@ export const workflowChapters = [
 <p>Na janela inicial, importar configurações não cria, abre nem recupera um projeto. O nome digitado é preservado. Durante a leitura ou aplicação, as outras ações aguardam. Na prévia, <strong>Cancelar</strong> ou <strong>Esc</strong> abandona somente a importação e mantém a janela inicial aberta. Depois de aplicar, idioma e preferência da janela inicial são atualizados; escolha então como começar o trabalho.</p>
 <p>O projeto aberto conserva suas operações, parâmetros de ferramenta e máquina aplicada. O backup de configurações não inclui seu STL, projetos, cópia de recuperação ou permissões de acesso a arquivos. Leve também o <code>.ofcam</code> quando precisar transferir a usinagem. Presets sem uma ferramenta correspondente são indicados na prévia e conservados para quando a ferramenta estiver disponível.</p>
 <p>Esse mesmo painel permite trocar o idioma, ativar <strong>Mostrar janela inicial ao abrir</strong>, usar <strong>Atualizar STL atual</strong> e <strong>Recuperar cópia local</strong>. A atualização do STL segue as mesmas regras do painel do modelo: preserva percursos se a geometria não mudou e exige recálculo quando mudou.</p>
-<p>O formato aceita projetos de até 40 MB e até 20 operações. Se a mensagem disser que não foi possível gravar, mantenha a sessão aberta, corrija a condição indicada e use Salvar como ou um download. Não confunda um percurso calculado, uma operação adicionada e um projeto gravado: são três etapas diferentes.</p>`
+<p>O formato aceita projetos de até 64 MB e até 20 operações. Se a mensagem disser que não foi possível gravar, mantenha a sessão aberta, corrija a condição indicada e use Salvar como ou um download. Não confunda um percurso calculado, uma operação adicionada e um projeto gravado: são três etapas diferentes.</p>`
   },
   {
-    id: 'modelo', title: 'STL e orientação da peça', group: 'Projeto e montagem',
+    id: 'modelo', title: 'Importar e orientar modelos', group: 'Projeto e montagem',
     summary: 'Importar, orientar, atualizar e exportar a malha incorporada sem confundir peça e câmera.',
     html: `
-<p>O STL fornece os triângulos usados para calcular o CAM. O aplicativo aceita STL binário ou ASCII e interpreta as coordenadas em milímetros. Como o formato não traz uma unidade confiável para esse fluxo, confira o tamanho exibido antes de programar. Se o modelo estiver na escala errada, ajuste-o no programa que gerou o STL e exporte novamente; não há ferramenta de escala no Oficina CAM.</p>
+<p>O importador aceita STL binário ou ASCII em milímetros, STEP (.step, .stp, .ste), IGES (.igs, .iges), OBJ e DXF ASCII 2D. STEP e IGES de peça única são convertidos localmente em malha. Para OBJ, escolha a unidade e confira as dimensões.</p>
 <h2 id="modelo-importar">Importar e conferir</h2>
 <ol>
 <li>Clique em <strong>Importar modelo</strong>. No navegador, selecione o arquivo diretamente; no desktop, escolha Do computador para um arquivo ou Do SolidCraft para um corpo CAD.</li>
@@ -134,7 +133,8 @@ export const workflowChapters = [
 <li>Ajuste a orientação no painel aberto após a importação.</li>
 <li>Defina as margens e a origem, depois crie as operações.</li>
 </ol>
-<p>A entrada aceita arquivos de até 25 MB e 250 mil triângulos. O modelo precisa ter dimensões válidas em seus três eixos, de pelo menos 0,001 mm e no máximo 2.000 mm. O importador reposiciona a malha: X e Y mínimos ficam em zero e o ponto mais alto do STL fica em Z0. Isso não significa que o zero G54 da máquina obrigatoriamente ficará nesse ponto.</p>
+<p>Os modelos em malha aceitam arquivos de até 25 MB e 250 mil triângulos. STL aceita de 0,001 a 3.000 mm por eixo na escala original, incluindo uma chapa de 2.440 × 1.220 × 18 mm. STEP, IGES e OBJ aceitam até 2.000 mm por eixo. A malha é reposicionada com mínimos X e Y em zero e topo em Z0. Ajuste o zero G54 separadamente.</p>
+<p>Para DXF, confira ou escolha a unidade e informe a espessura do bloco. O importador lê linhas, arcos, círculos e polilinhas 2D. O projeto mantém o desenho vetorial. Use regiões fechadas no Contorno 2D ou no Desbaste 2D. O OFCAM preserva a malha e, quando presente, o STEP original alinhado ao modelo.</p>
 <p>Com um modelo carregado, o comando muda para <strong>Configurar modelo</strong>. Ele e o clique no modelo da árvore abrem o mesmo painel, sempre referente à aba de projeto ativa. Os controles acompanham a origem do modelo: arquivo do computador ou vínculo com o SolidCraft. <strong>Orientar peça</strong> abre a orientação; Exportar STL recupera a malha incorporada. O navegador mantém a importação direta de arquivos, sem seletor CAD.</p>
 <h2 id="modelo-orientacao">Controles de orientação</h2>
 <table><thead><tr><th>Campo ou comando</th><th>Unidade / início</th><th>Uso</th></tr></thead><tbody>
@@ -146,8 +146,8 @@ export const workflowChapters = [
 <p>Exemplo: para colocar a outra face da peça voltada para cima, uma rotação de 180° em X pode ser adequada à geometria. Depois de aplicar, confira novamente Z+, as dimensões e a posição do zero. O aplicativo não movimenta eixos A, B ou C; a peça precisa ser montada fisicamente na posição programada.</p>
 <p>Digitar um ângulo deixa uma orientação pendente e impede calcular até aplicá-la. Alterar a montagem marca os percursos existentes para recálculo. As seleções que podem ser reconhecidas são mantidas, mas inclinações podem invalidar cavidades e guias definidas no plano XY. A câmera continua independente: arrastar a imagem só muda a maneira de enxergar a mesma montagem.</p>
 <h2 id="modelo-atualizar">Atualizar o arquivo vinculado</h2>
-<p>Para um STL importado do computador, clique em Configurar modelo ou no modelo da árvore e use <strong>Atualizar modelo</strong>, também disponível no menu do botão direito. O aplicativo tenta reler o STL previamente autorizado. Se a geometria não mudou, conserva os percursos; se mudou, atualiza a malha, tenta manter as regiões reconhecíveis e deixa as operações pendentes. O mesmo painel oferece Exportar STL e Orientar peça.</p>
-<p>Quando não há vínculo disponível, o arquivo não existe mais ou o navegador não consegue reabri-lo, será necessário localizar o STL. Uma permissão negada pode exigir autorizar o arquivo novamente. Esse acesso depende do navegador e não é transportado livremente para outro PC pelo OFCAM. Cancelar a escolha ou falhar na leitura preserva o trabalho atual.</p>
+<p>Para uma malha ou modelo CAD importado do computador, clique em Configurar modelo ou no modelo da árvore e use <strong>Atualizar modelo</strong>, também disponível no menu do botão direito. O aplicativo tenta reler o arquivo previamente autorizado. Se a geometria não mudou, conserva os percursos; se mudou, atualiza a malha, tenta manter as regiões reconhecíveis e deixa as operações pendentes. O mesmo painel oferece Exportar STL e Orientar peça.</p>
+<p>Quando não há vínculo disponível, o arquivo não existe mais ou o navegador não consegue reabri-lo, será necessário localizar um arquivo do mesmo formato. Uma permissão negada pode exigir autorizar o arquivo novamente. Esse acesso depende do navegador e não é transportado livremente para outro PC pelo OFCAM. Cancelar a escolha ou falhar na leitura preserva o trabalho atual.</p>
 <p>A conexão CAD do desktop tem um capítulo próprio: <a href="#solidcraft-desktop">Integração com o SolidCraft</a>, com seleção do corpo, sincronização, reconexão e limites.</p>
 <h2 id="modelo-exportar">Exportar o STL incorporado</h2>
 <p><strong>Exportar STL</strong>, no painel do modelo, baixa a malha incorporada em STL binário. Exporta a geometria de entrada reposicionada pelo importador, <strong>antes da rotação CAM</strong>. Não inclui margens do bloco, zero G54, percursos, guias de usinagem ou a forma removida pela simulação. Use-o para recuperar a geometria contida no projeto; o OFCAM continua sendo o formato para preservar a programação.</p>`
@@ -156,7 +156,7 @@ export const workflowChapters = [
  id:'solidcraft-desktop',title:'Integração com o SolidCraft',group:'Integração',
  summary:'Importe um corpo do CAD, mantenha o vínculo por projeto e revise a usinagem após mudanças na peça.',
  html:`<h2 id="modelo-solidcraft">Como a conexão funciona</h2>
-<p>Use <strong>Importar modelo → Do SolidCraft</strong> para conectar os dois aplicativos no mesmo computador. A conexão lê um corpo do documento ativo; não altera a modelagem no SolidCraft. A versão web não oferece esse integrador e continua abrindo diretamente o seletor de STL.</p>
+<p>Use <strong>Importar modelo → Do SolidCraft</strong> para conectar os dois aplicativos no mesmo computador. A conexão lê um corpo do documento ativo; não altera a modelagem no SolidCraft. A versão web não oferece esse integrador e continua abrindo diretamente o seletor de arquivos locais.</p>
 <figure><svg viewBox="0 0 760 150" role="img" aria-labelledby="modelo-solidcraft-fluxo-title"><title id="modelo-solidcraft-fluxo-title">Do corpo CAD ao projeto CAM</title><desc>O corpo do documento ativo no SolidCraft atualiza a malha incorporada da aba CAM ativa; mudanças exigem revisar e recalcular as operações.</desc><g fill="#e9f2fa" stroke="#66869e" stroke-width="2"><rect x="10" y="20" width="218" height="90" rx="10"/><rect x="270" y="20" width="218" height="90" rx="10"/><rect x="530" y="20" width="218" height="90" rx="10"/></g><path d="M234 65h28m-8-7 8 7-8 7M494 65h28m-8-7 8 7-8 7" fill="none" stroke="#367bb0" stroke-width="3"/><g fill="#183347" text-anchor="middle" font-family="sans-serif" font-size="17"><text x="119" y="54">SolidCraft</text><text x="119" y="82">Documento ativo + corpo</text><text x="379" y="54">STL incorporado</text><text x="379" y="82">Aba CAM ativa</text><text x="639" y="54">Operações</text><text x="639" y="82">Revisar e recalcular</text></g></svg><figcaption>O vínculo atualiza a geometria; a programação continua no projeto CAM.</figcaption></figure>
 <h2 id="modelo-solidcraft-conectar">Escolher o corpo e controlar o vínculo</h2>
 <ol>
@@ -179,7 +179,7 @@ export const workflowChapters = [
 <p>Quando a geometria muda, os parâmetros de usinagem são mantidos. O aplicativo tenta preservar as seleções de faces e cavidades reconhecíveis e marca as demais para revisão. Confira também a orientação, o bloco, a origem e os limites antes de recalcular; o vínculo não recalcula nem executa a usinagem automaticamente.</p>
 <h2 id="modelo-solidcraft-reconectar">Reabrir, transportar e limites da conexão</h2>
 <p>O <code>.ofcam</code> conserva a malha incorporada: você pode fechar o SolidCraft e continuar trabalhando no CAM. Quando o documento CAD está salvo, o vínculo guarda também um identificador opaco desse arquivo. Com a atualização automática habilitada, reabrir o SolidCraft ou restaurar o projeto CAM reconecta o mesmo arquivo e corpo quando a correspondência é única, mesmo que o identificador da sessão tenha mudado. Com a atualização automática desativada, use Atualizar agora para reconectar esse vínculo manualmente. Nomes iguais não bastam. Documentos ainda não salvos, arquivos movidos, vínculos antigos sem esse identificador ou correspondências ambíguas exigem selecionar e vincular o corpo novamente. Credenciais e caminhos locais completos não são gravados no projeto.</p>
-<p>A transferência usa uma malha STL em milímetros, com desvio de tesselação solicitado de <strong>0,01 mm</strong>. Esse valor é independente da tolerância do percurso. Trata-se de atualização da malha, sem associação exata às faces paramétricas do CAD. Faces e cavidades são mantidas somente quando a geometria pode ser reconhecida; as demais seleções exigem revisão.</p>
+<p>Quando o SolidCraft consegue exportar o corpo escolhido como <strong>STEP</strong>, o projeto preserva esse arquivo e a malha correspondente. O Contorno 2D pode usar arestas originais de perfis fechados paralelos ao plano XY. Se a transferência STEP falhar ou o corpo for uma malha, o vínculo usa STL. A geometria incorporada permite reabrir o projeto com o SolidCraft fechado.</p>
 <p>Como na importação de STL, a malha é reposicionada para mínimo X/Y igual a zero e topo em Z0, antes da orientação CAM. Uma translação global do corpo no CAD não desloca o zero da máquina. Alterações nos limites da peça podem mudar esse reposicionamento; confira bloco, alturas e seleções após atualizar.</p>
 <h2 id="solidcraft-desktop-problemas">Resolver problemas de sincronização</h2>
 <table><thead><tr><th>Situação</th><th>O que verificar</th></tr></thead><tbody>
@@ -330,7 +330,7 @@ export const workflowChapters = [
 <tr><td>Sobremetal</td><td>Material deixado para acabamento. Em superfície acrescenta altura; nos contornos também afasta o corte das bordas.</td><td>Margens do bloco, que representam o material inicial.</td></tr>
 <tr><td>Passo lateral</td><td>Distância entre passadas vizinhas em XY.</td><td>Tolerância ou tamanho da malha de apoio.</td></tr>
 </tbody></table>
-<p>Paralelo 3D, Desbaste 2D e Contorno 2D novos começam com sobremetal zero; os dois desbastes em camadas começam com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
+<p>Paralelo 3D, Desbaste 2D e Contorno 2D novos começam com sobremetal zero; o Desbaste 3D começa com 0,4 mm. Faceamento não soma sobremetal. Operações salvas conservam os valores programados.</p>
 <p>No Desbaste 2D, <strong>Altura do acabamento → Operação anterior</strong> usa o menor Z de corte efetivo da antecessora imediata, soma o sobremetal atual e enquadra o plano na faixa atual. Sem antecessora, informa o uso da face, abertura ou topo do STL; se a antecessora está pendente, exige seu recálculo. A referência não mede o material residual nem remove a proteção do modelo.</p>
 <p>No Desbaste 3D, a <a href="#adaptativo-3d-ligacoes">microelevação de 0,3 mm</a> dá folga nas ligações rápidas comprovadamente livres. É um movimento de deslocamento, não uma nova camada de corte nem a Subida nas paredes. Ela não substitui o Z seguro. O retorno à altura de corte usa o avanço de Mergulho.</p>
 <h2 id="alturas-faixa">Regras que afetam o resultado</h2>
