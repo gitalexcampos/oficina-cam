@@ -3,6 +3,8 @@ import {renderPostProcessorUI} from './post-processor-ui.js';
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
+import {initHelpMenu} from './help-menu.js';
+import {initSpaceMouseAutoConnect} from './spacemouse-auto.js';
 import {initStartupUI} from './startup.js';
 import {initProjectTabsUI} from './project-tabs.js';
 import {recoverAppSettingsImport} from './app-settings.js';
@@ -111,21 +113,26 @@ async function exportEmbeddedModel(){
  }catch(error){status('Não foi possível exportar o STL: '+error.message,'error');}
 }
 function initSpaceMouseControls(){
- const button=document.createElement('button');button.id='spacemouse-options';button.type='button';button.textContent='SpaceMouse';button.title='Navegar com o SpaceMouse pelo driver 3DxWare';$('header-credit').before(button);
- if(getDesktop()){const update=document.createElement('button');update.id='desktop-update';update.type='button';update.className='desktop-update';update.textContent='Atualizações';button.after(update);}
- else initWebVersionUI(button);
- const panel=document.createElement('dialog');panel.id='spacemouse-panel';panel.className='spacemouse-panel';panel.setAttribute('aria-labelledby','spacemouse-title');
- panel.innerHTML='<div class="spacemouse-heading"><h2 id="spacemouse-title">SpaceMouse · 3Dconnexion</h2><button type="button" id="spacemouse-close" aria-label="Fechar opções do SpaceMouse">×</button></div><p>Conecte seu SpaceMouse Compact e mantenha o driver 3DxWare em execução. No Windows, use a versão 10.8.12 ou mais recente.</p><p id="spacemouse-status" role="status" aria-live="polite"></p><div class="spacemouse-actions"><button type="button" id="spacemouse-connect">Conectar SpaceMouse</button><button type="button" id="spacemouse-disconnect" disabled>Desconectar</button></div><p class="hint">Depois de conectar, feche este painel e clique na vista 3D. Os seis eixos controlam deslocamento, zoom e rotação da vista. A orientação de usinagem da peça não é alterada. O mouse comum continua disponível.</p><p class="hint">A conexão usa o serviço local do 3DxWare. Se o navegador pedir acesso à rede local, ele será necessário para falar com o driver deste computador.</p><details><summary>Créditos e licença</summary><p id="spacemouse-attribution"></p><a id="spacemouse-license" href="3dconnexion-LICENSE.txt" target="_blank" rel="noopener">Licença do SDK 3Dconnexion e dependências</a></details>';
- document.body.append(panel);$('spacemouse-attribution').textContent=SPACEMOUSE_ATTRIBUTION;
+ const anchor=document.querySelector('.document-title');
+ if(getDesktop()){const update=document.createElement('button');update.id='desktop-update';update.type='button';update.className='desktop-update';update.textContent='Atualizações';anchor.after(update);}
+ else initWebVersionUI(anchor);
+ const panel=document.createElement('section');panel.id='spacemouse-panel';panel.className='spacemouse-settings';
+ panel.innerHTML='<h3>Mouse espacial</h3><p>Conecte seu SpaceMouse Compact e mantenha o driver 3DxWare em execução. No Windows, use a versão 10.8.12 ou mais recente.</p><label class="spacemouse-auto"><input id="spacemouse-auto" type="checkbox"> Conectar automaticamente</label><p id="spacemouse-status" role="status" aria-live="polite"></p><p id="spacemouse-auto-status" role="status" aria-live="polite"></p><div class="spacemouse-actions"><button type="button" id="spacemouse-connect">Conectar SpaceMouse</button><button type="button" id="spacemouse-disconnect" disabled>Desconectar</button></div><p class="hint">Os seis eixos controlam a câmera, sem alterar a orientação de usinagem. Desconectar desativa a conexão automática até você ligá-la novamente.</p><p class="hint">A conexão usa o serviço local do 3DxWare. Se o navegador pedir acesso à rede local, ele será necessário para falar com o driver deste computador.</p><details><summary>Créditos e licença</summary><p id="spacemouse-attribution"></p><a id="spacemouse-license" href="3dconnexion-LICENSE.txt" target="_blank" rel="noopener">Licença do SDK 3Dconnexion e dependências</a></details>';
+ $('settings-backup').before(panel);$('spacemouse-attribution').textContent=SPACEMOUSE_ATTRIBUTION;
  const license=$('spacemouse-sdk-license');if(license)$('spacemouse-license').href=URL.createObjectURL(new Blob([license.textContent],{type:'text/plain;charset=utf-8'}));
+ let auto=null;
  canvas.tabIndex=0;canvas.setAttribute('aria-label','Vista 3D da peça: girar com o botão esquerdo, deslocar com o direito ou usar SpaceMouse');
  spaceMouseCamera=createSpaceMouseCamera({getFrame:()=>cameraFrame,getView:()=>({yaw,pitch,roll,zoom,panX,panY}),setView:v=>{({yaw,pitch,roll,zoom,panX,panY}={yaw,pitch,roll,zoom,panX,panY,...v});},getModelExtents:()=>{const [w,d,z]=model.size;return [0,0,-z,w,d,0];},redraw:()=>draw({frameOnly:true}),onChange:()=>{draw();markProjectChanged();}});
- spaceMouse=initSpaceMouse({Driver:_3Dconnexion,viewport:canvas,navigation:spaceMouseCamera,canNavigate:()=>document.activeElement===canvas&&!startupUI?.isOpen()&&!panel.open&&!projectIOBusy&&!pickingArea&&!pickingProfileTabs&&!pickingZero&&!document.querySelector('dialog[open]'),onStatus:s=>{$('spacemouse-status').textContent=s.message;$('spacemouse-status').dataset.state=s.state;$('spacemouse-connect').disabled=s.connected||s.connecting;$('spacemouse-disconnect').disabled=!s.connected&&!s.connecting;button.dataset.connected=String(s.connected);button.setAttribute('aria-label',s.connected?'SpaceMouse conectado: opções':'SpaceMouse: opções de conexão');}});
- button.onclick=()=>panel.showModal();$('spacemouse-close').onclick=()=>panel.close();
- panel.addEventListener('close',()=>{canvas.focus({preventScroll:true});spaceMouse.refreshFocus();});
- panel.addEventListener('keydown',e=>{e.stopPropagation();});
- $('spacemouse-connect').onclick=()=>spaceMouse.connect();$('spacemouse-disconnect').onclick=()=>spaceMouse.disconnect();
- window.addEventListener('pagehide',()=>spaceMouse.disconnect());
+ spaceMouse=initSpaceMouse({Driver:_3Dconnexion,viewport:canvas,navigation:spaceMouseCamera,canNavigate:()=>!document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')&&!startupUI?.isOpen()&&!projectIOBusy&&!pickingArea&&!pickingProfileTabs&&!pickingZero&&!document.querySelector('dialog[open]'),onStatus:s=>{$('spacemouse-status').textContent=s.message;$('spacemouse-status').dataset.state=s.state;$('spacemouse-connect').disabled=s.connected||s.connecting;$('spacemouse-disconnect').disabled=!s.connected&&!s.connecting;auto?.statusChanged(s);}});
+ auto=initSpaceMouseAutoConnect({controller:spaceMouse,storage:appStorage(),desktop:!!getDesktop(),isReady:()=>!!cameraFrame,onPreference:enabled=>{$('spacemouse-auto').checked=enabled;$('spacemouse-auto-status').textContent='';},onManualRequired:()=>{$('spacemouse-auto-status').textContent='Use Conectar para autorizar o serviço local neste navegador.';}});
+ $('spacemouse-auto').onchange=e=>auto.setEnabled(e.target.checked);
+ $('spacemouse-connect').onclick=()=>auto.connect();$('spacemouse-disconnect').onclick=()=>auto.disconnect();
+ document.addEventListener('close',()=>spaceMouse.refreshFocus(),true);
+ document.addEventListener('focusin',()=>spaceMouse.refreshFocus());
+ window.addEventListener('pagehide',()=>{auto.destroy();spaceMouse.disconnect();});
+ // The camera frame is produced by draw(), after the viewport has its size.
+ const start=()=>{if(cameraFrame)auto.start();else requestAnimationFrame(start);};requestAnimationFrame(start);
+
 }
 function updateRotationUI(){
  const locked=projectIOBusy;for(const id of [...rotationIds,'apply-rotation','reset-rotation'])$(id).disabled=locked;document.querySelectorAll('[data-rotate-axis]').forEach(b=>b.disabled=locked);
@@ -738,6 +745,7 @@ updateRotationUI();
 applyNewOperationTool('parallel');
 initProjectControls();
 initSpaceMouseControls();
+initHelpMenu();
 initI18n();subscribeLanguage(()=>{draw();syncProjectTabs();});
 initProjectTabs();
 startupUI=initStartupUI({
