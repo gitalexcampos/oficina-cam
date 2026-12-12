@@ -27,13 +27,13 @@ const expectedShell={
  es:['Manual de Oficina CAM','Saltar al contenido','Encontrar en el manual','En esta página','Referencia de campos y comandos']
 };
 const operationTitles={
- en:['Face Milling','Layer Roughing','3D Adaptive Clearing','Flat Finishing','2D Contour','3D Parallel'],
- es:['Planeado','Desbaste por capas','Desbaste adaptativo 3D','Acabado plano','Contorno 2D','Paralelo 3D']
+ en:['Face Milling','Layer Roughing','3D Roughing','2D Roughing','2D Contour','3D Parallel'],
+ es:['Planeado','Desbaste por capas','Desbaste 3D','Desbaste 2D','Contorno 2D','Paralelo 3D']
 };
 const modelWorkflow={
- pt:['Importar STL → Do SolidCraft','Do computador','Configurar STL','mesmo painel','Orientar peça','Exportar STL','Somente a aba de projeto ativa no CAM sincroniza','Nomes iguais não bastam','Do corpo CAD ao projeto CAM','A versão web não oferece esse integrador'],
- en:['Import STL → From SolidCraft','From computer','Configure STL','same panel','Orient part','Export STL','Only the active CAM project tab synchronizes','Matching names are insufficient','From CAD body to CAM project','The web version has no connector'],
- es:['Importar STL → De SolidCraft','Del equipo','Configurar STL','mismo panel','Orientar pieza','Exportar STL','Solo se sincroniza la pestaña de proyecto activa en CAM','Los nombres iguales no bastan','Del cuerpo CAD al proyecto CAM','La versión web no ofrece este integrador']
+ pt:['Importar modelo → Do SolidCraft','Do computador','Configurar modelo','mesmo painel','Orientar peça','Exportar STL','Somente a aba de projeto ativa no CAM sincroniza','Nomes iguais não bastam','Do corpo CAD ao projeto CAM','A versão web não oferece esse integrador'],
+ en:['Import model → From SolidCraft','From computer','Configure model','same panel','Orient part','Export STL','Only the active CAM project tab synchronizes','Matching names are insufficient','From CAD body to CAM project','The web version has no connector'],
+ es:['Importar modelo → De SolidCraft','Del equipo','Configurar modelo','mismo panel','Orientar pieza','Exportar STL','Solo se sincroniza la pestaña de proyecto activa en CAM','Los nombres iguales no bastan','Del cuerpo CAD al proyecto CAM','La versión web no ofrece este integrador']
 };
 const mcpWorkflow={
  pt:['MCP · Assistentes de IA','Ativar servidor MCP','Permitir alterações nos projetos','Copiar configuração HTTP','A versão web não inclui esse servidor','somente a aba ativa','UTF-8','não vincula um destino de salvamento automático'],

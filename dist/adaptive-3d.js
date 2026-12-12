@@ -14,7 +14,7 @@ export function validateAdaptive3D(p){
  if(p.restMachining!==undefined&&typeof p.restMachining!=='boolean')throw Error('Opção de usinagem de resíduos inválida.');
  if(p.meshMode!==undefined&&!['fixed','adaptive'].includes(p.meshMode))throw Error('Modo de resolução geométrica inválido.');
  if(p.meshMode==='adaptive'&&(!Number.isFinite(p.meshTolerance??.1)||(p.meshTolerance??.1)<.005||(p.meshTolerance??.1)>5))throw Error('Tolerância adaptativa: use um valor entre 0,005 e 5 mm.');
- if(p.tool!=='flat')throw Error('Desbaste Adaptativo 3D exige fresa de topo reto.');
+ if(p.tool!=='flat')throw Error('Desbaste 3D exige fresa de topo reto.');
  if(!Number.isFinite(p.adaptiveLoad)||p.adaptiveLoad<=0||p.adaptiveLoad>p.diameter*.8)throw Error('Passo lateral XY: maior que zero e até 80% do diâmetro.');
  if(!Number.isFinite(p.adaptiveFineStep)||p.adaptiveFineStep<0||p.adaptiveFineStep>p.depth)throw Error('Passo intermediário: use zero para desativar ou um valor até a camada principal.');
  if(!Number.isFinite(p.adaptiveHelixDiameter)||p.adaptiveHelixDiameter<=0||p.adaptiveHelixDiameter>p.diameter*.8)throw Error('Diâmetro da hélice: maior que zero e até 80% do diâmetro da fresa.');
@@ -72,7 +72,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  // Padding permits external stock-edge cuts. Explicit face/silhouette limits
  // remain closed domains, and always contain the full cutter footprint.
  const pad=area?h:2*(r+orbit)+2*h,x0=-Math.ceil((mx+pad)/h)*h,y0=-Math.ceil((my+pad)/h)*h,nx=Math.ceil((w+mx+pad-x0)/h)+1,ny=Math.ceil((d+my+pad-y0)/h)+1;
- if(nx*ny>180000)throw Error('Malha expandida de Desbaste Adaptativo 3D muito grande. Aumente a resolução ou reduza o bloco.');
+ if(nx*ny>180000)throw Error('Malha expandida de Desbaste 3D muito grande. Aumente a resolução ou reduza o bloco.');
  const n=nx*ny,diag=h*Math.SQRT2/2,modelHeight=new Float64Array(n).fill(-depth),selected=new Uint8Array(n),initial=new Float64Array(n).fill(-Infinity),clearedHeight=new Float64Array(n).fill(Infinity),centerClearedHeight=new Float64Array(n).fill(Infinity),stockCell=new Uint8Array(n);
  const stockMinX=-mx,stockMaxX=w+mx,stockMinY=-my,stockMaxY=d+my;
  const restStock=p.restMachining?createRestStock(model,p,previousOperations,{x0,y0,h,nx,ny},progress):null;
@@ -158,7 +158,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  const dense=xy=>{const out=[xy[0]];for(let i=1;i<xy.length;i++){const a=xy[i-1],b=xy[i],count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,r/2)));for(let k=1;k<=count;k++){const t=k/count;out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return out;};
  let levelIndex=0;for(const level of sequence()){
   const z=level.z,pathStart=paths.length;let levelRemoved=0,levelLoops=0,levelEntries=0;
-  progress({message:'Desbaste Adaptativo 3D: altura '+(++levelIndex)+'/'+levelCount+' · '+(level.kind==='fine'?'contornos intermediários':'camada principal')+'…'});
+  progress({message:'Desbaste 3D: altura '+(++levelIndex)+'/'+levelCount+' · '+(level.kind==='fine'?'contornos intermediários':'camada principal')+'…'});
   const mask=Uint8Array.from(selected,(value,k)=>value&&modelHeight[k]+p.allowance+.002<=z+1e-8?1:0);
   if(!area){for(let i=0;i<nx;i++)mask[i]=mask[(ny-1)*nx+i]=1;for(let j=0;j<ny;j++)mask[j*nx]=mask[j*nx+nx-1]=1;}
   // Reconstruct an equivalent raw obstacle boundary: the distance transform

@@ -2,7 +2,7 @@ import {createSelectionGeometry} from './selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive-geometry.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
 import {selectedCavities,createCavityGeometry} from './cavity.js';
-import {profileSilhouetteLoops} from './profile-2d.js';
+import {profileSilhouetteLoops,resolveProfileGeometry,closedProfileSeed} from './profile-2d.js';
 import {stockMargins} from './stock.js';
 import {buildArea} from './area.js';
 import {visitAdaptiveFronts} from './adaptive-order.js';
@@ -145,13 +145,13 @@ export function buildOutsideContourArea(model,p){
  if(!rawMask.some(Boolean))throw Error('Não há espaço externo entre a silhueta e o bloco. Aumente as margens X/Y do bloco ou reduza a malha de apoio.');
  return {area:{mode:'silhouette',silhouetteSide:'outside',h,nx,ny,x0,y0,mask:rawMask,rawMask,selected:model.triangles.length},selection};
 }
-export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},wallClearance=null}){
+export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},wallClearance=null,cutZ=null,allowEmpty=false}){
  validateAdaptiveGeometryOptions(p);
- if(p.tool!=='flat')throw Error('Acabamento Plano usa fresa de topo reto.');
- if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Acabamento Plano.');
+ if(p.tool!=='flat')throw Error('Desbaste 2D usa fresa de topo reto.');
+ if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
  if(!Number.isFinite(p.step)||p.step<=0||p.step>p.diameter*.8)throw Error('Passo lateral deve ser positivo e no máximo 80% do diâmetro.');
  const wallGuard=wallClearance??createPlanarWallClearance(model,p,{previousOperations,progress});
- const heightMode=p.contourHeight??'previous',hasPrevious=heightMode==='previous'&&Number.isFinite(p.contourPreviousZ),surfaceHeight=heightMode==='surface'||heightMode==='previous'&&!hasPrevious;
+ const heightMode=cutZ===null?p.contourHeight??'previous':'lower',hasPrevious=heightMode==='previous'&&Number.isFinite(p.contourPreviousZ),surfaceHeight=heightMode==='surface'||heightMode==='previous'&&!hasPrevious;
  if(!['previous','surface','lower'].includes(heightMode))throw Error('Escolha a referência de altura dos contornos.');
  const heightSource={mode:hasPrevious?'previous':surfaceHeight&&heightMode==='previous'?'surface-fallback':heightMode,...(hasPrevious?{previousZ:p.contourPreviousZ,previousName:p.contourPreviousName??''}:{})};
  const cavities=p.areaMode==='cavity'?selectedCavities(p):[];
@@ -201,7 +201,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   surface=cavities[0]?.planeZ;
   if(!Number.isFinite(surface))throw Error('Selecione a silhueta da cavidade para usar a altura da abertura.');
  }
- const base=hasPrevious?p.contourPreviousZ:heightMode==='lower'?limits.bottom:surface,oz=origin.position[2],target=hasPrevious?Math.max(limits.bottom,Math.min(limits.top,base+p.allowance)):base+p.allowance;let z=oz+Math.ceil((target-oz)*1000-1e-8)/1000;
+ const base=hasPrevious?p.contourPreviousZ:heightMode==='lower'?limits.bottom:surface,oz=origin.position[2],target=cutZ??(hasPrevious?Math.max(limits.bottom,Math.min(limits.top,base+p.allowance)):base+p.allowance);let z=oz+Math.ceil((target-oz)*1000-1e-8)/1000;
  if(hasPrevious&&z>limits.top)z=oz+Math.floor((limits.top-oz)*1000+1e-8)/1000;
  if(surfaceHeight&&p.areaMode==='cavity'){
   // A cavity opening at the upper limit can straddle the 0.001 mm G54
@@ -220,7 +220,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  const modelBoundary=outside?selected:{query(x,y){const a=selected.query(x,y),b=protectedLevel.query(x,y);return a.distance<=b.distance?a:b;},segmentClearance(a,b){return Math.min(selected.segmentClearance(a,b),protectedLevel.segmentClearance(a,b));}},boundary=wallGuard.wrap(modelBoundary,z);
  const meshStats={projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,emittedRefinedContours:0,emittedFallbackContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
  const h=area.h,nx=area.nx+2,ny=area.ny+2,mask=new Uint8Array(nx*ny);
- for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(outside||grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8)){
+ for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(model.dxf||outside||grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8)){
   if(wallLevel){
    const px=(area.x0??0)+(x+.5)*h,py=(area.y0??0)+(y+.5)*h,required=p.diameter/2+p.allowance+.003;
    if(modelBoundary.query(px,py).distance>=required&&wallLevel.query(px,py).distance<required)wallLevel.recordExcluded(h*h);
@@ -261,10 +261,56 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   catch{arcEnabled=false;return [];}
  });
  const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary),residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses);
- if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Acabamento Plano ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
+ if(!paths.length&&allowEmpty&&!wallLevel)return null;
+ if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Desbaste 2D ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
  const direct=contourLinks(paths,p,origin,()=>boundary);
  if(adaptive){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}
  return {paths,pathArcs,pathDirectLinks:direct.links,p,modelSize:model.size,origin,limits,area,restStock:wallGuard.stock(),stockEnvelope:limits.assumesClearedAbove?grid:undefined,contours:{z,heightSource,wallClearance:wallGuard.summary(),passes:actualPasses+(residual.rows.length?1:0),offsetPasses:actualPasses,automaticPasses:true,loops:paths.length,resolution:h,approximationMargin:extra,passIndices,residualPathIndices,coverage:residual.stats,optimization:{orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,rapidXYAfter:Math.max(0,contourTravel(paths,startPosition)-direct.distance),directLinks:direct.count,directDistance:direct.distance}},...(adaptive?{mesh:{mode:'adaptive',tolerance,method:'exact-selection-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,selection:{...selected.stats},geometry:{...(protectedGeometry?.stats??{kind:'filled-silhouette-protection',sourceTriangles:model.triangles.length})},limitations:['coarse-region-discovery']}}:{})};
+}
+// Reuse the same clearance solver for vector pockets and mesh cavities.
+export function dxfPocketParameters(model,p){
+ const {loops}=resolveProfileGeometry(model,{...p,profileOffsetEnabled:false});
+ const areaCavities=loops.map(source=>{
+  const loop=source.map(point=>point.map((value,i)=>Math.max(0,Math.min(model.size[i],value))));
+  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+  for(const point of loop)for(let i=0;i<2;i++){min[i]=Math.min(min[i],point[i]);max[i]=Math.max(max[i],point[i]);}
+  return {loops:[loop.slice(0,-1)],bounds:{min,max},seed:closedProfileSeed(loop),planeZ:0};
+ });
+ return {...p,areaMode:'cavity',areaCavities};
+}
+
+export function generateLayeredContours2D(model,p,context,planningParameters=p){
+ const {limits,origin,progress=()=>{}}=context,oz=origin.position[2];
+ const start=Math.ceil((limits.stockTop-oz)*1000-1e-8);
+ const requested=model.dxf&&p.contourDepthMode==='fixed'?limits.stockTop-p.contourDepth:limits.bottom;
+ if(!Number.isFinite(requested)||requested<limits.bottom-1e-8)throw Error('A profundidade fixa excede o limite inferior de usinagem.');
+ const target=Math.ceil((requested+(model.dxf?0:p.allowance)-oz)*1000-1e-8);
+ const step=Math.floor((p.contourMultiLayer?p.depth:p.flute)*1000+1e-8);
+ if(target>=start)throw Error('A profundidade selecionada não deixa material para usinar.');
+ if(!p.contourMultiLayer&&start-target>step)throw Error('A profundidade excede o Corte útil. Ative Múltiplas passadas ou ajuste a profundidade.');
+ const count=Math.ceil((start-target)/step);
+ if(!Number.isSafeInteger(count)||count>2000)throw Error('Quantidade de passadas verticais fora do intervalo permitido.');
+ const layers=[],paths=[],pathArcs=[],pathDirectLinks=[],passIndices=[],residualPathIndices=[],previousOperations=[...(context.previousOperations??[])];
+ let first=null,last=null,wallAdjusted=false;
+ for(let index=1;index<=count;index++){
+  const z=oz+Math.max(target,start-index*step)/1000;
+  progress({message:'Desbaste 2D: camada '+index+'/'+count+'…'});
+  const pass=generateContours2D(model,planningParameters,{...context,cutZ:z,previousOperations,allowEmpty:!model.dxf,
+   startPosition:paths.at(-1)?.at(-1)??null});
+  if(!pass)break;
+  const offset=paths.length;
+  for(const row of pass.paths)paths.push(row);
+  for(const arcs of pass.pathArcs)pathArcs.push(arcs);
+  for(const link of pass.pathDirectLinks)pathDirectLinks.push(link);
+  for(const passIndex of pass.contours.passIndices)passIndices.push(passIndex);
+  for(const residualIndex of pass.contours.residualPathIndices)residualPathIndices.push(residualIndex+offset);
+  layers.push({z,paths:pass.paths.length});
+  first??=pass;last=pass;wallAdjusted||=pass.contours.wallClearance.adjusted;
+  if(index<count)previousOperations.push({name:'Camada '+index,result:{...pass,p,orientation:model.orientation??[0,0,0]}});
+ }
+ if(!first)throw Error('A fresa não cabe na área nas alturas programadas.');
+ const wall={...last.contours.wallClearance,adjusted:wallAdjusted};
+ return {...first,p,paths,pathArcs,pathDirectLinks,contours:{...last.contours,zs:layers.map(layer=>layer.z),layers,targetZ:oz+target/1000,loops:paths.length,passIndices,residualPathIndices,wallClearance:wall}};
 }
 export function demoContours2D(){
  // Reuse the exact first vertex at closure; sin(2*pi) otherwise leaves a

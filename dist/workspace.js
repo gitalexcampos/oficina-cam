@@ -46,20 +46,20 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const modelOrientation=make('button','model-orientation','Orientar peça');modelOrientation.id='model-orientation';modelOrientation.type='button';modelOrientation.onclick=()=>{if(!modelOrientation.disabled)open('setup','orientation');};modelSection.append(modelOrientation);
  function syncModelSource(){
   const source=getModelSource(),context=JSON.stringify([source.key??null,source.kind,!!source.desktop]);if(context!==modelSourceContext){modelSourceContext=context;modelChoice=null;}
-  const loaded=source.kind!=='none',cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
+  const loaded=source.kind!=='none',vector=source.format==='dxf',cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
   modelSources.hidden=loaded;modelSolidCraft.hidden=!source.desktop;modelComputer.disabled=modelSolidCraft.disabled=!!source.busy||source.canImport===false;
   if($('viewport-model-kind'))$('viewport-model-kind').textContent=source.format?.toUpperCase()??'STL';
   stepExport.hidden=!source.hasSTEP;stepExport.disabled=!!source.busy;
-  modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;
+  modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=vector||source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;
   for(const id of ['filename','dimensions'])if($(id))$(id).hidden=!loaded;
   for(const id of ['demo','demo-faces'])if($(id))$(id).hidden=loaded||cad;
-  modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
-  const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=!loaded;
+  modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=vector||!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
+  const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=vector||!loaded;
   if(typeof importButton!=='undefined'){
-   const label=loaded?(source.format?'Configurar modelo':'Configurar STL'):'Importar modelo';importButton.querySelector('span').textContent=label;importButton.dataset.camHelp=loaded?'model-configure':'import';importButton.setAttribute('aria-label',label);importButton.setAttribute('aria-haspopup',loaded||source.desktop?'false':'dialog');importButton.dataset.panel=loaded||source.desktop?'model':'';
+   const label=loaded?'Configurar modelo':'Importar modelo';importButton.querySelector('span').textContent=label;importButton.dataset.camHelp=loaded?'model-configure':'import';importButton.setAttribute('aria-label',label);importButton.setAttribute('aria-haspopup',loaded||source.desktop?'false':'dialog');importButton.dataset.panel=loaded||source.desktop?'model':'';
    importButton.disabled=!!source.busy||!loaded&&(source.canImport===false||$('file').disabled);
   }
-  if(typeof sets!=='undefined'){sets.model.title=loaded?(source.format?'Configurar modelo':'Configurar STL'):'Importar modelo';if(active==='model')$('inspector-title').textContent=sets.model.title;}
+  if(typeof sets!=='undefined'){sets.model.title=loaded?'Configurar modelo':'Importar modelo';if(active==='model')$('inspector-title').textContent=sets.model.title;}
  }
  function showSolidCraftOptions(options={}){
   if(!getModelSource().desktop)return false;
@@ -165,9 +165,9 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
  if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
  const strategySync=[];
- const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['rough','Desbaste','rough'],['adaptive3d','Desbaste Adaptativo 3D','adaptive3d'],['profile2d','Contorno 2D','profile'],['contours2d','Acabamento Plano','flatFinish'],['parallel','Paralelo 3D','parallel']]){
-  const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation())return;showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
-  const syncStrategy=()=>{button.disabled=!canCreateOperation();};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
+ const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['adaptive3d','Desbaste 3D','adaptive3d'],['profile2d','Contorno 2D','profile'],['contours2d','Desbaste 2D','flatFinish'],['parallel','Paralelo 3D','parallel']]){
+  const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation(op))return;showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
+  const syncStrategy=()=>{button.disabled=!canCreateOperation(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
  }
  const actions=group('AÇÕES');if(reachAnalysis){const inspect=panelCommand(actions,'Analisar alcance','tool','reach');inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';}command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=()=>close();

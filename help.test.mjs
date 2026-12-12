@@ -128,12 +128,12 @@ for(const [id,title,diagram] of [['contours-silhouette','Silhueta inteira para a
  assert.equal(h.popup.children[0].textContent,title);
  assert.ok(h.popup.children.some(node=>node.dataset.diagram===diagram),'Silhouette shortcut has operation-specific help: '+id);
 }
-assert.equal(CAM_COMMAND_HELP.contours2d.title,'Acabamento Plano');
+assert.equal(CAM_COMMAND_HELP.contours2d.title,'Desbaste 2D');
 assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');
 {
  const h=harness(),field=h.control('','button');field.dataset.camHelp='adaptive3d';
  h.emit('pointerover',field);h.tick(1500);
- assert.equal(h.popup.hidden,false);assert.equal(h.popup.children[0].textContent,'Desbaste Adaptativo 3D');
+ assert.equal(h.popup.hidden,false);assert.equal(h.popup.children[0].textContent,'Desbaste 3D');
  for(const term of ['0,3 mm','nesta operação','Mergulho','60%','não controla engajamento constante'])assert.ok(h.popup.children[1].textContent.includes(term),'Adaptive help explains '+term);
  assert.ok(h.popup.children.some(node=>node.dataset.diagram==='adaptive3d'),'Adaptive operation retains its own layers/helix illustration');
  assert.match(CAM_HELP.plunge.text,/retorno à altura de corte/);assert.match(CAM_HELP.feed.text,/sem alterar o campo/);

@@ -138,7 +138,7 @@ modelSource={...modelSource,desktop:true};modelContext.syncModelSource();ribbonM
 modelButton('model-import-computer').onclick();assert.equal(modelCalls.at(-1),'picker');
 modelNavigationAllowed=false;modelButton('model-import-solidcraft').onclick();assert.equal(cadHost.hidden,true);assert.notEqual(modelCalls.at(-1),'solidcraft','a rejected/deferred draft guard never opens the connector');deferredModelOpen();assert.equal(cadHost.hidden,false);assert.equal(modelCalls.at(-1),'solidcraft');
 modelSource={...modelSource,key:'new-tab'};modelContext.syncModelSource();assert.equal(cadHost.hidden,true,'new project context clears an unfinished CAD choice');
-modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Configurar STL');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelOpens.at(-1).panel,'model');
+modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Configurar modelo');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelOpens.at(-1).panel,'model');
 refreshButton.onclick();assert.equal(modelCalls.at(-1),'refresh');refreshButton.disabled=true;const callCount=modelCalls.length;refreshButton.onclick();assert.equal(modelCalls.length,callCount);
 assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.equal(modelCalls.at(-1),'export');exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,callCount+1);
 orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});
@@ -257,7 +257,7 @@ menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.
  let editingName=null;const picker={hidden:false,buttons:[{disabled:true},{disabled:true}]},name={hidden:true,textContent:''};
  const context={getEditingOperation:()=>editingName,strategyPicker:picker,strategyName:name};vm.createContext(context);vm.runInContext(functionSource('syncStrategyPresentation'),context);
  context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);
- for(const label of ['Faceamento','Paralelo 3D','Acabamento Plano','Desbaste Adaptativo 3D','Desbaste em camadas']){
+ for(const label of ['Faceamento','Paralelo 3D','Desbaste 2D','Desbaste 3D','Desbaste em camadas']){
   editingName=label;context.syncStrategyPresentation();assert.equal(picker.hidden,true);assert.equal(name.hidden,false);assert.equal(name.textContent,label);
  }
  editingName=null;context.syncStrategyPresentation();assert.equal(picker.hidden,false);assert.equal(name.hidden,true);assert.equal(name.textContent,'');assert.equal(picker.buttons[0].disabled,true,'presentation does not unlock a control');

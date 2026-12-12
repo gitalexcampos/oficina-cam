@@ -57,6 +57,12 @@ assert.match(CAM_HELP.parallelAngle.text,/0°.*90°.*45°/);assert.match(CAM_HEL
  c.applyLibraryTool(defaultLibraryTools()[1]);assert.equal(c.readParameters().parallelAngle,before,'applying a cutter never changes pass direction');
  c.applyNewOperationTool('parallel');assert.equal(c.readParameters().parallelAngle,before,'tool defaults do not silently reset a restored direction');
  c.resetDraft();assert.equal(c.readParameters().parallelAngle,0,'a genuinely new operation starts along X');
+ c.applyParameterInputs({...defaults,operation:'parallel',parallelMultiLayer:true,depth:2});
+ assert.equal(c.$('depthlabel').style.display,'block');
+ assert.equal(c.readParameters().parallelMultiLayer,true);
+ c.applyParameterInputs({...defaults,operation:'parallel'});
+ assert.equal(c.$('depthlabel').style.display,'none');
+ assert.equal(c.readParameters().parallelMultiLayer,undefined);
  assert.ok(c.invalidations>0);
 }
 {

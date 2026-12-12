@@ -116,7 +116,7 @@ function harness(){
 // Opening a first operation directly from shared setup does not offer to save
 // a phantom operation. Once a real draft exists, switching strategies still
 // protects it, even after shared setup is edited again.
-for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
+for(const op of ['face','adaptive3d','contours2d','parallel']){
  const {context:c}=harness();c.draftPending=false;c.result=null;let opened=0;
  c.$('marginY').value='3';c.setupChanged();
  c.startNewOperation(op,()=>opened++);
@@ -139,11 +139,11 @@ for(const op of ['face','rough','adaptive3d','contours2d','parallel']){
  assert.equal(c.saveOperation(),true);c.editOperation(1);const saved=plain(c.entries[0]);
  c.startNewOperation('face',resume);assert.equal(opened,2);assert.equal(c.editingId,null);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.deepEqual(plain(c.entries[0]),saved);
  c.draftPending=false;c.editOperation(1);c.$('feed').value='1200';c.editingDirty=true;c.result=null;
- c.startNewOperation('rough',resume);assert.equal(opened,2);assert.equal(c.$('operation-confirm').open,true);
+ c.startNewOperation('adaptive3d',resume);assert.equal(opened,2);assert.equal(c.$('operation-confirm').open,true);
  c.$('operation-confirm-cancel').click();assert.equal(c.editingId,1);assert.equal(c.$('feed').value,'1200');assert.equal(c.operation,'parallel');
- c.startNewOperation('rough',resume);c.$('operation-confirm-save').click();assert.equal(opened,3);assert.equal(c.operation,'rough');assert.equal(c.editingId,null);
+ c.startNewOperation('adaptive3d',resume);c.$('operation-confirm-save').click();assert.equal(opened,3);assert.equal(c.operation,'adaptive3d');assert.equal(c.editingId,null);
  assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.entries[0].parameters.feed,1200);
- c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'rough');
+ c.worker={};c.startNewOperation('face',resume);assert.equal(opened,3);assert.equal(c.operation,'adaptive3d');
 }
 
 // Toolbar navigation opens the operation panel with force:true. Protect an
@@ -168,7 +168,7 @@ for(const next of ['parallel','face']){
   c.$('operation-confirm-discard').click();assert.equal(opened,1);assert.equal(c.operation,'face');assert.equal(c.result,null);assert.equal(c.entries.length,0);
  }
  // Busy and unknown operation requests do not offer to discard a preset.
- dirty=true;c.worker={};c.startNewOperation('rough',()=>opened++);c.worker=null;c.startNewOperation('unknown',()=>opened++);assert.equal(prompts,2);
+ dirty=true;c.worker={};c.startNewOperation('adaptive3d',()=>opened++);c.worker=null;c.startNewOperation('rough',()=>opened++);c.startNewOperation('unknown',()=>opened++);assert.equal(prompts,2);
 }
 
 // Ribbon Calculate operates on the saved sequence, never the hidden draft.
@@ -192,10 +192,10 @@ for(const next of ['parallel','face']){
  c.$('feed').value='1250';c.$('allowance').value='0.37';c.startNewOperation('parallel',()=>{});assert.equal(c.$('feed').value,'1250');assert.equal(c.$('allowance').value,'0.37','reopening an existing draft preserves its allowance');
  c.draftPending=false;c.startNewOperation('face',()=>{});
  assert.deepEqual(['tool','diameter','flute','rpm','tool-number'].map(id=>c.$(id).value),['flat','4','15','15000','1']);
- for(const op of ['face','rough','adaptive3d','contours2d']){c.draftPending=false;c.startNewOperation(op,()=>{});assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[0].id);assert.equal(c.$('libraryToolId').value,defaultLibraryTools()[0].id);assert.equal(c.$('tool-number').value,'1');assert.equal(c.$('operation-library-use').disabled,false);}
+ for(const op of ['face','adaptive3d','contours2d']){c.draftPending=false;c.startNewOperation(op,()=>{});assert.equal(c.$('operation-library-select').value,defaultLibraryTools()[0].id);assert.equal(c.$('libraryToolId').value,defaultLibraryTools()[0].id);assert.equal(c.$('tool-number').value,'1');assert.equal(c.$('operation-library-use').disabled,false);}
  // Strategy choices in Passadas are real user clicks. Internal clicks used
  // to restore a saved operation must retain its independent tool snapshot.
- for(const op of ['parallel','face','parallel','rough','adaptive3d','contours2d']){c.document.querySelector('[data-op="'+op+'"]').onclick({isTrusted:true});const expected=defaultLibraryTools()[op==='parallel'?1:0];assert.equal(c.$('operation-library-select').value,expected.id);assert.equal(c.$('libraryToolId').value,expected.id);assert.equal(c.$('tool-number').value,String(expected.toolNumber));assert.equal(c.$('tool').value,expected.tool);assert.equal(c.readParameters().allowance,['parallel','contours2d','face'].includes(op)?0:.4,op+' receives the strategy default on an explicit change');}
+ for(const op of ['parallel','face','parallel','adaptive3d','contours2d']){c.document.querySelector('[data-op="'+op+'"]').onclick({isTrusted:true});const expected=defaultLibraryTools()[op==='parallel'?1:0];assert.equal(c.$('operation-library-select').value,expected.id);assert.equal(c.$('libraryToolId').value,expected.id);assert.equal(c.$('tool-number').value,String(expected.toolNumber));assert.equal(c.$('tool').value,expected.tool);assert.equal(c.readParameters().allowance,['parallel','contours2d','face'].includes(op)?0:.4,op+' receives the strategy default on an explicit change');}
  c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});c.$('libraryToolId').value='custom-t3';c.$('operation-library-select').value='custom-t3';c.$('tool').value='tapered-ball';c.$('feed').value='1700';c.document.querySelector('[data-op="parallel"]').onclick({isTrusted:true});assert.equal(c.$('libraryToolId').value,'custom-t3');assert.equal(c.$('operation-library-select').value,'custom-t3');assert.equal(c.$('tool').value,'tapered-ball');assert.equal(c.$('feed').value,'1700','clicking the active strategy keeps an explicitly chosen cutter');
  const saved={...base,originRef:'model',originZ:'bottom',libraryToolId:'missing-on-this-computer',tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,feed:1230,plunge:321,rpm:17000};c.applyParameterInputs(saved);
  for(const id of ['libraryToolId','tool','diameter','flute','feed','plunge','rpm'])assert.equal(c.$(id).value,String(saved[id]),'restored '+id);
@@ -276,7 +276,7 @@ for(const next of ['parallel','face']){
  for(const button of h.strategies)button.onclick();assert.equal(c.operation,'parallel');assert.equal(c.result,oldResult);assert.equal(c.version,oldVersion);assert.equal(c.editingDirty,false);
  c.result={...structuredClone(calculated),p:{...calculated.p,operation:'rough'}};c.editingDirty=true;assert.equal(c.saveOperation(),false);
  assert.equal(c.entries[0].parameters.operation,'parallel');assert.equal(c.editingId,1);assert.equal(c.editingDirty,true);assert.match(h.messages.at(-1).message,/tipo da operação salva/);
- c.editingId=null;c.editingDirty=false;h.strategies.find(button=>button.dataset.op==='rough').onclick();assert.equal(c.operation,'rough');assert.equal(c.result,null);assert.equal(c.draftPending,true);
+ c.editingId=null;c.editingDirty=false;h.strategies.find(button=>button.dataset.op==='adaptive3d').onclick();assert.equal(c.operation,'adaptive3d');assert.equal(c.result,null);assert.equal(c.draftPending,true);
 }
 
 // The library is part of the current operation's editing workflow. Visiting it

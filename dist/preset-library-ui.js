@@ -15,7 +15,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??appStorage(),readTools=()=>getTools?getTools():readToolLibrary(store());
  let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label,authored=false){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;if(authored)element.setAttribute('data-i18n-authored','');return element;}
- for(const [id,label] of Object.entries(PRESET_OPERATION_NAMES))find('operation').append(option(id,label));
+ for(const [id,label] of Object.entries(PRESET_OPERATION_NAMES)){const item=option(id,label);item.hidden=id==='rough';find('operation').append(item);}
  function message(text,kind='info'){find('message').textContent=text;find('message').dataset.kind=kind;find('message').hidden=!text;}
  function action(fn){const failed=error=>{if(error.name!=='AbortError')message('Não foi possível concluir: '+error.message,'error');return null;};try{const value=fn();return value?.catch?value.catch(failed):value;}catch(error){return failed(error);}}
  function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name;}

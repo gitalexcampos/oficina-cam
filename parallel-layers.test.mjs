@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {generate,gcode} from './dist/engine.js';
+import {motionPlan} from './dist/simulation.js';
+import {serializeProject,parseProject} from './dist/project.js';
+const plate=(l,r,z)=>[[l,0,z,r,0,z,r,14,z],[l,0,z,r,14,z,l,14,z]];
+const model={size:[24,14,5],triangles:[...plate(0,8,0),...plate(8,15,-1),...plate(15,24,-5)]};
+const base={operation:'parallel',tool:'flat',diameter:2,flute:12,reach:20,step:1,resolution:.5,meshMode:'adaptive',meshTolerance:.05,feed:1000,plunge:250,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'stock',originPoint:0,originZ:'stock-top',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0};
+const standard=generate(model,base);
+assert.equal(gcode(generate(model,{...base,parallelMultiLayer:false})),gcode(standard));
+const multi={...base,parallelMultiLayer:true},result=generate(model,multi);
+assert.deepEqual(result.parallelLayers.map(layer=>layer.z),[-2,-4,-5]);
+const minima=[];let from=0;
+for(const [index,layer] of result.parallelLayers.entries()){
+ const rows=result.paths.slice(from,from+layer.passes),points=rows.flat();
+ assert.ok(points.every(point=>point[2]>=layer.z-1e-7),'no cut descends below the current maximum step');
+ if(index)assert.ok(points.every(point=>point[0]>14&&point[2]<result.parallelLayers[index-1].z),'completed shallow surfaces stay out of lower layers');
+ minima.push(Math.min(...points.map(point=>point[2])));
+ from+=layer.passes;
+}
+assert.ok(minima[0]>=-2&&minima[1]>=-4&&minima[2]<-4.95);
+const moves=motionPlan(result).segments;
+for(const z of minima)assert.ok(moves.some(move=>move.kind==='cut'&&Math.abs(move.b[2]-z)<.0011),'every cutting depth is present in the simulation');
+const limited=generate(model,{...multi,limitTopRef:'custom',limitTopOffset:-1,limitBottomRef:'custom',limitBottomOffset:-4});
+assert.deepEqual(limited.parallelLayers.map(layer=>layer.z),[-3,-4]);
+assert.throws(()=>generate(model,{...multi,depth:13}),/Corte útil/);
+assert.throws(()=>generate(model,{...multi,depth:.0005}),/0,001/);
+const project=parseProject(serializeProject({name:'Layered parallel',originalModel:model,rotation:[0,0,0],setup:{},draft:{parameters:multi,toolNumber:1},operations:[{id:1,name:'Layered',toolNumber:1,parameters:multi}],tools:[]}));
+assert.equal(project.operations[0].parameters.parallelMultiLayer,true);
+assert.equal(project.operations[0].parameters.depth,2);
+console.log('PASS: layered parallel from stock, bounded stepdown, shallow pass omission, cutting heights, simulation motion, project restoration and unchanged default G-code.');

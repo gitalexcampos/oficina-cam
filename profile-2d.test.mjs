@@ -39,7 +39,7 @@ assert.throws(()=>generate(model,{...base,flute:1}),/Corte útil/);
 assert.throws(()=>generate(model,{...tabParams,profileTabHeight:5}),/altura da guia/);
 assert.throws(()=>generate(model,{...tabParams,profileTabPoints:[]}),/guia manual/);
 assert.throws(()=>generate(model,{...base,tool:'ball'}),/topo reto/);
-assert.throws(()=>generate(model,{...base,areaMode:'faces',areaFaces:[0,1]}),/silhueta inteira/);
+assert.ok(generate(model,{...base,areaMode:'faces',areaFaces:[0,1]}).paths.length,'the projected planar face forms a closed profile');
 const count=generate(model,{...tabParams,profileTabPosition:'count',profileTabCount:3,profileWidth:0});assert.equal(count.profile2d.tabs,3);
 const distance=generate(model,{...tabParams,profileTabPosition:'distance',profileTabSpacing:32,profileWidth:0});assert.equal(distance.profile2d.tabs,5);
 const noStock=generate(model,{...tabParams,marginX:0,marginY:0});assert.equal(noStock.profile2d.unsupportedTabs,1);

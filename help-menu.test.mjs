@@ -30,11 +30,15 @@ for(const desktop of [false,true]){
  for(const kind of ['problem','project']){
   await h.ui.open(kind);assert.equal(h.attached('iframe').length,1);await h.ui.open(kind);assert.equal(h.attached('iframe').length,1,'no duplicate dialogs');
   const frame=h.attached('iframe')[0],url=new URL(frame.src),fallback=h.attached('a').find(n=>n!==h.documentation);
+  const status=h.attached('p').find(node=>node.attrs.role==='status');
+  assert.equal(frame.parent.className,'help-form-frame');assert.equal(frame.parent.hidden,false);
+  assert.equal(fallback.parent.className,'help-form-actions');
+  assert.match(status.textContent,/Carregando/);frame.onload();assert.equal(status.textContent,'');
   assert.equal(url.searchParams.get('app_version'),desktop?'0.87.1':'0.87.0');assert.equal(url.searchParams.get('app_platform'),desktop?'desktop':'web');assert.equal(url.searchParams.has('feedback_probe'),false);assert.equal(url.searchParams.has('private_path'),false);assert.equal(url.searchParams.size,6);
   assert.equal(frame.referrerPolicy,'no-referrer');assert.equal(frame.attrs.sandbox,'allow-scripts allow-same-origin allow-forms');assert.equal(fallback.href,frame.src);assert.equal(fallback.rel,'noopener noreferrer');
   h.ui.close();assert.equal(h.attached('iframe').length,0);assert.equal(h.timers.size,0);assert.equal(h.events.size,0);assert.equal(h.doc.activeElement,toggle);
  }
- h.win.navigator.onLine=false;await h.ui.open('problem');assert.equal(h.attached('iframe').length,0);assert.ok(h.attached('p').some(n=>n.textContent.includes('offline')));assert.ok(h.attached('a').some(n=>n.textContent==='Abrir no navegador'));h.ui.close();
+ h.win.navigator.onLine=false;await h.ui.open('problem');assert.equal(h.attached('iframe').length,0);assert.equal(h.attached('div').find(n=>n.className==='help-form-frame').hidden,true);assert.ok(h.attached('p').some(n=>n.textContent.includes('offline')));assert.ok(h.attached('a').some(n=>n.textContent==='Abrir no navegador'));h.ui.close();
 }
 assert.throws(()=>helpFormURL('evil','0.87.0'));assert.throws(()=>helpFormURL('problem','bad'));
 const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json')),csp=config.app.security.csp.split(';');assert.equal(csp.filter(x=>x.includes('tally.so')).length,1);assert.ok(csp.find(x=>x.includes('tally.so')).trim().startsWith('frame-src '));

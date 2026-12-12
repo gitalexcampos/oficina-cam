@@ -1,5 +1,6 @@
 import {selectedCavities} from './cavity.js';
 import {remapProjectRegions} from './project-regions.js';
+import {selectedCADProfiles} from './profile-2d.js';
 
 const setupUpdateKeys=['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 const setupRotationCache=new WeakMap(),setupRotationEpsilon=1e-6;
@@ -18,8 +19,8 @@ function setupRotationMatrix(model){
  const [[cx,sx],[cy,sy],[cz,sz]]=angles.map(a=>[Math.cos(a*Math.PI/180),Math.sin(a*Math.PI/180)]);
  return [[cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx],[sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx],[-sy,cy*sx,cy*cx]];
 }
-function setupRotationPoint(transform,point){return transform.matrix.map((row,i)=>row.reduce((sum,value,j)=>sum+value*point[j],transform.shift[i]));}
-function setupRotationTransform(previousModel,nextModel){
+export function setupRotationPoint(transform,point){return transform.matrix.map((row,i)=>row.reduce((sum,value,j)=>sum+value*point[j],transform.shift[i]));}
+export function setupRotationTransform(previousModel,nextModel){
  if(!previousModel||!nextModel)return null;
  let nextCache=setupRotationCache.get(previousModel);if(!nextCache){nextCache=new WeakMap();setupRotationCache.set(previousModel,nextCache);}
  if(nextCache.has(nextModel))return nextCache.get(nextModel);
@@ -62,7 +63,19 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
- if(copy.operation==='profile2d'){
+ if(mode==='cad-profile'){
+  const transform=setupRotationTransform(previousModel,nextModel),profiles=selectedCADProfiles(copy);
+  if(!transform?.preservesUp||!profiles.length)return remapProjectRegions(previousModel,nextModel,copy);
+  const place=point=>setupRotationPoint(transform,[...point,0]).slice(0,2);
+  for(const profile of profiles){
+   profile.points=profile.points.map(place);
+   if(profile.circle)profile.circle.center=place(profile.circle.center);
+   profile.z=setupRotationPoint(transform,[0,0,profile.z])[2];
+  }
+  if(copy.profileTabPoints)copy.profileTabPoints=copy.profileTabPoints.map(place);
+  return {parameters:copy,needsAreaReview:false,keptCount:profiles.length,lostCount:0};
+ }
+ if(copy.operation==='profile2d'&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
   if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
   const transform=setupRotationTransform(previousModel,nextModel);

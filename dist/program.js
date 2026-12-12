@@ -4,8 +4,8 @@ import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {getPostProcessor,postComment} from './post-processors.js';
 
-export const operationNames={adaptive3d:'Desbaste Adaptativo 3D',contours2d:'Acabamento Plano',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
-export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&(p.contourHeight??'previous')==='previous';}
+export const operationNames={adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='dxf-profile'&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
 export function usesMachiningDependencies(p){return usesPlanarWallStock(p)||usesPreviousStock(p);}
@@ -136,7 +136,7 @@ export function createProgram(entries){
   // Detailed parallel finishing and 3D contours stream their movements without
   // an arbitrary point cap. Keep the existing budget for other strategies.
   if(!['adaptive3d','parallel'].includes(r.p.operation))for(const row of r.paths)nonContourPoints+=row.length;
-  if(nonContourPoints>2000000)throw Error('Limite de 2 milhões de pontos das demais operações no programa (Desbaste Adaptativo 3D e Paralelo 3D não entram nessa contagem). Reduza essas operações ou aumente o passo/resolução.');
+  if(nonContourPoints>2000000)throw Error('Limite de 2 milhões de pontos das demais operações no programa (Desbaste 3D e Paralelo 3D não entram nessa contagem). Reduza essas operações ou aumente o passo/resolução.');
  }
  // One shared clearance keeps every inter-operation XY move above all setups.
  const safe=Math.max(...entries.map(e=>e.result.p.safe));

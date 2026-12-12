@@ -18,7 +18,7 @@ for(const value of ['true','false',0,1,null,{},[]]){
 }
 for(const operation of ['face','rough','parallel','contours2d','profile2d']){
  const unsupported=structuredClone(state);unsupported.operations[1].parameters={operation,restMachining:true};
- assert.throws(()=>serializeProject(unsupported),/somente no Desbaste Adaptativo 3D/);
+ assert.throws(()=>serializeProject(unsupported),/somente no Desbaste 3D/);
 }
 const transient=structuredClone(state);transient.draft.parameters.previousOperations=[{id:1,name:'Contexto temporário',result:{paths:[[[0,0,0],[10,0,0]]]}}];transient.context={previousOperations:transient.draft.parameters.previousOperations};
 assert.equal(serializeProject(transient),raw,'runtime stock and predecessor paths are never duplicated in the portable project');

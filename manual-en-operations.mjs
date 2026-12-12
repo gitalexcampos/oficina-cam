@@ -34,6 +34,7 @@ export const operationChapters = [
  html:`
 <p class="lead">Layer Roughing removes material with parallel strips along X or Y and successive Z stepdowns. This is raster roughing: lines traverse the region instead of following its contours.</p>
 {{diagram:desbaste-camadas}}
+<p>Layer Roughing is available for existing saved operations. For new jobs with parallel passes at successive depths, use Multiple layers in 3D Parallel.</p>
 <h2 id="desbaste-camadas-comportamento">When to use it and how it works</h2>
 <p>Use this strategy when a line-based toolpath suits the part and you want to divide vertical removal into layers. Each layer has a nominal level, but the tip rises wherever cutter contact with the STL requires a higher position. Thus, a line can follow the relief above that level, preserving model protrusions with the defined stock to leave.</p>
 <p>Calculation queries the surface accessible from above. It cannot reach undercuts hidden beneath a protrusion or create fourth-axis motion. Face selection bounds the XY region but does not remove protection of other parts of the model. Interpret the result as geometric three-axis roughing, without constant-engagement control.</p>
@@ -57,13 +58,13 @@ export const operationChapters = [
 <p>If there are too many points, check stepover, layer count and the selected area before simply increasing tolerance. If a narrow region disappears, check the cutter diameter and support grid. An insufficient-reach message refers to the assembly's free length; artificially increasing cutting length does not solve it. See <a href="#ferramentas">Tools</a>, <a href="#geometria">Selections</a> and <a href="#simulacao">Simulation inspection</a>.</p>`
 },
 {
- id:'adaptativo-3d',title:'3D Adaptive Clearing',group:'Operations',
+ id:'adaptativo-3d',title:'3D Roughing',group:'Operations',
  summary:'Rough with layered contours, helical cavity entry and smaller step-ups along walls.',
  html:`
 <p class="lead">This strategy descends through main layers, removes material using XY contours, and can step upward along walls in smaller increments to reduce the steps left by roughing.</p>
 {{diagram:adaptativo-3d}}
 <h2 id="adaptativo-3d-comportamento">The strategy implemented in Oficina CAM</h2>
-<p>The operation is named <strong>3D Adaptive Clearing</strong>, but its algorithm is layered offset-contour roughing. It <strong>does not implement industrial constant-engagement control</strong>. Cutter engagement may increase at corners and links; the programmed stepover does not certify constant radial load throughout the toolpath.</p>
+<p><strong>3D Roughing</strong> uses offset contours arranged in layers. It <strong>does not implement industrial constant-engagement control</strong>. Cutter engagement may increase at corners and links; the programmed stepover does not certify constant radial load throughout the toolpath.</p>
 <p>In open regions, entry seeks the stock boundary. In closed cavities it uses helical entry when space permits, followed by contours progressing from the center toward the walls. The model, chosen area, cutter radius and stock to leave bound the material that may be removed. A <strong>flat end mill</strong> is required; a new operation receives T1 from the library.</p>
 <h2 id="adaptativo-3d-campos">Passes tab fields</h2>
 <div class="table-scroll"><table><thead><tr><th>Field</th><th>What it controls</th></tr></thead><tbody>
@@ -102,14 +103,15 @@ export const operationChapters = [
 <p>See <a href="#geometria">Face and cavity selection</a>, <a href="#alturas">Heights</a>, <a href="#ferramentas">Tool lengths</a> and <a href="#gcode">Exported moves</a>.</p>`
 },
 {
- id:'desbaste-2d',title:'Flat Finishing',group:'Operations',
+ id:'desbaste-2d',title:'2D Roughing',group:'Operations',
  summary:'Cover the accessible XY area, use the previous operation height and link contours where passage is clear.',
  html:`
-<p class="lead">Flat Finishing fills the accessible area with XY contours at the chosen height. Stepover defines spacing, and calculation creates as many passes as needed to cover the region; there is no pass-count limit field. Use a flat end mill on previously roughed material.</p>
+<p class="lead">2D Roughing fills the accessible area with XY contours at the chosen height. Stepover defines spacing, and calculation creates as many passes as needed to cover the region; there is no pass-count limit field. Use a flat end mill on previously roughed material.</p>
 {{diagram:desbaste-2d}}
+<p><strong>Multiple passes</strong> uses the <strong>vertical stepdown</strong> to descend from the programmed top to the lower limit while protecting the STL. For DXF, select a closed region and choose either a fixed depth from the programmed top or the stock bottom.</p>
 <h2 id="desbaste-2d-comportamento">Choosing the silhouette side</h2>
 <p>Under <strong>Geometry</strong>, click <strong>Use entire STL silhouette</strong>. Under <strong>Silhouette side</strong>, choose <strong>Inside · within the silhouette</strong> to finish the area inside the entire outline, or <strong>Outside · beyond the silhouette</strong> to make passes around it. The default is <strong>Inside</strong>. This choice changes neither zero nor the height reference.</p>
-<p>Inside means the space within the entire boundary, not just holes. In Flat Finishing, holes in the projected area remain protected. Outside uses the space between the outer outline and stock bounds; sufficient margin is required for the cutter. Filling respects boundaries, islands and the protected STL volume. A region too narrow for the tool remains inaccessible.</p>
+<p>Inside means the space within the entire boundary, not just holes. In 2D Roughing, holes in the projected area remain protected. Outside uses the space between the outer outline and stock bounds; sufficient margin is required for the cutter. Filling respects boundaries, islands and the protected STL volume. A region too narrow for the tool remains inaccessible.</p>
 <p>Faces and cavities remain available for bounding other regions. The side field applies only to the entire silhouette. To cut a channel with ramp entry and one or several depths, use <a href="#contorno-externo">2D Contour</a>.</p>
 <h2 id="desbaste-2d-campos">Fields and height references</h2>
 <div class="table-scroll"><table><thead><tr><th>Field</th><th>Effect</th></tr></thead><tbody>
@@ -129,11 +131,11 @@ export const operationChapters = [
 <p>If no previous operation exists, the app reports that it will use <strong>Selected faces / openings / STL top</strong>. For faces, this fallback requires horizontal faces at the same height; for cavities, it can use a separate height for each opening. Surface and Lower line references can also be selected directly.</p>
 <p>This reference chooses a plane. It <strong>does not select only remaining material</strong> from the previous operation or turn finishing into <em>rest machining</em>. The lowest height reached at one point does not mean the entire area is already clear at that depth. Shank protection, described below, checks predicted stock; finishing still covers the accessible region in the chosen plane.</p>
 <h2 id="desbaste-2d-paredes">Shank protection near walls</h2>
-<p>A wall may retain stock after roughing and be wider than the STL silhouette. When this material extends above the tool's <strong>Cutting length</strong>, Flat Finishing offsets passes so the shank does not touch it. Clearance accounts for tool geometry and predicted material at that height instead of applying an identical margin across the entire operation.</p>
+<p>A wall may retain stock after roughing and be wider than the STL silhouette. When this material extends above the tool's <strong>Cutting length</strong>, 2D Roughing offsets passes so the shank does not touch it. Clearance accounts for tool geometry and predicted material at that height instead of applying an identical margin across the entire operation.</p>
 <p>Calculation starts from the stock and valid earlier toolpaths in sequence. If a required toolpath is pending, recalculate the indicated operation. With no earlier history, initial stock is the reference. The result reports when protection reduces the machinable region; the preserved strip near the wall remains for another tool or stage.</p>
 <p>This check uses a height map of predicted stock, not a measurement of the real part. Map resolution may preserve a wider strip than the geometric minimum. Check the tool's actual cutting length, shank diameter and stickout; with no registered shank diameter, calculation assumes the cutter diameter and reports that assumption. The holder is checked only when its diameter and length are registered, starting at the stickout length. Fixtures, deflection and components without registered geometry are not evaluated.</p>
 <h2 id="desbaste-2d-programar">How to program it</h2>
-<ol><li>Calculate the roughing or other operation that should supply the height. Open <strong>Flat Finishing</strong> and check the T1 flat end mill.</li><li>Under <strong>Geometry</strong>, use the entire silhouette and choose Inside or Outside. To use a specific region instead, select its faces or cavities.</li><li>Under <strong>Passes</strong>, retain Previous operation or choose the surface or Lower line. Check the predecessor in the tree and the current operation's limits.</li><li>Adjust stepover, stock to leave and tolerance. Calculation determines the contour count needed to cover the accessible area.</li><li>Calculate and inspect green cuts, the resulting height and links between contours. Simulate together with the preceding roughing, then add or update the operation.</li></ol>
+<ol><li>Calculate the roughing or other operation that should supply the height. Open <strong>2D Roughing</strong> and check the T1 flat end mill.</li><li>Under <strong>Geometry</strong>, use the entire silhouette and choose Inside or Outside. To use a specific region instead, select its faces or cavities.</li><li>Under <strong>Passes</strong>, retain Previous operation or choose the surface or Lower line. Check the predecessor in the tree and the current operation's limits.</li><li>Adjust stepover, stock to leave and tolerance. Calculation determines the contour count needed to cover the accessible area.</li><li>Calculate and inspect green cuts, the resulting height and links between contours. Simulate together with the preceding roughing, then add or update the operation.</li></ol>
 <h2 id="desbaste-2d-exemplo">Coverage and height example</h2>
 <p>In an oval region, a 0.8 mm stepover makes calculation add contours at that spacing until the accessible area is filled. The first path already accounts for cutter radius and calculation clearances. With Outside, coverage lies between the silhouette and stock bounds; switching sides does not create a margin or change the Z reference.</p>
 <p>Suppose the predecessor actually reaches G54 Z−6, current stock to leave is 0.2 mm, and the current range runs from Z−8 to Z0. Finishing uses Z−5.8. If the current lower line is Z−4, Previous operation mode constrains the plane to Z−4. This example compares heights in the same setup; it does not define suitable cutting conditions for every cutter.</p>
@@ -148,13 +150,14 @@ export const operationChapters = [
  id:'contorno-externo',title:'2D Contour',group:'Operations',
  summary:'Cut inside or outside the entire silhouette, always with ramp entry, configurable depths and tabs.',
  html:`
-<p class="lead">2D Contour opens a channel following the entire STL silhouette. Choose whether the cutter passes inside or outside this boundary. Entry is always a ramp; the operation can use one or several depths and leave tabs spanning the channel.</p>
+<p class="lead">2D Contour cuts a channel along the part silhouette or a selected closed profile. Choose whether the cutter passes inside or outside the boundary. Entry is always a ramp; the operation can use one or several depths and leave tabs spanning the channel.</p>
 {{diagram:contorno-externo}}
 <h2 id="contorno-externo-comportamento">Silhouette and entry</h2>
 <p>Under <strong>Geometry → Use entire STL silhouette</strong>, the program obtains the complete part outline seen from above. <strong>Outside · beyond the silhouette</strong> is the default and places the cut outside that outline. <strong>Inside · within the silhouette</strong> places it inside the same outline. Inside does not mean selecting only holes; holes do not become independent channels in this strategy.</p>
 <p>The cutter center is offset by its radius and stock to leave toward the chosen side. Inside therefore removes a strip within the part boundary, while Outside removes one beyond it. This choice determines which side receives the channel and should match the result you intend to keep. The operation requires a flat end mill and starts with T1 and zero stock to leave.</p>
 <p>Material entry uses a <strong>ramp along the contour</strong> in both single-pass and multiple-pass modes. A long ramp may complete several revolutions before reaching depth. After descending, the tool completes the contour at that height. The angle controls entry; it does not necessarily limit short up/down transitions over rectangular tabs.</p>
 <h2 id="contorno-externo-passadas">Passes and lateral compensation</h2>
+<p>To use the original edges of a STEP model, choose <strong>Geometry → Select closed CAD profiles</strong> and click the profile in the top view. For circles without tabs, the lap at cutting depth can export as G2/G3 XY arcs. Ramps and sections that fail geometric checks use G1 segments. When enabled, the offset changes the target profile before cutter radius compensation.</p>
 <div class="table-scroll"><table><thead><tr><th>Field</th><th>How it works</th></tr></thead><tbody>
 <tr><td>Silhouette side</td><td>Inside cuts within the complete outline; Outside cuts beyond it. Located in Geometry and initially set to Outside.</td></tr>
 <tr><td>Depth passes</td><td><strong>Single pass</strong> reaches the lower line with one ramp entry. <strong>Multiple passes</strong> divides the height using maximum stepdown.</td></tr>
@@ -189,6 +192,7 @@ export const operationChapters = [
  html:`
 <p class="lead">3D Parallel is a finishing operation. Lines advance at the selected angle relative to G54 X and vary in height to follow the part surface, accounting for cutter geometry.</p>
 {{diagram:paralelo-3d}}
+<p>Enable <strong>Multiple layers</strong> in Passes and set the <strong>Maximum stepdown</strong> to work from the stock top down to the final surface. A lower top limit sets the starting height. With the option off, the cutter follows the surface in a single stage.</p>
 <h2 id="paralelo-3d-comportamento">How finishing is calculated</h2>
 <p>The app calculates tool contact with STL triangles and refines the toolpath according to tolerance. Curved sections or changes in relief may receive more points; simple sections retain longer segments. This adaptation happens along the trajectory. Lateral distance between lines remains an independent parameter.</p>
 <p>A new operation receives the library's <strong>T2 Ø4 ball end mill</strong> and starts with <strong>zero stock to leave</strong>. You can use a flat, ball or tapered ball cutter, provided its record matches the real tool. Geometry changes the tip position needed to touch the part; changing only the name or T number does not change the calculated shape.</p>

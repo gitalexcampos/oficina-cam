@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{env, fs, io::{BufRead, BufReader, Read, Write}, net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 const MAX_REPLY: usize = 16 * 1024 * 1024;
-const MAX_STL: u64 = 25 * 1024 * 1024;
+const MAX_MODEL: u64 = 25 * 1024 * 1024;
 const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Default)]
@@ -43,6 +43,7 @@ pub struct Status {
 #[serde(rename_all = "camelCase")]
 pub struct Export {
     bytes_base64: String,
+    format: &'static str,
     name: String,
     document_id: String,
     document_name: String,
@@ -55,7 +56,14 @@ pub struct Export {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Selection { document_id: String, body_id: String, revision: u64, document_key: Option<String> }
+pub struct Selection {
+    document_id: String,
+    body_id: String,
+    revision: u64,
+    document_key: Option<String>,
+    #[serde(default)]
+    mesh_only: bool,
+}
 
 fn failure(kind: &str, text: &str) -> String { format!("{kind}: {text}") }
 fn changed() -> String { failure("InvalidStateError", "O documento mudou no SolidCraft. Aguarde a edição terminar e tente novamente.") }
@@ -242,9 +250,14 @@ impl Client {
         Ok(Status { connected: true, documents, active_document_id: before.0, busy: self.in_progress || !inspected["active_sketch"].is_null() })
     }
 
-    fn export_command(&mut self, path: &Path, body: &str) -> Result<(), String> {
+    fn export_command(&mut self, path: &Path, body: &str, step: bool) -> Result<(), String> {
         self.reader.get_ref().set_read_timeout(Some(Duration::from_secs(65))).map_err(|_| malformed())?;
-        let mut reply = self.exchange("engine.execute", json!({"command":"file.export_stl","params":{"path":path,"ascii":false,"bodies":[body],"chord":0.01,"lay_on_print_faces":false},"param_check":"strict"}))?;
+        let request = if step {
+            json!({"command":"file.export_step","params":{"path":path,"bodies":[body]},"param_check":"strict"})
+        } else {
+            json!({"command":"file.export_stl","params":{"path":path,"ascii":false,"bodies":[body],"chord":0.01,"lay_on_print_faces":false},"param_check":"strict"})
+        };
+        let mut reply = self.exchange("engine.execute", request)?;
         let deadline = Instant::now() + Duration::from_secs(180);
         while reply["running"] == true {
             if Instant::now() >= deadline {
@@ -292,31 +305,61 @@ fn selected<'a>(status: &'a Status, document_id: &str, body_id: &str, revision: 
     Ok((document, body))
 }
 
-fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64, expected_key: Option<&str>) -> Result<Export, String> {
+fn read_model_export(path: &Path, format: &str) -> Result<Vec<u8>, String> {
+    let metadata = fs::symlink_metadata(path).map_err(|_| failure("NotFoundError", "O SolidCraft não gerou o arquivo solicitado."))?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_MODEL {
+        return Err(failure("DataError", "O modelo exportado deve ser um arquivo regular de até 25 MB."));
+    }
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    fs::File::open(path).map_err(|_| malformed())?.take(MAX_MODEL + 1).read_to_end(&mut bytes).map_err(|_| malformed())?;
+    if bytes.len() as u64 > MAX_MODEL { return Err(failure("DataError", "O modelo exportado excede 25 MB.")); }
+    if format == "step" {
+        let valid = std::str::from_utf8(&bytes).is_ok_and(|source| {
+            let source = source.trim_start_matches('\u{feff}').trim();
+            source.starts_with("ISO-10303-21;") && source.ends_with("END-ISO-10303-21;")
+        });
+        if !valid { return Err(failure("DataError", "O SolidCraft retornou um STEP inválido.")); }
+    } else {
+        if bytes.len() < 84 { return Err(failure("DataError", "O SolidCraft retornou um STL binário incompleto ou vazio.")); }
+        let triangles = u32::from_le_bytes(bytes[80..84].try_into().map_err(|_| malformed())?) as u64;
+        if triangles == 0 || bytes.len() as u64 != 84 + 50 * triangles {
+            return Err(failure("DataError", "O SolidCraft retornou um STL binário incompleto ou vazio."));
+        }
+    }
+    Ok(bytes)
+}
+
+fn export(client: &mut Client, document_id: &str, body_id: &str, revision: u64, expected_key: Option<&str>, mesh_only: bool) -> Result<Export, String> {
     if document_id.len() > 160 || body_id.len() > 600 || revision > MAX_SAFE_INTEGER { return Err(malformed()); }
     let before = client.snapshot()?;
     let (document, body) = selected(&before, document_id, body_id, revision, expected_key)?;
     let temp = tempfile::Builder::new().prefix("oficina-cam-solidcraft-").tempdir()
         .map_err(|_| failure("NotAllowedError", "Não foi possível criar o arquivo temporário da conexão."))?;
-    let path = temp.path().join("body.stl");
-    client.export_command(&path, &body.name)?;
+    let step_path = temp.path().join("body.step");
+    let step = if mesh_only { None } else {
+        match client.export_command(&step_path, &body.name, true) {
+            Ok(()) => read_model_export(&step_path, "step").ok(),
+            Err(error) if error.starts_with("BusyError:") => return Err(error),
+            Err(_) => None,
+        }
+    };
+    let (format, bytes) = if let Some(bytes) = step {
+        ("step", bytes)
+    } else {
+        // Recheck the same file, revision and body before the mesh fallback.
+        let current = client.snapshot()?;
+        let (current_document, _) = selected(&current, document_id, body_id, revision, expected_key)?;
+        if current.active_document_id != before.active_document_id || current_document.document_key != document.document_key { return Err(changed()); }
+        let path = temp.path().join("body.stl");
+        client.export_command(&path, &body.name, false)?;
+        ("stl", read_model_export(&path, "stl")?)
+    };
     let after = client.snapshot()?;
     let (after_document, _) = selected(&after, document_id, body_id, revision, expected_key)?;
     // An edit or tab switch during tessellation must never replace the CAM model.
     if after.active_document_id != before.active_document_id || after_document.document_key != document.document_key { return Err(changed()); }
-    let metadata = fs::symlink_metadata(&path).map_err(|_| failure("NotFoundError", "O SolidCraft não gerou o STL solicitado."))?;
-    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > MAX_STL {
-        return Err(failure("DataError", "O STL exportado deve ser um arquivo regular de até 25 MB."));
-    }
-    let mut bytes = Vec::with_capacity(metadata.len() as usize);
-    fs::File::open(&path).map_err(|_| malformed())?.take(MAX_STL + 1).read_to_end(&mut bytes).map_err(|_| malformed())?;
-    if bytes.len() as u64 > MAX_STL || bytes.len() < 84 { return Err(failure("DataError", "O STL exportado está vazio ou excede 25 MB.")); }
-    let triangles = u32::from_le_bytes(bytes[80..84].try_into().map_err(|_| malformed())?) as u64;
-    if triangles == 0 || bytes.len() as u64 != 84 + 50 * triangles {
-        return Err(failure("DataError", "O SolidCraft retornou um STL binário incompleto ou vazio."));
-    }
     let clean_name: String = body.name.chars().map(|c| if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c }).collect();
-    Ok(Export { bytes_base64: STANDARD.encode(bytes), name: format!("{clean_name}.stl"), document_id: document.id.clone(), document_name: document.name.clone(), document_key: document.document_key.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
+    Ok(Export { bytes_base64: STANDARD.encode(bytes), format, name: format!("{clean_name}.{format}"), document_id: document.id.clone(), document_name: document.name.clone(), document_key: document.document_key.clone(), body_id: body.id.clone(), body_name: body.name.clone(), revision })
 }
 
 #[tauri::command]
@@ -333,7 +376,7 @@ pub async fn solidcraft_export(selection: Selection, state: tauri::State<'_, Sol
     let lane = state.lane.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = lane.try_lock().map_err(|_| failure("BusyError", "A conexão com o SolidCraft está ocupada."))?;
-        export(&mut Client::discover()?, &selection.document_id, &selection.body_id, selection.revision, selection.document_key.as_deref())
+        export(&mut Client::discover()?, &selection.document_id, &selection.body_id, selection.revision, selection.document_key.as_deref(), selection.mesh_only)
     }).await.map_err(|_| failure("OperationError", "Falha na exportação do SolidCraft."))?
 }
 
@@ -416,8 +459,8 @@ mod tests {
     }
 
     #[test]
-    fn export_uses_private_stl_and_discards_model_or_saved_file_changed_during_export() {
-        for race in 0..3 {
+    fn exports_step_with_stl_fallback_and_discards_changed_models() {
+        for race in 0..6 {
             let designs=tempfile::tempdir().unwrap();
             let first_design=designs.path().join("first.sc");let second_design=designs.path().join("second.sc");
             fs::write(&first_design,b"first").unwrap();fs::write(&second_design,b"second").unwrap();
@@ -432,8 +475,23 @@ mod tests {
                     let method=request["method"].as_str().unwrap();
                     let result=match method {
                         "control.subscribe"|"document.revision"=>json!({"document_id":"doc","revision":if race==1&&did_export {5}else{4}}),
-                        "document.inspect"=>json!({"active_sketch":null,"bodies":[{"name":"Body","feature":1}]}),
+                        "document.inspect"=>json!({"active_sketch":null,"bodies":[{"name":"Other","feature":7},{"name":"Body","feature":1}]}),
                         "engine.execute" if request["params"]["command"]=="document.list"=>json!({"active_document_id":"doc","documents":[{"document_id":"doc","name":"Part","path":if race==2&&did_export {&second_design}else{&first_design}}]}),
+                        "engine.execute" if request["params"]["command"]=="file.export_step"=>{
+                            assert_ne!(race,5,"explicit STL fallback skips STEP");
+                            let params=&request["params"]["params"];
+                            assert_eq!(params["bodies"],json!(["Body"]));
+                            if race!=3&&race!=4 {
+                                writeln!(reader.get_mut(),"{}",json!({"id":request["id"],"ok":false,"error":"Unknown command"})).unwrap();
+                                continue;
+                            }
+                            let path=PathBuf::from(params["path"].as_str().unwrap());
+                            assert_eq!(path.file_name().unwrap(),"body.step");
+                            let bytes: &[u8] = if race==4 { b"broken STEP" } else { b"ISO-10303-21;\nEND-ISO-10303-21;\n" };
+                            fs::write(&path,bytes).unwrap();
+                            exported_path=Some(path);did_export=true;
+                            json!({})
+                        },
                         "engine.execute" if request["params"]["command"]=="file.export_stl"=>{
                             let params=&request["params"]["params"];
                             assert_eq!(params["bodies"],json!(["Body"]));
@@ -454,10 +512,10 @@ mod tests {
                 exported_path.unwrap()
             });
             let mut client=Client::connect(port,"e".repeat(64)).unwrap();
-            let result=export(&mut client,"doc","feature:1:Body",4,None);drop(client);
-            if race!=0 { assert!(result.unwrap_err().starts_with("InvalidStateError:")); }
-            else { let value=result.unwrap();assert_eq!(value.body_id,"feature:1:Body");assert_eq!(STANDARD.decode(value.bytes_base64).unwrap().len(),134); }
-            let path=task.join().unwrap();assert!(!path.exists(),"temporary STL must be removed after success and rejection");
+            let result=export(&mut client,"doc","feature:1:Body",4,None,race==5);drop(client);
+            if race==1||race==2 { assert!(result.unwrap_err().starts_with("InvalidStateError:")); }
+            else { let value=result.unwrap();assert_eq!(value.body_id,"feature:1:Body");assert_eq!(value.format,if race==3 {"step"}else{"stl"});if race!=3 {assert_eq!(STANDARD.decode(value.bytes_base64).unwrap().len(),134);} }
+            let path=task.join().unwrap();assert!(!path.exists(),"temporary export must be removed after success and rejection");
         }
     }
 

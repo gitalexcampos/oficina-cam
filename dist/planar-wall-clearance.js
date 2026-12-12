@@ -42,7 +42,7 @@ function planarWallOracle(rectangles){
 export function createPlanarWallClearance(model,p,{previousOperations=[],progress=()=>{}}={}){
  const supplied=key=>p[key]!==undefined&&p[key]!==null&&p[key]!=='';
  for(const [key,label] of Object.entries({shankDiameter:'Diâmetro da haste',holderDiameter:'Diâmetro do porta-ferramenta',holderLength:'Comprimento do porta-ferramenta'}))if(supplied(key)&&(typeof p[key]!=='number'||!Number.isFinite(p[key])||p[key]<=0||p[key]>2000))throw Error(label+': informe um número maior que zero e até 2000 mm, ou deixe em branco.');
- if(supplied('holderDiameter')!==supplied('holderLength'))throw Error('Para conferir o porta-ferramenta no Acabamento Plano, informe seu diâmetro e comprimento, ou deixe ambos em branco.');
+ if(supplied('holderDiameter')!==supplied('holderLength'))throw Error('Para conferir o porta-ferramenta no Desbaste 2D, informe seu diâmetro e comprimento, ou deixe ambos em branco.');
  const [mx,my]=stockMargins(p),bounds={minX:-mx,maxX:model.size[0]+mx,minY:-my,maxY:model.size[1]+my},width=bounds.maxX-bounds.minX,height=bounds.maxY-bounds.minY,reach=getToolReach(p),nominalRadius=p.diameter/2+p.allowance;
  const suppliedShank=Number.isFinite(p.shankDiameter)&&p.shankDiameter>0,shankDiameter=suppliedShank?p.shankDiameter:p.diameter;
  const components=[{kind:'shank',radius:shankDiameter/2,start:p.flute}],holder=Number.isFinite(p.holderDiameter)&&p.holderDiameter>0&&Number.isFinite(p.holderLength)&&p.holderLength>0;

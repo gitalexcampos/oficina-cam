@@ -25,7 +25,7 @@ applyFixtureAvoidance(model,parallel,createFixtureObstacles(rotated,parallel.p))
 const taper=manual([[[0,6,-10],[20,6,-10]]],{tool:'tapered-ball',diameter:1,taperAngle:4.18,flute:20,reach:40,shankDiameter:4}),deep=validateFixtures([{...fixtures[0],z:5,height:3}]);
 applyFixtureAvoidance(model,taper,createFixtureObstacles(deep,taper.p));check(taper,deep);assert(taper.paths[0].at(-1)[0]<8,'cone/assembly envelope reserves more than a tip-only gap');
 const rough=manual([[[0,6,-1],[20,6,-1]],[[0,0,-1],[20,0,-1]],[[0,6,-2],[4,6,-2]],[[0,0,-2],[20,0,-2]]],{operation:'rough'});
-assert.throws(()=>applyFixtureAvoidance(model,rough,createFixtureObstacles(fixtures,rough.p)),/Desbaste Adaptativo 3D/,'blocked upper raster row cannot leave a deeper shortened row with an unproven axial plunge');
+assert.throws(()=>applyFixtureAvoidance(model,rough,createFixtureObstacles(fixtures,rough.p)),/Desbaste 3D/,'blocked upper raster row cannot leave a deeper shortened row with an unproven axial plunge');
 const profile=manual([[[0,6,.002],[20,6,-2]],[[20,6,-2],[0,6,-2]],[[0,0,.002],[20,0,-2]],[[20,0,-2],[0,0,-2]]],{operation:'profile2d'}, {pathContinuations:[false,true,false,true],pathFeeds:[300,1200,300,1200],pathRampEnds:[1,0,1,0],pathArcs:[[],[],[],[]]});
 applyFixtureAvoidance(model,profile,createFixtureObstacles(fixtures,profile.p));check(profile);assert.equal(profile.paths.length,2);assert.deepEqual(profile.pathFeeds,[300,1200]);assert.deepEqual(profile.pathContinuations,[false,true]);assert.equal(profile.fixtureAvoidance.skippedGroups,1,'whole collision-affected ramp chain is omitted');
 const blocked=manual([[[0,6,.002],[20,6,-2]],[[20,6,-2],[0,6,-2]]],{operation:'profile2d'},{pathContinuations:[false,true]});

@@ -26,7 +26,7 @@ assert.equal(result.diagrams.length,12);
  for(const term of ['adaptativo-3d-ligacoes','0,3 mm','G0','G1','Mergulho · mm/min','Trechos livres consecutivos','100%, 90%, 80%, 70% e 60%','regra geométrica baseada no ângulo','não garante uma operação mais rápida'])assert.ok(article.includes(term),'Adaptive guide explains '+term);
  assert.ok(article.includes('não implementa controle industrial de engajamento constante'),'Corner heuristics must not be documented as constant engagement');
 }
-for(const [id,title] of [['desbaste-2d','Acabamento Plano'],['contorno-externo','Contorno 2D']]){
+for(const [id,title] of [['desbaste-2d','Desbaste 2D'],['contorno-externo','Contorno 2D']]){
  assert.equal(result.chapters.find(chapter=>chapter.id===id).title,title,'Renaming preserves existing manual deep links');
  const article=html.match(new RegExp('<article[^>]*id="'+id+'"[\\s\\S]*?<\\/article>'))?.[0];
  for(const term of ['Interna','Externa','Lado da silhueta','Usar silhueta inteira do STL'])assert.ok(article.includes(term),title+' documents '+term);
