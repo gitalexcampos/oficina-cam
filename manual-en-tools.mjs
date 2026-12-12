@@ -37,7 +37,7 @@ fixtureChapter('en'),
 <h2 id="ferramentas-campos">Tool fields</h2>
 <table><thead><tr><th>Field</th><th>Unit and use</th></tr></thead><tbody>
 <tr><td>Name / T number</td><td>A descriptive name and integer identifier from 1 to 999. The library requires unique T numbers.</td></tr>
-<tr><td>Type / Geometry</td><td>Flat end mill, ball end mill or tapered ball end mill. Face Milling, Flat Finishing, 2D Contour and 3D Adaptive Clearing require flat end mills.</td></tr>
+<tr><td>Type / Geometry</td><td>Flat end mill, ball end mill or tapered ball end mill. Face Milling, 2D Roughing, 2D Contour and 3D Roughing require flat end mills.</td></tr>
 <tr><td>Diameter</td><td>Millimeters. For a tapered tool, this is the <strong>spherical-tip diameter</strong>: R0.5 means Ø1.0 mm.</td></tr>
 <tr><td>Angle per side</td><td>Degrees between the cone side and cutter axis. An 8.36° included angle corresponds to 4.18° per side.</td></tr>
 <tr><td>Cutting length</td><td>Length of the cutting edges in mm. Limits stepdown in roughing strategies.</td></tr>
@@ -83,7 +83,7 @@ fixtureChapter('en'),
 {
  id:'presets',title:'Presets by tool, material and operation',group:'Tools and materials',
  summary:'Edit operation-specific recipes, understand diameter percentages and apply values only to the current setup.',
- html:`<p>A preset is a set of parameters associated with a <strong>registered cutter</strong>, a <strong>material</strong> and an <strong>operation</strong>. The same material can have different values for Face Milling, Layer Roughing, 3D Adaptive Clearing, Flat Finishing, 2D Contour and 3D Parallel.</p>
+ html:`<p>A preset is a set of parameters associated with a <strong>registered cutter</strong>, a <strong>material</strong> and an <strong>operation</strong>. The same material can have different values for Face Milling, Layer Roughing, 3D Roughing, 2D Roughing, 2D Contour and 3D Parallel.</p>
 <h2 id="presets-aplicar">Applying to an operation</h2>
 <ol><li>In <strong>Passes</strong>, apply the desired tool in <strong>Choose from library</strong>.</li><li>In <strong>Presets for this operation</strong>, select the <strong>Material</strong>.</li><li>Click <strong>Apply to this operation</strong>. The program uses the profile corresponding to the current strategy.</li><li>Check the replaced fields, recalculate and update the operation in the tree.</li></ol>
 <p>Selecting a material does not apply values by itself. Editing or saving a preset also does not automatically change existing operations. A preset does not change the cutter, geometry selections, stock, zero, stock to leave or safe Z.</p>
@@ -92,7 +92,7 @@ fixtureChapter('en'),
 <p>When creating a material, the first completed profile becomes the basis for the others. You can then select another operation and adjust its recipe separately. <strong>Restore feeds and RPM</strong> restores the selected profile's initial feed, plunge and spindle values when a default reference exists; it retains stepover and stepdown percentages. Save to confirm.</p>
 <h2 id="presets-campos">Fields and conversion to millimeters</h2>
 <table><thead><tr><th>Field</th><th>Meaning and application</th></tr></thead><tbody>
-<tr><td>Stepover · % of diameter</td><td>Converts to mm using the registered diameter. In 3D Adaptive Clearing it populates contour stepover; in other strategies it populates the common stepover.</td></tr>
+<tr><td>Stepover · % of diameter</td><td>Converts to mm using the registered diameter. In 3D Roughing it populates contour stepover; in other strategies it populates the common stepover.</td></tr>
 <tr><td>Maximum stepdown · % of diameter</td><td>Converts to mm and caps the result at cutting length and the entered free length. Applies only to strategies using stepdowns.</td></tr>
 <tr><td>Feed · mm/min</td><td>Replaces the operation feed.</td></tr>
 <tr><td>Plunge · mm/min</td><td>Replaces entry feed.</td></tr>
@@ -101,9 +101,9 @@ fixtureChapter('en'),
 </tbody></table>
 <p><strong>Geometry example:</strong> for a Ø4 cutter, 25% equals 1 mm laterally and 150% equals 6 mm stepdown. If the entered cutting length is 4 mm, applied stepdown is capped at 4 mm. This conversion does not mean those steps suit every machine, cutter and material.</p>
 <table><thead><tr><th>Strategy</th><th>What happens to preset stepdown</th></tr></thead><tbody>
-<tr><td>Layer Roughing / 3D Adaptive Clearing / 2D Contour</td><td>Receives the mm value. In 2D Contour it only takes effect in multiple-pass mode.</td></tr>
+<tr><td>Layer Roughing / 3D Roughing / 2D Contour</td><td>Receives the mm value. In 2D Contour it only takes effect in multiple-pass mode.</td></tr>
 <tr><td>Face Milling</td><td>Receives stepdown only when <strong>Multiple passes</strong> is checked. The preset neither enables that option nor changes the extra count.</td></tr>
-<tr><td>3D Parallel / Flat Finishing</td><td>Does not receive layered stepdown; receives speeds and stepover.</td></tr>
+<tr><td>3D Parallel / 2D Roughing</td><td>Does not receive layered stepdown; receives speeds and stepover.</td></tr>
 </tbody></table>
 <p>In Adaptive, the intermediate step-up is adjusted if necessary to fit the new main layer. Check that field after applying.</p>
 <h2 id="presets-padroes">Initial materials and review</h2>
@@ -147,7 +147,7 @@ fixtureChapter('en'),
 </tbody></table>
 <p>Simulation starts with toolpaths hidden. When displayed, <strong>red</strong> identifies helix/ramp entries, <strong>green</strong> programmed cutting moves, and <strong>yellow</strong> transfers/outside sections. Green does not prove that chips are being removed at that moment: classification comes from the planned movement.</p>
 <h2 id="simulacao-o-que-confere">What the preview can establish</h2>
-<p>Check operation order, covered regions, depths, preserved tabs, remaining material and approaches. In a sequence, removal accumulates from one operation to the next. Individual calculation uses prior stock only in 3D Adaptive Clearing with <strong>Use stock from previous operations</strong> checked. That calculation considers all predecessors in the tree, even unchecked ones; they must be calculated and share the setup. Other operations retain their own material assumptions.</p>
+<p>Check operation order, covered regions, depths, preserved tabs, remaining material and approaches. In a sequence, removal accumulates from one operation to the next. Individual calculation uses prior stock only in 3D Roughing with <strong>Use stock from previous operations</strong> checked. That calculation considers all predecessors in the tree, even unchecked ones; they must be calculated and share the setup. Other operations retain their own material assumptions.</p>
 <p>Details smaller than the reported grid spacing may not appear. Changing quality does not recalculate the toolpath or change G-code. The preview does not predict physical roughness, deflection, vibration, forces or actual finish, and does not check shank, holder or workholding collisions.</p>
 <p>Timing uses the <a href="#maquinas">machine applied to the project</a>: speed and acceleration limits, corner braking, rapids, programmed pauses and manual tool-change duration when provided. Position follows that variable speed. The preview follows exported moves but does not reproduce the CV rounding configured in Mach3; 50× multiplies playback speed without changing estimated time.</p>
 <p>Closing simulation restores the original STL and stock, recovers the previous view, and leaves <strong>Show toolpath</strong> checked for selected operations. Simulated removal is not a permanent change to the STL or project.</p>
@@ -216,16 +216,16 @@ fixtureChapter('en'),
 <tr><td>“Grid too large” or complex calculation</td><td>Check the support grid, selected area and STL size. Larger spacing reduces cost but may lose narrow details. Test a smaller region first; do not increase tolerance without evaluating the result.</td></tr>
 <tr><td>“No toolpath within the limits”</td><td>Check Z-line references and offsets, stock to leave, tool and region. A valid XY selection can lie outside the vertical range.</td></tr>
 <tr><td>“The cutter does not fit in the area”</td><td>Containment accounts for cutter radius. Check region width, islands, actual diameter and height. A smaller cutter may be necessary.</td></tr>
-<tr><td>“Select a face, cavity or silhouette” in Flat Finishing</td><td>This strategy requires a bounded area. Choose it in Geometry; Entire stock does not supply the required outline.</td></tr>
-<tr><td>Flat Finishing requires recalculating the previous operation</td><td>The Previous operation reference needs a calculated toolpath from the immediate predecessor, even if unchecked. Recalculate it or the sequence. Without a predecessor, the app reports using a face, opening or STL top.</td></tr>
-<tr><td>Automatic height requires horizontal faces</td><td>For Flat Finishing's surface reference, faces at different heights or inclined faces do not define one plane. Choose compatible horizontal faces, Lower line, or Previous operation with a calculated predecessor.</td></tr>
+<tr><td>“Select a face, cavity or silhouette” in 2D Roughing</td><td>This strategy requires a bounded area. Choose it in Geometry; Entire stock does not supply the required outline.</td></tr>
+<tr><td>2D Roughing requires recalculating the previous operation</td><td>The Previous operation reference needs a calculated toolpath from the immediate predecessor, even if unchecked. Recalculate it or the sequence. Without a predecessor, the app reports using a face, opening or STL top.</td></tr>
+<tr><td>Automatic height requires horizontal faces</td><td>For 2D Roughing's surface reference, faces at different heights or inclined faces do not define one plane. Choose compatible horizontal faces, Lower line, or Previous operation with a calculated predecessor.</td></tr>
 <tr><td>Cavity not recognized or open outline</td><td>Use the top view, click inside the opening and check the selection plane. Review the STL mesh for gaps or broken chains; the app does not automatically close every defect.</td></tr>
 <tr><td>Selected faces project an unexpected area</td><td>The boundary is the union of top XY projections, not an analytical CAD face. Adjust the selection angle and check the highlight; selecting hidden surfaces does not make them accessible.</td></tr>
 <tr><td>“The extra passes… exceed the lower limit”</td><td>In Face Milling, multiply extra count by stepdown. Reduce either value or correct the range only if it matches the intended machining.</td></tr>
 <tr><td>Face Milling removes no material</td><td>With Multiple passes unchecked, it skims the nominal top. Enable the option and program extra passes to remove thickness.</td></tr>
 <tr><td>External Face Milling margins unavailable</td><td>They apply to Entire stock. Silhouette, faces and cavities retain their selected boundaries.</td></tr>
 <tr><td>Tabs lack support or lie below the part bottom</td><td>In 2D Contour, check stock margin, channel width, tab position and height relative to the lower line and STL bottom.</td></tr>
-<tr><td>Point-limit error</td><td>Check which strategy produced the message. The old general 350,000-point limits were removed from 3D Adaptive Clearing and 3D Parallel; other strategies and selections still have specific limits. Reduce passes/region when indicated while retaining necessary detail.</td></tr>
+<tr><td>Point-limit error</td><td>Check which strategy produced the message. The old general 350,000-point limits were removed from 3D Roughing and 3D Parallel; other strategies and selections still have specific limits. Reduce passes/region when indicated while retaining necessary detail.</td></tr>
 </tbody></table>
 <h2 id="solucao-problemas-ferramentas">Tools and presets</h2>
 <table><thead><tr><th>Message or situation</th><th>Action</th></tr></thead><tbody>

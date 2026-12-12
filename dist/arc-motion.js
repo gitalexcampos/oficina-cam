@@ -1,4 +1,4 @@
-// Planar Mach3 arcs are fitted to the same rounded G54 points used by G1.
+// Planar arcs use the same rounded G54 points as G1.
 // A monotone angular projection pairs every point of each replaced chord with
 // its arc: the radial extrema below bound the deviation in both directions.
 // Geometry/stock clearance remains the planner's responsibility via acceptArc.
@@ -21,12 +21,12 @@ function arcCircle(a,b,c){
  const u=ux*ux+uy*uy,v=vx*vx+vy*vy;
  return [a[0]+(u*vy-v*uy)/(2*cross),a[1]+(ux*v-vx*u)/(2*cross)];
 }
-function arcCandidate(workPoints,start,end,tolerance,plane='G17'){
+function arcCandidate(workPoints,start,end,tolerance,plane='G17',knownCenter=null){
  const basis=mach3ArcPlane(plane);if(!basis)return null;
  const [u,v]=basis.axes,w=basis.normal,pointAt=index=>{const p=workPoints[index];return plane==='G17'?p:[p[u],p[v],p[w]];};
  const a=pointAt(start),b=pointAt(Math.floor((start+end)/2)),c=pointAt(end);
  if(a[2]!==c[2]||Math.hypot(c[0]-a[0],c[1]-a[1])<.002)return null;
- let center=arcCircle(a,b,c);if(!center)return null;
+ let center=knownCenter??arcCircle(a,b,c);if(!center)return null;
  // Six decimal I/J retain endpoint radius consistency with three-decimal XYZ.
  center=center.map((v,i)=>a[i]+Number((v-a[i]).toFixed(6)));
  const radius=Math.hypot(a[0]-center[0],a[1]-center[1]);if(!Number.isFinite(radius)||radius<.05||radius>1e6)return null;
@@ -80,6 +80,21 @@ export function fitMach3Arcs(row,origin,tolerance,acceptArc,options={}){
  }
  return arcs;
 }
+// The CAD circle is already compensated and quantized in G54. Its four
+// quadrant endpoints share an exact I/J radius on the NC coordinate grid.
+export function stepCircleArcs(row,origin,center){
+ const points=row.map(point=>arcRound(arcWork(point,origin)));
+ const workCenter=arcRound(arcWork([...center,row[0][2]],origin)).slice(0,2);
+ const stride=(row.length-1)/4;
+ if(!Number.isInteger(stride)||stride<4)return [];
+ const arcs=[];
+ for(let quarter=0;quarter<4;quarter++){
+  const arc=arcCandidate(points,quarter*stride,(quarter+1)*stride,.002,'G17',workCenter);
+  if(!arc)return [];
+  arcs.push({...arc,kind:'step-circle'});
+ }
+ return arcs;
+}
 export function validatedPathArcs(result,index,origin){
  const row=result.paths[index],source=result.pathArcs?.[index];if(!Array.isArray(source)||!row)return [];
  const microSource=result.pathMicroLifts?.[index],blockedEnds=Array.isArray(microSource)?microSource.filter(link=>Number.isInteger(link?.end)&&link.end>0&&link.end<row.length).map(link=>link.end).sort((a,b)=>a-b):[];
@@ -92,9 +107,13 @@ export function validatedPathArcs(result,index,origin){
   let blockedLo=0,blockedHi=blockedEnds.length;while(blockedLo<blockedHi){const middle=(blockedLo+blockedHi)>>>1;if(blockedEnds[middle]<=arc.start)blockedLo=middle+1;else blockedHi=middle;}
   if(blockedEnds[blockedLo]<=arc.end)continue;
   if(Array.isArray(feeds)){let mismatch=false;const feed=feedAt(arc.start+1);for(let i=arc.start+2;i<=arc.end;i++)if(feedAt(i)!==feed){mismatch=true;break;}if(mismatch)continue;}
-  const points=row.slice(arc.start,arc.end+1).map(point=>arcRound(arcWork(point,origin))),checked=arcCandidate(points,0,points.length-1,arc.tolerance,arc.plane??'G17');
+  const points=row.slice(arc.start,arc.end+1).map(point=>arcRound(arcWork(point,origin)));
+  const stepCircle=arc.kind==='step-circle'&&result.p?.operation==='profile2d'&&result.p?.areaMode==='cad-profile'&&(arc.plane??'G17')==='G17'&&
+   result.profile2d?.targetCircles?.some(circle=>circle&&arcWork([...circle.center,row[arc.start][2]],origin).slice(0,2).every((value,i)=>Math.abs(value-arc.center[i])<=.00050001));
+  if(arc.kind==='step-circle'&&!stepCircle)continue;
+  const checked=arcCandidate(points,0,points.length-1,arc.tolerance,arc.plane??'G17',stepCircle?arc.center:null);
   if(!checked||checked.clockwise!==arc.clockwise||checked.center.some((v,i)=>Math.abs(v-arc.center[i])>1e-8))continue;
-  accepted.push({...checked,start:arc.start,end:arc.end});previous=arc.end;
+  accepted.push({...checked,start:arc.start,end:arc.end,...(stepCircle?{kind:'step-circle'}:{})});previous=arc.end;
  }
  return accepted;
 }

@@ -38,7 +38,7 @@ fixtureChapter('pt'),
  <h2 id="ferramentas-campos">Campos da ferramenta</h2>
  <table><thead><tr><th>Campo</th><th>Unidade e uso</th></tr></thead><tbody>
  <tr><td>Nome / Número T</td><td>Nome descritivo e identificador inteiro de 1 a 999. A biblioteca exige números T únicos.</td></tr>
- <tr><td>Tipo / Geometria</td><td>Topo reto, esférica ou cônica com ponta esférica. Faceamento, Acabamento Plano, Contorno 2D e Desbaste Adaptativo 3D exigem topo reto.</td></tr>
+ <tr><td>Tipo / Geometria</td><td>Topo reto, esférica ou cônica com ponta esférica. Faceamento, Desbaste 2D, Contorno 2D e Desbaste 3D exigem topo reto.</td></tr>
  <tr><td>Diâmetro</td><td>Milímetros. Na cônica é o <strong>diâmetro da ponta esférica</strong>: R0,5 significa Ø1,0 mm.</td></tr>
  <tr><td>Ângulo por lado</td><td>Graus entre a lateral do cone e o eixo da fresa. Um ângulo total de 8,36° corresponde a 4,18° por lado.</td></tr>
  <tr><td>Corte útil</td><td>Comprimento das arestas que cortam, em mm. Limita a descida por camada nas estratégias que fazem desbaste.</td></tr>
@@ -84,7 +84,7 @@ fixtureChapter('pt'),
 {
  id:'presets',title:'Presets por fresa, material e operação',group:'Ferramentas e materiais',
  summary:'Edite receitas por operação, entenda os percentuais do diâmetro e aplique os valores somente à programação atual.',
- html:`<p>Um preset é um conjunto de parâmetros associado a uma <strong>fresa cadastrada</strong>, um <strong>material</strong> e uma <strong>operação</strong>. O mesmo material pode ter valores diferentes para Faceamento, Desbaste em camadas, Desbaste Adaptativo 3D, Acabamento Plano, Contorno 2D e Paralelo 3D.</p>
+ html:`<p>Um preset é um conjunto de parâmetros associado a uma <strong>fresa cadastrada</strong>, um <strong>material</strong> e uma <strong>operação</strong>. O mesmo material pode ter valores diferentes para Faceamento, Desbaste em camadas, Desbaste 3D, Desbaste 2D, Contorno 2D e Paralelo 3D.</p>
  <h2 id="presets-aplicar">Aplicar na operação</h2>
  <ol><li>Na aba <strong>Passadas</strong>, aplique a ferramenta desejada no quadro <strong>Escolher da biblioteca</strong>.</li><li>No quadro <strong>Presets para esta operação</strong>, selecione o <strong>Material</strong>.</li><li>Clique em <strong>Aplicar nesta operação</strong>. O programa usa o perfil correspondente à estratégia atual.</li><li>Confira os campos substituídos, recalcule e atualize a operação da árvore.</li></ol>
  <p>Selecionar um material não aplica valores por si só. Editar ou salvar um preset também não altera automaticamente as operações existentes. O preset não troca a fresa, não altera as seleções de geometria, não muda bloco, zero, sobremetal ou Z seguro.</p>
@@ -104,7 +104,7 @@ fixtureChapter('pt'),
  <table><thead><tr><th>Estratégia</th><th>O que ocorre com a descida do preset</th></tr></thead><tbody>
  <tr><td>Desbaste em camadas / Adaptativo 3D / Contorno 2D</td><td>Recebe o valor em mm. No Contorno 2D, só tem efeito quando o modo usa múltiplas passagens.</td></tr>
  <tr><td>Faceamento</td><td>Recebe a descida somente quando <strong>Múltiplas passagens</strong> está marcado. O preset não ativa essa opção nem muda a quantidade extra.</td></tr>
- <tr><td>Paralelo 3D / Acabamento Plano</td><td>Não recebe descida por camadas; recebe velocidades e passo lateral.</td></tr>
+ <tr><td>Paralelo 3D / Desbaste 2D</td><td>Não recebe descida por camadas; recebe velocidades e passo lateral.</td></tr>
  </tbody></table>
  <p>No Adaptativo, a subida intermediária é ajustada caso precise caber na nova camada principal. Confira esse campo após aplicar.</p>
  <h2 id="presets-padroes">Materiais iniciais e revisão</h2>
@@ -148,7 +148,7 @@ fixtureChapter('pt'),
  </tbody></table>
  <p>A simulação começa com os percursos ocultos. Quando exibidos, <strong>vermelho</strong> identifica entradas em hélice/rampa, <strong>verde</strong> os movimentos de corte programados e <strong>amarelo</strong> deslocamentos/trechos externos. Verde não comprova que existe cavaco sendo removido naquele instante: a classificação vem do movimento planejado.</p>
  <h2 id="simulacao-o-que-confere">O que a prévia permite concluir</h2>
- <p>Confira ordem das operações, regiões atendidas, profundidades, guias preservadas, material remanescente e aproximações. Na sequência, o material removido fica acumulado de uma operação para a seguinte. O cálculo individual só usa o estoque anterior no Desbaste Adaptativo 3D com <strong>Usar estoque das operações anteriores</strong> marcado. Esse cálculo considera todas as predecessoras na árvore, mesmo desmarcadas; elas precisam estar calculadas e na mesma montagem. As demais operações mantêm suas próprias hipóteses de material.</p>
+ <p>Confira ordem das operações, regiões atendidas, profundidades, guias preservadas, material remanescente e aproximações. Na sequência, o material removido fica acumulado de uma operação para a seguinte. O cálculo individual só usa o estoque anterior no Desbaste 3D com <strong>Usar estoque das operações anteriores</strong> marcado. Esse cálculo considera todas as predecessoras na árvore, mesmo desmarcadas; elas precisam estar calculadas e na mesma montagem. As demais operações mantêm suas próprias hipóteses de material.</p>
  <p>Detalhes menores que o espaçamento informado da malha podem não aparecer. Mudar a qualidade não refaz o percurso nem altera o G-code. A prévia não prevê rugosidade física, flexão, vibração, esforço ou acabamento real, nem verifica colisões de haste, porta-ferramenta e fixações.</p>
  <p>O tempo usa a <a href="#maquinas">máquina aplicada ao projeto</a>: limites de velocidade e aceleração, frenagens em cantos, rápidos, pausas programadas e duração manual das trocas quando informada. A posição acompanha essa velocidade variável. A prévia segue os movimentos exportados, mas não reproduz o arredondamento CV configurado no Mach3; 50× multiplica a reprodução, sem mudar o tempo estimado.</p>
  <p>Ao fechar a simulação, o STL e o bloco original voltam, a vista anterior é recuperada e <strong>Mostrar percurso</strong> fica marcado para as operações selecionadas. A remoção simulada não é uma alteração permanente no STL ou no projeto.</p>
@@ -217,9 +217,9 @@ fixtureChapter('pt'),
  <tr><td>“Malha muito grande” ou cálculo complexo</td><td>Confira a malha de apoio, a área selecionada e o tamanho do STL. Um espaçamento maior reduz o custo, mas pode perder detalhes estreitos. Teste primeiro uma região menor; não aumente a tolerância sem avaliar o resultado.</td></tr>
  <tr><td>“Nenhum percurso dentro dos limites”</td><td>Confira as referências e os deslocamentos das linhas Z, sobremetal, ferramenta e região. Uma seleção XY válida pode estar fora da faixa vertical.</td></tr>
  <tr><td>“A fresa não cabe na área”</td><td>A contenção considera o raio da ferramenta. Verifique largura da região, ilhas, diâmetro real e altura. Uma fresa menor pode ser necessária.</td></tr>
- <tr><td>“Selecione uma face, uma cavidade ou a silhueta” no Acabamento Plano</td><td>Essa estratégia precisa de uma área delimitada. Escolha-a na aba Geometria; Bloco inteiro não fornece o contorno exigido.</td></tr>
- <tr><td>Acabamento Plano exige recalcular a operação anterior</td><td>A referência Operação anterior precisa de um percurso calculado da antecessora imediata, mesmo desmarcada. Recalcule-a ou recalcule a sequência. Se não houver antecessora, o aplicativo informa que usará face, abertura ou topo do STL.</td></tr>
- <tr><td>Altura automática exige faces horizontais</td><td>Na referência de superfície do Acabamento Plano, faces em alturas distintas ou inclinadas não definem um único plano. Escolha faces horizontais compatíveis, Linha inferior ou Operação anterior com uma antecessora calculada.</td></tr>
+ <tr><td>“Selecione uma face, uma cavidade ou a silhueta” no Desbaste 2D</td><td>Essa estratégia precisa de uma área delimitada. Escolha-a na aba Geometria; Bloco inteiro não fornece o contorno exigido.</td></tr>
+ <tr><td>Desbaste 2D exige recalcular a operação anterior</td><td>A referência Operação anterior precisa de um percurso calculado da antecessora imediata, mesmo desmarcada. Recalcule-a ou recalcule a sequência. Se não houver antecessora, o aplicativo informa que usará face, abertura ou topo do STL.</td></tr>
+ <tr><td>Altura automática exige faces horizontais</td><td>Na referência de superfície do Desbaste 2D, faces em alturas distintas ou inclinadas não definem um único plano. Escolha faces horizontais compatíveis, Linha inferior ou Operação anterior com uma antecessora calculada.</td></tr>
  <tr><td>Cavidade não reconhecida ou contorno aberto</td><td>Use a vista superior, clique dentro da abertura e confira o plano da seleção. Revise a malha STL se houver fendas ou cadeias quebradas; o aplicativo não fecha todos os defeitos automaticamente.</td></tr>
  <tr><td>Faces selecionadas projetam uma área inesperada</td><td>O limite é a união das projeções superiores em XY, não uma face CAD analítica. Ajuste o ângulo de seleção e confira o destaque; superfícies ocultas não ganham acesso por serem selecionadas.</td></tr>
  <tr><td>“As passagens extras… ultrapassam o limite inferior”</td><td>No faceamento, multiplique quantidade extra pela descida. Reduza uma delas ou corrija a faixa apenas se corresponder à usinagem pretendida.</td></tr>

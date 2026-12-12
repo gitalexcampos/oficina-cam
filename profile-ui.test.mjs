@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {profileSilhouetteLoops} from './dist/profile-2d.js';
+import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from './dist/profile-2d.js';
 import {selectedCavities} from './dist/cavity.js';
 
 // Run the real editor callbacks with lightweight DOM/rendering doubles. The
@@ -22,8 +22,8 @@ const $=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
 const strategies=['parallel','rough','face','contours2d','adaptive3d','profile2d'].map(op=>({...element(),dataset:{op}}));
 const model={size:[40,30,6],triangles:[[0,0,0,40,0,0,40,30,0],[0,0,0,40,30,0,0,30,0],[0,0,-6,40,30,-6,40,0,-6],[0,0,-6,0,30,-6,40,30,-6]]};
 const base={operation:'profile2d',libraryToolId:'tool-flat',profilePassMode:'multiple',profileWidth:2,profileRampAngle:3,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'manual',profileTabSpacing:32,profileTabCount:4,tool:'flat',diameter:4,flute:15,flutes:2,reach:40,feed:1750,plunge:300,rpm:15000,step:1,depth:2,top:0,allowance:0,areaMode:'silhouette'};
-const c={$,model,operation:'profile2d',profileTabPoints:[],pickingProfileTabs:false,profileSilhouetteCache:new WeakMap(),selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,worker:null,projectIOBusy:false,editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,projectDefaultParameters:base,
- ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),profileSilhouetteLoops,selectedCavities,structuredClone,Math,Number,Array,Object,Map,Set,WeakMap,
+const c={$,model,projectSource:null,cadProfileSelections:[],operation:'profile2d',profileTabPoints:[],pickingProfileTabs:false,profileSilhouetteCache:new WeakMap(),selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,cavityWorker:null,worker:null,projectIOBusy:false,editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,projectDefaultParameters:base,
+ ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters,selectedCavities,structuredClone,Math,Number,Array,Object,Map,Set,WeakMap,
  document:{createElement:element,querySelectorAll:()=>strategies,querySelector:selector=>strategies.find(button=>selector.includes('"'+button.dataset.op+'"')),addEventListener(type,handler){listeners.set(type,handler);}},
  faceProjection:([x,y,z])=>[x*10,y*10,z],pitch:Math.PI/2,yaw:0,roll:0,workAxisAngle:()=>0,
  status(message,kind){messages.push({message,kind});},clearSimulation(){},cancelCavityDetection(){},draw(){},setZeroPicking(value){c.pickingZero=value;},setAreaPicking(value){c.pickingArea=value;},applyNewOperationTool(){},
@@ -50,7 +50,7 @@ c.operation='parallel';const other=c.readParameters();assert.equal(other.profile
 c.operation='profile2d';
 
 // The form exposes only controls used by the active profile mode.
-c.updateProfileUI();assert.equal($('profile-geometry').hidden,false);assert.equal($('common-area-fields').hidden,true);assert.equal($('profile-tab-manual').hidden,false);assert.equal($('profile-tab-count-field').hidden,true);
+c.updateProfileUI();assert.equal($('profile-geometry').hidden,false);assert.equal($('common-area-fields').hidden,false);assert.equal($('profile-tab-manual').hidden,false);assert.equal($('profile-tab-count-field').hidden,true);
 $('profilePassMode').value='single';$('profileWidth').value='0';c.updateProfileUI();assert.equal($('depthlabel').style.display,'none');assert.equal($('step-field').hidden,true);
 $('profilePassMode').value='multiple';$('profileWidth').value='3';$('profileTabPosition').value='count';c.updateProfileUI();assert.equal($('depthlabel').style.display,'block');assert.equal($('step-field').hidden,false);assert.equal($('profile-tab-count-field').hidden,false);assert.equal($('profile-tab-manual').hidden,true);
 
@@ -86,3 +86,15 @@ $('silhouetteSide').value='outside';const outsideFinish=c.captureProjectParamete
 const drawn=[];c.drawProfileGeometry(point=>point,(...line)=>drawn.push(line));assert.ok(drawn.length>=4,'the whole silhouette is visible for planar finishing');
 c.resetDraft();assert.equal($('silhouetteSide').value,'inside','new planar finish cannot inherit another operation side');
 console.log('PASS: profile editor restores independent guide snapshots, resets new drafts, toggles applicable controls, snaps manual guides to external chains and requires review after model changes.');
+
+// Pick two original edge chains without leaving the picker, then remove one.
+const cadA={matchKey:'wire:a',z:0,points:[[0,0],[10,0],[10,10],[0,10]]};
+const cadB={matchKey:'wire:b',z:0,points:[[20,0],[30,0],[30,10],[20,10]]};
+c.projectSource={step:{}};c.originalModel=model;c.stepProfilesForModel=()=>[cadA,cadB];
+c.operation='profile2d';c.pickingArea=true;$('areaMode').value='cad-profile';
+vm.runInContext(appFunction('pickCADProfileAt'),c);
+c.pickCADProfileAt(50,0);c.pickCADProfileAt(250,0);
+assert.equal(c.pickingArea,true);
+assert.deepEqual(plain(c.readParameters().cadProfiles),[cadA,cadB]);
+c.pickCADProfileAt(50,0);
+assert.deepEqual(plain(c.readParameters().cadProfile),cadB);

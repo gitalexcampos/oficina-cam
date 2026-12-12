@@ -68,7 +68,7 @@ These screenshots show the Portuguese interface. The same workflow is available 
 - Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open Cascade reads the file units, converts to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Machining still uses the resulting mesh.
 - Import OBJ geometry with polygon faces, including concave faces. Select the source units and confirm the resulting dimensions before importing. Materials and textures are ignored.
 - A project with STEP stores the original bytes and their millimeter translation into the embedded mesh coordinates. The usual setup rotation is saved alongside the mesh. Use **Export original STEP** in the model panel to recover the file after reopening. These projects require a reader that supports the new project format.
-- In the browser, **Import model** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure STL** for an STL or **Configure model** for a new format. It opens the same model panel as clicking the model in the tree, with controls for that model's origin.
+- In the browser, **Import model** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure model**. It opens the same model panel as clicking the model in the tree, with controls for that model's origin.
 - Configure independent X, Y, top and bottom stock margins, initially zero. Model and stock dimensions remain visible in the viewport.
 - Pick a G54 origin at corners, edge midpoints or the center of the stock top or bottom. Clicking the bottom also updates the Z reference. XY defaults to stock bounds; model bounds and custom coordinates are available.
 - Set axis directions and edit the setup after creating operations. Affected toolpaths are marked for recalculation while their parameters are retained.
@@ -78,7 +78,7 @@ These screenshots show the Portuguese interface. The same workflow is available 
 
 Use **Import model → From SolidCraft** on desktop to select a body from the active SolidCraft document and connect it to the CAM project. Both applications run on the same computer. If needed, enable **Preferences → Assistant → Agents through MCP → Let AI agents connect** in SolidCraft; see its [official control protocol](https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md). Activate another document in SolidCraft to choose one of its bodies.
 
-After importing, **Configure STL** and the model tree open the same panel. For a computer file, it offers linked-file refresh, embedded STL export and part orientation. For a SolidCraft model, it also provides document/body selection, **Import and link**, **Update automatically**, **Update now** and **Unlink**. There is no separate SolidCraft header button. Export and orientation remain available for the embedded CAD mesh.
+After importing, **Configure model** and the model tree open the same panel. For a computer file, it offers linked-file refresh, embedded STL export and part orientation. For a SolidCraft model, it also provides document/body selection, **Import and link**, **Update automatically**, **Update now** and **Unlink**. There is no separate SolidCraft header button. Export and orientation remain available for the embedded CAD mesh.
 
 Automatic updates are enabled initially. Only the active CAM project tab synchronizes; other tabs retain their own embedded mesh and link. Synchronization waits during calculations, simulation, pending edits or when another CAD document is active. Return to the linked CAD document and CAM project tab to resume. Geometry changes preserve machining parameters, invalidate toolpaths and retain recognizable region selections; review flagged regions and recalculate before exporting. Unchanged geometry keeps calculated paths. Deleted or recreated bodies require explicit selection.
 
@@ -100,16 +100,16 @@ The connection panel shows status, masks the key initially, can rotate it and re
 | --- | --- |
 | **Face Milling** | Pass across stock top, optionally extending beyond X/Y bounds. Extra depth passes can remove stock thickness. |
 | **Layer Roughing** | Remove material with parallel passes at successive Z levels. |
-| **3D Adaptive Clearing** | Layered contours, helical pocket entries where possible, and intermediate upward passes along walls. |
-| **Flat Finishing** | Cover accessible XY areas at a fixed height, defaulting to the preceding operation's lowest cut. Works inside or outside the silhouette with a flat end mill. |
+| **3D Roughing** | Layered contours, helical pocket entries where possible, and intermediate upward passes along walls. |
+| **2D Roughing** | Cover accessible XY areas at a fixed height, defaulting to the preceding operation's lowest cut. Works inside or outside the silhouette with a flat end mill. |
 | **2D Contour** | Cut along the inside or outside of the complete silhouette, always entering by ramp. Supports multiple depths, channel widening and holding tabs. |
 | **3D Parallel** | Finish the STL surface with passes at a configurable angle in G54, with smooth turnarounds where geometry permits. |
 
-**3D Adaptive Clearing** uses layered contours. Verified clear internal rapid links lift by **0.3 mm**, travel in XY and return at plunge feed. Consecutive clear links at one height share a lift and return. Verification considers the complete cutting profile. Without a clearance certificate, cutting links or the required retract are retained.
+**3D Roughing** uses layered contours. Verified clear internal rapid links lift by **0.3 mm**, travel in XY and return at plunge feed. Consecutive clear links at one height share a lift and return. Verification considers the complete cutting profile. Without a clearance certificate, cutting links or the required retract are retained.
 
 Local corner feeds range from **60% to 100%** of the programmed feed based on direction changes. Small corner blends are accepted only when geometric checks permit. These heuristics **do not implement industrial constant-engagement control**: engagement can still increase at corners or links.
 
-Enable **Use stock from previous operations** under **3D Adaptive Clearing → Passes** to reconstruct remaining stock from actual preceding trajectories and cutter geometry. This includes unchecked predecessors in the same setup. It can detect both narrow corners a larger cutter missed and material outside an earlier operation's selected area. Missing or changed predecessor paths require dependent operations to be recalculated. This is predicted stock, assuming those programs have actually run, not a measurement of the physical part. The representation is a conservative height map for machining from above, with resolution limits.
+Enable **Use stock from previous operations** under **3D Roughing → Passes** to reconstruct remaining stock from actual preceding trajectories and cutter geometry. This includes unchecked predecessors in the same setup. It can detect both narrow corners a larger cutter missed and material outside an earlier operation's selected area. Missing or changed predecessor paths require dependent operations to be recalculated. This is predicted stock, assuming those programs have actually run, not a measurement of the physical part. The representation is a conservative height map for machining from above, with resolution limits.
 
 **3D Parallel** supports arbitrary pass angles: **0°** follows G54 X, **90°** follows Y and **45°** creates diagonal passes. Adjacent passes may use tangential loop links when the full cutter motion is verified clear against the model and selection. Compatible curves use G2/G3; otherwise verified linear links or retracts remain.
 
@@ -119,7 +119,7 @@ Enable **Smooth toolpath** in 3D Parallel to filter compatible cutting moves wit
 
 Limit each operation by the whole stock, part silhouette, selected faces or cavity openings. Select multiple connected flat or curved surfaces, or several cavities. Face selections use their top-view silhouette and preserve holes and gaps. Their chain angle controls where surface selection stops at edges. Selections belong to individual operations and are restored when editing them.
 
-The full silhouette in Flat Finishing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
+The full silhouette in 2D Roughing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
 
 ### Tool reach analysis
 

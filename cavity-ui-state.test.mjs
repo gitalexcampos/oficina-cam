@@ -25,7 +25,7 @@ function node(){return {value:'',checked:false,disabled:false,hidden:false,textC
  parentElement:{classList:{toggle(){}}}};}
 function harness(){
  const nodes=new Map(),workers=[],messages=[];
- const context={fixtureManager:null,
+ const context={fixtureManager:null,projectSource:null,cadProfileSelections:[],
   operation:'parallel',profileTabPoints:[],pickingProfileTabs:false,
   cavitySelections:[],cavityWorker:null,pickingArea:true,pickingZero:false,selectedFaces:new Set(),
   faceProjection:([x,y,z])=>[20+2*x,100-2*y,z],pitch:Math.PI/2,yaw:0,
@@ -154,3 +154,14 @@ assert.equal(pendingLeave.terminated,true);assert.equal(g.pickingArea,false);
 assert.deepEqual(clearing.selected(),[b]);assert.deepEqual([...g.selectedFaces],[8]);
 clearing.complete(pendingLeave,a);assert.deepEqual(clearing.selected(),[b],'leaving the geometry tab preserves completed regions only');
 console.log('PASS: continuous cavity selection, operation-local clear of faces/cavities, preserved area mode, geometry-tab exit, immutable saved regions, cancellation, stale replies and worker-failure recovery.');
+
+{
+ const h=harness();
+ h.context.operation='profile2d';
+ h.complete(h.click(4,4),{seed:[4,4],planeZ:0,loops:[[[2,2],[6,2],[6,6],[2,6]]],bounds:{min:[2,2],max:[6,6]}});
+ h.complete(h.click(14,4),{seed:[14,4],planeZ:0,loops:[[[12,0],[16,0],[16,6],[12,6]]],bounds:{min:[12,0],max:[16,6]},clippedToModelBounds:true});
+ assert.equal(h.selected().length,2,'2D Contour accumulates cavity clicks in the same mode');
+ h.complete(h.click(4,4),{seed:[4,4],planeZ:0,loops:[[[2,2],[6,2],[6,6],[2,6]]],bounds:{min:[2,2],max:[6,6]}});
+ assert.deepEqual(h.selected().map(cavity=>cavity.seed),[[14,4]]);
+ assert.equal(h.selected()[0].clippedToModelBounds,true,'2D Contour accepts the same edge-clipped selection as 3D Adaptive');
+}

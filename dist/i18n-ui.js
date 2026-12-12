@@ -20,7 +20,7 @@ export const I18N_UI = {
  "Não foi possível completar a cobertura do acabamento nessa região. Reduza a malha de apoio ou revise a seleção.":{"en":"Could not complete finishing coverage in this region. Reduce the support-grid size or review the selection.","es":"No se pudo completar la cobertura de acabado en esta región. Reduzca la malla de apoyo o revise la selección."},
  "Contorno aberto na aproximação XY. Ajuste a resolução ou selecione outra face.":{"en":"Open contour in the XY approximation. Adjust resolution or select another face.","es":"Contorno abierto en la aproximación XY. Ajuste resolución o seleccione otra cara."},
  "Não há espaço externo entre a silhueta e o bloco. Aumente as margens X/Y do bloco ou reduza a malha de apoio.":{"en":"No external space between silhouette and stock. Increase stock X/Y margins or reduce the support-grid size.","es":"No hay espacio externo entre silueta y bloque. Aumente márgenes X/Y o reduzca la malla de apoyo."},
- "Selecione uma face, uma cavidade ou a silhueta para gerar Acabamento Plano.":{"en":"Select a face, cavity or silhouette to generate Flat Finishing.","es":"Seleccione una cara, cavidad o silueta para generar Acabado plano."},
+ "Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.":{"en":"Select a face, cavity or silhouette to generate 2D Roughing.","es":"Seleccione una cara, cavidad o silueta para generar Desbaste 2D."},
  "Passo lateral deve ser positivo e no máximo 80% do diâmetro.":{"en":"Stepover must be positive and at most 80% of diameter.","es":"El paso lateral debe ser positivo y como máximo el 80% del diámetro."},
  "Altura automática exige faces horizontais na mesma altura. Selecione uma face plana ou escolha Linha inferior.":{"en":"Automatic height requires horizontal faces at the same height. Select a planar face or choose Bottom limit.","es":"La altura automática requiere caras horizontales a igual altura. Seleccione una cara plana o elija Límite inferior."},
  "Não foi possível certificar um contorno na área selecionada. Reduza a malha de apoio ou selecione outra região.":{"en":"Could not certify a contour in the selected area. Reduce the support-grid size or select another region.","es":"No se pudo certificar un contorno en el área. Reduzca la malla de apoyo o seleccione otra región."},
@@ -52,7 +52,7 @@ export const I18N_UI = {
  "Operação não encontrada na sequência.":{"en":"Operation not found in the sequence.","es":"Operación no encontrada en la secuencia."},
  "A operação anterior não tem uma altura de corte válida. Recalcule":{"en":"Previous operation has no valid cutting height. Recalculate","es":"La operación anterior no tiene una altura de corte válida. Recalcule"},
  "Todas as operações devem usar a mesma orientação da peça.":{"en":"All operations must use the same part orientation.","es":"Todas las operaciones deben usar la misma orientación de pieza."},
- "Limite de 2 milhões de pontos das demais operações no programa (Desbaste Adaptativo 3D e Paralelo 3D não entram nessa contagem). Reduza essas operações ou aumente o passo/resolução.":{"en":"Limit of 2 million points for other program operations (3D Adaptive Clearing and 3D Parallel are excluded). Reduce those operations or increase step/resolution.","es":"Límite de 2 millones de puntos de las demás operaciones (no incluye Desbaste adaptativo 3D ni Paralelo 3D). Reduzca esas operaciones o aumente paso/resolución."},
+ "Limite de 2 milhões de pontos das demais operações no programa (Desbaste 3D e Paralelo 3D não entram nessa contagem). Reduza essas operações ou aumente o passo/resolução.":{"en":"Limit of 2 million points for other program operations (3D Roughing and 3D Parallel are excluded). Reduce those operations or increase step/resolution.","es":"Límite de 2 millones de puntos de las demás operaciones (no incluye Desbaste 3D ni Paralelo 3D). Reduzca esas operaciones o aumente paso/resolución."},
  "Suavização do percurso disponível somente no Paralelo 3D.":{"en":"Toolpath smoothing is available only in 3D Parallel.","es":"El suavizado está disponible solo en Paralelo 3D."},
  "Tolerância da suavização deve ser positiva.":{"en":"Smoothing tolerance must be positive.","es":"La tolerancia de suavizado debe ser positiva."},
  "Seleção de cavidades inválida.":{"en":"Invalid cavity selection.","es":"Selección de cavidades no válida."},
@@ -498,13 +498,13 @@ export const I18N_UI = {
   "en": "2D Contour",
   "es": "Contorno 2D"
  },
- "Acabamento Plano": {
-  "en": "Flat Finishing",
-  "es": "Acabado plano"
+ "Desbaste 2D": {
+  "en": "2D Roughing",
+  "es": "Desbaste 2D"
  },
- "Desbaste Adaptativo 3D": {
-  "en": "3D Adaptive Clearing",
-  "es": "Desbaste adaptativo 3D"
+ "Desbaste 3D": {
+  "en": "3D Roughing",
+  "es": "Desbaste 3D"
  },
  "Desbaste em camadas": {
   "en": "Layer Roughing",

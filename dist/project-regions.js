@@ -1,5 +1,5 @@
 import {detectCavity,selectedCavities} from './cavity.js';
-import {profileSilhouetteLoops} from './profile-2d.js';
+import {profileSilhouetteLoops,selectedCADProfiles} from './profile-2d.js';
 
 // Both models use the same oriented, normalized coordinates. We deliberately
 // do not guess translations or scale changes when an STL's extents change.
@@ -81,7 +81,13 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  // Clear inactive selections too: they refer to the old triangulation and must
  // not reappear later merely by switching the region mode.
  copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];
- if(copy.operation==='profile2d'){
+ if(mode==='cad-profile'){
+  const lostCount=selectedCADProfiles(copy).length;
+  delete copy.cadProfile;delete copy.cadProfiles;
+  copy.profileTabPoints=[];
+  return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount};
+ }
+ if(copy.operation==='profile2d'&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
   if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
   // A manual bridge is attached to an exterior contour, not an arbitrary XY
@@ -100,11 +106,12 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  }
  if(mode==='faces'){
   const faces=Array.isArray(parameters.areaFaces)?parameters.areaFaces:[],mapped=projectRegionsFaces(previousModel,nextModel,faces);copy.areaFaces=mapped.faces;keptCount=mapped.kept;lostCount=mapped.lost;
+  if(copy.operation==='profile2d'&&copy.profileTabs&&copy.profileTabPosition==='manual'){copy.profileTabPoints=[];lostCount++;}
   return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
  }
  if(mode==='cavity'){
   let selected;try{selected=selectedCavities(parameters);}catch{selected=[];lostCount=1;}
-  const mapped=projectRegionsCavities(nextModel,selected);copy.areaCavities=mapped.cavities;keptCount=mapped.kept;lostCount+=mapped.lost;
+  const mapped=projectRegionsCavities(nextModel,selected);copy.areaCavities=mapped.cavities;keptCount=mapped.kept;lostCount+=mapped.lost;if(copy.operation==='profile2d'&&copy.profileTabs&&copy.profileTabPosition==='manual'){copy.profileTabPoints=[];lostCount++;}
   return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
  }
  return {parameters:copy,needsAreaReview:false,keptCount,lostCount};

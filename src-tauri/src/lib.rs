@@ -25,7 +25,7 @@ struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
 fn file_kind(kind: &str) -> Result<(&'static str, &'static [&'static str]), String> {
     match kind {
-        "model" => Ok(("Modelo 3D", &["stl", "step", "stp", "ste", "igs", "iges", "obj"])),
+        "model" => Ok(("Modelo CAD", &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"])),
         "step" => Ok(("Modelo STEP", &["step", "stp", "ste"])),
         "stl" => Ok(("Modelo STL", &["stl"])),
         "project" => Ok(("Projeto Oficina CAM", &["ofcam", "json"])),
@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(suggested_filename("../../modelo.stl"), "modelo.stl");
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
         assert!(file_kind("arbitrary").is_err());
-        assert_eq!(file_kind("model").unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj"]);
+        assert_eq!(file_kind("model").unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]);
         for kind in ["model", "step", "stl", "project", "gcode", "tools", "presets", "export"] {
             assert!(file_kind(kind).is_ok());
         }

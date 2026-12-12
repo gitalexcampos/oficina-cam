@@ -54,17 +54,17 @@ for(const {model} of cases){
 }
 const {model,selection}=cases[0],base={tool:'flat',diameter:1,flute:12,step:.6,resolution:.4,feed:800,plunge:150,rpm:12000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,bottomMargin:0,top:0,direction:'x',areaMode:'cavity',areaCavities:[selection],areaFaces:[],meshMode:'adaptive',meshTolerance:.1,faceZ:-2,faceExtension:1,facePattern:'zigzag',contourPasses:2,contourHeight:'surface',adaptiveLoad:.4,adaptiveFineStep:0,adaptiveHelixDiameter:.6,adaptiveRampAngle:3,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y-'};
 const results=[];
-for(const operation of ['parallel','rough','face','contours2d','adaptive3d']){
- const result=generate(model,{...base,operation});let channel=false,pocket=false;
+for(const operation of ['parallel','rough','face','contours2d','adaptive3d','profile2d']){
+ const result=generate(model,{...base,operation,...(operation==='profile2d'?{silhouetteSide:'inside',limitBottomRef:'custom',limitBottomOffset:-2-base.originZValue}:{})});let channel=false,pocket=false;
  const round=point=>fromWork(toWork(point,result.origin).map(v=>+v.toFixed(3)),result.origin);
  for(const row of result.paths)for(let k=1;k<row.length;k++){
   const a=round(row[k-1]),b=round(row[k]);
   for(const t of [0,.25,.5,.75,1])for(let angle=0;angle<2*Math.PI;angle+=Math.PI/8){const x=a[0]+t*(b[0]-a[0])+.5*Math.cos(angle),y=a[1]+t*(b[1]-a[1])+.5*Math.sin(angle);assert.ok(inside(x,y),operation+' cutter footprint stays inside the bounded open pocket');}
   if(Math.min(a[1],b[1])<7)channel=true;if(Math.max(a[1],b[1])>9)pocket=true;
  }
- assert.ok(channel&&pocket,operation+' machines the channel and the main pocket in one selected area');assert.match(gcode(result),/AREA XY: CAVIDADE/);results.push(result);
+ assert.ok(channel&&pocket,operation+' machines the channel and the main pocket in one selected area');assert.match(gcode(result),operation==='profile2d'?/CONTORNO 2D/:/AREA XY: CAVIDADE/);results.push(result);
 }
 const sim=new Simulation(results.find(result=>result.p.operation==='rough'));while(!sim.advance(sim.plan.duration,100000,Infinity)){};
 const at=(x,y)=>{const s=sim.stock;return s.heights[Math.floor((y-s.y0)/s.dy)*s.nx+Math.floor((x-s.x0)/s.dx)];};
 for(const [x,y] of [[16,15],[4,4],[5,20],[35,15]])assert.equal(at(x,y),sim.stock.top,'unselected stock and island stay intact');
-assert.ok(at(20,4)<-2.9&&at(25,15)<-7.9);console.log('PASS: complete top openings with one/two real exterior channels, interior islands, bounded region, lower terrace rejection, manual closed section, malformed-wall rejection, five machining strategies and simulated removal.');
+assert.ok(at(20,4)<-2.9&&at(25,15)<-7.9);console.log('PASS: complete top openings with one/two real exterior channels, interior islands, bounded region, lower terrace rejection, manual closed section, malformed-wall rejection, six machining strategies and simulated removal.');

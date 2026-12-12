@@ -2,8 +2,10 @@ import {createSelectionGeometry} from './selection-geometry.js';
 import {createAdaptiveGeometry} from './adaptive-geometry.js';
 import {contourIsolines} from './contours-2d.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
+import {stepCircleArcs,fitMach3Arcs} from './arc-motion.js';
+import {dxfPaths} from './dxf.js';
 import {stockMargins} from './stock.js';
-import {createCavityGeometry} from './cavity.js';
+import {createCavityGeometry,createClosedContourGeometry,selectedCavities} from './cavity.js';
 
 const profileDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const profileArea=loop=>loop.slice(1).reduce((sum,b,i)=>sum+loop[i][0]*b[1]-b[0]*loop[i][1],0)/2;
@@ -17,8 +19,8 @@ function profileOuterLoops(loops){
 // The projected union exposes directed edges with material on their left.
 // Stitching those edges preserves concavities. Nested outlines, including
 // islands inside a through hole, are excluded from an EXTERNAL profile.
-export function profileSilhouetteLoops(model,p={}){
- const geometry=createSelectionGeometry(model,{...p,areaMode:'silhouette'}),epsilon=Math.max(1e-7,Math.max(...model.size)*1e-9),key=point=>point.map(v=>Math.round(v/epsilon)).join(','),edges=[],outgoing=new Map(),snapped=new Map();
+export function profileSilhouetteLoops(model,p={},mode='silhouette'){
+ const geometry=createSelectionGeometry(model,{...p,areaMode:mode}),epsilon=Math.max(1e-7,Math.max(...model.size)*1e-9),key=point=>point.map(v=>Math.round(v/epsilon)).join(','),edges=[],outgoing=new Map(),snapped=new Map();
  for(const [a,b] of geometry.boundarySegments){const ka=key(a),kb=key(b),id=ka+'>'+kb;if(ka===kb)continue;const reverse=kb+'>'+ka;if(snapped.has(reverse)){snapped.delete(reverse);continue;}snapped.set(id,{a,b,ka,kb});}
  for(const item of snapped.values()){const edge={...item,index:edges.length};edges.push(edge);if(!outgoing.has(edge.ka))outgoing.set(edge.ka,[]);outgoing.get(edge.ka).push(edge);}
  // Floating-point seams can expose a zero-area dangling edge in the
@@ -39,10 +41,21 @@ export function profileSilhouetteLoops(model,p={}){
  const outer=profileOuterLoops(loops);if(!outer.length)throw Error('Não foi possível encontrar uma silhueta externa fechada no STL.');return outer;
 }
 
+export function selectedCADProfiles(p){
+ return p.cadProfiles??(p.cadProfile?[p.cadProfile]:[]);
+}
+
+export function cadProfileParameters(profiles){
+ return profiles.length>1?{cadProfiles:profiles}:profiles.length?{cadProfile:profiles[0]}:{};
+}
+
 export function validateProfile2D(p,limits){
  if(p.operation!=='profile2d')return;
  if(p.tool!=='flat')throw Error('Contorno 2D exige fresa de topo reto.');
- if((p.areaMode??'silhouette')!=='silhouette')throw Error('Contorno 2D usa a silhueta inteira do STL.');
+ if(!['silhouette','faces','cavity','cad-profile','dxf-profile'].includes(p.areaMode??'silhouette'))throw Error('Selecione um contorno fechado no Contorno 2D.');
+ if(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)throw Error('Selecione novamente um perfil CAD fechado.');
+ if(p.profileOffsetEnabled!==undefined&&typeof p.profileOffsetEnabled!=='boolean')throw Error('Ativação do offset inválida.');
+ if(p.profileOffsetEnabled&&(!Number.isFinite(p.profileOffset)||p.profileOffset<=0||p.profileOffset>2000))throw Error('Informe um offset positivo de até 2000 mm.');
  if(!['outside','inside'].includes(p.silhouetteSide??'outside'))throw Error('Lado da silhueta inválido. Escolha Dentro ou Fora.');
  if(!['single','multiple'].includes(p.profilePassMode??'multiple'))throw Error('Escolha passagem única ou múltiplas passagens.');
  const positive=(value,label,min,max)=>{if(!Number.isFinite(value)||value<min||value>max)throw Error(label+' fora da faixa permitida.');};
@@ -123,38 +136,160 @@ function profileInteriorGeometry(model,loops){
  const geometry=createCavityGeometry(model,{areaCavities});geometry.stats.kind='filled-outer-silhouette';return geometry;
 }
 
-function profileSafeContours(model,p,geometry,offset,progress,stats){
+function profileSafeContours(model,p,geometry,offset,progress,stats,{bounds=null,exactTarget=false,single=false}={}){
  const inside=p.silhouetteSide==='inside',label=inside?'interna':'externa';
- const tolerance=p.meshTolerance??.1,target=offset+.004+tolerance/2,pad=target+Math.max(2,p.resolution*3),width=model.size[0]+2*pad,height=model.size[1]+2*pad;
+ const tolerance=p.meshTolerance??.1,target=exactTarget?offset:offset+.004+tolerance/2;
+ const pad=target+Math.max(2,p.resolution*3),min=bounds?.min??[0,0],max=bounds?.max??model.size;
+ const x0=min[0]-pad,y0=min[1]-pad,width=max[0]-min[0]+2*pad,height=max[1]-min[1]+2*pad;
  let h=Math.max(.02,Math.min(p.resolution,p.diameter/6),Math.sqrt(width*height/65000));while((Math.ceil(width/h)+1)*(Math.ceil(height/h)+1)>70000)h*=1.025;
  const nx=Math.ceil(width/h)+1,ny=Math.ceil(height/h)+1,field=new Float64Array(nx*ny);
- for(let y=0;y<ny;y++){if(y%40===0)progress?.({message:'Compensando a silhueta '+label+': '+Math.round(y/ny*100)+'%…'});for(let x=0;x<nx;x++)field[y*nx+x]=geometry.query(-pad+x*h,-pad+y*h).distance;}
- let loops=contourIsolines(field,nx,ny,h,target).map(loop=>loop.map(([x,y])=>[x-pad+h/2,y-pad+h/2]));loops=profileOuterLoops(loops);
+ for(let y=0;y<ny;y++){
+  if(y%40===0)progress?.({message:'Compensando a silhueta '+label+': '+Math.round(y/ny*100)+'%…'});
+  for(let x=0;x<nx;x++)field[y*nx+x]=geometry.query(bounds?x0+x*h:-pad+x*h,bounds?y0+y*h:-pad+y*h).distance;
+ }
+ const raw=contourIsolines(field,nx,ny,h,target).map(loop=>loop.map(([x,y])=>bounds?[x+x0+h/2,y+y0+h/2]:[x-pad+h/2,y-pad+h/2]));
+ if(single&&raw.length!==1)throw Error('O contorno ficou vazio ou se dividiu em mais de um perfil.');
+ const loops=profileOuterLoops(raw);
  if(!loops.length)throw Error(inside?'A fresa, o sobremetal e a largura adicional não cabem por dentro da silhueta. Reduza a largura ou escolha uma fresa menor.':'Não foi possível compensar a silhueta externa com esta fresa.');
  return loops.map(loop=>{
   const refined=refineAdaptiveContour({points:loop,closed:true},geometry,target,tolerance,Math.max(h*4,target*2),stats);
-  if(!refined||refined.some((point,i)=>i&&geometry.segmentClearance(refined[i-1],point)<offset+.002))throw Error('Não foi possível certificar a compensação '+label+'. Reduza a malha de apoio ou revise a silhueta.');
+  const minimum=exactTarget?offset-tolerance/2:offset+.002;
+  if(!refined||refined.some((point,i)=>i&&geometry.segmentClearance(refined[i-1],point)<minimum))throw Error('Não foi possível certificar a compensação '+label+'. Reduza a malha de apoio ou revise a silhueta.');
   return profileArea(refined)>0?refined:refined.slice().reverse();
  });
 }
 
+function profileClose(points){
+ if(!Array.isArray(points)||points.length<3||points.length>160000||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))throw Error('Contorno inválido.');
+ const loop=points.map(p=>p.slice());
+ if(profileDistance(loop[0],loop.at(-1))>1e-8)loop.push(loop[0].slice());
+ if(Math.abs(profileArea(loop))<1e-8)throw Error('O contorno projetado não tem área.');
+ return profileArea(loop)>0?loop:loop.reverse();
+}
+
+export function closedProfileSeed(loop){
+ for(let i=1;i<loop.length;i++){
+  const a=loop[i-1],b=loop[i],length=profileDistance(a,b);
+  if(!length)continue;
+  for(let inset=Math.min(length/4,.001);inset>=1e-10;inset/=10){
+   const seed=[(a[0]+b[0])/2-(b[1]-a[1])/length*inset,(a[1]+b[1])/2+(b[0]-a[0])/length*inset];
+   if(profileInside(seed,loop))return seed;
+  }
+ }
+ throw Error('O contorno não tem uma região interna válida.');
+}
+
+function profileContourQuery(loop,outside){return createClosedContourGeometry(loop.slice(0,-1),closedProfileSeed(loop),outside);}
+
+function profileCirclePoints(circle,quadrants=false){
+ const {center,radius}=circle;
+ if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite)||!Number.isFinite(radius)||radius<=.001||radius>12000)throw Error('O offset eliminou o perfil circular.');
+ const samples=Math.max(48,Math.ceil(Math.PI/Math.acos(Math.max(-1,1-.001/radius)))),count=quadrants?4*Math.ceil(samples/4):samples;
+ const points=Array.from({length:count},(_,i)=>[center[0]+radius*Math.cos(i*2*Math.PI/count),center[1]+radius*Math.sin(i*2*Math.PI/count)]);
+ return [...points,points[0].slice()];
+}
+
+function profileRefinementStats(){
+ return {projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
+}
+
+export function resolveProfileGeometry(model,p,silhouettes){
+ const mode=p.areaMode??'silhouette';
+ let selections;
+ if(mode==='dxf-profile'){
+  const ids=p.dxfProfileIds,paths=model.dxf&&dxfPaths(model.dxf);
+  if(!paths||!Array.isArray(ids)||!ids.length)throw Error('Selecione um perfil fechado do DXF.');
+  const byId=new Map(paths.map(path=>[path.id,path]));
+  selections=ids.map(id=>{
+   const path=byId.get(id);
+   if(path?.kind!=='closed')throw Error('O perfil DXF está aberto ou ramificado.');
+   const original=path.circle?profileCirclePoints(path.circle):profileClose(path.chains[0]);
+   if(!path.circle)profileContourQuery(original,false);
+   return {original,circle:path.circle??null,z:0};
+  });
+ }else if(mode==='cad-profile'){
+  const profiles=selectedCADProfiles(p);
+  if(!profiles.length)throw Error('Selecione novamente um perfil CAD fechado.');
+  selections=profiles.map(({points,circle=null,z})=>({original:circle?profileCirclePoints(circle):profileClose(points),circle,z}));
+ }else if(mode==='cavity'){
+  const cavities=selectedCavities(p);
+  if(!cavities.length)throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');
+  // Open cavities come with a closed XY boundary clipped to the model, just
+  // as in the shared machining area selector.
+  selections=cavities.map(cavity=>({original:profileClose(cavity.loops[0]),circle:null}));
+ }else{
+  const loops=mode==='silhouette'?(silhouettes??profileSilhouetteLoops(model,p)):profileSilhouetteLoops(model,p,'faces');
+  selections=loops.map(original=>({original,circle:null}));
+ }
+ const distance=p.profileOffset,outside=p.silhouetteSide!=='inside';
+ if(p.profileOffsetEnabled&&(!Number.isFinite(distance)||distance<=0||distance>2000))throw Error('Informe um offset positivo de até 2000 mm.');
+ const profiles=selections.map(selection=>{
+  const {original,circle}=selection;
+  if(!p.profileOffsetEnabled)return {...selection,loop:original};
+  if(circle){
+   const target={center:circle.center,radius:circle.radius+(outside?distance:-distance)};
+   return {...selection,loop:profileCirclePoints(target),circle:target};
+  }
+  const geometry=profileContourQuery(original,outside);
+  const [loop]=profileSafeContours(model,{...p,meshTolerance:Math.min(p.meshTolerance??.05,.05)},geometry,distance,null,profileRefinementStats(),{bounds:geometry.bounds,exactTarget:true,single:true});
+  profileContourQuery(loop,outside);
+  return {...selection,loop};
+ });
+ return {profiles,original:selections.map(selection=>selection.original),loops:profiles.map(profile=>profile.loop),circle:profiles.length===1?profiles[0].circle:null};
+}
+
+function verifyProfileClearance(row,neighbors,radius){
+ const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+ for(const point of row)for(let axis=0;axis<2;axis++){min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);}
+ const clearance=radius+.0015;
+ for(const neighbor of neighbors){
+  const bounds=neighbor.geometry.bounds;
+  if(min.some((value,axis)=>value>bounds.max[axis]+clearance||max[axis]<bounds.min[axis]-clearance))continue;
+  for(let i=1;i<row.length;i++){
+   if(neighbor.geometry.segmentClearance(row[i-1],row[i])<clearance)throw Error('O percurso externo invade outro contorno selecionado. Ajuste o offset, a largura ou a fresa.');
+  }
+ }
+}
+
 export function generateProfile2D(model,p,{origin,limits},progress){
  validateProfile2D(p,limits);
- const loops=profileSilhouetteLoops(model,p),inside=p.silhouetteSide==='inside',geometrySource=inside?profileInteriorGeometry(model,loops):createAdaptiveGeometry(model,{...p,allowance:0}),geometry=inside?geometrySource:geometrySource.level(-model.size[2]-.01),radius=p.diameter/2,width=p.profileWidth??0,tolerance=p.meshTolerance??.1;
+ const target=resolveProfileGeometry(model,p),loops=target.loops,inside=p.silhouetteSide==='inside';
+ const legacy=(p.areaMode??'silhouette')==='silhouette'&&!p.profileOffsetEnabled;
+ const legacySource=legacy?(inside?profileInteriorGeometry(model,loops):createAdaptiveGeometry(model,{...p,allowance:0})):null;
+ const legacyGeometry=legacy&&!inside?legacySource.level(-model.size[2]-.01):legacySource;
+ const sources=legacy?[]:target.profiles.map(profile=>({...profile,geometry:!profile.circle||(!inside&&loops.length>1)?profileContourQuery(profile.loop,!inside):null}));
+ const radius=p.diameter/2,width=p.profileWidth??0,tolerance=p.meshTolerance??.1;
  const radialCount=width>0?Math.ceil(width/p.step)+1:1,offsets=Array.from({length:radialCount},(_,i)=>width>0?Math.max(0,width-i*p.step):0),levels=[];
  const thickness=limits.stockTop-limits.bottom,count=(p.profilePassMode??'multiple')==='single'?1:Math.ceil(thickness/p.depth);
- if(radialCount*count>100000)throw Error('A combinação de passagens laterais e alturas é muito grande. Revise largura, passo lateral e descida máxima.');
+ if(radialCount*count*(legacy?1:loops.length)>100000)throw Error('A combinação de passagens laterais e alturas é muito grande. Revise largura, passo lateral e descida máxima.');
  for(let i=1;i<=count;i++)levels.push(Math.max(limits.bottom,limits.stockTop-((p.profilePassMode??'multiple')==='single'?thickness:i*p.depth)));
- const tabs=profileTabsForLoops(loops,p,radius*2+p.allowance+width+.02),paths=[],pathFeeds=[],pathRampEnds=[],pathContinuations=[],pathEntryHeights=[],pathRetractHeights=[],pathArcs=[],stats={projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
+ const tabs=profileTabsForLoops(loops,p,radius*2+p.allowance+width+.02),tabsByLoop=loops.map(()=>[]);
+ for(const tab of tabs)tabsByLoop[tab.loopIndex].push(tab);
+ const paths=[],pathFeeds=[],pathRampEnds=[],pathContinuations=[],pathEntryHeights=[],pathRetractHeights=[],pathArcs=[],stats=profileRefinementStats();
  const oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000,slope=Math.tan((p.profileRampAngle??2)*Math.PI/180),entryTop=ceilZ(limits.stockTop+.002),sampleStep=Math.min(.25,radius/4,p.profileTabs?(p.profileTabWidth??4)/8:Infinity),guard=sampleStep+.004;
- const append=(row,ramp,continuation)=>{row=profileCompact(row);if(row.length<2)return;paths.push(row);pathFeeds.push(ramp?p.plunge:p.feed);pathRampEnds.push(ramp?row.length-1:0);pathContinuations.push(continuation);pathEntryHeights.push(continuation?p.safe:entryTop);pathRetractHeights.push(p.safe);pathArcs.push([]);};
+ const append=(row,ramp,continuation,arcs=[])=>{if(!arcs.length)row=profileCompact(row);if(row.length<2)return;paths.push(row);pathFeeds.push(ramp?p.plunge:p.feed);pathRampEnds.push(ramp?row.length-1:0);pathContinuations.push(continuation);pathEntryHeights.push(continuation?p.safe:entryTop);pathRetractHeights.push(p.safe);pathArcs.push(arcs);};
  let cutLoops=0;
  for(let pass=0;pass<offsets.length;pass++){
   progress?.({message:'Contorno 2D: passagem lateral '+(pass+1)+'/'+offsets.length+'…'});
-  const rows=profileSafeContours(model,p,geometry,radius+p.allowance+offsets[pass],progress,stats);
-  for(const xy of rows){
+  const compensation=radius+p.allowance+offsets[pass];
+  const rows=legacy
+   ?profileSafeContours(model,p,legacyGeometry,compensation,progress,stats).map(xy=>({xy,activeTabs:tabs}))
+   :sources.map(({circle,geometry},index)=>{
+    const centerline=circle?{center:circle.center,radius:circle.radius+(inside?-1:1)*(compensation+.004)}:null;
+    let exact=null;
+    if(centerline&&p.areaMode==='cad-profile'&&!p.profileTabs&&(inside||sources.length===1)){
+     const center=centerline.center.map((value,axis)=>origin.position[axis]+Math.round((value-origin.position[axis])*1000)/1000);
+     const r=Math.round(centerline.radius*1000)/1000;
+     if(r>=.05&&profileDistance(center,centerline.center)+Math.abs(r-centerline.radius)<=tolerance)exact={center,radius:r};
+    }
+    const xy=circle?profileCirclePoints(exact??centerline,!!exact)
+     :profileSafeContours(model,p,geometry,compensation,progress,stats,{bounds:geometry.bounds,single:true})[0];
+    if(!inside&&sources.length>1)verifyProfileClearance(xy,sources.filter((_,i)=>i!==index),radius);
+    return {xy,activeTabs:tabsByLoop[index],exact,mixedBoundary:p.areaMode==='cad-profile'&&!p.profileTabs&&!circle&&(inside||sources.length===1)?geometry:null};
+   });
+  for(const {xy,activeTabs,exact,mixedBoundary} of rows){
    const metric=profileMetrics(xy),samples=[];
-   for(let i=1;i<xy.length;i++){const length=profileDistance(xy[i-1],xy[i]),n=Math.max(1,Math.ceil(length/sampleStep));for(let j=0;j<n;j++){const d=metric.distances[i-1]+length*j/n,point=profileAt(metric,d).point;samples.push({distance:d,point,floor:ceilZ(profileTabFloor(point,tabs,radius,guard,limits.bottom))});}}
+   for(let i=1;i<xy.length;i++){const length=profileDistance(xy[i-1],xy[i]),n=Math.max(1,Math.ceil(length/sampleStep));for(let j=0;j<n;j++){const d=metric.distances[i-1]+length*j/n,point=profileAt(metric,d).point;samples.push({distance:d,point,floor:ceilZ(profileTabFloor(point,activeTabs,radius,guard,limits.bottom))});}}
    if(!samples.length)continue;
    // Rotate the seam to the lowest tab envelope; this avoids starting on the
    // top of a holding bridge whenever an unblocked segment is available.
@@ -170,15 +305,23 @@ export function generateProfile2D(model,p,{origin,limits},progress){
     // final constant-depth contour without any extra crossing or retraction.
     const rampLength=turns*metric.length,effectiveSlope=drop/rampLength;
     for(let turn=0;turn<turns;turn++)for(let i=turn?1:0;i<rotated.length;i++){const sample=rotated[i],distance=turn*metric.length+sample.distance;ramp.push([...sample.point,Math.max(floorAt(sample),startHeight-distance*effectiveSlope)]);}
-    append(ramp,true,layer>0);const cut=rotated.map(sample=>[...sample.point,floorAt(sample)]);append(cut,false,true);previousDepth=depth;cutLoops++;
+    append(ramp,true,layer>0);
+    const cut=exact?xy.map(point=>[...point,depth]):rotated.map(sample=>[...sample.point,floorAt(sample)]);
+    let arcs=[];
+    if(exact)arcs=stepCircleArcs(cut,origin,exact.center);
+    else if(mixedBoundary)arcs=fitMach3Arcs(cut,origin,tolerance,({points,sagitta})=>{
+     for(let i=1;i<points.length;i++)if(mixedBoundary.segmentClearance(points[i-1],points[i])<compensation+.003+sagitta)return false;
+     return true;
+    });
+    append(cut,false,true,arcs);previousDepth=depth;cutLoops++;
    }
   }
  }
  if(!paths.length)throw Error('O Contorno 2D não gerou passagens.');
  const [mx,my]=stockMargins(p),unsupportedTabs=tabs.filter(tab=>{
   const beyond=item=>item.point.map((v,i)=>v+item.normal[i]*(radius*2+p.allowance+width+.01));
-  if(inside)return tab.pieces.some(piece=>!loops.some(loop=>profileInside(beyond(piece),loop)));
+  if(inside)return tab.pieces.some(piece=>legacy?!loops.some(loop=>profileInside(beyond(piece),loop)):!profileInside(beyond(piece),loops[tab.loopIndex]));
   const q=beyond(tab);return q[0]<-mx||q[0]>model.size[0]+mx||q[1]<-my||q[1]>model.size[1]+my;
  }).length;
- return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,p,origin,limits,modelSize:model.size,profile2d:{silhouetteSide:inside?'inside':'outside',silhouettes:loops,tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&limits.bottom+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:geometrySource.stats}};
+ return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,p,origin,limits,modelSize:model.size,profile2d:{silhouetteSide:inside?'inside':'outside',silhouettes:loops,...(legacy?{}:{originalContours:target.original,targetContours:loops,targetCircle:target.circle,targetCircles:target.profiles.map(profile=>profile.circle)}),tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&limits.bottom+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:legacySource?.stats??{kind:'closed-profiles',profiles:sources.length}}};
 }

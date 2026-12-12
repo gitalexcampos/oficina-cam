@@ -12,6 +12,12 @@ const stableKey=value=>typeof value==='string'&&/^file-sha256:[a-f0-9]{64}$/.tes
 messages.pt.reconnecting='Reconectando ao arquivo original do SolidCraft quando ele estiver disponível.';
 messages.en.reconnecting='Reconnecting to the original SolidCraft file when it becomes available.';
 messages.es.reconnecting='Reconectando al archivo original de SolidCraft cuando esté disponible.';
+messages.pt.step='STEP original e malha incorporados ao projeto.';
+messages.en.step='Original STEP and mesh embedded in the project.';
+messages.es.step='STEP original y malla incorporados al proyecto.';
+messages.pt.stl='Somente malha STL disponível.';
+messages.en.stl='Only the STL mesh is available.';
+messages.es.stl='Solo está disponible la malla STL.';
 const savedMode=link=>!link?'idle':stableKey(link.documentKey)?link.automatic===true?'reconnecting':'notAutomatic':'reconnect';
 function documentsOf(reply){
  if(!reply||!Array.isArray(reply.documents)||reply.documents.length>1000)throw Error(t('invalid'));
@@ -58,13 +64,25 @@ export function createSolidCraftController({status,exportModel,getContext,applyM
   if(value.busy){publish({mode:'pending',error:null});return false;}
   if(!revision(document.revision)||document.inProgress){publish({mode:'pending',error:null});return false;}
   publish({mode:'syncing',error:null});
-  const output=await exportModel({documentId:document.id,bodyId:body.id,revision:document.revision,...(document.documentKey?{documentKey:document.documentKey}:{})});
-  if(!current(key,epoch))return false;
-  if(getContext().busy){publish({mode:'pending'});return false;}
-  if(output?.documentId!==document.id||output?.bodyId!==body.id||output?.revision!==document.revision||(output?.documentKey??null)!==(document.documentKey??null)||typeof output.bytesBase64!=='string'||!output.bytesBase64)throw Error(t('invalid'));
-  const link={documentId:document.id,bodyId:body.id,documentName:document.name,bodyName:body.name,revision:document.revision,automatic,...(document.documentKey?{documentKey:document.documentKey}:{})};
+  const request={documentId:document.id,bodyId:body.id,revision:document.revision,...(document.documentKey?{documentKey:document.documentKey}:{})};
   const isCurrent=()=>current(key,epoch);
-  const result=await applyModel(output,{link,isCurrent,connecting});
+  const validateOutput=output=>{
+   if(output?.documentId!==request.documentId||output?.bodyId!==request.bodyId||output?.revision!==request.revision||(output?.documentKey??null)!==(request.documentKey??null)||typeof output.bytesBase64!=='string'||!output.bytesBase64||
+      (output.format!==undefined&&!['step','stl'].includes(output.format)))throw Error(t('invalid'));
+   return output;
+  };
+  const output=await exportModel(request);
+  if(!isCurrent())return false;
+  if(getContext().busy){publish({mode:'pending'});return false;}
+  validateOutput(output);
+  const link={documentId:document.id,bodyId:body.id,documentName:document.name,bodyName:body.name,revision:document.revision,automatic,...(document.documentKey?{documentKey:document.documentKey}:{})};
+  const exportMesh=async()=>{
+   if(!isCurrent())throw Error(t('pending'));
+   const mesh=validateOutput(await exportModel({...request,meshOnly:true}));
+   if(!isCurrent()||mesh.format!=='stl')throw Error(t('invalid'));
+   return mesh;
+  };
+  const result=await applyModel(output,{link,isCurrent,connecting,exportMesh});
   if(!result||result?.applied===false||destroyed||generation!==epoch){if(current(key,epoch))publish({mode:'pending'});return false;}
   // A successful first import creates a new model context. applyModel is the
   // atomic owner of its final guard and link metadata; adopt that context only
@@ -143,7 +161,9 @@ export function installSolidCraftUI(desktop,{doc=globalThis.document,schedule,ca
   if(signature!==listSignature||changed||initializedChoice){listSignature=signature;if(!state.documents.some(item=>item.id===selectedDocument)){selectedDocument='';selectedBody='';}options(documents,state.documents.map(item=>({value:item.id,label:item.name+(item.active?'':' · '+t('activate')),disabled:!item.active})),selectedDocument);fillBodies(state,!chosenLink||manualChoice);}
   panel.dataset.connected=String(!!state.link&&!['offline','missing','error'].includes(state.mode));heading.textContent=t('title');documentLabel.textContent=t('document');bodyLabel.textContent=t('body');autoLabel.textContent=t('automatic');if(chosenLink)automatic.checked=chosenLink.automatic!==false;
   status.textContent=t(state.mode in messages.pt?state.mode:'error');status.dataset.error=String(['error','offline','missing'].includes(state.mode));
-  detail.textContent=state.error||(state.reviewCount?t('review',{count:state.reviewCount}):state.link?state.link.documentName+' · '+state.link.bodyName:state.savedLink?t('saved')+': '+state.savedLink.documentName+' · '+state.savedLink.bodyName:'');detail.hidden=!detail.textContent;help.textContent=t('help');kept.textContent=t('kept');
+  const format=handlers().getContext().format,source=format==='step'||format==='stl'?t(format):'';
+  const binding=state.reviewCount?t('review',{count:state.reviewCount}):state.link?state.link.documentName+' · '+state.link.bodyName:state.savedLink?t('saved')+': '+state.savedLink.documentName+' · '+state.savedLink.bodyName:'';
+  detail.textContent=[state.error||binding,source].filter(Boolean).join(' · ');detail.hidden=!detail.textContent;help.textContent=t('help');kept.textContent=t('kept');
   for(const [node,key] of [[refresh,'refresh'],[connect,'connect'],[update,'update'],[disconnect,'disconnect']])node.textContent=t(key);
   refresh.disabled=busy;connect.disabled=busy||!state.documents.some(item=>item.id===selectedDocument&&item.active)||!selectedBody;update.disabled=busy||!state.link&&!stableKey(state.savedLink?.documentKey);disconnect.disabled=!state.link&&!state.savedLink;documents.disabled=busy;bodies.disabled=busy;automatic.disabled=busy;panel.setAttribute('aria-busy',String(busy));
  }

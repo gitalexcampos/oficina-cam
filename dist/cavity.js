@@ -136,7 +136,7 @@ export function createCavityGeometry(model,p){
  const segmentClearance=(a,b)=>{stats.segmentQueries++;let best=-1;for(const region of regions)best=Math.max(best,region.segmentClearance(a,b));checkBudget();return best;};
  return {mode:'cavity',planeZ:selections[0].planeZ,planeZs:selections.map(data=>data.planeZ),boundarySegments,query,segmentClearance,stats};
 }
-function createSingleCavityGeometry(model,p){
+function createSingleCavityGeometry(model,p,{outside=false}={}){
  const size=cavityModelSize(model),data=p?.areaCavity;if(!data||!Array.isArray(data.loops)||!data.loops.length)throw Error('Selecione uma cavidade antes de calcular.');
  if(!Number.isFinite(data.planeZ)||data.planeZ>0||data.planeZ< -size[2]||!Array.isArray(data.seed)||data.seed.length!==2||!data.seed.every(Number.isFinite))throw Error('Dados da cavidade inválidos. Selecione novamente.');
  let count=0;const loops=data.loops.map(loop=>{if(!Array.isArray(loop)||loop.length<3)throw Error('Contorno da cavidade inválido.');count+=loop.length;if(count>160000)throw Error('Contorno da cavidade muito complexo. Simplifique o STL.');return loop.map(a=>{if(!Array.isArray(a)||a.length!==2||!a.every(Number.isFinite)||a[0]<0||a[0]>size[0]||a[1]<0||a[1]>size[1])throw Error('Coordenadas da cavidade fora do modelo. Selecione novamente.');return a.slice();});});
@@ -148,6 +148,20 @@ function createSingleCavityGeometry(model,p){
  const inside=(x,y)=>{let result=false;const stack=[tree];while(stack.length){const node=stack.pop();if(y<node.minY||y>node.maxY||node.maxX<x)continue;if(node.items){for(const s of node.items){const a=s.a,b=s.b;if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])result=!result;}}else stack.push(node.left,node.right);}return result;};
  if(!inside(...data.seed))throw Error('O ponto salvo não pertence à cavidade. Selecione novamente.');
  const query=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto da cavidade inválido.');stats.queries++;let squared=Infinity,nearest=null;const stack=[tree];while(stack.length){const node=stack.pop();if(cavityBoxDistance(node,x,y)>=squared)continue;if(node.items){for(const s of node.items){if(cavityBoxDistance(s,x,y)>=squared)continue;tick();const hit=cavityNearest(s.a,s.b,x,y);if(hit.squared<squared){squared=hit.squared;nearest=hit.nearest;}}}else{const a=cavityBoxDistance(node.left,x,y),b=cavityBoxDistance(node.right,x,y);if(a<b){if(b<squared)stack.push(node.right);if(a<squared)stack.push(node.left);}else{if(a<squared)stack.push(node.left);if(b<squared)stack.push(node.right);}}}return {distance:Math.sqrt(squared)*(inside(x,y)?1:-1),nearest};};
- const segmentClearance=(a,b)=>{if(!a||!b||![a[0],a[1],b[0],b[1]].every(Number.isFinite))throw Error('Segmento da cavidade inválido.');stats.segmentQueries++;if(!inside(...a)||!inside(...b))return -1;const bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};let squared=Infinity;const stack=[tree];while(stack.length){const node=stack.pop();if(cavityBoxPair(bounds,node)>=squared)continue;if(node.items){for(const s of node.items){if(cavityBoxPair(bounds,s)>=squared)continue;tick();squared=Math.min(squared,cavitySegmentDistance(a,b,s.a,s.b));if(squared===0)return 0;}}else stack.push(node.left,node.right);}return Math.sqrt(squared);};
- return {mode:'cavity',planeZ:data.planeZ,boundarySegments:records.map(s=>[s.a,s.b]),query,segmentClearance,stats};
+ const segmentClearance=(a,b)=>{if(!a||!b||![a[0],a[1],b[0],b[1]].every(Number.isFinite))throw Error('Segmento da cavidade inválido.');stats.segmentQueries++;if(inside(...a)===outside||inside(...b)===outside)return -1;const bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};let squared=Infinity;const stack=[tree];while(stack.length){const node=stack.pop();if(cavityBoxPair(bounds,node)>=squared)continue;if(node.items){for(const s of node.items){if(cavityBoxPair(bounds,s)>=squared)continue;tick();squared=Math.min(squared,cavitySegmentDistance(a,b,s.a,s.b));if(squared===0)return 0;}}else stack.push(node.left,node.right);}return Math.sqrt(squared);};
+ return {mode:'cavity',planeZ:data.planeZ,boundarySegments:records.map(s=>[s.a,s.b]),query:outside?(x,y)=>{const hit=query(x,y);return {...hit,distance:-hit.distance};}:query,segmentClearance,stats};
+}
+
+// A profile offset can extend beyond the model. Query it in a fixed local frame
+// whose bounds enclose the contour, independently of the stock and CAD mesh.
+export function createClosedContourGeometry(loop,seed,outside){
+ const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+ for(const point of loop)for(let i=0;i<2;i++){min[i]=Math.min(min[i],point[i]);max[i]=Math.max(max[i],point[i]);}
+ const move=point=>point.map((value,i)=>value-min[i]);
+ const size=[max[0]-min[0],max[1]-min[1],1];
+ const region=createSingleCavityGeometry({size},{areaCavity:{loops:[loop.map(move)],seed:move(seed),bounds:{min:[0,0],max:size.slice(0,2)},planeZ:0}},{outside});
+ return {bounds:{min,max},stats:region.stats,query(x,y){
+  const hit=region.query(x-min[0],y-min[1]);
+  return {...hit,nearest:hit.nearest?.map((value,i)=>value+min[i])};
+ },segmentClearance(a,b){return region.segmentClearance(move(a),move(b));}};
 }

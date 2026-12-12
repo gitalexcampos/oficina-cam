@@ -19,6 +19,13 @@ const picked=showSTLPicker(pickerEnvironment);
 assert.equal(pickerCalled,true,'picker starts synchronously within the click activation');
 assert.deepEqual(await picked,{file,handle:first.handle});
 assert.deepEqual(first.calls,[['read']],'new picker handles already have read access');
+const drawing={name:'profile.dxf'},drawingHandle={kind:'file',getFile:async()=>drawing};
+const pickedDrawing=await showSTLPicker({showOpenFilePicker:async options=>{
+ assert.deepEqual(options.types[0].accept['application/octet-stream'],['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']);
+ return [drawingHandle];
+}},{allFormats:true});
+assert.equal(pickedDrawing.file,drawing);
+
 await assert.rejects(showSTLPicker({showOpenFilePicker:async()=>{throw failure('AbortError');}}),{name:'AbortError'});
 await assert.rejects(showSTLPicker({showOpenFilePicker:async()=>[]}),{name:'AbortError'});
 

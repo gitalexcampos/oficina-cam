@@ -89,7 +89,7 @@ export function applyFixtureAvoidance(model,result,obstacles,progress=()=>{}){
  // would leave stock above a later shorter row, invalidating its axial entry.
  // Until that stock dependency is replanned, reject instead of inventing a
  // deep plunge. Adaptive 3D has fixture-aware stock planning for this case.
- if(rough&&stats.skippedPaths)throw Error('Os fixadores interceptam o Desbaste em camadas. Use o Desbaste Adaptativo 3D ou reposicione a fixação; omitir passadas pode deixar material acima das entradas seguintes.');
+ if(rough&&stats.skippedPaths)throw Error('Os fixadores interceptam o Desbaste em camadas. Use o Desbaste 3D ou reposicione a fixação; omitir passadas pode deixar material acima das entradas seguintes.');
  if(!rows.length)throw Error(profile?'Os fixadores impedem todas as cadeias de Contorno 2D. Reposicione a fixação; as rampas não podem ser interrompidas com uma descida vertical.':'Os fixadores impedem todos os passes desta operação. Reposicione a fixação, escolha outra ferramenta ou ajuste a região.');
  const unchangedCuts=rows.length===original.length&&sources.every((source,i)=>source===i)&&changed.every(value=>!value);
  result.p={...result.p,safe:obstacles.requiredSafeZ};

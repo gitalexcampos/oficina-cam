@@ -172,8 +172,31 @@
 #app-help-menu{position:absolute;right:0;top:calc(100% + 7px);z-index:120;width:max-content;max-width:calc(100vw - 24px);padding:6px;background:#29333f;border:1px solid #8298aa;border-radius:6px;box-shadow:0 8px 28px #0008}
 #app-help-menu[hidden]{display:none}.cad-app header #app-help-menu button,.cad-app header #app-help-menu #documentation{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:10px 12px;border:0;border-radius:3px;text-align:left;font:13px Segoe UI,sans-serif;background:transparent;color:#e1ebf4;white-space:normal}
 #app-help-menu svg{width:18px;height:18px;flex:none}.cad-app header #app-help-menu :is(a,button):hover{background:#405369}.app-help :focus-visible,.help-form-dialog :focus-visible{outline:2px solid #84d3ff;outline-offset:2px}
-.help-form-dialog{width:min(850px,calc(100vw - 24px));height:min(900px,calc(100dvh - 24px));max-width:100%;max-height:calc(100dvh - 24px);box-sizing:border-box;padding:16px;border:1px solid #8298aa;border-radius:10px;background:#fff;color:#172635;overflow:auto}
-.help-form-dialog::backdrop{background:#0009}.help-form-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-16px;background:#fff;z-index:1;padding:8px 0}.help-form-heading h2{margin:0;font-size:20px}.help-form-dialog p{font-size:14px;line-height:1.5}.help-form-dialog a{color:#185f9e;display:inline-block;margin:0 12px 12px 0}.help-form-dialog button{background:#e7eef4;color:#172635;border:1px solid #6a8296;padding:7px 12px;border-radius:4px}.help-form-frame iframe{display:block;width:100%;height:65dvh;min-height:350px;border:0;background:white}
+.help-form-dialog{width:min(780px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;padding:0;border:1px solid #647b94;border-radius:10px;background:#242c37;color:#e2ebf5;overflow:auto;box-shadow:0 20px 70px #0009}
+.help-form-dialog[open]{display:flex;flex-direction:column}
+.help-form-dialog::backdrop{background:#121820c7}
+.help-form-heading,.help-form-footer{padding:14px 18px;background:#303d4d}
+.help-form-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;border-bottom:1px solid #536579}
+.help-form-heading h2{margin:0;font-size:17px;line-height:1.3;font-weight:600;color:#e2ebf5}
+.help-form-dialog p{font-size:12px;line-height:1.5;margin:0;color:#c7d5e3}
+.help-form-dialog [role=status]{margin:12px 18px 0;padding:8px 10px;border:1px solid #526d86;border-radius:5px;background:#293b4c}
+.help-form-dialog [role=status]:empty{display:none}
+.help-form-frame{margin:14px 18px;min-height:160px;height:min(580px,64dvh);overflow:hidden;border:1px solid #687f96;border-radius:7px;background:#fff}
+.help-form-frame iframe{display:block;width:100%;height:100%;border:0;color-scheme:light}
+.help-form-footer{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;border-top:1px solid #536579;margin-top:12px}
+.help-form-frame:not([hidden])+.help-form-footer{margin-top:0}
+.help-form-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:max-content}
+.help-form-dialog :is(button,a){font:inherit;font-size:12px;line-height:1.3;background:#35495e;color:#e2ebf5;border:1px solid #6b839b;padding:8px 11px;border-radius:4px}
+.help-form-dialog a{display:inline-block;background:#8ed0fa;color:#182b3c;border-color:#8ed0fa;text-decoration:none}
+.help-form-dialog button:hover{background:#405a72}
+.help-form-dialog a:hover{background:#b3e2ff;border-color:#b3e2ff}
+@media(max-width:640px){
+ .help-form-heading,.help-form-footer{padding:12px}
+ .help-form-footer{align-items:stretch;flex-direction:column}
+ .help-form-actions{min-width:0;justify-content:flex-start}
+ .help-form-frame{margin:12px}
+ .help-form-dialog [role=status]{margin:12px 12px 0}
+}
 .spacemouse-settings{margin:16px 0;padding:12px 0;border-top:1px solid #566575;border-bottom:1px solid #566575}.spacemouse-settings p{font-size:12px;line-height:1.5}.spacemouse-auto{display:flex!important;align-items:center;gap:8px}.spacemouse-auto input{width:auto!important}.spacemouse-settings details{font-size:11px}
 .spacemouse-actions{display:flex;gap:10px;margin:15px 0}.spacemouse-settings a{color:#95d5ff}.spacemouse-settings #spacemouse-status{padding:10px;background:#1f2a35;border-left:3px solid #86c8ed}.spacemouse-settings #spacemouse-status[data-state="error"]{border-color:#e89c9c}
 

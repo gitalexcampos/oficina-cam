@@ -89,6 +89,17 @@ for(const meshMode of ['fixed','adaptive'])for(const operation of ['parallel','r
  }
  assert.match(gcode(result),/AREA XY: CAVIDADE/);outputs.push({operation,meshMode,result});
 }
+// 2D Contour follows each selected opening independently with a new ramp.
+const profile=generate(model,{...base,operation:'profile2d',silhouetteSide:'inside',profileOffsetEnabled:true,profileOffset:.2});
+assert.equal(profile.profile2d.targetContours.length,2);
+assert.equal(profile.pathContinuations.filter(continued=>!continued).length,2);
+const transfers=motionPlan(profile).segments.filter(move=>Math.min(move.a[0],move.b[0])<12&&Math.max(move.a[0],move.b[0])>20);
+assert.ok(transfers.length);
+for(const move of transfers){
+ assert.equal(move.kind,'rapid');
+ assert.ok(Math.abs(move.a[2]-base.safe)<.00051);
+ assert.ok(Math.abs(move.b[2]-base.safe)<.00051);
+}
 assert.deepEqual(model,originalModel,'all generation paths leave the input solid unchanged');
 for(const meshMode of ['fixed','adaptive']){
  const a=generate(model,{...base,areaCavities:[left],operation:'parallel',meshMode}),b=generate(model,{...base,areaCavities:undefined,areaCavity:left,operation:'parallel',meshMode});
