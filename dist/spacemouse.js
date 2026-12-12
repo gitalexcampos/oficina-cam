@@ -1,6 +1,6 @@
 // 3DxWare integration. The caller supplies the unmodified, locally bundled
 // 3DconnexionJS constructor. There is no device access or network connection
-// until connect() is called explicitly. No CAM or project state is owned here.
+// until connect() is called by the user or the opt-out auto-connect policy. No CAM or project state is owned here.
 export const SPACEMOUSE_ATTRIBUTION='3D input device development tools and related technology are provided under license from 3Dconnexion. © 3Dconnexion 1992 - 2025. All rights reserved.';
 
 // The SDK uses camera-to-world affine matrices, column-major, and orthographic
@@ -47,7 +47,7 @@ export function initSpaceMouse({Driver=globalThis._3Dconnexion,viewport,navigati
   const update=(name,validator,value)=>{if(!current()||!permitted())return;const valid=validator(value);if(valid)invoke(name,valid);};
   const client={
    onConnect(){if(!current()){close(instance);return;}try{instance.create3dmouse(viewport,'Oficina CAM');}catch{fail('Não foi possível iniciar a navegação do 3DxWare. Atualize o driver e tente novamente.');}},
-   on3dmouseCreated(){if(!current()){close(instance);return;}ready=true;focused=doc?.hasFocus?.()!==false;settled(true);announce('connected','Conectado ao 3DxWare. Velocidade e eixos seguem as configurações do driver.');refreshFocus();},
+   on3dmouseCreated(){if(!current()){close(instance);return;}ready=true;focused=doc?.hasFocus?.()!==false;settled(true);announce('connected','Serviço 3DxWare conectado. Aguardando movimento do dispositivo; a presença física ainda não foi confirmada.');refreshFocus();},
    onDisconnect(){if(current())fail('A conexão com o 3DxWare foi encerrada. Clique em Conectar para tentar novamente.');},
    getViewMatrix:()=>read('getViewMatrix',matrix,identity),
    setViewMatrix:value=>update('setViewMatrix',matrix,value),
@@ -69,7 +69,7 @@ export function initSpaceMouse({Driver=globalThis._3Dconnexion,viewport,navigati
    setSelectionOnly(value){if(current()&&permitted()&&typeof value==='boolean')invoke('setSelectionOnly',value);},
    getLookAt(){if(!current()||!permitted())return null;try{return array(navigation.getLookAt?.(),3);}catch{return null;}},
    setPivotVisible(value){if(current()&&typeof value==='boolean')invoke('setPivotVisible',value&&permitted());},
-   onStartMotion(){if(current()&&permitted()){moving=true;invoke('setMoving',true);}},
+   onStartMotion(){if(current()&&permitted()){announce('connected','Movimento recebido do SpaceMouse. Velocidade e eixos seguem as configurações do driver.');moving=true;invoke('setMoving',true);}},
    onStopMotion(){if(current())stopMoving();},
    setMoving(value){if(!current()||typeof value!=='boolean')return;if(value&&permitted()){moving=true;invoke('setMoving',true);}else stopMoving();},
    setTransaction(value){if(current()&&permitted()&&Number.isSafeInteger(value)&&value>=0)invoke('setTransaction',value);},

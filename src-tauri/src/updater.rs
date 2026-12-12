@@ -33,7 +33,12 @@ fn begin(flag: &AtomicBool) -> Result<FlagGuard<'_>, String> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct VersionInfo { current_version: String }
+pub struct VersionInfo {
+    current_version: String,
+    // Tauri cannot distinguish iframe IPC origins on Linux. Keep remote
+    // forms in the system browser there; never grant remote capabilities.
+    can_embed_remote_forms: bool,
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,7 +81,7 @@ fn matches_selection(expected_token: &str, expected_version: &str, token: &str, 
 
 #[tauri::command]
 pub fn desktop_update_info(app: tauri::AppHandle) -> VersionInfo {
-    VersionInfo { current_version: app.package_info().version.to_string() }
+    VersionInfo { current_version: app.package_info().version.to_string(), can_embed_remote_forms: cfg!(any(target_os = "windows", target_os = "macos")) }
 }
 
 #[tauri::command]
