@@ -6,11 +6,11 @@ import {validateFixtures} from './fixtures.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
-export const PROJECT_MAX_BYTES=40*1024*1024;
+export const PROJECT_MAX_BYTES=64*1024*1024;
 // Older readers ignore unknown setup fields. Fixture-bearing documents must
 // use an unsupported version so those readers cannot silently drop obstacles.
 // Projects without fixtures keep the existing portable v2 format.
-const projectFixturesVersion=3;
+const projectFixturesVersion=3, projectSTEPVersion=4;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectNumericParameters=['smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
 const projectParameterEnums={silhouetteSide:['inside','outside'],operation:['parallel','rough','face','contours2d','profile2d','adaptive3d'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','custom'],areaMode:['stock','silhouette','faces','cavity'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
@@ -146,7 +146,23 @@ function projectSourceMetadata(input){
  if(!/^[a-zA-Z0-9_-]+$/.test(key))throw Error('Identificador do STL inválido.');
  const name=projectText(input.name,'Nome do STL',255);if(/[\\/]/.test(name))throw Error('A referência do STL deve guardar somente o nome do arquivo.');
  const fingerprint=input.fingerprint;if(fingerprint!==undefined&&(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)))throw Error('Assinatura do STL inválida.');
- return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size:projectInteger(input.size,'Tamanho do STL',0,25*1024*1024),...(fingerprint===undefined?{}:{fingerprint}),...(input.solidcraftOrigin===undefined?{}:{solidcraftOrigin:projectBool(input.solidcraftOrigin,'Origem SolidCraft')}),...(input.solidcraft===undefined?{}:{solidcraft:projectSolidCraftSource(input.solidcraft)})};
+ const size=projectInteger(input.size,'Tamanho do modelo',0,25*1024*1024);
+ const format=input.format===undefined?undefined:projectEnum(input.format,['step','iges','obj'],'Formato do modelo');
+ const objUnit=format==='obj'?projectEnum(input.objUnit,['mm','cm','m','in','ft'],'Unidade do OBJ'):undefined;
+ let step;
+ if(format==='step'){
+  const embedded=projectObject(input.step,'STEP original');
+  const {encoding,data}=embedded;
+  const padding=(3-size%3)%3;
+  if(!size||encoding!=='base64'||typeof data!=='string'||data.length!==4*Math.ceil(size/3)||
+   /[^a-zA-Z0-9+/]/.test(data.slice(0,data.length-padding))||data.slice(data.length-padding)!=='='.repeat(padding))throw Error('Dados do STEP original inválidos.');
+  const toleranceMM=projectNumber(embedded.toleranceMM,'Tolerância da malha STEP',100);
+  if(toleranceMM<=0)throw Error('Tolerância da malha STEP inválida.');
+  step={encoding,data,translationMM:projectVector(embedded.translationMM,3,'Posição do STEP em milímetros'),toleranceMM};
+ }else if(input.step!==undefined)throw Error('STEP original sem vínculo com a malha do projeto.');
+ return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size,
+  ...(fingerprint===undefined?{}:{fingerprint}),...(input.solidcraftOrigin===undefined?{}:{solidcraftOrigin:projectBool(input.solidcraftOrigin,'Origem SolidCraft')}),...(input.solidcraft===undefined?{}:{solidcraft:projectSolidCraftSource(input.solidcraft)}),
+  ...(format?{format}:{}),...(objUnit?{objUnit}:{}),...(step?{step}:{})};
 }
 function projectState(input,originalModel){
  projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
@@ -183,15 +199,16 @@ function projectFaceReferences(state){
 // operation must be recalculated after opening, using the embedded geometry.
 export function serializeProject(input){
  const encoded=projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel)),{originalModel,...metadata}=state;
- const version=state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
+ const version=state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  const raw=JSON.stringify({format:PROJECT_FORMAT,version,...metadata,model:encoded});
- if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 40 MB.');return raw;
+ if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw){
- if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 40 MB.');
+ if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
- projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
  if(data.version===projectFixturesVersion&&(!Array.isArray(data.fixtures)||!data.fixtures.length))throw Error('Projeto com fixadores inválido: os volumes de fixação são obrigatórios nesta versão.');
+ if((data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
  const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model)));
  if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
  return state;

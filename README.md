@@ -1,8 +1,8 @@
 # Oficina CAM
 
-**Oficina CAM** is a CAM application for **3-axis XYZ CNC milling machines**. Import STL models, prepare machining operations, preview toolpaths, simulate material removal and export G-code for **Mach3, GRBL 1.1 or LinuxCNC**. A manufacturing toolbar, operation tree and interactive 3D viewport keep the workflow in one place.
+**Oficina CAM** is a CAM application for **3-axis XYZ CNC milling machines**. Import STL, STEP, IGES or OBJ models, prepare machining operations, preview toolpaths, simulate material removal and export G-code for **Mach3, GRBL 1.1 or LinuxCNC**. A manufacturing toolbar, operation tree and interactive 3D viewport keep the workflow in one place.
 
-Calculations run locally on your computer: the application does not upload your STL to a machining server. It is available as a browser application, a portable HTML file and a Tauri desktop application sharing the same CAM source. Desktop installers are published separately; updating the website does not update an installed desktop application.
+Calculations run locally on your computer: the application does not upload your model to a machining server. It is available as a browser application, a portable HTML file and a Tauri desktop application sharing the same CAM source. Desktop installers are published separately; updating the website does not update an installed desktop application.
 
 **[Open Oficina CAM](https://app.oficinacam.com/)** · **[Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases)**
 
@@ -53,7 +53,7 @@ These screenshots show the Portuguese interface. The same workflow is available 
 ## New in 0.86.0
 
 - **Independent project tabs:** keep several jobs open, each with its own model, setup, operations, calculated paths, save destination and SolidCraft link. **New** and **Open project** preserve work already in the current tab.
-- **SolidCraft connection on desktop:** import and link a CAD body from **Import STL → From SolidCraft**, follow geometry changes, and reconnect a uniquely identified saved file and body after restarting SolidCraft. Review affected selections and recalculate changed toolpaths. The new [illustrated integration chapter](https://app.oficinacam.com/manual-en.html#solidcraft-desktop) covers the complete workflow.
+- **SolidCraft connection on desktop:** import and link a CAD body from **Import model → From SolidCraft**, follow geometry changes, and reconnect a uniquely identified saved file and body after restarting SolidCraft. Review affected selections and recalculate changed toolpaths. The new [illustrated integration chapter](https://app.oficinacam.com/manual-en.html#solidcraft-desktop) covers the complete workflow.
 - **Desktop MCP for AI assistants:** an opt-in, authenticated local server exposes project inspection and CAM commands. Project changes require a separate setting; it does not control CNC hardware. See the [MCP guide](https://app.oficinacam.com/manual-en.html#mcp-desktop).
 - **Mach3, GRBL 1.1 and LinuxCNC export:** select the controller in **Post process → Controller**. Mach3 remains the initial default, and each project retains its selection. GRBL and LinuxCNC currently require the same physical cutter and T number throughout each file; export tool changes as separate files.
 - **English by default, with Portuguese and Spanish retained:** saved language preferences remain unchanged. The browser also displays its version, and all three manuals include the SolidCraft and post-processor guides.
@@ -65,7 +65,10 @@ These screenshots show the Portuguese interface. The same workflow is available 
 ### Model, stock and work origin
 
 - Import binary or ASCII STL in millimeters and rotate the part about X, Y and Z.
-- In the browser, **Import STL** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure STL**; it opens the same model panel as clicking the model in the tree, with controls for that model's origin.
+- Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open Cascade reads the file units, converts to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Machining still uses the resulting mesh.
+- Import OBJ geometry with polygon faces, including concave faces. Select the source units and confirm the resulting dimensions before importing. Materials and textures are ignored.
+- A project with STEP stores the original bytes and their millimeter translation into the embedded mesh coordinates. The usual setup rotation is saved alongside the mesh. Use **Export original STEP** in the model panel to recover the file after reopening. These projects require a reader that supports the new project format.
+- In the browser, **Import model** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure STL** for an STL or **Configure model** for a new format. It opens the same model panel as clicking the model in the tree, with controls for that model's origin.
 - Configure independent X, Y, top and bottom stock margins, initially zero. Model and stock dimensions remain visible in the viewport.
 - Pick a G54 origin at corners, edge midpoints or the center of the stock top or bottom. Clicking the bottom also updates the Z reference. XY defaults to stock bounds; model bounds and custom coordinates are available.
 - Set axis directions and edit the setup after creating operations. Affected toolpaths are marked for recalculation while their parameters are retained.
@@ -73,7 +76,7 @@ These screenshots show the Portuguese interface. The same workflow is available 
 
 ### SolidCraft connection (desktop only)
 
-Use **Import STL → From SolidCraft** on desktop to select a body from the active SolidCraft document and connect it to the CAM project. Both applications run on the same computer. If needed, enable **Preferences → Assistant → Agents through MCP → Let AI agents connect** in SolidCraft; see its [official control protocol](https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md). Activate another document in SolidCraft to choose one of its bodies.
+Use **Import model → From SolidCraft** on desktop to select a body from the active SolidCraft document and connect it to the CAM project. Both applications run on the same computer. If needed, enable **Preferences → Assistant → Agents through MCP → Let AI agents connect** in SolidCraft; see its [official control protocol](https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md). Activate another document in SolidCraft to choose one of its bodies.
 
 After importing, **Configure STL** and the model tree open the same panel. For a computer file, it offers linked-file refresh, embedded STL export and part orientation. For a SolidCraft model, it also provides document/body selection, **Import and link**, **Update automatically**, **Update now** and **Unlink**. There is no separate SolidCraft header button. Export and orientation remain available for the embedded CAD mesh.
 
@@ -179,7 +182,7 @@ Use **New**, to the left of **Open**, to start another project. If the current t
 
 Close a project with its tab's **×**. For unsaved changes, choose **Save**, **Discard** or **Cancel**; canceling or failing to save keeps the tab open. A calculation or file operation must finish or be canceled before switching projects. Each project's local backup is stored independently; the recovery selector under **Application settings → Project and recovery** lets you choose which project to recover.
 
-A **.ofcam project embeds the STL**, setup, origin, operations, selections, tool parameters and applied machine. Open it on another computer without locating the original STL. The model panel can export the embedded mesh as binary STL.
+A **.ofcam project embeds the machining mesh**, setup, origin, operations, selections, tool parameters and applied machine. Open it on another computer without locating the original file. The model panel can export the embedded mesh as binary STL.
 
 Projects store editable programming, **not calculated toolpaths or simulated removal**. Reopened operations therefore need **Recalculate operations** before simulation or export. Recalculation is not started automatically.
 
@@ -218,7 +221,7 @@ When reporting a bug, include operation, parameters, browser and reproducible st
 
 Original Oficina CAM code and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 Alex Campos.
 
-Third-party components retain their own licenses and notices. In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [dist/3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
+Third-party components retain their own licenses and notices. Local STEP and IGES import uses occt-import-js and Open CASCADE. The packages include the LGPL 2.1 texts, the OCCT exception and links to the exact corresponding source. See [CAD license and rebuild instructions](CAD-LICENSE.txt). In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [dist/3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
 
 ## Installation and local use
 
@@ -254,6 +257,7 @@ Install Git and Node.js. The application is tested with Node.js 24. Browser calc
 ```sh
 git clone https://github.com/gitalexcampos/oficina-cam.git
 cd oficina-cam
+npm ci
 npm start
 ```
 

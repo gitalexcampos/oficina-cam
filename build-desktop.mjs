@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {copyCADAssets} from './build-cad.mjs';
 import {renderManual} from './build-manual.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,7 @@ export function prepareDesktop(){
  fs.rmSync(output,{recursive:true,force:true});
  fs.mkdirSync(output,{recursive:true});
  for(const name of files)fs.copyFileSync(path.join(source,name),path.join(output,name));
+ copyCADAssets(output);
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(output,'LICENSE.txt'));
  fs.writeFileSync(path.join(output,'index.html'),html);
  for(const language of ['pt','en','es']){
@@ -32,7 +34,7 @@ export function prepareDesktop(){
   fs.writeFileSync(path.join(output,stem+'-desktop.js'),scripts[0][1]);
   fs.writeFileSync(path.join(output,stem+'.html'),manual.replace(scripts[0][0],'<script src="'+stem+'-desktop.js"></script>'));
  }
- const result={version:pkg.version,files:files.length+7,output};
+ const result={version:pkg.version,files:files.length+13,output};
  console.log('Desktop preparado: '+JSON.stringify(result));
  return result;
 }

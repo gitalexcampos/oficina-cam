@@ -1,12 +1,12 @@
 import {getDesktop} from './desktop.js';
 // File handles and recovery data stay in this installation. A portable .ofcam never
 // contains a filesystem path or grants access to files on another computer.
-const projectRecoveryLimit=40*1024*1024;
+const projectRecoveryLimit=64*1024*1024;
 function persistenceError(name,message){return Object.assign(new Error(message),{name});}
 function persistenceHandle(handle){return handle?.kind==='file'&&typeof handle.getFile==='function';}
 function persistencePicker(environment,name){try{return !!getDesktop(environment)||(typeof environment[name]==='function'&&environment.isSecureContext!==false);}catch{return false;}}
 function persistenceProjectName(name){return (typeof name==='string'&&name.trim()?name.trim():'Projeto CAM.ofcam').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,160);}
-function persistenceRaw(raw){if(typeof raw!=='string'||!raw.length||raw.length>projectRecoveryLimit||new TextEncoder().encode(raw).byteLength>projectRecoveryLimit)throw persistenceError('DataError','Projeto vazio, inválido ou maior que 40 MB.');return raw;}
+function persistenceRaw(raw){if(typeof raw!=='string'||!raw.length||raw.length>projectRecoveryLimit||new TextEncoder().encode(raw).byteLength>projectRecoveryLimit)throw persistenceError('DataError','Projeto vazio, inválido ou maior que 64 MB.');return raw;}
 
 export function projectFileTitle(filename,fallback='Projeto CAM'){
  const leaf=typeof filename==='string'?filename.split(/[\\/]/).pop().trim():'';

@@ -1,3 +1,4 @@
+import {MODEL_MAX_BYTES,modelFileFormat} from './dist/model-import.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,7 +41,7 @@ function stlFile(name='model.stl',triangles=original.triangles,lastModified=10){
 function harness(names){
  const nodes=new Map(),messages=[],calls=[],writes=[],recoveries=[],timers=new Map();let now=0,nextTimer=0;
  const c={
-  ...persistence,crypto:webcrypto,TextEncoder,Uint8Array,ArrayBuffer,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,parseSTL,normalize,rotateModel,
+  ...persistence,crypto:webcrypto,TextEncoder,Uint8Array,ArrayBuffer,structuredClone,Map,Set,WeakMap,Math,Number,Array,Object,JSON,Error,Promise,console,MODEL_MAX_BYTES,modelFileFormat,parseSTL,normalize,rotateModel,
   entries:[{id:1,name:'Original',parameters:{feed:800},result:{paths:[{x:1,y:1,z:0}]}}],editingId:1,editingDirty:true,draftPending:false,selectedOperationId:1,result:{paths:[]},worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:true,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectFileHandle:null,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectAutosave:null,projectWriteTail:Promise.resolve(),projectRecovery:null,projectSaveMessage:'',

@@ -28,7 +28,7 @@
       "capabilities": [
         "main"
       ],
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://127.51.68.120:8181 wss://127.51.68.120:*; object-src 'none'; base-uri 'self'; frame-src 'self' blob:; form-action 'none'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost https://127.51.68.120:8181 wss://127.51.68.120:*; object-src 'none'; base-uri 'self'; frame-src 'self' blob:; form-action 'none'"
     }
   },
   "bundle": {

@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {copyCADAssets} from './build-cad.mjs';
 import { spawnSync } from 'node:child_process';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, 'site');
-const build = spawnSync(process.execPath, ['portable.mjs', output], {
+const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad'], {
   cwd: root,
   stdio: 'inherit',
 });
@@ -14,6 +15,8 @@ if (build.status !== 0) process.exit(build.status || 1);
 const portable = path.join(output, 'Oficina-CAM.html');
 fs.copyFileSync(portable, path.join(output, 'index.html'));
 fs.unlinkSync(portable);
+copyCADAssets(output);
+fs.copyFileSync(path.join(root,'dist','cad-worker.js'),path.join(output,'cad-worker.js'));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
 fs.writeFileSync(path.join(output, 'CNAME'), 'app.oficinacam.com\n');
 const manual = spawnSync(process.execPath, ['build-manual.mjs', output], {cwd: root, stdio: 'inherit'});

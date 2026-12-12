@@ -168,3 +168,6 @@
 .app-settings-panel .project-summary:empty{display:none}
 
 .model-sources{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}.model-sources[hidden]{display:none}.model-sources .model-source-button{margin:0;padding:12px 8px;white-space:normal}.model-solidcraft-host[hidden]{display:none}.model-orientation{margin-top:10px;width:100%}
+
+.obj-import-dialog{width:min(420px,calc(100% - 24px));border:1px solid #63778b;border-radius:8px;background:#263442;color:#e1ebf4;padding:20px}
+.obj-import-dialog::backdrop{background:#0009}.obj-import-dialog h2{margin-top:0}.obj-import-dialog label{display:grid;gap:6px}.obj-import-dialog select{width:100%}.obj-import-dialog p{min-height:2.5em}.obj-import-dialog .library-actions{justify-content:flex-end}

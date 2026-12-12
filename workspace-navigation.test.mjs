@@ -144,7 +144,7 @@ assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.
 orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});
 modelSource={...modelSource,kind:'solidcraft',key:'cad-model'};modelContext.syncModelSource();assert.equal(cadHost.hidden,false);assert.equal(refreshButton.hidden,true);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);assert.equal(chooser.hidden,true);
 modelSource={...modelSource,busy:true};modelContext.syncModelSource();assert.equal(ribbonModel.disabled,true);assert.equal(exportButton.disabled,true);assert.equal(orientationButton.disabled,true);
-modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'new-web-tab'};modelNode('file').disabled=false;modelContext.syncModelSource();assert.equal(cadHost.hidden,true);assert.equal(exportButton.hidden,true);assert.equal(refreshButton.hidden,true);assert.equal(ribbonModel.querySelector('span').textContent,'Importar STL');
+modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'new-web-tab'};modelNode('file').disabled=false;modelContext.syncModelSource();assert.equal(cadHost.hidden,true);assert.equal(exportButton.hidden,true);assert.equal(refreshButton.hidden,true);assert.equal(ribbonModel.querySelector('span').textContent,'Importar modelo');
 assert.doesNotMatch(source,/onChooseModel|model-choose-stl|Escolher outro STL|Abrir outro STL/,'separate replacement command has been removed');
 
 // Dimensions are an HTML overlay inside the 3D viewport, independent of the
