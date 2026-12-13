@@ -40,6 +40,13 @@ The official product website is separate from the CAM app. It embeds YouTube vid
 
 These screenshots show the Portuguese interface. The same workflow is available in English and Spanish.
 
+## New in 0.89.0
+
+- **Drilling** supports simple and full-retract peck cycles, drill bits in the tool library, material presets, CAD hole selection and manual XY positions.
+- **Experimental 2D Adaptive Clearing** uses a radial engagement target and verified helical entries. It supports regions from mesh models, STEP and DXF.
+- **STEP face selection** works from angled views in 2D Roughing and 2D Contour. 2D Roughing can use original STEP pocket floors and islands, and 3D Parallel can use supported CAD surfaces for tool contact.
+- **DXF stock setup** supports margins and a physical stock-bottom height reference. The startup screen can import models directly, and the web toolbar links to desktop downloads.
+
 ## New in 0.88.0
 
 - **Local model and drawing import** supports STL, STEP, IGES, OBJ and 2D DXF. Full-size STL sheets such as 2,440 × 1,220 × 18 mm keep their original scale.
