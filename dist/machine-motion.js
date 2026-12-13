@@ -44,6 +44,10 @@ export function trapezoidalMotion(length,entrySpeed,exitSpeed,speedLimit,acceler
  const peakSpeed=Math.max(entrySpeed,exitSpeed,Math.min(speedLimit,Math.sqrt(Math.max(0,acceleration*length+(entrySpeed*entrySpeed+exitSpeed*exitSpeed)/2)))),accelerationDistance=Math.max(0,(peakSpeed*peakSpeed-entrySpeed*entrySpeed)/(2*acceleration)),decelerationDistance=Math.max(0,(peakSpeed*peakSpeed-exitSpeed*exitSpeed)/(2*acceleration)),cruiseDistance=Math.max(0,length-accelerationDistance-decelerationDistance),accelerationTime=Math.max(0,(peakSpeed-entrySpeed)/acceleration),decelerationTime=Math.max(0,(peakSpeed-exitSpeed)/acceleration),cruiseTime=cruiseDistance/peakSpeed;
  return {length,entrySpeed,exitSpeed,peakSpeed,acceleration,duration:accelerationTime+cruiseTime+decelerationTime,accelerationTime,cruiseTime,decelerationTime,accelerationDistance,cruiseDistance};
 }
+export function stoppedLinearMotionDuration(a,b,kind,feed,machine){
+ const {length,speed,acceleration}=machineMotionLimits({a,b,kind,feed},machine);
+ return trapezoidalMotion(length,0,0,speed,acceleration).duration;
+}
 export function segmentMotionFraction(segment,time){
  const duration=segment.end-segment.start,elapsed=Math.max(0,Math.min(duration,time-segment.start)),motion=segment.motion;
  if(!motion||!motion.length)return duration?elapsed/duration:1;

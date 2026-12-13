@@ -54,6 +54,34 @@ assert.throws(()=>verifyAdaptive2DMoves({
  assert.deepEqual(verified.map(move=>move.to),[start,end,corner]);
 }
 
+{
+ const start=[7,8,4],zLevels=[-1,-2,-3],pilot={center:[7,8],radius:3.9};
+ const moves=[],layers=[];
+ for(const z of zLevels){
+  const firstMove=moves.length;
+  moves.push({kind:'rapid',to:start},{kind:'entry-approach',to:[7,8,z+1]},
+   {kind:'helix-floor',to:[7,8,z]},{kind:'entry-transit',to:[7,8,z]},
+   {kind:'cut',to:[7.3,8,z],continuousEngagement:true},
+   {kind:'cut',to:[7.6,8,z],continuousEngagement:true},
+   {kind:'link',to:[7,8,z]},{kind:'retract',to:start});
+  layers.push({z,firstMove,moveCount:moves.length-firstMove});
+ }
+ const plan={start,moves,layers,engagementTargetDegrees:60};
+ let straightChecks=0;
+ const options={certifyStraight:()=>{straightChecks++;return true;},compactCertifiedCuts:true};
+ const verify=(plan,reusePlanarLayers)=>verifyAdaptive2DMoves(plan,{outer,islands:[]},pilot,r,{...options,reusePlanarLayers});
+ const original=verify(plan,false),originalChecks=straightChecks;
+ straightChecks=0;
+ assert.deepEqual(verify(plan,true),original,'identical rounded planar proof produces the same complete motion');
+ assert.ok(straightChecks>0&&straightChecks<originalChecks,'identical layers reuse the proved straight cuts');
+ const changed=structuredClone(plan);
+ changed.moves[layers[1].firstMove+5].to[0]=16;
+ for(const reuse of [false,true])assert.throws(()=>verify(changed,reuse),/engajamento verificado/);
+ const changedClearance=structuredClone(plan);
+ changedClearance.moves[layers[1].firstMove+7].to=[7,8,5];
+ assert.deepEqual(verify(changedClearance,true),verify(changedClearance,false),'a different retract height is never replaced by the repeated one');
+}
+
 for(const island of [false,true]){
  const {model,p,islands}=fixture(island),result=generate(model,p,undefined,{adaptive2dStrategy:'transfers'}),simulation=motionPlan(result);
  assert.deepEqual(result.adaptive2d.layers,[-1.3,-2]);
@@ -152,6 +180,41 @@ for(const island of [false,true]){
  assert.throws(()=>generate(stepped,{...p,step:1.6,depth:2}),/STL bloqueia a entrada em hélice na profundidade pedida/);
 }
 console.log('PASS: experimental adaptive save/reopen, stock-following default, blocked entry, same-entry comparison and three-post simulation parity.');
+
+{
+ const {model,p}=fixture(true),machine={...defaultMachineProfile(),
+  axes:{x:{maxFeed:1300,acceleration:90},y:{maxFeed:1900},z:{acceleration:110}}};
+ const parameters={...p,originAxis:'y+',safe:12,step:1.6,depth:2};
+ const before=generate(model,parameters,undefined,{machine,adaptive2dStrategy:'flow'});
+ const linked=generate(model,parameters,undefined,{machine});
+ assert.equal(linked.adaptive2d.flowCuts,before.adaptive2d.flowCuts);
+ assert.equal(linked.adaptive2d.flowLength,before.adaptive2d.flowLength);
+ assert.ok(linked.paths.length<before.paths.length);
+ assert.ok(motionPlan(linked,machine).duration<motionPlan(before,machine).duration);
+ const replay=measure(linked,fixture(true).islands);
+ assert.equal(replay.missing,0);
+ assert.ok(replay.peak<=linked.adaptive2d.engagementTargetDegrees);
+ const motion=motionPlan(linked,machine).segments.filter(move=>move.kind!=='dwell');
+ for(const postProcessor of ['mach3','grbl','linuxcnc']){
+  const {start,moves}=ncMotionRecords(gcode(linked,{postProcessor}).split('\n'));
+  assert.deepEqual(fromWork(start,linked.origin),motion[0].a);
+  assert.equal(moves.length,motion.length);
+  moves.forEach(([code,x,y,z],i)=>{
+   assert.equal(code,motion[i].kind==='rapid'?'G0':'G1');
+   assert.deepEqual(fromWork([x,y,z],linked.origin),motion[i].b);
+  });
+ }
+ const xyScale=2.5,wide={size:[model.size[0]*xyScale,model.size[1]*xyScale,model.size[2]],
+  triangles:model.triangles.map(triangle=>triangle.map((v,i)=>i%3===2?v:v*xyScale))};
+ const scale=xy=>xy.map(v=>v*xyScale),[cavity]=parameters.areaCavities;
+ const wideParameters={...parameters,meshTolerance:.33,areaCavities:[{...cavity,seed:scale(cavity.seed),
+  loops:cavity.loops.map(loop=>loop.map(scale)),bounds:{min:scale(cavity.bounds.min),max:scale(cavity.bounds.max)}}]};
+ const best=generate(wide,wideParameters,undefined,{machine});
+ assert.ok(best.adaptive2d.layoutsCompared>=2,'the wide pocket independently verifies multiple layouts');
+ assert.deepEqual(best.p.areaCavities[0].seed,wideParameters.areaCavities[0].seed,'comparison preserves the selected geometry');
+ assert.equal(best.adaptive2d.engagementTargetDegrees,linked.adaptive2d.engagementTargetDegrees);
+}
+console.log('PASS: faster stock-cleared links with asymmetric machine axes, all-post parity and validated alternative entries in a wide pocket.');
 
 {
  const {model,p}=fixture(true),cavity=p.areaCavities[0];

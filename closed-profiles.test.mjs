@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import initializeOCCT from 'occt-import-js';
-import {gcode,generate,rotateModel} from './dist/engine.js';
+import {gcode,generate,rotateModel,toWork} from './dist/engine.js';
 import {validatedPathArcs} from './dist/arc-motion.js';
 import {detectCavity} from './dist/cavity.js';
 import {curvedFace} from './dist/curved-faces.js';
@@ -16,6 +16,8 @@ import {motionPlan} from './dist/simulation.js';
 import {detectedDrillProfile,drillHoleFromProfile,suggestDrillingHeights} from './dist/drilling.js';
 import {adaptive2DSTEPFloor,adaptive2DSTEPFootprint} from './dist/adaptive-2d-cad.js';
 import {createSelectionGeometry} from './dist/selection-geometry.js';
+import {ncMotionRecords} from './nc-test-parser.mjs';
+import {sweptIndex} from './adaptive-2d-benchmark-fixtures.mjs';
 
 const occt=await initializeOCCT();
 const read=(name,file=fs.readFileSync(new URL('./tests/fixtures/'+name,import.meta.url)))=>{
@@ -419,14 +421,45 @@ const click=(name,[x,y])=>faceUI[name](12*x,12*y);
  const obstacleTriangles=adaptive2DSTEPFootprint(part.source,part.model,part.model,floor.planeZ).triangles;
  const path=generate(part.model,parameters,undefined,{adaptiveCAD:{floor,obstacleTriangles}});
  assert.equal(path.adaptive2d.geometrySource,'step');
+ assert.equal(path.adaptive2d.entryMode,'stock-edge');
  assert.deepEqual(path.adaptive2d.layers,[-3,-6,-9,-9.6]);
- const cuts=motionPlan(path).segments.filter(move=>move.kind==='cut');
- assert.ok(cuts.length>0);
- for(const {a,b} of cuts){
+ const motion=motionPlan(path).segments.filter(move=>move.kind!=='dwell');
+ assert.equal(path.paths.length,path.adaptive2d.layers.length,'one continuous pass sequence per layer');
+ assert.deepEqual(motion.filter(m=>m.kind==='rapid'&&m.b[2]<m.a[2]).map(({a,b})=>{
+  assert.deepEqual(a.slice(0,2),b.slice(0,2));
+  assert.ok(Math.hypot(Math.max(-b[0],b[0]-part.model.size[0],0),Math.max(-b[1],b[1]-part.model.size[1],0))>=2.499);
+  return b[2];
+ }),path.adaptive2d.layers,'rapid descents are entirely outside the stock');
+ for(const m of motion.filter(m=>m.kind==='rapid'&&m.a[2]===m.b[2]))assert.equal(m.b[2],parameters.safe);
+ const swept=new Map(path.adaptive2d.layers.map(z=>[z,sweptIndex()]));
+ let peak=0;
+ for(const {a,b} of motion.filter(move=>move.kind==='cut')){
   const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
   const t=length?Math.min(1,Math.max(0,((cx-a[0])*dx+(cy-a[1])*dy)/length)):0;
   assert.ok(Math.hypot(a[0]+t*dx-cx,a[1]+t*dy-cy)>=16.4-1e-8);
+  const stock=swept.get(b[2]),heading=Math.atan2(dy,dx),samples=Math.ceil(Math.sqrt(length)/.075);
+  for(let i=0;i<samples;i++){
+   const f=(i+.5)/samples;let degrees=0;
+   for(let bin=0;bin<120;bin++){
+    const angle=heading+Math.PI*((bin+.5)/120-.5),x=a[0]+f*dx+2*Math.cos(angle),y=a[1]+f*dy+2*Math.sin(angle);
+    if(x>=0&&x<=part.model.size[0]&&y>=0&&y<=part.model.size[1]&&!stock.has(x,y))degrees+=1.5;
+   }
+   peak=Math.max(peak,degrees);
+  }
+  stock.add(a,b);
  }
+ assert.ok(peak>0&&peak<=path.adaptive2d.engagementTargetDegrees);
+ for(const stock of swept.values())for(let y=.25;y<part.model.size[1];y+=.5)for(let x=.25;x<part.model.size[0];x+=.5)
+  if(Math.hypot(x-cx,y-cy)>=14+parameters.allowance+.125)assert.ok(stock.has(x,y,.125),'reachable stock removed within tolerance');
+ for(const postProcessor of ['mach3','grbl','linuxcnc']){
+  const {start,moves}=ncMotionRecords(gcode(path,{postProcessor}).split('\n')),work=p=>toWork(p,path.origin).map(v=>+v.toFixed(3));
+  assert.deepEqual(start,work(motion[0].a));
+  assert.deepEqual(moves,motion.map(m=>[m.kind==='rapid'?'G0':'G1',...work(m.b),m.feed]));
+ }
+ const widerStock=generate(part.model,{...parameters,marginX:1,marginY:1,limitBottomRef:'custom',limitBottomOffset:-2},
+  undefined,{adaptiveCAD:{floor,obstacleTriangles}});
+ assert.equal(widerStock.adaptive2d.entryMode,undefined);
+ assert.ok(widerStock.adaptive2d.entryOrbitDiameter>0,'a perimeter covered by stock still needs a verified helix');
  Object.assign(faceUI,{model:part.model,originalModel:part.model,projectSource:part.source,cadFaceLoops:[],cadProfileSelections:[]});
  click('pickCADProfileAt',[10,10]);
  assert.equal(faceUI.cadFaceLoops.length,2);
@@ -437,7 +470,7 @@ const click=(name,[x,y])=>faceUI[name](12*x,12*y);
  const profile=generate(part.model,{...base,areaMode:'cad-profile',cadProfile:rim,silhouetteSide:'outside',limitBottomRef:'custom',limitBottomOffset:-10});
  assert.match(gcode(profile),/^G[23] /m,'the selected island rim keeps circular interpolation');
  Object.assign(faceUI,{model,originalModel:model,projectSource:source,cadFaceLoops:[],cadProfileSelections:[]});
- console.log('PASS: open STEP floor around a rounded island, original CAD contour selection, depth protection and full cutting clearance.');
+ console.log('PASS: open STEP floor around a rounded island, engagement replay, stock-edge safety, protected allowance and parity for all three posts.');
 }
 click('pickCADProfileAt',[5,5]);
 assert.equal(faceUI.cadFaceLoops.length,2,'one face offers the outer rim and its original inner circle');

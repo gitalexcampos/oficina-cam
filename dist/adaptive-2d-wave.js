@@ -5,20 +5,68 @@ const unit=Array.from({length:bearings},(_,i)=>[Math.cos(i*bearingStep),Math.sin
 const xyLength=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const maximumCutChecks=1200000;
 
+// Only connect points with a full tool sweep that has already been cleared.
+// Reversing one of these edges changes neither the swept volume nor the load.
+function clearedWaveRoutes(timing,maxDistance){
+ const nodes=new Map(),key=point=>point.join(',');
+ const node=point=>{
+  const id=key(point);
+  if(!nodes.has(id))nodes.set(id,{point,edges:new Map()});
+  return nodes.get(id);
+ };
+ return {
+  add(a,b){
+   const start=node(a),end=node(b);
+   if(start===end||start.edges.has(end))return;
+   const seconds=timing.cut(a,b);
+   start.edges.set(end,seconds);end.edges.set(start,seconds);
+  },
+  find(a,b,z){
+   if(xyLength(a,b)>maxDistance)return null;
+   const start=nodes.get(key(a)),goal=nodes.get(key(b));
+   if(!start||!goal)return null;
+   const budget=timing.retract(a,b,z);
+   const remaining=point=>timing.lowerBound(xyLength(point,b));
+   const history=new Map([[start,{cost:0,parent:null}]]),queue=[{node:start,cost:0,priority:remaining(a)}];
+   for(let visits=0;queue.length&&visits<180;visits++){
+    queue.sort((a,b)=>b.priority-a.priority);
+    const {node,cost}=queue.pop();
+    if(cost!==history.get(node).cost)continue;
+    if(node===goal){
+     const reversed=[];
+     for(let current=goal;current!==start;current=history.get(current).parent)reversed.push(current.point);
+     return reversed.reverse();
+    }
+    for(const [next,seconds] of node.edges){
+     const nextCost=cost+seconds,priority=nextCost+remaining(next.point);
+     if(priority>=budget-1e-8||nextCost>=(history.get(next)?.cost??Infinity))continue;
+     history.set(next,{cost:nextCost,parent:node});queue.push({node:next,cost:nextCost,priority});
+    }
+   }
+   return null;
+  }
+ };
+}
+
 // Walk the actual remaining stock edge. The leading semicircle predicts how
 // much material an outward or tangential move would take. Every proposed
 // chord is then verified against the continuous swept stock and the pocket.
 export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep}){
- const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap}=p;
+ const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap,waveLayout}=p;
+ const clockwise=waveLayout==='clockwise';
+ const hand=clockwise?-1:1;
  const sectorCount=20,sectorAngle=180/sectorCount;
  const samples=unit.map((_,heading)=>Array.from({length:sectorCount},(_,i)=>{
   const angle=heading*bearingStep+Math.PI*((i+.5)/sectorCount-.5);
   return [radius*Math.cos(angle),radius*Math.sin(angle)];
  }));
- const pitch=Math.min(radius*.55,Math.max(tolerance*2,radialEngagement*.62));
+ const pitch=Math.min(radius*.55,Math.max(tolerance*2,radialEngagement*.62))*(clockwise ? .77 : 1);
  const lengths=[pitch,pitch*.55,Math.min(pitch*.30,tolerance*.70)];
+ const extended=radialEngagement*.9375;
+ if(waveLayout==='long-straight'&&extended>pitch)lengths.unshift(extended);
  const anchorSpacing=Math.max(tolerance*.60,Math.min(pitch*.36,radius*.26));
  const anchors=new Map(),pending=[];
+ const routes=p.linkTiming?clearedWaveRoutes(p.linkTiming,radius*10):null;
  const hash=(point)=>point.map(value=>Math.floor(value/anchorSpacing)).join(',');
  const keyFor=(point,heading)=>hash(point)+','+Math.floor(heading/8);
  const record=(point,heading)=>{
@@ -43,10 +91,12 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   for(const length of lengths){
    const candidates=[];
    for(const turn of turnOrder){
-    const bearing=(heading+turn+bearings)%bearings,[x,y]=unit[bearing];
+    if(length>pitch&&Math.abs(turn)>1)continue;
+    const bearing=(heading+hand*turn+bearings)%bearings,[x,y]=unit[bearing];
     const b=snapPoint([a[0]+length*x,a[1]+length*y]);
     if(xyLength(a,b)<1e-9)continue;
     const load=estimate(a,b,bearing);
+    if(length>pitch&&load.bite<engagementDegrees*.6)continue;
     if(!load.bite||load.peak>engagementDegrees+sectorAngle)continue;
     // Prefer advancing with the current tangent and reduce the bite only
     // when a change of direction or a nearby wall calls for it.
@@ -63,8 +113,10 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  };
  const connect=point=>{
   if(xyLength(position,point)<1e-9)return;
-  if(xyLength(position,point)<=radius*8&&safe(position,point)&&clearedSweep(stock,position,point,radius)){
-   append('link',[...point,z]);links++;
+  const direct=xyLength(position,point)<=radius*8&&safe(position,point)&&clearedSweep(stock,position,point,radius);
+  const route=direct?[point]:routes?.find(position,point,z);
+  if(route){
+   for(const destination of route){append('link',[...destination,z]);links++;}
   }else{
    append('retract',[...position,p.safeZ]);append('rapid',[...point,p.safeZ]);append('entry',[...point,z]);retracts++;
   }
@@ -78,6 +130,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
    connect(point);
    append('cut',[...candidate.b,z],{continuousEngagement:true,stockFront:true});
    stock.accept(point,candidate.b);coverage.accept(point,candidate.b);
+   routes?.add(point,candidate.b);
    position=candidate.b;heading=candidate.bearing;
    cuts++;cutLength+=xyLength(point,position);
    point=position;record(point,heading);
@@ -91,22 +144,25 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const inwardLength=Math.hypot(inwardX,inwardY);
  const promoteNextFront=()=>{
   if(inwardLength<1e-9||pending.length<2)return;
-  // At the first split, favor the CCW tangent to the outside ray from the
+  // At the first split, favor the chosen tangent to the outside ray from the
   // pocket midpoint to the helix. Resume normal local growth after this pick.
   let index=-1,best=-Infinity;
   for(let i=0;i<pending.length;i++){
    const {point}=pending[i];
    const tangent=(inwardY*(point[0]-center[0])-inwardX*(point[1]-center[1]))/inwardLength;
-   const priority=tangent-.5*xyLength(point,position);
+   const priority=hand*tangent-.5*xyLength(point,position);
    if(priority>best){index=i;best=priority;}
   }
   if(index!==pending.length-1)pending.push(pending.splice(index,1)[0]);
  };
  for(let i=0;i<bearings;i++){
   const [x,y]=unit[i],point=snapPoint([center[0]+pilot*x,center[1]+pilot*y]);
-  if(safe(point,point)&&stock.coversAxis(point,point))record(point,(i+bearings/4)%bearings);
+  if(safe(point,point)&&stock.coversAxis(point,point)){
+   record(point,(i+hand*bearings/4+bearings)%bearings);
+   if(routes&&safe(point,root)&&stock.coversAxis(point,root))routes.add(point,root);
+  }
  }
- record(root,bearings/4);
+ record(root,(hand*bearings/4+bearings)%bearings);
  for(let pass=0;pass<4&&!coverage.complete();pass++){
   const prior=cuts;
   while(pending.length&&!coverage.complete()){

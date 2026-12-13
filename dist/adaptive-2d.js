@@ -2,6 +2,7 @@ import {createCavityGeometry} from './cavity.js';
 import {adaptive2DFronts} from './adaptive-2d-front.js';
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
 import {adaptive2DHelixOrbit,adaptive2DHelixSteps} from './adaptive-2d-entry.js';
+import {traceAdaptive2DOpenSpiral} from './adaptive-2d-open.js';
 
 const epsilon=1e-8;
 // Each grid cell uses compact coverage, visitation and index storage.
@@ -18,8 +19,15 @@ const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function sweptStock(radius,entry,geometry){
  const bins=new Map(),sweeps=[null],binSize=radius,tile=radius/8,halfTile=tile/2,diagonal=tile*Math.SQRT1_2;
  const start=geometry.min.map(value=>Math.floor((value-radius)/tile)),end=geometry.max.map(value=>Math.ceil((value+radius)/tile));
- const width=end[0]-start[0]+1,height=end[1]-start[1]+1,tiles=new Int32Array(width*height);
- const bucket=(x,y)=>bins.get(y)?.get(x);
+ const width=end[0]-start[0]+1,height=end[1]-start[1]+1,tiles=new Int32Array(width*height),lastWitness=new Uint32Array(width*height);
+ const bucket=(x,y)=>bins.get(y)?.get(x),exactAxes=new Map();
+ let indexedAxes=0;
+ const knownPoint=([x,y])=>exactAxes.get(x)?.get(y);
+ const memoPoint=([x,y])=>{
+  let column=exactAxes.get(x);if(!column){column=new Map();exactAxes.set(x,column);}
+  let neighbors=column.get(y);if(!neighbors){neighbors=new Set();column.set(y,neighbors);}
+  return neighbors;
+ };
  const containsDisk=({a,dx,dy,den,r},x,y,margin)=>{
   if(r<margin)return false;
   const px=x-a[0],py=y-a[1],t=den?clamp((px*dx+py*dy)/den,0,1):0;
@@ -27,7 +35,12 @@ function sweptStock(radius,entry,geometry){
  };
  const add=(a,b,r)=>{
   const dx=b[0]-a[0],dy=b[1]-a[1],den=dx*dx+dy*dy,reach=r;
-  const sweep={a,dx,dy,den,r},witness=sweeps.push(sweep)-1;
+  const witness=sweeps.length,sweep={a,dx,dy,den,r,witness};
+  sweeps.push(sweep);
+  if(r>=radius&&indexedAxes<125000){
+   const start=memoPoint(a),end=memoPoint(b);
+   start.add(end);end.add(start);indexedAxes++;
+  }
   for(let y=Math.floor((Math.min(a[1],b[1])-reach)/binSize);y<=Math.floor((Math.max(a[1],b[1])+reach)/binSize);y++){
    let row=bins.get(y);
    if(!row){row=new Map();bins.set(y,row);}
@@ -52,7 +65,10 @@ function sweptStock(radius,entry,geometry){
    }
   }
  };
- add(entry.center,entry.center,entry.radius);
+ const air=(x,y,margin)=>entry.stockBounds&&Math.hypot(
+  Math.max(entry.stockBounds.min[0]-x,x-entry.stockBounds.max[0],0),
+  Math.max(entry.stockBounds.min[1]-y,y-entry.stockBounds.max[1],0))>margin;
+ if(!entry.stockBounds)add(entry.center,entry.center,entry.radius);
  return {
   accept:(a,b)=>add(a,b,radius),
   nearbySweeps(point){
@@ -62,27 +78,41 @@ function sweptStock(radius,entry,geometry){
    return [...nearby];
   },
   coversAxis(a,b){
+   // Identical or reversed accepted axes carry their original full-radius
+   // swept capsule. Other queries still require a geometric witness.
+   const start=knownPoint(a),end=knownPoint(b);
+   if(start&&end&&(start===end||start.has(end)))return true;
    const candidates=bucket(Math.floor(a[0]/binSize),Math.floor(a[1]/binSize))??[];
    return candidates.some(({a:c,dx,dy,r})=>[a,b].every(p=>pointSegmentDistance(...p.slice(0,2),c,[c[0]+dx,c[1]+dy])<=r-radius+1e-9));
   },
   certifies(x,y,margin){
+   if(air(x,y,margin))return true;
    const tileX=Math.floor(x/tile),tileY=Math.floor(y/tile),tx=tileX-start[0],ty=tileY-start[1];
-   if(tx>=0&&ty>=0&&tx<width&&ty<height){
-    const witness=tiles[ty*width+tx];
+   const tileIndex=tx>=0&&ty>=0&&tx<width&&ty<height?ty*width+tx:-1;
+   if(tileIndex!==-1){
+    const witness=tiles[tileIndex];
     if(!witness)return false;
     if(witness>0){
      const inside=halfTile-margin;
      if(inside>=0&&Math.abs(x-(tileX+.5)*tile)<=inside&&Math.abs(y-(tileY+.5)*tile)<=inside)return true;
      if(containsDisk(sweeps[witness],x,y,margin))return true;
     }
+    // A previously useful capsule is a hint. Recheck the full current disk.
+    const recent=lastWitness[tileIndex];
+    if(recent&&recent!==witness&&containsDisk(sweeps[recent],x,y,margin))return true;
    }
    const candidates=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
    for(let i=(candidates?.length??0)-1;i>=0;i--){
-    if(containsDisk(candidates[i],x,y,margin))return true;
+    const candidate=candidates[i];
+    if(containsDisk(candidate,x,y,margin)){
+     if(tileIndex!==-1)lastWitness[tileIndex]=candidate.witness;
+     return true;
+    }
    }
    return false;
   },
   clear(x,y){
+   if(air(x,y,0))return true;
    const tx=Math.floor(x/tile)-start[0],ty=Math.floor(y/tile)-start[1];
    if(tx<0||ty<0||tx>=width||ty>=height)return false;
    const tileState=tiles[ty*width+tx];if(tileState>=0)return tileState>0;
@@ -142,33 +172,47 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
  });
  const [{step:hx,origin:x0,count:nx},{step:hy,origin:y0,count:ny}]=axes,h=Math.max(hx,hy),count=nx*ny;
  const reachRows=Math.floor(radius/hy);
- if(!Number.isSafeInteger(count)||count>adaptive2DMaxGridCells||count*(2*reachRows+1)>adaptive2DMaxStampRows)
+ if(!Number.isSafeInteger(count)||count>adaptive2DMaxGridCells||count*(2*reachRows+1)>adaptive2DMaxStampRows){
+  if(entry.stockBounds)return null;
   throw Error('A grade do Adaptativo 2D excede o limite de cálculo. Reduza a região selecionada ou aumente a tolerância da operação.');
+ }
  const allowed=new Uint8Array(count),point=id=>[x0+id%nx*hx,y0+Math.floor(id/nx)*hy];
  const reachable=new Int32Array(ny*(nx+1));
  const diskRows=Array.from({length:reachRows*2+1},(_,i)=>
   Math.floor(Math.sqrt(Math.max(0,radius*radius-((i-reachRows)*hy)**2))/hx));
- const stamp=id=>{
-  const x=id%nx,y=Math.floor(id/nx);
+ // Consecutive centers cover one continuous grid interval on each disk row.
+ // Reachability only uses the union, so stamp each run instead of every disk.
+ const stampRun=(y,first,last)=>{
   for(let dy=-reachRows;dy<=reachRows;dy++){
    const row=y+dy;if(row<0||row>=ny)continue;
    const half=diskRows[dy+reachRows],base=row*(nx+1);
-   reachable[base+Math.max(0,x-half)]++;reachable[base+Math.min(nx,x+half+1)]--;
+   reachable[base+Math.max(0,first-half)]++;reachable[base+Math.min(nx,last+half+1)]--;
   }
  };
  let root=-1,pilotDistance=Infinity;
- for(let id=0;id<count;id++){
-  const p=point(id);
-  if(geometry.query(p)<clearance-1e-9)continue;
-  allowed[id]=1;stamp(id);
-  const d=length(p,entry.center);
-  if(d<pilotDistance&&d+radius<=entry.radius+1e-9){root=id;pilotDistance=d;}
+ for(let y=0;y<ny;y++){
+  let first=-1;
+  for(let x=0;x<nx;x++){
+   const id=y*nx+x,p=point(id);
+   if(geometry.query(p)<clearance-1e-9){
+    if(first>=0){stampRun(y,first,x-1);first=-1;}
+    continue;
+   }
+   if(first<0)first=x;
+   allowed[id]=1;
+   const d=length(p,entry.center);
+   if(d<pilotDistance&&d+radius<=entry.radius+1e-9){root=id;pilotDistance=d;}
+  }
+  if(first>=0)stampRun(y,first,nx-1);
  }
- if(root<0)throw Error('The planning grid could not reach the verified pilot. Reduce tolerance or provide a wider opening.');
+ if(root<0&&!entry.stockBounds)throw Error('The planning grid could not reach the verified pilot. Reduce tolerance or provide a wider opening.');
  const targets=new Uint32Array(count);let targetCount=0;
  for(let y=0;y<ny;y++){
   let count=0;for(let x=0;x<nx;x++){
-   count+=reachable[y*(nx+1)+x];if(count>0)targets[targetCount++]=y*nx+x;
+   count+=reachable[y*(nx+1)+x];if(!count)continue;
+   const id=y*nx+x;
+   if(entry.stockBounds&&point(id).some((v,i)=>v<entry.stockBounds.min[i]||v>entry.stockBounds.max[i]))continue;
+   targets[targetCount++]=id;
   }
  }
  return {h,hx,hy,nx,ny,x0,y0,allowed,point,root,target:targets.subarray(0,targetCount)};
@@ -209,7 +253,7 @@ function coverageLedger(grid,entry,radius,tolerance){
    }
   }
  };
- mark(entry.center,entry.center,entry.radius);
+ if(!entry.stockBounds)mark(entry.center,entry.center,entry.radius);
  return {accept:(a,b)=>mark(a,b,radius),
   complete:()=>!beyond&&remaining<=target.length*.0025,
   requires:id=>flags[id]&(beyond?2:1),
@@ -550,29 +594,48 @@ function clearedRoutes(grid){
  }};
 }
 
+const engagementSectorAngle=Math.PI/180;
+let engagementOffsetRadius;
+const engagementOffsetCache=new Map();
+function engagementOffsets(radius,heading){
+ if(radius!==engagementOffsetRadius){engagementOffsetCache.clear();engagementOffsetRadius=radius;}
+ const cached=engagementOffsetCache.get(heading);
+ if(cached)return cached;
+ const offsets=new Float64Array(360);
+ for(let i=0;i<180;i++){
+  const theta=heading+(i-89.5)*engagementSectorAngle;
+  offsets[2*i]=radius*Math.cos(theta);offsets[2*i+1]=radius*Math.sin(theta);
+ }
+ if(engagementOffsetCache.size>=1024)engagementOffsetCache.delete(engagementOffsetCache.keys().next().value);
+ engagementOffsetCache.set(heading,offsets);return offsets;
+}
+
 // Each angular bin is bounded across a complete interval of tool travel.
 // Unresolved bins count as stock, even when the midpoint looks clear.
 function certifyTransferEngagement(stock,a,b,radius,target){
  const distance=length(a,b),heading=Math.atan2(b[1]-a[1],b[0]-a[0]),count=Math.max(1,Math.ceil(distance/.027));
- const angle=Math.PI/180,halfInterval=distance/(2*count),angularMargin=2*radius*Math.sin(angle/4),limit=Math.floor(target+1e-8);
- const offsets=Array.from({length:180},(_,i)=>{
-  const theta=heading+(i-89.5)*angle;
-  return [radius*Math.cos(theta),radius*Math.sin(theta)];
- });
+ const halfInterval=distance/(2*count),angularMargin=2*radius*Math.sin(engagementSectorAngle/4),limit=Math.floor(target+1e-8);
+ const offsets=engagementOffsets(radius,heading);
  const certifySpan=(first,end)=>{
   const span=end-first,t=(first+span/2)/count,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]);
   // The larger disk encloses the original certificates for this entire
   // span. Subdivide where there is not enough clearance to prove it at once.
   const margin=span*halfInterval+angularMargin+(span>1?1e-10:0);
-  let engaged=0;
-  for(const [dx,dy] of offsets)if(!stock.certifies(x+dx,y+dy,margin)&&++engaged>limit){
-   if(span===1)return false;
-   const mid=first+Math.floor(span/2);
-   return certifySpan(first,mid)&&certifySpan(mid,end);
+  let unresolved=0,clearNeeded=180-limit;
+  for(let i=0;i<offsets.length;i+=2){
+   if(stock.certifies(x+offsets[i],y+offsets[i+1],margin)){
+    if(--clearNeeded===0)return true;
+   }else if(++unresolved>limit){
+    if(span===1)return false;
+    const mid=first+Math.floor(span/2);
+    return certifySpan(mid,end)&&certifySpan(first,mid);
+   }
   }
   return true;
  };
- for(let first=0;first<count;first+=8)if(!certifySpan(first,Math.min(count,first+8)))return false;
+ // The tip of a proposed move is commonly where a widened cut first
+ // overloads. Check the same intervals in reverse to reject it sooner.
+ for(let first=Math.floor((count-1)/8)*8;first>=0;first-=8)if(!certifySpan(first,Math.min(count,first+8)))return false;
  return true;
 }
 
@@ -688,14 +751,65 @@ function sameRoundedDirection(a,b,c){
  return ux*vy===uy*vx&&ux*vx+uy*vy>0;
 }
 
-export function verifyAdaptive2DMoves(plan,pocket,entry,radius,{certifyStraight,compactCertifiedCuts=false}={}){
+const adaptivePlaneStarts=new Set(['entry-transit','open-entry']);
+const adaptiveHelixMoves=new Set(['rapid','entry-approach','helix','helix-floor']);
+const adaptivePlaneMoves=new Set(['entry-transit','open-entry','cut','link','entry','rapid','retract']);
+const adaptiveAtClearance=move=>move.kind==='rapid'||move.kind==='retract';
+
+function adaptivePlanarRanges(plan){
+ if(!plan.layers||plan.layers.length<2)return [];
+ const ranges=[];
+ let offset=0;
+ for(const layer of plan.layers){
+  const end=offset+layer.moveCount;
+  if(layer.firstMove!==offset||!Number.isSafeInteger(end)||end<=offset||end>plan.moves.length||
+     plan.moves[end-1].kind!=='retract')return [];
+  let start=offset;
+  while(start<end&&adaptiveHelixMoves.has(plan.moves[start].kind))start++;
+  if(start===end||!adaptivePlaneStarts.has(plan.moves[start].kind))return [];
+  for(let i=start;i<end;i++){
+   const move=plan.moves[i];
+   if(!adaptivePlaneMoves.has(move.kind)||i>start&&adaptivePlaneStarts.has(move.kind)||
+      !adaptiveAtClearance(move)&&move.to[2]!==layer.z)return [];
+  }
+  ranges.push({start,end,z:layer.z});offset=end;
+ }
+ return offset===plan.moves.length?ranges:[];
+}
+
+function sameAdaptivePlane(template,source,start,end,z){
+ if(end-start!==template.input.length)return false;
+ return template.input.every((before,i)=>{
+  const after=source[start+i];
+  return before.kind===after.kind&&before.continuousEngagement===after.continuousEngagement&&
+   before.to[0]===after.to[0]&&before.to[1]===after.to[1]&&
+   after.to[2]===(adaptiveAtClearance(before)?before.to[2]:z);
+ });
+}
+
+export function verifyAdaptive2DMoves(plan,pocket,entry,radius,{certifyStraight,compactCertifiedCuts=false,reusePlanarLayers=false}={}){
  const geometry=pocketGeometry(pocket.outer,pocket.islands),stockForLayer=()=>sweptStock(radius,entry,geometry),estimate=engagementEstimator(radius,plan.engagementTargetDegrees,.027,180,1);
- const moves=[];
- let a=plan.start,stock;
+ const moves=[],planes=reusePlanarLayers?adaptivePlanarRanges(plan):[];
+ let a=plan.start,stock,plane,template,planeIndex=0;
  const clear=(from,to)=>stock&&(stock.coversAxis(from,to)||sweepAlreadyClear(stock,from,to,radius));
  for(let i=0;i<plan.moves.length;i++){
   const move=plan.moves[i],b=move.to;
-  if(move.kind==='entry-transit')stock=stockForLayer();
+  if(i===planes[planeIndex]?.start){
+   const range=planes[planeIndex++];
+   if(template&&sameAdaptivePlane(template,plan.moves,i,range.end,range.z)){
+    // A full-level helix establishes the same pilot at each depth. Exact
+    // rounded XY repeats encounter the same starting stock and fixed limits.
+    // Each layer's helix still goes through its own 3D checks in the caller.
+    for(const saved of template.output)
+     moves.push(adaptiveAtClearance(saved)?saved:{...saved,to:[saved.to[0],saved.to[1],range.z]});
+    i=range.end-1;a=plan.moves[i].to;stock=undefined;
+    continue;
+   }
+   plane={...range,outputStart:moves.length};
+  }
+  if(adaptivePlaneStarts.has(move.kind))stock=stockForLayer();
+  if(move.kind==='open-entry'&&(!entry.stockBounds||!stock?.certifies(b[0],b[1],radius+.002)||!certifyStraight?.(b,b)))
+   throw Error('A entrada pela borda não ficou livre no percurso arredondado.');
   if(move.kind==='entry'||move.kind==='link'){
    if(!clear(move.kind==='entry'?b:a,b))throw Error('Não foi possível verificar a ligação ou descida no percurso arredondado.');
   }
@@ -721,9 +835,53 @@ export function verifyAdaptive2DMoves(plan,pocket,entry,radius,{certifyStraight,
   }
   if(move.kind==='cut')stock.accept(a,to);
   moves.push(end===i?move:{...move,to});
+  if(plane?.end===end+1){
+   template={input:plan.moves.slice(plane.start,plane.end),output:moves.slice(plane.outputStart)};
+   plane=null;
+  }
   i=end;a=to;
  }
  return moves;
+}
+
+export function tryAdaptive2DOpenPlan(pocket,stockBounds,{diameter,stepdown,radialEngagement,stockToLeave,topZ,bottomZ,safeZ,tolerance,lattice,certifyStraight}){
+ const radius=diameter/2,clearance=radius+stockToLeave+.003,entry={stockBounds,center:stockBounds.min,radius:0};
+ const snap=(v,i)=>lattice[i]+Math.round((v-lattice[i])*1000)/1000;
+ const {engagementDegrees}=adaptive2DPrecision(diameter,radialEngagement,tolerance);
+ const pad=clearance+radius+.03,[x0,y0]=stockBounds.min.map(v=>v-pad),[x1,y1]=stockBounds.max.map(v=>v+pad);
+ const geometry=pocketGeometry([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],pocket.islands);
+ const count=Math.ceil((topZ-bottomZ)/stepdown-1e-10);
+ if(count<1||count>1000)return null;
+ const grid=centerGrid(geometry,entry,radius,clearance,tolerance,lattice);
+ if(!grid?.target.length)return null;
+ // Try wider passes first. If a corner cannot be certified, restart from
+ // untouched stock with a smaller advance per turn.
+ for(const advanceFactor of [.95,.65,.45]){
+  const stock=sweptStock(radius,entry,geometry),coverage=coverageLedger(grid,entry,radius,tolerance-grid.h*.4),layout=[];
+  const enter=point=>{
+   if(!stock.certifies(point[0],point[1],radius+.002)||!certifyStraight(point,point))return false;
+   layout.push({kind:'open-entry',to:point});return true;
+  };
+  const cut=to=>{
+   const from=layout.at(-1).to;
+   if(length(from,to)<1e-9)return true;
+   if(!certifyStraight(from,to)||!certifyTransferEngagement(stock,from,to,radius,engagementDegrees))return false;
+   layout.push({kind:'cut',to,continuousEngagement:true});
+   stock.accept(from,to);coverage.accept(from,to);return true;
+  };
+  if(!traceAdaptive2DOpenSpiral({stockBounds,radius,radialEngagement,clearance,tolerance,snap,enter,cut,advanceFactor})||!coverage.complete())continue;
+  layout.push({kind:'retract',to:layout.at(-1).to});
+  if(layout.length*count>250000)return null;
+  const layers=[],moves=[],areas=coverage.areas();
+  for(let i=1;i<=count;i++){
+   const z=snap(Math.max(bottomZ,topZ-i*stepdown),2);
+   layers.push({z,firstMove:moves.length,moveCount:layout.length,...areas});
+   for(const move of layout)moves.push({...move,to:[...move.to,move.kind==='retract'?safeZ:z]});
+  }
+  entry.center=layout[0].to.slice();
+  return {entry,plan:{start:[...entry.center,safeZ],moves,layers,engagementTargetDegrees:engagementDegrees,coverageResolution:grid.h,complete:true}};
+ }
+ return null;
 }
 
 export function adaptive2DPrecision(diameter,radialEngagement,requestedTolerance){
@@ -739,7 +897,7 @@ export function adaptive2DPrecision(diameter,radialEngagement,requestedTolerance
  return {engagementDegrees,tolerance:Math.min(requestedTolerance,diameter/8,radialEngagement/2)};
 }
 
-export function planAdaptive2D({outer,islands=[]},{tool,diameter,stepdown,radialEngagement,stockToLeave=0,topZ,bottomZ,safeZ,entry,tolerance=.2,strategy='baseline',lattice},progress){
+export function planAdaptive2D({outer,islands=[]},{tool,diameter,stepdown,radialEngagement,stockToLeave=0,topZ,bottomZ,safeZ,entry,tolerance=.2,strategy='baseline',lattice,linkTiming,waveLayout},progress){
  if(!['baseline','shortened','transfers','circular','fronts','flow'].includes(strategy))throw Error('Unknown adaptive simulation strategy.');
  if(tool!=='flat')throw Error('Adaptive 2D requires a flat-end mill.');
  if(![stepdown,stockToLeave,topZ,bottomZ,safeZ].every(Number.isFinite)||
@@ -756,7 +914,7 @@ export function planAdaptive2D({outer,islands=[]},{tool,diameter,stepdown,radial
  const layers=[],moves=[];
  const count=Math.ceil((topZ-bottomZ)/stepdown-1e-10);
  if(count<1||count>1000)throw Error('Too many Adaptive 2D layers.');
- const params={radius,clearance,radialEngagement,engagementDegrees,tolerance,safeZ,entry,helix,snap,lattice,
+ const params={radius,clearance,radialEngagement,engagementDegrees,tolerance,safeZ,entry,helix,snap,lattice,linkTiming,waveLayout,
   transfers:['transfers','circular','fronts'].includes(strategy),circular:strategy==='circular'};
  const grid=centerGrid(geometry,entry,radius,clearance,tolerance,lattice);
  if(strategy==='fronts'){

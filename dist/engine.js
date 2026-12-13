@@ -1,4 +1,5 @@
-import {adaptive2DPrecision,planAdaptive2D,verifyAdaptive2DMoves} from './adaptive-2d.js';
+import {adaptive2DPrecision,planAdaptive2D,tryAdaptive2DOpenPlan,verifyAdaptive2DMoves} from './adaptive-2d.js';
+import {adaptive2DOpenStock,adaptive2DOpenClearance} from './adaptive-2d-open.js';
 import {adaptive2DHelixOrbit,fitAdaptive2DHelix} from './adaptive-2d-entry.js';
 import {adaptive2DPlanarFloor} from './adaptive-2d-floor.js';
 import {adaptive2DMeshDomains} from './adaptive-2d-domains.js';
@@ -24,8 +25,9 @@ import {getPostProcessor,postOutputLine,postProcessLines} from './post-processor
 import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from './fixtures.js';
 import {createFixtureObstacles} from './fixture-obstacles.js';
 import {applyFixtureAvoidance} from './fixture-paths.js';
-import {simulationMotionSegments} from './simulation.js';
-import {machineHolderKey} from './machine-profile.js';
+import {simulationMotionSegments,simulationTimingSummary} from './simulation.js';
+import {machineHolderKey,validateMachineProfile} from './machine-profile.js';
+import {stoppedLinearMotionDuration,trapezoidalMotion} from './machine-motion.js';
 import {withMachineHolder,machineHolderResultMatches} from './machine-tool.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 export function parseSTL(buffer){
@@ -270,7 +272,8 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
  return runs;
 }
 function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
- const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)']:[];
+ const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)',
+  ...(result.adaptive2d?.entryMode==='stock-edge'?['(STOCK-EDGE ENTRY / CHECK EXTERIOR CLEARANCE)']:[])]:[];
  const parallelComments=p.operation==='parallel'?[`(PARALELO 3D / ANGULO DOS PASSES ${f(parallelFrame(p,origin).angle)} GRAUS EM G54)`,...(result.links?.smoothLoops?['(VIRADAS TANGENCIAIS XY CERTIFICADAS / AVANCO DE CORTE)']:[])]:[];
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
  const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)','(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),result.restMachining?.enabled?'(RESIDUOS - ESTOQUE PREVISTO DAS OPERACOES ANTERIORES / DEVEM TER SIDO EXECUTADAS)':'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
@@ -428,7 +431,18 @@ function adaptive2DRegions(model,p,limits,origin,cad){
   floorZ,limitBottom,finalZ:z}));
 }
 
-function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strategy,tolerance},progress){
+function adaptive2DLinkTiming(origin,machine,feed,safe){
+ const speed=Math.min(machine.maxFeed,feed)/60;
+ const stopped=(a,b,kind)=>stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,feed,machine);
+ return {
+  cut:(a,b)=>stopped([...a,0],[...b,0],'cut'),
+  lowerBound:distance=>trapezoidalMotion(distance,0,0,speed,machine.acceleration).duration,
+  retract:(a,b,z)=>stopped([...a,z],[...a,safe],'rapid')+
+   stopped([...a,safe],[...b,safe],'rapid')+stopped([...b,safe],[...b,z],'rapid')
+ };
+}
+
+function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strategy,tolerance,hasFixtures,machine,layout},progress){
  const {outer,islands,boundary,floorZ,limitBottom}=region;
  const lattice=origin.position,oz=lattice[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
  const limits=limitBottom===requestedLimits.bottom&&floorZ===null?requestedLimits:{...requestedLimits,enabled:true,bottom:limitBottom};
@@ -441,32 +455,52 @@ function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strateg
  const pocket={outer,islands},preferred={mode:'helix',center:region.seed,radius:radius*1.95,rampAngle:p.adaptive2dRampAngle??4};
  if(!(preferred.rampAngle>0&&preferred.rampAngle<=10))throw Error('Ângulo da hélice do Adaptativo 2D deve ser maior que zero e até 10°.');
  const stepdown=Math.floor(p.depth*1000+1e-8)/1000;
+ const [mx,my]=stockMargins(p),clearance=radius+p.allowance+.002;
+ const stockBounds=p.areaMode==='cad-pocket'&&region.source==='step'&&!hasFixtures&&!strategy&&!layout
+  ?adaptive2DOpenStock(pocket,{min:[-mx,-my],max:[model.size[0]+mx,model.size[1]+my]}):null;
+ const clearsModel=(a,b)=>protect.segmentClearance(a,b)>=clearance-1e-9;
+ const edgeSweep=(a,b)=>adaptive2DOpenClearance(stockBounds,a,b,radius,clearance)&&clearsModel(a,b);
+ const planOptions={tool:p.tool,diameter:p.diameter,stockToLeave:p.allowance,stepdown,radialEngagement:p.step,topZ:top,bottomZ:bottom,safeZ:safe,tolerance,lattice};
+ const open=stockBounds&&tryAdaptive2DOpenPlan(pocket,stockBounds,{...planOptions,certifyStraight:edgeSweep});
  const entryOptions={tolerance,layerDepth:Math.min(stepdown,top-bottom)},openingClearance=([x,y])=>boundary.query(x,y).distance;
- const entry=fitAdaptive2DHelix(preferred,radius,p.allowance,lattice,region.bounds,point=>Math.min(openingClearance(point),protect.query(...point).distance),entryOptions);
+ const entry=open?.entry??fitAdaptive2DHelix(preferred,radius,p.allowance,lattice,region.bounds,point=>Math.min(openingClearance(point),protect.query(...point).distance),entryOptions);
  if(!entry){
   if(fitAdaptive2DHelix(preferred,radius,p.allowance,lattice,region.bounds,openingClearance,entryOptions))throw Error(region.source==='mesh-cavity'?'O STL bloqueia a entrada em hélice na profundidade pedida. Confira o limite inferior da cavidade.':'O modelo bloqueia a entrada em hélice na profundidade pedida. Confira o limite inferior da região.');
   throw Error('Não foi encontrado espaço para uma entrada em hélice na cavidade selecionada com esta fresa e este sobremetal. Confira a faixa de alturas ou use uma fresa menor.');
  }
- const relocatedEntry=entry.center!==region.seed,smallerEntry=entry.radius<preferred.radius;
+ const relocatedEntry=!open&&entry.center!==(region.originalSeed??region.seed),smallerEntry=!open&&entry.radius<preferred.radius;
  if(floorZ!==null)progress?.({message:'Profundidade limitada pelo fundo plano da cavidade.'});
  if(relocatedEntry)progress?.({message:'Entrada em hélice reposicionada dentro da cavidade.'});
  if(smallerEntry)progress?.({message:'A hélice foi ajustada à largura da cavidade.'});
+ if(open)progress?.({message:'Entrada pela borda do bloco em cada camada.'});
  const mode=strategy??'flow';
- const plan=planAdaptive2D(pocket,{tool:p.tool,diameter:p.diameter,stockToLeave:p.allowance,stepdown,radialEngagement:p.step,topZ:top,bottomZ:bottom,safeZ:safe,tolerance,entry,lattice,strategy:mode},progress);
+ const linkTiming=machine&&!open?adaptive2DLinkTiming(origin,machine,motionFeedValue(p.feed),safe):undefined;
+ const plan=open?.plan??planAdaptive2D(pocket,{...planOptions,entry,strategy:mode,linkTiming,waveLayout:layout},progress);
  if(!plan.complete)throw Error('O Adaptativo 2D não limpou a cavidade dentro da tolerância. O percurso incompleto foi bloqueado.');
  const total=key=>plan.layers.reduce((sum,layer)=>sum+(layer[key]??0),0);
  const circularCuts=total('circularCuts');
  if(mode==='circular'&&!circularCuts)throw Error('Não foi possível verificar passadas circulares dentro da carga radial. Escolha outro centro de entrada.');
  const snap=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin);
  plan.start=snap(plan.start);for(const move of plan.moves)move.to=snap(move.to);
- const certifyStraight=(a,b)=>Math.min(boundary.segmentClearance(a,b),protect.segmentClearance(a,b))>=radius+p.allowance+.002-1e-9;
+ for(const layer of plan.layers)layer.z=snap([0,0,layer.z])[2];
+ const clearsSegment=open?edgeSweep:(a,b)=>boundary.segmentClearance(a,b)>=clearance-1e-9&&clearsModel(a,b);
+ // Both the boundary and the conservative projection down to the bottom
+ // limit are fixed in XY. Only reuse a clearance for the same rounded chord.
+ const provenXY=plan.layers.length>1?new Set():null;
+ const certifyStraight=provenXY?(a,b)=>{
+  const key=a[0]+','+a[1]+','+b[0]+','+b[1];
+  if(provenXY.has(key))return true;
+  if(!clearsSegment(a,b))return false;
+  if(provenXY.size<100000)provenXY.add(key);
+  return true;
+ }:clearsSegment;
  const paths=[],pathEntryHeights=[],pathSegmentFeeds=[],pathRampEnds=[],clearedLinks=[];let row,from=plan.start;
- for(const {kind,to} of verifyAdaptive2DMoves(plan,pocket,entry,radius,{certifyStraight,compactCertifiedCuts:mode==='flow'})){
+ for(const {kind,to} of verifyAdaptive2DMoves(plan,pocket,entry,radius,{certifyStraight,compactCertifiedCuts:mode==='flow',reusePlanarLayers:true})){
   if(kind!=='rapid'&&kind!=='retract'){
-   const a=kind==='entry'||kind==='entry-approach'?to:from;
+   const startsPath=['entry','entry-approach','open-entry'].includes(kind),a=startsPath?to:from;
    if(!certifyStraight(a,to))
     throw Error('Entrada, corte ou ligação do Adaptativo 2D intercepta uma parede, ilha ou detalhe do modelo.');
-   if(kind==='entry'||kind==='entry-approach'){
+   if(startsPath){
     row=[to];paths.push(row);pathEntryHeights.push(to[2]);pathSegmentFeeds.push([]);pathRampEnds.push(0);
    }else if(to.some((v,i)=>v!==from[i])){
     if(kind==='helix'||kind==='helix-floor'){
@@ -480,29 +514,65 @@ function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strateg
   }
   from=to;
  }
- const stockEnvelope=limits.assumesClearedAbove?heightGrid(model,boundedResolution(model.size,p,p.resolution,155000)):undefined;
- return {paths,pathEntryHeights,pathSegmentFeeds,pathRampEnds,p:{...p,safe,pathControl:'exact'},origin,limits,stockEnvelope,modelSize:model.size,adaptive2d:{experimental:true,layers:plan.layers.map(layer=>layer.z),clearedLinks,cuttingTransfers:total('cuttingTransfers'),
+ return {paths,pathEntryHeights,pathSegmentFeeds,pathRampEnds,p:{...p,safe,pathControl:'exact'},origin,limits,modelSize:model.size,adaptive2d:{experimental:true,layers:plan.layers.map(layer=>layer.z),clearedLinks,cuttingTransfers:total('cuttingTransfers'),
   circularCuts,circularLength:total('circularLength'),frontCuts:total('frontCuts'),frontLength:total('frontLength'),
   ...(mode==='flow'?{flowCuts:total('frontCuts'),flowLength:total('frontLength')} : {}),
   engagementTargetDegrees:plan.engagementTargetDegrees,entryCenter:entry.center.slice(),relocatedEntry,smallerEntry,
-  entryOrbitDiameter:2*adaptive2DHelixOrbit(entry,radius,lattice),floorZ,effectiveBottom:bottom,
+  entryOrbitDiameter:open?0:2*adaptive2DHelixOrbit(entry,radius,lattice),...(open?{entryMode:'stock-edge'}:{}),floorZ,effectiveBottom:bottom,
   ...(region.source==='mesh-cavity'?{}:{geometrySource:region.source})}};
+}
+
+// Compare viable layouts from fresh stock. A smaller footprint uses the
+// local flow without extra searches. A wide pocket gets a longer straight-pass
+// candidate; if the initial entry fails, it can also try from a short side.
+function bestAdaptive2DRegion(model,p,region,planning,progress){
+ const {bounds,seed}=region;
+ const span=bounds?.min.map((min,i)=>bounds.max[i]-min);
+ if(!planning.machine||!span||Math.min(...span)<p.diameter*6)
+  return generateAdaptive2DRegion(model,p,region,planning,progress);
+ const layoutOptions=[{candidate:region},{candidate:region,layout:'clockwise'}];
+ if(Math.min(...span)>=p.diameter*12)layoutOptions.push({candidate:region,layout:'long-straight'});
+ const middle=bounds.min.map((min,i)=>min+span[i]/2),axis=span[0]>span[1]?0:1;
+ const alternative=middle.slice(),inset=span[axis]/8;
+ alternative[axis]=seed[axis]<middle[axis]?bounds.min[axis]+inset:bounds.max[axis]-inset;
+ if(Math.min(...span)>=p.diameter*12&&Math.hypot(...alternative.map((v,i)=>v-seed[i]))>=p.diameter*2)
+  layoutOptions.push({candidate:{...region,seed:alternative,originalSeed:seed},layout:'side-entry',recovery:true});
+
+ let best,seconds=Infinity,failure,compared=0;
+ for(const {candidate,layout,recovery} of layoutOptions){
+  if(recovery&&best)break;
+  if(layout)progress?.({message:'Comparando percursos do Adaptativo 2D…'});
+  try{
+   const path=generateAdaptive2DRegion(model,p,candidate,{...planning,layout},progress);
+   const duration=simulationTimingSummary(path,planning.machine).duration;
+   compared++;
+   if(duration<seconds){best=path;seconds=duration;}
+  }catch(error){failure??=error;}
+ }
+ if(!best)throw failure??Error('O Adaptativo 2D não encontrou um percurso verificável.');
+ if(compared>1)best.adaptive2d.layoutsCompared=compared;
+ return best;
 }
 
 function generateExperimentalAdaptive2D(model,p,jobContext,progress){
  const origin=resolveOrigin(model.size,p),limits=resolveMachiningLimits(model.size,p);
  const requestedTolerance=p.meshTolerance??.24,{tolerance}=adaptive2DPrecision(p.diameter,p.step,requestedTolerance);
- const planning={requestedLimits:limits,origin,tolerance,strategy:jobContext.adaptive2dStrategy};
+ const strategy=jobContext.adaptive2dStrategy,hasFixtures=!!jobContext.fixtures?.length;
+ const planning={requestedLimits:limits,origin,tolerance,strategy,hasFixtures,
+  machine:strategy||hasFixtures?null:validateMachineProfile(jobContext.machine)};
  const refined=tolerance<requestedTolerance;
  if(refined)progress?.({message:'Tolerância de cálculo ajustada para preservar a carga ótima · '+Number(tolerance.toPrecision(6))+' mm.'});
  const regions=adaptive2DRegions(model,p,limits,origin,jobContext.adaptiveCAD);
  const results=regions.map((region,index)=>{
   const multiple=regions.length>1;
   if(multiple)progress?.({message:'Adaptativo 2D: região '+(index+1)+'/'+regions.length+'…'});
-  try{return generateAdaptive2DRegion(model,p,region,planning,progress);}
+  try{return bestAdaptive2DRegion(model,p,region,planning,progress);}
   catch(error){if(!multiple)throw error;throw Error('Região '+(index+1)+'/'+regions.length+' · '+error.message);}
  });
  const [result]=results;
+ // The stock envelope is only needed by the winning result's simulation,
+ // after the cutting layouts have been compared by motion time.
+ result.stockEnvelope=limits.assumesClearedAbove?heightGrid(model,boundedResolution(model.size,p,p.resolution,155000)):undefined;
  if(refined)result.adaptive2d.planningTolerance=tolerance;
  if(results.length===1)return result;
  const stats=results.map(item=>item.adaptive2d),summary=result.adaptive2d;
@@ -512,6 +582,7 @@ function generateExperimentalAdaptive2D(model,p,jobContext,progress){
  summary.effectiveBottom=Math.min(...stats.map(item=>item.effectiveBottom));
  summary.relocatedEntry=stats.some(item=>item.relocatedEntry);
  summary.smallerEntry=stats.some(item=>item.smallerEntry);
+ if(stats.some(item=>item.entryMode==='stock-edge'))summary.entryMode='stock-edge';
  result.limits={...result.limits,bottom:Math.min(...results.map(item=>item.limits.bottom))};
  for(const key of ['cuttingTransfers','circularCuts','circularLength','frontCuts','frontLength','flowCuts','flowLength']){
   if(summary[key]!==undefined)summary[key]=stats.reduce((sum,item)=>sum+item[key],0);
