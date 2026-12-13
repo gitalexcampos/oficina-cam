@@ -53,7 +53,7 @@ export function validateProfile2D(p,limits){
  if(p.operation!=='profile2d')return;
  if(p.tool!=='flat')throw Error('Contorno 2D exige fresa de topo reto.');
  if(!['silhouette','faces','cavity','cad-profile','dxf-profile'].includes(p.areaMode??'silhouette'))throw Error('Selecione um contorno fechado no Contorno 2D.');
- if(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)throw Error('Selecione novamente um perfil CAD fechado.');
+ if(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)throw Error('Em Geometria, selecione uma face e escolha o perfil CAD na lista ou na linha azul.');
  if(p.profileOffsetEnabled!==undefined&&typeof p.profileOffsetEnabled!=='boolean')throw Error('Ativação do offset inválida.');
  if(p.profileOffsetEnabled&&(!Number.isFinite(p.profileOffset)||p.profileOffset<=0||p.profileOffset>2000))throw Error('Informe um offset positivo de até 2000 mm.');
  if(!['outside','inside'].includes(p.silhouetteSide??'outside'))throw Error('Lado da silhueta inválido. Escolha Dentro ou Fora.');

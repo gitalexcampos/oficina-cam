@@ -636,10 +636,30 @@ function updateAreaUI(){
   }
   $('area-message').textContent=prompt;
  }
+ list.setAttribute('aria-label','Cavidades selecionadas');
  if(activeCAD){
   const prompt=cadContourFacePrompt(cadFaceLoops);
   $('area-summary').textContent=cadProfileSelections.length?'Perfis CAD selecionados: '+cadProfileSelections.length:prompt;
   $('area-message').textContent=prompt;
+  if(pickingArea&&cadFaceLoops.length>1){
+   list.hidden=false;list.setAttribute('aria-label','Perfis CAD disponíveis');
+   const originZ=currentOrigin()?.position[2]??0;
+   cadFaceLoops.forEach((profile,index)=>{
+    const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+    const selected=cadProfileSelections.some(item=>sameCADContourProfile(item,profile));
+    row.className='cavity-item';button.type='button';button.setAttribute('aria-pressed',String(selected));
+    if(profile.circle)label.textContent='Ø'+(2*profile.circle.radius).toFixed(2)+' mm';
+    else{
+     const x=profile.points.map(point=>point[0]),y=profile.points.map(point=>point[1]);
+     label.textContent=(index+1)+' · '+(Math.max(...x)-Math.min(...x)).toFixed(2)+' × '+(Math.max(...y)-Math.min(...y)).toFixed(2)+' mm';
+    }
+    label.append(' · G54 Z'+(profile.z-originZ).toFixed(3)+' mm');
+    label.id='cad-loop-option-'+index;
+    button.textContent=selected?'Remover':'Selecionar';button.setAttribute('aria-describedby',label.id);
+    button.onclick=()=>{pickCADProfileAt(null,null,profile);list.children[index]?.querySelector('button')?.focus({preventScroll:true});};
+    row.append(label,button);list.append(row);
+   });
+  }
  }
  $('boundary-legend').hidden=!['faces','cavity'].includes(mode)||!selected;
  if(operation==='drill'&&pickingArea&&typeof drillHoles!=='undefined')$('area-message').textContent='Clique na aresta de um círculo para selecionar o centro.';
@@ -686,16 +706,20 @@ function pickCADPocketAt(x,y){
  }catch(error){status(error.message,'error');}
 }
 function cadContourFacePrompt(loops){
- return loops.length?'Clique no contorno CAD desejado em azul. Para trocar de face, clique longe dos contornos destacados.':'Clique em uma face visível para mostrar seus contornos CAD fechados.';
+ return loops.length?'Escolha um perfil CAD na lista ou clique na linha azul. Para trocar de face, clique longe dos contornos destacados.':'Clique em uma face visível para mostrar seus contornos CAD fechados.';
 }
-function pickCADProfileAt(x,y){
+function sameCADContourProfile(item,profile){
+ return item.matchKey===profile.matchKey&&Math.abs(item.z-profile.z)<1e-6&&Math.abs((item.circle?.radius??0)-(profile.circle?.radius??0))<1e-6;
+}
+function pickCADProfileAt(x,y,choice){
  if(!faceProjection)return;
  const select=profile=>{
-  const index=cadProfileSelections.findIndex(item=>item.matchKey===profile.matchKey&&Math.abs(item.z-profile.z)<1e-6&&Math.abs((item.circle?.radius??0)-(profile.circle?.radius??0))<1e-6);
+  const index=cadProfileSelections.findIndex(item=>sameCADContourProfile(item,profile));
   cadProfileSelections=index<0?[...cadProfileSelections,profile]:cadProfileSelections.filter((_,i)=>i!==index);
   profileTabPoints=[];draftNeedsAreaReview=false;
   invalidate();status(index<0?'Perfil CAD adicionado.':'Perfil CAD retirado.','success');
  };
+ if(choice){if(cadFaceLoops.includes(choice))select(choice);return;}
  try{
   const hits=cadFaceLoops.map(profile=>{
    const screen=profile.points.map(point=>faceProjection([...point,profile.z]));screen.push(screen[0]);
@@ -991,7 +1015,11 @@ function pickCavityAt(x,y){
  if($('cavity-height-mode').value==='manual'){seed.z=$('cavity-height').value.trim()===''?NaN:Number($('cavity-height').value);if(!Number.isFinite(seed.z)){status('Informe uma altura válida para a silhueta.','error');return;}}
  invalidate();const current=version,source=model;let activeWorker;try{activeWorker=new Worker('./worker.js',{type:'module'});}catch(error){status('Não foi possível iniciar a seleção: '+error.message,'error');return;}cavityWorker=activeWorker;$('generate').disabled=true;updateAreaUI();status('Buscando o contorno fechado da cavidade…','busy');
  const finish=()=>{activeWorker.terminate();if(cavityWorker===activeWorker)cavityWorker=null;$('generate').disabled=false;updateAreaUI();renderProgram();};
- const fail=message=>{if(cavityWorker!==activeWorker||current!==version||source!==model)return;finish();status('Não foi possível selecionar a cavidade: '+message,'error');};
+ const fail=message=>{if(cavityWorker!==activeWorker||current!==version||source!==model)return;finish();
+  if(operation==='adaptive3d'&&projectSource?.step&&message==='A cavidade não tem um canal delimitado até a borda da peça nessa altura.'){
+   status('Para selecionar a área aberta ao redor de uma ilha CAD, use Limitar por faces e clique no piso ao redor da ilha.','error');return;
+  }
+  status('Não foi possível selecionar a cavidade: '+message,'error');};
  activeWorker.onmessage=({data})=>{if(cavityWorker!==activeWorker||current!==version||source!==model)return;if(data?.progress){status(data.progress.message??'Buscando a cavidade…','busy');return;}if(data?.error){fail(data.error);return;}if(!data?.cavity?.loops?.length){fail('A seleção não retornou um contorno fechado.');return;}finish();if(operation==='profile2d'){profileTabPoints=[];draftNeedsAreaReview=false;}const index=cavitySelections.findIndex(c=>sameCavitySelection(c,data.cavity));cavitySelections=index<0?[...cavitySelections,data.cavity]:cavitySelections.filter((_,i)=>i!==index);invalidate();status((index<0?'Cavidade adicionada. ':'Cavidade retirada. ')+cavitySelections.length+' selecionada(s). Continue clicando nas aberturas ou conclua a seleção.','success');};
  activeWorker.onerror=event=>{event.preventDefault();fail(event.message||'Falha ao iniciar a busca.');};activeWorker.onmessageerror=()=>fail('Falha ao receber o contorno.');try{activeWorker.postMessage({task:'select-cavity',model,seed});}catch(error){fail(error.message);}
 }

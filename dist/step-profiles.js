@@ -1,6 +1,6 @@
 import {setupRotationPoint,setupRotationTransform} from './setup-update.js';
 
-const tau=2*Math.PI, tolerance=.005, stepProfilesCache=new WeakMap(), stepHolesCache=new WeakMap(), stepPocketCache=new WeakMap(), stepContourCache=new WeakMap(), stepParallelCache=new WeakMap();
+const tau=2*Math.PI, tolerance=.005, stepProfilesCache=new WeakMap(), stepHolesCache=new WeakMap(), stepPocketCache=new WeakMap(), stepContourCache=new WeakMap(), stepParallelCache=new WeakMap(), stepAdaptiveCache=new WeakMap();
 const sub=(a,b)=>a.map((v,i)=>v-b[i]);
 const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -60,7 +60,8 @@ function stepFaceKey(type,regions){
 // Read analytic Part 21 boundary curves. The mesh is used only for the setup
 // transform. EDGE_LOOP supplies topology, so nearby endpoints are never joined
 // by geometric proximity.
-export function readSTEPProfiles(text,translationMM,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false}={}){
+export function readSTEPProfiles(text,translationMM,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
+ if(detectAdaptiveFaces)detectParallelFaces=true;
  const records=stepRecords(text),scale=millimeterFactor(records);
  const transform=setupRotationTransform(original,oriented);
  if(!transform)throw Error('Não foi possível alinhar as arestas CAD à peça.');
@@ -215,7 +216,7 @@ export function readSTEPProfiles(text,translationMM,original,oriented,{detectHol
   for(const [id,{type,params}] of records){
    if(type!=='ADVANCED_FACE')continue;
    const surface=records.get(params[2]);
-   if(!['PLANE','CYLINDRICAL_SURFACE',...(detectParallelFaces?['SPHERICAL_SURFACE']:[])].includes(surface?.type))continue;
+   if(!['PLANE','CYLINDRICAL_SURFACE',...(detectParallelFaces?['SPHERICAL_SURFACE']:[]),...(detectAdaptiveFaces?['TOROIDAL_SURFACE']:[])].includes(surface?.type))continue;
    try{
     const {center,normal,u,v}=axes(surface.params[1]),origin=map(center);
     const direction=axis=>unit(sub(map(center.map((x,i)=>x+axis[i])),origin));
@@ -225,6 +226,22 @@ export function readSTEPProfiles(text,translationMM,original,oriented,{detectHol
      const bound=records.get(ref),segments=loopEdges(bound?.params[1]);
      return {outer:bound.type==='FACE_OUTER_BOUND',forward:bound.params[2]==='.T.',segments};
     });
+    if(surface.type==='TOROIDAL_SURFACE'){
+     // A convex upper fillet of a round island is bounded by two full rims
+     // and a seam used in both directions. Its horizontal projection is a disk.
+     const [wire]=wires,major=Number(surface.params[2])*scale,minor=Number(surface.params[3])*scale;
+     if(wires.length!==1||!wire.outer||wire.segments.length!==4||params[3]!=='.T.'||n[2]<1-1e-8||!(major>0&&minor>0))continue;
+     const seams=wire.segments.filter(segment=>wire.segments.some(other=>other.id===segment.id&&other.reverse!==segment.reverse));
+     if(seams.length!==2)continue;
+     const rims=wire.segments.filter(({id})=>id!==seams[0].id).map(({id,reverse})=>edge(id,reverse,true)).sort((a,b)=>a.points[0][2]-b.points[0][2]);
+     const rimMatches=(rim,z,radius)=>rim.full&&rim.circle&&Math.abs(rim.circle.radius-radius)<1e-5&&Math.hypot(...sub(rim.circle.center,origin.slice(0,2)))<1e-5&&rim.points.every(point=>Math.abs(point[2]-z)<1e-5);
+     if(!rimMatches(rims[0],origin[2],major+minor)||!rimMatches(rims[1],origin[2]+minor,major))continue;
+     const seam=records.get(seams[0].id);
+     const rimVertices=rims.map(rim=>rim.start);
+     if(seam?.type!=='EDGE_CURVE'||!rimVertices.every(id=>seam.params.slice(1,3).includes(id)))continue;
+     faces.push({kind:'upper-torus',outline:[rims[0].points.slice(0,-1)],contact:{center:origin,major,minor}});
+     continue;
+    }
     const edgeIds=new Set(wires.flatMap(({segments})=>segments.map(({id})=>id)));
     const linked=new Set([...edgeIds].flatMap(id=>profilesByEdge?.get(id)??[]));
     const loops=[...new Set([...linked].filter(wire=>wire.joined||wire.edges.every(id=>edgeIds.has(id))).map(wire=>wire.profile))];
@@ -398,12 +415,12 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
    const loops=profiles.map(profile=>profile.points.map(point=>point.map((value,i)=>Math.max(0,Math.min(size[i],value)))));
    const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
    for(const point of loops[0])for(let i=0;i<2;i++){min[i]=Math.min(min[i],point[i]);max[i]=Math.max(max[i],point[i]);}
-   floors.push({floor:{matchKey,planeZ:Math.max(-size[2],planeZ),loops,bounds:{min,max}},outerEdges:wires[0].edges});
+   floors.push({floor:{matchKey,planeZ:Math.max(-size[2],planeZ),loops,bounds:{min,max}},boundaryEdges:wires.flatMap(wire=>wire.edges)});
   }catch{ /* Skip partial or unsupported wire sets. */ }
  }
- // The cap of an island can also be below the model top. A pocket floor
- // has at least one adjacent rising wall along its *outer* wire.
- const rimHeights=new Map(floors.flatMap(({outerEdges})=>outerEdges.map(id=>[id,-Infinity]))),vertexZ=new Map();
+ // A pocket has a rising wall on the outside, or around an inner island
+ // when the surrounding floor is open at the outside of the part.
+ const rimHeights=new Map(floors.flatMap(({boundaryEdges})=>boundaryEdges.map(id=>[id,-Infinity]))),vertexZ=new Map();
  for(const {type,params} of records.values())if(type==='ADVANCED_FACE')try{
   const ids=(params[1]?.match(/#\d+/g)??[]).flatMap(id=>loopEdges(records.get(id)?.params[1])).map(item=>item.id);
   const rims=ids.filter(id=>rimHeights.has(id));if(!rims.length)continue;
@@ -417,15 +434,15 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
   }
   for(const id of rims)rimHeights.set(id,Math.max(rimHeights.get(id),highest));
  }catch{ /* An unsupported adjacent face cannot establish a rising wall. */ }
- return floors.filter(({floor,outerEdges})=>!ambiguous.has(floor.matchKey)&&outerEdges.some(id=>rimHeights.get(id)>floor.planeZ+eps)).map(({floor})=>floor);
+ return floors.filter(({floor,boundaryEdges})=>!ambiguous.has(floor.matchKey)&&boundaryEdges.some(id=>rimHeights.get(id)>floor.planeZ+eps)).map(({floor})=>floor);
 }
-function stepDataForModel(source,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false}={}){
+function stepDataForModel(source,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(!source?.step)return [];
- const cache=detectParallelFaces?stepParallelCache:detectContourFaces?stepContourCache:detectPocketFloors?stepPocketCache:detectHoles?stepHolesCache:stepProfilesCache,cached=cache.get(oriented);
+ const cache=detectAdaptiveFaces?stepAdaptiveCache:detectParallelFaces?stepParallelCache:detectContourFaces?stepContourCache:detectPocketFloors?stepPocketCache:detectHoles?stepHolesCache:stepProfilesCache,cached=cache.get(oriented);
  if(cached?.source===source.step)return cached.profiles;
  const binary=atob(source.step.data);
  const text=new TextDecoder().decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));
- const profiles=readSTEPProfiles(text,source.step.translationMM,original,oriented,{detectHoles,detectPocketFloors,detectContourFaces,detectParallelFaces});
+ const profiles=readSTEPProfiles(text,source.step.translationMM,original,oriented,{detectHoles,detectPocketFloors,detectContourFaces,detectParallelFaces,detectAdaptiveFaces});
  cache.set(oriented,{source:source.step,profiles});
  return profiles;
 }
@@ -458,6 +475,9 @@ export function stepPocketFloorAt(floors,model,xy){
 }
 export function stepPocketFloorsForModel(source,original,oriented){
  return stepDataForModel(source,original,oriented,{detectPocketFloors:true});
+}
+export function stepAdaptiveFacesForModel(source,original,oriented){
+ return stepDataForModel(source,original,oriented,{detectAdaptiveFaces:true});
 }
 export function stepParallelFacesForModel(source,original,oriented){
  return stepDataForModel(source,original,oriented,{detectParallelFaces:true});

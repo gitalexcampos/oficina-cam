@@ -222,7 +222,7 @@ near(context.entries[0].parameters.cadProfile.circle.radius,11);
 context.replaceProjectModel(removed.model,removed.source.name,removed.source,null);
 assert.equal(context.entries[0].needsAreaReview,true);
 assert.ok(!context.entries[0].parameters.cadProfile);
-assert.throws(()=>generate(removed.model,context.entries[0].parameters),/Selecione novamente/);
+assert.throws(()=>generate(removed.model,context.entries[0].parameters),/escolha o perfil CAD na lista ou na linha azul/);
 context.entries=[{id:2,parameters:both,result:{paths:[[[0,0,0]]]}}];
 context.replaceProjectModel(updated.model,updated.source.name,updated.source,null);
 assert.equal(context.entries[0].needsAreaReview,false);
@@ -388,7 +388,7 @@ console.log('PASS: actual STEP with a round internal island, preserved original 
 
 // Exercise the real visible-face click path and compare with the independently
 // located profiles and floors used by the old controls.
-const faceBindings=['visibleMeshHitAt','cadContourFacePrompt','pickCADProfileAt','pickCADPocketAt','profileNearestPoint'];
+const faceBindings=['visibleMeshHitAt','cadContourFacePrompt','sameCADContourProfile','pickCADProfileAt','pickCADPocketAt','profileNearestPoint'];
 const faceCode=faceBindings.map(name=>{
  const start=app.indexOf('function '+name+'(');
  return app.slice(start,app.indexOf('\n}',start)+2);
@@ -402,6 +402,43 @@ const faceUI={
 };
 vm.createContext(faceUI);vm.runInContext(faceCode,faceUI);
 const click=(name,[x,y])=>faceUI[name](12*x,12*y);
+{
+ const part=read('adaptive-rounded-island.step'),[cx,cy]=[30,23];
+ const floors=stepPocketFloorsForModel(part.source,part.model,part.model);
+ const floor=stepPocketFloorAt(floors,part.model,[10,10]);
+ assert.equal(floor?.planeZ,-10,'a rising inner wire identifies the open CAD floor');
+ assert.equal(floor.loops.length,2);
+ assert.equal(stepPocketFloorAt(floors,part.model,[cx,cy]),null,'the raised island cap is not a pocket floor');
+ assert.ok(floor.loops[1].every(([x,y])=>Math.abs(Math.hypot(x-cx,y-cy)-14)<1e-7));
+ for(const [z,radius] of [[-10,14],[-2,10+Math.sqrt(12)]]){
+  const shape=cadFootprint(part,z);
+  assert.ok(shape.query(cx+radius-.03,cy).distance>0);
+  assert.ok(shape.query(cx+radius+.03,cy).distance<0,'the rounded island protection follows the original STEP at depth');
+ }
+ const parameters={...base,operation:'adaptive2d',areaMode:'cad-pocket',cadPocket:floor,step:1.6,depth:3,allowance:.4,marginX:0,marginY:0,meshTolerance:.125};
+ const obstacleTriangles=adaptive2DSTEPFootprint(part.source,part.model,part.model,floor.planeZ).triangles;
+ const path=generate(part.model,parameters,undefined,{adaptiveCAD:{floor,obstacleTriangles}});
+ assert.equal(path.adaptive2d.geometrySource,'step');
+ assert.deepEqual(path.adaptive2d.layers,[-3,-6,-9,-9.6]);
+ const cuts=motionPlan(path).segments.filter(move=>move.kind==='cut');
+ assert.ok(cuts.length>0);
+ for(const {a,b} of cuts){
+  const dx=b[0]-a[0],dy=b[1]-a[1],length=dx*dx+dy*dy;
+  const t=length?Math.min(1,Math.max(0,((cx-a[0])*dx+(cy-a[1])*dy)/length)):0;
+  assert.ok(Math.hypot(a[0]+t*dx-cx,a[1]+t*dy-cy)>=16.4-1e-8);
+ }
+ Object.assign(faceUI,{model:part.model,originalModel:part.model,projectSource:part.source,cadFaceLoops:[],cadProfileSelections:[]});
+ click('pickCADProfileAt',[10,10]);
+ assert.equal(faceUI.cadFaceLoops.length,2);
+ assert.equal(faceUI.cadProfileSelections.length,0);
+ const rim=faceUI.cadFaceLoops.find(profile=>profile.circle);
+ faceUI.pickCADProfileAt(null,null,rim);
+ assert.deepEqual(structuredClone(faceUI.cadProfileSelections),[rim],'the list picks the intended original CAD loop');
+ const profile=generate(part.model,{...base,areaMode:'cad-profile',cadProfile:rim,silhouetteSide:'outside',limitBottomRef:'custom',limitBottomOffset:-10});
+ assert.match(gcode(profile),/^G[23] /m,'the selected island rim keeps circular interpolation');
+ Object.assign(faceUI,{model,originalModel:model,projectSource:source,cadFaceLoops:[],cadProfileSelections:[]});
+ console.log('PASS: open STEP floor around a rounded island, original CAD contour selection, depth protection and full cutting clearance.');
+}
 click('pickCADProfileAt',[5,5]);
 assert.equal(faceUI.cadFaceLoops.length,2,'one face offers the outer rim and its original inner circle');
 assert.ok(faceUI.cadFaceLoops.some(loop=>loop.matchKey===outline.matchKey));

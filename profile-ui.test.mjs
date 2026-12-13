@@ -142,7 +142,7 @@ c.projectSource={step:{}};c.originalModel=model;
 Object.assign(c,{stepContourFacesForModel:()=>[],visibleMeshHitAt:(x,y)=>y===50?{x}:null,
  stepContourFaceAt:(_,hit)=>hit?{loops:[cadA,cadB]}:{reason:'miss'}});
 c.operation='profile2d';c.pickingArea=true;$('areaMode').value='cad-profile';
-vm.runInContext(appFunction('pickCADProfileAt'),c);
+vm.runInContext(appFunction('sameCADContourProfile')+'\n'+appFunction('pickCADProfileAt'),c);
 c.pickCADProfileAt(50,0);
 assert.equal(c.cadProfileSelections.length,0,'a click without an identified face selects nothing');
 assert.equal(messages.at(-1).kind,'error');

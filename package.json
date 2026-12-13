@@ -9,7 +9,7 @@
     "desktop:build": "tauri build"
   },
   "name": "oficina-cam",
-  "version": "0.89.0",
+  "version": "0.89.1",
   "private": true,
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"

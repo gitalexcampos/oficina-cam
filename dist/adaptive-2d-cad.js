@@ -1,6 +1,6 @@
 import {cadRegionTriangles} from './area.js';
 import {createSelectionGeometry} from './selection-geometry.js';
-import {stepParallelFacesForModel,stepPocketFloorAt,stepPocketFloorsForModel} from './step-profiles.js';
+import {stepAdaptiveFacesForModel,stepPocketFloorAt,stepPocketFloorsForModel} from './step-profiles.js';
 
 // The original STEP arcs are sampled to the chord tolerance in step-profiles.js.
 const stepChordTolerance=.001;
@@ -73,6 +73,12 @@ function planarTrianglesAbove(outline,z){
 function curvedLoopsAbove(face,z){
  const {center,radius}=face.contact;
  const dz=z-center[2];
+ if(face.kind==='upper-torus'){
+  const {major,minor}=face.contact;
+  if(dz>=minor)return [];
+  if(dz<=0)return projectedLoops(face.outline);
+  return [sampleCircle(center,major+Math.sqrt((minor-dz)*(minor+dz)))];
+ }
  if(dz>=radius)return [];
  if(face.kind==='horizontal-cylinder'){
   if(dz<=0)return projectedLoops(face.outline);
@@ -81,12 +87,15 @@ function curvedLoopsAbove(face,z){
   return [[point(band[0],-halfWidth),point(band[1],-halfWidth),point(band[1],halfWidth),point(band[0],halfWidth)]];
  }
  if(z<=face.outline[0][0][2])return projectedLoops(face.outline);
- const r=Math.sqrt((radius-dz)*(radius+dz));
+ return [sampleCircle(center,Math.sqrt((radius-dz)*(radius+dz)))];
+}
+
+function sampleCircle(center,r){
  const samples=Math.max(12,Math.ceil(Math.PI/Math.acos(1-Math.min(1,stepChordTolerance/r))));
- return [Array.from({length:samples},(_,i)=>{
+ return Array.from({length:samples},(_,i)=>{
   const angle=2*Math.PI*i/samples;
   return [center[0]+r*Math.cos(angle),center[1]+r*Math.sin(angle)];
- })];
+ });
 }
 
 function cadTriangles(faces,z){
@@ -115,7 +124,7 @@ export function adaptive2DSTEPFootprint(source,original,oriented,cutoff){
   const deflection=source.step.toleranceMM;
   if(!Number.isFinite(deflection)||deflection<=0)throw Error(message);
   const tolerance=deflection+stepChordTolerance+1e-6;
-  const faces=stepParallelFacesForModel(source,original,oriented).filter(face=>face.outline);
+  const faces=stepAdaptiveFacesForModel(source,original,oriented).filter(face=>face.outline);
   const plane=cutoff===undefined?undefined:cutoff+1e-8;
   const triangles=cadTriangles(faces,plane),display=trianglesAbove(oriented.triangles,plane??-Infinity);
   let boundarySegments=[];

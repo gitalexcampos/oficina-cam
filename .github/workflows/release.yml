@@ -197,32 +197,16 @@ jobs:
           RELEASE_SHA: ${{ needs.verify.outputs.commit }}
           KEEP_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
         run: |
-          cat > release-notes.md <<'NOTES'
-          Oficina CAM 0.89.0 is available for Windows, macOS, Linux and the browser. CAM calculation and simulation run locally.
-
-          ### What's new
-
-          - Added simple and full-retract peck drilling, a shared drill and cutter library, material presets, and hole selection from CAD profiles or manual XY coordinates.
-          - Added experimental 2D Adaptive Clearing with radial engagement control, verified helical entries and machining regions from STEP, mesh models and DXF.
-          - STEP geometry supports pocket floors and islands in 2D Roughing, eligible CAD surfaces in 3D Parallel, and visible-face selection from angled views in 2D Contour.
-          - DXF operations can reference the physical stock bottom, including the lower margin.
-          - The compact startup screen includes local model import. The browser app links directly to desktop downloads.
-
-          ### Downloads
-
-          - Windows x64: NSIS .exe or .msi.
-          - macOS: separate .dmg packages for Apple Silicon and Intel.
-          - Linux x64: .AppImage or .deb with WebKitGTK 4.1.
-
-          The release includes signed updater payloads, latest.json and SHA256SUMS.txt. Apple Silicon tests are compiled on Intel macOS. Windows packages have no commercial code-signing certificate, and macOS packages are ad-hoc signed without notarization.
-
-          [Open Oficina CAM in your browser](https://app.oficinacam.com/) · [Read the user manual](https://app.oficinacam.com/manual-en.html)
-          NOTES
+          notes="release-notes-$RELEASE_VERSION.md"
+          if [ ! -f "$notes" ]; then
+            notes="release-notes.md"
+            printf 'Oficina CAM %s for Windows, macOS and Linux.\n' "$RELEASE_VERSION" > "$notes"
+          fi
           if gh release view "$RELEASE_TAG" --json isDraft > existing-release.json 2>/dev/null; then
             node -e "if(!JSON.parse(require('fs').readFileSync('existing-release.json')).isDraft)throw Error('Esta versão já foi publicada; use uma nova versão.')"
-            gh release edit "$RELEASE_TAG" --title "Oficina CAM $RELEASE_VERSION" --notes-file release-notes.md
+            gh release edit "$RELEASE_TAG" --title "Oficina CAM $RELEASE_VERSION" --notes-file "$notes"
           else
-            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Oficina CAM $RELEASE_VERSION" --notes-file release-notes.md --draft
+            gh release create "$RELEASE_TAG" --target "$RELEASE_SHA" --title "Oficina CAM $RELEASE_VERSION" --notes-file "$notes" --draft
           fi
           gh release upload "$RELEASE_TAG" release-assets/* --clobber
           if [ "$KEEP_DRAFT" != "true" ]; then
