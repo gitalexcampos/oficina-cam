@@ -27,8 +27,8 @@ const expectedShell={
  es:['Manual de Oficina CAM','Saltar al contenido','Encontrar en el manual','En esta página','Referencia de campos y comandos']
 };
 const operationTitles={
- en:['Face Milling','Layer Roughing','3D Roughing','2D Roughing','2D Contour','3D Parallel'],
- es:['Planeado','Desbaste por capas','Desbaste 3D','Desbaste 2D','Contorno 2D','Paralelo 3D']
+ en:['Face Milling','Layer Roughing (older projects)','3D Roughing','2D Roughing','2D Contour','3D Parallel'],
+ es:['Planeado','Desbaste por capas (proyectos anteriores)','Desbaste 3D','Desbaste 2D','Contorno 2D','Paralelo 3D']
 };
 const modelWorkflow={
  pt:['Importar modelo → Do SolidCraft','Do computador','Configurar modelo','mesmo painel','Orientar peça','Exportar STL','Somente a aba de projeto ativa no CAM sincroniza','Nomes iguais não bastam','Do corpo CAD ao projeto CAM','A versão web não oferece esse integrador'],
@@ -45,7 +45,15 @@ const mcpKeyPlaceholder={pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,27,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,29,language+': complete manual, including generated field reference');
+ const updates=articles(html).find(([,id])=>id==='novidades-089')?.[2];
+ assert.ok(updates?.includes('v0.89.0'),language+': links to the 0.89 release');
+ for(const id of ['contorno-externo','desbaste-2d','adaptativo-2d','paralelo-3d','furacao']) {
+  assert.ok(updates.includes(`href="#${id}"`),language+': explains CAD behavior for '+id);
+ }
+ const adaptive=articles(html).find(([,id])=>id==='adaptativo-2d')?.[2];
+ assert.ok(adaptive?.includes('adaptativo-2d-entrada'),language+': documents validated entry');
+ assert.ok(adaptive.includes('DXF')&&adaptive.includes('STEP')&&adaptive.includes('STL'),language+': documents all supported geometry inputs');
  assert.deepEqual(chapters.map(chapter=>chapter.id),built.pt.chapters.map(chapter=>chapter.id));
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
@@ -172,4 +180,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('de'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES complete standalone manual builds, 27 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES complete standalone manual builds, 29 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

@@ -29,7 +29,7 @@ html:`
 <p>Con un área seleccionada, la entrada puede ser vertical dentro de ella. Compruebe el estado del material y la capacidad de penetración de la herramienta. Los márgenes exteriores no comprueban las fijaciones ni el recorrido de la CNC. Para entender la eliminación prevista, consulte <a href="#simulacao">Simulación</a>; para guardar y combinar el resultado, consulte <a href="#operacoes">Árbol de operaciones</a> y <a href="#gcode">Exportación Mach3</a>.</p>`
 },
 {
-id:'desbaste-camadas',title:'Desbaste por capas',group:'Operaciones',summary:'Eliminar material mediante líneas paralelas en niveles sucesivos, respetando el relieve del STL.',
+id:'desbaste-camadas',title:'Desbaste por capas (proyectos anteriores)',group:'Operaciones',summary:'Eliminar material mediante líneas paralelas en niveles sucesivos, respetando el relieve del STL.',
 html:`
 <p class="lead">El Desbaste por capas elimina material con franjas paralelas en X o Y y descensos sucesivos en Z. Es un desbaste por barrido: las líneas atraviesan la región en lugar de seguir sus contornos.</p>
 {{diagram:desbaste-camadas}}
@@ -185,14 +185,14 @@ html:`
 <p>Una cadena abierta impide encontrar la silueta exterior: revise la integridad del STL. Si no se puede verificar la compensación, compruebe la malla de apoyo y la geometría. Consulte <a href="#ferramentas">Herramienta y alcance</a>, <a href="#alturas">Alturas</a>, <a href="#simulacao">Simulación</a> y <a href="#gcode">G-code</a>.</p>`
 },
 {
-id:'paralelo-3d',title:'Paralelo 3D',group:'Operaciones',summary:'Acabar relieves y superficies 3D con líneas paralelas cuya Z sigue el contacto de la herramienta con el STL.',
+id:'paralelo-3d',title:'Paralelo 3D',group:'Operaciones',summary:'Acabar relieves y superficies 3D con líneas paralelas cuya Z sigue el contacto de la herramienta con la pieza.',
 html:`
 <p class="lead">El Paralelo 3D es una operación de acabado. Las líneas avanzan con el ángulo elegido respecto a X de G54 y varían su altura para seguir la superficie de la pieza, considerando la geometría de la fresa.</p>
 <p>En <strong>Geometría → Seleccionar por cara</strong>, pulse las caras STEP que desea incluir. La selección usa los límites originales y conserva las aberturas. El contacto analítico abarca caras planas de contorno recto y convexo, cilindros completos horizontales o verticales y casquetes esféricos superiores compatibles. El cálculo combina estas superficies con la protección de la malla. Las superficies libres (NURBS) y los archivos IGES siguen usando la malla. Si no se puede confirmar una cara STEP, seleccione otra cara o utilice la silueta completa.</p>
 {{diagram:paralelo-3d}}
 <p>Activa <strong>Múltiples capas</strong> en Pasadas y ajusta la <strong>Bajada máxima por capa</strong> para mecanizar desde la parte superior del bloque hasta la superficie final. Un límite superior más bajo define la altura inicial. Con la opción desactivada, la fresa sigue la superficie en una sola etapa.</p>
 <h2 id="paralelo-3d-comportamento">Cómo se calcula el acabado</h2>
-<p>La aplicación calcula el contacto de la herramienta con los triángulos del STL y refina la trayectoria según la tolerancia. En los tramos curvos o con cambios de relieve puede crear más puntos; en los tramos simples conserva segmentos mayores. Esta adaptación se produce a lo largo de la trayectoria. La distancia lateral entre líneas sigue siendo un parámetro independiente.</p>
+<p>La aplicación usa el contacto CAD donde es compatible y los triángulos de la malla en las demás zonas. En ambos casos, refina la trayectoria según la tolerancia. En los tramos curvos o con cambios de relieve puede crear más puntos; en los tramos simples conserva segmentos mayores. Esta adaptación se produce a lo largo de la trayectoria. La distancia lateral entre líneas sigue siendo un parámetro independiente.</p>
 <p>Una operación nueva recibe la <strong>T2 esférica Ø4</strong> de la biblioteca y empieza con <strong>sobrematerial cero</strong>. Se pueden utilizar fresas de extremo plano, esféricas o cónicas de punta esférica, siempre que sus datos correspondan a la herramienta real. La geometría modifica la posición de la punta necesaria para tocar la pieza; cambiar únicamente el nombre o el número T no cambia la forma calculada.</p>
 <h2 id="paralelo-3d-campos">Campos de la pestaña Pasadas</h2>
 <div class="table-scroll"><table><thead><tr><th>Campo</th><th>Qué significa</th></tr></thead><tbody>

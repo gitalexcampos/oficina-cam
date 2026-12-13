@@ -29,7 +29,7 @@ export const operationChapters = [
 <p>Within a selected area, entry may be vertical. Check the material's condition and the tool's entry capability. External margins do not check workholding or CNC travel. To understand predicted removal, see <a href="#simulacao">Simulation</a>; to store and combine the result, see the <a href="#operacoes">Operation tree</a> and <a href="#gcode">Mach3 export</a>.</p>`
 },
 {
- id:'desbaste-camadas',title:'Layer Roughing',group:'Operations',
+ id:'desbaste-camadas',title:'Layer Roughing (older projects)',group:'Operations',
  summary:'Remove material using parallel lines at successive levels while respecting the STL relief.',
  html:`
 <p class="lead">Layer Roughing removes material with parallel strips along X or Y and successive Z stepdowns. This is raster roughing: lines traverse the region instead of following its contours.</p>
@@ -190,14 +190,14 @@ export const operationChapters = [
 },
 {
  id:'paralelo-3d',title:'3D Parallel',group:'Operations',
- summary:'Finish reliefs and 3D surfaces with parallel lines whose Z follows cutter contact with the STL.',
+ summary:'Finish reliefs and 3D surfaces with parallel lines whose Z follows cutter contact with the part.',
  html:`
 <p class="lead">3D Parallel is a finishing operation. Lines advance at the selected angle relative to G54 X and vary in height to follow the part surface, accounting for cutter geometry.</p>
 <p>In <strong>Geometry → Select by Face</strong>, click the STEP faces you want to include. The selection uses the original boundaries and preserves openings. Analytic contact covers planar faces with straight convex outlines, full horizontal or vertical cylinders, and supported upper spherical caps. The calculation combines these surfaces with mesh protection. Freeform (NURBS) surfaces and IGES files still use the mesh. If a STEP face cannot be confirmed, pick another face or use the whole silhouette.</p>
 {{diagram:paralelo-3d}}
 <p>Enable <strong>Multiple layers</strong> in Passes and set the <strong>Maximum stepdown</strong> to work from the stock top down to the final surface. A lower top limit sets the starting height. With the option off, the cutter follows the surface in a single stage.</p>
 <h2 id="paralelo-3d-comportamento">How finishing is calculated</h2>
-<p>The app calculates tool contact with STL triangles and refines the toolpath according to tolerance. Curved sections or changes in relief may receive more points; simple sections retain longer segments. This adaptation happens along the trajectory. Lateral distance between lines remains an independent parameter.</p>
+<p>The app uses CAD contact where supported and mesh triangles in the remaining areas. In both cases, it refines the toolpath according to tolerance. Curved sections or changes in relief may receive more points; simple sections retain longer segments. This adaptation happens along the trajectory. Lateral distance between lines remains an independent parameter.</p>
 <p>A new operation receives the library's <strong>T2 Ø4 ball end mill</strong> and starts with <strong>zero stock to leave</strong>. You can use a flat, ball or tapered ball cutter, provided its record matches the real tool. Geometry changes the tip position needed to touch the part; changing only the name or T number does not change the calculated shape.</p>
 <h2 id="paralelo-3d-campos">Passes tab fields</h2>
 <div class="table-scroll"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>

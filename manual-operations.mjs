@@ -30,7 +30,7 @@ export const operationChapters = [
 <p>Com uma área selecionada, a entrada pode ser vertical dentro dela. Confira a condição do material e a capacidade de entrada da ferramenta. Margens externas não são uma verificação de fixações ou do curso da CNC. Para entender a remoção prevista, veja <a href="#simulacao">Simulação</a>; para salvar e combinar o resultado, veja <a href="#operacoes">Árvore de operações</a> e <a href="#gcode">Exportação Mach3</a>.</p>`
  },
  {
-  id:'desbaste-camadas',title:'Desbaste em camadas',group:'Operações',summary:'Remover material por linhas paralelas em níveis sucessivos, respeitando o relevo do STL.',
+  id:'desbaste-camadas',title:'Desbaste em camadas (projetos antigos)',group:'Operações',summary:'Remover material por linhas paralelas em níveis sucessivos, respeitando o relevo do STL.',
   html:`
 <p class="lead">O Desbaste em camadas remove material com faixas paralelas em X ou Y e sucessivas descidas em Z. É o desbaste por raster: linhas atravessam a região, em vez de acompanhar seus contornos.</p>
 {{diagram:desbaste-camadas}}
@@ -186,14 +186,14 @@ export const operationChapters = [
 <p>Uma cadeia aberta impede encontrar a silhueta externa: revise a integridade do STL. Se não for possível verificar a compensação, confira a malha de apoio e a geometria. Veja <a href="#ferramentas">Ferramenta e alcance</a>, <a href="#alturas">Alturas</a>, <a href="#simulacao">Simulação</a> e <a href="#gcode">G-code</a>.</p>`
  },
  {
-  id:'paralelo-3d',title:'Paralelo 3D',group:'Operações',summary:'Acabar relevos e superfícies 3D com linhas paralelas cujo Z acompanha o contato da ferramenta com o STL.',
+  id:'paralelo-3d',title:'Paralelo 3D',group:'Operações',summary:'Acabar relevos e superfícies 3D com linhas paralelas cujo Z acompanha o contato da ferramenta com a peça.',
   html:`
 <p class="lead">O Paralelo 3D é uma operação de acabamento. As linhas avançam no ângulo escolhido em relação ao X de G54 e variam sua altura para acompanhar a superfície da peça, considerando a geometria da fresa.</p>
 <p>Em <strong>Geometria → Limitar por faces</strong>, clique nas faces do STEP que deseja incluir. O limite vem dos contornos originais, com as aberturas preservadas. O contato analítico cobre faces planas de contorno convexo e reto, cilindros completos com eixo horizontal ou vertical e calotas esféricas superiores compatíveis. O cálculo combina essa geometria com a proteção da malha. Superfícies livres (NURBS) e arquivos IGES ainda usam a malha. Se a face STEP não puder ser confirmada, escolha outra face ou use a silhueta inteira.</p>
 {{diagram:paralelo-3d}}
 <p>Ative <strong>Múltiplas camadas</strong> em Passadas e informe a <strong>Descida máxima por camada</strong> para remover material do topo do bloco até o relevo final. Se o limite superior for mais baixo, ele define a altura inicial. Com a opção desmarcada, a fresa segue o relevo em uma única etapa.</p>
 <h2 id="paralelo-3d-comportamento">Como o acabamento é calculado</h2>
-<p>O aplicativo calcula o contato da ferramenta com os triângulos do STL e refina o percurso conforme a tolerância. Nos trechos curvos ou com mudanças de relevo, pode criar mais pontos; nos trechos simples, preserva segmentos maiores. Essa adaptação ocorre ao longo da trajetória. A distância lateral entre linhas continua sendo um parâmetro independente.</p>
+<p>O aplicativo usa o contato CAD onde ele é compatível e os triângulos da malha nas demais regiões. Em ambos os casos, refina o percurso conforme a tolerância. Nos trechos curvos ou com mudanças de relevo, pode criar mais pontos; nos trechos simples, preserva segmentos maiores. Essa adaptação ocorre ao longo da trajetória. A distância lateral entre linhas continua sendo um parâmetro independente.</p>
 <p>Uma operação nova recebe a <strong>T2 esférica Ø4</strong> da biblioteca e começa com <strong>sobremetal zero</strong>. É possível usar topo reto, esférica ou cônica com ponta esférica, desde que o cadastro corresponda à ferramenta real. A geometria modifica a posição da ponta necessária para tocar a peça; trocar somente o nome ou o número T não troca o formato calculado.</p>
 <h2 id="paralelo-3d-campos">Campos da aba Passadas</h2>
 <div class="table-scroll"><table><thead><tr><th>Campo</th><th>O que significa</th></tr></thead><tbody>
