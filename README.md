@@ -4,13 +4,13 @@
 
 Calculations run locally on your computer: the application does not upload your model to a machining server. It is available as a browser application, a portable HTML file and a Tauri desktop application sharing the same CAM source. Desktop installers are published separately; updating the website does not update an installed desktop application.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · **[Latest desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest)**
+**[Open Oficina CAM](https://app.oficinacam.com/)** · **[Official website](https://www.oficinacam.com/)** · **[Latest desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest)**
 
 **Illustrated manuals:** [English](https://app.oficinacam.com/manual-en.html) · [Spanish](https://app.oficinacam.com/manual-es.html) · [Portuguese](https://app.oficinacam.com/manual.html)
 
-The interface supports **English, Portuguese and Spanish**, with English as the default for a new installation. An explicitly saved language preference is retained. Choose a language beside **Documentation**, in the startup dialog or through the **settings gear to the right of GitHub**. The preference is stored in the current browser or desktop installation. Documentation opens in the selected language. Changing language does not convert units, rename your files or change saved machining parameters or G-code. Compact toolbar commands remain accessible on smaller screens by wrapping when needed.
+The interface supports **English, Portuguese and Spanish**, with English as the default for a new installation. Choose a language beside **Help**, in the startup dialog or in **Application settings**. The preference is saved for the current browser or desktop installation. Open **Help → Documentation** to read the manual in the selected language. **Help** also contains optional Tally forms for reporting a problem or submitting a finished project. The forms require an internet connection and you decide what to share.
 
-The startup dialog can open an existing project, start without saving, create and save a new project, or recover a local copy. Its **Import settings** card also accepts a settings JSON exported on another computer, with a preview and an explicit **Apply import** step; importing keeps the dialog open and does not start a project. Check **Do not show this window next time** to enter the workspace directly on later launches. Re-enable it using **Show startup window on opening** in **Application settings** (the gear). Skipping the dialog does not automatically recover or overwrite a project.
+The compact startup dialog lets you **import a local model**, open an existing project, start without saving, create and save a new project, or recover a local copy. **Import settings** previews a settings JSON from another computer and applies it after confirmation. Use **Do not show this window next time** to open the workspace directly on later launches. You can restore the dialog with **Show startup window on opening** in **Application settings**.
 
 ## Privacy, local processing and ownership
 
@@ -42,10 +42,12 @@ These screenshots show the Portuguese interface. The same workflow is available 
 
 ## New in 0.89.0
 
-- **Drilling** supports simple and full-retract peck cycles, drill bits in the tool library, material presets, CAD hole selection and manual XY positions.
+- **Drilling** supports simple and full-retract peck cycles, drill bits in the tool library and material presets. Detect compatible blind and through holes in STEP, select STEP or DXF circles, or enter XY positions.
 - **Experimental 2D Adaptive Clearing** uses a radial engagement target and verified helical entries. It supports regions from mesh models, STEP and DXF.
 - **STEP face selection** works from angled views in 2D Roughing and 2D Contour. 2D Roughing can use original STEP pocket floors and islands, and 3D Parallel can use supported CAD surfaces for tool contact.
 - **DXF stock setup** supports margins and a physical stock-bottom height reference. The startup screen can import models directly, and the web toolbar links to desktop downloads.
+
+[0.89.0 release notes](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.89.0) · [Illustrated 0.89 manual](https://app.oficinacam.com/manual-en.html#novidades-089)
 
 ## New in 0.88.0
 
@@ -81,9 +83,9 @@ These screenshots show the Portuguese interface. The same workflow is available 
 ### Model, stock and work origin
 
 - Import binary or ASCII STL in millimeters at its original scale, up to 3,000 mm per axis. Rotate the part about X, Y and Z.
-- Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open CASCADE converts the file units to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Surface strategies use the resulting mesh.
+- Import single-part STEP (`.step`, `.stp`, `.ste`) or IGES (`.igs`, `.iges`) locally. Open CASCADE converts the file units to millimeters and tessellates with 0.05 mm linear deflection and 0.25 rad angular deflection. Compatible operations can also use the [original STEP geometry](#original-step-geometry-in-machining).
 - Import OBJ geometry with polygon faces, including concave faces. Select the source units and confirm the resulting dimensions before importing. Materials and textures are ignored.
-- Import 2D ASCII DXF drawings with lines, arcs, circles and planar polylines. Check the drawing units and enter the stock thickness. The project keeps the drawing vectors, and 2D Contour and 2D Roughing can use closed profiles.
+- Import 2D ASCII DXF drawings with lines, arcs, circles and planar polylines. Check the drawing units and enter the stock thickness. Import opens stock setup so you can adjust the margins. The project retains the vectors for Contour and Roughing regions or Drilling centers. Choose **Stock bottom** where applicable to include the lower margin in the cut depth.
 - A project with STEP stores the original bytes and their millimeter translation into the embedded mesh coordinates. The usual setup rotation is saved alongside the mesh. Use **Export original STEP** in the model panel to recover the file after reopening. These projects require a reader that supports the new project format.
 - In the browser, **Import model** opens the file picker directly. On desktop, choose **From computer** or **From SolidCraft**. Once a model is loaded, the command becomes **Configure model**. It opens the same model panel as clicking the model in the tree, with controls for that model's origin.
 - Configure independent X, Y, top and bottom stock margins, initially zero. Model and stock dimensions remain visible in the viewport.
@@ -101,7 +103,7 @@ Automatic updates are enabled initially. Only the active CAM project tab synchro
 
 The project keeps its embedded mesh, so CAM continues working with SolidCraft closed. For a saved CAD document, the link also stores an opaque saved-file identifier. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects when the same saved file and body are uniquely identified, even when the CAD session ID changes. With automatic updates disabled, **Update now** can reconnect that saved link explicitly. Matching names alone never restores a connection. Unsaved documents, moved files, older links without this identifier, or ambiguous matches require selecting and linking the body again. Tokens and raw local paths are excluded from portable projects.
 
-Starting with 0.88.0, the desktop connection stores the original STEP alongside the CAM mesh when SolidCraft can export the chosen body as STEP. Mesh bodies and unsupported STEP exports use the STL transfer. The normalization places minimum X/Y at zero and the top at Z0 before CAM orientation. Global CAD translations do not move G54, and changed bounds may require setup or selection review. See the [illustrated SolidCraft integration guide](https://app.oficinacam.com/manual-en.html#solidcraft-desktop) for setup, reconnection and limitations.
+When SolidCraft can export the chosen body as STEP, the desktop connection stores the original STEP alongside its corresponding mesh and makes the CAD geometry available to compatible operations. Mesh bodies and unavailable STEP exports use STL transfer. The import places minimum X/Y at zero and the top at Z0 before CAM orientation. The CAM setup defines G54 independently of global CAD translations. Review the setup and selections after changes to the model bounds. [Illustrated SolidCraft integration guide](https://app.oficinacam.com/manual-en.html#solidcraft-desktop)
 
 ### MCP server for AI assistants (desktop only)
 
@@ -116,10 +118,12 @@ The connection panel shows status, masks the key initially, can rotate it and re
 | Operation | Purpose |
 | --- | --- |
 | **Face Milling** | Pass across stock top, optionally extending beyond X/Y bounds. Extra depth passes can remove stock thickness. |
-| **3D Roughing** | Layered contours, helical pocket entries where possible, and intermediate upward passes along walls. |
-| **2D Roughing** | Clear a bounded XY region at one height or in multiple depth passes. A closed DXF region can use a fixed depth or the stock bottom. |
+| **2D Roughing** | Clear a bounded XY region at one height or in multiple depth passes. Use original planar STEP pocket floors and islands, or set a fixed depth or the stock bottom for closed DXF regions. |
+| **2D Adaptive Clearing (experimental)** | Clear pockets in layers with a radial engagement target and verified helical entry. Use STEP, mesh or closed DXF regions with a flat end mill. Find it under the arrow beside 2D Roughing. |
 | **2D Contour** | Follow a silhouette, face, cavity, closed DXF profile or original planar CAD profile. Supports inside and outside cuts, ramp entries, multiple depths and holding tabs. |
-| **3D Parallel** | Follow a relief at a configurable angle in G54. Use a single finishing stage or enable multiple layers and set the maximum stepdown. |
+| **3D Roughing** | Use layered contours, helical pocket entries where they fit, and intermediate upward passes along walls. Use stock from previous operations to target remaining material. |
+| **3D Parallel** | Follow a relief at a configurable angle in G54. Use a single finishing stage or enable multiple layers and set the maximum stepdown. Supported STEP surfaces can refine cutter contact. |
+| **Drilling** | Drill multiple centers to a shared tip depth using simple drilling or full-retract pecks. Use STEP hole detection, circular STEP or DXF profiles, or manual XY positions. |
 
 Saved projects with the former **Layer Roughing** strategy can still be reopened. Use **3D Parallel → Passes → Multiple layers** for new layered raster operations.
 
@@ -139,13 +143,19 @@ Limit each operation by the whole stock, part silhouette, selected faces or cavi
 
 The full silhouette in 2D Roughing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
 
-#### Use original CAD profiles in 2D Contour
+#### Original STEP geometry in machining
 
-1. Import a STEP file, or link a SolidCraft body on desktop that can transfer as STEP.
-2. Open **2D Contour → Geometry → Select closed CAD profiles**. In Top view, click the edges of one or more closed profiles parallel to the XY plane.
-3. Choose **Inside** or **Outside**. The optional offset changes the target before cutter radius compensation. Configure the cutting depth under **Heights**.
+These workflows use STEP files imported locally or transferred by the SolidCraft desktop link. In the **Geometry** tab, click a visible face from a view where you can distinguish it, including angled views.
 
-Eligible constant-depth CAD circles can export as G2/G3, and validated curves in mixed profiles can also use arcs. Ramps and sections without a validated arc use G1. After a model update, recheck any profiles flagged for review before recalculating. If a SolidCraft body transfers as STL, use the mesh silhouette, face or cavity pickers. [2D Contour guide](https://app.oficinacam.com/manual-en.html#contorno-externo)
+| Operation | What the STEP source provides |
+| --- | --- |
+| [2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo) | Open **Select by Face** and click the desired closed loop parallel to setup XY. Choose an inner hole or add several loops. Set **Inside** or **Outside**, apply an optional offset before cutter compensation, and set cutting depth under **Heights**. Eligible constant-depth circles and validated planar curves can export as G2/G3. |
+| [2D Roughing](https://app.oficinacam.com/manual-en.html#desbaste-2d) | Select a planar pocket floor parallel to setup XY to use its Z, original boundary and island loops. Heights and stock to leave limit the depth. |
+| [2D Adaptive Clearing](https://app.oficinacam.com/manual-en.html#adaptativo-2d) | Use a planar pocket floor with islands or a supported CAD projection to bound clearing. The planner validates helical entries and links for the selected region. |
+| [3D Parallel](https://app.oficinacam.com/manual-en.html#paralelo-3d) | Use original CAD face boundaries. Cutter contact uses supported planar, cylindrical and spherical surfaces with mesh protection. Freeform surfaces and IGES use the mesh for contact. |
+| [Drilling](https://app.oficinacam.com/manual-en.html#furacao) | **Detect STEP holes** uses eligible cylindrical walls aligned with setup Z to suggest center, diameter and entry. When a floor or exit is verified, review the suggested depth and confirm drill tip Z. |
+
+STL and mesh-only SolidCraft links use the available mesh geometry selectors. After updating a model, review flagged selections before recalculating. [CAD workflows in the manual](https://app.oficinacam.com/manual-en.html#novidades-089-cad)
 
 ### Tool reach analysis
 
@@ -157,7 +167,7 @@ Reach and remaining stock are different: a reachable surface can still contain s
 
 ### Tools and material presets
 
-Register **flat end mills**, **ball end mills** and **tapered ball end mills** with diameter, flute count, cutting length, stickout, feed and RPM. Initial tools are T1 flat Ø4, T2 ball Ø4 and T3 tapered R0.5. New operations default to T1; 3D Parallel defaults to T2. Saved operations retain their own tool data even when that library record is absent on another computer.
+One Tool Library holds **flat end mills**, **ball end mills**, **tapered ball end mills** and **drills**. New milling operations default to T1, with T2 for 3D Parallel. Drilling shows drill bits and uses their diameter, included point angle and usable flute length, with editable feed and RPM. The initial library includes Ø3, Ø5, Ø6 and Ø8 mm HSS drills. Saved operations retain their own tool data when a library record is absent on another computer.
 
 **Feed per tooth** and **cutting speed Vc** are synchronized in tool and preset editors:
 
@@ -167,6 +177,8 @@ Register **flat end mills**, **ball end mills** and **tapered ball end mills** w
 - Vc uses the entered diameter, including tip diameter on tapered cutters; effective contact diameter varies during cutting.
 
 Presets are organized by **tool, material and operation**. Initial materials include aluminum, MDF/pine/softwood, plywood/medium wood, hardwood and graphite. Each operation profile stores stepover, stepdown, feed, plunge, RPM, feed per tooth and Vc. The first profile entered for a new material populates other operations, which can then be edited independently.
+
+Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
 
 **Apply to this operation** copies only the profile matching the current operation. Saving a preset does not automatically alter operations. Initial 25% stepover and 150% stepdown values are editable library defaults, not universal machining recommendations. Applied depth is constrained by applicable tool lengths and operation behavior. Export and import JSON backups to transfer libraries between computers.
 
@@ -200,7 +212,7 @@ Simulate accumulated removal for selected operations and choose quality levels t
 
 Toolpaths start hidden during simulation. **Show toolpaths** reveals them. Closing restores the original model/stock view and checked operation paths. Colors are **red for entry ramps/helices**, **green for cutting** and **yellow for rapid or outside-stock travel**.
 
-Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. SpaceMouse integration uses the official **3DconnexionJS** SDK and the local **3DxWare** driver service. Connection depends on driver and browser support and has not been validated with physical hardware. SDK terms are in [3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt).
+Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. In **Application settings → SpaceMouse**, check the connection, connect or disconnect, and set the automatic connection preference. The app uses the **3DconnexionJS** SDK and the local **3DxWare** driver. Use **Connect** manually if your browser requires interaction. [SDK terms](dist/3dconnexion-LICENSE.txt)
 
 ### Portable projects and recovery
 
@@ -236,7 +248,7 @@ Editable application modules are in **dist/**. Despite its name, this directory 
 
 - **main** contains source, tests, documentation and public screenshots.
 - **gh-pages** contains generated website files.
-- Manual chapters are in `manual-workflow.mjs`, `manual-operations.mjs`, `manual-tools.mjs` and their `manual-en-*` / `manual-es-*` counterparts. Diagrams are editable SVG strings.
+- Manual chapters are in `manual-workflow.mjs`, `manual-operations.mjs`, `manual-tools.mjs`, their `manual-en-*` / `manual-es-*` counterparts, and `manual-release-089.mjs`. Diagrams are editable SVG strings.
 - Interface translations are in `dist/i18n-ui.js` and `dist/i18n-help.js`; `dist/i18n.js` manages language selection and display translation. User-entered names, numeric values, internal strategy identifiers and NC code remain unchanged.
 
 Website publishing is separate from desktop releases. Build and test first, then publish `site/` at the root of `gh-pages`. Pushing ordinary source changes does not create installers. Desktop releases use `.github/workflows/release.yml`.
@@ -270,7 +282,7 @@ Desktop packages use ad-hoc macOS signing without Apple notarization and have no
 
 ### Update an installed desktop app
 
-Starting with **0.85.0**, the button beside **SpaceMouse** displays the installed version. The desktop app checks the latest stable GitHub release on startup. When a newer release is available, the button offers **Update**. Clicking it checks again, saves the project and settings when possible, downloads the matching package, verifies its signature and starts installation. Finish calculations and save or discard pending operation/library edits first; canceled or failed saving prevents installation. The app then restarts, with a retry button if automatic restart fails.
+Starting with **0.85.0**, the version button in the header displays the installed version. The desktop app checks the latest stable GitHub release on startup. When a newer release is available, the button offers **Update**. Clicking it checks again, saves the project and settings when possible, downloads the matching package, verifies its signature and starts installation. Finish calculations and save or discard pending operation and library edits first. The app restarts after installation and offers a retry if automatic restart fails.
 
 No update is installed just by launching the app. If a successful check finds no newer version, the dialog says the installed version is current. A connection or server error is shown as a failed check, never as confirmation that you have the latest version. The browser application does not show the desktop updater.
 
