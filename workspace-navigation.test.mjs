@@ -60,24 +60,50 @@ ctx.$('pick-zero').dispatch('click');assert.equal(inspector.hidden,true,'shared 
 
 // The ribbon starts a new operation through the application callback. Locked
 // strategy controls in an existing editor must never be clicked directly.
+{
 const start=source.indexOf(" const ops=group('OPERAÇÕES');"),end=source.indexOf(" const actions=group('AÇÕES');",start);
 assert.ok(start>0&&end>start);
 const controls=new Map(),commands=[],observers=[],newOperations=[],openedOperations=[];
 let createAllowed=true,acceptNewOperation=true;
+const ribbonEvents={};
+function ribbonNode(cls){
+ return {cls,children:[],dataset:{},attributes:{},append(...children){this.children.push(...children);},
+  contains(node){return this===node||this.children.some(child=>child.contains(node));},
+  setAttribute(name,value){this.attributes[name]=value;},focus(){ribbonContext.document.activeElement=this;}};
+}
 const ribbonContext={
  strategySync:[],showPresetReview(){},$(){return {disabled:false};},
- group(){return {};},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
- command(parent,label,image,onclick){const node={label,onclick,dataset:{},attributes:{},setAttribute(name,value){this.attributes[name]=value;}};commands.push(node);return node;},
+ make(tag,cls){return ribbonNode(cls);},group(){return ribbonNode('row');},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
+ command(parent,label,image,onclick){const node=Object.assign(ribbonNode('command'),{label,image,onclick});parent.append(node);commands.push(node);return node;},
  onNewOperation(op,resume){newOperations.push(op);if(acceptNewOperation)resume();},canCreateOperation(){return createAllowed;},
  open(which,tab,options){openedOperations.push(which);options?.afterOpen?.();return true;},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}},
- document:{querySelectorAll(){return [];}},
+ document:{addEventListener(type,callback){ribbonEvents[type]=callback;}},
 };
-vm.createContext(ribbonContext);vm.runInContext(source.slice(start,end),ribbonContext);
+vm.createContext(ribbonContext);const ribbon=vm.runInContext(source.slice(start,end)+'\nops',ribbonContext);
+const split=ribbon.children[1],[mainRoughing,arrow,menu]=split.children;
+assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Contorno 2D','Desbaste 3D','Paralelo 3D','Furação']);
+assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['contours2d','adaptive2d']);
+assert.equal(menu.hidden,true);
+split.onpointerenter({pointerType:'mouse'});assert.equal(menu.hidden,false);
+split.onpointerleave();assert.equal(menu.hidden,true);
+split.onpointerenter({pointerType:'mouse'});arrow.onclick();split.onpointerleave();
+assert.equal(menu.hidden,false,'clicking the arrow leaves a hovered menu open for selection');
+assert.equal(arrow.attributes['aria-expanded'],'true');
+ribbonEvents.pointerdown({target:ribbon});assert.equal(menu.hidden,true);
+split.onkeydown({key:'ArrowDown',target:arrow,preventDefault(){}});
+assert.equal(ribbonContext.document.activeElement,menu.children[0]);
+split.onkeydown({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
+assert.equal(ribbonContext.document.activeElement,arrow);
+mainRoughing.onclick();assert.equal(newOperations.pop(),'contours2d');openedOperations.pop();
+arrow.onclick();menu.children[0].onclick();assert.equal(newOperations.pop(),'contours2d');openedOperations.pop();
+arrow.onclick();menu.children[1].onclick();assert.equal(newOperations.pop(),'adaptive2d');openedOperations.pop();
+assert.equal(menu.hidden,true);
 const parallel=ribbonContext.q('[data-op="parallel"]'),button=commands.find(item=>item.dataset.camHelp==='parallel');
 button.onclick();assert.deepEqual(newOperations,['parallel']);assert.deepEqual(openedOperations,['operation']);
 assert.equal(parallel.clicks,0,'ribbon delegates creation rather than modifying the locked saved operation');
 acceptNewOperation=false;button.onclick();assert.equal(newOperations.length,2);assert.equal(openedOperations.length,1,'cancelled/deferred operation creation does not open a new editor');
 createAllowed=false;observers.forEach(observer=>observer.callback());button.onclick();assert.equal(newOperations.length,2,'busy app blocks a new operation');
+}
 assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-project-options/,'redundant tree commands are removed');
 
 // Calculate delegates to the saved-program action without opening or running
@@ -142,6 +168,12 @@ modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'}
 refreshButton.onclick();assert.equal(modelCalls.at(-1),'refresh');refreshButton.disabled=true;const callCount=modelCalls.length;refreshButton.onclick();assert.equal(modelCalls.length,callCount);
 assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.equal(modelCalls.at(-1),'export');exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,callCount+1);
 orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});
+const modelStockButton=modelButton('model-configure-stock');
+assert.equal(modelStockButton.hidden,true);
+modelSource={...modelSource,key:'vector-model',format:'dxf'};modelContext.syncModelSource();
+assert.equal(modelStockButton.hidden,false);assert.equal(orientationButton.hidden,true);
+modelStockButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'stock'});
+delete modelSource.format;
 modelSource={...modelSource,kind:'solidcraft',key:'cad-model'};modelContext.syncModelSource();assert.equal(cadHost.hidden,false);assert.equal(refreshButton.hidden,true);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);assert.equal(chooser.hidden,true);
 modelSource={...modelSource,busy:true};modelContext.syncModelSource();assert.equal(ribbonModel.disabled,true);assert.equal(exportButton.disabled,true);assert.equal(orientationButton.disabled,true);
 modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'new-web-tab'};modelNode('file').disabled=false;modelContext.syncModelSource();assert.equal(cadHost.hidden,true);assert.equal(exportButton.hidden,true);assert.equal(refreshButton.hidden,true);assert.equal(ribbonModel.querySelector('span').textContent,'Importar modelo');

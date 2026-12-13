@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import {readDXF,dxfDimensions,prepareDXFDrawing,dxfStockModel,dxfPaths} from './dist/dxf.js';
-import {generate,rotateModel} from './dist/engine.js';
+import {generate,rotateModel,resolveMachiningLimits} from './dist/engine.js';
 import {Simulation} from './dist/simulation.js';
 import {serializeProject,parseProject} from './dist/project.js';
 
@@ -14,6 +15,26 @@ const parsed=readDXF(sample);
 assert.equal(parsed.unit,'mm');assert.deepEqual(parsed.skipped,{TEXT:1});
 assert.deepEqual(dxfDimensions(parsed,'mm'),[70,40]);
 const model=dxfStockModel(prepareDXFDrawing(parsed,{unit:'mm',thickness:3,name:'square-hole.dxf'}));
+{
+ const app=fs.readFileSync(new URL('./dist/app.js',import.meta.url),'utf8');
+ const handler=app.match(/^async function importDXFFile\(file\)\{[\s\S]*?^\}/m)[0];
+ const openings=[],messages=[],name={value:''};
+ const context={
+  activeProjectTabId:1,projectRevision:0,projectTabsBusy:false,projectTabCanLeave:()=>true,projectTabHasWork:()=>false,
+  readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths,confirmDXFImport:async()=>({unit:'mm',thickness:3}),
+  setModel(value){context.model=value;},startNewOperation(operation,onReady){context.operation=operation;context.draftPending=true;onReady();},
+  dxfProfileIds:[],draftPending:false,yaw:1,pitch:1,roll:1,workAxisAngle:()=>0,
+  $:()=>name,camWorkspace:{open:(panel,tab)=>openings.push([panel,tab])},draw(){},markProjectChanged(){},status:(...args)=>messages.push(args)
+ };
+ const importDXF=vm.runInNewContext(handler+'\nimportDXFFile',context);
+ await importDXF({name:'square-hole.dxf',size:sample.length,text:async()=>sample});
+ assert.deepEqual(context.model.size,[70,40,3]);
+ assert.deepEqual(openings,[['setup','stock']]);
+ assert.equal(name.value,'square-hole');
+ assert.equal(context.draftPending,false);
+ assert.equal(context.pitch,Math.PI/2);
+ assert.equal(messages.at(-1)[1],'success');
+}
 const paths=dxfPaths(model.dxf),circle=paths.find(path=>path.circle);
 assert.deepEqual(paths.map(path=>path.kind),['closed','closed','open']);
 assert.deepEqual(circle.circle,{center:[60,20],radius:10});
@@ -31,6 +52,25 @@ assert.equal(sim.stock.heights[0],0,'unselected square stays uncut');
 assert.throws(()=>generate(model,{...p,dxfProfileIds:[paths.at(-1).id]}),/aberto ou ramificado/);
 assert.throws(()=>generate(model,{...p,operation:'parallel'}),/Contorno 2D/);
 assert.throws(()=>rotateModel(model,[15,0,0]),/XY/);
+
+// Margins expand the physical stock without moving the vector profiles.
+const margins={marginX:8,marginY:5,top:2,bottomMargin:4};
+const fullDepth={...p,...margins,limitBottomRef:'stock-bottom'};
+const cut=generate(model,fullDepth);
+assert.deepEqual(cut.origin.position,[-8,-5,2]);
+assert.deepEqual(cut.profile2d.targetCircle,result.profile2d.targetCircle);
+assert.deepEqual(cut.profile2d.levels,[0,-2,-4,-6,-7]);
+const cutStock=new Simulation(cut).stock;
+assert.equal(cutStock.nx*cutStock.dx,86);
+assert.equal(cutStock.ny*cutStock.dy,50);
+assert.equal(cutStock.top-cutStock.bottom,9);
+
+const pocket={...fullDepth,operation:'contours2d',contourMultiLayer:true,contourDepthMode:'model'};
+const cleared=generate(model,pocket);
+assert.deepEqual(cleared.contours.zs,[0,-2,-4,-6,-7]);
+assert.equal(generate(model,{...pocket,contourDepthMode:'fixed',contourDepth:8}).contours.targetZ,-6);
+assert.throws(()=>generate(model,{...pocket,limitBottomOffset:-1}),/abaixo da base do bloco/);
+assert.equal(resolveMachiningLimits(model.size,{...fullDepth,limitBottomRef:'model-bottom'}).bottom,-3);
 
 const outline=[...line(0,0,20,0),...line(0,10,0,0),0,'ARC',10,20,20,5,40,5,50,270,51,90];
 const mixedParsed=readDXF(wrap([...outline,...line(20,10,0,10),...poly([[40,0,1],[50,0,1]])],null));
@@ -59,4 +99,12 @@ assert.equal(raw.model,null);assert.equal(raw.version,6);assert.deepEqual(raw.dr
 assert.deepEqual(dxfPaths(reopened.originalModel.dxf),paths);
 assert.deepEqual(reopened.operations[0].parameters.dxfProfileIds,[circle.id]);
 assert.deepEqual(generate(reopened.originalModel,reopened.operations[0].parameters).paths,result.paths);
+const withMargins=parseProject(serializeProject({...project,setup:{...project.setup,...margins},
+ draft:{...project.draft,parameters:fullDepth},
+ operations:[{...project.operations[0],parameters:fullDepth},{id:2,name:'Pocket',toolNumber:1,parameters:pocket}]}));
+for(const [index,target] of [cut,cleared].entries()){
+ const restored=generate(withMargins.originalModel,withMargins.operations[index].parameters);
+ assert.equal(restored.limits.bottom,-7);
+ assert.deepEqual(restored.paths,target.paths);
+}
 console.log('PASS: local DXF vectors, square/circle, open and branched paths, line/arc topology, both polyline types and bulges, scale, selected-only simulation and project reopening.');

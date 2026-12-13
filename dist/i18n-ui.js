@@ -714,13 +714,13 @@ export const I18N_UI = {
   "en": "Boundaries belong only to this operation. After adding or discarding it, the next operation starts without selections.",
   "es": "Los límites pertenecen solo a esta operación. Al añadirla o descartarla, la siguiente empieza sin selecciones."
  },
- "Usar silhueta inteira do STL": {
-  "en": "Use entire STL silhouette",
-  "es": "Usar silueta completa del STL"
+ "Usar silhueta inteira": {
+  "en": "Use entire silhouette",
+  "es": "Usar silueta completa"
  },
  "Limitar por faces": {
-  "en": "Limit by faces",
-  "es": "Limitar por caras"
+  "en": "Select by Face",
+  "es": "Seleccionar por cara"
  },
  "Limitar por cavidade": {
   "en": "Limit by cavity",
@@ -2699,7 +2699,7 @@ Aguarde a leitura do arquivo.|Wait for file loading.|Espere la lectura del archi
 Revise e confirme as guias manuais na aba Geometria antes de calcular.|Review and confirm manual tabs in Geometry before calculating.|Revise y confirme las pestañas manuales en Geometría antes de calcular.
 Revise e confirme a região na aba Geometria antes de calcular.|Review and confirm the region in Geometry before calculating.|Revise y confirme la región en Geometría antes de calcular.
 Aplique ou restaure a orientação da peça antes de calcular.|Apply or restore part orientation before calculating.|Aplique o restaure la orientación antes de calcular.
-Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.|No face selected. Click Limit by faces and choose a region, or use Part silhouette.|No hay caras seleccionadas. Pulse Limitar por caras y elija una región, o use Silueta de la pieza.
+Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.|No face selected. Click Select by Face and choose a region, or use Part silhouette.|No hay caras seleccionadas. Pulse Seleccionar por cara y elija una región, o use Silueta de la pieza.
 Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.|No cavity selected. Click Cavity, then inside the opening.|No hay cavidades seleccionadas. Pulse Cavidad y luego dentro de la abertura.
 Calculando…|Calculating…|Calculando…
 Calculando o percurso. Aguarde; você pode cancelar.|Calculating toolpath. Please wait; you can cancel.|Calculando la trayectoria. Espere; puede cancelar.
@@ -2802,7 +2802,7 @@ Use no máximo 1000 guias manuais.|Use no more than 1000 manual tabs.|Use como m
 Guia removida.|Tab removed.|Pestaña eliminada.
 Guia adicionada. Continue selecionando ou conclua.|Tab added. Continue selecting or finish.|Pestaña añadida. Siga seleccionando o termine.
 Silhueta indisponível.|Silhouette unavailable.|Silueta no disponible.
-Silhueta inteira do STL selecionada. Confira o lado da silhueta nesta operação.|Entire STL silhouette selected. Check the silhouette side for this operation.|Silueta completa del STL seleccionada. Revise el lado de la silueta para esta operación.
+Silhueta inteira da peça selecionada.|Entire part silhouette selected.|Silueta completa de la pieza seleccionada.
 Guias manuais removidas desta operação.|Manual tabs removed from this operation.|Pestañas manuales eliminadas de esta operación.
 Concluir faces|Finish face selection|Terminar selección de caras
 Cancelar busca|Cancel search|Cancelar búsqueda

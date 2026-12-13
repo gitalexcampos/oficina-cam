@@ -157,6 +157,17 @@ function dxfSampleEdge(edge){
  if(n>12000)throw Error('Curva DXF extensa demais.');
  return Array.from({length:n+1},(_,i)=>i===0?a:i===n?b:onCircle(c,r,t+s*i/n));
 }
+function dxfDrillCircle(arcs){
+ const {c,r,s}=arcs[0]?.[0]??{};
+ if(!c)return null;
+ const direction=Math.sign(s*arcs[0][1]);
+ let sweep=0;
+ for(const [edge,sign] of arcs){
+  if(!edge.c||distance(c,edge.c)>epsilon||Math.abs(r-edge.r)>epsilon||Math.sign(edge.s*sign)!==direction)return null;
+  sweep+=Math.abs(edge.s);
+ }
+ return Math.abs(sweep-2*Math.PI)<=1e-7?{center:c,radius:r}:null;
+}
 export function dxfPaths(drawing){
  const cached=dxfCache.get(drawing);if(cached)return cached;
  const edges=drawing.segments;
@@ -187,7 +198,8 @@ export function dxfPaths(drawing){
   if(!closed){paths.push({id:indices[0],kind:'open',chains});continue;}
   const points=chains.flatMap(chain=>chain.slice(0,-1));
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
-  points.push(points[0]);paths.push({id,kind:'closed',chains:[points]});
+  const drillCircle=dxfDrillCircle(indices.map(index=>[edges[index],1]));
+  points.push(points[0]);paths.push({id,kind:'closed',chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  for(let i=0;i<edges.length;i++){
   if(visited.has(i))continue;
@@ -199,16 +211,18 @@ export function dxfPaths(drawing){
   }
   const kind=[...vertexIds].some(id=>nodes[id].edges.length>2||nodes[id].ambiguous)?'branched':[...vertexIds].some(id=>nodes[id].edges.length!==2)?'open':'closed';
   if(kind!=='closed'){paths.push({id:i,kind,chains:component.map(id=>dxfSampleEdge(edges[id]))});continue;}
-  const points=[];let id=i,node=links[i][0];
+  const points=[],arcs=[];let id=i,node=links[i][0];
   for(let j=0;j<component.length;j++){
    const [a,b]=links[id],samples=dxfSampleEdge(edges[id]);
    if(a!==node)samples.reverse();
+   arcs.push([edges[id],a===node?1:-1]);
    points.push(...samples.slice(0,-1));node=a===node?b:a;
    id=nodes[node].edges.find(other=>other!==id);
   }
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
   if(points.length)points.push(points[0]);
-  paths.push({id:i,kind,chains:[points]});
+  const drillCircle=dxfDrillCircle(arcs);
+  paths.push({id:i,kind,chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  paths.sort((a,b)=>a.id-b.id);
  dxfCache.set(drawing,paths);return paths;

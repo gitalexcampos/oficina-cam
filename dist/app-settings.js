@@ -1,4 +1,4 @@
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,readToolLibrary,parseToolLibrary,serializeToolLibrary} from './tool-library.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_DRILL_SET_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,readToolLibrary,parseToolLibrary,serializeToolLibrary} from './tool-library.js';
 import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,readMachineLibrary,parseMachineLibrary,serializeMachineLibrary} from './machine-library.js';
 import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,readPresetLibrary,parsePresetLibrary,serializePresetLibrary} from './preset-library.js';
 import {LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './i18n.js';
@@ -6,7 +6,7 @@ import {STARTUP_HIDDEN_KEY} from './ui-preferences.js';
 
 export const APP_SETTINGS_MAX_BYTES=24*1024*1024;
 export const APP_SETTINGS_TRANSACTION_KEY='oficina-cam.settings-import-rollback.v1';
-const appSettingsFormat='oficina-cam-settings',appSettingsKeys=Object.freeze([TOOL_LIBRARY_KEY,MACHINE_LIBRARY_KEY,PRESET_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,MACHINE_DEFAULTS_KEY,PRESET_T3_DEFAULTS_KEY,LANGUAGE_STORAGE_KEY,STARTUP_HIDDEN_KEY]);
+const appSettingsFormat='oficina-cam-settings',appSettingsKeys=Object.freeze([TOOL_LIBRARY_KEY,MACHINE_LIBRARY_KEY,PRESET_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_DRILL_SET_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,MACHINE_DEFAULTS_KEY,PRESET_T3_DEFAULTS_KEY,LANGUAGE_STORAGE_KEY,STARTUP_HIDDEN_KEY]);
 function appSettingsObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+': formato inválido.');return value;}
 function appSettingsOnly(value,keys,label){for(const key of Object.keys(value))if(!keys.includes(key))throw Error(label+': campo não permitido '+key+'.');}
 function appSettingsValidate(input){
@@ -55,7 +55,7 @@ export function importAppSettings(storage,raw,{expectedSnapshot}={}){
   [PRESET_LIBRARY_KEY,serializePresetLibrary(data.presets)],
   // Imported edits/deletions are authoritative. Startup migrations must not
   // recreate deleted defaults or overwrite imported cutting/preset rates.
-  [TOOL_DEFAULTS_KEY,'1'],[TOOL_CUTTING_DEFAULTS_KEY,'1'],[MACHINE_DEFAULTS_KEY,'1'],
+  [TOOL_DEFAULTS_KEY,'1'],[TOOL_DRILL_DEFAULT_KEY,'1'],[TOOL_DRILL_SET_DEFAULT_KEY,'1'],[TOOL_CUTTING_DEFAULTS_KEY,'1'],[MACHINE_DEFAULTS_KEY,'1'],
   [PRESET_T3_DEFAULTS_KEY,JSON.stringify(data.tools.filter(tool=>tool.toolNumber===3).map(tool=>tool.id))],
   [LANGUAGE_STORAGE_KEY,data.preferences.language],[STARTUP_HIDDEN_KEY,data.preferences.showStartup?'false':'true']
  ];

@@ -119,12 +119,12 @@ export function selectedCavities(p){
  if(p?.areaCavities!==undefined){if(!Array.isArray(p.areaCavities))throw Error('Lista de cavidades inválida. Selecione novamente.');return p.areaCavities;}
  return p?.areaCavity?[p.areaCavity]:[];
 }
-export function createCavityGeometry(model,p){
+export function createCavityGeometry(model,p,{checkSeed=true}={}){
  const selections=selectedCavities(p);
  if(!selections.length)throw Error('Selecione uma ou mais cavidades antes de calcular.');
- if(selections.length===1)return createSingleCavityGeometry(model,{areaCavity:selections[0]});
+ if(selections.length===1)return createSingleCavityGeometry(model,{areaCavity:selections[0]},{checkSeed});
  let requestedSegments=0;for(const data of selections)if(Array.isArray(data?.loops))for(const loop of data.loops){requestedSegments+=Array.isArray(loop)?loop.length:0;if(requestedSegments>160000)throw Error('Contornos das cavidades muito complexos. Simplifique o STL.');}
- const regions=selections.map(data=>createSingleCavityGeometry(model,{areaCavity:data})),boundarySegments=regions.flatMap(region=>region.boundarySegments);
+ const regions=selections.map(data=>createSingleCavityGeometry(model,{areaCavity:data},{checkSeed})),boundarySegments=regions.flatMap(region=>region.boundarySegments);
  if(boundarySegments.length>160000)throw Error('Contornos das cavidades muito complexos. Simplifique o STL.');
  const stats={kind:'cavity-chains',sourceTriangles:model.triangles?.length??0,cavities:regions.length,boundarySegments:boundarySegments.length,loops:regions.reduce((sum,region)=>sum+region.stats.loops,0),queries:0,segmentQueries:0,get boundaryChecks(){return regions.reduce((sum,region)=>sum+region.stats.boundaryChecks,0);}};
  const checkBudget=()=>{if(stats.boundaryChecks>150000000)throw Error('Consultas das cavidades excedem o limite geométrico. Aumente a tolerância ou reduza a região.');};
@@ -136,9 +136,9 @@ export function createCavityGeometry(model,p){
  const segmentClearance=(a,b)=>{stats.segmentQueries++;let best=-1;for(const region of regions)best=Math.max(best,region.segmentClearance(a,b));checkBudget();return best;};
  return {mode:'cavity',planeZ:selections[0].planeZ,planeZs:selections.map(data=>data.planeZ),boundarySegments,query,segmentClearance,stats};
 }
-function createSingleCavityGeometry(model,p,{outside=false}={}){
+function createSingleCavityGeometry(model,p,{outside=false,checkSeed=true}={}){
  const size=cavityModelSize(model),data=p?.areaCavity;if(!data||!Array.isArray(data.loops)||!data.loops.length)throw Error('Selecione uma cavidade antes de calcular.');
- if(!Number.isFinite(data.planeZ)||data.planeZ>0||data.planeZ< -size[2]||!Array.isArray(data.seed)||data.seed.length!==2||!data.seed.every(Number.isFinite))throw Error('Dados da cavidade inválidos. Selecione novamente.');
+ if(!Number.isFinite(data.planeZ)||data.planeZ>0||data.planeZ< -size[2]||checkSeed&&(!Array.isArray(data.seed)||data.seed.length!==2||!data.seed.every(Number.isFinite)))throw Error('Dados da cavidade inválidos. Selecione novamente.');
  let count=0;const loops=data.loops.map(loop=>{if(!Array.isArray(loop)||loop.length<3)throw Error('Contorno da cavidade inválido.');count+=loop.length;if(count>160000)throw Error('Contorno da cavidade muito complexo. Simplifique o STL.');return loop.map(a=>{if(!Array.isArray(a)||a.length!==2||!a.every(Number.isFinite)||a[0]<0||a[0]>size[0]||a[1]<0||a[1]>size[1])throw Error('Coordenadas da cavidade fora do modelo. Selecione novamente.');return a.slice();});});
  const expected=cavityLoopBounds(loops[0]);if(!data.bounds||!['min','max'].every(key=>Array.isArray(data.bounds[key])&&data.bounds[key].length===2&&data.bounds[key].every(Number.isFinite))||data.bounds.min[0]!==expected.minX||data.bounds.min[1]!==expected.minY||data.bounds.max[0]!==expected.maxX||data.bounds.max[1]!==expected.maxY)throw Error('Limites da cavidade inválidos. Selecione novamente.');
  for(const loop of loops)if(cavityLoopArea(loop)===0)throw Error('Contorno da cavidade sem área.');
@@ -146,7 +146,7 @@ function createSingleCavityGeometry(model,p,{outside=false}={}){
  for(let i=1;i<loops.length;i++){if(!cavityInLoop(loops[0],...loops[i][0]))throw Error('Ilha fora do contorno da cavidade.');for(let j=1;j<i;j++)if(cavityInLoop(loops[j],...loops[i][0])||cavityInLoop(loops[i],...loops[j][0]))throw Error('Ilhas da cavidade inválidas ou sobrepostas.');}
  const stats={kind:'cavity-chain',sourceTriangles:model.triangles?.length??0,boundarySegments:records.length,loops:loops.length,queries:0,segmentQueries:0,boundaryChecks:0},tick=()=>{if(++stats.boundaryChecks>150000000)throw Error('Consultas da cavidade excedem o limite geométrico. Aumente a tolerância ou reduza a região.');};
  const inside=(x,y)=>{let result=false;const stack=[tree];while(stack.length){const node=stack.pop();if(y<node.minY||y>node.maxY||node.maxX<x)continue;if(node.items){for(const s of node.items){const a=s.a,b=s.b;if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])result=!result;}}else stack.push(node.left,node.right);}return result;};
- if(!inside(...data.seed))throw Error('O ponto salvo não pertence à cavidade. Selecione novamente.');
+ if(checkSeed&&!inside(...data.seed))throw Error('O ponto salvo não pertence à cavidade. Selecione novamente.');
  const query=(x,y)=>{if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto da cavidade inválido.');stats.queries++;let squared=Infinity,nearest=null;const stack=[tree];while(stack.length){const node=stack.pop();if(cavityBoxDistance(node,x,y)>=squared)continue;if(node.items){for(const s of node.items){if(cavityBoxDistance(s,x,y)>=squared)continue;tick();const hit=cavityNearest(s.a,s.b,x,y);if(hit.squared<squared){squared=hit.squared;nearest=hit.nearest;}}}else{const a=cavityBoxDistance(node.left,x,y),b=cavityBoxDistance(node.right,x,y);if(a<b){if(b<squared)stack.push(node.right);if(a<squared)stack.push(node.left);}else{if(a<squared)stack.push(node.left);if(b<squared)stack.push(node.right);}}}return {distance:Math.sqrt(squared)*(inside(x,y)?1:-1),nearest};};
  const segmentClearance=(a,b)=>{if(!a||!b||![a[0],a[1],b[0],b[1]].every(Number.isFinite))throw Error('Segmento da cavidade inválido.');stats.segmentQueries++;if(inside(...a)===outside||inside(...b)===outside)return -1;const bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])};let squared=Infinity;const stack=[tree];while(stack.length){const node=stack.pop();if(cavityBoxPair(bounds,node)>=squared)continue;if(node.items){for(const s of node.items){if(cavityBoxPair(bounds,s)>=squared)continue;tick();squared=Math.min(squared,cavitySegmentDistance(a,b,s.a,s.b));if(squared===0)return 0;}}else stack.push(node.left,node.right);}return Math.sqrt(squared);};
  return {mode:'cavity',planeZ:data.planeZ,boundarySegments:records.map(s=>[s.a,s.b]),query:outside?(x,y)=>{const hit=query(x,y);return {...hit,distance:-hit.distance};}:query,segmentClearance,stats};

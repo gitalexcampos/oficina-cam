@@ -129,3 +129,18 @@ for(const operation of ['parallel','rough','adaptive3d','contours2d','face']){
 for(const key of ['flutes','library-flutes','material-preset-select','material-preset-apply'])assert.ok(CAM_HELP[key]?.title&&CAM_HELP[key]?.text,'contextual help for '+key);
 assert.equal(CAM_HELP['library-flutes'],CAM_HELP.flutes);
 console.log('PASS: material preset callback is transactional, blocks busy/invalid changes, only edits permitted operation fields, invalidates current paths, preserves saved operations/library, and saves portable numeric parameters.');
+
+{
+ const h=harness('drill'),c=h.c;c.drillHoles=[{kind:'manual',xy:[4,5]}];c.$('tool').value='drill';
+ for(const [field,value] of Object.entries({drillAngle:118,drillCycle:'peck',drillPeck:4,drillRetract:2,'drill-safe':12}))c.$(field).value=value;
+ const before=plain(c.readParameters()),entries=plain(c.entries);
+ for(const changes of [{feed:360,drillPeck:0.0005},{feed:360,drillPeck:20},{feed:360,plunge:200}]){
+  assert.throws(()=>c.applyMaterialPreset(changes));assert.deepEqual(plain(c.readParameters()),before);
+ }
+ c.applyMaterialPreset({feed:360,rpm:3600,drillPeck:3});
+ assert.deepEqual(plain(c.readParameters()),{...before,feed:360,plunge:360,rpm:3600,drillPeck:3});
+ assert.deepEqual(plain(c.entries),entries);assert.equal(c.result,null);
+ c.$('drillCycle').value='simple';assert.throws(()=>c.applyMaterialPreset({feed:450,drillPeck:3}));
+ assert.equal(c.readParameters().feed,360,'the simple cycle rejects changes to its inactive peck field');
+}
+console.log('PASS: drill presets update only feed, RPM and active peck, preserving heights and selected holes.');

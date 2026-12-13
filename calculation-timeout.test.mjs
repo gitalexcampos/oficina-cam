@@ -2,7 +2,7 @@ import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profi
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {withPreviousPlanarHeight,prepareMachiningContext} from './dist/program.js';
+import {operationNames,withPreviousPlanarHeight,prepareMachiningContext} from './dist/program.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
@@ -26,7 +26,7 @@ function harness(meshMode='adaptive'){
  let now=0,nextTimer=0;
  const timers=new Map(),nodes=new Map(),workers=[],messages=[];
  const context={fixtureManager:null,
-  withPreviousPlanarHeight,prepareMachiningContext,entries:[],
+  operationNames,operation:'parallel',withPreviousPlanarHeight,prepareMachiningContext,entries:[],
   version:0,calculationTimer:0,worker:null,cavityWorker:null,result:null,recalculationRun:null,recalculationProgress:null,
   projectRestoring:false,projectDirty:false,projectIOBusy:false,draftNeedsAreaReview:false,projectDefaultParameters:{},draftPending:false,
   rotationPending:false,editingId:null,editingDirty:false,selectedOperationId:null,pickingZero:false,
@@ -51,6 +51,17 @@ function harness(meshMode='adaptive'){
  return {context,workers,messages,tick,timers};
 }
 const result={paths:[[[0,0,-1],[10,0,-1]]],p:{operation:'parallel'},origin:{position:[0,0,0]}};
+for(const operation of ['adaptive3d','adaptive2d']){
+ const h=harness(),c=h.context;c.operation=c.p.operation=operation;c.$('generate').onclick();
+ const worker=h.workers[0];assert.equal(worker.sent[0].p.operation,operation);
+ worker.onmessage({data:{error:'Comprimento livre insuficiente.'}});
+ assert.equal(h.messages.at(-1).message,'Não foi possível calcular: '+operationNames[operation]+' · Comprimento livre insuficiente.');
+}
+{
+ const h=harness(),c=h.context;c.operation=c.p.operation='adaptive2d';c.$('generate').onclick();
+ h.workers[0].onmessage({data:{result:{...result,adaptive2d:{planningTolerance:.45}}}});
+ assert.match(h.messages.at(-1).message,/Tolerância de cálculo ajustada para preservar a carga ótima · 0\.45 mm/);
+}
 for(const mode of ['adaptive','fixed']){
  const h=harness(mode),c=h.context;c.$('generate').onclick();const worker=h.workers[0];
  h.tick(119000);worker.onmessage({data:{progress:{message:'Faixa 20/100'}}});h.tick(2000);

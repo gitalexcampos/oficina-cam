@@ -3,6 +3,8 @@ import {normalize,rotateModel,generate,gcodeLines} from './dist/engine.js';
 import {defaultLibraryTools} from './dist/tool-library.js';
 import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from './dist/project.js';
 import {createSelectionGeometry} from './dist/selection-geometry.js';
+import {dxfPaths,dxfStockModel,prepareDXFDrawing,readDXF} from './dist/dxf.js';
+import {rotateOperationRegions} from './dist/setup-update.js';
 
 const model=normalize([[13.123456789,7.987654321,20,43.987654321,7.987654321,29.123456789,43.987654321,41.234567891,29.123456789],[13.123456789,7.987654321,20,43.987654321,41.234567891,29.123456789,13.123456789,41.234567891,20]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
@@ -260,4 +262,52 @@ assert.throws(()=>serializeProject({...state,setup:poison.operations[0].paramete
 const parsedPoison=JSON.parse(raw);Object.defineProperty(parsedPoison.operations[0].parameters,'__proto__',{value:{polluted:'bad'},enumerable:true});parsedPoison.operations[0].parameters.paths=[['cached']];
 const sanitized=parseProject(JSON.stringify(parsedPoison));assert.equal({}.polluted,undefined);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'__proto__'),false);assert.equal(Object.hasOwn(sanitized.operations[0].parameters,'paths'),false);
 assert.throws(()=>serializeProject({...state,originalModel:{...model,triangles:[[NaN,0,0,1,1,1,2,2,2]]}}),/Coordenada/);
+{
+ const adaptive={...base,operation:'adaptive2d',tool:'flat'};
+ const adaptiveProject=(parameters,extras={})=>({name:'Adaptive geometry',modelName:'Pocket',originalModel:model,setup:{},
+  draft:{parameters,toolNumber:1},operations:[{id:1,name:'Adaptive',parameters,toolNumber:1}],tools:[],...extras});
+ const cadPocket={...cavity,matchKey:'pocket-floor'};
+ const cadParameters={...adaptive,areaMode:'cad-pocket',cadPocket};
+ // The document codec treats STEP bytes as opaque. Verify the source is carried through intact.
+ const stepBytes=Buffer.from('ISO-10303-21;');
+ const source={key:'step-pocket',name:'Pocket.step',format:'step',size:stepBytes.length,lastModified:0,
+  step:{encoding:'base64',data:stepBytes.toString('base64'),toleranceMM:.05,translationMM:[2,3,4]}};
+ const cadProject=adaptiveProject(cadParameters,{source});
+ const cadRaw=serializeProject(cadProject),cadOpened=parseProject(cadRaw);
+ assert.deepEqual(cadOpened.source,source);
+ assert.deepEqual(cadOpened.operations[0].parameters.cadPocket,cadPocket);
+ assert.deepEqual(cadOpened.draft.parameters.cadPocket,cadPocket);
+ assert.equal(serializeProject(cadOpened),cadRaw);
+ assert.throws(()=>serializeProject(adaptiveProject(cadParameters)),/STEP original/);
+ assert.throws(()=>serializeProject(adaptiveProject({...cadParameters,operation:'parallel'},{source})),/Fundo CAD/);
+ const rotated=rotateOperationRegions(model,rotateModel(model,[0,0,90]),cadOpened.operations[0].parameters);
+ assert.equal(rotated.needsAreaReview,false);
+ assert.equal(rotated.parameters.cadPocket.matchKey,cadPocket.matchKey);
+ assert.equal(rotated.parameters.cadPocket.loops.length,2);
+ const tilted=rotateOperationRegions(model,rotateModel(model,[20,0,0]),cadOpened.operations[0].parameters);
+ assert.equal(tilted.needsAreaReview,true);
+ assert.equal(tilted.parameters.cadPocket,undefined);
+ const staleProject=adaptiveProject(tilted.parameters,{source});
+ staleProject.operations[0].needsAreaReview=tilted.needsAreaReview;
+ const stale=parseProject(serializeProject(staleProject)).operations[0];
+ assert.equal(stale.needsAreaReview,true);
+ assert.equal(stale.parameters.areaMode,'cad-pocket','a stale selection never reopens as a broader area');
+ for(const selection of [{areaMode:'faces',areaFaces:[0]},{areaMode:'cavity',areaCavities:[cavity]},{areaMode:'silhouette',silhouetteSide:'outside'}]){
+  const restored=parseProject(serializeProject(adaptiveProject({...adaptive,...selection}))).operations[0].parameters;
+  for(const [key,value] of Object.entries(selection))assert.deepEqual(restored[key],value);
+ }
+ const drawingText=[0,'SECTION',2,'ENTITIES',0,'CIRCLE',10,10,20,10,40,10,
+  0,'LINE',10,25,20,0,11,30,21,0,0,'ENDSEC',0,'EOF'].join('\n');
+ const originalModel=dxfStockModel(prepareDXFDrawing(readDXF(drawingText),{unit:'mm',thickness:3,name:'Pocket.dxf'}));
+ const profiles=dxfPaths(originalModel.dxf),closed=profiles.find(path=>path.kind==='closed'),open=profiles.find(path=>path.kind==='open');
+ const dxfParameters={...adaptive,areaMode:'dxf-profile',dxfProfileIds:[closed.id],contourDepthMode:'fixed',contourDepth:2};
+ const dxfRaw=serializeProject(adaptiveProject(dxfParameters,{originalModel})),dxfOpened=parseProject(dxfRaw);
+ assert.deepEqual(dxfOpened.originalModel.dxf,originalModel.dxf);
+ for(const key of ['dxfProfileIds','contourDepthMode','contourDepth'])assert.deepEqual(dxfOpened.operations[0].parameters[key],dxfParameters[key]);
+ assert.equal(serializeProject(dxfOpened),dxfRaw);
+ const invalid=JSON.parse(dxfRaw);
+ invalid.operations[0].parameters.dxfProfileIds=[open.id];
+ assert.throws(()=>parseProject(JSON.stringify(invalid)),/Seleção DXF inválida/);
+ console.log('PASS: Adaptive 2D STEP pocket, DXF profile, legacy mesh selection and project review state round-trip.');
+}
 console.log('PASS: portable project exact embedded mesh, rotation, setup, draft, ordered operations, cavities/islands, tools, per-operation selection, view round-trip and legacy G64/tolerance mode migration; no stale paths; recalculation and malformed project rejection.');

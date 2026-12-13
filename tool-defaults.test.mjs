@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from './dist/tool-library.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from './dist/tool-library.js';
 import {validateTaper} from './dist/cutter.js';
 
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
 const fresh=memory();assert.deepEqual(readToolLibrary(fresh),[]);
 const presets=seedDefaultTools(fresh);
-assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20]]);
-assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3]);
-assert.deepEqual(presets.map(t=>t.flutes),[2,2,2]);
-assert.deepEqual(presets.map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
+assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20],['drill',5,52],['drill',3,33],['drill',6,57],['drill',8,75]]);
+assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7]);
+assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2]);
+assert.deepEqual(presets.slice(0,3).map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
 const cone=presets[2];assert.equal(cone.taperAngle,4.18);validateTaper(cone);
 assert.match(cone.notes,/4,18/);
 const firstRaw=fresh.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(fresh);assert.equal(fresh.getItem(TOOL_LIBRARY_KEY),firstRaw);
@@ -20,14 +20,14 @@ assert.equal(readToolLibrary(fresh).find(t=>t.id===changed.id).flute,14);
 
 const existing=memory(),old=saveLibraryTool(existing,{...presets[0],name:'Fresa já cadastrada',diameter:6,toolNumber:1});
 const merged=seedDefaultTools(existing);assert.deepEqual(merged.find(t=>t.id===old.id),old);
-assert.equal(new Set(merged.map(t=>t.toolNumber)).size,4);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
+assert.equal(new Set(merged.map(t=>t.toolNumber)).size,8);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
 const equivalent=memory(),matching=saveLibraryTool(equivalent,{...presets[0],name:'Reta do usuário',toolNumber:27});
-assert.equal(seedDefaultTools(equivalent).length,3);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
+assert.equal(seedDefaultTools(equivalent).length,7);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
 
 const retry=memory();let failMarker=true;
 const interrupted={getItem:retry.getItem,setItem:(key,value)=>{if(key===TOOL_DEFAULTS_KEY&&failMarker)throw Error('Marker quota');retry.setItem(key,value);}};
-assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,3);
-failMarker=false;assert.equal(seedDefaultTools(interrupted).length,3,'retry after a marker failure must not duplicate tools');
+assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,7);
+failMarker=false;assert.equal(seedDefaultTools(interrupted).length,7,'retry after a marker failure must not duplicate tools');
 const denied=memory();assert.throws(()=>seedDefaultTools({getItem:denied.getItem,setItem:()=>{throw Error('Quota');}}),/Quota/);
 assert.equal(denied.getItem(TOOL_LIBRARY_KEY),null);assert.equal(denied.getItem(TOOL_DEFAULTS_KEY),null);
 const corrupt=memory();corrupt.setItem(TOOL_LIBRARY_KEY,'invalid');assert.throws(()=>seedDefaultTools(corrupt),/JSON/);
@@ -54,7 +54,7 @@ console.log('PASS: requested defaults and cone angle, non-destructive persistent
  assert.deepEqual(operation,before[2]);assert.deepEqual(legacy,before,'migration cannot mutate existing project data');
  assert.equal(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY),'1');
  const edited=saveLibraryTool(storage,{...updated[1],feed:1900,rpm:17500,reach:38},updated[1]);deleteLibraryTool(storage,updated[2]);
- const raw=storage.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(storage);migrateToolCuttingDefaults(storage);
+ seedDefaultTools(storage);const raw=storage.getItem(TOOL_LIBRARY_KEY);seedDefaultTools(storage);migrateToolCuttingDefaults(storage);
  assert.equal(storage.getItem(TOOL_LIBRARY_KEY),raw,'later edits and deletions must survive reload');
  assert.equal(readToolLibrary(storage).find(t=>t.id===edited.id).feed,1900);
  const chosen=defaultToolForOperation(readToolLibrary(storage),'parallel');assert.equal(chosen.id,edited.id);assert.equal(chosen.toolNumber,13);assert.equal(chosen.feed,1900);assert.equal(chosen.rpm,17500);
@@ -93,3 +93,27 @@ console.log('PASS: requested defaults and cone angle, non-destructive persistent
  assert.throws(()=>migrateToolCuttingDefaults(invalid),/corte útil maior que 40/);assert.equal(invalid.getItem(TOOL_LIBRARY_KEY),original);assert.equal(invalid.getItem(TOOL_CUTTING_DEFAULTS_KEY),null);
 }
 console.log('PASS: requested cutting-default migration, preserved identities and project snapshots, current-library ball defaults, isolated copies, edits/deletions and atomic retry handling.');
+
+{
+ const storage=memory();
+ const old=[{...presets[0],toolNumber:4,feed:725},presets[1],presets[2]];
+ storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(old));storage.setItem(TOOL_DEFAULTS_KEY,'1');
+ const seeded=seedDefaultTools(storage),drill=defaultToolForOperation(seeded,'drill');
+ assert.deepEqual(seeded.slice(0,3),old);
+ assert.deepEqual([drill.toolNumber,drill.drillAngle,drill.shankDiameter],[1,118,5]);
+ assert.equal(drill.feed,undefined);assert.equal(drill.rpm,undefined);assert.equal(drill.reach,undefined);
+ deleteLibraryTool(storage,drill);assert.deepEqual(seedDefaultTools(storage).slice(0,3),old);assert.equal(seedDefaultTools(storage).some(tool=>tool.id===drill.id),false);
+ const existing=memory(),custom={...drill,id:'my-drill',name:'Minha broca',feed:250};
+ existing.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([custom]));
+ existing.setItem(TOOL_DEFAULTS_KEY,'1');assert.deepEqual(seedDefaultTools(existing).filter(tool=>tool.diameter===5),[custom]);
+}
+{
+ const storage=memory(),stored=[presets[0],{...presets[3],name:'Minha Ø5',toolNumber:5}];
+ storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(stored));
+ storage.setItem(TOOL_DEFAULTS_KEY,'1');storage.setItem(TOOL_DRILL_DEFAULT_KEY,'1');
+ const upgraded=seedDefaultTools(storage);
+ assert.deepEqual(upgraded.slice(0,2),stored);
+ assert.deepEqual(upgraded.slice(2).map(tool=>[tool.diameter,tool.flute,tool.toolNumber]),[[3,33,2],[6,57,6],[8,75,7]]);
+ deleteLibraryTool(storage,upgraded.at(-1));assert.equal(seedDefaultTools(storage).some(tool=>tool.id===upgraded.at(-1).id),false);
+}
+console.log('PASS: Ø5 wood drill seeded on upgrade, preserved tools, occupied T4, deletion and equivalent geometry.');

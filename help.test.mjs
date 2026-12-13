@@ -123,10 +123,10 @@ function harness(){
  assert.match(h.popup.children[1].textContent,/Externa trabalha por fora/);
  assert.ok(h.popup.children.some(node=>node.dataset.diagram==='contour-side'),'Side selector shows the inside/outside illustration');
 }
-for(const [id,title,diagram] of [['contours-silhouette','Silhueta inteira para acabamento','flat-finish'],['profile-silhouette','Silhueta inteira do STL','contour-side']]){
- const h=harness(),field=h.control(id,'button');h.emit('pointerover',field);h.tick(1500);
- assert.equal(h.popup.children[0].textContent,title);
- assert.ok(h.popup.children.some(node=>node.dataset.diagram===diagram),'Silhouette shortcut has operation-specific help: '+id);
+{
+ const h=harness(),field=h.control('pick-silhouette','button');h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.children[0].textContent,'Silhueta inteira da peça');
+ assert.ok(h.popup.children.some(node=>node.dataset.diagram==='contour-side'),'Shared silhouette button shows its geometry help');
 }
 assert.equal(CAM_COMMAND_HELP.contours2d.title,'Desbaste 2D');
 assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');

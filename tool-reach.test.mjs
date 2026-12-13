@@ -3,6 +3,8 @@ import {generate,gcode,validate,demo} from './dist/engine.js';
 import {getToolReach,validateToolReachParameters,cutterProfile} from './dist/cutter.js';
 import {ncMotionRecords} from './nc-test-parser.mjs';
 import {simulationMotionSegments,sweptHeight} from './dist/simulation.js';
+import {fixture} from './adaptive-2d-benchmark-fixtures.mjs';
+import {translateText} from './dist/i18n.js';
 
 const rect=(x0,y0,x1,y1,z)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];
 const model={size:[20,16,15.436],triangles:[...rect(0,0,20,16,-15.436),...rect(8,6,12,10,0)]};
@@ -19,6 +21,19 @@ assert.ok(result.adaptive3d.mainLayers>=2);
 assert.throws(()=>generate(model,{...base,reach:15}),/Comprimento livre insuficiente.*15\.434/);
 for(const reach of [undefined,null,''])assert.throws(()=>generate(model,{...base,reach}),/Comprimento livre não informado.*Informe o Comprimento livre real/);
 assert.throws(()=>generate(model,{...base,depth:15.1}),/camada principal.*comprimento de corte/);
+
+// The 2D preflight reports the same useful dimensions before making the
+// engagement grid. A missing stickout still falls back to the flute length.
+{
+ const pocket=fixture(false),parameters={...pocket.p,top:40,reach:40,flute:15,safe:45};
+ assert.throws(()=>generate(pocket.model,parameters),error=>{
+  assert.match(error.message,/Alcance disponível de 40\.000 mm.*Alcance necessário de 42\.000 mm/);
+  assert.match(translateText(error.message,'en'),/Available reach is 40\.000 mm.*Required reach is 42\.000 mm/);
+  assert.match(translateText(error.message,'es'),/Alcance disponible de 40\.000 mm.*Alcance necesario de 42\.000 mm/);
+  return true;
+ });
+ assert.throws(()=>generate(pocket.model,{...parameters,reach:null}),/Comprimento livre não informado.*42\.000 mm.*15\.000 mm/);
+}
 
 // Reach is independent of the programmed work origin and of Z-safe. Compare
 // the physical rounded NC endpoints, including a fractional G54 origin.

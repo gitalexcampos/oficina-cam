@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createSelectionGeometry} from './dist/selection-geometry.js';
+import {cadFaceIdAt,cadFaceSelection,createCADFaceGeometry,cadFaceOutline,createSelectionGeometry} from './dist/selection-geometry.js';
 
 // Independent polygon/rectangle-union answers. None of these use the CAM
 // raster, projected-union builder, or its own clearance certificates.
@@ -88,3 +88,62 @@ for(let y=0;y<32;y++)for(let x=0;x<32;x++)near(dense.cellClearance(x,y,x+1,y+1),
 console.log('PASS: exact selected projection union, internal diagonals/overlaps, concavity, coplanar selection holes, subcell slits, winding and continuous stroke certificates.');
 console.log('PASS: projected-silhouette whole-cell clearance, exact boundary touches, enclosed subcell holes, microscopic gaps and exterior cells.');
 console.log('PASS: dense curved selection above 80k facets retains its exact silhouette without internal-edge overlap work.',JSON.stringify({triangles:denseTriangles.length,candidateEdges:dense.stats.candidateEdges,edgeCoverageChecks:dense.stats.edgeCoverageChecks}));
+
+
+// Click identity, face highlights and XY boundaries use the same OCCT face
+// ranges. Projection joins overlaps, retains a trim hole and draws at stock top.
+{
+ const wall=[[0,0,-4,0,10,-4,0,10,0],[0,0,-4,0,10,0,0,0,0]];
+ const almostVertical=wall.map(t=>t.map((v,i)=>i%3===0?t[i+2]*Math.cos(Math.PI/2):v));
+ const shoulder=rect(18,8,24,12,-2),island=rect(26,17,28,19,-1);
+ const ranges=[
+  {id:'occt:ring',first:0,last:frame.length-1},
+  {id:'occt:shoulder',first:frame.length,last:frame.length+1},
+  {id:'occt:island',first:frame.length+2,last:frame.length+3},
+  {id:'occt:wall',first:frame.length+4,last:frame.length+5}
+ ];
+ const cadModel={...model([...frame,...shoulder,...island,...almostVertical]),cadFaceRanges:ranges};
+ const ids=ranges.map(face=>face.id);
+ assert.equal(cadFaceIdAt(cadModel,0),'occt:ring');
+ assert.equal(cadFaceIdAt(cadModel,frame.length-1),'occt:ring');
+ assert.equal(cadFaceIdAt(cadModel,frame.length+1),'occt:shoulder');
+ assert.equal(cadFaceIdAt(cadModel,frame.length+5),'occt:wall');
+ assert.equal(cadFaceIdAt(cadModel,frame.length+6),null);
+ assert.equal(cadFaceIdAt(cadModel,-1),null);
+ const picked=cadFaceSelection(cadModel,[...ids,'occt:ring']);
+ assert.deepEqual(picked.projectedIds,ids.slice(0,3));
+ assert.deepEqual(picked.zeroAreaIds,['occt:wall']);
+ assert.equal(picked.indices.length,frame.length+6);
+ assert.equal(picked.projectedIndices.length,frame.length+4);
+ assert.throws(()=>cadFaceSelection(cadModel,['occt:missing']),/Selecionada|novamente/i);
+ assert.throws(()=>createCADFaceGeometry(cadModel,['occt:wall']),/não têm área/);
+ assert.deepEqual(cadFaceOutline(cadModel,['occt:wall'],1),{edges:[],bounds:null,zeroAreaIds:['occt:wall']});
+ const selected=createSelectionGeometry(cadModel,{areaMode:'faces',areaFaces:[0],cadFaces:ids});
+ assert.ok(selected.query(10,10).distance<0,'the hole in the CAD trim is excluded');
+ assert.ok(selected.query(21,10).distance>0,'the selected shoulder extends the boundary');
+ near(selected.query(19,10).distance,Math.sqrt(5)); // The overlapping trim edge is internal.
+ assert.ok(selected.query(25,14).distance<0);
+ assert.ok(selected.segmentClearance([22,10],[27,18])<=0,'the gap between CAD faces stays excluded');
+ const outline=cadFaceOutline(cadModel,ids,3.25);
+ assert.deepEqual(outline.zeroAreaIds,['occt:wall']);
+ assert.deepEqual(outline.bounds,{min:[0,0],max:[28,20]});
+ assert.deepEqual(outline.edges.map(edge=>edge.map(point=>point.slice(0,2))),selected.boundarySegments);
+ assert.ok(outline.edges.every(edge=>edge.every(point=>point[2]===3.25)));
+ assert.ok(cadFaceOutline(cadModel,ids.slice().reverse(),7).edges.every(edge=>edge.every(point=>point[2]===7)));
+}
+
+{
+ // The furthest edge in XY lies on the interior tangent of this curved
+ // face, between its two trimmed ends, even though its triangles overlap.
+ const point=(i,y)=>[8+4*Math.sin(i*Math.PI/6),y,Math.cos(i*Math.PI/6)-3],triangles=[];
+ for(let i=-2;i<8;i++){
+  const a=point(i,2),b=point(i+1,2),c=point(i+1,8),d=point(i,8);
+  triangles.push([...a,...b,...c],[...a,...c,...d]);
+ }
+ const surface={...model(triangles),cadFaceRanges:[{id:'occt:folded',first:0,last:triangles.length-1}]};
+ const selection=createCADFaceGeometry(surface,['occt:folded']),outline=cadFaceOutline(surface,['occt:folded'],5);
+ near(outline.bounds.max[0],12);
+ near(selection.query(11.8,5).distance,.2);
+ assert.ok(outline.edges.some(edge=>edge.every(p=>Math.abs(p[0]-12)<1e-9)));
+}
+console.log('PASS: CAD face ranges, visible face identity, multi-selection with overlaps and holes, edge-on faces and projected boundary at stock top.');

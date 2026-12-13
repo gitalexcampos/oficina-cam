@@ -9,9 +9,11 @@ self.onmessage=async ({data:{buffer,format,tolerance}})=>{
   const result=reader(new Uint8Array(buffer),options);
   const count=result.meshes?.reduce((total,mesh)=>total+mesh.index.array.length/3,0)??0;
   if(count>250000){postMessage({error:'Limite: 250 mil triângulos.'});return;}
-  // Keep only geometry and the assembly hierarchy across the worker boundary.
-  const meshes=result.meshes?.map(mesh=>({attributes:{position:mesh.attributes.position},index:mesh.index}));
-  postMessage({mesh:{success:result.success,root:result.root,meshes}});
+  // Retain STEP face membership, alongside geometry and the hierarchy.
+  const stepMetadata=format==='step'?{cadTessellationToleranceMM:tolerance}:{};
+  const meshes=result.meshes?.map(mesh=>({attributes:{position:mesh.attributes.position},index:mesh.index,
+   ...(format==='step'&&mesh.brep_faces?{brep_faces:mesh.brep_faces.map(({first,last})=>({first,last}))}:{})}));
+  postMessage({mesh:{success:result.success,root:result.root,meshes,...stepMetadata}});
  }catch{
   postMessage({error:'Arquivo CAD inválido ou leitor local indisponível.'});
  }

@@ -199,3 +199,23 @@ const savedRecord=(h,id)=>h.records.find(item=>item.id===id);
  const saved=savedRecord(manual,record.id);assert.equal(saved.needsReview,false);for(const operation of operationIds){const settings=profile(saved,operation);assert.equal(settings.feed,900);assert.ok(Math.abs(Math.PI*settings.rpm/1000-60)<1e-8);}
 }
 console.log('PASS: tool-linked preset editor, five materials per cutter, isolated save, per-operation profiles, custom material seeding, compact fields, current-operation apply, manual legacy initialization, guards, scoped restore, backups and concurrent changes.');
+
+{
+ const h=harness(),drill=saveLibraryTool(h.storage,{name:'Broca para madeira',toolNumber:4,tool:'drill',diameter:5,drillAngle:118,flute:52});
+ Object.assign(h.current,drill,{operation:'drill',libraryToolId:drill.id,drillCycle:'peck',reach:null});
+ h.ui.openForCurrent(drill.id);assert.equal(h.node('tool').value,drill.id);
+ const original=h.choose(drill.id,'softwood');
+ assert.deepEqual(h.node('operation').children.map(option=>option.value),['drill']);
+ for(const key of ['stepPercent','depthPercent','plunge'])assert.equal(h.node(key).parentElement.hidden,true);
+ assert.equal(h.node('drillPeck').parentElement.hidden,false);
+ assert.equal(h.node('use').disabled,true);
+ h.edit('rpm',3500);h.edit('feed',350);h.edit('drillPeck',4);h.submit();
+ assert.deepEqual(savedRecord(h,original.id).operations.drill,{feed:350,rpm:3500,drillPeck:4});
+ h.node('use').click();assert.deepEqual(h.applications.at(-1).change,{feed:350,rpm:3500,drillPeck:4});
+ h.current.drillCycle='simple';h.ui.refresh();h.node('use').click();
+ assert.deepEqual(h.applications.at(-1).change,{feed:350,rpm:3500});
+ h.node('new').click();h.edit('name','Madeira de teste');h.edit('feed',400);h.submit();
+ assert.equal(h.records.find(record=>record.name==='Madeira de teste').operations.drill.feed,400);
+ h.choose(h.tools[0].id);assert.equal(h.node('stepPercent').parentElement.hidden,false);assert.equal(h.node('stepPercent').required,true);assert.equal(h.node('drillPeck').parentElement.hidden,true);
+}
+console.log('PASS: drilling preset form, material selection, custom material, and explicit apply for both cycles.');

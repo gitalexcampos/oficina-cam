@@ -1,6 +1,6 @@
 import {cutterProfile} from './cutter.js';
 import {createCavityGeometry,selectedCavities} from './cavity.js';
-import {createSelectionGeometry} from './selection-geometry.js';
+import {cadFaceSelection,createSelectionGeometry} from './selection-geometry.js';
 // XY selection from the actual projected STL triangles. No convex hull:
 // concavities and through holes remain excluded.
 export function planarFace(model,seed){
@@ -32,26 +32,71 @@ export function demoFaces(){
  const wall=(a,b,lo,hi)=>triangles.push([...a,lo,...b,lo,...b,hi],[...a,lo,...b,hi,...a,hi]);
  const outer=[[0,0],[40,0],[40,32],[0,32]],inner=[[10,8],[30,8],[30,24],[10,24]];for(let i=0;i<4;i++){wall(outer[i],outer[(i+1)%4],-12,-6);wall(inner[i],inner[(i+1)%4],-6,0);}return {size:[40,32,12],triangles};
 }
-export function buildArea(model,p,rawOnly=false){
+// Decompose the CAD projection into exact trapezoids of the sampled CAD
+// trims, with even-odd fill for inner loops. The existing projected union then
+// removes seams between selected faces. The display mesh never supplies a trim.
+export function cadRegionTriangles(regions){
+ const triangles=[];
+ for(const {loops} of regions){
+  const events=new Map();
+  const event=y=>{if(!events.has(y))events.set(y,{add:[],remove:[]});return events.get(y);};
+  for(const loop of loops)for(let i=0;i<loop.length;i++){
+   let a=loop[i],b=loop[(i+1)%loop.length];
+   if(a[1]===b[1])continue;
+   if(a[1]>b[1])[a,b]=[b,a];
+   const edge={a,b};event(a[1]).add.push(edge);event(b[1]).remove.push(edge);
+  }
+  const levels=[...events.keys()].sort((a,b)=>a-b),active=new Set();
+  const xAt=({a,b},y)=>y===a[1]?a[0]:y===b[1]?b[0]:a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]);
+  for(let i=1;i<levels.length;i++){
+   const low=levels[i-1],high=levels[i],mid=(low+high)/2,change=events.get(low);
+   for(const edge of change.remove)active.delete(edge);
+   for(const edge of change.add)active.add(edge);
+   const ordered=[...active].sort((a,b)=>xAt(a,mid)-xAt(b,mid));
+   if(ordered.length%2)throw Error('A projeção da face CAD está aberta ou é ambígua.');
+   for(let j=0;j<ordered.length;j+=2){
+    const a=[xAt(ordered[j],low),low,0],b=[xAt(ordered[j+1],low),low,0],
+      c=[xAt(ordered[j+1],high),high,0],d=[xAt(ordered[j],high),high,0];
+    if(a[0]!==b[0])triangles.push([...a,...b,...c]);
+    if(c[0]!==d[0])triangles.push([...a,...c,...d]);
+    if(triangles.length>160000)throw Error('Fronteira CAD muito complexa. Selecione menos faces.');
+   }
+  }
+ }
+ return triangles;
+}
+export function buildArea(model,p,rawOnly=false,cadRegions){
  const mode=p.areaMode??'stock';if(!['stock','silhouette','faces','cavity'].includes(mode))throw Error('Área de usinagem inválida.');if(mode==='stock')return null;
  if(mode==='cavity')return buildCavityArea(model,p,rawOnly);
- let indices=mode==='silhouette'?model.triangles.map((_,i)=>i):p.areaFaces;
+ const cadTrim=p.operation==='parallel'&&mode==='faces'&&p.cadParallelFaces;
+ const cadFaces=mode==='faces'&&p.cadFaces!==undefined?cadFaceSelection(model,p.cadFaces):null;
+ if(cadFaces&&!cadFaces.projectedIds.length)throw Error('As faces CAD selecionadas não formam uma área no plano XY da montagem.');
+ if(cadTrim){
+  if(!p.cadParallelFaces.length||cadRegions?.length!==p.cadParallelFaces.length)throw Error('Selecione uma ou mais faces CAD antes de calcular.');
+  createCavityGeometry(model,{areaCavities:cadRegions},{checkSeed:false});
+  model={...model,triangles:cadRegionTriangles(cadRegions)};
+ }
+ let indices=cadFaces?.indices??(mode==='silhouette'||cadTrim?model.triangles.map((_,i)=>i):p.areaFaces);
  if(!Array.isArray(indices)||!indices.length||indices.some(i=>!Number.isInteger(i)||!model.triangles[i]))throw Error('Clique em Selecionar faces e escolha uma região da peça.');indices=[...new Set(indices)];
  const h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);if(!Number.isFinite(h)||h<.02||nx*ny>(rawOnly?170000:80000))throw Error('Seleção excede a malha de 80 mil células. Aumente a resolução (mínimo 0,02 mm).');
  // Form the top-view silhouette once, before visiting support cells. The
  // triangulation order/density must not create transient polygon fragments
  // inside each cell. This union retains holes, concavities and separate faces.
- const geometry=createSelectionGeometry(model,{...p,areaFaces:indices}),rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny),radius=rawOnly?0:cutterProfile(p).radius+.003;
+ const geometry=createSelectionGeometry(model,{...p,areaFaces:indices}),rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny);
+ // Keep the sweep inside the sampled CAD boundary with a guard for tessellation.
+ const cadGuard=cadFaces?(model.cadTessellationToleranceMM??0):0;
+ const radius=rawOnly?0:cutterProfile(p).radius+.003+(cadTrim||cadFaces?.indices.length ? .002 : 0)+cadGuard;
  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
   const k=y*nx+x,clearance=geometry.cellClearance(x*h,y*h,(x+1)*h,(y+1)*h);
-  if(clearance<0)continue;
+  if(clearance<cadGuard)continue;
   rawMask[k]=1;
   // The complete center cell plus the cutter disk remains in the silhouette.
   // The .003 margin also covers the exported G54 XY rounding.
   if(!rawOnly&&clearance>=radius)mask[k]=1;
  }
+ if(cadFaces&&!rawMask.some(Boolean))throw Error('A projeção das faces CAD é estreita demais para a malha de apoio. Escolha faces adicionais ou use uma malha mais fina.');
  if(!rawOnly&&!mask.some(Boolean))throw Error('A fresa não cabe na área selecionada nesta resolução. Escolha uma área maior, uma fresa menor ou uma resolução mais fina.');
- return {mode,h,nx,ny,mask,rawMask,selected:indices.length};
+ return {mode,h,nx,ny,mask,rawMask,selected:cadFaces?.projectedIds.length??(cadTrim?cadRegions.length:indices.length),...(cadTrim||cadFaces?{cad:true}:{})};
 }
 function buildCavityArea(model,p,rawOnly){
  const geometry=createCavityGeometry(model,p),h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h),limit=rawOnly?170000:80000;

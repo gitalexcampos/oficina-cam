@@ -4,8 +4,8 @@ import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {getPostProcessor,postComment} from './post-processors.js';
 
-export const operationNames={adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
-export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='dxf-profile'&&(p.contourHeight??'previous')==='previous';}
+export const operationNames={adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&!['dxf-profile','cad-pocket'].includes(p.areaMode)&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
 export function usesMachiningDependencies(p){return usesPlanarWallStock(p)||usesPreviousStock(p);}
@@ -100,7 +100,7 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
-export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='tapered-ball'?[p.taperAngle]:[])].join(':');}
+export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
 export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}

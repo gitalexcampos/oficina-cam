@@ -1,9 +1,9 @@
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
-import {PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool} from './preset-library.js';
+import {PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
 import {TOOL_LIBRARY_KEY,readToolLibrary} from './tool-library.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 
-const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite'};
+const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
 const presetLibraryUIFields=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryUIRates=['feed','plunge','rpm'];
 
@@ -11,11 +11,13 @@ const presetLibraryUIRates=['feed','plunge','rpm'];
 // changes visible fields; library writes and operation changes stay explicit.
 export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChanged=()=>{},isBusy=()=>false}){
  const root=document.getElementById('preset-library')??document.createElement('section');root.id='preset-library';root.className='preset-library preset-library-compact';
- root.innerHTML=`<h2>Presets das ferramentas</h2><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><div class="preset-library-material-row"><label>Material<select id="preset-library-list"></select></label><button id="preset-library-new" type="button">Novo material</button></div><form id="preset-library-form" hidden><label>Nome do material<input id="preset-library-name" maxlength="120" required></label><label>Operação<select id="preset-library-operation"></select></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" max="80" step="any" required></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" max="1000" step="any" required></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Avanço por dente · mm/dente<input id="preset-library-feedPerTooth" type="number" min="0" step="any"></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="preset-library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="preset-library-review" class="preset-library-message" data-kind="warning" role="status" hidden></p><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button><button id="preset-library-restore" type="button">Restaurar avanços e RPM</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="preset-library-message" hidden></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div></div>`;
+ root.innerHTML=`<h2>Presets das ferramentas</h2><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><div class="preset-library-material-row"><label>Material<select id="preset-library-list"></select></label><button id="preset-library-new" type="button">Novo material</button></div><form id="preset-library-form" hidden><label>Nome do material<input id="preset-library-name" maxlength="120" required></label><label>Operação<select id="preset-library-operation"></select></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" max="80" step="any" required></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" max="1000" step="any" required></label><label hidden>Passo máximo de furação · mm<input id="preset-library-drillPeck" type="number" min="0.001" max="2000" step="any"></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Avanço por dente · mm/dente<input id="preset-library-feedPerTooth" type="number" min="0" step="any"></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="preset-library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="preset-library-review" class="preset-library-message" data-kind="warning" role="status" hidden></p><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button><button id="preset-library-restore" type="button">Restaurar avanços e RPM</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="preset-library-message" hidden></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div></div>`;
  const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??appStorage(),readTools=()=>getTools?getTools():readToolLibrary(store());
  let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label,authored=false){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;if(authored)element.setAttribute('data-i18n-authored','');return element;}
- for(const [id,label] of Object.entries(PRESET_OPERATION_NAMES)){const item=option(id,label);item.hidden=id==='rough';find('operation').append(item);}
+ const isDrill=()=>draft?.referenceCutter.tool==='drill';
+ const rateFields=()=>isDrill()?['feed','rpm']:presetLibraryUIRates;
+ const profileFields=()=>isDrill()?['feed','rpm','drillPeck']:presetLibraryUIFields;
  function message(text,kind='info'){find('message').textContent=text;find('message').dataset.kind=kind;find('message').hidden=!text;}
  function action(fn){const failed=error=>{if(error.name!=='AbortError')message('Não foi possível concluir: '+error.message,'error');return null;};try{const value=fn();return value?.catch?value.catch(failed):value;}catch(error){return failed(error);}}
  function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name;}
@@ -34,10 +36,19 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   syncCuttingParameters(fields,initialize&&changed==='rpm'?null:changed);
   if(initialize&&changed==='vc'&&Number(fields.rpm.value)>0){fields.feed.value=initialFeed;syncCuttingParameters(fields,'feed');fields.vc.value=initialVc;}
  }
- function showProfile(){find('operation').value=selectedOperation;for(const key of presetLibraryUIFields)find(key).value=String(draft?.operations[selectedOperation]?.[key]??'');syncCutting();}
+ function showProfile(){
+  const drill=isDrill(),operations=presetOperationsForTool(draft?.referenceCutter.tool);
+  if(!operations.includes(selectedOperation))selectedOperation=operations[0];
+  const select=find('operation');select.replaceChildren(...operations.map(id=>{const item=option(id,PRESET_OPERATION_NAMES[id]);item.hidden=id==='rough';return item;}));select.value=selectedOperation;
+  for(const key of ['stepPercent','depthPercent','plunge','drillPeck']){
+   const field=find(key);field.parentElement.hidden=key==='drillPeck'?!drill:drill;field.required=key!=='drillPeck'&&!drill;
+  }
+  for(const key of profileFields())find(key).value=String(draft?.operations[selectedOperation]?.[key]??'');
+  syncCutting();
+ }
  function captureProfile(){
   if(!draft)return;draft.name=find('name').value;
-  const profile={};for(const key of presetLibraryUIFields){const text=find(key).value.trim();profile[key]=text===''?(presetLibraryUIRates.includes(key)?null:NaN):Number(text);}
+  const profile={};for(const key of profileFields()){const text=find(key).value.trim();profile[key]=text===''?(rateFields().includes(key)||key==='drillPeck'?null:NaN):Number(text);}
   draft.operations[selectedOperation]=profile;
   if(selectedOperation===seedOperation)for(const operation of seedTargets)draft.operations[operation]={...profile};
  }
@@ -57,9 +68,14 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  }
  function fill(record=null,{fresh=false,operation=currentOperation()}={}){
   original=record&&!fresh?structuredClone(record):null;draft=record?structuredClone(record):null;
+  const tool=linkedTool();
+  if(draft&&tool&&(tool.tool==='drill')!==isDrill()){
+   const base=defaultPresetForTool(tool,'softwood');
+   draft={...base,...Object.fromEntries(['id','toolId','material','name','notes'].map(key=>[key,draft[key]]))};
+  }
   selectedOperation=Object.hasOwn(PRESET_OPERATION_NAMES,operation)?operation:'face';seedOperation=null;seedPending=false;seedTargets=new Set();
-  if(draft&&(fresh||Object.values(draft.operations).every(profile=>presetLibraryUIRates.every(key=>profile[key]===null)))){
-   seedPending=true;seedTargets=new Set(Object.keys(PRESET_OPERATION_NAMES));
+  if(draft&&(fresh||Object.values(draft.operations).every(profile=>rateFields().every(key=>profile[key]===null)))){
+   seedPending=true;seedTargets=new Set(Object.keys(draft.operations));
   }
   find('name').value=draft?.name??'';showProfile();dirty=fresh;pending=null;find('confirm').hidden=true;find('form').hidden=!draft;find('list').value=original?.id??'';updateButtons();
  }
@@ -82,7 +98,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  find('tool').onchange=()=>{const id=find('tool').value;guard(()=>{fill();find('tool').value=id;renderMaterials();message('');});};
  find('list').onchange=()=>{const id=find('list').value;guard(()=>{if(id)select(id);else fill();});};
  find('operation').onchange=()=>{
-  if(!draft)return;const next=find('operation').value;if(!Object.hasOwn(PRESET_OPERATION_NAMES,next)){find('operation').value=selectedOperation;return;}
+  if(!draft)return;const next=find('operation').value;if(!Object.hasOwn(draft.operations,next)){find('operation').value=selectedOperation;return;}
   captureProfile();selectedOperation=next;showProfile();message('');updateButtons();
  };
  find('form').oninput=event=>{
@@ -99,10 +115,11 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  };
  find('new').onclick=()=>guard(()=>action(()=>{
   const tool=readTools().find(item=>item.id===find('tool').value);if(!tool)throw Error('Selecione uma ferramenta.');
-  const operation=currentOperation(),source=original?latestSelected():null;
-  const reference=source?presetOperationSettings(source,operation):tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
-  const seed={...reference};for(const key of presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
-  const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(Object.keys(PRESET_OPERATION_NAMES).map(id=>[id,{...seed}]))};
+  const operations=presetOperationsForTool(tool.tool),current=currentOperation(),operation=operations.includes(current)?current:operations[0];
+  const source=original?latestSelected():null,drill=tool.tool==='drill';
+  const reference=source?.operations[operation]?presetOperationSettings(source,operation):drill?{feed:tool.feed,rpm:tool.rpm,drillPeck:null}:tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
+  const seed={...reference};for(const key of drill?['feed','rpm']:presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
+  const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(operations.map(id=>[id,{...seed}]))};
   fill(record,{fresh:true,operation});renderMaterials();message('');find('name').focus?.();
  }));
  find('form').onsubmit=event=>{event.preventDefault();if(!draft||pending||importing)return;action(()=>{
@@ -111,7 +128,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   const input={...structuredClone(draft),referenceCutter:presetReferenceCutter(tool)};
   // The baseline stays unchanged for complete records. Initially empty records
   // use the first profile as their baseline when first saved.
-  if(!original||presetLibraryUIRates.some(key=>input[key]===null))Object.assign(input,draft.operations[seedOperation??selectedOperation]);
+  if(!original||isDrill()||rateFields().some(key=>input[key]===null))Object.assign(input,draft.operations[seedOperation??selectedOperation]);
   const saved=savePreset(store(),input,original?.id);fill(saved,{operation:selectedOperation});changed();message('Preset salvo.','success');
  });};
  find('reload').onclick=()=>{if(draft)guard(()=>{if(original)select(original.id,{operation:selectedOperation});else{fill();renderMaterials();message('');}});};
@@ -119,7 +136,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   if(!draft||!Object.hasOwn(presetLibraryUIMaterials,draft.material))throw Error('Material sem referência padrão.');
   const tool=readTools().find(item=>item.id===draft.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');const defaults=defaultPresetForTool(tool,draft.material),profile=presetOperationSettings(defaults,selectedOperation);
   seedTargets.delete(selectedOperation);if(selectedOperation===seedOperation)seedOperation=null;
-  for(const key of presetLibraryUIRates)find(key).value=profile[key]==null?'':String(profile[key]);syncCutting();captureProfile();dirty=true;updateButtons();message(defaults.needsReview?'Preencha as velocidades desta operação.':'');
+  for(const key of rateFields())find(key).value=profile[key]==null?'':String(profile[key]);if(isDrill()&&defaults.needsReview){draft.needsReview=true;draft.reviewReason=defaults.reviewReason;}syncCutting();captureProfile();dirty=true;updateButtons();message(defaults.needsReview?'Preencha as velocidades desta operação.':'');
  });
  find('use').onclick=()=>action(()=>{
   if(isBusy()||importing)throw Error('Aguarde o cálculo terminar.');if(dirty||pending)throw Error('Salve antes de aplicar.');
@@ -142,5 +159,5 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  if(getDesktop())find('import').onclick=event=>{event.preventDefault();void action(async()=>{const handle=await getDesktop().pick('presets');await importPresetFile(await handle.getFile());});};
  if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('storage',event=>{if(event.key===PRESET_LIBRARY_KEY||event.key===TOOL_LIBRARY_KEY||event.key===null){const updated=refresh({sync:false});if(updated)onChanged(structuredClone(updated));message('Biblioteca alterada em outra aba. Selecione novamente o material.');}});
  fill();refresh();
- return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(){refresh();return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas e sair?',()=>{fill(original);renderMaterials();resume();});return false;}};
+ return {element:root,refresh,hasUnsavedChanges:()=>dirty,openForCurrent(toolId){refresh();if(toolId&&!dirty&&tools.some(tool=>tool.id===toolId)&&find('tool').value!==toolId){fill();find('tool').value=toolId;renderMaterials();}return root;},edit(id){guard(()=>{refresh();select(id);});},beforeLeave(resume){if(!dirty)return true;confirm('Descartar as alterações não salvas e sair?',()=>{fill(original);renderMaterials();resume();});return false;}};
 }

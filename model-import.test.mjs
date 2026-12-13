@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {generate,rotateModel} from './dist/engine.js';
 import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
 import {parseProject,serializeProject} from './dist/project.js';
-import {CAD_TOLERANCE_MM,convertCADMesh,convertImportedOBJ,encodeSTEPSource,modelFileFormat} from './dist/model-import.js';
+import {CAD_TOLERANCE_MM,convertCADMesh,convertImportedOBJ,encodeSTEPSource,modelFileFormat,restoreSTEPFaceRanges} from './dist/model-import.js';
 
 const require=createRequire(import.meta.url);
 const upstream=path.dirname(path.dirname(require.resolve('occt-import-js')));
@@ -15,7 +15,8 @@ const occt=await require('occt-import-js')();
 const options={linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:CAD_TOLERANCE_MM,angularDeflection:.25};
 const buffer=value=>Uint8Array.from(value).buffer;
 const encoder=new TextEncoder();
-const CAD=(bytes,format)=>convertCADMesh((format==='step'?occt.ReadStepFile:occt.ReadIgesFile)(new Uint8Array(bytes),options));
+const readCAD=(bytes,format)=>(format==='step'?occt.ReadStepFile:occt.ReadIgesFile)(new Uint8Array(bytes),options);
+const CAD=(bytes,format)=>convertCADMesh(readCAD(bytes,format),format==='step'?{cadTessellationToleranceMM:CAD_TOLERANCE_MM}:{});
 
 function boxSTEP(unit){
  const file=fs.readFileSync(path.join(fixtures,'cube-units','cube-'+unit+'.step'),'utf8');
@@ -36,6 +37,52 @@ near(metric.model.size,[100,100,100]);near(imperial.model.size,metric.model.size
 near(metric.translationMM,[-12,8,-123]);near(imperial.translationMM,metric.translationMM);
 near(igesPart.model.size,[10,10,10]);near(objPart.model.size,[50.8,25.4,12.7]);
 assert.equal(objPart.model.triangles.length,16);
+assert.equal(metric.model.cadTessellationToleranceMM,CAD_TOLERANCE_MM);
+assert.equal(metric.model.cadFaceRanges.length,6);
+assert.equal(igesPart.model.cadFaceRanges,undefined);
+assert.equal(objPart.model.cadFaceRanges,undefined);
+assert.deepEqual(rotateModel(metric.model,[13,21,37]).cadFaceRanges,metric.model.cadFaceRanges);
+assert.deepEqual(rotateModel(metric.model,[0,0,0]).cadFaceRanges,metric.model.cadFaceRanges);
+
+const raw=readCAD(mm,'step'),mesh=raw.meshes[0];
+function withMesh(next){return {...raw,meshes:[next],cadTessellationToleranceMM:CAD_TOLERANCE_MM};}
+const reordered=Array.from(mesh.index.array);
+for(const {first,last} of mesh.brep_faces){
+ const replacements=[];
+ for(let t=last;t>=first;t--)replacements.push(reordered[t*3+2],reordered[t*3+1],reordered[t*3]);
+ reordered.splice(first*3,replacements.length,...replacements);
+}
+assert.deepEqual(convertCADMesh(withMesh({...mesh,index:{array:reordered}})).model.cadFaceRanges,metric.model.cadFaceRanges);
+
+// A discarded degenerate triangle must not shift the selection to a neighbor.
+const firstIndex=mesh.index.array[0],degenerate=[firstIndex,firstIndex,firstIndex,...mesh.index.array];
+const offsetRanges=mesh.brep_faces.map(({first,last},i)=>({first:i===0?first:first+1,last:last+1}));
+assert.deepEqual(convertCADMesh(withMesh({...mesh,index:{array:degenerate},brep_faces:offsetRanges})).model,metric.model);
+const emptyFaceRanges=[...offsetRanges,{first:3,last:2}];
+assert.deepEqual(convertCADMesh(withMesh({...mesh,index:{array:degenerate},brep_faces:emptyFaceRanges})).model,metric.model);
+const misorderedRanges=[...offsetRanges,{first:0,last:1}];
+assert.equal(convertCADMesh(withMesh({...mesh,index:{array:degenerate},brep_faces:misorderedRanges})).model.cadFaceRanges,undefined);
+
+const {cadFaceRanges:ignoredRanges,cadTessellationToleranceMM:ignoredTolerance,...oldModel}=metric.model;
+const embeddedStep=encodeSTEPSource(mm,metric.translationMM),previousWorker=globalThis.Worker;
+globalThis.Worker=class{
+ postMessage(message){
+  assert.equal(message.format,'step');
+  assert.equal(message.tolerance,CAD_TOLERANCE_MM);
+  assert.deepEqual(new Uint8Array(message.buffer),new Uint8Array(mm));
+  queueMicrotask(()=>this.onmessage({data:{mesh:withMesh(mesh)}}));
+ }
+ terminate(){}
+};
+try{
+ const document={baseURI:'http://local.test/',getElementById:()=>null};
+ assert.deepEqual(await restoreSTEPFaceRanges(oldModel,embeddedStep,document),metric.model);
+ // The same triangles in a different saved order must never inherit the old indices.
+ const mismatch={...oldModel,triangles:oldModel.triangles.slice().reverse()};
+ assert.equal(await restoreSTEPFaceRanges(mismatch,embeddedStep,document),mismatch);
+}finally{
+ if(previousWorker===undefined)delete globalThis.Worker;else globalThis.Worker=previousWorker;
+}
 near(convertImportedOBJ(objBytes,'mm').model.size,[2,1,.5]);
 const area=objPart.model.triangles.filter(t=>t[2]===0&&t[5]===0&&t[8]===0).reduce((sum,t)=>sum+Math.abs((t[3]-t[0])*(t[7]-t[1])-(t[4]-t[1])*(t[6]-t[0]))/2,0);
 assert.ok(Math.abs(area-1.4*25.4**2)<1e-7,'concave cap is triangulated without filling its notch');
@@ -59,6 +106,12 @@ try{
   assert.deepEqual(reopened.rotation,rotation);
   assert.deepEqual(reopened.source,source);
   if(format==='step'){
+   const malformed=JSON.parse(serializeProject(state));
+   malformed.model.cadFaceRanges[1].first=malformed.model.cadFaceRanges[0].first;
+   assert.throws(()=>parseProject(JSON.stringify(malformed)),/triângulo da face CAD/);
+   delete malformed.model.cadFaceRanges;
+   delete malformed.model.cadTessellationToleranceMM;
+   assert.equal(parseProject(JSON.stringify(malformed)).originalModel.cadFaceRanges,undefined);
    assert.deepEqual(Buffer.from(reopened.source.step.data,'base64'),Buffer.from(sourceBytes));
    assert.deepEqual(reopened.source.step.translationMM,imported.translationMM);
   }
@@ -83,4 +136,4 @@ assert.throws(()=>CAD(encoder.encode('invalid').buffer,'iges'),/inválido/);
 assert.throws(()=>convertImportedOBJ(encoder.encode('v 0 0 0\nf 1 2 3').buffer,'mm'),/vértice inexistente/);
 assert.throws(()=>convertImportedOBJ(objBytes,''),/unidade/);
 assert.throws(()=>convertCADMesh({success:true,root:{children:[{meshes:[0]},{meshes:[1]}]},meshes:[{},{}]}),/Montagens/);
-console.log('PASS: unit conversion, concave OBJ, invalid formats, renaming original source, placement and byte-exact STEP recovery.');
+console.log('PASS: unit conversion, original STEP triangle membership, legacy alignment, rotation, model portability and malformed range rejection.');

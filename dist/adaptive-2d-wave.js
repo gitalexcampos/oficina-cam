@@ -1,0 +1,123 @@
+const bearings=32;
+const bearingStep=2*Math.PI/bearings;
+const turnOrder=[0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,8,-8,10,-10,12,-12,16];
+const unit=Array.from({length:bearings},(_,i)=>[Math.cos(i*bearingStep),Math.sin(i*bearingStep)]);
+const xyLength=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+const maximumCutChecks=1200000;
+
+// Walk the actual remaining stock edge. The leading semicircle predicts how
+// much material an outward or tangential move would take. Every proposed
+// chord is then verified against the continuous swept stock and the pocket.
+export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep}){
+ const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap}=p;
+ const sectorCount=20,sectorAngle=180/sectorCount;
+ const samples=unit.map((_,heading)=>Array.from({length:sectorCount},(_,i)=>{
+  const angle=heading*bearingStep+Math.PI*((i+.5)/sectorCount-.5);
+  return [radius*Math.cos(angle),radius*Math.sin(angle)];
+ }));
+ const pitch=Math.min(radius*.55,Math.max(tolerance*2,radialEngagement*.62));
+ const lengths=[pitch,pitch*.55,Math.min(pitch*.30,tolerance*.70)];
+ const anchorSpacing=Math.max(tolerance*.60,Math.min(pitch*.36,radius*.26));
+ const anchors=new Map(),pending=[];
+ const hash=(point)=>point.map(value=>Math.floor(value/anchorSpacing)).join(',');
+ const keyFor=(point,heading)=>hash(point)+','+Math.floor(heading/8);
+ const record=(point,heading)=>{
+  const key=keyFor(point,heading);
+  if(anchors.has(key))return;
+  const anchor={point,heading};anchors.set(key,anchor);pending.push(anchor);
+ };
+ const safe=(a,b)=>geometry.segment(a,b)>=clearance-1e-9;
+ const estimate=(a,b,heading)=>{
+  let middle=0,end=0;
+  const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+  for(const [dx,dy] of samples[heading]){
+   if(!stock.clear(x+dx,y+dy))middle++;
+   if(!stock.clear(b[0]+dx,b[1]+dy))end++;
+  }
+  return {peak:Math.max(middle,end)*sectorAngle,bite:(middle+end)*sectorAngle/2};
+ };
+ const snapPoint=point=>point.map((value,axis)=>snap(value,axis));
+ let tested=0,cuts=0,cutLength=0,retracts=0,links=0,position=root;
+ let bestFirst=false;
+ const choose=(a,heading)=>{
+  for(const length of lengths){
+   const candidates=[];
+   for(const turn of turnOrder){
+    const bearing=(heading+turn+bearings)%bearings,[x,y]=unit[bearing];
+    const b=snapPoint([a[0]+length*x,a[1]+length*y]);
+    if(xyLength(a,b)<1e-9)continue;
+    const load=estimate(a,b,bearing);
+    if(!load.bite||load.peak>engagementDegrees+sectorAngle)continue;
+    // Prefer advancing with the current tangent and reduce the bite only
+    // when a change of direction or a nearby wall calls for it.
+    const score=Math.min(load.bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
+    candidates.push({b,bearing,score});
+   }
+   candidates.sort((a,b)=>b.score-a.score);
+   for(const candidate of candidates){
+    if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
+    if(safe(a,candidate.b)&&certifyEngagement(stock,a,candidate.b,radius,engagementDegrees))return candidate;
+   }
+  }
+  return null;
+ };
+ const connect=point=>{
+  if(xyLength(position,point)<1e-9)return;
+  if(xyLength(position,point)<=radius*8&&safe(position,point)&&clearedSweep(stock,position,point,radius)){
+   append('link',[...point,z]);links++;
+  }else{
+   append('retract',[...position,p.safeZ]);append('rapid',[...point,p.safeZ]);append('entry',[...point,z]);retracts++;
+  }
+  position=point;
+ };
+ const extend=anchor=>{
+  let {point,heading}=anchor;
+  while(!coverage.complete()){
+   const candidate=choose(point,heading);
+   if(!candidate)return;
+   connect(point);
+   append('cut',[...candidate.b,z],{continuousEngagement:true,stockFront:true});
+   stock.accept(point,candidate.b);coverage.accept(point,candidate.b);
+   position=candidate.b;heading=candidate.bearing;
+   cuts++;cutLength+=xyLength(point,position);
+   point=position;record(point,heading);
+  }
+ };
+ // Seed tangents of the verified helical opening. All of these endpoints
+ // are inside the disk left by the full-level turn of the helix.
+ const {center}=p.entry,pilot=p.entry.radius-radius-.006;
+ const inwardX=(geometry.min[0]+geometry.max[0])/2-center[0];
+ const inwardY=(geometry.min[1]+geometry.max[1])/2-center[1];
+ const inwardLength=Math.hypot(inwardX,inwardY);
+ const promoteNextFront=()=>{
+  if(inwardLength<1e-9||pending.length<2)return;
+  // At the first split, favor the CCW tangent to the outside ray from the
+  // pocket midpoint to the helix. Resume normal local growth after this pick.
+  let index=-1,best=-Infinity;
+  for(let i=0;i<pending.length;i++){
+   const {point}=pending[i];
+   const tangent=(inwardY*(point[0]-center[0])-inwardX*(point[1]-center[1]))/inwardLength;
+   const priority=tangent-.5*xyLength(point,position);
+   if(priority>best){index=i;best=priority;}
+  }
+  if(index!==pending.length-1)pending.push(pending.splice(index,1)[0]);
+ };
+ for(let i=0;i<bearings;i++){
+  const [x,y]=unit[i],point=snapPoint([center[0]+pilot*x,center[1]+pilot*y]);
+  if(safe(point,point)&&stock.coversAxis(point,point))record(point,(i+bearings/4)%bearings);
+ }
+ record(root,bearings/4);
+ for(let pass=0;pass<4&&!coverage.complete();pass++){
+  const prior=cuts;
+  while(pending.length&&!coverage.complete()){
+   const opening=cuts===0;
+   extend(pending.pop());
+   if(opening&&cutLength>2*Math.PI*radius&&!coverage.complete())promoteNextFront();
+  }
+  if(cuts===prior)break;
+  bestFirst=true;
+  for(const anchor of anchors.values())pending.push(anchor);
+ }
+ append('retract',[...position,p.safeZ]);
+ return {tested,frontCuts:cuts,frontLength:cutLength,links,retracts};
+}

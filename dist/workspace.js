@@ -6,6 +6,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.profile='M5 5h22v24H5z M9 1v8 M23 1v8 M1 13h8 M23 21h8 M9 25v8 M23 25v8';
+ icons.adaptive2d='M3 5h26v24H3z M17 17c0-2-4-2-4 1s6 5 8 1-1-8-5-8-8 4-8 8 4 7 8 7 10-4 10-10-5-8-10-8';
  icons.new='M5 3h14l6 6v7 M5 3v27h11 M19 3v7h6 M19 24h12 M25 18v12';
  icons.open='M3 10h10l3 4h13l-4 15H3z M3 22V6h11l4 4h9v4';icons.save='M5 3h20l4 4v24H3V3z M9 3v9h14V3 M8 31V19h16v12 M19 5v5';
  const icon=name=>name==='flatFinish'?flatFinishIcon():`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
@@ -44,6 +45,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const stepExport=make('button','model-export','Exportar STEP original');stepExport.id='model-export-step';stepExport.type='button';stepExport.hidden=true;stepExport.onclick=()=>onExportSTEP();modelSection.append(stepExport);
  const modelExportHint=make('p','hint','Baixa a malha STL incorporada, antes da orientação CAM. A posição já normalizada pelo aplicativo é mantida; o bloco e o zero G54 não são exportados.');pages.model.node.querySelector('section').append(modelExportHint);
  const modelOrientation=make('button','model-orientation','Orientar peça');modelOrientation.id='model-orientation';modelOrientation.type='button';modelOrientation.onclick=()=>{if(!modelOrientation.disabled)open('setup','orientation');};modelSection.append(modelOrientation);
+ const modelStock=make('button','model-orientation','Configurar bloco');modelStock.id='model-configure-stock';modelStock.type='button';modelStock.hidden=true;modelStock.onclick=()=>open('setup','stock');modelSection.append(modelStock);
  function syncModelSource(){
   const source=getModelSource(),context=JSON.stringify([source.key??null,source.kind,!!source.desktop]);if(context!==modelSourceContext){modelSourceContext=context;modelChoice=null;}
   const loaded=source.kind!=='none',vector=source.format==='dxf',cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
@@ -54,6 +56,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
   for(const id of ['filename','dimensions'])if($(id))$(id).hidden=!loaded;
   for(const id of ['demo','demo-faces'])if($(id))$(id).hidden=loaded||cad;
   modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=vector||!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
+  modelStock.hidden=!vector||!loaded;
   const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=vector||!loaded;
   if(typeof importButton!=='undefined'){
    const label=loaded?'Configurar modelo':'Importar modelo';importButton.querySelector('span').textContent=label;importButton.dataset.camHelp=loaded?'model-configure':'import';importButton.setAttribute('aria-label',label);importButton.setAttribute('aria-haspopup',loaded||source.desktop?'false':'dialog');importButton.dataset.panel=loaded||source.desktop?'model':'';
@@ -151,7 +154,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  // Only the accepted resume callback bypasses the guard. Operation parameter
  // tabs remain ordinary editing; the separate preset editor guards its draft.
  function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
- function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
+ function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
  function open(which,tab,options={}){if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library')libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else libraryReturnContext=false;libraryReturn.hidden=which!=='library'||!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;if(selectTab(set.pages[index])!==false)tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
  function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project',reach:'analyze-reach'})[panel];b.setAttribute('aria-expanded','false');return b;}
  const fileCommands=group('ARQUIVO');
@@ -165,13 +168,50 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
  if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
  const strategySync=[];
- const ops=group('OPERAÇÕES');for(const [op,label,image] of [['face','Faceamento','face'],['adaptive3d','Desbaste 3D','adaptive3d'],['profile2d','Contorno 2D','profile'],['contours2d','Desbaste 2D','flatFinish'],['parallel','Paralelo 3D','parallel']]){
-  const source=q('[data-op="'+op+'"]'),button=command(ops,label,image,()=>{if(!canCreateOperation(op))return;showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
+ const ops=group('OPERAÇÕES');
+ function strategyButton(parent,op,label,image,beforeAction){
+  const source=q('[data-op="'+op+'"]'),button=command(parent,label,image,()=>{if(!canCreateOperation(op))return;beforeAction?.();showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
   const syncStrategy=()=>{button.disabled=!canCreateOperation(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
+  return button;
  }
+ strategyButton(ops,'face','Faceamento','face');
+ const roughing=make('div','ribbon-split');
+ const roughingMenu=make('div','ribbon-split-menu');
+ roughingMenu.id='ribbon-roughing-menu';
+ const roughingToggle=make('button','ribbon-split-toggle','<span aria-hidden="true">▾</span>');
+ roughingToggle.type='button';
+ roughingToggle.setAttribute('aria-label','Opções de desbaste 2D');
+ roughingToggle.setAttribute('aria-controls',roughingMenu.id);
+ let roughingPinned=false;
+ function showRoughingMenu(visible){
+  roughingMenu.hidden=!visible;
+  roughingToggle.setAttribute('aria-expanded',String(visible));
+  if(!visible)roughingPinned=false;
+ }
+ const roughingMain=strategyButton(roughing,'contours2d','Desbaste 2D','flatFinish',()=>showRoughingMenu(false));
+ roughing.append(roughingToggle,roughingMenu);
+ ops.append(roughing);
+ const roughingChoices=[
+  strategyButton(roughingMenu,'contours2d','Desbaste 2D','flatFinish',chooseRoughing),
+  strategyButton(roughingMenu,'adaptive2d','Desbaste Adaptativo 2D (experimental)','adaptive2d',chooseRoughing)
+ ];
+ function chooseRoughing(){roughingToggle.focus();showRoughingMenu(false);}
+ showRoughingMenu(false);
+ roughing.onpointerenter=e=>{if(e.pointerType==='mouse')showRoughingMenu(true);};
+ roughing.onpointerleave=()=>{if(!roughingPinned&&!roughingMenu.contains(document.activeElement))showRoughingMenu(false);};
+ roughingToggle.onclick=()=>{roughingPinned=!roughingPinned;showRoughingMenu(roughingPinned);};
+ roughing.onkeydown=e=>{
+  if(e.key==='Escape'&&!roughingMenu.hidden){e.preventDefault();showRoughingMenu(false);roughingToggle.focus();}
+  if(e.key==='ArrowDown'&&(e.target===roughingToggle||e.target===roughingMain)){
+   e.preventDefault();roughingPinned=true;showRoughingMenu(true);roughingChoices.find(button=>!button.disabled)?.focus();
+  }
+ };
+ roughing.onfocusout=e=>{if(e.relatedTarget&&!roughing.contains(e.relatedTarget))showRoughingMenu(false);};
+ document.addEventListener('pointerdown',e=>{if(!roughing.contains(e.target))showRoughingMenu(false);});
+ for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
  const actions=group('AÇÕES');if(reachAnalysis){const inspect=panelCommand(actions,'Analisar alcance','tool','reach');inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';}command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=()=>close();
- $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup');$('tree-origin').onclick=()=>open('setup','origin');
+ $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup',getModelSource().format==='dxf'?'stock':undefined);$('tree-origin').onclick=()=>open('setup','origin');
  $('program-list').addEventListener('click',e=>{if(e.target.closest('button')?.getAttribute('aria-label')?.startsWith('Editar '))open('operation');});
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&($('status').dataset.sourceText??$('status').textContent).startsWith('Operação salva'))close({force:true,reason:'saved'});});
  for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));

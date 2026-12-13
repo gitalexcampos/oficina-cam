@@ -198,15 +198,15 @@ jobs:
           KEEP_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
         run: |
           cat > release-notes.md <<'NOTES'
-          Oficina CAM 0.88.0 is available for Windows, macOS, Linux and the browser. CAM calculation and simulation run locally.
+          Oficina CAM 0.89.0 is available for Windows, macOS, Linux and the browser. CAM calculation and simulation run locally.
 
           ### What's new
 
-          - Import STL, STEP, IGES and OBJ locally. STEP projects retain the original CAD file alongside the mesh. DXF drawings use the same import menu and are stored as vectors.
-          - 2D Contour can use selected faces, cavity openings, closed STEP profiles and DXF profiles. Compatible planar STEP contours can export G2/G3 arcs. Choose the cut side and optional offset in Geometry.
-          - 3D Parallel and 2D Roughing support optional depth layers. The desktop SolidCraft link can retain STEP geometry for supported bodies and fall back to a mesh.
-          - Import full-size STL sheets at their original dimensions, including 2,440 × 1,220 × 18 mm. STL import, rotation and project persistence allow up to 3,000 mm per axis.
-          - The Help menu opens Documentation and the two optional Tally forms. SpaceMouse controls are in System Options.
+          - Added simple and full-retract peck drilling, a shared drill and cutter library, material presets, and hole selection from CAD profiles or manual XY coordinates.
+          - Added experimental 2D Adaptive Clearing with radial engagement control, verified helical entries and machining regions from STEP, mesh models and DXF.
+          - STEP geometry supports pocket floors and islands in 2D Roughing, eligible CAD surfaces in 3D Parallel, and visible-face selection from angled views in 2D Contour.
+          - DXF operations can reference the physical stock bottom, including the lower margin.
+          - The compact startup screen includes local model import. The browser app links directly to desktop downloads.
 
           ### Downloads
 

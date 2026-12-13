@@ -54,8 +54,100 @@ function selectionCellSegmentDistance(segment,bounds){
  for(const x of [bounds.minX,bounds.maxX])for(const y of [bounds.minY,bounds.maxY])squared=Math.min(squared,selectionNearestSegment(segment,x,y).squared);
  return squared;
 }
+// OCCT returns non-overlapping inclusive triangle ranges in mesh order. The
+// display triangle is only a hit target; its full B-rep face is selected.
+export function cadFaceIdAt(model,index){
+ if(!Number.isInteger(index)||index<0||index>=model.triangles.length)return null;
+ const ranges=model.cadFaceRanges;
+ if(!ranges?.length)return null;
+ let lo=0,hi=ranges.length-1;
+ while(lo<=hi){
+  const mid=(lo+hi)>>>1,range=ranges[mid];
+  if(index<range.first)hi=mid-1;
+  else if(index>range.last)lo=mid+1;
+  else return isCADFaceAvailable(model,range.id)?range.id:null;
+ }
+ return null;
+}
+
+function hasCADTriangleAreaXY(t){
+ const ax=t[3]-t[0],ay=t[4]-t[1],az=t[5]-t[2],bx=t[6]-t[0],by=t[7]-t[1],bz=t[8]-t[2];
+ const normalZ=selectionCross(ax,ay,bx,by);
+ // Quarter turns can leave tiny roundoff in an edge-on CAD surface.
+ return Math.abs(normalZ)>Math.hypot(ay*bz-az*by,az*bx-ax*bz,normalZ)*1e-10;
+}
+
+const cadFaceSelectionCache=new WeakMap();
+function cadFaceState(model){
+ let state=cadFaceSelectionCache.get(model);
+ if(!state){
+  const ranges=new Map();
+  for(const range of model.cadFaceRanges??[])ranges.set(range.id,ranges.has(range.id)?null:range);
+  state={ranges,projected:new Map()};
+  cadFaceSelectionCache.set(model,state);
+ }
+ return state;
+}
+
+export function isCADFaceAvailable(model,id){return !!cadFaceState(model).ranges.get(id);}
+
+export function cadFaceSelection(model,ids){
+ if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string'))throw Error('Seleção de faces CAD inválida.');
+ const unique=[...new Set(ids)],key=JSON.stringify(unique),state=cadFaceState(model);
+ if(state.key===key)return state.selection;
+ const indices=[],projectedIndices=[],projectedIds=[],zeroAreaIds=[];
+ for(const id of unique){
+  const range=state.ranges.get(id);
+  if(!range||!Number.isInteger(range.first)||!Number.isInteger(range.last)||range.first<0||range.last<range.first||range.last>=model.triangles.length)
+   throw Error('Uma face CAD selecionada não está disponível neste modelo. Selecione novamente.');
+  let projected=state.projected.get(id);
+  if(!projected){
+   projected=[];
+   for(let index=range.first;index<=range.last;index++)if(hasCADTriangleAreaXY(model.triangles[index]))projected.push(index);
+   state.projected.set(id,projected);
+  }
+  for(let index=range.first;index<=range.last;index++)indices.push(index);
+  for(const index of projected)projectedIndices.push(index);
+  (projected.length?projectedIds:zeroAreaIds).push(id);
+ }
+ // Only the latest combined selection is retained. Each face projection is
+ // memoized for this setup, which lets repeated viewport draws reuse it.
+ const selection={indices,projectedIndices,projectedIds,zeroAreaIds};
+ state.key=key;state.selection=selection;
+ return selection;
+}
+
+export function createCADFaceGeometry(model,ids){
+ const selection=cadFaceSelection(model,ids);
+ if(!selection.projectedIds.length)throw Error('As faces CAD selecionadas não têm área na projeção XY. Inclua uma face que cubra uma área vista de cima.');
+ return createSelectionGeometry(model,{areaMode:'faces',areaFaces:selection.projectedIndices});
+}
+
+// Reuse the same projected boundary for drawing and machining. Only the
+// display height changes. The winding union preserves true holes and gaps.
+const cadFaceOutlineCache=new WeakMap();
+export function cadFaceOutline(model,ids,top){
+ const key=JSON.stringify([...new Set(ids)].sort()),cached=cadFaceOutlineCache.get(model);
+ let boundary;
+ if(cached?.key===key)boundary=cached.boundary;
+ else{
+  const {projectedIndices,zeroAreaIds}=cadFaceSelection(model,ids);
+  let segments=[],error;
+  try{if(projectedIndices.length)segments=createSelectionGeometry(model,{areaMode:'faces',areaFaces:projectedIndices}).boundarySegments;}
+  catch(failure){error=failure.message;}
+  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+  for(const segment of segments)for(const point of segment)for(let axis=0;axis<2;axis++){
+   min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);
+  }
+  boundary={segments,bounds:segments.length?{min,max}:null,zeroAreaIds,error};
+  cadFaceOutlineCache.set(model,{key,boundary});
+ }
+ return {edges:boundary.segments.map(segment=>segment.map(([x,y])=>[x,y,top])),bounds:boundary.bounds,zeroAreaIds:boundary.zeroAreaIds,...(boundary.error?{error:boundary.error}:{})};
+}
+
 export function createSelectionGeometry(model,p){
  const mode=p.areaMode??'stock';if(mode==='stock')return null;if(mode==='cavity')return createCavityGeometry(model,p);if(!['faces','silhouette'].includes(mode))throw Error('Área de usinagem inválida.');
+ if(mode==='faces'&&p.cadFaces!==undefined)return createCADFaceGeometry(model,p.cadFaces);
  let indices=mode==='silhouette'?model.triangles.map((_,i)=>i):p.areaFaces;
  if(!Array.isArray(indices)||!indices.length||indices.some(i=>!Number.isInteger(i)||!model.triangles[i]))throw Error('Selecione uma face ou a silhueta da peça.');
  indices=[...new Set(indices)];const records=[],seenTriangles=new Set(),vertices=new Map(),projectedEdges=new Map();

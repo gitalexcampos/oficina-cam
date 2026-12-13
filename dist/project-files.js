@@ -24,6 +24,16 @@ export function showSTLPicker(environment=globalThis,{allFormats=false}={}){
  })();
 }
 
+export function pickLocalFileInput(input){
+ return new Promise((resolve,reject)=>{
+  const cleanup=()=>{input.removeEventListener('change',change);input.removeEventListener('cancel',cancel);input.value='';};
+  const change=()=>{const file=input.files?.[0]??null;cleanup();resolve({file,handle:null});};
+  const cancel=event=>{event.stopPropagation?.();cleanup();resolve({file:null});};
+  input.value='';input.addEventListener('change',change);input.addEventListener('cancel',cancel);
+  try{input.click();}catch(error){cleanup();reject(error);}
+ });
+}
+
 export function readLinkedSTL(handle){
  return (async()=>{
   if(!projectSourceFileHandle(handle))throw projectFileError('NotFoundError','O vínculo com o STL não está disponível neste navegador.');

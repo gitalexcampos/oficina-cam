@@ -1,14 +1,18 @@
 import {validateTaper,validateToolReachParameters} from './cutter.js';
+import {validateDrillGeometry} from './drilling.js';
+import {defaultDrillingTools} from './tool-library.js';
 import {getToolMaterialDefaults,materialPresetChanges} from './material-presets.js';
 
 export const PRESET_LIBRARY_KEY='oficina-cam.tool-material-presets.v1';
 export const PRESET_T3_DEFAULTS_KEY='oficina-cam.t3-preset-rates.v1';
 const presetLibraryFormat='oficina-cam-tool-material-presets',presetLibraryLimit=2500,presetLibraryMaxBytes=20*1024*1024;
 const presetLibraryMaterials={softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura',aluminum:'Alumínio · referência 6061',graphite:'Grafite'};
-export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',parallel:'Paralelo 3D'});
+const drillingPresetMaterials={...presetLibraryMaterials,steel:'Aço baixo carbono'};
+export const PRESET_OPERATION_NAMES=Object.freeze({face:'Faceamento',rough:'Desbaste em camadas',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',parallel:'Paralelo 3D',drill:'Furação'});
+export function presetOperationsForTool(tool){return tool==='drill'?['drill']:Object.keys(PRESET_OPERATION_NAMES).filter(operation=>operation!=='drill');}
 const presetLibrarySettingKeys=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryT3Rates=Object.freeze({feed:1800,plunge:333,rpm:18000});
-const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica'};
+const presetLibraryTools={flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica',drill:'Broca'};
 // Version 0.62 marked complete graphite references as requiring a save. Remove
 // only that initial marker, never a review caused by changed cutter geometry.
 const presetLibraryGraphite062Reason='Grafite: revise e salve este preset antes de aplicar. A indicação 55 HRC não identifica o revestimento nem valida os passos de 150%/25% para este material.';
@@ -24,50 +28,71 @@ export function presetReferenceCutter(tool){
  const cutter={tool:tool.tool,diameter:presetLibraryPositive(tool.diameter,'Diâmetro',2000),flutes,flute:presetLibraryPositive(tool.flute,'Corte útil',2000)};
  if(tool.reach!==undefined&&tool.reach!==null&&tool.reach!=='')cutter.reach=presetLibraryPositive(tool.reach,'Comprimento livre',2000);
  if(tool.tool==='tapered-ball')cutter.taperAngle=presetLibraryPositive(tool.taperAngle,'Ângulo por lado',45);
+ if(tool.tool==='drill'){cutter.drillAngle=tool.drillAngle;validateDrillGeometry(cutter);}
  validateToolReachParameters(cutter);validateTaper(cutter);return cutter;
 }
-function presetLibrarySameCutter(a,b){return ['tool','diameter','flutes','flute','reach','taperAngle'].every(key=>a[key]===b[key]);}
+function presetLibrarySameCutter(a,b){return ['tool','diameter','flutes','flute','reach','taperAngle','drillAngle'].every(key=>a[key]===b[key]);}
 function presetLibrarySettings(input,needsReview,label){
  presetLibraryObject(input,label);const settings={};
  for(const [key,max] of [['stepPercent',80],['depthPercent',1000],['feed',3000],['plunge',3000],['rpm',24000]])settings[key]=needsReview&&['feed','plunge','rpm'].includes(key)&&input[key]===null?null:presetLibraryPositive(input[key],label+' · '+key,max);
  return settings;
 }
-function presetLibraryComplete(record){return [record,...Object.values(record.operations)].every(settings=>['feed','rpm','plunge'].every(key=>Number.isFinite(settings[key])&&settings[key]>0));}
+function drillPresetSettings(input,needsReview,label){
+ presetLibraryObject(input,label);
+ const settings={};
+ for(const [key,max] of [['feed',3000],['rpm',24000]]){
+  settings[key]=needsReview&&input[key]===null?null:presetLibraryPositive(input[key],label+' · '+key,max);
+  if(key==='rpm'&&settings[key]!==null&&settings[key]<1)throw Error('Informe uma rotação de pelo menos 1 RPM.');
+ }
+ const peck=input.drillPeck??null;
+ settings.drillPeck=peck===null?null:presetLibraryPositive(peck,label+' · drillPeck',2000);
+ if(peck!==null&&peck<.001)throw Error('Informe um passo de furação positivo de pelo menos 0,001 mm.');
+ return settings;
+}
+function presetLibraryComplete(record){return [record,...Object.values(record.operations)].every(settings=>(record.referenceCutter.tool==='drill'?['feed','rpm']:['feed','rpm','plunge']).every(key=>Number.isFinite(settings[key])&&settings[key]>0));}
 export function validatePreset(input){
- presetLibraryObject(input,'Preset');presetLibraryKeys(input,['id','toolId','name','material','depthPercent','stepPercent','feed','rpm','plunge','operations','referenceCutter','notes','needsReview','reviewReason'],'Preset');
+ presetLibraryObject(input,'Preset');presetLibraryKeys(input,['id','toolId','name','material','depthPercent','stepPercent','feed','rpm','plunge','drillPeck','operations','referenceCutter','notes','needsReview','reviewReason'],'Preset');
  const record={...(input.id===undefined?{}:{id:presetLibraryId(input.id)}),toolId:presetLibraryId(input.toolId,'Identificador da ferramenta',80),name:presetLibraryText(input.name,'Nome do preset',120)};
- if(!Object.hasOwn(presetLibraryMaterials,input.material)&&!(typeof input.material==='string'&&input.material.length<=80&&/^custom-[a-zA-Z0-9_-]+$/.test(input.material)))throw Error('Escolha um material válido para o preset.');record.material=input.material;
+ if(!Object.hasOwn(input.referenceCutter?.tool==='drill'?drillingPresetMaterials:presetLibraryMaterials,input.material)&&!(typeof input.material==='string'&&input.material.length<=80&&/^custom-[a-zA-Z0-9_-]+$/.test(input.material)))throw Error('Escolha um material válido para o preset.');record.material=input.material;
  if(input.needsReview!==undefined&&typeof input.needsReview!=='boolean')throw Error('Estado de revisão do preset inválido.');record.needsReview=input.needsReview??false;
- Object.assign(record,presetLibrarySettings(input,record.needsReview,'Parâmetro do preset'));
+ const drill=input.referenceCutter?.tool==='drill',operations=presetOperationsForTool(input.referenceCutter?.tool);
+ const settingKeys=drill?['feed','rpm','drillPeck']:presetLibrarySettingKeys;
+ const readSettings=drill?drillPresetSettings:presetLibrarySettings;
+ if(drill&&['stepPercent','depthPercent','plunge'].some(key=>Object.hasOwn(input,key))||!drill&&Object.hasOwn(input,'drillPeck'))throw Error('Parâmetros do preset inválidos para esta operação.');
+ Object.assign(record,readSettings(input,record.needsReview,'Parâmetro do preset'));
  // Legacy records and new materials begin with independent copies of the
  // baseline. An existing operation map must be complete; never refill a
  // missing edited profile silently from a possibly unrelated baseline.
- if(input.operations!==undefined){presetLibraryObject(input.operations,'Operações do preset');presetLibraryKeys(input.operations,Object.keys(PRESET_OPERATION_NAMES),'Operações do preset');}
+ if(input.operations!==undefined){presetLibraryObject(input.operations,'Operações do preset');presetLibraryKeys(input.operations,operations,'Operações do preset');}
  record.operations={};
- for(const [operation,label] of Object.entries(PRESET_OPERATION_NAMES)){
+ for(const operation of operations){
+  const label=PRESET_OPERATION_NAMES[operation];
   const settings=input.operations===undefined?record:input.operations[operation];
-  if(input.operations!==undefined){presetLibraryObject(settings,'Preset de '+label);presetLibraryKeys(settings,presetLibrarySettingKeys,'Preset de '+label);}
-  record.operations[operation]=presetLibrarySettings(settings,record.needsReview,label);
+  if(input.operations!==undefined){presetLibraryObject(settings,'Preset de '+label);presetLibraryKeys(settings,settingKeys,'Preset de '+label);}
+  record.operations[operation]=readSettings(settings,record.needsReview,label);
  }
- presetLibraryObject(input.referenceCutter,'Ferramenta de referência');presetLibraryKeys(input.referenceCutter,['tool','diameter','flutes','flute','reach','taperAngle'],'Ferramenta de referência');
+ presetLibraryObject(input.referenceCutter,'Ferramenta de referência');presetLibraryKeys(input.referenceCutter,['tool','diameter','flutes','flute','reach','taperAngle','drillAngle'],'Ferramenta de referência');
  record.referenceCutter=presetReferenceCutter(input.referenceCutter);
+ if(drill&&[record,record.operations.drill].some(settings=>settings.drillPeck>record.referenceCutter.flute))throw Error('O passo de furação do preset excede o comprimento útil da broca.');
  record.notes=presetLibraryText(input.notes===undefined?'':input.notes,'Observações do preset',5000,true);
  record.reviewReason=presetLibraryText(input.reviewReason===undefined?'':input.reviewReason,'Motivo da revisão',1000,true);
  if(!record.needsReview)record.reviewReason='';return record;
 }
 export function presetOperationSettings(input,operation){
  if(!Object.hasOwn(PRESET_OPERATION_NAMES,operation))throw Error('Selecione uma operação válida.');
- return {...validatePreset(input).operations[operation]};
+ const settings=validatePreset(input).operations[operation];
+ if(!settings)throw Error('O preset não é compatível com a operação atual.');
+ return {...settings};
 }
 function presetLibraryRecords(records){
  if(!Array.isArray(records)||records.length>presetLibraryLimit)throw Error('A biblioteca deve conter até '+presetLibraryLimit+' presets.');
  const ids=new Set(),pairs=new Set();return records.map(input=>{const record=validatePreset(input),pair=record.toolId+':'+record.material;presetLibraryId(record.id);if(ids.has(record.id))throw Error('A biblioteca contém identificadores de presets repetidos.');if(pairs.has(pair))throw Error('Cada ferramenta pode ter apenas um preset por material.');ids.add(record.id);pairs.add(pair);return record;});
 }
-export function serializePresetLibrary(records){return JSON.stringify({format:presetLibraryFormat,version:3,presets:presetLibraryRecords(records)},null,2);}
+export function serializePresetLibrary(records){const presets=presetLibraryRecords(records);return JSON.stringify({format:presetLibraryFormat,version:presets.some(record=>record.referenceCutter.tool==='drill')?4:3,presets},null,2);}
 export function parsePresetLibrary(raw){
  if(typeof raw!=='string'||raw.length>presetLibraryMaxBytes)throw Error('A biblioteca de presets deve ter até 20 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de presets não é um JSON válido.');}
- if(data?.format!==presetLibraryFormat||![1,2,3].includes(data.version)||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');
+ if(data?.format!==presetLibraryFormat||![1,2,3,4].includes(data.version)||!Array.isArray(data.presets))throw Error('Formato ou versão da biblioteca de presets não reconhecido.');
  if(data.version>=2&&data.presets.some(record=>!record||record.operations===undefined))throw Error('O backup deve conter os parâmetros de todas as operações.');
  // Version 2 predates external profiles. Copy the existing contour recipe
  // only for that new strategy; missing or malformed older strategies still fail.
@@ -105,9 +130,39 @@ export function importPresetLibrary(storage,raw,{replaceExisting=false}={}){
  }
  writePresetLibrary(storage,records);return {added,updated,skipped};
 }
+const drillPresetEmptyReason='Preencha o avanço e o RPM para esta broca e material, depois salve o preset.';
+const drillWoodSource='Laguna DP20, tabela de RPM: https://lagunatools.com/wp-content/uploads/2024/09/dp20-manual-082924-1.pdf#page=34';
+const drillMetalSource='Milwaukee, guia de furação HSS: https://static.milwaukeetool.eu/NetC.MilwaukeeTools/media/MediaLibrary/Milw_Acc_HT_Catalogue_2024_UK_WEB-%281%29.pdf#page=24';
+const drillGraphiteSource='Dados experimentais HSS: https://pmc.ncbi.nlm.nih.gov/articles/PMC13150586/ e avanço/evacuação: https://tri-gemini.com/protips/#Drilling';
+function drillMaterialDefaults(tool,material){
+ const standard=defaultDrillingTools().find(item=>item.id===tool.id);
+ if(!standard||!['diameter','drillAngle','flute','flutes','shankDiameter'].every(key=>standard[key]===(key==='flutes'?tool[key]??2:tool[key])))return null;
+ const d=tool.diameter,small=d<=5;
+ // Wood feeds and peck depths are application estimates, separate from the cited RPM guidance.
+ let rpm,feedPerRev,peckFactor,notes;
+ if(material==='softwood'||material==='plywood'||material==='hardwood'){
+  const wood={softwood:[3000,3000,.016,1],plywood:[2600,2200,.012,.75],hardwood:[2500,1500,.010,.5]}[material];
+  rpm=wood[small?0:1];feedPerRev=d*wood[2];peckFactor=wood[3];
+  notes='Referência HSS para madeira seca. RPM adaptado da tabela de broca helicoidal. Avanço por volta e passo são valores iniciais estimados pelo Oficina CAM. '+drillWoodSource;
+ }else if(material==='aluminum'||material==='steel'){
+  const metal=material==='aluminum'?[3500,1700,.08,.13,.75]:[1750,850,.09,.15,.5];
+  rpm=metal[small?0:1];feedPerRev=metal[small?2:3];peckFactor=metal[4];
+  notes='Referência HSS para '+(material==='aluminum'?'alumínio 6061':'aço baixo carbono')+' com lubrificação de corte. Confirme que o spindle consegue manter esta rotação sob carga. Passo inicial estimado pelo Oficina CAM. '+drillMetalSource;
+ }else{
+  // Use a lower HSS surface speed than the study and scale the feed with diameter.
+  rpm=Math.floor(35000/(Math.PI*d)/100)*100;feedPerRev=.010*d;peckFactor=.5;
+  notes='Ponto de partida extrapolado para poucos furos em grafite usinável, a seco, com extração de pó e retração completa. Para produção repetitiva, prefira uma broca de metal duro apropriada. '+drillGraphiteSource;
+ }
+ return {rpm,feed:Math.round(rpm*feedPerRev),drillPeck:Math.round(d*peckFactor*1000)/1000,notes};
+}
 export function defaultPresetForTool(tool,material){
  const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),referenceCutter=presetReferenceCutter(tool);
- if(!Object.hasOwn(presetLibraryMaterials,material))throw Error('Material do preset inválido.');
+ const materials=tool.tool==='drill'?drillingPresetMaterials:presetLibraryMaterials;
+ if(!Object.hasOwn(materials,material))throw Error('Material do preset inválido.');
+ if(tool.tool==='drill'){
+  const defaults=drillMaterialDefaults(tool,material);
+  return validatePreset({id:'reference-'+toolId+'-'+material,toolId,name:materials[material]+' · '+(tool.name??'Broca').slice(0,70),material,feed:null,rpm:null,drillPeck:null,...defaults,referenceCutter,needsReview:!defaults,reviewReason:defaults?'':drillPresetEmptyReason});
+ }
  const defaults=getToolMaterialDefaults(material,tool);
  // These are the user's explicit T3 rates, shared by its initial materials.
  // Keep geometric/tool compatibility checks separate from rate generation.
@@ -117,22 +172,27 @@ export function defaultPresetForTool(tool,material){
 }
 export function syncToolPresets(storage,tools){
  if(!Array.isArray(tools)||tools.length>500)throw Error('Lista de ferramentas inválida.');
- const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version!==3;
+ const raw=storage.getItem(PRESET_LIBRARY_KEY),records=raw===null?[]:parsePresetLibrary(raw),ids=new Set();let changed=raw!==null&&JSON.parse(raw.replace(/^\uFEFF/,'')).version<3;
  const migrationRaw=storage.getItem(PRESET_T3_DEFAULTS_KEY),migrated=migrationRaw===null?[]:JSON.parse(migrationRaw);
  if(!Array.isArray(migrated)||migrated.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))throw Error('Controle de atualização dos presets T3 inválido.');
  const migratedIds=new Set(migrated);let migrationChanged=false;
  for(const tool of tools){
+  const migrateT3=tool.tool!=='drill'&&tool.toolNumber===3;
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
-  for(const material of Object.keys(presetLibraryMaterials)){
+  for(const material of Object.keys(tool.tool==='drill'?drillingPresetMaterials:presetLibraryMaterials)){
    const existing=getPresetForTool(records,toolId,material);
    if(!existing){records.push(defaultPresetForTool(tool,material));changed=true;}
+   else if(tool.tool==='drill'&&existing.id==='reference-'+toolId+'-'+material&&existing.referenceCutter.tool==='drill'&&existing.needsReview&&existing.reviewReason===drillPresetEmptyReason&&!existing.notes&&[existing,existing.operations.drill].every(profile=>profile.feed===null&&profile.rpm===null&&profile.drillPeck===null)&&presetLibrarySameCutter(existing.referenceCutter,reference)){
+    const defaults=defaultPresetForTool(tool,material);
+    if(!defaults.needsReview){Object.assign(existing,defaults,{name:existing.name});changed=true;}
+   }
   }
   // Custom materials retain the same cutter linkage and review behavior as
   // built-in recipes, including after restoring a backup on another computer.
   for(const existing of records.filter(record=>record.toolId===toolId)){
    // Update every existing material/profile once, including custom materials.
    // A later save or import remains authoritative; sync must not reset edits.
-   if(tool.toolNumber===3&&!migratedIds.has(toolId)){
+   if(migrateT3&&existing.referenceCutter.tool!=='drill'&&!migratedIds.has(toolId)){
     Object.assign(existing,presetLibraryT3Rates);
     for(const settings of Object.values(existing.operations))Object.assign(settings,presetLibraryT3Rates);
     if(presetLibrarySameCutter(existing.referenceCutter,reference)){existing.needsReview=false;existing.reviewReason='';}
@@ -142,12 +202,12 @@ export function syncToolPresets(storage,tools){
     const reason='A geometria ou a montagem da ferramenta cadastrada mudou. Confira os valores e salve o preset para esta ferramenta.';
     if(!existing.needsReview||existing.reviewReason!==reason){existing.needsReview=true;existing.reviewReason=reason;changed=true;}
    }
-   else if(existing.material==='graphite'&&existing.id==='reference-'+toolId+'-graphite'&&existing.needsReview&&existing.reviewReason===presetLibraryGraphite062Reason&&presetLibraryComplete(existing)){
+   else if(tool.tool!=='drill'&&existing.material==='graphite'&&existing.id==='reference-'+toolId+'-graphite'&&existing.needsReview&&existing.reviewReason===presetLibraryGraphite062Reason&&presetLibraryComplete(existing)){
     const defaults=getToolMaterialDefaults('graphite',tool);
     if(!defaults.blocked&&!defaults.needsReview){existing.needsReview=false;existing.reviewReason='';changed=true;}
    }
   }
-  if(tool.toolNumber===3&&!migratedIds.has(toolId)){migratedIds.add(toolId);migrationChanged=true;}
+  if(migrateT3&&!migratedIds.has(toolId)){migratedIds.add(toolId);migrationChanged=true;}
  }
  // Keep unmatched records for a backup restored on another computer. They do
  // not apply until an actual matching local tool is available.
@@ -160,6 +220,7 @@ export function presetCompatible(input,p,{tools}={}){
  try{
   const record=validatePreset(input);presetLibraryObject(p,'Operação atual');
   if(!Object.hasOwn(PRESET_OPERATION_NAMES,p.operation))return {compatible:false,reason:'Selecione uma operação válida.'};
+  if(!record.operations[p.operation])return {compatible:false,reason:'O preset não é compatível com a operação atual.'};
   if(record.needsReview)return {compatible:false,reason:record.reviewReason||'Revise os avanços e a ferramenta deste preset na biblioteca antes de aplicar.'};
   if(p.libraryToolId!==undefined&&p.libraryToolId!==null&&p.libraryToolId!==''&&p.libraryToolId!==record.toolId)return {compatible:false,reason:'O preset pertence a outra ferramenta cadastrada.'};
   if(tools!==undefined){if(!Array.isArray(tools))throw Error('Lista de ferramentas inválida.');const linked=tools.find(tool=>tool.id===record.toolId);if(!linked)return {compatible:false,reason:'A ferramenta vinculada não foi encontrada nesta biblioteca. Importe ou cadastre a ferramenta correspondente antes de usar este preset.'};if(!presetLibrarySameCutter(presetReferenceCutter(linked),record.referenceCutter))return {compatible:false,reason:'A ferramenta cadastrada mudou. Revise e salve o preset com a referência atual.'};}
@@ -171,6 +232,15 @@ export function presetCompatible(input,p,{tools}={}){
 }
 export function presetProposal(input,p,options={}){
  const compatibility=presetCompatible(input,p,options);if(!compatibility.compatible)return {blocked:compatibility.reason,changes:{}};
- const record=validatePreset(input),settings=record.operations[p.operation],mapped=materialPresetChanges(settings,p);if(mapped.blocked)return mapped;
+ const record=validatePreset(input),settings=record.operations[p.operation];
+ if(p.operation==='drill'){
+  const changes={feed:settings.feed,rpm:settings.rpm};
+  if(p.drillCycle==='peck'&&settings.drillPeck!==null){
+   if(settings.drillPeck>p.flute) return {blocked:'O preset excede os limites da máquina ou da ferramenta.',changes:{}};
+   changes.drillPeck=settings.drillPeck;
+  }
+  return {label:record.name,changes};
+ }
+ const mapped=materialPresetChanges(settings,p);if(mapped.blocked)return mapped;
  return {...mapped,label:record.name,notes:['Preset da ferramenta cadastrada. Os percentuais usam o diâmetro da ferramenta atual.',...(record.notes?[record.notes]:[]),...mapped.notes],sources:[],metrics:{flutes:record.referenceCutter.flutes,chipLoad:settings.feed/(settings.rpm*record.referenceCutter.flutes),radialPercent:settings.stepPercent,axialPercent:mapped.changes.depth===undefined?null:mapped.changes.depth/p.diameter*100}};
 }

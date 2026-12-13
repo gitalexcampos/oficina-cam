@@ -5,7 +5,7 @@ import {renderManual} from './build-manual.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
 
 const result=renderManual(),html=result.html;
-assert.equal(result.chapters.length,26);
+assert.equal(result.chapters.length,27);
 const machineChapter=html.match(/<article[^>]*id="maquinas"[\s\S]*?<\/article>/)?.[0];assert.ok(machineChapter);
 for(const term of ['3.000 mm/min','150 mm/s²','Aplicar ao projeto','Limites por eixo','G4 P3','CV Distance Tolerance'])assert.ok(machineChapter.includes(term),'Machine guide explains '+term);
 for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','contorno-externo','paralelo-3d']){
@@ -29,7 +29,7 @@ assert.equal(result.diagrams.length,12);
 for(const [id,title] of [['desbaste-2d','Desbaste 2D'],['contorno-externo','Contorno 2D']]){
  assert.equal(result.chapters.find(chapter=>chapter.id===id).title,title,'Renaming preserves existing manual deep links');
  const article=html.match(new RegExp('<article[^>]*id="'+id+'"[\\s\\S]*?<\\/article>'))?.[0];
- for(const term of ['Interna','Externa','Lado da silhueta','Usar silhueta inteira do STL'])assert.ok(article.includes(term),title+' documents '+term);
+ for(const term of ['Interna','Externa','Lado da silhueta','Usar silhueta inteira'])assert.ok(article.includes(term),title+' documents '+term);
 }
 assert.ok(html.includes('Interna não significa selecionar somente os furos'),'Inside means the whole silhouette, not just holes');
 assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os limites do bloco'),'Planar exterior is bounded by the stock');
@@ -60,4 +60,4 @@ const app=fs.readFileSync('dist/index.html','utf8');
 const link=app.match(/<a\b[^>]*\bid="documentation"[^>]*>/)?.[0];assert.ok(link);
 assert.match(link,/href="https:\/\/gitalexcampos\.github\.io\/oficina-cam\/manual\.html"/);assert.match(link,/target="_blank"/);assert.match(link,/rel="[^\"]*noopener/);
 assert.ok(fs.readFileSync('build-pages.mjs','utf8').includes('build-manual.mjs'),'Pages build includes the manual');
-console.log('PASS: complete illustrated manual, six strategy chapters, 12 schematics, embedded screenshots, full help-field reference, unique anchors, valid deep links, standalone navigation/search syntax and application documentation link.');
+console.log('PASS: complete illustrated manual, seven strategy chapters, 12 schematics, embedded screenshots, full help-field reference, unique anchors, valid deep links, standalone navigation/search syntax and application documentation link.');

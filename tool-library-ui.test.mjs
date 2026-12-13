@@ -95,7 +95,8 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'18000');
  n.get('library-tool').value='ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'15000');
  n.get('library-rpm').value='12345';n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'12345','an explicitly typed speed is not replaced');
- const ball=h.ui.getDefaultForOperation('parallel');assert.equal(ball.id,'ball');assert.equal(ball.tool,'ball');assert.equal(ball.diameter,4);assert.equal(ball.flute,15);assert.equal(ball.feed,1800);assert.equal(ball.rpm,15000);assert.equal(readToolLibrary(h.storage).length,1,'default selection does not recreate deleted library tools');
+ const beforeDefaults=readToolLibrary(h.storage);
+ const ball=h.ui.getDefaultForOperation('parallel');assert.equal(ball.id,'ball');assert.equal(ball.tool,'ball');assert.equal(ball.diameter,4);assert.equal(ball.flute,15);assert.equal(ball.feed,1800);assert.equal(ball.rpm,15000);assert.equal(h.ui.getDefaultForOperation('drill').diameter,5);assert.deepEqual(readToolLibrary(h.storage),beforeDefaults,'default selection does not recreate deleted library tools');
  h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),ball);
 }
 
@@ -126,13 +127,13 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  h.notifications[0].tools[0].feed=1;assert.equal(readToolLibrary(h.storage)[0].feed,1800,'observer receives a detached snapshot');
  h.choose('ball');n.get('operation-library-use').click();assert.equal(h.applications.at(-1).id,'ball','applying a tool retains its library link');assert.equal(h.notifications.length,1,'applying does not alter the library');
  n.get('library-name').value='Ferramenta vinculada';n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
- const saved=h.notifications.at(-1).tools.find(tool=>tool.name==='Ferramenta vinculada');assert.ok(saved.id);assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ const saved=h.notifications.at(-1).tools.find(tool=>tool.name==='Ferramenta vinculada');assert.ok(saved.id);assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
  n.get('library-flutes').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
  n.get('library-flutes').value='2';h.writeFailure=true;const before=h.data.get(TOOL_LIBRARY_KEY);n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);h.writeFailure=false;
  n.get('library-list').value=saved.id;n.get('library-list').onchange();n.get('library-delete').click();n.get('library-delete-no').click();assert.equal(h.notifications.length,2);
- n.get('library-delete').click();n.get('library-delete-yes').click();assert.equal(h.notifications.length,3);assert.equal(h.notifications.at(-1).tools.some(tool=>tool.id===saved.id),false);assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ n.get('library-delete').click();n.get('library-delete-yes').click();assert.equal(h.notifications.length,3);assert.equal(h.notifications.at(-1).tools.some(tool=>tool.id===saved.id),false);assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
  const incoming={...h.first,id:'imported-88',toolNumber:88,name:'Importada'};const importFile=raw=>({target:{files:[{size:raw.length,text:async()=>raw}],value:'file.json'}});
- await n.get('library-import').onchange(importFile(serializeToolLibrary([incoming])));assert.equal(h.notifications.length,4);assert.ok(h.notifications.at(-1).tools.some(tool=>tool.id==='imported-88'));assert.deepEqual(h.notifications.at(-1).tools,h.notifications.at(-1).committed);
+ await n.get('library-import').onchange(importFile(serializeToolLibrary([incoming])));assert.equal(h.notifications.length,4);assert.ok(h.notifications.at(-1).tools.some(tool=>tool.id==='imported-88'));assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
  await n.get('library-import').onchange(importFile(serializeToolLibrary([{...incoming,name:'Conflito'}])));assert.equal(h.notifications.length,4,'conflicting import never announces an update');
  const external=readToolLibrary(h.storage).map(tool=>tool.id==='ball'?{...tool,flutes:3}:tool);h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary(external));h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'external reads are not local mutations and must not reseed presets');assert.equal(h.refreshNotifications.length,1);assert.equal(h.refreshNotifications[0].find(tool=>tool.id==='ball').flutes,3);
  h.storageFailure=true;h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'failed external reads do not propagate stale data');assert.equal(h.refreshNotifications.length,1);
@@ -155,7 +156,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  context.appStorage=()=>context.window.localStorage;
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
- assert.equal(readPresetLibrary(h.storage).length,5);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
+ const initialPresets=readPresetLibrary(h.storage);assert.equal(initialPresets.length,29);assert.equal(initialPresets.filter(record=>record.referenceCutter.tool==='drill'&&!record.needsReview).length,24);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
  n.get('library-name').value='Nova ferramenta com presets';n.get('library-form').onsubmit({preventDefault(){}});
  const created=readToolLibrary(h.storage).find(tool=>tool.name==='Nova ferramenta com presets');assert.ok(created);
  let linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);

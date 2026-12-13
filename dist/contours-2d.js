@@ -279,12 +279,23 @@ export function dxfPocketParameters(model,p){
  return {...p,areaMode:'cavity',areaCavities};
 }
 
+export function cadPocketParameters(model,p){
+ const floor=p.cadPocket;
+ if(!floor||!Number.isFinite(floor.planeZ)||floor.planeZ>=0||!Array.isArray(floor.loops)||!floor.loops.length||!floor.matchKey||model.dxf)throw Error('Selecione um fundo plano do STEP antes de calcular.');
+ return {...p,areaMode:'cavity',areaCavities:[floor]};
+}
+
+export function cadPocketTarget(p,limits){
+ return Math.max(limits.bottom,p.cadPocket.planeZ+p.allowance);
+}
+
 export function generateLayeredContours2D(model,p,context,planningParameters=p){
  const {limits,origin,progress=()=>{}}=context,oz=origin.position[2];
  const start=Math.ceil((limits.stockTop-oz)*1000-1e-8);
  const requested=model.dxf&&p.contourDepthMode==='fixed'?limits.stockTop-p.contourDepth:limits.bottom;
  if(!Number.isFinite(requested)||requested<limits.bottom-1e-8)throw Error('A profundidade fixa excede o limite inferior de usinagem.');
- const target=Math.ceil((requested+(model.dxf?0:p.allowance)-oz)*1000-1e-8);
+ const finalZ=p.areaMode==='cad-pocket'?cadPocketTarget(p,limits):requested+(model.dxf?0:p.allowance);
+ const target=Math.ceil((finalZ-oz)*1000-1e-8);
  const step=Math.floor((p.contourMultiLayer?p.depth:p.flute)*1000+1e-8);
  if(target>=start)throw Error('A profundidade selecionada não deixa material para usinar.');
  if(!p.contourMultiLayer&&start-target>step)throw Error('A profundidade excede o Corte útil. Ative Múltiplas passadas ou ajuste a profundidade.');
@@ -297,7 +308,10 @@ export function generateLayeredContours2D(model,p,context,planningParameters=p){
   progress({message:'Desbaste 2D: camada '+index+'/'+count+'…'});
   const pass=generateContours2D(model,planningParameters,{...context,cutZ:z,previousOperations,allowEmpty:!model.dxf,
    startPosition:paths.at(-1)?.at(-1)??null});
-  if(!pass)break;
+  if(!pass){
+   if(p.areaMode==='cad-pocket')throw Error('A fresa não alcançou o fundo CAD nas alturas programadas. Confira a ferramenta e a abertura do bolsão.');
+   break;
+  }
   const offset=paths.length;
   for(const row of pass.paths)paths.push(row);
   for(const arcs of pass.pathArcs)pathArcs.push(arcs);

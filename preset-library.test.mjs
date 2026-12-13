@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {getToolMaterialDefaults,materialPresetChanges} from './dist/material-presets.js';
-import {defaultLibraryTools} from './dist/tool-library.js';
-import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,PRESET_OPERATION_NAMES,presetOperationSettings,validatePreset,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,defaultPresetForTool,syncToolPresets,presetReferenceCutter,getPresetForTool,presetCompatible,presetProposal} from './dist/preset-library.js';
+import {defaultLibraryTools,defaultDrillingTools} from './dist/tool-library.js';
+import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,presetOperationsForTool,presetOperationSettings,validatePreset,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,defaultPresetForTool,syncToolPresets,presetReferenceCutter,getPresetForTool,presetCompatible,presetProposal} from './dist/preset-library.js';
 
 function memory(){const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};}
 function freeze(value){if(value&&typeof value==='object'){Object.freeze(value);for(const child of Object.values(value))freeze(child);}return value;}
@@ -125,7 +125,7 @@ assert.throws(()=>validatePreset({...flat,referenceCutter:{...flat.referenceCutt
 assert.throws(()=>validatePreset({...cone,referenceCutter:{...cone.referenceCutter,flute:.1}}));
 assert.throws(()=>validatePreset({...flat,referenceCutter:{...flat.referenceCutter,allowance:1}}));
 const doc=JSON.parse(backup);
-for(const raw of ['{','[]',JSON.stringify({...doc,format:'other'}),JSON.stringify({...doc,version:4})]){assert.throws(()=>parsePresetLibrary(raw));assert.throws(()=>importPresetLibrary(destination,raw));assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original);}
+for(const raw of ['{','[]',JSON.stringify({...doc,format:'other'}),JSON.stringify({...doc,version:5})]){assert.throws(()=>parsePresetLibrary(raw));assert.throws(()=>importPresetLibrary(destination,raw));assert.equal(destination.getItem(PRESET_LIBRARY_KEY),original);}
 assert.throws(()=>parsePresetLibrary(' '.repeat(20*1024*1024+1)),/20 MB/);
 const broken=memory();broken.setItem(PRESET_LIBRARY_KEY,'broken');assert.throws(()=>syncToolPresets(broken,tools),/JSON/);assert.equal(broken.getItem(PRESET_LIBRARY_KEY),'broken');
 assert.throws(()=>readPresetLibrary({getItem(){throw Error('SecurityError');}}),/Security/);
@@ -201,8 +201,8 @@ const legacyProfilesStore=memory();legacyProfilesStore.setItem(PRESET_LIBRARY_KE
 const parsedProfiles=readPresetLibrary(legacyProfilesStore);assert.equal(legacyProfilesStore.getItem(PRESET_LIBRARY_KEY),legacyProfilesRaw);
 for(let index=0;index<parsedProfiles.length;index++){
  const record=parsedProfiles[index],legacy=legacyProfileRecords[index];
- assert.deepEqual(Object.keys(record.operations),Object.keys(PRESET_OPERATION_NAMES));
- for(const operation of Object.keys(PRESET_OPERATION_NAMES))assert.deepEqual(record.operations[operation],Object.fromEntries(settingKeys.map(key=>[key,legacy[key]])));
+ assert.deepEqual(Object.keys(record.operations),presetOperationsForTool('flat'));
+ for(const operation of presetOperationsForTool('flat'))assert.deepEqual(record.operations[operation],Object.fromEntries(settingKeys.map(key=>[key,legacy[key]])));
  assert.equal(record.name,legacy.name);assert.equal(record.notes,legacy.notes);
 }
 parsedProfiles[0].operations.parallel.feed=123;assert.notEqual(parsedProfiles[0].operations.rough.feed,123);assert.notEqual(parsedProfiles[0].feed,123);
@@ -219,9 +219,9 @@ const customStore=memory(),customInput={...flat,id:'custom-nylon-preset',materia
 const customInitial=savePreset(customStore,customInput);
 for(const profile of Object.values(customInitial.operations))assert.deepEqual(profile,{stepPercent:20,depthPercent:100,feed:1800,plunge:200,rpm:16000});
 const customEdited=structuredClone(customInitial);
-for(const [index,operation] of Object.keys(PRESET_OPERATION_NAMES).entries())customEdited.operations[operation]={stepPercent:10+index,depthPercent:50+index*10,feed:1000+index*200,plunge:100+index*20,rpm:12000+index*1000};
+for(const [index,operation] of presetOperationsForTool('flat').entries())customEdited.operations[operation]={stepPercent:10+index,depthPercent:50+index*10,feed:1000+index*200,plunge:100+index*20,rpm:12000+index*1000};
 const customSaved=savePreset(customStore,customEdited,customInitial.id),customSnapshot=structuredClone(customSaved);
-for(const operation of Object.keys(PRESET_OPERATION_NAMES)){
+for(const operation of presetOperationsForTool('flat')){
  const p=target(customSaved,operation),settings=customSaved.operations[operation],proposal=presetProposal(customSaved,p,{tools});
  assert.equal(proposal.blocked,undefined);assert.equal(proposal.changes.feed,settings.feed);assert.equal(proposal.changes.plunge,settings.plunge);assert.equal(proposal.changes.rpm,settings.rpm);
  assert.equal(proposal.changes[operation==='adaptive3d'?'adaptiveLoad':'step'],Math.round(settings.stepPercent*.04*1e4)/1e4);
@@ -232,7 +232,7 @@ for(const operation of Object.keys(PRESET_OPERATION_NAMES)){
 assert.deepEqual(customSaved,customSnapshot);assert.equal(customSaved.feed,1800,'baseline is independent of per-operation edits');
 const oneChanged=structuredClone(customSaved);oneChanged.operations.parallel.stepPercent=2.5;oneChanged.operations.parallel.feed=2300;
 const onlyParallel=savePreset(customStore,oneChanged,customSaved.id);
-for(const operation of Object.keys(PRESET_OPERATION_NAMES).filter(value=>value!=='parallel'))assert.deepEqual(onlyParallel.operations[operation],customSaved.operations[operation]);
+for(const operation of presetOperationsForTool('flat').filter(value=>value!=='parallel'))assert.deepEqual(onlyParallel.operations[operation],customSaved.operations[operation]);
 assert.deepEqual(customSaved,customSnapshot,'save never mutates the prior record');
 const customBackup=serializePresetLibrary([onlyParallel]),customDestination=memory();importPresetLibrary(customDestination,customBackup);assert.deepEqual(readPresetLibrary(customDestination),[onlyParallel]);
 const customBefore=customDestination.getItem(PRESET_LIBRARY_KEY),profileConflict=structuredClone(onlyParallel);profileConflict.operations.rough.feed=2800;
@@ -268,7 +268,7 @@ assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqu
 {
  const store=memory(),third=tools[2],legacy=materials.map(material=>{
   const input=defaultPresetForTool({...third,toolNumber:9},material);
-  for(const [index,operation] of Object.keys(PRESET_OPERATION_NAMES).entries())Object.assign(input.operations[operation],{stepPercent:10+index,depthPercent:60+index*10});
+  for(const [index,operation] of presetOperationsForTool('flat').entries())Object.assign(input.operations[operation],{stepPercent:10+index,depthPercent:60+index*10});
   return {...input,name:'Meu '+material,notes:'Nota preservada'};
  });
  const custom=uniform({...legacy[0],id:'third-custom',material:'custom-bronze',name:'Material particular'},{feed:777,plunge:88,rpm:12300});
@@ -280,7 +280,7 @@ assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqu
   const actual=result.find(item=>item.id===previous.id);
   if(previous.toolId!==third.id){assert.deepEqual(actual,previous);continue;}
   const expected=uniform(previous,{feed:1800,plunge:333,rpm:18000,needsReview:false,reviewReason:''});assert.deepEqual(actual,expected);
-  for(const operation of Object.keys(PRESET_OPERATION_NAMES))assert.deepEqual(presetOperationSettings(actual,operation),{...previous.operations[operation],feed:1800,plunge:333,rpm:18000});
+  for(const operation of presetOperationsForTool('flat'))assert.deepEqual(presetOperationSettings(actual,operation),{...previous.operations[operation],feed:1800,plunge:333,rpm:18000});
   for(const operation of ['rough','parallel']){const proposed=presetProposal(actual,target(actual,operation),{tools});assert.equal(proposed.blocked,undefined);for(const [key,value] of Object.entries({feed:1800,plunge:333,rpm:18000}))assert.equal(proposed.changes[key],value);}
  }
  const customAfter=result.find(item=>item.id===custom.id),edited=structuredClone(customAfter);edited.operations.parallel.feed=2200;edited.operations.parallel.plunge=250;
@@ -295,7 +295,7 @@ assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqu
  assert.equal(defaultPresetForTool(renamed,'aluminum').feed,null);
  const store=memory(),result=syncToolPresets(store,[renamed,thirdFlat]);
  assert.deepEqual(JSON.parse(store.getItem(PRESET_T3_DEFAULTS_KEY)),[thirdFlat.id]);
- for(const record of result.filter(item=>item.toolId===thirdFlat.id))for(const operation of Object.keys(PRESET_OPERATION_NAMES)){
+ for(const record of result.filter(item=>item.toolId===thirdFlat.id))for(const operation of presetOperationsForTool('flat')){
   const proposed=presetProposal(record,target(record,operation),{tools:[renamed,thirdFlat]});assert.equal(proposed.blocked,undefined);assert.equal(proposed.changes.feed,1800);assert.equal(proposed.changes.plunge,333);assert.equal(proposed.changes.rpm,18000);
  }
  // Rate migration cannot acknowledge a different cutter geometry or mounting.
@@ -309,3 +309,56 @@ assert.throws(()=>syncToolPresets(migrationDenied,tools),/Quota/);assert.deepEqu
 console.log('Tool material preset library: five records per cutter, editable percentages/rates, explicit review, persistent isolation, atomic imports, machine caps and operation-time mapping OK.');
 console.log('PASS: per-operation preset values, v1-to-v3 migration, independent initial copies, custom materials, exact strategy mapping, backup roundtrip and atomic profile validation.');
 console.log('PASS: T3 rates across all materials/strategies, one-time existing/custom migration, later edit/import preservation, number-based selection, cutter review and failed-write retry.');
+
+{
+ const storage=memory(),tool={id:'wood-bit',toolNumber:3,tool:'drill',diameter:5,drillAngle:118,flute:52,flutes:2};
+ const records=syncToolPresets(storage,[tool]),preset=records.find(record=>record.material==='softwood');
+ assert.equal(records.length,6);assert.equal(preset.needsReview,true);assert.deepEqual(Object.keys(preset.operations),['drill']);
+ const p={...tool,operation:'drill',drillCycle:'peck',libraryToolId:tool.id,limitBottomOffset:-13,drillRetract:2};
+ assert.match(presetProposal(preset,p,{tools:[tool]}).blocked,/Preencha/);
+ const values={feed:350,rpm:3500,drillPeck:4};
+ const saved=savePreset(storage,{...preset,...values,operations:{drill:values}},preset.id);
+ assert.equal(saved.needsReview,false);
+ assert.deepEqual(presetProposal(saved,p,{tools:[tool]}).changes,values);
+ assert.deepEqual(presetProposal(saved,{...p,drillCycle:'simple'},{tools:[tool]}).changes,{feed:350,rpm:3500});
+ assert.ok(presetProposal(saved,{...p,operation:'parallel'}).blocked);
+ assert.ok(presetProposal(flat,p).blocked);
+ assert.ok(presetProposal(saved,{...p,drillAngle:135},{tools:[tool]}).blocked);
+ assert.throws(()=>validatePreset({...saved,operations:{drill:{...values,drillPeck:53}}}),/comprimento útil/);
+ assert.throws(()=>validatePreset({...saved,operations:{drill:{...values,rpm:.5}}}),/1 RPM/);
+ assert.equal(JSON.parse(storage.getItem(PRESET_LIBRARY_KEY)).version,4);
+ assert.deepEqual(syncToolPresets(storage,[tool]).find(record=>record.id===preset.id),saved,'a drill in T3 never receives the old milling rates');
+ const restored=memory();importPresetLibrary(restored,storage.getItem(PRESET_LIBRARY_KEY));
+ assert.deepEqual(readPresetLibrary(restored),readPresetLibrary(storage));
+}
+console.log('PASS: drill material profiles, pending default values, angle mismatch, isolated simple and peck settings, versioned backup and T3 exclusion.');
+
+{
+ const bits=defaultDrillingTools(),bit=bits[0],storage=memory();
+ const empty=defaultPresetForTool({...bit,shankDiameter:undefined},'softwood');
+ const customized=defaultPresetForTool(bit,'plywood');
+ const rates={feed:181,rpm:1950,drillPeck:3};
+ const userPreset={...customized,...rates,operations:{drill:rates}};
+ storage.setItem(PRESET_LIBRARY_KEY,serializePresetLibrary([empty,userPreset]));
+ const synced=syncToolPresets(storage,bits);
+ assert.equal(synced.length,24);
+ assert.equal(getPresetForTool(synced,bit.id,'softwood').needsReview,false);
+ assert.deepEqual(getPresetForTool(synced,bit.id,'plywood'),userPreset);
+ for(const tool of bits)for(const material of ['softwood','plywood','hardwood','aluminum','steel','graphite']){
+  const record=getPresetForTool(synced,tool.id,material),proposal=presetProposal(record,{...tool,operation:'drill',drillCycle:'peck'});
+  assert.equal(proposal.blocked,undefined);
+  assert.ok(record.feed>=1&&record.feed<=3000&&record.rpm>=1&&record.rpm<=24000);
+  assert.ok(record.drillPeck>0&&record.drillPeck<=tool.diameter);
+  assert.match(record.notes,/https:\/\//);
+  assert.deepEqual(proposal.changes,record.operations.drill);
+ }
+ const expected={softwood:[3000,240,5],plywood:[2600,156,3.75],hardwood:[2500,125,2.5],aluminum:[3500,280,3.75],steel:[1750,158,2.5],graphite:[2200,110,2.5]};
+ for(const [material,values] of Object.entries(expected)){
+  const record=defaultPresetForTool(bit,material);assert.deepEqual([record.rpm,record.feed,record.drillPeck],values);
+ }
+ assert.equal(defaultPresetForTool({...bit,diameter:6},'aluminum').needsReview,true);
+ assert.equal(defaultPresetForTool({...bit,id:'unverified'},'aluminum').needsReview,true);
+ assert.throws(()=>defaultPresetForTool(tools[0],'steel'));
+ const written=storage.getItem(PRESET_LIBRARY_KEY);syncToolPresets(storage,bits);assert.equal(storage.getItem(PRESET_LIBRARY_KEY),written);
+}
+console.log('PASS: four HSS drill geometries, six applied material references, empty-preset migration and preservation of edited values.');

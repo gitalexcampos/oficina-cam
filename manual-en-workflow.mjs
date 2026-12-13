@@ -134,7 +134,7 @@ export const workflowChapters = [
 <li>Define margins and origin, then create the operations.</li>
 </ol>
 <p>Mesh imports accept files up to 25 MB and 250,000 triangles. STL supports 0.001 to 3,000 mm per axis at its original scale, including a 2,440 × 1,220 × 18 mm sheet. STEP, IGES and OBJ support dimensions up to 2,000 mm per axis. The mesh is positioned with minima X and Y at zero and its top at Z0. Set the G54 zero separately.</p>
-<p>For DXF, check or choose the drawing unit and enter the stock thickness. The importer reads lines, arcs, circles and 2D polylines. The project keeps vector geometry. Use closed regions with 2D Contour or 2D Roughing. OFCAM saves the mesh and, when available, the original STEP positioned with it.</p>
+<p>For DXF, check or choose the drawing unit and enter the initial stock thickness. Open Setup → Stock to add margins. In Heights, choose Stock bottom to reach the depth that includes the bottom margin. The importer reads lines, arcs, circles and 2D polylines. The project keeps vector geometry. Use closed regions with 2D Contour or 2D Roughing. OFCAM saves the mesh and, when available, the original STEP positioned with it.</p>
 <p>With a model loaded, the command becomes <strong>Configure model</strong>. This command and clicking the model in the tree open the same panel, always for the active project tab. Its controls follow the model's origin: a computer file or a SolidCraft link. <strong>Orient part</strong> opens orientation; Export STL retrieves the embedded mesh. The browser keeps direct file import, without a CAD source selector.</p>
 <h2 id="modelo-orientacao">Orientation controls</h2>
 <table><thead><tr><th>Field or command</th><th>Unit / initial value</th><th>Use</th></tr></thead><tbody>
@@ -275,7 +275,7 @@ export const workflowChapters = [
 <tr><td>Flat or curved faces</td><td>Union of the selected surfaces' projections.</td><td>Machine one or several parts of the model while preserving gaps between them.</td></tr>
 <tr><td>Cavities</td><td>Connected openings detected with their internal islands.</td><td>Work inside one or several cavities using the same parameters.</td></tr>
 </tbody></table>
-<p>In <a href="#desbaste-2d">2D Roughing</a> and <a href="#contorno-externo">2D Contour</a>, <strong>Use entire STL silhouette</strong> displays the <strong>Silhouette side</strong> option. <strong>Inside</strong> works within the entire boundary; <strong>Outside</strong> works outside it. The choice is saved per operation and does not change zero or height. Inside does not mean selecting only holes.</p>
+<p>In <a href="#desbaste-2d">2D Roughing</a> and <a href="#contorno-externo">2D Contour</a>, <strong>Use entire silhouette</strong> displays the <strong>Silhouette side</strong> option. <strong>Inside</strong> works within the entire boundary; <strong>Outside</strong> works outside it. The choice is saved per operation and does not change zero or height. Inside does not mean selecting only holes.</p>
 <p>2D Roughing starts with Inside and also accepts the face and cavity selections below. Its Outside mode is bounded by the stock. 2D Contour starts with Outside, uses the entire outline and offers tabs; it does not select separate faces or cavities. In 2D Contour, switching to Inside moves the channel inside the same outline without creating individual paths around holes.</p>
 <h2 id="geometria-faces">Selecting flat or curved faces</h2>
 <ol>

@@ -60,6 +60,13 @@ const cavity=(x,z)=>({planeZ:z,loops:[[[x,2],[x+7,2],[x+7,16],[x,16]]],bounds:{m
 const a=cavity(2,0),b=cavity(19,-3);
 
 const h=harness(),c=h.context;
+const adaptive=harness();
+adaptive.context.operation='adaptive2d';
+adaptive.complete(adaptive.click(5,8),a);
+adaptive.complete(adaptive.click(22,8),b);
+assert.deepEqual(adaptive.selected(),[a,b],'2D Adaptive can retain two operation-local mesh cavities');
+adaptive.complete(adaptive.click(5,8),a);
+assert.deepEqual(adaptive.selected(),[b],'2D Adaptive toggles a selected cavity like 2D Roughing');
 const first=h.click(5,8),versionDuringFirst=c.version;
 assert.equal(c.$('generate').disabled,true);
 assert.deepEqual(first.messages[0].seed,{x:5,y:8});

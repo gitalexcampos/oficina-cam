@@ -52,10 +52,14 @@ function harness(){
  // Match the form's initial edge count instead of the generic numeric zero.
  context.$('flutes').value='2';
  context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
+ context.cadFaceLoops=[];context.projectSource=null;
  vm.createContext(context);
- const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','updateProfileUI','updateAreaUI','setAreaPicking','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
+ const functions=['readParameters','captureProjectParameters','applyParameterInputs','cancelCavityDetection','cavityOutline','cavityHeightLabel','removeCavitySelection','draftFaceOutline','facePickerMode','updateProfileUI','updateAreaUI','setAreaPicking','visibleMeshHitAt','pickFaceAt','clearAreaSelection','leaveGeometrySelection','invalidate'];
  vm.runInContext(functions.map(appFunction).join('\n'),context);
- const events=source.split('\n').filter(line=>line.startsWith('for(const id of ids)$(id).addEventListener')||/^\s*\$\('(?:pick-curved-boundary|pick-cavity|area-clear|areaMode)'\)\.(?:onclick|addEventListener)/.test(line));
+ const events=source.split('\n').filter(line=>line.startsWith('for(const id of ids)$(id).addEventListener')||/^\s*\$\('(?:pick-curved-boundary|area-clear|areaMode)'\)\.(?:onclick|addEventListener)/.test(line));
+ const cavityBinding=source.match(/^\s*\$\('pick-cavity'\)\.onclick=[\s\S]*?(?=^\s*\$\('area-clear'\)\.onclick=)/m)?.[0];
+ assert.ok(cavityBinding);
+ events.push(cavityBinding);
  assert.equal(events.length,5,'unified faces/cavities buttons, area change and parameter input handlers are installed');
  vm.runInContext(events.join('\n'),context);context.updateAreaUI();
  return {context,messages,selected:()=>[...context.selectedFaces].sort((a,b)=>a-b),click(x,y){context.pickFaceAt(20+10*x,120-10*y);}};

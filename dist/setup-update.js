@@ -1,6 +1,7 @@
 import {selectedCavities} from './cavity.js';
 import {remapProjectRegions} from './project-regions.js';
 import {selectedCADProfiles} from './profile-2d.js';
+import {isCADFaceAvailable} from './selection-geometry.js';
 
 const setupUpdateKeys=['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 const setupRotationCache=new WeakMap(),setupRotationEpsilon=1e-6;
@@ -63,6 +64,22 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
+ if(copy.operation==='drill'){
+  const holes=copy.drillHoles??[];
+  const transform=holes.length?setupRotationTransform(previousModel,nextModel):null;
+  copy.drillHoles=transform?.preservesUp?holes.map(hole=>{
+   const [x,y,z]=setupRotationPoint(transform,[...hole.xy,hole.z??0]);
+   return {...hole,xy:[x,y],...(hole.kind==='step'?{z}:{})};
+  }):[];
+  keptCount=copy.drillHoles.length;lostCount=holes.length-keptCount;
+  return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
+ }
+ if(mode==='cad-pocket'){
+  const transform=copy.cadPocket?setupRotationTransform(previousModel,nextModel):null;
+  const floor=transform?.preservesUp?setupRotationCavity(copy.cadPocket,transform):null;
+  if(floor)copy.cadPocket=floor;else delete copy.cadPocket;
+  return {parameters:copy,needsAreaReview:!!parameters.cadPocket&&!floor,keptCount:floor?1:0,lostCount:parameters.cadPocket&&!floor?1:0};
+ }
  if(mode==='cad-profile'){
   const transform=setupRotationTransform(previousModel,nextModel),profiles=selectedCADProfiles(copy);
   if(!transform?.preservesUp||!profiles.length)return remapProjectRegions(previousModel,nextModel,copy);
@@ -85,6 +102,17 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
  }
  if(mode!=='faces'&&mode!=='cavity')return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
  const transform=setupRotationTransform(previousModel,nextModel);
+ if(mode==='faces'&&parameters.cadFaces){
+  copy.cadFaces=parameters.cadFaces.filter(id=>isCADFaceAvailable(nextModel,id));
+  const keptCount=copy.cadFaces.length,lostCount=parameters.cadFaces.length-keptCount;
+  return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
+ }
+ if(mode==='faces'&&parameters.cadParallelFaces){
+  const faceIds=parameters.cadParallelFaces;
+  if(transform?.preservesUp)return {parameters:copy,needsAreaReview:false,keptCount:faceIds.length,lostCount:0};
+  delete copy.cadParallelFaces;
+  return {parameters:copy,needsAreaReview:faceIds.length>0,keptCount:0,lostCount:faceIds.length};
+ }
  if(mode==='faces'){
   const faces=Array.isArray(parameters.areaFaces)?[...new Set(parameters.areaFaces)]:[];
   for(const index of faces){if(transform&&Number.isInteger(index)&&nextModel.triangles[index]&&setupRotationProjectable(nextModel.triangles[index]))copy.areaFaces.push(index);else lostCount++;}

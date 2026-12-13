@@ -9,6 +9,7 @@ import {normalize,rotateModel} from './dist/engine.js';
 import {selectedCavities} from './dist/cavity.js';
 import {cutterLabel} from './dist/cutter.js';
 import {updateSetupParameters} from './dist/setup-update.js';
+import {pickLocalFileInput} from './dist/project-files.js';
 import {defaultLibraryTools,validateLibraryTool} from './dist/tool-library.js';
 import {serializeProject,parseProject} from './dist/project.js';
 import {writeProjectHandle,createProjectAutosave,projectSuggestedFilename,projectWritePermission} from './dist/project-persistence.js';
@@ -56,9 +57,9 @@ function harness(){
  doc.body=element('body');doc.activeElement=doc.body;doc.createElement=element;doc.getElementById=id=>nodes.get(id)??null;doc.querySelectorAll=()=>[];doc.querySelector=()=>element('button');
  doc.addEventListener=(type,fn)=>{if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(fn);};doc.removeEventListener=(type,fn)=>listeners.set(type,(listeners.get(type)??[]).filter(item=>item!==fn));
  const record={name:'Trabalho anterior.ofcam',raw:backupRaw,savedAt:42,projectHandle:null,sourceHandle:{kind:'file',getFile(){throw Error('Recovery must use the embedded STL.');}}},store={latest:record};
- const c={fixtureManager:null,validateFixtures,document:doc,initStartupUI,TextEncoder,Date:class extends Date{static now(){return now;}},structuredClone,Math,Number,Array,Object,JSON,Set,Map,WeakMap,Error,Promise,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,
+ const c={fixtureManager:null,validateFixtures,document:doc,initStartupUI,pickLocalFileInput,TextEncoder,Date:class extends Date{static now(){return now;}},structuredClone,Math,Number,Array,Object,JSON,Set,Map,WeakMap,Error,Promise,rotateModel,selectedCavities,cutterLabel,updateSetupParameters,
   serializeProject:input=>serializeProject(structuredClone(input)),parseProject,validateLibraryTool:input=>validateLibraryTool(structuredClone(input)),
-  entries:[],operation:'parallel',editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,nextOperationId:1,result:null,version:0,projectRestoring:false,projectDirty:false,projectIOBusy:false,projectIOVersion:0,
+  entries:[],operation:'parallel',editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,selectedOperationId:null,nextOperationId:1,result:null,version:0,projectRestoring:false,projectDirty:false,projectIOBusy:false,projectIOVersion:0,worker:null,cavityWorker:null,recalculationRun:null,canPickSTL:()=>false,
   projectFileHandle:null,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectAutosave:null,projectWriteTail:Promise.resolve(),projectRecovery:record,projectSaveMessage:'',startupUI:null,
   originalModel:structuredClone(model),model:structuredClone(model),appliedRotation:[0,0,0],rotationPending:false,projectSource:null,linkedSTLHandle:null,selectedFaces:new Set(),cavitySelections:[],pickingArea:false,simulationOutlines:new WeakMap(),recalculationProgress:null,
   yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,projectDefaultParameters:{...base},projectDefaultView:{},
@@ -76,7 +77,7 @@ function harness(){
  for(const key of ['shankDiameter','holderDiameter','holderLength'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of c.rotationIds)c.$(id).value=0;c.$('project-name').value='Projeto CAM';c.$('filename').textContent='Modelo de exemplo';c.$('operation-name').value='';c.$('tool-number').value=2;
  for(const [id,value] of [['sim-quality','detail'],['sim-view','stock'],['sim-speed','50'],['sim-lighting','studio'],['sim-light-angle','315'],['sim-contrast','60']])c.$(id).value=value;
- const functions=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','projectToolKey','collectProjectTools','captureProjectState','operationParameters','projectMessage','markProjectChanged','projectSaveStatus','projectDocumentName','queueProjectWrite','showProjectRecovery','persistProjectSnapshot','projectSnapshot','savedProjectMessage','autosaveProject','saveProjectFile','resetProjectPersistence','requestProjectOpen','openProjectFile','recoverProject','applyProjectState','applyParameterInputs','updateModelLabels'];
+ const functions=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','projectToolKey','collectProjectTools','captureProjectState','operationParameters','projectMessage','markProjectChanged','projectSaveStatus','projectDocumentName','queueProjectWrite','showProjectRecovery','persistProjectSnapshot','projectSnapshot','savedProjectMessage','autosaveProject','saveProjectFile','resetProjectPersistence','requestProjectOpen','requestSTL','openProjectFile','recoverProject','applyProjectState','applyParameterInputs','updateModelLabels'];
  Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(c);vm.runInContext(['setProjectPostProcessor',...functions].map(appFunction).join('\n'),c);
  c.projectAutosave=createProjectAutosave({save:token=>c.autosaveProject(token),setTimer:c.setTimeout,clearTimer:c.clearTimeout,now:()=>now});
  globalThis.document=doc;vm.runInContext(startupStatement,c);c.startupUI.setRecovery(record);
@@ -157,6 +158,31 @@ for(const native of [true,false])for(const failure of ['invalid','too-large','re
 {
  const h=harness(),c=h.c;c.showProjectOpenPicker=async()=>{throw Object.assign(Error('Restrito'),{name:'SecurityError'});};let clicks=0;h.n('file').onclick=()=>clicks++;
  const task=h.n('open').click();await settle();assert.equal(clicks,1);assert.equal(c.startupUI.isBusy(),true);h.n('file').files=[portableFile()];h.n('file').listeners.change();assert.equal(await task,true);h.dispose();
+}
+
+for(const native of [true,false]){
+ const h=harness(),c=h.c,input=h.n('model-file'),file={name:'Peça.dxf'},handle={kind:'file',name:file.name};
+ let picks=0,imports=0,cancel=true;
+ c.canPickSTL=()=>native;
+ c.showSTLPicker=(env,options)=>{
+  assert.equal(options.allFormats,true);picks++;
+  return cancel?Promise.reject(abort()):Promise.resolve({file,handle});
+ };
+ input.onclick=()=>picks++;
+ c.loadSTLFile=(chosen,sourceHandle,updating)=>{
+  assert.equal(c.startupUI.isOpen(),false,'the DXF or OBJ import can open its own dialog');
+  assert.equal(chosen,file);assert.equal(sourceHandle,native?handle:null);assert.equal(updating,false);imports++;
+ };
+ let task=h.n('model').click();
+ assert.equal(picks,1,'the picker opens from the original click');
+ assert.equal(h.n('open').disabled,true);
+ if(!native)input.listeners.cancel({stopPropagation(){}});
+ assert.equal(await task,false);assert.equal(c.startupUI.isOpen(),true);assert.equal(imports,0);
+ assert.match(h.n('message').textContent,/Importação cancelada/);
+ cancel=false;task=h.n('model').click();
+ if(!native){input.files=[file];input.listeners.change();}
+ assert.equal(await task,true);assert.equal(imports,1);assert.equal(c.startupUI.isOpen(),false);
+ assert.equal(c.projectAutosaveEnabled,false);assert.equal(h.store.latest,h.record);h.dispose();
 }
 
 // Invalid recovery and total save failure are visible failures, never success

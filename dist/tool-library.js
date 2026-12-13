@@ -1,25 +1,39 @@
+import {validateDrillGeometry} from './drilling.js';
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {validateTaper,cutterProfile} from './cutter.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 export const TOOL_LIBRARY_KEY='oficina-cam.tools.v1';
 export const TOOL_DEFAULTS_KEY='oficina-cam.default-tools.v1';
 export const TOOL_CUTTING_DEFAULTS_KEY='oficina-cam.tool-cutting-defaults.v2';
+export const TOOL_DRILL_DEFAULT_KEY='oficina-cam.default-wood-drill.v1';
+export const TOOL_DRILL_SET_DEFAULT_KEY='oficina-cam.default-hss-drills.v1';
+export function defaultDrillingTools(){
+ const geometry={tool:'drill',drillAngle:118,flutes:2};
+ return [
+  {id:'default-wood-drill-5-52',name:'Broca helicoidal HSS Ø5 · madeira',toolNumber:4,diameter:5,flute:52,shankDiameter:5,...geometry},
+  ...[[3,33,5],[6,57,6],[8,75,7]].map(([diameter,flute,toolNumber])=>({
+   id:'default-hss-drill-'+diameter+'-'+flute,name:'Broca helicoidal HSS Ø'+diameter+' · madeira / metal',
+   toolNumber,diameter,flute,shankDiameter:diameter,...geometry
+  }))
+ ];
+}
 const libraryFormat='oficina-cam-tool-library',libraryLimit=500;
 const libraryLabels={diameter:'Diâmetro',flute:'Corte útil',feed:'Avanço',plunge:'Mergulho',rpm:'Rotação'};
 export function validateLibraryTool(input){
  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Cadastro de ferramenta inválido.');
  if(typeof input.name!=='string'||!input.name.trim()||input.name.trim().length>80)throw Error('Informe um nome de até 80 caracteres.');
  if(!Number.isInteger(input.toolNumber)||input.toolNumber<1||input.toolNumber>999)throw Error('Número da ferramenta: inteiro de 1 a 999.');
- if(!['flat','ball','tapered-ball'].includes(input.tool))throw Error('Escolha fresa de topo reto, esférica ou cônica com ponta esférica.');
+ if(!['flat','ball','tapered-ball','drill'].includes(input.tool))throw Error('Escolha fresa de topo reto, esférica ou cônica com ponta esférica.');
  const flutes=input.flutes===undefined?2:input.flutes;
  if(!Number.isInteger(flutes)||flutes<1||flutes>12)throw Error('Número de cortes: informe um inteiro de 1 a 12.');
  const tool={name:input.name.trim(),toolNumber:input.toolNumber,tool:input.tool,flutes};
- for(const [key,label] of Object.entries(libraryLabels)){const max=['diameter','flute'].includes(key)?2000:1000000;if(typeof input[key]!=='number'||!Number.isFinite(input[key])||input[key]<=0||input[key]>max)throw Error(label+': informe um número maior que zero e até '+max+'.');tool[key]=input[key];}
+ for(const [key,label] of Object.entries(libraryLabels)){const max=['diameter','flute'].includes(key)?2000:1000000;if(input.tool==='drill'&&(key==='plunge'||['feed','rpm'].includes(key)&&(input[key]==null||input[key]==='')))continue;if(typeof input[key]!=='number'||!Number.isFinite(input[key])||input[key]<=0||input[key]>max)throw Error(label+': informe um número maior que zero e até '+max+'.');tool[key]=input[key];}
  if(input.reach!==undefined&&input.reach!==null&&input.reach!==''){
   if(typeof input.reach!=='number'||!Number.isFinite(input.reach)||input.reach<=0||input.reach>2000)throw Error('Comprimento livre: informe um número maior que zero e até 2000 mm, ou deixe em branco.');
   if(input.reach<tool.flute)throw Error('O comprimento livre abaixo da pinça não pode ser menor que o corte útil.');tool.reach=input.reach;
  }
  for(const [key,label] of Object.entries({shankDiameter:'Diâmetro da haste',holderDiameter:'Diâmetro do porta-ferramenta',holderLength:'Comprimento do porta-ferramenta'})){if(input[key]===undefined||input[key]===null||input[key]==='')continue;if(typeof input[key]!=='number'||!Number.isFinite(input[key])||input[key]<=0||input[key]>2000)throw Error(label+': informe um número maior que zero e até 2000 mm, ou deixe em branco.');tool[key]=input[key];}
+ if(input.tool==='drill'){tool.drillAngle=input.drillAngle;validateDrillGeometry(tool);}
  if(input.tool==='tapered-ball'){tool.taperAngle=input.taperAngle;validateTaper(tool);}
  if(input.notes!==undefined&&typeof input.notes!=='string')throw Error('Observações inválidas.');
  tool.notes=(input.notes??'').trim();if(tool.notes.length>500)throw Error('Observações: limite de 500 caracteres.');
@@ -43,24 +57,36 @@ export function defaultLibraryTools(){
  ];
 }
 export function seedDefaultTools(storage){
- const tools=readToolLibrary(storage);if(storage.getItem(TOOL_DEFAULTS_KEY)==='1')return tools;
+ const tools=readToolLibrary(storage),seedMilling=storage.getItem(TOOL_DEFAULTS_KEY)!=='1',seedDrill=storage.getItem(TOOL_DRILL_DEFAULT_KEY)!=='1';
+ const seedDrillSet=storage.getItem(TOOL_DRILL_SET_DEFAULT_KEY)!=='1';
+ if(!seedMilling&&!seedDrill&&!seedDrillSet)return tools;
  const matches=(tool,preset)=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(preset.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
  let changed=false;
- for(const preset of defaultLibraryTools()){
-  if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)))continue;
+ const defaults=seedMilling?defaultLibraryTools():[];
+ const [woodDrill,...drillSet]=defaultDrillingTools();
+ if(seedDrill)defaults.push(woodDrill);
+ if(seedDrillSet)defaults.push(...drillSet);
+ for(const preset of defaults){
+  if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)&&(preset.tool!=='drill'||tool.drillAngle===preset.drillAngle)))continue;
+  if(preset.tool==='drill'&&tools.length>=libraryLimit)continue;
   const available=number=>!tools.some(tool=>tool.toolNumber===number),toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
   if(toolNumber===undefined)throw Error('Não há número T disponível para cadastrar as ferramentas padrão.');
   tools.push({id:preset.id,...validateLibraryTool({...preset,toolNumber})});changed=true;
  }
  // The data is validated and saved first. Stable IDs make retrying a failed
  // marker write harmless; the marker keeps later edits/deletions intact.
- if(changed)writeToolLibrary(storage,tools);storage.setItem(TOOL_DEFAULTS_KEY,'1');return tools;
+ if(changed)writeToolLibrary(storage,tools);
+ if(seedMilling)storage.setItem(TOOL_DEFAULTS_KEY,'1');
+ if(seedDrill)storage.setItem(TOOL_DRILL_DEFAULT_KEY,'1');
+ if(seedDrillSet)storage.setItem(TOOL_DRILL_SET_DEFAULT_KEY,'1');
+ return tools;
 }
 export function migrateToolCuttingDefaults(storage){
  const tools=readToolLibrary(storage);if(storage.getItem(TOOL_CUTTING_DEFAULTS_KEY)==='1')return tools;
  // This requested update applies once to library records only. Saved operations
  // retain their own tool snapshots, and later edits/deletions stay untouched.
  const updated=tools.map(tool=>{
+  if(tool.tool==='drill')return tool;
   if(tool.flute>40)throw Error('T'+tool.toolNumber+': corte útil maior que 40 mm. O comprimento livre de 40 mm seria inválido; revise esse cadastro antes de atualizar os padrões.');
   return {id:tool.id,...validateLibraryTool({...tool,feed:1800,plunge:300,reach:40,rpm:tool.tool==='tapered-ball'?18000:15000})};
  });
@@ -68,6 +94,14 @@ export function migrateToolCuttingDefaults(storage){
  storage.setItem(TOOL_CUTTING_DEFAULTS_KEY,'1');return updated;
 }
 export function defaultToolForOperation(tools,operation){
+ if(operation==='drill'){
+  const drill=tools.find(tool=>tool.tool==='drill');
+  if(drill)return structuredClone(drill);
+  const toolNumber=Array.from({length:999},(_,i)=>i+1).find(number=>!tools.some(tool=>tool.toolNumber===number));
+  if(toolNumber===undefined)throw Error('Não há número T disponível para a ferramenta padrão.');
+  return {tool:'drill',toolNumber,diameter:4,drillAngle:118,flute:15,flutes:2};
+ }
+ const occupied=tools;tools=tools.filter(tool=>tool.tool!=='drill');
  const parallel=operation==='parallel',preset=defaultLibraryTools()[parallel?1:0];
  // New operations use the user's numbered library registration, including its
  // edited geometry and cutting data. Saved operations never call this lookup.
@@ -79,7 +113,7 @@ export function defaultToolForOperation(tools,operation){
  const suitable=tool=>tool.tool===preset.tool&&(!parallel||tool.diameter===4);
  const selected=tools.find(tool=>tool.id===preset.id&&suitable(tool))??tools.find(sameShape)??tools.find(suitable);
  if(selected)return {...structuredClone(selected),flutes:selected.flutes===undefined?2:selected.flutes};
- const available=number=>!tools.some(tool=>tool.toolNumber===number);
+ const available=number=>!occupied.some(tool=>tool.toolNumber===number);
  const toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
  if(toolNumber===undefined)throw Error('Não há número T disponível para a ferramenta padrão.');
  const fallback={...preset,toolNumber};
@@ -106,10 +140,10 @@ export function importToolLibrary(storage,raw){
  writeToolLibrary(storage,tools);return {added,skipped};
 }
 
-export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged,onRefreshed=()=>{}}){
+export function initToolLibrary({getCurrent,getOperation=()=>null,applyTool,openLibrary,onChanged,onRefreshed=()=>{}}){
  const $=id=>document.getElementById(id),root=document.createElement('section');root.className='tool-library';
- root.innerHTML=`<h2>Biblioteca de ferramentas</h2><p class="hint">Salva neste navegador, neste endereço. Exporte um backup para levar a outro computador ou recuperar após limpar os dados do navegador.</p><div class="library-actions"><button id="library-new">+ Nova ferramenta</button><button id="library-from-operation">Copiar da operação</button></div><label>Buscar ferramenta<input id="library-search" type="search" placeholder="Nome ou número T"></label><label>Ferramentas cadastradas<select id="library-list" size="4"></select></label><p id="library-count" class="hint"></p><form id="library-form"><div class="library-form-title" id="library-form-title">Nova ferramenta</div><label>Nome da ferramenta<input id="library-name" maxlength="80" required placeholder="Ex.: Topo reto Ø4 · alumínio"></label><div class="field-grid"><label>Número T<input id="library-toolNumber" type="number" min="1" max="999" step="1" required></label><label>Tipo<select id="library-tool"><option value="flat">Topo reto</option><option value="ball">Esférica</option><option value="tapered-ball">Cônica com ponta esférica</option></select></label><label><span id="library-diameter-label">Diâmetro · mm</span><input id="library-diameter" type="number" min="0.001" max="2000" step="any" required></label><label id="library-taper-field" hidden>Ângulo por lado · °<input id="library-taperAngle" type="number" min="0.001" max="45" step="any" value="5"></label><label>Corte útil · mm<input id="library-flute" type="number" min="0.001" max="2000" step="any" required></label><label>Número de cortes<input id="library-flutes" type="number" min="1" max="12" step="1" value="2" required aria-describedby="library-flutes-hint"></label><label>Comprimento livre abaixo da pinça · mm<input id="library-reach" type="number" min="0.001" max="2000" step="any" placeholder="Não informado"></label><label>Ø haste · mm<input id="library-shankDiameter" type="number" min="0.001" max="2000" step="any" placeholder="Não informado"></label><label>Avanço · mm/min<input id="library-feed" type="number" min="0.001" max="1000000" step="any" required></label><label>Avanço por dente · mm/dente<input id="library-feedPerTooth" type="number" min="0" step="any" required></label><label>Mergulho · mm/min<input id="library-plunge" type="number" min="0.001" max="1000000" step="any" required></label><label>Rotação · rpm<input id="library-rpm" type="number" min="0.001" max="1000000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="library-taper-summary" class="hint" hidden></p><p id="library-flutes-hint" class="hint">Número de arestas cortantes da fresa. Os presets usam esse número para calcular o avanço; confira na ferramenta ou na ficha do fabricante.</p><label>Material / observações<textarea id="library-notes" maxlength="500" rows="2" placeholder="Material, fabricante, referência…"></textarea></label><p class="hint">Corte útil é o comprimento das arestas. Comprimento livre vai da ponta à face inferior da pinça ou porta-ferramenta. Cadastre o porta-ferramenta em Configuração → Máquina; deixe medidas não conhecidas em branco.</p><p class="hint">Avanços e rotação são valores iniciais. Confira conforme o material e a operação. Passo lateral, camada e Z seguro continuam definidos na operação.</p><div class="library-actions"><button id="library-save" type="submit">Salvar ferramenta</button><button id="library-use" type="button" disabled>Usar na operação</button><button id="library-delete" type="button" disabled>Excluir</button></div></form><div id="library-delete-confirm" hidden><p id="library-delete-text"></p><button id="library-delete-yes">Confirmar exclusão</button><button id="library-delete-no">Cancelar</button></div><p id="library-message" role="status" aria-live="polite"></p><div class="library-backup"><h3>Backup e transferência</h3><button id="library-export">Exportar biblioteca .json</button><label class="library-import">Importar biblioteca .json<input id="library-import" type="file" accept=".json,application/json"></label><p class="hint">A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.</p></div>`;
- const find=id=>root.querySelector('#'+id),fields=['name','toolNumber','tool','diameter','taperAngle','flute','flutes','reach','shankDiameter','feed','plunge','rpm','notes'];
+ root.innerHTML=`<h2>Biblioteca de ferramentas</h2><p class="hint">Salva neste navegador, neste endereço. Exporte um backup para levar a outro computador ou recuperar após limpar os dados do navegador.</p><div class="library-actions"><button id="library-new">+ Nova ferramenta</button><button id="library-from-operation">Copiar da operação</button></div><label>Buscar ferramenta<input id="library-search" type="search" placeholder="Nome ou número T"></label><label>Ferramentas cadastradas<select id="library-list" size="4"></select></label><p id="library-count" class="hint"></p><form id="library-form"><div class="library-form-title" id="library-form-title">Nova ferramenta</div><label>Nome da ferramenta<input id="library-name" maxlength="80" required placeholder="Ex.: Topo reto Ø4 · alumínio"></label><div class="field-grid"><label>Número T<input id="library-toolNumber" type="number" min="1" max="999" step="1" required></label><label>Tipo<select id="library-tool"><option value="flat">Topo reto</option><option value="ball">Esférica</option><option value="tapered-ball">Cônica com ponta esférica</option><option value="drill">Broca</option></select></label><label><span id="library-diameter-label">Diâmetro · mm</span><input id="library-diameter" type="number" min="0.001" max="2000" step="any" required></label><label id="library-taper-field" hidden>Ângulo por lado · °<input id="library-taperAngle" type="number" min="0.001" max="45" step="any" value="5"></label><label id="library-drill-angle-field" hidden>Ângulo total da ponta · °<input id="library-drillAngle" type="number" min="0.1" max="180" step="any" value="118"></label><label>Corte útil · mm<input id="library-flute" type="number" min="0.001" max="2000" step="any" required></label><label>Número de cortes<input id="library-flutes" type="number" min="1" max="12" step="1" value="2" required aria-describedby="library-flutes-hint"></label><label>Comprimento livre abaixo da pinça · mm<input id="library-reach" type="number" min="0.001" max="2000" step="any" placeholder="Não informado"></label><label>Ø haste · mm<input id="library-shankDiameter" type="number" min="0.001" max="2000" step="any" placeholder="Não informado"></label><label>Avanço · mm/min<input id="library-feed" type="number" min="0.001" max="1000000" step="any" required></label><label>Avanço por dente · mm/dente<input id="library-feedPerTooth" type="number" min="0" step="any" required></label><label>Mergulho · mm/min<input id="library-plunge" type="number" min="0.001" max="1000000" step="any" required></label><label>Rotação · rpm<input id="library-rpm" type="number" min="0.001" max="1000000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="library-taper-summary" class="hint" hidden></p><p id="library-flutes-hint" class="hint">Número de arestas cortantes da fresa. Os presets usam esse número para calcular o avanço; confira na ferramenta ou na ficha do fabricante.</p><label>Material / observações<textarea id="library-notes" maxlength="500" rows="2" placeholder="Material, fabricante, referência…"></textarea></label><p class="hint">Corte útil é o comprimento das arestas. Comprimento livre vai da ponta à face inferior da pinça ou porta-ferramenta. Cadastre o porta-ferramenta em Configuração → Máquina; deixe medidas não conhecidas em branco.</p><p class="hint">Avanços e rotação são valores iniciais. Confira conforme o material e a operação. Passo lateral, camada e Z seguro continuam definidos na operação.</p><div class="library-actions"><button id="library-save" type="submit">Salvar ferramenta</button><button id="library-use" type="button" disabled>Usar na operação</button><button id="library-delete" type="button" disabled>Excluir</button></div></form><div id="library-delete-confirm" hidden><p id="library-delete-text"></p><button id="library-delete-yes">Confirmar exclusão</button><button id="library-delete-no">Cancelar</button></div><p id="library-message" role="status" aria-live="polite"></p><div class="library-backup"><h3>Backup e transferência</h3><button id="library-export">Exportar biblioteca .json</button><label class="library-import">Importar biblioteca .json<input id="library-import" type="file" accept=".json,application/json"></label><p class="hint">A importação acrescenta ferramentas. Cadastros idênticos são ignorados; números T com dados diferentes interrompem a importação, sem sobrescrever.</p></div>`;
+ const find=id=>root.querySelector('#'+id),fields=['name','toolNumber','tool','diameter','taperAngle','drillAngle','flute','flutes','reach','shankDiameter','feed','plunge','rpm','notes'];
  let original=null,records=[],dirty=false;
  const message=(text,error=false)=>{find('library-message').textContent=text;find('library-message').dataset.kind=error?'error':'success';};
  if(getDesktop())root.querySelector('.hint').textContent='Salva neste computador. Exporte um backup para levar a outro computador.';
@@ -123,13 +157,17 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged,onRe
  $('tool').closest('section').prepend(picker);
  const operationMessage=text=>{const notice=$('operation-library-message');notice.textContent=text;notice.dataset.kind=text?'error':'';notice.hidden=!text;};
  function updateTaper(){const taper=find('library-tool').value==='tapered-ball';find('library-taper-field').hidden=find('library-taper-summary').hidden=!taper;find('library-taperAngle').disabled=!taper;find('library-taperAngle').required=taper;find('library-diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if(taper){const p={tool:'tapered-ball',diameter:Number(find('library-diameter').value),flute:Number(find('library-flute').value),taperAngle:Number(find('library-taperAngle').value)};try{validateTaper(p);find('library-taper-summary').textContent='Ponta R'+(p.diameter/2).toFixed(3)+' mm · diâmetro no topo do corte '+(2*cutterProfile(p).radius).toFixed(3)+' mm. Informe metade do ângulo total do fabricante.';}catch(e){find('library-taper-summary').textContent=e.message;}}}
- function updateButtons(){updateTaper();find('library-use').disabled=!original||dirty;find('library-delete').disabled=!original||dirty;find('library-save').textContent=original?'Salvar alterações':'Salvar ferramenta';}
- function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:4.18,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='taperAngle'?4.18:key==='flutes'?2:''));syncCuttingParameters(cuttingFields());dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
+ function updateButtons(){updateTaper();
+ const drill=find('library-tool').value==='drill',angle=find('library-drillAngle');
+ if(angle){find('library-drill-angle-field').hidden=!drill;angle.required=drill;angle.disabled=!drill;}
+ for(const key of ['feed','rpm','plunge']){const input=find('library-'+key);input.required=!drill;if(key==='plunge'){input.disabled=drill;const label=input.closest?.('label');if(label)label.hidden=drill;}}
+find('library-use').disabled=!original||dirty;find('library-delete').disabled=!original||dirty;find('library-save').textContent=original?'Salvar alterações':'Salvar ferramenta';}
+ function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:4.18,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='taperAngle'?4.18:key==='drillAngle'?118:key==='flutes'?2:''));syncCuttingParameters(cuttingFields());dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
  // Preserve old backup metadata for migration without offering holder fields
  // on cutters. Runtime assembly geometry comes from the project machine.
- function readForm(){const values={};for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)?null:NaN):Number(s);}return validateLibraryTool(values);}
+ function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)?null:NaN):Number(s);}return validateLibraryTool(values);}
  function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;return e;}
- function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records)choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
+ function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>(tool.tool==='drill')===(getOperation()==='drill')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
  function refresh({reset=false}={}){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);if(reset&&!dirty)fill(records.find(tool=>tool.id===original?.id)??null);render();}
  find('library-search').oninput=render;
  find('library-list').onchange=()=>{const tool=records.find(t=>t.id===find('library-list').value);if(tool){fill(tool);message('Cadastro selecionado. Use na operação ou edite e salve.');}};
@@ -153,5 +191,5 @@ export function initToolLibrary({getCurrent,applyTool,openLibrary,onChanged,onRe
  tryAction(()=>seedDefaultTools(storage()));tryAction(()=>migrateToolCuttingDefaults(storage()));tryAction(()=>{refresh();notifyChanged();});fill();
  const defaultToolNumber=records.find(tool=>tool.tool==='flat'&&tool.diameter===4&&tool.flute===15)?.toolNumber??Array.from({length:999},(_,i)=>i+1).find(number=>!records.some(tool=>tool.toolNumber===number))??1;
  function getDefaultForOperation(operation){let current;try{current=readToolLibrary(storage());}catch{current=records;}return defaultToolForOperation(current,operation);}
- return {element:root,refresh,defaultToolNumber,getDefaultForOperation,hasUnsavedChanges:()=>dirty,clearOperationMessage:()=>operationMessage('')};
+ return {element:root,refresh,refreshPicker:render,defaultToolNumber,getDefaultForOperation,hasUnsavedChanges:()=>dirty,clearOperationMessage:()=>operationMessage('')};
 }

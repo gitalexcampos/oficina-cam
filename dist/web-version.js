@@ -5,16 +5,28 @@ const webVersionText={
  en:{title:'Web version',version:'Application version',message:'To load the latest published version, save your project and refresh the browser page.',close:'Close'},
  es:{title:'Versión web',version:'Versión de la aplicación',message:'Para cargar la última versión publicada, guarde su proyecto y actualice la página del navegador.',close:'Cerrar'}
 };
+const desktopDownload={
+ pt:{label:'Baixar versão desktop',page:'pt.html'},
+ en:{label:'Download desktop app',page:''},
+ es:{label:'Descargar versión de escritorio',page:'es.html'}
+};
 
 // Informational only: the browser never checks releases or starts an installer.
 export function initWebVersionUI(after,doc=globalThis.document){
  const version=doc.querySelector('meta[name="application-version"]')?.content;
  if(!version)return null;
  const button=doc.createElement('button'),dialog=doc.createElement('dialog'),heading=doc.createElement('h2'),message=doc.createElement('p'),actions=doc.createElement('div'),close=doc.createElement('button');
+ const download=doc.createElement('a');
+ download.id='web-desktop-download';download.target='_blank';download.rel='noopener noreferrer';download.setAttribute('data-i18n-skip','');
+ doc.getElementById('header-credit').prepend(download);
  button.id='web-version';button.type='button';button.textContent='v'+version;button.setAttribute('data-i18n-skip','');after.after(button);
  dialog.id='web-version-dialog';dialog.className='desktop-update-dialog';dialog.setAttribute('data-i18n-skip','');dialog.setAttribute('aria-labelledby','web-version-title');heading.id='web-version-title';actions.className='desktop-update-actions';close.type='button';actions.append(close);dialog.append(heading,message,actions);doc.body.append(dialog);
- const render=()=>{const text=webVersionText[getLanguage()]??webVersionText.pt;heading.textContent=text.title+' · v'+version;message.textContent=text.message;close.textContent=text.close;button.title=text.title+' · '+version;button.setAttribute('aria-label',text.version+' '+version+' · '+text.title);};
+ const render=()=>{
+  const language=getLanguage(),text=webVersionText[language]??webVersionText.pt,installer=desktopDownload[language]??desktopDownload.en;
+  download.textContent=installer.label;download.href='https://www.oficinacam.com/'+installer.page+'#downloads';
+  heading.textContent=text.title+' · v'+version;message.textContent=text.message;close.textContent=text.close;button.title=text.title+' · '+version;button.setAttribute('aria-label',text.version+' '+version+' · '+text.title);
+ };
  button.onclick=()=>{if(!dialog.open){dialog.showModal();close.focus();}};close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>button.focus());
  render();const unsubscribe=subscribeLanguage(render);
- return {button,dialog,destroy(){unsubscribe();button.remove();dialog.remove();}};
+ return {button,dialog,destroy(){unsubscribe();download.remove();button.remove();dialog.remove();}};
 }

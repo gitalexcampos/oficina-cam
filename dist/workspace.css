@@ -111,7 +111,7 @@
 .simulation-timeline-heading #sim-speed{width:65px;min-width:0;margin:0;padding:5px 4px;border:1px solid #60798d;border-radius:3px;background:#344554;color:#d8eafa;font:600 10px/16px 'Segoe UI',sans-serif}
 .simulation-timeline-heading #sim-speed:focus-visible{outline:2px solid #9ed8ff;outline-offset:2px}
 
-.cad-app #profile-fields{margin-top:14px}.cad-app .profile-tabs-toggle{display:flex;align-items:center;gap:8px;margin:18px 0 12px;font-weight:600}.cad-app .profile-tabs-toggle input{width:auto;margin:0}.cad-app #profile-silhouette{width:100%;font-size:12px}.cad-app #profile-tab-list{margin-top:8px}.cad-app #profile-tab-summary{margin:8px 0}.cad-app #profile-geometry[hidden],.cad-app #common-area-fields[hidden],.cad-app #profile-fields[hidden],.cad-app #profile-tab-fields[hidden],.cad-app #profile-tab-manual[hidden]{display:none!important}
+.cad-app #profile-fields{margin-top:14px}.cad-app .profile-tabs-toggle{display:flex;align-items:center;gap:8px;margin:18px 0 12px;font-weight:600}.cad-app .profile-tabs-toggle input{width:auto;margin:0}.cad-app #profile-tab-list{margin-top:8px}.cad-app #profile-tab-summary{margin:8px 0}.cad-app #profile-geometry[hidden],.cad-app #common-area-fields[hidden],.cad-app #profile-fields[hidden],.cad-app #profile-tab-fields[hidden],.cad-app #profile-tab-manual[hidden]{display:none!important}
 
 .cad-app .viewport .view-tools{pointer-events:none}.cad-app .viewport .view-tools button{pointer-events:auto}
 
@@ -145,6 +145,13 @@
 .cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
 .cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
 .cad-app .ribbon-command svg{flex:0 0 auto;width:24px;height:26px}
+.ribbon-split{position:relative;display:flex}
+.cad-app .ribbon-split-toggle{flex:0 0 24px;padding:0;border:1px solid transparent;border-left-color:#596270;border-radius:3px;background:transparent;color:#b8d9ee}
+.cad-app .ribbon-split-toggle:hover,.cad-app .ribbon-split-toggle[aria-expanded=true]{background:#506078;border-color:#89bce2}
+.ribbon-split-menu{position:absolute;top:100%;left:0;z-index:90;width:226px;max-width:calc(100vw - 16px);padding:4px;background:#29333f;border:1px solid #8298aa;border-radius:4px;box-shadow:0 8px 24px #0008}
+.cad-app .ribbon-split-menu .ribbon-command{width:100%;min-height:36px;flex-direction:row;justify-content:flex-start;gap:8px;padding:4px 8px;text-align:left;font-size:11px}
+.cad-app .ribbon-split-menu .ribbon-command svg{width:20px;height:21px}
+.cad-app .ribbon-split-menu .ribbon-command>span{min-height:0}
 .cad-app .ribbon-caption{margin-top:2px;font-size:8px;letter-spacing:.6px;line-height:11px;white-space:normal}
 .cad-app>header{height:auto;min-height:38px;flex:0 0 auto;gap:8px;padding:4px 10px;flex-wrap:wrap}
 .cad-app>header .document-title{min-width:0;flex:1 1 40px}
@@ -202,3 +209,14 @@
 
 .obj-import-dialog{width:min(420px,calc(100% - 24px));border:1px solid #63778b;border-radius:8px;background:#263442;color:#e1ebf4;padding:20px}
 .obj-import-dialog::backdrop{background:#0009}.obj-import-dialog h2{margin-top:0}.obj-import-dialog label{display:grid;gap:6px}.obj-import-dialog select{width:100%}.obj-import-dialog p{min-height:2.5em}.obj-import-dialog .library-actions{justify-content:flex-end}
+
+body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field,#resolution-field,#plunge-label,#milling-safe-label){display:none}
+#drill-geometry .field-grid{margin:10px 0}
+#drill-hole-list{margin-top:12px}
+#step-drill-detection,#step-drill-heights{margin-top:12px}
+#step-drill-detection summary{cursor:pointer}
+#step-drill-list .cavity-item{align-items:center}
+#step-drill-list .cavity-item button{width:auto;flex:none}
+#step-drill-confirm{width:min(480px,90vw)}
+#step-drill-confirm-error{color:#ffacac}
+.drill-point-description{grid-column:1/-1}

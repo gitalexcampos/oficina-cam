@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {serializeProject,parseProject} from './dist/project.js';
 import {defaultLibraryTools,defaultToolForOperation} from './dist/tool-library.js';
 import {operationNames} from './dist/program.js';
-import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,PRESET_OPERATION_NAMES,defaultPresetForTool,parsePresetLibrary,serializePresetLibrary,syncToolPresets,presetProposal,savePreset} from './dist/preset-library.js';
+import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,presetOperationsForTool,defaultPresetForTool,parsePresetLibrary,serializePresetLibrary,syncToolPresets,presetProposal,savePreset} from './dist/preset-library.js';
 
 const model={size:[10,8,2],triangles:[[0,0,-2,10,0,0,10,8,0],[0,0,-2,10,8,0,0,8,-2]]};
 const parameters={operation:'profile2d',tool:'flat',diameter:4,flute:15,reach:40,flutes:2,feed:1800,plunge:300,rpm:15000,step:1,depth:1,safe:10,resolution:.5,meshMode:'adaptive',meshTolerance:.05,pathControl:'continuous',direction:'x',allowance:0,top:0,bottomMargin:0,marginX:3,marginY:3,areaMode:'silhouette',profilePassMode:'multiple',profileWidth:2,profileRampAngle:2,profileTabs:true,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'manual',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[[0,4],[10,4]]};
@@ -32,7 +32,7 @@ for(const [key,value] of [['profileTabs',1],['profilePassMode','other'],['profil
 
 const tools=defaultLibraryTools(),flat=tools[0],initial=defaultPresetForTool(flat,'softwood');
 assert.equal(Object.keys(initial.operations).length,6);
-assert.deepEqual(Object.keys(initial.operations),Object.keys(PRESET_OPERATION_NAMES));
+assert.deepEqual(Object.keys(initial.operations),presetOperationsForTool('flat'));
 const oldPreset=structuredClone(initial);delete oldPreset.operations.profile2d;
 oldPreset.operations.contours2d={stepPercent:17,depthPercent:120,feed:2100,plunge:240,rpm:17000};
 oldPreset.operations.parallel.feed=1600;oldPreset.name='Ajustes próprios';oldPreset.notes='Preservar';

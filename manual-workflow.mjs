@@ -134,7 +134,7 @@ export const workflowChapters = [
 <li>Defina as margens e a origem, depois crie as operações.</li>
 </ol>
 <p>Os modelos em malha aceitam arquivos de até 25 MB e 250 mil triângulos. STL aceita de 0,001 a 3.000 mm por eixo na escala original, incluindo uma chapa de 2.440 × 1.220 × 18 mm. STEP, IGES e OBJ aceitam até 2.000 mm por eixo. A malha é reposicionada com mínimos X e Y em zero e topo em Z0. Ajuste o zero G54 separadamente.</p>
-<p>Para DXF, confira ou escolha a unidade e informe a espessura do bloco. O importador lê linhas, arcos, círculos e polilinhas 2D. O projeto mantém o desenho vetorial. Use regiões fechadas no Contorno 2D ou no Desbaste 2D. O OFCAM preserva a malha e, quando presente, o STEP original alinhado ao modelo.</p>
+<p>Para DXF, confira ou escolha a unidade e informe a espessura inicial do bloco. Em Configuração → Bloco, amplie o estoque com as margens. Em Alturas, escolha Base do bloco para alcançar a profundidade que inclui a margem inferior. O importador lê linhas, arcos, círculos e polilinhas 2D. O projeto mantém o desenho vetorial. Use regiões fechadas no Contorno 2D ou no Desbaste 2D. O OFCAM preserva a malha e, quando presente, o STEP original alinhado ao modelo.</p>
 <p>Com um modelo carregado, o comando muda para <strong>Configurar modelo</strong>. Ele e o clique no modelo da árvore abrem o mesmo painel, sempre referente à aba de projeto ativa. Os controles acompanham a origem do modelo: arquivo do computador ou vínculo com o SolidCraft. <strong>Orientar peça</strong> abre a orientação; Exportar STL recupera a malha incorporada. O navegador mantém a importação direta de arquivos, sem seletor CAD.</p>
 <h2 id="modelo-orientacao">Controles de orientação</h2>
 <table><thead><tr><th>Campo ou comando</th><th>Unidade / início</th><th>Uso</th></tr></thead><tbody>
@@ -275,7 +275,7 @@ export const workflowChapters = [
 <tr><td>Faces planas ou curvas</td><td>União das projeções das superfícies escolhidas.</td><td>Usinar uma ou várias partes da peça, preservando recortes entre elas.</td></tr>
 <tr><td>Cavidades</td><td>Aberturas detectadas em cadeia, incluindo ilhas internas.</td><td>Trabalhar dentro de uma ou várias cavidades com os mesmos parâmetros.</td></tr>
 </tbody></table>
-<p>No <a href="#desbaste-2d">Desbaste 2D</a> e no <a href="#contorno-externo">Contorno 2D</a>, o botão <strong>Usar silhueta inteira do STL</strong> mostra a opção <strong>Lado da silhueta</strong>. <strong>Interna</strong> trabalha dentro do limite inteiro; <strong>Externa</strong> trabalha fora dele. A escolha é salva em cada operação e não altera o zero ou a altura. Interna não significa selecionar somente furos.</p>
+<p>No <a href="#desbaste-2d">Desbaste 2D</a> e no <a href="#contorno-externo">Contorno 2D</a>, o botão <strong>Usar silhueta inteira</strong> mostra a opção <strong>Lado da silhueta</strong>. <strong>Interna</strong> trabalha dentro do limite inteiro; <strong>Externa</strong> trabalha fora dele. A escolha é salva em cada operação e não altera o zero ou a altura. Interna não significa selecionar somente furos.</p>
 <p>O Desbaste 2D começa em Interna e também aceita as seleções de faces e cavidades abaixo. Seu modo Externa é limitado pelo bloco. O Contorno 2D começa em Externa, usa o contorno inteiro e oferece guias; não seleciona faces ou cavidades separadas. No Contorno 2D, mudar para Interna desloca o canal para dentro do mesmo contorno, sem criar percursos individuais nos furos.</p>
 <h2 id="geometria-faces">Selecionar faces planas ou curvas</h2>
 <ol>
