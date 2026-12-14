@@ -109,7 +109,7 @@ for(const invalid of ['',0,-1,'NaN']){const h=harness();h.nodes.get('reach-resol
  const c={projectRestoring:false,editingId:7,editingDirty:true,draftPending:true,confirmOperationLeave(){throw Error('Inspection must not save/discard the draft');}};vm.createContext(c);vm.runInContext(line,c);
  for(const [current,next] of [['operation','reach'],['reach',null],['reach','operation']])assert.equal(c.beforePanelChange(next,{current,resume(){}}),true);
  assert.equal(c.editingDirty,true);assert.equal(c.editingId,7);
- assert.match(source,/displayModel=reachDisplay\?\?model/);assert.match(source,/getDisplayModel\(\{simulation:simActive\|\|simulationPanelOpen\}\)/);
+ assert.match(source,/displayModel=reachDisplay\?\?(?:zDisplay\?\.model\?\?)?model/);assert.match(source,/getDisplayModel\(\{simulation:simActive\|\|simulationPanelOpen\}\)/);
  const workspace=fs.readFileSync('dist/workspace.js','utf8');assert.match(workspace,/model-analyze-reach/);assert.match(workspace,/ribbon-analyze-reach/);assert.match(workspace,/reach-return-operation/);
  const worker=fs.readFileSync('dist/worker.js','utf8');assert.match(worker,/data\.task==='analyze-reach'/);assert.match(worker,/reachAnalysis:analyzeToolReach\(data\.model,data\.tool,data\.options,progress\)/);
 }

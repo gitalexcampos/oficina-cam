@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {operationNames,withPreviousPlanarHeight,prepareMachiningContext} from './dist/program.js';
+import {Z_CONTOUR_PRECLEAR_MESSAGE} from './dist/z-contour.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
@@ -51,6 +52,21 @@ function harness(meshMode='adaptive'){
  return {context,workers,messages,tick,timers};
 }
 const result={paths:[[[0,0,-1],[10,0,-1]]],p:{operation:'parallel'},origin:{position:[0,0,0]}};
+{
+ const h=harness(),c=h.context,tabs=[];let focused=false;
+ c.operation=c.p.operation='zContour';
+ c.camWorkspace={open(panel,tab){tabs.push([panel,tab]);}};
+ c.Z_CONTOUR_PRECLEAR_MESSAGE=Z_CONTOUR_PRECLEAR_MESSAGE;
+ c.$('zPrecleared').focus=()=>{focused=true;};
+ c.$('generate').onclick();
+ assert.deepEqual(tabs,[['operation','area']]);
+ assert.equal(focused,true);
+ assert.equal(h.workers.length,0);
+ assert.ok(h.messages.at(-1).message.endsWith(Z_CONTOUR_PRECLEAR_MESSAGE));
+ c.p.zPrecleared=true;
+ c.$('generate').onclick();
+ assert.equal(h.workers[0].sent[0].p.zPrecleared,true);
+}
 for(const operation of ['adaptive3d','adaptive2d']){
  const h=harness(),c=h.context;c.operation=c.p.operation=operation;c.$('generate').onclick();
  const worker=h.workers[0];assert.equal(worker.sent[0].p.operation,operation);

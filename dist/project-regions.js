@@ -81,6 +81,13 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  // Clear inactive selections too: they refer to the old triangulation and must
  // not reappear later merely by switching the region mode.
  copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];
+ if(['zContour','scallop'].includes(copy.operation)){
+  copy.zPrecleared=false;
+  if(copy.zRegion||mode==='faces'&&parameters.areaCavities?.length){
+   delete copy.zRegion;
+   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
+  }
+ }
  if(mode==='cad-profile'){
   const lostCount=selectedCADProfiles(copy).length;
   delete copy.cadProfile;delete copy.cadProfiles;

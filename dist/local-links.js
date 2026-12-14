@@ -1,4 +1,4 @@
-import {cutterProfile} from './cutter.js';
+import {cutterProfile,getToolReach} from './cutter.js';
 import {stockMargins} from './stock.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
 import {createSurfaceOracle} from './surface-resolution.js';
@@ -23,6 +23,8 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
  // Facing can intentionally cover stock that is wider than the setup. Its
  // extra strip is real uncut stock for clearance certificates, not empty air.
  const profile=cutterProfile(p),radius=profile.radius,[stockX,stockY]=stockMargins(p),expandedFace=p.operation==='face'&&(p.areaMode??'stock')==='stock',mx=stockX+(expandedFace?p.faceMarginX??0:0),my=stockY+(expandedFace?p.faceMarginY??0:0),width=model.size[0]+2*mx,height=model.size[1]+2*my;
+ const scallop=p.operation==='scallop',shank=scallop?(p.shankDiameter??0)/2:0,holder=scallop?(p.holderDiameter??0)/2:0;
+ const reach=getToolReach(p),rapidRadius=Math.max(radius,shank,holder);
  if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(width*height)||width<=0||height<=0)return result;
  const x0=-mx,y0=-my,roundGuard=.004,clearance=.5;
  let h=Math.max(.05,Math.min(.5,radius/8),Math.sqrt(width*height/65000));
@@ -77,14 +79,21 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
  };
  const bounds=(a,b,r)=>({loX:Math.max(0,Math.floor((Math.min(a[0],b[0])-r-x0)/h)),hiX:Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/h)),loY:Math.max(0,Math.floor((Math.min(a[1],b[1])-r-y0)/h)),hiY:Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+r-y0)/h))});
  const upperAlong=(a,b)=>{
-  const box=bounds(a,b,radius+roundGuard);let upper=-Infinity;
+  const box=bounds(a,b,rapidRadius+roundGuard);
+  const left=Math.min(a[0],b[0]),right=Math.max(a[0],b[0]),bottom=Math.min(a[1],b[1]),top=Math.max(a[1],b[1]);
+  let upper=-Infinity;
   for(let y=box.loY;y<=box.hiY;y++)for(let x=box.loX;x<=box.hiX;x++){
    if(++testedCells>maxWork){replayLimited=true;return initialTop;}
-   const distance=localProjection(x0+(x+.5)*h,y0+(y+.5)*h,a,b).distance;
+   const cx=x0+(x+.5)*h,cy=y0+(y+.5)*h;
+   // For Scallop, enclose any Mach3 XY rapid dog-leg and both axis orders.
+   const distance=scallop?Math.hypot(Math.max(left-cx,cx-right,0),Math.max(bottom-cy,cy-top,0)):localProjection(cx,cy,a,b).distance;
    // The nearest possible point of the square has the lowest profile offset.
    // At any other point the cutter bottom is higher, so this bounds the tip Z
-   // required along the entire rapid capsule, not just at cell centers.
-   if(distance<=radius+roundGuard+diagonal){const nearest=Math.max(0,distance-diagonal-roundGuard);upper=Math.max(upper,remaining[y*nx+x]-profile.offset(Math.min(radius,nearest)));}
+   // required along the entire rapid envelope, not just at cell centers.
+   const nearest=Math.max(0,distance-diagonal-roundGuard),stockZ=remaining[y*nx+x];
+   if(distance<=radius+roundGuard+diagonal)upper=Math.max(upper,stockZ-profile.offset(Math.min(radius,nearest)));
+   if(shank>0&&nearest<=shank)upper=Math.max(upper,stockZ-p.flute);
+   if(holder>0&&nearest<=holder)upper=Math.max(upper,stockZ-reach);
   }
   return upper;
  };
@@ -97,7 +106,9 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
    if(distance>radius)continue;
    // At this real path position the entire square is inside the tool. The
    // monotone profile bounds the highest residual surface anywhere in it.
-   const top=a[2]+(b[2]-a[2])*projection.t+profile.offset(distance)+roundGuard,k=y*nx+x;
+   const axialHeight=profile.offset(distance);
+   if(scallop&&axialHeight+roundGuard>p.flute)continue;
+   const top=a[2]+(b[2]-a[2])*projection.t+axialHeight+roundGuard,k=y*nx+x;
    if(Number.isFinite(top))remaining[k]=Math.min(remaining[k],top);
   }
  };
@@ -135,7 +146,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
       retracts[index]=p.safe;fixtureRetracts++;
       // The clipping stage certifies the whole access column. Keep a local
       // descent only if this rounded vertical motion is independently clear.
-      if(!clear([first[0],first[1],p.safe],entryFirst))entries[index]=p.safe;
+      if(scallop||!clear([first[0],first[1],p.safe],entryFirst))entries[index]=p.safe;
      }
     }
     if(entries[index]<p.safe-.0005)localEntries++;

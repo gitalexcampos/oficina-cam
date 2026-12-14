@@ -81,7 +81,7 @@ const ribbonContext={
 };
 vm.createContext(ribbonContext);const ribbon=vm.runInContext(source.slice(start,end)+'\nops',ribbonContext);
 const split=ribbon.children[1],[mainRoughing,arrow,menu]=split.children;
-assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Contorno 2D','Desbaste 3D','Paralelo 3D','Furação']);
+assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
 assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['contours2d','adaptive2d']);
 assert.equal(menu.hidden,true);
 split.onpointerenter({pointerType:'mouse'});assert.equal(menu.hidden,false);

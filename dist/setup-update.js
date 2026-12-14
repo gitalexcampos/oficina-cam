@@ -64,6 +64,13 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
+ if(['zContour','scallop'].includes(copy.operation)){
+  copy.zPrecleared=false;
+  if(copy.zRegion||mode==='faces'&&parameters.areaCavities?.length){
+   delete copy.zRegion;
+   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
+  }
+ }
  if(copy.operation==='drill'){
   const holes=copy.drillHoles??[];
   const transform=holes.length?setupRotationTransform(previousModel,nextModel):null;

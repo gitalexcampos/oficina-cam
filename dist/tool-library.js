@@ -103,8 +103,8 @@ export function defaultToolForOperation(tools,operation){
   if(toolNumber===undefined)throw Error('Não há número T disponível para a ferramenta padrão.');
   return {tool:'drill',toolNumber,diameter:4,drillAngle:118,flute:15,flutes:2};
  }
- const occupied=tools;tools=tools.filter(tool=>tool.tool!=='drill');
- const parallel=operation==='parallel',preset=defaultLibraryTools()[parallel?1:0];
+ const occupied=tools;tools=tools.filter(tool=>['zContour','scallop'].includes(operation)?tool.tool==='ball':tool.tool!=='drill');
+ const parallel=['parallel','zContour','scallop'].includes(operation),preset=defaultLibraryTools()[parallel?1:0];
  // New operations use the user's numbered library registration, including its
  // edited geometry and cutting data. Saved operations never call this lookup.
  const numbered=tools.find(tool=>tool.toolNumber===(parallel?2:1));
@@ -169,7 +169,7 @@ find('library-use').disabled=!original||dirty;find('library-delete').disabled=!o
  // on cutters. Runtime assembly geometry comes from the project machine.
  function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)?null:NaN):Number(s);}return validateLibraryTool(values);}
  function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;if(isBuiltInToolName(tool))e.setAttribute('data-i18n-authored','');return e;}
- function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>(tool.tool==='drill')===(getOperation()==='drill')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
+ function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>['zContour','scallop'].includes(getOperation())?tool.tool==='ball':(tool.tool==='drill')===(getOperation()==='drill')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
  function refresh({reset=false}={}){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);if(reset&&!dirty)fill(records.find(tool=>tool.id===original?.id)??null);render();}
  find('library-search').oninput=render;
  find('library-list').onchange=()=>{const tool=records.find(t=>t.id===find('library-list').value);if(tool){fill(tool);message('Cadastro selecionado. Use na operação ou edite e salve.');}};

@@ -26,9 +26,9 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const model=normalize([[0,0,0,12,0,3,12,10,3],[0,0,0,12,10,3,0,10,0]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};
 const calculated=generate(model,base);
-function element(){return {value:'0',checked:false,disabled:false,hidden:false,open:false,textContent:'',style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();},showModal(){this.open=true;},close(){this.open=false;}};}
+function element(){return {value:'0',get valueAsNumber(){return this.value===''?NaN:Number(this.value);},checked:false,disabled:false,hidden:false,open:false,textContent:'',style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();},showModal(){this.open=true;},close(){this.open=false;}};}
 function harness(){
- const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel'].map(op=>({...element(),dataset:{op}}));
+ const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel','scallop'].map(op=>({...element(),dataset:{op}}));
  const context={fixtureManager:null,model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
@@ -61,6 +61,21 @@ function harness(){
  let resumes=0;
  const leave=()=>context.beforePanelChange(null,{current:'operation',resume:()=>resumes++});
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
+}
+
+{
+ const {context:c}=harness();
+ c.applyParameterInputs({...base,operation:'scallop',scallopHeight:.037,zPrecleared:true,zSlopeMin:3,zSlopeMax:48,zRegion:[[1,1],[9,8]]});
+ c.result=null;
+ assert.equal(c.saveOperation({allowPending:true}),true);
+ c.editOperation(1);
+ assert.equal(Number(c.$('scallopHeight').value),.037);
+ assert.equal(c.$('zPrecleared').checked,true);
+ c.$('scallopHeight').value='.062';c.invalidate();
+ assert.equal(c.saveOperation({allowPending:true}),true);
+ assert.equal(c.entries[0].parameters.scallopHeight,.062);
+ assert.equal(c.entries[0].parameters.zSlopeMax,48);
+ assert.deepEqual(plain(c.entries[0].parameters.zRegion),[[1,1],[9,8]]);
 }
 
 // Optional smoothing retains each saved operation's own setting and tolerance.
