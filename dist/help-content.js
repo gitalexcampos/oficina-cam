@@ -1,5 +1,6 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
 export const CAM_COMMAND_HELP = {
+ vcarve:{title:'Entalhe em V',text:'Selecione regiões fechadas do DXF. A distância entre as bordas e a geometria da fresa em V determinam a profundidade. Confira os furos e as ilhas em Geometria. Depois do cálculo, o laranja indica material restante na superfície ou no fundo limitado.'},
  adaptive2d:{title:'Adaptativo 2D (experimental)',text:'Desbasta a área selecionada com fresa de topo reto. Selecione a área em Geometria. Ao selecionar uma cavidade, o clique sugere o ponto da hélice. A partir da entrada, o corte avança pela borda do estoque restante. A carga ótima limita o engajamento radial. O cálculo só usa entradas e ligações que consegue verificar.',diagram:'stepdown'},
  drill:{title:'Furação',text:'Selecione centros em círculos STEP ou DXF, ou informe X e Y em G54. Use uma broca e defina alturas comuns para os furos. A furação profunda retira completamente a broca entre descidas.'},
  'project-new':{title:'Novo projeto',text:'Começa um projeto independente. Se a aba atual já tem um trabalho em andamento, cria outra aba e mantém o modelo, os parâmetros e os percursos calculados da anterior.'},

@@ -1,6 +1,7 @@
 // Model-space DXF in millimetres. Only endpoints within floating-point noise
 // (0.0000001 mm) can meet. Longer gaps remain open.
 export const DXF_JOIN_TOLERANCE=1e-7;
+export const DXF_ARC_TOLERANCE=.002;
 export const DXF_UNITS=Object.freeze({in:25.4,ft:304.8,mm:1,cm:10,m:1000,um:.001,km:1e6,yd:914.4,mil:.0254,uin:.0000254,mi:1609344,angstrom:1e-7,nm:1e-6,dm:100,dam:10000,hm:100000,gm:1e12,au:149597870700000,ly:9.4607304725808e18,pc:3.08567758149137e19,usft:1200000/3937,usin:100000/3937,usyd:3600000/3937,usmi:6336000000/3937});
 const unitCodes=['','in','ft','mi','mm','cm','m','km','uin','mil','yd','angstrom','nm','um','dm','dam','hm','gm','au','ly','pc','usft','usin','usyd','usmi'];
 const tau=2*Math.PI,epsilon=DXF_JOIN_TOLERANCE,dxfCache=new WeakMap();
@@ -147,7 +148,7 @@ export function dxfStockModel(drawing){
  return {dxf:drawing,triangles:[],size:[...dxfBounds(drawing.segments).size.map(v=>Math.max(.001,v)),drawing.thickness],orientation:[0,0,0]};
 }
 function dxfArcSteps(r,s){
- const angle=Math.min(.15,4*Math.asin(Math.sqrt(Math.min(1,.002/(2*r)))));
+ const angle=Math.min(.15,4*Math.asin(Math.sqrt(Math.min(1,DXF_ARC_TOLERANCE/(2*r)))));
  return Math.max(1,Math.ceil(Math.abs(s)/angle));
 }
 function dxfSampleEdge(edge){

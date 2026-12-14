@@ -99,7 +99,7 @@ export function migrateToolCuttingDefaults(storage){
  storage.setItem(TOOL_CUTTING_DEFAULTS_KEY,'1');return updated;
 }
 export function defaultToolForOperation(tools,operation){
- if(operation==='trace'){
+ if(['vcarve','trace'].includes(operation)){
   const saved=tools.find(tool=>tool.tool==='vbit');
   if(saved)return structuredClone(saved);
   const toolNumber=Array.from({length:999},(_,i)=>i+1).find(n=>!tools.some(tool=>tool.toolNumber===n));
@@ -205,7 +205,7 @@ find('library-use').disabled=!original||dirty;find('library-delete').disabled=!o
  // on cutters. Runtime assembly geometry comes from the project machine.
  function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)?null:NaN):Number(s);}return validateLibraryTool(values);}
  function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;if(isBuiltInToolName(tool))e.setAttribute('data-i18n-authored','');return e;}
- function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>(tool.tool==='drill')===(getOperation()==='drill')&&(tool.tool!=='vbit'||getOperation()==='trace')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
+ function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>(tool.tool==='drill')===(getOperation()==='drill')&&(getOperation()==='vcarve'?tool.tool==='vbit':tool.tool!=='vbit'||getOperation()==='trace')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
  function refresh({reset=false}={}){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);if(reset&&!dirty)fill(records.find(tool=>tool.id===original?.id)??null);render();}
  find('library-search').oninput=render;
  find('library-list').onchange=()=>{const tool=records.find(t=>t.id===find('library-list').value);if(tool){fill(tool);message('Cadastro selecionado. Use na operação ou edite e salve.');}};

@@ -4,7 +4,7 @@ import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {getPostProcessor,postComment} from './post-processors.js';
 
-export const operationNames={photo:'Photo V-Carve',trace:'Gravação em Linha',adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export const operationNames={vcarve:'Entalhe em V',photo:'Photo V-Carve',trace:'Gravação em Linha',adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&!['dxf-profile','cad-pocket'].includes(p.areaMode)&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
