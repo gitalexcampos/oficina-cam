@@ -24,7 +24,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    <label>Espessura da base · mm<input id="relief-base" type="number" min="0.001" max="2000" step="any" required></label>
    <label>Amostras no lado maior<select id="relief-samples"><option>65</option><option>129</option><option>257</option></select></label></div>
    <label>Método do relevo<select id="relief-method"><option value="heightmap">Mapa de altura</option><option value="depth-v2-small">Alto-relevo da foto (Depth Anything V2 Small)</option></select></label>
-   <div id="depth-controls" class="field-grid" hidden><label>Faixa de fundo na base · %<input id="depth-background" type="number" min="0" max="90" step="any"></label><label>Volume do primeiro plano<input id="depth-volume" type="number" min=".25" max="4" step="any"></label></div>
+   <div id="depth-controls" class="field-grid" hidden><label>Faixa de fundo na base · %<input id="depth-background" type="number" min="0" max="90" step="any"></label><label>Volume do primeiro plano<input id="depth-volume" type="number" min=".25" max="4" step="any"></label><label>Detalhe da foto <output id="depth-detail-value" for="depth-detail"></output><input id="depth-detail" type="range" min="0" max="100" step="1"></label></div>
    <label id="relief-invert-label"><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></fieldset>
    <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab"><canvas id="photo-preview" aria-label="Prévia dos sulcos na madeira"></canvas>
    <label>Fresa em V<select id="photo-tool"></select></label><div class="field-grid">
@@ -44,7 +44,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   set('relief-width',saved?.widthMM??previous?.widthMM??Number((80/Math.max(1,initialCrop.h/initialCrop.w)).toFixed(3)));
   set('relief-range',previous?.reliefMM??3);set('relief-base',previous?.baseMM??2);
   set('relief-samples',previous?.samples??129);el('relief-invert').checked=previous?.invert??false;
-  set('relief-method',previous?.method??'heightmap');set('depth-background',previous?.background??10);set('depth-volume',previous?.volume??1);
+  set('relief-method',previous?.method??'heightmap');set('depth-background',previous?.background??10);set('depth-volume',previous?.volume??1);set('depth-detail',previous?.detail??0);
   depthSession=depthReliefSession(bitmap,doc,()=>{if(dialog.open)update();});
   set('photo-angle',saved?.angle??0);set('photo-spacing',saved?.spacing??.9);set('photo-depth',context.edit?.depth??.6);
   set('photo-contrast',saved?.contrast??1);el('photo-invert').checked=saved?.invert??false;
@@ -101,9 +101,10 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     }else{
      const depthMode=el('relief-method').value==='depth-v2-small';
      el('depth-controls').hidden=!depthMode;el('relief-invert-label').hidden=depthMode;
-     el('depth-background').disabled=el('depth-volume').disabled=!depthMode;
+     el('depth-background').disabled=el('depth-volume').disabled=el('depth-detail').disabled=!depthMode;
+     el('depth-detail-value').textContent=num('depth-detail')+'%';
      let surfaceRaster=raster;
-     const settings=reliefSettings({...(depthMode?{method:'depth-v2-small',background:num('depth-background'),volume:num('depth-volume')}:{}),widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
+     const settings=reliefSettings({...(depthMode?{method:'depth-v2-small',background:num('depth-background'),volume:num('depth-volume'),detail:num('depth-detail')}:{}),widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
      if(depthMode){
       el('relief-meaning').textContent='Os pontos estimados mais próximos ficam altos. Aumente a porcentagem para levar mais fundo à base.';
       const map=depthSession.get(crop);
@@ -111,7 +112,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
        for(const id of ['relief-preview','relief-surface'])el(id).width=el(id).width;
        message.textContent='Estimando profundidade no dispositivo…';return;
       }
-      surfaceRaster=depthReliefRaster(raster,map,settings.background,settings.volume);
+      surfaceRaster=depthReliefRaster(raster,map,settings.background,settings.volume,settings.detail,widthMM);
      }
      const preview=el('relief-preview');preview.width=raster.width;preview.height=raster.height;
      const ctx=preview.getContext('2d'),pixels=ctx.createImageData(raster.width,raster.height);

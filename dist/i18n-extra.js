@@ -1,6 +1,8 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Detalhe da foto":{"en":"Photo detail","es":"Detalle de la foto"},
+ "O detalhe da foto deve estar entre 0 e 100%.":{"en":"Photo detail must be between 0 and 100%.","es":"El detalle de la foto debe estar entre 0 y 100%."},
  "Método do relevo":{"en":"Relief method","es":"Método de relieve"},
  "Alto-relevo da foto (Depth Anything V2 Small)":{"en":"Photo high relief (Depth Anything V2 Small)","es":"Altorrelieve de la foto (Depth Anything V2 Small)"},
  "Faixa de fundo na base · %":{"en":"Depth flattened to base · %","es":"Profundidad llevada a la base · %"},

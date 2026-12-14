@@ -41,7 +41,49 @@ export function depthReliefSession(bitmap,doc,refresh) {
  return {get,close};
 }
 
-export function depthReliefRaster(raster,map,background,volume) {
+// Smooth weighted luminance and coverage separately, so the background cannot
+// imprint a rim on the foreground. Kernel widths are specified in model mm.
+function localLuminance(raster, weights, sigma) {
+ const {width,height,tones}=raster;
+ const radius=Math.ceil(3*sigma);
+ const kernel=Array.from({length:radius+1},(_,i)=>Math.exp(-.5*(i/sigma)**2));
+ const horizontal=new Float32Array(tones.length),coverage=new Float32Array(tones.length);
+ const mean=new Float32Array(tones.length);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x;
+  for(let dx=Math.max(-x,-radius);dx<=Math.min(width-1-x,radius);dx++){
+   const w=kernel[Math.abs(dx)]*weights[i+dx];
+   horizontal[i]+=w*tones[i+dx];coverage[i]+=w;
+  }
+ }
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const i=y*width+x;
+  let sum=0,mass=0;
+  for(let dy=Math.max(-y,-radius);dy<=Math.min(height-1-y,radius);dy++){
+   const j=i+dy*width,w=kernel[Math.abs(dy)];
+   sum+=w*horizontal[j];mass+=w*coverage[j];
+  }
+  mean[i]=mass?sum/mass:tones[i];
+ }
+ return mean;
+}
+
+function addPhotoDetail(raster,depth,amount,widthMM){
+ const pxPerMM=(raster.width-1)/widthMM;
+ // Bound the window on miniature parts. Only local tonal variation adds height.
+ const maxSigma=Math.max(.5,Math.min(raster.width,raster.height)*.055);
+ const weights=Float32Array.from(depth,(v,i)=>Math.min(1,v/20)*raster.alpha[i]/255);
+ const narrow=localLuminance(raster,weights,Math.min(maxSigma,.38*pxPerMM));
+ const broad=localLuminance(raster,weights,Math.min(maxSigma,2.4*pxPerMM));
+ for(let i=0;i<depth.length;i++){
+  if(!weights[i])continue;
+  const base=depth[i],fade=Math.min(1,base/20,(255-base)/10);
+  const change=34*(amount/100)*fade*Math.tanh((narrow[i]-broad[i])/32);
+  depth[i]=Math.max(0,Math.min(255,Math.round(base+change)));
+ }
+}
+
+export function depthReliefRaster(raster,map,background,volume,detail=0,widthMM) {
  const tones=new Uint8Array(raster.width*raster.height),floor=background/100;
  for(let j=0;j<raster.height;j++)for(let i=0;i<raster.width;i++){
   const x=Math.max(0,Math.min(map.width-1,(i+.5)*map.width/raster.width-.5));
@@ -52,5 +94,6 @@ export function depthReliefRaster(raster,map,background,volume) {
   const v=a*(1-y+y0)+b*(y-y0);
   tones[j*raster.width+i]=Math.round(255*Math.pow(Math.max(0,Math.min(1,(v-floor)/(1-floor))),1/volume));
  }
+ if(detail>0)addPhotoDetail(raster,tones,detail,widthMM);
  return {...raster,tones};
 }

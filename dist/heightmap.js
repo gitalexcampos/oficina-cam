@@ -11,7 +11,10 @@ export function reliefSettings(input){
   const {background,volume}=input;
   if(!Number.isFinite(background)||background<0||background>90||!Number.isFinite(volume)||volume<.25||volume>4)
    throw Error('Confira os ajustes de fundo e volume.');
+  const detail=input.detail??0;
+  if(!Number.isInteger(detail)||detail<0||detail>100)throw Error('O detalhe da foto deve estar entre 0 e 100%.');
   Object.assign(out,{method:input.method,background,volume,invert:false});
+  if(detail)out.detail=detail;
  }
  if(input.crop){
   const {x,y,w,h}=input.crop;

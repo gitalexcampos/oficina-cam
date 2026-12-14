@@ -48,6 +48,28 @@ assert.deepEqual([...reliefRaster.tones],[0,0,255,64,128,191]);
 assert.equal(reliefRaster.alpha,raster.alpha);
 assert.ok(depthReliefRaster(raster,prediction,20,2).tones[3]>reliefRaster.tones[3]);
 assert.deepEqual(reliefMesh(reliefRaster,.6,depthOptions).size,[20,12,2+3*128/255]);
+// Use a flat predicted foreground, with a photographic mark and an alpha cutout.
+const cols=31,rows=13,area=cols*rows;
+const face={width:cols,height:rows,tones:new Uint8Array(area).fill(150),alpha:new Uint8Array(area).fill(255)};
+const depthMap={width:cols,height:rows,values:new Float32Array(area).fill(.5)};
+for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+ const i=y*cols+x;
+ if(x<3)depthMap.values[i]=0;
+ if(x>27)face.alpha[i]=0;
+ if(x===15&&y>=4&&y<=8)face.tones[i]=35;
+}
+const applyDetail=(photo,level)=>depthReliefRaster(photo,depthMap,0,1,level,30).tones;
+const originalDepth=applyDetail(face,0),medium=applyDetail(face,60),strong=applyDetail(face,100);
+assert.deepEqual(originalDepth,depthReliefRaster(face,depthMap,0,1).tones);
+assert.ok(strong[6*cols+15]<medium[6*cols+15]&&medium[6*cols+15]<originalDepth[6*cols+15]);
+assert.ok(strong.every((v,i)=>Math.abs(v-originalDepth[i])<=34));
+assert.ok(strong.every((v,i)=>i%cols>=3||v===0));
+const hiddenColor=face.tones.map((v,i)=>!face.alpha[i]||!depthMap.values[i]?0:v);
+assert.deepEqual(applyDetail({...face,tones:hiddenColor},100),strong);
+assert.deepEqual(applyDetail({...face,tones:new Uint8Array(area).fill(115)},100),originalDepth);
+assert.equal(reliefSettings({...depthOptions,detail:60}).detail,60);
+assert.deepEqual(reliefSettings({...depthOptions,detail:0}),reliefSettings(depthOptions));
+for(const detail of [-1,101,NaN,.5])assert.throws(()=>reliefSettings({...depthOptions,detail}),/detalhe/);
 const black={...raster,tones:new Uint8Array(6)};
 assert.equal(reliefMesh(black,.6,settings).size[2],2);
 for(const changes of [{widthMM:0},{widthMM:Infinity},{baseMM:0},{reliefMM:-2},{baseMM:2000},{samples:1000},{invert:1}]){
