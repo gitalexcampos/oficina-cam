@@ -1,0 +1,6 @@
+Depth Anything V2 Small (relative inverse depth). Apache License 2.0.
+Original model: https://github.com/DepthAnything/Depth-Anything-V2
+ONNX conversion: https://huggingface.co/onnx-community/depth-anything-v2-small
+Revision 4472b7362082ad9968fee890ca0f1e5aca36b93d, onnx/model_quantized.onnx.
+Runtime: Microsoft ONNX Runtime Web 1.18.0, from the onnxruntime-web npm package.
+See LICENSE-model.txt, LICENSE-runtime.txt and ThirdPartyNotices.txt.

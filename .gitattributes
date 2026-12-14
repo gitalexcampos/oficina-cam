@@ -1,1 +1,4 @@
 dist/vendor/opencv-4.10.0/opencv.js -text -diff
+dist/vendor/depth-small/*.js -text -diff
+dist/vendor/depth-small/*.wasm binary
+dist/vendor/depth-small/*.onnx binary

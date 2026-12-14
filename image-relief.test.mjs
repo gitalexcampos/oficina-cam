@@ -1,3 +1,4 @@
+import {depthInputSize,depthReliefRaster} from './dist/depth-relief.js';
 import assert from 'node:assert/strict';
 import {grayscaleRaster,decodeRasterImage} from './dist/raster-image.js';
 import {reliefSettings,reliefMesh} from './dist/heightmap.js';
@@ -37,6 +38,16 @@ for(const invert of [false,true]){
  }
  for(const uses of edges.values())assert.deepEqual(uses.sort(),[-1,1]);
 }
+const depthOptions={...settings,invert:true,method:'depth-v2-small',background:20,volume:1};
+assert.equal(reliefSettings(depthOptions).invert,false);
+for(const changes of [{background:100},{volume:0},{method:'unknown'}])assert.throws(()=>reliefSettings({...depthOptions,...changes}));
+assert.deepEqual(depthInputSize({w:960,h:1280}),[518,686]);
+const prediction={width:3,height:2,values:Float32Array.of(0,.2,1,.4,.6,.8)};
+const reliefRaster=depthReliefRaster(raster,prediction,20,1);
+assert.deepEqual([...reliefRaster.tones],[0,0,255,64,128,191]);
+assert.equal(reliefRaster.alpha,raster.alpha);
+assert.ok(depthReliefRaster(raster,prediction,20,2).tones[3]>reliefRaster.tones[3]);
+assert.deepEqual(reliefMesh(reliefRaster,.6,depthOptions).size,[20,12,2+3*128/255]);
 const black={...raster,tones:new Uint8Array(6)};
 assert.equal(reliefMesh(black,.6,settings).size[2],2);
 for(const changes of [{widthMM:0},{widthMM:Infinity},{baseMM:0},{reliefMM:-2},{baseMM:2000},{samples:1000},{invert:1}]){

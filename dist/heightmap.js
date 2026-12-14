@@ -6,6 +6,13 @@ export function reliefSettings(input){
   throw Error('Informe dimensões de 0,001 a 2000 mm. A base mais o relevo deve caber em 2000 mm.');
  if(!RELIEF_SAMPLES.includes(samples)||typeof invert!=='boolean')throw Error('Opções do mapa de altura inválidas.');
  const out={widthMM,reliefMM,baseMM,samples,invert};
+ if(input.method && !['depth-v2-small','heightmap'].includes(input.method))throw Error('Método de relevo inválido.');
+ if(input.method==='depth-v2-small'){
+  const {background,volume}=input;
+  if(!Number.isFinite(background)||background<0||background>90||!Number.isFinite(volume)||volume<.25||volume>4)
+   throw Error('Confira os ajustes de fundo e volume.');
+  Object.assign(out,{method:input.method,background,volume,invert:false});
+ }
  if(input.crop){
   const {x,y,w,h}=input.crop;
   if(![x,y,w,h].every(Number.isSafeInteger)||x<0||y<0||w<1||h<1)throw Error('Recorte inválido.');

@@ -1,3 +1,4 @@
+import {depthReliefSession,depthReliefRaster} from './depth-relief.js';
 import {rasterVectorFields,rasterVectorPanel} from './raster-vector-ui.js';
 import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
 import {reliefSettings,reliefFraction,reliefHeightMM,reliefMesh} from './heightmap.js';
@@ -6,7 +7,7 @@ import {drawPhotoWood,drawReliefSurface} from './image-preview.js';
 
 export async function importImageRelief(buffer,previous,doc=document,context={}){
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
- let vector;
+ let vector,depthSession;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
@@ -22,7 +23,9 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    <label>Altura do relevo · mm<input id="relief-range" type="number" min="0.001" max="2000" step="any" required></label>
    <label>Espessura da base · mm<input id="relief-base" type="number" min="0.001" max="2000" step="any" required></label>
    <label>Amostras no lado maior<select id="relief-samples"><option>65</option><option>129</option><option>257</option></select></label></div>
-   <label><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></fieldset>
+   <label>Método do relevo<select id="relief-method"><option value="heightmap">Mapa de altura</option><option value="depth-v2-small">Alto-relevo da foto (Depth Anything V2 Small)</option></select></label>
+   <div id="depth-controls" class="field-grid" hidden><label>Faixa de fundo na base · %<input id="depth-background" type="number" min="0" max="90" step="any"></label><label>Volume do primeiro plano<input id="depth-volume" type="number" min=".25" max="4" step="any"></label></div>
+   <label id="relief-invert-label"><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></fieldset>
    <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab"><canvas id="photo-preview" aria-label="Prévia dos sulcos na madeira"></canvas>
    <label>Fresa em V<select id="photo-tool"></select></label><div class="field-grid">
    <label>Ângulo das linhas · °<input id="photo-angle" type="number" min="-360" max="360" step="any"></label>
@@ -41,6 +44,8 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   set('relief-width',saved?.widthMM??previous?.widthMM??Number((80/Math.max(1,initialCrop.h/initialCrop.w)).toFixed(3)));
   set('relief-range',previous?.reliefMM??3);set('relief-base',previous?.baseMM??2);
   set('relief-samples',previous?.samples??129);el('relief-invert').checked=previous?.invert??false;
+  set('relief-method',previous?.method??'heightmap');set('depth-background',previous?.background??10);set('depth-volume',previous?.volume??1);
+  depthSession=depthReliefSession(bitmap,doc,()=>{if(dialog.open)update();});
   set('photo-angle',saved?.angle??0);set('photo-spacing',saved?.spacing??.9);set('photo-depth',context.edit?.depth??.6);
   set('photo-contrast',saved?.contrast??1);el('photo-invert').checked=saved?.invert??false;
   const tools=context.tools??[];
@@ -94,17 +99,31 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
      if(!plan.paths.length)throw Error('Nenhum sulco com estes tons e ajustes.');
      pending={mode,photo,tool,depth};
     }else{
-     const settings=reliefSettings({widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
+     const depthMode=el('relief-method').value==='depth-v2-small';
+     el('depth-controls').hidden=!depthMode;el('relief-invert-label').hidden=depthMode;
+     el('depth-background').disabled=el('depth-volume').disabled=!depthMode;
+     let surfaceRaster=raster;
+     const settings=reliefSettings({...(depthMode?{method:'depth-v2-small',background:num('depth-background'),volume:num('depth-volume')}:{}),widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
+     if(depthMode){
+      el('relief-meaning').textContent='Os pontos estimados mais próximos ficam altos. Aumente a porcentagem para levar mais fundo à base.';
+      const map=depthSession.get(crop);
+      if(!map){
+       for(const id of ['relief-preview','relief-surface'])el(id).width=el(id).width;
+       message.textContent='Estimando profundidade no dispositivo…';return;
+      }
+      surfaceRaster=depthReliefRaster(raster,map,settings.background,settings.volume);
+     }
      const preview=el('relief-preview');preview.width=raster.width;preview.height=raster.height;
      const ctx=preview.getContext('2d'),pixels=ctx.createImageData(raster.width,raster.height);
-     for(let i=0;i<raster.tones.length;i++){const gray=Math.round(255*reliefFraction(raster,i,settings.invert));pixels.data.set([gray,gray,gray,255],4*i);}
-     ctx.putImageData(pixels,0,0);drawReliefSurface(el('relief-surface'),raster,settings,height);
-     el('relief-meaning').textContent=settings.invert?'Preto gera o ponto mais alto. Branco e transparência total ficam na base.':'Branco gera o ponto mais alto. Preto e transparência total ficam na base.';
-     pending={mode,settings};
+     for(let i=0;i<raster.tones.length;i++){const gray=Math.round(255*reliefFraction(surfaceRaster,i,settings.invert));pixels.data.set([gray,gray,gray,255],4*i);}
+     ctx.putImageData(pixels,0,0);drawReliefSurface(el('relief-surface'),surfaceRaster,settings,height);
+     if(!depthMode)el('relief-meaning').textContent=settings.invert?'Preto gera o ponto mais alto. Branco e transparência total ficam na base.':'Branco gera o ponto mais alto. Preto e transparência total ficam na base.';
+     pending={mode,settings,surfaceRaster};
     }
     message.textContent=info;accept.disabled=false;
    }catch(error){
     const canvas=el(isVector?'vector-preview':isPhoto?'photo-preview':'relief-preview');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+    if(!isVector&&!isPhoto)el('relief-surface').width=el('relief-surface').width;
     if(isVector){
      const prepared=el('vector-prepared');prepared.getContext('2d').clearRect(0,0,prepared.width,prepared.height);
     }
@@ -122,6 +141,6 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   if(dialog.returnValue!=='import'||!pending)return null;
   if(mode==='vector')return pending;
   if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
-  return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
- }finally{vector?.close();bitmap.close();dialog.remove();}
+  return {mode,settings:pending.settings,model:reliefMesh(pending.surfaceRaster,cropValue().h/cropValue().w,pending.settings)};
+ }finally{depthSession?.close();vector?.close();bitmap.close();dialog.remove();}
 }

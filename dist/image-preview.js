@@ -36,12 +36,19 @@ export function drawReliefSurface(canvas,raster,options,height){
   const x=i*w/(raster.width-1),y=j*h/(raster.height-1),z=reliefFraction(raster,j*raster.width+i,options.invert);
   return [160+(x-w/2-.42*(y-h/2))*scale,150+(.46*(y-h)+.18*(x-w)-(base+range*z))*scale,z];
  };
- const step=Math.max(1,Math.ceil(Math.max(raster.width,raster.height)/48));
+ const depthPhoto=options.method==='depth-v2-small';
+ const step=Math.max(1,Math.ceil(Math.max(raster.width,raster.height)/(depthPhoto?144:48)));
  const face=(pts,color)=>{ctx.fillStyle=color;ctx.beginPath();for(const v of pts)ctx.lineTo(v[0],v[1]);ctx.closePath();ctx.fill();};
  for(let j=0;j<raster.height-1;j+=step)for(let i=0;i<raster.width-1;i+=step){
   const u=Math.min(i+step,raster.width-1),v=Math.min(j+step,raster.height-1);
   const a=point(i,j),b=point(u,j),c=point(u,v),d=point(i,v);
-  const shade=Math.max(25,Math.min(80,55+35*(a[2]-c[2])+9*a[2]));
+  let shade=Math.max(25,Math.min(80,55+35*(a[2]-c[2])+9*a[2]));
+  if(depthPhoto){
+   const dx=(b[2]+c[2]-a[2]-d[2])*range*(raster.width-1)/(2*(u-i)*w);
+   const dy=(c[2]+d[2]-a[2]-b[2])*range*(raster.height-1)/(2*(v-j)*h);
+   const light=(.7*dx+.5*dy+.62)/Math.hypot(1,dx,dy);
+   shade=35+38*Math.max(0,Math.min(1,light));
+  }
   face([a,b,c,d],'hsl(34 39% '+shade+'%)');
   const foot=q=>[q[0],q[1]+scale*(base+range*q[2])];
   if(u===raster.width-1)face([b,c,foot(c),foot(b)],'#9c7752');

@@ -1,6 +1,15 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Método do relevo":{"en":"Relief method","es":"Método de relieve"},
+ "Alto-relevo da foto (Depth Anything V2 Small)":{"en":"Photo high relief (Depth Anything V2 Small)","es":"Altorrelieve de la foto (Depth Anything V2 Small)"},
+ "Faixa de fundo na base · %":{"en":"Depth flattened to base · %","es":"Profundidad llevada a la base · %"},
+ "Volume do primeiro plano":{"en":"Foreground volume","es":"Volumen del primer plano"},
+ "Os pontos estimados mais próximos ficam altos. Aumente a porcentagem para levar mais fundo à base.":{"en":"Estimated nearer points rise higher. Increase the percentage to flatten more of the background to the base.","es":"Los puntos estimados más cercanos quedan más altos. Aumente el porcentaje para llevar más fondo a la base."},
+ "Estimando profundidade no dispositivo…":{"en":"Estimating depth on this device…","es":"Estimando la profundidad en el dispositivo…"},
+ "Falha ao estimar profundidade. Confira a imagem e o suporte a WebAssembly SIMD.":{"en":"Depth estimation failed. Check the image and WebAssembly SIMD support.","es":"No se pudo estimar la profundidad. Compruebe la imagen y la compatibilidad con WebAssembly SIMD."},
+ "Método de relevo inválido.":{"en":"Invalid relief method.","es":"Método de relieve no válido."},
+ "Confira os ajustes de fundo e volume.":{"en":"Check the background and volume settings.","es":"Revise los ajustes de fondo y volumen."},
  "Contraste local · marcas em azul":{"en": "Local contrast · marks in blue", "es": "Contraste local · marcas en azul"},
  "Detalhes demais para o Entalhe em V. Aumente a área mínima da mancha ou reduza a grade.":{"en": "Too much detail for V-Carve. Increase the minimum speck area or reduce the grid size.", "es": "Demasiado detalle para el Tallado en V. Aumente el área mínima de mancha o reduzca la cuadrícula."},
  "Preparar a foto por":{"en": "Photo preparation method", "es": "Método de preparación"},
