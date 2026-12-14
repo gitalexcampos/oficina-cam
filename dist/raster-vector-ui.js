@@ -6,7 +6,7 @@ import {photoContrastSession,localInkRaster} from './photo-local-contrast.js';
 import {skeletonizeInk} from './raster-centerline.js';
 import {simplifyPhotoTones,narrowInkPixels} from './raster-simplify.js';
 
-export const rasterVectorFields=`
+export const rasterVectorFields=`<div class="image-controls">
 <label>Preparação do desenho<select id="vector-mode"><option value="logo">Logo ou desenho</option><option value="photo">Foto: simplificar antes</option></select></label>
 <div class="field-grid" id="vector-logo-controls">
  <label>Enviar ao projeto<select id="vector-output"><option value="edges">Bordas (Entalhe em V)</option><option value="center">Linha central (Trace)</option></select></label>
@@ -23,11 +23,6 @@ export const rasterVectorFields=`
  <label id="vector-levels-field">Número de tons<select id="vector-levels"><option>2</option><option>3</option><option>4</option></select></label>
  <label id="vector-band-field">Tom a entalhar<select id="vector-band"></select></label>
 </div>
-<div class="vector-previews" id="vector-frames">
- <figure><figcaption>Imagem original</figcaption><canvas id="vector-original" width="340" height="220"></canvas></figure>
- <figure id="vector-prepared-frame" hidden><figcaption id="vector-prepared-caption">Simplificada · tom escolhido em azul</figcaption><canvas id="vector-prepared" width="340" height="220"></canvas></figure>
- <figure><figcaption id="vector-caption">Contornos vetoriais</figcaption><canvas id="vector-preview" width="340" height="220"></canvas></figure>
-</div>
 <div class="field-grid">
  <label id="vector-threshold-field">Limiar de tinta · 1–254<input id="vector-threshold" type="number" min="1" max="254" step="1" value="128"></label>
  <label>Área mínima da mancha · mm²<input id="vector-min-area" type="number" min="0" step="any" value="0"></label>
@@ -35,12 +30,19 @@ export const rasterVectorFields=`
  <label>Espessura do bloco · mm<input id="vector-stock" type="number" min=".001" max="2000" step="any" value="3"></label>
 </div>
 <label id="vector-invert-field"><input id="vector-invert" type="checkbox"> Vetorizar tons claros</label>
-<p class="hint" id="vector-legend">Verde: bordas · Azul: linha central · Vermelho: removido · Amarelo: estreito</p>
 <details><summary>Inspecionar detalhes na escala final</summary>
- <label>Fresa em V para comparação<select id="vector-inspect-tool"></select></label>
- <label><input id="vector-overlay" type="checkbox" checked> Mostrar detalhes estreitos e removidos</label>
- <p>Vermelho indica manchas ou ramos removidos. Amarelo indica detalhes estreitos para a grade ou a ponta plana. A estimativa usa a largura da ponta na superfície.</p>
-</details>
+ <div class="inspection-fields"><label>Fresa em V para comparação<select id="vector-inspect-tool"></select></label>
+ <label><input id="vector-overlay" type="checkbox" checked> Mostrar detalhes estreitos e removidos</label></div>
+</details></div>`;
+
+export const rasterVectorPreviews=`<div class="vector-previews" id="vector-frames">
+ <figure><figcaption>Imagem original</figcaption><canvas id="vector-original" width="340" height="220"></canvas></figure>
+ <figure id="vector-prepared-frame" hidden><figcaption id="vector-prepared-caption">Simplificada · tom escolhido em azul</figcaption><canvas id="vector-prepared" width="340" height="220"></canvas></figure>
+ <figure><figcaption id="vector-caption">Contornos vetoriais</figcaption><canvas id="vector-preview" width="340" height="220"></canvas></figure>
+</div>
+<p class="hint" id="vector-legend">Verde: bordas · Azul: linha central · Vermelho: removido · Amarelo: estreito</p>
+
+<p class="hint inspection-help">Vermelho indica manchas ou ramos removidos. Amarelo indica detalhes estreitos para a grade ou a ponta plana. A estimativa usa a largura da ponta na superfície.</p>
 <p class="hint" id="vector-hint"></p>`;
 
 function fit(canvas,w,h){

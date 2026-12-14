@@ -1,5 +1,4 @@
-import {depthReliefSession,depthReliefRaster} from './depth-relief.js';
-import {rasterVectorFields,rasterVectorPanel} from './raster-vector-ui.js';
+import {rasterVectorFields,rasterVectorPreviews,rasterVectorPanel} from './raster-vector-ui.js';
 import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
 import {reliefSettings,reliefFraction,reliefHeightMM,reliefMesh} from './heightmap.js';
 import {photoEncode,photoMachiningPaths,validateImageCrop,PHOTO_GRID_LIMIT} from './photo-vcarve.js';
@@ -7,34 +6,33 @@ import {drawPhotoWood,drawReliefSurface} from './image-preview.js';
 
 export async function importImageRelief(buffer,previous,doc=document,context={}){
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
- let vector,depthSession;
+ let vector;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
-  dialog.innerHTML=`<form method="dialog"><h2 id="relief-title">Importar imagem</h2>
-   <div class="image-mode-tabs" role="tablist" aria-label="Modo da imagem"><button id="relief-tab" type="button" role="tab" aria-controls="relief-panel">Relevo 3D</button><button id="photo-tab" type="button" role="tab" aria-controls="photo-panel">Photo V-Carve</button><button id="vector-tab" type="button" role="tab" aria-controls="vector-panel">Vetorizar desenho</button></div>
-   <div class="field-grid"><label>Largura da peça · mm<input id="relief-width" type="number" step="any" required></label>
+  dialog.innerHTML=`<form method="dialog"><header class="image-import-header"><h2 id="relief-title">Importar imagem</h2>
+   <div class="image-mode-tabs" role="tablist" aria-label="Modo da imagem"><button id="relief-tab" type="button" role="tab" aria-controls="relief-panel">Relevo 3D</button><button id="photo-tab" type="button" role="tab" aria-controls="photo-panel">Photo V-Carve</button><button id="vector-tab" type="button" role="tab" aria-controls="vector-panel">Vetorizar desenho</button></div></header>
+   <div class="image-import-body"><div class="image-settings"><div class="image-dimensions"><div class="field-grid"><label>Largura da peça · mm<input id="relief-width" type="number" step="any" required></label>
    <label>Altura da imagem · mm<input id="image-height" type="number" step="any" required></label></div>
    <details><summary>Recorte da imagem · pixels</summary><div class="field-grid">
    <label>X inicial<input id="crop-x" type="number" min="0" step="1"></label><label>Y inicial · a partir do topo<input id="crop-y" type="number" min="0" step="1"></label>
-   <label>Largura<input id="crop-w" type="number" min="1" step="1"></label><label>Altura<input id="crop-h" type="number" min="1" step="1"></label></div></details>
-   <fieldset id="relief-panel" role="tabpanel" aria-labelledby="relief-tab"><div class="image-previews"><canvas id="relief-preview" aria-label="Mapa de altura"></canvas><canvas id="relief-surface" aria-label="Prévia volumétrica"></canvas></div>
-   <p class="hint" id="relief-meaning"></p><div class="field-grid">
+   <label>Largura<input id="crop-w" type="number" min="1" step="1"></label><label>Altura<input id="crop-h" type="number" min="1" step="1"></label></div></details></div>
+   <fieldset id="relief-panel" role="tabpanel" aria-labelledby="relief-tab"><div class="image-controls"><div class="field-grid">
    <label>Altura do relevo · mm<input id="relief-range" type="number" min="0.001" max="2000" step="any" required></label>
    <label>Espessura da base · mm<input id="relief-base" type="number" min="0.001" max="2000" step="any" required></label>
    <label>Amostras no lado maior<select id="relief-samples"><option>65</option><option>129</option><option>257</option></select></label></div>
-   <label>Método do relevo<select id="relief-method"><option value="heightmap">Mapa de altura</option><option value="depth-v2-small">Alto-relevo da foto (Depth Anything V2 Small)</option></select></label>
-   <div id="depth-controls" class="field-grid" hidden><label>Faixa de fundo na base · %<input id="depth-background" type="number" min="0" max="90" step="any"></label><label>Volume do primeiro plano<input id="depth-volume" type="number" min=".25" max="4" step="any"></label><label>Detalhe da foto <output id="depth-detail-value" for="depth-detail"></output><input id="depth-detail" type="range" min="0" max="100" step="1"></label></div>
-   <label id="relief-invert-label"><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></fieldset>
-   <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab"><canvas id="photo-preview" aria-label="Prévia dos sulcos na madeira"></canvas>
+   <label><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></div>
+   </fieldset>
+   <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab"><div class="image-controls">
    <label>Fresa em V<select id="photo-tool"></select></label><div class="field-grid">
    <label>Ângulo das linhas · °<input id="photo-angle" type="number" min="-360" max="360" step="any"></label>
    <label>Espaçamento · mm<input id="photo-spacing" type="number" min=".01" step="any"></label>
    <label>Profundidade máxima · mm<input id="photo-depth" type="number" min=".001" step="any"></label>
    <label>Contraste<input id="photo-contrast" type="number" min=".1" max="4" step="any"></label></div>
-   <label><input id="photo-invert" type="checkbox"> Inverter tons da foto</label><p class="hint" id="photo-meaning"></p></fieldset>
+   <label><input id="photo-invert" type="checkbox"> Inverter tons da foto</label></div></fieldset>
    <fieldset id="vector-panel" role="tabpanel" aria-labelledby="vector-tab">${rasterVectorFields}</fieldset>
-   <p id="relief-size" role="status"></p><div class="library-actions"><button type="button" id="relief-cancel">Cancelar</button><button value="import" id="relief-accept">Criar relevo</button></div></form>`;
+   </div><div class="image-preview-column"><div id="relief-visual"><div class="image-previews"><figure><figcaption>Mapa de altura</figcaption><canvas id="relief-preview" aria-label="Mapa de altura"></canvas></figure><figure><figcaption>Prévia volumétrica</figcaption><canvas id="relief-surface" aria-label="Prévia volumétrica"></canvas></figure></div><p class="hint" id="relief-meaning"></p></div><div id="photo-visual"><canvas id="photo-preview" aria-label="Prévia dos sulcos na madeira"></canvas><p class="hint" id="photo-meaning"></p></div><div id="vector-visual">${rasterVectorPreviews}</div></div></div>
+   <footer class="image-import-footer"><p id="relief-size" role="status"></p><div class="library-actions"><button type="button" id="relief-cancel">Cancelar</button><button value="import" id="relief-accept">Criar relevo</button></div></footer></form>`;
   const el=id=>dialog.querySelector('#'+id),num=id=>el(id).valueAsNumber;
   const sourceWidth=bitmap.width,sourceHeight=bitmap.height,saved=context.edit?.photo;
   const initialCrop=saved?.crop??previous?.crop??{x:0,y:0,w:sourceWidth,h:sourceHeight};
@@ -44,8 +42,6 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   set('relief-width',saved?.widthMM??previous?.widthMM??Number((80/Math.max(1,initialCrop.h/initialCrop.w)).toFixed(3)));
   set('relief-range',previous?.reliefMM??3);set('relief-base',previous?.baseMM??2);
   set('relief-samples',previous?.samples??129);el('relief-invert').checked=previous?.invert??false;
-  set('relief-method',previous?.method??'heightmap');set('depth-background',previous?.background??10);set('depth-volume',previous?.volume??1);set('depth-detail',previous?.detail??0);
-  depthSession=depthReliefSession(bitmap,doc,()=>{if(dialog.open)update();});
   set('photo-angle',saved?.angle??0);set('photo-spacing',saved?.spacing??.9);set('photo-depth',context.edit?.depth??.6);
   set('photo-contrast',saved?.contrast??1);el('photo-invert').checked=saved?.invert??false;
   const tools=context.tools??[];
@@ -60,7 +56,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    dialog.classList.toggle('editing-vectors',isVector);
    for(const name of ['relief','photo','vector']){
     const panel=el(name+'-panel'),tab=el(name+'-tab');
-    panel.hidden=panel.disabled=name!==mode;tab.setAttribute('aria-selected',String(name===mode));
+    el(name+'-visual').hidden=panel.hidden=panel.disabled=name!==mode;tab.setAttribute('aria-selected',String(name===mode));
    }
    accept.textContent=isVector?'Criar contornos':isPhoto?'Criar operação':'Criar relevo';
    if(isPhoto&&context.edit)accept.textContent='Atualizar operação';
@@ -99,32 +95,18 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
      if(!plan.paths.length)throw Error('Nenhum sulco com estes tons e ajustes.');
      pending={mode,photo,tool,depth};
     }else{
-     const depthMode=el('relief-method').value==='depth-v2-small';
-     el('depth-controls').hidden=!depthMode;el('relief-invert-label').hidden=depthMode;
-     el('depth-background').disabled=el('depth-volume').disabled=el('depth-detail').disabled=!depthMode;
-     el('depth-detail-value').textContent=num('depth-detail')+'%';
-     let surfaceRaster=raster;
-     const settings=reliefSettings({...(depthMode?{method:'depth-v2-small',background:num('depth-background'),volume:num('depth-volume'),detail:num('depth-detail')}:{}),widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
-     if(depthMode){
-      el('relief-meaning').textContent='Os pontos estimados mais próximos ficam altos. Aumente a porcentagem para levar mais fundo à base.';
-      const map=depthSession.get(crop);
-      if(!map){
-       for(const id of ['relief-preview','relief-surface'])el(id).width=el(id).width;
-       message.textContent='Estimando profundidade no dispositivo…';return;
-      }
-      surfaceRaster=depthReliefRaster(raster,map,settings.background,settings.volume,settings.detail,widthMM);
-     }
+     const settings=reliefSettings({widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
      const preview=el('relief-preview');preview.width=raster.width;preview.height=raster.height;
      const ctx=preview.getContext('2d'),pixels=ctx.createImageData(raster.width,raster.height);
-     for(let i=0;i<raster.tones.length;i++){const gray=Math.round(255*reliefFraction(surfaceRaster,i,settings.invert));pixels.data.set([gray,gray,gray,255],4*i);}
-     ctx.putImageData(pixels,0,0);drawReliefSurface(el('relief-surface'),surfaceRaster,settings,height);
-     if(!depthMode)el('relief-meaning').textContent=settings.invert?'Preto gera o ponto mais alto. Branco e transparência total ficam na base.':'Branco gera o ponto mais alto. Preto e transparência total ficam na base.';
-     pending={mode,settings,surfaceRaster};
+     for(let i=0;i<raster.tones.length;i++){const gray=Math.round(255*reliefFraction(raster,i,settings.invert));pixels.data.set([gray,gray,gray,255],4*i);}
+     ctx.putImageData(pixels,0,0);drawReliefSurface(el('relief-surface'),raster,settings,height);
+     el('relief-meaning').textContent=settings.invert?'Preto gera o ponto mais alto. Branco e transparência total ficam na base.':'Branco gera o ponto mais alto. Preto e transparência total ficam na base.';
+     pending={mode,settings};
     }
+    if(mode==='relief'&&previous?.method==='depth-v2-small'&&context.updating)info+=' · Atualizar esta imagem substitui o relevo salvo pelo mapa de altura.';
     message.textContent=info;accept.disabled=false;
    }catch(error){
     const canvas=el(isVector?'vector-preview':isPhoto?'photo-preview':'relief-preview');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
-    if(!isVector&&!isPhoto)el('relief-surface').width=el('relief-surface').width;
     if(isVector){
      const prepared=el('vector-prepared');prepared.getContext('2d').clearRect(0,0,prepared.width,prepared.height);
     }
@@ -142,6 +124,6 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   if(dialog.returnValue!=='import'||!pending)return null;
   if(mode==='vector')return pending;
   if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
-  return {mode,settings:pending.settings,model:reliefMesh(pending.surfaceRaster,cropValue().h/cropValue().w,pending.settings)};
- }finally{depthSession?.close();vector?.close();bitmap.close();dialog.remove();}
+  return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
+ }finally{vector?.close();bitmap.close();dialog.remove();}
 }
