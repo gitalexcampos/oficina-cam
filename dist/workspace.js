@@ -210,7 +210,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  };
  roughing.onfocusout=e=>{if(e.relatedTarget&&!roughing.contains(e.relatedTarget))showRoughingMenu(false);};
  document.addEventListener('pointerdown',e=>{if(!roughing.contains(e.target))showRoughingMenu(false);});
- for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
+ for(const [op,label,image] of [['trace','Gravação em Linha','profile'],['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
  const actions=group('AÇÕES');if(reachAnalysis){const inspect=panelCommand(actions,'Analisar alcance','tool','reach');inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';}command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=()=>close();
  $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup',getModelSource().format==='dxf'?'stock':undefined);$('tree-origin').onclick=()=>open('setup','origin');

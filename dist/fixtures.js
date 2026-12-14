@@ -66,7 +66,7 @@ function rectangleSegmentDistance(a,b,w,d){
  return distance;
 }
 function componentGeometry(p){
- if(!p||!['flat','ball','tapered-ball','drill'].includes(p.tool)||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
+ if(!p||!['flat','ball','tapered-ball','drill','vbit'].includes(p.tool)||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
  validateTaper(p);validateToolReachParameters(p);
  if(p.tool==='ball'&&p.flute<p.diameter/2)throw Error('Verificação de fixadores: corte útil menor que o raio da ponta.');
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(p[key]!==undefined&&p[key]!==null&&p[key]!==''&&!positive(p[key]))throw Error('Verificação de fixadores: dimensão inválida da montagem ('+key+').');

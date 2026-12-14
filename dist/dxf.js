@@ -183,7 +183,7 @@ export function dxfPaths(drawing){
   buckets.get(key).push(id);return id;
  };
  edges.forEach((edge,i)=>{
-  if(edge.full){visited.add(i);paths.push({id:i,kind:'closed',chains:[dxfSampleEdge(edge)],circle:{center:edge.c,radius:edge.r}});return;}
+  if(edge.full){visited.add(i);paths.push({id:i,kind:'closed',segmentIds:[i],chains:[dxfSampleEdge(edge)],circle:{center:edge.c,radius:edge.r}});return;}
   // Keep closed polyline entities distinct even if two drawings share a vertex.
   if(edge.ring!==undefined){
    visited.add(i);
@@ -195,11 +195,11 @@ export function dxfPaths(drawing){
  for(const [id,indices] of rings){
   const chains=indices.map(index=>dxfSampleEdge(edges[index]));
   const closed=id===indices[0]&&indices.length>=2&&indices.every((index,i)=>distance(edges[index].b,edges[indices[(i+1)%indices.length]].a)<=epsilon);
-  if(!closed){paths.push({id:indices[0],kind:'open',chains});continue;}
+  if(!closed){paths.push({id:indices[0],kind:'open',segmentIds:indices,chains});continue;}
   const points=chains.flatMap(chain=>chain.slice(0,-1));
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
   const drillCircle=dxfDrillCircle(indices.map(index=>[edges[index],1]));
-  points.push(points[0]);paths.push({id,kind:'closed',chains:[points],...(drillCircle?{drillCircle}:{})});
+  points.push(points[0]);paths.push({id,kind:'closed',segmentIds:indices,chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  for(let i=0;i<edges.length;i++){
   if(visited.has(i))continue;
@@ -210,8 +210,9 @@ export function dxfPaths(drawing){
    for(const other of nodes[node].edges)if(!visited.has(other)){visited.add(other);component.push(other);}
   }
   const kind=[...vertexIds].some(id=>nodes[id].edges.length>2||nodes[id].ambiguous)?'branched':[...vertexIds].some(id=>nodes[id].edges.length!==2)?'open':'closed';
-  if(kind!=='closed'){paths.push({id:i,kind,chains:component.map(id=>dxfSampleEdge(edges[id]))});continue;}
-  const points=[],arcs=[];let id=i,node=links[i][0];
+  if(kind==='branched'){paths.push({id:i,kind,segmentIds:component,chains:component.map(id=>dxfSampleEdge(edges[id]))});continue;}
+  const points=[],arcs=[];let node=kind==='open'?[...vertexIds].find(n=>nodes[n].edges.length===1):links[i][0];
+  let id=kind==='open'?nodes[node].edges[0]:i;
   for(let j=0;j<component.length;j++){
    const [a,b]=links[id],samples=dxfSampleEdge(edges[id]);
    if(a!==node)samples.reverse();
@@ -220,10 +221,25 @@ export function dxfPaths(drawing){
    id=nodes[node].edges.find(other=>other!==id);
   }
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
-  if(points.length)points.push(points[0]);
-  const drillCircle=dxfDrillCircle(arcs);
-  paths.push({id:i,kind,chains:[points],...(drillCircle?{drillCircle}:{})});
+  if(points.length)points.push(kind==='closed'?points[0]:nodes[node].point);
+  const drillCircle=kind==='closed'&&dxfDrillCircle(arcs);
+  paths.push({id:i,kind,segmentIds:component,chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  paths.sort((a,b)=>a.id-b.id);
  dxfCache.set(drawing,paths);return paths;
+}
+
+const traceCache=new WeakMap();
+export function dxfTracePaths(drawing){
+ const cached=traceCache.get(drawing);if(cached)return cached;
+ const paths=dxfPaths(drawing),segments=[],byId=new Map();
+ for(const path of paths){
+  if(path.kind!=='branched')byId.set(path.id,path);
+  if(path.segmentIds.length===1){segments.push(path);continue;}
+  for(const index of path.segmentIds){
+   const segment={id:'s'+index,parentId:path.id,kind:'open',chains:[dxfSampleEdge(drawing.segments[index])]};
+   segments.push(segment);byId.set(segment.id,segment);
+  }
+ }
+ const result={segments,byId};traceCache.set(drawing,result);return result;
 }

@@ -1,6 +1,16 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Gravação em Linha":{"en": "Trace", "es": "Grabado en línea"},
+ "Fresa em V":{"en": "V-bit", "es": "Fresa en V"},
+ "Selecionar segmentos individuais":{"en": "Select individual segments", "es": "Seleccionar segmentos individuales"},
+ "Selecionar traços DXF":{"en": "Select DXF strokes", "es": "Seleccionar trazos DXF"},
+ "Segue o centro dos traços DXF":{"en": "Follow DXF stroke centerlines", "es": "Sigue el centro de los trazos DXF"},
+ "Diâmetro máximo · mm":{"en": "Maximum diameter · mm", "es": "Diámetro máximo · mm"},
+ "Ângulo total do V · °":{"en": "Included V angle · °", "es": "Ángulo total de la V · °"},
+ "Profundidade a partir do topo do bloco · mm":{"en": "Depth below stock top · mm", "es": "Profundidad desde la cara superior del bloque · mm"},
+ "Resolução da simulação · mm":{"en": "Simulation resolution · mm", "es": "Resolución de simulación · mm"},
+ "Clique no traço para incluir ou retirar. A seleção fica rosa. Em junções, clique longe do vértice.":{"en": "Click a stroke to toggle selection. Selected strokes are pink. At junctions, click away from the vertex.", "es": "Haga clic en un trazo para añadirlo o quitarlo. La selección se muestra en rosa. En las uniones, haga clic lejos del vértice."},
  "Escolha um arquivo STL, STEP, IGES, OBJ ou DXF.":{"en":"Choose an STL, STEP, IGES, OBJ or DXF file.","es":"Elija un archivo STL, STEP, IGES, OBJ o DXF."},
  "Aguardando a escolha do modelo…":{"en":"Waiting for model selection…","es":"Esperando la selección del modelo…"},
  "Importação cancelada. Escolha como deseja continuar.":{"en":"Import canceled. Choose how to continue.","es":"Importación cancelada. Elija cómo continuar."},

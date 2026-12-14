@@ -13,6 +13,13 @@ export function validateToolReachParameters(p){
 }
 export function cutterProfile(p){
  const r=p.diameter/2;
+ if(p.tool==='vbit'){
+  const tip=p.tipDiameter/2,slope=Math.tan(p.vAngle*Math.PI/360);
+  const coneHeight=(r-tip)/slope;
+  const radiusAtHeight=z=>Math.min(r,tip+Math.max(0,z)*slope);
+  const sectionHeights=coneHeight<p.flute?[0,coneHeight,p.flute]:[0,p.flute];
+  return {radius:radiusAtHeight(p.flute),coneHeight,sectionHeights,radiusAtHeight,offset:d=>Math.max(0,(d-tip)/slope)};
+ }
  if(p.tool==='drill'){
   const length=drillPointLength(p.diameter,p.drillAngle);
   return {radius:r,offset:d=>d/r*length,radiusAtHeight:z=>length>0?Math.max(0,Math.min(r,z/length*r)):r};
@@ -25,10 +32,16 @@ export function cutterProfile(p){
   radiusAtHeight:z=>z<=tangentZ?Math.sqrt(Math.max(0,2*r*z-z*z)):tangentRadius+(z-tangentZ)*slope};
 }
 export function validateTaper(p){
+ if(p.tool==='vbit'){
+  if(!Number.isFinite(p.flute)||p.flute<=0||p.flute>2000||!Number.isFinite(p.diameter)||p.diameter<=0||p.diameter>2000)throw Error('Confira o diâmetro máximo e o corte útil da fresa em V.');
+  if(!Number.isFinite(p.vAngle)||p.vAngle<=0||p.vAngle>=180)throw Error('O ângulo total do V deve estar entre 0 e 180 graus, sem incluir os extremos.');
+  if(!Number.isFinite(p.tipDiameter)||p.tipDiameter<0||!(p.tipDiameter<p.diameter))throw Error('O diâmetro da ponta deve ser zero ou positivo e menor que o diâmetro máximo.');
+  return;
+ }
  if(p.tool!=='tapered-ball')return;
  if(!Number.isFinite(p.taperAngle)||p.taperAngle<=0||p.taperAngle>45)throw Error('Ângulo da fresa cônica: maior que 0 e até 45° por lado (metade do ângulo total).');
  const profile=cutterProfile(p);
  if(!Number.isFinite(profile.radius)||p.flute<profile.tangentZ||profile.radius>1000)throw Error('Confira diâmetro da ponta, ângulo e corte útil da fresa cônica. O corte útil deve alcançar o cone e o diâmetro máximo deve ser até 2000 mm.');
 }
-export function cutterLabel(p){return p.tool==='drill'?'Broca':p.tool==='tapered-ball'?'Cônica esférica':p.tool==='ball'?'Esférica':'Plana';}
-export function cutterComment(p){return p.tool==='tapered-ball'?`(FRESA CONICA ESFERICA / PONTA D${p.diameter.toFixed(3)} / ANGULO POR LADO ${p.taperAngle.toFixed(3)} GRAUS / CORTE ${p.flute.toFixed(3)} / D MAX ${(2*cutterProfile(p).radius).toFixed(3)})`:null;}
+export function cutterLabel(p){return p.tool==='vbit'?'Fresa em V':p.tool==='drill'?'Broca':p.tool==='tapered-ball'?'Cônica esférica':p.tool==='ball'?'Esférica':'Plana';}
+export function cutterComment(p){if(p.tool==='vbit')return `(FRESA EM V / ANGULO TOTAL ${p.vAngle} / PONTA D${p.tipDiameter} / D MAX ${p.diameter} / CORTE ${p.flute})`;return p.tool==='tapered-ball'?`(FRESA CONICA ESFERICA / PONTA D${p.diameter.toFixed(3)} / ANGULO POR LADO ${p.taperAngle.toFixed(3)} GRAUS / CORTE ${p.flute.toFixed(3)} / D MAX ${(2*cutterProfile(p).radius).toFixed(3)})`:null;}

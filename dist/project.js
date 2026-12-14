@@ -1,5 +1,5 @@
 import {DRILL_MAX_HOLES} from './drilling.js';
-import {dxfStockModel,validateDXFDrawing,dxfPaths} from './dxf.js';
+import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from './dxf.js';
 import {getPostProcessor} from './post-processors.js';
 import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
@@ -14,12 +14,12 @@ export const PROJECT_MAX_BYTES=64*1024*1024;
 // Older readers ignore unknown setup fields. Fixture-bearing documents must
 // use an unsupported version so those readers cannot silently drop obstacles.
 // Projects without fixtures keep the existing portable v2 format.
-const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10;
+const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10, projectTraceVersion=11;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
-const projectDXFProfileOperations=new Set(['profile2d',...projectPocketOperations]);
-const projectNumericParameters=['drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
-const projectParameterEnums={drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
+const projectDXFProfileOperations=new Set(['trace','profile2d',...projectPocketOperations]);
+const projectNumericParameters=['vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectParameterEnums={drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill','vbit'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
 function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -171,7 +171,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  }else if(input.cadProfile!==undefined)out.cadProfile=readCADProfile(input.cadProfile);
  if(input.dxfProfileIds!==undefined){
   if(!projectDXFProfileOperations.has(out.operation)||out.areaMode!=='dxf-profile'||!Array.isArray(input.dxfProfileIds)||input.dxfProfileIds.length>40000)throw Error('Seleção DXF inválida.');
-  out.dxfProfileIds=input.dxfProfileIds.map(id=>projectInteger(id,'Perfil DXF',0,39999));
+  out.dxfProfileIds=input.dxfProfileIds.map(id=>out.operation==='trace'&&typeof id==='string'&&/^s(?:0|[1-9]\d{0,4})$/.test(id)&&Number(id.slice(1))<40000?id:projectInteger(id,'Perfil DXF',0,39999));
   if(new Set(out.dxfProfileIds).size!==out.dxfProfileIds.length)throw Error('Seleção DXF repetida.');
  }
  if(Object.hasOwn(input,'profileTabs'))out.profileTabs=projectBool(input.profileTabs,'Guias do contorno externo');
@@ -298,19 +298,21 @@ export function serializeProject(input){
  const drawing=input.originalModel.dxf&&validateDXFDrawing(input.originalModel.dxf);
  const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel)),{originalModel,...metadata}=state;
  const layered=[state.draft,...state.operations].some(({parameters})=>parameters.contourMultiLayer||projectPocketOperations.has(parameters.operation)&&parameters.areaMode==='dxf-profile');
- const version=[state.draft,...state.operations].some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:[state.draft,...state.operations].some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
+ const hasTrace=[state.draft,...state.operations].some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit');
+ const version=hasTrace?projectTraceVersion:[state.draft,...state.operations].some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:[state.draft,...state.operations].some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  const raw=JSON.stringify({format:PROJECT_FORMAT,version,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
- projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
  if(data.version===projectFixturesVersion&&(!Array.isArray(data.fixtures)||!data.fixtures.length))throw Error('Projeto com fixadores inválido: os volumes de fixação são obrigatórios nesta versão.');
- if(data.version===projectDXFVersion||[projectLayeredPocketVersion,projectDrillingVersion].includes(data.version)&&data.drawing){
+ if(data.version===projectDXFVersion||[projectLayeredPocketVersion,projectDrillingVersion,projectTraceVersion].includes(data.version)&&data.drawing){
   if(data.model!==null||data.source||data.rotation?.some(value=>value!==0))throw Error('Projeto DXF inválido.');
   const model=dxfStockModel(validateDXFDrawing(data.drawing)),state=projectState(data,model);
-  const closed=new Map(dxfPaths(model.dxf).filter(path=>path.kind==='closed').map(path=>[path.id,path]));
+  const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...state.operations].some(item=>item.parameters.operation==='trace')?dxfTracePaths(model.dxf).byId:null;
+  const closed=new Map(drawingPaths.filter(path=>path.kind==='closed').map(path=>[path.id,path]));
   for(const {parameters} of [state.draft,...state.operations]){
    if(parameters.operation==='drill'){
     for(const hole of parameters.drillHoles){
@@ -320,11 +322,11 @@ export function parseProject(raw){
     }
     continue;
    }
-   if(!projectDXFProfileOperations.has(parameters.operation)||parameters.areaMode!=='dxf-profile'||(parameters.dxfProfileIds??[]).some(id=>!closed.has(id)))throw Error('Seleção DXF inválida.');
+   if(!projectDXFProfileOperations.has(parameters.operation)||parameters.areaMode!=='dxf-profile'||(parameters.dxfProfileIds??[]).some(id=>!(parameters.operation==='trace'?traceIds:closed).has(id)))throw Error('Seleção DXF inválida.');
   }
   return state;
  }
- if(![projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
+ if(![projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
  const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model)));
  if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
  return state;

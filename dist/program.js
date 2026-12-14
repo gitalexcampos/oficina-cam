@@ -4,7 +4,7 @@ import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {getPostProcessor,postComment} from './post-processors.js';
 
-export const operationNames={adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export const operationNames={trace:'Gravação em Linha',adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&!['dxf-profile','cad-pocket'].includes(p.areaMode)&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
@@ -100,7 +100,7 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
-export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle]:[])].join(':');}
+export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='vbit'?[p.vAngle,p.tipDiameter]:p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
 export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
@@ -185,7 +185,7 @@ export function* programGcodeLines(program,options={}){
  for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
  yield* ['(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)', '(MACH3: STOP SPINDLE - WAIT FOR CYCLE START)', '(M6: TROCAR FRESA E REZERAR Z ANTES DE CYCLE START)', '(CONFERIR M6START / M6END - NAO IGNORAR TROCA COM T REPETIDO)'];
  for(const [i,entry] of program.operations.entries()){
-  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''} / LIVRE ${r.p.reach==null||r.p.reach===''?'NAO INFORMADO':r.p.reach.toFixed(3)})`];
+  const {result:r,toolNumber}=entry;yield* [`(OPERACAO ${i+1}: ${clean(entry.name)})`,`(FERRAMENTA T${toolNumber} / ${r.p.tool==='vbit'?'EM V / ANGULO TOTAL '+r.p.vAngle+' / PONTA D'+r.p.tipDiameter:r.p.tool==='tapered-ball'?'CONICA ESFERICA':r.p.tool==='ball'?'ESFERICA':'PLANA'} / D${r.p.diameter.toFixed(3)} / CORTE ${r.p.flute.toFixed(3)}${r.p.tool==='tapered-ball'?' / ANGULO POR LADO '+r.p.taperAngle.toFixed(3):''} / LIVRE ${r.p.reach==null||r.p.reach===''?'NAO INFORMADO':r.p.reach.toFixed(3)})`];
   if(i&&requiresToolChange(program.operations[i-1],entry)){
    if(toolNumber===program.operations[i-1].toolNumber)yield `(MESMO NUMERO T${toolNumber} - FRESA DIFERENTE - TROCA OBRIGATORIA)`;
    yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', `T${toolNumber} M6`];

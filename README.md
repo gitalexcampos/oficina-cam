@@ -51,6 +51,7 @@ These screenshots show the Portuguese interface. The same workflow is available 
 
 ## New in 0.88.0
 
+- **Experimental planar Trace** follows selected DXF centerlines at a depth below the physical stock top. Use Geometry to pick whole chains or individual segments. Separate strokes retract to safe Z. The V-bit library geometry uses the included angle, tip diameter (zero for a sharp point), maximum diameter and flute length. Trace checks both the cutting length and the depth at which the V reaches its maximum diameter. Try [the metric DXF example](tests/fixtures/trace.dxf).
 - **Local model and drawing import** supports STL, STEP, IGES, OBJ and 2D DXF. Full-size STL sheets such as 2,440 × 1,220 × 18 mm keep their original scale.
 - **2D Contour** can follow several selected profiles, including original CAD edges from an imported STEP file or a STEP-capable SolidCraft link. Compatible planar arcs export as G2/G3.
 - **3D Parallel** can remove stock in multiple layers. **2D Roughing**, previously Flat Finishing, can work at one height or in multiple depth passes. **3D Roughing** is the new name for 3D Adaptive Clearing.
