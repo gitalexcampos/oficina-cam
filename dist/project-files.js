@@ -1,3 +1,4 @@
+import {t} from './i18n.js';
 import {getDesktop} from './desktop.js';
 // A source link is a browser-granted handle, or a desktop-local native grant.
 // Project files remain portable without this optional, origin-local cache.
@@ -18,9 +19,9 @@ export function showSTLPicker(environment=globalThis,{allFormats=false}={}){
  return (async()=>{
   const images={'image/png':['.png'],'image/jpeg':['.jpg','.jpeg']};
   const types=allFormats?[
-   {description:'Modelos, desenhos e imagens',accept:{...images,'application/octet-stream':['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']}},
-   {description:'Imagens PNG e JPEG',accept:images}
-  ]:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}];
+   {description:t('Modelos, desenhos e imagens'),accept:{...images,'image/svg+xml':['.svg'],'application/octet-stream':['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']}},
+   {description:t('Imagens PNG e JPEG'),accept:images}
+  ]:[{description:t('Modelo STL'),accept:{'model/stl':['.stl']}}];
   const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types});
   const handle=handles?.[0];
   if(!projectSourceFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');

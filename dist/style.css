@@ -44,6 +44,7 @@
 .relief-import{width:min(560px,94vw);max-height:90vh;overflow:auto}
 .relief-import fieldset{padding:8px;border:0;margin:0;min-width:0}
 .relief-import fieldset[hidden]{display:none}
+.vector-previews{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vector-previews figure{min-width:0;margin:0}.vector-previews figcaption{font-size:.85rem}
 .image-mode-tabs,.image-previews{display:flex;gap:8px;align-items:center}
 .image-mode-tabs button{flex:1}
 .image-mode-tabs [aria-selected=true]{border-bottom:3px solid var(--accent,#da9956);font-weight:bold}

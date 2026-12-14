@@ -29,11 +29,11 @@ export function vcarveTopology(drawing){
  if(cache.has(drawing))return cache.get(drawing);
  const rings=[],edges=[];
  for(const path of dxfPaths(drawing)){
-  if(path.kind!=='closed')continue;
+  if(path.kind!=='closed'||path.rule==='none')continue;
   const points=path.chains[0],sides=points.slice(1).map((p,i)=>edge(points[i],p));
   if(edges.length+sides.length>5000)throw Error(complex);
   const area=sides.reduce((sum,e)=>sum+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)/2;
-  const ring={id:path.id,circle:path.circle??path.drillCircle,points,area,parent:null,level:0,invalid:Math.abs(area)<eps,curved:path.segmentIds.some(id=>drawing.segments[id].c)};
+  const ring={id:path.id,group:path.group,rule:path.rule,circle:path.circle??path.drillCircle,points,area,parent:null,level:0,invalid:Math.abs(area)<eps,curved:path.approximated||path.segmentIds.some(id=>drawing.segments[id].c)};
   for(const [i,e] of sides.entries()){
    if(e.len<eps)ring.invalid=true;
    const next=sides[(i+1)%sides.length];
@@ -52,15 +52,30 @@ export function vcarveTopology(drawing){
   const parents=rings.filter(s=>s!==r&&Math.abs(s.area)>Math.abs(r.area)&&inside(r.points[0],s.points)).sort((a,b)=>Math.abs(a.area)-Math.abs(b.area));
   r.ancestors=parents.map(p=>p.id);r.parent=r.ancestors[0]??null;r.level=parents.length;
  }
- cache.set(drawing,rings);return rings;
+ let boundaries=rings;
+ if(drawing.vectorPaths){
+  const byId=new Map(rings.map(r=>[r.id,r]));
+  function painted(contours){
+   const winding=new Map();
+   for(const r of contours)winding.set(r.group,(winding.get(r.group)??0)+Math.sign(r.area));
+   return contours.some(r=>r.rule==='evenodd'?Math.abs(winding.get(r.group))%2!==0:winding.get(r.group)!==0);
+  }
+  boundaries=rings.filter(r=>{
+   const outside=r.ancestors.map(id=>byId.get(id));
+   return r.invalid||painted(outside)!==painted([...outside,r]);
+  });
+  const active=new Set(boundaries.map(r=>r.id));
+  for(const r of boundaries){r.ancestors=r.ancestors.filter(id=>active.has(id));r.parent=r.ancestors[0]??null;r.level=r.ancestors.length;}
+ }
+ cache.set(drawing,boundaries);return boundaries;
 }
 export function vcarveRegions(drawing,ids){
  const rings=vcarveTopology(drawing);
- if(!Array.isArray(ids)||!ids.length)throw Error('Selecione uma região fechada do DXF.');
- const selected=new Set(ids);if(selected.size!==ids.length)throw Error('Selecione uma região fechada do DXF.');
+ if(!Array.isArray(ids)||!ids.length)throw Error('Selecione uma região fechada do desenho.');
+ const selected=new Set(ids);if(selected.size!==ids.length)throw Error('Selecione uma região fechada do desenho.');
  return ids.map(id=>{
   const root=rings.find(r=>r.id===id);
-  if(!root)throw Error('O entalhe exige perfis fechados sem ramificações.');
+  if(!root)throw Error(drawing.vectorPaths?'Selecione uma borda preenchida. Use Trace para caminhos abertos ou sem preenchimento.':'O entalhe exige perfis fechados sem ramificações. Use Trace para caminhos abertos.');
   if(root.invalid)throw Error(invalid);
   if(root.level%2)throw Error('Este contorno é um furo preservado.');
   const holes=rings.filter(r=>r.parent===id);
@@ -75,7 +90,7 @@ export function vcarveRegions(drawing,ids){
 }
 export function vcarvePick(drawing,xy){
  const ring=vcarveTopology(drawing).filter(r=>inside(xy,r.points)).sort((a,b)=>b.level-a.level)[0];
- if(!ring)throw Error('Selecione uma região fechada do DXF.');
+ if(!ring)throw Error('Selecione uma região fechada do desenho.');
  vcarveRegions(drawing,[ring.id]);return ring.id;
 }
 function distanceSq(e,x,y){

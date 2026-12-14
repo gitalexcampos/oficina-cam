@@ -75,7 +75,7 @@ export function validate(p,m){
  if(p.operation==='adaptive2d'&&(p.tool!=='flat'||p.depth<.001||p.depth>p.flute||p.shankDiameter>p.diameter))throw Error('Adaptativo 2D experimental exige fresa reta sem haste maior e camada dentro do corte útil.');if(p.tool==='drill'&&p.operation!=='drill')throw Error('Brocas só podem ser usadas em operações de furação.');
  if(p.tool==='vbit'&&!['vcarve','photo','trace'].includes(p.operation))throw Error('Use a fresa em V na Gravação em Linha.');
  if(p.operation==='vcarve'){
-  if(!m.dxf||p.areaMode!=='dxf-profile'||p.tool!=='vbit')throw Error('Selecione uma região DXF e uma fresa em V.');
+  if(!m.dxf||p.areaMode!=='dxf-profile'||p.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
   vcarveRegions(m.dxf,p.dxfProfileIds);
  }
  if(p.operation==='trace'&&(!m.dxf||p.areaMode!=='dxf-profile'))throw Error('Importe um desenho DXF e selecione seus traços.');
