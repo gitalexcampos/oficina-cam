@@ -1,6 +1,19 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Contraste local · marcas em azul":{"en": "Local contrast · marks in blue", "es": "Contraste local · marcas en azul"},
+ "Detalhes demais para o Entalhe em V. Aumente a área mínima da mancha ou reduza a grade.":{"en": "Too much detail for V-Carve. Increase the minimum speck area or reduce the grid size.", "es": "Demasiado detalle para el Tallado en V. Aumente el área mínima de mancha o reduzca la cuadrícula."},
+ "Preparar a foto por":{"en": "Photo preparation method", "es": "Método de preparación"},
+ "Contraste local (OpenCV)":{"en": "Local contrast (OpenCV)", "es": "Contraste local (OpenCV)"},
+ "Redução de tons":{"en": "Tone reduction", "es": "Reducción de tonos"},
+ "Vizinhança · mm":{"en": "Neighborhood · mm", "es": "Vecindad · mm"},
+ "Diferença mínima · 0–64":{"en": "Minimum difference · 0–64", "es": "Diferencia mínima · 0–64"},
+ "Azul indica as marcas mais escuras que a vizinhança. Aumente a diferença mínima para reduzir marcas fracas.":{"en": "Blue marks areas darker than their surroundings. Increase the minimum difference to reduce faint marks.", "es": "El azul indica marcas más oscuras que su entorno. Aumente la diferencia mínima para reducir las marcas tenues."},
+ "Preparando contraste local…":{"en": "Preparing local contrast…", "es": "Preparando contraste local…"},
+ "Confira a vizinhança do contraste local.":{"en": "Check the local contrast neighborhood.", "es": "Revise la vecindad del contraste local."},
+ "Reduza a vizinhança ou a grade para calcular o contraste local.":{"en": "Reduce the neighborhood or grid size to calculate local contrast.", "es": "Reduzca la vecindad o la cuadrícula para calcular el contraste local."},
+ "Falha ao preparar a foto com OpenCV.":{"en": "Could not prepare the photo with OpenCV.", "es": "No se pudo preparar la foto con OpenCV."},
+ "Confira o contraste e a diferença mínima.":{"en": "Check the contrast and minimum difference.", "es": "Revise el contraste y la diferencia mínima."},
  "A linha central excede o limite de cálculo. Reduza a grade ou recorte a imagem.":{"en": "The centerline exceeds the calculation limit. Reduce the grid size or crop the image.", "es": "La línea central supera el límite de cálculo. Reduzca la cuadrícula o recorte la imagen."},
  "Verde: bordas · Azul: linha central · Vermelho: removido · Amarelo: estreito":{"en": "Green: edges · Blue: centerline · Red: removed · Yellow: narrow", "es": "Verde: bordes · Azul: línea central · Rojo: eliminado · Amarillo: estrecho"},
  "Preparação do desenho":{"en": "Drawing preparation", "es": "Preparación del dibujo"},

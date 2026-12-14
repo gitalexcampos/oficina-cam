@@ -11,7 +11,7 @@ Logo ou desenho
 
 Foto: simplificar antes
 
-1. Abra Exemplos/retrato.jpg e escolha Foto: simplificar antes. As três prévias mostram original, foto simplificada e contornos. Azul na prévia simplificada identifica o tom escolhido para entalhar.
+1. Abra Exemplos/retrato.jpg e escolha Foto: simplificar antes. O método inicial é Contraste local (OpenCV). Azul marca áreas mais escuras que a vizinhança. Vizinhança define a escala em milímetros e Diferença mínima controla a seleção dos traços fracos. Para reproduzir o ensaio de dois a quatro tons abaixo, escolha Redução de tons. As três prévias mostram original, foto simplificada e contornos. Azul na prévia simplificada identifica o tom escolhido para entalhar.
 2. Comece com dois tons. Ajuste Suavização, Contraste e Separação claro/escuro. Com três ou quatro tons, escolha uma faixa específica em Tom a entalhar. Em cada confirmação, só essa faixa é enviada pelas bordas ao projeto. O recorte e as dimensões em milímetros valem para as três abas.
 3. Em Inspecionar detalhes na escala final, escolha a fresa de comparação. O vermelho mostra manchas e ramificações removidas. O amarelo estima regiões estreitas em relação à amostragem ou à ponta plana da ferramenta. A análise usa um disco na grade da imagem. A simulação da operação usa a geometria 3D da fresa e a profundidade efetiva.
 4. Clique em Criar contornos, escolha Entalhe em V e selecione a região desejada. O projeto Retrato-simplificado.ofcam permite abrir o resultado do ensaio diretamente. Logo-preparado.ofcam contém um PNG transparente que passou pelo modo Foto com dois tons e manteve o furo.
@@ -27,7 +27,7 @@ A boca deixou de ser reconhecível, as pequenas marcas claras das condecoraçõe
 
 Processamento e limites
 
-A simplificação usa suavização bilateral local em tons de cinza, ponderada pela transparência, seguida de redução a 2–4 tons. O aplicativo reaproveita o vetorizador de bordas e o seletor existentes. A linha central usa afinamento em duas fases, divisão em ramos e simplificação geométrica. Não há dependência adicional, CDN ou upload. O modo Logo começa com grade máxima de 1024 pixels e Foto com 128; ambos permitem ajuste. A janela informa a grade efetiva. Características menores que uma amostra podem desaparecer na redução.
+No método Redução de tons, a simplificação usa suavização bilateral local em tons de cinza, ponderada pela transparência, seguida de redução a 2–4 tons. O aplicativo reaproveita o vetorizador de bordas e o seletor existentes. A linha central usa afinamento em duas fases, divisão em ramos e simplificação geométrica. O contraste local usa OpenCV.js 4.10.0 embutido no portátil e carregado sob demanda. Logo começa com grade máxima de 1024 pixels, contraste local com 256 e redução de tons com 128. A grade é ajustável. A janela informa a grade efetiva. Características menores que uma amostra podem desaparecer na redução.
 
 Alterar controles, trocar a prévia ou cancelar mantém o projeto intacto. O arquivo de imagem original é preservado. Depois de confirmar, o .ofcam guarda a geometria vetorial na escala escolhida; para refazer a preparação com outros parâmetros, reabra a imagem. O Entalhe em V aplica seus próprios limites de complexidade, diâmetro da ponta e profundidade.
 

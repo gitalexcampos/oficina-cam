@@ -24,6 +24,9 @@ export function prepareDesktop(){
  fs.rmSync(output,{recursive:true,force:true});
  fs.mkdirSync(output,{recursive:true});
  for(const name of files)fs.copyFileSync(path.join(source,name),path.join(output,name));
+ const vendor='vendor/opencv-4.10.0';
+ fs.mkdirSync(path.join(output,vendor),{recursive:true});
+ for(const name of ['opencv.js','LICENSE.txt'])fs.copyFileSync(path.join(source,vendor,name),path.join(output,vendor,name));
  copyCADAssets(output);
  fs.copyFileSync(path.join(root,'LICENSE'),path.join(output,'LICENSE.txt'));
  fs.writeFileSync(path.join(output,'index.html'),html);

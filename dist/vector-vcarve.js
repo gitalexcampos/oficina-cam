@@ -25,13 +25,14 @@ function crosses(e,f){
  const sign=n=>Math.abs(n)<eps?0:Math.sign(n);
  return sign(side(e,f.a))*sign(side(e,f.b))<=0&&sign(side(f,e.a))*sign(side(f,e.b))<=0;
 }
+export const VCARVE_EDGE_LIMIT=5000;
 export function vcarveTopology(drawing){
  if(cache.has(drawing))return cache.get(drawing);
  const rings=[],edges=[];
  for(const path of dxfPaths(drawing)){
   if(path.kind!=='closed'||path.rule==='none')continue;
   const points=path.chains[0],sides=points.slice(1).map((p,i)=>edge(points[i],p));
-  if(edges.length+sides.length>5000)throw Error(complex);
+  if(edges.length+sides.length>VCARVE_EDGE_LIMIT)throw Error(complex);
   const area=sides.reduce((sum,e)=>sum+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)/2;
   const ring={id:path.id,group:path.group,rule:path.rule,circle:path.circle??path.drillCircle,points,area,parent:null,level:0,invalid:Math.abs(area)<eps,curved:path.approximated||path.segmentIds.some(id=>drawing.segments[id].c)};
   for(const [i,e] of sides.entries()){

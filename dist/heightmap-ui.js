@@ -6,6 +6,7 @@ import {drawPhotoWood,drawReliefSurface} from './image-preview.js';
 
 export async function importImageRelief(buffer,previous,doc=document,context={}){
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
+ let vector;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
@@ -46,7 +47,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   for(const [i,t] of tools.entries()){
    const o=doc.createElement('option');o.value=i;o.textContent='T'+t.toolNumber+' · '+(t.name??'V padrão')+' · '+t.vAngle+'° · ponta Ø'+t.tipDiameter+' · Ø máx. '+t.diameter+' mm';el('photo-tool').append(o);
   }
-  const vector=rasterVectorPanel(el,doc,tools,context.name);
+  vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open)update();});
   let mode=context.edit?'photo':'relief',cacheKey='',raster,encodedPixels,pending;
   function update(event){
    const isPhoto=mode==='photo',isVector=mode==='vector',accept=el('relief-accept'),message=el('relief-size');
@@ -122,5 +123,5 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   if(mode==='vector')return pending;
   if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
   return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
- }finally{bitmap.close();dialog.remove();}
+ }finally{vector?.close();bitmap.close();dialog.remove();}
 }

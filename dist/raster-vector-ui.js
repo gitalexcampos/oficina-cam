@@ -1,6 +1,8 @@
-import {prepareDXFDrawing} from './dxf.js';
+import {VCARVE_EDGE_LIMIT} from './vector-vcarve.js';
+import {prepareDXFDrawing,dxfPaths} from './dxf.js';
 import {drawVectorPreview} from './vector-import-ui.js';
 import {rasterInkMask,outlineInkMask} from './raster-vector.js';
+import {photoContrastSession,localInkRaster} from './photo-local-contrast.js';
 import {skeletonizeInk} from './raster-centerline.js';
 import {simplifyPhotoTones,narrowInkPixels} from './raster-simplify.js';
 
@@ -12,15 +14,18 @@ export const rasterVectorFields=`
  <label id="vector-spur-field">Remover ramificações até · mm<input id="vector-spur" type="number" min="0" max="20" step="any" value="0.2"></label>
 </div>
 <div class="field-grid" id="vector-photo-controls" hidden>
+ <label>Preparar a foto por<select id="vector-method"><option value="local">Contraste local (OpenCV)</option><option value="tones">Redução de tons</option></select></label>
  <label>Suavização<select id="vector-smooth"><option value="0">0</option><option value="2">2</option><option selected value="4">4</option><option value="8">8</option></select></label>
  <label>Contraste<input id="vector-contrast" type="number" min=".25" max="4" step="any" value="1"></label>
- <label>Separação claro/escuro<input id="vector-pivot" type="number" min="1" max="254" value="128"></label>
- <label>Número de tons<select id="vector-levels"><option>2</option><option>3</option><option>4</option></select></label>
- <label>Tom a entalhar<select id="vector-band"></select></label>
+ <label id="vector-window-field">Vizinhança · mm<input id="vector-window" type="number" min="0.01" step="any" value="7.5"></label>
+ <label id="vector-offset-field">Diferença mínima · 0–64<input id="vector-offset" type="number" min="0" max="64" step="any" value="7"></label>
+ <label id="vector-pivot-field">Separação claro/escuro<input id="vector-pivot" type="number" min="1" max="254" value="128"></label>
+ <label id="vector-levels-field">Número de tons<select id="vector-levels"><option>2</option><option>3</option><option>4</option></select></label>
+ <label id="vector-band-field">Tom a entalhar<select id="vector-band"></select></label>
 </div>
 <div class="vector-previews" id="vector-frames">
  <figure><figcaption>Imagem original</figcaption><canvas id="vector-original" width="340" height="220"></canvas></figure>
- <figure id="vector-prepared-frame" hidden><figcaption>Simplificada · tom escolhido em azul</figcaption><canvas id="vector-prepared" width="340" height="220"></canvas></figure>
+ <figure id="vector-prepared-frame" hidden><figcaption id="vector-prepared-caption">Simplificada · tom escolhido em azul</figcaption><canvas id="vector-prepared" width="340" height="220"></canvas></figure>
  <figure><figcaption id="vector-caption">Contornos vetoriais</figcaption><canvas id="vector-preview" width="340" height="220"></canvas></figure>
 </div>
 <div class="field-grid">
@@ -51,7 +56,8 @@ function paintSamples(doc,canvas,w,h,mask,pixel){
  target.drawImage(tile,...fit(canvas,w,h));
 }
 
-export function rasterVectorPanel(el,doc,tools,name){
+export function rasterVectorPanel(el,doc,tools,name,refresh){
+ const localSession=photoContrastSession(doc,refresh);
  const val=id=>el('vector-'+id).value,num=id=>Number(val(id));
  const show=(id,on)=>{
   const box=el('vector-'+id);box.hidden=!on;
@@ -61,18 +67,19 @@ export function rasterVectorPanel(el,doc,tools,name){
  for(const tool of tools){
   const o=doc.createElement('option');o.value=tool.tipDiameter;o.setAttribute('data-i18n-skip','');o.textContent=tool.name+' · Ø '+tool.tipDiameter+' mm';picker.append(o);
  }
- let oldRaster,oldKey,mask,prepared,narrow,geometry,previousMode='logo',logoGrid='1024',photoGrid='128';
+ let oldRaster,oldKey,mask,prepared,narrow,geometry,previousMode='logo';
+ const settingsByMode={logo:['1024','0'],tones:['128','0'],local:['256','0.5']};
  function samples(){
-  const mode=val('mode');
+  const mode=val('mode')==='logo'?'logo':val('method');
   if(mode!==previousMode){
-   if(mode==='photo'){logoGrid=val('grid');el('vector-grid').value=photoGrid;}
-   else{photoGrid=val('grid');el('vector-grid').value=logoGrid;}
+   settingsByMode[previousMode]=[val('grid'),val('min-area')];
+   [el('vector-grid').value,el('vector-min-area').value]=settingsByMode[mode];
    previousMode=mode;
   }
   return num('grid');
  }
  function preview(raster,width,height,bitmap,crop,event){
-  const photo=val('mode')==='photo',levels=num('levels');
+  const photo=val('mode')==='photo',local=photo&&val('method')==='local',levels=num('levels');
   const bands=el('vector-band');
   if(bands.options.length!==levels){
    const selected=bands.selectedIndex,wasLightest=selected>=0&&selected===bands.options.length-1;bands.replaceChildren();
@@ -84,25 +91,37 @@ export function rasterVectorPanel(el,doc,tools,name){
   if(event?.target===el('vector-output'))el('vector-view').value=val('output');
   const output=photo?'edges':val('output'),view=photo?'edges':val('view');
   show('photo-controls',photo);show('prepared-frame',photo);show('logo-controls',!photo);
+  for(const id of ['window-field','offset-field'])show(id,local);
+  for(const id of ['pivot-field','levels-field','band-field'])show(id,photo&&!local);
   show('threshold-field',!photo);show('invert-field',!photo);show('spur-field',!photo&&(view!=='edges'||output==='center'));
   el('vector-frames').classList.toggle('three',photo);
+  el('vector-prepared-caption').textContent=local?'Contraste local · marcas em azul':'Simplificada · tom escolhido em azul';
   el('vector-caption').textContent=view==='edges'?'Contornos vetoriais':view==='center'?'Linha central':'Bordas e linha central';
-  el('vector-hint').textContent=photo?'Apenas o tom escolhido gera contornos. Pixels transparentes ficam no fundo.':'O limiar seleciona a intensidade mínima de tinta. Pixels transparentes ficam no fundo.';
+  el('vector-hint').textContent=local?'Azul indica as marcas mais escuras que a vizinhança. Aumente a diferença mínima para reduzir marcas fracas.':photo?'Apenas o tom escolhido gera contornos. Pixels transparentes ficam no fundo.':'O limiar seleciona a intensidade mínima de tinta. Pixels transparentes ficam no fundo.';
   el('relief-accept').textContent=output==='center'?'Criar linha central':'Criar contornos';
   const original=el('vector-original'),src=original.getContext('2d');
   src.fillStyle='#eee';src.fillRect(0,0,original.width,original.height);
   src.drawImage(bitmap,crop.x,crop.y,crop.w,crop.h,...fit(original,width,height));
 
-  const key=JSON.stringify([width,height,photo,val('min-area'),...(photo?[val('smooth'),val('contrast'),val('pivot'),levels,val('band')]:[val('threshold'),el('vector-invert').checked])]);
+  const key=JSON.stringify([width,height,photo,val('min-area'),...(photo?[val('method'),val('window'),val('offset'),val('smooth'),val('contrast'),val('pivot'),levels,val('band')]:[val('threshold'),el('vector-invert').checked])]);
   if(raster!==oldRaster||key!==oldKey){
-   prepared=photo?simplifyPhotoTones(raster,{smoothing:num('smooth'),contrast:num('contrast'),pivot:num('pivot'),levels,band:num('band')}):null;
+   if(local){
+    const response=localSession.get(raster,num('smooth'),el('vector-window').valueAsNumber,width);
+    if(!response){
+     for(const id of ['vector-preview','vector-prepared']){
+      const c=el(id);c.getContext('2d').clearRect(0,0,c.width,c.height);
+     }
+     return {info:'Preparando contraste local…'};
+    }
+    prepared=localInkRaster(raster,response,el('vector-offset').valueAsNumber,el('vector-contrast').valueAsNumber);
+   }else prepared=photo?simplifyPhotoTones(raster,{smoothing:num('smooth'),contrast:num('contrast'),pivot:num('pivot'),levels,band:num('band')}):null;
    mask=rasterInkMask(prepared??raster,width,height,{threshold:photo?127:el('vector-threshold').valueAsNumber,invert:!photo&&el('vector-invert').checked,minArea:el('vector-min-area').valueAsNumber});
    geometry=new Map();narrow=null;oldRaster=raster;oldKey=key;
   }
   if(photo){
    const c=el('vector-prepared'),ctx=c.getContext('2d');ctx.fillStyle='#eee';ctx.fillRect(0,0,c.width,c.height);
    paintSamples(doc,c,width,height,mask,(d,j,i)=>{
-    const selected=prepared.tones[i]===0,gray=prepared.shades[i];
+    const selected=(255-prepared.tones[i])*prepared.alpha[i]/255>=127.25,gray=prepared.shades[i];
     d[j]=selected?20:gray;d[j+1]=selected?119:gray;d[j+2]=selected?174:gray;d[j+3]=prepared.alpha[i];
    });
   }
@@ -149,9 +168,11 @@ export function rasterVectorPanel(el,doc,tools,name){
   else{
    const g=target.parsed;
    info.unshift(g.vectorPaths.length+(output==='center'?' caminhos centrais':' contornos'),mask.removed+' manchas removidas');
+   if(local&&dxfPaths(target.drawing).reduce((n,p)=>n+p.chains[0].length-1,0)>VCARVE_EDGE_LIMIT)
+    info.push('Detalhes demais para o Entalhe em V. Aumente a área mínima da mancha ou reduza a grade.');
    if(output==='center')info.push(g.pruned.length+' ramos removidos',g.dots+' pontos isolados sem caminho');
   }
   return {drawing:target.drawing,info:[...new Set(info)].join(' · ')};
  }
- return {samples,preview};
+ return {samples,preview,close:localSession.close};
 }

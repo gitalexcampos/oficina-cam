@@ -19,7 +19,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert.equal(await $('vector-output').inputValue(),'edges');assert.equal(await $('vector-mode').inputValue(),'logo');
   await $('relief-width').fill('80');await $('vector-output').selectOption('center');await $('vector-view').selectOption('both');
   assert.equal(await $('relief-accept').innerText(),'Criar linha central');assert.match(await $('relief-size').innerText(),/2 caminhos centrais/);
-  await $('vector-mode').selectOption('photo');assert.equal(await $('vector-levels').inputValue(),'2');assert.ok(await $('vector-output').isHidden());
+  await $('vector-mode').selectOption('photo');await $('vector-method').selectOption('tones');assert.equal(await $('vector-levels').inputValue(),'2');assert.ok(await $('vector-output').isHidden());
   await $('vector-levels').selectOption('4');await $('vector-band').selectOption('2');await $('vector-mode').selectOption('logo');
   assert.equal(await $('vector-output').inputValue(),'center');assert.equal(await $('vector-view').inputValue(),'both');
   await $('relief-cancel').click();await page.waitForFunction(()=>!projectIOBusy);assert.deepEqual(await state(),before);
@@ -44,7 +44,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const signature=path.join(out,'Assinatura-Trace.ofcam'),saveTrace=page.waitForEvent('download');await $('ribbon-project-save').click();await (await saveTrace).saveAs(signature);
   await page.reload();await open('startup-open',signature);await page.waitForFunction(()=>entries[0]?.parameters.operation==='trace'&&!projectIOBusy);
   assert.deepEqual(await page.evaluate(()=>dxfPaths(model.dxf).map(q=>q.kind)),['open','open']);
-  await open('ribbon-model',image('Logo'));await $('vector-tab').click();await $('vector-mode').selectOption('photo');
+  await open('ribbon-model',image('Logo'));await $('vector-tab').click();await $('vector-mode').selectOption('photo');await $('vector-method').selectOption('tones');
   await $('relief-width').fill('80');await $('vector-grid').selectOption('256');
   await $('relief-accept').click();await page.waitForFunction(()=>model.dxf?.name==='Logo.png');
   assert.equal(await page.evaluate(()=>vcarveRegions(model.dxf,[0])[0].holes.length),1);
@@ -56,7 +56,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await page.reload();await open('startup-open',project);await page.waitForFunction(()=>entries[0]?.parameters.operation==='vcarve'&&!projectIOBusy);
   await page.locator('.operation-node').first().click();await page.waitForFunction(()=>editingId!==null);assert.equal(await page.evaluate(()=>vcarveRegions(model.dxf,dxfProfileIds)[0].holes.length),1);
   const portrait=path.join(fixtures,'retrato.jpg');
-  await open('ribbon-model',portrait);await $('vector-tab').click();await $('vector-mode').selectOption('photo');await $('relief-width').fill('50');await $('vector-grid').selectOption('64');
+  await open('ribbon-model',portrait);await $('vector-tab').click();await $('vector-mode').selectOption('photo');await $('vector-method').selectOption('tones');await $('relief-width').fill('50');await $('vector-grid').selectOption('64');
   await $('vector-min-area').fill('2');await $('vector-smooth').selectOption('8');
   await page.locator('.relief-import').screenshot({path:path.join(out,'Foto-simplificada.png')});
   await $('vector-levels').selectOption('4');await $('vector-band').selectOption('2');await $('vector-mode').selectOption('logo');await $('vector-mode').selectOption('photo');assert.equal(await $('vector-band').inputValue(),'2');
