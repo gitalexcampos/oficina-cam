@@ -1,6 +1,6 @@
 import {getDesktop,appStorage,saveDownload} from './desktop.js';
 import {PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
-import {TOOL_LIBRARY_KEY,readToolLibrary} from './tool-library.js';
+import {TOOL_LIBRARY_KEY,readToolLibrary,isBuiltInToolName} from './tool-library.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 
 const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
@@ -87,7 +87,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   find('list').value=original?.toolId===selected?original.id:'';updateButtons();
  }
  function refresh({sync=true,reset=false}={}){return action(()=>{
-  const selected=find('tool').value;tools=readTools();records=sync?syncToolPresets(store(),tools):readPresetLibrary(store());if(reset&&!dirty)fill(records.find(record=>record.id===original?.id)??null,{operation:selectedOperation});find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
+  const selected=find('tool').value;tools=readTools();records=sync?syncToolPresets(store(),tools):readPresetLibrary(store());if(reset&&!dirty)fill(records.find(record=>record.id===original?.id)??null,{operation:selectedOperation});find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool),isBuiltInToolName(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
  });}
  function changed(){refresh();onChanged(structuredClone(records));}
  function confirm(text,resume,{accept='Descartar e continuar',cancel='Continuar editando'}={}){pending=resume;find('confirm-text').textContent=text;find('confirm-yes').textContent=accept;find('confirm-no').textContent=cancel;find('confirm').hidden=false;updateButtons();}

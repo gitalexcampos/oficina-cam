@@ -1,5 +1,5 @@
 import {appStorage,getDesktop,saveDownload} from './desktop.js';
-import {defaultMachineProfile,validateMachineProfile,machineHolderKey} from './machine-profile.js';
+import {defaultMachineProfile,validateMachineProfile,machineHolderKey,isBuiltInMachineName} from './machine-profile.js';
 import {MACHINE_LIBRARY_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,serializeMachineLibrary,importMachineLibrary} from './machine-library.js';
 
 export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy=()=>false,storage=appStorage}){
@@ -11,8 +11,8 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  const message=(text,error=false)=>{find('message').textContent=text;find('message').dataset.kind=error?'error':'info';};
  const same=(a,b)=>{const {id:ai,...aa}=validateMachineProfile(a),{id:bi,...bb}=validateMachineProfile(b);for(const value of [aa,bb]){const diameter=value.holderDiameter??null,length=value.holderLength??null;delete value.holderDiameter;delete value.holderLength;value.holderDiameter=diameter;value.holderLength=length;}return JSON.stringify(aa)===JSON.stringify(bb);};
  const action=async fn=>{try{await fn();}catch(error){if(error.name!=='AbortError')message(error.message,true);}};
- function currentLabel(){find('current').textContent='No projeto: '+getCurrent().name;}
- function render(){find('list').replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Configuração do projeto / nova máquina';find('list').append(placeholder);for(const record of records){const option=document.createElement('option');option.value=record.id;option.textContent=record.name;find('list').append(option);}find('list').value=records.some(value=>value.id===original?.id)?original.id:'';find('delete').disabled=!original;currentLabel();}
+ function currentLabel(){const machine=getCurrent(),label=find('current');if(isBuiltInMachineName(machine))delete label.dataset.i18nPrefix;else label.dataset.i18nPrefix='No projeto:';label.textContent='No projeto: '+machine.name;}
+ function render(){find('list').replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Configuração do projeto / nova máquina';find('list').append(placeholder);for(const record of records){const option=document.createElement('option');option.value=record.id;option.textContent=record.name;if(isBuiltInMachineName(record))option.setAttribute('data-i18n-authored','');find('list').append(option);}find('list').value=records.some(value=>value.id===original?.id)?original.id:'';find('delete').disabled=!original;currentLabel();}
  function refresh(){records=readMachineLibrary(store());render();}
  function fill(value,record=null){original=record?structuredClone(record):null;for(const key of fields)find(key).value=value[key]??'';for(const axis of ['x','y','z'])for(const key of ['maxFeed','acceleration'])find(axis+'-'+key).value=value.axes?.[axis]?.[key]??'';find('delete-confirm').hidden=true;render();}
  function resetToProject(){const value=validateMachineProfile(getCurrent()),match=records.find(record=>record.id===value.id&&same(record,value))??records.find(record=>same(record,value));fill(value,match??null);message('');}

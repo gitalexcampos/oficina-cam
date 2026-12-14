@@ -95,6 +95,26 @@ function harness(){
  c.editOperation(2);assert.equal(c.$('parallelAngle').value,'-22.5');
  assert.equal(c.entries[0].parameters.parallelAngle,45,'editing another operation never overwrites the saved angle');
 }
+
+// The edit action opens the panel only after the saved operation is loaded.
+{
+ const {context:c}=harness(),opened=[];
+ c.camWorkspace={open(panel){opened.push([panel,c.editingId,c.$('operation-name').value]);}};
+ assert.equal(c.saveOperation(),true);
+ c.startNewOperation('face',()=>{});
+ c.editOperation(1);
+ assert.equal(c.$('operation-confirm').open,true);
+ assert.deepEqual(opened,[]);
+ c.$('operation-confirm-cancel').click();
+ assert.equal(c.editingId,null);
+ assert.deepEqual(opened,[]);
+ c.editOperation(1);
+ c.$('operation-confirm-discard').click();
+ assert.deepEqual(opened,[['operation',1,'Acabamento']]);
+ c.editOperation(1);
+ assert.deepEqual(opened.at(-1),['operation',1,'Acabamento']);
+ assert.equal(opened.length,2);
+}
 // Hidden legacy fields cannot restore exact-stop or fixed-grid operation modes.
 // Keep editable tolerance/support resolution, including when editing old data.
 {

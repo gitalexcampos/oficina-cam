@@ -1,5 +1,5 @@
 import {machineHolderResultMatches} from './dist/machine-tool.js';
-import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
+import {defaultMachineProfile,validateMachineProfile,isBuiltInMachineName} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -35,7 +35,7 @@ function harness(){
   Worker:class{constructor(){this.sent=[];workers.push(this);}postMessage(value){this.sent.push(value);}terminate(){this.terminated=true;}}
  };
  for(const id of c.ids)c.$(id).value=Object.hasOwn(base,id)?base[id]:0;
- Object.assign(c,{machineHolderResultMatches,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
+ Object.assign(c,{machineHolderResultMatches,defaultMachineProfile,validateMachineProfile,isBuiltInMachineName,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','calculateProjectOperation','moveOperation','removeOperation','setOperationSelected','describeSimulation'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("$('restMachining').addEventListener")),c);

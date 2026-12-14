@@ -23,7 +23,7 @@ const c={
  camWorkspace:{sync(){synced.push(c.modelSourceContext());}},
  canPickSTL:()=>false,recallSTLHandle:async()=>null,readLinkedSTL:async handle=>({name:handle.name}),loadSTLFile:async(file,handle,updating)=>calls.push({action:'load',file,handle,updating}),
 };
-node('filename').textContent='Superfície de exemplo';vm.createContext(c);vm.runInContext(['modelSourceContext','openSolidCraftOptions','updateProjectUI','requestSTL','setSolidCraftLink'].map(appFunction).join('\n'),c);
+node('filename').textContent='Superfície de exemplo';vm.createContext(c);vm.runInContext(['currentModelName','modelSourceContext','openSolidCraftOptions','updateProjectUI','requestSTL','setSolidCraftLink'].map(appFunction).join('\n'),c);
 
 // Saving an untouched demo does not turn the first real import into Configure.
 assert.equal(c.modelSourceContext().kind,'none');assert.equal(c.modelSourceContext().desktop,false);assert.equal(c.modelSourceContext().canImport,true);

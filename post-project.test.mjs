@@ -44,7 +44,7 @@ function harness(){
  };
  node('project-name').value=state.name;node('filename').textContent=state.modelName;
  for(const [id,value]of Object.entries({'sim-quality':'detail','sim-material':'default','sim-view':'stock','sim-speed':'50','sim-lighting':'studio','sim-light-angle':'315','sim-contrast':'60'}))node(id).value=value;
- vm.createContext(c);vm.runInContext(['setProjectPostProcessor','captureProjectState','applyProjectState','projectSnapshot','queueProjectWrite','persistProjectSnapshot'].map(appFunction).join('\n'),c);
+ vm.createContext(c);vm.runInContext(['setProjectPostProcessor','currentModelName','captureProjectState','applyProjectState','projectSnapshot','queueProjectWrite','persistProjectSnapshot'].map(appFunction).join('\n'),c);
  return {c,node,events,saved,result,entry,paths};
 }
 {

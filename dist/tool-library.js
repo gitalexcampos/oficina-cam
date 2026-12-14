@@ -56,6 +56,8 @@ export function defaultLibraryTools(){
   {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,rpm:18000,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
  ];
 }
+const builtInToolNames=new Map([...defaultLibraryTools(),...defaultDrillingTools()].map(({id,name})=>[id,name]));
+export function isBuiltInToolName(tool){return builtInToolNames.get(tool.id)===tool.name;}
 export function seedDefaultTools(storage){
  const tools=readToolLibrary(storage),seedMilling=storage.getItem(TOOL_DEFAULTS_KEY)!=='1',seedDrill=storage.getItem(TOOL_DRILL_DEFAULT_KEY)!=='1';
  const seedDrillSet=storage.getItem(TOOL_DRILL_SET_DEFAULT_KEY)!=='1';
@@ -166,7 +168,7 @@ find('library-use').disabled=!original||dirty;find('library-delete').disabled=!o
  // Preserve old backup metadata for migration without offering holder fields
  // on cutters. Runtime assembly geometry comes from the project machine.
  function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)?null:NaN):Number(s);}return validateLibraryTool(values);}
- function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;return e;}
+ function option(tool){const e=document.createElement('option');e.value=tool.id;e.textContent='T'+tool.toolNumber+' · '+tool.name+' · Ø'+tool.diameter;e.title=e.textContent;if(isBuiltInToolName(tool))e.setAttribute('data-i18n-authored','');return e;}
  function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));for(const t of records.filter(tool=>(tool.tool==='drill')===(getOperation()==='drill')))choice.append(option(t));choice.value=records.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
  function refresh({reset=false}={}){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);if(reset&&!dirty)fill(records.find(tool=>tool.id===original?.id)??null);render();}
  find('library-search').oninput=render;

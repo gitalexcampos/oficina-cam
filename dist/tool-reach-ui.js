@@ -1,4 +1,5 @@
 // Independent inspection state: never modifies an operation or its toolpath.
+import {isBuiltInToolName} from './tool-library.js';
 import {withMachineHolder} from './machine-tool.js';
 export function initToolReachUI({getModel,getTools,getCurrentTool,getMachine,onMapChange=()=>{},workerFactory=()=>new Worker('./worker.js',{type:'module'})}){
  const root=document.createElement('section');root.className='tool-reach-panel';
@@ -20,8 +21,8 @@ export function initToolReachUI({getModel,getTools,getCurrentTool,getMachine,onM
  function refresh(){
   const selected=find('reach-tool').value||'current';
   try{records=getTools()??[];}catch(error){records=[];message(error.message,'error');}
-  find('reach-tool').replaceChildren();const current=document.createElement('option');current.value='current';current.textContent='Ferramenta da operação atual';find('reach-tool').append(current);
-  for(const value of records){const option=document.createElement('option');option.value=value.id;option.textContent='T'+value.toolNumber+' · '+value.name;find('reach-tool').append(option);}
+  find('reach-tool').replaceChildren();const current=document.createElement('option');current.value='current';current.textContent='Ferramenta da operação atual';current.setAttribute('data-i18n-authored','');find('reach-tool').append(current);
+  for(const value of records){const option=document.createElement('option');option.value=value.id;option.textContent='T'+value.toolNumber+' · '+value.name;if(isBuiltInToolName(value))option.setAttribute('data-i18n-authored','');find('reach-tool').append(option);}
   find('reach-tool').value=selected==='current'||records.some(value=>value.id===selected)?selected:'current';sync();
  }
  function renderReport(value){

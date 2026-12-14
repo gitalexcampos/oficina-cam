@@ -2,6 +2,7 @@
 // the setup machine and is used by reach/fixture checks. Neither configures a
 // controller or changes its exported G64 settings.
 export function defaultMachineProfile(){return {name:'CNC 3 eixos',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0};}
+export function isBuiltInMachineName(machine){return machine.name==='CNC 3 eixos'&&(!machine.id||machine.id==='default-machine-3axis');}
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
 function machineNumber(value,label,max,zero=false){if(typeof value!=='number'||!Number.isFinite(value)||(zero?value<0:value<=0)||value>max)throw Error(label+': informe um número '+(zero?'de zero':'maior que zero')+' até '+max+'.');return value;}

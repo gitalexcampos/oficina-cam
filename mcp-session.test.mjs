@@ -59,7 +59,7 @@ function harness(){
   cancelProgramRecalculation(){events.push(['cancel-run',c.recalculationRun]);},
  };
  $('project-name').value='Active project';$('filename').textContent='original.stl';
- vm.createContext(c);vm.runInContext(names.map(appFunction).join('\n'),c);
+ vm.createContext(c);vm.runInContext([...names,'currentModelName'].map(appFunction).join('\n'),c);
  return {c,$,events,tools,saved,setup,ports:c.mcpApplicationPorts()};
 }
 const count=(h,name)=>h.events.filter(event=>event[0]===name).length;

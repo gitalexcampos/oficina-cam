@@ -23,18 +23,27 @@ struct SelectedFile { path: String, name: String }
 #[serde(rename_all = "camelCase")]
 struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
-fn file_kind(kind: &str) -> Result<(&'static str, &'static [&'static str]), String> {
-    match kind {
-        "model" => Ok(("Modelo CAD", &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"])),
-        "step" => Ok(("Modelo STEP", &["step", "stp", "ste"])),
-        "stl" => Ok(("Modelo STL", &["stl"])),
-        "project" => Ok(("Projeto Oficina CAM", &["ofcam", "json"])),
-        "gcode" => Ok(("Programa CNC", &["tap", "nc", "ngc", "gcode"])),
-        "tools" => Ok(("Biblioteca de ferramentas", &["json"])),
-        "presets" => Ok(("Presets de usinagem", &["json"])),
-        "export" => Ok(("Arquivo Oficina CAM", &["stl", "tap", "ofcam", "json"])),
-        _ => Err(error("DataError", "Tipo de arquivo inválido.")),
+fn dialog_text(language: Option<&str>, en: &'static str, pt: &'static str, es: &'static str) -> &'static str {
+    match language {
+        Some("pt") => pt,
+        Some("es") => es,
+        _ => en,
     }
+}
+
+fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
+    let (labels, extensions): ([&'static str; 3], &'static [&'static str]) = match kind {
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]),
+        "step" => (["STEP model", "Modelo STEP", "Modelo STEP"], &["step", "stp", "ste"]),
+        "stl" => (["STL model", "Modelo STL", "Modelo STL"], &["stl"]),
+        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM"], &["ofcam", "json"]),
+        "gcode" => (["CNC program", "programa CNC", "programa CNC"], &["tap", "nc", "ngc", "gcode"]),
+        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas"], &["json"]),
+        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado"], &["json"]),
+        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
+        _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
+    };
+    Ok((dialog_text(language, labels[0], labels[1], labels[2]), extensions))
 }
 
 fn selected_file(path: &Path) -> Result<SelectedFile, String> {
@@ -49,9 +58,10 @@ fn suggested_filename(name: &str) -> String {
 }
 
 #[tauri::command]
-async fn pick_open(kind: String, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
-    let (label, extensions) = file_kind(&kind)?;
-    let selected = rfd::AsyncFileDialog::new().set_title(format!("Abrir {label}"))
+async fn pick_open(kind: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
+    let (label, extensions) = file_kind(&kind, language.as_deref())?;
+    let action = dialog_text(language.as_deref(), "Open", "Abrir", "Abrir");
+    let selected = rfd::AsyncFileDialog::new().set_title(format!("{action} {label}"))
         .add_filter(label, extensions).pick_file().await;
     match selected {
         Some(file) => {
@@ -63,9 +73,10 @@ async fn pick_open(kind: String, state: State<'_, NativeState>) -> Result<Option
 }
 
 #[tauri::command]
-async fn pick_save(kind: String, suggested_name: String, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
-    let (label, extensions) = file_kind(&kind)?;
-    let selected = rfd::AsyncFileDialog::new().set_title(format!("Salvar {label}"))
+async fn pick_save(kind: String, suggested_name: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
+    let (label, extensions) = file_kind(&kind, language.as_deref())?;
+    let action = dialog_text(language.as_deref(), "Save", "Salvar", "Guardar");
+    let selected = rfd::AsyncFileDialog::new().set_title(format!("{action} {label}"))
         .add_filter(label, extensions).set_file_name(suggested_filename(&suggested_name)).save_file().await;
     match selected {
         Some(file) => {
@@ -123,11 +134,15 @@ fn desktop_ready(state: State<'_, NativeState>) {
 }
 
 #[tauri::command]
-async fn confirm_close(dirty: bool) -> Result<bool, String> {
+async fn confirm_close(dirty: bool, language: Option<String>) -> Result<bool, String> {
     if !dirty { return Ok(true); }
+    let language = language.as_deref();
     let answer = rfd::AsyncMessageDialog::new()
-        .set_title("Fechar Oficina CAM?")
-        .set_description("Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?")
+        .set_title(dialog_text(language, "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?"))
+        .set_description(dialog_text(language,
+            "You have unsaved changes. Close Oficina CAM without saving them?",
+            "Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?",
+            "Tiene cambios sin guardar. ¿Quiere cerrar Oficina CAM sin guardarlos?"))
         .set_level(rfd::MessageLevel::Warning)
         .set_buttons(rfd::MessageButtons::YesNo)
         .show().await;
@@ -231,10 +246,13 @@ mod tests {
     fn filenames_and_kinds_are_bounded() {
         assert_eq!(suggested_filename("../../modelo.stl"), "modelo.stl");
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
-        assert!(file_kind("arbitrary").is_err());
-        assert_eq!(file_kind("model").unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]);
+        assert!(file_kind("arbitrary", None).is_err());
+        assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]);
         for kind in ["model", "step", "stl", "project", "gcode", "tools", "presets", "export"] {
-            assert!(file_kind(kind).is_ok());
+            assert!(file_kind(kind, None).is_ok());
         }
+        assert_eq!(file_kind("project", None).unwrap().0, "Oficina CAM project");
+        assert_eq!(file_kind("project", Some("es")).unwrap().0, "proyecto de Oficina CAM");
+        assert_eq!(file_kind("project", Some("pt")).unwrap().0, "projeto do Oficina CAM");
     }
 }

@@ -64,7 +64,7 @@ function harness(){
  $('project-name').value='Fixture project';$('filename').textContent='Part.stl';
  for(const [key,value]of Object.entries(parameters))$(key).value=String(value);
  for(const [key,value]of Object.entries({'sim-quality':'standard','sim-material':'default','sim-view':'stock','sim-speed':'1','sim-lighting':'studio','sim-light-angle':'45','sim-contrast':'50'}))$(key).value=value;
- vm.createContext(c);vm.runInContext(functions.map(appFunction).join('\n'),c);
+ c.translateText=translateText;vm.createContext(c);vm.runInContext([...functions,'currentModelName','setModelNameLabels'].map(appFunction).join('\n'),c);
  return {c,$,events,get fixtures(){return structuredClone(fixtures);},set fixtures(value){fixtures=validateFixtures(value);}};
 }
 
@@ -153,7 +153,7 @@ function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{reso
 for(const button of ['export','code']){
  const h=harness(),c=h.c,gate=deferred(),target={p:{operation:'parallel'}},calls=[];
  c.exportTarget=()=>target;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
- c.exportLines=()=>['G1 X1'];c.ncTextChunks=lines=>lines;c.previewCode=()=> 'G1 X1';c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
+ c.exportLines=()=>['G1 X1'];c.ncTextChunks=lines=>lines;c.previewCode=()=>({text:'G1 X1',limited:false});c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
  vm.runInContext(appStatement("$('"+button+"').onclick="),c);
  const click=h.$(button).onclick();await Promise.resolve();
  assert.deepEqual(calls,[['check',target]]);assert.equal(h.$('modal').open,undefined);

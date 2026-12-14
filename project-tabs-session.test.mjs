@@ -68,6 +68,15 @@ const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringif
  await c.activateProjectTab(second);assert.equal(c.selectedPostProcessor,'linuxcnc');assert.equal(c.result,secondResult,'opening another project cannot invalidate an existing tab');
 }
 
+// Unnamed tabs follow the interface language, while explicit names stay intact.
+{
+ const h=harness(),c=h.ctx;
+ assert.equal(h.events.filter(event=>event.tabs).at(-1).tabs.tabs[0].name,'CAM Project');
+ c.translateText=text=>text==='Projeto CAM'?'Proyecto CAM':text;
+ c.syncProjectTabs();assert.equal(h.events.filter(event=>event.tabs).at(-1).tabs.tabs[0].name,'Proyecto CAM');
+ working(h,'Projeto CAM');c.syncProjectTabs();assert.equal(h.events.filter(event=>event.tabs).at(-1).tabs.tabs[0].name,'Projeto CAM');
+}
+
 // New reuses the initial untouched tab, then retains every live project.
 {
  const h=harness(),c=h.ctx,first=c.activeProjectTabId;await c.newProjectTab();assert.equal(c.projectTabs.length,1);assert.equal(c.activeProjectTabId,first);

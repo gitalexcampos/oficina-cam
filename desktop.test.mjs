@@ -82,6 +82,19 @@ function harness({data={},files={}}={}){
  h.rejectWrite=null;await removeProjectRecovery(h.host);assert.equal(await readProjectRecovery(h.host),null);
 }
 
+// The language for each system dialog follows the latest interface preference.
+{
+ const h=harness({data:{settings:{'oficina-cam.language.v1':'es'}}}),bridge=await initializeDesktop(h.host);
+ bridge.setCloseHandler(async()=>false);h.acceptClose=false;
+ for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','en']]){
+  bridge.storage.setItem('oficina-cam.language.v1',preference);
+  await assert.rejects(showProjectOpenPicker(h.host),{name:'AbortError'});
+  await assert.rejects(showProjectSavePicker('Test.ofcam',h.host),{name:'AbortError'});
+  await h.events.get('desktop-close-requested')();
+  assert.deepEqual(h.calls.filter(({command})=>['pick_open','pick_save','confirm_close'].includes(command)).slice(-3).map(({args})=>args.language),[expected,expected,expected]);
+ }
+}
+
 // Native project slots share a serial index lane but never share mesh files.
 {
  const h=harness(),bridge=getDesktop(h.host),legacy={raw:'legacy',name:'Legacy.ofcam',savedAt:1,projectHandle:null,sourceHandle:null};

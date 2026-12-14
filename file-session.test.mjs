@@ -1,3 +1,4 @@
+import {translateText} from './dist/i18n.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from './dist/model-import.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import assert from 'node:assert/strict';
@@ -69,7 +70,7 @@ function harness(names){
  };
  c.$('project-name').value='Projeto A';c.$('operation-name').value='Rascunho não salvo';c.$('feed').value='999';
  if(names.includes('loadSTLFile'))names=[...new Set([...names,'stlFingerprint','sameSTLGeometry'])];
- Object.assign(c,{defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);vm.runInContext(names.map(appFunction).join('\n'),c);
+ Object.assign(c,{translateText,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);vm.runInContext([...names,'currentModelName'].map(appFunction).join('\n'),c);
  async function tick(ms){const until=now+ms;for(;;){const due=[...timers].filter(([,timer])=>timer.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;timers.delete(due[0]);now=due[1].at;due[1].callback();await flush();}now=until;await flush();}
  function enableAutosave(){c.projectAutosave=persistence.createProjectAutosave({save:token=>c.autosaveProject(token),setTimer:c.setTimeout,clearTimer:c.clearTimeout,now:()=>now});return c.projectAutosave;}
  return {c,nodes,messages,calls,writes,recoveries,timers,tick,enableAutosave};

@@ -15,6 +15,7 @@ export function createDesktopBridge(host){
  const invoke=async(command,args={})=>{try{return await host.__TAURI__.core.invoke(command,args);}catch(error){throw desktopFailure(error);}};
  let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),recoveryTail=Promise.resolve(),closeHandler=null,updateHandler=null,closing=false,updating=false,solidCraftHandlers=null,solidCraftController=null,mcpHandlers=null;
  const settings=new Map();
+ const dialogLanguage=()=>{const language=settings.get('oficina-cam.language.v1');return language==='pt'||language==='es'?language:'en';};
  const announce=error=>{try{host.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:desktopFailure(error)}));}catch{}};
  function schedule(){if(storageTimer!==null)clearTimeout(storageTimer);storageTimer=setTimeout(()=>{storageTimer=null;void flush().catch(announce);},250);}
  const storage={get length(){return settings.size;},key:index=>[...settings.keys()][index]??null,getItem:key=>settings.get(String(key))??null,setItem(key,value){settings.set(String(key),String(value));settingsRevision++;schedule();},removeItem(key){if(settings.delete(String(key))){settingsRevision++;schedule();}},clear(){if(settings.size){settings.clear();settingsRevision++;schedule();}}};
@@ -32,7 +33,7 @@ export function createDesktopBridge(host){
   };
  }
  const record=handle=>handle?.nativePath?{path:handle.nativePath,name:handle.name}:null;
- async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',save?{kind,suggestedName}:{kind});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
+ async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',{kind,...(save?{suggestedName}:{}),language:dialogLanguage()});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
  const links=()=>linksPromise??=(invoke('read_app_data',{key:'links'}).then(value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{}));
  async function remember(key,file){const task=async()=>{const data=await links();data[key]=record(file);await invoke('write_app_data',{key:'links',value:{...data}});return true;};const result=linksTail.catch(()=>{}).then(task);linksTail=result;return result;}
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
@@ -75,7 +76,7 @@ export function createDesktopBridge(host){
   await invoke('write_app_data',{key:'recovery-index',value:{version:1,latest,slots}});
   await invoke('write_app_data',{key:recoveryKey(slot),value:null});return true;
  });}
- async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;await recoveryTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
+ async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;await recoveryTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty,language:dialogLanguage()}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
  async function prepareForUpdate(){
   if(updating||closing)return false;updating=true;
   try{

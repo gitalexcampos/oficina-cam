@@ -180,7 +180,7 @@ for(const raw of ['{',JSON.stringify({...incoming,version:999})]){
 // Native file picking is busy too; dismissing it never dismisses startup.
 {
  const pick=deferred(),storage=settingsStorage(),nativeCalls=[];globalThis.window={__TAURI__:{core:{invoke(command,args){nativeCalls.push([command,args]);if(command==='pick_open')return pick.promise;throw Error(command);}}}};
- const h=harness({storage}),task=h.n('settings-import').click();assert.deepEqual(nativeCalls,[['pick_open',{kind:'tools'}]]);assert.equal(h.ui.isBusy(),true);h.key('Escape');assert.equal(h.ui.isOpen(),true);assert.deepEqual(h.calls,[]);
+ const h=harness({storage}),task=h.n('settings-import').click();assert.deepEqual(nativeCalls,[['pick_open',{kind:'tools',language:'en'}]]);assert.equal(h.ui.isBusy(),true);h.key('Escape');assert.equal(h.ui.isOpen(),true);assert.deepEqual(h.calls,[]);
  pick.resolve(null);await task;assert.equal(h.ui.isBusy(),false);assert.equal(h.n('continue').disabled,false);assert.equal(h.ui.isOpen(),true);h.ui.destroy();delete globalThis.window;
 }
 
