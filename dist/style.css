@@ -41,4 +41,12 @@
 
 .profile-preview-warning{color:#ffdda0;border-color:#d8a954}
 
+.relief-import{width:min(560px,94vw);max-height:90vh;overflow:auto}
+.relief-import fieldset{padding:8px;border:0;margin:0;min-width:0}
+.relief-import fieldset[hidden]{display:none}
+.image-mode-tabs,.image-previews{display:flex;gap:8px;align-items:center}
+.image-mode-tabs button{flex:1}
+.image-mode-tabs [aria-selected=true]{border-bottom:3px solid var(--accent,#da9956);font-weight:bold}
+.image-previews canvas{min-width:0;max-width:48%!important;max-height:155px;object-fit:contain}
+#photo-preview{display:block;max-height:260px;object-fit:contain}
 .relief-import canvas{max-width:100%;margin:8px auto;background:#26313c}

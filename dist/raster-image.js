@@ -39,13 +39,13 @@ export function grayscaleRaster(imageData){
  return {width,height,tones,alpha};
 }
 
-export function sampleRasterImage(bitmap,longEdge,doc=document){
- const scale=Math.min(1,longEdge/Math.max(bitmap.width,bitmap.height));
+export function sampleRasterImage(bitmap,longEdge,doc=document,crop={x:0,y:0,w:bitmap.width,h:bitmap.height}){
+ const scale=Math.min(1,longEdge/Math.max(crop.w,crop.h));
  const canvas=doc.createElement('canvas');
- canvas.width=Math.max(2,Math.round(bitmap.width*scale));
- canvas.height=Math.max(2,Math.round(bitmap.height*scale));
+ canvas.width=Math.max(2,Math.round(crop.w*scale));
+ canvas.height=Math.max(2,Math.round(crop.h*scale));
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.imageSmoothingQuality='high';
- ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+ ctx.drawImage(bitmap,crop.x,crop.y,crop.w,crop.h,0,0,canvas.width,canvas.height);
  return grayscaleRaster(ctx.getImageData(0,0,canvas.width,canvas.height));
 }

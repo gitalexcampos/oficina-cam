@@ -5,7 +5,13 @@ export function reliefSettings(input){
  if(![widthMM,reliefMM,baseMM].every(n=>Number.isFinite(n)&&n>=.001&&n<=2000)||baseMM+reliefMM>2000)
   throw Error('Informe dimensões de 0,001 a 2000 mm. A base mais o relevo deve caber em 2000 mm.');
  if(!RELIEF_SAMPLES.includes(samples)||typeof invert!=='boolean')throw Error('Opções do mapa de altura inválidas.');
- return {widthMM,reliefMM,baseMM,samples,invert};
+ const out={widthMM,reliefMM,baseMM,samples,invert};
+ if(input.crop){
+  const {x,y,w,h}=input.crop;
+  if(![x,y,w,h].every(Number.isSafeInteger)||x<0||y<0||w<1||h<1)throw Error('Recorte inválido.');
+  out.crop={x,y,w,h};
+ }
+ return out;
 }
 
 export function reliefHeightMM(settings,aspect){

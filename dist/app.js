@@ -26,6 +26,7 @@ import {selectedCavities} from './cavity.js';
 import {demoAdaptive3D} from './adaptive-3d.js';
 import {cadPocketTarget,demoContours2D} from './contours-2d.js';
 import {DRILL_MAX_HOLES,drillPointLength,drillHoleFromProfile,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from './drilling.js';
+import {photoBlock,photoDecode} from './photo-vcarve.js';
 import {importImageRelief} from './heightmap-ui.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths,dxfTracePaths} from './dxf.js';
 import {confirmDXFImport} from './dxf-ui.js';
@@ -35,7 +36,7 @@ import {createViewCube,projectViewDirection} from './view-cube.js';
 import {initWorkspace,flatFinishIcon} from './workspace.js';
 import {planarWallWarning} from './planar-wall-warning.js';
 import {initContextHelp} from './help.js';
-import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
+import {defaultToolForOperation,initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,pickLocalFileInput,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
@@ -45,7 +46,7 @@ import {cadFaceIdAt,cadFaceSelection,cadFaceOutline,isCADFaceAvailable} from './
 import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
 import {curvedFace} from './curved-faces.js';
-import {parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
+import {generate,parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
 import {Simulation} from './simulation.js';
 import {createFixtureManager} from './fixture-manager.js';
 import {validateFixtures} from './fixtures.js';
@@ -446,6 +447,7 @@ function editOperation(id,force=false){
  const entry=entries.find(e=>e.id===id);if(!entry)return;
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>editOperation(id,force));return;}
  if(!force&&editingId===null&&draftPending){confirmOperationLeave(()=>editOperation(id,true));return;}
+ if(operationParameters(entry).operation==='photo')return editPhotoOperation(entry);
  if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();editingId=null;editingDirty=false;applyParameterInputs(updateSetupParameters(operationParameters(entry),captureSharedSetup()));invalidate();result=entry.result?snapshotOperationResult(entry.result):null;editingId=id;selectedOperationId=id;editingDirty=false;draftPending=false;draftNeedsAreaReview=!!entry.needsAreaReview;$('operation-name').value=entry.name;$('tool-number').value=entry.toolNumber;if(result)prepareSimulation();renderProgram();draw();status(entry.needsAreaReview?(operation==='drill'?'Modelo atualizado. Revise os furos e as alturas antes de recalcular.':operation==='profile2d'?'Modelo alterado. Revise o contorno e as guias na aba Geometria antes de recalcular.':'STL atualizado. Selecione novamente a região, calcule e atualize esta operação.'):'Operação carregada. Altere, calcule e clique em Atualizar operação.');
  if(typeof camWorkspace!=='undefined')camWorkspace?.open?.('operation',undefined,{force:true});
 }
@@ -1349,7 +1351,7 @@ const settingsBackupUI=initAppSettingsUI({
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Desbaste 2D</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(op!=='trace'||!!model.dxf)&&(!model.dxf||['trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(op!=='trace'||!!model.dxf)&&(!model.dxf||['trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importImage:requestImageFile,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -1801,10 +1803,52 @@ async function stlFingerprint(buffer){
 function sameSTLGeometry(a,b){
  return !!a&&!!b&&a.size.every((v,i)=>v===b.size[i])&&a.triangles.length===b.triangles.length&&a.triangles.every((t,i)=>t.every((v,j)=>v===b.triangles[i][j]));
 }
+function requestImageFile(){
+ if(!projectTabCanLeave()||projectTabsBusy)return;
+ const input=document.createElement('input');input.type='file';input.accept='.jpg,.jpeg,.png';
+ const tab=activeProjectTabId,generation=version;
+ input.onchange=()=>{if(input.files[0]&&tab===activeProjectTabId&&generation===version)void loadSTLFile(input.files[0],null,false);};input.click();
+}
+function imageToolChoices(saved=null){
+ let tools=[];
+ try{
+  const records=readToolLibrary(appStorage());
+  tools=records.filter(t=>t.tool==='vbit');
+  if(!tools.length&&!saved)tools.push({...defaultToolForOperation(records,'trace'),name:'V de referência do Trace'});
+ }catch{/* Relief and saved tool snapshots can still be opened. */}
+ if(saved){
+  const p=operationParameters(saved),tool={toolNumber:saved.toolNumber,name:'Ferramenta da operação'};
+  for(const key of ['tool','diameter','vAngle','tipDiameter','flute','feed','plunge','rpm','flutes','reach','shankDiameter','libraryToolId'])tool[key]=p[key];
+  tools.unshift(tool);
+ }
+ return tools;
+}
+function commitPhotoOperation(choice,entry=null){
+ const {tool,photo,depth}=choice,h=photo.widthMM*photo.crop.h/photo.crop.w;
+ const stock=entry?model:photoBlock(photo.widthMM,h,Math.max(3,Math.ceil(depth+1)));
+ const p={...(entry?operationParameters(entry):projectDefaultParameters),...(entry?captureSharedSetup():{}),reach:null,shankDiameter:null,...tool,libraryToolId:tool.id??tool.libraryToolId??'',operation:'photo',photo,depth,areaMode:'stock',allowance:0,parallelMultiLayer:false,restMachining:false,smoothPath:false};
+ delete p.id;delete p.toolNumber;delete p.name;
+ const computed=generate(stock,p,null,{machine:selectedMachine,fixtures:entry?fixtureManager.getFixtures():[]});
+ const updated={id:entry?.id??nextOperationId,name:entry?.name??'Photo V-Carve',selected:entry?.selected!==false,toolNumber:tool.toolNumber,parameters:p,result:computed};
+ const next=entry?entries.map(e=>e.id===entry.id?updated:e):[updated];
+ checkOperationMetadata(next);
+ if(!entry){setModel(stock,'Bloco Photo V-Carve');nextOperationId++;}
+ clearSimulation();entries=invalidateMachiningDependencies(next,entries,entry?[entry.id]:[]);editingId=null;editingDirty=false;result=null;
+ selectedOperationId=updated.id;draftPending=false;markProjectChanged();$('showpath').checked=true;renderProgram();if(programReady())showProgram();draw();
+ status('Photo V-Carve calculado. Confira os sulcos em Simular selecionadas.','success');
+}
+async function editPhotoOperation(entry){
+ if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
+ projectIOBusy=true;const revision=projectRevision,tab=activeProjectTabId;
+ try{
+  const p=operationParameters(entry),choice=await importImageRelief(photoDecode(p.photo.original).buffer,null,document,{name:p.photo.name,edit:p,tools:imageToolChoices(entry),bounds:model.size});
+  if(choice&&tab===activeProjectTabId&&revision===projectRevision)commitPhotoOperation(choice,entry);
+ }catch(error){projectMessage(error.message,'error');}finally{projectIOBusy=false;renderProgram();}
+}
 async function loadSTLFile(file,handle,updating){
  if(projectIOBusy)return;
  if(!updating&&/\.dxf$/i.test(file.name))return importDXFFile(file);
- projectIOBusy=true;const ticket=++projectIOVersion,generation=version;updateProjectUI();
+ projectIOBusy=true;let ticket=++projectIOVersion,generation=version;updateProjectUI();
  let format;
  try{
   format=modelFileFormat(file.name);
@@ -1816,8 +1860,15 @@ async function loadSTLFile(file,handle,updating){
   if(format==='stl'){
    if(!identical)m=parseSTL(buffer);
   }else if(format==='image'){
-   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null);
+   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null,document,{name:file.name,tools:imageToolChoices(),updating,newTab:!updating&&projectTabHasWork()});
    if(!relief)return {ok:false,cancelled:true};
+   if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a importação.');
+   if(!updating&&projectTabHasWork()){
+    projectIOBusy=false;
+    if(!await newProjectTab({isCurrent:()=>ticket===projectIOVersion&&generation===version}))return {ok:false,cancelled:true};
+    projectIOBusy=true;ticket=++projectIOVersion;generation=version;
+   }
+   if(relief.mode==='photo'){commitPhotoOperation(relief);return {ok:true};}
    m=relief.model;sourceFormat={format,relief:relief.settings};
   }else if(identical){
    sourceFormat={format,...(projectSource.step?{step:projectSource.step}:{}),...(projectSource.objUnit?{objUnit:projectSource.objUnit}:{})};

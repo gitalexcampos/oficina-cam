@@ -125,7 +125,9 @@ const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources
  MutationObserver:class{constructor(callback){this.callback=callback;fileObservers.push(this);}observe(){}}
 };
 vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
-assert.deepEqual(fileCommands.map(button=>button.label),['Novo','Abrir projeto','Salvar projeto']);
+assert.deepEqual(fileCommands.map(button=>button.label),['Novo','Abrir projeto','Salvar projeto','Importar imagem']);
+let imagePickerOpened=false;fileContext.importImage=()=>{imagePickerOpened=true;};
+fileCommands.find(button=>button.id==='ribbon-image').onclick();assert.ok(imagePickerOpened);
 const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
 assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
 assert.equal(saveButton.dataset.panel,undefined);assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],'dialog');
