@@ -81,7 +81,7 @@ const ribbonContext={
 };
 vm.createContext(ribbonContext);const ribbon=vm.runInContext(source.slice(start,end)+'\nops',ribbonContext);
 const split=ribbon.children[1],[mainRoughing,arrow,menu]=split.children;
-assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
+assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Entalhe em V','Gravação em Linha','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
 assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['contours2d','adaptive2d']);
 assert.equal(menu.hidden,true);
 split.onpointerenter({pointerType:'mouse'});assert.equal(menu.hidden,false);
@@ -126,6 +126,7 @@ const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources
 };
 vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
 assert.deepEqual(fileCommands.map(button=>button.label),['Novo','Abrir projeto','Salvar projeto']);
+assert.ok(!source.includes('ribbon-image'));
 const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
 assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
 assert.equal(saveButton.dataset.panel,undefined);assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],'dialog');
@@ -164,7 +165,7 @@ modelSource={...modelSource,desktop:true};modelContext.syncModelSource();ribbonM
 modelButton('model-import-computer').onclick();assert.equal(modelCalls.at(-1),'picker');
 modelNavigationAllowed=false;modelButton('model-import-solidcraft').onclick();assert.equal(cadHost.hidden,true);assert.notEqual(modelCalls.at(-1),'solidcraft','a rejected/deferred draft guard never opens the connector');deferredModelOpen();assert.equal(cadHost.hidden,false);assert.equal(modelCalls.at(-1),'solidcraft');
 modelSource={...modelSource,key:'new-tab'};modelContext.syncModelSource();assert.equal(cadHost.hidden,true,'new project context clears an unfinished CAD choice');
-modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Configurar modelo');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelOpens.at(-1).panel,'model');
+modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Importar modelo');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelCalls.at(-1),'picker');
 refreshButton.onclick();assert.equal(modelCalls.at(-1),'refresh');refreshButton.disabled=true;const callCount=modelCalls.length;refreshButton.onclick();assert.equal(modelCalls.length,callCount);
 assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.equal(modelCalls.at(-1),'export');exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,callCount+1);
 orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});

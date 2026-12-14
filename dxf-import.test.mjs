@@ -17,7 +17,7 @@ assert.deepEqual(dxfDimensions(parsed,'mm'),[70,40]);
 const model=dxfStockModel(prepareDXFDrawing(parsed,{unit:'mm',thickness:3,name:'square-hole.dxf'}));
 {
  const app=fs.readFileSync(new URL('./dist/app.js',import.meta.url),'utf8');
- const handler=app.match(/^async function importDXFFile\(file\)\{[\s\S]*?^\}/m)[0];
+ const handler=app.match(/^async function importVectorFile\(file\)\{[\s\S]*?^\}\r?\nfunction commitVectorDrawing[\s\S]*?^\}/m)[0];
  const openings=[],messages=[],name={value:''};
  const context={
   activeProjectTabId:1,projectRevision:0,projectTabsBusy:false,projectTabCanLeave:()=>true,projectTabHasWork:()=>false,
@@ -26,7 +26,7 @@ const model=dxfStockModel(prepareDXFDrawing(parsed,{unit:'mm',thickness:3,name:'
   dxfProfileIds:[],draftPending:false,yaw:1,pitch:1,roll:1,workAxisAngle:()=>0,
   $:()=>name,camWorkspace:{open:(panel,tab)=>openings.push([panel,tab])},draw(){},markProjectChanged(){},status:(...args)=>messages.push(args)
  };
- const importDXF=vm.runInNewContext(handler+'\nimportDXFFile',context);
+ const importDXF=vm.runInNewContext(handler+'\nimportVectorFile',context);
  await importDXF({name:'square-hole.dxf',size:sample.length,text:async()=>sample});
  assert.deepEqual(context.model.size,[70,40,3]);
  assert.deepEqual(openings,[['setup','stock']]);

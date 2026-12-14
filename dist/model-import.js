@@ -2,12 +2,13 @@ import {normalize} from './engine.js';
 import {OBJ_UNITS,readOBJ} from './obj-import.js';
 
 export const CAD_TOLERANCE_MM = 0.05;
-export const MODEL_ACCEPT = '.stl,.step,.stp,.ste,.igs,.iges,.obj';
+export const MODEL_ACCEPT = '.stl,.step,.stp,.ste,.igs,.iges,.obj,.png,.jpg,.jpeg';
 export const MODEL_MAX_BYTES = 25*1024*1024;
 
 export function modelFileFormat(name) {
  const extension=name.slice(name.lastIndexOf('.')+1).toLowerCase();
- if(!name.includes('.')||!MODEL_ACCEPT.split(',').includes('.'+extension))throw Error('Formato não suportado. Escolha STL, STEP, IGES ou OBJ.');
+ if(!name.includes('.')||!MODEL_ACCEPT.split(',').includes('.'+extension))throw Error('Formato não suportado. Escolha STL, STEP, IGES, OBJ, PNG ou JPEG.');
+ if(['png','jpg','jpeg'].includes(extension))return 'image';
  if(['step','stp','ste'].includes(extension))return 'step';
  if(['igs','iges'].includes(extension))return 'iges';
  return extension;

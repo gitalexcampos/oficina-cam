@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 30">
+ <g stroke="black" fill="none">
+  <line x1="2" y1="2" x2="18" y2="2"/>
+  <polyline points="18,2 20,7 25,4"/>
+  <path d="M 30 10 c 4 -8 6 -8 10 0 s 6 8 10 0 q 4 -7 8 0 t 8 0 a 4 2 25 0 1 8 2"/>
+ </g>
+</svg>

@@ -33,7 +33,7 @@ fn dialog_text(language: Option<&str>, en: &'static str, pt: &'static str, es: &
 
 fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
     let (labels, extensions): ([&'static str; 3], &'static [&'static str]) = match kind {
-        "model" => (["CAD model", "Modelo CAD", "Modelo CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]),
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
         "step" => (["STEP model", "Modelo STEP", "Modelo STEP"], &["step", "stp", "ste"]),
         "stl" => (["STL model", "Modelo STL", "Modelo STL"], &["stl"]),
         "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM"], &["ofcam", "json"]),
@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(suggested_filename("../../modelo.stl"), "modelo.stl");
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
         assert!(file_kind("arbitrary", None).is_err());
-        assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf"]);
+        assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]);
         for kind in ["model", "step", "stl", "project", "gcode", "tools", "presets", "export"] {
             assert!(file_kind(kind, None).is_ok());
         }

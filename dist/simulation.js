@@ -106,6 +106,7 @@ export function sweptTaperHeight(x,y,a,b,profile){
  if(R<0)return Infinity;
  const span=Math.sqrt(R/q);let lo=Math.max(0,t0-span),hi=Math.min(1,t0+span);if(lo>hi)return Infinity;
  const at=t=>a[2]+dz*t+profile.offset(Math.hypot(vx-ux*t,vy-uy*t));
+ if(dz===0)return at(Math.max(lo,Math.min(hi,t0)));
  let best=Math.min(at(lo),at(hi));
  // Golden-section search; no sampling gaps on short or steep XYZ segments.
  const k=(Math.sqrt(5)-1)/2;let l=hi-k*(hi-lo),h=lo+k*(hi-lo),fl=at(l),fh=at(h);
@@ -123,7 +124,8 @@ function stockSampling(result,options,width,depth){
   for(const p of parameters){
    // For a tapered ball cutter, diameter describes its spherical tip. That
    // fine feature, rather than the much wider shank, sets the sampling target.
-   if(Number.isFinite(p.diameter)&&p.diameter>0)requestedSpacing=Math.min(requestedSpacing,p.diameter/diameterDivisor);
+   const width=p.tool==='vbit'?2*cutterProfile(p).radiusAtHeight(p.depth):p.diameter;
+   if(Number.isFinite(width)&&width>0)requestedSpacing=Math.min(requestedSpacing,width/diameterDivisor);
    if(p.operation==='parallel'&&Number.isFinite(p.step)&&p.step>0)requestedSpacing=Math.min(requestedSpacing,p.step/stepDivisor);
   }
  }
@@ -167,7 +169,7 @@ export function createStock(result,options={}){
 export function removeSweep(stock,a,b,p){
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
  let boundsRadius=r;
- if(p.tool==='tapered-ball'){
+ if(p.tool==='tapered-ball'||p.tool==='vbit'){
   let highest=stock.maxInitialHeight;if(!Number.isFinite(highest)){highest=-Infinity;for(const height of stock.initialHeights??heights)highest=Math.max(highest,height);}
   const axialHeight=highest-Math.min(a[2],b[2]);if(axialHeight<=0)return;
   // Material only decreases. The upper cone, above every initial stock point,
@@ -177,7 +179,7 @@ export function removeSweep(stock,a,b,p){
  const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;
- for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const index=j*nx+i,cut=(p.tool==='tapered-ball'||p.tool==='drill')?sweptTaperHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,profile):sweptHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,r,p.tool==='ball'),next=Math.max(stock.bottom,Math.min(heights[index],cut));if(next<heights[index])changed=true;stock.removed+=(heights[index]-next)*dx*dy;heights[index]=next;}
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const index=j*nx+i,cut=(p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit')?sweptTaperHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,profile):sweptHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,r,p.tool==='ball'),next=Math.max(stock.bottom,Math.min(heights[index],cut));if(next<heights[index])changed=true;stock.removed+=(heights[index]-next)*dx*dy;heights[index]=next;}
  if(changed)stock.revision=(stock.revision??0)+1;
 }
 export class Simulation {

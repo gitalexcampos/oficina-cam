@@ -26,7 +26,13 @@ import {selectedCavities} from './cavity.js';
 import {demoAdaptive3D} from './adaptive-3d.js';
 import {cadPocketTarget,demoContours2D} from './contours-2d.js';
 import {DRILL_MAX_HOLES,drillPointLength,drillHoleFromProfile,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from './drilling.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from './dxf.js';
+import {photoBlock,photoDecode} from './photo-vcarve.js';
+import {importImageRelief} from './heightmap-ui.js';
+import {pointOnFixturePlane} from './fixtures-view.js';
+import {readSVG} from './svg-import.js';
+import {confirmSVGImport} from './vector-import-ui.js';
+import {vcarvePick,vcarveRegions} from './vector-vcarve.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths,dxfTracePaths} from './dxf.js';
 import {confirmDXFImport} from './dxf-ui.js';
 import {profileSilhouetteLoops,resolveProfileGeometry,selectedCADProfiles,cadProfileParameters} from './profile-2d.js';
 import {cutterProfile,cutterLabel,validateTaper} from './cutter.js';
@@ -34,7 +40,7 @@ import {createViewCube,projectViewDirection} from './view-cube.js';
 import {initWorkspace,flatFinishIcon} from './workspace.js';
 import {planarWallWarning} from './planar-wall-warning.js';
 import {initContextHelp} from './help.js';
-import {initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
+import {defaultToolForOperation,initToolLibrary,validateLibraryTool,readToolLibrary} from './tool-library.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 import {serializeProject,parseProject,PROJECT_MAX_BYTES} from './project.js';
 import {canPickSTL,showSTLPicker,pickLocalFileInput,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './project-files.js';
@@ -45,7 +51,7 @@ import {cadFaceIdAt,cadFaceSelection,cadFaceOutline,isCADFaceAvailable} from './
 import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
 import {curvedFace} from './curved-faces.js';
-import {parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
+import {generate,parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
 import {Simulation} from './simulation.js';
 import {createFixtureManager} from './fixture-manager.js';
 import {validateFixtures} from './fixtures.js';
@@ -97,12 +103,12 @@ const rotationIds=['rotate-x','rotate-y','rotate-z'];
 const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
 const pathDisplayCache=new WeakMap();
-const $=id=>document.getElementById(id),ids=['silhouetteSide','libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','contourHeight','profilePassMode','profileWidth','profileRampAngle','profileTabShape','profileTabWidth','profileTabHeight','profileTabPosition','profileTabSpacing','profileTabCount','originAxis','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','shankDiameter','allowance','marginX','marginY','top','bottomMargin','tool','direction','parallelAngle','smoothingTolerance','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','faceMarginX','faceMarginY','faceExtraPasses','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,roll=0,zoom=1,panX=0,panY=0,drag=null,version=0;
+const $=id=>document.getElementById(id),ids=['silhouetteSide','libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','contourHeight','profilePassMode','profileWidth','profileRampAngle','profileTabShape','profileTabWidth','profileTabHeight','profileTabPosition','profileTabSpacing','profileTabCount','originAxis','vAngle','tipDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','shankDiameter','allowance','marginX','marginY','top','bottomMargin','tool','direction','parallelAngle','smoothingTolerance','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','faceMarginX','faceMarginY','faceExtraPasses','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,roll=0,zoom=1,panX=0,panY=0,drag=null,version=0;
 function status(s,kind='info'){$('status').dataset.sourceText=s;$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
 function modelSourceContext(){
- if(typeof originalModel!=='undefined'&&originalModel?.dxf)return {kind:'file',desktop:!!getDesktop(),busy:!!(projectIOBusy||worker||cavityWorker||recalculationRun),canImport:false,name:originalModel.dxf.name,format:'dxf',hasSTEP:false,key:originalModel.dxf.name};
+ if(typeof originalModel!=='undefined'&&originalModel?.dxf)return {kind:'file',desktop:!!getDesktop(),busy:!!(projectIOBusy||worker||cavityWorker||recalculationRun),canImport:false,name:originalModel.dxf.name,format:originalModel.dxf.sourceFormat??'dxf',hasSTEP:false,key:originalModel.dxf.name};
  const desktop=!!getDesktop(),name=currentModelName(),busy=!!(projectIOBusy||worker||cavityWorker||recalculationRun);
  // Saving the initial example must not hide the first real STL import. Older
  // projects without source metadata still configure their embedded model.
@@ -116,7 +122,7 @@ function openSolidCraftOptions(){
 }
 async function exportEmbeddedModel(){
  if(projectIOBusy||!originalModel)return;
- if(originalModel.dxf){status('Este projeto contém um desenho vetorial DXF.');return;}
+ if(originalModel.dxf){status('Este projeto contém um desenho vetorial.');return;}
  try{
   const bytes=exportBinarySTL(originalModel),name=stlExportFilename(projectSource?.name??currentModelName());
   if(getDesktop()){if(await saveDownload(bytes,name,{kind:'stl'}))status('STL salvo: '+name+'. Malha do projeto, antes da orientação CAM.','success');return;}
@@ -159,16 +165,16 @@ function updateRotationUI(){
  const mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0,top=Number($('top').value)||0,bottomMargin=Number($('bottomMargin').value)||0,block=[model.size[0]+2*mx,model.size[1]+2*my,model.size[2]+top+bottomMargin];
  for(const [id,size] of [['viewport-stl-dimensions',model.size],['viewport-stock-dimensions',block]]){const node=$(id);if(node)node.textContent=size.map(v=>v.toFixed(2)).join(' × ');}
  $('rotation-summary').textContent='Aplicado: '+appliedRotation.map((v,i)=>'XYZ'[i]+' '+v.toFixed(1)+'°').join(' / ')+'. Bloco: '+block.map(v=>v.toFixed(1)).join(' × ')+' mm.';
- const reference=model.dxf?'mm em relação ao plano do desenho DXF.':'mm em relação ao topo do STL.';
+ const reference=model.dxf?'mm em relação ao plano do desenho.':'mm em relação ao topo do STL.';
  $('stock-summary').textContent='Bloco: '+block.map(v=>v.toFixed(1)).join(' × ')+' mm. Topo: Z'+top.toFixed(3)+' · base: Z'+(-model.size[2]-bottomMargin).toFixed(3)+' '+reference;
  const stockHint=$('stock-margin-note');
  if(stockHint)stockHint.textContent=model.dxf
-  ?'No DXF, as margens X e Y aumentam o bloco dos dois lados. A espessura do bloco soma a espessura da importação e as duas margens Z. Em Alturas, escolha Base do bloco para alcançar a base com as margens.'
+  ?'As margens X e Y aumentam o bloco dos dois lados. A espessura do bloco soma a espessura importada e as duas margens Z.'
   :'X e Y acrescentam material dos dois lados de cada eixo. As margens superior e inferior acrescentam material acima e abaixo do STL. A margem inferior mantém material de apoio; a profundidade de usinagem continua definida na aba Alturas.';
  $('rotation-pending').hidden=!rotationPending;$('rotation-locked').hidden=!entries.length;
 }
 function applyRotation(angles=rotationInputs()){
- if(model.dxf){status('O desenho DXF permanece no plano XY.');return;}
+ if(model.dxf){status('O desenho permanece no plano XY.');return;}
  if(projectIOBusy)return;
  try{const rotated=rotateModel(originalModel,angles),draftRegion=rotateOperationRegions(model,rotated,captureProjectParameters());
   const updated=entries.map(e=>{const region=rotateOperationRegions(model,rotated,operationParameters(e));return {...e,parameters:region.parameters,needsAreaReview:!!e.needsAreaReview||region.needsAreaReview};});
@@ -180,11 +186,12 @@ function applyRotation(angles=rotationInputs()){
 for(const id of rotationIds)$(id).addEventListener('input',()=>{if(model.dxf){$(id).value='0';return;}rotationPending=true;setupChanged('Orientação pendente');updateRotationUI();status('Ângulos pendentes. Clique em Aplicar orientação para girar a peça.');});
 $('apply-rotation').onclick=()=>applyRotation();$('reset-rotation').onclick=()=>applyRotation([0,0,0]);
 for(const button of document.querySelectorAll('[data-rotate-axis]'))button.onclick=()=>{const angles=rotationInputs();angles[Number(button.dataset.rotateAxis)]+=Number(button.dataset.rotateStep);applyRotation(angles);};
-function readParameters(){const p={operation};for(const id of ids)if((id!=='adaptive2dRampAngle'||operation==='adaptive2d')&&(!['parallelAngle','smoothingTolerance'].includes(id)||operation==='parallel')&&(id!=='silhouetteSide'||['contours2d','adaptive2d','profile2d'].includes(operation))&&(operation==='profile2d'||!id.startsWith('profile'))&&(operation==='face'||!['faceMarginX','faceMarginY','faceExtraPasses'].includes(id)))p[id]=['silhouetteSide','libraryToolId','faceSelectionMode','pathControl','meshMode','contourHeight','profilePassMode','profileTabShape','profileTabPosition','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);if(['contours2d','adaptive2d','profile2d'].includes(operation)&&!['inside','outside'].includes(p.silhouetteSide))p.silhouetteSide=operation==='profile2d'?'outside':'inside';p.pathControl='continuous';p.meshMode='adaptive';p.faceSelectionMode='curved';if(operation==='parallel'){p.smoothPath=$('smoothPath').checked;if($('parallelMultiLayer')?.checked)p.parallelMultiLayer=true;}if(operation==='adaptive3d')p.restMachining=$('restMachining').checked;if(operation==='face'){p.faceMultiPass=$('faceMultiPass').checked;if(!p.faceMultiPass&&(!Number.isInteger(p.faceExtraPasses)||p.faceExtraPasses<1||p.faceExtraPasses>100000))p.faceExtraPasses=1;p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}for(const key of ['reach','shankDiameter'])if($(key).value.trim()==='')p[key]=null;p.areaFaces=[...selectedFaces];if(typeof cadSelectedIds!=='undefined'&&p.areaMode==='faces'&&['parallel','adaptive3d','zContour','scallop'].includes(operation)&&cadSelectedIds.length)p.cadFaces=cadSelectedIds.slice();if(operation==='parallel'&&p.areaMode==='faces'&&typeof parallelCADSelection!=='undefined'&&parallelCADSelection)p.cadParallelFaces=parallelCADSelection.slice();if(operation==='profile2d'){p.profileTabs=$('profileTabs').checked;p.profileTabPoints=profileTabPoints.map(point=>point.slice());if(p.areaMode==='dxf-profile')p.dxfProfileIds=[...dxfProfileIds];else if(p.areaMode==='stock')p.areaMode='silhouette';if($('profileOffsetEnabled')?.checked)p.profileOffsetEnabled=true;const distance=Number($('profileOffset')?.value);if(p.profileOffsetEnabled||Number.isFinite(distance)&&distance>0&&distance!==2)p.profileOffset=distance;if(p.areaMode==='cad-profile')Object.assign(p,cadProfileParameters(cadProfileSelections));}if(['contours2d','adaptive2d'].includes(operation)){
+function readParameters(){const p={operation};for(const id of ids)if((!['vAngle','tipDiameter'].includes(id)||$('tool').value==='vbit')&&(id!=='adaptive2dRampAngle'||operation==='adaptive2d')&&(!['parallelAngle','smoothingTolerance'].includes(id)||operation==='parallel')&&(id!=='silhouetteSide'||['contours2d','adaptive2d','profile2d'].includes(operation))&&(operation==='profile2d'||!id.startsWith('profile'))&&(operation==='face'||!['faceMarginX','faceMarginY','faceExtraPasses'].includes(id)))p[id]=['silhouetteSide','libraryToolId','faceSelectionMode','pathControl','meshMode','contourHeight','profilePassMode','profileTabShape','profileTabPosition','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);if(['contours2d','adaptive2d','profile2d'].includes(operation)&&!['inside','outside'].includes(p.silhouetteSide))p.silhouetteSide=operation==='profile2d'?'outside':'inside';p.pathControl='continuous';p.meshMode='adaptive';p.faceSelectionMode='curved';if(operation==='parallel'){p.smoothPath=$('smoothPath').checked;if($('parallelMultiLayer')?.checked)p.parallelMultiLayer=true;}if(operation==='adaptive3d')p.restMachining=$('restMachining').checked;if(operation==='face'){p.faceMultiPass=$('faceMultiPass').checked;if(!p.faceMultiPass&&(!Number.isInteger(p.faceExtraPasses)||p.faceExtraPasses<1||p.faceExtraPasses>100000))p.faceExtraPasses=1;p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}for(const key of ['reach','shankDiameter'])if($(key).value.trim()==='')p[key]=null;p.areaFaces=[...selectedFaces];if(typeof cadSelectedIds!=='undefined'&&p.areaMode==='faces'&&['parallel','adaptive3d','zContour','scallop'].includes(operation)&&cadSelectedIds.length)p.cadFaces=cadSelectedIds.slice();if(operation==='parallel'&&p.areaMode==='faces'&&typeof parallelCADSelection!=='undefined'&&parallelCADSelection)p.cadParallelFaces=parallelCADSelection.slice();if(operation==='profile2d'){p.profileTabs=$('profileTabs').checked;p.profileTabPoints=profileTabPoints.map(point=>point.slice());if(p.areaMode==='dxf-profile')p.dxfProfileIds=[...dxfProfileIds];else if(p.areaMode==='stock')p.areaMode='silhouette';if($('profileOffsetEnabled')?.checked)p.profileOffsetEnabled=true;const distance=Number($('profileOffset')?.value);if(p.profileOffsetEnabled||Number.isFinite(distance)&&distance>0&&distance!==2)p.profileOffset=distance;if(p.areaMode==='cad-profile')Object.assign(p,cadProfileParameters(cadProfileSelections));}if(['contours2d','adaptive2d'].includes(operation)){
  if(p.areaMode==='cad-pocket'&&projectSource?.step&&typeof cadPocketSelection!=='undefined'&&cadPocketSelection)p.cadPocket=structuredClone(cadPocketSelection);
  if(operation==='contours2d'&&$('contourMultiLayer')?.checked)p.contourMultiLayer=true;
  if($('areaMode').value==='dxf-profile'){p.dxfProfileIds=[...dxfProfileIds];p.contourDepthMode=$('contourDepthMode').value;if(p.contourDepthMode==='fixed')p.contourDepth=Number($('contourDepth').value);}
- }if(operation==='drill'){p.areaMode='stock';p.drillHoles=structuredClone(drillHoles);p.drillCycle=$('drillCycle').value;for(const key of ['drillAngle','drillPeck','drillRetract'])p[key]=$(key).value.trim()===''?NaN:Number($(key).value);p.safe=$('drill-safe').value.trim()===''?NaN:Number($('drill-safe').value);p.plunge=p.feed;p.allowance=0;}if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}if(['zContour','scallop'].includes(operation)){if(operation==='scallop')p.scallopHeight=$('scallopHeight').valueAsNumber;p.zSlopeMin=$('zSlopeMin').valueAsNumber;p.zSlopeMax=$('zSlopeMax').valueAsNumber;p.zPrecleared=$('zPrecleared').checked;if(zRegion)p.zRegion=zRegion;if(p.areaMode==='faces'&&cavitySelections.length)p.areaCavities=cavitySelections;}return p;}
+ }if(['vcarve','trace'].includes(operation)){p.areaMode='dxf-profile';p.dxfProfileIds=[...dxfProfileIds];p.allowance=0;}
+ if(operation==='drill'){p.areaMode='stock';p.drillHoles=structuredClone(drillHoles);p.drillCycle=$('drillCycle').value;for(const key of ['drillAngle','drillPeck','drillRetract'])p[key]=$(key).value.trim()===''?NaN:Number($(key).value);p.safe=$('drill-safe').value.trim()===''?NaN:Number($('drill-safe').value);p.plunge=p.feed;p.allowance=0;}if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}if(['zContour','scallop'].includes(operation)){if(operation==='scallop')p.scallopHeight=$('scallopHeight').valueAsNumber;p.zSlopeMin=$('zSlopeMin').valueAsNumber;p.zSlopeMax=$('zSlopeMax').valueAsNumber;p.zPrecleared=$('zPrecleared').checked;if(zRegion)p.zRegion=zRegion;if(p.areaMode==='faces'&&cavitySelections.length)p.areaCavities=cavitySelections;}return p;}
 function currentLimits(){try{return resolveMachiningLimits(model.size,readParameters());}catch{return null;}}
 function updateLimitsPreview(){
  const stockBase=$('limit-bottom-stock');
@@ -208,9 +215,16 @@ function updateFacePreview(){
 function updateOriginPreview(){const custom=$('originRef').value==='custom';$('origin-custom-xy').hidden=!custom;$('origin-picker').hidden=custom;$('origin-custom-z').hidden=$('originZ').value!=='custom';const zero=currentOrigin();if(!zero){$('origin-summary').textContent='Confira os valores do ponto zero.';$('origin-coordinates').textContent='';$('origin-clearance').textContent='';$('origin-badge').textContent='G54 · inválido';return;}$('origin-axis-summary').textContent=zero.axisLabel;$('origin-summary').textContent=zero.xyLabel+' · '+zero.zLabel;$('origin-coordinates').textContent='Zero no STL reposicionado: '+zero.position.map((v,i)=>'XYZ'[i]+' '+v.toFixed(3)).join(' / ')+' mm';const safe=Number($('safe').value)-zero.position[2];$('origin-clearance').textContent='Z seguro máximo: G0 Z'+safe.toFixed(3)+' (G54)';$('origin-badge').textContent='G54 · '+zero.zLabel;}
 for(const button of document.querySelectorAll('[data-origin-point]'))button.onclick=()=>{$('originPoint').value=button.dataset.originPoint;document.querySelectorAll('[data-origin-point]').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});setupChanged();};
 let calculationTimer=0;
-function updateToolUI(changed=null){syncCuttingParameters({feed:$('feed'),rpm:$('rpm'),flutes:$('flutes'),tooth:$('feedPerTooth'),diameter:$('diameter'),vc:$('cuttingSpeed')},changed);const p=readParameters(),taper=p.tool==='tapered-ball';$('taper-field').hidden=$('taper-summary').hidden=!taper;$('diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if(taper){try{validateTaper(p);$('taper-summary').textContent='Ponta R'+(p.diameter/2).toFixed(3)+' mm · diâmetro no topo do corte: '+(2*cutterProfile(p).radius).toFixed(3)+' mm. Ângulo por lado: metade do ângulo total. Passo lateral relativo ao diâmetro da ponta; limites XY consideram todo o corpo cortante.';}catch(e){$('taper-summary').textContent=e.message;}}}
+function updateToolUI(changed=null){syncCuttingParameters({feed:$('feed'),rpm:$('rpm'),flutes:$('flutes'),tooth:$('feedPerTooth'),diameter:$('diameter'),vc:$('cuttingSpeed')},changed);const p=readParameters(),taper=p.tool==='tapered-ball';$('taper-field').hidden=$('taper-summary').hidden=!taper;$('diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if($('v-angle-field')){
+  const vbit=p.tool==='vbit';$('v-angle-field').hidden=$('tip-field').hidden=!vbit;
+  if(vbit){
+   $('diameter-label').textContent='Diâmetro máximo · mm';$('taper-summary').hidden=false;
+   try{validateTaper(p);$('taper-summary').textContent='Largura do sulco: '+(2*cutterProfile(p).radiusAtHeight(p.depth)).toFixed(3)+' mm à profundidade indicada.';}
+   catch(error){$('taper-summary').textContent=error.message;}
+  }
+ }if(taper){try{validateTaper(p);$('taper-summary').textContent='Ponta R'+(p.diameter/2).toFixed(3)+' mm · diâmetro no topo do corte: '+(2*cutterProfile(p).radius).toFixed(3)+' mm. Ângulo por lado: metade do ângulo total. Passo lateral relativo ao diâmetro da ponta; limites XY consideram todo o corpo cortante.';}catch(e){$('taper-summary').textContent=e.message;}}}
 function updateMeshUI(){
- $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=false;$('resolution-field').hidden=operation==='face';$('resolution-label').textContent='Malha de apoio · mm';
+ $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=operation==='face';$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
 function invalidate({operationChanged=true,target}={}){fixtureManager?.invalidate();if(operationChanged&&!projectRestoring&&projectDefaultParameters&&editingId===null)draftPending=true;if(operationChanged&&editingId===null)selectedOperationId=null;cancelProgramRecalculation();if(!projectRestoring)markProjectChanged();cancelCavityDetection();updateMeshUI();updateToolUI(['feed','rpm','flutes','feedPerTooth','diameter','cuttingSpeed'].includes(target?.id)?({feedPerTooth:'tooth',cuttingSpeed:'vc'}[target.id]??target.id):null);if(operationChanged&&editingId!==null)editingDirty=true;clearTimeout(calculationTimer);calculationTimer=0;$('cancel-calc').hidden=true;$('limits-result').hidden=true;if(!pickingZero)$('zero-pick-message').hidden=true;clearSimulation();version++;if(worker){worker.terminate();worker=null;}$('generate').disabled=false;$('generate').textContent='Calcular percurso →';result=null;$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';status('Parâmetros alterados. Calcule novamente o percurso.');updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();renderProgram();draw();}
 function setModel(m,name){zRegion=null;zRegionFirst=null;zRegionPicking=false;if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];fixtureManager?.restore([]);if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;draftPending=false;draftNeedsAreaReview=false;projectSource=null;if($('profileOffsetEnabled'))cadProfileSelections=[];linkedSTLHandle=null;for(const id of ['marginX','marginY','top','bottomMargin'])$(id).value='0';entries=[];editingId=null;editingDirty=false;selectedOperationId=null;originalModel=m;appliedRotation=[0,0,0];rotationPending=false;for(const id of rotationIds)$(id).value='0';model=m;selectedFaces.clear();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('faceAngle').value='20';$('cavity-height-mode').value='auto';$('cavity-height').value='0';setZeroPicking(false);$('zero-pick-message').hidden=true;invalidate({operationChanged:false});setModelNameLabels(name);$('dimensions').textContent=m.size.map(v=>v.toFixed(1)).join(' × ')+' mm';$('triangles').textContent=m.dxf?'Segmentos vetoriais: '+m.dxf.segments.length:m.triangles.length.toLocaleString('pt-BR')+' faces';zoom=1;panX=panY=0;updateRotationUI();status('Modelo carregado. Confirme escala, ferramenta e parâmetros antes de calcular.');draw();}
@@ -308,7 +322,13 @@ function scallopStatusText(s){
   +(s.above||s.covered<s.samples||s.omitted?' Há regiões sem cobertura confirmada ou acima da crista-alvo.':'')
   +(!s.checkedShank||!s.checkedHolder?' Haste ou porta-ferramenta sem medidas cadastradas.':'');
 }
-function renderProgram(){const materialPresets=$('material-presets');if(materialPresets)materialPresets.hidden=operation==='scallop';const scallopResult=$('scallop-result');if(scallopResult){scallopResult.hidden=!result?.scallop;if(result?.scallop){const s=result.scallop;scallopResult.textContent=scallopStatusText(s);}}const zResult=$('z-contour-result');zResult.hidden=!result?.zContour;if(result?.zContour){const z=result.zContour;zResult.textContent=z.layers.length+' níveis em Z · '+result.paths.length+' cadeias. '+(z.rejected?'Trechos sem folga foram omitidos. Confira a cobertura na simulação.':'Percurso verificado na região selecionada.')+(z.undercuts?' Paredes reentrantes ficaram fora do percurso.':'')+(!z.checkedShank||!z.checkedHolder?' Haste ou porta-ferramenta sem medidas cadastradas.':'');}fixtureManager?.refresh();if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.refresh();updateRotationUI();$('mesh-result').hidden=!result?.mesh;if(result?.mesh){const m=result.mesh;$('mesh-result').textContent='Resolução por tolerância · '+m.tolerance.toFixed(3)+' mm'+(m.exactStraightPaths?' · passadas retas calculadas diretamente.':'.')+(m.selectedBoundaries?' Limites calculados pelo contorno selecionado.':'')+(m.emittedFallbackContours?' '+m.emittedFallbackContours+' contorno(s) mantido(s) na aproximação da malha de apoio.':'')+(!result.contours&&!result.adaptive3d?operationOptimizationText(result):'');if(m.geometry?.cad){const note=document.createElement('span'),cad=m.geometry.cad;note.textContent=cad.planarFacets||cad.curvedSurfaces?'O STEP original conferiu o contato nas superfícies compatíveis. As demais usam a malha.':'O STEP não apresentou superfícies compatíveis com o cálculo analítico. Contato calculado pela malha.';$('mesh-result').append(' ',note);}}$('contour-result').hidden=!result?.contours;if(result?.contours){const c=result.contours;$('contour-result').textContent='Desbaste 2D · área completa · '+c.loops+' trajetórias · '+(c.layers?'Passadas verticais: '+c.layers.length+' · Z final G54 '+(c.z-result.origin.position[2]).toFixed(3):((c.zs?.length??0)>1?'Z por cavidade (G54): '+c.zs.map(z=>(z-result.origin.position[2]).toFixed(3)).join(' / '):'Z fixo G54 '+(c.z-result.origin.position[2]).toFixed(3)))+' mm. '+(result.mesh?.mode==='adaptive'?'Malha de apoio '+c.resolution.toFixed(3)+' mm.':'Malha efetiva '+c.resolution.toFixed(3)+' mm; margem adicional de aproximação '+c.approximationMargin.toFixed(3)+' mm.')+operationOptimizationText(result)+(c.layers&&c.z>c.targetZ+1e-8?' A geometria da peça limitou a profundidade.':'')+(c.heightSource?.mode==='previous'?' Altura da operação anterior: '+(c.heightSource.previousName??'')+'.':c.heightSource?.mode==='surface-fallback'?' Sem operação anterior: usando a superfície selecionada.':'');}
+function renderProgram(){const materialPresets=$('material-presets');if(materialPresets)materialPresets.hidden=operation==='scallop';const scallopResult=$('scallop-result');if(scallopResult){scallopResult.hidden=!result?.scallop;if(result?.scallop){const s=result.scallop;scallopResult.textContent=scallopStatusText(s);}}const zResult=$('z-contour-result');zResult.hidden=!result?.zContour;if(result?.zContour){const z=result.zContour;zResult.textContent=z.layers.length+' níveis em Z · '+result.paths.length+' cadeias. '+(z.rejected?'Trechos sem folga foram omitidos. Confira a cobertura na simulação.':'Percurso verificado na região selecionada.')+(z.undercuts?' Paredes reentrantes ficaram fora do percurso.':'')+(!z.checkedShank||!z.checkedHolder?' Haste ou porta-ferramenta sem medidas cadastradas.':'');}
+ const report=$('vcarve-result');
+ if(report){
+  const v=result?.vcarve;report.hidden=!v;
+  if(v)report.textContent='Profundidade efetiva · '+v.minDepth.toFixed(3)+'–'+v.peakDepth.toFixed(3)+' mm / Largura máxima varrida · '+v.peakWidth.toFixed(3)+' mm / Sobra estimada · '+v.residualArea.toFixed(2)+' mm² / Movimentos recusados na verificação de borda · '+v.rejected+(v.tipLimited?' / A ponta plana não alcança todos os cantos.':'');
+ }
+ fixtureManager?.refresh();if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.refresh();updateRotationUI();$('mesh-result').hidden=!result?.mesh;if(result?.mesh){const m=result.mesh;$('mesh-result').textContent='Resolução por tolerância · '+m.tolerance.toFixed(3)+' mm'+(m.exactStraightPaths?' · passadas retas calculadas diretamente.':'.')+(m.selectedBoundaries?' Limites calculados pelo contorno selecionado.':'')+(m.emittedFallbackContours?' '+m.emittedFallbackContours+' contorno(s) mantido(s) na aproximação da malha de apoio.':'')+(!result.contours&&!result.adaptive3d?operationOptimizationText(result):'');if(m.geometry?.cad){const note=document.createElement('span'),cad=m.geometry.cad;note.textContent=cad.planarFacets||cad.curvedSurfaces?'O STEP original conferiu o contato nas superfícies compatíveis. As demais usam a malha.':'O STEP não apresentou superfícies compatíveis com o cálculo analítico. Contato calculado pela malha.';$('mesh-result').append(' ',note);}}$('contour-result').hidden=!result?.contours;if(result?.contours){const c=result.contours;$('contour-result').textContent='Desbaste 2D · área completa · '+c.loops+' trajetórias · '+(c.layers?'Passadas verticais: '+c.layers.length+' · Z final G54 '+(c.z-result.origin.position[2]).toFixed(3):((c.zs?.length??0)>1?'Z por cavidade (G54): '+c.zs.map(z=>(z-result.origin.position[2]).toFixed(3)).join(' / '):'Z fixo G54 '+(c.z-result.origin.position[2]).toFixed(3)))+' mm. '+(result.mesh?.mode==='adaptive'?'Malha de apoio '+c.resolution.toFixed(3)+' mm.':'Malha efetiva '+c.resolution.toFixed(3)+' mm; margem adicional de aproximação '+c.approximationMargin.toFixed(3)+' mm.')+operationOptimizationText(result)+(c.layers&&c.z>c.targetZ+1e-8?' A geometria da peça limitou a profundidade.':'')+(c.heightSource?.mode==='previous'?' Altura da operação anterior: '+(c.heightSource.previousName??'')+'.':c.heightSource?.mode==='surface-fallback'?' Sem operação anterior: usando a superfície selecionada.':'');}
  const wallWarning=$('planar-wall-warning');if(wallWarning){const message=planarWallWarning(result);wallWarning.hidden=!message;wallWarning.textContent=message;}
  const fixtureWarning=$('fixture-planning-warning');if(fixtureWarning){const message=fixtureManager?.describeAvoidance?.(result)??'';fixtureWarning.hidden=!message;fixtureWarning.textContent=message;}
  $('adaptive3d-result').hidden=!result?.adaptive3d;if(result?.adaptive3d){const a=result.adaptive3d;$('adaptive3d-result').textContent='Desbaste 3D · '+a.mainLayers+' camadas principais · '+a.fineLayers+' alturas de subida nas paredes · '+(a.mesh?.mode==='adaptive'?'resolução adaptativa, tolerância '+a.mesh.tolerance.toFixed(3)+' mm · malha de apoio '+a.resolution.toFixed(3):'malha fixa '+a.resolution.toFixed(3))+' mm.'+(result.restMachining?.enabled?' Estoque previsto de '+(result.restMachining.sources?.length??0)+' operações anteriores.':'')+' Volume residual estimado: '+a.residualPercent.toFixed(1)+'%. Passo lateral XY: '+result.p.adaptiveLoad.toFixed(3)+' mm. '+(result.pathArcs??[]).reduce((sum,arcs)=>sum+arcs.length,0)+' arcos XY · '+(a.links?.localRetracts??0)+' ligações com retração reduzida.'+(a.links?.microLifts?' '+a.links.microLifts+' trechos com microelevação de 0,3 mm.':'')+(a.corners?.reducedSegments?' '+a.corners.smoothedCorners+' cantos arredondados · '+a.corners.reducedSegments+' trechos com avanço reduzido (mín. '+Math.round(a.corners.minimumFeedFactor*100)+'%).':'')+(a.mesh?.emittedFallbackContours?' '+a.mesh.emittedFallbackContours+' contorno(s) mantido(s) na aproximação da malha de apoio.':'');}
@@ -316,7 +336,7 @@ function renderProgram(){const materialPresets=$('material-presets');if(material
  document.querySelectorAll('[data-origin-point]').forEach(b=>b.disabled=projectIOBusy);$('setup-locked').hidden=!locked;
  $('save-operation').disabled=!result||!!worker||!!cavityWorker||rotationPending;$('save-operation').textContent=editingId===null?'+ Adicionar operação':'✓ Atualizar operação';$('discard-edit').hidden=editingId===null;
  $('draft-title').textContent=editingId===null?'Operação atual · nova':'Editando operação da sequência';
- document.querySelectorAll('[data-op]').forEach(button=>{button.disabled=editingId!==null||['zContour','scallop'].includes(button.dataset.op)&&!!model.dxf;});
+ document.querySelectorAll('[data-op]').forEach(button=>{button.disabled=editingId!==null||['zContour','scallop'].includes(button.dataset.op)&&!!model.dxf||['vcarve','trace'].includes(button.dataset.op)&&!model.dxf;});
  $('program-list').replaceChildren();
  const machineTiming=machiningTimeSummary(entries,{machine:selectedMachine});
  entries.forEach((entry,index)=>{const p=operationParameters(entry),ready=!!entry.result?.paths?.length,authoredName=entry.name===operationNames[p.operation];const li=document.createElement('li');li.className='program-row'+(editingId===entry.id?' editing':'')+(selectedOperationId===entry.id?' selected':'');li.dataset.operationId=String(entry.id);li.dataset.state=entry.needsAreaReview?'review':recalculationRun?.currentId===entry.id?'calculating':ready?'ready':'stale';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.className='operation-select';checkbox.checked=entry.selected!==false;checkbox.dataset.camHelp='operation-selection';checkbox.setAttribute('aria-label','Selecionar '+entry.name);checkbox.onchange=()=>setOperationSelected(entry.id,checkbox.checked);li.append(checkbox);const info=document.createElement('button');info.className='operation-node';info.dataset.camHelp='operation-edit';info.disabled=editingDirty||!!recalculationRun;info.setAttribute('aria-label','Editar '+entry.name);info.setAttribute('aria-pressed',String(selectedOperationId===entry.id));info.onclick=()=>editOperation(entry.id);const name=document.createElement('strong'),details=document.createElement('small');if(authoredName){for(const label of [name,checkbox,info])label.setAttribute('data-i18n-authored','');}
@@ -334,8 +354,9 @@ function renderProgram(){const materialPresets=$('material-presets');if(material
 }
 function resetDraft(){zRegion=null;zRegionFirst=null;zRegionPicking=false;$('zPrecleared').checked=false;$('zSlopeMin').value='45';$('zSlopeMax').value='90';if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];dxfProfileIds=[];if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if($('contourMultiLayer')){$('contourMultiLayer').checked=false;$('contourDepthMode').value='fixed';$('contourDepth').value='1';}if($('parallelMultiLayer'))$('parallelMultiLayer').checked=false;if($('profileOffsetEnabled')){$('profileOffsetEnabled').checked=false;$('profileOffset').value='2';cadProfileSelections=[];}$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';$('faceMultiPass').checked=false;$('restMachining').checked=false;$('smoothPath').checked=false;$('smoothing-tolerance-field').hidden=true;for(const [id,value] of Object.entries({parallelAngle:0,smoothingTolerance:.01,contourHeight:'previous',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4}))$(id).value=String(value);if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;selectedFaces=new Set();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;$('profileTabs').checked=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('cavity-height-mode').value='auto';$('cavity-height').value='0';$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
 function startNewOperation(op,resume){
+ if(['vcarve','trace'].includes(op)&&!model.dxf){status('Importe um desenho vetorial para gravar.');return;}
  if(op==='rough')return;
- if(model.dxf&&!['profile2d','contours2d','adaptive2d','drill'].includes(op)){status('Use Contorno 2D, Desbaste 2D, Adaptativo 2D ou Furação no DXF.');return;}
+ if(model.dxf&&!['vcarve','trace','profile2d','contours2d','adaptive2d','drill'].includes(op)){status('Escolha uma operação compatível com desenhos vetoriais.');return;}
  if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
  const button=document.querySelector('[data-op="'+op+'"]');if(!button)return;
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>startNewOperation(op,resume));return;}
@@ -359,13 +380,15 @@ function applyNewOperationTool(op){
  $('libraryToolId').value=tool.id??'';
  $('operation-library-select').value=tool.id??'';
  $('operation-library-use').disabled=!$('operation-library-select').value;
+ if(tool.tool==='vbit')for(const key of ['vAngle','tipDiameter'])$(key).value=String(tool[key]);
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(op==='drill'&&['feed','rpm','plunge'].includes(id)?'':id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);for(const key of ['shankDiameter'])$(key).value=tool[key]==null?'':String(tool[key]);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
  if(op==='adaptive2d'){$('adaptive2dRampAngle').value='4';$('areaMode').value=model.dxf?'dxf-profile':projectSource?.step?'cad-pocket':'cavity';$('step').value=String(tool.diameter/4);$('meshTolerance').value=String(Math.min(.24,tool.diameter/16));}
  if(op==='zContour'){$('areaMode').value='cavity';$('depth').value='.4';$('meshTolerance').value='.15';}
  if(op==='scallop'){$('areaMode').value='cavity';$('meshTolerance').value='.15';$('scallopHeight').value='.05';$('zSlopeMin').value='0';$('zSlopeMax').value='45';}
- $('allowance').value=['parallel','contours2d','profile2d','face','zContour','scallop'].includes(op)?'0':'0.4';
+ if(['vcarve','trace'].includes(op)){$('depth').value=op==='vcarve'?'2':'0.5';$('areaMode').value='dxf-profile';}
+ $('allowance').value=['vcarve','trace','parallel','contours2d','profile2d','face','zContour','scallop'].includes(op)?'0':'0.4';
  invalidate();
 }
 function calculateSavedOperations(){
@@ -451,6 +474,7 @@ function editOperation(id,force=false){
  const entry=entries.find(e=>e.id===id);if(!entry)return;
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>editOperation(id,force));return;}
  if(!force&&editingId===null&&draftPending){confirmOperationLeave(()=>editOperation(id,true));return;}
+ if(operationParameters(entry).operation==='photo')return editPhotoOperation(entry);
  if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();editingId=null;editingDirty=false;applyParameterInputs(updateSetupParameters(operationParameters(entry),captureSharedSetup()));invalidate();result=entry.result?snapshotOperationResult(entry.result):null;editingId=id;selectedOperationId=id;editingDirty=false;draftPending=false;draftNeedsAreaReview=!!entry.needsAreaReview;$('operation-name').value=entry.name;$('tool-number').value=entry.toolNumber;if(result)prepareSimulation();renderProgram();draw();status(entry.needsAreaReview?(operation==='drill'?'Modelo atualizado. Revise os furos e as alturas antes de recalcular.':operation==='profile2d'?'Modelo alterado. Revise o contorno e as guias na aba Geometria antes de recalcular.':'STL atualizado. Selecione novamente a região, calcule e atualize esta operação.'):'Operação carregada. Altere, calcule e clique em Atualizar operação.');
  if(typeof camWorkspace!=='undefined')camWorkspace?.open?.('operation',undefined,{force:true});
 }
@@ -482,6 +506,17 @@ function draftFaceOutline(){
  if(operation==='parallel'&&$('areaMode').value==='faces'&&typeof parallelCADSelection!=='undefined'&&parallelCADSelection)return stepParallelOutline(projectSource,originalModel,model,parallelCADSelection);if($('areaMode').value==='cavity')return cavityOutline(cavitySelections,Number($('top').value)||0);const key=[...selectedFaces].sort((a,b)=>a-b).join(',');if(model!==outlineModel||key!==outlineKey){outlineModel=model;outlineKey=key;draftOutline=faceOutline(model,[...selectedFaces]);}return draftOutline;}
 function simulationFaceOutline(p){if(!simulationOutlines.has(p))simulationOutlines.set(p,p.cadFaces?.length?cadFaceOutline(model,p.cadFaces,p.top??0):p.cadParallelFaces?stepParallelOutline(projectSource,originalModel,model,p.cadParallelFaces):p.areaMode==='cavity'?cavityOutline(selectedCavities(p),p.top??0):faceOutline(model,p.areaFaces??[]));return simulationOutlines.get(p);}
 function profileGeometryLoops(){
+ if(operation==='vcarve'){
+  if(!model.dxf||!dxfProfileIds.length)return {loops:[]};
+  try{
+   const regions=vcarveRegions(model.dxf,dxfProfileIds);
+   return {regions,loops:regions.flatMap(r=>r.loops)};
+  }catch(error){return {loops:[],error:error.message};}
+ }
+ if(operation==='trace'){
+  const byId=model.dxf?dxfTracePaths(model.dxf).byId:new Map();
+  return {loops:dxfProfileIds.flatMap(id=>byId.get(id)?.chains??[])};
+ }
  if(operation==='adaptive2d'&&$('areaMode').value==='silhouette'&&projectSource?.step){
   try{return {loops:[],boundarySegments:adaptive2DSTEPFootprint(projectSource,originalModel,model).boundarySegments};}
   catch(error){return {loops:[],error:error.message};}
@@ -515,10 +550,14 @@ function updateProfileUI(){
  }
  $('silhouette-side-field').hidden=!(active||pocket&&$('areaMode').value==='silhouette');
  const review=$('project-area-confirm');if(review)review.textContent='Confirmar região revisada';
+ if(['vcarve','trace'].includes(operation)){
+  $('depthlabel').style.display='block';$('depth-caption').textContent=operation==='vcarve'?'Profundidade máxima do entalhe · mm':'Profundidade a partir do topo do bloco · mm';
+  $('step-field').hidden=$('direction-field').hidden=$('allowance-field').hidden=$('surface-hint').hidden=true;
+ }
  $('profile-fields').hidden=!active;$('profile-geometry').hidden=!active;$('common-area-fields').hidden=operation==='drill';
- $('area-usage-hint').hidden=active||cadPocket||operation==='adaptive2d'&&!!model.dxf;
+ $('area-usage-hint').hidden=['vcarve','trace'].includes(operation)||active||cadPocket||operation==='adaptive2d'&&!!model.dxf;
  const vector=!!model.dxf,area=$('areaMode');
- if(vector&&(active||pocket))area.value='dxf-profile';
+ if(vector&&(active||pocket||['vcarve','trace'].includes(operation)))area.value='dxf-profile';
  const faceModes=['faces','cad-profile','cad-pocket'];
  const faceMode=faceModes.includes(area.value)?area.value:facePickerMode();
  for(const value of faceModes){
@@ -527,7 +566,9 @@ function updateProfileUI(){
  }
  const vectorOption=area.querySelector?.('option[value="dxf-profile"]');if(vectorOption)vectorOption.hidden=!vector;
  $('pick-dxf-profile').hidden=!vector;
- $('pick-dxf-profile').textContent=pickingArea?'✓ Concluir perfis DXF':'Selecionar perfis DXF';
+ if($('vcarve-legend'))$('vcarve-legend').hidden=operation!=='vcarve';
+ if($('trace-segments-field'))$('trace-segments-field').hidden=operation!=='trace';
+ $('pick-dxf-profile').textContent=operation==='vcarve'?(pickingArea?'Concluir seleção':'Selecionar regiões fechadas'):operation==='trace'?(pickingArea?'Concluir seleção':'Selecionar traços'):pickingArea?'✓ Concluir perfis':'Selecionar perfis vetoriais';
  $('pick-dxf-profile').setAttribute('aria-pressed',String(vector&&pickingArea));
  const silhouette=$('pick-silhouette');
  silhouette.hidden=vector||['zContour','scallop'].includes(operation);
@@ -577,9 +618,34 @@ function drawProfileGeometry(project,line){
  const drawLoop=(loop,height,color,width)=>{for(let i=1;i<loop.length;i++)line([...loop[i-1],height],[...loop[i],height],color,width);};
  if(pickingCAD)for(const profile of cadFaceLoops)drawLoop([...profile.points,profile.points[0]],profile.z,'#79b9e6',2);
  if(model.dxf)for(const path of dxfPaths(model.dxf))for(const chain of path.chains)drawLoop(chain,0,path.kind==='closed'?'#79b9e6':'#e4a552',1);
+ if(operation==='vcarve'){
+  const polygon=points=>{
+   points.forEach(([x,y],i)=>{const q=project([x,y,z]);if(i)ctx.lineTo(q[0],q[1]);else ctx.moveTo(q[0],q[1]);});ctx.closePath();
+  };
+  for(const region of geometry.regions??[]){
+   ctx.beginPath();for(const loop of region.loops)polygon(loop);
+   ctx.fillStyle='rgba(210,85,175,.35)';ctx.fill('evenodd');
+  }
+  if(result?.vcarve){
+   ctx.fillStyle='rgba(255,146,34,.85)';
+   for(const map of result.vcarve.maps){
+    ctx.beginPath();for(const [x,y,X,Y] of map.spans)polygon([[x,y],[X,y],[X,Y],[x,Y]]);ctx.fill();
+   }
+   if($('showpath').checked)for(const row of result.paths)for(let i=1;i<row.length;i++){
+    const level=Math.min(1,(z-(row[i-1][2]+row[i][2])/2)/result.p.depth);
+    line(row[i-1],row[i],'hsl('+(180+85*level)+' 90% 65%)',2);
+   }
+  }
+ }
  if(geometry.profiles&&$('profileOffsetEnabled').checked)for(const profile of geometry.profiles)drawLoop(profile.original,profile.z??z,'#8bcaff',1);
  for(const [a,b] of geometry.boundarySegments??[])line([...a,z],[...b,z],'#ffb6f2',2);
  geometry.loops.forEach((loop,index)=>drawLoop(loop,geometry.profiles?.[index].z??z,'#ffb6f2',2));
+ if(operation==='vcarve')for(const region of geometry.regions??[]){
+  for(const loop of region.loops.slice(1))drawLoop(loop,z,'#78ebb5',2);
+  ctx.setLineDash([4,3]);
+  for(const island of region.islands)drawLoop(island.points,z,'#78ebb5',2);
+  ctx.setLineDash([]);
+ }
  if(operation==='profile2d')info.classList.toggle('profile-preview-warning',!!geometry.error&&!pickingCAD);
  if(!geometry.loops.length){if(operation==='profile2d')info.textContent=pickingCAD?cadContourFacePrompt(cadFaceLoops):geometry.error??'Silhueta indisponível.';return;}
  if(operation==='profile2d'&&geometry.original)info.textContent=geometry.circle
@@ -646,8 +712,12 @@ function updateAreaUI(){
  }
  if(faces&&operation==='parallel'&&projectSource?.format==='iges')$('area-message').textContent='Este arquivo IGES usa a malha importada para selecionar faces e calcular o contato.';
  if(mode==='dxf-profile'){
-  $('area-summary').textContent='Perfis DXF selecionados: '+dxfProfileIds.length;
-  $('area-message').textContent='Clique numa linha azul para selecionar o perfil. Linhas laranja indicam caminhos abertos ou ramificados.';
+  $('area-summary').textContent='Perfis vetoriais selecionados: '+dxfProfileIds.length;
+  if(operation==='vcarve'){
+   const geo=profileGeometryLoops(),count=(geo.regions??[]).reduce((n,r)=>n+r.holes.length,0);
+   summary.textContent=geo.error??('Regiões selecionadas · '+dxfProfileIds.length+' / Furos preservados · '+count+' / Ilhas preservadas · '+(geo.regions??[]).reduce((n,r)=>n+r.islands.length,0));
+  }
+  $('area-message').textContent=operation==='vcarve'?'Clique dentro da região preenchida. Os furos ficam vazios.':operation==='trace'?'Clique no traço para incluir ou retirar. A seleção fica rosa. Em junções, clique longe do vértice.':'Clique numa linha azul para selecionar o perfil. Linhas laranja indicam caminhos abertos ou ramificados.';
  }
  if(mode==='silhouette'&&operation==='adaptive2d'&&projectSource?.step){
   const geometry=profileGeometryLoops();
@@ -800,10 +870,11 @@ function pickCADProfileAt(x,y,choice){
 
 function updateDrillingUI(){
  const drill=operation==='drill';
+ if($('material-presets'))$('material-presets').hidden=['vcarve','trace'].includes(operation);
  document.body.dataset.drilling=String(drill);
  for(const id of ['drill-controls','drill-geometry','drill-heights','drill-angle-field'])$(id).hidden=!drill;
  $('drill-peck-field').hidden=$('drillCycle').value!=='peck';
- for(const option of $('tool').options)option.hidden=option.disabled=(option.value==='drill')!==drill;
+ for(const option of $('tool').options)option.hidden=option.disabled=(option.value==='drill')!==drill||(operation==='vcarve'?option.value!=='vbit':option.value==='vbit'&&operation!=='trace');
  $('limit-top-title').textContent=drill?'Topo do furo':'Linha superior';
  $('limit-bottom-title').textContent=drill?'Profundidade final da ponta da broca':'Linha inferior';
  $('limit-top-reference').textContent=drill?'Referência do topo do furo':'Referência do limite superior';
@@ -812,7 +883,7 @@ function updateDrillingUI(){
  if(!drill)return;
  const picker=$('pick-drill-holes');
  picker.hidden=!model.dxf&&!projectSource?.step;
- picker.textContent=pickingArea?'Concluir seleção de furos':'Selecionar centros em círculos STEP ou DXF';
+ picker.textContent=pickingArea?'Concluir seleção de furos':'Selecionar centros de círculos';
  picker.setAttribute('aria-pressed',String(pickingArea));
  if(typeof updateSTEPDrillingUI==='function')updateSTEPDrillingUI();
  const point=$('drill-point-length');
@@ -954,45 +1025,72 @@ function drawDrillHoles(project,line){
 function pickDXFAt(x,y){
  if(!model.dxf||!faceProjection)return;
  const hits=[];
- for(const path of dxfPaths(model.dxf)){
+ const candidates=operation==='trace'&&$('trace-segments').checked?dxfTracePaths(model.dxf).segments:dxfPaths(model.dxf);
+ for(const path of candidates){
   const screen=path.chains.map(chain=>chain.map(point=>faceProjection([...point,0])));
   const {distance}=profileNearestPoint([x,y],screen);
   if(distance<=10)hits.push({path,distance});
  }
  hits.sort((a,b)=>a.distance-b.distance);
+ if(operation==='vcarve'){
+  try{
+   let id;
+   if(hits[0]?.distance<1){
+    if(hits[1]?.distance<1)throw Error('Os contornos se cruzam, se tocam ou são ambíguos.');
+    id=hits[0].path.id;vcarveRegions(model.dxf,[id]);
+   }else{
+    const xy=pointOnFixturePlane(faceProjection,x,y,0);
+    if(!xy)throw Error('Selecione uma região fechada do desenho.');
+    id=vcarvePick(model.dxf,xy);
+   }
+   dxfProfileIds=dxfProfileIds.includes(id)?dxfProfileIds.filter(value=>value!==id):[...dxfProfileIds,id];
+   invalidate();
+  }catch(error){status(error.message,'error');}
+  return;
+ }
  const hit=hits[0];
- if(!hit){status('Clique em um perfil do desenho DXF.');return;}
+ if(!hit){status('Clique em um perfil do desenho.');return;}
  if(hits[1]&&hits[1].distance-hit.distance<.5){status('Há mais de um caminho neste ponto. Clique em um segmento exclusivo.','error');return;}
  const {id,kind}=hit.path;
- if(kind!=='closed'){status(kind==='open'?'O caminho DXF está aberto.':'O caminho DXF está ramificado.','error');return;}
- try{resolveProfileGeometry(model,{...readParameters(),dxfProfileIds:[id],profileOffsetEnabled:false});}
+ if(kind!=='closed'&&(kind!=='open'||operation!=='trace')){status(kind==='open'?'O caminho está aberto. Use Trace para gravá-lo.':'O caminho está ramificado.','error');return;}
+ try{if(operation!=='trace')resolveProfileGeometry(model,{...readParameters(),dxfProfileIds:[id],profileOffsetEnabled:false});}
  catch(error){status(error.message,'error');return;}
- dxfProfileIds=dxfProfileIds.includes(id)?dxfProfileIds.filter(value=>value!==id):[...dxfProfileIds,id];
+ if(dxfProfileIds.includes(id))dxfProfileIds=dxfProfileIds.filter(value=>value!==id);
+ else if(operation==='trace'){
+  const {byId}=dxfTracePaths(model.dxf);
+  dxfProfileIds=dxfProfileIds.filter(value=>value!==hit.path.parentId&&byId.get(value)?.parentId!==id);
+  dxfProfileIds.push(id);
+ }else dxfProfileIds.push(id);
  profileTabPoints=[];invalidate();
 }
-async function importDXFFile(file){
+async function importVectorFile(file){
  if(!projectTabCanLeave()||projectTabsBusy)return;
  const tab=activeProjectTabId,revision=projectRevision;
  const current=()=>activeProjectTabId===tab&&projectRevision===revision;
  try{
-  if(!/\.dxf$/i.test(file.name)||file.size>8e6)throw Error('Escolha um DXF ASCII de até 8 MB.');
-  const parsed=readDXF(await file.text());
+  const svg=/\.svg$/i.test(file.name);
+  if(file.size>8e6)throw Error('Escolha um desenho vetorial de até 8 MB.');
+  const text=await file.text();let parsed=svg?readSVG(text):readDXF(text);
   if(!current())return;
-  const settings=await confirmDXFImport(parsed);
-  if(!settings||!current()||!projectTabCanLeave())return;
+  const settings=svg?await confirmSVGImport(parsed,file.name):await confirmDXFImport(parsed);
+  if(!settings||!current()||!projectTabCanLeave())return {ok:false,cancelled:true};
+  if(svg&&settings.scale!==1)parsed=readSVG(text,settings.scale);
   const drawing=prepareDXFDrawing(parsed,{...settings,name:file.name});
   dxfPaths(drawing);
   if(projectTabHasWork()&&!await newProjectTab({isCurrent:current}))return;
+  commitVectorDrawing(drawing);
+ }catch(error){status(error.message,'error');return {ok:false,message:error.message};}
+}
+function commitVectorDrawing(drawing){
   setModel(dxfStockModel(drawing),drawing.name);dxfProfileIds=[];
-  $('project-name').value=drawing.name.replace(/\.dxf$/i,'');
+  $('project-name').value=drawing.name.replace(/\.[^.]+$/,'');
   // Keep DXF-compatible defaults so the project can be saved before any operation is added.
   startNewOperation('profile2d',()=>{
    draftPending=false;
    yaw=-workAxisAngle();pitch=Math.PI/2;roll=0;
    camWorkspace.open('setup','stock',{force:true});draw();
-   markProjectChanged();status('DXF importado. Confira as margens do bloco.','success');
+   markProjectChanged();status(drawing.sourceFormat?'Vetor importado. Confira as margens do bloco.':'DXF importado. Confira as margens do bloco.','success');
   });
- }catch(error){status(error.message,'error');}
 }
 
 function clearAreaSelection(){zRegion=null;zRegionFirst=null;zRegionPicking=false;if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if(model.dxf)dxfProfileIds=[];selectedFaces.clear();cavitySelections=[];if(operation==='profile2d'){cadProfileSelections=[];profileTabPoints=[];}pickingArea=false;invalidate();status('Todas as seleções desta operação foram removidas. Selecione uma nova região ou altere a área antes de calcular.','success');}
@@ -1131,7 +1229,7 @@ function setSimulationPanelOpen(open){
 }
 function draw({frameOnly=false}={}){toolReachUI?.sync(false);$('showpath').closest('label').hidden=simActive||simulationPanelOpen;const reachDisplay=toolReachUI?.getDisplayModel({simulation:simActive||simulationPanelOpen}),reachLegend=reachDisplay?toolReachUI?.getMapLegend?.():null;$('reach-map-legend').hidden=!reachDisplay;$('reach-map-legend').closest('.legend').classList.toggle('reach-map-active',!!reachDisplay);$('reach-map-tool').textContent=reachLegend?.toolLabel??'Alcance da ferramenta';$('reach-map-coverage').textContent=reachLegend?.coverageLabel??'';orientationCube?.update(yaw+workAxisAngle(),pitch,roll);if(!model||!W)return;if(!frameOnly)ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
 const raw=([x,y,v])=>projectViewDirection([x-w/2,y-d/2,v],yaw,pitch,roll);
-const extent=Math.max(Number($('marginX').value)||0,Number($('marginY').value)||0)+(simActive&&sim&&!$('sim-show-tool').checked?0:operation==='profile2d'?(Number($('diameter').value)||0)+(Number($('profileWidth').value)||0):operation==='face'?(Number($('diameter').value)||0)/2+(Number($('faceExtension').value)||0)+.01:simActive&&sim?Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>cutterProfile(e.result.p).radius)):0),upper=simActive&&sim&&$('sim-show-tool').checked?sim.result.p.safe+Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>e.result.p.tool==='tapered-ball'?e.result.p.flute:Math.max(e.result.p.diameter/2,Math.min(e.result.p.flute,Math.max(...model.size)*.32)))):Math.max(0,Number($('top').value)||0),bounds=[];
+const extent=Math.max(Number($('marginX').value)||0,Number($('marginY').value)||0)+(simActive&&sim&&!$('sim-show-tool').checked?0:operation==='profile2d'?(Number($('diameter').value)||0)+(Number($('profileWidth').value)||0):operation==='face'?(Number($('diameter').value)||0)/2+(Number($('faceExtension').value)||0)+.01:simActive&&sim?Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>cutterProfile(e.result.p).radius)):0),upper=simActive&&sim&&$('sim-show-tool').checked?sim.result.p.safe+Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>['vbit','tapered-ball'].includes(e.result.p.tool)?e.result.p.flute:Math.max(e.result.p.diameter/2,Math.min(e.result.p.flute,Math.max(...model.size)*.32)))):Math.max(0,Number($('top').value)||0),bounds=[];
 const framingLimits=currentLimits();if(framingLimits)for(const x of [-extent,w+extent])for(const y of [-extent,d+extent])for(const v of [framingLimits.bottom,framingLimits.top])bounds.push(raw([x,y,v]));
 const zeroBounds=currentOrigin();if(zeroBounds){bounds.push(raw(zeroBounds.position));for(const axis of workAxes(zeroBounds))bounds.push(raw(zeroBounds.position.map((v,i)=>v+axis[i]*Math.max(w,d)*.16)));}
 for(const point of fixtureManager?.framingPoints()??[])bounds.push(raw(point));
@@ -1176,7 +1274,7 @@ if(zPreview&&zRegion&&!pickingZero){
 }
 if(simActive&&sim&&!pickingZero&&$('sim-show-tool').checked)drawTool(project,line,scale);
 if($('showlimits').checked&&!pickingZero)drawLimits(project,box);
- if((operation==='profile2d'||['contours2d','adaptive2d'].includes(operation)&&['silhouette','dxf-profile'].includes($('areaMode').value))&&!simActive&&!simulationPanelOpen&&!pickingZero)drawProfileGeometry(project,line);
+ if((['vcarve','trace','profile2d'].includes(operation)||['contours2d','adaptive2d'].includes(operation)&&['silhouette','dxf-profile'].includes($('areaMode').value))&&!simActive&&!simulationPanelOpen&&!pickingZero)drawProfileGeometry(project,line);
  if(['contours2d','adaptive2d'].includes(operation)&&$('areaMode').value==='cad-pocket'&&cadPocketSelection&&!simActive&&!simulationPanelOpen&&!pickingZero){
   const {loops,planeZ}=cadPocketSelection;
   for(const loop of loops)for(let i=0;i<loop.length;i++)line([...loop[i],planeZ],[...loop[(i+1)%loop.length],planeZ],'#ffb6f2',2);
@@ -1264,7 +1362,7 @@ function currentDisplayParts(){const segment=sim?.currentSegment;return segment?
 function currentDisplayKind(){return currentDisplayParts().at(-1)?.kind??(sim?.kind==='rapid'?'travel':sim?.kind==='plunge'?'entry':'cut');}
 function drawTool(project,line,scale){const pos=sim.position,p=sim.currentParameters,r=p.diameter/2,length=Math.min(p.flute,Math.max(...model.size)*.32),color=['ready','done'].includes(sim.kind)?'#d6e2e8':PATH_COLORS[currentDisplayKind()];
  const ring=(radius,z)=>Array.from({length:20},(_,i)=>[pos[0]+radius*Math.cos(i*Math.PI/10),pos[1]+radius*Math.sin(i*Math.PI/10),pos[2]+z]);
- const profile=cutterProfile(p),rings=p.tool==='drill'?[ring(profile.radiusAtHeight(0),0),ring(r,drillPointLength(p.diameter,p.drillAngle)),ring(r,p.flute)]:p.tool==='tapered-ball'?[...Array.from({length:7},(_,i)=>{const z=profile.tangentZ*i/6;return ring(profile.radiusAtHeight(z),z);}),ring(profile.radius, p.flute)]:p.tool==='ball'?[ring(0,0),ring(r*.707,r*.293),ring(r,r),ring(r,Math.max(length,r))]:[ring(r,0),ring(r,length)];let faces=[];
+ const profile=cutterProfile(p),rings=p.tool==='vbit'?profile.sectionHeights.map(z=>ring(profile.radiusAtHeight(z),z)):p.tool==='drill'?[ring(profile.radiusAtHeight(0),0),ring(r,drillPointLength(p.diameter,p.drillAngle)),ring(r,p.flute)]:p.tool==='tapered-ball'?[...Array.from({length:7},(_,i)=>{const z=profile.tangentZ*i/6;return ring(profile.radiusAtHeight(z),z);}),ring(profile.radius, p.flute)]:p.tool==='ball'?[ring(0,0),ring(r*.707,r*.293),ring(r,r),ring(r,Math.max(length,r))]:[ring(r,0),ring(r,length)];let faces=[];
  for(let k=1;k<rings.length;k++)for(let i=0;i<20;i++){let q=[rings[k-1][i],rings[k-1][(i+1)%20],rings[k][(i+1)%20],rings[k][i]].map(project);faces.push({q,depth:q.reduce((n,v)=>n+v[2],0)/4});}
  faces.sort((a,b)=>a.depth-b.depth);ctx.globalAlpha=.8;for(const {q} of faces){ctx.beginPath();q.forEach((v,i)=>i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#192a2870';ctx.lineWidth=.5;ctx.stroke();}ctx.globalAlpha=1;
  let tip=project(pos);ctx.beginPath();ctx.arc(tip[0],tip[1],3,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle=color;ctx.font='10px sans-serif';ctx.fillText(sim.kind==='done'?'Fim':sim.kind==='ready'?'Ponta da fresa':currentDisplayKind()==='entry'?'G1 · entrada':currentDisplayKind()==='travel'?'Deslocamento':'G1 · corte',tip[0]+10,tip[1]-8);
@@ -1310,6 +1408,8 @@ function updateToolNumberWarning(){
 }
 function applyLibraryTool(tool){
  tool={...tool,...validateLibraryTool({...tool,name:tool.name??'Ferramenta'})};
+ if(operation==='vcarve'&&tool.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
+ if(tool.tool==='vbit'&&!['vcarve','trace'].includes(operation))throw Error('Use a fresa em V na Gravação em Linha.');
  if((operation==='drill')!==(tool.tool==='drill'))throw Error('Furação exige uma broca.');
  if(operation==='drill')$('drillAngle').value=String(tool.drillAngle);
  if(['face','contours2d','adaptive3d','adaptive2d','profile2d'].includes(operation)&&tool.tool!=='flat')throw Error('Esta operação exige fresa de topo reto. Selecione uma fresa de topo reto para aplicá-la.');
@@ -1317,6 +1417,7 @@ function applyLibraryTool(tool){
  $('operation-library-select').value=tool.id??'';
  $('operation-library-use').disabled=!$('operation-library-select').value;
  const notice=$('operation-library-message');if(notice){notice.textContent='';notice.hidden=true;}
+ if(tool.tool==='vbit')for(const key of ['vAngle','tipDiameter'])$(key).value=String(tool[key]);
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(operation==='drill'&&['feed','rpm','plunge'].includes(id)?'':id==='flutes'?2:5));
  $('reach').value=tool.reach===undefined||tool.reach===null?'':String(tool.reach);for(const key of ['shankDiameter'])$(key).value=tool[key]==null?'':String(tool[key]);
  $('tool-number').value=String(tool.toolNumber);invalidate();camWorkspace.open('operation','strategy');
@@ -1324,17 +1425,17 @@ function applyLibraryTool(tool){
 }
 const toolLibrary=initToolLibrary({
  getOperation:()=>operation,
- getCurrent:()=>({...(operation==='drill'?{drillAngle:Number($('drillAngle').value)}:{}),...Object.fromEntries(['shankDiameter'].map(key=>[key,$(key).value.trim()===''?null:Number($(key).value)])),toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:operation==='drill'&&$(id).value.trim()===''?null:Number($(id).value)]))}),
+ getCurrent:()=>({...($('tool').value==='vbit'?{vAngle:Number($('vAngle').value),tipDiameter:Number($('tipDiameter').value)}:{}),...(operation==='drill'?{drillAngle:Number($('drillAngle').value)}:{}),...Object.fromEntries(['shankDiameter'].map(key=>[key,$(key).value.trim()===''?null:Number($(key).value)])),toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:operation==='drill'&&$(id).value.trim()===''?null:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
  applyTool:applyLibraryTool,
  onChanged:tools=>{toolReachUI?.refresh();syncToolPresets(appStorage(),tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();},
  onRefreshed:()=>{toolReachUI?.refresh();presetLibraryUI?.refresh({sync:false});materialPresetsUI?.refresh();}
 });
 $('tool-number').value=String(toolLibrary.defaultToolNumber);
-presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(appStorage()),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
+presetLibraryUI=initPresetLibraryUI({getCurrent:readParameters,getTools:()=>readToolLibrary(appStorage()).filter(tool=>tool.tool!=='vbit'),onChanged:()=>materialPresetsUI?.refresh(),onApply:(changes,record)=>{applyMaterialPreset(changes);materialPresetsUI?.choose(record.material);camWorkspace.open('operation','strategy');},isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 materialPresetsUI=initMaterialPresets({getCurrent:readParameters,getPreset:getOperationPreset,getMaterials:getOperationPresetMaterials,applyPreset:applyMaterialPreset,openLibrary:openPresetLibrary,isBusy:()=>projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun||rotationPending});
 function resolvePresetTool(parameters,tools){
- tools=tools.filter(tool=>(tool.tool==='drill')===(parameters.operation==='drill'));
+ tools=tools.filter(tool=>tool.tool!=='vbit'&&(tool.tool==='drill')===(parameters.operation==='drill'));
  if(parameters.libraryToolId)return tools.find(tool=>tool.id===parameters.libraryToolId)??null;
  let current;try{current=presetReferenceCutter(parameters);}catch{return null;}
  const same=tools.filter(tool=>JSON.stringify(presetReferenceCutter(tool))===JSON.stringify(current));
@@ -1348,6 +1449,7 @@ function getOperationPreset(material,parameters){
  return presetProposal(record,parameters,{tools});
 }
 function getOperationPresetMaterials(parameters){
+ if(['vcarve','trace'].includes(parameters.operation))return [];
  const tools=readToolLibrary(appStorage()),tool=resolvePresetTool(parameters,tools);if(!tool)return [];
  const labels={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
  return readPresetLibrary(appStorage()).filter(record=>record.toolId===tool.id).map(record=>({id:record.material,label:labels[record.material]??record.name}));
@@ -1369,7 +1471,7 @@ function applyMaterialPreset(changes){
  for(const [key,value] of Object.entries(changes))$(key).value=String(value);
  invalidate();status('Preset aplicado somente na operação atual. Confira os valores e recalcule o percurso.','success');
 }
-toolReachUI=initToolReachUI({getMachine:()=>selectedMachine,getModel:()=>model,getTools:()=>readToolLibrary(appStorage()).filter(tool=>tool.tool!=='drill'),getCurrentTool:()=>({...readParameters(),toolNumber:Number($('tool-number').value)}),onMapChange:()=>draw()});
+toolReachUI=initToolReachUI({getMachine:()=>selectedMachine,getModel:()=>model,getTools:()=>readToolLibrary(appStorage()).filter(tool=>!['vbit','drill'].includes(tool.tool)),getCurrentTool:()=>({...readParameters(),toolNumber:Number($('tool-number').value)}),onMapChange:()=>draw()});
 machineLibraryUI=initMachineLibraryUI({getCurrent:()=>selectedMachine,onApply:applyProjectMachine,isBusy:()=>projectIOBusy});
 function refreshImportedAppSettings(data){
  toolLibrary.refresh({reset:true});presetLibraryUI.refresh({sync:false,reset:true});materialPresetsUI.refresh();machineLibraryUI.refresh();toolReachUI.refresh();
@@ -1383,7 +1485,7 @@ const settingsBackupUI=initAppSettingsUI({
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Desbaste 2D</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!model.dxf||['profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:()=>requestSTL(false),onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!['vcarve','trace'].includes(op)||!!model.dxf)&&(!model.dxf||['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -1631,13 +1733,13 @@ function captureProjectParameters(){
  return p;
 }
 function captureProjectDraft(){return {parameters:captureProjectParameters(),name:$('operation-name').value,toolNumber:$('tool-number').value.trim()===''?null:Number($('tool-number').value),editingId,editingDirty,pending:draftPending,rotationInputs:rotationInputs().map(v=>Number.isFinite(v)?v:null),rotationPending,needsAreaReview:draftNeedsAreaReview};}
-function projectToolKey(tool){return JSON.stringify([tool.toolNumber,tool.tool,tool.diameter,tool.flute,tool.flutes===undefined?2:tool.flutes,tool.reach??null,tool.shankDiameter??null,tool.taperAngle??null,tool.feed,tool.plunge,tool.rpm]);}
+function projectToolKey(tool){return JSON.stringify([tool.toolNumber,tool.tool,tool.diameter,tool.flute,tool.flutes===undefined?2:tool.flutes,tool.reach??null,tool.shankDiameter??null,tool.taperAngle??null,...(tool.tool==='vbit'?[tool.tipDiameter,tool.vAngle]:[]),tool.feed,tool.plunge,tool.rpm]);}
 function collectProjectTools(){
  // Legacy project documents contain a tools list. Keep writing that compatible
  // field from operation snapshots only; it is never a second tool library.
  const tools=[],seen=new Set();
  const drafts=[...entries.map(e=>({parameters:operationParameters(e),toolNumber:e.toolNumber})),captureProjectDraft()];
- for(const draft of drafts){try{const p=draft.parameters,candidate={toolNumber:draft.toolNumber,tool:p.tool,diameter:p.diameter,flute:p.flute,flutes:p.flutes===undefined?2:p.flutes,reach:p.reach,shankDiameter:p.shankDiameter,taperAngle:p.taperAngle,drillAngle:p.drillAngle,feed:p.feed,plunge:p.plunge,rpm:p.rpm},key=projectToolKey(candidate);if(seen.has(key))continue;const tool=validateLibraryTool({...candidate,name:cutterLabel(p)+' Ø'+p.diameter,notes:''});tools.push({id:'project-tool-'+tools.length,...tool});seen.add(key);}catch{/* An unfinished tool remains editable in the draft. */}}
+ for(const draft of drafts){try{const p=draft.parameters,candidate={...(p.tool==='vbit'?{tipDiameter:p.tipDiameter,vAngle:p.vAngle}:{}),toolNumber:draft.toolNumber,tool:p.tool,diameter:p.diameter,flute:p.flute,flutes:p.flutes===undefined?2:p.flutes,reach:p.reach,shankDiameter:p.shankDiameter,taperAngle:p.taperAngle,drillAngle:p.drillAngle,feed:p.feed,plunge:p.plunge,rpm:p.rpm},key=projectToolKey(candidate);if(seen.has(key))continue;const tool=validateLibraryTool({...candidate,name:cutterLabel(p)+' Ø'+p.diameter,notes:''});tools.push({id:'project-tool-'+tools.length,...tool});seen.add(key);}catch{/* An unfinished tool remains editable in the draft. */}}
  return tools;
 }
 function captureProjectState(){
@@ -1653,7 +1755,7 @@ function updateProjectUI(){
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
  for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl','model-export-step'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
- if(typeof originalModel!=='undefined'&&originalModel?.dxf){$('stl-refresh').hidden=true;$('project-source-label').textContent='O projeto incorpora o desenho DXF com sua escala e seus perfis.';}else if($('stl-refresh'))$('stl-refresh').hidden=false;
+ if(typeof originalModel!=='undefined'&&originalModel?.dxf){$('stl-refresh').hidden=true;$('project-source-label').textContent='O projeto incorpora o desenho com sua escala e seus perfis.';}else if($('stl-refresh'))$('stl-refresh').hidden=false;
  if(projectSource?.format){
   const source=projectSource, prefix=source.format.toUpperCase()+': “'+source.name+'”. ';
   $('project-source-label').textContent=prefix+(source.step?'O projeto mantém a malha e o STEP original.':'O projeto mantém a malha em milímetros.');
@@ -1835,10 +1937,51 @@ async function stlFingerprint(buffer){
 function sameSTLGeometry(a,b){
  return !!a&&!!b&&a.size.every((v,i)=>v===b.size[i])&&a.triangles.length===b.triangles.length&&a.triangles.every((t,i)=>t.every((v,j)=>v===b.triangles[i][j]));
 }
+function requestModelFile(){
+ if(!projectTabCanLeave()||projectTabsBusy)return;
+ const input=document.createElement('input');input.type='file';input.accept=$('file').accept;
+ return requestSTL(false,{input});
+}
+function imageToolChoices(saved=null){
+ let tools=[];
+ try{
+  const records=readToolLibrary(appStorage());
+  tools=records.filter(t=>t.tool==='vbit');
+  if(!tools.length&&!saved)tools.push({...defaultToolForOperation(records,'trace'),name:'V de referência do Trace'});
+ }catch{/* Relief and saved tool snapshots can still be opened. */}
+ if(saved){
+  const p=operationParameters(saved),tool={toolNumber:saved.toolNumber,name:'Ferramenta da operação'};
+  for(const key of ['tool','diameter','vAngle','tipDiameter','flute','feed','plunge','rpm','flutes','reach','shankDiameter','libraryToolId'])tool[key]=p[key];
+  tools.unshift(tool);
+ }
+ return tools;
+}
+function commitPhotoOperation(choice,entry=null){
+ const {tool,photo,depth}=choice,h=photo.widthMM*photo.crop.h/photo.crop.w;
+ const stock=entry?model:photoBlock(photo.widthMM,h,Math.max(3,Math.ceil(depth+1)));
+ const p={...(entry?operationParameters(entry):projectDefaultParameters),...(entry?captureSharedSetup():{}),reach:null,shankDiameter:null,...tool,libraryToolId:tool.id??tool.libraryToolId??'',operation:'photo',photo,depth,areaMode:'stock',allowance:0,parallelMultiLayer:false,restMachining:false,smoothPath:false};
+ delete p.id;delete p.toolNumber;delete p.name;
+ const computed=generate(stock,p,null,{machine:selectedMachine,fixtures:entry?fixtureManager.getFixtures():[]});
+ const updated={id:entry?.id??nextOperationId,name:entry?.name??'Photo V-Carve',selected:entry?.selected!==false,toolNumber:tool.toolNumber,parameters:p,result:computed};
+ const next=entry?entries.map(e=>e.id===entry.id?updated:e):[updated];
+ checkOperationMetadata(next);
+ if(!entry){setModel(stock,'Bloco Photo V-Carve');nextOperationId++;}
+ clearSimulation();entries=invalidateMachiningDependencies(next,entries,entry?[entry.id]:[]);editingId=null;editingDirty=false;result=null;
+ selectedOperationId=updated.id;draftPending=false;markProjectChanged();$('showpath').checked=true;renderProgram();if(programReady())showProgram();draw();
+ status('Photo V-Carve calculado. Confira os sulcos em Simular selecionadas.','success');
+}
+async function editPhotoOperation(entry){
+ if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
+ projectIOBusy=true;const revision=projectRevision,tab=activeProjectTabId;
+ try{
+  const p=operationParameters(entry),choice=await importImageRelief(photoDecode(p.photo.original).buffer,null,document,{name:p.photo.name,edit:p,tools:imageToolChoices(entry),bounds:model.size});
+  if(choice&&tab===activeProjectTabId&&revision===projectRevision)commitPhotoOperation(choice,entry);
+ }catch(error){projectMessage(error.message,'error');}finally{projectIOBusy=false;renderProgram();}
+}
 async function loadSTLFile(file,handle,updating){
  if(projectIOBusy)return;
- if(!updating&&/\.dxf$/i.test(file.name))return importDXFFile(file);
- projectIOBusy=true;const ticket=++projectIOVersion,generation=version;updateProjectUI();
+ if(!updating&&/\.(dxf|svg)$/i.test(file.name))return importVectorFile(file);
+ projectIOBusy=true;let ticket=++projectIOVersion,generation=version;updateProjectUI();
  let format;
  try{
   format=modelFileFormat(file.name);
@@ -1849,6 +1992,18 @@ async function loadSTLFile(file,handle,updating){
   let m=originalModel,sourceFormat={};
   if(format==='stl'){
    if(!identical)m=parseSTL(buffer);
+  }else if(format==='image'){
+   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null,document,{name:file.name,tools:imageToolChoices(),updating,newTab:!updating&&projectTabHasWork()});
+   if(!relief)return {ok:false,cancelled:true};
+   if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a importação.');
+   if(!updating&&projectTabHasWork()){
+    projectIOBusy=false;
+    if(!await newProjectTab({isCurrent:()=>ticket===projectIOVersion&&generation===version}))return {ok:false,cancelled:true};
+    projectIOBusy=true;ticket=++projectIOVersion;generation=version;
+   }
+   if(relief.mode==='vector'){projectIOBusy=false;commitVectorDrawing(relief.drawing);return {ok:true};}
+   if(relief.mode==='photo'){commitPhotoOperation(relief);return {ok:true};}
+   m=relief.model;sourceFormat={format,relief:relief.settings};
   }else if(identical){
    sourceFormat={format,...(projectSource.step?{step:projectSource.step}:{}),...(projectSource.objUnit?{objUnit:projectSource.objUnit}:{})};
   }else if(format==='obj'){
@@ -1864,11 +2019,16 @@ async function loadSTLFile(file,handle,updating){
    sourceFormat=format==='step'?{format,step:encodeSTEPSource(buffer,converted.translationMM)}:{format};
   }
   if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a leitura. Selecione o arquivo novamente.');
+  if(!updating&&format!=='image'&&typeof projectTabHasWork==='function'&&projectTabHasWork()){
+   projectIOBusy=false;
+   if(!await newProjectTab({isCurrent:()=>ticket===projectIOVersion&&generation===version}))return {ok:false,cancelled:true};
+   projectIOBusy=true;
+  }
   // Replacing a link must not retarget older projects that share its source key.
   const sameLink=updating&&projectSource?.name===file.name&&handle===linkedSTLHandle;
   const source={key:sameLink&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{}),...sourceFormat};
-  if(updating&&(identical||!projectSource?.step&&!source.step&&sameSTLGeometry(originalModel,m))){
-   const metadataChanged=!identical||projectSource?.name!==source.name||projectSource?.lastModified!==source.lastModified||projectSource?.key!==source.key||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
+  if(updating&&(identical&&format!=='image'||!projectSource?.step&&!source.step&&sameSTLGeometry(originalModel,m))){
+   const metadataChanged=!identical||format==='image'&&JSON.stringify(projectSource?.relief)!==JSON.stringify(source.relief)||projectSource?.name!==source.name||projectSource?.lastModified!==source.lastModified||projectSource?.key!==source.key||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
    if(metadataChanged)markProjectChanged();if(handle)void rememberSTLHandle(source.key,handle);updateModelLabels(file.name);
    projectMessage(format==='stl'?'STL sem alterações na geometria. Os percursos e as seleções foram mantidos.':'Modelo sem alterações na geometria. Os percursos e as seleções foram mantidos.','success');return;
   }
@@ -1878,7 +2038,7 @@ async function loadSTLFile(file,handle,updating){
   camWorkspace.open(updating?'model':'setup',updating?undefined:'orientation');
   if(format!=='stl'){projectMessage(updating?'Modelo atualizado. Confira as seleções e recalcule os percursos.':'Modelo importado. Confira as dimensões e ajuste a orientação.','success');return;}
   projectMessage(updating?'STL atualizado. Todos os percursos precisam ser recalculados. '+(review?review+' seleção(ões) precisam de revisão na aba Geometria.':'As regiões reconhecidas foram mantidas. Confira o bloco e as alturas.'):'STL importado. Ajuste a orientação e salve o projeto para continuar depois.','success');
- }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+(format==='stl'?' o STL: ':' o modelo: ')+error.message,'error');}
+ }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+(format==='stl'?' o STL: ':' o modelo: ')+error.message,'error');return {ok:false,message:error.message};}
  finally{projectIOBusy=false;renderProgram();}
 }
 function requestSTLInput(event){
@@ -1888,8 +2048,8 @@ function requestSTLInput(event){
  event.preventDefault();return requestSTL(false);
 }
 async function requestSTL(updating,{input=null,beforeImport}={}){
- if(typeof originalModel!=='undefined'&&originalModel?.dxf){status('Este projeto contém um desenho vetorial DXF.');return;}
- if(projectIOBusy||worker||cavityWorker||recalculationRun||(!updating&&entries.length))return;
+ if(updating&&typeof originalModel!=='undefined'&&originalModel?.dxf){status('Este projeto contém um desenho vetorial.');return;}
+ if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
  if(updating&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)&&getDesktop()){
   const controller=getDesktop().getSolidCraftController();
   controller?.refreshContext?.();
@@ -1903,7 +2063,7 @@ async function requestSTL(updating,{input=null,beforeImport}={}){
    const message='O projeto mudou enquanto o seletor estava aberto. Selecione o modelo novamente.';
    projectMessage(message,'error');return {ok:false,message};
   }
-  beforeImport?.();await loadSTLFile(file,handle,updating);return {ok:true};
+  beforeImport?.();return await loadSTLFile(file,handle,updating)??{ok:true};
  };
  const fallback=async()=>{
   if(!input){$(updating?'stl-update-file':'file').click();return;}

@@ -1,6 +1,7 @@
 // Model-space DXF in millimetres. Only endpoints within floating-point noise
 // (0.0000001 mm) can meet. Longer gaps remain open.
 export const DXF_JOIN_TOLERANCE=1e-7;
+export const DXF_ARC_TOLERANCE=.002;
 export const DXF_UNITS=Object.freeze({in:25.4,ft:304.8,mm:1,cm:10,m:1000,um:.001,km:1e6,yd:914.4,mil:.0254,uin:.0000254,mi:1609344,angstrom:1e-7,nm:1e-6,dm:100,dam:10000,hm:100000,gm:1e12,au:149597870700000,ly:9.4607304725808e18,pc:3.08567758149137e19,usft:1200000/3937,usin:100000/3937,usyd:3600000/3937,usmi:6336000000/3937});
 const unitCodes=['','in','ft','mi','mm','cm','m','km','uin','mil','yd','angstrom','nm','um','dm','dam','hm','gm','au','ly','pc','usft','usin','usyd','usmi'];
 const tau=2*Math.PI,epsilon=DXF_JOIN_TOLERANCE,dxfCache=new WeakMap();
@@ -103,7 +104,7 @@ export function readDXF(text){
  if(!segments.length)throw Error('O DXF não contém geometria 2D suportada.'+(Object.keys(skipped).length?' Entidades ignoradas: '+Object.keys(skipped).join(', '):''));
  return {segments,unit,skipped};
 }
-function dxfBounds(segments){
+export function dxfBounds(segments){
  const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
  const include=p=>p.forEach((v,j)=>{min[j]=Math.min(v,min[j]);max[j]=Math.max(v,max[j]);});
  for(const edge of segments){
@@ -125,7 +126,7 @@ export function prepareDXFDrawing(parsed,{unit,thickness,name}){
  if(!factor)throw Error('Escolha a unidade do DXF.');
  if(parsed.unit&&parsed.unit!==unit)throw Error('A unidade declarada no DXF deve ser mantida.');
  const {min}=dxfBounds(parsed.segments),place=p=>p.map((v,i)=>(v-min[i])*factor);
- return validateDXFDrawing({name,unit,thickness,originMM:min.map(v=>v*factor),segments:parsed.segments.map(({a,b,c,r,t,s,full,ring})=>({a:place(a),b:place(b),...(c?{c:place(c),r:r*factor,t,s}:{}),...(full?{full:true}:{}),...(ring===undefined?{}:{ring})}))});
+ return validateDXFDrawing({name,unit,thickness,...(parsed.vectorPaths?{sourceFormat:parsed.sourceFormat,vectorPaths:parsed.vectorPaths}:{}),originMM:min.map(v=>v*factor),segments:parsed.segments.map(({a,b,c,r,t,s,full,ring})=>({a:place(a),b:place(b),...(c?{c:place(c),r:r*factor,t,s}:{}),...(full?{full:true}:{}),...(ring===undefined?{}:{ring})}))});
 }
 export function validateDXFDrawing(input){
  if(!input||typeof input.name!=='string'||!input.name.trim()||input.name.length>255||!Object.hasOwn(DXF_UNITS,input.unit)||!pointOK(input.originMM)||
@@ -141,13 +142,26 @@ export function validateDXFDrawing(input){
  });
  const {size,min}=dxfBounds(segments);
  if(size.some(v=>!Number.isFinite(v)||v<0||v>2000.000001)||size.every(v=>v<.001)||min.some(v=>Math.abs(v)>epsilon))throw Error('Dimensões DXF fora dos limites do CAM.');
- return {name:input.name,unit:input.unit,thickness:input.thickness,originMM:input.originMM.slice(),segments};
+ const drawing={name:input.name,unit:input.unit,thickness:input.thickness,originMM:input.originMM.slice(),segments};
+ if(input.sourceFormat!==undefined||input.vectorPaths!==undefined){
+  if(!['svg','bitmap'].includes(input.sourceFormat)||!Array.isArray(input.vectorPaths)||input.vectorPaths.length>segments.length)throw bad();
+  let cursor=0;
+  drawing.vectorPaths=input.vectorPaths.map(({first,count,closed,group,rule,approximated})=>{
+   if(approximated!==undefined&&approximated!==true||first!==cursor||!Number.isInteger(count)||count<1||first+count>segments.length||typeof closed!=='boolean'||!Number.isSafeInteger(group)||group<0||!['nonzero','evenodd','none'].includes(rule))throw bad();
+   for(let i=first+1;i<first+count;i++)if(distance(segments[i-1].b,segments[i].a)>epsilon)throw bad();
+   if(closed&&distance(segments[first].a,segments[first+count-1].b)>epsilon)throw bad();
+   cursor+=count;return {first,count,closed,group,rule,...(approximated?{approximated:true}:{})};
+  });
+  if(cursor!==segments.length)throw bad();
+  drawing.sourceFormat=input.sourceFormat;
+ }
+ return drawing;
 }
 export function dxfStockModel(drawing){
  return {dxf:drawing,triangles:[],size:[...dxfBounds(drawing.segments).size.map(v=>Math.max(.001,v)),drawing.thickness],orientation:[0,0,0]};
 }
 function dxfArcSteps(r,s){
- const angle=Math.min(.15,4*Math.asin(Math.sqrt(Math.min(1,.002/(2*r)))));
+ const angle=Math.min(.15,4*Math.asin(Math.sqrt(Math.min(1,DXF_ARC_TOLERANCE/(2*r)))));
  return Math.max(1,Math.ceil(Math.abs(s)/angle));
 }
 function dxfSampleEdge(edge){
@@ -172,6 +186,16 @@ export function dxfPaths(drawing){
  const cached=dxfCache.get(drawing);if(cached)return cached;
  const edges=drawing.segments;
  if(edges.reduce((count,edge)=>count+(edge.c?dxfArcSteps(edge.r,edge.s)+1:2),0)>DXF_SAMPLE_LIMIT)throw Error('O DXF tem curvas demais para visualizar.');
+ if(drawing.vectorPaths){
+  const paths=drawing.vectorPaths.map(({first,count,closed,group,rule,approximated})=>{
+   const segmentIds=Array.from({length:count},(_,i)=>first+i),points=[];
+   for(const id of segmentIds)points.push(...dxfSampleEdge(edges[id]).slice(0,-1));
+   points.push(closed?points[0]:edges[first+count-1].b);
+   const circle=closed&&dxfDrillCircle(segmentIds.map(id=>[edges[id],1]));
+   return {id:first,kind:closed?'closed':'open',segmentIds,chains:[points],group,rule,approximated,...(circle?{circle}:{})};
+  });
+  dxfCache.set(drawing,paths);return paths;
+ }
  const nodes=[],buckets=new Map(),links=[],paths=[],visited=new Set(),rings=new Map();
  const nodeFor=p=>{
   const ix=Math.floor(p[0]/epsilon),iy=Math.floor(p[1]/epsilon),hits=[];
@@ -183,7 +207,7 @@ export function dxfPaths(drawing){
   buckets.get(key).push(id);return id;
  };
  edges.forEach((edge,i)=>{
-  if(edge.full){visited.add(i);paths.push({id:i,kind:'closed',chains:[dxfSampleEdge(edge)],circle:{center:edge.c,radius:edge.r}});return;}
+  if(edge.full){visited.add(i);paths.push({id:i,kind:'closed',segmentIds:[i],chains:[dxfSampleEdge(edge)],circle:{center:edge.c,radius:edge.r}});return;}
   // Keep closed polyline entities distinct even if two drawings share a vertex.
   if(edge.ring!==undefined){
    visited.add(i);
@@ -195,11 +219,11 @@ export function dxfPaths(drawing){
  for(const [id,indices] of rings){
   const chains=indices.map(index=>dxfSampleEdge(edges[index]));
   const closed=id===indices[0]&&indices.length>=2&&indices.every((index,i)=>distance(edges[index].b,edges[indices[(i+1)%indices.length]].a)<=epsilon);
-  if(!closed){paths.push({id:indices[0],kind:'open',chains});continue;}
+  if(!closed){paths.push({id:indices[0],kind:'open',segmentIds:indices,chains});continue;}
   const points=chains.flatMap(chain=>chain.slice(0,-1));
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
   const drillCircle=dxfDrillCircle(indices.map(index=>[edges[index],1]));
-  points.push(points[0]);paths.push({id,kind:'closed',chains:[points],...(drillCircle?{drillCircle}:{})});
+  points.push(points[0]);paths.push({id,kind:'closed',segmentIds:indices,chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  for(let i=0;i<edges.length;i++){
   if(visited.has(i))continue;
@@ -210,8 +234,9 @@ export function dxfPaths(drawing){
    for(const other of nodes[node].edges)if(!visited.has(other)){visited.add(other);component.push(other);}
   }
   const kind=[...vertexIds].some(id=>nodes[id].edges.length>2||nodes[id].ambiguous)?'branched':[...vertexIds].some(id=>nodes[id].edges.length!==2)?'open':'closed';
-  if(kind!=='closed'){paths.push({id:i,kind,chains:component.map(id=>dxfSampleEdge(edges[id]))});continue;}
-  const points=[],arcs=[];let id=i,node=links[i][0];
+  if(kind==='branched'){paths.push({id:i,kind,segmentIds:component,chains:component.map(id=>dxfSampleEdge(edges[id]))});continue;}
+  const points=[],arcs=[];let node=kind==='open'?[...vertexIds].find(n=>nodes[n].edges.length===1):links[i][0];
+  let id=kind==='open'?nodes[node].edges[0]:i;
   for(let j=0;j<component.length;j++){
    const [a,b]=links[id],samples=dxfSampleEdge(edges[id]);
    if(a!==node)samples.reverse();
@@ -220,10 +245,25 @@ export function dxfPaths(drawing){
    id=nodes[node].edges.find(other=>other!==id);
   }
   if(points.length>160000)throw Error('O perfil DXF tem segmentos demais.');
-  if(points.length)points.push(points[0]);
-  const drillCircle=dxfDrillCircle(arcs);
-  paths.push({id:i,kind,chains:[points],...(drillCircle?{drillCircle}:{})});
+  if(points.length)points.push(kind==='closed'?points[0]:nodes[node].point);
+  const drillCircle=kind==='closed'&&dxfDrillCircle(arcs);
+  paths.push({id:i,kind,segmentIds:component,chains:[points],...(drillCircle?{drillCircle}:{})});
  }
  paths.sort((a,b)=>a.id-b.id);
  dxfCache.set(drawing,paths);return paths;
+}
+
+const traceCache=new WeakMap();
+export function dxfTracePaths(drawing){
+ const cached=traceCache.get(drawing);if(cached)return cached;
+ const paths=dxfPaths(drawing),segments=[],byId=new Map();
+ for(const path of paths){
+  if(path.kind!=='branched')byId.set(path.id,path);
+  if(path.segmentIds.length===1){segments.push(path);continue;}
+  for(const index of path.segmentIds){
+   const segment={id:'s'+index,parentId:path.id,kind:'open',chains:[dxfSampleEdge(drawing.segments[index])]};
+   segments.push(segment);byId.set(segment.id,segment);
+  }
+ }
+ const result={segments,byId};traceCache.set(drawing,result);return result;
 }

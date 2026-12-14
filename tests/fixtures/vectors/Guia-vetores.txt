@@ -1,0 +1,34 @@
+OFICINA CAM • TESTE LOCAL DE IMPORTAÇÃO VETORIAL
+
+Abra Oficina-CAM.html no Edge ou Chrome. O HTML contém o aplicativo completo e pode ser aberto com a rede desligada. As abas do importador de imagens, a geração do percurso e a simulação rodam no próprio computador. O idioma da primeira abertura é inglês. Para mudar, use o seletor de idioma da janela inicial ou das configurações.
+
+Experimente o mesmo O de três maneiras
+
+1. Em Importar modelo (Import model), abra Exemplos/Letra-O.dxf. Confira 20 × 20 mm e confirme a espessura. Em Entalhe em V, abra Geometria e clique em Selecionar regiões fechadas. Clique na faixa entre as duas circunferências. O furo central de Ø14 mm fica preservado.
+
+2. Repita com Letra-O.svg. O desenho usa grupos transformados, arcos e preenchimento evenodd. A página mede 40 × 40 mm e o desenho, 20 × 20 mm. A prévia informa as dimensões da geometria.
+
+3. Em Importar modelo, abra Letra-O.png e informe 20 mm de largura para a imagem inteira. A aba inicial é Relevo 3D. Escolha Vetorizar desenho, mantenha o limiar 128 e a área mínima 0. Compare o original e os dois contornos. Criar contornos adiciona o desenho ao projeto. Escolha Entalhe em V como nos passos anteriores. Letra-O.jpg traz o mesmo ensaio sobre fundo branco.
+
+4. Para reproduzir a comparação, use a fresa em V de 60°, ponta aguda, Ø máximo 6 mm e comprimento de corte 6 mm. Use profundidade máxima 2,9 mm e calcule. Abra Simulação, inspecione o centro preservado e salve a operação. Em Projetos-e-NC há três projetos .ofcam editáveis e suas exportações de teste para Mach3. A pasta também inclui capturas da prévia e da simulação.
+
+5. Para testar Trace, abra Tracos-abertos.svg em Importar modelo. O SVG declara dimensões em pixels. Informe 72 mm para o maior lado do desenho e marque a confirmação de tamanho. Em Gravação em Linha, selecione os três traços. Confira em simulação as retrações entre eles. A exportação de referência usa profundidade 0,4 mm e altura segura 5 mm.
+
+Controles da imagem
+
+O recorte e o tamanho físico são compartilhados pelas três abas. Cada aba mantém seus próprios ajustes enquanto a janela está aberta. No modo Vetorizar desenho, aumente o limiar para exigir tinta mais forte. Ative Vetorizar tons claros para desenhos claros sobre fundo escuro. A transparência total é fundo, inclusive com inversão. A área mínima em mm² remove componentes de tinta pequenos. Cancelar descarta a prévia. Depois de confirmar, o .ofcam incorpora os contornos em milímetros. Para mudar o limiar de um desenho já criado, importe novamente a imagem.
+
+Formatos e limites desta versão
+
+• DXF ASCII mantém o leitor existente de LINE, ARC, CIRCLE, LWPOLYLINE e POLYLINE 2D, incluindo arcos por bulge. Confira no importador o aviso de entidades omitidas.
+• SVG aceita line, polyline, polygon, rect, circle, ellipse e path, grupos, transformações afins, viewBox e unidades físicas. As duas regras de preenchimento aceitas são evenodd e nonzero. Caminhos abertos ou explicitamente sem preenchimento ficam disponíveis no Trace. O Entalhe em V requer regiões preenchidas com bordas fechadas e inequívocas. Para um furo em um logo SVG, use um caminho composto com a regra de preenchimento apropriada.
+• O SVG é lido como dados locais. Texto, imagens e elementos como use recebem aviso. Converta textos, clones e efeitos em caminhos antes da importação. Folhas de estilo, máscaras e recortes exigem expansão prévia. Geometria fora da página é mostrada inteira com aviso. O Trace segue o centro geométrico dos traços.
+• Curvas Bézier e arcos elípticos são aproximados com tolerância de 0,002 mm. O importador conserva arcos circulares quando a transformação mantém essa geometria. SVG/DXF aceitam arquivos de até 8 MB. O desenho vetorial aceita até 40 mil segmentos. O Entalhe em V também aplica seus limites de complexidade e verificação de bordas.
+• A vetorização usa o limite entre tinta e fundo. A grade tem até 1024 amostras no maior lado do recorte e a interface avisa quando reduz a resolução. A precisão depende da imagem, da escala e do limiar. Compare o original e os contornos para conferir letras finas. Os melhores resultados são com logos limpos e letras de alto contraste.
+• O pacote é a versão web portátil. Os arquivos .nc são amostras de exportação para inspeção. Os testes foram executados em software.
+
+Resultados do ensaio de referência
+
+Nos três projetos, a simulação removeu material no anel e manteve intacto o estoque no centro. A profundidade máxima calculada foi 2,587 mm e cada percurso teve 291 pontos. Entre o SVG transformado e o DXF, a diferença de percurso foi zero. Entre o PNG de 256 × 256 e o DXF, a maior distância medida dos vértices de um percurso aos segmentos do outro, nos dois sentidos, foi 0,00140 mm. Um pixel desse PNG equivale a 0,078125 mm. Estes números correspondem à letra O fornecida.
+
+Também foram exercitados a seleção, a prévia, o recorte, a troca de abas, o cancelamento, as traduções, os deslocamentos seguros do Trace, o salvar/reabrir/editar e a exportação Mach3. As regressões de Trace, Entalhe em V, Relevo 3D e Photo V-Carve incluíram a simulação no navegador.
