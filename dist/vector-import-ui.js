@@ -1,11 +1,11 @@
 import {dxfDimensions,prepareDXFDrawing,dxfPaths} from './dxf.js';
 
-export function drawVectorPreview(canvas,drawing,frame){
+export function drawVectorPreview(canvas,drawing,frame,{clear=true,color}={}){
  const {width:W,height:H}=canvas,ctx=canvas.getContext('2d'),[w,h]=frame??dxfDimensions(drawing,'mm'),s=Math.min((W-12)/Math.max(.001,w),(H-12)/Math.max(.001,h));
- ctx.fillStyle='#17252d';ctx.fillRect(0,0,W,H);ctx.lineWidth=1.4;
+ if(clear){ctx.fillStyle='#17252d';ctx.fillRect(0,0,W,H);}ctx.lineWidth=1.4;
  for(const path of dxfPaths(drawing)){
   ctx.beginPath();for(const chain of path.chains)chain.forEach(([x,y],i)=>{const X=(W-w*s)/2+(x+(frame?drawing.originMM[0]:0))*s,Y=(H+h*s)/2-(y+(frame?drawing.originMM[1]:0))*s;if(i)ctx.lineTo(X,Y);else ctx.moveTo(X,Y);});
-  ctx.strokeStyle=path.kind==='closed'?'#76e3ae':'#ffc977';ctx.stroke();
+  ctx.strokeStyle=color??(path.kind==='closed'?'#76e3ae':'#ffc977');ctx.stroke();
  }
 }
 export async function confirmSVGImport(parsed,name,doc=document){

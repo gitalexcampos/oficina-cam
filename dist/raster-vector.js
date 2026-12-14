@@ -20,12 +20,13 @@ function circular(points,pixel){
  }
  const a=[c[0]+r,c[1]];return {a,b:a,c,r,t:0,s:turn*2*Math.PI,full:true};
 }
-export function vectorizeRaster(raster,widthMM,heightMM,{threshold,invert,minArea}){
+export function rasterInkMask(raster,widthMM,heightMM,{threshold,invert,minArea}){
  if(!Number.isInteger(threshold)||threshold<1||threshold>254||typeof invert!=='boolean'||!Number.isFinite(minArea)||minArea<0||![widthMM,heightMM].every(v=>v>0&&v<=2000))throw Error('Confira o limiar, o tamanho e a área mínima.');
  const {width:w,height:h,tones,alpha}=raster,pitchX=widthMM/w,pitchY=heightMM/h,level=threshold+.25;
  const field=new Float32Array(w*h),visited=new Uint8Array(w*h);
  for(let i=0;i<field.length;i++)field[i]=(invert?tones[i]:255-tones[i])*alpha[i]/255;
  let removed=0;
+ const removedPixels=new Uint8Array(w*h);
  if(minArea>0){
   const queue=new Int32Array(w*h);
   for(let i=0;i<field.length;i++){
@@ -35,9 +36,18 @@ export function vectorizeRaster(raster,widthMM,heightMM,{threshold,invert,minAre
     const k=queue[j],x=k%w;
     for(const l of [x?k-1:-1,x<w-1?k+1:-1,k-w,k+w])if(l>=0&&l<field.length&&!visited[l]&&field[l]>=level){visited[l]=1;queue[end++]=l;}
    }
-   if(end*pitchX*pitchY<minArea){removed++;for(let j=0;j<end;j++)field[queue[j]]=0;}
+   if(end*pitchX*pitchY<minArea){removed++;for(let j=0;j<end;j++){field[queue[j]]=0;removedPixels[queue[j]]=1;}}
   }
  }
+ return {w,h,pitchX,pitchY,field,level,removed,removedPixels};
+}
+
+export function vectorizeRaster(raster,widthMM,heightMM,options){
+ return outlineInkMask(rasterInkMask(raster,widthMM,heightMM,options));
+}
+
+export function outlineInkMask(mask){
+ const {w,h,pitchX,pitchY,field,level,removed}=mask;
  const at=(x,y)=>x>=0&&x<w&&y>=0&&y<h?field[y*w+x]:0,vertices=new Map(),links=new Map();
  const id=(x,y,vertical)=>2*((y+1)*(w+2)+x+1)+vertical;
  function crossing(x,y,vertical){

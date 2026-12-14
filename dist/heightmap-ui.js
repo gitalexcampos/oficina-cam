@@ -1,6 +1,4 @@
-import {vectorizeRaster} from './raster-vector.js';
-import {prepareDXFDrawing} from './dxf.js';
-import {drawVectorPreview} from './vector-import-ui.js';
+import {rasterVectorFields,rasterVectorPanel} from './raster-vector-ui.js';
 import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
 import {reliefSettings,reliefFraction,reliefHeightMM,reliefMesh} from './heightmap.js';
 import {photoEncode,photoMachiningPaths,validateImageCrop,PHOTO_GRID_LIMIT} from './photo-vcarve.js';
@@ -31,14 +29,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    <label>Profundidade máxima · mm<input id="photo-depth" type="number" min=".001" step="any"></label>
    <label>Contraste<input id="photo-contrast" type="number" min=".1" max="4" step="any"></label></div>
    <label><input id="photo-invert" type="checkbox"> Inverter tons da foto</label><p class="hint" id="photo-meaning"></p></fieldset>
-   <fieldset id="vector-panel" role="tabpanel" aria-labelledby="vector-tab"><div class="vector-previews">
-   <figure><figcaption>Imagem original</figcaption><canvas id="vector-original" width="320" height="180"></canvas></figure>
-   <figure><figcaption>Contornos vetoriais</figcaption><canvas id="vector-preview" width="320" height="180"></canvas></figure></div>
-   <div class="field-grid"><label>Limiar de tinta · 1–254<input id="vector-threshold" type="number" min="1" max="254" step="1" value="128"></label>
-   <label>Área mínima da mancha · mm²<input id="vector-min-area" type="number" min="0" step="any" value="0"></label>
-   <label>Espessura do bloco · mm<input id="vector-stock" type="number" min=".001" max="2000" step="any" value="3"></label></div>
-   <label><input id="vector-invert" type="checkbox"> Vetorizar tons claros</label>
-   <p class="hint">O limiar seleciona a intensidade mínima de tinta. Pixels transparentes ficam no fundo.</p></fieldset>
+   <fieldset id="vector-panel" role="tabpanel" aria-labelledby="vector-tab">${rasterVectorFields}</fieldset>
    <p id="relief-size" role="status"></p><div class="library-actions"><button type="button" id="relief-cancel">Cancelar</button><button value="import" id="relief-accept">Criar relevo</button></div></form>`;
   const el=id=>dialog.querySelector('#'+id),num=id=>el(id).valueAsNumber;
   const sourceWidth=bitmap.width,sourceHeight=bitmap.height,saved=context.edit?.photo;
@@ -55,10 +46,12 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   for(const [i,t] of tools.entries()){
    const o=doc.createElement('option');o.value=i;o.textContent='T'+t.toolNumber+' · '+(t.name??'V padrão')+' · '+t.vAngle+'° · ponta Ø'+t.tipDiameter+' · Ø máx. '+t.diameter+' mm';el('photo-tool').append(o);
   }
+  const vector=rasterVectorPanel(el,doc,tools,context.name);
   let mode=context.edit?'photo':'relief',cacheKey='',raster,encodedPixels,pending;
   function update(event){
    const isPhoto=mode==='photo',isVector=mode==='vector',accept=el('relief-accept'),message=el('relief-size');
    accept.disabled=true;pending=null;
+   dialog.classList.toggle('editing-vectors',isVector);
    for(const name of ['relief','photo','vector']){
     const panel=el(name+'-panel'),tab=el(name+'-tab');
     panel.hidden=panel.disabled=name!==mode;tab.setAttribute('aria-selected',String(name===mode));
@@ -70,21 +63,16 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     if(event?.target===el('image-height'))set('relief-width',num('image-height')/aspect);
     const widthMM=num('relief-width'),height=reliefHeightMM({widthMM},aspect);
     if(event?.target!==el('image-height'))set('image-height',Number(height.toFixed(6)));
-    const samples=isVector?1024:isPhoto?PHOTO_GRID_LIMIT:Number(el('relief-samples').value);
+    const samples=isVector?vector.samples():isPhoto?PHOTO_GRID_LIMIT:Number(el('relief-samples').value);
     const key=JSON.stringify([crop,samples]);
     if(key!==cacheKey){raster=sampleRasterImage(bitmap,samples,doc,crop);cacheKey=key;encodedPixels=null;}
     let info=sourceWidth+' × '+sourceHeight+' px → '+Number(widthMM.toFixed(3))+' × '+Number(height.toFixed(3))+' mm · '+raster.width+' × '+raster.height+' amostras';
     if(isVector){
-     const original=el('vector-original'),ctx=original.getContext('2d'),s=Math.min((original.width-12)/widthMM,(original.height-12)/height);
-     ctx.fillStyle='#eee';ctx.fillRect(0,0,original.width,original.height);
-     ctx.drawImage(bitmap,crop.x,crop.y,crop.w,crop.h,(original.width-widthMM*s)/2,(original.height-height*s)/2,widthMM*s,height*s);
-     const parsed=vectorizeRaster(raster,widthMM,height,{threshold:num('vector-threshold'),minArea:num('vector-min-area'),invert:el('vector-invert').checked});
-     if(!el('vector-stock').checkValidity()||!Number.isFinite(num('vector-stock')))throw Error('Confira a espessura do bloco.');
-     const drawing=prepareDXFDrawing(parsed,{unit:'mm',thickness:num('vector-stock'),name:context.name});
-     drawVectorPreview(el('vector-preview'),drawing,[widthMM,height]);
-     info+=' · '+parsed.vectorPaths.length+' contornos · '+parsed.removed+' manchas removidas';
+     const result=vector.preview(raster,widthMM,height,bitmap,crop,event);
+     info+=' · '+result.info;
      if(Math.max(crop.w,crop.h)>samples)info+=' · resolução reduzida para a grade indicada';
-     pending={mode,drawing};
+     if(!result.drawing){message.textContent=info;return;}
+     pending={mode,drawing:result.drawing};
     }else if(isPhoto){
      const tool=tools[Number(el('photo-tool').value)];if(!tool)throw Error('Cadastre uma fresa em V na Biblioteca.');
      if(context.bounds&&(widthMM>context.bounds[0]+1e-8||height>context.bounds[1]+1e-8))throw Error('A área da foto deve caber no bloco atual.');
@@ -116,6 +104,9 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     message.textContent=info;accept.disabled=false;
    }catch(error){
     const canvas=el(isVector?'vector-preview':isPhoto?'photo-preview':'relief-preview');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+    if(isVector){
+     const prepared=el('vector-prepared');prepared.getContext('2d').clearRect(0,0,prepared.width,prepared.height);
+    }
     message.textContent=error.message;
    }
   }

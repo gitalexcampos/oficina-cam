@@ -44,6 +44,7 @@
 .relief-import{width:min(560px,94vw);max-height:90vh;overflow:auto}
 .relief-import fieldset{padding:8px;border:0;margin:0;min-width:0}
 .relief-import fieldset[hidden]{display:none}
+.relief-import.editing-vectors{width:min(820px,94vw)}.vector-previews.three{grid-template-columns:repeat(3,minmax(0,1fr))}.editing-vectors [hidden]{display:none!important}.editing-vectors canvas{width:100%;height:auto}.editing-vectors #vector-panel .field-grid{grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px 12px;align-items:end}.editing-vectors .library-actions{position:sticky;bottom:0;background:var(--panel,#263340);padding:8px 0;z-index:1}.editing-vectors #vector-panel label{min-width:0}@media(max-width:540px){.vector-previews.three{grid-template-columns:1fr 1fr}.vector-previews.three figure:last-child{grid-column:1/-1;max-width:70%;justify-self:center}}
 .vector-previews{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vector-previews figure{min-width:0;margin:0}.vector-previews figcaption{font-size:.85rem}
 .image-mode-tabs,.image-previews{display:flex;gap:8px;align-items:center}
 .image-mode-tabs button{flex:1}

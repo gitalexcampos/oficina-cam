@@ -25,7 +25,7 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
    storage.setItem('oficina-cam.tools.v1',serializeToolLibrary(tools));
   });
   await openImage('retrato.jpg');
-  await page.locator('.relief-import summary').click();await $('crop-x').fill('4');await $('crop-w').fill('450');await $('crop-h').fill('500');await $('relief-width').fill('36');
+  await page.locator('.relief-import details:has(#crop-x) > summary').click();await $('crop-x').fill('4');await $('crop-w').fill('450');await $('crop-h').fill('500');await $('relief-width').fill('36');
   await $('relief-range').fill('2.3');await $('relief-invert').check();await $('photo-tab').click();
   await $('photo-contrast').fill('1.2');await $('photo-angle').fill('28');await $('photo-spacing').fill('0.7');await $('photo-depth').fill('1');
   assert.match(await $('photo-tool').textContent(),/T31.*V de teste/);assert.match(await $('relief-size').textContent(),/sobrepor/);await $('relief-tab').click();

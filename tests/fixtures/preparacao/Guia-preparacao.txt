@@ -1,0 +1,34 @@
+OFICINA CAM • PREPARAR UMA IMAGEM PARA ENTALHE OU TRACE
+
+Extraia o ZIP e abra Oficina-CAM.html no Edge ou Chrome. Em Importar modelo (Import model), escolha um PNG ou JPG. A janela abre em Relevo 3D. Selecione Vetorizar desenho. O aplicativo respeita o idioma salvo e começa em inglês no primeiro uso.
+
+Logo ou desenho
+
+• Abra Exemplos/Logo.png e ajuste a largura para 80 mm. O padrão Bordas (Entalhe em V) gera dois contornos fechados. Clique em Criar contornos. No Entalhe em V, selecione a faixa preenchida. O centro transparente fica preservado.
+• Abra Assinatura.png, ajuste a largura para 80 mm e escolha Linha central (Trace). Em Mostrar na prévia, experimente Só bordas, Só linha central e Ambas sobrepostas. Criar linha central envia apenas os caminhos azuis. Para gravar, escolha Gravação em Linha e selecione os dois traços. O projeto Assinatura-Trace.ofcam já contém essa operação.
+• Curva.png produz um caminho aberto. Cruzamento.png produz quatro braços independentes que chegam ao centro. Circulo.png produz uma única volta fechada. O afinamento mantém separados componentes de tinta desconectados e a simplificação das polilinhas usa tolerância de 0,45 do menor passo da grade.
+• Remover ramificações até está em milímetros. O padrão é 0,2 mm. Use zero para comparar com o esqueleto completo. A remoção se aplica a um braço terminal curto numa bifurcação quando os outros dois são pelo menos três vezes mais longos. Cruzamentos de quatro braços ficam preservados. Um ponto isolado não define um percurso Trace. Em desenhos de um pixel de espessura, pixels que se tocam apenas pelo canto podem aparecer como pontos separados. Confira-os na prévia.
+
+Foto: simplificar antes
+
+1. Abra Exemplos/retrato.jpg e escolha Foto: simplificar antes. As três prévias mostram original, foto simplificada e contornos. Azul na prévia simplificada identifica o tom escolhido para entalhar.
+2. Comece com dois tons. Ajuste Suavização, Contraste e Separação claro/escuro. Com três ou quatro tons, escolha uma faixa específica em Tom a entalhar. Em cada confirmação, só essa faixa é enviada pelas bordas ao projeto. O recorte e as dimensões em milímetros valem para as três abas.
+3. Em Inspecionar detalhes na escala final, escolha a fresa de comparação. O vermelho mostra manchas e ramificações removidas. O amarelo estima regiões estreitas em relação à amostragem ou à ponta plana da ferramenta. A análise usa um disco na grade da imagem. A simulação da operação usa a geometria 3D da fresa e a profundidade efetiva.
+4. Clique em Criar contornos, escolha Entalhe em V e selecione a região desejada. O projeto Retrato-simplificado.ofcam permite abrir o resultado do ensaio diretamente. Logo-preparado.ofcam contém um PNG transparente que passou pelo modo Foto com dois tons e manteve o furo.
+
+Comparação do retrato
+
+Abra Comparacao-retrato.png para comparar a máscara, os contornos e a área varrida pelos percursos calculados. O ensaio usou a foto inteira, largura de 50 mm, grade de 55 × 64 amostras, área mínima de 2 mm² e fresa em V de 60°, ponta aguda, Ø máximo 6 mm e profundidade limitada a 1,2 mm. Foi selecionado o tom escuro nos dois casos.
+
+Direto, limiar 128 — 18 contornos, 4 regiões calculadas e 14 furos. O filtro de área removeu 4 manchas pequenas.
+Simplificar antes, suavização 8, contraste 1, separação 128, dois tons — 13 contornos, 1 região calculada e 12 furos. Depois da suavização, nenhuma mancha adicional caiu abaixo do limite de área.
+
+A boca deixou de ser reconhecível, as pequenas marcas claras das condecorações desapareceram e o contorno do rosto ficou mais simples. O boné e a gola continuaram visíveis. Nove dos 14 furos diretos ainda coincidiam em pelo menos uma amostra com algum furo do vetor simplificado. Para conservar mais feições, reduza a suavização e compare as prévias antes de confirmar. As áreas largas com material restante também dependem do limite de profundidade.
+
+Processamento e limites
+
+A simplificação usa suavização bilateral local em tons de cinza, ponderada pela transparência, seguida de redução a 2–4 tons. O aplicativo reaproveita o vetorizador de bordas e o seletor existentes. A linha central usa afinamento em duas fases, divisão em ramos e simplificação geométrica. Não há dependência adicional, CDN ou upload. O modo Logo começa com grade máxima de 1024 pixels e Foto com 128; ambos permitem ajuste. A janela informa a grade efetiva. Características menores que uma amostra podem desaparecer na redução.
+
+Alterar controles, trocar a prévia ou cancelar mantém o projeto intacto. O arquivo de imagem original é preservado. Depois de confirmar, o .ofcam guarda a geometria vetorial na escala escolhida; para refazer a preparação com outros parâmetros, reabra a imagem. O Entalhe em V aplica seus próprios limites de complexidade, diâmetro da ponta e profundidade.
+
+A comparação, o salvar/reabrir e os testes de simulação foram feitos em software. A execução offline foi verificada no HTML portátil com Edge sem rede. O retrato de Grace Hopper é a fotografia da Marinha dos EUA distribuída no conjunto de exemplos do Matplotlib e já usada nos testes do Oficina CAM.
