@@ -37,6 +37,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  modelUpload.hidden=true;if(modelOriginalHint)modelOriginalHint.hidden=true;
  const modelSources=make('div','model-sources'),modelComputer=make('button','model-source-button','Do computador'),modelSolidCraft=make('button','model-source-button','Do SolidCraft');
  modelSources.id='model-source-chooser';modelComputer.id='model-import-computer';modelSolidCraft.id='model-import-solidcraft';modelComputer.type=modelSolidCraft.type='button';modelSources.append(modelComputer,modelSolidCraft);modelSection.prepend(modelSources);
+ const modelImage=make('button','model-source-button','Importar imagem');modelImage.id='model-import-image';modelImage.type='button';modelImage.onclick=()=>importImage?.();modelSection.prepend(modelImage);
  const modelSolidCraftHost=make('div','model-solidcraft-host');modelSolidCraftHost.id='model-solidcraft-host';modelSolidCraftHost.hidden=true;modelSection.append(modelSolidCraftHost);
  let modelChoice=null,modelSourceContext=null;
  modelComputer.onclick=()=>{const source=getModelSource();if(source.busy||source.canImport===false)return;if(importModel)importModel();else $('file').click();};
@@ -51,7 +52,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  function syncModelSource(){
   const source=getModelSource(),context=JSON.stringify([source.key??null,source.kind,!!source.desktop]);if(context!==modelSourceContext){modelSourceContext=context;modelChoice=null;}
   const loaded=source.kind!=='none',vector=source.format==='dxf',cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
-  modelSources.hidden=loaded;modelSolidCraft.hidden=!source.desktop;modelComputer.disabled=modelSolidCraft.disabled=!!source.busy||source.canImport===false;
+  modelImage.disabled=!!source.busy;modelSources.hidden=loaded;modelSolidCraft.hidden=!source.desktop;modelComputer.disabled=modelSolidCraft.disabled=!!source.busy||source.canImport===false;
   if($('viewport-model-kind'))$('viewport-model-kind').textContent=source.format==='image'?'Relevo':source.format?.toUpperCase()??'STL';
   stepExport.hidden=!source.hasSTEP;stepExport.disabled=!!source.busy;
   modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=vector||source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;

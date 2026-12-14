@@ -16,7 +16,12 @@ export function showSTLPicker(environment=globalThis,{allFormats=false}={}){
  // available. Unsupported browsers should use the ordinary input[type=file].
  if(!canPickSTL(environment))return Promise.reject(projectFileError('NotSupportedError','Este navegador usa o seletor de arquivo convencional.'));
  return (async()=>{
-  const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types:allFormats?[{description:'STL, STEP, IGES, OBJ, DXF, PNG, JPEG',accept:{'image/png':['.png'],'image/jpeg':['.jpg','.jpeg'],'application/octet-stream':['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']}}]:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}]});
+  const images={'image/png':['.png'],'image/jpeg':['.jpg','.jpeg']};
+  const types=allFormats?[
+   {description:'Modelos, desenhos e imagens',accept:{...images,'application/octet-stream':['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']}},
+   {description:'Imagens PNG e JPEG',accept:images}
+  ]:[{description:'Modelo STL',accept:{'model/stl':['.stl']}}];
+  const handles=await environment.showOpenFilePicker({id:'oficina-cam-stl',multiple:false,types});
   const handle=handles?.[0];
   if(!projectSourceFileHandle(handle))throw projectFileError('AbortError','Nenhum STL selecionado.');
   const file=await handle.getFile();

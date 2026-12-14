@@ -22,6 +22,9 @@ assert.deepEqual(first.calls,[['read']],'new picker handles already have read ac
 const drawing={name:'profile.dxf'},drawingHandle={kind:'file',getFile:async()=>drawing};
 const pickedDrawing=await showSTLPicker({showOpenFilePicker:async options=>{
  assert.deepEqual(options.types[0].accept['application/octet-stream'],['.stl','.step','.stp','.ste','.igs','.iges','.obj','.dxf']);
+ const images={'image/png':['.png'],'image/jpeg':['.jpg','.jpeg']};
+ for(const [type,extensions] of Object.entries(images))assert.deepEqual(options.types[0].accept[type],extensions);
+ assert.deepEqual(options.types[1].accept,images);
  return [drawingHandle];
 }},{allFormats:true});
 assert.equal(pickedDrawing.file,drawing);

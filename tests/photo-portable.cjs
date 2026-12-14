@@ -10,10 +10,10 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
  page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE',e.message)});
  page.on('dialog',d=>d.accept(d.type()==='prompt'?'Retrato em madeira':undefined));
  await page.addInitScript(()=>{delete window.showOpenFilePicker;delete window.showSaveFilePicker;});page.setDefaultTimeout(10000);
- async function openImage(name){const c=page.waitForEvent('filechooser');await $('ribbon-image').click();await (await c).setFiles(path.join(fixtures,name));await $('relief-title').waitFor();}
+ async function openImage(name,button='ribbon-image'){const c=page.waitForEvent('filechooser');await $(button).click();await (await c).setFiles(path.join(fixtures,name));await $('relief-title').waitFor();}
  try{
   await page.goto(pathToFileURL(path.join(out,'Oficina-CAM.html')).href);await $('startup-language').selectOption('pt');await $('startup-continue').click();
-  const before=await state();await openImage('retrato.jpg');
+  const before=await state();await openImage('retrato.jpg','ribbon-model');
   assert.equal(await $('relief-tab').getAttribute('aria-selected'),'true');await $('photo-tab').click();
   assert.match(await $('relief-size').textContent(),/resolução reduzida/);
   await $('photo-depth').fill('11');assert.ok(await $('relief-accept').isDisabled());assert.match(await $('relief-size').textContent(),/corte útil/);
@@ -36,7 +36,7 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
   const orig=await page.evaluate(()=>entries[0].parameters.photo.original);
   assert.equal(orig,fs.readFileSync(path.join(fixtures,'retrato.jpg')).toString('base64'));
   assert.deepEqual(await page.evaluate(()=>[model.triangles.length,projectSource,entries[0].parameters.operation]),[12,null,'photo']);
-  const s=await state();await openImage('relevo.png');await $('photo-tab').click();await $('relief-cancel').click();assert.deepEqual(await state(),s);
+  const s=await state();await $('ribbon-model').click();await openImage('relevo.png','model-import-image');await $('photo-tab').click();await $('relief-cancel').click();assert.deepEqual(await state(),s);
   const f=path.join(out,'Exemplo-Photo-VCarve.ofcam'),save=page.waitForEvent('download');await $('ribbon-project-save').click();await (await save).saveAs(f);
   const doc=JSON.parse(fs.readFileSync(f));assert.equal(doc.version,13);assert.equal(doc.operations[0].toolNumber,31);assert.equal(doc.operations[0].parameters.tipDiameter,.2);assert.equal(doc.operations[0].parameters.photo.original,orig);
   await page.reload();const choose=page.waitForEvent('filechooser');await $('startup-open').click();await (await choose).setFiles(f);
