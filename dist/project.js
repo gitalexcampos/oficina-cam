@@ -1,3 +1,4 @@
+import {reliefSettings} from './heightmap.js';
 import {DRILL_MAX_HOLES} from './drilling.js';
 import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from './dxf.js';
 import {getPostProcessor} from './post-processors.js';
@@ -14,7 +15,7 @@ export const PROJECT_MAX_BYTES=64*1024*1024;
 // Older readers ignore unknown setup fields. Fixture-bearing documents must
 // use an unsupported version so those readers cannot silently drop obstacles.
 // Projects without fixtures keep the existing portable v2 format.
-const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10, projectTraceVersion=11;
+const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10, projectTraceVersion=11, projectImageVersion=12;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['trace','profile2d',...projectPocketOperations]);
@@ -238,7 +239,7 @@ function projectSourceMetadata(input){
  const name=projectText(input.name,'Nome do STL',255);if(/[\\/]/.test(name))throw Error('A referência do STL deve guardar somente o nome do arquivo.');
  const fingerprint=input.fingerprint;if(fingerprint!==undefined&&(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)))throw Error('Assinatura do STL inválida.');
  const size=projectInteger(input.size,'Tamanho do modelo',0,25*1024*1024);
- const format=input.format===undefined?undefined:projectEnum(input.format,['step','iges','obj'],'Formato do modelo');
+ const format=input.format===undefined?undefined:projectEnum(input.format,['step','iges','obj','image'],'Formato do modelo');
  const objUnit=format==='obj'?projectEnum(input.objUnit,['mm','cm','m','in','ft'],'Unidade do OBJ'):undefined;
  let step;
  if(format==='step'){
@@ -253,7 +254,7 @@ function projectSourceMetadata(input){
  }else if(input.step!==undefined)throw Error('STEP original sem vínculo com a malha do projeto.');
  return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size,
   ...(fingerprint===undefined?{}:{fingerprint}),...(input.solidcraftOrigin===undefined?{}:{solidcraftOrigin:projectBool(input.solidcraftOrigin,'Origem SolidCraft')}),...(input.solidcraft===undefined?{}:{solidcraft:projectSolidCraftSource(input.solidcraft)}),
-  ...(format?{format}:{}),...(objUnit?{objUnit}:{}),...(step?{step}:{})};
+  ...(format?{format}:{}),...(format==='image'?{relief:reliefSettings(input.relief)}:{}),...(objUnit?{objUnit}:{}),...(step?{step}:{})};
 }
 function projectState(input,originalModel){
  projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
@@ -299,14 +300,15 @@ export function serializeProject(input){
  const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel)),{originalModel,...metadata}=state;
  const layered=[state.draft,...state.operations].some(({parameters})=>parameters.contourMultiLayer||projectPocketOperations.has(parameters.operation)&&parameters.areaMode==='dxf-profile');
  const hasTrace=[state.draft,...state.operations].some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit');
- const version=hasTrace?projectTraceVersion:[state.draft,...state.operations].some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:[state.draft,...state.operations].some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
+ const version=state.source?.format==='image'?projectImageVersion:hasTrace?projectTraceVersion:[state.draft,...state.operations].some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:[state.draft,...state.operations].some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:[state.draft,...state.operations].some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  const raw=JSON.stringify({format:PROJECT_FORMAT,version,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
- projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion,projectImageVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ if((data.version===projectImageVersion)!==(data.source?.format==='image')||data.version===projectImageVersion&&data.drawing)throw Error('Projeto de relevo inválido.');
  if(data.version===projectFixturesVersion&&(!Array.isArray(data.fixtures)||!data.fixtures.length))throw Error('Projeto com fixadores inválido: os volumes de fixação são obrigatórios nesta versão.');
  if(data.version===projectDXFVersion||[projectLayeredPocketVersion,projectDrillingVersion,projectTraceVersion].includes(data.version)&&data.drawing){
   if(data.model!==null||data.source||data.rotation?.some(value=>value!==0))throw Error('Projeto DXF inválido.');
@@ -326,7 +328,7 @@ export function parseProject(raw){
   }
   return state;
  }
- if(![projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
+ if(![projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectTraceVersion,projectImageVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
  const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model)));
  if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
  return state;

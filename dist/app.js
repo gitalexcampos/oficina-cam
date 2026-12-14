@@ -26,6 +26,7 @@ import {selectedCavities} from './cavity.js';
 import {demoAdaptive3D} from './adaptive-3d.js';
 import {cadPocketTarget,demoContours2D} from './contours-2d.js';
 import {DRILL_MAX_HOLES,drillPointLength,drillHoleFromProfile,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from './drilling.js';
+import {importImageRelief} from './heightmap-ui.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths,dxfTracePaths} from './dxf.js';
 import {confirmDXFImport} from './dxf-ui.js';
 import {profileSilhouetteLoops,resolveProfileGeometry,selectedCADProfiles,cadProfileParameters} from './profile-2d.js';
@@ -1814,6 +1815,10 @@ async function loadSTLFile(file,handle,updating){
   let m=originalModel,sourceFormat={};
   if(format==='stl'){
    if(!identical)m=parseSTL(buffer);
+  }else if(format==='image'){
+   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null);
+   if(!relief)return {ok:false,cancelled:true};
+   m=relief.model;sourceFormat={format,relief:relief.settings};
   }else if(identical){
    sourceFormat={format,...(projectSource.step?{step:projectSource.step}:{}),...(projectSource.objUnit?{objUnit:projectSource.objUnit}:{})};
   }else if(format==='obj'){
@@ -1832,8 +1837,8 @@ async function loadSTLFile(file,handle,updating){
   // Replacing a link must not retarget older projects that share its source key.
   const sameLink=updating&&projectSource?.name===file.name&&handle===linkedSTLHandle;
   const source={key:sameLink&&projectSource?.key||crypto.randomUUID(),name:file.name,lastModified:file.lastModified,size:file.size,...(fingerprint?{fingerprint}:{}),...sourceFormat};
-  if(updating&&(identical||!projectSource?.step&&!source.step&&sameSTLGeometry(originalModel,m))){
-   const metadataChanged=!identical||projectSource?.name!==source.name||projectSource?.lastModified!==source.lastModified||projectSource?.key!==source.key||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
+  if(updating&&(identical&&format!=='image'||!projectSource?.step&&!source.step&&sameSTLGeometry(originalModel,m))){
+   const metadataChanged=!identical||format==='image'&&JSON.stringify(projectSource?.relief)!==JSON.stringify(source.relief)||projectSource?.name!==source.name||projectSource?.lastModified!==source.lastModified||projectSource?.key!==source.key||handle!==linkedSTLHandle;projectSource=source;linkedSTLHandle=handle;
    if(metadataChanged)markProjectChanged();if(handle)void rememberSTLHandle(source.key,handle);updateModelLabels(file.name);
    projectMessage(format==='stl'?'STL sem alterações na geometria. Os percursos e as seleções foram mantidos.':'Modelo sem alterações na geometria. Os percursos e as seleções foram mantidos.','success');return;
   }
@@ -1843,7 +1848,7 @@ async function loadSTLFile(file,handle,updating){
   camWorkspace.open(updating?'model':'setup',updating?undefined:'orientation');
   if(format!=='stl'){projectMessage(updating?'Modelo atualizado. Confira as seleções e recalcule os percursos.':'Modelo importado. Confira as dimensões e ajuste a orientação.','success');return;}
   projectMessage(updating?'STL atualizado. Todos os percursos precisam ser recalculados. '+(review?review+' seleção(ões) precisam de revisão na aba Geometria.':'As regiões reconhecidas foram mantidas. Confira o bloco e as alturas.'):'STL importado. Ajuste a orientação e salve o projeto para continuar depois.','success');
- }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+(format==='stl'?' o STL: ':' o modelo: ')+error.message,'error');}
+ }catch(error){projectMessage('Não foi possível '+(updating?'atualizar':'importar')+(format==='stl'?' o STL: ':' o modelo: ')+error.message,'error');return {ok:false,message:error.message};}
  finally{projectIOBusy=false;renderProgram();}
 }
 function requestSTLInput(event){
@@ -1868,7 +1873,7 @@ async function requestSTL(updating,{input=null,beforeImport}={}){
    const message='O projeto mudou enquanto o seletor estava aberto. Selecione o modelo novamente.';
    projectMessage(message,'error');return {ok:false,message};
   }
-  beforeImport?.();await loadSTLFile(file,handle,updating);return {ok:true};
+  beforeImport?.();return await loadSTLFile(file,handle,updating)??{ok:true};
  };
  const fallback=async()=>{
   if(!input){$(updating?'stl-update-file':'file').click();return;}

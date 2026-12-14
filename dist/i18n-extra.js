@@ -1,6 +1,18 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Relevo por mapa de altura":{"en": "Heightmap relief", "es": "Relieve por mapa de alturas"},
+ "Relevo":{"en": "Relief", "es": "Relieve"},
+ "Prévia do mapa de altura":{"en": "Heightmap preview", "es": "Vista previa del mapa de alturas"},
+ "Largura da peça · mm":{"en": "Part width · mm", "es": "Ancho de la pieza · mm"},
+ "Altura do relevo · mm":{"en": "Relief height · mm", "es": "Altura del relieve · mm"},
+ "Espessura da base · mm":{"en": "Base thickness · mm", "es": "Espesor de la base · mm"},
+ "Amostras no lado maior":{"en": "Samples on the longer side", "es": "Muestras en el lado mayor"},
+ "Inverter claro e escuro":{"en": "Invert light and dark", "es": "Invertir claro y oscuro"},
+ "Criar relevo":{"en": "Create relief", "es": "Crear relieve"},
+ "Escolha um modelo, desenho DXF ou imagem PNG/JPEG.":{"en": "Choose a model, DXF drawing or PNG/JPEG image.", "es": "Elija un modelo, un dibujo DXF o una imagen PNG/JPEG."},
+ "Branco gera o ponto mais alto. Preto e transparência total ficam na base.":{"en": "White is highest. Black and fully transparent pixels stay at the base.", "es": "El blanco genera el punto más alto. El negro y la transparencia total quedan en la base."},
+ "Preto gera o ponto mais alto. Branco e transparência total ficam na base.":{"en": "Black is highest. White and fully transparent pixels stay at the base.", "es": "El negro genera el punto más alto. El blanco y la transparencia total quedan en la base."},
  "Gravação em Linha":{"en": "Trace", "es": "Grabado en línea"},
  "Fresa em V":{"en": "V-bit", "es": "Fresa en V"},
  "Selecionar segmentos individuais":{"en": "Select individual segments", "es": "Seleccionar segmentos individuales"},

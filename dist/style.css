@@ -40,3 +40,5 @@
 .project-tree .operation-node strong.planar-operation-name:before{content:none}
 
 .profile-preview-warning{color:#ffdda0;border-color:#d8a954}
+
+.relief-import canvas{max-width:100%;margin:8px auto;background:#26313c}
