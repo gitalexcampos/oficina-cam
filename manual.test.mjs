@@ -5,7 +5,7 @@ import {renderManual} from './build-manual.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
 
 const result=renderManual(),html=result.html;
-assert.equal(result.chapters.length,29);
+assert.equal(result.chapters.length,36);
 const machineChapter=html.match(/<article[^>]*id="maquinas"[\s\S]*?<\/article>/)?.[0];assert.ok(machineChapter);
 for(const term of ['3.000 mm/min','150 mm/s²','Aplicar ao projeto','Limites por eixo','G4 P3','CV Distance Tolerance'])assert.ok(machineChapter.includes(term),'Machine guide explains '+term);
 for(const id of ['faceamento','desbaste-camadas','adaptativo-3d','desbaste-2d','contorno-externo','paralelo-3d']){
@@ -45,7 +45,7 @@ assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os lim
  assert.ok(!html.includes('campo-contourPasses'),'Removed control is absent from the generated field index');
  assert.ok(article.includes('cobertura, ligações e altura anterior'),'Illustration explains the new operation behavior');
 }
-assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,2,'Screenshots are available offline');
+assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,7,'Screenshots are available offline');
 for(const item of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}))assert.ok(html.includes(item.title.replaceAll('&','&amp;')),'Help field included: '+item.title);
 assert.ok(result.fields>=180);
 assert.ok(!/\{\{(?:diagram|screenshot):/.test(html));

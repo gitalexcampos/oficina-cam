@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {workflowChapters} from './manual-workflow.mjs';
+import {release090Chapters,adaptiveLinksHelp} from './manual-release-090.mjs';
 import {releaseChapters} from './manual-release-089.mjs';
 import {operationChapters} from './manual-operations.mjs';
 import {toolChapters} from './manual-tools.mjs';
@@ -26,21 +27,25 @@ const referenceEntries=(language='pt')=>{
  const seen=new Set();return Object.entries({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}).filter(([,help])=>{const key=help.title+'|'+help.text;if(seen.has(key))return false;seen.add(key);return true;}).map(([key,help])=>[key,{...help,title:translateText(help.title,language),text:translateText(help.text,language)}]).sort((a,b)=>a[1].title.localeCompare(b[1].title,language));
 };
 const referenceChapter=(language='pt')=>({id:'referencia-campos',title:'Referência de campos e comandos',group:'Consulta',summary:'Um índice alfabético das explicações presentes no aplicativo. Use a busca para localizar um campo pelo nome.',html:`<p>Os capítulos anteriores explicam os procedimentos e os exemplos. Esta referência reúne as descrições dos controles do aplicativo para uma consulta pontual.</p><h2 id="referencia-campos-lista">Índice alfabético</h2><div class="reference-list">${referenceEntries(language).map(([key,item])=>`<section><h3 id="campo-${escape(key)}">${escape(item.title)}</h3><p>${escape(item.text)}</p></section>`).join('')}</div>`});
-const order=['inicio','novidades-089','interface','projetos','modelo','bloco-origem','fixadores','operacoes','geometria','alturas','ferramentas','presets','maquinas','faceamento','desbaste-2d','adaptativo-2d','contorno-externo','adaptativo-3d','paralelo-3d','furacao','simulacao','gcode','solidcraft-desktop','mcp-desktop','solucao-problemas','instalacao','glossario','desbaste-camadas','referencia-campos'];
-const groups={inicio:'Comece aqui','novidades-089':'Comece aqui','desbaste-camadas':'Consulta',interface:'Comece aqui',projetos:'Preparação',modelo:'Preparação','bloco-origem':'Preparação',fixadores:'Preparação',operacoes:'Programação',geometria:'Programação',alturas:'Programação',ferramentas:'Bibliotecas',presets:'Bibliotecas',maquinas:'Bibliotecas',simulacao:'Conferir e executar',gcode:'Conferir e executar','solucao-problemas':'Consulta','solidcraft-desktop':'Integração','mcp-desktop':'Integração',instalacao:'Consulta',glossario:'Consulta','referencia-campos':'Consulta'};
+const order=['inicio','novidades-090','novidades-089','interface','projetos','modelo','preparacao-imagens','bloco-origem','fixadores','operacoes','geometria','alturas','ferramentas','presets','maquinas','faceamento','desbaste-2d','adaptativo-2d','contorno-externo','adaptativo-3d','paralelo-3d','contorno-3d-z','crista-constante','furacao','entalhe-v','gravacao-linha','photo-vcarve','simulacao','gcode','solidcraft-desktop','mcp-desktop','solucao-problemas','instalacao','glossario','desbaste-camadas','referencia-campos'];
+const groups={'novidades-090':'Comece aqui','preparacao-imagens':'Preparação',inicio:'Comece aqui','novidades-089':'Comece aqui','desbaste-camadas':'Consulta',interface:'Comece aqui',projetos:'Preparação',modelo:'Preparação','bloco-origem':'Preparação',fixadores:'Preparação',operacoes:'Programação',geometria:'Programação',alturas:'Programação',ferramentas:'Bibliotecas',presets:'Bibliotecas',maquinas:'Bibliotecas',simulacao:'Conferir e executar',gcode:'Conferir e executar','solucao-problemas':'Consulta','solidcraft-desktop':'Integração','mcp-desktop':'Integração',instalacao:'Consulta',glossario:'Consulta','referencia-campos':'Consulta'};
 export function renderManual(language='pt'){
  if(!['pt','en','es'].includes(language))throw Error('Unsupported manual language');
  const localizedChapters=language==='en'?[...enWorkflow,...enOperations,...enTools]:language==='es'?[...esWorkflow,...esOperations,...esTools]:[...workflowChapters,...operationChapters,...toolChapters];
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version.replace(/\.0$/,'');
- const all=[...localizedChapters,...releaseChapters[language],referenceChapter(language)],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
+ const all=[...localizedChapters,...releaseChapters[language],...release090Chapters[language],referenceChapter(language)],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
  if(byId.size!==all.length||byId.size!==order.length||order.some(id=>!byId.has(id)))throw Error('Incomplete or repeated manual chapters');
- const screenshots={workspace:'screenshot-oficina-cam-workspace.jpg',simulation:'screenshot-oficina-cam-simulation.jpg'};
+ const screenshots={workspace:'manual-screenshots/workspace-'+language+'.jpg',simulation:'manual-screenshots/simulation-'+language+'.jpg'};
  const expand=html=>html.replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,language==='en'?enDiagrams:esDiagrams)).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{
-  const filename=screenshots[id];if(!filename)throw Error('Unknown manual screenshot: '+id);const bytes=fs.readFileSync(path.join(root,filename));
+  const filename=screenshots[id]??(['z-contour','scallop','vcarve','trace','photo'].includes(id)?'manual-screenshots/'+id+'-'+language+'.jpg':null);if(!filename)throw Error('Unknown manual screenshot: '+id);const bytes=fs.readFileSync(path.join(root,filename));
   if(bytes[0]!==255||bytes[1]!==216)throw Error('Invalid manual screenshot');
-  return `<figure><img src="data:image/jpeg;base64,${bytes.toString('base64')}" alt="${id==='workspace'?'Vista geral do Oficina CAM com modelo, árvore de operações e painel de programação':'Vista da simulação de remoção de material no Oficina CAM'}" loading="lazy"><figcaption>Vista geral do aplicativo com modelo de exemplo. A disposição pode variar com a largura da janela.</figcaption></figure>`;
+  const example=release090Chapters[language].find(chapter=>chapter.html.includes('{{screenshot:'+id+'}}'));
+  if(example)return `<figure><img src="data:image/jpeg;base64,${bytes.toString('base64')}" alt="${escape(example.title)}" loading="lazy"><figcaption>${escape(example.summary)}</figcaption></figure>`;
+  const captions={pt:{workspace:'Percursos de usinagem da cruz no Oficina CAM',simulation:'Simulação da cruz em madeira no Oficina CAM'},en:{workspace:'Toolpaths for the cross in Oficina CAM',simulation:'Wood machining simulation for the cross in Oficina CAM'},es:{workspace:'Trayectorias de la cruz en Oficina CAM',simulation:'Simulación del mecanizado de la cruz en madera en Oficina CAM'}};
+  const caption=captions[language][id];
+  return `<figure><img src="data:image/jpeg;base64,${bytes.toString('base64')}" alt="${escape(caption)}" loading="lazy"><figcaption>${escape(caption)}</figcaption></figure>`;
  }).replace(/<table(\s[^>]*)?>[\s\S]*?<\/table>/g,table=>'<div class="table-wrap">'+table+'</div>');
- const chapters=order.map(id=>({...byId.get(id),group:groups[id]??'Operações',html:expand(byId.get(id).html)}));
+ const chapters=order.map(id=>({...byId.get(id),group:groups[id]??'Operações',html:expand(byId.get(id).html+(id==='adaptativo-2d'?'<p>'+escape(adaptiveLinksHelp[language])+'</p>':''))}));
  let lastGroup='';const navigation=chapters.map(chapter=>{const heading=chapter.group!==lastGroup?'<p class="nav-label">'+escape(chapter.group)+'</p>':'';lastGroup=chapter.group;return heading+`<a href="#${chapter.id}" data-chapter="${chapter.id}">${escape(chapter.title)}</a>`;}).join('');
  const description={
   pt:'Manual ilustrado do Oficina CAM para STL, STEP, IGES, OBJ e DXF. Operações 2D e 3D, furação, cálculo CAD, simulação e G-code.',
