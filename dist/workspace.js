@@ -6,10 +6,12 @@ export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="
 // Move the existing controls: one source of state and one handler per CAM action.
 export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
- const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',zContour:'M4 10c0-3 24-3 24 0s-24 3-24 0 M4 17c0-3 24-3 24 0s-24 3-24 0 M4 24c0-3 24-3 24 0s-24 3-24 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
- icons.profile='M5 5h22v24H5z M9 1v8 M23 1v8 M1 13h8 M23 21h8 M9 25v8 M23 25v8';
+ const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
+ icons.profile='M4 9c0-3 24-3 24 0s-24 3-24 0 M4 16c0-3 24-3 24 0s-24 3-24 0 M4 23c0-3 24-3 24 0s-24 3-24 0 M8 24.7v5h5v-4.5 M19 25.2v4.5h5v-5';
  icons.adaptive2d='M3 5h26v24H3z M17 17c0-2-4-2-4 1s6 5 8 1-1-8-5-8-8 4-8 8 4 7 8 7 10-4 10-10-5-8-10-8';
- icons.new='M5 3h14l6 6v7 M5 3v27h11 M19 3v7h6 M19 24h12 M25 18v12';
+ icons.vcarve='M5 19h5l6 10 6-10h5 M12 3h8v8l-4 7-4-7z M16 19v4';
+ icons.trace='M13 2h6v9l-3 5-3-5z M4 26c5 0 5-7 10-7s5 7 10 7h4 M4 30h24';
+ icons.zContour='M16 4a12 4 0 1 1 0 8a12 4 0 1 1 0-8z M16 14a8 3 0 1 1 0 6a8 3 0 1 1 0-6z M16 23a4 2 0 1 1 0 4a4 2 0 1 1 0-4z';
  icons.open='M3 10h10l3 4h13l-4 15H3z M3 22V6h11l4 4h9v4';icons.save='M5 3h20l4 4v24H3V3z M9 3v9h14V3 M8 31V19h16v12 M19 5v5';
  const icon=name=>name==='flatFinish'?flatFinishIcon():`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
@@ -158,17 +160,66 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
  function open(which,tab,options={}){if(!canLeave(which,options,()=>open(which,tab,{...options,force:true})))return false;if(which!==active)pauseSimulation();if(typeof reachReturn!=='undefined'&&reachReturn){if(which==='reach'&&active!=='reach')reachReturnContext=active==='operation'?(sets.operation.pages.find(id=>!pages[id].node.hidden)||'strategy'):false;reachReturn.hidden=which!=='reach'||!reachReturnContext;if(which==='reach')reachAnalysis.refresh();}if(which==='library'){if(active!=='library')libraryReturnContext=active==='operation'?{activeTab:tab==='presetlibrary'||pages.strategy.node.hidden===false?'strategy':'tool'}:false;}else libraryReturnContext=false;libraryReturn.hidden=which!=='library'||!libraryReturnContext;const set=sets[which];returnFocus=document.activeElement;active=which;inspector.hidden=false;main.classList.add('inspector-open');$('inspector-title').textContent=set.title;operationFooter.hidden=which!=='operation';syncStrategyPresentation();content.scrollTop=0;tabs.replaceChildren();for(const id of set.pages){const b=make('button','',pages[id].label);b.dataset.page=id;b.id='tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-controls',pages[id].node.id);pages[id].node.setAttribute('aria-labelledby',b.id);b.onclick=()=>selectTab(id);b.onkeydown=e=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(e.key)){e.preventDefault();let index=set.pages.indexOf(id);index=e.key==='Home'?0:e.key==='End'?set.pages.length-1:(index+(e.key==='ArrowRight'?1:-1)+set.pages.length)%set.pages.length;if(selectTab(set.pages[index])!==false)tabs.children[index].focus();}};tabs.append(b);}selectTab(tab??set.pages[0]);for(const b of ribbon.querySelectorAll('[data-panel]'))b.setAttribute('aria-expanded',String(b.dataset.panel===which));$('app-settings-button')?.setAttribute('aria-expanded',String(which==='project'));onPanelChange(which);options.afterOpen?.();return true;}
- function panelCommand(parent,label,image,panel){const b=command(parent,label,image,()=>active===panel?close():open(panel));b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project',reach:'analyze-reach'})[panel];b.setAttribute('aria-expanded','false');return b;}
+ function panelCommand(parent,label,image,panel,beforeAction){const b=command(parent,label,image,()=>{beforeAction?.();return active===panel?close():open(panel);});b.dataset.panel=panel;b.dataset.camHelp=({setup:'setup',library:'library',simulation:'simulation',output:'output',project:'project',reach:'analyze-reach'})[panel];b.setAttribute('aria-expanded','false');return b;}
+ let activeGrouping=null;
+ function ribbonGrouping(parent,key,label,addPrimary,addChoices){
+  const grouping=make('div','ribbon-split'),menu=make('div','ribbon-split-menu');
+  const toggle=make('button','ribbon-split-toggle','<span aria-hidden="true">▾</span>');
+  menu.id='ribbon-'+key+'-menu';
+  toggle.type='button';
+  toggle.setAttribute('aria-label',label);
+  toggle.setAttribute('aria-controls',menu.id);
+  let pinned=false;
+  function show(visible){
+   if(visible&&activeGrouping!==show){activeGrouping?.(false);activeGrouping=show;}
+   if(!visible){pinned=false;if(activeGrouping===show)activeGrouping=null;}
+   menu.hidden=!visible;
+   if(visible){
+    menu.style.translate='';
+    const right=menu.getBoundingClientRect().right;
+    const overflow=right+8-document.documentElement.clientWidth;
+    if(overflow>0)menu.style.translate=-overflow+'px';
+   }
+   toggle.setAttribute('aria-expanded',String(visible));
+  }
+  const primary=addPrimary(grouping,()=>show(false));
+  grouping.append(toggle,menu);
+  parent.append(grouping);
+  const choices=addChoices(menu,()=>{toggle.focus();show(false);});
+  show(false);
+  grouping.onpointerenter=e=>{if(e.pointerType==='mouse')show(true);};
+  grouping.onpointerleave=()=>{if(!pinned&&!menu.contains(document.activeElement))show(false);};
+  toggle.onclick=()=>{pinned=!pinned;show(pinned);};
+  grouping.onkeydown=e=>{
+   if(e.key==='Escape'&&!menu.hidden){e.preventDefault();show(false);toggle.focus();}
+   if(e.key==='ArrowDown'&&(e.target===toggle||e.target===primary)){
+    e.preventDefault();pinned=true;show(true);choices.find(button=>!button.disabled)?.focus();
+   }
+  };
+  grouping.onfocusout=e=>{if(e.relatedTarget&&!grouping.contains(e.relatedTarget))show(false);};
+  document.addEventListener('pointerdown',e=>{if(!grouping.contains(e.target))show(false);});
+ }
  const fileCommands=group('ARQUIVO');
- for(const [id,label,image] of [['project-new','Novo','new'],['project-open','Abrir projeto','open'],['project-save','Salvar projeto','save']]){
+ for(const [id,label,image] of [['project-open','Abrir projeto','open'],['project-save','Salvar projeto','save']]){
   const source=$(id),isSave=id==='project-save',button=command(fileCommands,label,image,()=>{if(!source.disabled)source.click();});button.id='ribbon-'+id;button.dataset.camHelp=isSave?'project':id;button.setAttribute('aria-label',label);button.setAttribute('aria-haspopup','dialog');
   const syncFileCommand=()=>{button.disabled=source.disabled;};new MutationObserver(syncFileCommand).observe(source,{attributes:true,attributeFilter:['disabled']});syncFileCommand();
  }
  const importButton=command(fileCommands,'Importar modelo','file',()=>{const source=getModelSource();if(source.busy)return;if(source.kind==='none'&&source.desktop){open('model',undefined,{afterOpen:syncModelSource});return;}if(importModel)importModel();else $('file').click();});importButton.id='ribbon-model';importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
  const syncImport=()=>syncModelSource();new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
- const libraryCommands=group('BIBLIOTECA');panelCommand(libraryCommands,'Ferramentas','tool','library');
- if(presetLibrary){const presetsButton=command(libraryCommands,'Presets','calc',()=>open('library','presetlibrary'));presetsButton.dataset.camHelp='preset-library';}
+ const libraryCommands=group('BIBLIOTECA');
+ if(presetLibrary||machineLibrary)ribbonGrouping(libraryCommands,'tools','Agrupamento de ferramentas',
+  (parent,closeGrouping)=>panelCommand(parent,'Ferramentas','tool','library',closeGrouping),
+  (menu,choose)=>{
+   const buttons=[];
+   if(presetLibrary){
+    const presets=command(menu,'Presets','calc',()=>{choose();open('library','presetlibrary');});
+    presets.dataset.camHelp='preset-library';buttons.push(presets);
+   }
+   if(machineLibrary)buttons.push(command(menu,'Máquinas','setup',()=>{choose();open('setup','machine');}));
+   return buttons;
+  });
+ else panelCommand(libraryCommands,'Ferramentas','tool','library');
  const strategySync=[];
  const ops=group('OPERAÇÕES');
  function strategyButton(parent,op,label,image,beforeAction){
@@ -177,41 +228,31 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
   return button;
  }
  strategyButton(ops,'face','Faceamento','face');
- const roughing=make('div','ribbon-split');
- const roughingMenu=make('div','ribbon-split-menu');
- roughingMenu.id='ribbon-roughing-menu';
- const roughingToggle=make('button','ribbon-split-toggle','<span aria-hidden="true">▾</span>');
- roughingToggle.type='button';
- roughingToggle.setAttribute('aria-label','Opções de desbaste 2D');
- roughingToggle.setAttribute('aria-controls',roughingMenu.id);
- let roughingPinned=false;
- function showRoughingMenu(visible){
-  roughingMenu.hidden=!visible;
-  roughingToggle.setAttribute('aria-expanded',String(visible));
-  if(!visible)roughingPinned=false;
- }
- const roughingMain=strategyButton(roughing,'contours2d','Desbaste 2D','flatFinish',()=>showRoughingMenu(false));
- roughing.append(roughingToggle,roughingMenu);
- ops.append(roughing);
- const roughingChoices=[
-  strategyButton(roughingMenu,'contours2d','Desbaste 2D','flatFinish',chooseRoughing),
-  strategyButton(roughingMenu,'adaptive2d','Desbaste Adaptativo 2D (experimental)','adaptive2d',chooseRoughing)
- ];
- function chooseRoughing(){roughingToggle.focus();showRoughingMenu(false);}
- showRoughingMenu(false);
- roughing.onpointerenter=e=>{if(e.pointerType==='mouse')showRoughingMenu(true);};
- roughing.onpointerleave=()=>{if(!roughingPinned&&!roughingMenu.contains(document.activeElement))showRoughingMenu(false);};
- roughingToggle.onclick=()=>{roughingPinned=!roughingPinned;showRoughingMenu(roughingPinned);};
- roughing.onkeydown=e=>{
-  if(e.key==='Escape'&&!roughingMenu.hidden){e.preventDefault();showRoughingMenu(false);roughingToggle.focus();}
-  if(e.key==='ArrowDown'&&(e.target===roughingToggle||e.target===roughingMain)){
-   e.preventDefault();roughingPinned=true;showRoughingMenu(true);roughingChoices.find(button=>!button.disabled)?.focus();
-  }
- };
- roughing.onfocusout=e=>{if(e.relatedTarget&&!roughing.contains(e.relatedTarget))showRoughingMenu(false);};
- document.addEventListener('pointerdown',e=>{if(!roughing.contains(e.target))showRoughingMenu(false);});
- for(const [op,label,image] of [['vcarve','Entalhe em V','profile'],['trace','Gravação em Linha','profile'],['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
- const actions=group('AÇÕES');if(reachAnalysis){const inspect=panelCommand(actions,'Analisar alcance','tool','reach');inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';}command(actions,'Calcular','calc',()=>onCalculateProgram()).dataset.camHelp='calculate';panelCommand(actions,'Simular','play','simulation');panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
+ ribbonGrouping(ops,'roughing','Agrupamento de desbaste 2D',
+  (parent,closeGrouping)=>strategyButton(parent,'contours2d','Desbaste 2D','flatFinish',closeGrouping),
+  (menu,choose)=>[
+   strategyButton(menu,'contours2d','Desbaste 2D','flatFinish',choose),
+   strategyButton(menu,'adaptive2d','Desbaste Adaptativo 2D (experimental)','adaptive2d',choose)
+  ]);
+ ribbonGrouping(ops,'engraving','Agrupamento de gravação',
+  (parent,closeGrouping)=>strategyButton(parent,'vcarve','Entalhe em V','vcarve',closeGrouping),
+  (menu,choose)=>[strategyButton(menu,'trace','Gravação em Linha','trace',choose)]
+ );
+ for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
+ const actions=group('AÇÕES');
+ ribbonGrouping(actions,'actions','Agrupamento de simulação',
+  (parent,closeGrouping)=>panelCommand(parent,'Simular','play','simulation',closeGrouping),
+  (menu,choose)=>{
+   const buttons=[];
+   if(reachAnalysis){
+    const inspect=panelCommand(menu,'Analisar alcance','tool','reach',choose);
+    inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';buttons.push(inspect);
+   }
+   const calculate=command(menu,'Calcular','calc',()=>{choose();onCalculateProgram();});
+   calculate.dataset.camHelp='calculate';buttons.push(calculate);
+   return buttons;
+  });
+ panelCommand(group('PROGRAMA NC'),'Pós-processar','export','output');
  $('close-inspector').onclick=()=>close();
  $('tree-model').onclick=()=>open('model',undefined,{afterOpen:syncModelSource});$('tree-setup').onclick=()=>open('setup',getModelSource().format==='dxf'?'stock':undefined);$('tree-origin').onclick=()=>open('setup','origin');
  $('save-operation').addEventListener('click',()=>{if($('calculation-status').dataset.kind==='success'&&($('status').dataset.sourceText??$('status').textContent).startsWith('Operação salva'))close({force:true,reason:'saved'});});

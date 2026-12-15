@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {translateText} from './dist/i18n.js';
 
 const source=fs.readFileSync('dist/workspace.js','utf8');
 function functionSource(name){
@@ -61,27 +62,64 @@ ctx.$('pick-zero').dispatch('click');assert.equal(inspector.hidden,true,'shared 
 // The ribbon starts a new operation through the application callback. Locked
 // strategy controls in an existing editor must never be clicked directly.
 {
-const start=source.indexOf(" const ops=group('OPERAÇÕES');"),end=source.indexOf(" const actions=group('AÇÕES');",start);
+const start=source.indexOf(" const libraryCommands=group('BIBLIOTECA');"),end=source.indexOf(" $('close-inspector').onclick",start);
 assert.ok(start>0&&end>start);
 const controls=new Map(),commands=[],observers=[],newOperations=[],openedOperations=[];
-let createAllowed=true,acceptNewOperation=true;
-const ribbonEvents={};
+let createAllowed=true,acceptNewOperation=true,calculations=0;
+const ribbonEvents=[];
 function ribbonNode(cls){
- return {cls,children:[],dataset:{},attributes:{},append(...children){this.children.push(...children);},
+ return {cls,children:[],dataset:{},attributes:{},style:{},getBoundingClientRect(){return {right:900};},append(...children){this.children.push(...children);},
   contains(node){return this===node||this.children.some(child=>child.contains(node));},
   setAttribute(name,value){this.attributes[name]=value;},focus(){ribbonContext.document.activeElement=this;}};
 }
 const ribbonContext={
- strategySync:[],showPresetReview(){},$(){return {disabled:false};},
+ active:null,activeGrouping:null,presetLibrary:{},machineLibrary:{},reachAnalysis:{},onCalculateProgram(){calculations++;},
+ showPresetReview(){},$(){return {disabled:false};},
  make(tag,cls){return ribbonNode(cls);},group(){return ribbonNode('row');},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
  command(parent,label,image,onclick){const node=Object.assign(ribbonNode('command'),{label,image,onclick});parent.append(node);commands.push(node);return node;},
  onNewOperation(op,resume){newOperations.push(op);if(acceptNewOperation)resume();},canCreateOperation(){return createAllowed;},
- open(which,tab,options){openedOperations.push(which);options?.afterOpen?.();return true;},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}},
- document:{addEventListener(type,callback){ribbonEvents[type]=callback;}},
+ open(which,tab,options){openedOperations.push([which,tab]);options?.afterOpen?.();return true;},MutationObserver:class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}},
+ document:{documentElement:{clientWidth:920},addEventListener(type,callback){assert.equal(type,'pointerdown');ribbonEvents.push(callback);}},
 };
-vm.createContext(ribbonContext);const ribbon=vm.runInContext(source.slice(start,end)+'\nops',ribbonContext);
+vm.createContext(ribbonContext);
+const {ops:ribbon,libraryCommands,actions}=vm.runInContext(
+ ['panelCommand','ribbonGrouping'].map(functionSource).join('\n')+'\n'+source.slice(start,end)+'\n({ops,libraryCommands,actions})',ribbonContext);
 const split=ribbon.children[1],[mainRoughing,arrow,menu]=split.children;
-assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Entalhe em V','Gravação em Linha','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
+assert.equal(libraryCommands.children.length,1,'Tools is the only command directly in the library ribbon');
+const libraryGrouping=libraryCommands.children[0],[tools,toolsArrow,toolsMenu]=libraryGrouping.children;
+assert.equal(tools.label,'Ferramentas');
+assert.deepEqual(toolsMenu.children.map(item=>item.label),['Presets','Máquinas']);
+assert.equal(toolsArrow.attributes['aria-controls'],toolsMenu.id);
+assert.equal(toolsArrow.attributes['aria-label'],'Agrupamento de ferramentas');
+assert.equal(toolsMenu.hidden,true);
+libraryGrouping.onpointerenter({pointerType:'mouse'});assert.equal(toolsMenu.hidden,false);
+split.onpointerenter({pointerType:'mouse'});assert.equal(toolsMenu.hidden,true,'only one grouping is open');
+split.onpointerleave();
+libraryGrouping.onkeydown({key:'ArrowDown',target:toolsArrow,preventDefault(){}});
+assert.equal(ribbonContext.document.activeElement,toolsMenu.children[0]);
+toolsMenu.children[0].onclick();assert.deepEqual(openedOperations.pop(),['library','presetlibrary']);
+assert.equal(toolsMenu.hidden,true);
+toolsArrow.onclick();toolsMenu.children[1].onclick();assert.deepEqual(openedOperations.pop(),['setup','machine']);
+assert.equal(toolsMenu.hidden,true);
+tools.onclick();assert.deepEqual(openedOperations.pop(),['library',undefined]);
+assert.equal(translateText('Agrupamento de ferramentas','en'),'Tool group');
+assert.equal(translateText('Agrupamento de ferramentas','es'),'Agrupación de herramientas');
+assert.equal(translateText('Máquinas','en'),'Machines');
+assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Entalhe em V','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
+const [engrave,engraveArrow,engraveMenu]=ribbon.children[2].children;
+assert.equal(engrave.image,'vcarve');
+assert.deepEqual(engraveMenu.children.map(item=>[item.label,item.image]),[['Gravação em Linha','trace']]);
+engrave.onclick();assert.equal(newOperations.pop(),'vcarve');openedOperations.pop();
+engraveArrow.onclick();engraveMenu.children[0].onclick();assert.equal(newOperations.pop(),'trace');openedOperations.pop();
+assert.equal(actions.children.length,1);
+const [simulate,actionsArrow,actionsMenu]=actions.children[0].children;
+assert.equal(simulate.label,'Simular');
+assert.deepEqual(actionsMenu.children.map(item=>item.label),['Analisar alcance','Calcular']);
+simulate.onclick();assert.deepEqual(openedOperations.pop(),['simulation',undefined]);
+actionsArrow.onclick();actionsMenu.children[0].onclick();assert.deepEqual(openedOperations.pop(),['reach',undefined]);
+actionsArrow.onclick();actionsMenu.children[1].onclick();assert.equal(calculations,1);
+assert.equal(actionsMenu.hidden,true);
+assert.equal(openedOperations.length,0,'Calculate delegates without opening a draft');
 assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['contours2d','adaptive2d']);
 assert.equal(menu.hidden,true);
 split.onpointerenter({pointerType:'mouse'});assert.equal(menu.hidden,false);
@@ -89,7 +127,7 @@ split.onpointerleave();assert.equal(menu.hidden,true);
 split.onpointerenter({pointerType:'mouse'});arrow.onclick();split.onpointerleave();
 assert.equal(menu.hidden,false,'clicking the arrow leaves a hovered menu open for selection');
 assert.equal(arrow.attributes['aria-expanded'],'true');
-ribbonEvents.pointerdown({target:ribbon});assert.equal(menu.hidden,true);
+for(const dismiss of ribbonEvents)dismiss({target:ribbon});assert.equal(menu.hidden,true);
 split.onkeydown({key:'ArrowDown',target:arrow,preventDefault(){}});
 assert.equal(ribbonContext.document.activeElement,menu.children[0]);
 split.onkeydown({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
@@ -99,21 +137,12 @@ arrow.onclick();menu.children[0].onclick();assert.equal(newOperations.pop(),'con
 arrow.onclick();menu.children[1].onclick();assert.equal(newOperations.pop(),'adaptive2d');openedOperations.pop();
 assert.equal(menu.hidden,true);
 const parallel=ribbonContext.q('[data-op="parallel"]'),button=commands.find(item=>item.dataset.camHelp==='parallel');
-button.onclick();assert.deepEqual(newOperations,['parallel']);assert.deepEqual(openedOperations,['operation']);
+button.onclick();assert.deepEqual(newOperations,['parallel']);assert.deepEqual(openedOperations,[['operation',undefined]]);
 assert.equal(parallel.clicks,0,'ribbon delegates creation rather than modifying the locked saved operation');
 acceptNewOperation=false;button.onclick();assert.equal(newOperations.length,2);assert.equal(openedOperations.length,1,'cancelled/deferred operation creation does not open a new editor');
 createAllowed=false;observers.forEach(observer=>observer.callback());button.onclick();assert.equal(newOperations.length,2,'busy app blocks a new operation');
 }
 assert.doesNotMatch(source,/new-operation|newOperation|project-options|tree-project-options/,'redundant tree commands are removed');
-
-// Calculate delegates to the saved-program action without opening or running
-// the draft editor. The app callback owns the empty-sequence message.
-{
- const actionLine=source.split('\n').find(line=>line.startsWith(" const actions=group('AÇÕES');"));assert.ok(actionLine);
- let calculations=0;const buttons=[];
- const context={reachAnalysis:null,group(){return {};},command(parent,label,image,onclick){const button={label,onclick,dataset:{}};buttons.push(button);return button;},panelCommand(){},onCalculateProgram(){calculations++;},open(){throw Error('Calculate must not open a draft');},$(){throw Error('Calculate must not click the draft generator');}};
- vm.runInNewContext(actionLine,context);buttons.find(button=>button.label==='Calcular').onclick();assert.equal(calculations,1);
-}
 
 // Open and Save delegate directly to file actions; settings have their own gear.
 const fileStart=source.indexOf(" const fileCommands=group('ARQUIVO');"),fileEnd=source.indexOf(' const importButton=',fileStart);
@@ -125,14 +154,14 @@ const fileContext={group(){return {};},$(id){if(!fileSources.has(id))fileSources
  MutationObserver:class{constructor(callback){this.callback=callback;fileObservers.push(this);}observe(){}}
 };
 vm.createContext(fileContext);vm.runInContext(source.slice(fileStart,fileEnd),fileContext);
-assert.deepEqual(fileCommands.map(button=>button.label),['Novo','Abrir projeto','Salvar projeto']);
+assert.deepEqual(fileCommands.map(button=>button.label),['Abrir projeto','Salvar projeto']);
 assert.ok(!source.includes('ribbon-image'));
 const openButton=fileCommands.find(button=>button.id==='ribbon-project-open'),saveButton=fileCommands.find(button=>button.id==='ribbon-project-save');
 assert.equal(openButton.attributes['aria-haspopup'],'dialog');assert.equal(openButton.dataset.camHelp,'project-open');
 assert.equal(saveButton.dataset.panel,undefined);assert.equal(saveButton.dataset.camHelp,'project');assert.equal(saveButton.attributes['aria-haspopup'],'dialog');
 openButton.onclick();assert.equal(fileContext.$('project-open').clicks,1);assert.deepEqual(filePanels,[]);
 saveButton.onclick();assert.deepEqual(filePanels,[]);assert.equal(fileContext.$('project-save').clicks,1,'top save delegates to the save action without opening settings');
-for(const id of ['project-new','project-open','project-save']){
+for(const id of ['project-open','project-save']){
  const button=fileCommands.find(button=>button.id==='ribbon-'+id),control=fileContext.$(id),clicks=control.clicks,panels=filePanels.length;
  assert.equal(button.attributes['aria-label'],button.label);
  control.disabled=true;fileObservers.forEach(observer=>observer.callback());assert.equal(button.disabled,true);
