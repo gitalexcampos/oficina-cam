@@ -33,7 +33,8 @@ assert.deepEqual(segment.paths,[[[25,15,.5],[20,11,.5]]]);
 assert.throws(()=>generate(model,{...p,dxfProfileIds:[6,'s6']}));
 const bounded=generate(model,{...p,limitTopOffset:-.2});
 assert.equal(new Simulation(bounded).stock.top,p.top);
-const inchLine=raw.slice(0,raw.indexOf('ENTITIES')+8).replace('$INSUNITS\n70\n4','$INSUNITS\n70\n1')+'\n0\nLINE\n10\n0\n20\n0\n11\n1\n21\n0\n0\nENDSEC\n0\nEOF\n';
+const fixtureLF=raw.replace(/\r\n/g,'\n');
+const inchLine=fixtureLF.slice(0,fixtureLF.indexOf('ENTITIES')+8).replace('$INSUNITS\n70\n4','$INSUNITS\n70\n1')+'\n0\nLINE\n10\n0\n20\n0\n11\n1\n21\n0\n0\nENDSEC\n0\nEOF\n';
 const inch=dxfStockModel(prepareDXFDrawing(readDXF(inchLine),{unit:'in',thickness:3,name:'inch.dxf'}));
 assert.deepEqual(generate(inch,{...p,dxfProfileIds:[0]}).paths,[[[0,0,.5],[25.4,0,.5]]]);
 for(const changes of [{depth:7},{vAngle:0},{tipDiameter:6},{tipDiameter:-1},{depth:2,flute:1},{vAngle:150,depth:1},{dxfProfileIds:[]},{dxfProfileIds:[99]},{safe:1},{depth:5}]){

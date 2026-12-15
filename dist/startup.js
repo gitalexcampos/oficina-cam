@@ -96,5 +96,5 @@ export function initStartupUI({onContinue=()=>{},onOpen,onImportModel,onCreate,o
   catch(error){if(!destroyed&&ticket===lookupVersion)setRecovery(null,{error});return null;}
  }
  if(getRecovery)void refreshRecovery();
- return {element:root,setRecovery,setRecoveryPending,refreshRecovery,isOpen:()=>opened,isBusy:()=>busy||!!settingsUI?.isBusy(),destroy(){if(destroyed)return;close();destroyed=true;lookupVersion++;root.remove();overlay.remove();}};
+ return {element:root,setRecovery,setRecoveryPending,refreshRecovery,isOpen:()=>opened,isBusy:()=>busy||!!settingsUI?.isBusy(),showError(message){if(opened&&!destroyed)notice(message,'error');},destroy(){if(destroyed)return;close();destroyed=true;lookupVersion++;root.remove();overlay.remove();}};
 }

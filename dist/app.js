@@ -5,7 +5,7 @@ import {readOBJ} from './obj-import.js';
 import {chooseOBJUnit} from './obj-import-ui.js';
 import {getPostProcessor} from './post-processors.js';
 import {renderPostProcessorUI} from './post-processor-ui.js';
-import {getDesktop,appStorage,saveDownload} from './desktop.js';
+import {getDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from './desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
 import {initHelpMenu} from './help-menu.js';
@@ -188,6 +188,7 @@ $('apply-rotation').onclick=()=>applyRotation();$('reset-rotation').onclick=()=>
 for(const button of document.querySelectorAll('[data-rotate-axis]'))button.onclick=()=>{const angles=rotationInputs();angles[Number(button.dataset.rotateAxis)]+=Number(button.dataset.rotateStep);applyRotation(angles);};
 function readParameters(){const p={operation};for(const id of ids)if((!['vAngle','tipDiameter'].includes(id)||$('tool').value==='vbit')&&(id!=='adaptive2dRampAngle'||operation==='adaptive2d')&&(!['parallelAngle','smoothingTolerance'].includes(id)||operation==='parallel')&&(id!=='silhouetteSide'||['contours2d','adaptive2d','profile2d'].includes(operation))&&(operation==='profile2d'||!id.startsWith('profile'))&&(operation==='face'||!['faceMarginX','faceMarginY','faceExtraPasses'].includes(id)))p[id]=['silhouetteSide','libraryToolId','faceSelectionMode','pathControl','meshMode','contourHeight','profilePassMode','profileTabShape','profileTabPosition','originAxis','tool','direction','originRef','originZ','facePattern','limitTopRef','limitBottomRef','areaMode'].includes(id)?$(id).value:$(id).value.trim()===''?NaN:Number($(id).value);if(['contours2d','adaptive2d','profile2d'].includes(operation)&&!['inside','outside'].includes(p.silhouetteSide))p.silhouetteSide=operation==='profile2d'?'outside':'inside';p.pathControl='continuous';p.meshMode='adaptive';p.faceSelectionMode='curved';if(operation==='parallel'){p.smoothPath=$('smoothPath').checked;if($('parallelMultiLayer')?.checked)p.parallelMultiLayer=true;}if(operation==='adaptive3d')p.restMachining=$('restMachining').checked;if(operation==='face'){p.faceMultiPass=$('faceMultiPass').checked;if(!p.faceMultiPass&&(!Number.isInteger(p.faceExtraPasses)||p.faceExtraPasses<1||p.faceExtraPasses>100000))p.faceExtraPasses=1;p.faceZ=0;p.allowance=0;p.faceZRef='stock-top';}for(const key of ['reach','shankDiameter'])if($(key).value.trim()==='')p[key]=null;p.areaFaces=[...selectedFaces];if(typeof cadSelectedIds!=='undefined'&&p.areaMode==='faces'&&['parallel','adaptive3d','zContour','scallop'].includes(operation)&&cadSelectedIds.length)p.cadFaces=cadSelectedIds.slice();if(operation==='parallel'&&p.areaMode==='faces'&&typeof parallelCADSelection!=='undefined'&&parallelCADSelection)p.cadParallelFaces=parallelCADSelection.slice();if(operation==='profile2d'){p.profileTabs=$('profileTabs').checked;p.profileTabPoints=profileTabPoints.map(point=>point.slice());if(p.areaMode==='dxf-profile')p.dxfProfileIds=[...dxfProfileIds];else if(p.areaMode==='stock')p.areaMode='silhouette';if($('profileOffsetEnabled')?.checked)p.profileOffsetEnabled=true;const distance=Number($('profileOffset')?.value);if(p.profileOffsetEnabled||Number.isFinite(distance)&&distance>0&&distance!==2)p.profileOffset=distance;if(p.areaMode==='cad-profile')Object.assign(p,cadProfileParameters(cadProfileSelections));}if(['contours2d','adaptive2d'].includes(operation)){
  if(p.areaMode==='cad-pocket'&&projectSource?.step&&typeof cadPocketSelection!=='undefined'&&cadPocketSelection)p.cadPocket=structuredClone(cadPocketSelection);
+ if(operation==='adaptive2d'&&$('optimizeAdaptiveLinks').checked)p.optimizeAdaptiveLinks=true;
  if(operation==='contours2d'&&$('contourMultiLayer')?.checked)p.contourMultiLayer=true;
  if($('areaMode').value==='dxf-profile'){p.dxfProfileIds=[...dxfProfileIds];p.contourDepthMode=$('contourDepthMode').value;if(p.contourDepthMode==='fixed')p.contourDepth=Number($('contourDepth').value);}
  }if(['vcarve','trace'].includes(operation)){p.areaMode='dxf-profile';p.dxfProfileIds=[...dxfProfileIds];p.allowance=0;}
@@ -352,7 +353,7 @@ function renderProgram(){const materialPresets=$('material-presets');if(material
  if(programReady()){try{const program=createProgram(chosen);message=chosen.length+' de '+entries.length+' operações selecionadas · '+program.toolChanges+' troca(s) manual(is) · retração comum Z'+(program.p.safe-program.origin.position[2]).toFixed(3)+' (G54). '+(editingDirty?'Edição pendente: recalcule e atualize, ou descarte a edição.':'Somente as operações marcadas entram no arquivo final, na ordem da árvore.');}catch(error){message=error.message;$('simulate-program').disabled=$('export-program').disabled=true;}}
  $('program-summary').textContent=message;$('export').textContent=locked?'↓ Exportar selecionadas':'↓ Exportar operação atual';$('code').textContent=locked?'Ver código das selecionadas':'Ver código gerado';$('export').disabled=$('code').disabled=editingDirty||!!recalculationRun||(locked?$('export-program').disabled:!result);updateProjectUI();updateToolNumberWarning();renderMachiningEstimate($('machining-estimate'),entries,{draftResult:result,editingId,editingDirty,machine:selectedMachine});
 }
-function resetDraft(){zRegion=null;zRegionFirst=null;zRegionPicking=false;$('zPrecleared').checked=false;$('zSlopeMin').value='45';$('zSlopeMax').value='90';if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];dxfProfileIds=[];if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if($('contourMultiLayer')){$('contourMultiLayer').checked=false;$('contourDepthMode').value='fixed';$('contourDepth').value='1';}if($('parallelMultiLayer'))$('parallelMultiLayer').checked=false;if($('profileOffsetEnabled')){$('profileOffsetEnabled').checked=false;$('profileOffset').value='2';cadProfileSelections=[];}$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';$('faceMultiPass').checked=false;$('restMachining').checked=false;$('smoothPath').checked=false;$('smoothing-tolerance-field').hidden=true;for(const [id,value] of Object.entries({parallelAngle:0,smoothingTolerance:.01,contourHeight:'previous',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4}))$(id).value=String(value);if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;selectedFaces=new Set();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;$('profileTabs').checked=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('cavity-height-mode').value='auto';$('cavity-height').value='0';$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
+function resetDraft(){zRegion=null;zRegionFirst=null;zRegionPicking=false;$('zPrecleared').checked=false;$('zSlopeMin').value='45';$('zSlopeMax').value='90';if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];dxfProfileIds=[];if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if($('contourMultiLayer')){$('contourMultiLayer').checked=false;$('contourDepthMode').value='fixed';$('contourDepth').value='1';}$('optimizeAdaptiveLinks').checked=false;if($('parallelMultiLayer'))$('parallelMultiLayer').checked=false;if($('profileOffsetEnabled')){$('profileOffsetEnabled').checked=false;$('profileOffset').value='2';cadProfileSelections=[];}$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';$('faceMultiPass').checked=false;$('restMachining').checked=false;$('smoothPath').checked=false;$('smoothing-tolerance-field').hidden=true;for(const [id,value] of Object.entries({parallelAngle:0,smoothingTolerance:.01,contourHeight:'previous',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4}))$(id).value=String(value);if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;selectedFaces=new Set();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;$('profileTabs').checked=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('cavity-height-mode').value='auto';$('cavity-height').value='0';$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
 function startNewOperation(op,resume){
  if(['vcarve','trace'].includes(op)&&!model.dxf){status('Importe um desenho vetorial para gravar.');return;}
  if(op==='rough')return;
@@ -384,7 +385,7 @@ function applyNewOperationTool(op){
  for(const id of ['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'])$(id).value=String(tool[id]??(op==='drill'&&['feed','rpm','plunge'].includes(id)?'':id==='flutes'?2:5));
  $('reach').value=tool.reach==null?'':String(tool.reach);for(const key of ['shankDiameter'])$(key).value=tool[key]==null?'':String(tool[key]);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
- if(op==='adaptive2d'){$('adaptive2dRampAngle').value='4';$('areaMode').value=model.dxf?'dxf-profile':projectSource?.step?'cad-pocket':'cavity';$('step').value=String(tool.diameter/4);$('meshTolerance').value=String(Math.min(.24,tool.diameter/16));}
+ if(op==='adaptive2d'){$('optimizeAdaptiveLinks').checked=false;$('adaptive2dRampAngle').value='4';$('areaMode').value=model.dxf?'dxf-profile':projectSource?.step?'cad-pocket':'cavity';$('step').value=String(tool.diameter/4);$('meshTolerance').value=String(Math.min(.24,tool.diameter/16));}
  if(op==='zContour'){$('areaMode').value='cavity';$('depth').value='.4';$('meshTolerance').value='.15';}
  if(op==='scallop'){$('areaMode').value='cavity';$('meshTolerance').value='.15';$('scallopHeight').value='.05';$('zSlopeMin').value='0';$('zSlopeMax').value='45';}
  if(['vcarve','trace'].includes(op)){$('depth').value=op==='vcarve'?'2':'0.5';$('areaMode').value='dxf-profile';}
@@ -450,6 +451,7 @@ function applyParameterInputs(p){
   drillHoles=structuredClone(p.drillHoles??[]);$('drillCycle').value=p.drillCycle??'simple';
   for(const [id,key,value] of [['drillAngle','drillAngle',118],['drillPeck','drillPeck',4],['drillRetract','drillRetract',2],['drill-safe','safe',10]])$(id).value=p[key]===null?'':String(p[key]??value);
  }else if(typeof drillHoles!=='undefined')drillHoles=[];
+ $('optimizeAdaptiveLinks').checked=p.operation==='adaptive2d'&&p.optimizeAdaptiveLinks===true;
  if($('parallelMultiLayer'))$('parallelMultiLayer').checked=p.operation==='parallel'&&p.parallelMultiLayer===true;
  $('faceMultiPass').checked=!!p.faceMultiPass;$('restMachining').checked=p.operation==='adaptive3d'&&p.restMachining===true;$('smoothPath').checked=p.operation==='parallel'&&p.smoothPath===true;operation=p.operation;const strategyButton=document.querySelector('[data-op="'+operation+'"]');strategyButton.disabled=false;strategyButton.click();
  if(typeof toolLibrary!=='undefined'&&toolLibrary.refreshPicker){
@@ -1505,6 +1507,22 @@ startupUI=initStartupUI({
 renderPostProcessorUI(document,selectedPostProcessor);
 initContextHelp();
 if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
+if(getDesktop()){
+ const reportError=error=>{
+  const message='Não foi possível abrir o projeto: '+error.message;
+  projectMessage(message,'error');startupUI?.showError?.(message);
+ };
+ void connectDesktopProjectLaunches(getDesktop(),{
+  canOpen:()=>!getDesktop().isUpdating()&&!projectIOBusy&&!projectTabsBusy&&!worker&&!cavityWorker&&!recalculationRun&&!toolReachUI?.isBusy?.()
+   &&!toolLibrary.hasUnsavedChanges()&&!presetLibraryUI?.hasUnsavedChanges()&&!settingsBackupUI?.hasPendingImport()
+   &&!startupUI?.isBusy()&&!document.querySelector('dialog[open]:not(#cam-startup)'),
+  open:async(file,handle)=>{
+   const opened=await openProjectFile(file,handle);
+   if(opened?.ok)startupUI?.destroy();
+   else if(opened?.message)startupUI?.showError?.(opened.message);
+  },reportError
+ }).catch(reportError);
+}
 
 // MCP shares the live application transactions. It never evaluates arbitrary
 // JavaScript, trusts imported paths, or silently switches the destination tab.
@@ -1589,7 +1607,7 @@ function syncProjectTabs(){
  const current=activeProjectTab();if(current){current.name=$('project-name').value.trim();current.dirty=projectTabUnsaved();current.inProgress=projectTabHasWork();current.handle=projectFileHandle;}
  projectTabUI.render({tabs:projectTabs.map(tab=>({id:tab.id,name:tab.name||translateText('Projeto CAM'),dirty:tab.dirty,busy:projectTabsBusy||tab.id===activeProjectTabId&&projectTabNavigationBusy()})),activeId:activeProjectTabId});
 }
-function projectTabFields(){return [...new Set([...ids,...setupIds,...rotationIds,'project-name','operation-name','tool-number','feedPerTooth','cuttingSpeed','profileTabs','faceMultiPass','restMachining','smoothPath','parallelMultiLayer','contourMultiLayer','contourDepthMode','contourDepth','cavity-height-mode','cavity-height','operation-library-select','material-preset-select','showpath','showlimits','sim-show-paths','sim-show-tool','sim-quality','sim-material','sim-view','sim-speed','sim-lighting','sim-light-angle','sim-contrast'])].filter(id=>$(id));}
+function projectTabFields(){return [...new Set([...ids,...setupIds,...rotationIds,'project-name','operation-name','tool-number','feedPerTooth','cuttingSpeed','profileTabs','faceMultiPass','restMachining','smoothPath','optimizeAdaptiveLinks','parallelMultiLayer','contourMultiLayer','contourDepthMode','contourDepth','cavity-height-mode','cavity-height','operation-library-select','material-preset-select','showpath','showlimits','sim-show-paths','sim-show-tool','sim-quality','sim-material','sim-view','sim-speed','sim-lighting','sim-light-angle','sim-contrast'])].filter(id=>$(id));}
 function captureProjectTabState(){
  const fields=Object.fromEntries(projectTabFields().map(id=>{const node=$(id);return [id,{value:node.value,checked:node.checked}];}));
  const labels=Object.fromEntries(['status','calculation-status','project-summary','passes','points','sim-scope'].filter(id=>$(id)).map(id=>{const node=$(id);return [id,{text:node.textContent,kind:node.dataset.kind,sourceText:node.dataset.sourceText}];}));
@@ -1947,10 +1965,10 @@ function imageToolChoices(saved=null){
  try{
   const records=readToolLibrary(appStorage());
   tools=records.filter(t=>t.tool==='vbit');
-  if(!tools.length&&!saved)tools.push({...defaultToolForOperation(records,'trace'),name:'V de referência do Trace'});
+  if(!tools.length&&!saved)tools.push({...defaultToolForOperation(records,'trace'),name:'V de referência do Trace',authoredName:true});
  }catch{/* Relief and saved tool snapshots can still be opened. */}
  if(saved){
-  const p=operationParameters(saved),tool={toolNumber:saved.toolNumber,name:'Ferramenta da operação'};
+  const p=operationParameters(saved),tool={toolNumber:saved.toolNumber,name:'Ferramenta da operação',authoredName:true};
   for(const key of ['tool','diameter','vAngle','tipDiameter','flute','feed','plunge','rpm','flutes','reach','shankDiameter','libraryToolId'])tool[key]=p[key];
   tools.unshift(tool);
  }
@@ -2264,7 +2282,7 @@ async function recoverProject(){
  }catch(error){projectMessage('Não foi possível recuperar o projeto: '+error.message,'error');return {ok:false,message:error.message};}
 }
 function initProjectControls(){
- for(const id of ['contourMultiLayer','contourDepthMode','contourDepth'])$(id)?.addEventListener('input',()=>invalidate());
+ for(const id of ['optimizeAdaptiveLinks','contourMultiLayer','contourDepthMode','contourDepth'])$(id)?.addEventListener('input',()=>invalidate());
  if(typeof initDrillingControls==='function')initDrillingControls();
  const dxfPicker=$('pick-dxf-profile');
  if(dxfPicker)dxfPicker.onclick=()=>setAreaPicking(!pickingArea,'dxf-profile');

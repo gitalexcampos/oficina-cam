@@ -28,6 +28,9 @@ setLanguage('en',{persist:false});
  setLanguage('pt',{persist:false});assert.equal(f.byId('project-tab-new').attributes['aria-label'],'Novo projeto');
  const closing=f.ui.askClose({name:'Other'});f.ui.destroy();assert.equal(await closing,'cancel');
 }
-const workspace=fs.readFileSync('dist/workspace.js','utf8');assert.match(workspace,/\['project-new','Novo','new'\],\['project-open'/,'New is immediately before Open');
+const workspace=fs.readFileSync('dist/workspace.js','utf8');
+const fileRibbon=workspace.slice(workspace.indexOf('const fileCommands'),workspace.indexOf('const importButton'));
+assert.match(fileRibbon,/'project-open'/);
+assert.doesNotMatch(fileRibbon,/'project-new'/,'New remains in the project tabs');
 assert.match(fs.readFileSync('portable.mjs','utf8'),/'project-tabs.js'/);assert.match(fs.readFileSync('portable.mjs','utf8'),/project-tabs\.css/);
 console.log('PASS: project tab names, selection, keyboard navigation, stable controls, localized UI and explicit save/discard/cancel close choices.');

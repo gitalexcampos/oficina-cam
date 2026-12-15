@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
 (async()=>{
  const out=path.resolve(process.argv[2]),photo=path.resolve(process.argv[3]??path.join(__dirname,'fixtures/retrato.jpg'));
- const width=Number(process.argv[4]??50),grid=process.argv[5]??'256',area=process.argv[6]??'0.5',stem=process.argv[7]??'Foto-OpenCV';
+ const width=Number(process.argv[4]??50),grid=process.argv[5]??'128',area=process.argv[6]??'0.5',stem=process.argv[7]??'Foto-OpenCV';
  const b=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
  const ctx=await b.newContext({offline:true,viewport:{width:1480,height:1000}}),page=await ctx.newPage(),$=id=>page.locator('#'+id),errors=[],network=[];
  page.setDefaultTimeout(20000);
@@ -22,8 +22,10 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
   await page.waitForFunction(()=>!projectIOBusy);assert.equal(await page.evaluate(()=>projectRevision),revision);
   await local();await $('vector-window').fill('5');await $('vector-window').fill('7.5');
   if(process.argv.includes('--expect-limit')){
+   await $('vector-grid').selectOption('256');
    await $('vector-min-area').fill('0.5');
    await page.waitForFunction(()=>document.getElementById('relief-size').textContent.includes('Detalhes demais'));
+   await $('vector-grid').selectOption(grid);
    await $('vector-min-area').fill(area);
    await page.waitForFunction(()=>!document.getElementById('relief-size').textContent.includes('Detalhes demais'));
   }

@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './dist/i18n.js';
 import {operationNames} from './dist/program.js';
 
+assert.equal(translateText('Largura','en'),'Width');
+assert.equal(translateText('Largura','es'),'Ancho');
+assert.equal(translateText('V de referência do Trace · Ø 0 mm','en'),'Trace reference V-bit · Ø 0 mm');
+assert.equal(translateText('V de referência do Trace · Ø 0 mm','es'),'Fresa en V de referencia de Trace · Ø 0 mm');
+
 function harness(){
  const events=new Map(),observers=[],data=new Map(),calls=[];
  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
@@ -40,6 +45,7 @@ assert.equal(operationInput.e.value,'Madeira');assert.equal(operationInput.e.get
 setLanguage('pt');assert.equal(button.t.nodeValue,'Calcular percurso');assert.equal(label.t.nodeValue,'Passo lateral · mm');assert.equal(operation.getAttribute('aria-label'),'Editar Madeira');assert.equal(input.e.getAttribute('placeholder'),'Nome do projeto');assert.equal(machine.t.nodeValue,'No projeto: Madeira');
 assert.equal(fixtureStatus.t.nodeValue,fixtureError,'dynamic fixture errors restore the original Portuguese after language changes');
 for(const [source,en,es] of [
+ ["Photo V-Carve calculado. Confira os sulcos em Simular selecionadas.","Photo V-Carve toolpath calculated. Use Simulate selected to inspect the grooves.","Trayectoria de Photo V-Carve calculada. Usa Simular seleccionadas para revisar los surcos."],
  ['1 de 2 operações processadas','1 of 2 operations processed','1 de 2 operaciones procesadas'],
  ['Progresso','Progress','Progreso'],
  ['PREVISUALIZAÇÃO','PREVIEW','VISTA PREVIA'],

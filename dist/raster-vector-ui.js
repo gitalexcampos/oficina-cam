@@ -67,7 +67,7 @@ export function rasterVectorPanel(el,doc,tools,name,refresh){
  };
  const picker=el('vector-inspect-tool');
  for(const tool of tools){
-  const o=doc.createElement('option');o.value=tool.tipDiameter;o.setAttribute('data-i18n-skip','');o.textContent=tool.name+' · Ø '+tool.tipDiameter+' mm';picker.append(o);
+  const o=doc.createElement('option');o.value=tool.tipDiameter;if(!tool.authoredName)o.setAttribute('data-i18n-skip','');o.textContent=tool.name+' · Ø '+tool.tipDiameter+' mm';picker.append(o);
  }
  let oldRaster,oldKey,mask,prepared,narrow,geometry,previousMode='logo';
  const settingsByMode={logo:['1024','0'],tones:['128','0'],local:['256','0.5']};

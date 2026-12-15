@@ -18,8 +18,8 @@ function appFunction(name){
 }
 function element(){return {get value(){return this._value??'';},set value(v){this._value=String(v);},hidden:false,checked:false,disabled:false,style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();}};}
 const defaults={operation:'parallel',parallelAngle:0,direction:'x',tool:'ball',diameter:4,flute:15,flutes:2,reach:40,depth:2,step:.5,feed:1800,plunge:300,rpm:15000,areaMode:'stock'};
-function harness(){
- const nodes=new Map(),strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d'].map(op=>({...element(),dataset:{op}}));
+function harness(extraStrategies=[]){
+ const nodes=new Map(),strategies=['parallel','face','rough','adaptive3d','contours2d','profile2d',...extraStrategies].map(op=>({...element(),dataset:{op}}));
  const c={operation:'parallel',editingId:null,editingDirty:false,draftPending:false,projectDefaultParameters:defaults,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,rotationPending:false,
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),structuredClone,Set,selectedCavities,validateLibraryTool,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
@@ -71,5 +71,22 @@ assert.match(CAM_HELP.parallelAngle.text,/0°.*90°.*45°/);assert.match(CAM_HEL
  for(const term of ['Ângulo 45° em G54','8 viradas suaves (6 em arco XY)','2 arcos XY/XZ','2 ligações sem retração','1 ligações com retração reduzida'])assert.ok(text.includes(term),term);
  assert.match(c.operationOptimizationText({p:{operation:'parallel',direction:'y'}}),/Ângulo 90° em G54/);
  assert.equal(c.operationOptimizationText({p:{operation:'face',parallelAngle:45}}),'');
+}
+// The same pass form owns the experimental cavity-link opt-in.
+{
+ const {c}=harness(['adaptive2d']);
+ c.operation='adaptive2d';
+ assert.equal(c.readParameters().optimizeAdaptiveLinks,undefined);
+ c.$('optimizeAdaptiveLinks').checked=true;
+ assert.equal(c.captureProjectParameters().optimizeAdaptiveLinks,true);
+ c.operation='parallel';
+ assert.equal(c.readParameters().optimizeAdaptiveLinks,undefined);
+ c.applyParameterInputs({...defaults,operation:'adaptive2d',optimizeAdaptiveLinks:true});
+ assert.equal(c.$('optimizeAdaptiveLinks').checked,true);
+ c.applyParameterInputs({...defaults,operation:'adaptive2d'});
+ assert.equal(c.$('optimizeAdaptiveLinks').checked,false);
+ c.$('optimizeAdaptiveLinks').checked=true;
+ c.resetDraft();
+ assert.equal(c.$('optimizeAdaptiveLinks').checked,false);
 }
 console.log('Parallel angle UI: signed input, visibility, legacy migration, snapshots, preset/tool isolation and result summary passed.');

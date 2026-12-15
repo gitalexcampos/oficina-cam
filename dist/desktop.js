@@ -93,6 +93,9 @@ export function createDesktopBridge(host){
   })();return initializing;
  }
  return {initialize,storage,flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+  takeProjectLaunches:()=>invoke('take_project_launches'),
+  onProjectLaunch:callback=>host.__TAURI__.event.listen('desktop-project-launch',callback),
+  isUpdating:()=>updating,
   getUpdateInfo:()=>invoke('desktop_update_info'),checkUpdate:()=>invoke('check_desktop_update'),installUpdate:update=>invoke('install_desktop_update',{token:update.token,version:update.version}),restartAfterUpdate:()=>invoke('restart_desktop_after_update'),onUpdateProgress:callback=>host.__TAURI__.event.listen('desktop-update-progress',event=>callback(event.payload)),
   solidcraftStatus:()=>invoke('solidcraft_status'),solidcraftExport:selection=>invoke('solidcraft_export',{selection:{documentId:selection.documentId,bodyId:selection.bodyId,revision:selection.revision,...(selection.meshOnly===true?{meshOnly:true}:{}),...(selection.documentKey===undefined?{}:{documentKey:selection.documentKey})}}),
   setSolidCraftHandlers:handlers=>{solidCraftHandlers=handlers;},getSolidCraftHandlers:()=>solidCraftHandlers,
@@ -103,6 +106,31 @@ export function createDesktopBridge(host){
  };
 }
 export function appStorage(environment=globalThis){return getDesktop(environment)?.storage??desktopHost(environment)?.localStorage;}
+export async function connectDesktopProjectLaunches(desktop,{canOpen,open,reportError}){
+ const pending=[];
+ let requested=false,running=false,retry=null;
+ async function drain(){
+  if(running||retry!==null)return;
+  running=true;
+  try{
+   while(requested||pending.length){
+    if(requested){requested=false;pending.push(...await desktop.takeProjectLaunches());}
+    if(!pending.length)continue;
+    if(!canOpen()){retry=setTimeout(()=>{retry=null;void drain();},350);return;}
+    const entry=pending.shift();
+    try{
+     if(entry.Err)throw desktopFailure(entry.Err);
+     const handle=desktop.handle(entry.Ok);
+     await open(await handle.getFile(),handle);
+    }catch(error){reportError(error);}
+   }
+  }catch(error){reportError(error);}
+  finally{running=false;if(requested&&retry===null)void drain();}
+ }
+ const wake=()=>{requested=true;void drain();};
+ await desktop.onProjectLaunch(wake);
+ wake();
+}
 export async function initializeDesktop(environment=globalThis){const desktop=getDesktop(environment);if(desktop)await desktop.initialize();return desktop;}
 export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis}={}){
  const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}

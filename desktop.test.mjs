@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {getDesktop,initializeDesktop,appStorage,saveDownload} from './dist/desktop.js';
+import {getDesktop,initializeDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from './dist/desktop.js';
 import {installDesktopLinks} from './dist/desktop-ui.js';
 import {setLanguage} from './dist/i18n.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './dist/project-files.js';
@@ -9,7 +9,7 @@ import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectS
 // Exercise the real native branches without granting Node filesystem access.
 // The backend mock enforces picker grants, just like the Rust command boundary.
 function harness({data={},files={}}={}){
- const calls=[],events=new Map(),notifications=[],grants=new Set(),open=[],save=[],disk=new Map(Object.entries(files)),state=structuredClone(data);
+ const calls=[],events=new Map(),notifications=[],grants=new Set(),open=[],save=[],launches=[],disk=new Map(Object.entries(files)),state=structuredClone(data);
  let rejectWrite=null,rejectKey=null,acceptClose=true,closed=0;
  const host={dispatchEvent:event=>notifications.push(event),__TAURI__:{event:{async listen(name,fn){events.set(name,fn);return ()=>events.delete(name);}},core:{async invoke(command,args){
   calls.push({command,args:structuredClone(args)});
@@ -17,6 +17,7 @@ function harness({data={},files={}}={}){
    case 'read_app_data':return structuredClone(state[args.key]??null);
    case 'write_app_data':if(rejectWrite&&(!rejectKey||rejectKey===args.key))throw rejectWrite;state[args.key]=structuredClone(args.value);return;
    case 'pick_open':case 'pick_save':{const path=(command==='pick_open'?open:save).shift();if(!path)return null;grants.add(path);return {path,name:path.split('/').pop()};}
+   case 'take_project_launches':return launches.splice(0).map(path=>{grants.add(path);return {Ok:{path,name:path.split('/').pop()}};});
    case 'read_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(!disk.has(args.path))throw 'NotFoundError: Arquivo não encontrado.';return {name:args.path.split('/').pop(),bytesBase64:Buffer.from(disk.get(args.path)).toString('base64'),lastModified:123456789};
    case 'write_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(rejectWrite)throw rejectWrite;disk.set(args.path,new Uint8Array(Buffer.from(args.bytesBase64,'base64')));return;
    case 'confirm_close':return acceptClose;
@@ -25,7 +26,31 @@ function harness({data={},files={}}={}){
    default:throw Error('Unexpected command '+command);
   }
  }}}};
- return {host,calls,events,notifications,grants,open,save,disk,state,get closed(){return closed;},set acceptClose(value){acceptClose=value;},set rejectWrite(value){rejectWrite=value;},set rejectKey(value){rejectKey=value;}};
+ return {host,calls,events,notifications,grants,open,save,launches,disk,state,get closed(){return closed;},set acceptClose(value){acceptClose=value;},set rejectWrite(value){rejectWrite=value;},set rejectKey(value){rejectKey=value;}};
+}
+
+// Explorer opens route through the same selected-file grants as the picker.
+// The startup file and later files are serialized even while the app is busy.
+{
+ const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
+ assert.ok(config.bundle.fileAssociations.some(({ext,role})=>ext.includes('ofcam')&&role==='Editor'));
+ assert.equal(config.bundle.createUpdaterArtifacts,true);
+ assert.equal(config.plugins.updater.requireSignedVersion,true);
+ const first='/projects/Peça um.OFCAM',second='/projects/Peça dois.ofcam';
+ const h=harness({files:{[first]:'one',[second]:'two'}}),desktop=await initializeDesktop(h.host);
+ const received=[],errors=[];
+ desktop.setUpdateHandler(async()=>true);
+ assert.equal(await desktop.prepareForUpdate(),true);
+ h.launches.push(first);
+ await connectDesktopProjectLaunches(desktop,{canOpen:()=>!desktop.isUpdating(),open:async(file,handle)=>received.push([handle.nativePath,await file.text()]),reportError:error=>errors.push(error)});
+ h.launches.push(second);
+ h.events.get('desktop-project-launch')();
+ assert.deepEqual(received,[]);
+ desktop.finishUpdateAttempt();
+ for(let i=0;i<100&&received.length<2&&!errors.length;i++)await new Promise(resolve=>setTimeout(resolve,10));
+ assert.deepEqual(received,[[first,'one'],[second,'two']]);
+ assert.deepEqual(errors,[]);
+ assert.ok(!h.calls.some(({command})=>command==='pick_open'));
 }
 
 // Browser operation remains unchanged and no native storage is initialized.

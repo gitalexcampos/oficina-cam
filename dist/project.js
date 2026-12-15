@@ -123,6 +123,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  }
 
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(out[key]!==undefined&&out[key]!==null&&(!(out[key]>0)||out[key]>2000))throw Error('Geometria da montagem: '+key+' deve ser maior que zero e até 2000 mm, ou ficar em branco.');
+ if(Object.hasOwn(input,'optimizeAdaptiveLinks')&&out.operation==='adaptive2d')out.optimizeAdaptiveLinks=projectBool(input.optimizeAdaptiveLinks,'Otimizar ligações');
  if(Object.hasOwn(input,'contourMultiLayer')){out.contourMultiLayer=projectBool(input.contourMultiLayer,'Múltiplas passadas');if(out.contourMultiLayer&&out.operation!=='contours2d')throw Error('Múltiplas passadas estão disponíveis no Desbaste 2D.');}
  if(Object.hasOwn(input,'adaptive2dCircular')){
   out.adaptive2dCircular=projectBool(input.adaptive2dCircular,'Modo de passadas circulares');

@@ -3,10 +3,11 @@ import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
 import {reliefSettings,reliefFraction,reliefHeightMM,reliefMesh} from './heightmap.js';
 import {photoEncode,photoMachiningPaths,validateImageCrop,PHOTO_GRID_LIMIT} from './photo-vcarve.js';
 import {drawPhotoWood,drawReliefSurface} from './image-preview.js';
+import {translateText,subscribeLanguage} from './i18n.js';
 
 export async function importImageRelief(buffer,previous,doc=document,context={}){
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
- let vector;
+ let vector,unsubscribeToolLabels;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
@@ -45,9 +46,17 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   set('photo-angle',saved?.angle??0);set('photo-spacing',saved?.spacing??.9);set('photo-depth',context.edit?.depth??.6);
   set('photo-contrast',saved?.contrast??1);el('photo-invert').checked=saved?.invert??false;
   const tools=context.tools??[];
-  for(const [i,t] of tools.entries()){
-   const o=doc.createElement('option');o.value=i;o.textContent='T'+t.toolNumber+' · '+(t.name??'V padrão')+' · '+t.vAngle+'° · ponta Ø'+t.tipDiameter+' · Ø máx. '+t.diameter+' mm';el('photo-tool').append(o);
-  }
+  const toolOptions=tools.map((tool,i)=>{
+   const option=doc.createElement('option');option.value=i;option.setAttribute('data-i18n-skip','');el('photo-tool').append(option);
+   return {option,tool};
+  });
+  const updateToolLabels=()=>{
+   for(const {option,tool} of toolOptions){
+    const name=tool.authoredName||!tool.name?translateText(tool.name??'V padrão'):tool.name;
+    option.textContent='T'+tool.toolNumber+' · '+name+' · '+tool.vAngle+'° · '+translateText('ponta Ø')+tool.tipDiameter+' · '+translateText('Ø máx.')+' '+tool.diameter+' mm';
+   }
+  };
+  updateToolLabels();unsubscribeToolLabels=subscribeLanguage(updateToolLabels);
   vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open)update();});
   let mode=context.edit?'photo':'relief',cacheKey='',raster,encodedPixels,pending;
   function update(event){
@@ -125,5 +134,5 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   if(mode==='vector')return pending;
   if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
   return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
- }finally{vector?.close();bitmap.close();dialog.remove();}
+ }finally{unsubscribeToolLabels?.();vector?.close();bitmap.close();dialog.remove();}
 }

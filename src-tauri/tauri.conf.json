@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Oficina CAM",
-  "version": "0.89.3",
+  "version": "0.90.0",
   "identifier": "com.alexcampos.oficinacam",
   "build": {
     "beforeBuildCommand": "npm run desktop:prepare",
@@ -34,6 +34,15 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "fileAssociations": [
+      {
+        "ext": ["ofcam"],
+        "name": "Oficina CAM Project",
+        "description": "Oficina CAM project file",
+        "role": "Editor",
+        "mimeType": "application/x-ofcam"
+      }
+    ],
     "category": "Productivity",
     "shortDescription": "3-axis CAM for STL, Mach3, GRBL and LinuxCNC",
     "longDescription": "Plan CNC machining, preview toolpaths and simulate material removal locally. Export Mach3, GRBL or LinuxCNC G-code. Portable projects, SolidCraft integration and optional local MCP automation.",

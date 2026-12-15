@@ -2,13 +2,15 @@ mod storage;
 mod updater;
 mod solidcraft;
 mod mcp;
+mod project_launch;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
 use serde_json::Value;
-use std::{path::Path, sync::atomic::{AtomicBool, Ordering}, time::UNIX_EPOCH};
+use std::{path::{Path, PathBuf}, sync::atomic::{AtomicBool, Ordering}, time::UNIX_EPOCH};
 use storage::{error, io_error, path_string, DesktopStorage, MAX_FILE_BYTES};
 use tauri::{Emitter, Manager, State};
+use project_launch::{project_argument, ProjectLaunches};
 
 struct NativeState {
     storage: DesktopStorage,
@@ -134,6 +136,23 @@ fn desktop_ready(state: State<'_, NativeState>) {
 }
 
 #[tauri::command]
+fn take_project_launches(launches: State<'_, ProjectLaunches>, state: State<'_, NativeState>) -> Vec<Result<SelectedFile, String>> {
+    launches.take().into_iter().map(|path| {
+        if !std::fs::metadata(&path).map_err(io_error)?.is_file() {
+            return Err(error("DataError", "Selecione um arquivo de projeto .ofcam."));
+        }
+        let path = state.storage.grant_selected(&path, true)?;
+        selected_file(&path)
+    }).collect()
+}
+
+fn notify_project_launch(app: &tauri::AppHandle, paths: impl IntoIterator<Item = PathBuf>) {
+    if app.state::<ProjectLaunches>().extend(paths) {
+        let _ = app.emit_to("main", "desktop-project-launch", ());
+    }
+}
+
+#[tauri::command]
 async fn confirm_close(dirty: bool, language: Option<String>) -> Result<bool, String> {
     if !dirty { return Ok(true); }
     let language = language.as_deref();
@@ -165,6 +184,15 @@ fn local_navigation(url: &tauri::Url) -> bool {
 
 pub fn run() {
     let app = tauri::Builder::default()
+        .manage(ProjectLaunches::default())
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            notify_project_launch(app, args.iter().skip(1).filter_map(|arg| project_argument(Path::new(arg), Some(Path::new(&cwd)))));
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let storage = DesktopStorage::new(app.path().app_data_dir()?)
@@ -173,6 +201,9 @@ pub fn run() {
             app.manage(updater::UpdateState::default());
             app.manage(solidcraft::SolidCraftState::default());
             app.manage(mcp::McpState::new(app.path().app_data_dir()?));
+            let cwd = std::env::current_dir().ok();
+            app.state::<ProjectLaunches>().extend(std::env::args_os().skip(1)
+                .filter_map(|arg| project_argument(Path::new(&arg), cwd.as_deref())));
             let config = app.config().app.windows.first()
                 .ok_or_else(|| std::io::Error::other("Configuração da janela principal ausente."))?.clone();
             tauri::WebviewWindowBuilder::from_config(app, &config)?
@@ -182,7 +213,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
-            read_app_data, write_app_data, open_external, desktop_ready, confirm_close, close_window,
+            read_app_data, write_app_data, open_external, desktop_ready, take_project_launches, confirm_close, close_window,
             updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
             updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export,
             mcp::mcp_status, mcp::mcp_configure, mcp::mcp_rotate_token, mcp::mcp_claim, mcp::mcp_complete])
@@ -204,6 +235,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Não foi possível iniciar o Oficina CAM");
     app.run(|app, event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Opened { urls } = &event {
+            notify_project_launch(app, urls.iter().filter_map(|url| url.to_file_path().ok())
+                .filter_map(|path| project_argument(&path, None)));
+        }
         // macOS Quit/Cmd+Q goes through ExitRequested instead of CloseRequested.
         if let tauri::RunEvent::ExitRequested { api, .. } = event {
             if app.state::<updater::UpdateState>().installing.load(Ordering::SeqCst) {

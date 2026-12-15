@@ -1,3 +1,4 @@
+import {optimizeAdaptive2DLinks} from './adaptive-2d-links.js';
 import {adaptive2DPrecision,planAdaptive2D,tryAdaptive2DOpenPlan,verifyAdaptive2DMoves} from './adaptive-2d.js';
 import {adaptive2DOpenStock,adaptive2DOpenClearance} from './adaptive-2d-open.js';
 import {adaptive2DHelixOrbit,fitAdaptive2DHelix} from './adaptive-2d-entry.js';
@@ -708,4 +709,7 @@ export function generate(model,p,progress,jobContext={}){
   assertFixtureClearance(result.fixtureReport);
  }
  if(machine!==undefined)result.machineHolderFingerprint=machineHolderKey(machine);
+ if(p.operation==='adaptive2d'&&p.optimizeAdaptiveLinks===true&&machine!==undefined){
+  return optimizeAdaptive2DLinks(result,model,validateMachineProfile(machine),fixtures).result;
+ }
  return result;}

@@ -16,7 +16,7 @@ const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 // XY stock is the complement of the union of accepted cutter capsules.
 // Bins only accelerate point queries. They do not approximate a capsule.
-function sweptStock(radius,entry,geometry){
+export function sweptStock(radius,entry,geometry){
  const bins=new Map(),sweeps=[null],binSize=radius,tile=radius/8,halfTile=tile/2,diagonal=tile*Math.SQRT1_2;
  const start=geometry.min.map(value=>Math.floor((value-radius)/tile)),end=geometry.max.map(value=>Math.ceil((value+radius)/tile));
  const width=end[0]-start[0]+1,height=end[1]-start[1]+1,tiles=new Int32Array(width*height),lastWitness=new Uint32Array(width*height);
@@ -534,7 +534,7 @@ const pointSegmentDistance=(x,y,a,b)=>{
 // Cover the continuous swept disk with bounded squares. A square is safe
 // only if an earlier capsule contains it in full, or it lies outside the
 // proposed sweep. An unresolved square keeps the original feed move.
-function sweepAlreadyClear(stock,a,b,radius,extra=null){
+export function sweepAlreadyClear(stock,a,b,radius,extra=null){
  for(let i=0;i<=8;i++){
   const t=i/8,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]);
   for(let j=0;j<12;j++){
