@@ -94,6 +94,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  if(waveLayout==='long-straight'&&extended>pitch)lengths.unshift(extended);
  const anchorSpacing=Math.max(tolerance*.60,Math.min(pitch*.36,radius*.26));
  const anchors=new Map(),pending=[];
+ let indexed=null;
  const routes=p.linkTiming?clearedWaveRoutes(p.linkTiming,radius*10):null;
  const hash=(point)=>point.map(value=>Math.floor(value/anchorSpacing)).join(',');
  const keyFor=(point,heading)=>hash(point)+','+Math.floor(heading/8);
@@ -101,9 +102,17 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const key=keyFor(point,heading);
   if(anchors.has(key))return;
   const anchor={point,heading};anchors.set(key,anchor);pending.push(anchor);
+  if(indexed)indexed.anchors_push(point[0],point[1]);
  };
  const safe=(a,b)=>geometry.segment(a,b)>=clearance-1e-9;
+ // Preserve the original trigonometric samples, including rounding at ties.
+ const kernel=stock.kernel;
+ if(kernel)new Float64Array(kernel.memory.buffer,kernel.samples_ptr(),bearings*sectorCount*2).set(samples.flat(2));
  const estimate=(a,b,heading)=>{
+  if(kernel){
+   const bite=kernel.wave_estimate(a[0],a[1],b[0],b[1],heading,engagementDegrees);
+   return bite<0?null:bite;
+  }
   let middle=0,end=0;
   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
   const offsets=samples[heading];
@@ -125,9 +134,20 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const local=verifiedSeeds&&p.localFronts===true;
  const planarTiming=verifiedSeeds&&p.planarFlow===true?p.linkTiming:null;
  const nextAnchor=()=>{
-  const last=pending.length-1;
-  if(!local||!cuts||last<1)return pending.pop();
+  if(!local||!cuts)return pending.pop();
   const penalty=.02*extended**2;
+  // The opening may reorder the stack once. Only then assign stable IDs
+  // so the kernel can remove a candidate without splicing JS references.
+  if(kernel){
+   if(!indexed){
+    indexed=kernel;
+    indexed.anchors_reset();
+    for(const {point} of pending)indexed.anchors_push(point[0],point[1]);
+   }
+   return pending[indexed.anchors_pop(position[0],position[1],penalty,planarTiming?radius*radius*.25:Infinity)];
+  }
+  const last=pending.length-1;
+  if(last<1)return pending.pop();
   let selected=last,best=Infinity;
   for(let i=last;i>=0&&last-i<4096;i--){
    // Do not let the time spent following one bank of a long channel
@@ -144,7 +164,32 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const [x,y]=unit[bearing];
   return [snap(a[0]+length*x,0),snap(a[1]+length*y,1)];
  };
+ // Keep the caller's rounding (including a translated 0.001 mm lattice).
+ // A batch is one length, so the other lengths need no probes if it succeeds.
+ const ordered=new Uint8Array(turnOrder.length);
+ const rankPtr=kernel?.wave_rank&&kernel.wave_rank_ptr();
+ let batch;
+ const rankBuffer=()=>batch?.length?batch:(batch=new Float64Array(kernel.memory.buffer,rankPtr,turnOrder.length*4));
  const rank=(a,heading,length)=>{
+  if(kernel?.wave_rank){
+   const input=rankBuffer(),long=length>pitch;
+   let count=0;
+   for(const turn of turnOrder){
+    if(long&&Math.abs(turn)>1)continue;
+    const bearing=(heading+hand*turn+bearings)%bearings,u=unit[bearing];
+    const x=snap(a[0]+length*u[0],0),y=snap(a[1]+length*u[1],1);
+    const dx=x-a[0],dy=y-a[1];
+    if(Math.abs(dx)<1e-9&&Math.abs(dy)<1e-9&&Math.hypot(dx,dy)<1e-9)continue;
+    const i=count++*4;
+    input[i]=x;input[i+1]=y;input[i+2]=bearing;input[i+3]=Math.abs(turn);
+   }
+   const n=kernel.wave_rank(a[0],a[1],engagementDegrees,long,bestFirst,count);
+   // A stock probe can grow Wasm memory. Copy the few resulting indices
+   // before the path and collision checks can invalidate the view again.
+   const output=rankBuffer();
+   for(let i=0;i<n;i++)ordered[i]=output[i];
+   return n;
+  }
   const candidates=[];
   for(const turn of turnOrder){
    if(length>pitch&&Math.abs(turn)>1)continue;
@@ -157,20 +202,33 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
    const score=Math.min(bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
    candidates.push({bearing,score});
   }
-  return candidates.sort((a,b)=>b.score-a.score).map(c=>c.bearing);
+  candidates.sort((a,b)=>b.score-a.score);
+  for(let i=0;i<candidates.length;i++)ordered[i]=candidates[i].bearing;
+  return candidates.length;
  };
  const choose=(a,heading)=>{
   // In the 3D planner snap rounds each coordinate to 0.001 mm. The
   // enclosing disk includes both sets of probes for every candidate.
   if(verifiedSeeds&&stock.clearDisk?.(a[0],a[1],radius+lengths[0]+.001))return null;
   const entry=memo?.front(a,heading,bestFirst);
-  if(entry)entry.ranks??=[];
+  // A memoized front stores one count followed by 0..20 bearing bytes for
+  // each attempted length. An empty ranking is distinct from an untried one.
+  const saved=entry?.ranks??'';
+  let cursor=0;
   for(let i=0;i<lengths.length;i++){
-   const length=lengths[i],ranked=entry?.ranks[i]??rank(a,heading,length);
-   if(entry)entry.ranks[i]=ranked;
-   for(const bearing of ranked){
+   const length=lengths[i];
+   let count;
+   if(cursor<saved.length){
+    count=saved.charCodeAt(cursor++);
+    for(let j=0;j<count;j++)ordered[j]=saved.charCodeAt(cursor++);
+   }else{
+    count=rank(a,heading,length);
+    if(entry)entry.ranks=(entry.ranks??'')+String.fromCharCode(count,...ordered.subarray(0,count));
+   }
+   for(let j=0;j<count;j++){
+    const bearing=ordered[j];
     if(verifiedSeeds&&tested>=maximumCutChecks)return null;
-    if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
+    if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificaÃ§Ãµes. Reduza a regiÃ£o ou confira a carga Ã³tima e a tolerÃ¢ncia.');
     const b=destination(a,length,bearing);
     if(safe(a,b)&&certifyEngagement(stock,a,b,radius,engagementDegrees))return {b,bearing};
    }
@@ -251,13 +309,13 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  record(root,(hand*bearings/4+bearings)%bearings);
  for(let pass=0;pass<4&&!coverage.complete();pass++){
   const prior=cuts;
-  while(pending.length&&!coverage.complete()){
+  while((indexed?indexed.anchors_len():pending.length)&&!coverage.complete()){
    const opening=cuts===0;
    extend(nextAnchor());
    if(opening&&cutLength>2*Math.PI*radius&&!coverage.complete())promoteNextFront();
   }
   if(cuts===prior)break;
-  bestFirst=true;
+  bestFirst=true;indexed=null;pending.length=0;
   for(const anchor of anchors.values())pending.push(anchor);
  }
  append('retract',[...position,p.safeZ]);
