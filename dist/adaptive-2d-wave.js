@@ -94,6 +94,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  if(waveLayout==='long-straight'&&extended>pitch)lengths.unshift(extended);
  const anchorSpacing=Math.max(tolerance*.60,Math.min(pitch*.36,radius*.26));
  const anchors=new Map(),pending=[];
+ let indexed=null;
  const routes=p.linkTiming?clearedWaveRoutes(p.linkTiming,radius*10):null;
  const hash=(point)=>point.map(value=>Math.floor(value/anchorSpacing)).join(',');
  const keyFor=(point,heading)=>hash(point)+','+Math.floor(heading/8);
@@ -101,9 +102,17 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const key=keyFor(point,heading);
   if(anchors.has(key))return;
   const anchor={point,heading};anchors.set(key,anchor);pending.push(anchor);
+  if(indexed)indexed.anchors_push(point[0],point[1]);
  };
  const safe=(a,b)=>geometry.segment(a,b)>=clearance-1e-9;
+ // Preserve the original trigonometric samples, including rounding at ties.
+ const kernel=stock.kernel;
+ if(kernel)new Float64Array(kernel.memory.buffer,kernel.samples_ptr(),bearings*sectorCount*2).set(samples.flat(2));
  const estimate=(a,b,heading)=>{
+  if(kernel){
+   const bite=kernel.wave_estimate(a[0],a[1],b[0],b[1],heading,engagementDegrees);
+   return bite<0?null:bite;
+  }
   let middle=0,end=0;
   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
   const offsets=samples[heading];
@@ -125,9 +134,20 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const local=verifiedSeeds&&p.localFronts===true;
  const planarTiming=verifiedSeeds&&p.planarFlow===true?p.linkTiming:null;
  const nextAnchor=()=>{
-  const last=pending.length-1;
-  if(!local||!cuts||last<1)return pending.pop();
+  if(!local||!cuts)return pending.pop();
   const penalty=.02*extended**2;
+  // The opening may reorder the stack once. Only then assign stable IDs
+  // so the kernel can remove a candidate without splicing JS references.
+  if(kernel){
+   if(!indexed){
+    indexed=kernel;
+    indexed.anchors_reset();
+    for(const {point} of pending)indexed.anchors_push(point[0],point[1]);
+   }
+   return pending[indexed.anchors_pop(position[0],position[1],penalty,planarTiming?radius*radius*.25:Infinity)];
+  }
+  const last=pending.length-1;
+  if(last<1)return pending.pop();
   let selected=last,best=Infinity;
   for(let i=last;i>=0&&last-i<4096;i--){
    // Do not let the time spent following one bank of a long channel
@@ -170,7 +190,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
    if(entry)entry.ranks[i]=ranked;
    for(const bearing of ranked){
     if(verifiedSeeds&&tested>=maximumCutChecks)return null;
-    if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
+    if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificaÃ§Ãµes. Reduza a regiÃ£o ou confira a carga Ã³tima e a tolerÃ¢ncia.');
     const b=destination(a,length,bearing);
     if(safe(a,b)&&certifyEngagement(stock,a,b,radius,engagementDegrees))return {b,bearing};
    }
@@ -251,13 +271,13 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  record(root,(hand*bearings/4+bearings)%bearings);
  for(let pass=0;pass<4&&!coverage.complete();pass++){
   const prior=cuts;
-  while(pending.length&&!coverage.complete()){
+  while((indexed?indexed.anchors_len():pending.length)&&!coverage.complete()){
    const opening=cuts===0;
    extend(nextAnchor());
    if(opening&&cutLength>2*Math.PI*radius&&!coverage.complete())promoteNextFront();
   }
   if(cuts===prior)break;
-  bestFirst=true;
+  bestFirst=true;indexed=null;pending.length=0;
   for(const anchor of anchors.values())pending.push(anchor);
  }
  append('retract',[...position,p.safeZ]);

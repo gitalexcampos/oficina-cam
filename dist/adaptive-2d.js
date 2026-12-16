@@ -1,3 +1,4 @@
+import {roughingKernel} from './roughing-kernel.js';
 import {createCavityGeometry} from './cavity.js';
 import {adaptive2DFronts} from './adaptive-2d-front.js';
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
@@ -14,9 +15,61 @@ const headingOrder=[0,1,7,2,6,3,5,4];
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
+// One independent instance per blank, including speculative layouts and
+// hybrid rechecks. Keep original JS point identity for WeakMap witnesses.
+// Only integer IDs and fixed-size samples cross the computation boundary.
+function rustStock(radius,bounds){
+ const kernel=roughingKernel();
+ if(!kernel?.stock_init(radius,bounds.min[0],bounds.min[1],bounds.max[0],bounds.max[1]))return null;
+ const starts=[null],objects=[];
+ const add=(a,b,r)=>{
+  kernel.stock_add(a[0],a[1],b[0],b[1],r);
+  starts.push(a);
+ };
+ const memory=kernel.memory,offsetAddress=kernel.offsets_ptr();
+ new Float64Array(memory.buffer,kernel.widths_ptr(),180).set(sectorWidths);
+ let previous,view;
+ return {
+  kernel,radius,
+  accept:(a,b)=>add(a,b,radius),
+  acceptInset(a,b,inset){if(inset>0&&inset<radius)add(a,b,radius-inset);},
+  clear:(x,y)=>!!kernel.stock_clear(x,y),
+  clearDisk:(x,y,r)=>!!kernel.stock_disk(x,y,r),
+  certifies:(x,y,m)=>!!kernel.stock_certifies(x,y,m),
+  coversAxis:(a,b)=>!!kernel.stock_axis(a[0],a[1],b[0],b[1]),
+  diskWitness:(x,y,m)=>starts[kernel.stock_witness(x,y,m)],
+  nearbySweeps([x,y]){
+   const n=kernel.stock_nearby(x,y);
+   if(!n)return [];
+   // Refresh views after any call that can grow linear memory.
+   const ids=new Uint32Array(memory.buffer,kernel.neighbors_ptr(),n);
+   const data=new Float64Array(memory.buffer,kernel.sweeps_ptr(),starts.length*6);
+   const result=[];
+   for(const id of ids){
+    const i=id*6;
+    result.push(objects[id]??={a:starts[id],dx:data[i+2],dy:data[i+3],den:data[i+4],r:data[i+5],witness:id});
+   }
+   return result;
+  },
+  checkCut(a,b,count,half,angular,limit,radial,offsets,tentative){
+   if(previous!==offsets){
+    if(!view?.length)view=new Float64Array(memory.buffer,offsetAddress,360);
+    view.set(offsets);previous=offsets;
+   }
+   return !!kernel.check_cut(a[0],a[1],b[0],b[1],count,half,angular,limit,radial,!!tentative);
+  }
+ };
+}
+
 // XY stock is the complement of the union of accepted cutter capsules.
 // Bins only accelerate point queries. They do not approximate a capsule.
 export function sweptStock(radius,entry,geometry){
+ // Only the shared 2D/3D planner uses the same rectangular blank and grid.
+ // Pilot-based legacy operations retain their original domain semantics.
+ if(entry.stockBounds===geometry){
+  const stock=rustStock(radius,geometry);
+  if(stock)return stock;
+ }
  const bins=new Map(),sweeps=[null],binSize=radius,tile=radius/8,halfTile=tile/2,diagonal=tile*Math.SQRT1_2;
  const start=geometry.min.map(value=>Math.floor((value-radius)/tile)),end=geometry.max.map(value=>Math.ceil((value+radius)/tile));
  const width=end[0]-start[0]+1,height=end[1]-start[1]+1,tiles=new Int32Array(width*height),lastWitness=new Uint32Array(width*height);
@@ -722,6 +775,8 @@ export function certifyTransferEngagement(stock,a,b,radius,target,radialLimit=In
  const distance=length(a,b),heading=Math.atan2(b[1]-a[1],b[0]-a[0]),count=Math.max(1,Math.ceil(distance/.027));
  const halfInterval=distance/(2*count),angularMargin=2*radius*Math.sin(engagementSectorAngle/4),limit=Math.floor(target+1e-8);
  const offsets=engagementOffsets(radius,heading);
+ if(stock.checkCut&&stock.radius===radius&&count<=0x7ffffff0)
+  return stock.checkCut(a,b,count,halfInterval,angularMargin,limit,radialLimit,offsets,stock.tentative);
  const certifySpan=(first,end)=>{
   const span=end-first,t=(first+span/2)/count,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]);
   // The larger disk encloses the original certificates for this entire

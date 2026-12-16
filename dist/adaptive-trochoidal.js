@@ -13,9 +13,12 @@ function proveTurn(points,radius,stock,safe,check,memo){
  // to the rejection budget, and the endpoints alone never identify a turn.
  if(previous?.ring?.length===points.length&&
     points.every((p,i)=>Object.is(p[0],previous.ring[i][0])&&Object.is(p[1],previous.ring[i][1])))return true;
- const edges=[];
- const trial={certifies(x,y,margin){
+ const kernel=stock.radius===radius?stock.kernel:null;
+ if(kernel)kernel.trial_reset();
+ const edges=kernel?null:[];
+ const trial={checkCut:kernel?stock.checkCut:null,radius,tentative:true,certifies(x,y,margin){
   if(stock.certifies(x,y,margin))return true;
+  if(kernel)return !!kernel.trial_contains(x,y,margin);
   if(margin>radius)return false;
   for(let i=edges.length-1;i>=0;i--){
    const {a,dx,dy,q}=edges[i],u=x-a[0],v=y-a[1];
@@ -27,7 +30,8 @@ function proveTurn(points,radius,stock,safe,check,memo){
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy;
   if(q<1e-12||!check(trial,a,b))return false;
-  edges.push({a,dx,dy,q});
+  if(kernel)kernel.trial_append(a[0],a[1],b[0],b[1]);
+  else edges.push({a,dx,dy,q});
  }
  if(previous)previous.ring=points;
  return true;
