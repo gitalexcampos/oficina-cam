@@ -24,7 +24,7 @@ const {chromium}=require('playwright-core'),path=require('node:path'),fs=require
    await $('vector-threshold').fill('155');await $('vector-min-area').fill('.08');await $('photo-tab').click();await $('relief-tab').click();await $('vector-tab').click();
    assert.equal(await $('vector-threshold').inputValue(),'155');assert.equal(Number(await $('vector-min-area').inputValue()),.08);
    assert.equal(await $('crop-x').inputValue(),'4');assert.equal(await $('crop-w').inputValue(),'245');assert.equal(await $('relief-width').inputValue(),'20');await $('relief-cancel').click();await page.waitForFunction(()=>!projectIOBusy);assert.deepEqual(await state(),before);
-   await openFile('ribbon-model',fixture(ext));await $('relief-width').fill('20');await $('vector-tab').click();await page.screenshot({path:path.join(out,'Previa-Vetorizacao.png')});
+   await openFile('ribbon-model',fixture(ext));await $('relief-width').fill('20');await $('vector-tab').click();await page.waitForFunction(()=>!document.getElementById('relief-accept').disabled);await page.screenshot({path:path.join(out,'Previa-Vetorizacao.png')});
    assert.equal(await $('relief-accept').isEnabled(),true,await $('relief-size').innerText());await $('relief-accept').click();
   }else await $(ext==='svg'?'svg-accept':'dxf-accept').click();
   await page.waitForFunction(n=>model.dxf?.name===n&&!projectIOBusy,'Letra-O.'+ext);
@@ -63,7 +63,7 @@ const {chromium}=require('playwright-core'),path=require('node:path'),fs=require
   const baseline=results[0].paths[0],actual=r.paths[0],delta=Math.max(...actual.map(q=>distanceToPath(q,baseline)),...baseline.map(q=>distanceToPath(q,actual)));assert.ok(delta<tol);
   assert.ok(Math.abs(r.depth-results[0].depth)<tol);console.log(['DXF','SVG','PNG'][i],JSON.stringify({w,h,depth:r.depth,radiusError:err,pathDifference:delta,points:r.paths[0].length}));
  }
- const beforeJPEG=await state();await openFile('ribbon-model',fixture('jpg'));await $('relief-width').fill('20');await $('vector-tab').click();assert.match(await $('relief-size').textContent(),/2 contornos/);
+ const beforeJPEG=await state();await openFile('ribbon-model',fixture('jpg'));await $('relief-width').fill('20');await $('vector-tab').click();await page.waitForFunction(()=>!document.getElementById('relief-accept').disabled);assert.match(await $('relief-size').textContent(),/2 contornos/);
  await $('relief-cancel').click();await page.waitForFunction(()=>!projectIOBusy);assert.deepEqual(await state(),beforeJPEG);
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);console.log('PASS: three O projects, shared size, tabs, cancel, vector selection and island, simulation, save/reopen/edit and Mach3, no HTTP.');
  }catch(e){console.log('STATUS',await page.evaluate(()=>[document.querySelector('#status')?.textContent,document.querySelector('#relief-size')?.textContent,document.querySelector('#svg-warnings')?.textContent]));throw e;}finally{await browser.close();}

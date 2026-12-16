@@ -236,6 +236,7 @@ function menuElement(){return {children:[],dataset:{},attributes:{},listeners:{}
 const menuNodes=new Map(),recalculated=[],refreshes=[],menuDoc=menuElement(),menuWindow={...menuElement(),innerWidth:800,innerHeight:600};menuDoc.body=menuElement();
 let recalcAllowed=true;
 const menuContext={document:menuDoc,window:menuWindow,Number,Math,
+ getModelSource:()=>({internalRelief:false}),
  $(id){if(!menuNodes.has(id))menuNodes.set(id,menuElement());return menuNodes.get(id);},
  make(tag,cls,text){const node=menuElement();node.tag=tag;node.className=cls;node.textContent=text;return node;},
  onRecalculateOperation(id){recalculated.push(id);},onRefreshModel(){refreshes.push(true);},canRecalculateOperation(){return recalcAllowed;}
@@ -264,6 +265,13 @@ menuContext.$('model-refresh').disabled=true;menuContext.$('tree-model').dispatc
 menuWindow.dispatch('resize');assert.equal(menu.hidden,true);menuContext.$('model-refresh').disabled=false;
 menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('pointerdown',{target:menu.children[0]});assert.equal(menu.hidden,false,'clicking inside keeps the action available');
 menu.dispatch('keydown',{key:'Tab'});assert.equal(menu.hidden,true);menuContext.$('tree-model').dispatch('contextmenu');menuDoc.dispatch('scroll');assert.equal(menu.hidden,true);
+
+let reliefEdits=0;
+menuContext.getModelSource=()=>({internalRelief:true});
+menuContext.onEditRelief=()=>reliefEdits++;
+menuContext.$('tree-model').dispatch('contextmenu');
+assert.equal(menu.children[0].textContent,'Editar relevo');menu.children[0].onclick();
+assert.equal(reliefEdits,1);assert.equal(refreshes.length,2);
 
 // Preset drafts stay visible when a tab/panel navigation needs confirmation.
 // Returning to Presets refreshes the operation preview without resetting input.

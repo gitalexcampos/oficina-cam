@@ -28,6 +28,8 @@ import {cadPocketTarget,demoContours2D} from './contours-2d.js';
 import {DRILL_MAX_HOLES,drillPointLength,drillHoleFromProfile,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from './drilling.js';
 import {photoBlock,photoDecode} from './photo-vcarve.js';
 import {importImageRelief} from './heightmap-ui.js';
+import {canEditRelief,reopenRelief} from './relief-project.js';
+import {sameVectorSettings} from './vector-project.js';
 import {pointOnFixturePlane} from './fixtures-view.js';
 import {readSVG} from './svg-import.js';
 import {confirmSVGImport} from './vector-import-ui.js';
@@ -123,12 +125,12 @@ function status(s,kind='info',progress=null){
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
 function modelSourceContext(){
- if(typeof originalModel!=='undefined'&&originalModel?.dxf)return {kind:'file',desktop:!!getDesktop(),busy:!!(projectIOBusy||worker||cavityWorker||recalculationRun),canImport:false,name:originalModel.dxf.name,format:originalModel.dxf.sourceFormat??'dxf',hasSTEP:false,key:originalModel.dxf.name};
+ if(typeof originalModel!=='undefined'&&originalModel?.dxf)return {kind:'file',desktop:!!getDesktop(),busy:!!(projectIOBusy||worker||cavityWorker||recalculationRun),canImport:false,name:originalModel.dxf.name,format:originalModel.dxf.sourceFormat??'dxf',hasSTEP:false,canEditVectorization:!!projectSource?.vectorEditor,key:originalModel.dxf.name};
  const desktop=!!getDesktop(),name=currentModelName(),busy=!!(projectIOBusy||worker||cavityWorker||recalculationRun);
  // Saving the initial example must not hide the first real STL import. Older
  // projects without source metadata still configure their embedded model.
  const imported=!!projectSource||name!=='Superfície de exemplo';
- return {kind:desktop&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)?'solidcraft':imported?'file':'none',desktop,busy,canImport:!busy&&!entries.length,name,format:projectSource?.format,hasSTEP:!!projectSource?.step,key:projectSessionVersion+':'+(projectSource?.key??'')+':'+name};
+ return {kind:desktop&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)?'solidcraft':imported?'file':'none',desktop,busy,canImport:!busy&&!entries.length,name,format:projectSource?.format,hasSTEP:!!projectSource?.step,internalRelief:!!projectSource?.reliefEditor,canEditRelief:typeof originalModel!=='undefined'&&typeof canEditRelief==='function'&&canEditRelief(originalModel,projectSource),key:projectSessionVersion+':'+(projectSource?.key??'')+':'+name};
 }
 function openSolidCraftOptions(){
  const controller=getDesktop()?.getSolidCraftController?.();
@@ -632,7 +634,7 @@ function editOperation(id,force=false){
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>editOperation(id,force));return;}
  if(!force&&editingId===null&&draftPending){confirmOperationLeave(()=>editOperation(id,true));return;}
  if(operationParameters(entry).operation==='photo')return editPhotoOperation(entry);
- if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();editingId=null;editingDirty=false;applyParameterInputs(updateSetupParameters(operationParameters(entry),captureSharedSetup()));invalidate();result=entry.result?snapshotOperationResult(entry.result):null;editingId=id;selectedOperationId=id;editingDirty=false;draftPending=false;draftNeedsAreaReview=!!entry.needsAreaReview;$('operation-name').value=entry.name;$('tool-number').value=entry.toolNumber;if(result)prepareSimulation();renderProgram();draw();status(entry.needsAreaReview?(operation==='drill'?'Modelo atualizado. Revise os furos e as alturas antes de recalcular.':operation==='profile2d'?'Modelo alterado. Revise o contorno e as guias na aba Geometria antes de recalcular.':'STL atualizado. Selecione novamente a região, calcule e atualize esta operação.'):'Operação carregada. Altere, calcule e clique em Atualizar operação.');
+ if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();editingId=null;editingDirty=false;applyParameterInputs(updateSetupParameters(operationParameters(entry),captureSharedSetup()));invalidate();result=entry.result?snapshotOperationResult(entry.result):null;editingId=id;selectedOperationId=id;editingDirty=false;draftPending=false;draftNeedsAreaReview=!!entry.needsAreaReview;$('operation-name').value=entry.name;$('tool-number').value=entry.toolNumber;if(result)prepareSimulation();renderProgram();draw();status(entry.needsAreaReview?(model.dxf?'Vetorização alterada. Selecione novamente os perfis na aba Geometria e confirme a região.':operation==='drill'?'Modelo atualizado. Revise os furos e as alturas antes de recalcular.':operation==='profile2d'?'Modelo alterado. Revise o contorno e as guias na aba Geometria antes de recalcular.':'STL atualizado. Selecione novamente a região, calcule e atualize esta operação.'):'Operação carregada. Altere, calcule e clique em Atualizar operação.');
  if(typeof camWorkspace!=='undefined')camWorkspace?.open?.('operation',undefined,{force:true});
 }
 function moveOperation(index,delta){if(editingDirty||recalculationRun||worker||cavityWorker)return;const previousOrder=entries.slice();[entries[index],entries[index+delta]]=[entries[index+delta],entries[index]];entries=invalidateMachiningDependencies(entries,previousOrder);if(usesMachiningDependencies(readParameters()))result=null;markProjectChanged();clearSimulation();renderProgram();if(programReady())showProgram();status('Ordem atualizada. Confira a simulação após calcular todas as operações.');}
@@ -1238,8 +1240,9 @@ async function importVectorFile(file){
   commitVectorDrawing(drawing);
  }catch(error){status(error.message,'error');return {ok:false,message:error.message};}
 }
-function commitVectorDrawing(drawing){
+function commitVectorDrawing(drawing,vectorEditor){
   setModel(dxfStockModel(drawing),drawing.name);dxfProfileIds=[];
+  if(vectorEditor)projectSource={name:drawing.name,vectorEditor};
   $('project-name').value=drawing.name.replace(/\.[^.]+$/,'');
   // Keep DXF-compatible defaults so the project can be saved before any operation is added.
   startNewOperation('profile2d',()=>{
@@ -1650,7 +1653,7 @@ const settingsBackupUI=initAppSettingsUI({
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Desbaste 2D</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!['vcarve','trace'].includes(op)||!!model.dxf)&&(!model.dxf||['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
+camWorkspace=initWorkspace({fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!['vcarve','trace'].includes(op)||!!model.dxf)&&(!model.dxf||['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -1935,12 +1938,17 @@ function updateProjectUI(){
  $('program-recalculate').hidden=!needsRecalculation;
  $('program-recalculate').disabled=!needsRecalculation||!!recalculationRun||projectIOBusy||!!worker||!!cavityWorker||editingDirty||rotationPending;
  if($('project-cancel'))$('project-cancel').hidden=!recalculationRun;
- for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-export-stl','model-export-step'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
+ for(const id of ['project-save','project-open','project-save-as','project-recover'])if($(id))$(id).disabled=projectIOBusy||(id==='project-recover'&&!projectRecovery);for(const id of ['stl-refresh','model-refresh','model-edit-relief','model-edit-vectorization','model-export-stl','model-export-step'])if($(id))$(id).disabled=projectIOBusy||!!worker||!!cavityWorker||!!recalculationRun;updateRecalculationProgress();
  $('project-source-label').textContent=(projectSource?'STL: “'+projectSource.name+'”. ':'')+'O projeto incorpora a malha completa. Abra-o em outro computador sem procurar o STL original.'+(linkedSTLHandle?' O original está vinculado neste navegador apenas para Atualizar STL.':' Atualizar STL é opcional e pode pedir o arquivo original.');
  if(typeof originalModel!=='undefined'&&originalModel?.dxf){$('stl-refresh').hidden=true;$('project-source-label').textContent='O projeto incorpora o desenho com sua escala e seus perfis.';}else if($('stl-refresh'))$('stl-refresh').hidden=false;
  if(projectSource?.format){
   const source=projectSource, prefix=source.format.toUpperCase()+': “'+source.name+'”. ';
   $('project-source-label').textContent=prefix+(source.step?'O projeto mantém a malha e o STEP original.':'O projeto mantém a malha em milímetros.');
+ }
+ if(projectSource?.vectorEditor)$('project-source-label').textContent='O projeto inclui a imagem original e os ajustes da vetorização. Clique no modelo para editar.';
+ if(projectSource?.reliefEditor){
+  $('stl-refresh').hidden=true;
+  $('project-source-label').textContent='O projeto inclui a imagem de referência e o relevo editável. Clique no modelo para retocar a superfície.';
  }
  if(projectSource?.solidcraft){const cad=projectSource.solidcraft;$('project-source-label').textContent='SolidCraft: '+cad.documentName+' · '+cad.bodyName+'. '+(getDesktop()?'O projeto mantém a malha incorporada. Use Configurar modelo ou clique no modelo da árvore para acessar o vínculo.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');}
  else if(projectSource?.solidcraftOrigin===true)$('project-source-label').textContent='SolidCraft: '+projectSource.name+'. '+(getDesktop()?'Use Configurar modelo ou clique no modelo da árvore para reconectar o corpo no SolidCraft.':'A malha está incorporada. A conexão com o SolidCraft está disponível somente na versão desktop.');
@@ -2147,12 +2155,19 @@ function imageToolChoices(saved=null){
  }
  return tools;
 }
-function commitPhotoOperation(choice,entry=null){
+function photoJob(choice,entry){
  const {tool,photo,depth}=choice,h=photo.widthMM*photo.crop.h/photo.crop.w;
- const stock=entry?model:photoBlock(photo.widthMM,h,Math.max(3,Math.ceil(depth+1)));
+ const stock=entry?model:photoBlock(photo.widthMM,h,choice.thickness??Math.max(3,Math.ceil(depth+1)));
  const p={...(entry?operationParameters(entry):projectDefaultParameters),...(entry?captureSharedSetup():{}),reach:null,shankDiameter:null,...tool,libraryToolId:tool.id??tool.libraryToolId??'',operation:'photo',photo,depth,areaMode:'stock',allowance:0,parallelMultiLayer:false,restMachining:false,smoothPath:false};
  delete p.id;delete p.toolNumber;delete p.name;
- const computed=generate(stock,p,null,{machine:selectedMachine,fixtures:entry?fixtureManager.getFixtures():[]});
+ return {model:stock,p,context:{machine:selectedMachine},fixtures:entry?fixtureManager.getFixtures():[]};
+}
+function photoPreviewContext(entry){
+ return {photoJob:choice=>photoJob(choice,entry),createPhotoWorker:()=>new Worker('./worker.js',{type:'module'})};
+}
+function commitPhotoOperation(choice,entry=null){
+ const {tool}=choice,{model:stock,p,context,fixtures}=photoJob(choice,entry);
+ const computed=generate(stock,p,null,{...context,fixtures});
  const updated={id:entry?.id??nextOperationId,name:entry?.name??'Photo V-Carve',selected:entry?.selected!==false,toolNumber:tool.toolNumber,parameters:p,result:computed};
  const next=entry?entries.map(e=>e.id===entry.id?updated:e):[updated];
  checkOperationMetadata(next);
@@ -2165,9 +2180,54 @@ async function editPhotoOperation(entry){
  if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
  projectIOBusy=true;const revision=projectRevision,tab=activeProjectTabId;
  try{
-  const p=operationParameters(entry),choice=await importImageRelief(photoDecode(p.photo.original).buffer,null,document,{name:p.photo.name,edit:p,tools:imageToolChoices(entry),bounds:model.size});
+  const p=operationParameters(entry),choice=await importImageRelief(photoDecode(p.photo.original).buffer,null,document,{name:p.photo.name,edit:p,tools:imageToolChoices(entry),bounds:model.size,...photoPreviewContext(entry)});
   if(choice&&tab===activeProjectTabId&&revision===projectRevision)commitPhotoOperation(choice,entry);
  }catch(error){projectMessage(error.message,'error');}finally{projectIOBusy=false;renderProgram();}
+}
+async function editProjectVectorization(){
+ if(!projectTabCanLeave()||projectTabsBusy||!originalModel.dxf||!projectSource?.vectorEditor)return;
+ const before=projectSource,original=originalModel,generation=version,ticket=++projectIOVersion;
+ const isCurrent=()=>ticket===projectIOVersion&&generation===version&&projectSource===before&&originalModel===original;
+ projectIOBusy=true;updateProjectUI();
+ try{
+  const saved=before.vectorEditor,name=original.dxf.name;
+  const edit=await importImageRelief(photoDecode(saved.original).buffer,saved,document,{name,vectorEdit:true,tools:imageToolChoices()});
+  if(!edit)return;
+  if(!isCurrent())throw Error('O projeto mudou durante a importação.');
+  if(sameVectorSettings(saved,edit.vectorEditor)){
+   projectMessage('Vetorização sem alterações. Os percursos foram mantidos.','success');
+   return;
+  }
+  const source={name,vectorEditor:edit.vectorEditor};
+  const review=replaceProjectModel(dxfStockModel(edit.drawing),name,source,null,{isCurrent});
+  projectMessage(review?'Vetorização atualizada. Selecione novamente os perfis em Geometria e recalcule os percursos.':
+   entries.length?'Vetorização atualizada. Recalcule as operações antes de simular ou exportar.':'Vetorização atualizada.','success');
+ }catch(error){projectMessage('Não foi possível editar a vetorização. '+error.message,'error');}
+ finally{projectIOBusy=false;renderProgram();updateProjectUI();}
+}
+async function editProjectRelief(){
+ if(!projectTabCanLeave()||projectTabsBusy||!canEditRelief(originalModel,projectSource))return;
+ const before=projectSource,original=originalModel,generation=version,ticket=++projectIOVersion;
+ const isCurrent=()=>ticket===projectIOVersion&&generation===version&&projectSource===before&&originalModel===original;
+ projectIOBusy=true;updateProjectUI();
+ try{
+  const resume=reopenRelief(original,before);
+  const edit=await importImageRelief(resume.buffer,resume.record,document,{name:resume.record.name,resume});
+  if(!edit)return;
+  if(!isCurrent())throw Error('O projeto mudou durante a importação.');
+  if(edit.unchanged){
+   projectMessage('Relevo sem alterações. Os percursos foram mantidos.','success');
+   return;
+  }
+  const fingerprint=await stlFingerprint(edit.buffer);
+  const source={key:crypto.randomUUID(),name:edit.name,size:edit.buffer.byteLength,lastModified:Date.now(),
+   ...(fingerprint?{fingerprint}:{}),reliefEditor:edit.reliefEditor};
+  if(!isCurrent())throw Error('O projeto mudou durante a importação.');
+  const review=replaceProjectModel(edit.model,edit.name,source,null,{isCurrent});
+  projectMessage(review?'Relevo atualizado. Revise as seleções em Geometria e recalcule os percursos.':
+   entries.length?'Relevo atualizado. Recalcule as operações antes de simular ou exportar.':'Relevo atualizado.','success');
+ }catch(error){projectMessage('Não foi possível editar o relevo. '+error.message,'error');}
+ finally{projectIOBusy=false;renderProgram();updateProjectUI();}
 }
 async function loadSTLFile(file,handle,updating){
  if(projectIOBusy)return;
@@ -2178,23 +2238,31 @@ async function loadSTLFile(file,handle,updating){
   format=modelFileFormat(file.name);
   if(updating&&projectSource&&format!==(projectSource.format??'stl'))throw Error('Escolha um arquivo do mesmo formato do modelo vinculado.');
   if(file.size>MODEL_MAX_BYTES)throw Error('Arquivo maior que 25 MB.');
-  const buffer=await file.arrayBuffer(),fingerprint=await stlFingerprint(buffer);
+  const buffer=await file.arrayBuffer();
+  let fingerprint=await stlFingerprint(buffer);
   const identical=updating&&fingerprint&&fingerprint===projectSource?.fingerprint;
   let m=originalModel,sourceFormat={};
   if(format==='stl'){
    if(!identical)m=parseSTL(buffer);
   }else if(format==='image'){
-   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null,document,{name:file.name,tools:imageToolChoices(),updating,newTab:!updating&&projectTabHasWork()});
+   const relief=await importImageRelief(buffer,updating?projectSource?.relief:null,document,{name:file.name,tools:imageToolChoices(),...photoPreviewContext(null),updating,newTab:!updating&&projectTabHasWork()});
    if(!relief)return {ok:false,cancelled:true};
+   // A sculpted surface has its own identity. Finish validating it before opening a project tab.
+   if(relief.mode==='editor'){
+    file=new File([relief.buffer],relief.name,{type:'model/stl'});
+    fingerprint=await stlFingerprint(relief.buffer);
+    handle=null;
+   }
    if(ticket!==projectIOVersion||generation!==version)throw Error('O projeto mudou durante a importação.');
    if(!updating&&projectTabHasWork()){
     projectIOBusy=false;
     if(!await newProjectTab({isCurrent:()=>ticket===projectIOVersion&&generation===version}))return {ok:false,cancelled:true};
     projectIOBusy=true;ticket=++projectIOVersion;generation=version;
    }
-   if(relief.mode==='vector'){projectIOBusy=false;commitVectorDrawing(relief.drawing);return {ok:true};}
+   if(relief.mode==='vector'){projectIOBusy=false;commitVectorDrawing(relief.drawing,relief.vectorEditor);return {ok:true};}
    if(relief.mode==='photo'){commitPhotoOperation(relief);return {ok:true};}
-   m=relief.model;sourceFormat={format,relief:relief.settings};
+   m=relief.model;
+   sourceFormat=relief.mode==='editor'?{reliefEditor:relief.reliefEditor}:{format,relief:relief.settings};
   }else if(identical){
    sourceFormat={format,...(projectSource.step?{step:projectSource.step}:{}),...(projectSource.objUnit?{objUnit:projectSource.objUnit}:{})};
   }else if(format==='obj'){
@@ -2241,6 +2309,7 @@ function requestSTLInput(event){
 async function requestSTL(updating,{input=null,beforeImport}={}){
  if(updating&&typeof originalModel!=='undefined'&&originalModel?.dxf){status('Este projeto contém um desenho vetorial.');return;}
  if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
+ if(updating&&projectSource?.reliefEditor)return editProjectRelief();
  if(updating&&(projectSource?.solidcraft||projectSource?.solidcraftOrigin===true)&&getDesktop()){
   const controller=getDesktop().getSolidCraftController();
   controller?.refreshContext?.();
@@ -2462,7 +2531,7 @@ function initProjectControls(){
  projectDefaultParameters=captureProjectParameters();projectDefaultView=captureProjectState().view;
  const cancel=document.createElement('button');cancel.id='project-cancel';cancel.type='button';cancel.textContent='Cancelar recálculo';cancel.hidden=true;$('program-recalculate').after(cancel);cancel.onclick=()=>{cancelProgramRecalculation();$('generate').disabled=false;$('cancel-calc').hidden=true;renderProgram();draw();projectMessage('Recálculo cancelado. Os percursos concluídos foram mantidos; os demais continuam pendentes.');};
  const review=document.createElement('button');review.id='project-area-confirm';review.type='button';review.textContent='Confirmar região revisada';review.hidden=true;$('area-fields').append(review);
- review.onclick=()=>{const p=readParameters();if((p.operation==='drill'&&!p.drillHoles.length)||(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length)||(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)||(p.areaMode==='cavity'&&!selectedCavities(p).length)||(p.areaMode==='cad-pocket'&&!p.cadPocket)||(p.operation==='adaptive2d'&&p.areaMode==='dxf-profile'&&!p.dxfProfileIds.length)||(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)){status(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length?'Selecione as guias manuais antes de confirmar.':'Selecione a região desejada antes de confirmar.','error');return;}draftNeedsAreaReview=false;invalidate();status('Região confirmada. Calcule e atualize a operação.','success');};
+ review.onclick=()=>{const p=readParameters();if((p.operation==='drill'&&!p.drillHoles.length)||(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length)||(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)||(p.areaMode==='cavity'&&!selectedCavities(p).length)||(p.areaMode==='cad-pocket'&&!p.cadPocket)||(p.areaMode==='dxf-profile'&&!p.dxfProfileIds?.length)||(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)){status(p.operation==='profile2d'&&p.profileTabs&&p.profileTabPosition==='manual'&&!p.profileTabPoints.length?'Selecione as guias manuais antes de confirmar.':'Selecione a região desejada antes de confirmar.','error');return;}draftNeedsAreaReview=false;invalidate();status('Região confirmada. Calcule e atualize a operação.','success');};
  $('project-save').onclick=()=>saveProjectFile();$('project-save-as').onclick=()=>saveProjectFile({saveAs:true});
  $('project-open').onclick=()=>requestProjectOpen();$('project-recover').onclick=()=>recoverProject();
  $('project-file').onchange=async event=>{const file=event.target.files[0];event.target.value='';if(file)await openProjectFile(file);};

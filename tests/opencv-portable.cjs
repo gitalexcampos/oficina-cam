@@ -13,7 +13,7 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
  async function open(button,file){const choice=page.waitForEvent('filechooser');await $(button).click();await (await choice).setFiles(file);}
  async function local(){
   await open('ribbon-model',photo);await $('vector-tab').click();await $('relief-width').fill(String(width));await $('vector-mode').selectOption('photo');
-  assert.equal(await $('vector-method').inputValue(),'local');await $('vector-grid').selectOption(grid);await $('vector-min-area').fill(area);
+  assert.equal(await $('vector-method').inputValue(),'mixed');await $('vector-method').selectOption('local');await $('vector-grid').selectOption(grid);await $('vector-min-area').fill(area);
  }
  try{
   await page.goto(pathToFileURL(path.join(out,'Oficina-CAM.html')).href);await $('startup-language').selectOption('pt');await $('startup-continue').click();
@@ -24,10 +24,10 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
   if(process.argv.includes('--expect-limit')){
    await $('vector-grid').selectOption('256');
    await $('vector-min-area').fill('0.5');
-   await page.waitForFunction(()=>document.getElementById('relief-size').textContent.includes('Detalhes demais'));
+   await page.waitForFunction(()=>document.getElementById('vector-warning').textContent.includes('Detalhes demais'));
    await $('vector-grid').selectOption(grid);
    await $('vector-min-area').fill(area);
-   await page.waitForFunction(()=>!document.getElementById('relief-size').textContent.includes('Detalhes demais'));
+   await page.waitForFunction(()=>!document.getElementById('vector-warning').textContent.includes('Detalhes demais'));
   }
   await page.waitForFunction(()=>!document.querySelector('#relief-accept').disabled);const summary=await $('relief-size').innerText();
   assert.match(summary,/contornos/);await $('relief-accept').click();await page.waitForFunction(n=>model.dxf?.name===n,path.basename(photo));

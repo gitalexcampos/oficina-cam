@@ -1,4 +1,5 @@
 import {cutterProfile,validateTaper} from './cutter.js';
+import {photoGrooveGeometry,photoDepthGrid} from './photo-finish.js';
 
 // Depth interpolation error, in mm, before the existing 0.001 mm NC rounding.
 export const PHOTO_TOLERANCE=.005;
@@ -21,7 +22,7 @@ export function validateImageCrop(crop,w,h){
  if(!crop||![crop.x,crop.y,crop.w,crop.h].every(Number.isSafeInteger)||crop.x<0||crop.y<0||crop.w<1||crop.h<1||crop.x+crop.w>w||crop.y+crop.h>h)fail('O recorte deve ficar dentro da imagem original.');
  return {x:crop.x,y:crop.y,w:crop.w,h:crop.h};
 }
-export function validatePhoto(p,withOriginal=true){
+export function validatePhoto(p,withOriginal=true,available=Infinity){
  const f=p.photo;
  if(!f||!Number.isFinite(f.widthMM)||f.widthMM<.001||f.widthMM>2000||
   ![f.sourceWidth,f.sourceHeight].every(n=>Number.isSafeInteger(n)&&n>=1)||f.sourceWidth*f.sourceHeight>32000000)fail('Dimensões da foto inválidas.');
@@ -36,16 +37,17 @@ export function validatePhoto(p,withOriginal=true){
  if(!Number.isFinite(f.angle)||Math.abs(f.angle)>360||!Number.isFinite(f.spacing)||f.spacing<.01||f.spacing>2000||!Number.isFinite(f.contrast)||f.contrast<.1||f.contrast>4||typeof f.invert!=='boolean')fail('Confira ângulo, espaçamento e contraste.');
  if(p.tool!=='vbit')fail('Selecione uma fresa em V.');validateTaper(p);
  const profile=cutterProfile(p);
- if(!Number.isFinite(p.depth)||p.depth<.001||p.depth>Math.min(p.flute,profile.coneHeight)+1e-9)fail('A profundidade máxima deve respeitar o corte útil e o diâmetro máximo do V.');
- return {profile,height};
+ if(!Number.isFinite(p.depth)||p.depth<.001||p.depth>(f.finish?2000:Math.min(p.flute,profile.coneHeight))+1e-9)fail('A profundidade máxima deve respeitar o corte útil e o diâmetro máximo do V.');
+ return {profile,height,geometry:photoGrooveGeometry(p,available)};
 }
 
 // The original is retained for editing. Only the luminance/alpha grid is sampled by CAM.
-export function photoPaths(p){
- const {profile,height}=validatePhoto(p,false),f=p.photo,w=f.widthMM,h=height,nx=f.cols,ny=f.rows;
- const bytes=photoDecode(f.pixels),values=new Float64Array(nx*ny);
+export function photoPaths(p,available=Infinity){
+ const {profile,height,geometry}=validatePhoto(p,false,available),f=p.photo,w=f.widthMM,h=height,nx=f.cols,ny=f.rows;
+ const bytes=photoDecode(f.pixels),{spacing,depth}=geometry;
  if(bytes.length!==nx*ny*2)fail('Amostras da foto inválidas.');
- for(let i=0;i<values.length;i++){
+ const {values,protectedSamples}=f.finish?photoDepthGrid(p,bytes,height,geometry):{values:new Float64Array(nx*ny),protectedSamples:0};
+ if(!f.finish)for(let i=0;i<values.length;i++){
   const tone=Math.max(0,Math.min(1,.5+(bytes[2*i]/255-.5)*f.contrast));
   values[i]=p.depth*(f.invert?tone:1-tone)*bytes[2*i+1]/255;
  }
@@ -58,14 +60,15 @@ export function photoPaths(p){
   const i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v)),a=u-i,b=v-j,k=j*nx+i;
   return (1-b)*((1-a)*values[k]+a*values[k+1])+b*((1-a)*values[k+nx]+a*values[k+nx+1]);
  };
- const r=profile.radiusAtHeight(p.depth)+.0015,hw=w/2-r,hh=h/2-r;
+ const rim=f.finish?(f.finish.tipError+geometry.slope*f.finish.zError)/2:0;
+ const r=profile.radiusAtHeight(depth)+.0015+rim,hw=w/2-r,hh=h/2-r;
  if(hw<=0||hh<=0)fail('O sulco não cabe na área de gravação.');
  const rad=f.angle*Math.PI/180,dx=Math.cos(rad),dy=Math.sin(rad);
- const reach=Math.abs(dy)*hw+Math.abs(dx)*hh,half=Math.floor(reach/f.spacing);
+ const reach=Math.abs(dy)*hw+Math.abs(dx)*hh,half=Math.floor(reach/spacing);
  if(2*half+1>5000)fail('Mais de 5000 linhas. Aumente o espaçamento ou reduza a área.');
  const paths=[];let points=0,work=0,peak=0;
  for(let k=-half;k<=half;k++){
-  const x=w/2-dy*k*f.spacing,y=h/2+dx*k*f.spacing;
+  const x=w/2-dy*k*spacing,y=h/2+dx*k*spacing;
   let lo=-Infinity,hi=Infinity;
   for(const [c,d,max] of [[x,dx,w],[y,dy,h]]){
    if(Math.abs(d)<1e-12){if(c<r-1e-9||c>max-r+1e-9)hi=-Infinity;continue;}
@@ -117,12 +120,12 @@ export function photoPaths(p){
   for(let j=1;j<knots.length;j++)if(Math.abs(knots[j]-knots[j-1])>1e-10)interval(knots[j-1],knots[j],value(knots[j-1]),value(knots[j]));
   finish();
  }
- return {paths,points,width:w,height:h,maxWidth:peak?2*profile.radiusAtHeight(peak):0};
+ return {paths,points,width:w,height:h,geometry,protectedSamples,maxWidth:peak?2*profile.radiusAtHeight(peak):0};
 }
 
 // Apply the postprocessor's Z precision before displaying or simulating a groove.
-export function photoMachiningPaths(p,stockTop=0,workZero=0){
- const plan=photoPaths(p),profile=cutterProfile(p);
+export function photoMachiningPaths(p,stockTop=0,workZero=0,available=Infinity){
+ const plan=photoPaths(p,available),profile=cutterProfile(p);
  let peak=0,points=0;
  plan.paths=plan.paths.filter(row=>{
   let cut=false;

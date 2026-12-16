@@ -4,7 +4,7 @@ import {translateText} from './i18n.js';
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.profile='M4 9c0-3 24-3 24 0s-24 3-24 0 M4 16c0-3 24-3 24 0s-24 3-24 0 M4 23c0-3 24-3 24 0s-24 3-24 0 M8 24.7v5h5v-4.5 M19 25.2v4.5h5v-5';
@@ -43,6 +43,16 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  let modelChoice=null,modelSourceContext=null;
  modelComputer.onclick=()=>{const source=getModelSource();if(source.busy||source.canImport===false)return;if(importModel)importModel();else $('file').click();};
  modelSolidCraft.onclick=()=>{const source=getModelSource();if(!source.desktop||source.busy||source.canImport===false)return;showSolidCraftOptions({afterOpen:onOpenSolidCraft});};
+ const editRelief=make('button','model-refresh','Editar relevo');
+ editRelief.id='model-edit-relief';editRelief.type='button';editRelief.hidden=true;
+ editRelief.onclick=()=>{if(!editRelief.disabled)onEditRelief();};
+ const reliefHint=make('p','hint','Após alterar o relevo, recalcule os percursos das operações.');
+ reliefHint.hidden=true;modelSection.append(editRelief,reliefHint);
+ const editVector=make('button','model-refresh','Editar vetorização');
+ editVector.id='model-edit-vectorization';editVector.type='button';editVector.hidden=true;
+ editVector.onclick=()=>{if(!editVector.disabled)onEditVectorization();};
+ const vectorHint=make('p','hint','Após alterar a vetorização, revise as seleções e recalcule os percursos.');
+ vectorHint.hidden=true;modelSection.append(editVector,vectorHint);
  const modelRefresh=make('button','model-refresh','Atualizar modelo');modelRefresh.id='model-refresh';modelRefresh.type='button';modelRefresh.dataset.camHelp='stl-refresh';modelRefresh.onclick=()=>{if(!modelRefresh.disabled)onRefreshModel();};pages.model.node.querySelector('section').append(modelRefresh);
  const modelRefreshHint=make('p','hint','Atualizar modelo verifica se o arquivo vinculado mudou. Se estiver igual, os percursos são mantidos. Só pede o arquivo quando não consegue acessá-lo.');pages.model.node.querySelector('section').append(modelRefreshHint);
  const modelExport=make('button','model-export','Exportar STL');modelExport.id='model-export-stl';modelExport.type='button';modelExport.title='Exporta a malha incorporada ao projeto, antes da orientação CAM, sem o bloco ou o zero G54.';modelExport.onclick=()=>{if(!modelExport.disabled)onExportModel();};pages.model.node.querySelector('section').append(modelExport);
@@ -54,9 +64,13 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
   const source=getModelSource(),context=JSON.stringify([source.key??null,source.kind,!!source.desktop]);if(context!==modelSourceContext){modelSourceContext=context;modelChoice=null;}
   const loaded=source.kind!=='none',vector=['dxf','svg','bitmap'].includes(source.format),cad=source.desktop&&(source.kind==='solidcraft'||!loaded&&modelChoice==='solidcraft');
   modelSources.hidden=loaded;modelSolidCraft.hidden=!source.desktop;modelComputer.disabled=modelSolidCraft.disabled=!!source.busy||source.canImport===false;
-  if($('viewport-model-kind'))$('viewport-model-kind').textContent=source.format==='bitmap'?'Vetor':source.format==='image'?'Relevo':source.format?.toUpperCase()??'STL';
+  if($('viewport-model-kind'))$('viewport-model-kind').textContent=source.format==='bitmap'?'Vetor':source.format==='image'||source.canEditRelief?'Relevo':source.format?.toUpperCase()??'STL';
+  editVector.hidden=vectorHint.hidden=!source.canEditVectorization;
+  editVector.disabled=!!source.busy||!source.canEditVectorization;
+  editRelief.hidden=reliefHint.hidden=!source.canEditRelief;
+  editRelief.disabled=!!source.busy||!source.canEditRelief;
   stepExport.hidden=!source.hasSTEP;stepExport.disabled=!!source.busy;
-  modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=vector||source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;
+  modelSolidCraftHost.hidden=!cad;modelRefresh.hidden=modelRefreshHint.hidden=vector||source.internalRelief||source.kind!=='file';modelRefresh.disabled=!!source.busy||!loaded;
   for(const id of ['filename','dimensions'])if($(id))$(id).hidden=!loaded;
   for(const id of ['demo','demo-faces'])if($(id))$(id).hidden=loaded||cad;
   modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=vector||!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
@@ -119,8 +133,10 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
  function closeContextMenu(restoreFocus=false){treeMenu.hidden=true;const anchor=contextAnchor;contextAnchor=null;if(restoreFocus&&anchor?.isConnected!==false)anchor?.focus({preventScroll:true});}
  function showContextMenu(event,anchor,kind,id){
   event.preventDefault();closeContextMenu();contextAnchor=anchor;treeMenu.replaceChildren();
-  const item=make('button','',kind==='model'?'Atualizar modelo':'Atualizar percurso');item.type='button';item.setAttribute('role','menuitem');item.disabled=kind==='model'?$('model-refresh').disabled:!canRecalculateOperation(id);
-  item.onclick=()=>{if(item.disabled)return;closeContextMenu(true);if(kind==='model')onRefreshModel();else onRecalculateOperation(id);};treeMenu.append(item);treeMenu.setAttribute('aria-label',kind==='model'?'Ações do modelo':'Ações da operação');treeMenu.hidden=false;
+  const source=kind==='model'?getModelSource():null;
+  const editModel=source?.internalRelief,editDrawing=source?.canEditVectorization;
+  const item=make('button','',editDrawing?'Editar vetorização':editModel?'Editar relevo':kind==='model'?'Atualizar modelo':'Atualizar percurso');item.type='button';item.setAttribute('role','menuitem');item.disabled=kind==='model'?$('model-refresh').disabled:!canRecalculateOperation(id);
+  item.onclick=()=>{if(item.disabled)return;closeContextMenu(true);if(editDrawing)onEditVectorization();else if(editModel)onEditRelief();else if(kind==='model')onRefreshModel();else onRecalculateOperation(id);};treeMenu.append(item);treeMenu.setAttribute('aria-label',kind==='model'?'Ações do modelo':'Ações da operação');treeMenu.hidden=false;
   const bounds=anchor.getBoundingClientRect(),keyboard=event.type==='keydown',x=keyboard?bounds.left:event.clientX,y=keyboard?bounds.bottom:event.clientY,menuBounds=treeMenu.getBoundingClientRect();treeMenu.style.left=Math.max(4,Math.min(x,window.innerWidth-menuBounds.width-4))+'px';treeMenu.style.top=Math.max(4,Math.min(y,window.innerHeight-menuBounds.height-4))+'px';
   if(item.disabled)treeMenu.focus({preventScroll:true});else item.focus({preventScroll:true});
  }
