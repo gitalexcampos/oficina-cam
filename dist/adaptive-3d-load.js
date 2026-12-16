@@ -108,7 +108,7 @@ function repeatStockQueries(events,stock){
  };
 }
 
-export function createEngagementRoughing({model,p,top,origin,progress,bounds,grid,append,addSweep,linkTiming,retractHeight,mainCount}){
+export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,addSweep,linkTiming,retractHeight,mainCount}){
  const radius=p.diameter/2,clearance=radius+p.allowance+.004;
  const radialEngagement=p.adaptiveLoad,engagementLimitDegrees=Math.acos(1-radialEngagement/radius)*180/Math.PI;
  const {h,x0,y0,nx,ny,stockCell}=grid;
@@ -135,11 +135,10 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   for(const [a,b] of history)copy.accept(a,b);
   return copy;
  };
- function planLevel({level,components,reach,clearance:room,safeModel,levelGeometry}){
+ function planLevel({level,components,reach,clearance:room,safeModel,levelGeometry,onCoverage}){
   const {z,kind}=level;
   const connect=optimizeLinks&&linkTiming?.machine&&retractHeight
    ?createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkTiming,retractHeight,linkSegments,stats}):null;
-  progress({message:'Verificando o contato da fresa no Adaptativo 3D…'});
   // A descending layer starts with a solid blank at this Z. The preceding
   // main plane is an independent axial-depth guard. Step-ups inherit every
   // deeper cut in this cycle but cannot extend that guard for the next cycle.
@@ -152,6 +151,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   for(let id=0;id<reach.length;id++)if(stockCell[id]&&reach[id]*h*h<=radius*radius)target.push(id);
   const coverage=coverageLedger({hx:h,hy:h,nx,ny,x0:x0+h/2,y0:y0+h/2,target},{stockBounds:bounds},radius,tolerance);
   for(const [a,b] of history)coverage.accept(a,b);
+  const initialArea=coverage.areas().remainingArea;
   let removedVolume=0,loops=0,entries=0;
   const summary=()=>({removedVolume,loops,entries,unresolved:coverage.complete()?0:1,...coverage.areas()});
   if(coverage.complete())return summary();
@@ -168,6 +168,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   function remember(a,b){
    if(history.length>=250000)throw Error(budgetError);
    history.push([a,b]);
+   if(onCoverage&&initialArea&&history.length%16===0)onCoverage(1-coverage.areas().remainingArea/initialArea);
   }
   // The retract and approach are decided from the material present BEFORE
   // this row. Only then may its sweep lower the grid used for later rapids.

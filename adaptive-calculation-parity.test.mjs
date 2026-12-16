@@ -125,7 +125,15 @@ const cases=[
  }
 ];
 for(const {name,geometry,options,expected} of cases){
- const result=generate(pocket(...geometry),{...params,...options});
+ const reports=[];
+ const result=generate(pocket(...geometry),{...params,...options},event=>{
+  if(event.fraction!==undefined)reports.push(event);
+ });
+ assert.equal(reports[0].fraction,0,name);
+ assert.ok(reports.every(({fraction},i)=>fraction>=0&&fraction<=1&&(!i||fraction>=reports[i-1].fraction)),name);
+ assert.ok(reports.some(e=>e.message.includes('contato da fresa')&&e.fraction>0&&e.fraction<1),name);
+ assert.ok(reports.length<=201+3*result.adaptive3d.levels.length,'bounded progress messages');
+ assert.equal(reports.some(e=>e.message.includes('junções')),options.adaptiveMotion==='hybrid',name);
  assert.ok(result.adaptive3d.mainLayers>1,name);
  if(options.adaptiveStrategy)assert.ok(result.adaptive3d.trochoidal.cycles>0,name);
  if(options.adaptiveMotion==='hybrid'){

@@ -104,7 +104,22 @@ const setupIds=['originAxis','flip-origin-axes','marginX','marginY','top','botto
 let sim=null,simPlaying=false,simTarget=0,simFrame=0,simLast=0,simLastDraw=0,simActive=false,pickingZero=false;
 const pathDisplayCache=new WeakMap();
 const $=id=>document.getElementById(id),ids=['silhouetteSide','libraryToolId','faceSelectionMode','faceAngle','pathControl','meshMode','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','contourHeight','profilePassMode','profileWidth','profileRampAngle','profileTabShape','profileTabWidth','profileTabHeight','profileTabPosition','profileTabSpacing','profileTabCount','originAxis','vAngle','tipDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','flutes','reach','shankDiameter','allowance','marginX','marginY','top','bottomMargin','tool','direction','parallelAngle','smoothingTolerance','originRef','originPoint','originZ','originX','originY','originZValue','faceZ','faceExtension','facePattern','faceMarginX','faceMarginY','faceExtraPasses','limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode'];let model=demo(),operation='parallel',result=null,worker=null,yaw=-.65,pitch=.8,roll=0,zoom=1,panX=0,panY=0,drag=null,version=0;
-function status(s,kind='info'){$('status').dataset.sourceText=s;$('status').textContent=s;$('calculation-status').textContent=s;$('calculation-status').dataset.kind=kind;}
+function status(s,kind='info',progress=null){
+ const footer=$('status'),panel=$('calculation-status'),bar=$('calculation-progress');
+ const measuring=!!(bar&&progress);
+ if(bar){
+  if(measuring){
+   const fraction=progress.fraction??(progress.total>0?progress.current/progress.total:undefined);
+   // A stage without a count keeps the last known position. A new job
+   // starts indeterminate until the planner reports actual work.
+   if(Number.isFinite(fraction)&&fraction>0)bar.value=Math.min(1,Math.max(bar.value,fraction));
+  }else if(!bar.hidden)bar.removeAttribute('value');
+  bar.hidden=!measuring;
+ }
+ if(measuring&&footer.hidden&&footer.dataset.sourceText===s&&panel.dataset.kind===kind)return;
+ footer.hidden=measuring;footer.dataset.sourceText=s;footer.textContent=measuring?'':s;
+ panel.textContent=s;panel.dataset.kind=kind;
+}
 $('cancel-calc').onclick=()=>{invalidate();status('Cálculo cancelado. Ajuste os parâmetros e calcule novamente.');};
 function rotationInputs(){return rotationIds.map(id=>$(id).value.trim()===''?NaN:Number($(id).value));}
 function modelSourceContext(){
@@ -299,10 +314,10 @@ $('generate').onclick=()=>{
   validate(p,model);
   const context={...prepareMachiningContext(p,entries,editingId),machine:selectedMachine,...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{})};
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
-  setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy');
+  setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
   activeWorker=new Worker('./worker.js',{type:'module'});worker=activeWorker;
-  calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy');},120000);
-  activeWorker.onmessage=({data})=>{if(current!==version)return;if(data?.progress){status(data.progress.message??'Calculando…','busy');return;}if(data?.error){fail(data.error);return;}
+  calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
+  activeWorker.onmessage=({data})=>{if(current!==version)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(data.error);return;}
    try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');finish();result=data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString('pt-BR');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString('pt-BR');$('export').disabled=$('code').disabled=false;
     const adaptive=result.adaptive2d,floorNote=Number.isFinite(adaptive?.floorZ)?'Profundidade limitada pelo fundo plano da cavidade.':'';
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2],bottom=adaptive?.effectiveBottom??l.bottom;$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(bottom-oz).toFixed(3)+' a Z'+(l.top-oz).toFixed(3)+' mm'+(floorNote?' · '+floorNote:'')+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
@@ -1827,7 +1842,7 @@ function captureProjectState(){
  const draft=captureProjectDraft(),p=draft.parameters;
  return {fixtures:fixtureManager?.getFixtures()??[],postProcessor:selectedPostProcessor,machine:{...structuredClone(selectedMachine),holderDiameter:selectedMachine.holderDiameter??null,holderLength:selectedMachine.holderLength??null},name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),originalModel,rotation:appliedRotation.slice(),setup:Object.fromEntries(setupIds.filter(id=>id!=='flip-origin-axes').map(id=>[id,p[id]])),draft,operations:entries.map(e=>({id:e.id,name:e.name,toolNumber:e.toolNumber,selected:e.selected!==false,parameters:structuredClone(operationParameters(e)),needsAreaReview:!!e.needsAreaReview})),tools:collectProjectTools(),source:projectSource,view:{yaw,pitch,roll,zoom,panX,panY,showPath:$('showpath').checked,showLimits:$('showlimits').checked,simulationQuality:$('sim-quality').value,simulationMaterial:$('sim-material').value||'default',simulationView:$('sim-view').value,simulationSpeed:Number($('sim-speed').value),lighting:$('sim-lighting').value,lightAngle:Number($('sim-light-angle').value),contrast:Number($('sim-contrast').value),showTool:$('sim-show-tool').checked}};
 }
-function projectMessage(message,kind='info'){if($('project-summary')){$('project-summary').textContent=message;$('project-summary').dataset.kind=kind;}status(message,kind);}
+function projectMessage(message,kind='info',progress=null){if($('project-summary')){$('project-summary').textContent=message;$('project-summary').dataset.kind=kind;}status(message,kind,progress);}
 function updateProjectUI(){
  if(!$('project-summary'))return;
  const needsRecalculation=entries.some(entry=>!entry.result?.paths?.length||entry.needsAreaReview);
@@ -1850,7 +1865,11 @@ function updateProjectUI(){
 }
 function cancelProgramRecalculation(){
  const run=recalculationRun;if(!run)return;run.cancelled=true;recalculationRun=null;run.reject?.(Error('Recálculo cancelado. As operações pendentes continuam sem percurso.'));
- if(recalculationProgress)recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};updateRecalculationProgress();
+ if(recalculationProgress){
+  recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};
+  status(recalculationProgress.message);
+ }
+ updateRecalculationProgress();
 }
 function updateRecalculationProgress(){
  const box=$('recalc-progress');if(!box)return;box.hidden=!recalculationProgress;
@@ -1866,9 +1885,14 @@ function calculateProjectOperation(p,run){
   const finish=(error,value)=>{if(finished)return;finished=true;clearTimeout(timer);active?.terminate();if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);};
   run.reject=error=>finish(error);
   try{const context={...prepareMachiningContext(p,entries,run.currentId??null),machine:selectedMachine,...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{})};validate(p,model);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');active=new Worker('./worker.js',{type:'module'});worker=active;
-   const report=message=>{if(recalculationProgress){recalculationProgress.message=message;updateRecalculationProgress();}projectMessage(run.label+' · '+message,'busy');};
+   const report=(message,progress={})=>{
+    const batch=recalculationProgress;
+    if(batch&&batch.message!==message){batch.message=message;updateRecalculationProgress();}
+    const fraction=batch?.total?(batch.completed+(progress.fraction??0))/batch.total:progress.fraction;
+    projectMessage(run.label+' · '+message,'busy',{fraction});
+   };
    timer=setTimeout(()=>{if(!finished&&!run.cancelled&&generation===version)report('O cálculo continua em andamento. Você pode aguardar ou cancelar o recálculo.');},120000);
-   active.onmessage=({data})=>{if(finished||run.cancelled||generation!==version)return;if(data?.progress){report(data.progress.message??'Calculando…');return;}if(data?.error)return finish(Error(data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));finish(null,data.result);};
+   active.onmessage=({data})=>{if(finished||run.cancelled||generation!==version)return;if(data?.progress){report(data.progress.message??'Calculando…',data.progress);return;}if(data?.error)return finish(Error(data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));finish(null,data.result);};
    active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));active.postMessage({model,p,context,fixtures:fixtureManager?.getFixtures()??[]});
   }catch(error){finish(error);}
  });
@@ -1892,7 +1916,7 @@ async function recalculateProgram(operationId=null){
    if(run.cancelled||recalculationRun!==run)break;
    const entry=entries.find(e=>e.id===targets[i]);if(!entry)continue;
    run.currentId=entry.id;run.label='Recalculando '+(i+1)+'/'+targets.length+' · '+entry.name;
-   recalculationProgress.label=entry.name;recalculationProgress.message='Preparando cálculo…';renderProgram();projectMessage(run.label,'busy');
+   recalculationProgress.label=entry.name;recalculationProgress.message='Preparando cálculo…';renderProgram();projectMessage(run.label,'busy',{fraction:i/targets.length});
    try{
     if(entry.needsAreaReview)throw Error('Revise e confirme a região na aba Geometria.');
     const computed=await calculateProjectOperation(withPreviousPlanarHeight(structuredClone(operationParameters(entry)),entries,entry.id),run);

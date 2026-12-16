@@ -175,12 +175,21 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  };
  const dense=xy=>{const out=[xy[0]];for(let i=1;i<xy.length;i++){const a=xy[i-1],b=xy[i],count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,r/2)));for(let k=1;k<=count;k++){const t=k/count;out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return out;};
  const engagement=controlled?createEngagementRoughing({
-  model,p,top,origin,progress,bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},
+  model,p,top,origin,bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},
   grid:{x0,y0,nx,ny,h,stockCell},append,addSweep,linkTiming,retractHeight,mainCount
  }):null;
- let levelIndex=0;for(const level of sequence()){
+ let levelIndex=0,lastFraction=-1;
+ // Track work, not elapsed time. Bound worker traffic independently of
+ // the number of points, and always deliver a change of stage.
+ const report=(message,part,force=false)=>{
+  const fraction=(levelIndex-1+part)/levelCount;
+  if(!force&&fraction-lastFraction<.005)return;
+  lastFraction=fraction;progress({message,fraction});
+ };
+ for(const level of sequence()){
   const z=level.z,pathStart=paths.length;let levelRemoved=0,levelLoops=0,levelEntries=0;
-  progress({message:'Desbaste 3D: altura '+(++levelIndex)+'/'+levelCount+' · '+(level.kind==='fine'?'contornos intermediários':'camada principal')+'…'});
+  levelIndex++;
+  report('Desbaste 3D: altura '+levelIndex+'/'+levelCount+' · '+(level.kind==='fine'?'contornos intermediários':'camada principal')+'…',0,true);
   const mask=Uint8Array.from(selected,(value,k)=>value&&modelHeight[k]+p.allowance+.002<=z+1e-8?1:0);
   if(!area){for(let i=0;i<nx;i++)mask[i]=mask[(ny-1)*nx+i]=1;for(let j=0;j<ny;j++)mask[j*nx]=mask[j*nx+nx-1]=1;}
   // Reconstruct an equivalent raw obstacle boundary: the distance transform
@@ -253,10 +262,17 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
     return clearance(x,y)>=r+p.allowance+.004?0:1;
    });
    const reach=adaptive3DDistance(centers,nx,ny);
-   const stats=engagement.planLevel({level,components,reach,clearance,safeModel,levelGeometry});
+   const contact='Verificando o contato da fresa no Adaptativo 3D…';
+   // The hybrid pass also checks the junctions of the emitted segments.
+   const contactShare=hybrid ? .65 : 1;
+   report(contact,0,true);
+   const stats=engagement.planLevel({level,components,reach,clearance,safeModel,levelGeometry,
+    onCoverage:covered=>report(contact,covered*contactShare)});
    if(hybrid&&paths.length>pathStart){
-    progress({message:'Verificando as junções do percurso híbrido…'});
+    const junctions='Verificando as junções do percurso híbrido…';
+    report(junctions,contactShare,true);
     planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hybridLinks,engagement,level,safeModel,
+     onProgress:checked=>report(junctions,contactShare+(1-contactShare)*checked),
      p,bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},deviation:linkTiming?.machine?.junctionDeviation??.02});
    }
    loops+=stats.loops;entries+=stats.entries;unreachableContours+=stats.unresolved;

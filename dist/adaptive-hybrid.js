@@ -73,16 +73,18 @@ function preserved(stock,point,inner,outer,needed){
  return true;
 }
 
-export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hybridLinks,engagement,level,safeModel,p,bounds,deviation}){
+export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hybridLinks,engagement,level,safeModel,p,bounds,deviation,onProgress}){
  const {stats,linkSegments}=engagement;
  const radius=p.diameter/2,load=p.adaptiveLoad,limit=stats.engagementLimitDegrees;
  const report=stats.hybrid??={deviation,blended:0,exact:0,restored:0,edgeStops:0,blockedTurns:0,
   linkChecks:0,landingChecks:0,strokeChecks:0};
  const locked=new Set(),candidates=[],rowStops=[];
+ let segments=0,checked=0;
  const link=b=>linkSegments.has(b);
  // All landings, both ends of an air link, and all entry moves are fixed.
  for(let i=pathStart;i<paths.length;i++){
   const row=paths[i];
+  segments+=row.length-1;
   pathExactStops[i]=[];
   locked.add(key(row[0]));locked.add(key(row.at(-1)));
   for(let j=1;j<row.length;j++)if(link(row[j])){
@@ -163,6 +165,7 @@ export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hyb
   if(!enabled)continue;
   if(!ramp&&!stock.coversAxis(row[0],row[0]))protectNear(row[0],row[0],'landingChecks');
   for(let j=1;j<row.length;j++){
+   if(onProgress&&++checked%32===0)onProgress(checked/segments);
    const from=row[j-1],to=row[j];
    if(from[2]!==level.z||to[2]!==level.z)continue;
    const a=from.slice(0,2),b=to.slice(0,2);
