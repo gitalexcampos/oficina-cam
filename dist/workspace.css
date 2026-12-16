@@ -110,6 +110,24 @@
 .simulation-timeline-heading #sim-reset{background:#344554;color:#d8eafa}
 .simulation-timeline-heading #sim-play:disabled,.simulation-timeline-heading #sim-reset:disabled{opacity:.45;cursor:default}
 .cad-app #mesh-resolution-fields{margin-bottom:14px}
+/* The 2D roughing editor shares its cutting fields with other strategies. */
+.cad-app #roughing2d-strategy-field:not([hidden]),
+.cad-app #adaptive2d-motion-field:not([hidden]){margin:0 0 12px}
+.cad-app :is(#roughing2dStrategy,#adaptive2dMotion){margin:5px 0 0;width:100%;min-width:0;height:34px}
+.cad-app #roughing2d-strategy-field:not([hidden])~#mesh-resolution-fields{margin-bottom:10px}
+.cad-app #roughing2d-strategy-field:not([hidden])~.field-grid,
+.cad-app #adaptive2d-fields>.field-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px 12px}
+.cad-app #roughing2d-strategy-field:not([hidden])~.field-grid>label,
+.cad-app #adaptive2d-fields>.field-grid>label{min-width:0;line-height:1.35}
+.cad-app #roughing2d-strategy-field:not([hidden])~:is(.field-grid,#mesh-resolution-fields,#adaptive2d-fields) label>input:not([type=checkbox]){margin:5px 0 0;min-width:0;height:33px}
+.cad-app #adaptive2d-fields>.field-grid{margin-top:10px}
+.cad-app :is(#adaptive2d-motion-field,#adaptive2d-fields,#contour-fields) .hint{margin:8px 0 0;line-height:1.5}
+.cad-app #roughing2d-strategy-field:not([hidden])~.field-grid:has(~ #contour-fields:not([hidden]) #contourMultiLayer:not(:checked)) #resolution-field{grid-column:1/-1}
+.cad-app #contour-fields:not([hidden]){display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.cad-app #contour-fields>label:first-of-type{display:flex;gap:7px;align-items:center}
+.cad-app :is(#contourMultiLayer,#contour-fields .hint){margin:0}
+.cad-app #contour-fields #contourHeight{margin:5px 0 0;height:34px}
+.cad-app #contour-fields #demo-contours{order:1;align-self:flex-start;margin:0}
 .zero-handle[data-zero-plane="stock-bottom"]{border-color:#a5ddff;background:#193549ed;color:#a5ddff;box-shadow:0 0 0 4px #8bcfff1b}
 .zero-handle[data-zero-plane="stock-bottom"]:hover,.zero-handle[data-zero-plane="stock-bottom"]:focus-visible,.zero-handle[data-zero-plane="stock-bottom"][aria-pressed="true"]{background:#a5ddff;color:#142e42;box-shadow:0 0 0 5px #8bcfff50}
 

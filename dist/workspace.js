@@ -229,12 +229,7 @@ export function initWorkspace({library,presetLibrary,reachAnalysis,machineLibrar
   return button;
  }
  strategyButton(ops,'face','Faceamento','face');
- ribbonGrouping(ops,'roughing','Agrupamento de desbaste 2D',
-  (parent,closeGrouping)=>strategyButton(parent,'contours2d','Desbaste 2D','flatFinish',closeGrouping),
-  (menu,choose)=>[
-   strategyButton(menu,'contours2d','Desbaste 2D','flatFinish',choose),
-   strategyButton(menu,'adaptive2d','Desbaste Adaptativo 2D (experimental)','adaptive2d',choose)
-  ]);
+ strategyButton(ops,'contours2d','Desbaste 2D','flatFinish');
  ribbonGrouping(ops,'engraving','Agrupamento de gravação',
   (parent,closeGrouping)=>strategyButton(parent,'vcarve','Entalhe em V','vcarve',closeGrouping),
   (menu,choose)=>[strategyButton(menu,'trace','Gravação em Linha','trace',choose)]

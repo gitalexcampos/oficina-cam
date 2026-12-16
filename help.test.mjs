@@ -46,6 +46,16 @@ function harness(){
  return {document,main,control,emit,tick,popup,Element,escapes:()=>applicationEscapes};
 }
 
+for(const [id,pattern] of [['roughing2dStrategy',/Desbaste comum.*Adaptativo.*Trocoidal.*automático/s],['adaptive2dMotion',/G64.*G61/s],['adaptive2dHelixDiameter',/centro.*80%/],['adaptive2dRampAngle',/10°/]]){
+ const h=harness(),field=h.control(id,id==='roughing2dStrategy'||id==='adaptive2dMotion'?'select':'input');
+ h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.hidden,false,id);
+ const text=h.popup.children[1].textContent;
+ assert.match(text,pattern);
+ for(const lang of ['en','es'])assert.notEqual(translateText(text,lang),text,id+' '+lang);
+ h.emit('keydown',field,{key:'Escape'});h.emit('keydown',field,{key:'Tab'});h.emit('focusin',field);h.tick(1500);
+ assert.equal(field.getAttribute('aria-describedby'),'cam-context-help');
+}
 {
  const h=harness(),field=h.control('adaptiveStrategy','select'),label=h.control('strategy-label','label');
  label.append(field);

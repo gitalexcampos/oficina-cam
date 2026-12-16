@@ -17,7 +17,7 @@ export const CAM_COMMAND_HELP = {
  face:{title:'Faceamento',text:'Passa a fresa de topo reto sobre o topo do bloco. Margens externas X e Y ampliam a área faceada. Ative Múltiplas passagens para remover material em passagens extras usando a Descida máxima por camada. Desativada, passa somente no topo, sem remover espessura.',diagram:'face'},
  rough:{title:'Desbaste em camadas',text:'Remove material com passadas paralelas em níveis de Z. A camada máxima controla a descida entre níveis, respeitando a superfície da peça e os limites da operação.',diagram:'stepdown'},
  adaptive3d:{title:'Desbaste 3D',text:'O modo padrão desbasta por contornos em camadas e sobe em passos menores junto às paredes. Nas ligações comprovadamente livres nesta operação, sobe 0,3 mm, desloca em rápido e retorna no avanço de Mergulho. Agrupa trechos livres consecutivos. Arredonda pequenos cantos quando há folga e reduz o avanço local até 60% do nominal conforme a mudança de direção; não controla engajamento constante. Para limitar o contato lateral, escolha uma das estratégias experimentais.',diagram:'adaptive3d'},
- contours2d:{title:'Desbaste 2D',text:'Preenche a área acessível com contornos no mesmo plano Z e fresa de topo reto. O passo lateral define o espaçamento. Novas operações usam a menor altura de corte da operação anterior. Se o material restante nas paredes alcança a haste acima do corte útil, o cálculo afasta o percurso e informa a proteção aplicada. Ligações livres evitam subir entre contornos. Requer material previamente desbastado.',diagram:'flat-finish'},
+ contours2d:{"title":"Desbaste 2D","text":"Escolha a região em Geometria. Em Passadas, use o desbaste comum por contornos ou uma das três estratégias experimentais com controle da carga radial. Todas usam fresa de topo reto.","diagram":"flat-finish"},
  profile2d:{title:'Contorno 2D',text:'Acompanha o contorno da silhueta inteira pelo lado interno ou externo, com fresa de topo reto e entrada sempre em rampa. Pode usar uma ou várias profundidades, ampliar o canal para o lado escolhido e preservar guias de fixação.',diagram:'profile'},
  parallel:{title:'Paralelo 3D',text:'Faz o acabamento com linhas no ângulo escolhido, cujo Z acompanha o STL. Pode unir faixas com uma curva suave quando há espaço e a passagem da fresa inteira é certificada contra o STL e a seleção. Sem essa confirmação, conserva a ligação de corte ou a retração segura. Passo lateral menor reduz marcas e aumenta o tempo.',diagram:'parallel'},
  calculate:{title:'Calcular operações do projeto',text:'Recalcula as operações adicionadas à árvore usando os parâmetros salvos. Se a árvore estiver vazia, informa que não há operações para calcular. Para calcular uma operação em criação ou edição, use Calcular percurso dentro do painel.'},
@@ -28,6 +28,9 @@ export const CAM_COMMAND_HELP = {
 };
 
 export const CAM_HELP = {
+ roughing2dStrategy:{"title":"Estratégia de desbaste 2D","text":"Desbaste comum segue contornos com passo lateral fixo. Pode usar uma ou várias profundidades.\n\nAdaptativo ajusta o percurso ao material restante para limitar a carga radial.\n\nTrocoidal prioriza arcos com retorno pela área livre. O adaptativo completa o corte onde os arcos não cabem.\n\nO automático prioriza ciclos em canais e o adaptativo em áreas abertas."},
+ adaptive2dHelixDiameter:{"title":"Diâmetro da hélice","text":"Diâmetro da trajetória do centro da fresa na entrada, em milímetros. Deixe em branco para calcular automaticamente ou informe um valor positivo de até 80% do diâmetro da ferramenta."},
+ adaptive2dRampAngle:{"title":"Ângulo da hélice","text":"Inclinação da descida em relação ao plano XY. Use um ângulo maior que zero e de até 10°. Um ângulo menor aumenta o comprimento da entrada."},
  adaptiveMotion:{title:'Movimento no Mach3 (experimental)',text:'G64 prioriza a velocidade. Ao arredondar cantos, pode superar a carga radial definida e reduzir a precisão. Revise a velocidade contínua (CV) do Mach3.\n\nO híbrido usa G64 nos trechos verificados e G61 nos pontos críticos. Equilibra tempo e precisão ao evitar retrações em áreas já usinadas.\n\nG61 faz uma parada exata a cada movimento. É mais lento e preciso.'},
  drillAngle:{title:'Ângulo total da ponta',text:'Informe o ângulo incluído entre os dois lados da ponta. O diâmetro e esse ângulo determinam o comprimento da ponta.'},
  drillPeck:{title:'Passo máximo de furação',text:'Limita a descida a cada passo da furação profunda. Entre passos, a broca volta acima da abertura. O último passo pode ser menor.'},
@@ -232,6 +235,8 @@ for(const key of ['shankDiameter','tool','diameter','taperAngle','flute','flutes
 for(const key of ['holderDiameter','holderLength'])CAM_HELP['machine-'+key]=CAM_HELP[key];
 CAM_HELP['project-file']=CAM_HELP['project-open'];
 CAM_HELP['stl-update-file']=CAM_HELP['stl-refresh'];
+
+CAM_HELP.adaptive2dMotion=CAM_HELP.adaptiveMotion;
 
 export const CAM_TAB_HELP = {
  machine:{title:'Máquina e estimativa de tempo',text:'Cadastre velocidade máxima, aceleração, rápidos, limites dos eixos e geometria do porta-ferramenta. Os valores de movimento atualizam a estimativa; alterar o porta-ferramenta exige recalcular os percursos. Não configura o controlador.'},

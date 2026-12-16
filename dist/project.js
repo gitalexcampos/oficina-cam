@@ -1,4 +1,4 @@
-import {validateAdaptive3DMotion} from './adaptive-3d-motion.js';
+import {validateAdaptive3DMotion,validatePlanarStrategy} from './adaptive-3d-motion.js';
 import {vcarveRegions} from './vector-vcarve.js';
 import {validatePhoto} from './photo-vcarve.js';
 import {reliefSettings} from './heightmap.js';
@@ -21,11 +21,11 @@ export const PROJECT_MAX_BYTES=64*1024*1024;
 const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10, projectZContourVersion=11, projectScallopVersion=12, projectTraceVersion=16, projectImageVersion=17, projectPhotoVersion=13,projectVCarveVersion=14,projectVectorVersion=15;
 // Readers that do not know this option would otherwise recalculate a
 // conventional contour path. Retain the underlying model format and checks.
-const projectEngagementVersion=18,projectTrochoidalVersion=19;
+const projectEngagementVersion=18,projectTrochoidalVersion=19,projectPlanarStrategyVersion=20;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
-const projectNumericParameters=['scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectNumericParameters=['scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','adaptive2dHelixDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
 const projectParameterEnums={drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['scallop','zContour','vcarve','photo','trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill','vbit'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
@@ -141,6 +141,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(typeof input.adaptiveEngagement!=='boolean'||input.adaptiveEngagement&&out.operation!=='adaptive3d')throw Error('Ativação do Adaptativo 3D inválida.');
   if(input.adaptiveEngagement&&out.restMachining)throw Error('O Adaptativo 3D experimental não aceita usinagem de resíduos.');
   if(input.adaptiveEngagement)out.adaptiveEngagement=true;
+ }
+ validatePlanarStrategy(input);
+ if(input.adaptive2dStrategy!==undefined){
+  out.adaptive2dStrategy=input.adaptive2dStrategy;
+  out.adaptive2dMotion=input.adaptive2dMotion??'hybrid';
  }
  validateAdaptive3DMotion(input);
  if(input.adaptiveStrategy!==undefined)out.adaptiveStrategy=input.adaptiveStrategy;
@@ -332,8 +337,9 @@ export function serializeProject(input){
  const hasVCarve=operations.some(item=>item.parameters.operation==='vcarve');
  const version=drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  // An older reader must never silently regenerate a different cutting strategy.
- const controlledVersion=operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
- const fileVersion=operations.some(item=>item.parameters.adaptiveEngagement)
+ const planar=operations.some(item=>item.parameters.adaptive2dStrategy);
+ const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
+ const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
@@ -342,7 +348,7 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
- if(data.version===projectEngagementVersion||data.version===projectTrochoidalVersion)data.version=data.baseVersion;
+ if(data.version===projectEngagementVersion||data.version===projectTrochoidalVersion||data.version===projectPlanarStrategyVersion)data.version=data.baseVersion;
  if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectZContourVersion,projectScallopVersion,projectTraceVersion,projectImageVersion,projectPhotoVersion,projectVCarveVersion,projectVectorVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
  // Pre-merge builds used 11 for Trace and 12 for image relief. DXF stock
  // and image source metadata distinguish these files from 3D finishing projects.

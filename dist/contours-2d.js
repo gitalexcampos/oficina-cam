@@ -145,11 +145,12 @@ export function buildOutsideContourArea(model,p){
  if(!rawMask.some(Boolean))throw Error('Não há espaço externo entre a silhueta e o bloco. Aumente as margens X/Y do bloco ou reduza a malha de apoio.');
  return {area:{mode:'silhouette',silhouetteSide:'outside',h,nx,ny,x0,y0,mask:rawMask,rawMask,selected:model.triangles.length},selection};
 }
-export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},wallClearance=null,cutZ=null,allowEmpty=false}){
+export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},onContourProgress=null,wallClearance=null,cutZ=null,allowEmpty=false}){
  validateAdaptiveGeometryOptions(p);
  if(p.tool!=='flat')throw Error('Desbaste 2D usa fresa de topo reto.');
  if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
  if(!Number.isFinite(p.step)||p.step<=0||p.step>p.diameter*.8)throw Error('Passo lateral deve ser positivo e no máximo 80% do diâmetro.');
+ const report=onContourProgress??(fraction=>progress({message:'Calculando as camadas do Desbaste 2D…',fraction}));
  const wallGuard=wallClearance??createPlanarWallClearance(model,p,{previousOperations,progress});
  const heightMode=cutZ===null?p.contourHeight??'previous':'lower',hasPrevious=heightMode==='previous'&&Number.isFinite(p.contourPreviousZ),surfaceHeight=heightMode==='surface'||heightMode==='previous'&&!hasPrevious;
  if(!['previous','surface','lower'].includes(heightMode))throw Error('Escolha a referência de altura dos contornos.');
@@ -167,7 +168,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
    if(position)for(let i=0;i<pending.length;i++)if(Math.abs(pending[i].cavity.planeZ-height)<1e-8){let distance=Infinity;for(const loop of pending[i].cavity.loops)for(const point of loop)distance=Math.min(distance,Math.hypot(point[0]-position[0],point[1]-position[1]));if(distance<best){best=distance;chosen=i;}}
    const {index}=pending.splice(chosen,1)[0];
    const child={...p,areaCavities:[cavities[index]],areaCavity:undefined};let result;
-   try{result=generateContours2D(model,child,{area:buildArea(model,{...child,resolution:area.h},true),grid,origin,limits,startPosition:position,previousOperations,progress,wallClearance:wallGuard});}
+   try{result=generateContours2D(model,child,{area:buildArea(model,{...child,resolution:area.h},true),grid,origin,limits,startPosition:position,previousOperations,progress,onContourProgress:part=>report((results.length+part)/cavities.length),wallClearance:wallGuard});}
    catch(error){throw Error('Cavidade '+(index+1)+': '+error.message);}
    results.push(result);cavityIndices.push(index+1);for(const row of result.paths)paths.push(row);pathArcs.push(...result.pathArcs);passIndices.push(...result.contours.passIndices);position=paths.at(-1)?.at(-1)??position;
   }
@@ -228,12 +229,15 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   }
   mask[(y+1)*nx+x+1]=1;
  }
+ report(.1);
  const field=squaredBoundaryDistance(mask,nx,ny);for(let i=0;i<field.length;i++)field[i]=Math.sqrt(field[i])*h;
  // Distance samples can overestimate distance between grid nodes. Two cell
  // diagonals conservatively cover interpolation, cell size and NC rounding.
  const extra=Math.SQRT2*h+.003,start=p.diameter/2+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
  let maximum=0;for(const distance of field)maximum=Math.max(maximum,distance);
+ const passCount=Math.ceil((maximum-start)/p.step);
  for(let pass=0;start+pass*p.step<maximum;pass++){
+  if(pass%Math.max(1,Math.ceil(passCount/50))===0)report(.2+.5*pass/passCount);
   const loops=contourIsolines(field,nx,ny,h,start+pass*p.step).map(loop=>loop.map(([x,y])=>[x+(area.x0??0),y+(area.y0??0)]));if(!loops.length)break;actualPasses++;
   const fronts=[];groups.push({offset:pass*p.step,fronts});
   for(const loop of loops){
@@ -260,10 +264,12 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   });}
   catch{arcEnabled=false;return [];}
  });
+ report(.8);
  const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary),residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses);
  if(!paths.length&&allowEmpty&&!wallLevel)return null;
  if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Desbaste 2D ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
  const direct=contourLinks(paths,p,origin,()=>boundary);
+ report(1);
  if(adaptive){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}
  return {paths,pathArcs,pathDirectLinks:direct.links,p,modelSize:model.size,origin,limits,area,restStock:wallGuard.stock(),stockEnvelope:limits.assumesClearedAbove?grid:undefined,contours:{z,heightSource,wallClearance:wallGuard.summary(),passes:actualPasses+(residual.rows.length?1:0),offsetPasses:actualPasses,automaticPasses:true,loops:paths.length,resolution:h,approximationMargin:extra,passIndices,residualPathIndices,coverage:residual.stats,optimization:{orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,rapidXYAfter:Math.max(0,contourTravel(paths,startPosition)-direct.distance),directLinks:direct.count,directDistance:direct.distance}},...(adaptive?{mesh:{mode:'adaptive',tolerance,method:'exact-selection-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,selection:{...selected.stats},geometry:{...(protectedGeometry?.stats??{kind:'filled-silhouette-protection',sourceTriangles:model.triangles.length})},limitations:['coarse-region-discovery']}}:{})};
 }
@@ -305,8 +311,9 @@ export function generateLayeredContours2D(model,p,context,planningParameters=p){
  let first=null,last=null,wallAdjusted=false;
  for(let index=1;index<=count;index++){
   const z=oz+Math.max(target,start-index*step)/1000;
-  progress({message:'Desbaste 2D: camada '+index+'/'+count+'…'});
-  const pass=generateContours2D(model,planningParameters,{...context,cutZ:z,previousOperations,allowEmpty:!model.dxf,
+  const onContourProgress=part=>progress({message:'Desbaste 2D: camada '+index+'/'+count+'…',fraction:(index-1+part)/count});
+  onContourProgress(0);
+  const pass=generateContours2D(model,planningParameters,{...context,cutZ:z,previousOperations,onContourProgress,allowEmpty:!model.dxf,
    startPosition:paths.at(-1)?.at(-1)??null});
   if(!pass){
    if(p.areaMode==='cad-pocket')throw Error('A fresa não alcançou o fundo CAD nas alturas programadas. Confira a ferramenta e a abertura do bolsão.');

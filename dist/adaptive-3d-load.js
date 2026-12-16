@@ -108,7 +108,7 @@ function repeatStockQueries(events,stock){
  };
 }
 
-export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,addSweep,linkTiming,retractHeight,mainCount}){
+export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,addSweep,linkTiming,retractHeight,mainCount,planar}){
  const radius=p.diameter/2,clearance=radius+p.allowance+.004;
  const radialEngagement=p.adaptiveLoad,engagementLimitDegrees=Math.acos(1-radialEngagement/radius)*180/Math.PI;
  const {h,x0,y0,nx,ny,stockCell}=grid;
@@ -120,7 +120,7 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
  const linkSegments=new WeakSet();
  // G64 and hybrid use the same nominal ordering and stock-checked links.
  // Only hybrid adds protected stops for controller rounding afterwards.
- const optimizeLinks=adaptive3DMotion(p)!=='exact';
+ const optimizeLinks=!!planar||adaptive3DMotion(p)!=='exact';
  if(optimizeLinks){
   stats.avoidedRetracts=0;
   stats.linkSecondsSaved=0;
@@ -148,8 +148,8 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
   }else if(stock===mainStock)stock=buildStock();
   const memo=kind==='main'&&mainCount>1?repeatStockQueries(events,stock):null;
   const target=[];
-  for(let id=0;id<reach.length;id++)if(stockCell[id]&&reach[id]*h*h<=radius*radius)target.push(id);
-  const coverage=coverageLedger({hx:h,hy:h,nx,ny,x0:x0+h/2,y0:y0+h/2,target},{stockBounds:bounds},radius,tolerance);
+  if(!planar)for(let id=0;id<reach.length;id++)if(stockCell[id]&&reach[id]*h*h<=radius*radius)target.push(id);
+  const coverage=planar?coverageLedger(grid,{stockBounds:bounds},radius,tolerance-h*.4):coverageLedger({hx:h,hy:h,nx,ny,x0:x0+h/2,y0:y0+h/2,target},{stockBounds:bounds},radius,tolerance);
   for(const [a,b] of history)coverage.accept(a,b);
   const initialArea=coverage.areas().remainingArea;
   let removedVolume=0,loops=0,entries=0;
@@ -290,8 +290,8 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
   function followFront(anchors){
    if(!anchors.length||coverage.complete())return;
    const root=anchors.at(-1).point,params={radius,radialEngagement,engagementDegrees:engagementLimitDegrees,
-    clearance,tolerance,snap,safeZ:p.safe,entry:{center:root,radius},waveLayout:'long-straight',linkTiming,
-    localFronts:optimizeLinks};
+    clearance,tolerance,snap,safeZ:p.safe,entry:{center:root,radius},waveLayout:planar?.layout??'long-straight',linkTiming,
+    localFronts:optimizeLinks,planarFlow:!!planar};
    let row=[[...root,z]];
    function emit(kind,to){
     if(kind==='entry')row=[to];
@@ -363,6 +363,11 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
     growPocket(center,orbit,ring[0],anchors);
    }
    followFront(anchors);
+  }
+  if(planar&&!coverage.complete()){
+   const fringe=coverage.stranded(20000);
+   const edgeOnly=fringe.length>0&&fringe.every(id=>room(...grid.point(id))<=clearance);
+   return {...summary(),edgeOnly};
   }
   return summary();
  }
