@@ -84,7 +84,10 @@ const ribbonContext={
 vm.createContext(ribbonContext);
 const {ops:ribbon,libraryCommands,actions}=vm.runInContext(
  ['panelCommand','ribbonGrouping'].map(functionSource).join('\n')+'\n'+source.slice(start,end)+'\n({ops,libraryCommands,actions})',ribbonContext);
-const split=ribbon.children[1],[mainRoughing,arrow,menu]=split.children;
+const mainRoughing=ribbon.children[1],split=ribbon.children[2],[,arrow,menu]=split.children;
+assert.equal(mainRoughing.dataset.camHelp,'contours2d');
+assert.equal(mainRoughing.children.length,0,'2D roughing goes straight to the shared strategy editor');
+assert.equal(commands.filter(c=>c.dataset.camHelp==='adaptive2d').length,0);
 assert.equal(libraryCommands.children.length,1,'Tools is the only command directly in the library ribbon');
 const libraryGrouping=libraryCommands.children[0],[tools,toolsArrow,toolsMenu]=libraryGrouping.children;
 assert.equal(tools.label,'Ferramentas');
@@ -120,7 +123,7 @@ actionsArrow.onclick();actionsMenu.children[0].onclick();assert.deepEqual(opened
 actionsArrow.onclick();actionsMenu.children[1].onclick();assert.equal(calculations,1);
 assert.equal(actionsMenu.hidden,true);
 assert.equal(openedOperations.length,0,'Calculate delegates without opening a draft');
-assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['contours2d','adaptive2d']);
+assert.deepEqual(menu.children.map(item=>item.dataset.camHelp),['trace']);
 assert.equal(menu.hidden,true);
 split.onpointerenter({pointerType:'mouse'});assert.equal(menu.hidden,false);
 split.onpointerleave();assert.equal(menu.hidden,true);
@@ -133,8 +136,7 @@ assert.equal(ribbonContext.document.activeElement,menu.children[0]);
 split.onkeydown({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
 assert.equal(ribbonContext.document.activeElement,arrow);
 mainRoughing.onclick();assert.equal(newOperations.pop(),'contours2d');openedOperations.pop();
-arrow.onclick();menu.children[0].onclick();assert.equal(newOperations.pop(),'contours2d');openedOperations.pop();
-arrow.onclick();menu.children[1].onclick();assert.equal(newOperations.pop(),'adaptive2d');openedOperations.pop();
+arrow.onclick();menu.children[0].onclick();assert.equal(newOperations.pop(),'trace');openedOperations.pop();
 assert.equal(menu.hidden,true);
 const parallel=ribbonContext.q('[data-op="parallel"]'),button=commands.find(item=>item.dataset.camHelp==='parallel');
 button.onclick();assert.deepEqual(newOperations,['parallel']);assert.deepEqual(openedOperations,[['operation',undefined]]);

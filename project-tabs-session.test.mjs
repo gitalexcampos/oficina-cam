@@ -25,7 +25,7 @@ function harness(){
   machineHolderResultMatches,selectedMachine:defaultMachineProfile(),projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,
   projectSource:null,projectFileHandle:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectIOVersion:0,projectRecovery:null,projectSaveMessage:'',
   entries:[],result:null,selectedOperationId:null,nextOperationId:1,editingDirty:false,draftPending:false,rotationPending:false,worker:null,cavityWorker:null,recalculationRun:null,recalculationProgress:null,version:0,
-  originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,
+  roughing2dDraft:{},originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,
   drag:null,pointerStart:null,faceProjection:null,outlineModel:null,outlineKey:'',draftOutline:null,ids:['feed','diameter','marginX'],setupIds:['marginX'],rotationIds:['rotate-x'],
   structuredClone,Array,Object,Number,Date,Map,Set,Math,Error,Promise,console,globalThis:null,crypto:{randomUUID:()=> 'tab-'+(++uid)},$: $,translateText:text=>text==='Projeto CAM'?'CAM Project':text,
   document:{createElement:node,getElementById:$},cancelAnimationFrame(){},draw(){},leaveGeometrySelection(){},markProjectChanged(){ctx.projectDirty=true;ctx.projectRevision++;},
@@ -52,6 +52,29 @@ function working(h,name='Part A'){
  const result={paths:[{x:1,y:2,z:3}],mesh:{tolerance:.01}};c.entries=[{id:1,name:'Finish',result,parameters:{feed:900}}];c.result=result;c.selectedOperationId=1;c.nextOperationId=7;return result;
 }
 const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringify(data)});
+
+// Switching documents must not upgrade a legacy 2D draft or share its load,
+// motion, manual helix, circular-pass flag or previous conventional stepover.
+{
+ const h=harness(),c=h.ctx,first=c.activeProjectTabId;working(h);
+ c.roughing2dDraft={legacy:true,circular:true,contours2d:'2.2'};
+ h.$('roughing2dStrategy').value='engagement';h.$('adaptive2dMotion').value='exact';
+ h.$('adaptive2dHelixDiameter').value='';h.$('optimizeAdaptiveLinks').checked=true;
+ await c.newProjectTab();const second=c.activeProjectTabId;working(h,'Modern');
+ assert.equal(c.roughing2dDraft.legacy,undefined);
+ c.roughing2dDraft={legacy:false,contours2d:'0.27',adaptive2d:'0.38'};
+ h.$('roughing2dStrategy').value='auto';h.$('adaptive2dMotion').value='hybrid';
+ h.$('adaptive2dHelixDiameter').value='1.250';h.$('optimizeAdaptiveLinks').checked=false;
+ await c.activateProjectTab(first);
+ assert.deepEqual({...c.roughing2dDraft},{legacy:true,circular:true,contours2d:'2.2'});
+ assert.equal(h.$('roughing2dStrategy').value,'engagement');assert.equal(h.$('adaptive2dMotion').value,'exact');
+ assert.equal(h.$('adaptive2dHelixDiameter').value,'');assert.ok(h.$('optimizeAdaptiveLinks').checked);
+ c.roughing2dDraft.contours2d='4.0';
+ await c.activateProjectTab(second);
+ assert.deepEqual({...c.roughing2dDraft},{legacy:false,contours2d:'0.27',adaptive2d:'0.38'});
+ assert.equal(h.$('roughing2dStrategy').value,'auto');assert.equal(h.$('adaptive2dMotion').value,'hybrid');
+ assert.equal(h.$('adaptive2dHelixDiameter').value,'1.250');assert.equal(h.$('optimizeAdaptiveLinks').checked,false);
+}
 
 // Controller dialect belongs to each document/tab, never a global preference.
 // A new tab always uses the initial Mach3 template, even after another export.

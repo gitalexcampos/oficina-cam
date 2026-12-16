@@ -237,7 +237,12 @@ function pocketGeometry(outer,islands){
   segment:(a,b)=>pocket.segmentClearance(local(...a),local(...b))};
 }
 
-function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
+// Planar engagement needs only the union of reachable scanline intervals.
+export function planarCoverageGrid(bounds,room,entry,radius,clearance,tolerance,lattice){
+ return centerGrid({...bounds,query:point=>room(...point)},entry,radius,clearance,tolerance,lattice,true);
+}
+
+function centerGrid(geometry,entry,radius,clearance,tolerance,lattice,planar=false){
  const pitch=tolerance*.75,axes=geometry.min.map((min,i)=>{
   if(lattice){
    const base=lattice[i],maxPitch=Math.floor(pitch*1000);
@@ -257,17 +262,19 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
  });
  const [{step:hx,origin:x0,count:nx},{step:hy,origin:y0,count:ny}]=axes,h=Math.max(hx,hy),count=nx*ny;
  const reachRows=Math.floor(radius/hy);
- if(!Number.isSafeInteger(count)||count>adaptive2DMaxGridCells||count*(2*reachRows+1)>adaptive2DMaxStampRows){
+ if(!Number.isSafeInteger(count)||(planar?count>8000000:count>adaptive2DMaxGridCells||count*(2*reachRows+1)>adaptive2DMaxStampRows)){
   if(entry.stockBounds)return null;
   throw Error('A grade do Adaptativo 2D excede o limite de cálculo. Reduza a região selecionada ou aumente a tolerância da operação.');
  }
- const allowed=new Uint8Array(count),point=id=>[x0+id%nx*hx,y0+Math.floor(id/nx)*hy];
+ const allowed=planar?null:new Uint8Array(count),point=id=>[x0+id%nx*hx,y0+Math.floor(id/nx)*hy];
  const reachable=new Int32Array(ny*(nx+1));
  const diskRows=Array.from({length:reachRows*2+1},(_,i)=>
   Math.floor(Math.sqrt(Math.max(0,radius*radius-((i-reachRows)*hy)**2))/hx));
  // Consecutive centers cover one continuous grid interval on each disk row.
  // Reachability only uses the union, so stamp each run instead of every disk.
+ let stampRows=0;
  const stampRun=(y,first,last)=>{
+  if(planar&&(stampRows+=2*reachRows+1)>adaptive2DMaxStampRows)throw Error('A grade do Adaptativo 2D excede o limite de cálculo. Reduza a região selecionada ou aumente a tolerância da operação.');
   for(let dy=-reachRows;dy<=reachRows;dy++){
    const row=y+dy;if(row<0||row>=ny)continue;
    const half=diskRows[dy+reachRows],base=row*(nx+1);
@@ -279,7 +286,16 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
   let first=-1;
   for(let x=0;x<nx;x++){
    const id=y*nx+x,p=point(id);
-   if(geometry.query(p)<clearance-1e-9){
+   const distance=geometry.query(p);
+   if(planar){
+    // Clearance changes by at most the distance travelled. Skip the
+    // interior of a run while preserving all its boundary samples.
+    if(distance>=clearance-1e-9){if(first<0)first=x;}
+    else if(first>=0){stampRun(y,first,x-1);first=-1;}
+    x+=Math.min(nx-1-x,Math.max(0,Math.floor((Math.abs(distance-clearance)-1e-8)/hx)));
+    continue;
+   }
+   if(distance<clearance-1e-9){
     if(first>=0){stampRun(y,first,x-1);first=-1;}
     continue;
    }
@@ -290,7 +306,7 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
   }
   if(first>=0)stampRun(y,first,nx-1);
  }
- if(root<0&&!entry.stockBounds)throw Error('The planning grid could not reach the verified pilot. Reduce tolerance or provide a wider opening.');
+ if(!planar&&root<0&&!entry.stockBounds)throw Error('The planning grid could not reach the verified pilot. Reduce tolerance or provide a wider opening.');
  const targets=new Uint32Array(count);let targetCount=0;
  for(let y=0;y<ny;y++){
   let count=0;for(let x=0;x<nx;x++){

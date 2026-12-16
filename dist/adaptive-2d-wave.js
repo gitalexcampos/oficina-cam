@@ -48,6 +48,34 @@ function clearedWaveRoutes(timing,maxDistance){
  };
 }
 
+// Try a single bend around a corner or a residual cusp. A waypoint is only
+// a proposal: each complete swept capsule must already be clear. In
+// particular neither leg may rely on stock cut by the upcoming front.
+function planarDetour(a,b,route,budget,timing,radius,snap,clear){
+ if(route){
+  let cost=0,from=a;
+  for(const to of route){cost+=timing.cut(from,to);from=to;}
+  budget=Math.min(budget,cost);
+ }
+ const options=[];
+ const propose=point=>{
+  if(xyLength(a,point)<1e-9||xyLength(b,point)<1e-9)return;
+  const seconds=timing.cut(a,point)+timing.cut(point,b);
+  if(seconds<budget-1e-8)options.push({point,seconds});
+ };
+ if(route?.length>2)propose(route[Math.floor((route.length-1)/2)]);
+ propose([a[0],b[1]]);
+ propose([b[0],a[1]]);
+ const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,d=xyLength(a,b);
+ for(const scale of [-.125,.125,-.5,.5]){
+  const f=scale*radius/d;
+  propose([snap(x-f*(b[1]-a[1]),0),snap(y+f*(b[0]-a[0]),1)]);
+ }
+ options.sort((a,b)=>a.seconds-b.seconds);
+ for(const {point} of options)if(clear(a,point)&&clear(point,b))return [point,b];
+ return route;
+}
+
 // Walk the actual remaining stock edge. The leading semicircle predicts how
 // much material an outward or tangential move would take. Every proposed
 // chord is then verified against the continuous swept stock and the pocket.
@@ -95,13 +123,16 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  // Scale the age penalty with the square of the proposed travel step so
  // changing the unit scale does not change the ordering.
  const local=verifiedSeeds&&p.localFronts===true;
+ const planarTiming=verifiedSeeds&&p.planarFlow===true?p.linkTiming:null;
  const nextAnchor=()=>{
   const last=pending.length-1;
   if(!local||!cuts||last<1)return pending.pop();
   const penalty=.02*extended**2;
   let selected=last,best=Infinity;
   for(let i=last;i>=0&&last-i<4096;i--){
-   const age=(last-i)*penalty;
+   // Do not let the time spent following one bank of a long channel
+   // outweigh a much shorter return to an older front on the other bank.
+   const age=planarTiming?Math.min((last-i)*penalty,radius*radius*.25):(last-i)*penalty;
    if(age>=best)break;
    const {point}=pending[i];
    const score=(point[0]-position[0])**2+(point[1]-position[1])**2+age;
@@ -147,18 +178,26 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   return null;
  };
  const connect=point=>{
-  if(xyLength(position,point)<1e-9)return;
-  const short=xyLength(position,point)<=radius*8&&safe(position,point);
+  const length=xyLength(position,point);
+  if(length<1e-9)return;
+  const budget=planarTiming?planarTiming.retract(position,point,z):Infinity;
+  const economical=!planarTiming||planarTiming.lowerBound(length)<budget-1e-8;
+  const short=economical&&length<=radius*8&&
+   (!planarTiming||planarTiming.cut(position,point)<budget-1e-8)&&safe(position,point);
   const direct=short&&clearedSweep(stock,position,point,radius);
   // A 3D front can also make a short feed transfer through a residual
   // sliver. Check the same load limit as a cut and account for the sweep.
-  if(verifiedSeeds&&short&&!direct&&xyLength(position,point)<=radius*3&&certifyEngagement(stock,position,point,radius,engagementDegrees)){
+  if(verifiedSeeds&&short&&!direct&&length<=radius*3&&certifyEngagement(stock,position,point,radius,engagementDegrees)){
    append('cut',[...point,z],{continuousEngagement:true});
    stock.accept(position,point);coverage.accept(position,point);
    routes?.add(position,point);
    position=point;return;
   }
-  const route=direct?[point]:routes?.find(position,point,z);
+  let route=direct?[point]:economical&&routes?.find(position,point,z);
+  if(planarTiming&&!direct&&economical&&length<=radius*8){
+   route=planarDetour(position,point,route,budget,planarTiming,radius,snap,
+    (a,b)=>safe(a,b)&&clearedSweep(stock,a,b,radius));
+  }
   if(route){
    for(const destination of route){append('link',[...destination,z]);links++;}
   }else{

@@ -1,4 +1,5 @@
-import {adaptive3DMotion,validateAdaptive3DMotion} from './adaptive-3d-motion.js';
+import {planPlanarRoughing} from './adaptive-2d-roughing.js';
+import {adaptive3DMotion,validateAdaptive3DMotion,validatePlanarStrategy} from './adaptive-3d-motion.js';
 import {optimizeAdaptive2DLinks} from './adaptive-2d-links.js';
 import {adaptive2DPrecision,planAdaptive2D,tryAdaptive2DOpenPlan,verifyAdaptive2DMoves} from './adaptive-2d.js';
 import {adaptive2DOpenStock,adaptive2DOpenClearance} from './adaptive-2d-open.js';
@@ -75,6 +76,11 @@ function drillingContext(model,p){
 }
 export function validate(p,m){
  validateAdaptive3DMotion(p);
+ validatePlanarStrategy(p);
+ if(p.adaptive2dStrategy){
+  if(!Number.isFinite(p.step)||p.step<p.diameter*.011||p.step>p.diameter/2)throw Error('No Desbaste 2D experimental, use carga radial entre 1,1% e 50% do diâmetro da fresa.');
+  if(p.adaptive2dHelixDiameter!==undefined&&(!Number.isFinite(p.adaptive2dHelixDiameter)||p.adaptive2dHelixDiameter<=0||p.adaptive2dHelixDiameter>p.diameter*.8))throw Error('Diâmetro da hélice: maior que zero e até 80% do diâmetro da fresa.');
+ }
  if(p.operation!=='adaptive3d'&&p.adaptiveEngagement)throw Error('Ativação do Adaptativo 3D inválida.');
  if(p.cadFaces!==undefined&&(!['adaptive3d','parallel','zContour','scallop'].includes(p.operation)||p.areaMode!=='faces'||p.areaFaces?.length||p.cadParallelFaces!==undefined||!Array.isArray(p.cadFaces)))
   throw Error('Seleção de faces CAD inválida.');
@@ -259,10 +265,10 @@ export function pathSegmentFeed(result,pathIndex,pointIndex,endIndex=pointIndex)
 // entries retain the operation's G61 fallback, never an unchecked G64 span.
 export function validatedHybridStops(result){
  const {p,paths,pathExactStops:rows}=result;
- if(!Array.isArray(rows)||rows.length!==paths.length||p.pathControl!=='exact'||
-    p.operation!=='adaptive3d'||p.tool!=='flat'||p.adaptiveEngagement!==true||
-    adaptive3DMotion(p)!=='hybrid'||
-    result.adaptive3d?.strategy!=='engagement')return null;
+ const planar=p.operation==='adaptive2d'&&['engagement','trochoidal','auto'].includes(p.adaptive2dStrategy)&&
+  (p.adaptive2dMotion??'hybrid')==='hybrid'&&result.adaptive2d?.strategy==='engagement'&&!!result.adaptive2d.hybrid;
+ const spatial=p.operation==='adaptive3d'&&p.adaptiveEngagement===true&&adaptive3DMotion(p)==='hybrid'&&result.adaptive3d?.strategy==='engagement';
+ if(!Array.isArray(rows)||rows.length!==paths.length||p.pathControl!=='exact'||p.tool!=='flat'||!(planar||spatial))return null;
  let exact=0,interior=0;
  for(let i=0;i<rows.length;i++){
   const indices=rows[i];
@@ -279,7 +285,7 @@ export function validatedHybridStops(result){
  }
  // Cross-check the planner's optional summary and the endpoints of each
  // replacement transfer before granting any of the requested blends.
- const report=result.adaptive3d.hybrid;
+ const report=(planar?result.adaptive2d:result.adaptive3d).hybrid;
  if(report!==undefined&&(report?.exact!==exact||report?.blended!==interior-exact))return null;
  if(result.hybridLinks!==undefined){
   if(!Array.isArray(result.hybridLinks))return null;
@@ -348,6 +354,8 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
 }
 function* gcodeVerboseLines(result,hybridStops=null){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)',
+  ...(p.adaptive2dStrategy?['(DESBASTE 2D / '+p.adaptive2dStrategy.toUpperCase()+' / AE '+f(p.step)+' MM / '+(p.adaptive2dMotion??'hybrid').toUpperCase()+')']:[]),
+  ...(result.adaptive2d?.remainingBeyondTolerance>0?['(ATENCAO / SOBRAS JUNTO AS PAREDES - CONFERIR SIMULACAO)']:[]),
   ...(result.adaptive2d?.entryMode==='stock-edge'?['(STOCK-EDGE ENTRY / CHECK EXTERIOR CLEARANCE)']:[])]:[];
  const parallelComments=p.operation==='parallel'?[`(PARALELO 3D / ANGULO DOS PASSES ${f(parallelFrame(p,origin).angle)} GRAUS EM G54)`,...(result.links?.smoothLoops?['(VIRADAS TANGENCIAIS XY CERTIFICADAS / AVANCO DE CORTE)']:[])]:[];
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
@@ -542,6 +550,11 @@ function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strateg
  if(!(preferred.rampAngle>0&&preferred.rampAngle<=10))throw Error('Ângulo da hélice do Adaptativo 2D deve ser maior que zero e até 10°.');
  const stepdown=Math.floor(p.depth*1000+1e-8)/1000;
  const [mx,my]=stockMargins(p),clearance=radius+p.allowance+.002;
+ if(p.adaptive2dStrategy){
+  const bounds={min:[-mx,-my],max:[model.size[0]+mx,model.size[1]+my]};
+  return planPlanarRoughing({model,p,origin,limits,region,protect,bounds,top,bottom,safe,stepdown,tolerance,
+   linkTiming:adaptive2DLinkTiming(origin,machine,motionFeedValue(p.feed),safe),progress});
+ }
  const stockBounds=p.areaMode==='cad-pocket'&&region.source==='step'&&!hasFixtures&&!strategy&&!layout
   ?adaptive2DOpenStock(pocket,{min:[-mx,-my],max:[model.size[0]+mx,model.size[1]+my]}):null;
  const clearsModel=(a,b)=>protect.segmentClearance(a,b)>=clearance-1e-9;
@@ -614,7 +627,7 @@ function generateAdaptive2DRegion(model,p,region,{requestedLimits,origin,strateg
 function bestAdaptive2DRegion(model,p,region,planning,progress){
  const {bounds,seed}=region;
  const span=bounds?.min.map((min,i)=>bounds.max[i]-min);
- if(!planning.machine||!span||Math.min(...span)<p.diameter*6)
+ if(p.adaptive2dStrategy||!planning.machine||!span||Math.min(...span)<p.diameter*6)
   return generateAdaptive2DRegion(model,p,region,planning,progress);
  const layoutOptions=[{candidate:region},{candidate:region,layout:'clockwise'}];
  if(Math.min(...span)>=p.diameter*12)layoutOptions.push({candidate:region,layout:'long-straight'});
@@ -645,14 +658,15 @@ function generateExperimentalAdaptive2D(model,p,jobContext,progress){
  const requestedTolerance=p.meshTolerance??.24,{tolerance}=adaptive2DPrecision(p.diameter,p.step,requestedTolerance);
  const strategy=jobContext.adaptive2dStrategy,hasFixtures=!!jobContext.fixtures?.length;
  const planning={requestedLimits:limits,origin,tolerance,strategy,hasFixtures,
-  machine:strategy||hasFixtures?null:validateMachineProfile(jobContext.machine)};
+  machine:!p.adaptive2dStrategy&&(strategy||hasFixtures)?null:validateMachineProfile(jobContext.machine)};
  const refined=tolerance<requestedTolerance;
  if(refined)progress?.({message:'Tolerância de cálculo ajustada para preservar a carga ótima · '+Number(tolerance.toPrecision(6))+' mm.'});
  const regions=adaptive2DRegions(model,p,limits,origin,jobContext.adaptiveCAD);
  const results=regions.map((region,index)=>{
   const multiple=regions.length>1;
   if(multiple)progress?.({message:'Adaptativo 2D: região '+(index+1)+'/'+regions.length+'…'});
-  try{return bestAdaptive2DRegion(model,p,region,planning,progress);}
+  const report=p.adaptive2dStrategy?event=>progress?.({...event,fraction:(index+event.fraction)/regions.length}):progress;
+  try{return bestAdaptive2DRegion(model,p,region,planning,report);}
   catch(error){if(!multiple)throw error;throw Error('Região '+(index+1)+'/'+regions.length+' · '+error.message);}
  });
  const [result]=results;
@@ -673,10 +687,26 @@ function generateExperimentalAdaptive2D(model,p,jobContext,progress){
  for(const key of ['cuttingTransfers','circularCuts','circularLength','frontCuts','frontLength','flowCuts','flowLength']){
   if(summary[key]!==undefined)summary[key]=stats.reduce((sum,item)=>sum+item[key],0);
  }
+ if(p.adaptive2dStrategy){
+  for(const key of ['cuts','verifiedLinks','verifiedLength','avoidedRetracts','linkSecondsSaved','reachableArea','remainingArea','remainingBeyondTolerance','layoutsCompared'])
+   summary[key]=stats.reduce((sum,item)=>sum+(item[key]??0),0);
+  if(p.adaptive2dStrategy==='auto'&&stats.some(item=>item.selectedStrategy==='auto'))summary.selectedStrategy='auto';
+  for(const key of ['trochoidal','hybrid']){
+   const parts=stats.map(item=>item[key]).filter(Boolean);
+   if(!parts.length)continue;
+   const combined=summary[key]={...parts[0]};
+   for(const field of Object.keys(combined)){
+    if(field==='deviation')continue;
+    combined[field]=typeof combined[field]==='boolean'?parts.some(part=>part[field]):parts.reduce((sum,part)=>sum+part[field],0);
+   }
+  }
+ }
  for(const next of results.slice(1)){
   const offset=result.paths.length;
   for(const link of next.adaptive2d.clearedLinks)summary.clearedLinks.push({...link,path:link.path+offset});
-  for(const key of ['paths','pathEntryHeights','pathSegmentFeeds','pathRampEnds']){
+  for(const [path,point] of next.hybridLinks??[])result.hybridLinks.push([path+offset,point]);
+  for(const key of ['paths','pathEntryHeights','pathSegmentFeeds','pathRampEnds','pathFeeds','pathContinuations','pathExactStops']){
+   if(!next[key])continue;
    for(const item of next[key])result[key].push(item);
   }
  }
@@ -783,7 +813,7 @@ export function generate(model,p,progress,jobContext={}){
   assertFixtureClearance(result.fixtureReport);
  }
  if(machine!==undefined)result.machineHolderFingerprint=machineHolderKey(machine);
- if(p.operation==='adaptive2d'&&p.optimizeAdaptiveLinks===true&&machine!==undefined){
+ if(p.operation==='adaptive2d'&&!p.adaptive2dStrategy&&p.optimizeAdaptiveLinks===true&&machine!==undefined){
   return optimizeAdaptive2DLinks(result,model,validateMachineProfile(machine),fixtures).result;
  }
  return result;}

@@ -1,6 +1,20 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Sobras além da tolerância para preservar a carga":{"en":"Stock left beyond tolerance to limit engagement","es":"Material restante fuera de tolerancia para limitar la carga"},
+ "mm² por camada. Confira a simulação.":{"en":"mm² per layer. Check the simulation.","es":"mm² por capa. Compruebe la simulación."},
+ "O automático escolheu o adaptativo.":{"en":"Automatic mode chose adaptive clearing.","es":"El modo automático eligió el desbaste adaptativo."},
+ "G64 · Mais rápido":{"en":"G64 · Faster","es":"G64 · Más rápido"},
+ "Automático":{"en":"Automatic","es":"Automático"},
+ "Alternativas comparadas":{"en":"Alternatives compared","es":"Alternativas comparadas"},
+ "Carga radial de 1,1% a 50% do diâmetro. A hélice automática procura uma entrada na área selecionada.":{"en":"Radial engagement from 1.1% to 50% of tool diameter. An automatic helix looks for an entry inside the selected area.","es":"Carga radial del 1,1% al 50% del diámetro. La hélice automática busca una entrada dentro de la región seleccionada."},
+ "Projeto anterior. O cálculo original é mantido até você escolher outra estratégia adaptativa, outro movimento ou um diâmetro de hélice.":{"en":"Legacy project. The original planner remains active until you change the adaptive strategy, motion mode or helix diameter.","es":"Proyecto anterior. Se mantiene el cálculo original hasta que cambie la estrategia adaptativa, el movimiento o el diámetro de la hélice."},
+ "Verificando o contato da fresa no Desbaste 2D…":{"en":"Checking cutter engagement in 2D Roughing…","es":"Comprobando el contacto de la fresa en el desbaste 2D…"},
+ "Calculando as camadas do Desbaste 2D…":{"en":"Calculating 2D Roughing layers…","es":"Calculando las capas del desbaste 2D…"},
+ "Estratégia experimental do Desbaste 2D inválida.":{"en":"Invalid experimental 2D Roughing strategy.","es":"Estrategia experimental de desbaste 2D no válida."},
+ "No Desbaste 2D experimental, use carga radial entre 1,1% e 50% do diâmetro da fresa.":{"en":"For experimental 2D Roughing, use radial engagement between 1.1% and 50% of the tool diameter.","es":"En el desbaste 2D experimental, use una carga radial entre el 1,1% y el 50% del diámetro de la fresa."},
+ "A hélice selecionada não cabe na região. Reduza o diâmetro da hélice ou escolha outra fresa.":{"en":"The selected helix does not fit in the region. Reduce the helix diameter or choose another cutter.","es":"La hélice seleccionada no cabe en la región. Reduzca el diámetro de la hélice o elija otra fresa."},
+ "O Desbaste 2D não conseguiu cobrir a região dentro da tolerância sem exceder a carga. Revise a entrada, a carga radial ou a ferramenta.":{"en":"2D Roughing could not cover the region within tolerance without exceeding the engagement limit. Check the entry, radial engagement or tool.","es":"El desbaste 2D no pudo cubrir la región dentro de la tolerancia sin exceder la carga. Revise la entrada, la carga radial o la herramienta."},
  "Desbaste comum":{"en":"Standard roughing","es":"Desbaste convencional"},
  "Adaptativo (experimental)":{"en":"Adaptive (experimental)","es":"Adaptativo (experimental)"},
  "Trocoidal (experimental)":{"en":"Trochoidal (experimental)","es":"Trocoidal (experimental)"},
