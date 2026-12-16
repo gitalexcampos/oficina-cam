@@ -4,6 +4,7 @@
 // interior contact, the t derivative is facetGradient·motionXY - motionZ. A
 // nonzero derivative reaches an endpoint/edge; a zero derivative is a plateau
 // that also reaches one. Thus the continuous sweep cannot miss a narrow peak.
+import {createParallelSurface} from './parallel-kernel.js';
 import {cutterProfile} from './cutter.js';
 import {createCADRadialOracle} from './cad-surface-contact.js';
 import {stockMargins} from './stock.js';
@@ -88,7 +89,19 @@ function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
  return best+1e-7;
 }
 
-export function createSurfaceOracle(model,p,progress=()=>{},cad){progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});const profile=cutterProfile(p),facets=model.triangles.map(t=>surfaceFacet(t,p,profile));if(cad?.planarFacets)for(const triangle of cad.planarFacets)facets.push(surfaceFacet(triangle,p,profile));progress({message:'Organizando a busca espacial na superfície do STL…'});const tree=surfaceIndex(facets.slice()),base=-model.size[2],guard=p.allowance+.004,stats={method:cad?'step-and-facet-contact':'source-facet-contact',sourceTriangles:model.triangles.length,heightQueries:0,sweepQueries:0,facetChecks:0,edgeChecks:0,rowFacetChecks:0};
+export function createSurfaceOracle(model,p,progress=()=>{},cad){
+ progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});
+ const profile=cutterProfile(p);
+ const organize=()=>progress({message:'Organizando a busca espacial na superfície do STL…'});
+ const kernel=createParallelSurface(model,p,profile,cad,organize);
+ let tree;
+ if(!kernel){
+  const facets=model.triangles.map(t=>surfaceFacet(t,p,profile));
+  if(cad?.planarFacets)for(const triangle of cad.planarFacets)facets.push(surfaceFacet(triangle,p,profile));
+  organize();
+  tree=surfaceIndex(facets.slice());
+ }
+ const base=-model.size[2],guard=p.allowance+.004,stats={method:cad?'step-and-facet-contact':'source-facet-contact',sourceTriangles:model.triangles.length,heightQueries:0,sweepQueries:0,facetChecks:0,edgeChecks:0,rowFacetChecks:0};
  const radial=cad?.contacts?.length?createCADRadialOracle(cad.contacts,profile,guard,p.tool):null;
  if(cad)stats.cad={planarFacets:cad.planarFacets.length,curvedSurfaces:cad.contacts.length};
  // Finishing certificates are mandatory: their cost grows with the actual
@@ -96,7 +109,29 @@ export function createSurfaceOracle(model,p,progress=()=>{},cad){progress({messa
  // the optional arc optimizer has a work budget; exhaustion preserves G1.
  let optionalStart=null;
  const beginArcOptimization=()=>{optionalStart=stats.facetChecks;},endArcOptimization=()=>{optionalStart=null;};
- const tick=()=>{stats.facetChecks++;if(p.operation!=='parallel'?stats.facetChecks>15000000:optionalStart!==null&&stats.facetChecks-optionalStart>15000000){const error=Error('Resolução por tolerância excedeu o limite geométrico. Aumente a tolerância ou o passo lateral.');error.code='SURFACE_GEOMETRY_LIMIT';throw error;}};
+ const tick=(count=1)=>{stats.facetChecks+=count;if(p.operation!=='parallel'?stats.facetChecks>15000000:optionalStart!==null&&stats.facetChecks-optionalStart>15000000){const error=Error('Resolução por tolerância excedeu o limite geométrico. Aumente a tolerância ou o passo lateral.');error.code='SURFACE_GEOMETRY_LIMIT';throw error;}};
+ if(kernel){
+  const budget=()=>optionalStart===null?Infinity:Math.max(0,15000000-(stats.facetChecks-optionalStart));
+  function account(data){
+   stats.edgeChecks+=data[5];
+   if(data[4])tick(data[4]);
+  }
+  function contact(x,y){
+   stats.heightQueries++;
+   const data=kernel.query(x,y,0,x,y,0,0,budget());
+   account(data);
+   const baseline={height:data[0]+guard,witness:Number.isNaN(data[1])?null:[data[1],data[2],data[3]]};
+   return radial?radial.contact(x,y,baseline):baseline;
+  }
+  function violation(a,b,positiveOnly=false){
+   stats.sweepQueries++;
+   const data=kernel.query(a[0],a[1],a[2],b[0],b[1],b[2],positiveOnly?2:1,budget());
+   account(data);
+   return radial?radial.violation(a,b,data[0]):data[0];
+  }
+  const rowCertificates=(frame,cross)=>kernel.rowCertificates(frame,cross,stats);
+  return {contact,height:(x,y)=>contact(x,y).height,violation,rowCertificates,beginArcOptimization,endArcOptimization,profile,guard,stats};
+ }
  const upperBound=(box,node)=>{if(!node)return -Infinity;const distance=surfaceBoxGap(box,node);return distance>profile.radius+1e-9?-Infinity:node.maxZ-profile.offset(Math.min(profile.radius,distance));};
  const contact=(x,y)=>{stats.heightQueries++;let height=base,witness=null;const box={minX:x,maxX:x,minY:y,maxY:y},stack=[[tree,upperBound(box,tree)]];while(stack.length){const [node,upper]=stack.pop();if(!node||upper<=height)continue;if(node.facets){for(const facet of node.facets){if(upperBound(box,facet)<=height)continue;tick();const hit=surfaceContact(facet,x,y,p,profile);if(hit.height>height){height=hit.height;witness=hit.witness;}}}else{const l=upperBound(box,node.left),r=upperBound(box,node.right);if(l>r){if(r>height)stack.push([node.right,r]);if(l>height)stack.push([node.left,l]);}else{if(l>height)stack.push([node.left,l]);if(r>height)stack.push([node.right,r]);}}}const baseline={height:height+guard,witness};return radial?radial.contact(x,y,baseline):baseline;};
  const violation=(a,b,positiveOnly=false)=>{stats.sweepQueries++;const box={minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minY:Math.min(a[1],b[1]),maxY:Math.max(a[1],b[1])},low=Math.min(a[2],b[2]),stack=[tree];let best=positiveOnly?Math.max(-1e-7,base+guard-low):base+guard-low;while(stack.length){const node=stack.pop();if(!node)continue;const distance=surfaceBoxGap(box,node);if(distance>profile.radius+1e-9||node.maxZ+guard-low-profile.offset(distance)<=best)continue;if(node.facets){for(const facet of node.facets){const dist=surfaceBoxGap(box,facet);if(dist>profile.radius+1e-9||facet.maxZ+guard-low-profile.offset(dist)<=best)continue;tick();if(facet.plane&&facet.plane.roundoff<=1e-7){const f=facet.plane,at=point=>surfacePlaneHeight(facet,point[0]+f.support.dx,point[1]+f.support.dy)-f.support.offset-point[2],upper=Math.max(at(a),at(b))+guard+f.roundoff;if(upper<=best)continue;}

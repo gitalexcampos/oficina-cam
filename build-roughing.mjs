@@ -12,6 +12,8 @@ const module=new WebAssembly.Module(bytes);
 const api=new WebAssembly.Instance(module).exports;
 if(WebAssembly.Module.imports(module).length||api.kernel_version()!==1||
  !['stock_init','geometry_start','geometry_append','geometry_finish','geometry_point','geometry_segment',
+   'parallel_start','parallel_append','parallel_finish','parallel_query','parallel_row',
+   'parallel_grid_init','parallel_grid_append','parallel_grid_cells','parallel_grid_tool','parallel_grid_height',
    'hybrid_table_ptr','hybrid_turn','hybrid_preserved','nominal_init','nominal_add','nominal_witness',
    'wave_rank_ptr','wave_rank','passage_probes_ptr','stock_sweep_clear','stock_rectangle_clear','stock_link_clear'].every(k=>typeof api[k]==='function'))
  throw Error('Unexpected roughing kernel ABI');

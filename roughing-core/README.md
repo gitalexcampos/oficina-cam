@@ -113,6 +113,31 @@ primitive-check budget spans the operation. The latter counts actual visits,
 including queries against a previous height. A collision can stop on the
 first proven violation. Reaching a limit aborts the calculation.
 
+## Parallel 3D finishing
+
+Parallel finishing uses independent instances of the same offline Wasm
+module. The support grid streams 1,024 triangles at a time. It keeps the
+original cell, clipping and probe limits, rasterizing only if an envelope
+or the fixed-resolution path needs actual cells. An exported envelope is a
+copy, never a view into Wasm memory.
+
+For tolerance-driven passes, Rust stores the source facets, planar STEP
+facets, support planes and a balanced bounding volume hierarchy. The JS
+adapter orders integer IDs with the original stable comparator to preserve
+ties at shared boundaries. Each point query returns a height and its contact
+witness. Each segment query checks the endpoints, vertices and interior edge
+supports, with a bounded numeric fallback for nearly parallel edges. Row
+certificates cover planes and parallel edges in both cardinal and oblique
+frames. JS supplies the tool profile's trigonometric constants and owns the
+arc budget. Analytic curved STEP contacts, recursive path refinement, clipping,
+ordering, arc fitting, links and output stay in the existing planner.
+
+Use `OFICINA_PARALLEL_JS=1` in Node to compare with the reference implementation.
+When Wasm cannot initialize, the same reference is used in the browser.
+Once calculation starts, errors are propagated instead of replacing state.
+Run `node parallel-surface-parity.test.mjs` and `node parallel-grid-parity.test.mjs`
+to compare contacts, margins, row certificates, budgets, envelopes and NC output.
+
 ## Compare a saved project
 
 Use a single-operation .ofcam project with an experimental roughing strategy.

@@ -3,6 +3,7 @@
 mod anchors;
 mod geometry;
 mod hybrid;
+mod parallel;
 mod passage;
 mod ranking;
 mod stock;
