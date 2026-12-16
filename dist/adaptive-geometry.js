@@ -1,3 +1,5 @@
+import {roughingKernel} from './roughing-kernel.js';
+
 // Exact protected XY projection of the STL above each cutting plane. A BVH
 // indexes convex clipped facets, including vertical segments and point facets.
 // Local contour refinement queries this source geometry instead of allocating
@@ -78,15 +80,68 @@ function buildIndex(shapes,stats){
  const middle=Math.floor(shapes.length/2);node.left=buildIndex(shapes.slice(0,middle),stats);node.right=buildIndex(shapes.slice(middle),stats);return node;
 }
 
+const primitiveLimit=250000000;
+const geometryBudgetError='Geometria adaptativa atingiu o limite de cálculo. Aumente a tolerância ou reduza a região.';
+const faceLimitError='Geometria adaptativa excede 200 mil faces ativas. Reduza a complexidade do STL.';
+
+function rustProjection(kernel,triangles,cutoff,stats){
+ // Use a separate instance at each height. A fine pass can still consult
+ // the previous plane, even after its successor has grown its own memory.
+ const chunk=1024,ptr=kernel.geometry_start(cutoff);
+ for(let start=0;start<triangles.length;start+=chunk){
+  const count=Math.min(chunk,triangles.length-start);
+  const input=new Float64Array(kernel.memory.buffer,ptr,count*9);
+  for(let i=0;i<count;i++)input.set(triangles[start+i],9*i);
+  if(!kernel.geometry_append(count))throw Error(faceLimitError);
+ }
+ // After construction the tree is immutable and queries allocate nothing.
+ const resultPtr=kernel.geometry_finish();
+ const output=new Float64Array(kernel.memory.buffer,resultPtr,4);
+ const [primitiveCount,nodes,leaves]=output;
+ stats.activePrimitives=primitiveCount;stats.indexNodes=nodes;stats.indexLeaves=leaves;stats.levelsBuilt++;
+ function distance(){
+  stats.primitiveChecks+=output[3];
+  if(stats.primitiveChecks>primitiveLimit||Number.isNaN(output[0]))throw Error(geometryBudgetError);
+  return output[0];
+ }
+ function point(x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto de consulta geométrica inválido.');
+  stats.queries++;
+  kernel.geometry_point(x,y,primitiveLimit-stats.primitiveChecks);
+  return distance();
+ }
+ function segment(a,b,stopBelow){
+  if(!a||!b||!Number.isFinite(a[0])||!Number.isFinite(a[1])||!Number.isFinite(b[0])||!Number.isFinite(b[1]))
+   throw Error('Segmento de consulta geométrica inválido.');
+  stats.segmentQueries++;
+  kernel.geometry_segment(a[0],a[1],b[0],b[1],primitiveLimit-stats.primitiveChecks,stopBelow);
+  return distance();
+ }
+ const level={cutoff,primitiveCount,query(x,y){
+  const distance=point(x,y);
+  return {distance,nearest:distance===Infinity?null:[output[1],output[2]]};
+ },segmentClearance:(a,b)=>segment(a,b,0)};
+ Object.defineProperties(level,{
+  kernel:{value:kernel},
+  distanceAt:{value:point},
+  collides:{value:(a,b,required)=>segment(a,b,required)<required}
+ });
+ return level;
+}
+
 export function createAdaptiveGeometry(model,p){
  validateAdaptiveGeometryOptions(p);
- const records=model.triangles.map(triangle=>({triangle,maxZ:Math.max(triangle[2],triangle[5],triangle[8])}));
- const stats={kind:'triangle-projection-bvh',sourceTriangles:records.length,levelsBuilt:0,levelCacheHits:0,queries:0,segmentQueries:0,primitiveChecks:0,indexNodes:0,indexLeaves:0,activePrimitives:0};
+ const useRust=p.operation==='adaptive3d'&&!(typeof process!=='undefined'&&process.env?.OFICINA_GEOMETRY_JS==='1');
+ let records;
+ const stats={kind:'triangle-projection-bvh',sourceTriangles:model.triangles.length,levelsBuilt:0,levelCacheHits:0,queries:0,segmentQueries:0,primitiveChecks:0,indexNodes:0,indexLeaves:0,activePrimitives:0};
  let active=null;
  const level=cutZ=>{
   if(!Number.isFinite(cutZ))throw Error('Altura de consulta geométrica inválida.');
   const cutoff=cutZ-p.allowance-.002;
   if(active&&active.cutoff===cutoff){stats.levelCacheHits++;return active;}
+  const kernel=useRust&&roughingKernel();
+  if(kernel?.geometry_start)return active=rustProjection(kernel,model.triangles,cutoff,stats);
+  records??=model.triangles.map(triangle=>({triangle,maxZ:Math.max(triangle[2],triangle[5],triangle[8])}));
   const shapes=[];
   for(const {triangle,maxZ} of records){
    // Equal-height floors are allowed, matching the planner's inward-rounded
@@ -94,7 +149,7 @@ export function createAdaptiveGeometry(model,p){
    if(maxZ<=cutoff+1e-9)continue;
    const shape=primitive(clipAbove(triangle,cutoff));if(shape)shapes.push(shape);
   }
-  if(shapes.length>200000)throw Error('Geometria adaptativa excede 200 mil faces ativas. Reduza a complexidade do STL.');
+  if(shapes.length>200000)throw Error(faceLimitError);
   stats.indexNodes=0;stats.indexLeaves=0;stats.activePrimitives=shapes.length;stats.levelsBuilt++;
   const root=buildIndex(shapes,stats);
   active={cutoff,primitiveCount:shapes.length,query(x,y){
@@ -105,7 +160,7 @@ export function createAdaptiveGeometry(model,p){
     const node=stack.pop();if(boxDistanceSquared(node,x,y)>=best)continue;
     if(node.shapes){for(const shape of node.shapes){
      if(boxDistanceSquared(shape,x,y)>=best)continue;
-     if(++stats.primitiveChecks>250000000)throw Error('Geometria adaptativa atingiu o limite de cálculo. Aumente a tolerância ou reduza a região.');
+     if(++stats.primitiveChecks>primitiveLimit)throw Error(geometryBudgetError);
      const candidate=nearestPrimitive(shape,x,y);if(candidate.squared<best){best=candidate.squared;nearest=candidate.nearest;if(best===0)return {distance:0,nearest};}
     }}else{
      const a=boxDistanceSquared(node.left,x,y),b=boxDistanceSquared(node.right,x,y);
@@ -122,7 +177,7 @@ export function createAdaptiveGeometry(model,p){
     const node=stack.pop();if(geometryBoxPairSquared(bounds,node)>=best)continue;
     if(node.shapes){for(const shape of node.shapes){
      if(geometryBoxPairSquared(bounds,shape)>=best)continue;
-     if(++stats.primitiveChecks>250000000)throw Error('Geometria adaptativa atingiu o limite de cálculo. Aumente a tolerância ou reduza a região.');
+     if(++stats.primitiveChecks>primitiveLimit)throw Error(geometryBudgetError);
      best=Math.min(best,geometrySegmentPrimitiveSquared(shape,a,b));if(best===0)return 0;
     }}else{
      const a=geometryBoxPairSquared(bounds,node.left),b=geometryBoxPairSquared(bounds,node.right);

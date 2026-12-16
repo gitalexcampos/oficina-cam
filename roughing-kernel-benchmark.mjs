@@ -8,12 +8,14 @@ import {basename} from 'node:path';
 import {parseArgs} from 'node:util';
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{
- js:{type:'boolean'},compare:{type:'string'}
+ js:{type:'boolean'},'js-geometry':{type:'boolean'},compare:{type:'string'}
 }});
 assert.equal(positionals.length,1,'Expected one .ofcam project');
 const [file]=positionals,read=path=>readFileSync(path,'utf8').replace(/^\ufeff/,'');
 const js=values.js||process.env.OFICINA_ROUGHING_JS==='1';
 if(js)process.env.OFICINA_ROUGHING_JS='1';
+const jsGeometry=js||values['js-geometry']||process.env.OFICINA_GEOMETRY_JS==='1';
+if(jsGeometry)process.env.OFICINA_GEOMETRY_JS='1';
 const {generate,gcode}=await import('./dist/engine.js');
 const {parseProject}=await import('./dist/project.js');
 const {originalModel,operations,machine,fixtures}=parseProject(read(file));
@@ -27,6 +29,10 @@ const ms=performance.now()-start,peakKiB=process.resourceUsage().maxRSS;
 const {sweptStock}=await import('./dist/adaptive-2d.js');
 const bounds={min:[0,0],max:[16,9]};
 assert.equal(Boolean(sweptStock(2,{stockBounds:bounds},bounds).kernel),!js,'Unexpected stock engine');
+if(r.adaptive3d){
+ const {createAdaptiveGeometry}=await import('./dist/adaptive-geometry.js');
+ assert.equal(Boolean(createAdaptiveGeometry({triangles:[]},p).level(0).kernel),!jsGeometry,'Unexpected geometry engine');
+}
 const stats=r.adaptive2d??r.adaptive3d;
 assert.ok(stats.cuts>0);
 const hash=text=>createHash('sha256').update(text).digest('hex');
@@ -36,7 +42,7 @@ const signatures={
   r.pathEntryHeights,r.pathMicroLifts,r.pathRampEnds,r.pathArcs,r.pathFeeds,r.pathSegmentFeeds]),
  stats:json(stats),mach3:hash(gcode(r,{postProcessor:'mach3'}))
 };
-const result={file:basename(file),engine:js?'js':'wasm',node:process.version,ms,peakKiB,
+const result={file:basename(file),engine:js?'js':jsGeometry&&r.adaptive3d?'wasm-js-geometry':'wasm',node:process.version,ms,peakKiB,
  points:r.paths.reduce((n,row)=>n+row.length,0),paths:r.paths.length,
  radialLimitMm:p.adaptive2dStrategy?p.step:p.adaptiveLoad,angleLimitDeg:stats.engagementLimitDegrees,
  cuts:stats.cuts,verifiedLinks:stats.verifiedLinks,cycles:stats.trochoidal?.cycles??0,signatures};
