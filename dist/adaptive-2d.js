@@ -219,7 +219,7 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
 }
 // Raster samples measure progress toward the reachable area. Exact swept
 // capsules remain the source for the engagement and clearance decisions.
-function coverageLedger(grid,entry,radius,tolerance){
+export function coverageLedger(grid,entry,radius,tolerance){
  const {hx,hy,nx,ny,x0:originX,y0:originY,target}=grid,flags=new Uint8Array(nx*ny);
  // Low bit tracks physical stock; high bit tracks stock outside the tolerance band.
  for(const id of target)flags[id]=3;
@@ -595,6 +595,11 @@ function clearedRoutes(grid){
 }
 
 const engagementSectorAngle=Math.PI/180;
+// The width swept per unit of forward motion is the projection of the
+// engaged sectors onto the axis normal to travel. A short central contact
+// can remove more than a longer tangential one at the same programmed feed.
+const sectorWidths=Float64Array.from({length:180},(_,i)=>
+ Math.sin((i-89)*engagementSectorAngle)-Math.sin((i-90)*engagementSectorAngle));
 let engagementOffsetRadius;
 const engagementOffsetCache=new Map();
 function engagementOffsets(radius,heading){
@@ -612,7 +617,7 @@ function engagementOffsets(radius,heading){
 
 // Each angular bin is bounded across a complete interval of tool travel.
 // Unresolved bins count as stock, even when the midpoint looks clear.
-function certifyTransferEngagement(stock,a,b,radius,target){
+export function certifyTransferEngagement(stock,a,b,radius,target,radialLimit=Infinity){
  const distance=length(a,b),heading=Math.atan2(b[1]-a[1],b[0]-a[0]),count=Math.max(1,Math.ceil(distance/.027));
  const halfInterval=distance/(2*count),angularMargin=2*radius*Math.sin(engagementSectorAngle/4),limit=Math.floor(target+1e-8);
  const offsets=engagementOffsets(radius,heading);
@@ -621,11 +626,14 @@ function certifyTransferEngagement(stock,a,b,radius,target){
   // The larger disk encloses the original certificates for this entire
   // span. Subdivide where there is not enough clearance to prove it at once.
   const margin=span*halfInterval+angularMargin+(span>1?1e-10:0);
-  let unresolved=0,clearNeeded=180-limit;
+  let unresolved=0,clearNeeded=180-limit,width=0;
   for(let i=0;i<offsets.length;i+=2){
    if(stock.certifies(x+offsets[i],y+offsets[i+1],margin)){
-    if(--clearNeeded===0)return true;
-   }else if(++unresolved>limit){
+    if(--clearNeeded===0&&radialLimit===Infinity)return true;
+    continue;
+   }
+   if(radialLimit!==Infinity)width+=radius*sectorWidths[i/2];
+   if(++unresolved>limit||width>radialLimit+1e-10){
     if(span===1)return false;
     const mid=first+Math.floor(span/2);
     return certifySpan(mid,end)&&certifySpan(first,mid);
@@ -744,7 +752,7 @@ function appendHelix(p,fromZ,toZ,root,append){
  */
 // Coordinates have already been rounded to the export lattice. Use integer
 // direction tests so the swept capsule is unchanged by joining straight moves.
-function sameRoundedDirection(a,b,c){
+export function sameRoundedDirection(a,b,c){
  if(a[2]!==b[2]||b[2]!==c[2])return false;
  const ux=Math.round((b[0]-a[0])*1000),uy=Math.round((b[1]-a[1])*1000);
  const vx=Math.round((c[0]-b[0])*1000),vy=Math.round((c[1]-b[1])*1000);

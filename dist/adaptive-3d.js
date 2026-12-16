@@ -1,4 +1,6 @@
 import {stockMargins} from './stock.js';
+import {createEngagementRoughing,validateEngagementRoughing} from './adaptive-3d-load.js';
+import {createAdaptiveGeometry} from './adaptive-geometry.js';
 import {visitAdaptiveFronts} from './adaptive-order.js';
 import {fitMach3Arcs} from './arc-motion.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
@@ -7,10 +9,11 @@ import {smoothAdaptiveCorners} from './adaptive-corners.js';
 import {adaptiveFrontIsolines,smoothAdaptiveFront,adaptiveClearanceBound} from './adaptive-fronts.js';
 import {createRestStock} from './rest-stock.js';
 
-// Conventional offset-contour roughing for three-axis height-field models.
-// Cleared disks persist between Z levels; a ramp alone never certifies a disk.
+// Both roughing strategies share sections, stock limits and transfer heights.
+// Legacy projects keep the original offset contours unless explicitly opted in.
 export function validateAdaptive3D(p){
  if(p.operation!=='adaptive3d')return;
+ validateEngagementRoughing(p);
  if(p.restMachining!==undefined&&typeof p.restMachining!=='boolean')throw Error('Opção de usinagem de resíduos inválida.');
  if(p.meshMode!==undefined&&!['fixed','adaptive'].includes(p.meshMode))throw Error('Modo de resolução geométrica inválido.');
  if(p.meshMode==='adaptive'&&(!Number.isFinite(p.meshTolerance??.1)||(p.meshTolerance??.1)<.005||(p.meshTolerance??.1)>5))throw Error('Tolerância adaptativa: use um valor entre 0,005 e 5 mm.');
@@ -46,9 +49,11 @@ function compactFixtureFront(row,tolerance,safeModel){
  return row.filter((_,i)=>keep[i]);
 }
 
-export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,previousOperations,fixtureObstacles},progress=()=>{}){
+export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,previousOperations,fixtureObstacles,linkTiming},progress=()=>{}){
  validateAdaptive3D(p);
- const meshAdaptive=p.meshMode==='adaptive',meshTolerance=p.meshTolerance??.1;
+ const controlled=p.adaptiveEngagement===true;
+ const meshAdaptive=controlled||p.meshMode==='adaptive',meshTolerance=p.meshTolerance??.1;
+ if(controlled)geometry??=createAdaptiveGeometry(model,p);
  if(meshAdaptive&&!geometry)throw Error('Geometria adaptativa indisponível.');
  const meshStats={projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,emittedRefinedContours:0,emittedFallbackContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
  const fixtureStats=fixtureObstacles?{maskedCells:0,layers:0,fullHeightTransfers:true,simplifiedFallbackPoints:0}:null;
@@ -68,7 +73,10 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   }
  }
  // Count progress without retaining another array of every scheduled height.
- let levelCount=0;for(const level of sequence())levelCount++;
+ let levelCount=0;for(const level of sequence()){
+  levelCount++;
+  if(controlled&&levelCount>1000)throw Error('O Adaptativo 3D atingiu o limite de cálculo. Reduza a região ou aumente a carga radial ou a tolerância.');
+ }
  // Padding permits external stock-edge cuts. Explicit face/silhouette limits
  // remain closed domains, and always contain the full cutter footprint.
  const pad=area?h:2*(r+orbit)+2*h,x0=-Math.ceil((mx+pad)/h)*h,y0=-Math.ceil((my+pad)/h)*h,nx=Math.ceil((w+mx+pad-x0)/h)+1,ny=Math.ceil((d+my+pad-y0)/h)+1;
@@ -87,7 +95,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  }
  if(restStock&&limits.assumesClearedAbove)for(let k=0;k<n;k++)if(selected[k]&&Number.isFinite(initial[k])&&modelHeight[k]+p.allowance<top-.001&&initial[k]>top+1e-8)throw Error('Há material remanescente acima do limite superior. Inclua as operações que o removem ou eleve esse limite antes de calcular os resíduos.');
  const selectionDistance=meshAdaptive&&area?Float64Array.from(adaptive3DDistance(selected,nx,ny),value=>Math.sqrt(value)*h):null,selectionClearance=(x,y)=>selectionDistance?adaptiveClearanceBound(selectionDistance,nx,ny,h,x0,y0,x,y):Infinity;
- const adaptiveBoundarySweeps=meshAdaptive?Array.from({length:n},()=>[]):null;
+ const adaptiveBoundarySweeps=meshAdaptive&&!controlled?Array.from({length:n},()=>[]):null;
  const indexAt=(x,y)=>{const i=Math.floor((x-x0)/h),j=Math.floor((y-y0)/h);return i<0||j<0||i>=nx||j>=ny?-1:j*nx+i;};
  const hashSize=Math.max(r,h),hash=new Map(),bucket=(x,y)=>Math.floor(x/hashSize)+','+Math.floor(y/hashSize);
  let cycleDisks=[],entryDisks=[];
@@ -98,7 +106,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   for(let j=Math.max(0,Math.floor((y-radius-y0)/h));j<=Math.min(ny-1,Math.ceil((y+radius-y0)/h));j++)for(let i=Math.max(0,Math.floor((x-radius-x0)/h));i<=Math.min(nx-1,Math.ceil((x+radius-x0)/h));i++){const k=j*nx+i;if(Math.hypot(x0+(i+.5)*h-x,y0+(j+.5)*h-y)<=radius+diag&&Math.min(initial[k],clearedHeight[k])>z+1e-8)return false;}return true;
  };
  const pointClearedAdaptive=(x,y,z)=>{if(x<stockMinX||x>stockMaxX||y<stockMinY||y>stockMaxY)return true;const k=indexAt(x,y);if(k<0)return false;if(Math.min(initial[k],clearedHeight[k])<=z+1e-8)return true;for(const c of getBucket(x,y))if(c.z<=z+1e-8&&Math.hypot(x-c.x,y-c.y)<=c.radius)return true;for(const a of adaptiveBoundarySweeps[k]){if(a.z>z+1e-8)continue;const t=a.q?Math.max(0,Math.min(1,((x-a.a[0])*a.ux+(y-a.a[1])*a.uy)/a.q)):0;if(Math.hypot(x-a.a[0]-t*a.ux,y-a.a[1]-t*a.uy)<=a.radius)return true;}return false;};
- const arcReserve=r>=.05?.025:0;
+ const arcReserve=!controlled&&r>=.05?.025:0;
  const circleSteps=meshAdaptive?Math.max(32,Math.ceil(Math.PI/Math.acos(Math.max(-1,1-meshTolerance*.5/orbit)))):32,circleRadius=rr=>r+rr*Math.cos(Math.PI/circleSteps)-.004-arcReserve;
  const addDisk=(x,y,radius,z)=>{
   const c={x,y,radius,z};cycleDisks.push(c);
@@ -117,7 +125,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    const k=j*nx+i,x=x0+(i+.5)*h,y=y0+(j+.5)*h,t=s.q?Math.max(0,Math.min(1,((x-a[0])*s.ux+(y-a[1])*s.uy)/s.q)):0,distance=Math.hypot(x-a[0]-t*s.ux,y-a[1]-t*s.uy);
    if(distance<=radius)centerClearedHeight[k]=Math.min(centerClearedHeight[k],z);
    if(distance+diag<=radius){if(stockCell[k])removed+=Math.max(0,Math.min(initial[k],clearedHeight[k])-z)*h*h;clearedHeight[k]=Math.min(clearedHeight[k],z);}
-   else if(meshAdaptive&&distance-diag<=radius)adaptiveBoundarySweeps[k].push(s);
+   else if(adaptiveBoundarySweeps&&distance-diag<=radius)adaptiveBoundarySweeps[k].push(s);
   }return removed;
  };
  const paths=[],pathFeeds=[],pathEntryHeights=[],pathRetractHeights=[],pathContinuations=[],pathRampEnds=[],pathArcs=[],pathMicroLifts=[],pathSegmentFeeds=[],levels=[],anchors=new Map(),helicalColumns=[];
@@ -156,6 +164,10 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   paths.push(row);pathFeeds.push(feed);pathContinuations.push(same);pathEntryHeights.push(entry);pathRetractHeights.push(retract);pathRampEnds.push(rampEnd);pathArcs.push(arcs);pathMicroLifts.push(microLifts);pathSegmentFeeds.push(segmentFeeds??new Array(row.length).fill(feed));remember(row,arcs);
  };
  const dense=xy=>{const out=[xy[0]];for(let i=1;i<xy.length;i++){const a=xy[i-1],b=xy[i],count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,r/2)));for(let k=1;k<=count;k++){const t=k/count;out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return out;};
+ const engagement=controlled?createEngagementRoughing({
+  model,p,top,origin,progress,bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},
+  grid:{x0,y0,nx,ny,h,stockCell},append,addSweep,linkTiming
+ }):null;
  let levelIndex=0;for(const level of sequence()){
   const z=level.z,pathStart=paths.length;let levelRemoved=0,levelLoops=0,levelEntries=0;
   progress({message:'Desbaste 3D: altura '+(++levelIndex)+'/'+levelCount+' · '+(level.kind==='fine'?'contornos intermediários':'camada principal')+'…'});
@@ -170,7 +182,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   const sameFineGeometry=fresh&&!fresh.some(Boolean),levelGeometry=meshAdaptive?geometry.level(z):null,previousLevelGeometry=previousGeometry;
   previousGeometry=levelGeometry;previousMask=mask;
   if(!meshAdaptive&&sameFineGeometry){levels.push({...level,pathStart,pathEnd:pathStart,pathCount:0,loops:0,entries:0,removedVolume:0,sameFineGeometry:true});continue;}
-  if(level.kind==='main'){entryDisks=cycleDisks;cycleDisks=[];hash.clear();if(meshAdaptive)for(const list of adaptiveBoundarySweeps)list.length=0;}
+  if(level.kind==='main'){entryDisks=cycleDisks;cycleDisks=[];hash.clear();if(adaptiveBoundarySweeps)for(const list of adaptiveBoundarySweeps)list.length=0;}
   const field=adaptive3DDistance(mask,nx,ny),distance=Float64Array.from(field,value=>Math.sqrt(value)*h),clearance=(x,y)=>Math.min(meshAdaptive?Math.min(levelGeometry.query(x,y).distance,selectionClearance(x,y)):adaptiveClearanceBound(distance,nx,ny,h,x0,y0,x,y),fixtureObstacles?fixtureObstacles.clearanceAt(x,y,z)+r+p.allowance:Infinity);
   const safeModel=(row,extra=0)=>{if(fixtureObstacles){for(let i=1;i<row.length;i++)if(!fixtureObstacles.segmentClear(row[i-1],row[i],extra))return false;}if(meshAdaptive){for(let i=1;i<row.length;i++){const a=row[i-1],b=row[i];if(levelGeometry.segmentClearance(a,b)<r+p.allowance+.004+extra)return false;if(selectionDistance){const length=Math.hypot(b[0]-a[0],b[1]-a[1]),parts=Math.max(1,Math.ceil(length/Math.min(h/2,r/4))),margin=length/parts/2+.004+extra;for(let k=0;k<=parts;k++){const t=k/parts;if(selectionClearance(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))<r+p.allowance+margin)return false;}}}return true;}for(let i=1;i<row.length;i++){const a=row[i-1],b=row[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]),parts=Math.max(1,Math.ceil(length/Math.min(h/2,r/4))),margin=length/parts/2+.004+extra;for(let k=0;k<=parts;k++){const t=k/parts;if(clearance(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))<r+p.allowance+margin)return false;}}return true;};
   const rowGainAdaptive=row=>{const witness=(x,y)=>{if(x<stockMinX||x>stockMaxX||y<stockMinY||y>stockMaxY||pointClearedAdaptive(x,y,z))return false;const currentDistance=levelGeometry.query(x,y).distance;if(currentDistance<=1e-8)return false;if(level.kind!=='fine')return true;if(!previousLevelGeometry)return false;const previousDistance=previousLevelGeometry.query(x,y).distance;return previousDistance<=p.allowance+meshTolerance*.5+.012&&currentDistance>previousDistance+1e-7;};for(let i=0;i<row.length;i++){const a=row[i?i-1:0],b=row[i],parts=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,r/2)));for(let k=i?1:0;k<=parts;k++){const t=k/parts,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]);if(witness(x,y))return true;const hit=levelGeometry.query(x,y);if(hit.nearest&&hit.distance>0&&witness(x+(hit.nearest[0]-x)*(r-.004)/hit.distance,y+(hit.nearest[1]-y)*(r-.004)/hit.distance))return true;for(let n=0;n<8;n++){const angle=n*Math.PI/4;if(witness(x+(r-.004)*Math.cos(angle),y+(r-.004)*Math.sin(angle)))return true;}}}return false;};
@@ -220,6 +232,22 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
    }if(component.stock)components.push(component);else{for(let q=0;q<tail;q++)labels[queue[q]]=-2;}
   }
   const componentAt=(x,y)=>{const k=indexAt(x,y);return k<0?-1:labels[k];};
+  if(controlled){
+   // The discovery grid erodes a wall twice (highest facet per cell and
+   // cutter clearance). Resolve the uncertain band against the actual part
+   // before measuring coverage, including curved pocket walls.
+   const centers=Uint8Array.from(labels,(id,k)=>{
+    if(id>=0)return 0;
+    if(!mask[k]||distance[k]<threshold-3*diag)return 1;
+    const x=x0+(k%nx+.5)*h,y=y0+(Math.floor(k/nx)+.5)*h;
+    return clearance(x,y)>=r+p.allowance+.004?0:1;
+   });
+   const reach=adaptive3DDistance(centers,nx,ny);
+   const stats=engagement.planLevel({level,components,reach,clearance,safeModel,levelGeometry});
+   loops+=stats.loops;entries+=stats.entries;unreachableContours+=stats.unresolved;
+   levels.push({...level,...stats,pathStart,pathEnd:paths.length,pathCount:paths.length-pathStart});
+   continue;
+  }
   const maxLead=Math.max(2*r,3*p.adaptiveLoad+2*diag),minOffset=r+p.allowance+2*diag+.006;
   const helixAt=center=>{
    if(clearance(center[0],center[1])<r+orbit+p.allowance+.008)return false;
@@ -316,11 +344,12 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   }}
   levels.push({...level,pathStart,pathEnd:paths.length,pathCount:paths.length-pathStart,loops:levelLoops,entries:levelEntries,removedVolume:levelRemoved});
  }
+ if(controlled&&!engagement.stats.cuts)throw Error('Nenhum corte lateral verificado no Adaptativo 3D. Confira a região, a hélice e a carga radial.');
  if(!paths.length||restStock&&!paths.some(row=>row.length>1))throw Error(restStock?'Nenhum material remanescente acessível nessas alturas. Confira as operações anteriores, a ferramenta e a região.':'Não há contorno acessível para a fresa e a hélice nessas alturas. Ajuste a região, a ferramenta ou a faixa Z.');
- if(meshAdaptive){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(let rowIndex=0;rowIndex<paths.length;rowIndex++)if(pathFeeds[rowIndex]===p.feed){const row=paths[rowIndex];for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}}
+ if(meshAdaptive&&!controlled){meshStats.minSegmentLength=Infinity;meshStats.maxSegmentLength=0;for(let rowIndex=0;rowIndex<paths.length;rowIndex++)if(pathFeeds[rowIndex]===p.feed){const row=paths[rowIndex];for(let i=1;i<row.length;i++){const length=Math.hypot(row[i][0]-row[i-1][0],row[i][1]-row[i-1][1]);if(length>1e-8){meshStats.minSegmentLength=Math.min(meshStats.minSegmentLength,length);meshStats.maxSegmentLength=Math.max(meshStats.maxSegmentLength,length);}}}}
  let initialVolume=0,residualVolume=0;
  for(let k=0;k<n;k++)if(stockCell[k]){const floor=Math.max(target,modelHeight[k]+p.allowance+.002);initialVolume+=Math.max(0,initial[k]-floor)*h*h;residualVolume+=Math.max(0,Math.min(initial[k],clearedHeight[k])-floor)*h*h;}
- return {paths,pathFeeds,pathEntryHeights,pathRetractHeights,pathContinuations,pathRampEnds,pathArcs,pathMicroLifts,pathSegmentFeeds,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,...(restStock?{restStock:{x0,y0,h,nx,ny,heights:restStock.heights},restMachining:{enabled:true,sources:restStock.sources,sourceOperationIds:restStock.sources.map(source=>source.id),sourceNames:restStock.sources.map(source=>source.name),resolution:h,stats:restStats}}:{}),adaptive3d:{strategy:'contour',links,corners,...(fixtureStats?{fixtureAvoidance:fixtureStats}:{}),mainLayers:levels.filter(level=>level.kind==='main'&&level.pathCount).length,fineLayers:levels.filter(level=>level.kind==='fine'&&level.pathCount).length,levels,loops,entries,resolution:h,initialVolume,residualVolume,residualPercent:initialVolume?100*residualVolume/initialVolume:0,stepover:p.adaptiveLoad,target,unreachableContours,...(meshAdaptive?{mesh:{mode:'adaptive',tolerance:meshTolerance,method:'exact-boundary-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,geometry:{...geometry.stats},limitations:['coarse-region-discovery',...(area?['selection-grid']:[])]}}:{})}};
+ return {paths,pathFeeds,pathEntryHeights,pathRetractHeights,pathContinuations,pathRampEnds,pathArcs,pathMicroLifts,pathSegmentFeeds,p:controlled?{...p,pathControl:'exact'}:p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,...(restStock?{restStock:{x0,y0,h,nx,ny,heights:restStock.heights},restMachining:{enabled:true,sources:restStock.sources,sourceOperationIds:restStock.sources.map(source=>source.id),sourceNames:restStock.sources.map(source=>source.name),resolution:h,stats:restStats}}:{}),adaptive3d:{...(controlled?engagement.stats:{strategy:'contour'}),links,corners,...(fixtureStats?{fixtureAvoidance:fixtureStats}:{}),mainLayers:levels.filter(level=>level.kind==='main'&&level.pathCount).length,fineLayers:levels.filter(level=>level.kind==='fine'&&level.pathCount).length,levels,loops,entries,resolution:h,initialVolume,residualVolume,residualPercent:initialVolume?100*residualVolume/initialVolume:0,stepover:p.adaptiveLoad,target,unreachableContours,...(meshAdaptive&&!controlled?{mesh:{mode:'adaptive',tolerance:meshTolerance,method:'exact-boundary-contours',coarseResolution:h,...meshStats,minSegmentLength:Number.isFinite(meshStats.minSegmentLength)?meshStats.minSegmentLength:0,geometry:{...geometry.stats},limitations:['coarse-region-discovery',...(area?['selection-grid']:[])]}}:{})}};
 }
 
 export function demoAdaptive3D(){

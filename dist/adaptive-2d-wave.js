@@ -51,7 +51,7 @@ function clearedWaveRoutes(timing,maxDistance){
 // Walk the actual remaining stock edge. The leading semicircle predicts how
 // much material an outward or tangential move would take. Every proposed
 // chord is then verified against the continuous swept stock and the pocket.
-export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep}){
+export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep,verifiedSeeds}){
  const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap,waveLayout}=p;
  const clockwise=waveLayout==='clockwise';
  const hand=clockwise?-1:1;
@@ -105,6 +105,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
    }
    candidates.sort((a,b)=>b.score-a.score);
    for(const candidate of candidates){
+    if(verifiedSeeds&&tested>=maximumCutChecks)return null;
     if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
     if(safe(a,candidate.b)&&certifyEngagement(stock,a,candidate.b,radius,engagementDegrees))return candidate;
    }
@@ -113,7 +114,16 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  };
  const connect=point=>{
   if(xyLength(position,point)<1e-9)return;
-  const direct=xyLength(position,point)<=radius*8&&safe(position,point)&&clearedSweep(stock,position,point,radius);
+  const short=xyLength(position,point)<=radius*8&&safe(position,point);
+  const direct=short&&clearedSweep(stock,position,point,radius);
+  // A 3D front can also make a short feed transfer through a residual
+  // sliver. Check the same load limit as a cut and account for the sweep.
+  if(verifiedSeeds&&short&&!direct&&xyLength(position,point)<=radius*3&&certifyEngagement(stock,position,point,radius,engagementDegrees)){
+   append('cut',[...point,z],{continuousEngagement:true});
+   stock.accept(position,point);coverage.accept(position,point);
+   routes?.add(position,point);
+   position=point;return;
+  }
   const route=direct?[point]:routes?.find(position,point,z);
   if(route){
    for(const destination of route){append('link',[...destination,z]);links++;}
@@ -155,7 +165,10 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   }
   if(index!==pending.length-1)pending.push(pending.splice(index,1)[0]);
  };
- for(let i=0;i<bearings;i++){
+ // 3D sections may start on a previously swept rim or at the stock edge.
+ if(verifiedSeeds){
+  for(const seed of verifiedSeeds)record(seed.point,seed.heading);
+ }else for(let i=0;i<bearings;i++){
   const [x,y]=unit[i],point=snapPoint([center[0]+pilot*x,center[1]+pilot*y]);
   if(safe(point,point)&&stock.coversAxis(point,point)){
    record(point,(i+hand*bearings/4+bearings)%bearings);

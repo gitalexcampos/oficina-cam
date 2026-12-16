@@ -1,6 +1,21 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "⚠ Material restante":{"en":"⚠ Remaining stock","es":"⚠ Material restante"},
+ "Carga radial · mm":{"en":"Radial engagement · mm","es":"Carga radial · mm"},
+ "Carga radial":{"en":"Radial engagement","es":"Carga radial"},
+ "Limite de contato lateral":{"en":"Lateral engagement limit","es":"Límite de contacto lateral"},
+ "Volume residual estimado (conservador)":{"en":"Estimated residual volume (conservative)","es":"Volumen residual estimado (conservador)"},
+ "Há regiões com material restante. Confira a simulação.":{"en":"Some regions contain uncut material. Check the simulation.","es":"Queda material sin cortar en algunas regiones. Compruebe la simulación."},
+ "Carga radial de 1,1% a 50% do diâmetro. O limite de contato lateral exclui a entrada em hélice. Usa o bloco inicial. No Mach3, usa parada exata (G61).":{"en":"Use 1.1% to 50% of the diameter for radial engagement. The lateral limit excludes helical entry. Uses initial stock. Mach3 uses exact stop (G61).","es":"Carga radial del 1,1% al 50% del diámetro. El límite de contacto lateral excluye la entrada helicoidal. Usa el bloque inicial. En Mach3, usa la parada exacta (G61)."},
+ "Ativação do Adaptativo 3D inválida.":{"en":"Invalid 3D Adaptive Clearing setting.","es":"Activación del desbaste adaptativo 3D no válida."},
+ "O Adaptativo 3D experimental não aceita usinagem de resíduos.":{"en":"Experimental 3D Adaptive Clearing does not support rest machining.","es":"El desbaste adaptativo 3D experimental no admite el mecanizado de restos."},
+ "No Adaptativo 3D, use carga radial entre 1,1% e 50% do diâmetro da fresa.":{"en":"For 3D Adaptive Clearing, use radial engagement between 1.1% and 50% of the cutter diameter.","es":"Para el desbaste adaptativo 3D, use una carga radial de entre el 1,1% y el 50% del diámetro de la fresa."},
+ "O Adaptativo 3D exige haste de diâmetro igual ou menor que a fresa.":{"en":"3D Adaptive Clearing requires a shank diameter no larger than the cutter diameter.","es":"El desbaste adaptativo 3D requiere un vástago de diámetro igual o menor que el de la fresa."},
+ "O Adaptativo 3D atingiu o limite de cálculo. Reduza a região ou aumente a carga radial ou a tolerância.":{"en":"3D Adaptive Clearing reached the calculation limit. Reduce the region or increase radial engagement or tolerance.","es":"El desbaste adaptativo 3D alcanzó el límite de cálculo. Reduzca la región o aumente la carga radial o la tolerancia."},
+ "Nenhum corte lateral verificado no Adaptativo 3D. Confira a região, a hélice e a carga radial.":{"en":"3D Adaptive Clearing could not verify any lateral cut. Check the region, helix and radial engagement.","es":"El desbaste adaptativo 3D no pudo verificar ningún corte lateral. Compruebe la región, la hélice y la carga radial."},
+ "O Adaptativo 3D exige passo intermediário de pelo menos 0,001 mm ou zero.":{"en":"For 3D Adaptive Clearing, set the fine stepup to at least 0.001 mm or zero.","es":"Para el desbaste adaptativo 3D, use un paso intermedio de al menos 0,001 mm o cero."},
+ "Verificando o contato da fresa no Adaptativo 3D…":{"en":"Checking cutter engagement in 3D Adaptive Clearing…","es":"Comprobando el contacto de la fresa en el desbaste adaptativo 3D…"},
  "Crista Constante":{"en":"Scallop","es":"Cresta constante"},
  "Experimental · acabamento de superfícies suaves":{"en":"Experimental · smooth surface finishing","es":"Experimental · acabado de superficies suaves"},
  "Altura de crista-alvo · mm":{"en":"Target scallop height · mm","es":"Altura de cresta objetivo · mm"},

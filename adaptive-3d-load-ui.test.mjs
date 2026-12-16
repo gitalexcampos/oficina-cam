@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {serializeProject,parseProject} from './dist/project.js';
+import {translateText} from './dist/i18n.js';
+
+const source=fs.readFileSync('dist/app.js','utf8');
+const html=fs.readFileSync('dist/index.html','utf8');
+assert.match(html,/<input id="adaptiveEngagement" type="checkbox"> Adaptativo 3D \(experimental\)/);
+const fields=new Map();
+function field(id){
+ if(!fields.has(id))fields.set(id,{checked:false,value:'',options:[],click(){},addEventListener(type,fn){this[type]=fn;}});
+ return fields.get(id);
+}
+const editor=vm.createContext({
+ $:field,document:{querySelector:()=>field('strategy')},operation:'adaptive3d',ids:['adaptiveLoad','diameter'],
+ projectDefaultParameters:{adaptiveEngagement:true},selectedFaces:new Set(),selectedCavities:()=>[],
+ invalidate(){editor.updateMeshUI();},structuredClone,status(){}
+});
+for(const name of ['readParameters','applyParameterInputs','updateMeshUI','resetDraft','adaptiveEngagementStatus']){
+ const start=source.indexOf('function '+name+'(');
+ assert.ok(start>=0,name);
+ for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
+  const body=source.slice(start,end);
+  try{new vm.Script(body);}catch{continue;}
+  vm.runInContext(body,editor);
+  break;
+ }
+ assert.equal(typeof editor[name],'function');
+}
+vm.runInContext(source.split('\n').find(line=>line.startsWith("$('adaptiveEngagement').addEventListener")),editor);
+const legacy={operation:'adaptive3d',diameter:4,adaptiveLoad:.8};
+editor.applyParameterInputs(legacy);
+assert.equal(editor.readParameters().adaptiveEngagement,undefined);
+field('adaptiveEngagement').checked=true;
+field('adaptiveEngagement').change();
+assert.equal(field('restMachining').disabled,true);
+assert.equal(field('adaptive-load-caption').textContent,'Carga radial · mm');
+assert.equal(field('adaptiveLoad').max,'2');
+assert.equal(field('adaptive-engagement-hint').hidden,false);
+const saved=structuredClone(editor.readParameters());
+assert.equal(saved.adaptiveEngagement,true);
+assert.equal(saved.adaptiveLoad,.8);
+editor.resetDraft();
+assert.equal(editor.readParameters().adaptiveEngagement,undefined);
+assert.equal(field('restMachining').disabled,false);
+editor.applyParameterInputs({...legacy,restMachining:true});
+editor.updateMeshUI();
+assert.equal(field('adaptiveEngagement').disabled,true);
+editor.applyParameterInputs(saved);
+editor.updateMeshUI();
+assert.equal(editor.readParameters().adaptiveEngagement,true);
+assert.equal(field('restMachining').checked,false);
+
+const state={originalModel:{size:[10,10,1],triangles:[[0,0,-1,10,0,0,0,10,0]]},tools:[],
+ draft:{parameters:legacy,toolNumber:1,pending:true},
+ operations:[{parameters:saved,id:1,name:'Teste',toolNumber:1}]};
+const raw=serializeProject(state);
+assert.equal(JSON.parse(raw).version,18);
+const opened=parseProject(raw);
+assert.equal(opened.operations[0].parameters.adaptiveEngagement,true);
+assert.equal(opened.draft.parameters.adaptiveEngagement,undefined);
+assert.equal(serializeProject(opened),raw);
+opened.operations=[];
+assert.equal(JSON.parse(serializeProject(opened)).version,2);
+opened.draft.parameters={...saved,adaptiveLoad:null};
+assert.equal(parseProject(serializeProject(opened)).draft.parameters.adaptiveEngagement,true);
+for(const bad of [{operation:'parallel'},{restMachining:true},{adaptiveEngagement:'true'}]){
+ opened.draft.parameters={...saved,...bad};
+ assert.throws(()=>serializeProject(opened),/Adaptativo 3D/);
+}
+const report=editor.adaptiveEngagementStatus({p:saved,adaptive3d:{mainLayers:2,fineLayers:3,
+ engagementLimitDegrees:53.13,residualPercent:11.7,unreachableContours:1}});
+assert.match(report,/53\.1° · Mach3 G61/);
+assert.match(translateText(report,'en'),/Some regions contain uncut material/);
+assert.match(translateText(report,'es'),/Queda material sin cortar/);
+console.log('PASS: 3D adaptive draft, edit, persistence, isolation, controls and translated results.');
