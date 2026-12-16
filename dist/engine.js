@@ -1,3 +1,4 @@
+import {adaptive3DMotion,validateAdaptive3DMotion} from './adaptive-3d-motion.js';
 import {optimizeAdaptive2DLinks} from './adaptive-2d-links.js';
 import {adaptive2DPrecision,planAdaptive2D,tryAdaptive2DOpenPlan,verifyAdaptive2DMoves} from './adaptive-2d.js';
 import {adaptive2DOpenStock,adaptive2DOpenClearance} from './adaptive-2d-open.js';
@@ -73,7 +74,7 @@ function drillingContext(model,p){
  return {origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),bounds:[-mx,-my,width+mx,length+my]};
 }
 export function validate(p,m){
- if(p.adaptiveHybrid!==undefined&&(typeof p.adaptiveHybrid!=='boolean'||p.adaptiveHybrid&&!p.adaptiveEngagement))throw Error('Ativação do Adaptativo 3D inválida.');
+ validateAdaptive3DMotion(p);
  if(p.operation!=='adaptive3d'&&p.adaptiveEngagement)throw Error('Ativação do Adaptativo 3D inválida.');
  if(p.cadFaces!==undefined&&(!['adaptive3d','parallel','zContour','scallop'].includes(p.operation)||p.areaMode!=='faces'||p.areaFaces?.length||p.cadParallelFaces!==undefined||!Array.isArray(p.cadFaces)))
   throw Error('Seleção de faces CAD inválida.');
@@ -260,7 +261,7 @@ export function validatedHybridStops(result){
  const {p,paths,pathExactStops:rows}=result;
  if(!Array.isArray(rows)||rows.length!==paths.length||p.pathControl!=='exact'||
     p.operation!=='adaptive3d'||p.tool!=='flat'||p.adaptiveEngagement!==true||
-    p.adaptiveHybrid!==true||
+    adaptive3DMotion(p)!=='hybrid'||
     result.adaptive3d?.strategy!=='engagement')return null;
  let exact=0,interior=0;
  for(let i=0;i<rows.length;i++){

@@ -1,3 +1,4 @@
+import {validateAdaptive3DMotion} from './adaptive-3d-motion.js';
 import {vcarveRegions} from './vector-vcarve.js';
 import {validatePhoto} from './photo-vcarve.js';
 import {reliefSettings} from './heightmap.js';
@@ -107,7 +108,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   out.libraryToolId=id;
  }
  // Keep validating known legacy enum values before migrating. The application
- // always uses continuous Mach3 motion and tolerance-based planning; importing
+ // stores adaptive motion separately from this generic legacy field. Importing
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
@@ -141,10 +142,9 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(input.adaptiveEngagement&&out.restMachining)throw Error('O Adaptativo 3D experimental não aceita usinagem de resíduos.');
   if(input.adaptiveEngagement)out.adaptiveEngagement=true;
  }
- if(Object.hasOwn(input,'adaptiveHybrid')){
-  if(typeof input.adaptiveHybrid!=='boolean'||input.adaptiveHybrid&&!out.adaptiveEngagement)throw Error('Ativação do Adaptativo 3D inválida.');
-  if(input.adaptiveHybrid)out.adaptiveHybrid=true;
- }
+ validateAdaptive3DMotion(input);
+ if(input.adaptiveMotion!==undefined)out.adaptiveMotion=input.adaptiveMotion;
+ else if(input.adaptiveHybrid)out.adaptiveHybrid=true;
  // Facing margins and extra layers belong to this operation, not to the setup.
  // Missing fields retain the legacy top-only behavior; a blank draft remains
  // editable without silently enabling or repairing an incomplete cut.

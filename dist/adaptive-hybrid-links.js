@@ -5,8 +5,9 @@ import {toWork,motionFeedValue} from './engine.js';
 
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 
-// Compare against the actual local retreat, including its final feed descent.
-// All junctions bounding the replacement are exact stops.
+// Compare against the nominal retreat, including its final feed descent.
+// Hybrid protects the transfer endpoints. G64 uses the same conservative
+// budget even when more of the approach will be performed at plunge feed.
 function transferTime(a,b,retract,entry,p,origin,machine){
  const highA=[a[0],a[1],retract],highB=[b[0],b[1],retract],lowB=[b[0],b[1],entry];
  const duration=(x,y,kind)=>stoppedLinearMotionDuration(toWork(x,origin),toWork(y,origin),

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {planHybridLevel} from './dist/adaptive-hybrid.js';
-import {sweptStock} from './dist/adaptive-2d.js';
+import {certifyTransferEngagement,coverageLedger,sweptStock} from './dist/adaptive-2d.js';
+import {traceAdaptive2DWave} from './dist/adaptive-2d-wave.js';
+import {adaptiveLinkSweepIsClear} from './dist/adaptive-2d-links.js';
 import {generate,gcode,validatedHybridStops} from './dist/engine.js';
 import {defaultMachineProfile} from './dist/machine-profile.js';
 import {motionPlan,createStock,removeSweep} from './dist/simulation.js';
@@ -12,6 +14,46 @@ stock.acceptInset([2,2],[8,2],.02);
 assert.ok(stock.certifies(5,3.97,.009));
 assert.ok(!stock.clear(5,3.99)&&!stock.coversAxis([2,2],[8,2]));
 assert.equal(stock.diskWitness(5,3.99,0),null);
+
+// Three separate tool-center windows at the stock edge. The opening is
+// fixed at X2, but stack order would cross the middle window twice.
+function splitFronts(localFronts){
+ const bounds={min:[0,0],max:[32,10]},entry={stockBounds:bounds};
+ const radius=2,radialEngagement=.8,tolerance=.1,z=-1;
+ const engagementDegrees=Math.acos(1-radialEngagement/radius)*180/Math.PI;
+ const stock=sweptStock(radius,entry,bounds);
+ const coverage=coverageLedger({hx:.25,hy:.05,nx:100,ny:1,x0:2.25,y0:.075,target:[0,32,96]},entry,radius,tolerance);
+ const seeds=[10,26,2].map(x=>({point:[x,-2.01],heading:0})),root=seeds.at(-1).point;
+ const geometry={...bounds,segment:(a,b)=>seeds.some(({point:[x]})=>
+  [a,b].every(([u,v])=>u>=x&&u<=x+.5&&v>=-2.01&&v<=-1.81))?Infinity:0};
+ const p={radius,radialEngagement,tolerance,engagementDegrees,clearance:radius,waveLayout:'long-straight',
+  entry:{center:root,radius},snap:n=>Math.round(n*1000)/1000,safeZ:5,localFronts};
+ const cuts=[],visits=[root[0]];
+ let position=root,travel=0;
+ const certify=(s,a,b)=>certifyTransferEngagement(s,a,b,radius,engagementDegrees,radialEngagement);
+ traceAdaptive2DWave({geometry,stock,coverage,p,root,z,verifiedSeeds:seeds,
+  clearedSweep:adaptiveLinkSweepIsClear,certifyEngagement:certify,
+  append(kind,to){
+   const point=to.slice(0,2);
+   // Append runs before the current move is accepted into the swept stock.
+   if(kind==='cut'){
+    assert.ok(geometry.segment(position,point)>=radius&&certify(stock,position,point));
+    cuts.push([position,point]);
+   }
+   if(kind==='link')assert.ok(adaptiveLinkSweepIsClear(stock,position,point,radius));
+   if(kind==='rapid'||kind==='link')travel+=Math.hypot(point[0]-position[0],point[1]-position[1]);
+   if(kind==='entry')visits.push(point[0]);
+   position=point;
+  }});
+ assert.equal(coverage.areas().remainingArea,0);
+ return {visits,cuts,travel};
+}
+const legacyFronts=splitFronts(false),localFronts=splitFronts(true);
+assert.deepEqual(splitFronts(),legacyFronts);
+assert.deepEqual(legacyFronts.visits,[2,26,10]);
+assert.deepEqual(localFronts.visits,[2,10,26]);
+assert.deepEqual(localFronts.cuts.toSorted(),legacyFronts.cuts.toSorted());
+assert.ok(localFronts.travel<legacyFronts.travel*.7);
 
 const p={operation:'adaptive3d',adaptiveEngagement:true,adaptiveHybrid:true,tool:'flat',
  diameter:4,flute:18,step:1,meshMode:'adaptive',meshTolerance:.1,resolution:.3,

@@ -7,6 +7,16 @@ import {translateText} from './dist/i18n.js';
 const source=fs.readFileSync('dist/app.js','utf8');
 const html=fs.readFileSync('dist/index.html','utf8');
 assert.match(html,/<input id="adaptiveEngagement" type="checkbox"> Adaptativo 3D \(experimental\)/);
+assert.doesNotMatch(html,/id="adaptiveHybrid"/);
+const select=html.match(/<select id="adaptiveMotion">(.*?)<\/select>/)[1];
+assert.deepEqual([...select.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),['continuous','hybrid','exact']);
+assert.match(select,/<option value="continuous" selected>G64/);
+const warning=html.match(/<p id="adaptive-continuous-hint"[^>]*>(.*?)<\/p>/)[1];
+assert.match(translateText(warning,'en'),/exceed the radial engagement target and reduce precision/);
+assert.match(translateText(warning,'es'),/superar la carga radial fijada y reducir la precisión/);
+for(const [,label] of select.matchAll(/<option[^>]*>(.*?)<\/option>/g)){
+ for(const lang of ['en','es'])assert.notEqual(translateText(label,lang),label);
+}
 const fields=new Map();
 function field(id){
  if(!fields.has(id))fields.set(id,{checked:false,value:'',options:[],click(){},addEventListener(type,fn){this[type]=fn;}});
@@ -28,10 +38,14 @@ for(const name of ['readParameters','applyParameterInputs','updateMeshUI','reset
  }
  assert.equal(typeof editor[name],'function');
 }
-vm.runInContext(source.split('\n').find(line=>line.startsWith("$('adaptiveEngagement').addEventListener")),editor);
+for(const id of ['adaptiveEngagement','adaptiveMotion']){
+ vm.runInContext(source.split('\n').find(line=>line.startsWith("$('"+id+"').addEventListener")),editor);
+}
 const legacy={operation:'adaptive3d',diameter:4,adaptiveLoad:.8};
 editor.applyParameterInputs(legacy);
 assert.equal(editor.readParameters().adaptiveEngagement,undefined);
+assert.equal(editor.readParameters().adaptiveMotion,undefined);
+assert.equal(field('adaptiveMotion').value,'continuous');
 field('adaptiveEngagement').checked=true;
 field('adaptiveEngagement').change();
 assert.equal(field('restMachining').disabled,true);
@@ -42,16 +56,29 @@ const saved=structuredClone(editor.readParameters());
 assert.equal(saved.adaptiveEngagement,true);
 assert.equal(saved.adaptiveLoad,.8);
 assert.equal(saved.adaptiveHybrid,undefined);
-assert.equal(field('adaptive-hybrid-field').hidden,false);
-field('adaptiveHybrid').checked=true;
-editor.updateMeshUI();
+assert.equal(saved.adaptiveMotion,'continuous');
+assert.equal(field('adaptive-motion-field').hidden,false);
+assert.equal(field('adaptive-continuous-hint').hidden,false);
+assert.equal(field('adaptive-hybrid-hint').hidden,true);
+field('adaptiveMotion').value='hybrid';
+field('adaptiveMotion').change();
 const hybrid=structuredClone(editor.readParameters());
-assert.equal(hybrid.adaptiveHybrid,true);
+assert.equal(hybrid.adaptiveMotion,'hybrid');
+assert.equal(hybrid.adaptiveHybrid,undefined);
+assert.equal(field('adaptive-continuous-hint').hidden,true);
 assert.equal(field('adaptive-hybrid-hint').hidden,false);
+field('adaptiveMotion').value='exact';
+field('adaptiveMotion').change();
+const exact=structuredClone(editor.readParameters());
+assert.equal(exact.adaptiveMotion,'exact');
+assert.equal(field('adaptive-continuous-hint').hidden,true);
+assert.equal(field('adaptive-hybrid-hint').hidden,true);
 editor.resetDraft();
 assert.equal(editor.readParameters().adaptiveEngagement,undefined);
-assert.equal(field('adaptiveHybrid').checked,false);
-assert.equal(field('adaptive-hybrid-field').hidden,true);
+assert.equal(editor.readParameters().adaptiveMotion,undefined);
+assert.equal(field('adaptiveMotion').value,'continuous');
+assert.equal(field('adaptive-motion-field').hidden,true);
+assert.equal(field('adaptive-continuous-hint').hidden,true);
 assert.equal(field('restMachining').disabled,false);
 editor.applyParameterInputs({...legacy,restMachining:true});
 editor.updateMeshUI();
@@ -70,11 +97,17 @@ const opened=parseProject(raw);
 assert.equal(opened.operations[0].parameters.adaptiveEngagement,true);
 assert.equal(opened.draft.parameters.adaptiveEngagement,undefined);
 assert.equal(serializeProject(opened),raw);
-opened.operations[0].parameters=hybrid;
-const withHybrid=parseProject(serializeProject(opened));
-editor.applyParameterInputs(withHybrid.operations[0].parameters);
-assert.equal(editor.readParameters().adaptiveHybrid,true);
-for(const bad of [{adaptiveEngagement:false},{adaptiveHybrid:1}]){
+const previous={...legacy,adaptiveEngagement:true,pathControl:'continuous'};
+for(const [params,mode] of [[saved,'continuous'],[hybrid,'hybrid'],[exact,'exact'],[previous,'exact'],[{...previous,adaptiveHybrid:true},'hybrid']]){
+ opened.operations[0].parameters=params;
+ const withMotion=parseProject(serializeProject(opened));
+ editor.applyParameterInputs(withMotion.operations[0].parameters);
+ assert.equal(field('adaptiveMotion').value,mode);
+ assert.equal(editor.readParameters().adaptiveMotion,mode);
+ assert.equal(editor.readParameters().adaptiveHybrid,undefined);
+ assert.equal(editor.readParameters().pathControl,'continuous','the engine resolves the actual motion');
+}
+for(const bad of [{adaptiveEngagement:false},{adaptiveHybrid:1},{adaptiveMotion:'unknown'}]){
  opened.operations[0].parameters={...hybrid,...bad};
  assert.throws(()=>serializeProject(opened),/Adaptativo 3D/);
 }
@@ -88,7 +121,11 @@ for(const bad of [{operation:'parallel'},{restMachining:true},{adaptiveEngagemen
 }
 const report=editor.adaptiveEngagementStatus({p:saved,adaptive3d:{mainLayers:2,fineLayers:3,
  engagementLimitDegrees:53.13,residualPercent:11.7,unreachableContours:1}});
-assert.match(report,/53\.1° · Mach3 G61/);
+assert.match(report,/53\.1° · Mach3 G64/);
+for(const [p,mode] of [[{...previous,pathControl:'exact'},'G61'],[{...previous,pathControl:'continuous'},'G64'],[{...exact,pathControl:'exact'},'G61']]){
+ assert.match(editor.adaptiveEngagementStatus({p,adaptive3d:{mainLayers:1,fineLayers:0,
+  engagementLimitDegrees:53.13,residualPercent:1}}),new RegExp('Mach3 '+mode));
+}
 assert.match(translateText(report,'en'),/Some regions contain uncut material/);
 assert.match(translateText(report,'es'),/Queda material sin cortar/);
 const details=editor.adaptiveEngagementStatus({p:hybrid,adaptive3d:{mainLayers:1,fineLayers:0,

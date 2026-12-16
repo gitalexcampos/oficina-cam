@@ -87,6 +87,25 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const snapPoint=point=>point.map((value,axis)=>snap(value,axis));
  let tested=0,cuts=0,cutLength=0,retracts=0,links=0,position=root;
  let bestFirst=false;
+ // Leave the opening and legacy 2D/G61 order untouched. Prefer a nearby
+ // recent seed: distance alone can keep jumping back to old split fronts.
+ // Scale the age penalty with the square of the proposed travel step so
+ // changing the unit scale does not change the ordering.
+ const local=verifiedSeeds&&p.localFronts===true;
+ const nextAnchor=()=>{
+  const last=pending.length-1;
+  if(!local||!cuts||last<1)return pending.pop();
+  const penalty=.02*extended**2;
+  let selected=last,best=Infinity;
+  for(let i=last;i>=0&&last-i<4096;i--){
+   const age=(last-i)*penalty;
+   if(age>=best)break;
+   const {point}=pending[i];
+   const score=(point[0]-position[0])**2+(point[1]-position[1])**2+age;
+   if(score<best){best=score;selected=i;}
+  }
+  return selected===last?pending.pop():pending.splice(selected,1)[0];
+ };
  const choose=(a,heading)=>{
   for(const length of lengths){
    const candidates=[];
@@ -180,7 +199,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const prior=cuts;
   while(pending.length&&!coverage.complete()){
    const opening=cuts===0;
-   extend(pending.pop());
+   extend(nextAnchor());
    if(opening&&cutLength>2*Math.PI*radius&&!coverage.complete())promoteNextFront();
   }
   if(cuts===prior)break;

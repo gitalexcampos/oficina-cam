@@ -28,6 +28,7 @@ export const CAM_COMMAND_HELP = {
 };
 
 export const CAM_HELP = {
+ adaptiveMotion:{title:'Movimento no Mach3 (experimental)',text:'G64 prioriza a velocidade. Ao arredondar cantos, pode superar a carga radial definida e reduzir a precisão. Revise a velocidade contínua (CV) do Mach3.\n\nO híbrido usa G64 nos trechos verificados e G61 nos pontos críticos. Equilibra tempo e precisão ao evitar retrações em áreas já usinadas.\n\nG61 faz uma parada exata a cada movimento. É mais lento e preciso.'},
  drillAngle:{title:'Ângulo total da ponta',text:'Informe o ângulo incluído entre os dois lados da ponta. O diâmetro e esse ângulo determinam o comprimento da ponta.'},
  drillPeck:{title:'Passo máximo de furação',text:'Limita a descida a cada passo da furação profunda. Entre passos, a broca volta acima da abertura. O último passo pode ser menor.'},
  drillRetract:{title:'Retração acima do furo',text:'Altura acima da abertura para retrair a broca entre passos. Para mover em XY entre furos, a operação usa o Z seguro.'},

@@ -1,3 +1,4 @@
+import {adaptive3DMotion,validateAdaptive3DMotion} from './adaptive-3d-motion.js';
 import {sweptStock,coverageLedger,certifyTransferEngagement,sweepAlreadyClear,sameRoundedDirection} from './adaptive-2d.js';
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
 import {adaptiveLinkSweepIsClear} from './adaptive-2d-links.js';
@@ -10,6 +11,7 @@ const equal=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const tau=2*Math.PI;
 
 export function validateEngagementRoughing(p){
+ validateAdaptive3DMotion(p);
  if(p.adaptiveEngagement!==undefined&&typeof p.adaptiveEngagement!=='boolean')throw Error('Ativação do Adaptativo 3D inválida.');
  if(!p.adaptiveEngagement)return;
  if(p.restMachining)throw Error('O Adaptativo 3D experimental não aceita usinagem de resíduos.');
@@ -80,7 +82,10 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  const heightAbove=value=>origin.position[2]+Math.ceil((value-origin.position[2])*1000-1e-8)/1000;
  const stats={strategy:'engagement',experimental:true,engagementLimitDegrees,spirals:0,cuts:0,verifiedLinks:0,rejected:0,verifiedLength:0};
  const linkSegments=new WeakSet();
- if(p.adaptiveHybrid===true){
+ // G64 and hybrid use the same nominal ordering and stock-checked links.
+ // Only hybrid adds protected stops for controller rounding afterwards.
+ const optimizeLinks=adaptive3DMotion(p)!=='exact';
+ if(optimizeLinks){
   stats.avoidedRetracts=0;
   stats.linkSecondsSaved=0;
  }
@@ -95,7 +100,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  };
  function planLevel({level,components,reach,clearance:room,safeModel,levelGeometry}){
   const {z,kind}=level;
-  const connect=p.adaptiveHybrid===true&&linkTiming?.machine&&retractHeight
+  const connect=optimizeLinks&&linkTiming?.machine&&retractHeight
    ?createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkTiming,retractHeight,linkSegments,stats}):null;
   progress({message:'Verificando o contato da fresa no Adaptativo 3D…'});
   // A descending layer starts with a solid blank at this Z. The preceding
@@ -213,7 +218,8 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   function followFront(anchors){
    if(!anchors.length||coverage.complete())return;
    const root=anchors.at(-1).point,params={radius,radialEngagement,engagementDegrees:engagementLimitDegrees,
-    clearance,tolerance,snap,safeZ:p.safe,entry:{center:root,radius},waveLayout:'long-straight',linkTiming};
+    clearance,tolerance,snap,safeZ:p.safe,entry:{center:root,radius},waveLayout:'long-straight',linkTiming,
+    localFronts:optimizeLinks};
    let row=[[...root,z]];
    function emit(kind,to){
     if(kind==='entry')row=[to];
