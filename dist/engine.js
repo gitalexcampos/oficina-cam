@@ -69,7 +69,33 @@ export function rotateModel(original,angles){
 }
 export function demo(){let ts=[],n=24;const p=(i,j)=>[i*3,j*3,4+13*Math.exp(-((i-12)**2+(j-12)**2)/55)+2*Math.sin(i/3)*Math.sin(j/4)];for(let i=0;i<n;i++)for(let j=0;j<n;j++){let a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);ts.push([...a,...b,...c],[...a,...c,...d]);}return normalize(ts);}
 function clip(poly,axis,k,above){let out=[];for(let i=0;i<poly.length;i++){let a=poly[i],b=poly[(i+1)%poly.length],ai=above?a[axis]>=k:a[axis]<=k,bi=above?b[axis]>=k:b[axis]<=k;if(ai)out.push(a);if(ai!==bi){let f=(k-a[axis])/(b[axis]-a[axis]);out.push(a.map((x,j)=>x+f*(b[j]-x)));}}return out;}
-export function heightGrid(model,h){let [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');let cells=new Float64Array(nx*ny).fill(-z),work=0;for(const t of model.triangles){let p=[t.slice(0,3),t.slice(3,6),t.slice(6,9)],xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);let x0=Math.max(0,Math.floor(Math.min(...xs)/h)),x1=Math.min(nx-1,Math.floor(Math.max(...xs)/h)),y0=Math.max(0,Math.floor(Math.min(...ys)/h)),y1=Math.min(ny-1,Math.floor(Math.max(...ys)/h));for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(++work>18000000)throw Error('STL muito complexo para esta resolução.');let q=clip(clip(clip(clip(p,0,x*h,true),0,(x+1)*h,false),1,y*h,true),1,(y+1)*h,false);if(q.length)cells[y*nx+x]=Math.max(cells[y*nx+x],...q.map(v=>v[2]));}}return {cells,nx,ny,h,z};}
+export function heightGrid(model,h){
+ const [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);
+ if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');
+ const cells=new Float64Array(nx*ny).fill(-z);
+ let work=0;
+ for(const t of model.triangles){
+  const x0=Math.max(0,Math.floor(Math.min(t[0],t[3],t[6])/h));
+  const x1=Math.min(nx-1,Math.floor(Math.max(t[0],t[3],t[6])/h));
+  const y0=Math.max(0,Math.floor(Math.min(t[1],t[4],t[7])/h));
+  const y1=Math.min(ny-1,Math.floor(Math.max(t[1],t[4],t[7])/h));
+  if(x1<x0||y1<y0)continue;
+  // Keep the original work limit, including skipped bounding boxes.
+  work+=(x1-x0+1)*(y1-y0+1);
+  if(work>18000000)throw Error('STL muito complexo para esta resolução.');
+  // No clipping of a horizontal bottom facet can raise a cell above its
+  // initial height. Exact equality only: even a very shallow slope matters.
+  if(z>0&&t[2]===-z&&t[5]===-z&&t[8]===-z)continue;
+  const p=[t.slice(0,3),t.slice(3,6),t.slice(6,9)];
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const q=clip(clip(clip(clip(p,0,x*h,true),0,(x+1)*h,false),1,y*h,true),1,(y+1)*h,false);
+   let height=cells[y*nx+x];
+   for(const v of q)height=Math.max(height,v[2]);
+   cells[y*nx+x]=height;
+  }
+ }
+ return {cells,nx,ny,h,z};
+}
 function drillingContext(model,p){
  const [mx,my]=stockMargins(p),[width,length]=model.size;
  return {origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),bounds:[-mx,-my,width+mx,length+my]};

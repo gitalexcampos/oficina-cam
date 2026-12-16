@@ -78,33 +78,51 @@ function seedHeading(a,b){
 // Only reuse a stock query if the complete sequence of accepted capsules
 // leading up to it is identical. Never replay a path, a Z/fixture clearance
 // or a link decision. Step-ups and speculative stocks are independent.
-function repeatStockQueries(events,stock){
- let cursor=0;
- const identical=(a,b)=>Object.is(a[0],b[0])&&Object.is(a[1],b[1]);
- function visit(type,a,b,extra=0){
-  if(cursor>=100000)return null;
-  const old=events[cursor];
-  if(old&&old.type===type&&old.extra===extra&&identical(old.a,a)&&identical(old.b,b)){
-   cursor++;return old;
+const queryPageSize=2048;
+function queryLog(){
+ // Exact keys in bounded pages. Do not keep both endpoint arrays alive for
+ // every sweep, rejected move and corner. Only queries need a result object.
+ const pages=[];
+ let size=0;
+ return function repeatStockQueries(stock,readOnly){
+  let cursor=0;
+  function visit(kind,a,x,y,extra=0,save=true){
+   if(cursor>=100000)return null;
+   const id=cursor++,index=Math.floor(id/queryPageSize),i=id%queryPageSize,k=i*5;
+   let page=pages[index];
+   if(id<size){
+    const v=page.keys;
+    if(page.kinds[i]===kind&&Object.is(v[k],a[0])&&Object.is(v[k+1],a[1])&&
+      Object.is(v[k+2],x)&&Object.is(v[k+3],y)&&v[k+4]===extra)return page.results[i];
+    // A changed prefix invalidates every later cached stock answer.
+    size=id;pages.length=index+1;page.results.length=i;
+   }
+   if(readOnly){
+    // Last descending level: never build a new history after a miss.
+    pages.length=0;size=0;cursor=100000;return null;
+   }
+   page??=pages[index]={keys:new Float64Array(5*queryPageSize),kinds:new Uint8Array(queryPageSize),results:[]};
+   const v=page.keys;
+   v[k]=a[0];v[k+1]=a[1];v[k+2]=x;v[k+3]=y;v[k+4]=extra;
+   page.kinds[i]=kind;size++;
+   return page.results[i]=save?{}:null;
   }
-  events.length=cursor;
-  return events[cursor++]={type,a,b,extra};
- }
- const accept=stock.accept;
- stock.accept=(a,b)=>{
-  visit('sweep',a,b);
-  accept(a,b);
- };
- const inset=stock.acceptInset;
- stock.acceptInset=(a,b,amount)=>{
-  visit('inset',a,b,amount);
-  inset(a,b,amount);
- };
- return {
-  cut:(a,b)=>visit('cut',a,b),
-  front:(a,heading,order)=>visit('front',a,[heading,order]),
-  corner:(a,c,trim)=>visit('corner',a,c,trim),
-  turn:points=>visit('turn',points[0],points.at(-1))
+  const accept=stock.accept;
+  stock.accept=(a,b)=>{
+   visit(1,a,b[0],b[1],0,false);
+   accept(a,b);
+  };
+  const inset=stock.acceptInset;
+  stock.acceptInset=(a,b,amount)=>{
+   visit(2,a,b[0],b[1],amount,false);
+   inset(a,b,amount);
+  };
+  return {
+   cut:(a,b)=>visit(3,a,b[0],b[1]),
+   front:(a,heading,order)=>visit(4,a,heading,Number(order)),
+   corner:(a,c,trim)=>visit(5,a,c[0],c[1],trim),
+   turn:points=>visit(6,points[0],points.at(-1)[0],points.at(-1)[1])
+  };
  };
 }
 
@@ -128,8 +146,12 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
  const newStock=()=>sweptStock(radius,{stockBounds:bounds},bounds);
  const tiles=bounds.max.map((v,i)=>Math.ceil((v-bounds.min[i])*8/radius)+20);
  if(tiles[0]*tiles[1]>6000000||radialEngagement<.002)throw Error(budgetError);
- const events=[],hybridEvents=[];
+ const mainLog=queryLog(),hybridLog=queryLog();
+ // Only a step-up needs to rebuild an earlier stock. A single planar level
+ // and descending-only jobs keep the count, without holding all XY pairs.
+ const keepHistory=!planar&&p.adaptiveFineStep>0;
  let mainStock,upperStock,stock,mainZ,upperZ,history=[];
+ let mainIndex=0,segmentCount=0,rejectedAtStart=0;
  const buildStock=()=>{
   const copy=newStock();
   for(const [a,b] of history)copy.accept(a,b);
@@ -137,16 +159,18 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
  };
  function planLevel({level,components,reach,clearance:room,safeModel,levelGeometry,onCoverage}){
   const {z,kind}=level;
-  const connect=optimizeLinks&&linkTiming?.machine&&retractHeight
-   ?createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkTiming,retractHeight,linkSegments,stats}):null;
   // A descending layer starts with a solid blank at this Z. The preceding
   // main plane is an independent axial-depth guard. Step-ups inherit every
   // deeper cut in this cycle but cannot extend that guard for the next cycle.
   if(kind==='main'){
    upperStock=mainStock;upperZ=mainZ??heightAbove(top);
-   mainZ=z;stock=mainStock=newStock();history=[];
+   mainZ=z;stock=mainStock=newStock();history=[];segmentCount=0;mainIndex++;
+   // Each fresh blank starts its own bounded cycle, including its step-ups.
+   // Keep the lifetime count in the report, never spend a later layer's
+   // rejection budget on an earlier plane.
+   rejectedAtStart=stats.rejected;
   }else if(stock===mainStock)stock=buildStock();
-  const memo=kind==='main'&&mainCount>1?repeatStockQueries(events,stock):null;
+  const memo=kind==='main'&&mainCount>1?mainLog(stock,mainIndex===mainCount):null;
   const target=[];
   if(!planar)for(let id=0;id<reach.length;id++)if(stockCell[id]&&reach[id]*h*h<=radius*radius)target.push(id);
   const coverage=planar?coverageLedger(grid,{stockBounds:bounds},radius,tolerance-h*.4):coverageLedger({hx:h,hy:h,nx,ny,x0:x0+h/2,y0:y0+h/2,target},{stockBounds:bounds},radius,tolerance);
@@ -155,6 +179,8 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
   let removedVolume=0,loops=0,entries=0;
   const summary=()=>({removedVolume,loops,entries,unresolved:coverage.complete()?0:1,...coverage.areas()});
   if(coverage.complete())return summary();
+  const connect=optimizeLinks&&linkTiming?.machine&&retractHeight
+   ?createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkTiming,retractHeight,linkSegments,stats}):null;
   const certifiedAir=(index,a,b)=>index.coversAxis(a,b)||sweepAlreadyClear(index,a,b,radius);
   const safe=(a,b)=>safeModel([[...a,z],[...b,z]])&&(!upperStock||certifiedAir(upperStock,a,b));
   const check=(index,a,b)=>{
@@ -162,13 +188,14 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
    const ok=entry?.ok??certifyTransferEngagement(index,a,b,radius,engagementLimitDegrees,radialEngagement);
    if(entry)entry.ok=ok;
    if(ok)return true;
-   if(++stats.rejected>250000)throw Error(budgetError);
+   if(++stats.rejected-rejectedAtStart>250000)throw Error(budgetError);
    return false;
   };
   function remember(a,b){
-   if(history.length>=250000)throw Error(budgetError);
-   history.push([a,b]);
-   if(onCoverage&&initialArea&&history.length%16===0)onCoverage(1-coverage.areas().remainingArea/initialArea);
+   if(segmentCount>=250000)throw Error(budgetError);
+   segmentCount++;
+   if(keepHistory)history.push([a,b]);
+   if(onCoverage&&initialArea&&segmentCount%16===0)onCoverage(1-coverage.areas().remainingArea/initialArea);
   }
   // The retract and approach are decided from the material present BEFORE
   // this row. Only then may its sweep lower the grid used for later rapids.
@@ -189,7 +216,7 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
    }
   }
   const seeds=[];
-  const startingSegments=history.length;
+  const startingSegments=segmentCount;
   function commit(points){
    if(points.length<2)return;
    for(let i=1;i<points.length;i++){
@@ -284,7 +311,7 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
    }
   }
   // An upward section can resume from an exact endpoint cut lower down.
-  if(kind==='fine'&&history.length===startingSegments){
+  if(kind==='fine'&&segmentCount===startingSegments){
    for(const [a,b] of history)if(safe(a,a))seeds.push(seedHeading(a,b));
   }
   function followFront(anchors){
@@ -300,8 +327,11 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
      row=[];return;
     }
     if(kind==='cut'||kind==='link'){
-     const a=row.at(-1).slice(0,2),b=to.slice(0,2);
-     if(kind==='cut'){remember(a,b);stats.cuts++;stats.verifiedLength+=distance(a,b);}
+     if(kind==='cut'){
+      const a=row.at(-1);
+      remember(keepHistory?a.slice(0,2):a,keepHistory?to.slice(0,2):to);
+      stats.cuts++;stats.verifiedLength+=distance(a,to);
+     }
      else stats.verifiedLinks++;
      row.push(to);
     }
@@ -372,5 +402,5 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
   return summary();
  }
  return {stats,planLevel,linkSegments,
-  hybridMemo:index=>mainCount>1?repeatStockQueries(hybridEvents,index):null};
+  hybridMemo:index=>mainCount>1?hybridLog(index,mainIndex===mainCount):null};
 }

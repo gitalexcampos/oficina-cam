@@ -14,7 +14,7 @@ fn sq(x: f64) -> f64 {
 // Match the two-term Math.hypot normalization of the JS reference.
 // A one-ULP difference at tangency can turn a contact into apparent air.
 #[inline]
-fn js_length(x: f64, y: f64) -> f64 {
+pub(crate) fn js_length(x: f64, y: f64) -> f64 {
     let (x, y) = (x.abs(), y.abs());
     let scale = x.max(y);
     if scale == 0. {
@@ -47,7 +47,7 @@ impl Sweep {
         }
     }
     #[inline(always)]
-    fn residual(&self, x: f64, y: f64) -> (f64, f64) {
+    pub(crate) fn residual(&self, x: f64, y: f64) -> (f64, f64) {
         let (u, v) = (x - self.x, y - self.y);
         let t = if self.den == 0. {
             0.

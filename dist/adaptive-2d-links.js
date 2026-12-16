@@ -8,6 +8,8 @@ export function rectangleProof(stock,a,b,r){
  const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
  if(!length)return stock.coversAxis(a,a);
  if(!stock.coversAxis(a,a)||!stock.coversAxis(b,b))return false;
+ const kernel=stock.passageKernel?.(r);
+ if(kernel)return !!kernel.stock_rectangle_clear(a[0],a[1],b[0],b[1],length);
  const ux=(b[0]-a[0])/length,uy=(b[1]-a[1])/length;
  const point=(s,t)=>[a[0]+ux*s-uy*t,a[1]+uy*s+ux*t];
  const inside=(s,x,y)=>{
@@ -37,6 +39,8 @@ export function rectangleProof(stock,a,b,r){
 }
 
 export function adaptiveLinkSweepIsClear(stock,from,to,radius){
+ const kernel=stock.passageKernel?.(radius,true);
+ if(kernel)return !!kernel.stock_link_clear(from[0],from[1],to[0],to[1]);
  return stock.coversAxis(from,to)||
   sweepAlreadyClear(stock,from,to,radius)||
   rectangleProof(stock,from,to,radius);

@@ -29,7 +29,7 @@ function rustStock(radius,bounds){
  const memory=kernel.memory,offsetAddress=kernel.offsets_ptr();
  new Float64Array(memory.buffer,kernel.widths_ptr(),180).set(sectorWidths);
  let previous,view;
- return {
+ const stock={
   kernel,radius,
   accept:(a,b)=>add(a,b,radius),
   acceptInset(a,b,inset){if(inset>0&&inset<radius)add(a,b,radius-inset);},
@@ -59,6 +59,22 @@ function rustStock(radius,bounds){
    return !!kernel.check_cut(a[0],a[1],b[0],b[1],count,half,angular,limit,radial,!!tentative);
   }
  };
+ if(kernel.stock_link_clear){
+  // Keep the exact unit vectors of this browser, including axis round-off.
+  const probes=new Float64Array(memory.buffer,kernel.passage_probes_ptr(),24);
+  for(let j=0;j<12;j++){
+   const angle=j*Math.PI/6;
+   probes[j*2]=Math.cos(angle);probes[j*2+1]=Math.sin(angle);
+  }
+  // A wrapped stock can provide a different endpoint or clearance proof.
+  // Never bypass a custom predicate by calling the original Wasm index.
+  const {clear,certifies,nearbySweeps,coversAxis}=stock;
+  stock.passageKernel=function(r,axis=false){
+   return r===radius&&this.clear===clear&&this.certifies===certifies&&this.nearbySweeps===nearbySweeps&&
+    (!axis||this.coversAxis===coversAxis)?kernel:null;
+  };
+ }
+ return stock;
 }
 
 // XY stock is the complement of the union of accepted cutter capsules.
@@ -689,6 +705,12 @@ const pointSegmentDistance=(x,y,a,b)=>{
 // only if an earlier capsule contains it in full, or it lies outside the
 // proposed sweep. An unresolved square keeps the original feed move.
 export function sweepAlreadyClear(stock,a,b,radius,extra=null){
+ const kernel=stock.passageKernel?.(radius);
+ if(kernel){
+  if(!extra)return !!kernel.stock_sweep_clear(a[0],a[1],b[0],b[1],false,0,0,0,0);
+  const [c,d]=extra;
+  return !!kernel.stock_sweep_clear(a[0],a[1],b[0],b[1],true,c[0],c[1],d[0],d[1]);
+ }
  for(let i=0;i<=8;i++){
   const t=i/8,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]);
   for(let j=0;j<12;j++){

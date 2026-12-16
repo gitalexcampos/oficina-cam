@@ -2,12 +2,14 @@
 
 The 2D and 3D engagement, trochoidal and automatic planners share the Rust
 stock index, continuous engagement check, tentative turn checks, wave estimates
-and local frontier selection. For 3D roughing, Rust also clips the mesh at
-the cutting height, builds the projected triangle BVH and evaluates nearest
-points and continuous segment clearances. The controlled planners use an
-early-exit collision query at the same clearance threshold. Conventional 3D
+and local frontier selection. Rust ranks candidates for one step length per
+call and proves full swept passages against the stock. For 3D roughing,
+Rust also clips the mesh at the cutting height, builds the projected
+triangle BVH and evaluates nearest points and continuous segment clearances.
+The controlled planners use an early-exit collision query at the same
+clearance threshold. Conventional 3D
 roughing with adaptive mesh resolution uses exact distances. JS still controls
-candidate order, coverage, linking, fixture and selection checks, progress and
+step lengths, coverage, linking, fixture and selection checks, progress and
 output. The 2D projection and fixed-resolution conventional paths are unchanged.
 
 The browser, single-file HTML and Tauri WebView run the same WebAssembly code
@@ -27,6 +29,9 @@ cargo test --manifest-path roughing-core/Cargo.toml --lib --locked --offline
 npm run build:roughing
 node roughing-stock-parity.test.mjs
 node roughing-geometry-parity.test.mjs
+node roughing-passage-parity.test.mjs
+node roughing-ranking-parity.test.mjs
+node roughing-history.test.mjs
 node roughing-kernel-parity.test.mjs
 node adaptive-calculation-parity.test.mjs
 node rest-worker.test.mjs
@@ -49,6 +54,29 @@ the worker's existing error handler. It never resumes on a fresh stock.
   Refresh typed-array views after memory growth.
 - Only previously proved chords of the current tentative revolution count
   toward its clearance. Resetting a trial leaves the accepted stock intact.
+
+## Passage, ranking and history
+
+The clearance checks visit the original 108 probes and the same sequence
+of subdivided squares. The rectangle proof checks the endpoint disks first
+and uses up to 1,800 subdivisions/visits. A custom JS disk predicate still
+runs at the endpoints. Extra tentative sweeps never enter the stock.
+
+Directions are snapped in JS and scored in batches of up to 20. Equal
+scores keep the input order. A compact ranking records a count and direction
+indices for each length actually tried. Every selected move must still
+pass the live collision and engagement checks.
+
+Main levels share only a matching prefix of up to 100,000 stock events.
+Keys use paged f64 coordinates, including the sign of zero. Hybrid checks
+use a separate log. A mismatch invalidates the remaining prefix. The final
+level needs no new log entries. Only operations with step-ups need the
+list of accepted segments to rebuild the stock and coverage.
+
+Each descending layer and its step-ups share limits of 250,000 rejected
+proposals and 250,000 accepted segments. The operation report counts all
+rejections, including cache hits. The guards on scheduled heights, geometry
+queries and per-front work remain independent.
 
 ## Mesh projection
 

@@ -2,6 +2,8 @@
 //! ordered predicates across the JS/Wasm boundary, one call per proposed cut.
 mod anchors;
 mod geometry;
+mod passage;
+mod ranking;
 mod stock;
 use std::cell::RefCell;
 use stock::{Stock, Sweep};

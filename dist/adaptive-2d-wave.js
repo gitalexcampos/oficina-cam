@@ -164,7 +164,32 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const [x,y]=unit[bearing];
   return [snap(a[0]+length*x,0),snap(a[1]+length*y,1)];
  };
+ // Keep the caller's rounding (including a translated 0.001 mm lattice).
+ // A batch is one length, so the other lengths need no probes if it succeeds.
+ const ordered=new Uint8Array(turnOrder.length);
+ const rankPtr=kernel?.wave_rank&&kernel.wave_rank_ptr();
+ let batch;
+ const rankBuffer=()=>batch?.length?batch:(batch=new Float64Array(kernel.memory.buffer,rankPtr,turnOrder.length*4));
  const rank=(a,heading,length)=>{
+  if(kernel?.wave_rank){
+   const input=rankBuffer(),long=length>pitch;
+   let count=0;
+   for(const turn of turnOrder){
+    if(long&&Math.abs(turn)>1)continue;
+    const bearing=(heading+hand*turn+bearings)%bearings,u=unit[bearing];
+    const x=snap(a[0]+length*u[0],0),y=snap(a[1]+length*u[1],1);
+    const dx=x-a[0],dy=y-a[1];
+    if(Math.abs(dx)<1e-9&&Math.abs(dy)<1e-9&&Math.hypot(dx,dy)<1e-9)continue;
+    const i=count++*4;
+    input[i]=x;input[i+1]=y;input[i+2]=bearing;input[i+3]=Math.abs(turn);
+   }
+   const n=kernel.wave_rank(a[0],a[1],engagementDegrees,long,bestFirst,count);
+   // A stock probe can grow Wasm memory. Copy the few resulting indices
+   // before the path and collision checks can invalidate the view again.
+   const output=rankBuffer();
+   for(let i=0;i<n;i++)ordered[i]=output[i];
+   return n;
+  }
   const candidates=[];
   for(const turn of turnOrder){
    if(length>pitch&&Math.abs(turn)>1)continue;
@@ -177,18 +202,31 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
    const score=Math.min(bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
    candidates.push({bearing,score});
   }
-  return candidates.sort((a,b)=>b.score-a.score).map(c=>c.bearing);
+  candidates.sort((a,b)=>b.score-a.score);
+  for(let i=0;i<candidates.length;i++)ordered[i]=candidates[i].bearing;
+  return candidates.length;
  };
  const choose=(a,heading)=>{
   // In the 3D planner snap rounds each coordinate to 0.001 mm. The
   // enclosing disk includes both sets of probes for every candidate.
   if(verifiedSeeds&&stock.clearDisk?.(a[0],a[1],radius+lengths[0]+.001))return null;
   const entry=memo?.front(a,heading,bestFirst);
-  if(entry)entry.ranks??=[];
+  // A memoized front stores one count followed by 0..20 bearing bytes for
+  // each attempted length. An empty ranking is distinct from an untried one.
+  const saved=entry?.ranks??'';
+  let cursor=0;
   for(let i=0;i<lengths.length;i++){
-   const length=lengths[i],ranked=entry?.ranks[i]??rank(a,heading,length);
-   if(entry)entry.ranks[i]=ranked;
-   for(const bearing of ranked){
+   const length=lengths[i];
+   let count;
+   if(cursor<saved.length){
+    count=saved.charCodeAt(cursor++);
+    for(let j=0;j<count;j++)ordered[j]=saved.charCodeAt(cursor++);
+   }else{
+    count=rank(a,heading,length);
+    if(entry)entry.ranks=(entry.ranks??'')+String.fromCharCode(count,...ordered.subarray(0,count));
+   }
+   for(let j=0;j<count;j++){
+    const bearing=ordered[j];
     if(verifiedSeeds&&tested>=maximumCutChecks)return null;
     if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificaÃ§Ãµes. Reduza a regiÃ£o ou confira a carga Ã³tima e a tolerÃ¢ncia.');
     const b=destination(a,length,bearing);
