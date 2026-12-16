@@ -50,7 +50,10 @@ function harness(){
  h.ui.setReport({status:'collision',collisions:[{fixtureName:'Grampo A',component:'shank',rapidEnvelope:true}],limitations:['A aproximação da posição real da máquina ao primeiro ponto não está incluída.','Mesa, spindle e movimentos manuais de troca de ferramenta não estão incluídos.','A folga considera o percurso programado; ajustes de G64 do controlador não são simulados.']});assert.equal(h.field('scope').hidden,false);assert.equal(h.field('scope-details').children.length,4);setLanguage('en',{persist:false});assert.match(h.field('scope-details').children[0].textContent,/actual position/);assert.match(h.field('scope-details').children[3].textContent,/beyond the drawn line/);setLanguage('pt',{persist:false});
  h.ui.setReport(null);assert.match(h.field('report').textContent,/ainda não verificados/);
  setLanguage('en',{persist:false});assert.equal(h.field('title').textContent,'Fixtures');assert.match(h.field('notice').textContent,/Recalculate after changing fixtures/);assert.match(h.field('notice').textContent,/leaves material in blocked regions/);assert.equal(h.fixtures[0].name,'Cilindro 1','user data is not translated');
- setLanguage('es',{persist:false});assert.equal(h.field('title').textContent,'Fijaciones');setLanguage('pt',{persist:false});h.ui.destroy();
+ for(const [lang,title] of Object.entries({es:'Fijaciones',de:'Spannmittel',it:'Staffaggi',fr:'Bridages'})){
+  setLanguage(lang,{persist:false});assert.equal(h.field('title').textContent,title);
+ }
+ setLanguage('pt',{persist:false});h.ui.destroy();
 }
 
 {
@@ -67,4 +70,4 @@ function harness(){
  h.fixtures=saved;h.ui.refresh({force:true});assert.equal(h.ui.getSelected(),saved[0].id);assert.equal(h.events.filter(e=>e.type==='change').length,changeCount,'switching project snapshots never writes to either project');
  h.fixtures=Array.from({length:64},(_,i)=>({...saved[0],id:'fixture-'+i}));h.ui.refresh({force:true});await h.field('add-cylinder').click();assert.equal(h.fixtures.length,64);assert.match(h.field('message').textContent,/64/);h.ui.destroy();
 }
-console.log('PASS: fixture panel add/edit/duplicate/delete, frame conversion, invalid inputs, busy state, project independence, placement, collision status and EN/PT/ES labels.');
+console.log('PASS: fixture panel add/edit/duplicate/delete, frame conversion, invalid inputs, busy state, project independence, placement, collision status and EN/PT/ES/DE/IT/FR labels.');

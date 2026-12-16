@@ -199,6 +199,9 @@ assert.equal(installSolidCraftUI({},{doc:{getElementById(){return null;}}}),null
  assert.equal(await h.nodes.get('solidcraft-import').onclick(),true);assert.equal(h.link.bodyId,'b');assert.equal(h.ui.element.dataset.connected,'true');assert.equal(h.nodes.get('solidcraft-update').disabled,false);
  h.nodes.get('solidcraft-automatic').checked=false;h.nodes.get('solidcraft-automatic').onchange();assert.equal(h.link.automatic,false);assert.equal(await h.nodes.get('solidcraft-update').onclick(),true,'manual update remains available inline');
  h.nodes.get('solidcraft-unlink').onclick();assert.equal(h.link,null);assert.equal(h.ui.element.dataset.connected,'false');assert.equal(h.nodes.get('solidcraft-unlink').disabled,true);
+ for(const [lang,command] of [['de','Importieren und verknüpfen'],['it','Importa e collega'],['fr','Importer et lier']]){
+  setLanguage(lang,{persist:false});assert.equal(h.nodes.get('solidcraft-import').textContent,command);
+ }
  setLanguage('en',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Connect to SolidCraft');assert.equal(h.nodes.get('solidcraft-import').textContent,'Import and link');setLanguage('es',{persist:false});assert.equal(h.nodes.get('solidcraft-title').textContent,'Conectar con SolidCraft');assert.equal(h.nodes.get('solidcraft-refresh').textContent,'Buscar documentos');setLanguage('pt',{persist:false});h.ui.destroy();assert.equal(h.registered,null);assert.equal(h.ui.element.removed,true);assert.equal(h.host.children[0].removed,true);
 }
 // Same document lists can back different project bodies. Restore the project's

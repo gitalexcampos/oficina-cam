@@ -1,11 +1,123 @@
 import {getLanguage,subscribeLanguage} from './i18n.js';
+import {desktopNotice} from './desktop-ui.js';
 
 const messages={
  pt:{title:'Conectar ao SolidCraft',document:'Documento',body:'Corpo a usinar',choose:'Selecione um corpo',refresh:'Buscar documentos',connect:'Importar e vincular',update:'Atualizar agora',disconnect:'Desvincular',automatic:'Atualizar automaticamente',close:'Fechar',idle:'Abra a peça no SolidCraft e busque os documentos.',checking:'Consultando o SolidCraft…',ready:'Escolha o corpo do documento ativo para vincular ao projeto.',syncing:'Recebendo a geometria do SolidCraft…',linked:'Modelo sincronizado. Alterações na geometria deixam os percursos pendentes de recálculo.',pending:'Atualização aguardando: conclua a edição, o cálculo ou a simulação no CAM.',offline:'SolidCraft indisponível. A última geometria incorporada continua disponível.',missing:'O corpo vinculado não está disponível. Ative o documento original ou selecione o corpo novamente.',inactive:'Ative o documento vinculado no SolidCraft para receber suas alterações.',reconnect:'Este projeto tem um vínculo salvo. Selecione o corpo para reconectar nesta sessão.',error:'Não foi possível atualizar o modelo.',notAutomatic:'Vinculado. A atualização automática está desativada.',unchanged:'A geometria não mudou; os percursos foram mantidos.',retained:'Vínculo removido. A geometria incorporada e as operações foram mantidas.',help:'No SolidCraft, habilite Preferences → Assistant → Agents through MCP → Let AI agents connect. Somente o documento ativo pode ser importado; ative a aba desejada e clique em Buscar documentos.',kept:'O modelo fica incorporado ao projeto e pode ser usado mesmo com o SolidCraft fechado.',activate:'Ative esta aba no SolidCraft',saved:'Vínculo salvo',none:'Nenhum corpo disponível',invalid:'Resposta inválida do SolidCraft.',review:'Seleções para revisar: {count}.',version:'SolidCraft · conexão local'},
  en:{title:'Connect to SolidCraft',document:'Document',body:'Body to machine',choose:'Select a body',refresh:'Find documents',connect:'Import and link',update:'Update now',disconnect:'Unlink',automatic:'Update automatically',close:'Close',idle:'Open the part in SolidCraft, then find documents.',checking:'Checking SolidCraft…',ready:'Select a body in the active document to link to this project.',syncing:'Receiving geometry from SolidCraft…',linked:'Model synchronized. Geometry changes mark toolpaths for recalculation.',pending:'Update waiting: finish editing, calculation or simulation in CAM.',offline:'SolidCraft is unavailable. The last embedded geometry remains available.',missing:'The linked body is unavailable. Activate the original document or select the body again.',inactive:'Activate the linked document in SolidCraft to receive its changes.',reconnect:'This project has a saved link. Select its body to reconnect in this session.',error:'Could not update the model.',notAutomatic:'Linked. Automatic updates are disabled.',unchanged:'Geometry is unchanged; toolpaths were preserved.',retained:'Link removed. Embedded geometry and operations were preserved.',help:'In SolidCraft, enable Preferences → Assistant → Agents through MCP → Let AI agents connect. Only the active document can be imported; activate its tab and click Find documents.',kept:'The model is embedded in the project and remains usable with SolidCraft closed.',activate:'Activate this tab in SolidCraft',saved:'Saved link',none:'No bodies available',invalid:'Invalid SolidCraft response.',review:'Selections to review: {count}.',version:'SolidCraft · local connection'},
+ de:{
+  title:'Mit SolidCraft verbinden',
+  document:'Dokument',
+  body:'Zu bearbeitender Körper',
+  choose:'Körper auswählen',
+  refresh:'Dokumente suchen',
+  connect:'Importieren und verknüpfen',
+  update:'Jetzt aktualisieren',
+  disconnect:'Verknüpfung aufheben',
+  automatic:'Automatisch aktualisieren',
+  close:'Schließen',
+  idle:'Öffnen Sie das Bauteil in SolidCraft und suchen Sie dann nach Dokumenten.',
+  checking:'SolidCraft wird abgefragt…',
+  ready:'Wählen Sie den Körper im aktiven Dokument aus, den Sie mit diesem Projekt verknüpfen möchten.',
+  syncing:'Geometrie wird aus SolidCraft geladen…',
+  linked:'Modell synchronisiert. Bei Änderungen der Geometrie werden die Werkzeugwege zur Neuberechnung markiert.',
+  pending:'Aktualisierung ausstehend. Schließen Sie die Bearbeitung, Berechnung oder Simulation im CAM ab.',
+  offline:'SolidCraft ist nicht erreichbar. Die zuletzt eingebettete Geometrie bleibt verfügbar.',
+  missing:'Der verknüpfte Körper ist nicht verfügbar. Aktivieren Sie das ursprüngliche Dokument oder wählen Sie den Körper erneut aus.',
+  inactive:'Aktivieren Sie das verknüpfte Dokument in SolidCraft, um seine Änderungen zu übernehmen.',
+  reconnect:'Dieses Projekt enthält eine gespeicherte Verknüpfung. Wählen Sie den Körper aus, um die Verbindung wiederherzustellen.',
+  error:'Das Modell konnte nicht aktualisiert werden.',
+  notAutomatic:'Verknüpft. Die automatische Aktualisierung ist deaktiviert.',
+  unchanged:'Die Geometrie ist unverändert. Die Werkzeugwege wurden beibehalten.',
+  retained:'Verknüpfung aufgehoben. Die eingebettete Geometrie und die Bearbeitungen wurden beibehalten.',
+  help:'Aktivieren Sie in SolidCraft unter Preferences → Assistant → Agents through MCP die Option „Let AI agents connect“. Nur das aktive Dokument kann importiert werden. Öffnen Sie den gewünschten Tab und klicken Sie auf „Dokumente suchen“.',
+  kept:'Das Modell ist im Projekt eingebettet und kann auch bei geschlossenem SolidCraft verwendet werden.',
+  activate:'Diesen Tab in SolidCraft aktivieren',
+  saved:'Gespeicherte Verknüpfung',
+  none:'Keine Körper verfügbar',
+  invalid:'Ungültige Antwort von SolidCraft.',
+  review:'Zu prüfende Auswahlen: {count}.',
+  version:'SolidCraft · Lokale Verbindung',
+  reconnecting:'Die Verbindung wird wiederhergestellt, sobald die ursprüngliche SolidCraft-Datei verfügbar ist.',
+  step:'Die ursprüngliche STEP-Datei und das Netz sind im Projekt eingebettet.',
+  stl:'Nur das STL-Netz ist verfügbar.'
+ },
+ it:{
+  title:'Connetti a SolidCraft',
+  document:'Documento',
+  body:'Corpo da lavorare',
+  choose:'Seleziona un corpo',
+  refresh:'Cerca documenti',
+  connect:'Importa e collega',
+  update:'Aggiorna ora',
+  disconnect:'Rimuovi collegamento',
+  automatic:'Aggiorna automaticamente',
+  close:'Chiudi',
+  idle:'Apri il pezzo in SolidCraft e cerca i documenti.',
+  checking:'Verifica di SolidCraft…',
+  ready:'Seleziona il corpo del documento attivo da collegare a questo progetto.',
+  syncing:'Ricezione della geometria da SolidCraft…',
+  linked:'Modello sincronizzato. Le modifiche alla geometria contrassegnano i percorsi utensile da ricalcolare.',
+  pending:'Aggiornamento in attesa. Completa la modifica, il calcolo o la simulazione nel CAM.',
+  offline:'SolidCraft non è disponibile. L’ultima geometria incorporata rimane disponibile.',
+  missing:'Il corpo collegato non è disponibile. Attiva il documento originale o seleziona nuovamente il corpo.',
+  inactive:'Attiva il documento collegato in SolidCraft per riceverne le modifiche.',
+  reconnect:'Il progetto contiene un collegamento salvato. Seleziona il corpo per riconnetterlo in questa sessione.',
+  error:'Impossibile aggiornare il modello.',
+  notAutomatic:'Collegamento attivo. L’aggiornamento automatico è disattivato.',
+  unchanged:'La geometria non è cambiata. I percorsi utensile sono stati conservati.',
+  retained:'Collegamento rimosso. La geometria incorporata e le operazioni sono state conservate.',
+  help:'In SolidCraft attiva Preferences → Assistant → Agents through MCP → Let AI agents connect. Puoi importare solo il documento attivo. Attiva la scheda desiderata e fai clic su «Cerca documenti».',
+  kept:'Il modello viene incorporato nel progetto e rimane disponibile anche quando SolidCraft è chiuso.',
+  activate:'Attiva questa scheda in SolidCraft',
+  saved:'Collegamento salvato',
+  none:'Nessun corpo disponibile',
+  invalid:'Risposta di SolidCraft non valida.',
+  review:'Selezioni da verificare: {count}.',
+  version:'SolidCraft · Connessione locale',
+  reconnecting:'La connessione verrà ripristinata non appena il file originale di SolidCraft sarà disponibile.',
+  step:'File STEP originale e mesh incorporati nel progetto.',
+  stl:'È disponibile solo la mesh STL.'
+ },
+ fr:{
+  title:'Se connecter à SolidCraft',
+  document:'Document',
+  body:'Corps à usiner',
+  choose:'Sélectionner un corps',
+  refresh:'Rechercher des documents',
+  connect:'Importer et lier',
+  update:'Mettre à jour maintenant',
+  disconnect:'Supprimer le lien',
+  automatic:'Mettre à jour automatiquement',
+  close:'Fermer',
+  idle:'Ouvrez la pièce dans SolidCraft, puis recherchez les documents.',
+  checking:'Interrogation de SolidCraft…',
+  ready:'Sélectionnez le corps du document actif à lier à ce projet.',
+  syncing:'Réception de la géométrie depuis SolidCraft…',
+  linked:'Modèle synchronisé. Toute modification de la géométrie marque les parcours d’outil comme étant à recalculer.',
+  pending:'Mise à jour en attente. Terminez la modification, le calcul ou la simulation dans la FAO.',
+  offline:'SolidCraft est indisponible. La dernière géométrie intégrée reste accessible.',
+  missing:'Le corps lié est indisponible. Activez le document d’origine ou sélectionnez à nouveau le corps.',
+  inactive:'Activez le document lié dans SolidCraft pour recevoir ses modifications.',
+  reconnect:'Ce projet contient un lien enregistré. Sélectionnez le corps pour le reconnecter dans cette session.',
+  error:'Impossible de mettre à jour le modèle.',
+  notAutomatic:'Lien actif. La mise à jour automatique est désactivée.',
+  unchanged:'La géométrie n’a pas changé. Les parcours d’outil sont conservés.',
+  retained:'Lien supprimé. La géométrie intégrée et les opérations sont conservées.',
+  help:'Dans SolidCraft, activez Preferences → Assistant → Agents through MCP → Let AI agents connect. Seul le document actif peut être importé. Activez l’onglet souhaité et cliquez sur « Rechercher des documents ».',
+  kept:'Le modèle est intégré au projet et reste accessible même lorsque SolidCraft est fermé.',
+  activate:'Activer cet onglet dans SolidCraft',
+  saved:'Lien enregistré',
+  none:'Aucun corps disponible',
+  invalid:'Réponse de SolidCraft invalide.',
+  review:'Sélections à vérifier : {count}.',
+  version:'SolidCraft · Connexion locale',
+  reconnecting:'La connexion sera rétablie dès que le fichier SolidCraft d’origine sera disponible.',
+  step:'Le fichier STEP d’origine et le maillage sont intégrés au projet.',
+  stl:'Seul le maillage STL est disponible.'
+ },
  es:{title:'Conectar con SolidCraft',document:'Documento',body:'Cuerpo a mecanizar',choose:'Seleccione un cuerpo',refresh:'Buscar documentos',connect:'Importar y vincular',update:'Actualizar ahora',disconnect:'Desvincular',automatic:'Actualizar automáticamente',close:'Cerrar',idle:'Abra la pieza en SolidCraft y busque los documentos.',checking:'Consultando SolidCraft…',ready:'Seleccione el cuerpo del documento activo para vincularlo al proyecto.',syncing:'Recibiendo la geometría de SolidCraft…',linked:'Modelo sincronizado. Los cambios geométricos dejan las trayectorias pendientes de recálculo.',pending:'Actualización en espera: termine la edición, el cálculo o la simulación en CAM.',offline:'SolidCraft no está disponible. La última geometría incorporada sigue disponible.',missing:'El cuerpo vinculado no está disponible. Active el documento original o seleccione el cuerpo de nuevo.',inactive:'Active el documento vinculado en SolidCraft para recibir sus cambios.',reconnect:'Este proyecto tiene un vínculo guardado. Seleccione el cuerpo para reconectarlo en esta sesión.',error:'No se pudo actualizar el modelo.',notAutomatic:'Vinculado. La actualización automática está desactivada.',unchanged:'La geometría no cambió; se conservaron las trayectorias.',retained:'Vínculo eliminado. Se conservaron la geometría incorporada y las operaciones.',help:'En SolidCraft, active Preferences → Assistant → Agents through MCP → Let AI agents connect. Solo se puede importar el documento activo; active su pestaña y pulse Buscar documentos.',kept:'El modelo se incorpora al proyecto y puede utilizarse con SolidCraft cerrado.',activate:'Active esta pestaña en SolidCraft',saved:'Vínculo guardado',none:'No hay cuerpos disponibles',invalid:'Respuesta no válida de SolidCraft.',review:'Selecciones por revisar: {count}.',version:'SolidCraft · conexión local'}
 };
-const t=(key,values={})=>(messages[getLanguage()]??messages.pt)[key].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
+const t=(key,values={})=>(messages[getLanguage()]??messages.en)[key].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));
 const id=value=>typeof value==='string'&&value.length>0&&value.length<=4096;
 const revision=value=>Number.isSafeInteger(value)&&value>=0;
 const stableKey=value=>typeof value==='string'&&/^file-sha256:[a-f0-9]{64}$/.test(value);
@@ -163,7 +275,7 @@ export function installSolidCraftUI(desktop,{doc=globalThis.document,schedule,ca
   status.textContent=t(state.mode in messages.pt?state.mode:'error');status.dataset.error=String(['error','offline','missing'].includes(state.mode));
   const format=handlers().getContext().format,source=format==='step'||format==='stl'?t(format):'';
   const binding=state.reviewCount?t('review',{count:state.reviewCount}):state.link?state.link.documentName+' · '+state.link.bodyName:state.savedLink?t('saved')+': '+state.savedLink.documentName+' · '+state.savedLink.bodyName:'';
-  detail.textContent=[state.error||binding,source].filter(Boolean).join(' · ');detail.hidden=!detail.textContent;help.textContent=t('help');kept.textContent=t('kept');
+  detail.textContent=[desktopNotice(state.error,messages)||binding,source].filter(Boolean).join(' · ');detail.hidden=!detail.textContent;help.textContent=t('help');kept.textContent=t('kept');
   for(const [node,key] of [[refresh,'refresh'],[connect,'connect'],[update,'update'],[disconnect,'disconnect']])node.textContent=t(key);
   refresh.disabled=busy;connect.disabled=busy||!state.documents.some(item=>item.id===selectedDocument&&item.active)||!selectedBody;update.disabled=busy||!state.link&&!stableKey(state.savedLink?.documentKey);disconnect.disabled=!state.link&&!state.savedLink;documents.disabled=busy;bodies.disabled=busy;automatic.disabled=busy;panel.setAttribute('aria-busy',String(busy));
  }

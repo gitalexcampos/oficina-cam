@@ -25,28 +25,43 @@ struct SelectedFile { path: String, name: String }
 #[serde(rename_all = "camelCase")]
 struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
-fn dialog_text(language: Option<&str>, en: &'static str, pt: &'static str, es: &'static str) -> &'static str {
+// Same locale order for the file filters, titles and unsaved-work dialog.
+type DialogLabels = [&'static str; 6];
+
+fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr]: DialogLabels) -> &'static str {
     match language {
         Some("pt") => pt,
         Some("es") => es,
+        Some("de") => de,
+        Some("it") => it,
+        Some("fr") => fr,
         _ => en,
     }
 }
 
+fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
+    let action = if save {
+        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer"])
+    } else {
+        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir"])
+    };
+    if language == Some("de") { format!("{label} {action}") } else { format!("{action} {label}") }
+}
+
 fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
-    let (labels, extensions): ([&'static str; 3], &'static [&'static str]) = match kind {
-        "model" => (["CAD model", "Modelo CAD", "Modelo CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
-        "step" => (["STEP model", "Modelo STEP", "Modelo STEP"], &["step", "stp", "ste"]),
-        "stl" => (["STL model", "Modelo STL", "Modelo STL"], &["stl"]),
-        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG"], &["png"]),
-        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM"], &["ofcam", "json"]),
-        "gcode" => (["CNC program", "programa CNC", "programa CNC"], &["tap", "nc", "ngc", "gcode"]),
-        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas"], &["json"]),
-        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado"], &["json"]),
-        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
+    let (labels, extensions): (DialogLabels, &'static [&'static str]) = match kind {
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
+        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP"], &["step", "stp", "ste"]),
+        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL"], &["stl"]),
+        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG"], &["png"]),
+        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM"], &["ofcam", "json"]),
+        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC"], &["tap", "nc", "ngc", "gcode"]),
+        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils"], &["json"]),
+        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage"], &["json"]),
+        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
         _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
     };
-    Ok((dialog_text(language, labels[0], labels[1], labels[2]), extensions))
+    Ok((dialog_text(language, labels), extensions))
 }
 
 fn selected_file(path: &Path) -> Result<SelectedFile, String> {
@@ -63,8 +78,7 @@ fn suggested_filename(name: &str) -> String {
 #[tauri::command]
 async fn pick_open(kind: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
     let (label, extensions) = file_kind(&kind, language.as_deref())?;
-    let action = dialog_text(language.as_deref(), "Open", "Abrir", "Abrir");
-    let selected = rfd::AsyncFileDialog::new().set_title(format!("{action} {label}"))
+    let selected = rfd::AsyncFileDialog::new().set_title(file_title(language.as_deref(), label, false))
         .add_filter(label, extensions).pick_file().await;
     match selected {
         Some(file) => {
@@ -78,8 +92,7 @@ async fn pick_open(kind: String, language: Option<String>, state: State<'_, Nati
 #[tauri::command]
 async fn pick_save(kind: String, suggested_name: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
     let (label, extensions) = file_kind(&kind, language.as_deref())?;
-    let action = dialog_text(language.as_deref(), "Save", "Salvar", "Guardar");
-    let selected = rfd::AsyncFileDialog::new().set_title(format!("{action} {label}"))
+    let selected = rfd::AsyncFileDialog::new().set_title(file_title(language.as_deref(), label, true))
         .add_filter(label, extensions).set_file_name(suggested_filename(&suggested_name)).save_file().await;
     match selected {
         Some(file) => {
@@ -158,11 +171,18 @@ async fn confirm_close(dirty: bool, language: Option<String>) -> Result<bool, St
     if !dirty { return Ok(true); }
     let language = language.as_deref();
     let answer = rfd::AsyncMessageDialog::new()
-        .set_title(dialog_text(language, "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?"))
-        .set_description(dialog_text(language,
+        .set_title(dialog_text(language, [
+            "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?",
+            "Oficina CAM schließen?", "Chiudere Oficina CAM?", "Fermer Oficina CAM ?",
+        ]))
+        .set_description(dialog_text(language, [
             "You have unsaved changes. Close Oficina CAM without saving them?",
             "Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?",
-            "Tiene cambios sin guardar. ¿Quiere cerrar Oficina CAM sin guardarlos?"))
+            "Tiene cambios sin guardar. ¿Quiere cerrar Oficina CAM sin guardarlos?",
+            "Es gibt ungespeicherte Änderungen. Möchten Sie Oficina CAM schließen, ohne die Änderungen zu speichern?",
+            "Ci sono modifiche non salvate. Chiudere Oficina CAM senza salvarle?",
+            "Des modifications n’ont pas été enregistrées. Fermer Oficina CAM sans les enregistrer ?",
+        ]))
         .set_level(rfd::MessageLevel::Warning)
         .set_buttons(rfd::MessageButtons::YesNo)
         .show().await;
@@ -291,5 +311,12 @@ mod tests {
         assert_eq!(file_kind("project", None).unwrap().0, "Oficina CAM project");
         assert_eq!(file_kind("project", Some("es")).unwrap().0, "proyecto de Oficina CAM");
         assert_eq!(file_kind("project", Some("pt")).unwrap().0, "projeto do Oficina CAM");
+        assert_eq!(file_kind("project", Some("de")).unwrap().0, "Oficina CAM-Projekt");
+        assert_eq!(file_kind("project", Some("it")).unwrap().0, "progetto di Oficina CAM");
+        assert_eq!(file_kind("project", Some("fr")).unwrap().0, "projet Oficina CAM");
+        assert_eq!(file_kind("project", Some("unknown")).unwrap().0, "Oficina CAM project");
+        assert_eq!(file_title(Some("de"), "CAD-Modell", false), "CAD-Modell öffnen");
+        assert_eq!(file_title(Some("it"), "modello STEP", true), "Salva modello STEP");
+        assert_eq!(file_title(Some("fr"), "modèle CAO", false), "Ouvrir modèle CAO");
     }
 }

@@ -1,11 +1,17 @@
 import {getLanguage,subscribeLanguage} from './i18n.js';
 
 const webVersionText={
+ de:{title:'Webversion',version:'Anwendungsversion',message:'Speichern Sie Ihr Projekt und laden Sie die Seite im Browser neu, um die neueste veröffentlichte Version zu verwenden.',close:'Schließen'},
+ it:{title:'Versione web',version:'Versione dell’applicazione',message:'Per caricare l’ultima versione pubblicata, salva il progetto e ricarica la pagina nel browser.',close:'Chiudi'},
+ fr:{title:'Version web',version:'Version de l’application',message:'Pour charger la dernière version publiée, enregistrez votre projet et actualisez la page du navigateur.',close:'Fermer'},
  pt:{title:'Versão web',version:'Versão do aplicativo',message:'Para carregar a versão publicada mais recente, salve seu projeto e atualize a página do navegador.',close:'Fechar'},
  en:{title:'Web version',version:'Application version',message:'To load the latest published version, save your project and refresh the browser page.',close:'Close'},
  es:{title:'Versión web',version:'Versión de la aplicación',message:'Para cargar la última versión publicada, guarde su proyecto y actualice la página del navegador.',close:'Cerrar'}
 };
 const desktopDownload={
+ de:{label:'Desktop-App herunterladen',page:''},
+ it:{label:'Scarica app desktop',page:''},
+ fr:{label:'Télécharger l’appli de bureau',page:''},
  pt:{label:'Baixar versão desktop',page:'pt.html'},
  en:{label:'Download desktop app',page:''},
  es:{label:'Descargar versión de escritorio',page:'es.html'}
@@ -22,7 +28,7 @@ export function initWebVersionUI(after,doc=globalThis.document){
  button.id='web-version';button.type='button';button.textContent='v'+version;button.setAttribute('data-i18n-skip','');after.after(button);
  dialog.id='web-version-dialog';dialog.className='desktop-update-dialog';dialog.setAttribute('data-i18n-skip','');dialog.setAttribute('aria-labelledby','web-version-title');heading.id='web-version-title';actions.className='desktop-update-actions';close.type='button';actions.append(close);dialog.append(heading,message,actions);doc.body.append(dialog);
  const render=()=>{
-  const language=getLanguage(),text=webVersionText[language]??webVersionText.pt,installer=desktopDownload[language]??desktopDownload.en;
+  const language=getLanguage(),text=webVersionText[language]??webVersionText.en,installer=desktopDownload[language]??desktopDownload.en;
   download.textContent=installer.label;download.href='https://www.oficinacam.com/'+installer.page+'#downloads';
   heading.textContent=text.title+' · v'+version;message.textContent=text.message;close.textContent=text.close;button.title=text.title+' · '+version;button.setAttribute('aria-label',text.version+' '+version+' · '+text.title);
  };

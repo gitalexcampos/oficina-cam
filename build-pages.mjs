@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, 'site');
-const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad'], {
+const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad', '--separate-opencv'], {
   cwd: root,
   stdio: 'inherit',
 });
@@ -17,6 +17,10 @@ fs.copyFileSync(portable, path.join(output, 'index.html'));
 fs.unlinkSync(portable);
 copyCADAssets(output);
 fs.copyFileSync(path.join(root,'dist','cad-worker.js'),path.join(output,'cad-worker.js'));
+fs.copyFileSync(path.join(root,'dist','photo-contrast-worker.js'),path.join(output,'photo-contrast-worker.js'));
+const opencv='vendor/opencv-4.10.0';
+fs.mkdirSync(path.join(output,opencv),{recursive:true});
+for(const file of ['opencv.js','LICENSE.txt'])fs.copyFileSync(path.join(root,'dist',opencv,file),path.join(output,opencv,file));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
 fs.writeFileSync(path.join(output, 'CNAME'), 'app.oficinacam.com\n');
 const manual = spawnSync(process.execPath, ['build-manual.mjs', output], {cwd: root, stdio: 'inherit'});

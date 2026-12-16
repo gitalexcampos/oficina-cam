@@ -1,7 +1,7 @@
 import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_DRILL_SET_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,TOOL_VBIT_DEFAULTS_KEY,readToolLibrary,parseToolLibrary,serializeToolLibrary} from './tool-library.js';
 import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,readMachineLibrary,parseMachineLibrary,serializeMachineLibrary} from './machine-library.js';
 import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,readPresetLibrary,parsePresetLibrary,serializePresetLibrary} from './preset-library.js';
-import {LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './i18n.js';
+import {LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE,INTERFACE_LANGUAGES} from './i18n.js';
 import {STARTUP_HIDDEN_KEY} from './ui-preferences.js';
 
 export const APP_SETTINGS_MAX_BYTES=24*1024*1024;
@@ -15,7 +15,7 @@ function appSettingsValidate(input){
  if(!Array.isArray(input.tools)||!Array.isArray(input.machines)||!Array.isArray(input.presets))throw Error('O backup deve incluir fresas, máquinas e presets.');
  const tools=parseToolLibrary(serializeToolLibrary(input.tools)),machines=parseMachineLibrary(serializeMachineLibrary(input.machines)),presets=parsePresetLibrary(serializePresetLibrary(input.presets));
  const preferences=appSettingsObject(input.preferences,'Preferências');appSettingsOnly(preferences,['language','showStartup'],'Preferências');
- if(!['pt','en','es'].includes(preferences.language)||typeof preferences.showStartup!=='boolean')throw Error('Idioma ou preferência da janela inicial inválidos.');
+ if(!INTERFACE_LANGUAGES.includes(preferences.language)||typeof preferences.showStartup!=='boolean')throw Error('Idioma ou preferência da janela inicial inválidos.');
  // Keep unmatched presets too: deleting a tool intentionally leaves its
  // recipes available for a future restoration. IDs are never remapped.
  return {format:appSettingsFormat,version:1,tools,machines,presets,preferences:{language:preferences.language,showStartup:preferences.showStartup}};
@@ -28,7 +28,7 @@ export function parseAppSettings(raw){
 export function serializeAppSettings(data){const raw=JSON.stringify(appSettingsValidate(data),null,2);if(new TextEncoder().encode(raw).byteLength>APP_SETTINGS_MAX_BYTES)throw Error('O backup das configurações deve ter até 24 MB.');return raw;}
 export function captureAppSettings(storage){
  recoverAppSettingsImport(storage);
- const savedLanguage=storage.getItem(LANGUAGE_STORAGE_KEY),language=['pt','en','es'].includes(savedLanguage)?savedLanguage:DEFAULT_LANGUAGE;
+ const savedLanguage=storage.getItem(LANGUAGE_STORAGE_KEY),language=INTERFACE_LANGUAGES.includes(savedLanguage)?savedLanguage:DEFAULT_LANGUAGE;
  return appSettingsValidate({format:appSettingsFormat,version:1,tools:readToolLibrary(storage),machines:readMachineLibrary(storage),presets:readPresetLibrary(storage),preferences:{language,showStartup:storage.getItem(STARTUP_HIDDEN_KEY)!=='true'}});
 }
 export function appSettingsCounts(data){const ids=new Set(data.tools.map(tool=>tool.id));return {tools:data.tools.length,machines:data.machines.length,presets:data.presets.length,unlinkedPresets:data.presets.filter(preset=>!ids.has(preset.toolId)).length};}

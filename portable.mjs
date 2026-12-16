@@ -74,7 +74,7 @@ const appSettingsModules=['app-settings.js','app-settings-ui.js'].map(name=>fs.r
 const stockRenderer=['stock-renderer.js','model-renderer.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function')).join('\n');
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-persistence.js','project-regions.js','setup-update.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
-const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
+const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n-gaps.js','i18n-europe.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const materialPresets=['material-presets.js','preset-library.js','material-presets-ui.js','preset-library-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const brand=fs.readFileSync('dist/brand.js','utf8').replaceAll('export function','function').replaceAll('export const','const');
@@ -89,10 +89,26 @@ const modelImportModules=vectorCore+'\n'+scopedModule('vector-session.js')+'\n'+
 const stepProfileModule=scopedModule('step-profiles.js');
 const script=scopedModule('svg-curves.js')+'\n'+scopedModule('svg-import.js')+'\n'+scopedModule('vector-import-ui.js')+'\n'+scopedModule('dxf-ui.js')+'\n'+stepProfileModule+'\n'+modelImportModules+'\n'+desktop+'\n'+postProcessorsModule+'\n'+postProcessorUI+'\n'+contextualHelp+'\n'+i18nModules+'\n'+machineProfile+'\n'+machineMotion+'\n'+machineLibrary+'\n'+toolReachUI+'\n'+extras+'\n'+brand+'\n'+materialPresets+'\n'+curvedFaces+'\n'+projectModules+'\n'+stockRenderer+'\n'+viewCube+'\n'+feedPerToothModule+'\n'+library+'\n'+appSettingsModules+'\n'+workspace+'\n'+program+'\n'+adaptiveCorners+'\n'+engine+'\n'+scopedModule('adaptive-2d-cad.js')+'\n'+simulation+'\n'+timeEstimate+'\n'+pathDisplay+'\n'+fixturesViewModule+'\n'+fixturesUIModule+'\n'+fixtureManagerModule+'\nconst workerURL=URL.createObjectURL(new Blob(['+JSON.stringify(worker)+'],{type:"text/javascript"}));\nconst fixturesWorkerURL=URL.createObjectURL(new Blob(['+JSON.stringify(fixturesWorker)+'],{type:"text/javascript"}));\n'+driver+'\n'+app;
 const css=fs.readFileSync('dist/style.css','utf8').replace(/^@import[^\n]*\n/,'');
-const opencvSource=fs.readFileSync('dist/vendor/opencv-4.10.0/opencv.js','utf8');
-const photoWorker=opencvSource+'\n'+fs.readFileSync('dist/photo-contrast-worker.js','utf8');
-const photoAssets='<script type="text/plain" id="opencv-license">'+fs.readFileSync('dist/vendor/opencv-4.10.0/LICENSE.txt','utf8')+'</script><script type="text/plain" id="opencv-worker-source">'+photoWorker.replace(/<\/script/gi,'<\\/script')+'</script>';
-const html=fs.readFileSync('dist/index.html','utf8').replace('<link rel="stylesheet" href="photo-studio.css">',()=>'<style>'+fs.readFileSync('dist/photo-studio.css','utf8')+'</style>').replace('<link rel="stylesheet" href="vector-studio.css">',()=>'<style>'+fs.readFileSync('dist/vector-studio.css','utf8')+'</style>').replace('<link rel="stylesheet" href="relief-editor.css">',()=>'<style>'+fs.readFileSync('dist/relief-editor.css','utf8')+'</style>').replace('<link rel="stylesheet" href="fixtures.css">',()=>'<style>'+fs.readFileSync('dist/fixtures.css','utf8')+'</style>').replace('<link rel="stylesheet" href="desktop-updater.css">',()=>'<style>'+fs.readFileSync('dist/desktop-updater.css','utf8')+'</style>').replace('<link rel="stylesheet" href="startup.css">',()=>'<style>'+fs.readFileSync('dist/startup.css','utf8')+'</style>').replace('<link rel="stylesheet" href="help.css">',()=>'<style>'+fs.readFileSync('dist/help.css','utf8')+'</style>').replace('<link rel="stylesheet" href="project-tabs.css">',()=>'<style>'+fs.readFileSync('dist/project-tabs.css','utf8')+'</style>').replace('<link rel="stylesheet" href="workspace.css">',()=>'<style>'+fs.readFileSync('dist/workspace.css','utf8')+'</style>').replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>').replace('<script type="module" src="app.js"></script>',()=>photoAssets+vectorAsset+'<script type="text/plain" id="oficina-cam-license">'+fs.readFileSync('LICENSE','utf8').replaceAll('</script','<\\/script')+'</script><script type="text/plain" id="spacemouse-sdk-license">'+fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8').replaceAll('</script','<\\/script')+'</script><script>'+script.replaceAll('</script','<\\/script')+'</script>');
-if(!html.includes('<meta name="application-version" content="'))throw Error('Metadado da versão ausente.');
+function embeddedPhotoAssets(){
+ const vendor='dist/vendor/opencv-4.10.0/';
+ const worker=fs.readFileSync(vendor+'opencv.js','utf8')+'\n'+fs.readFileSync('dist/photo-contrast-worker.js','utf8');
+ return '<script type="text/plain" id="opencv-license">'+fs.readFileSync(vendor+'LICENSE.txt','utf8')+'</script><script type="text/plain" id="opencv-worker-source">'+worker.replace(/<\/script/gi,'<\\/script')+'</script>';
+}
+// Pages serves large libraries as local worker dependencies on first use.
+// Single-file exports keep the same payloads and notices for offline use.
+const photoAssets=process.argv.includes('--separate-opencv')?'':embeddedPhotoAssets();
 const cadPayload=process.argv.includes('--separate-cad')?'':createPortableCADPayload();
-fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html.replace('<script>',()=>cadPayload+'<script>').replace(/<meta name="application-version" content="[^"]*">/,'<meta name="application-version" content="'+appVersion+'">'));console.log('HTML portátil criado.');
+const bootTag='<script src="boot.js"></script>',appTag='<script type="module" src="app.js"></script>';
+let html=fs.readFileSync('dist/index.html','utf8');
+if(html.split(bootTag).length!==2||html.split(appTag).length!==2)throw Error('Ponto de entrada HTML inesperado.');
+if(!html.includes('<meta name="application-version" content="'))throw Error('Metadado da versão ausente.');
+const boot=fs.readFileSync('dist/boot.js','utf8');
+html=html.replace(bootTag,()=>'<script data-oficina-boot>'+boot.replace(/<\/script/gi,'<\\/script')+'</script>');
+for(const name of ['style.css','workspace.css','relief-editor.css','vector-studio.css','photo-studio.css','fixtures.css','project-tabs.css','help.css','startup.css','desktop-updater.css']){
+ const sheet=name==='style.css'?css:fs.readFileSync('dist/'+name,'utf8');
+ html=html.replace('<link rel="stylesheet" href="'+name+'">',()=>'<style>'+sheet+'</style>');
+}
+const notices='<script type="text/plain" id="oficina-cam-license">'+fs.readFileSync('LICENSE','utf8').replaceAll('</script','<\\/script')+'</script><script type="text/plain" id="spacemouse-sdk-license">'+fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8').replaceAll('</script','<\\/script')+'</script>';
+html=html.replace(/<meta name="application-version" content="[^"]*">/,'<meta name="application-version" content="'+appVersion+'">')
+ .replace(appTag,()=>photoAssets+vectorAsset+notices+cadPayload+'<script>'+script.replaceAll('</script','<\\/script')+'</script>');
+fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');

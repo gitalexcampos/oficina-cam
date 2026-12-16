@@ -1,6 +1,9 @@
-import {getLanguage,subscribeLanguage} from './i18n.js';
+import {getLanguage,subscribeLanguage,translateText} from './i18n.js';
 
 const projectTabWords={
+ de:{tabs:'Projekte',new:'Neues Projekt',close:'Projekt schließen',changed:'Ungespeicherte Änderungen',busy:'In Bearbeitung',title:'Änderungen vor dem Schließen speichern?',message:'Das Projekt „{name}“ enthält ungespeicherte Änderungen.',save:'Speichern und schließen',discard:'Verwerfen und schließen',cancel:'Geöffnet lassen',unnamed:'CAM-Projekt'},
+ it:{tabs:'Progetti',new:'Nuovo progetto',close:'Chiudi progetto',changed:'Modifiche non salvate',busy:'In corso',title:'Salvare le modifiche prima di chiudere?',message:'Il progetto «{name}» contiene modifiche non salvate.',save:'Salva e chiudi',discard:'Ignora modifiche e chiudi',cancel:'Mantieni aperto',unnamed:'Progetto CAM'},
+ fr:{tabs:'Projets',new:'Nouveau projet',close:'Fermer le projet',changed:'Modifications non enregistrées',busy:'En cours',title:'Enregistrer les modifications avant de fermer ?',message:'Le projet « {name} » contient des modifications non enregistrées.',save:'Enregistrer et fermer',discard:'Fermer sans enregistrer',cancel:'Garder ouvert',unnamed:'Projet FAO'},
  en:{tabs:'Projects',new:'New project',close:'Close project',changed:'Unsaved changes',busy:'Working',title:'Save changes before closing?',message:'The project “{name}” has unsaved changes.',save:'Save and close',discard:'Discard and close',cancel:'Keep open',unnamed:'CAM project'},
  pt:{tabs:'Projetos',new:'Novo projeto',close:'Fechar projeto',changed:'Alterações não salvas',busy:'Em andamento',title:'Salvar alterações antes de fechar?',message:'O projeto “{name}” tem alterações não salvas.',save:'Salvar e fechar',discard:'Descartar e fechar',cancel:'Manter aberto',unnamed:'Projeto CAM'},
  es:{tabs:'Proyectos',new:'Nuevo proyecto',close:'Cerrar proyecto',changed:'Cambios sin guardar',busy:'En curso',title:'¿Guardar cambios antes de cerrar?',message:'El proyecto “{name}” tiene cambios sin guardar.',save:'Guardar y cerrar',discard:'Descartar y cerrar',cancel:'Mantener abierto',unnamed:'Proyecto CAM'}
@@ -18,7 +21,9 @@ export function initProjectTabsUI({onNew,onActivate,onClose,doc=globalThis.docum
  const buttons={};for(const key of ['cancel','discard','save']){const button=make('button');button.type='button';button.dataset.action=key;buttons[key]=button;actions.append(button);}dialog.append(title,message,actions);doc.body.append(dialog);
  const nodes=new Map();let state={tabs:[],activeId:null},previousActive=null,pending=null,closeName='',returnFocus=null,destroyed=false;
  const words=()=>projectTabWords[getLanguage()]??projectTabWords.en;
- const invoke=(fn,...args)=>{feedback.hidden=true;try{Promise.resolve(fn?.(...args)).catch(error=>{feedback.textContent=error.message??String(error);feedback.hidden=false;});}catch(error){feedback.textContent=error.message??String(error);feedback.hidden=false;}};
+ let feedbackSource='';
+ const showError=error=>{feedbackSource=error.message??String(error);feedback.textContent=translateText(feedbackSource);feedback.hidden=false;};
+ const invoke=(fn,...args)=>{feedback.hidden=true;try{Promise.resolve(fn?.(...args)).catch(showError);}catch(error){showError(error);}};
  function finish(choice){const task=pending;if(!task)return;pending=null;if(dialog.open)dialog.close();task.resolve(choice);returnFocus?.focus?.({preventScroll:true});returnFocus=null;}
  for(const [key,button]of Object.entries(buttons))button.onclick=()=>finish(key);
  dialog.addEventListener('cancel',event=>{event.preventDefault();finish('cancel');});dialog.addEventListener('close',()=>finish('cancel'));
@@ -37,9 +42,9 @@ export function initProjectTabsUI({onNew,onActivate,onClose,doc=globalThis.docum
    row.button.title=name+(tab.dirty?' · '+text.changed:'')+(tab.busy?' · '+text.busy:'');row.button.setAttribute('aria-label',row.button.title);row.close.setAttribute('aria-label',text.close+': '+name);row.close.title=text.close;
   }
   if(previousActive!==state.activeId){nodes.get(state.activeId)?.root.scrollIntoView?.({block:'nearest',inline:'nearest'});previousActive=state.activeId;}
-  title.textContent=text.title;message.textContent=text.message.replace('{name}',closeName);for(const [key,button]of Object.entries(buttons))button.textContent=text[key];
+  title.textContent=text.title;message.textContent=text.message.replace('{name}',()=>closeName);for(const [key,button]of Object.entries(buttons))button.textContent=text[key];
  }
- const unsubscribe=subscribeLanguage(()=>render());render();
+ const unsubscribe=subscribeLanguage(()=>{if(!feedback.hidden)feedback.textContent=translateText(feedbackSource);render();});render();
  return {element:root,render,askClose({name}){
   if(destroyed)return Promise.resolve('cancel');if(pending)return pending.promise;closeName=name||words().unnamed;returnFocus=doc.activeElement;render();let resolve;const promise=new Promise(done=>resolve=done);pending={promise,resolve};dialog.showModal();buttons.cancel.focus();return promise;
  },destroy(){finish('cancel');destroyed=true;unsubscribe();root.remove();dialog.remove();nodes.clear();}};

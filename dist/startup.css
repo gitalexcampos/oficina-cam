@@ -1,3 +1,26 @@
+/* Rendered before the original controls, even in the offline single-file build.
+   Visibility keeps layout measurements available to the 3D viewport. */
+html[data-cam-boot]{background:#18212c;overflow:hidden}
+html[data-cam-boot] body>:not(#cam-boot):not(#cam-startup):not(.settings-recovery-error){visibility:hidden!important}
+html[data-cam-boot] #cam-startup{opacity:0;pointer-events:none}
+html[data-cam-boot] #cam-startup::backdrop{background:transparent;backdrop-filter:none}
+#cam-boot{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:auto;background:radial-gradient(ellipse at 50% 45%,#273747 0%,#1d2936 45%,#151d27 100%);color:#eef6fc;font:14px/1.45 "Segoe UI",Arial,sans-serif;text-align:center;isolation:isolate}
+#cam-boot .boot-content{width:min(78vw,300px);padding:24px 0 48px}
+#cam-boot .boot-logo svg{display:block;width:clamp(60px,11vh,92px);height:auto;margin:0 auto;filter:drop-shadow(0 8px 14px #09172455)}
+#cam-boot .boot-name{font-size:clamp(21px,5vw,29px);font-weight:700;letter-spacing:.09em;margin:14px 0 28px;white-space:nowrap}
+#cam-boot .boot-name span{color:#86cfed;font-weight:400}
+#cam-boot .boot-track{height:4px;border-radius:4px;overflow:hidden;background:#435365}
+#cam-boot .boot-track::after{content:"";display:block;width:44%;height:100%;background:linear-gradient(90deg,#72bdf0,#63e2ec);border-radius:inherit;animation:boot-travel 1.2s ease-in-out infinite alternate}
+@keyframes boot-travel{from{transform:translateX(0)}to{transform:translateX(127%)}}
+#boot-message{color:#c1d1df;margin-top:14px}
+#cam-boot .boot-version{position:absolute;bottom:22px;color:#95abc0;font-size:12px;letter-spacing:.07em}
+#cam-boot button{margin-top:16px;border:1px solid #81c6ec;border-radius:5px;background:#263e51;color:#e4f5ff;padding:8px 18px;font:inherit;cursor:pointer}
+#cam-boot button:hover,#cam-boot button:focus-visible{background:#385870}
+#cam-boot.boot-done{opacity:0;transition:opacity .14s ease-out;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#cam-startup[open]{transition:opacity .14s ease-out}}
+@media(prefers-reduced-motion:reduce){#cam-boot .boot-track::after{animation:none;width:100%}}
+@media(max-height:310px){#cam-boot .boot-version{display:none}}
+
 .cam-startup{box-sizing:border-box;width:min(960px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #536473;border-radius:14px;background:#252e38;color:#e8f0f5;box-shadow:0 24px 90px #0009;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:auto;color-scheme:dark}
 .cam-startup[hidden],.cam-startup [hidden],.cam-startup-overlay[hidden]{display:none!important}
 .cad-app .cam-startup .cam-startup-header{display:block;height:auto;min-height:0;padding:16px 22px 12px;white-space:normal}
