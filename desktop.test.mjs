@@ -203,8 +203,8 @@ function harness({data={},files={}}={}){
  click(link('','./',['brand']));assert.equal(external.length,1);assert.equal(prevented,5);
  for(const [language,manual,filename] of [
   ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
-  ['de','manual-en.html','Die Datei ist bereits geschlossen.'],['it','manual-en.html','Il file è già chiuso.'],
-  ['fr','manual-en.html','Le fichier est déjà fermé.']
+  ['de','manual-de.html','Die Datei ist bereits geschlossen.'],['it','manual-it.html','Il file è già chiuso.'],
+  ['fr','manual-fr.html','Le fichier est déjà fermé.']
  ]){
   setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
   const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();

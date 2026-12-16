@@ -4,8 +4,8 @@ export const workflowChapters = [
  id:'inicio',title:'Getting started',group:'Start here',
  summary:'From STL to saved project: a straightforward sequence for programming, checking and exporting.',
  html:`
-<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from STL, STEP, IGES and OBJ models or DXF drawings. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; the geometry stays on your computer.</p>
-<p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Help</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese or Spanish; documentation is also available in all three languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
+<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from STL, STEP, IGES and OBJ models or DXF and SVG drawings. You can also import PNG and JPEG images. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; the geometry stays on your computer.</p>
+<p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Help</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese, Spanish, German, Italian or French. The manual is available in all six languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-primeiro-trabalho">Your first job</h2>
 <ol>

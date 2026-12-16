@@ -1,3 +1,8 @@
+import de from './manual-de.mjs';
+import it from './manual-it.mjs';
+import fr from './manual-fr.mjs';
+export const additionalEditions={de,it,fr};
+export const manualLanguages={pt:'Português',en:'English',es:'Español',de:'Deutsch',it:'Italiano',fr:'Français'};
 // Authored manual chrome. Chapter bodies are translated in dedicated modules.
 export const manualShellTranslations={
  'Referência de campos e comandos':['Fields and commands reference','Referencia de campos y comandos'],
@@ -23,11 +28,13 @@ export const manualShellTranslations={
  'Idioma':['Language','Idioma']
 };
 export function localizeManualText(source,language='pt',dictionary=manualShellTranslations){
- if(language==='pt')return source;const index=language==='en'?0:1;
+ if(language==='pt')return source;
+ if(dictionary===manualShellTranslations && additionalEditions[language])dictionary=additionalEditions[language].shell;
+ const index=language==='en'?0:1;
  const entries=Object.entries(dictionary).sort((a,b)=>b[0].length-a[0].length),mapping=new Map(entries);
  if(!entries.length)return source;
  const expression=new RegExp(entries.map(([key])=>key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
  return source.replace(expression,key=>{const value=mapping.get(key);return Array.isArray(value)?value[index]:typeof value==='object'?value[language]??key:value;});
 }
-export function manualLanguageControls(language){return '<label class="manual-language-label">'+localizeManualText('Idioma',language)+' <select id="manual-language" aria-label="'+localizeManualText('Idioma',language)+'">'+[['pt','Português'],['en','English'],['es','Español']].map(([code,label])=>'<option value="'+code+'"'+(code===language?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';}
+export function manualLanguageControls(language){return '<label class="manual-language-label">'+localizeManualText('Idioma',language)+' <select id="manual-language" aria-label="'+localizeManualText('Idioma',language)+'">'+Object.entries(manualLanguages).map(([code,label])=>'<option value="'+code+'"'+(code===language?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';}
 export const manualLanguageScript="const languagePicker=document.getElementById('manual-language');if(languagePicker)languagePicker.addEventListener('change',()=>{const code=languagePicker.value;location.href=(code==='pt'?'manual.html':'manual-'+code+'.html')+location.hash;});";

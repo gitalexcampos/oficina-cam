@@ -1,3 +1,4 @@
+import {additionalEditions} from './manual-localization.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,7 @@ import {translateText} from './dist/i18n.js';
 import {MCP_TOOLS} from './dist/mcp-schema.js';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const languages=['pt','en','es'];
+const languages=['pt','en','es','de','it','fr'];
 const built=Object.fromEntries(languages.map(language=>[language,renderManual(language)]));
 const collect=(source,pattern)=>[...source.matchAll(pattern)].map(match=>match[1]);
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -22,30 +23,42 @@ const plain=html=>html.replace(/<[^>]*>/g,'').replaceAll('&amp;','&').replaceAll
 const anchors=html=>collect(html,/\bid="([^"]+)"/g).sort();
 const articles=html=>[...html.matchAll(/<article\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
 const expectedShell={
+ de:['Oficina CAM – Handbuch','Zum Inhalt','Im Handbuch suchen','Auf dieser Seite','Felder und Befehle'],
+ it:['Manuale di Oficina CAM','Vai al contenuto','Cerca nel manuale','In questa pagina','Riferimento dei campi e dei comandi'],
+ fr:['Manuel d’Oficina CAM','Aller au contenu','Rechercher dans le manuel','Sur cette page','Référence des champs et commandes'],
  pt:['Manual do Oficina CAM','Pular para o conteúdo','Encontrar no manual','Nesta página','Referência de campos e comandos'],
  en:['Oficina CAM manual','Skip to content','Find in the manual','On this page','Fields and commands reference'],
  es:['Manual de Oficina CAM','Saltar al contenido','Encontrar en el manual','En esta página','Referencia de campos y comandos']
 };
 const operationTitles={
+ de:['Planfräsen','2D-Schruppen','3D-Schruppen','2D-Kontur','3D-Parallelfräsen','Bohren'],
+ it:['Spianatura','Sgrossatura 2D','Sgrossatura 3D','Contorno 2D','Parallelo 3D','Foratura'],
+ fr:['Surfaçage','Ébauche 2D','Ébauche 3D','Contour 2D','Parallèle 3D','Perçage'],
  en:['Face Milling','Layer Roughing (older projects)','3D Roughing','2D Roughing','2D Contour','3D Parallel'],
  es:['Planeado','Desbaste por capas (proyectos anteriores)','Desbaste 3D','Desbaste 2D','Contorno 2D','Paralelo 3D']
 };
 const modelWorkflow={
+ de:['Modell importieren','SolidCraft','STEP','STL','Modell einrichten'],
+ it:['Importa modello','SolidCraft','STEP','STL','Configura modello'],
+ fr:['Importer un modèle','SolidCraft','STEP','STL','Configurer le modèle'],
  pt:['Importar modelo → Do SolidCraft','Do computador','Configurar modelo','mesmo painel','Orientar peça','Exportar STL','Somente a aba de projeto ativa no CAM sincroniza','Nomes iguais não bastam','Do corpo CAD ao projeto CAM','A versão web não oferece esse integrador'],
  en:['Import model → From SolidCraft','From computer','Configure model','same panel','Orient part','Export STL','Only the active CAM project tab synchronizes','Matching names are insufficient','From CAD body to CAM project','The web version has no connector'],
  es:['Importar modelo → De SolidCraft','Del equipo','Configurar modelo','mismo panel','Orientar pieza','Exportar STL','Solo se sincroniza la pestaña de proyecto activa en CAM','Los nombres iguales no bastan','Del cuerpo CAD al proyecto CAM','La versión web no ofrece este integrador']
 };
 const mcpWorkflow={
+ de:['MCP','UTF-8','49731','Projekt'],it:['MCP','UTF-8','49731','progetto'],fr:['MCP','UTF-8','49731','projet'],
  pt:['MCP · Assistentes de IA','Ativar servidor MCP','Permitir alterações nos projetos','Copiar configuração HTTP','A versão web não inclui esse servidor','somente a aba ativa','UTF-8','não vincula um destino de salvamento automático'],
  en:['MCP · AI assistants','Enable MCP server','Allow project changes','Copy HTTP configuration','The web version does not include this server','active tab only','UTF-8','does not bind an autosave destination'],
  es:['MCP · Asistentes de IA','Activar servidor MCP','Permitir cambios en los proyectos','Copiar configuración HTTP','La versión web no incluye este servidor','solo a la pestaña activa','UTF-8','no vincula un destino de guardado automático']
 };
-const mcpKeyPlaceholder={pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
+const mcpKeyPlaceholder={de:'YOUR_KEY',it:'YOUR_KEY',fr:'YOUR_KEY',pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,36,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,37,language+': complete manual, including generated field reference');
+ const guide=articles(html).find(([,id])=>id==='novidades-091')?.[2];
+ for(const word of ['v0.91.0','OpenCV','G64','Photo V-Carve','.ofcam','novidades-091-desbaste'])assert.ok(guide?.includes(word),language+': 0.91 '+word);
  const updates=articles(html).find(([,id])=>id==='novidades-089')?.[2];
  assert.ok(updates?.includes('v0.89.0'),language+': links to the 0.89 release');
  for(const id of ['contorno-externo','desbaste-2d','adaptativo-2d','paralelo-3d','furacao']) {
@@ -60,7 +73,7 @@ for(const language of languages){
  assert.deepEqual(diagrams,built.pt.diagrams);assert.equal(diagrams.length,12);
  const model=articles(html).find(([,id])=>id==='modelo')?.[2];assert.ok(model);
  const solidcraft=articles(html).find(([,id])=>id==='solidcraft-desktop')?.[2];assert.ok(solidcraft,language+': dedicated SolidCraft chapter');
- assert.ok(html.includes('<p class="nav-label">'+({pt:'Integração',en:'Integration',es:'Integración'}[language])+'</p>'),language+': dedicated integration navigation group');
+ assert.ok(html.includes('<p class="nav-label">'+({de:'Integration',it:'Integrazione',fr:'Intégration',pt:'Integração',en:'Integration',es:'Integración'}[language])+'</p>'),language+': dedicated integration navigation group');
  assert.ok(solidcraft.includes('id="solidcraft-desktop-problemas"'),language+': SolidCraft troubleshooting');
  const post=articles(html).find(([,id])=>id==='gcode')?.[2];assert.ok(post);
  for(const term of ['gcode-pos-processador','gcode-grbl','gcode-linuxcnc','Mach3','GRBL 1.1','LinuxCNC','.tap','.nc','.ngc','G49','G91.1','G64 P… Q0','https://github.com/gnea/grbl/blob/master/README.md','https://linuxcnc.org/docs/html/gcode/m-code.html','https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64'])assert.ok(post.includes(term),language+': post-processor guide '+term);
@@ -96,7 +109,7 @@ for(const language of languages){
  if(language!=='pt'){
   for(const text of expectedShell.pt)assert.ok(!html.includes(text),language+': no Portuguese shell text: '+text);
   for(const title of operationTitles[language])assert.ok(chapters.some(chapter=>chapter.title===title),language+': strategy '+title);
-  const dictionary=language==='en'?enDiagrams:esDiagrams;
+  const dictionary=additionalEditions[language]?.diagrams??(language==='en'?enDiagrams:esDiagrams);
   for(const id of diagrams){
    const figure=[...html.matchAll(/<figure\b[^>]*>[\s\S]*?<\/figure>/g)].map(match=>match[0]).find(value=>value.includes('aria-labelledby="'+id+'-svg-title'));
    assert.ok(figure,language+': SVG figure '+id);
@@ -172,12 +185,12 @@ const tempBase=fs.realpathSync(os.tmpdir()),output=fs.mkdtempSync(path.join(temp
 try{
  const command=spawnSync(process.execPath,['build-manual.mjs',output],{cwd:root,encoding:'utf8'});
  assert.equal(command.status,0,command.stderr||command.stdout);
- assert.deepEqual(fs.readdirSync(output).sort(),['manual-en.html','manual-es.html','manual.html']);
+ assert.deepEqual(fs.readdirSync(output).sort(),['manual-de.html','manual-en.html','manual-es.html','manual-fr.html','manual-it.html','manual.html']);
  for(const language of languages){const name=language==='pt'?'manual.html':'manual-'+language+'.html';assert.equal(fs.readFileSync(path.join(output,name),'utf8'),built[language].html,'CLI and rendered '+language+' manual match');}
 }finally{
  const relative=path.relative(tempBase,path.resolve(output));
  assert.ok(relative.startsWith('oficina-manual-languages-')&&!relative.includes(path.sep)&&!path.isAbsolute(relative));
  fs.rmSync(output,{recursive:true,force:true});
 }
-assert.throws(()=>renderManual('de'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES complete standalone manual builds, 36 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
+console.log('PASS: PT/EN/ES/DE/IT/FR complete standalone manual builds, 37 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
