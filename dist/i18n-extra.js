@@ -1,6 +1,17 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Desbaste comum":{"en":"Standard roughing","es":"Desbaste convencional"},
+ "Adaptativo (experimental)":{"en":"Adaptive (experimental)","es":"Adaptativo (experimental)"},
+ "Trocoidal (experimental)":{"en":"Trochoidal (experimental)","es":"Trocoidal (experimental)"},
+ "Adaptativo + trocoidal automático (experimental)":{"en":"Adaptive + automatic trochoidal (experimental)","es":"Adaptativo + trocoidal automático (experimental)"},
+ "Prioriza os arcos trocoidais e usa o adaptativo para completar o corte onde for necessário.":{"en":"Prioritizes trochoidal arcs and uses adaptive cuts to finish clearing where needed.","es":"Da prioridad a los arcos trocoidales y usa el desbaste adaptativo para completar el corte donde sea necesario."},
+ "Prioriza ciclos trocoidais em canais e o adaptativo em áreas abertas. Se não couber um ciclo, usa o adaptativo.":{"en":"Favors trochoidal cycles in slots and adaptive clearing in open areas. Where a cycle cannot fit, it uses adaptive clearing.","es":"Prioriza ciclos trocoidales en canales y el desbaste adaptativo en zonas abiertas. Si no cabe un ciclo, usa el adaptativo."},
+ "camada principal":{"en":"main layer","es":"capa principal"},
+ "altura de subida nas paredes":{"en":"wall step-up height","es":"altura de subida por las paredes"},
+ "O cálculo das voltas atingiu o limite. O adaptativo continuou o desbaste.":{"en":"The cycle calculation reached its limit. Adaptive clearing continued the cut.","es":"El cálculo de ciclos alcanzó su límite. El desbaste adaptativo continuó el corte."},
+ "Ciclos trocoidais":{"en":"Trochoidal cycles","es":"Ciclos trocoidales"},
+ "Somente adaptativo neste percurso.":{"en":"This toolpath uses adaptive clearing only.","es":"Esta trayectoria solo usa desbaste adaptativo."},
  "Movimento no Mach3":{"en":"Mach3 motion","es":"Movimiento en Mach3"},
  "G64 · Mais rápido (padrão)":{"en":"G64 · Faster (default)","es":"G64 · Más rápido (predeterminado)"},
  "Híbrido · Melhor custo-benefício":{"en":"Hybrid · Best balance","es":"Híbrido · Mejor equilibrio"},

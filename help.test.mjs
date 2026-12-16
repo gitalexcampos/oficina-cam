@@ -47,6 +47,18 @@ function harness(){
 }
 
 {
+ const h=harness(),field=h.control('adaptiveStrategy','select'),label=h.control('strategy-label','label');
+ label.append(field);
+ h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.hidden,false);
+ assert.equal(h.popup.children[0].textContent,'Estratégia de desbaste');
+ const text=h.popup.children[1].textContent;
+ assert.match(text,/Desbaste comum.*contornos.*Adaptativo ajusta.*Trocoidal prioriza arcos.*automático prioriza ciclos em canais/s);
+ assert.match(translateText(text,'en'),/Standard roughing.*Adaptive adjusts.*Trochoidal favors arcs.*cycles in slots.*open areas/s);
+ assert.match(translateText(text,'es'),/desbaste convencional.*adaptativo ajusta.*trocoidal prioriza arcos.*ciclos en canales.*zonas abiertas/s);
+ assert.equal(field.getAttribute('aria-describedby'),'cam-context-help');
+}
+{
  const h=harness(),field=h.control('adaptiveMotion','select'),label=h.control('motion-label','label');
  label.append(field);
  h.emit('pointerover',label);h.tick(1500);

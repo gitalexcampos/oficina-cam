@@ -1,3 +1,4 @@
+import {trochoidalPasses} from './adaptive-trochoidal.js';
 import {adaptive3DMotion,validateAdaptive3DMotion} from './adaptive-3d-motion.js';
 import {sweptStock,coverageLedger,certifyTransferEngagement,sweepAlreadyClear,sameRoundedDirection} from './adaptive-2d.js';
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
@@ -81,6 +82,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  const snap=(value,i)=>origin.position[i]+Math.round((value-origin.position[i])*1000)/1000;
  const heightAbove=value=>origin.position[2]+Math.ceil((value-origin.position[2])*1000-1e-8)/1000;
  const stats={strategy:'engagement',experimental:true,engagementLimitDegrees,spirals:0,cuts:0,verifiedLinks:0,rejected:0,verifiedLength:0};
+ if(p.adaptiveStrategy)stats.trochoidal={cycles:0,lanes:0,cutLength:0,returnLength:0,advance:0,bounded:false};
  const linkSegments=new WeakSet();
  // G64 and hybrid use the same nominal ordering and stock-checked links.
  // Only hybrid adds protected stops for controller rounding afterwards.
@@ -194,7 +196,37 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
    }
   }
   const external=components.some(c=>c.external);
-  if(external)tryEnvelope();
+  const automatic=p.adaptiveStrategy==='auto';
+  const useCycles=!!p.adaptiveStrategy&&kind==='main';
+  function runCycles(center,orbit,ring,anchors){
+   const prior=stats.trochoidal.cycles;
+   trochoidalPasses({automatic,center,ring,stock,radius,orbit,radialEngagement,clearance,
+    room,safe,check,snap,certifiedAir,stats:stats.trochoidal,complete:coverage.complete,
+    accept(a,b,j,n,cycle){
+     stock.accept(a,b);coverage.accept(a,b);remember(a,b);
+     stats.cuts++;stats.verifiedLength+=distance(a,b);
+     if(j===n||cycle%3===0&&j%3===0)anchors.push(seedHeading(a,b));
+    },
+    finish(path){
+     output(path.map(point=>[...point,z]),p.feed,z+.5);loops++;
+     anchors.push(seedHeading(path.at(-1),path.at(-2)));
+    }
+   });
+   return prior!==stats.trochoidal.cycles;
+  }
+  if(external&&useCycles){
+   // A stock-edge start needs no helix: keep the entire initial orbit
+   // outside the blank. Its chords are checked but never credited as cuts.
+   const orbit=p.adaptiveHelixDiameter/2,pad=radius+orbit+Math.max(.05,radius*.05);
+   const middle=bounds.min.map((v,k)=>(v+bounds.max[k])/2);
+   for(const axis of [0,1]){
+    const center=middle.slice();center[axis]=bounds.min[axis]-pad;
+    const originXY=center.map(snap);
+    const opening=helix(originXY,orbit,z,z,Math.tan(Math.PI*p.adaptiveRampAngle/180),tolerance,snap,safe);
+    if(opening&&runCycles(originXY,orbit,opening.ring,seeds))break;
+   }
+  }
+  if(external&&!seeds.length)tryEnvelope();
   if(coverage.complete())return summary();
   if(external&&!seeds.length){
    // A fixture or concavity can invalidate the global spiral. Local fronts
@@ -286,7 +318,10 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
     stock.accept(a,b);coverage.accept(a,b);remember(a,b);anchors.push(seedHeading(a,b));
    }
    output(path,p.plunge,upperZ+.5,path.length-1);entries++;
-   growPocket(center,orbit,ring[0],anchors);
+   if(!useCycles||automatic)growPocket(center,orbit,ring[0],anchors);
+   if(useCycles&&!coverage.complete()&&!runCycles(center,orbit,ring,anchors)&&!automatic){
+    growPocket(center,orbit,ring[0],anchors);
+   }
    followFront(anchors);
   }
   return summary();

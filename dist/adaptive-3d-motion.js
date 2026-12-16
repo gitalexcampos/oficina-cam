@@ -11,7 +11,9 @@ export function adaptive3DMotion(p){
 }
 
 export function validateAdaptive3DMotion(p){
- if(!adaptive3DMotion(p)||((p.adaptiveMotion!==undefined||p.adaptiveHybrid===true)&&
+ const strategy=p.adaptiveStrategy;
+ if(strategy!==undefined&&!['trochoidal','auto'].includes(strategy))throw Error('Ativação do Adaptativo 3D inválida.');
+ if(!adaptive3DMotion(p)||((strategy!==undefined||p.adaptiveMotion!==undefined||p.adaptiveHybrid===true)&&
     (p.operation!=='adaptive3d'||p.adaptiveEngagement!==true))){
   throw Error('Ativação do Adaptativo 3D inválida.');
  }
