@@ -26,12 +26,15 @@ function machineMotionLimits(segment,machine){
   for(const axis of geometry.arcAxes??[0,1,2]){const p=machine.axes?.[machineMotionAxes[axis]];speed=Math.min(speed,(p?.maxFeed??machine.maxFeed)/60);acceleration=Math.min(acceleration,p?.acceleration??machine.acceleration);}
   const budget=acceleration/Math.SQRT2;speed=Math.min(speed,Math.sqrt(budget*geometry.radius));acceleration=budget;
  }else for(let i=0;i<3;i++){const component=Math.abs(start[i]);if(component<=1e-12)continue;const p=machine.axes?.[machineMotionAxes[i]];speed=Math.min(speed,(p?.maxFeed??machine.maxFeed)/60/component);acceleration=Math.min(acceleration,(p?.acceleration??machine.acceleration)/component);}
- return {length,speed,acceleration,start,end,exact:geometry?.exactStop===true,command:geometry?.commandId,operation:segment.operationIndex??0,kind:segment.kind};
+ return {length,speed,acceleration,start,end,exact:geometry?.exactStop===true,destinationOnly:geometry?.destinationOnly===true,command:geometry?.commandId,operation:segment.operationIndex??0,kind:segment.kind};
 }
 function machineMotionJunction(previous,current,machine){
  if(!previous||previous.kind==='dwell'||current.kind==='dwell'||previous.operation!==current.operation)return 0;
  const sameArc=previous.command!==undefined&&previous.command===current.command;
- if(!sameArc&&(previous.exact||current.exact))return 0;
+ // A hybrid linear block in G61 must finish at rest. The reverse pass
+ // already accounts for braking into that endpoint. Do not add a second
+ // stop at its start when the preceding G64 block could blend into it.
+ if(!sameArc&&(previous.exact||current.exact&&!current.destinationOnly))return 0;
  if((previous.kind==='rapid')!==(current.kind==='rapid'))return 0;
  const cap=Math.min(previous.speed,current.speed);if(sameArc)return cap;
  const cosine=Math.max(-1,Math.min(1,machineMotionDot(previous.end,current.start)));

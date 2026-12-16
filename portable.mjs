@@ -49,7 +49,7 @@ const parallelFrameModule=fs.readFileSync('dist/parallel-frame.js','utf8').repla
 const parallelLoops=fs.readFileSync('dist/parallel-loops.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const localLinks=fs.readFileSync('dist/local-links.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const faceResolution=fs.readFileSync('dist/face-resolution.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
-const adaptive3d=scopedModule('adaptive-3d-spiral.js')+'\n'+scopedModule('adaptive-3d-load.js')+'\n'+fs.readFileSync('dist/adaptive-3d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const adaptive3d=['adaptive-3d-spiral.js','adaptive-hybrid-links.js','adaptive-3d-load.js','adaptive-hybrid.js'].map(name=>scopedModule(name)).join('\n')+'\n'+fs.readFileSync('dist/adaptive-3d.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const simulation=fs.readFileSync('dist/simulation.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export class','class');
 const program=fs.readFileSync('dist/program.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const restStockModule=fs.readFileSync('dist/rest-stock.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');

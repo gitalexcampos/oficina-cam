@@ -41,8 +41,17 @@ assert.equal(field('adaptive-engagement-hint').hidden,false);
 const saved=structuredClone(editor.readParameters());
 assert.equal(saved.adaptiveEngagement,true);
 assert.equal(saved.adaptiveLoad,.8);
+assert.equal(saved.adaptiveHybrid,undefined);
+assert.equal(field('adaptive-hybrid-field').hidden,false);
+field('adaptiveHybrid').checked=true;
+editor.updateMeshUI();
+const hybrid=structuredClone(editor.readParameters());
+assert.equal(hybrid.adaptiveHybrid,true);
+assert.equal(field('adaptive-hybrid-hint').hidden,false);
 editor.resetDraft();
 assert.equal(editor.readParameters().adaptiveEngagement,undefined);
+assert.equal(field('adaptiveHybrid').checked,false);
+assert.equal(field('adaptive-hybrid-field').hidden,true);
 assert.equal(field('restMachining').disabled,false);
 editor.applyParameterInputs({...legacy,restMachining:true});
 editor.updateMeshUI();
@@ -61,6 +70,14 @@ const opened=parseProject(raw);
 assert.equal(opened.operations[0].parameters.adaptiveEngagement,true);
 assert.equal(opened.draft.parameters.adaptiveEngagement,undefined);
 assert.equal(serializeProject(opened),raw);
+opened.operations[0].parameters=hybrid;
+const withHybrid=parseProject(serializeProject(opened));
+editor.applyParameterInputs(withHybrid.operations[0].parameters);
+assert.equal(editor.readParameters().adaptiveHybrid,true);
+for(const bad of [{adaptiveEngagement:false},{adaptiveHybrid:1}]){
+ opened.operations[0].parameters={...hybrid,...bad};
+ assert.throws(()=>serializeProject(opened),/Adaptativo 3D/);
+}
 opened.operations=[];
 assert.equal(JSON.parse(serializeProject(opened)).version,2);
 opened.draft.parameters={...saved,adaptiveLoad:null};
@@ -74,4 +91,8 @@ const report=editor.adaptiveEngagementStatus({p:saved,adaptive3d:{mainLayers:2,f
 assert.match(report,/53\.1° · Mach3 G61/);
 assert.match(translateText(report,'en'),/Some regions contain uncut material/);
 assert.match(translateText(report,'es'),/Queda material sin cortar/);
+const details=editor.adaptiveEngagementStatus({p:hybrid,adaptive3d:{mainLayers:1,fineLayers:0,
+ engagementLimitDegrees:53.13,residualPercent:1,avoidedRetracts:5,hybrid:{blended:15,exact:4}}});
+assert.match(translateText(details,'en'),/Retracts avoided · 5 · G64 junctions · 15 · Internal stops · 4/);
+assert.match(translateText(details,'es'),/Retracciones evitadas · 5/);
 console.log('PASS: 3D adaptive draft, edit, persistence, isolation, controls and translated results.');

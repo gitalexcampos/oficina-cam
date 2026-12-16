@@ -71,6 +71,18 @@ export function sweptStock(radius,entry,geometry){
  if(!entry.stockBounds)add(entry.center,entry.center,entry.radius);
  return {
   accept:(a,b)=>add(a,b,radius),
+  // A rounded centerline can only guarantee the smaller interior capsule.
+  // Never index such a sweep as an exact tool axis.
+  acceptInset(a,b,inset){
+   if(inset>0&&inset<radius)add(a,b,radius-inset);
+  },
+  diskWitness(x,y,margin){
+   const candidates=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
+   for(let i=(candidates?.length??0)-1;i>=0;i--){
+    if(containsDisk(candidates[i],x,y,margin))return candidates[i].a;
+   }
+   return null;
+  },
   nearbySweeps(point){
    const x=Math.floor(point[0]/binSize),y=Math.floor(point[1]/binSize),nearby=new Set();
    for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++)

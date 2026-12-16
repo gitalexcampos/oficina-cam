@@ -141,6 +141,10 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(input.adaptiveEngagement&&out.restMachining)throw Error('O Adaptativo 3D experimental não aceita usinagem de resíduos.');
   if(input.adaptiveEngagement)out.adaptiveEngagement=true;
  }
+ if(Object.hasOwn(input,'adaptiveHybrid')){
+  if(typeof input.adaptiveHybrid!=='boolean'||input.adaptiveHybrid&&!out.adaptiveEngagement)throw Error('Ativação do Adaptativo 3D inválida.');
+  if(input.adaptiveHybrid)out.adaptiveHybrid=true;
+ }
  // Facing margins and extra layers belong to this operation, not to the setup.
  // Missing fields retain the legacy top-only behavior; a blank draft remains
  // editable without silently enabling or repairing an incomplete cut.

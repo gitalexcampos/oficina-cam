@@ -73,6 +73,7 @@ function drillingContext(model,p){
  return {origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),bounds:[-mx,-my,width+mx,length+my]};
 }
 export function validate(p,m){
+ if(p.adaptiveHybrid!==undefined&&(typeof p.adaptiveHybrid!=='boolean'||p.adaptiveHybrid&&!p.adaptiveEngagement))throw Error('Ativação do Adaptativo 3D inválida.');
  if(p.operation!=='adaptive3d'&&p.adaptiveEngagement)throw Error('Ativação do Adaptativo 3D inválida.');
  if(p.cadFaces!==undefined&&(!['adaptive3d','parallel','zContour','scallop'].includes(p.operation)||p.areaMode!=='faces'||p.areaFaces?.length||p.cadParallelFaces!==undefined||!Array.isArray(p.cadFaces)))
   throw Error('Seleção de faces CAD inválida.');
@@ -252,6 +253,66 @@ export function pathSegmentFeed(result,pathIndex,pointIndex,endIndex=pointIndex)
  if(Array.isArray(feeds))for(let i=pointIndex;i<=endIndex;i++){const value=feeds[i];if(Number.isFinite(value)&&value>0&&(result.p.operation==='adaptive2d'||value<=nominal))feed=result.p.operation==='adaptive2d'?value:Math.min(feed,value);}
  return motionFeedValue(feed);
 }
+// Only the experimental planner may relax its exact-stop default. Validate
+// the entire index table before streaming any motion. Missing or malformed
+// entries retain the operation's G61 fallback, never an unchecked G64 span.
+export function validatedHybridStops(result){
+ const {p,paths,pathExactStops:rows}=result;
+ if(!Array.isArray(rows)||rows.length!==paths.length||p.pathControl!=='exact'||
+    p.operation!=='adaptive3d'||p.tool!=='flat'||p.adaptiveEngagement!==true||
+    p.adaptiveHybrid!==true||
+    result.adaptive3d?.strategy!=='engagement')return null;
+ let exact=0,interior=0;
+ for(let i=0;i<rows.length;i++){
+  const indices=rows[i];
+  if(!Array.isArray(indices))return null;
+  let last=0;
+  for(const index of indices){
+   if(!Number.isInteger(index)||index<=last||index>=paths[i].length-1)return null;
+   last=index;
+  }
+  if(result.pathRampEnds?.[i]===0){
+   exact+=indices.length;
+   interior+=Math.max(0,paths[i].length-2);
+  }
+ }
+ // Cross-check the planner's optional summary and the endpoints of each
+ // replacement transfer before granting any of the requested blends.
+ const report=result.adaptive3d.hybrid;
+ if(report!==undefined&&(report?.exact!==exact||report?.blended!==interior-exact))return null;
+ if(result.hybridLinks!==undefined){
+  if(!Array.isArray(result.hybridLinks))return null;
+  let current=-1,stops;
+  for(const link of result.hybridLinks){
+   if(!Array.isArray(link)||link.length!==2)return null;
+   const [i,to]=link;
+   if(!Number.isInteger(i)||i<0||i>=rows.length||!Number.isInteger(to)||to<1||to>=paths[i].length)return null;
+   if(current!==i){current=i;stops=new Set(rows[i]);}
+   if((to>1&&!stops.has(to-1))||(to<paths[i].length-1&&!stops.has(to)))return null;
+  }
+ }
+ return rows;
+}
+// G61 protects the arrival at a vertex. The approach (or the previous
+// row's final block) always arrives at vertex zero in G61. Keep the whole
+// row exact if an arc, lift, ramp or rounded-away move could hide a stop.
+export function hybridRowStops(result,rows,index,origin){
+ if(!rows)return null;
+ const row=result.paths[index];
+ if(row.length<3||result.pathRampEnds?.[index]!==0||result.pathArcs?.[index]?.length||
+    result.pathMicroLifts?.[index]?.length||result.pathFeeds?.[index]!==result.p.feed)return null;
+ for(let i=1;i<row.length;i++){
+  const a=row[i-1],b=row[i];
+  if(a[2]!==b[2])return null;
+  if(Math.abs(a[0]-b[0])<=.001&&Math.abs(a[1]-b[1])<=.001){
+   const from=toWork(a,origin),to=toWork(b,origin);
+   if(from.every((v,k)=>Number(v.toFixed(3))===Number(to[k].toFixed(3))))return null;
+  }
+ }
+ const stops=new Set(rows[index]);
+ stops.add(row.length-1);
+ return stops;
+}
 // A micro-lift is not an air-cut inference made by the post. It requires a
 // planner certificate from the stock BEFORE the move. Bind it to the rounded
 // cutter/endpoints; stale metadata falls back to the ordinary cutting move.
@@ -284,19 +345,19 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
  }
  return runs;
 }
-function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
+function* gcodeVerboseLines(result,hybridStops=null){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)',
   ...(result.adaptive2d?.entryMode==='stock-edge'?['(STOCK-EDGE ENTRY / CHECK EXTERIOR CLEARANCE)']:[])]:[];
  const parallelComments=p.operation==='parallel'?[`(PARALELO 3D / ANGULO DOS PASSES ${f(parallelFrame(p,origin).angle)} GRAUS EM G54)`,...(result.links?.smoothLoops?['(VIRADAS TANGENCIAIS XY CERTIFICADAS / AVANCO DE CORTE)']:[])]:[];
  const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
- const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)',a3.strategy==='engagement'?`(EXPERIMENTAL / LIMITE LATERAL ${f(a3.engagementLimitDegrees)} GRAUS / EXCETO HELICES / VALIDAR NA SIMULACAO)`:'(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),result.restMachining?.enabled?'(RESIDUOS - ESTOQUE PREVISTO DAS OPERACOES ANTERIORES / DEVEM TER SIDO EXECUTADAS)':'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
+ const a3=result.adaptive3d,adaptiveComments=a3?[`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)',a3.strategy==='engagement'?`(EXPERIMENTAL / LIMITE LATERAL ${f(a3.engagementLimitDegrees)} GRAUS / EXCETO HELICES / VALIDAR NA SIMULACAO)`:'(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(hybridStops?'(MACH3 HIBRIDO / G64 LATERAL / G61 EM ENTRADAS, RETRACOES E PONTOS PROTEGIDOS)':p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),result.restMachining?.enabled?'(RESIDUOS - ESTOQUE PREVISTO DAS OPERACOES ANTERIORES / DEVEM TER SIDO EXECUTADAS)':'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
  if(a3?.strategy==='engagement'&&a3.unreachableContours)adaptiveComments.push('(ATENCAO / MATERIAL REMANESCENTE EM REGIOES SEM CORTE VERIFICADO)');
  if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
  if(a3?.links?.microLifts)adaptiveComments.push('(LIGACOES INTERNAS LIVRES: MICRO-ELEVACAO Z 0.300 MM / RETORNO EM AVANCO DE MERGULHO)');
  if(a3?.corners?.reducedSegments)adaptiveComments.push('(CANTOS: REDUCAO LOCAL DE AVANCO E CONCORDANCIA QUANDO GEOMETRICAMENTE LIVRE)');
  const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
  const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
- yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...(Number.isFinite(result.contours?.cadPocketFloorZ)?['(FUNDO CAD G54 Z'+f(result.contours.cadPocketFloorZ-oz)+' / ILHAS PRESERVADAS)']:[]),...adaptiveComments,...experimentalComments,...(p.operation==='vcarve'?['(ENTALHE EM V / PROFUNDIDADE MAXIMA '+f(p.depth)+' MM)']:[]),...(p.operation==='trace'?['(GRAVACAO EM LINHA / CENTRO DO TRACO / PROFUNDIDADE '+f(p.depth)+' MM)']:[]),...parallelComments,...(result.profile2d?[`(CONTORNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(result.contours.layers?'(DESBASTE 2D / '+result.contours.layers.length+' CAMADAS / Z FINAL G54 '+f(result.contours.z-oz)+')':contourZs.length>1?`(ACABAMENTO PLANO / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(ACABAMENTO PLANO / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),(result.contours.layers?'(DESBASTE 2D: PASSADAS EM PROFUNDIDADE / ENTRADAS VERTICAIS)':'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)'),...(result.contours.wallClearance?.adjusted?['(AFASTAMENTO DAS PAREDES - MATERIAL ACIMA DO CORTE UTIL PRESERVADO)',`(HASTE D${f(result.contours.wallClearance.shankDiameter)} / ESTOQUE PREVISTO / MALHA ${f(result.contours.wallClearance.resolution)} MM)`]:[])]:[]),...(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'?[`(LADO DA SILHUETA: ${(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'))==='outside'?'EXTERNO':'INTERNO'})`]:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)',(result.fixtureReport?'(FIXADORES: CONSULTE O RELATORIO E OS COMPONENTES NAO VERIFICADOS)':'(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'),'G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)?['G91.1',(result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
+ yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...(Number.isFinite(result.contours?.cadPocketFloorZ)?['(FUNDO CAD G54 Z'+f(result.contours.cadPocketFloorZ-oz)+' / ILHAS PRESERVADAS)']:[]),...adaptiveComments,...experimentalComments,...(p.operation==='vcarve'?['(ENTALHE EM V / PROFUNDIDADE MAXIMA '+f(p.depth)+' MM)']:[]),...(p.operation==='trace'?['(GRAVACAO EM LINHA / CENTRO DO TRACO / PROFUNDIDADE '+f(p.depth)+' MM)']:[]),...parallelComments,...(result.profile2d?[`(CONTORNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(result.contours.layers?'(DESBASTE 2D / '+result.contours.layers.length+' CAMADAS / Z FINAL G54 '+f(result.contours.z-oz)+')':contourZs.length>1?`(ACABAMENTO PLANO / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(ACABAMENTO PLANO / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),(result.contours.layers?'(DESBASTE 2D: PASSADAS EM PROFUNDIDADE / ENTRADAS VERTICAIS)':'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)'),...(result.contours.wallClearance?.adjusted?['(AFASTAMENTO DAS PAREDES - MATERIAL ACIMA DO CORTE UTIL PRESERVADO)',`(HASTE D${f(result.contours.wallClearance.shankDiameter)} / ESTOQUE PREVISTO / MALHA ${f(result.contours.wallClearance.resolution)} MM)`]:[])]:[]),...(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'?[`(LADO DA SILHUETA: ${(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'))==='outside'?'EXTERNO':'INTERNO'})`]:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)',(result.fixtureReport?'(FIXADORES: CONSULTE O RELATORIO E OS COMPONENTES NAO VERIFICADOS)':'(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'),'G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)?['G91.1',(result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'&&!hybridStops?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
  let activeArcPlane='G17';
  function* arcLines(arc,feed){const [x,y,z]=arc.endPoint,plane=mach3ArcPlane(arc);if(activeArcPlane!==plane.code){yield plane.code;activeArcPlane=plane.code;}const offsets=arc.center.map((v,k)=>plane.offsets[k]+(v-arc.startPoint[plane.axes[k]]).toFixed(6));yield `${arc.clockwise?'G2':'G3'} X${f(x)} Y${f(y)} Z${f(z)} ${offsets.join(' ')} F${feed}`;}
  function* smoothLoopLines(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=f(motionFeedValue(p.feed));for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){yield* arcLines(arc,feed);i=arc.end;}else{const [x,y,z]=toWork(loop.points[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}}} 
@@ -314,9 +375,15 @@ function* gcodeVerboseLines(result){const {paths,p}=result,origin=result.origin?
    if(entry<p.safe&&(entry!==retract||p.operation!=='drill'&&p.operation!=='scallop'))yield `G0 Z${f(entry-oz)}`;
    if(p.operation!=='drill')yield `G1 Z${f(row[0][2]-oz)} F${f(motionFeedValue(p.plunge))}`;
   }
+  const stops=hybridRowStops(result,hybridStops,pathIndex,origin);
+  let exact=true;
   const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
   for(let i=firstPoint;i<row.length;i++){
    const lift=microLifts.get(i-1);if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
+   if(stops&&stops.has(i)!==exact){
+    exact=stops.has(i);
+    yield exact?'G61':'G64';
+   }
    const arc=arcs.get(i-1),feed=f(pathSegmentFeed(result,pathIndex,i,arc?.end??i));
    if(arc){yield* arcLines(arc,feed);i=arc.end;}
    else{const [x,y,z]=toWork(row[i],origin);yield p.operation==='drill'?`G1 Z${f(z)} F${feed}`:`G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}
@@ -331,7 +398,7 @@ function* compactMach3Motion(lines){
  let motion=null,feed=null,position=[null,null,null];
  for(const line of lines){
   const command=line.match(/^(G0|G1|G2|G3)\s/);
-  if(!command){yield line;continue;}
+  if(!command){if(line==='G61'||line==='G64')motion=null;yield line;continue;}
   const mode=command[1],next=position.slice(),words=[];let nextFeed=feed,hasAxis=false;
   for(const match of line.matchAll(/([XYZFIJK])(-?\d+(?:\.\d+)?)/g)){
    const letter=match[1],value=Number(match[2]);
@@ -359,7 +426,9 @@ export function* postOperationLines(result,options={}){
   if(!Array.isArray(result.paths)||!result.paths.length||result.paths.some(row=>!Array.isArray(row)||!row.length||row.some(point=>!Array.isArray(point)||point.length!==3||point.some(value=>!Number.isFinite(value)))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
  }
  function* checkedSource(){for(const line of gcodeVerboseLines(result)){if(!line.startsWith('('))postOutputLine(line,post);yield line;}}
- const lines=compactMach3Motion(post.id==='mach3'?gcodeVerboseLines(result):checkedSource());
+ // Other dialects retain the operation's exact-stop fallback. The GRBL
+ // formatter removes the unsupported trajectory control word altogether.
+ const lines=compactMach3Motion(post.id==='mach3'?gcodeVerboseLines(result,validatedHybridStops(result)):checkedSource());
  if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p);
 }
 export function* gcodeLines(result,options={}){
@@ -450,6 +519,7 @@ function adaptive2DLinkTiming(origin,machine,feed,safe){
  const speed=Math.min(machine.maxFeed,feed)/60;
  const stopped=(a,b,kind)=>stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,feed,machine);
  return {
+  machine,
   cut:(a,b)=>stopped([...a,0],[...b,0],'cut'),
   lowerBound:distance=>trapezoidalMotion(distance,0,0,speed,machine.acceleration).duration,
   retract:(a,b,z)=>stopped([...a,z],[...a,safe],'rapid')+

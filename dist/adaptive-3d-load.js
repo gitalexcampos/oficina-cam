@@ -2,6 +2,7 @@ import {sweptStock,coverageLedger,certifyTransferEngagement,sweepAlreadyClear,sa
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
 import {adaptiveLinkSweepIsClear} from './adaptive-2d-links.js';
 import {adaptiveEnvelopeSpiral} from './adaptive-3d-spiral.js';
+import {createHybridLinks} from './adaptive-hybrid-links.js';
 
 const budgetError='O Adaptativo 3D atingiu o limite de cálculo. Reduza a região ou aumente a carga radial ou a tolerância.';
 const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
@@ -70,7 +71,7 @@ function seedHeading(a,b){
  return {point:a,heading:(Math.round(32*angle/tau)+32)%32};
 }
 
-export function createEngagementRoughing({model,p,top,origin,progress,bounds,grid,append,addSweep,linkTiming}){
+export function createEngagementRoughing({model,p,top,origin,progress,bounds,grid,append,addSweep,linkTiming,retractHeight}){
  const radius=p.diameter/2,clearance=radius+p.allowance+.004;
  const radialEngagement=p.adaptiveLoad,engagementLimitDegrees=Math.acos(1-radialEngagement/radius)*180/Math.PI;
  const {h,x0,y0,nx,ny,stockCell}=grid;
@@ -78,6 +79,11 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  const snap=(value,i)=>origin.position[i]+Math.round((value-origin.position[i])*1000)/1000;
  const heightAbove=value=>origin.position[2]+Math.ceil((value-origin.position[2])*1000-1e-8)/1000;
  const stats={strategy:'engagement',experimental:true,engagementLimitDegrees,spirals:0,cuts:0,verifiedLinks:0,rejected:0,verifiedLength:0};
+ const linkSegments=new WeakSet();
+ if(p.adaptiveHybrid===true){
+  stats.avoidedRetracts=0;
+  stats.linkSecondsSaved=0;
+ }
  const newStock=()=>sweptStock(radius,{stockBounds:bounds},bounds);
  const tiles=bounds.max.map((v,i)=>Math.ceil((v-bounds.min[i])*8/radius)+20);
  if(tiles[0]*tiles[1]>6000000||radialEngagement<.002)throw Error(budgetError);
@@ -89,6 +95,8 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  };
  function planLevel({level,components,reach,clearance:room,safeModel,levelGeometry}){
   const {z,kind}=level;
+  const connect=p.adaptiveHybrid===true&&linkTiming?.machine&&retractHeight
+   ?createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkTiming,retractHeight,linkSegments,stats}):null;
   progress({message:'Verificando o contato da fresa no Adaptativo 3D…'});
   // A descending layer starts with a solid blank at this Z. The preceding
   // main plane is an independent axial-depth guard. Step-ups inherit every
@@ -128,7 +136,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
     }
     row=straight;
    }
-   append(row,feed,entryHeight,rampEnd);
+   append(connect?connect(row,entryHeight,rampEnd):row,feed,entryHeight,rampEnd);
    for(let i=1;i<row.length;i++){
     if(row[i-1][2]===z&&row[i][2]===z)removedVolume+=addSweep(row[i-1],row[i],z);
    }
@@ -277,5 +285,5 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   }
   return summary();
  }
- return {stats,planLevel};
+ return {stats,planLevel,linkSegments};
 }

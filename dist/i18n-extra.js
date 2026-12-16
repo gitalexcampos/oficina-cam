@@ -1,6 +1,13 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Movimento híbrido e menos retrações (Mach3)":{"en":"Hybrid motion and fewer retracts (Mach3)","es":"Movimiento híbrido y menos retracciones (Mach3)"},
+ "Carga radial de 1,1% a 50% do diâmetro. O limite lateral exclui a hélice. Usa o bloco inicial e, por padrão, parada exata (G61).":{"en":"Radial engagement from 1.1% to 50% of tool diameter. The lateral limit excludes the helix. Uses initial stock and defaults to exact stop (G61).","es":"Carga radial del 1,1% al 50% del diámetro. El límite lateral excluye la hélice. Usa el bloque inicial y, por defecto, parada exacta (G61)."},
+ "G64 nos trechos verificados e G61 nos pontos críticos. Ligações em avanço apenas em material já removido. A estimativa usa o perfil da máquina. Confira as configurações de velocidade contínua do Mach3.":{"en":"G64 on verified sections and G61 at critical points. Feed links only through cleared stock. The estimate uses the machine profile. Check Mach3 constant velocity settings.","es":"G64 en tramos verificados y G61 en puntos críticos. Enlaces con avance solo en material ya retirado. La estimación usa el perfil de la máquina. Revise los ajustes de velocidad continua de Mach3."},
+ "Retrações evitadas":{"en":"Retracts avoided","es":"Retracciones evitadas"},
+ "Junções em G64":{"en":"G64 junctions","es":"Uniones en G64"},
+ "Paradas internas":{"en":"Internal stops","es":"Paradas internas"},
+ "Verificando as junções do percurso híbrido…":{"en":"Checking hybrid toolpath junctions…","es":"Comprobando las uniones de la trayectoria híbrida…"},
  "⚠ Material restante":{"en":"⚠ Remaining stock","es":"⚠ Material restante"},
  "Carga radial · mm":{"en":"Radial engagement · mm","es":"Carga radial · mm"},
  "Carga radial":{"en":"Radial engagement","es":"Carga radial"},
