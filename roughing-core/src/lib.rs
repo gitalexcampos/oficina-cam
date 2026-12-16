@@ -2,6 +2,7 @@
 //! ordered predicates across the JS/Wasm boundary, one call per proposed cut.
 mod anchors;
 mod geometry;
+mod hybrid;
 mod passage;
 mod ranking;
 mod stock;
@@ -10,6 +11,7 @@ use stock::{Stock, Sweep};
 
 struct Kernel {
     stock: Stock,
+    nominal: Option<stock::Nominal>,
     widths: [f64; 180],
     offsets: [[f64; 2]; 180],
     samples: [[[f64; 2]; 20]; 32],
@@ -42,8 +44,23 @@ impl Kernel {
                 || (c.trial && self.trial.iter().rev().any(|s| s.contains(px, py, m)))
             {
                 needed -= 1;
-                if needed == 0 && c.radial == f64::INFINITY {
-                    return true;
+                if needed <= 0 {
+                    if c.radial == f64::INFINITY {
+                        return true;
+                    }
+                    // Even if every remaining sector is charged, the angle
+                    // now fits. Check the worst radial projection at sparse
+                    // intervals. Add the same nonnegative widths in the same
+                    // order as a full sweep, including at a rounding tie.
+                    if (i & 15) == 15 {
+                        let mut worst = width;
+                        for &w in &self.widths[i + 1..] {
+                            worst += self.stock.radius * w;
+                        }
+                        if worst <= c.radial + 1e-10 {
+                            return true;
+                        }
+                    }
                 }
             } else {
                 unresolved += 1;
@@ -100,6 +117,7 @@ pub extern "C" fn stock_init(radius: f64, x: f64, y: f64, bx: f64, by: f64) -> b
     STATE.with_borrow_mut(|s| {
         *s = Some(Box::new(Kernel {
             stock,
+            nominal: None,
             widths: [0.; 180],
             offsets: [[0.; 2]; 180],
             samples: [[[0.; 2]; 20]; 32],
@@ -126,6 +144,20 @@ pub extern "C" fn samples_ptr() -> *mut [[f64; 2]; 20] {
 #[no_mangle]
 pub extern "C" fn stock_add(x: f64, y: f64, bx: f64, by: f64, r: f64) {
     with(|k| k.stock.add(x, y, bx, by, r))
+}
+// The nominal lookup shares this instance but owns a separate append-only
+// index. No unprotected stroke is ever inserted into the conservative grid.
+#[no_mangle]
+pub extern "C" fn nominal_init() {
+    with(|k| k.nominal = Some(k.stock.nominal()))
+}
+#[no_mangle]
+pub extern "C" fn nominal_add(x: f64, y: f64, bx: f64, by: f64) {
+    with(|k| k.nominal.as_mut().unwrap().add(x, y, bx, by))
+}
+#[no_mangle]
+pub extern "C" fn nominal_witness(x: f64, y: f64, margin: f64) -> u32 {
+    with(|k| k.nominal.as_ref().unwrap().witness(x, y, margin))
 }
 #[no_mangle]
 pub extern "C" fn stock_clear(x: f64, y: f64) -> bool {

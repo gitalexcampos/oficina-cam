@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 
 const EPS: f64 = 1e-8;
 const CACHE_LIMIT: usize = 1_000_000;
+// Direct-mapped cache. Keys include the tile, so evictions can only force
+// a fresh query. No full-size second grid of previous witnesses is needed.
+const SLOTS: usize = 16_384;
 type Cell = (i32, i32);
 
 #[inline(always)]
@@ -61,6 +64,14 @@ impl Sweep {
         let (u, v) = self.residual(x, y);
         sq(u) + sq(v)
     }
+    #[inline(always)]
+    fn covers<const POINT: bool>(&self, x: f64, y: f64, margin: f64) -> bool {
+        if POINT {
+            self.gap(x, y) <= sq(self.r) + EPS
+        } else {
+            self.contains(x, y, margin)
+        }
+    }
     #[inline]
     fn on_axis(&self, x: f64, y: f64, tol: f64) -> bool {
         let (u, v) = self.residual(x, y);
@@ -75,10 +86,20 @@ impl Sweep {
 #[derive(Default)]
 struct Local {
     tile: usize,
-    bin: Cell,
+    last: u32,
     seen: usize,
     floor: f64,
     ids: Vec<u32>,
+}
+
+impl Local {
+    fn reset_ids(&mut self) {
+        if self.ids.capacity() > 32 {
+            self.ids = Vec::new();
+        } else {
+            self.ids.clear();
+        }
+    }
 }
 
 // Cells well outside the blank are infrequent but valid for approach moves.
@@ -99,6 +120,21 @@ impl Bins {
             None
         }
     }
+    fn insert(&mut self, s: Sweep, bx: f64, by: f64, radius: f64, id: u32) {
+        for j in cell(s.y.min(by) - s.r, radius)..=cell(s.y.max(by) + s.r, radius) {
+            for i in cell(s.x.min(bx) - s.r, radius)..=cell(s.x.max(bx) + s.r, radius) {
+                self.add((i, j), id);
+            }
+        }
+    }
+    fn witness(&self, sweeps: &[Sweep], bin: Cell, x: f64, y: f64, m: f64) -> u32 {
+        self.get(bin)
+            .iter()
+            .rev()
+            .copied()
+            .find(|&id| sweeps[id as usize].contains(x, y, m))
+            .unwrap_or(0)
+    }
     fn add(&mut self, cell: Cell, id: u32) {
         if let Some(i) = self.index(cell) {
             self.cells[i].push(id)
@@ -116,6 +152,32 @@ impl Bins {
     }
 }
 
+// Hybrid restoration looks up the newest covering nominal stroke. This
+// ledger cannot answer a clearance question or modify the protected stock.
+pub struct Nominal {
+    radius: f64,
+    bins: Bins,
+    sweeps: Vec<Sweep>,
+}
+
+impl Nominal {
+    pub fn add(&mut self, x: f64, y: f64, bx: f64, by: f64) {
+        let s = Sweep::new(x, y, bx, by, self.radius);
+        self.bins
+            .insert(s, bx, by, self.radius, self.sweeps.len() as u32);
+        self.sweeps.push(s);
+    }
+    pub fn witness(&self, x: f64, y: f64, m: f64) -> u32 {
+        self.bins.witness(
+            &self.sweeps,
+            (cell(x, self.radius), cell(y, self.radius)),
+            x,
+            y,
+            m,
+        )
+    }
+}
+
 pub struct Stock {
     pub radius: f64,
     bounds: [f64; 4],
@@ -126,7 +188,6 @@ pub struct Stock {
     width: usize,
     height: usize,
     tiles: Vec<i32>,
-    last: Vec<u32>,
     bins: Bins,
     pub sweeps: Vec<Sweep>,
     // Preserve original endpoints of full axes. Reconstructing b = a + dx
@@ -156,6 +217,9 @@ impl Stock {
             return None;
         }
         let tile = r / 8.;
+        if !tile.is_normal() {
+            return None;
+        }
         let diagonal = tile * std::f64::consts::FRAC_1_SQRT_2;
         let origin = (cell(x - r, tile), cell(y - r, tile));
         let width = (cell(u + r, tile) - origin.0 + 1) as usize;
@@ -182,13 +246,12 @@ impl Stock {
             origin,
             width,
             height,
-            tiles: vec![0; size],
-            last: vec![0; size],
+            tiles: Vec::new(),
             bins,
             sweeps: vec![Sweep::default()],
             exact_ends: vec![[0.; 2]],
             indexed: 0,
-            cache: (0..size.min(65536)).map(|_| Local::default()).collect(),
+            cache: Vec::new(),
             cached: 0,
             marks: vec![0],
             epoch: 0,
@@ -211,7 +274,27 @@ impl Stock {
         (cell(x, self.radius), cell(y, self.radius))
     }
 
+    pub fn nominal(&self) -> Nominal {
+        Nominal {
+            radius: self.radius,
+            bins: Bins {
+                origin: self.bins.origin,
+                width: self.bins.width,
+                height: self.bins.height,
+                cells: vec![vec![]; self.bins.cells.len()],
+                outside: BTreeMap::new(),
+            },
+            sweeps: vec![Sweep::default()],
+        }
+    }
+
     pub fn add(&mut self, x: f64, y: f64, bx: f64, by: f64, r: f64) {
+        if self.tiles.is_empty() {
+            // Empty planes and trial layouts need no stock raster.
+            let size = self.width * self.height;
+            self.tiles.resize(size, 0);
+            self.cache.resize_with(size.min(SLOTS), Local::default);
+        }
         let s = Sweep::new(x, y, bx, by, r);
         let id = self.sweeps.len() as u32;
         self.sweeps.push(s);
@@ -222,12 +305,8 @@ impl Stock {
             }
         }
         self.marks.push(0);
+        self.bins.insert(s, bx, by, self.radius, id);
         let (left, right, bottom, top) = (x.min(bx), x.max(bx), y.min(by), y.max(by));
-        for j in cell(bottom - r, self.radius)..=cell(top + r, self.radius) {
-            for i in cell(left - r, self.radius)..=cell(right + r, self.radius) {
-                self.bins.add((i, j), id)
-            }
-        }
         let ex = r + self.diagonal;
         let full = sq((r - self.diagonal).max(0.)) - 1e-10;
         let any = sq(ex) + 1e-10;
@@ -251,13 +330,7 @@ impl Stock {
 
     // No reordering or pruning for witness identity, axis checks or link routes.
     pub fn witness(&self, x: f64, y: f64, m: f64) -> u32 {
-        self.bins
-            .get(self.bin(x, y))
-            .iter()
-            .rev()
-            .copied()
-            .find(|&id| self.sweeps[id as usize].contains(x, y, m))
-            .unwrap_or(0)
+        self.bins.witness(&self.sweeps, self.bin(x, y), x, y, m)
     }
     pub fn neighbors(&mut self, x: f64, y: f64) {
         let (u, v) = self.bin(x, y);
@@ -301,6 +374,9 @@ impl Stock {
         })
     }
     pub fn disk(&self, x: f64, y: f64, reach: f64) -> bool {
+        if self.tiles.is_empty() {
+            return false;
+        }
         let extent = reach + self.diagonal + 1e-8;
         let min = cell(y - reach, self.tile);
         let max = cell(y + reach, self.tile);
@@ -336,19 +412,19 @@ impl Stock {
         let Some(k) = idx else {
             return (src, &self.sweeps);
         };
+        let slot = k & (SLOTS - 1);
+        let c = &mut self.cache[slot];
+        if c.tile != k {
+            self.cached -= c.ids.len();
+            c.reset_ids();
+            c.seen = 0;
+            c.floor = 0.;
+            c.last = 0;
+            c.tile = k;
+        }
         let limit = self.radius * 0.2;
         if src.len() < 16 || margin > limit {
             return (src, &self.sweeps);
-        }
-        let slot = k % self.cache.len();
-        let c = &mut self.cache[slot];
-        if c.tile != k || c.bin != bin {
-            self.cached -= c.ids.len();
-            c.ids = Vec::new();
-            c.seen = 0;
-            c.floor = 0.;
-            c.tile = k;
-            c.bin = bin;
         }
         if c.floor < limit && c.seen < src.len() {
             if self.cached + src.len() - c.seen > CACHE_LIMIT {
@@ -372,7 +448,8 @@ impl Stock {
                 }
                 c.floor = c.floor.max(depth - self.padding);
                 if c.floor >= limit {
-                    c.ids = vec![id];
+                    c.reset_ids();
+                    c.ids.push(id);
                     break;
                 }
                 c.ids.push(id);
@@ -394,6 +471,9 @@ impl Stock {
             if POINT || dx > m || dy > m || js_length(dx, dy) > m {
                 return true;
             }
+        }
+        if self.tiles.is_empty() {
+            return false;
         }
         let pos = (cell(x, self.tile), cell(y, self.tile));
         let idx = self.index(pos);
@@ -417,30 +497,44 @@ impl Stock {
                     return true;
                 }
             }
-            let last = self.last[k];
-            if !POINT
-                && last > 0
-                && last != w as u32
-                && self.sweeps[last as usize].contains(x, y, m)
-            {
-                return true;
+            // Underflow to -0 can put a negative coordinate in bin 0
+            // even though its finer tile is -1. Never share candidate
+            // lists or hints between different bins in that tile.
+            if (pos.0 == -1 && x / self.radius == 0.) || (pos.1 == -1 && y / self.radius == 0.) {
+                return self
+                    .bins
+                    .get(self.bin(x, y))
+                    .iter()
+                    .rev()
+                    .any(|&id| self.sweeps[id as usize].covers::<POINT>(x, y, m));
+            }
+            let c = &self.cache[k & (SLOTS - 1)];
+            let last = c.last;
+            if c.tile == k && last > 0 && last != w as u32 {
+                let s = &self.sweeps[last as usize];
+                if s.covers::<POINT>(x, y, m) {
+                    return true;
+                }
             }
         } else if POINT {
             return false;
         }
-        let bin = self.bin(x, y);
+        // tile = radius / 8 exactly for a normal tile. Arithmetic right
+        // shift also implements floor division for negative cell indices.
+        // Unbounded out-of-grid probes can have saturated indices.
+        let bin = if idx.is_some() {
+            (pos.0 >> 3, pos.1 >> 3)
+        } else {
+            self.bin(x, y)
+        };
         let (ids, sweeps) = self.candidates(idx, pos, bin, m);
         for &id in ids.iter().rev() {
             let s = &sweeps[id as usize];
-            let covered = if POINT {
-                s.gap(x, y) <= sq(s.r) + EPS
-            } else {
-                s.contains(x, y, m)
-            };
-            if covered {
-                if !POINT {
-                    if let Some(k) = idx {
-                        self.last[k] = id
+            if s.covers::<POINT>(x, y, m) {
+                if let Some(k) = idx {
+                    let c = &mut self.cache[k & (SLOTS - 1)];
+                    if c.tile == k {
+                        c.last = id;
                     }
                 }
                 return true;

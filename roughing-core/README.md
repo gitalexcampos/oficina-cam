@@ -28,6 +28,8 @@ root with Rust 1.94.0 and the wasm32-unknown-unknown standard library installed:
 cargo test --manifest-path roughing-core/Cargo.toml --lib --locked --offline
 npm run build:roughing
 node roughing-stock-parity.test.mjs
+node roughing-stock-cache.test.mjs
+node roughing-hybrid-parity.test.mjs
 node roughing-geometry-parity.test.mjs
 node roughing-passage-parity.test.mjs
 node roughing-ranking-parity.test.mjs
@@ -54,6 +56,26 @@ the worker's existing error handler. It never resumes on a fresh stock.
   Refresh typed-array views after memory growth.
 - Only previously proved chords of the current tentative revolution count
   toward its clearance. Resetting a trial leaves the accepted stock intact.
+
+## Hybrid validation and stock memory
+
+JS keeps the Mach3 planner, step-up fallback and exact-stop decisions. For
+each proposed blend, Rust checks the same 181-sector windows, tangent rays
+and margins. JS retries half and quarter turns in the original order. The
+final annulus check uses 16 wedges with at most seven subdivisions. Custom
+overlap predicates still use JS. Each hybrid instance receives the runtime's
+trig values and sums only unresolved sectors in their original order.
+
+A separate nominal index keeps the latest witness for each restoration. It
+has no raster and cannot certify a move. Only the protected stock can do so,
+after the planner locks the affected turns. Each stock allocates its raster
+on the first accepted sweep. A tagged cache of up to 16,384 entries holds
+candidate lists and last-witness hints. Collisions discard hints, never
+accepted sweeps. A hint is rechecked for the exact query and margin.
+
+The straight-cut check may end early when the angular budget already fits
+and charging every remaining sector still satisfies the radial budget.
+The bound adds the nonnegative widths in the original floating-point order.
 
 ## Passage, ranking and history
 
