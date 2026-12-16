@@ -8,13 +8,13 @@ import {LANGUAGE_STORAGE_KEY} from './dist/i18n.js';
 import {STARTUP_HIDDEN_KEY} from './dist/ui-preferences.js';
 
 function memory(entries=[]){const data=new Map(entries);return {data,getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key)};}
-for(const savedLanguage of [null,'','fr']){
+for(const savedLanguage of [null,'','xx']){
  const defaults=memory(savedLanguage===null?[]:[[LANGUAGE_STORAGE_KEY,savedLanguage]]),before=Array.from(defaults.data);
  const exported=parseAppSettings(serializeAppSettings(captureAppSettings(defaults)));
  assert.equal(exported.preferences.language,'en','settings export uses the same English fallback as the interface');
  assert.deepEqual(Array.from(defaults.data),before,'exporting defaults does not write or replace a language preference');
 }
-for(const language of ['pt','en','es'])assert.equal(captureAppSettings(memory([[LANGUAGE_STORAGE_KEY,language]])).preferences.language,language,'settings export preserves an explicit saved language');
+for(const language of ['pt','en','es','de','it','fr'])assert.equal(captureAppSettings(memory([[LANGUAGE_STORAGE_KEY,language]])).preferences.language,language,'settings export preserves an explicit saved language');
 const tools=defaultLibraryTools().map((tool,i)=>({...tool,id:'portable-tool-'+i,feed:1923+i}));
 tools.push({...tools[0],id:'custom-6mm',name:'Custom six',diameter:6,toolNumber:17});
 const machines=[{...defaultMachineProfile(),id:'router-01',name:'Router oficina',maxFeed:4200,axes:{z:{maxFeed:1900,acceleration:75}}}];
@@ -47,7 +47,7 @@ assert.deepEqual(captureAppSettings(emptyDest),empty,'intentional empty librarie
 
 // Validate every section and finite values before writing anything. Preset
 // orphans are intentional, but duplicate identifiers/references are rejected.
-const invalids=['{','[]','null',JSON.stringify({...captured,version:2}),JSON.stringify({...captured,sourcePath:'private'}),JSON.stringify({...captured,preferences:{language:'fr',showStartup:true}}),JSON.stringify({...captured,preferences:{language:'en',showStartup:'false'}})];
+const invalids=['{','[]','null',JSON.stringify({...captured,version:2}),JSON.stringify({...captured,sourcePath:'private'}),JSON.stringify({...captured,preferences:{language:'xx',showStartup:true}}),JSON.stringify({...captured,preferences:{language:'en',showStartup:'false'}})];
 for(const patch of [data=>data.tools.push(data.tools[0]),data=>data.tools[0].diameter=0,data=>data.machines[0].axes.z.acceleration=-1,data=>data.machines.push(data.machines[0]),data=>data.presets[0].operations.parallel.feed=0,data=>delete data.presets[0].operations.parallel,data=>data.presets.push(data.presets[0]),data=>data.presets[0].toolId='../private',data=>data.preferences.extra=true]){const bad=structuredClone(captured);patch(bad);invalids.push(JSON.stringify(bad));}
 for(const invalid of invalids){const before=Array.from(dest.data);assert.throws(()=>importAppSettings(dest,invalid));assert.deepEqual(Array.from(dest.data),before);}
 assert.throws(()=>parseAppSettings(' '.repeat(APP_SETTINGS_MAX_BYTES+1)),/24 MB/);

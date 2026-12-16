@@ -4,16 +4,16 @@ import {drawFixtureOverlays,pickFixture,pointOnFixturePlane} from './fixtures-vi
 import {getLanguage,subscribeLanguage} from './i18n.js';
 
 const words={
- unchecked:['Fixadores: percursos não verificados','Fixtures: toolpaths not checked','Fijaciones: trayectorias sin verificar'],
- collision:['Fixadores: conflito detectado · exportação bloqueada','Fixtures: conflict detected · export blocked','Fijaciones: conflicto detectado · exportación bloqueada'],
- incomplete:['Fixadores: verificação parcial','Fixtures: partial check','Fijaciones: verificación parcial'],
- clear:['Fixadores: sem conflito nos componentes verificados','Fixtures: no conflict in checked components','Fijaciones: sin conflicto en los componentes verificados'],
- checking:['Verificando fixadores…','Checking fixtures…','Verificando fijaciones…'],
- changed:['A montagem ou o percurso mudou durante a verificação. Verifique novamente.','The setup or toolpath changed during the check. Check again.','El montaje o la trayectoria cambió durante la verificación. Vuelva a comprobar.'],
- stale:['Fixadores alterados ou percurso antigo. Recalcule as operações para considerar os fixadores.','Fixtures changed or toolpath is outdated. Recalculate the operations to account for the fixtures.','Fijaciones modificadas o trayectoria antigua. Recalcule las operaciones para considerar las fijaciones.'],
- side:['Use a vista de topo ou 3D para posicionar o fixador.','Use the top or 3D view to position the fixture.','Use la vista superior o 3D para colocar la fijación.']
+ unchecked:['Fixadores: percursos não verificados','Fixtures: toolpaths not checked','Fijaciones: trayectorias sin verificar','Spannmittel: Werkzeugwege nicht geprüft','Staffaggi: percorsi non verificati','Bridages : parcours non vérifiés'],
+ collision:['Fixadores: conflito detectado · exportação bloqueada','Fixtures: conflict detected · export blocked','Fijaciones: conflicto detectado · exportación bloqueada','Spannmittel: Konflikt erkannt · Export gesperrt','Staffaggi: conflitto rilevato · esportazione bloccata','Bridages : conflit détecté · exportation bloquée'],
+ incomplete:['Fixadores: verificação parcial','Fixtures: partial check','Fijaciones: verificación parcial','Spannmittel: teilweise geprüft','Staffaggi: verifica parziale','Bridages : vérification partielle'],
+ clear:['Fixadores: sem conflito nos componentes verificados','Fixtures: no conflict in checked components','Fijaciones: sin conflicto en los componentes verificados','Spannmittel: kein Konflikt bei den geprüften Komponenten','Staffaggi: nessun conflitto nei componenti verificati','Bridages : aucun conflit pour les composants vérifiés'],
+ checking:['Verificando fixadores…','Checking fixtures…','Verificando fijaciones…','Spannmittel werden geprüft…','Verifica degli staffaggi in corso…','Vérification des bridages…'],
+ changed:['A montagem ou o percurso mudou durante a verificação. Verifique novamente.','The setup or toolpath changed during the check. Check again.','El montaje o la trayectoria cambió durante la verificación. Vuelva a comprobar.','Die Aufspannung oder der Werkzeugweg hat sich während der Prüfung geändert. Wiederholen Sie die Prüfung.','Il piazzamento o il percorso è cambiato durante la verifica. Ripeti la verifica.','La configuration ou le parcours a changé pendant la vérification. Relancez la vérification.'],
+ stale:['Fixadores alterados ou percurso antigo. Recalcule as operações para considerar os fixadores.','Fixtures changed or toolpath is outdated. Recalculate the operations to account for the fixtures.','Fijaciones modificadas o trayectoria antigua. Recalcule las operaciones para considerar las fijaciones.','Die Spannmittel haben sich geändert oder der Werkzeugweg ist veraltet. Berechnen Sie die Bearbeitungen mit den aktuellen Spannmitteln neu.','Gli staffaggi sono cambiati o il percorso non è aggiornato. Ricalcola le operazioni per tener conto degli staffaggi.','Les bridages ont changé ou le parcours n’est plus à jour. Recalculez les opérations pour tenir compte des bridages.'],
+ side:['Use a vista de topo ou 3D para posicionar o fixador.','Use the top or 3D view to position the fixture.','Use la vista superior o 3D para colocar la fijación.','Verwenden Sie die Draufsicht oder die 3D-Ansicht, um das Spannmittel zu platzieren.','Usa la vista dall’alto o la vista 3D per posizionare lo staffaggio.','Utilisez la vue de dessus ou la vue 3D pour positionner le bridage.']
 };
-const text=key=>(words[key]??words.unchecked)[getLanguage()==='pt'?0:getLanguage()==='es'?2:1];
+const text=key=>(words[key]??words.unchecked)[{pt:0,en:1,es:2,de:3,it:4,fr:5}[getLanguage()]??1];
 export function fixtureResultMatches(result,fixtures){
  if(!result)return false;
  if(result.operations)return result.operations.every(entry=>fixtureResultMatches(entry.result,fixtures));

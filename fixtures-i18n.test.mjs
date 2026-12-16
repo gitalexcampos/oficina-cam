@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {translateText} from './dist/i18n.js';
 import {I18N_EXTRA} from './dist/i18n-extra.js';
+import {I18N_EUROPE} from './dist/i18n-europe.js';
+const targets=['en','es','de','it','fr'];
 import {applyFixtureAvoidance} from './dist/fixture-paths.js';
 import {assertFixtureClearance} from './dist/fixtures.js';
 
@@ -20,16 +22,16 @@ for(const file of ['fixtures.js','fixture-obstacles.js','fixture-paths.js']){
  for(const match of source.matchAll(/(?:Error\(|throw Error\()'([^']+)'/g)){
   const phrase=match[1].trim();if(phrase==='Fixador “')continue;
   assert(I18N_EXTRA[phrase],file+': missing authored translation for '+phrase);
-  for(const language of ['en','es'])assert.equal(translateText('Não foi possível calcular: '+phrase,language),translateText('Não foi possível calcular:',language)+' '+I18N_EXTRA[phrase][language]);
+  for(const language of targets)assert.equal(translateText('Não foi possível calcular: '+phrase,language),translateText('Não foi possível calcular:',language)+' '+(I18N_EXTRA[phrase][language]??I18N_EUROPE[phrase][language]));
   audited++;
  }
 }
 for(const component of ['cutter','shank','holder']){
  let message;try{assertFixtureClearance({status:'collision',collisions:[{fixtureName:'Fixador Madeira 1',component}]});}catch(error){message=error.message;}
- for(const language of ['en','es']){const translated=translateText(message,language);assert(translated.includes('“Fixador Madeira 1”'),'user fixture name is preserved');assert(!translated.includes('interferência com'));assert(!translated.includes('Revise a posição'));}
+ for(const language of targets){const translated=translateText(message,language);assert(translated.includes('“Fixador Madeira 1”'),'user fixture name is preserved');assert(!translated.includes('interferência com'));assert(!translated.includes('Revise a posição'));}
 }
 assert.equal(translateText('Afastando o percurso dos fixadores: 12/400…','en'),'Routing the toolpath away from fixtures: 12/400…');
 assert.equal(translateText('Contorno 2D: altura 10/15 · passagem 1/1…','en'),'2D Contour: level 10/15 · pass 1/1…');
 assert.equal(translateText('Contorno 2D: altura 10/15 · passagem 1/1…','es'),'Contorno 2D: nivel 10/15 · pasada 1/1…');
 assert.equal(translateText('Porta-ferramenta da máquina alterado: recalcule primeiro a operação “Madeira”.','en'),'Machine holder changed: first recalculate operation “Madeira”.');
-console.log('PASS: actual blocked contour error, '+audited+' fixture error literals/prefixes, named collisions, progress counts and machine-holder dependencies in EN/ES; PT and user names preserved.');
+console.log('PASS: actual blocked contour error, '+audited+' fixture error literals/prefixes, named collisions, progress counts and machine-holder dependencies in EN/ES/DE/IT/FR; PT and user names preserved.');

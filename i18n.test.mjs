@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict';
 import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './dist/i18n.js';
 import {operationNames} from './dist/program.js';
+import {INTERFACE_LANGUAGES} from './dist/i18n.js';
+import {I18N_UI} from './dist/i18n-ui.js';
+import {I18N_EXTRA} from './dist/i18n-extra.js';
+import {I18N_HELP} from './dist/i18n-help.js';
+import {I18N_GAPS} from './dist/i18n-gaps.js';
+import {I18N_EUROPE} from './dist/i18n-europe.js';
+
+const catalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS};
+assert.deepEqual(new Set(Object.keys(I18N_EUROPE)),new Set(Object.keys(catalog)));
+for(const [key,original] of Object.entries(catalog)){
+ const row={...original,...I18N_EUROPE[key]};
+ for(const lang of INTERFACE_LANGUAGES){
+  const expected=lang==='pt'?(row.pt??key):row[lang];
+  assert.ok(expected?.trim(),lang+' translation missing for '+key);
+  if(key===key.trim())assert.equal(translateText(key,lang),expected,lang+' lookup failed for '+key);
+ }
+}
+for(const [lang,calculate] of Object.entries({de:'Werkzeugweg berechnen',it:'Calcola percorso',fr:'Calculer la trajectoire'})){
+ assert.equal(translateText('Calcular percurso',lang),calculate);
+ for(const prefix of ['Superior: G54 Z','Inferior: G54 Z','Z seguro máximo: G0 Z']){
+  for(const z of ['0.000','-1.200','10.000'])assert.equal(translateText(prefix+z,lang),I18N_EUROPE[prefix][lang]+z);
+ }
+ assert.equal(translateText('“Madeira” · Calcular percurso',lang),'“Madeira” · '+calculate);
+ for(const input of ['Madeira.step','G1 X2 Y3 F1800','C:\\Users\\Alex\\Madeira.stl'])assert.equal(translateText(input,lang),input);
+}
+const diagnostic='Adaptive 2D requires a flat-end mill.';
+assert.equal(translateText('Não foi possível calcular: '+diagnostic,'pt'),'Não foi possível calcular: '+I18N_GAPS[diagnostic].pt);
+console.log('PASS: '+Object.keys(catalog).length+' shared messages across six languages, coordinate labels, calculation errors and user data.');
 
 assert.equal(translateText('Largura','en'),'Width');
 assert.equal(translateText('Largura','es'),'Ancho');
@@ -56,13 +84,13 @@ for(const [source,en,es] of [
 setLanguage('en');status.t.nodeValue='Recalcular operações';h.observers[0].callback([{type:'characterData',target:status.t}]);assert.equal(status.t.nodeValue,'Recalculate operations');setLanguage('es');assert.equal(status.t.nodeValue,'Recalcular operaciones','new authored text replaces the original source');
 const late=h.add('button','Aplicar ao projeto');h.observers[0].callback([{type:'childList',addedNodes:[late.e]}]);assert.equal(late.t.nodeValue,'Aplicar al proyecto','later panels are translated');late.e.setAttribute('title','Velocidade máxima · mm/min');h.observers[0].callback([{type:'attributes',target:late.e}]);assert.equal(late.e.getAttribute('title'),'Velocidad máxima · mm/min');translateDOM(h.doc);assert.equal(late.t.nodeValue,'Aplicar al proyecto','repeated sweeps never translate a translation again');
 h.doc.defaultView.confirm('Descartar as alterações não salvas?');assert.equal(h.calls.at(-1),'¿Descartar los cambios sin guardar?');h.events.get('storage')({key:LANGUAGE_STORAGE_KEY,newValue:'en'});assert.equal(getLanguage(),'en');assert.equal(button.t.nodeValue,'Calculate toolpath');assert.deepEqual(operationNames,prior,'language switching does not mutate operation identifiers or NC names');
-assert.equal(translateText('“Madeira” · Remover','en'),'“Madeira” · Remove');assert.equal(translateText('Madeira.stl','en'),'Madeira.stl');assert.equal(translateText('STL salvo: Madeira Acabamento.stl. Malha do projeto, antes da orientação CAM.','en'),'STL saved: Madeira Acabamento.stl. Project mesh, before CAM orientation.');assert.equal(translateText('C:\\Users\\Alex\\Madeira.stl','es'),'C:\\Users\\Alex\\Madeira.stl');assert.equal(translateText('G1 X2 Y3 F1800','es'),'G1 X2 Y3 F1800');assert.equal(translateText('Sobremetal · mm','pt'),'Sobremetal · mm');assert.throws(()=>setLanguage('fr'),/Unsupported/);
+assert.equal(translateText('“Madeira” · Remover','en'),'“Madeira” · Remove');assert.equal(translateText('Madeira.stl','en'),'Madeira.stl');assert.equal(translateText('STL salvo: Madeira Acabamento.stl. Malha do projeto, antes da orientação CAM.','en'),'STL saved: Madeira Acabamento.stl. Project mesh, before CAM orientation.');assert.equal(translateText('C:\\Users\\Alex\\Madeira.stl','es'),'C:\\Users\\Alex\\Madeira.stl');assert.equal(translateText('G1 X2 Y3 F1800','es'),'G1 X2 Y3 F1800');assert.equal(translateText('Sobremetal · mm','pt'),'Sobremetal · mm');assert.throws(()=>setLanguage('xx'),/Unsupported/);
 unsubscribe();cleanup();assert.ok(h.observers[0].disconnected);h.doc.defaultView.confirm('Texto original');assert.equal(h.calls.at(-1),'Texto original');
-for(const language of ['pt','en','es']){
+for(const language of ['pt','en','es','de','it','fr']){
  const reloaded=harness();reloaded.data.set(LANGUAGE_STORAGE_KEY,language);const restored=initI18n({root:reloaded.doc,storage:reloaded.storage});assert.equal(getLanguage(),language,'an explicit saved language remains selected');assert.equal(reloaded.doc.documentElement.lang,language);assert.equal(reloaded.data.get(LANGUAGE_STORAGE_KEY),language);restored();
 }
-for(const saved of [undefined,'fr','',null]){
+for(const saved of [undefined,'xx','',null]){
  const fresh=harness();if(saved!==undefined)fresh.data.set(LANGUAGE_STORAGE_KEY,saved);const reset=initI18n({root:fresh.doc,storage:fresh.storage});assert.equal(getLanguage(),'en','missing or invalid saved language falls back to English');assert.equal(fresh.doc.documentElement.lang,'en');reset();
 }
 setLanguage('es',{persist:false});const blocked=initI18n({root:null,storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});assert.equal(getLanguage(),'en','unavailable storage uses English instead of a previous context language');assert.doesNotThrow(()=>setLanguage('en'));blocked();setLanguage('pt');
-console.log('PASS: English default, saved PT/EN/ES preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');
+console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');

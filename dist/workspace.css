@@ -170,6 +170,11 @@
 .cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
 .cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
 .cad-app .ribbon-command svg{flex:0 0 auto;width:24px;height:26px}
+/* Leave room for complete words in translated labels, including German compounds. */
+@media(min-width:1200px){
+ .cad-app .ribbon-command{min-width:min-content;padding-inline:3px}
+ .cad-app .ribbon-command>span{overflow-wrap:normal;hyphens:manual}
+}
 .ribbon-split{position:relative;display:flex}
 .cad-app .ribbon-split-toggle{flex:0 0 24px;padding:0;border:1px solid transparent;border-left-color:#596270;border-radius:3px;background:transparent;color:#b8d9ee}
 .cad-app .ribbon-split-toggle:hover,.cad-app .ribbon-split-toggle[aria-expanded=true]{background:#506078;border-color:#89bce2}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {getDesktop,initializeDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from './dist/desktop.js';
-import {installDesktopLinks} from './dist/desktop-ui.js';
+import {installDesktopLinks,desktopNotice} from './dist/desktop-ui.js';
 import {setLanguage} from './dist/i18n.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from './dist/project-files.js';
 import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery} from './dist/project-persistence.js';
@@ -111,7 +111,7 @@ function harness({data={},files={}}={}){
 {
  const h=harness({data:{settings:{'oficina-cam.language.v1':'es'}}}),bridge=await initializeDesktop(h.host);
  bridge.setCloseHandler(async()=>false);h.acceptClose=false;
- for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','en']]){
+ for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','fr'],['it','it'],['de','de'],['xx','en']]){
   bridge.storage.setItem('oficina-cam.language.v1',preference);
   await assert.rejects(showProjectOpenPicker(h.host),{name:'AbortError'});
   await assert.rejects(showProjectSavePicker('Test.ofcam',h.host),{name:'AbortError'});
@@ -201,5 +201,21 @@ function harness({data={},files={}}={}){
  click(link('','https://github.com/gitalexcampos/oficina-cam'),insideHandlers.get('click'));assert.deepEqual(external,['https://github.com/gitalexcampos/oficina-cam']);
  click(link('','https://gitalexcampos.github.io/oficina-cam/',['open-app']),insideHandlers.get('click'));assert.equal(dialog.removed,true);assert.equal(restored,1);assert.equal(external.length,1,'return to app keeps the current local project');
  click(link('','./',['brand']));assert.equal(external.length,1);assert.equal(prevented,5);
+ for(const [language,manual,filename] of [
+  ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
+  ['de','manual-en.html','Die Datei ist bereits geschlossen.'],['it','manual-en.html','Il file è già chiuso.'],
+  ['fr','manual-en.html','Le fichier est déjà fermé.']
+ ]){
+  setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
+  const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();
+  assert.equal(desktopNotice('Arquivo já fechado.'),filename);
+  assert.equal(desktopNotice('driver: Peça 01.ofcam'),'driver: Peça 01.ofcam');
+ }
+ const h=harness(),bridge=await initializeDesktop(h.host);
+ installDesktopLinks(bridge,doc);h.rejectWrite='DataError: O arquivo excede 256 MB.';
+ h.save.push('/new.ofcam');const file=await bridge.pick('project',true,'new.ofcam'),writer=await file.createWritable();
+ await writer.write('test');
+ await assert.rejects(writer.close(),{name:'DataError',message:'Le fichier dépasse 256 Mo.'});
+ setLanguage('pt',{persist:false});
 }
 console.log('PASS: native settings durability, binary/Unicode file dialogs, remembered STL updates, project autosave/recovery, all exports, error propagation and close guards; browser fallback unchanged.');

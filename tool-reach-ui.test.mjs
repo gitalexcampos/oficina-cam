@@ -15,7 +15,7 @@ function harness({machineAware=false}={}){
    click(){if(!this.disabled)this.onclick?.();}
   };
  }
- globalThis.document={createElement:element};
+ globalThis.document={createElement:element,documentElement:{lang:'pt'}};
  let model={size:[10,10,2],triangles:[[0,0,0,10,0,-2,0,10,-1]]},current={tool:'flat',toolNumber:1,diameter:4,flute:15,reach:40,feed:1800},tools=[{...current,id:'tool-1',name:'Reta'},{tool:'ball',toolNumber:2,id:'tool-2',name:'Esférica',diameter:4,flute:12,reach:40}];
  let machine={name:'Fixture CNC',holderDiameter:20,holderLength:30};
  const ui=initToolReachUI({getModel:()=>model,getTools:()=>tools,getCurrentTool:()=>current,...(machineAware?{getMachine:()=>machine}:{}),onMapChange:()=>events.push('draw'),workerFactory(){const worker={sent:[],terminated:false,postMessage(value){this.sent.push(structuredClone(value));},terminate(){this.terminated=true;}};workers.push(worker);return worker;}});
@@ -44,6 +44,10 @@ const done=(h,value=complete)=>h.workers.at(-1).onmessage({data:{reachAnalysis:s
  h.workers[0].onmessage({data:{progress:{message:'Verificando haste',percent:25}}});assert.equal(n.get('reach-message').textContent,'Verificando haste');assert.equal(n.get('reach-progress').value,'25');
  done(h);const display=h.ui.getDisplayModel();assert.deepEqual(display,{triangles:complete.triangles,reachStatuses:complete.statuses});assert.equal(n.get('reach-cancel').hidden,true);assert.equal(n.get('reach-map-toggle').disabled,false);assert.equal(h.workers[0].terminated,true);
  assert.deepEqual(h.ui.getMapLegend(),{toolLabel:'T1 · Topo reto · Ø 4 mm',coverageLabel:'Área conclusiva: 25,0% · resolução 0,5 mm'});
+ for(const lang of ['en','de','it','fr','es','pt']){
+  document.documentElement.lang=lang;
+  assert.equal(h.ui.getMapLegend().coverageLabel,lang==='en'?'Área conclusiva: 25.0% · resolução 0.5 mm':'Área conclusiva: 25,0% · resolução 0,5 mm');
+ }
  assert.ok(n.get('reach-components').children.some(value=>value.textContent==='Área conclusiva: 25,0% · resolução 0,5 mm'),'report uses surface area rather than the 50% ratio of patch counts');
  h.ui.element.hidden=true;assert.match(h.ui.getMapLegend().toolLabel,/T1/,'closing inspector does not discard the fixed viewport legend');h.ui.element.hidden=false;
  assert.equal(h.ui.getMapLegend({simulation:true}),null);

@@ -80,7 +80,11 @@ function uiHarness(desktop){
  let checkFails=false;const calls=[],desktop={getUpdateInfo:async()=>({currentVersion:'0.85.0'}),checkUpdate:async()=>{calls.push('check');if(checkFails)throw Error('Connection unavailable');return {currentVersion:'0.85.0',available:false};},onUpdateProgress:async()=>()=>{},prepareForUpdate:async()=>true,finishUpdateAttempt(){},installUpdate:async()=>{calls.push('install');},restartAfterUpdate:async()=>{}};
  const h=uiHarness(desktop);await settle();assert.equal(h.ui.element.open,false,'startup check is silent');assert.equal(h.button.textContent,'v0.85.0');assert.equal(h.button.disabled,false);await h.button.onclick();assert.equal(h.ui.element.open,true);assert.match(h.nodes.get('desktop-update-status').textContent,/já usa a versão mais recente/);assert.deepEqual(calls,['check','check']);
  setLanguage('en',{persist:false});assert.match(h.nodes.get('desktop-update-status').textContent,/latest available version/);setLanguage('es',{persist:false});assert.match(h.nodes.get('desktop-update-status').textContent,/última versión/);setLanguage('pt',{persist:false});
- checkFails=true;await h.button.onclick();assert.match(h.nodes.get('desktop-update-status').textContent,/Não foi possível verificar/);assert.doesNotMatch(h.nodes.get('desktop-update-status').textContent,/já usa/);h.ui.destroy();
+ for(const [lang,latest] of [['de','neueste verfügbare Version'],['it','versione più recente'],['fr','dernière version disponible']]){
+  setLanguage(lang,{persist:false});assert.ok(h.nodes.get('desktop-update-status').textContent.includes(latest));
+  assert.ok(h.button.title.includes('0.85.0'));assert.equal(h.ui.element.open,true);
+ }
+ setLanguage('pt',{persist:false});checkFails=true;await h.button.onclick();assert.match(h.nodes.get('desktop-update-status').textContent,/Não foi possível verificar/);assert.doesNotMatch(h.nodes.get('desktop-update-status').textContent,/já usa/);h.ui.destroy();
 }
 
 console.log('PASS: desktop update version/check UI, explicit installation only, fresh release checks, persistence/close guards, progress, signature failure, retry/restart, offline state, translations and browser fallback.');
