@@ -14,6 +14,7 @@ const html=fs.readFileSync('dist/index.html','utf8');
 const strategy=html.match(/<select id="roughing2dStrategy">(.*?)<\/select>/)[1];
 assert.match(strategy,/value="contour" selected>Desbaste comum/);
 assert.deepEqual([...strategy.matchAll(/value="(\w+)"/g)].map(m=>m[1]),['contour','engagement','trochoidal','auto']);
+assert.match(html,/<select id="roughing2dStrategy">[^]*?<\/select><\/label><div id="adaptive2d-motion-field" hidden><label>Movimento no Mach3/);
 assert.match(html,/<select id="adaptive2dMotion"><option value="hybrid" selected>/);
 assert.match(html,/<button data-op="adaptive2d" hidden>/);
 assert.match(translateText(strategy,'en'),/Standard roughing.*Adaptive.*Trochoidal.*automatic trochoidal/);
@@ -49,6 +50,7 @@ const base={operation:'contours2d',step:2.7,diameter:4,feed:1234,depth:2,tool:'f
  areaMode:'silhouette',silhouetteSide:'outside',contourMultiLayer:true};
 editor.applyParameterInputs(base);
 assert.equal($('roughing2dStrategy').value,'contour');
+assert.equal($('adaptive2d-motion-field').hidden,true);
 assert.equal(editor.readParameters().adaptive2dStrategy,undefined);
 editor.editingId=6;editor.result={paths:[1]};$('operation-name').value='Minha operação';
 choose('engagement');
@@ -65,6 +67,7 @@ for(const mode of ['engagement','auto','trochoidal']){
  for(const motion of ['hybrid','exact','continuous']){
   choose(mode);$('adaptive2dMotion').value=motion;$('adaptive2dMotion').change();
   const p=structuredClone(editor.readParameters());
+  assert.equal($('adaptive2d-motion-field').hidden,false);
   assert.equal(p.adaptive2dStrategy,mode);assert.equal(p.adaptive2dMotion,motion);
   assert.equal(p.adaptive2dHelixDiameter,2.1);assert.equal(p.adaptive2dRampAngle,3.5);
   assert.equal(p.step,.48);assert.equal(p.optimizeAdaptiveLinks,undefined);
