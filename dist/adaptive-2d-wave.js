@@ -51,7 +51,7 @@ function clearedWaveRoutes(timing,maxDistance){
 // Walk the actual remaining stock edge. The leading semicircle predicts how
 // much material an outward or tangential move would take. Every proposed
 // chord is then verified against the continuous swept stock and the pocket.
-export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep,verifiedSeeds}){
+export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep,verifiedSeeds,memo}){
  const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap,waveLayout}=p;
  const clockwise=waveLayout==='clockwise';
  const hand=clockwise?-1:1;
@@ -78,11 +78,14 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const estimate=(a,b,heading)=>{
   let middle=0,end=0;
   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
-  for(const [dx,dy] of samples[heading]){
+  const offsets=samples[heading];
+  for(let i=0;i<sectorCount;i++){
+   const dx=offsets[i][0],dy=offsets[i][1];
    if(!stock.clear(x+dx,y+dy))middle++;
    if(!stock.clear(b[0]+dx,b[1]+dy))end++;
+   if(middle*sectorAngle>engagementDegrees+sectorAngle||end*sectorAngle>engagementDegrees+sectorAngle)return null;
   }
-  return {peak:Math.max(middle,end)*sectorAngle,bite:(middle+end)*sectorAngle/2};
+  return (middle+end)*sectorAngle/2;
  };
  const snapPoint=point=>point.map((value,axis)=>snap(value,axis));
  let tested=0,cuts=0,cutLength=0,retracts=0,links=0,position=root;
@@ -106,27 +109,39 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   }
   return selected===last?pending.pop():pending.splice(selected,1)[0];
  };
+ const destination=(a,length,bearing)=>{
+  const [x,y]=unit[bearing];
+  return [snap(a[0]+length*x,0),snap(a[1]+length*y,1)];
+ };
+ const rank=(a,heading,length)=>{
+  const candidates=[];
+  for(const turn of turnOrder){
+   if(length>pitch&&Math.abs(turn)>1)continue;
+   const bearing=(heading+hand*turn+bearings)%bearings,b=destination(a,length,bearing);
+   if(xyLength(a,b)<1e-9)continue;
+   const bite=estimate(a,b,bearing);
+   if(!bite||length>pitch&&bite<engagementDegrees*.6)continue;
+   // Prefer advancing with the current tangent and reduce the bite only
+   // when a change of direction or a nearby wall calls for it.
+   const score=Math.min(bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
+   candidates.push({bearing,score});
+  }
+  return candidates.sort((a,b)=>b.score-a.score).map(c=>c.bearing);
+ };
  const choose=(a,heading)=>{
-  for(const length of lengths){
-   const candidates=[];
-   for(const turn of turnOrder){
-    if(length>pitch&&Math.abs(turn)>1)continue;
-    const bearing=(heading+hand*turn+bearings)%bearings,[x,y]=unit[bearing];
-    const b=snapPoint([a[0]+length*x,a[1]+length*y]);
-    if(xyLength(a,b)<1e-9)continue;
-    const load=estimate(a,b,bearing);
-    if(length>pitch&&load.bite<engagementDegrees*.6)continue;
-    if(!load.bite||load.peak>engagementDegrees+sectorAngle)continue;
-    // Prefer advancing with the current tangent and reduce the bite only
-    // when a change of direction or a nearby wall calls for it.
-    const score=Math.min(load.bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
-    candidates.push({b,bearing,score});
-   }
-   candidates.sort((a,b)=>b.score-a.score);
-   for(const candidate of candidates){
+  // In the 3D planner snap rounds each coordinate to 0.001 mm. The
+  // enclosing disk includes both sets of probes for every candidate.
+  if(verifiedSeeds&&stock.clearDisk?.(a[0],a[1],radius+lengths[0]+.001))return null;
+  const entry=memo?.front(a,heading,bestFirst);
+  if(entry)entry.ranks??=[];
+  for(let i=0;i<lengths.length;i++){
+   const length=lengths[i],ranked=entry?.ranks[i]??rank(a,heading,length);
+   if(entry)entry.ranks[i]=ranked;
+   for(const bearing of ranked){
     if(verifiedSeeds&&tested>=maximumCutChecks)return null;
     if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
-    if(safe(a,candidate.b)&&certifyEngagement(stock,a,candidate.b,radius,engagementDegrees))return candidate;
+    const b=destination(a,length,bearing);
+    if(safe(a,b)&&certifyEngagement(stock,a,b,radius,engagementDegrees))return {b,bearing};
    }
   }
   return null;

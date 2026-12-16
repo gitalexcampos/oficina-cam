@@ -78,8 +78,9 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   }
  }
  // Count progress without retaining another array of every scheduled height.
- let levelCount=0;for(const level of sequence()){
+ let levelCount=0,mainCount=0;for(const level of sequence()){
   levelCount++;
+  if(level.kind==='main')mainCount++;
   if(controlled&&levelCount>1000)throw Error('O Adaptativo 3D atingiu o limite de cálculo. Reduza a região ou aumente a carga radial ou a tolerância.');
  }
  // Padding permits external stock-edge cuts. Explicit face/silhouette limits
@@ -127,7 +128,9 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  const addSweep=(a,b,z)=>{
   const radius=Math.max(0,r-.004-arcReserve),s={ux:b[0]-a[0],uy:b[1]-a[1],a,z,radius};s.q=s.ux*s.ux+s.uy*s.uy;let removed=0;
   for(let j=Math.max(0,Math.floor((Math.min(a[1],b[1])-radius-y0)/h));j<=Math.min(ny-1,Math.ceil((Math.max(a[1],b[1])+radius-y0)/h));j++)for(let i=Math.max(0,Math.floor((Math.min(a[0],b[0])-radius-x0)/h));i<=Math.min(nx-1,Math.ceil((Math.max(a[0],b[0])+radius-x0)/h));i++){
-   const k=j*nx+i,x=x0+(i+.5)*h,y=y0+(j+.5)*h,t=s.q?Math.max(0,Math.min(1,((x-a[0])*s.ux+(y-a[1])*s.uy)/s.q)):0,distance=Math.hypot(x-a[0]-t*s.ux,y-a[1]-t*s.uy);
+   const k=j*nx+i;
+   if(controlled&&clearedHeight[k]<=z)continue;
+   const x=x0+(i+.5)*h,y=y0+(j+.5)*h,t=s.q?Math.max(0,Math.min(1,((x-a[0])*s.ux+(y-a[1])*s.uy)/s.q)):0,distance=Math.hypot(x-a[0]-t*s.ux,y-a[1]-t*s.uy);
    if(distance<=radius)centerClearedHeight[k]=Math.min(centerClearedHeight[k],z);
    if(distance+diag<=radius){if(stockCell[k])removed+=Math.max(0,Math.min(initial[k],clearedHeight[k])-z)*h*h;clearedHeight[k]=Math.min(clearedHeight[k],z);}
    else if(adaptiveBoundarySweeps&&distance-diag<=radius)adaptiveBoundarySweeps[k].push(s);
@@ -173,7 +176,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  const dense=xy=>{const out=[xy[0]];for(let i=1;i<xy.length;i++){const a=xy[i-1],b=xy[i],count=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(h,r/2)));for(let k=1;k<=count;k++){const t=k/count;out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);}}return out;};
  const engagement=controlled?createEngagementRoughing({
   model,p,top,origin,progress,bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},
-  grid:{x0,y0,nx,ny,h,stockCell},append,addSweep,linkTiming,retractHeight
+  grid:{x0,y0,nx,ny,h,stockCell},append,addSweep,linkTiming,retractHeight,mainCount
  }):null;
  let levelIndex=0;for(const level of sequence()){
   const z=level.z,pathStart=paths.length;let levelRemoved=0,levelLoops=0,levelEntries=0;

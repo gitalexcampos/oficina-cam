@@ -94,6 +94,7 @@ export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hyb
  // stock for such a step. Keep the exact-stop fallback for unsupported cases.
  const enabled=level.kind==='main'&&deviation>0&&deviation<=Math.min(p.meshTolerance??.1,radius/12);
  const stock=enabled?sweptStock(radius,{stockBounds:bounds},bounds):null;
+ const memo=enabled?engagement.hybridMemo?.(stock):null;
  const nominal=enabled?sweptStock(radius,{stockBounds:bounds},bounds):null;
  const axis=new WeakMap();
  function restore(segment){
@@ -138,8 +139,14 @@ export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hyb
   const trim=Math.min(.49*length(a,b),.49*length(b,c),deviation/Math.tan(Math.abs(turn)/4));
   const before=[b[0]-dx*trim/length(a,b),b[1]-dy*trim/length(a,b),b[2]];
   const after=[b[0]+ex*trim/length(b,c),b[1]+ey*trim/length(b,c),b[2]];
-  if(!(trim>0)||!safeModel([before,b,after],deviation)||
-    !turnClear(stock,b,Math.atan2(dy,dx),turn,trim,radius,limit,load)){
+  if(!(trim>0)||!safeModel([before,b,after],deviation)){
+   report.blockedTurns++;return null;
+  }
+  const saved=memo?.corner(a,c,trim);
+  const clear=saved?.vertex&&Object.is(saved.vertex[0],b[0])&&Object.is(saved.vertex[1],b[1])
+   ?saved.clear:turnClear(stock,b,Math.atan2(dy,dx),turn,trim,radius,limit,load);
+  if(saved){saved.vertex=b;saved.clear=clear;}
+  if(!clear){
    report.blockedTurns++;return null;
   }
   // The fillet is inside the triangle of the vertex and its two tangent
@@ -167,8 +174,14 @@ export function planHybridLevel({paths,pathStart,pathRampEnds,pathExactStops,hyb
    }
    // Recheck the entire original lateral row (including its connecting
    // strokes) as feed motion. Only the new transfers require zero stock.
-   if(!ramp&&!certifyTransferEngagement(stock,a,b,radius,limit,load)&&
-      !certifyTransferEngagement(fallback,a,b,radius,limit,load))protectNear(a,b,'strokeChecks');
+   if(!ramp){
+    // The fallback restores full capsules and locks turns. Always run it
+    // against the live stock when the first, read-only proof fails.
+    const saved=memo?.cut(a,b);
+    const ok=saved?.ok??certifyTransferEngagement(stock,a,b,radius,limit,load);
+    if(saved)saved.ok=ok;
+    if(!ok&&!certifyTransferEngagement(fallback,a,b,radius,limit,load))protectNear(a,b,'strokeChecks');
+   }
    // The turn is tested BEFORE accepting its incoming stroke. No part of a
    // future or only partially executed stroke is credited to that test.
    const start=turns[j-1],end=ramp?null:candidate(row,j);

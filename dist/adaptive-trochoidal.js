@@ -6,8 +6,13 @@ const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 // A speculative turn can use the preceding chords of that turn, but no
 // future material. A failed turn leaves both the stock and the ledger intact.
-function proveTurn(points,radius,stock,safe,check){
+function proveTurn(points,radius,stock,safe,check,memo){
  for(let i=1;i<points.length;i++)if(!safe(points[i-1],points[i]))return false;
+ const previous=memo?.turn(points);
+ // Only a fully proved turn is reusable. A failed check still contributes
+ // to the rejection budget, and the endpoints alone never identify a turn.
+ if(previous?.ring?.length===points.length&&
+    points.every((p,i)=>Object.is(p[0],previous.ring[i][0])&&Object.is(p[1],previous.ring[i][1])))return true;
  const edges=[];
  const trial={certifies(x,y,margin){
   if(stock.certifies(x,y,margin))return true;
@@ -24,11 +29,12 @@ function proveTurn(points,radius,stock,safe,check){
   if(q<1e-12||!check(trial,a,b))return false;
   edges.push({a,dx,dy,q});
  }
+ if(previous)previous.ring=points;
  return true;
 }
 
 export function trochoidalPasses({automatic,center,ring,stock,radius,orbit,radialEngagement,
- clearance,room,safe,check,snap,certifiedAir,accept,finish,complete,stats}){
+ clearance,room,safe,check,snap,certifiedAir,accept,finish,complete,stats,memo}){
  const n=ring.length,reach=radius+orbit;
  // Intersect two consecutive orbit envelopes for a first pitch estimate.
  // The independent load test below decides every actual rounded chord.
@@ -99,7 +105,7 @@ export function trochoidalPasses({automatic,center,ring,stock,radius,orbit,radia
      const a=offset(root.center,d,distance+advance*j/n),v=phase[j%n];
      points.push([snap(a[0]+v[0],0),snap(a[1]+v[1],1)]);
     }
-    if(proveTurn(points,radius,stock,safe,check)){next=advance;break;}
+    if(proveTurn(points,radius,stock,safe,check,memo)){next=advance;break;}
    }
    if(!next)break;
    for(let j=1;j<=n;j++){

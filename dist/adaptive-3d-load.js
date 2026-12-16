@@ -74,7 +74,41 @@ function seedHeading(a,b){
  return {point:a,heading:(Math.round(32*angle/tau)+32)%32};
 }
 
-export function createEngagementRoughing({model,p,top,origin,progress,bounds,grid,append,addSweep,linkTiming,retractHeight}){
+// One operation, one radius, one initially solid XY blank per main level.
+// Only reuse a stock query if the complete sequence of accepted capsules
+// leading up to it is identical. Never replay a path, a Z/fixture clearance
+// or a link decision. Step-ups and speculative stocks are independent.
+function repeatStockQueries(events,stock){
+ let cursor=0;
+ const identical=(a,b)=>Object.is(a[0],b[0])&&Object.is(a[1],b[1]);
+ function visit(type,a,b,extra=0){
+  if(cursor>=100000)return null;
+  const old=events[cursor];
+  if(old&&old.type===type&&old.extra===extra&&identical(old.a,a)&&identical(old.b,b)){
+   cursor++;return old;
+  }
+  events.length=cursor;
+  return events[cursor++]={type,a,b,extra};
+ }
+ const accept=stock.accept;
+ stock.accept=(a,b)=>{
+  visit('sweep',a,b);
+  accept(a,b);
+ };
+ const inset=stock.acceptInset;
+ stock.acceptInset=(a,b,amount)=>{
+  visit('inset',a,b,amount);
+  inset(a,b,amount);
+ };
+ return {
+  cut:(a,b)=>visit('cut',a,b),
+  front:(a,heading,order)=>visit('front',a,[heading,order]),
+  corner:(a,c,trim)=>visit('corner',a,c,trim),
+  turn:points=>visit('turn',points[0],points.at(-1))
+ };
+}
+
+export function createEngagementRoughing({model,p,top,origin,progress,bounds,grid,append,addSweep,linkTiming,retractHeight,mainCount}){
  const radius=p.diameter/2,clearance=radius+p.allowance+.004;
  const radialEngagement=p.adaptiveLoad,engagementLimitDegrees=Math.acos(1-radialEngagement/radius)*180/Math.PI;
  const {h,x0,y0,nx,ny,stockCell}=grid;
@@ -94,6 +128,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
  const newStock=()=>sweptStock(radius,{stockBounds:bounds},bounds);
  const tiles=bounds.max.map((v,i)=>Math.ceil((v-bounds.min[i])*8/radius)+20);
  if(tiles[0]*tiles[1]>6000000||radialEngagement<.002)throw Error(budgetError);
+ const events=[],hybridEvents=[];
  let mainStock,upperStock,stock,mainZ,upperZ,history=[];
  const buildStock=()=>{
   const copy=newStock();
@@ -112,6 +147,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
    upperStock=mainStock;upperZ=mainZ??heightAbove(top);
    mainZ=z;stock=mainStock=newStock();history=[];
   }else if(stock===mainStock)stock=buildStock();
+  const memo=kind==='main'&&mainCount>1?repeatStockQueries(events,stock):null;
   const target=[];
   for(let id=0;id<reach.length;id++)if(stockCell[id]&&reach[id]*h*h<=radius*radius)target.push(id);
   const coverage=coverageLedger({hx:h,hy:h,nx,ny,x0:x0+h/2,y0:y0+h/2,target},{stockBounds:bounds},radius,tolerance);
@@ -122,7 +158,10 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   const certifiedAir=(index,a,b)=>index.coversAxis(a,b)||sweepAlreadyClear(index,a,b,radius);
   const safe=(a,b)=>safeModel([[...a,z],[...b,z]])&&(!upperStock||certifiedAir(upperStock,a,b));
   const check=(index,a,b)=>{
-   if(certifyTransferEngagement(index,a,b,radius,engagementLimitDegrees,radialEngagement))return true;
+   const entry=index===stock&&memo?memo.cut(a,b):null;
+   const ok=entry?.ok??certifyTransferEngagement(index,a,b,radius,engagementLimitDegrees,radialEngagement);
+   if(entry)entry.ok=ok;
+   if(ok)return true;
    if(++stats.rejected>250000)throw Error(budgetError);
    return false;
   };
@@ -201,7 +240,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   function runCycles(center,orbit,ring,anchors){
    const prior=stats.trochoidal.cycles;
    trochoidalPasses({automatic,center,ring,stock,radius,orbit,radialEngagement,clearance,
-    room,safe,check,snap,certifiedAir,stats:stats.trochoidal,complete:coverage.complete,
+    room,safe,check,snap,certifiedAir,stats:stats.trochoidal,complete:coverage.complete,memo,
     accept(a,b,j,n,cycle){
      stock.accept(a,b);coverage.accept(a,b);remember(a,b);
      stats.cuts++;stats.verifiedLength+=distance(a,b);
@@ -267,7 +306,7 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
     }
    }
    traceAdaptive2DWave({geometry:{...bounds,segment:(a,b)=>safe(a,b)?Infinity:0},stock,coverage,p:params,
-    root,z,append:emit,verifiedSeeds:anchors,certifyEngagement:check,clearedSweep:adaptiveLinkSweepIsClear});
+    root,z,append:emit,verifiedSeeds:anchors,certifyEngagement:check,clearedSweep:adaptiveLinkSweepIsClear,memo});
   }
   followFront(seeds);
   // Grow the opening with a continuous outward spiral. The wall can clip
@@ -326,5 +365,6 @@ export function createEngagementRoughing({model,p,top,origin,progress,bounds,gri
   }
   return summary();
  }
- return {stats,planLevel,linkSegments};
+ return {stats,planLevel,linkSegments,
+  hybridMemo:index=>mainCount>1?repeatStockQueries(hybridEvents,index):null};
 }
