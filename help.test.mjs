@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
+import {translateText} from './dist/i18n.js';
 
 // Exercise the real event handlers with a deterministic clock. The small DOM
 // double only supplies browser primitives; help resolution and timing are real.
@@ -45,6 +46,35 @@ function harness(){
  return {document,main,control,emit,tick,popup,Element,escapes:()=>applicationEscapes};
 }
 
+{
+ const h=harness(),field=h.control('adaptiveStrategy','select'),label=h.control('strategy-label','label');
+ label.append(field);
+ h.emit('pointerover',field);h.tick(1500);
+ assert.equal(h.popup.hidden,false);
+ assert.equal(h.popup.children[0].textContent,'Estratégia de desbaste');
+ const text=h.popup.children[1].textContent;
+ assert.match(text,/Desbaste comum.*contornos.*Adaptativo ajusta.*Trocoidal prioriza arcos.*automático prioriza ciclos em canais/s);
+ assert.match(translateText(text,'en'),/Standard roughing.*Adaptive adjusts.*Trochoidal favors arcs.*cycles in slots.*open areas/s);
+ assert.match(translateText(text,'es'),/desbaste convencional.*adaptativo ajusta.*trocoidal prioriza arcos.*ciclos en canales.*zonas abiertas/s);
+ assert.equal(field.getAttribute('aria-describedby'),'cam-context-help');
+}
+{
+ const h=harness(),field=h.control('adaptiveMotion','select'),label=h.control('motion-label','label');
+ label.append(field);
+ h.emit('pointerover',label);h.tick(1500);
+ assert.equal(h.popup.hidden,false);
+ assert.match(h.popup.children[0].textContent,/experimental/);
+ const text=h.popup.children[1].textContent;
+ assert.match(text,/G64 prioriza a velocidade.*carga.*precisão.*CV/);
+ assert.match(text,/híbrido usa G64.*G61.*retrações/);
+ assert.match(text,/G61 faz uma parada exata.*mais lento/);
+ assert.match(translateText(text,'en'),/G64 prioritizes speed.*CV.*Hybrid uses G64.*G61 stops exactly/s);
+ assert.match(translateText(text,'es'),/G64 prioriza la velocidad.*CV.*modo híbrido usa G64.*G61 realiza una parada exacta/s);
+ h.emit('keydown',field,{key:'Escape'});assert.equal(h.popup.hidden,true);
+ h.emit('keydown',field,{key:'Tab'});h.emit('focusin',field);h.tick(1500);
+ assert.equal(field.getAttribute('aria-describedby'),'cam-context-help');
+ assert.equal(h.popup.hidden,false);
+}
 {
  const h=harness(),field=h.control('marginX');
  h.emit('pointerover',field);h.tick(1499);assert.equal(h.popup.hidden,true,'no immediate popup');

@@ -1,3 +1,4 @@
+import {validateAdaptive3DMotion} from './adaptive-3d-motion.js';
 import {vcarveRegions} from './vector-vcarve.js';
 import {validatePhoto} from './photo-vcarve.js';
 import {reliefSettings} from './heightmap.js';
@@ -18,6 +19,9 @@ export const PROJECT_MAX_BYTES=64*1024*1024;
 // use an unsupported version so those readers cannot silently drop obstacles.
 // Projects without fixtures keep the existing portable v2 format.
 const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersion=5, projectDXFVersion=6, projectLayeredPocketVersion=7, projectDrillingVersion=8, projectCADPocketVersion=9, projectCADFaceVersion=10, projectZContourVersion=11, projectScallopVersion=12, projectTraceVersion=16, projectImageVersion=17, projectPhotoVersion=13,projectVCarveVersion=14,projectVectorVersion=15;
+// Readers that do not know this option would otherwise recalculate a
+// conventional contour path. Retain the underlying model format and checks.
+const projectEngagementVersion=18,projectTrochoidalVersion=19;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -104,7 +108,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   out.libraryToolId=id;
  }
  // Keep validating known legacy enum values before migrating. The application
- // always uses continuous Mach3 motion and tolerance-based planning; importing
+ // stores adaptive motion separately from this generic legacy field. Importing
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
@@ -133,6 +137,15 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(Object.hasOwn(input,'smoothPath')){out.smoothPath=projectBool(input.smoothPath,'Suavizar percurso');if(out.smoothPath&&out.operation!=='parallel')throw Error('Suavização do percurso disponível somente no Paralelo 3D.');}
  if(Object.hasOwn(input,'smoothingTolerance')){if(draft&&input.smoothingTolerance===null)out.smoothingTolerance=null;else if(!(out.smoothingTolerance>0))throw Error('Tolerância da suavização deve ser positiva.');}
  if(Object.hasOwn(input,'restMachining')){out.restMachining=projectBool(input.restMachining,'Usar estoque das operações anteriores');if(out.restMachining&&out.operation!=='adaptive3d')throw Error('Estoque das operações anteriores disponível somente no Desbaste 3D.');}
+ if(Object.hasOwn(input,'adaptiveEngagement')){
+  if(typeof input.adaptiveEngagement!=='boolean'||input.adaptiveEngagement&&out.operation!=='adaptive3d')throw Error('Ativação do Adaptativo 3D inválida.');
+  if(input.adaptiveEngagement&&out.restMachining)throw Error('O Adaptativo 3D experimental não aceita usinagem de resíduos.');
+  if(input.adaptiveEngagement)out.adaptiveEngagement=true;
+ }
+ validateAdaptive3DMotion(input);
+ if(input.adaptiveStrategy!==undefined)out.adaptiveStrategy=input.adaptiveStrategy;
+ if(input.adaptiveMotion!==undefined)out.adaptiveMotion=input.adaptiveMotion;
+ else if(input.adaptiveHybrid)out.adaptiveHybrid=true;
  // Facing margins and extra layers belong to this operation, not to the setup.
  // Missing fields retain the legacy top-only behavior; a blank draft remains
  // editable without silently enabling or repairing an incomplete cut.
@@ -318,13 +331,19 @@ export function serializeProject(input){
  const hasPhoto=operations.some(item=>item.parameters.operation==='photo');
  const hasVCarve=operations.some(item=>item.parameters.operation==='vcarve');
  const version=drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
- const raw=JSON.stringify({format:PROJECT_FORMAT,version,...metadata,model:encoded,...(drawing?{drawing}:{})});
+ // An older reader must never silently regenerate a different cutting strategy.
+ const controlledVersion=operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
+ const fileVersion=operations.some(item=>item.parameters.adaptiveEngagement)
+  ?{version:controlledVersion,baseVersion:version}:{version};
+ const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
- projectObject(data,'Arquivo de projeto');if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectZContourVersion,projectScallopVersion,projectTraceVersion,projectImageVersion,projectPhotoVersion,projectVCarveVersion,projectVectorVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
+ projectObject(data,'Arquivo de projeto');
+ if(data.version===projectEngagementVersion||data.version===projectTrochoidalVersion)data.version=data.baseVersion;
+ if(data.format!==PROJECT_FORMAT||![1,PROJECT_VERSION,projectFixturesVersion,projectSTEPVersion,projectClosedProfileVersion,projectDXFVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectZContourVersion,projectScallopVersion,projectTraceVersion,projectImageVersion,projectPhotoVersion,projectVCarveVersion,projectVectorVersion].includes(data.version))throw Error('Formato ou versão de projeto não reconhecido.');
  // Pre-merge builds used 11 for Trace and 12 for image relief. DXF stock
  // and image source metadata distinguish these files from 3D finishing projects.
  if(data.version===projectZContourVersion&&data.drawing)data.version=projectTraceVersion;

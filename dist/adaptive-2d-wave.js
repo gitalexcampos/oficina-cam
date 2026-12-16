@@ -51,7 +51,7 @@ function clearedWaveRoutes(timing,maxDistance){
 // Walk the actual remaining stock edge. The leading semicircle predicts how
 // much material an outward or tangential move would take. Every proposed
 // chord is then verified against the continuous swept stock and the pocket.
-export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep}){
+export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,certifyEngagement,clearedSweep,verifiedSeeds,memo}){
  const {radius,clearance,engagementDegrees,radialEngagement,tolerance,snap,waveLayout}=p;
  const clockwise=waveLayout==='clockwise';
  const hand=clockwise?-1:1;
@@ -78,42 +78,86 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
  const estimate=(a,b,heading)=>{
   let middle=0,end=0;
   const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
-  for(const [dx,dy] of samples[heading]){
+  const offsets=samples[heading];
+  for(let i=0;i<sectorCount;i++){
+   const dx=offsets[i][0],dy=offsets[i][1];
    if(!stock.clear(x+dx,y+dy))middle++;
    if(!stock.clear(b[0]+dx,b[1]+dy))end++;
+   if(middle*sectorAngle>engagementDegrees+sectorAngle||end*sectorAngle>engagementDegrees+sectorAngle)return null;
   }
-  return {peak:Math.max(middle,end)*sectorAngle,bite:(middle+end)*sectorAngle/2};
+  return (middle+end)*sectorAngle/2;
  };
  const snapPoint=point=>point.map((value,axis)=>snap(value,axis));
  let tested=0,cuts=0,cutLength=0,retracts=0,links=0,position=root;
  let bestFirst=false;
+ // Leave the opening and legacy 2D/G61 order untouched. Prefer a nearby
+ // recent seed: distance alone can keep jumping back to old split fronts.
+ // Scale the age penalty with the square of the proposed travel step so
+ // changing the unit scale does not change the ordering.
+ const local=verifiedSeeds&&p.localFronts===true;
+ const nextAnchor=()=>{
+  const last=pending.length-1;
+  if(!local||!cuts||last<1)return pending.pop();
+  const penalty=.02*extended**2;
+  let selected=last,best=Infinity;
+  for(let i=last;i>=0&&last-i<4096;i--){
+   const age=(last-i)*penalty;
+   if(age>=best)break;
+   const {point}=pending[i];
+   const score=(point[0]-position[0])**2+(point[1]-position[1])**2+age;
+   if(score<best){best=score;selected=i;}
+  }
+  return selected===last?pending.pop():pending.splice(selected,1)[0];
+ };
+ const destination=(a,length,bearing)=>{
+  const [x,y]=unit[bearing];
+  return [snap(a[0]+length*x,0),snap(a[1]+length*y,1)];
+ };
+ const rank=(a,heading,length)=>{
+  const candidates=[];
+  for(const turn of turnOrder){
+   if(length>pitch&&Math.abs(turn)>1)continue;
+   const bearing=(heading+hand*turn+bearings)%bearings,b=destination(a,length,bearing);
+   if(xyLength(a,b)<1e-9)continue;
+   const bite=estimate(a,b,bearing);
+   if(!bite||length>pitch&&bite<engagementDegrees*.6)continue;
+   // Prefer advancing with the current tangent and reduce the bite only
+   // when a change of direction or a nearby wall calls for it.
+   const score=Math.min(bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
+   candidates.push({bearing,score});
+  }
+  return candidates.sort((a,b)=>b.score-a.score).map(c=>c.bearing);
+ };
  const choose=(a,heading)=>{
-  for(const length of lengths){
-   const candidates=[];
-   for(const turn of turnOrder){
-    if(length>pitch&&Math.abs(turn)>1)continue;
-    const bearing=(heading+hand*turn+bearings)%bearings,[x,y]=unit[bearing];
-    const b=snapPoint([a[0]+length*x,a[1]+length*y]);
-    if(xyLength(a,b)<1e-9)continue;
-    const load=estimate(a,b,bearing);
-    if(length>pitch&&load.bite<engagementDegrees*.6)continue;
-    if(!load.bite||load.peak>engagementDegrees+sectorAngle)continue;
-    // Prefer advancing with the current tangent and reduce the bite only
-    // when a change of direction or a nearby wall calls for it.
-    const score=Math.min(load.bite,engagementDegrees*.91)-Math.abs(turn)*(bestFirst?1.1:3.6);
-    candidates.push({b,bearing,score});
-   }
-   candidates.sort((a,b)=>b.score-a.score);
-   for(const candidate of candidates){
+  // In the 3D planner snap rounds each coordinate to 0.001 mm. The
+  // enclosing disk includes both sets of probes for every candidate.
+  if(verifiedSeeds&&stock.clearDisk?.(a[0],a[1],radius+lengths[0]+.001))return null;
+  const entry=memo?.front(a,heading,bestFirst);
+  if(entry)entry.ranks??=[];
+  for(let i=0;i<lengths.length;i++){
+   const length=lengths[i],ranked=entry?.ranks[i]??rank(a,heading,length);
+   if(entry)entry.ranks[i]=ranked;
+   for(const bearing of ranked){
+    if(verifiedSeeds&&tested>=maximumCutChecks)return null;
     if(++tested>maximumCutChecks)throw Error('O Adaptativo 2D atingiu o limite de verificações. Reduza a região ou confira a carga ótima e a tolerância.');
-    if(safe(a,candidate.b)&&certifyEngagement(stock,a,candidate.b,radius,engagementDegrees))return candidate;
+    const b=destination(a,length,bearing);
+    if(safe(a,b)&&certifyEngagement(stock,a,b,radius,engagementDegrees))return {b,bearing};
    }
   }
   return null;
  };
  const connect=point=>{
   if(xyLength(position,point)<1e-9)return;
-  const direct=xyLength(position,point)<=radius*8&&safe(position,point)&&clearedSweep(stock,position,point,radius);
+  const short=xyLength(position,point)<=radius*8&&safe(position,point);
+  const direct=short&&clearedSweep(stock,position,point,radius);
+  // A 3D front can also make a short feed transfer through a residual
+  // sliver. Check the same load limit as a cut and account for the sweep.
+  if(verifiedSeeds&&short&&!direct&&xyLength(position,point)<=radius*3&&certifyEngagement(stock,position,point,radius,engagementDegrees)){
+   append('cut',[...point,z],{continuousEngagement:true});
+   stock.accept(position,point);coverage.accept(position,point);
+   routes?.add(position,point);
+   position=point;return;
+  }
   const route=direct?[point]:routes?.find(position,point,z);
   if(route){
    for(const destination of route){append('link',[...destination,z]);links++;}
@@ -155,7 +199,10 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   }
   if(index!==pending.length-1)pending.push(pending.splice(index,1)[0]);
  };
- for(let i=0;i<bearings;i++){
+ // 3D sections may start on a previously swept rim or at the stock edge.
+ if(verifiedSeeds){
+  for(const seed of verifiedSeeds)record(seed.point,seed.heading);
+ }else for(let i=0;i<bearings;i++){
   const [x,y]=unit[i],point=snapPoint([center[0]+pilot*x,center[1]+pilot*y]);
   if(safe(point,point)&&stock.coversAxis(point,point)){
    record(point,(i+hand*bearings/4+bearings)%bearings);
@@ -167,7 +214,7 @@ export function traceAdaptive2DWave({geometry,stock,coverage,p,root,z,append,cer
   const prior=cuts;
   while(pending.length&&!coverage.complete()){
    const opening=cuts===0;
-   extend(pending.pop());
+   extend(nextAnchor());
    if(opening&&cutLength>2*Math.PI*radius&&!coverage.complete())promoteNextFront();
   }
   if(cuts===prior)break;

@@ -53,6 +53,27 @@ function harness(meshMode='adaptive'){
 }
 const result={paths:[[[0,0,-1],[10,0,-1]]],p:{operation:'parallel'},origin:{position:[0,0,0]}};
 {
+ const h=harness(),c=h.context;
+ vm.runInContext(appFunction('status'),c);
+ const bar=c.$('calculation-progress'),footer=c.$('status'),note=c.$('calculation-status');
+ Object.assign(bar,{hidden:true,value:0,removeAttribute(key){assert.equal(key,'value');this.value=0;}});
+ c.$('generate').onclick();
+ assert.ok(!bar.hidden&&footer.hidden&&!footer.textContent);
+ const worker=h.workers[0],message='Verificando o contato da fresa no Adaptativo 3D…';
+ const update=fraction=>worker.onmessage({data:{progress:{message,fraction}}});
+ update(.23);assert.equal(note.textContent,message);assert.equal(bar.value,.23);
+ update(.4);update(.2);h.tick(121000);
+ assert.equal(bar.value,.4);assert.ok(footer.hidden&&!footer.textContent);
+ c.$('cancel-calc').onclick();update(.88);
+ assert.ok(bar.hidden&&!footer.hidden);assert.equal(bar.value,0);
+ c.$('generate').onclick();assert.equal(bar.value,0);
+ h.workers[1].onmessage({data:{error:'Falha de teste'}});
+ assert.ok(bar.hidden&&!footer.hidden);assert.match(footer.textContent,/Falha de teste/);
+ c.$('generate').onclick();
+ h.workers[2].onmessage({data:{result}});
+ assert.ok(bar.hidden&&!footer.hidden);assert.equal(note.dataset.kind,'success');
+}
+{
  const h=harness(),c=h.context,tabs=[];let focused=false;
  c.operation=c.p.operation='zContour';
  c.camWorkspace={open(panel,tab){tabs.push([panel,tab]);}};

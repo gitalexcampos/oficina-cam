@@ -65,12 +65,90 @@ export function sweptStock(radius,entry,geometry){
    }
   }
  };
- const air=(x,y,margin)=>entry.stockBounds&&Math.hypot(
-  Math.max(entry.stockBounds.min[0]-x,x-entry.stockBounds.max[0],0),
-  Math.max(entry.stockBounds.min[1]-y,y-entry.stockBounds.max[1],0))>margin;
+ // The coarse bins are append-only. On a busy boundary, narrow a bin to
+ // capsules that can touch this tile, checking new arrivals on every lookup.
+ // Keep the original bin for ordered witnesses, axis queries and link routes.
+ // The extra padding includes clear()'s squared-distance epsilon. No tile
+ // approximation is used to accept a point or to certify a disk.
+ const cache=entry.stockBounds?new Array(Math.min(65536,tiles.length)):null;
+ let cachedItems=0;
+ const padding=diagonal+Math.sqrt(epsilon)+1e-9*(1+radius);
+ const probeLimit=radius*.2;
+ function localSweeps(x,y,index,tx,ty,margin=0){
+  const source=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
+  if(!cache||index<0||!source||source.length<16||margin>probeLimit)return source;
+  const slot=index%cache.length;
+  let cell=cache[slot];
+  if(!cell||cell.index!==index||cell.source!==source){
+   if(cell)cachedItems-=cell.items.length;
+   cell=cache[slot]={index,source,seen:0,items:[],floor:0};
+  }
+  if(cell.floor>=probeLimit)return cell.items;
+  if(cell.seen<source.length){
+   // Limit retention on dense jobs. Eviction affects only the next lookup.
+   if(cachedItems+source.length-cell.seen>1000000){
+    cache.fill(undefined);cachedItems=0;return source;
+   }
+   const cx=(tx+.5)*tile,cy=(ty+.5)*tile;
+   const before=cell.items.length;
+   for(let i=cell.seen;i<source.length;i++){
+    const sweep=source[i],{a,dx,dy,den,r}=sweep;
+    const px=cx-a[0],py=cy-a[1],t=den?clamp((px*dx+py*dy)/den,0,1):0;
+    const gap=(px-dx*t)**2+(py-dy*t)**2;
+    // Distance to a segment changes by at most the tile half-diagonal.
+    // A witness that covers every disk up to probeLimit suffices forever.
+    // Disks larger than that always use the complete index above.
+    if(gap>(r+padding)**2)continue;
+    const depth=r-Math.sqrt(gap);
+    if(depth+padding<cell.floor)continue;
+    cell.floor=Math.max(cell.floor,depth-padding);
+    if(cell.floor>=probeLimit){cell.items=[sweep];break;}
+    cell.items.push(sweep);
+   }
+   cachedItems+=cell.items.length-before;
+   cell.seen=source.length;
+  }
+  return cell.items;
+ }
+ const bounds=entry.stockBounds;
+ const air=(x,y,margin)=>{
+  if(!bounds)return false;
+  const dx=Math.max(bounds.min[0]-x,x-bounds.max[0],0);
+  const dy=Math.max(bounds.min[1]-y,y-bounds.max[1],0);
+  return dx===0&&dy===0?margin<0:Math.hypot(dx,dy)>margin;
+ };
  if(!entry.stockBounds)add(entry.center,entry.center,entry.radius);
  return {
   accept:(a,b)=>add(a,b,radius),
+  // Fast rejection for a front buried in an already cleared area. Every
+  // tile touching the probe disk must have a full capsule witness. An
+  // inconclusive test always falls back to the individual sample points.
+  clearDisk(x,y,reach){
+   const extent=reach+diagonal+1e-8;
+   const yMin=Math.floor((y-reach)/tile),yMax=Math.floor((y+reach)/tile);
+   if(yMin<start[1]||yMax>=start[1]+height)return false;
+   for(let j=yMin;j<=yMax;j++){
+    const dy=(j+.5)*tile-y;
+    const span=Math.sqrt(Math.max(0,extent*extent-dy*dy));
+    const left=Math.floor((x-span)/tile)-start[0],right=Math.floor((x+span)/tile)-start[0];
+    if(left<0||right>=width)return false;
+    const base=(j-start[1])*width;
+    for(let i=base+left;i<=base+right;i++)if(tiles[i]<=0)return false;
+   }
+   return true;
+  },
+  // A rounded centerline can only guarantee the smaller interior capsule.
+  // Never index such a sweep as an exact tool axis.
+  acceptInset(a,b,inset){
+   if(inset>0&&inset<radius)add(a,b,radius-inset);
+  },
+  diskWitness(x,y,margin){
+   const candidates=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
+   for(let i=(candidates?.length??0)-1;i>=0;i--){
+    if(containsDisk(candidates[i],x,y,margin))return candidates[i].a;
+   }
+   return null;
+  },
   nearbySweeps(point){
    const x=Math.floor(point[0]/binSize),y=Math.floor(point[1]/binSize),nearby=new Set();
    for(let j=y-1;j<=y+1;j++)for(let i=x-1;i<=x+1;i++)
@@ -83,7 +161,14 @@ export function sweptStock(radius,entry,geometry){
    const start=knownPoint(a),end=knownPoint(b);
    if(start&&end&&(start===end||start.has(end)))return true;
    const candidates=bucket(Math.floor(a[0]/binSize),Math.floor(a[1]/binSize))??[];
-   return candidates.some(({a:c,dx,dy,r})=>[a,b].every(p=>pointSegmentDistance(...p.slice(0,2),c,[c[0]+dx,c[1]+dy])<=r-radius+1e-9));
+   for(const {a:c,dx,dy,r} of candidates){
+    const tolerance=r-radius+1e-9;
+    if(tolerance<0)continue;
+    const d=[c[0]+dx,c[1]+dy];
+    if(pointSegmentDistance(a[0],a[1],c,d)<=tolerance&&
+       pointSegmentDistance(b[0],b[1],c,d)<=tolerance)return true;
+   }
+   return false;
   },
   certifies(x,y,margin){
    if(air(x,y,margin))return true;
@@ -101,7 +186,7 @@ export function sweptStock(radius,entry,geometry){
     const recent=lastWitness[tileIndex];
     if(recent&&recent!==witness&&containsDisk(sweeps[recent],x,y,margin))return true;
    }
-   const candidates=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
+   const candidates=localSweeps(x,y,tileIndex,tileX,tileY,margin);
    for(let i=(candidates?.length??0)-1;i>=0;i--){
     const candidate=candidates[i];
     if(containsDisk(candidate,x,y,margin)){
@@ -116,7 +201,7 @@ export function sweptStock(radius,entry,geometry){
    const tx=Math.floor(x/tile)-start[0],ty=Math.floor(y/tile)-start[1];
    if(tx<0||ty<0||tx>=width||ty>=height)return false;
    const tileState=tiles[ty*width+tx];if(tileState>=0)return tileState>0;
-   const candidates=bucket(Math.floor(x/binSize),Math.floor(y/binSize));
+   const candidates=localSweeps(x,y,ty*width+tx,tx+start[0],ty+start[1]);
    if(!candidates)return false;
    for(let i=candidates.length-1;i>=0;i--){
     const {a,dx,dy,den,r}=candidates[i],px=x-a[0],py=y-a[1];
@@ -219,7 +304,7 @@ function centerGrid(geometry,entry,radius,clearance,tolerance,lattice){
 }
 // Raster samples measure progress toward the reachable area. Exact swept
 // capsules remain the source for the engagement and clearance decisions.
-function coverageLedger(grid,entry,radius,tolerance){
+export function coverageLedger(grid,entry,radius,tolerance){
  const {hx,hy,nx,ny,x0:originX,y0:originY,target}=grid,flags=new Uint8Array(nx*ny);
  // Low bit tracks physical stock; high bit tracks stock outside the tolerance band.
  for(const id of target)flags[id]=3;
@@ -595,6 +680,11 @@ function clearedRoutes(grid){
 }
 
 const engagementSectorAngle=Math.PI/180;
+// The width swept per unit of forward motion is the projection of the
+// engaged sectors onto the axis normal to travel. A short central contact
+// can remove more than a longer tangential one at the same programmed feed.
+const sectorWidths=Float64Array.from({length:180},(_,i)=>
+ Math.sin((i-89)*engagementSectorAngle)-Math.sin((i-90)*engagementSectorAngle));
 let engagementOffsetRadius;
 const engagementOffsetCache=new Map();
 function engagementOffsets(radius,heading){
@@ -612,7 +702,7 @@ function engagementOffsets(radius,heading){
 
 // Each angular bin is bounded across a complete interval of tool travel.
 // Unresolved bins count as stock, even when the midpoint looks clear.
-function certifyTransferEngagement(stock,a,b,radius,target){
+export function certifyTransferEngagement(stock,a,b,radius,target,radialLimit=Infinity){
  const distance=length(a,b),heading=Math.atan2(b[1]-a[1],b[0]-a[0]),count=Math.max(1,Math.ceil(distance/.027));
  const halfInterval=distance/(2*count),angularMargin=2*radius*Math.sin(engagementSectorAngle/4),limit=Math.floor(target+1e-8);
  const offsets=engagementOffsets(radius,heading);
@@ -621,11 +711,14 @@ function certifyTransferEngagement(stock,a,b,radius,target){
   // The larger disk encloses the original certificates for this entire
   // span. Subdivide where there is not enough clearance to prove it at once.
   const margin=span*halfInterval+angularMargin+(span>1?1e-10:0);
-  let unresolved=0,clearNeeded=180-limit;
+  let unresolved=0,clearNeeded=180-limit,width=0;
   for(let i=0;i<offsets.length;i+=2){
    if(stock.certifies(x+offsets[i],y+offsets[i+1],margin)){
-    if(--clearNeeded===0)return true;
-   }else if(++unresolved>limit){
+    if(--clearNeeded===0&&radialLimit===Infinity)return true;
+    continue;
+   }
+   if(radialLimit!==Infinity)width+=radius*sectorWidths[i/2];
+   if(++unresolved>limit||width>radialLimit+1e-10){
     if(span===1)return false;
     const mid=first+Math.floor(span/2);
     return certifySpan(mid,end)&&certifySpan(first,mid);
@@ -744,7 +837,7 @@ function appendHelix(p,fromZ,toZ,root,append){
  */
 // Coordinates have already been rounded to the export lattice. Use integer
 // direction tests so the swept capsule is unchanged by joining straight moves.
-function sameRoundedDirection(a,b,c){
+export function sameRoundedDirection(a,b,c){
  if(a[2]!==b[2]||b[2]!==c[2])return false;
  const ux=Math.round((b[0]-a[0])*1000),uy=Math.round((b[1]-a[1])*1000);
  const vx=Math.round((c[0]-b[0])*1000),vy=Math.round((c[1]-b[1])*1000);
