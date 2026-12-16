@@ -18,7 +18,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await open('ribbon-model',image('Assinatura'));await $('vector-tab').click();
   assert.equal(await $('vector-output').inputValue(),'edges');assert.equal(await $('vector-mode').inputValue(),'logo');
   await $('relief-width').fill('80');await $('vector-output').selectOption('center');await $('vector-view').selectOption('both');
-  assert.equal(await $('relief-accept').innerText(),'Criar linha central');assert.match(await $('relief-size').innerText(),/2 caminhos centrais/);
+  await page.waitForFunction(()=>!document.getElementById('relief-accept').disabled);assert.equal(await $('relief-accept').innerText(),'Criar linha central');assert.match(await $('relief-size').innerText(),/2 caminhos centrais/);
   await $('vector-mode').selectOption('photo');await $('vector-method').selectOption('tones');assert.equal(await $('vector-levels').inputValue(),'2');assert.ok(await $('vector-output').isHidden());
   await $('vector-levels').selectOption('4');await $('vector-band').selectOption('2');await $('vector-mode').selectOption('logo');
   assert.equal(await $('vector-output').inputValue(),'center');assert.equal(await $('vector-view').inputValue(),'both');

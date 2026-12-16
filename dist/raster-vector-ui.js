@@ -1,180 +1,283 @@
 import {VCARVE_EDGE_LIMIT} from './vector-vcarve.js';
-import {prepareDXFDrawing,dxfPaths} from './dxf.js';
-import {drawVectorPreview} from './vector-import-ui.js';
-import {rasterInkMask,outlineInkMask} from './raster-vector.js';
+import {validateDXFDrawing} from './dxf.js';
 import {photoContrastSession,localInkRaster} from './photo-local-contrast.js';
-import {skeletonizeInk} from './raster-centerline.js';
-import {simplifyPhotoTones,narrowInkPixels} from './raster-simplify.js';
+import {sampleRasterImage} from './raster-image.js';
+import {suggestContour} from './vector-preparation.js';
+import {vectorViewport} from './vector-canvas.js';
+import {vectorSession} from './vector-session.js';
+import {vectorSettings} from './vector-project.js';
 
-export const rasterVectorFields=`<div class="image-controls">
-<label>Preparação do desenho<select id="vector-mode"><option value="logo">Logo ou desenho</option><option value="photo">Foto: simplificar antes</option></select></label>
-<div class="field-grid" id="vector-logo-controls">
- <label>Enviar ao projeto<select id="vector-output"><option value="edges">Bordas (Entalhe em V)</option><option value="center">Linha central (Trace)</option></select></label>
- <label>Mostrar na prévia<select id="vector-view"><option value="edges">Só bordas</option><option value="center">Só linha central</option><option value="both">Ambas sobrepostas</option></select></label>
- <label id="vector-spur-field">Remover ramificações até · mm<input id="vector-spur" type="number" min="0" max="20" step="any" value="0.2"></label>
-</div>
-<div class="field-grid" id="vector-photo-controls" hidden>
- <label>Preparar a foto por<select id="vector-method"><option value="local">Contraste local (OpenCV)</option><option value="tones">Redução de tons</option></select></label>
- <label>Suavização<select id="vector-smooth"><option value="0">0</option><option value="2">2</option><option selected value="4">4</option><option value="8">8</option></select></label>
- <label>Contraste<input id="vector-contrast" type="number" min=".25" max="4" step="any" value="1"></label>
- <label id="vector-window-field">Vizinhança · mm<input id="vector-window" type="number" min="0.01" step="any" value="7.5"></label>
- <label id="vector-offset-field">Diferença mínima · 0–64<input id="vector-offset" type="number" min="0" max="64" step="any" value="7"></label>
- <label id="vector-pivot-field">Separação claro/escuro<input id="vector-pivot" type="number" min="1" max="254" value="128"></label>
- <label id="vector-levels-field">Número de tons<select id="vector-levels"><option>2</option><option>3</option><option>4</option></select></label>
- <label id="vector-band-field">Tom a entalhar<select id="vector-band"></select></label>
-</div>
-<div class="field-grid">
- <label id="vector-threshold-field">Limiar de tinta · 1–254<input id="vector-threshold" type="number" min="1" max="254" step="1" value="128"></label>
- <label>Área mínima da mancha · mm²<input id="vector-min-area" type="number" min="0" step="any" value="0"></label>
- <label>Grade máxima · pixels<select id="vector-grid"><option>48</option><option>64</option><option>128</option><option>256</option><option>512</option><option selected>1024</option></select></label>
- <label>Espessura do bloco · mm<input id="vector-stock" type="number" min=".001" max="2000" step="any" value="3"></label>
-</div>
-<label id="vector-invert-field"><input id="vector-invert" type="checkbox"> Vetorizar tons claros</label>
-<details><summary>Inspecionar detalhes na escala final</summary>
- <div class="inspection-fields"><label>Fresa em V para comparação<select id="vector-inspect-tool"></select></label>
- <label><input id="vector-overlay" type="checkbox" checked> Mostrar detalhes estreitos e removidos</label></div>
-</details></div>`;
-
-export const rasterVectorPreviews=`<div class="vector-previews" id="vector-frames">
- <figure><figcaption>Imagem original</figcaption><canvas id="vector-original" width="340" height="220"></canvas></figure>
- <figure id="vector-prepared-frame" hidden><figcaption id="vector-prepared-caption">Simplificada · tom escolhido em azul</figcaption><canvas id="vector-prepared" width="340" height="220"></canvas></figure>
- <figure><figcaption id="vector-caption">Contornos vetoriais</figcaption><canvas id="vector-preview" width="340" height="220"></canvas></figure>
-</div>
-<p class="hint" id="vector-legend">Verde: bordas · Azul: linha central · Vermelho: removido · Amarelo: estreito</p>
-
-<p class="hint inspection-help">Vermelho indica manchas ou ramos removidos. Amarelo indica detalhes estreitos para a grade ou a ponta plana. A estimativa usa a largura da ponta na superfície.</p>
-<p class="hint" id="vector-hint"></p>`;
-
-function fit(canvas,w,h){
- const scale=Math.min((canvas.width-12)/w,(canvas.height-12)/h);
- return [(canvas.width-w*scale)/2,(canvas.height-h*scale)/2,w*scale,h*scale];
-}
-function paintSamples(doc,canvas,w,h,mask,pixel){
- const tile=doc.createElement('canvas');tile.width=mask.w;tile.height=mask.h;
- const ctx=tile.getContext('2d'),pixels=ctx.createImageData(mask.w,mask.h);
- for(let i=0;i<mask.w*mask.h;i++)pixel(pixels.data,4*i,i);
- ctx.putImageData(pixels,0,0);
- const target=canvas.getContext('2d');target.imageSmoothingEnabled=false;
- target.drawImage(tile,...fit(canvas,w,h));
-}
-
-export function rasterVectorPanel(el,doc,tools,name,refresh){
- const localSession=photoContrastSession(doc,refresh);
- const val=id=>el('vector-'+id).value,num=id=>Number(val(id));
- const show=(id,on)=>{
-  const box=el('vector-'+id);box.hidden=!on;
-  for(const field of box.querySelectorAll('input,select'))field.disabled=!on;
- };
- const picker=el('vector-inspect-tool');
- for(const tool of tools){
-  const o=doc.createElement('option');o.value=tool.tipDiameter;if(!tool.authoredName)o.setAttribute('data-i18n-skip','');o.textContent=tool.name+' · Ø '+tool.tipDiameter+' mm';picker.append(o);
+// Sample the original pixels before the browser introduces gray edges.
+function suggestedQuality(bitmap,crop,raster,doc){
+ if(raster.width===crop.w&&raster.height===crop.h)return suggestContour(raster);
+ if(crop.w*crop.h<=1600000)return suggestContour(sampleRasterImage(bitmap,Math.max(crop.w,crop.h),doc,crop));
+ const side=Math.min(384,crop.w,crop.h);
+ if(side>=2)for(const fraction of [.5,.25,.75,0,1]){
+  const tile={x:crop.x+Math.round((crop.w-side)*fraction),y:crop.y+Math.round((crop.h-side)*fraction),w:side,h:side};
+  if(suggestContour(sampleRasterImage(bitmap,side,doc,tile))==='faithful')return 'faithful';
  }
- let oldRaster,oldKey,mask,prepared,narrow,geometry,previousMode='logo';
- const settingsByMode={logo:['1024','0'],tones:['128','0'],local:['256','0.5']};
- function samples(){
-  const mode=val('mode')==='logo'?'logo':val('method');
-  if(mode!==previousMode){
-   settingsByMode[previousMode]=[val('grid'),val('min-area')];
-   [el('vector-grid').value,el('vector-min-area').value]=settingsByMode[mode];
-   previousMode=mode;
+ return 'original';
+}
+
+const photoLines=new Set(['light','balanced','detail','hatch']);
+function initialProfile(method){
+ const classic=method==='tones'||method==='local',logo=method==='logo';
+ return {grid:logo?1024:method==='local'?256:method==='tones'?128:photoLines.has(method)?768:384,
+  'min-area':method==='local'?.5:0,cut:method==='fine'?6:6.5,cleanup:10,invert:method==='mixed',
+  quality:logo||classic?'original':'compact',tolerance:classic||logo?.035:.105,smooth:4,contrast:1};
+}
+function outlineInfo(item){
+ if(!item?.drawing)return item?.error??'';
+ const {topology:t,paths,edges,drawing}=item;
+ const info=[paths+(t?' contornos':item.length!=null?' traços':' caminhos centrais'),drawing.segments.length+' segmentos',edges+' arestas'];
+ if(t?.verified)info.push(t.components+' regiões preenchidas',t.holes+' vazios',t.islands+' ilhas');
+ if(item.junctions!=null)info.push(item.junctions+' junções',item.pruned.length+' ramos removidos',item.isolated.length+' pontos isolados sem caminho');
+ if(item.length!=null)info.push(item.length.toFixed(1)+' mm',item.discarded+' trechos descartados');
+ return info.join(' · ');
+}
+function limitWarning(item){
+ return item?.edges>VCARVE_EDGE_LIMIT&&item.topology?'Detalhes demais para o Entalhe em V. Aumente a área mínima da mancha ou reduza a grade.':'';
+}
+function warningList(result){
+ if(!result)return [];
+ const {target,original,visible={},lowContrast}=result;
+ return [...new Set([target?.error,...Object.values(visible).map(v=>v.error),original?.error,limitWarning(target),target?.warning,
+  lowContrast&&'Pouco contraste no papel. A preparação original foi mantida.',
+  target?.reverted&&'Alguns trechos mantiveram a linha central original.'].filter(Boolean))];
+}
+
+export function rasterVectorPanel(el,doc,tools,name,refresh,saved){
+ const node=id=>el('vector-'+id),val=id=>node(id).value,num=id=>node(id).valueAsNumber;
+ const session=vectorSession(doc),trial=vectorSession(doc),local=photoContrastSession(doc,refresh);
+ const settings=new Map();
+ let method='logo',focus,started=false,source=0,lastRaster,previousSignature,changed;
+ let key,reply,search=0,alternative,comparing=false;
+ const viewport=vectorViewport(el,doc,area=>{focus=area;refresh();},refresh);
+ const picker=node('inspect-tool');
+ for(const [index,tool] of tools.entries()){
+  const o=doc.createElement('option');o.value=index;
+  if(!tool.authoredName)o.setAttribute('data-i18n-skip','');
+  o.textContent=tool.name+' · Ø '+tool.tipDiameter+' mm';picker.append(o);
+ }
+ const tool=()=>tools[picker.selectedIndex];
+ function apply(profile){
+  for(const [id,value] of Object.entries(profile)){
+   if(id==='invert')node(id).checked=value;
+   else node(id).value=value;
   }
-  return num('grid');
+ }
+ let savedBand;
+ if(saved){
+  const {method:active,focus:area,band,...values}=saved;
+  method=active;started=true;focus=area;savedBand=band;
+  node('mode').value=method==='logo'?'logo':'photo';
+  if(method!=='logo')node('method').value=method;
+  apply({...initialProfile(method),...values});
+  if(values.output)node('view').value=values.output;
+ }
+ function snapshot(){
+  const raw={method,focus,invert:node('invert').checked};
+  for(const id of ['grid','smooth','band','levels'])raw[id]=Number(val(id));
+  for(const id of ['stock','cut','cleanup','min-area','tolerance','contrast','window','offset','pivot','angle','spacing','threshold','spur'])raw[id]=num(id);
+  for(const id of ['preparation','output','center','quality'])raw[id]=val(id);
+  return vectorSettings(raw);
+ }
+ function samples(){
+  const next=val('mode')==='logo'?'logo':val('method');
+  if(next!==method){
+   const previous=initialProfile(method);
+   for(const id in previous)previous[id]=id==='invert'?node(id).checked:val(id);
+   settings.set(method,previous);
+   method=next;apply(settings.get(method)??initialProfile(method));
+  }
+  const trace=photoLines.has(method);
+  for(const option of node('grid').options)option.disabled=trace&&Number(option.value)>768;
+  return Number(val('grid'));
+ }
+ function controls(event){
+  const logo=method==='logo',trace=photoLines.has(method),layers=method==='layers',mixed=method==='mixed';
+  const classic=['tones','local'].includes(method);
+  if(event?.target===node('output'))node('view').value=val('output');
+  const output=logo?val('output'):trace?'trace':'edges',view=logo?val('view'):output;
+  const states={
+   'logo-controls':logo,'photo-controls':!logo,'mixed-tools':mixed,unfocus:!!focus,
+   'center-fields':logo&&(view!=='edges'||output==='center'),
+   'threshold-field':val('preparation')!=='auto','auto-level':val('preparation')==='auto',
+   'classic-fields':classic,response:mixed||method==='fine'||layers,'cut-field':!layers,'hatch-fields':method==='hatch',
+   'window-field':method==='local','offset-field':method==='local','pivot-field':method==='tones',
+   'levels-field':method==='tones','band-field':method==='tones',
+   'area-field':!trace&&!layers,'invert-field':!classic&&!layers,
+   'contour-fields':!trace&&!layers&&(output==='edges'||view!=='center'),
+   'tolerance-field':val('quality')!=='original',inspection:!trace&&!layers,
+   check:output==='edges'&&!layers,compare:!layers&&!trace,superpose:!layers
+  };
+  for(const [id,visible] of Object.entries(states))node(id).hidden=!visible;
+  for(const field of node('panel').querySelectorAll('input,select'))field.disabled=!!field.closest('[hidden]');
+  if(method==='tones'){
+   const bands=node('band'),levels=Number(val('levels'));
+   if(bands.options.length!==levels){
+    const selected=bands.selectedIndex,light=selected>=0&&selected===bands.options.length-1;bands.replaceChildren();
+    for(let i=0;i<levels;i++){
+     const o=doc.createElement('option');o.value=i;o.textContent=i===0?'Mais escuro':i===levels-1?'Mais claro':'Tom intermediário '+i;bands.append(o);
+    }
+    bands.selectedIndex=light?levels-1:Math.max(0,Math.min(levels-1,selected));
+   }
+   if(savedBand!==undefined){bands.value=savedBand;savedBand=undefined;}
+  }
+  el('relief-accept').textContent=layers?'Somente prévia':saved?'Aplicar alterações':trace?'Criar traços':output==='center'?'Criar linha central':'Criar contornos';
+  node('caption').textContent=layers?'Quatro tons em camadas':trace?'Gravação em Linha':view==='edges'?'Contornos vetoriais':view==='center'?'Linha central':'Bordas e linha central';
+  node('legend').hidden=!((states.inspection&&node('overlay').checked)||view==='both');
+  return {output,view,trace,layers,canCompare:states.compare,noMask:trace||layers};
+ }
+ function stopTrial(){
+  ++search;cancelLocal?.();trial.close();alternative=null;comparing=false;node('budget').textContent='';node('choice').hidden=true;
+ }
+ function close(){
+  key=reply=null;session.close();local.close();stopTrial();
+ }
+ function render(frame,result){
+  const {raster,output,view,width,height,crop}=frame;
+  const target=result?.target;
+  const currentLabel=raster.width+' × '+raster.height+' px · '+outlineInfo(target);
+  const originalLabel=outlineInfo(result?.original);
+  const imageLabel=crop.w+' × '+crop.h+' px · '+Number(width.toFixed(3))+' × '+Number(height.toFixed(3))+' mm';
+  viewport.update({...frame,method,result,alternative:alternative?.result,originalLabel,currentLabel,imageLabel,
+   inspect:node('overlay').checked&&!frame.noMask,tip:tool()?.tipDiameter??0,focus:method==='mixed'?focus:null});
+  node('auto-level').textContent=result?.threshold?'Limiar calculado · '+result.threshold:'';
+  node('counts').textContent=alternative?outlineInfo(alternative.result.target):frame.layers?'Somente prévia':outlineInfo(target);
+  const hint=frame.layers?'Camadas sobrepostas apenas para comparação. Escolha um perfil de bordas para importar.':
+   method==='mixed'?'Para destacar uma região, clique em Definir foco e arraste na imagem.':
+   method==='local'?'Azul indica as marcas mais escuras que a vizinhança. Aumente a diferença mínima para reduzir marcas fracas.':
+   method==='tones'?'Apenas o tom escolhido gera contornos. Pixels transparentes ficam no fundo.':
+   frame.trace?'As linhas são vetores para gravação com profundidade definida na operação.':
+   'Use a roda para ampliar e arraste para mover as duas vistas.';
+  node('hint').textContent=hint;
+  const warnings=warningList(alternative?.result??result);
+  if((alternative&&alternative.result.target.paths!==target.paths)||changed&&target?.topology)warnings.push('A quantidade ou a posição relativa dos contornos mudou. Confira os vazios e as ilhas.');
+  if(!warnings.length&&result?.target&&Math.max(crop.w,crop.h)>Math.max(raster.width,raster.height))warnings.push('A grade reduzida pode omitir detalhes pequenos.');
+  node('warning').hidden=!warnings.length;node('warning').textContent=warnings.join(' ');
+  node('visual').setAttribute('aria-busy',String(!reply||comparing));
+  node('feasible').disabled=!reply||comparing||!tool()||!!alternative||!node('stock').checkValidity();
+  node('compare').disabled=!!alternative;
+  node('caption').classList.toggle('vector-trial',!!alternative);
+  node('reference-title').textContent=alternative?'Versão atual':'Referência';
+  node('inspect-actions').hidden=!!alternative;
+  if(alternative)node('caption').textContent='Alternativa · '+alternative.grid+' px';
  }
  function preview(raster,width,height,bitmap,crop,event){
-  const photo=val('mode')==='photo',local=photo&&val('method')==='local',levels=num('levels');
-  const bands=el('vector-band');
-  if(bands.options.length!==levels){
-   const selected=bands.selectedIndex,wasLightest=selected>=0&&selected===bands.options.length-1;bands.replaceChildren();
-   for(let i=0;i<levels;i++){
-    const o=doc.createElement('option');o.value=i;o.textContent=i===0?'Mais escuro':i===levels-1?'Mais claro':'Tom intermediário '+i;bands.append(o);
-   }
-   bands.selectedIndex=wasLightest?levels-1:Math.max(0,Math.min(levels-1,selected));
+  if(!started){
+   started=true;
+   node('quality').value=suggestedQuality(bitmap,crop,raster,doc);
   }
-  if(event?.target===el('vector-output'))el('vector-view').value=val('output');
-  const output=photo?'edges':val('output'),view=photo?'edges':val('view');
-  show('photo-controls',photo);show('prepared-frame',photo);show('logo-controls',!photo);
-  for(const id of ['window-field','offset-field'])show(id,local);
-  for(const id of ['pivot-field','levels-field','band-field'])show(id,photo&&!local);
-  show('threshold-field',!photo);show('invert-field',!photo);show('spur-field',!photo&&(view!=='edges'||output==='center'));
-  el('vector-frames').classList.toggle('three',photo);
-  el('vector-prepared-caption').textContent=local?'Contraste local · marcas em azul':'Simplificada · tom escolhido em azul';
-  el('vector-caption').textContent=view==='edges'?'Contornos vetoriais':view==='center'?'Linha central':'Bordas e linha central';
-  el('vector-hint').textContent=local?'Azul indica as marcas mais escuras que a vizinhança. Aumente a diferença mínima para reduzir marcas fracas.':photo?'Apenas o tom escolhido gera contornos. Pixels transparentes ficam no fundo.':'O limiar seleciona a intensidade mínima de tinta. Pixels transparentes ficam no fundo.';
-  el('relief-accept').textContent=output==='center'?'Criar linha central':'Criar contornos';
-  const original=el('vector-original'),src=original.getContext('2d');
-  src.fillStyle='#eee';src.fillRect(0,0,original.width,original.height);
-  src.drawImage(bitmap,crop.x,crop.y,crop.w,crop.h,...fit(original,width,height));
-
-  const key=JSON.stringify([width,height,photo,val('min-area'),...(photo?[val('method'),val('window'),val('offset'),val('smooth'),val('contrast'),val('pivot'),levels,val('band')]:[val('threshold'),el('vector-invert').checked])]);
-  if(raster!==oldRaster||key!==oldKey){
-   if(local){
-    const response=localSession.get(raster,num('smooth'),el('vector-window').valueAsNumber,width);
-    if(!response){
-     for(const id of ['vector-preview','vector-prepared']){
-      const c=el(id);c.getContext('2d').clearRect(0,0,c.width,c.height);
+  const frame={...controls(event),raster,width,height,bitmap,crop};
+  const {trace,output,view,canCompare}=frame;
+  if(lastRaster!==raster){source++;lastRaster=raster;}
+  const options={method,minArea:num('min-area'),invert:node('invert').checked};
+  if(method==='logo')Object.assign(options,{threshold:num('threshold'),preparation:val('preparation')});
+  else if(method==='tones')Object.assign(options,{smoothing:Number(val('smooth')),contrast:num('contrast'),levels:Number(val('levels')),band:Number(val('band')),pivot:num('pivot')});
+  else if(method==='local')Object.assign(options,{smooth:Number(val('smooth')),window:num('window'),offset:num('offset'),gain:num('contrast')});
+  else if(method==='hatch')Object.assign(options,{angle:num('angle'),spacing:num('spacing')});
+  else if(!trace)Object.assign(options,{cut:num('cut'),cleanup:num('cleanup'),focus:method==='mixed'?focus:null});
+  const parameters={source,width,height,options,output,view,quality:val('quality'),tolerance:num('tolerance'),
+   spur:num('spur'),adjusted:val('center')==='adjusted',compare:canCompare&&viewport.compare};
+  const next=JSON.stringify(parameters);
+  if(next!==key||event?.target===picker||event?.target===node('stock'))stopTrial();
+  if(next!==key){
+   key=null;reply=null;render(frame,null);
+   if(method==='local'){
+    const diff=local.get(raster,options.smooth,options.window,width);
+    if(!diff)return {info:'Preparando contraste local…'};
+    raster=localInkRaster(raster,diff,options.offset,options.gain);
+   }
+   key=next;
+   session.run({...parameters,raster}).then(response=>{
+    if(!response||key!==next)return;
+    reply=response;
+    const signature=response.result?.target?.topology?.signature;
+    changed=signature!=null&&previousSignature!=null&&signature!==previousSignature;
+    if(signature!=null)previousSignature=signature;
+    refresh();
+   });
+  }
+  const {result,ms,error}=reply??{};
+  render(frame,result);
+  node('feasible').onclick=async()=>{
+   stopTrial();
+   const revision=search,inspection={tool:tool(),depth:Math.min(4,num('stock')),tolerance:.1};
+   const start=samples(),sizes=[start,...[768,512,384,320,288,256,224,192,160,144,128,112,96,80,64].filter(n=>n<start)];
+   const budget=node('budget');
+   comparing=true;refresh();
+   let reason='',lastSize='';
+   try{
+    for(const grid of sizes){
+     const sampled=grid===start?raster:sampleRasterImage(bitmap,grid,doc,crop);
+     const size=sampled.width+' × '+sampled.height+' px';
+     if(size===lastSize)continue;
+     lastSize=size;
+     budget.textContent='Estimando o custo do Entalhe em V… '+size;
+     // OpenCV preparation is itself asynchronous. A grid change must run
+     // through its own local contrast pass instead of resizing the mask.
+     let input=sampled;
+     if(method==='local'&&grid!==start){
+      const diff=await localTrial(sampled,options,width,revision);
+      if(!diff||revision!==search)return;
+      input=localInkRaster(sampled,diff,options.offset,options.gain);
      }
-     return {info:'Preparando contraste local…'};
+     const response=await trial.run({...parameters,compare:false,source:grid,raster:input,output:'edges',view:'edges',inspection});
+     if(!response||revision!==search)return;
+     const r=response.result;
+     if(!r?.cost?.fits){
+      if(grid===start)reason=response.error||r?.target?.error||limitWarning(r?.target)||(r?.target?.topology?.verified?'Custo estimado acima do limite.':'Não foi possível verificar a topologia dos contornos.');
+      continue;
+     }
+     const summary=[reason,grid===start?'A grade atual cabe na estimativa.':'Alternativa com menos detalhes. Confira os vazios antes de aplicar.',
+      size,r.cost.largest+' arestas na maior região',Math.round(response.ms)+' ms',
+      'Estimativa para todas as regiões preenchidas. Confirme o percurso na operação.',
+      'T'+inspection.tool.toolNumber+' · '+inspection.tool.vAngle+'° · Z '+inspection.depth+' mm · '+inspection.tolerance+' mm'].filter(Boolean);
+     budget.textContent=summary.join(' · ');
+     if(grid!==start){alternative={grid,result:r};node('choice').hidden=false;}
+     return;
     }
-    prepared=localInkRaster(raster,response,el('vector-offset').valueAsNumber,el('vector-contrast').valueAsNumber);
-   }else prepared=photo?simplifyPhotoTones(raster,{smoothing:num('smooth'),contrast:num('contrast'),pivot:num('pivot'),levels,band:num('band')}):null;
-   mask=rasterInkMask(prepared??raster,width,height,{threshold:photo?127:el('vector-threshold').valueAsNumber,invert:!photo&&el('vector-invert').checked,minArea:el('vector-min-area').valueAsNumber});
-   geometry=new Map();narrow=null;oldRaster=raster;oldKey=key;
-  }
-  if(photo){
-   const c=el('vector-prepared'),ctx=c.getContext('2d');ctx.fillStyle='#eee';ctx.fillRect(0,0,c.width,c.height);
-   paintSamples(doc,c,width,height,mask,(d,j,i)=>{
-    const selected=(255-prepared.tones[i])*prepared.alpha[i]/255>=127.25,gray=prepared.shades[i];
-    d[j]=selected?20:gray;d[j+1]=selected?119:gray;d[j+2]=selected?174:gray;d[j+3]=prepared.alpha[i];
-   });
-  }
-  const settings={unit:'mm',thickness:el('vector-stock').valueAsNumber,name};
-  if(!el('vector-stock').checkValidity())throw Error('Confira a espessura do bloco.');
-  function read(kind){
-   const k=kind+'|'+settings.thickness+(kind==='center'?'|'+val('spur'):'');
-   if(geometry.get(kind)?.key!==k){
-    try{
-     const parsed=kind==='edges'?outlineInkMask(mask):skeletonizeInk(mask,el('vector-spur').valueAsNumber);
-     geometry.set(kind,{key:k,parsed,drawing:prepareDXFDrawing(parsed,settings)});
-    }catch(e){geometry.set(kind,{key:k,error:e.message});}
-   }
-   return geometry.get(kind);
-  }
-  const target=read(output),info=[],canvas=el('vector-preview'),ctx=canvas.getContext('2d');
-  ctx.fillStyle='#17252d';ctx.fillRect(0,0,canvas.width,canvas.height);
-  const overlay=el('vector-overlay').checked;
-  show('legend',overlay||view==='both');
-  if(overlay){
-   const tip=Number(picker.value)||0;
-   if(!narrow||narrow.tip!==tip)narrow={tip,pixels:narrowInkPixels(mask,tip)};
-   paintSamples(doc,canvas,width,height,mask,(d,j,i)=>{
-    if(mask.removedPixels[i]){d[j]=255;d[j+1]=65;d[j+2]=70;d[j+3]=240;}
-    else if(narrow.pixels[i]){d[j]=255;d[j+1]=196;d[j+2]=40;d[j+3]=205;}
-   });
-  }
-  for(const kind of view==='both'?['edges','center']:[view]){
-   const item=read(kind);
-   if(item.error){info.push(item.error);continue;}
-   drawVectorPreview(canvas,item.drawing,[width,height],{clear:false,color:kind==='edges'?'#76e3ae':'#89caff'});
-   if(overlay&&kind==='center'){
-    const [left,top,w,h]=fit(canvas,width,height);
-    ctx.fillStyle=ctx.strokeStyle='#ff4146';
-    for(const [x,y] of item.parsed.isolated){
-     ctx.beginPath();ctx.arc(left+x*w/width,top+h-y*h/height,2,0,2*Math.PI);ctx.fill();
-    }
-    for(const path of item.parsed.pruned){
-     ctx.beginPath();path.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](left+x*w/width,top+h-y*h/height));ctx.stroke();
-    }
-   }
-  }
-  if(target.error)info.push(mask.removed+' manchas removidas',target.error);
-  else{
-   const g=target.parsed;
-   info.unshift(g.vectorPaths.length+(output==='center'?' caminhos centrais':' contornos'),mask.removed+' manchas removidas');
-   if(local&&dxfPaths(target.drawing).reduce((n,p)=>n+p.chains[0].length-1,0)>VCARVE_EDGE_LIMIT)
-    info.push('Detalhes demais para o Entalhe em V. Aumente a área mínima da mancha ou reduza a grade.');
-   if(output==='center')info.push(g.pruned.length+' ramos removidos',g.dots+' pontos isolados sem caminho');
-  }
-  return {drawing:target.drawing,info:[...new Set(info)].join(' · ')};
+    budget.textContent=reason+' Nenhuma alternativa confirmada. Experimente um recorte ou traços fotográficos.';
+   }catch(e){if(revision===search)budget.textContent=e.message;}
+   finally{if(revision===search){comparing=false;trial.close();refresh();}}
+  };
+  if(!reply||comparing)return {info:comparing?'Estimando o custo do Entalhe em V…':'Preparando vetores…'};
+  if(error)return {info:error};
+  if(frame.layers)return {info:'Somente prévia'};
+  if(alternative)return {info:'Escolha entre a versão atual e a alternativa.'};
+  const {target,mask,spots,holes}=result;
+  if(target.error)return {info:target.error};
+  if(!node('stock').checkValidity())return {info:'Confira a espessura do bloco.'};
+  const info=[target.paths+(output==='edges'?' contornos':trace?' traços':' caminhos centrais')];
+  if(mask)info.push((mask.removed+(spots??0))+' manchas removidas');
+  if(holes!=null)info.push(holes+' vazios preenchidos');
+  if(output==='center')info.push(target.pruned.length+' ramos removidos',target.isolated.length+' pontos isolados sem caminho');
+  info.push(Math.max(1,Math.round(ms))+' ms');
+  if(!reply.drawing||reply.drawing.thickness!==num('stock'))reply.drawing=validateDXFDrawing({...target.drawing,name,thickness:num('stock')});
+  return {drawing:reply.drawing,settings:snapshot(),info:info.filter(Boolean).join(' · ')};
  }
- return {samples,preview,close:localSession.close};
+ let cancelLocal;
+ function localTrial(raster,options,width,revision){
+  return new Promise((resolve,reject)=>{
+   const cv=photoContrastSession(doc,read);
+   function done(value,error){
+    cv.close();cancelLocal=null;
+    if(error)reject(error);else resolve(value);
+   }
+   function read(){
+    try{
+     if(search!==revision)return done(null);
+     const diff=cv.get(raster,options.smooth,options.window,width);
+     if(diff)done(diff);
+    }catch(e){done(null,e);}
+   }
+   cancelLocal=()=>done(null);read();
+  });
+ }
+ node('keep').onclick=()=>{stopTrial();refresh();};
+ node('adopt').onclick=()=>{if(alternative){node('grid').value=alternative.grid;stopTrial();refresh();}};
+ node('reset').onclick=()=>{apply(initialProfile('mixed'));focus=null;viewport.reset();refresh();};
+ node('unfocus').onclick=()=>{focus=null;viewport.reset();refresh();};
+ return {samples,preview,suspend:close,close(){close();viewport.close();}};
 }

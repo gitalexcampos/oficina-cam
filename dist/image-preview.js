@@ -1,32 +1,4 @@
-import {cutterProfile} from './cutter.js';
 import {reliefFraction} from './heightmap.js';
-
-export function drawPhotoWood(canvas,plan,p){
- const scale=Math.min(520/plan.width,260/plan.height);
- canvas.width=Math.max(1,Math.round(plan.width*scale));canvas.height=Math.max(1,Math.round(plan.height*scale));
- const ctx=canvas.getContext('2d');
- ctx.fillStyle='#d8b383';ctx.fillRect(0,0,canvas.width,canvas.height);
- for(let y=1;y<canvas.height;y+=3){
-  ctx.strokeStyle='rgba(119,75,37,.12)';ctx.beginPath();
-  for(let x=0;x<=canvas.width+8;x+=8)ctx.lineTo(x,y+1.2*Math.sin(x/37+y/8));ctx.stroke();
- }
- const profile=cutterProfile(p);
- ctx.scale(scale,scale);ctx.translate(0,plan.height);ctx.scale(1,-1);
- for(const row of plan.paths){
-  ctx.beginPath();
-  for(let i=0;i<row.length;i++){
-   const [x,y,z]=row[i],r=profile.radiusAtHeight(-z);
-   ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,2*Math.PI);
-   if(!i)continue;
-   const [a,b,prev]=row[i-1],s=profile.radiusAtHeight(-prev),len=Math.hypot(x-a,y-b);
-   if(len<=Math.abs(r-s))continue;
-   const dx=(x-a)/len,dy=(y-b)/len,v=(s-r)/len,t=Math.sqrt(1-v*v);
-   const ux=v*dx-t*dy,uy=v*dy+t*dx,vx=v*dx+t*dy,vy=v*dy-t*dx;
-   ctx.moveTo(a+s*ux,b+s*uy);ctx.lineTo(a+s*vx,b+s*vy);ctx.lineTo(x+r*vx,y+r*vy);ctx.lineTo(x+r*ux,y+r*uy);ctx.closePath();
-  }
-  ctx.fillStyle='rgba(62,37,22,.73)';ctx.fill();
- }
-}
 
 export function drawReliefSurface(canvas,raster,options,height){
  canvas.width=320;canvas.height=160;

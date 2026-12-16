@@ -38,6 +38,7 @@ fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'stat
         "model" => (["CAD model", "Modelo CAD", "Modelo CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
         "step" => (["STEP model", "Modelo STEP", "Modelo STEP"], &["step", "stp", "ste"]),
         "stl" => (["STL model", "Modelo STL", "Modelo STL"], &["stl"]),
+        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG"], &["png"]),
         "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM"], &["ofcam", "json"]),
         "gcode" => (["CNC program", "programa CNC", "programa CNC"], &["tap", "nc", "ngc", "gcode"]),
         "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas"], &["json"]),
@@ -284,7 +285,7 @@ mod tests {
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
         assert!(file_kind("arbitrary", None).is_err());
         assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]);
-        for kind in ["model", "step", "stl", "project", "gcode", "tools", "presets", "export"] {
+        for kind in ["model", "step", "stl", "png", "project", "gcode", "tools", "presets", "export"] {
             assert!(file_kind(kind, None).is_ok());
         }
         assert_eq!(file_kind("project", None).unwrap().0, "Oficina CAM project");

@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
- const page=await browser.newPage({viewport:{width:1490,height:960},locale:'pt-BR'}),out=path.resolve(process.argv[2]),fixtures=path.join(__dirname,'fixtures'),errors=[];
+ const page=await browser.newPage({offline:true,viewport:{width:1490,height:960},locale:'pt-BR'}),out=path.resolve(process.argv[2]),fixtures=path.join(__dirname,'fixtures'),errors=[];
  const $=id=>page.locator('#'+id),state=()=>page.evaluate(()=>[projectRevision,entries.length,model.size,activeProjectTabId,projectSource?.key]);
  page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE',e.message)});
  page.on('dialog',d=>d.accept(d.type()==='prompt'?'Retrato em madeira':undefined));
@@ -13,10 +13,12 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
  async function openImage(name,button='ribbon-model'){const c=page.waitForEvent('filechooser');await $(button).click();await (await c).setFiles(path.join(fixtures,name));await $('relief-title').waitFor();}
  try{
   await page.goto(pathToFileURL(path.join(out,'Oficina-CAM.html')).href);await $('startup-language').selectOption('pt');await $('startup-continue').click();
+  const ready=()=>page.waitForFunction(()=>document.getElementById('photo-visual')?.getAttribute('aria-busy')==='false');
   const before=await state();await openImage('retrato.jpg','ribbon-model');
   assert.equal(await $('relief-tab').getAttribute('aria-selected'),'true');await $('photo-tab').click();
+  await $('photo-profile').selectOption('classic');await ready();
   assert.match(await $('relief-size').textContent(),/resolução reduzida/);
-  await $('photo-depth').fill('11');assert.ok(await $('relief-accept').isDisabled());assert.match(await $('relief-size').textContent(),/corte útil/);
+  await $('photo-depth').fill('11');await ready();assert.ok(await $('relief-accept').isDisabled());assert.match(await $('relief-size').textContent(),/corte útil/);
   await $('relief-cancel').click();
   assert.deepEqual(await state(),before);
   await page.evaluate(()=>{
@@ -27,8 +29,10 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
   await openImage('retrato.jpg');
   await page.locator('.relief-import details:has(#crop-x) > summary').click();await $('crop-x').fill('4');await $('crop-w').fill('450');await $('crop-h').fill('500');await $('relief-width').fill('36');
   await $('relief-range').fill('2.3');await $('relief-invert').check();await $('photo-tab').click();
-  await $('photo-contrast').fill('1.2');await $('photo-angle').fill('28');await $('photo-spacing').fill('0.7');await $('photo-depth').fill('1');
-  assert.match(await $('photo-tool').textContent(),/T31.*V de teste/);assert.match(await $('relief-size').textContent(),/sobrepor/);await $('relief-tab').click();
+  await $('photo-profile').selectOption('classic');
+  const custom=await $('photo-tool').locator('option').filter({hasText:'V de teste'}).getAttribute('value');
+  await $('photo-tool').selectOption(custom);await $('photo-contrast').fill('1.2');await $('photo-angle').fill('28');await $('photo-spacing').fill('0.7');await $('photo-depth').fill('1');
+  assert.match(await $('photo-tool').textContent(),/T31.*V de teste/);await ready();assert.match(await $('photo-warning').textContent(),/sobrepor/);await $('relief-tab').click();
   assert.equal(await $('relief-range').inputValue(),'2.3');assert.ok(await $('relief-invert').isChecked());assert.equal(await $('image-height').inputValue(),'40');
   await $('photo-tab').click();assert.equal(await $('photo-angle').inputValue(),'28');assert.ok(!await $('photo-invert').isChecked());
   assert.deepEqual(await state(),before);
@@ -42,9 +46,9 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
   await page.reload();const choose=page.waitForEvent('filechooser');await $('startup-open').click();await (await choose).setFiles(f);
   await page.waitForFunction(()=>entries[0]?.parameters?.operation==='photo'&&!projectIOBusy);
   const edit=async()=>{await page.locator('.operation-node').first().click();await $('photo-preview').waitFor();};
-  await edit();assert.equal(await $('photo-tab').getAttribute('aria-selected'),'true');assert.equal(await $('crop-x').inputValue(),'4');assert.equal(await $('photo-contrast').inputValue(),'1.2');
+  await edit();assert.equal(await $('photo-profile').inputValue(),'classic');assert.equal(await $('photo-tab').getAttribute('aria-selected'),'true');assert.equal(await $('crop-x').inputValue(),'4');assert.equal(await $('photo-contrast').inputValue(),'1.2');
   await $('photo-spacing').fill('1.4');await $('relief-cancel').click();assert.equal(await page.evaluate(()=>entries[0].parameters.photo.spacing),.7);
-  await edit();await $('photo-angle').fill('27');await $('photo-preview').screenshot({path:path.join(out,'Previa-Photo.png')});await $('relief-accept').click();await page.waitForFunction(()=>entries[0].parameters.photo.angle===27&&!projectIOBusy);
+  await edit();await $('photo-angle').fill('27');await ready();await $('photo-preview').screenshot({path:path.join(out,'Previa-Photo.png')});await $('relief-accept').click();await page.waitForFunction(()=>entries[0].parameters.photo.angle===27&&!projectIOBusy);
   await page.evaluate(()=>calculateSavedOperations());await page.waitForFunction(()=>entries[0].result?.paths.length&&!recalculationRun,null,{timeout:90000});await $('recalc-dialog-close').click();
   await page.evaluate(()=>{camWorkspace.open('simulation',undefined,{force:true});showProgram();});await $('sim-inspect').click();await page.waitForFunction(()=>sim?.kind==='done',null,{timeout:100000});
   assert.ok(await page.evaluate(()=>sim.stock.removed>0));await $('sim-material').selectOption('wood');await page.screenshot({path:path.join(out,'Simulacao-Photo.png')});

@@ -1,7 +1,7 @@
 // Marching squares on pixel centres, padded with transparent background.
 // Four-connected foreground keeps diagonal components and their contours separate.
 const tooComplex=()=>Error('O vetor excede o limite de segmentos.');
-function circular(points,pixel){
+export function circular(points,pixel){
  const n=points.length;if(n<32)return null;
  const mean=points.reduce((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n],[0,0]);
  let xx=0,xy=0,yy=0,ux=0,uy=0;

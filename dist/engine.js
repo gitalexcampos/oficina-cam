@@ -611,13 +611,14 @@ function generateExperimentalAdaptive2D(model,p,jobContext,progress){
 }
 
 function generatePhoto(model,p){
- const limits=resolveMachiningLimits(model.size,p),origin=resolveOrigin(model.size,p),plan=photoMachiningPaths(p,p.top,origin.position[2]);
+ const limits=resolveMachiningLimits(model.size,p),origin=resolveOrigin(model.size,p),plan=photoMachiningPaths(p,p.top,origin.position[2],p.top-limits.bottom);
  if(model.orientation?.some(v=>v%360)||plan.width>model.size[0]+1e-8||plan.height>model.size[1]+1e-8)throw Error('A área da foto deve caber no bloco plano, sem rotação do modelo.');
  if(!plan.paths.length)throw Error('A foto não contém sulcos nestes ajustes.');
  const oz=origin.position[2],safe=oz+Number((p.safe-oz).toFixed(3));
- if(safe<=p.top||p.top-p.depth<limits.bottom-1e-9||p.top>limits.top+.001)throw Error('Confira a profundidade, os limites e o Z seguro do bloco.');
+ if(safe<=p.top||p.top-plan.geometry.depth<limits.bottom-1e-9||p.top>limits.top+.001)throw Error('Confira a profundidade, os limites e o Z seguro do bloco.');
  limits.stockTop=p.top;limits.assumesClearedAbove=false;
- return {paths:plan.paths,p,modelSize:model.size,origin,limits};
+ const {paths,...photoInfo}=plan;
+ return {paths,p,modelSize:model.size,origin,limits,photoInfo};
 }
 function generateVectorCarve(model,p){
  const origin=resolveOrigin(model.size,p),limits=resolveMachiningLimits(model.size,p),oz=origin.position[2];

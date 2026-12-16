@@ -163,6 +163,39 @@ function residualMap(loops,rows,profile,stockTop,maxDepth){
  }
  return {cell,spans};
 }
+const regionWorkLimit=30000000,ringSampleLimit=100000;
+function edgeSamples(e,prev,cap,spacing){
+ const n=Math.ceil(e.len/spacing);
+ const turn=Math.atan2(prev.nx*e.ny-prev.ny*e.nx,prev.nx*e.nx+prev.ny*e.ny);
+ return {n,turn,fan:turn<0?Math.ceil(-turn*cap/spacing):0};
+}
+
+// Budget only. It cannot certify the medial path, tip clearance or residual maps.
+export function estimateVCarveWork(drawing,p,depth){
+ const profile=cutterProfile(p),limit=Math.min(depth,p.flute,profile.coneHeight);
+ const regions=vcarveRegions(drawing,p.dxfProfileIds);
+ const spacing=Math.max(.03,Math.min(.2,p.meshTolerance??.1));
+ let work=0,largest=0;
+ for(const region of regions){
+  const loops=region.loops.map(loop=>loop.slice(1).map((b,i)=>edge(loop[i],b)));
+  const edges=loops.flat(),cap=profile.radiusAtHeight(limit)+region.arcMargin+.0015;
+  largest=Math.max(largest,edges.length);
+  if(region.circular)continue; // analytic branch, no polygonal sampling
+  for(const sides of loops){
+   let samples=0;
+   for(let i=0;i<sides.length;i++){
+    const e=sides[i],{n,fan}=edgeSamples(e,sides[(i+sides.length-1)%sides.length],cap,spacing);
+    let near=0;
+    for(const other of edges)if(overlap(e,other,2*cap+.002))near++;
+    samples+=n+fan+1;
+    work+=(n+fan+1)*(near+edges.length);
+    if(samples>ringSampleLimit||work>regionWorkLimit)return {fits:false,work,largest};
+   }
+  }
+ }
+ return {fits:regions.length>0,work,largest};
+}
+
 export function planVectorCarve(drawing,p,maxDepth,quantize){
  const profile=cutterProfile(p),radius=q=>profile.radiusAtHeight(p.top-q[2]),regions=vcarveRegions(drawing,p.dxfProfileIds);
  const paths=[],maps=[];let work=0,holes=0,rejected=0,tipLimited=false;
@@ -220,7 +253,7 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
     if(inner&&outer-inner>2*reach+eps)radii.push(inner+reach);
     for(const r of radii){
      const n=r<eps?1:Math.max(24,Math.ceil(Math.PI/Math.acos(Math.max(-1,1-.0005/r))));
-     if(n*edges.length>30000000)throw Error(complex);
+     if(n*edges.length>regionWorkLimit)throw Error(complex);
      const row=Array.from({length:n},(_,i)=>quantize([center[0]+r*Math.cos(2*Math.PI*i/n),center[1]+r*Math.sin(2*Math.PI*i/n),p.top-depth]));
      row.push(row[0]);
      for(let i=1;i<row.length;i++)if(!safe(row[i-1],row[i]))throw Error('A varredura do V não passou na verificação de borda.');
@@ -233,11 +266,9 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
    const samples=[];
    for(let i=0;i<sides.length;i++){
     const e=sides[i],prev=sides[(i+sides.length-1)%sides.length],near=edges.filter(f=>overlap(e,f,2*cap+.002));
-    const spacing=Math.max(.03,Math.min(.2,p.meshTolerance??.1)),n=Math.ceil(e.len/spacing);
-    const turn=Math.atan2(prev.nx*e.ny-prev.ny*e.nx,prev.nx*e.nx+prev.ny*e.ny);
-    const fan=turn<0?Math.ceil(-turn*cap/spacing):0;
+    const spacing=Math.max(.03,Math.min(.2,p.meshTolerance??.1)),{n,turn,fan}=edgeSamples(e,prev,cap,spacing);
     work+=(fan+n+1)*(near.length+edges.length);
-    if(work>30000000||samples.length+n+fan>100000)throw Error(complex);
+    if(work>regionWorkLimit||samples.length+n+fan>ringSampleLimit)throw Error(complex);
     for(let j=0;j<fan;j++){
      const a=Math.atan2(prev.ny,prev.nx)+turn*j/fan;
      samples.push(sample(e.a[0],e.a[1],Math.cos(a),Math.sin(a),near));

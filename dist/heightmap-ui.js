@@ -1,13 +1,18 @@
-import {rasterVectorFields,rasterVectorPreviews,rasterVectorPanel} from './raster-vector-ui.js';
+import {rasterVectorFields,rasterVectorPreviews} from './vector-controls.js';
+import {rasterVectorPanel} from './raster-vector-ui.js';
+import {validateVectorEditor} from './vector-project.js';
 import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
 import {reliefSettings,reliefFraction,reliefHeightMM,reliefMesh} from './heightmap.js';
-import {photoEncode,photoMachiningPaths,validateImageCrop,PHOTO_GRID_LIMIT} from './photo-vcarve.js';
-import {drawPhotoWood,drawReliefSurface} from './image-preview.js';
+import {photoEncode,validateImageCrop,PHOTO_GRID_LIMIT} from './photo-vcarve.js';
+import {drawReliefSurface} from './image-preview.js';
+import {photoStudio,photoStudioFields,photoStudioPreviews} from './photo-studio.js';
 import {translateText,subscribeLanguage} from './i18n.js';
+import {mountReliefEditor,reliefEditorPanel} from './relief-editor.js';
 
 export async function importImageRelief(buffer,previous,doc=document,context={}){
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
- let vector,unsubscribeToolLabels;
+ let vector,photo,unsubscribeToolLabels,editor;
+ const newRelief=!context.edit&&!context.updating&&!context.vectorEdit;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
@@ -24,15 +29,10 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    <label>Amostras no lado maior<select id="relief-samples"><option>65</option><option>129</option><option>257</option></select></label></div>
    <label><input id="relief-invert" type="checkbox"> Inverter claro e escuro</label></div>
    </fieldset>
-   <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab"><div class="image-controls">
-   <label>Fresa em V<select id="photo-tool"></select></label><div class="field-grid">
-   <label>Ângulo das linhas · °<input id="photo-angle" type="number" min="-360" max="360" step="any"></label>
-   <label>Espaçamento · mm<input id="photo-spacing" type="number" min=".01" step="any"></label>
-   <label>Profundidade máxima · mm<input id="photo-depth" type="number" min=".001" step="any"></label>
-   <label>Contraste<input id="photo-contrast" type="number" min=".1" max="4" step="any"></label></div>
-   <label><input id="photo-invert" type="checkbox"> Inverter tons da foto</label></div></fieldset>
+   <fieldset id="photo-panel" role="tabpanel" aria-labelledby="photo-tab">${photoStudioFields}</fieldset>
    <fieldset id="vector-panel" role="tabpanel" aria-labelledby="vector-tab">${rasterVectorFields}</fieldset>
-   </div><div class="image-preview-column"><div id="relief-visual"><div class="image-previews"><figure><figcaption>Mapa de altura</figcaption><canvas id="relief-preview" aria-label="Mapa de altura"></canvas></figure><figure><figcaption>Prévia volumétrica</figcaption><canvas id="relief-surface" aria-label="Prévia volumétrica"></canvas></figure></div><p class="hint" id="relief-meaning"></p></div><div id="photo-visual"><canvas id="photo-preview" aria-label="Prévia dos sulcos na madeira"></canvas><p class="hint" id="photo-meaning"></p></div><div id="vector-visual">${rasterVectorPreviews}</div></div></div>
+   </div><div class="image-preview-column"><div id="relief-visual"><div class="image-previews"><figure><figcaption>Mapa de altura</figcaption><canvas id="relief-preview" aria-label="Mapa de altura"></canvas></figure><figure><figcaption>Prévia volumétrica</figcaption><canvas id="relief-surface" aria-label="Prévia volumétrica"></canvas></figure></div><p class="hint" id="relief-meaning"></p></div><div id="photo-visual">${photoStudioPreviews}</div><div id="vector-visual">${rasterVectorPreviews}</div></div></div>
+   ${newRelief?reliefEditorPanel:''}
    <footer class="image-import-footer"><p id="relief-size" role="status"></p><div class="library-actions"><button type="button" id="relief-cancel">Cancelar</button><button value="import" id="relief-accept">Criar relevo</button></div></footer></form>`;
   const el=id=>dialog.querySelector('#'+id),num=id=>el(id).valueAsNumber;
   const sourceWidth=bitmap.width,sourceHeight=bitmap.height,saved=context.edit?.photo;
@@ -43,8 +43,6 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   set('relief-width',saved?.widthMM??previous?.widthMM??Number((80/Math.max(1,initialCrop.h/initialCrop.w)).toFixed(3)));
   set('relief-range',previous?.reliefMM??3);set('relief-base',previous?.baseMM??2);
   set('relief-samples',previous?.samples??129);el('relief-invert').checked=previous?.invert??false;
-  set('photo-angle',saved?.angle??0);set('photo-spacing',saved?.spacing??.9);set('photo-depth',context.edit?.depth??.6);
-  set('photo-contrast',saved?.contrast??1);el('photo-invert').checked=saved?.invert??false;
   const tools=context.tools??[];
   const toolOptions=tools.map((tool,i)=>{
    const option=doc.createElement('option');option.value=i;option.setAttribute('data-i18n-skip','');el('photo-tool').append(option);
@@ -53,19 +51,45 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   const updateToolLabels=()=>{
    for(const {option,tool} of toolOptions){
     const name=tool.authoredName||!tool.name?translateText(tool.name??'V padrão'):tool.name;
-    option.textContent='T'+tool.toolNumber+' · '+name+' · '+tool.vAngle+'° · '+translateText('ponta Ø')+tool.tipDiameter+' · '+translateText('Ø máx.')+' '+tool.diameter+' mm';
+    const label=name==='V '+tool.vAngle+'°'?name:name+' · '+tool.vAngle+'°';
+    option.textContent='T'+tool.toolNumber+' · '+label+' · '+translateText('ponta Ø')+tool.tipDiameter+' · '+translateText('Ø máx.')+' '+tool.diameter+' mm';
+    option.title=option.textContent;
    }
   };
   updateToolLabels();unsubscribeToolLabels=subscribeLanguage(updateToolLabels);
-  vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open)update();});
-  let mode=context.edit?'photo':'relief',cacheKey='',raster,encodedPixels,pending;
+  let mode=context.edit?'photo':context.vectorEdit?'vector':'relief',cacheKey='',raster,pending;
+  if(context.edit){
+   el('relief-title').textContent='Editar Photo V-Carve';
+   el('relief-tab').hidden=el('vector-tab').hidden=true;
+  }
+  if(context.vectorEdit){
+   if(previous.sourceWidth!==sourceWidth||previous.sourceHeight!==sourceHeight)throw Error('Dados de edição da vetorização inválidos.');
+   el('relief-title').textContent='Editar vetorização';
+   el('relief-tab').hidden=el('photo-tab').hidden=true;
+  }
+  photo=photoStudio(el,doc,context,()=>{if(dialog.open&&mode==='photo')update();});
+  vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open&&mode==='vector')update();},context.vectorEdit?previous.settings:null);
+  if(newRelief){
+   el('relief-tab').textContent='Relevo 3D · Editor';
+   if(context.resume){
+    el('relief-title').textContent='Editar relevo';
+    el('photo-tab').hidden=el('vector-tab').hidden=true;
+   }
+   editor=mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue,commit:result=>{pending=result;}});
+  }
   function update(event){
    const isPhoto=mode==='photo',isVector=mode==='vector',accept=el('relief-accept'),message=el('relief-size');
    accept.disabled=true;pending=null;
    dialog.classList.toggle('editing-vectors',isVector);
+   dialog.classList.toggle('editing-photo',isPhoto);
+   dialog.classList.toggle('image-studio',isVector||isPhoto);
    for(const name of ['relief','photo','vector']){
     const panel=el(name+'-panel'),tab=el(name+'-tab');
     el(name+'-visual').hidden=panel.hidden=panel.disabled=name!==mode;tab.setAttribute('aria-selected',String(name===mode));
+   }
+   if(editor){
+    editor.activate(mode==='relief',event);
+    if(mode==='relief')return;
    }
    accept.textContent=isVector?'Criar contornos':isPhoto?'Criar operação':'Criar relevo';
    if(isPhoto&&context.edit)accept.textContent='Atualizar operação';
@@ -76,33 +100,22 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     if(event?.target!==el('image-height'))set('image-height',Number(height.toFixed(6)));
     const samples=isVector?vector.samples():isPhoto?PHOTO_GRID_LIMIT:Number(el('relief-samples').value);
     const key=JSON.stringify([crop,samples]);
-    if(key!==cacheKey){raster=sampleRasterImage(bitmap,samples,doc,crop);cacheKey=key;encodedPixels=null;}
+    if(key!==cacheKey){raster=sampleRasterImage(bitmap,samples,doc,crop);cacheKey=key;}
     let info=sourceWidth+' × '+sourceHeight+' px → '+Number(widthMM.toFixed(3))+' × '+Number(height.toFixed(3))+' mm · '+raster.width+' × '+raster.height+' amostras';
     if(isVector){
      const result=vector.preview(raster,widthMM,height,bitmap,crop,event);
      info+=' · '+result.info;
      if(Math.max(crop.w,crop.h)>samples)info+=' · resolução reduzida para a grade indicada';
      if(!result.drawing){message.textContent=info;return;}
-     pending={mode,drawing:result.drawing};
+     pending={mode,drawing:result.drawing,vectorEditor:{version:1,sourceWidth,sourceHeight,crop,widthMM,settings:result.settings}};
     }else if(isPhoto){
-     const tool=tools[Number(el('photo-tool').value)];if(!tool)throw Error('Cadastre uma fresa em V na Biblioteca.');
-     if(context.bounds&&(widthMM>context.bounds[0]+1e-8||height>context.bounds[1]+1e-8))throw Error('A área da foto deve caber no bloco atual.');
-     if(!encodedPixels){
-      const pixels=new Uint8Array(raster.tones.length*2);
-      for(let i=0;i<raster.tones.length;i++){pixels[2*i]=raster.tones[i];pixels[2*i+1]=raster.alpha[i];}
-      encodedPixels=photoEncode(pixels);
-     }
-     const photo={sourceWidth,sourceHeight,crop,widthMM,cols:raster.width,rows:raster.height,pixels:encodedPixels,angle:num('photo-angle'),spacing:num('photo-spacing'),contrast:num('photo-contrast'),invert:el('photo-invert').checked};
-     const depth=num('photo-depth'),plan=photoMachiningPaths({...tool,depth,photo});
-     drawPhotoWood(el('photo-preview'),plan,{...tool,depth});
-     el('photo-meaning').textContent=(photo.invert?'Branco grava mais fundo.':'Preto grava mais fundo.')+' Pixels sem gravação interrompem a linha. A transparência parcial reduz a profundidade.';
-     if(crop.w>samples||crop.h>samples)info+=' · resolução reduzida para a grade indicada';
-     info+=' · '+plan.points+' pontos · tolerância Z 0,005 mm + arredondamento NC de 0,001 mm';
-     if(!context.edit)info+=' · bloco plano de '+Math.max(3,Math.ceil(depth+1))+' mm';
+     const tool=tools[el('photo-tool').selectedIndex];
+     const result=photo.preview({bitmap,crop,raster,widthMM,height,tool});
+     info+=' · '+result.info;
+     if(Math.max(crop.w,crop.h)>samples)info+=' · resolução reduzida para a grade indicada';
      if(context.newTab)info+=' · abre em um novo projeto';
-     if(plan.maxWidth>photo.spacing)info+=' · sulcos podem se sobrepor (largura máx. '+plan.maxWidth.toFixed(3)+' mm)';
-     if(!plan.paths.length)throw Error('Nenhum sulco com estes tons e ajustes.');
-     pending={mode,photo,tool,depth};
+     if(!result.choice){message.textContent=info;return;}
+     pending=result.choice;
     }else{
      const settings=reliefSettings({widthMM,reliefMM:num('relief-range'),baseMM:num('relief-base'),samples,invert:el('relief-invert').checked,...(crop.x||crop.y||crop.w!==sourceWidth||crop.h!==sourceHeight?{crop}:{})});
      const preview=el('relief-preview');preview.width=raster.width;preview.height=raster.height;
@@ -115,7 +128,8 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     if(mode==='relief'&&previous?.method==='depth-v2-small'&&context.updating)info+=' · Atualizar esta imagem substitui o relevo salvo pelo mapa de altura.';
     message.textContent=info;accept.disabled=false;
    }catch(error){
-    const canvas=el(isVector?'vector-preview':isPhoto?'photo-preview':'relief-preview');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+    if(isPhoto){photo.suspend();message.textContent=error.message;return;}
+    const canvas=el(isVector?'vector-preview':'relief-preview');canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
     if(isVector){
      const prepared=el('vector-prepared');prepared.getContext('2d').clearRect(0,0,prepared.width,prepared.height);
     }
@@ -123,16 +137,21 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    }
   }
   for(const name of ['relief','photo','vector']){
-   el(name+'-tab').disabled=!!context.edit&&name!=='photo'||context.updating&&name!=='relief';
-   el(name+'-tab').onclick=()=>{mode=name;update();};
+   el(name+'-tab').disabled=!!context.vectorEdit&&name!=='vector'||!!context.resume&&name!=='relief'||!!context.edit&&name!=='photo'||context.updating&&name!=='relief';
+   el(name+'-tab').onclick=()=>{if(mode==='vector'&&name!==mode)vector.suspend();if(mode==='photo'&&name!==mode)photo.suspend();mode=name;update();};
   }
   dialog.addEventListener('input',update);
   dialog.addEventListener('keydown',e=>e.stopPropagation());
-  el('relief-cancel').onclick=()=>dialog.close();update();doc.body.append(dialog);dialog.showModal();
+  el('relief-cancel').onclick=()=>dialog.close();
+  doc.body.append(dialog);update();dialog.showModal();
   await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
   if(dialog.returnValue!=='import'||!pending)return null;
-  if(mode==='vector')return pending;
+  if(mode==='vector'){
+   const original=context.vectorEdit?previous.original:photoEncode(new Uint8Array(buffer));
+   return {...pending,vectorEditor:validateVectorEditor({...pending.vectorEditor,original},pending.drawing)};
+  }
+  if(pending.mode==='editor')return pending;
   if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
   return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
- }finally{unsubscribeToolLabels?.();vector?.close();bitmap.close();dialog.remove();}
+ }finally{editor?.close();unsubscribeToolLabels?.();photo?.close();vector?.close();bitmap.close();dialog.remove();}
 }

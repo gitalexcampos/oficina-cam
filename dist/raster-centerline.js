@@ -44,13 +44,16 @@ function thin(mask){
  return {bits,stride,directions,component};
 }
 
-function simplifyLine(points,tolerance,budget){
+export function simplifyRasterStroke(points,tolerance,budget){
  const keep=new Uint8Array(points.length),stack=[[0,points.length-1]];
  keep[0]=keep[points.length-1]=1;
  while(stack.length){
   const [lo,hi]=stack.pop(),[x,y]=points[lo],dx=points[hi][0]-x,dy=points[hi][1]-y,len=dx*dx+dy*dy;
   budget.remaining-=hi-lo-1;
-  if(budget.remaining<0)throw Error('A linha central excede o limite de cálculo. Reduza a grade ou recorte a imagem.');
+  if(budget.remaining<0){
+   if(budget.keepOriginal)return points;
+   throw Error('A linha central excede o limite de cálculo. Reduza a grade ou recorte a imagem.');
+  }
   let best=tolerance*tolerance,idx=-1;
   for(let i=lo+1;i<hi;i++){
    const sx=points[i][0]-x,sy=points[i][1]-y,t=len?Math.min(1,Math.max(0,(sx*dx+sy*dy)/len)):0;
@@ -62,7 +65,109 @@ function simplifyLine(points,tolerance,budget){
  return points.filter((_,i)=>keep[i]);
 }
 
-export function skeletonizeInk(mask,spurMM=0){
+// Probe the original ink field, not the simplified outlines. All normals come
+// from the same unmodified path, so a correction cannot steer its neighbours.
+function inkSampler({field,w,h,pitchX,pitchY}){
+ return (x,y)=>{
+  const u=x/pitchX-.5,v=h-.5-y/pitchY;
+  if(u<0||u>=w-1||v<0||v>=h-1)return NaN;
+  const i=Math.floor(u),j=Math.floor(v),k=i+j*w,a=u-i,b=v-j;
+  return (1-b)*((1-a)*field[k]+a*field[k+1])+b*((1-a)*field[k+w]+a*field[k+w+1]);
+ };
+}
+
+function recenter({points,closed,start},pixel,level,sample){
+ const n=points.length-Number(closed);
+ if(n<7)return points;
+ let result;
+ for(let i=0;i<n;i++){
+  if(!i&&start!==undefined)continue;
+  const reach=closed?4:Math.min(4,i,n-i-1);
+  if(reach<2)continue;
+  const [x,y]=points[i],[ax,ay]=points[(i+n-reach)%n],[bx,by]=points[(i+reach)%n];
+  const chord=Math.hypot(bx-ax,by-ay);
+  if(chord<pixel||(x-ax)*(bx-x)+(y-ay)*(by-y)<.72*Math.hypot(x-ax,y-ay)*Math.hypot(bx-x,by-y))continue;
+  const nx=pixel*(ay-by)/chord,ny=pixel*(bx-ax)/chord,center=sample(x,y);
+  if(!(center>=level))continue;
+  function margin(sign){
+   let previous=center;
+   for(let d=.5;d<=14;d+=.5){
+    const value=sample(x+sign*nx*d,y+sign*ny*d);
+    if(!Number.isFinite(value))break;
+    if(value<level)return d-.5*(level-value)/(previous-value);
+    previous=value;
+   }
+   return NaN;
+  }
+  const left=margin(1),right=margin(-1),offset=(left-right)/2;
+  if(!Number.isFinite(offset)||left+right<1.5||Math.abs(offset)>1.15)continue;
+  const target=[x+nx*offset,y+ny*offset];
+  if(sample(...target)>=level){result??=points.slice();result[i]=target;}
+ }
+ if(result&&closed)result[n]=result[0];
+ return result??points;
+}
+
+// Reject newly created intersections, including contacts with the interior
+// of another segment. Common graph endpoints share the same point objects.
+function conflict(a,b,c,d){
+ const turn=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ if(a===c||a===d||b===c||b===d){
+  const p=a===c||a===d?a:b,q=p===a?b:a,r=p===c?d:c;
+  return turn(p,q,r)===0&&(q[0]-p[0])*(r[0]-p[0])+(q[1]-p[1])*(r[1]-p[1])>0;
+ }
+ const overlaps=(j)=>Math.min(a[j],b[j])<=Math.max(c[j],d[j])&&Math.min(c[j],d[j])<=Math.max(a[j],b[j]);
+ return overlaps(0)&&overlaps(1)&&turn(a,b,c)*turn(a,b,d)<=0&&turn(c,d,a)*turn(c,d,b)<=0;
+}
+
+function refineStrokes(strokes,mask,budget){
+ const {pitchX,pitchY,w,level}=mask,pixel=Math.min(pitchX,pitchY),sample=inkSampler(mask);
+ const error=pixel*(mask.field.some(v=>v>0&&v<255)?.24:.45);
+ const bins=new Map(),stride=Math.ceil(w/8)+1;
+ let work=3000000,reverted=0;
+ function visit(line,fn){
+  for(let i=1;i<line.length;i++){
+   const a=line[i-1],b=line[i];
+   const x0=Math.floor(Math.min(a[0],b[0])/(8*pitchX)),x1=Math.floor(Math.max(a[0],b[0])/(8*pitchX));
+   const y0=Math.floor(Math.min(a[1],b[1])/(8*pitchY)),y1=Math.floor(Math.max(a[1],b[1])/(8*pitchY));
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    if(--work<0||!fn(y*stride+x,a,b))return false;
+   }
+  }
+  return true;
+ }
+ function register(line,stroke){
+  return visit(line,(key,a,b)=>{
+   if(!bins.has(key))bins.set(key,[]);
+   bins.get(key).push({a,b,stroke});return true;
+  });
+ }
+ // Both the original and any accepted replacement stay indexed. If a later
+ // stroke falls back, every already accepted stroke is still safe.
+ for(const stroke of strokes)if(!register(stroke.line,stroke))return strokes.length;
+ for(const stroke of strokes){
+  const adjusted=recenter(stroke,pixel,level,sample);
+  if(adjusted===stroke.points)continue;
+  const line=simplifyRasterStroke(adjusted,error,budget);
+  if(stroke.closed&&(line.length<4||line[0]!==line.at(-1))){reverted++;continue;}
+  const pending={};
+  const ok=visit(line,(key,a,b)=>{
+   if(a[0]===b[0]&&a[1]===b[1])return false;
+   if(!bins.has(key))bins.set(key,[]);
+   const bucket=bins.get(key);
+   for(const other of bucket){
+    if(--work<0)return false;
+    if(other.stroke!==stroke&&!other.stroke.failed&&conflict(a,b,other.a,other.b))return false;
+   }
+   bucket.push({a,b,stroke:pending});return true;
+  });
+  if(ok)stroke.line=line;
+  else{pending.failed=true;reverted++;}
+ }
+ return reverted;
+}
+
+export function skeletonizeInk(mask,spurMM=0,{adjusted=false}={}){
  if(!Number.isFinite(spurMM)||spurMM<0)throw Error('Confira o comprimento máximo das ramificações.');
  const {w,h,pitchX,pitchY}=mask,{bits,stride,directions,component}=thin(mask);
  const adjacent=new Map();
@@ -152,13 +257,15 @@ export function skeletonizeInk(mask,spurMM=0){
   }
  }
  const segments=[],vectorPaths=[],budget={remaining:20000000},tolerance=.45*Math.min(pitchX,pitchY);
- for(const p of paths){
-  if(p.skip)continue;
-  const line=simplifyLine(p.points,tolerance,budget),first=segments.length;
+ const strokes=paths.filter(p=>!p.skip);
+ for(const p of strokes)p.line=simplifyRasterStroke(p.points,tolerance,budget);
+ const reverted=adjusted?refineStrokes(strokes,mask,budget):0;
+ for(const p of strokes){
+  const {line}=p,first=segments.length;
   for(let j=1;j<line.length;j++)if(line[j][0]!==line[j-1][0]||line[j][1]!==line[j-1][1])segments.push({a:line[j-1],b:line[j]});
   if(segments.length>40000)throw Error('O vetor excede o limite de segmentos.');
   if(segments.length>first)vectorPaths.push({first,count:segments.length-first,closed:p.closed,group:first,rule:'none'});
  }
  if(!segments.length)throw Error('Nenhuma linha central contínua. Confira as manchas isoladas e a escala.');
- return {unit:'mm',sourceFormat:'bitmap',segments,vectorPaths,removed:mask.removed,pruned,isolated,dots:isolated.length,junctions};
+ return {unit:'mm',sourceFormat:'bitmap',segments,vectorPaths,removed:mask.removed,pruned,isolated,dots:isolated.length,junctions,...(adjusted?{reverted}:{})};
 }

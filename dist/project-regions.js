@@ -88,6 +88,22 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
    return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
   }
  }
+ if(mode==='dxf-profile'&&previousModel.dxf&&nextModel.dxf){
+  // Vector IDs are segment positions. A different silhouette (even with the
+  // same IDs) can invert a V-Carve region or move a manually placed tab.
+  const cache=projectRegionsForModel(nextModel);
+  if(cache.comparedDrawing!==previousModel.dxf){
+   const geometry=d=>JSON.stringify([d.originMM,d.segments,d.vectorPaths]);
+   cache.identicalDrawing=geometry(previousModel.dxf)===geometry(nextModel.dxf);
+   cache.comparedDrawing=previousModel.dxf;
+  }
+  const ids=copy.dxfProfileIds??[],tabs=copy.profileTabPoints??[];
+  if(cache.identicalDrawing)return {parameters:copy,needsAreaReview:false,keptCount:ids.length,lostCount:0};
+  lostCount=ids.length+tabs.length;
+  copy.dxfProfileIds=[];
+  if(copy.profileTabPoints)copy.profileTabPoints=[];
+  return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
+ }
  if(mode==='cad-profile'){
   const lostCount=selectedCADProfiles(copy).length;
   delete copy.cadProfile;delete copy.cadProfiles;

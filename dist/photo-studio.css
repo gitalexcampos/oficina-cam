@@ -1,0 +1,47 @@
+.editing-photo .photo-fields{display:grid;min-width:0;gap:11px;align-content:start}
+.editing-photo .photo-fields .field-grid{gap:10px}
+.editing-photo #photo-guide{font-size:12px;line-height:1.35;color:#bbcedb;margin:-3px 0 0}
+.editing-photo #photo-tuning{border-top:1px solid #435666;padding-top:10px}
+.editing-photo .photo-fields details p{line-height:1.4;color:#bbcedb}
+.editing-photo .photo-section{border:1px solid #43596c;border-radius:5px;background:#1c2935;padding:9px;display:grid;gap:5px;color:#d8e5ed;font-size:12px}
+.editing-photo .photo-section svg{display:block;width:100%;max-height:54px}
+.editing-photo #photo-tip{color:#b7cfdd}
+.editing-photo #photo-visual{height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;align-content:stretch}
+.editing-photo .photo-bar,.editing-photo .photo-buttons,.editing-photo #photo-frames figcaption{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
+.editing-photo .photo-bar,.editing-photo #photo-frames figcaption{justify-content:space-between}
+.editing-photo #photo-zoom{min-width:46px;color:#b6dfff;text-align:center;font-size:13px}
+.editing-photo #photo-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:12px;min-height:0}
+.editing-photo #photo-frames:not([data-layout=both]){grid-template-columns:minmax(0,1fr)}
+.editing-photo [data-layout=left] #photo-result,.editing-photo [data-layout=right] #photo-reference{display:none}
+.editing-photo #photo-frames figure{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:#273440;border:1px solid #455968;border-radius:7px}
+.editing-photo #photo-frames figcaption{box-sizing:border-box;padding:9px 12px;margin:0;min-height:49px;font-size:15px}
+.editing-photo #photo-frames figcaption button{font-size:11px;padding:7px 8px}
+.editing-photo .photo-plane{position:relative;min-height:0;overflow:hidden;background-color:#17232d;background-image:linear-gradient(#34475955 1px,transparent 1px),linear-gradient(90deg,#34475955 1px,transparent 1px);background-size:22px 22px}
+.editing-photo .photo-plane canvas,.editing-photo .photo-plane #photo-preview{position:absolute;inset:0;width:100%;height:100%;background:transparent;touch-action:none;border-radius:0}
+.editing-photo .photo-plane canvas:active{cursor:grabbing}
+.editing-photo #photo-progress{position:absolute;inset:0;display:grid;place-content:center;color:#b8dbf5;font-size:13px}
+.editing-photo .photo-caption{min-height:16px;padding:9px 12px;color:#becfdd;font-size:12px;line-height:1.35}
+.editing-photo #photo-measures{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid #455968;background:#273440;border-radius:6px;padding:9px 0}
+.editing-photo #photo-measures>div{display:grid;gap:5px;align-content:space-between;padding:2px 12px;font-size:12px;color:#bdccda}
+.editing-photo #photo-measures>div+div{border-left:1px solid #455968}
+.editing-photo #photo-measures strong{font-variant-numeric:tabular-nums;font-size:14px;color:#e6f0f7}
+.editing-photo #photo-measures #photo-duration{color:var(--accent)}
+.editing-photo #photo-warning,.editing-photo #photo-measures .photo-risk{color:#ffcf8b}
+.editing-photo #photo-warning{border-left:2px solid #ffbb66;padding:5px 9px;background:#382f23;font-size:12px;line-height:1.35}
+.editing-photo #photo-meaning:has(+ #photo-warning:not([hidden])){display:none}
+.editing-photo #relief-size{font-size:12px}
+@media(max-height:800px),(max-width:1200px){
+ .editing-photo .photo-fields,.editing-photo #photo-visual,.editing-photo .photo-fields .field-grid{gap:7px}
+ .editing-photo #photo-frames figcaption,.editing-photo .photo-caption{padding:5px 8px;font-size:12px;min-height:0}
+ .editing-photo #photo-measures>div{padding:1px 7px;font-size:11px}
+ .editing-photo #photo-measures strong{font-size:12px}
+}
+@media(max-width:980px){
+ .editing-photo #photo-frames[data-layout=both]{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:6px}
+ .editing-photo #photo-measures{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}
+}
+@media(max-width:740px),(max-height:530px){
+ .editing-photo #photo-visual{height:auto}
+ .editing-photo #photo-frames figure{min-height:285px}
+ .editing-photo #photo-frames{min-height:305px}
+}

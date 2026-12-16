@@ -57,7 +57,7 @@ assert.throws(()=>importAppSettings(dest,raw,{expectedSnapshot:snapshot}),/mudar
 
 // A failed preparation or any later write must not leave a partial transfer.
 const base=memory([[TOOL_LIBRARY_KEY,serializeToolLibrary(defaultLibraryTools())],[LANGUAGE_STORAGE_KEY,'en'],['unrelated','unchanged']]);
-for(let failAt=1;failAt<=11;failAt++){
+for(let failAt=1;failAt<=JSON.parse(appSettingsSnapshot(base)).length+2;failAt++){
  const data=memory(Array.from(base.data));let writes=0;
  const failure={getItem:key=>data.getItem(key),setItem(key,value){if(++writes===failAt)throw Error('disk full');data.setItem(key,value);},removeItem(key){if(++writes===failAt)throw Error('disk full');data.removeItem(key);}};
  assert.throws(()=>importAppSettings(failure,raw));assert.deepEqual(Object.fromEntries(data.data),Object.fromEntries(base.data),'rollback after write '+failAt+' restores values and original absences');
@@ -68,6 +68,11 @@ assert.throws(()=>importAppSettings(unavailable,raw),error=>error.settingsRecove
 assert.ok(interrupted.getItem(APP_SETTINGS_TRANSACTION_KEY));assert.throws(()=>recoverAppSettingsImport(unavailable),error=>error.settingsRecoveryPending===true);
 offline=false;assert.equal(recoverAppSettingsImport(unavailable),true);assert.equal(recoverAppSettingsImport(unavailable),false);
 assert.deepEqual(Object.fromEntries(interrupted.data),Object.fromEntries(base.data),'startup recovery completes an interrupted rollback');
+// Pending transactions from before the V-bit seed flag must still roll back.
+const legacyBefore=JSON.parse(appSettingsSnapshot(base)).slice(0,-1);
+const legacy=memory([[APP_SETTINGS_TRANSACTION_KEY,JSON.stringify({version:1,before:legacyBefore})]]);
+assert.equal(recoverAppSettingsImport(legacy),true);
+assert.deepEqual(JSON.parse(appSettingsSnapshot(legacy)).slice(0,-1),legacyBefore);
 for(const journal of ['invalid',JSON.stringify({version:1,before:[['unrelated','erase this']]})]){const corrupt=memory([['unrelated','keep'],[APP_SETTINGS_TRANSACTION_KEY,journal]]),before=Array.from(corrupt.data);assert.throws(()=>recoverAppSettingsImport(corrupt),error=>error.settingsRecoveryPending===true&&/inválido/.test(error.message));assert.deepEqual(Array.from(corrupt.data),before);}
 assert.throws(()=>recoverAppSettingsImport({getItem(){throw Error('Storage blocked');}}),error=>!error.settingsRecoveryPending&&/blocked/.test(error.message),'unavailable storage is distinct from a known interrupted transaction');
 const broken=memory([[TOOL_LIBRARY_KEY,'broken']]);assert.throws(()=>captureAppSettings(broken),/JSON/);assert.equal(broken.getItem(TOOL_LIBRARY_KEY),'broken');

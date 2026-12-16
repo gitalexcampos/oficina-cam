@@ -7,6 +7,22 @@ export const TOOL_DEFAULTS_KEY='oficina-cam.default-tools.v1';
 export const TOOL_CUTTING_DEFAULTS_KEY='oficina-cam.tool-cutting-defaults.v2';
 export const TOOL_DRILL_DEFAULT_KEY='oficina-cam.default-wood-drill.v1';
 export const TOOL_DRILL_SET_DEFAULT_KEY='oficina-cam.default-hss-drills.v1';
+export const TOOL_VBIT_DEFAULTS_KEY='oficina-cam.default-vbits.v1';
+
+// Reference geometry: Genmitsu VE10, 1/8" shank, nominal flat tip 0.1 mm.
+// https://www.sainsmart.com/products/genmitsu-v-groove-cnc-router-bits-ve10
+// Model a single-lip V cut up to the shank diameter. Flute is the axial
+// cone height rounded down to the NC resolution, not measured stickout.
+// Rates are the app's engraving examples, not vendor recommendations.
+export function defaultVBits(){
+ const diameter=3.175,tipDiameter=.1;
+ return [60,30,90].map((vAngle,index)=>{
+  const flute=Math.floor(1000*(diameter-tipDiameter)/(2*Math.tan(vAngle*Math.PI/360)))/1000;
+  return {id:'default-vbit-'+vAngle+'-01-3175',name:'V '+vAngle+'°',toolNumber:8+index,tool:'vbit',
+   diameter,shankDiameter:diameter,vAngle,tipDiameter,flute,flutes:1,feed:600,plunge:120,rpm:12000,
+   notes:'WC · 1/8″ · Photo V-Carve'};
+ });
+}
 export function defaultDrillingTools(){
  const geometry={tool:'drill',drillAngle:118,flutes:2};
  return [
@@ -59,22 +75,33 @@ export function defaultLibraryTools(){
   {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,rpm:18000,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
  ];
 }
-const builtInToolNames=new Map([...defaultLibraryTools(),...defaultDrillingTools()].map(({id,name})=>[id,name]));
+const builtInToolNames=new Map([...defaultLibraryTools(),...defaultDrillingTools(),...defaultVBits()].map(({id,name})=>[id,name]));
 export function isBuiltInToolName(tool){return builtInToolNames.get(tool.id)===tool.name;}
 export function seedDefaultTools(storage){
  const tools=readToolLibrary(storage),seedMilling=storage.getItem(TOOL_DEFAULTS_KEY)!=='1',seedDrill=storage.getItem(TOOL_DRILL_DEFAULT_KEY)!=='1';
  const seedDrillSet=storage.getItem(TOOL_DRILL_SET_DEFAULT_KEY)!=='1';
- if(!seedMilling&&!seedDrill&&!seedDrillSet)return tools;
- const matches=(tool,preset)=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(preset.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
+ const seedVBits=storage.getItem(TOOL_VBIT_DEFAULTS_KEY)!=='1';
+ if(!seedMilling&&!seedDrill&&!seedDrillSet&&!seedVBits)return tools;
+ function matches(tool,preset){
+  if(tool.tool!==preset.tool||tool.diameter!==preset.diameter||tool.flute!==preset.flute)return false;
+  if(tool.tool==='vbit')return tool.vAngle===preset.vAngle&&tool.tipDiameter===preset.tipDiameter&&
+   (tool.shankDiameter??tool.diameter)===preset.shankDiameter&&tool.flutes===preset.flutes;
+  if(tool.tool==='drill')return tool.drillAngle===preset.drillAngle;
+  return tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle;
+ }
  let changed=false;
  const defaults=seedMilling?defaultLibraryTools():[];
  const [woodDrill,...drillSet]=defaultDrillingTools();
  if(seedDrill)defaults.push(woodDrill);
  if(seedDrillSet)defaults.push(...drillSet);
+ if(seedVBits)defaults.push(...defaultVBits());
  for(const preset of defaults){
-  if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)&&(preset.tool!=='drill'||tool.drillAngle===preset.drillAngle)))continue;
-  if(preset.tool==='drill'&&tools.length>=libraryLimit)continue;
-  const available=number=>!tools.some(tool=>tool.toolNumber===number),toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:999},(_,i)=>i+1).find(available);
+  if(tools.length>=libraryLimit)break;
+  if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)))continue;
+  const available=number=>!tools.some(tool=>tool.toolNumber===number);
+  // A conflict at T8 must not take T9/T10 from the other two references.
+  const first=preset.tool==='vbit'?11:1;
+  const toolNumber=available(preset.toolNumber)?preset.toolNumber:Array.from({length:1000-first},(_,i)=>i+first).find(available);
   if(toolNumber===undefined)throw Error('Não há número T disponível para cadastrar as ferramentas padrão.');
   tools.push({id:preset.id,...validateLibraryTool({...preset,toolNumber})});changed=true;
  }
@@ -84,6 +111,7 @@ export function seedDefaultTools(storage){
  if(seedMilling)storage.setItem(TOOL_DEFAULTS_KEY,'1');
  if(seedDrill)storage.setItem(TOOL_DRILL_DEFAULT_KEY,'1');
  if(seedDrillSet)storage.setItem(TOOL_DRILL_SET_DEFAULT_KEY,'1');
+ if(seedVBits)storage.setItem(TOOL_VBIT_DEFAULTS_KEY,'1');
  return tools;
 }
 export function migrateToolCuttingDefaults(storage){
@@ -91,7 +119,7 @@ export function migrateToolCuttingDefaults(storage){
  // This requested update applies once to library records only. Saved operations
  // retain their own tool snapshots, and later edits/deletions stay untouched.
  const updated=tools.map(tool=>{
-  if(tool.tool==='drill')return tool;
+  if(tool.tool==='drill'||tool.tool==='vbit')return tool;
   if(tool.flute>40)throw Error('T'+tool.toolNumber+': corte útil maior que 40 mm. O comprimento livre de 40 mm seria inválido; revise esse cadastro antes de atualizar os padrões.');
   return {id:tool.id,...validateLibraryTool({...tool,feed:1800,plunge:300,reach:40,rpm:tool.tool==='tapered-ball'?18000:15000})};
  });
@@ -99,7 +127,7 @@ export function migrateToolCuttingDefaults(storage){
  storage.setItem(TOOL_CUTTING_DEFAULTS_KEY,'1');return updated;
 }
 export function defaultToolForOperation(tools,operation){
- if(['vcarve','trace'].includes(operation)){
+ if(['vcarve','trace','photo'].includes(operation)){
   const saved=tools.find(tool=>tool.tool==='vbit');
   if(saved)return structuredClone(saved);
   const toolNumber=Array.from({length:999},(_,i)=>i+1).find(n=>!tools.some(tool=>tool.toolNumber===n));
@@ -194,6 +222,9 @@ export function initToolLibrary({getCurrent,getOperation=()=>null,applyTool,open
    }
    ctx.closePath();ctx.fillStyle='#6798b6';ctx.fill();ctx.strokeStyle='#a4d7ee';ctx.stroke();
    summary.textContent='Profundidade útil do V: '+Math.min(p.flute,cutterProfile(p).coneHeight).toFixed(3)+' mm.';
+   const reference=original&&defaultVBits().find(bit=>bit.id===original.id);
+   if(reference&&['diameter','flute','tipDiameter','vAngle'].every(key=>reference[key]===p[key]))
+    summary.textContent+=' Corte útil estimado pela altura do cone. Confira a geometria e os avanços da fresa real.';
   }catch(error){summary.textContent=error.message;}
  }
  const drill=find('library-tool').value==='drill',angle=find('library-drillAngle');
