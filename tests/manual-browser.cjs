@@ -1,0 +1,80 @@
+// Optional offline browser check. Use CAM_BROWSER and playwright-core as in manual-screenshots.cjs.
+// node tests/manual-browser.cjs <generated manual directory> [evidence directory]
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const dir=path.resolve(process.argv[2]||'site'),evidence=process.argv[3];
+const languages=['en','pt','es','fr','de','it'];
+const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'+lang+'.html')).href;
+(async()=>{
+ if(evidence)fs.mkdirSync(evidence,{recursive:true});
+ const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true});
+ try{
+  const context=await browser.newContext({offline:true,viewport:{width:1440,height:960}});
+  const failures=[];
+  context.on('request',req=>{if(/^https?:/.test(req.url()))failures.push(req.url());});
+  for(const lang of languages){
+   const page=await context.newPage();
+   page.setDefaultTimeout(6500);
+   page.on('pageerror',e=>failures.push(e.message));
+   await page.goto(file(lang));
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('a[download]').click()]);
+   assert.equal(download.suggestedFilename(),'Rosette.dxf');
+   assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../manual-examples/Rosette.dxf')));
+   const ids=await page.locator('#manual-nav [data-chapter]').evaluateAll(links=>links.map(a=>a.dataset.chapter));
+   assert.equal(ids.length,35);
+   assert.deepEqual(ids.filter(id=>id.startsWith('novidades')),['novidades']);
+   for(const width of [1440,390]){
+    await page.setViewportSize({width,height:width===390?844:960});
+    for(const id of ids){
+     await page.evaluate(id=>{location.hash=id;},id);
+     const article=page.locator('article#'+id);
+     await article.waitFor({state:'visible'});
+     assert.equal(await page.locator('article:visible').count(),1);
+     const state=await article.evaluate(el=>({
+      overflow:document.documentElement.scrollWidth-window.innerWidth,
+      active:document.querySelector('[aria-current=page]')?.dataset.chapter,
+      toc:document.querySelectorAll('#chapter-toc a').length,headers:el.querySelectorAll('h2').length
+     }));
+     if(state.overflow>1||state.active!==id||state.toc!==state.headers)failures.push({width,lang,id,state});
+     if(width===1440){
+      for(const image of await article.locator('figure.capture button img').all()){
+       await image.scrollIntoViewIfNeeded();
+       const size=await image.evaluate(async img=>{await img.decode();return img.naturalWidth;});
+       assert(size>=1200,lang+' '+id+' image resolution');
+      }
+     }
+    }
+    if(width===390)await page.locator('#menu-toggle').click();
+    await page.locator('[data-chapter="novidades"]').click();
+    await page.locator('article#novidades').waitFor({state:'visible'});
+    if(evidence)await page.screenshot({path:path.join(evidence,lang+'-'+width+'.png')});
+    await page.keyboard.press('Control+k');
+    await page.locator('#manual-search').fill('WebAssembly');
+    assert(await page.locator('#search-results a').count()>0);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{location.hash='simulacao';});
+    await page.locator('#simulacao .enlarge').click();
+    await page.locator('dialog.capture-view img').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
+    await page.locator('dialog.capture-view').waitFor({state:'detached'});
+   }
+   for(const [id,dest] of [['novidades-089-cad','modelo'],['novidades-091','novidades'],['novidades-091-relevo','preparacao-imagens']]){
+    await page.evaluate(id=>{location.hash=id;},id);
+    await page.locator('article#'+dest).waitFor({state:'visible'});
+   }
+   await page.evaluate(()=>{location.hash='modelo-cad';});
+   const next=languages[(languages.indexOf(lang)+1)%languages.length];
+   await page.locator('#manual-language').selectOption(next);
+   await page.waitForURL(file(next)+'#modelo-cad');
+   await page.locator('article#modelo').waitFor({state:'visible'});
+   await page.emulateMedia({media:'print'});
+   assert.equal(await page.locator('article:visible').count(),ids.length);
+   await page.close();
+   console.log('Checked',lang,ids.length,'chapters, desktop and mobile, zoom, search, bookmarks, language switch and print.');
+  }
+  assert.deepEqual(failures,[]);
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

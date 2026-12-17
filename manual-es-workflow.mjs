@@ -1,15 +1,24 @@
 // Complete Spanish workflow chapters; public anchors match the source manual.
 export const workflowChapters = [
 {
-id:'inicio',title:'Primeros pasos',group:'Empiece aquí',summary:'Del STL al proyecto guardado, con una secuencia sencilla para programar, comprobar y exportar.',
-html:`
+ id:"inicio",title:"Primeros pasos",group:"Empiece aquí",
+ summary:"De una pieza, dibujo o imagen a una trayectoria revisada y un proyecto guardado.",
+ html:`
 <p>Oficina CAM prepara trayectorias para una máquina CNC de tres ejes XYZ a partir de modelos STL, STEP, IGES y OBJ o dibujos DXF y SVG. También puedes importar imágenes PNG y JPEG. Usted define la preparación, elige las herramientas y las operaciones, comprueba la eliminación simulada y exporta un programa para Mach3, GRBL 1.1 o LinuxCNC. El cálculo se realiza en el propio navegador; la geometría se queda en su equipo.</p>
 <p>Una instalación nueva usa inglés de forma predeterminada. Se conserva cualquier preferencia de idioma guardada expresamente. Puede elegir español, inglés, portugués, alemán, italiano o francés en el selector junto a <strong>Ayuda</strong>, en la ventana inicial o en <strong>Configuración de la aplicación</strong>. La documentación está disponible en los seis idiomas. En la ventana de inicio puede marcar «No mostrar esta ventana la próxima vez». Para recuperarla, abra el engranaje a la derecha de GitHub y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
 {{screenshot:workspace}}
+<h2 id="inicio-roseta">Pruebe la roseta de la imagen</h2><p><a download="Rosette.dxf" href="{{example:rosette}}">Descargar el ejemplo · Rosette.dxf</a></p><ol>
+<li>Abra el archivo con Importar modelo. Confirme milímetros, dibujo de 88 × 88 mm y espesor de 12 mm. Use márgenes X e Y de 5 mm para obtener un bloque de 98 × 98 mm.</li>
+<li>Coloque G54 en el centro de la cara superior. Elija Tallado en V y seleccione la franja entre los contornos. El centro debe quedar sin cortar.</li>
+<li>Para esta simulación, use una fresa en V de 60° con punta plana de 0,2 mm, diámetro máximo de 10 mm y longitud de corte útil de 10 mm. Limite la profundidad a 5,5 mm. Revise los restos en naranja antes de añadir la operación.</li>
+<li>Simule hasta el final. Compare los pétalos y la abertura central con la vista en roble. Este ejemplo está pensado únicamente para la simulación.</li>
+</ol>
+<p><a href="#entalhe-v">Tallado en V</a> · <a href="#simulacao">Simulación e inspección del acabado</a></p>
+
 <h2 id="inicio-primeiro-trabalho">Su primer trabajo</h2>
 <ol>
 <li><strong>Elija cómo empezar.</strong> En la ventana inicial, <strong>Empezar sin guardar</strong> abre una pieza de ejemplo. Para trabajar en un archivo desde el principio, utilice <strong>Crear y guardar un proyecto</strong>, indique el nombre y elija el destino del <code>.ofcam</code>.</li>
-<li><strong>Importe el modelo.</strong> En el navegador, <strong>Importar modelo</strong> abre directamente el selector de archivos. En escritorio, elija Del equipo o De SolidCraft. Tras cargarlo, utilice Configurar modelo para revisar el modelo y orientar la pieza. Compruebe las dimensiones X × Y × Z en la esquina superior izquierda de la vista.</li>
+<li>Elija <strong>Importar modelo</strong>. El navegador abre el selector de archivos. En un proyecto vacío de escritorio elija <strong>Del equipo</strong> o <strong>De SolidCraft</strong>. Compruebe X × Y × Z en la vista. Para abrir <strong>Configurar modelo</strong>, pulse el modelo en el árbol.</li>
 <li><strong>Oriente la pieza.</strong> La cara a la que accederá la herramienta debe mirar hacia arriba. Escriba las rotaciones o utilice los botones de 90° y aplique la orientación. Girar la cámara con el ratón no cambia la preparación.</li>
 <li><strong>Defina bloque y origen.</strong> En <strong>Configuración</strong>, ajuste los márgenes y elija el cero G54. Puede seleccionar un punto en la parte superior o en la base del bloque. Consulte <a href="#bloco-origem">Bloque y origen</a> para distinguir la referencia del STL de la referencia de la máquina.</li>
 <li><strong>Cree una operación.</strong> Pulse el icono de la estrategia en la barra superior. Utilice <strong>Pasadas</strong> para elegir la fresa, el ajuste predefinido y los parámetros. Revise también <strong>Herramienta</strong>, <strong>Geometría</strong> y <strong>Alturas</strong>.</li>
@@ -24,12 +33,18 @@ html:`
 <tr><td>Cubrir una región accesible a una altura o a varias profundidades</td><td><a href="#desbaste-2d">Desbaste 2D</a></td></tr>
 <tr><td>Cortar por dentro o por fuera de siluetas y perfiles seleccionados, con puentes opcionales</td><td><a href="#contorno-externo">Contorno 2D</a></td></tr>
 <tr><td>Acabar superficies o eliminar material en varias capas</td><td><a href="#paralelo-3d">Paralelo 3D</a></td></tr>
-<tr><td>Desbastar cavidades con control de carga lateral</td><td><a href="#adaptativo-2d">Desbaste Adaptativo 2D (experimental)</a></td></tr>
+<tr><td>Comparar pasadas adaptativas y trocoidales en una cavidad</td><td><a href="#adaptativo-2d">Estrategias experimentales de desbaste 2D</a></td></tr>
+<tr><td>Acabar paredes inclinadas por niveles Z</td><td><a href="#contorno-3d-z">Contorno 3D por niveles Z (experimental)</a></td></tr>
+<tr><td>Controlar la altura de cresta en superficies curvas</td><td><a href="#crista-constante">Cresta constante (experimental)</a></td></tr>
+<tr><td>Grabar trazos abiertos o cerrados a profundidad fija</td><td><a href="#gravacao-linha">Grabado en línea</a></td></tr>
+<tr><td>Tallar letras y logos cerrados a profundidad variable</td><td><a href="#entalhe-v">Tallado en V</a></td></tr>
+<tr><td>Grabar una foto con surcos paralelos</td><td><a href="#photo-vcarve">Photo V-Carve</a></td></tr>
+<tr><td>Crear un relieve con un mapa de altura o extraer vectores</td><td><a href="#preparacao-imagens">Importación y preparación de imágenes</a></td></tr>
 <tr><td>Taladrar posiciones XY a una profundidad común</td><td><a href="#furacao">Taladrado</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Tres archivos, tres finalidades</h2>
 <p><strong>El modelo o dibujo</strong> aporta la geometría de la pieza. <strong>OFCAM</strong> es el proyecto editable, con la geometría incorporada y la programación. <strong>G-code (.tap, .nc o .ngc)</strong> es el programa de movimientos para la CNC; no sustituye al proyecto. Las bibliotecas personales de <a href="#ferramentas">fresas</a> y <a href="#presets">ajustes predefinidos</a> tienen sus propias copias de seguridad JSON.</p>
-<p>Los valores iniciales sirven para rellenar la interfaz; compruebe su herramienta, el material y la preparación. La simulación es una vista previa geométrica y no comprueba fijaciones, portaherramientas o recorridos de la máquina. Los capítulos de cada operación explican los supuestos del cálculo.</p>`
+<p>Compruebe el material, G54 y la herramienta montada. Registre las sujeciones y dimensiones del portaherramientas antes de calcular. Revise la simulación y los avisos de exportación. El modelo no contempla mordazas omitidas, medidas incorrectas ni recorridos reales de la máquina.</p>`
 },
 {
 id:'interface',title:'Conocer la interfaz',group:'Empiece aquí',summary:'Barra superior, árbol, panel de parámetros, vista 3D, ayuda y atajos.',
@@ -37,26 +52,26 @@ html:`
 <p>La pantalla se organiza en cuatro áreas: comandos en la barra superior, proyecto en el árbol izquierdo, vista 3D central y opciones en el panel derecho. Cada comando abre el contexto correspondiente. El mismo botón puede cerrar un panel ya abierto; los cambios pendientes de una operación pasan por la confirmación de añadir, actualizar o descartar.</p>
 <h2 id="interface-barra">Comandos de la barra superior</h2>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
-<tr><td>Nuevo</td><td>Inicia un proyecto. Si la pestaña actual ya contiene trabajo, crea otra y conserva el proyecto anterior.</td></tr>
-<tr><td>Abrir proyecto</td><td>Elige un <code>.ofcam</code> y restaura su programación y la geometría incorporada. Abre otra pestaña si la actual ya contiene trabajo.</td></tr>
+<tr><td>+ · Nuevo proyecto</td><td>Use el + junto a las pestañas de proyecto. Crea otra pestaña si ya hay trabajo y reutiliza una pestaña vacía.</td></tr>
+<tr><td>Abrir proyecto</td><td>Abra un proyecto .ofcam con su geometría y ajustes. El trabajo actual permanece en su pestaña.</td></tr>
 <tr><td>Guardar proyecto</td><td>Guarda directamente el proyecto. La primera vez solicita el destino; después actualiza el archivo vinculado cuando el navegador lo permite. El nombre del proyecto se guarda dentro del OFCAM y puede ser distinto del nombre del archivo.</td></tr>
-<tr><td>Importar modelo / Configurar modelo</td><td>Sin modelo, abre el selector de archivos en el navegador o la elección Del equipo / De SolidCraft en escritorio. Tras importar, abre el mismo panel del modelo del árbol, con los controles de su origen.</td></tr>
-<tr><td>Configuración</td><td>Abre Orientación, Origen y Bloque, compartidos por todas las operaciones.</td></tr>
-<tr><td>Herramientas / Ajustes predefinidos</td><td>Abre las bibliotecas reutilizables de este navegador.</td></tr>
-<tr><td>Iconos de las operaciones</td><td>Inicia una operación nueva con la estrategia elegida. Para editar una existente, utilice el árbol.</td></tr>
-<tr><td>Calcular</td><td>Recalcula las operaciones ya añadidas. Con el árbol vacío, informa de que no hay operaciones; el borrador se calcula dentro de su panel.</td></tr>
-<tr><td>Simular / Posprocesar</td><td>Abre la inspección de la eliminación y la exportación de G-code con el posprocesador elegido.</td></tr>
+<tr><td>Importar modelo</td><td>Abre un archivo o, en un proyecto vacío de escritorio, permite elegir entre un archivo y SolidCraft. Si ya hay trabajo en la pestaña actual, la importación abre otra pestaña. Pulse el modelo en el árbol para abrir <strong>Configurar modelo</strong>.</td></tr>
+<tr><td>Configuración</td><td>Orientación, origen G54, bloque, fijaciones y máquina del proyecto.</td></tr>
+<tr><td><a href="#ferramentas">Herramientas y parámetros de corte</a> · <a href="#presets">Ajustes predefinidos por fresa, material y operación</a> · <a href="#maquinas">Máquinas y tiempo de mecanizado</a></td><td>Use el menú de la biblioteca para editar registros reutilizables. Aplique la máquina al proyecto para usar sus límites de movimiento.</td></tr>
+<tr><td>Iconos de las operaciones</td><td>Abra el menú de Tallado en V y elija Grabado en línea (Trace). Para fotos, relieves o vectorización, empiece por Importar modelo. Elija la estrategia en Pasadas dentro de Desbaste 2D o 3D.</td></tr>
+<tr><td>Simular → Calcular</td><td>Abra la flecha junto a <strong>Simular</strong> y elija <strong>Calcular</strong> para recalcular las operaciones del árbol. Para un borrador use <strong>Calcular trayectoria</strong> en el panel de la operación. El mismo menú ofrece <strong>Analizar alcance</strong>.</td></tr>
+<tr><td>Simular / Posprocesar</td><td>Permite inspeccionar el material retirado y exportar el código G con el posprocesador elegido.</td></tr>
 </tbody></table>
-<p>En la cabecera, <strong>Ayuda → Documentación</strong> abre este manual en el idioma seleccionado a su lado. El icono de GitHub lleva al código fuente y a la información del proyecto. El engranaje a su derecha abre <strong>Configuración de la aplicación</strong>: transferencia de bibliotecas, idioma, ventana inicial, actualización del STL y recuperación local. Los comandos compactos se distribuyen en más filas cuando no hay suficiente espacio, sin ocultarlos.</p>
+<p>En la cabecera, <strong>Ayuda → Documentación</strong> abre este manual en el idioma seleccionado a su lado. El icono de GitHub lleva al código fuente y a la información del proyecto. El engranaje a su derecha abre <strong>Configuración de la aplicación</strong>: transferencia de bibliotecas, idioma, ventana inicial, actualización del modelo y recuperación local. Los comandos compactos se distribuyen en más filas cuando no hay suficiente espacio, sin ocultarlos.</p>
 <p>En escritorio, el engranaje también ofrece <strong>MCP · Asistentes de IA</strong>. Consulte el capítulo <a href="#mcp-desktop">MCP y asistentes de IA</a> para habilitar la conexión local, elegir permisos y configurar el cliente.</p>
 <h2 id="interface-atualizacoes">Actualizar la aplicación de escritorio</h2>
-<p>A partir de <strong>0.85.0</strong>, el botón de versión de la cabecera muestra la versión instalada. Al abrir la aplicación de escritorio, se consulta la última versión estable del repositorio oficial de GitHub. Si hay una versión más reciente, el botón ofrece <strong>Actualizar</strong>; la consulta inicial no instala nada por sí sola.</p>
+<p>Al iniciar, la aplicación de escritorio busca una versión estable más reciente en GitHub. El botón de versión muestra la instalada y avisa cuando puede iniciar una actualización verificada.</p>
 <ol><li>Termine los cálculos y guarde o descarte las ediciones pendientes de operaciones y bibliotecas.</li><li>Pulse el botón de versión. Si hay una actualización, la aplicación vuelve a consultar la versión e intenta guardar el proyecto y la configuración antes de continuar. Cancelar o fallar el guardado impide la instalación.</li><li>Siga el progreso de descarga, verificación de firma e instalación. El paquete corresponde a su sistema operativo, arquitectura y tipo de instalación.</li><li>La aplicación se reinicia al terminar. Si falla el reinicio automático, utilice <strong>Reiniciar aplicación</strong>. El sistema puede solicitar permisos o una contraseña de administrador para instalar, especialmente con los paquetes DEB.</li></ol>
 <p>Una consulta correcta sin una versión más reciente informa de que ya utiliza la última versión disponible. Un error de conexión o del servidor se muestra como fallo de comprobación, nunca como confirmación de que está actualizado. La función está disponible en las instalaciones de escritorio Windows NSIS/MSI, Linux AppImage/DEB y macOS Apple Silicon/Intel; no aparece en el navegador. La firma de la actualización se verifica antes de instalar y es independiente de la firma o notarización del sistema operativo.</p>
-<p><strong>La versión 0.84.0 y las anteriores requieren instalar manualmente 0.85.0 o posterior una vez</strong>, mediante los <a href="https://github.com/gitalexcampos/oficina-cam/releases" target="_blank" rel="noopener">instaladores de GitHub</a>. Después use el nuevo botón para futuras versiones. Conserve los archivos OFCAM y las copias de configuración para transferir o recuperar su trabajo; los datos locales permanecen separados de los archivos instalados.</p>
+<p><a href="#instalacao">Uso en línea, sin conexión y código fuente</a></p>
 <h2 id="interface-arvore">Árbol del proyecto</h2>
-<p><strong>Modelos</strong> abre los comandos del STL; <strong>Bloque y orientación</strong> y <strong>Origen G54</strong> llevan a la preparación. Cada tarjeta de operación muestra su nombre, tipo, herramienta, resultado y estimación de tiempo cuando está calculada. Utilice las flechas para cambiar el orden, <strong>Editar</strong> para abrir los parámetros y <strong>×</strong> para eliminar la etapa.</p>
-<p>La casilla de una operación controla la trayectoria mostrada y su inclusión en la simulación y la exportación. Se pueden marcar varias. Pulsar el nombre para editar no equivale a marcar o desmarcar. El menú del botón derecho ofrece <strong>Actualizar trayectoria</strong>; en los modelos ofrece <strong>Actualizar modelo</strong>. Con el teclado, utilice <strong>Shift+F10</strong> sobre el elemento.</p>
+<p>Seleccione el modelo en el árbol para comprobar su procedencia. Pulse una operación para editarla, las flechas para moverla o × para quitarla. La ficha muestra la herramienta y el tiempo estimado tras calcular.</p>
+<p>Las casillas seleccionan trayectorias para mostrar, simular y exportar. Pulse el nombre de una operación para editarla sin cambiar la selección. Pulse el botón derecho o <strong>Mayús+F10</strong>. Para una operación use <strong>Actualizar trayectoria</strong>. Según el origen del modelo, el menú ofrece <strong>Actualizar modelo</strong>, <strong>Editar relieve</strong> o <strong>Editar vectorización</strong>.</p>
 <h2 id="interface-painel">Pestañas de una operación</h2>
 <table><thead><tr><th>Pestaña</th><th>Contenido</th></tr></thead><tbody>
 <tr><td>Pasadas</td><td>Estrategia, elección de la biblioteca, ajuste predefinido, tolerancia, separaciones y ajustes propios de la operación.</td></tr>
@@ -74,7 +89,7 @@ id:'projetos',title:'Proyectos, guardado y recuperación',group:'Proyecto y prep
 html:`
 <p>El archivo <code>.ofcam</code> reúne los datos editables del trabajo y la geometría incorporada. Para continuar en otro ordenador basta con llevar ese archivo; el archivo de origen solo vuelve a ser necesario si quiere comprobar una actualización externa del modelo.</p>
 <h2 id="projetos-abas">Varios proyectos en pestañas</h2>
-<p><strong>Nuevo</strong>, a la izquierda de <strong>Abrir</strong>, inicia otro proyecto. Si la pestaña actual ya contiene trabajo, Nuevo y Abrir proyecto crean otra pestaña. Haga clic en su título para volver al proyecto: cada una conserva su modelo, configuración, operaciones, borrador, trayectorias calculadas, destino de archivo y estado de guardado automático. Cambiar de pestaña no exige recalcular trayectorias válidas. Las bibliotecas de fresas, máquinas y presets siguen compartidas por la aplicación.</p>
+<p>Pulse <strong>+ · Nuevo proyecto</strong> junto a las pestañas o <strong>Abrir proyecto</strong> en la barra. El trabajo de la pestaña actual sigue abierto. Pulse el título de una pestaña para volver a su modelo, montaje, operaciones, borrador, trayectorias, destino del archivo y estado de guardado automático. El cambio de pestaña conserva las trayectorias válidas. Las bibliotecas de herramientas, preajustes y máquinas son compartidas.</p>
 <p>La <strong>×</strong> de una pestaña cierra solo ese proyecto. Si hay cambios sin guardar, elija <strong>Guardar</strong>, <strong>Descartar</strong> o <strong>Cancelar</strong>. Cancelar o fallar el guardado mantiene abierta la pestaña. Termine o cancele un cálculo o una operación de archivo antes de cambiar de proyecto.</p>
 <p>Cada proyecto tiene su propia copia de recuperación. En <strong>Configuración de la aplicación → Proyecto y recuperación</strong>, use el selector de copias locales para elegir el trabajo que desea recuperar. Recuperar otra copia conserva el proyecto en curso en su pestaña. Cambiar de pestaña conserva los resultados en memoria; reabrir un OFCAM guardado sigue requiriendo el recálculo explicado a continuación.</p>
 <h2 id="projetos-inicio">Opciones de la ventana inicial</h2>
@@ -87,10 +102,11 @@ html:`
 </tbody></table>
 <h2 id="projetos-conteudo">Qué acompaña al proyecto</h2>
 <table><thead><tr><th>Guardado en OFCAM</th><th>Separado o recalculado</th></tr></thead><tbody>
-<tr><td>Malla STL incorporada, nombre y orientación de la pieza</td><td>El vínculo autorizado al archivo original depende de este navegador.</td></tr>
+<tr><td>Geometría, origen del modelo y orientación</td><td>Incluye la geometría utilizada. Puede conservar el STEP, los vectores o la imagen editable. Los permisos de archivo son locales.</td></tr>
 <tr><td>Márgenes del bloque, origen y sentidos de los ejes</td><td>No ajusta ni mide físicamente el cero en la CNC.</td></tr>
+<tr><td>Sujeciones, perfil de máquina y posprocesador</td><td>Revise el montaje en cada pestaña. Cambiar la máquina puede requerir comprobar de nuevo el portaherramientas.</td></tr>
 <tr><td>Operaciones, orden, selección, parámetros y datos de las fresas utilizadas</td><td>No se transfiere toda la biblioteca de herramientas.</td></tr>
-<tr><td>Caras, cavidades, puentes manuales y borrador actual</td><td>Las regiones pueden necesitar revisión después de modificar el STL.</td></tr>
+<tr><td>Caras, cavidades, puentes manuales y borrador actual</td><td>Revise las selecciones tras un cambio de geometría. Abra la imagen editable del proyecto antes de sustituir la fuente.</td></tr>
 <tr><td>Preferencias de visualización admitidas, incluido el material simulado</td><td>No se almacenan las trayectorias calculadas ni la eliminación simulada.</td></tr>
 </tbody></table>
 <p>Por eso, <strong>volver a abrir un proyecto deja las operaciones pendientes</strong>. Utilice <strong>Recalcular operaciones</strong> antes de simular o exportar. El recálculo no empieza por sí solo. Los parámetros siguen rellenados; no es necesario rehacer la programación. <strong>Abrir un proyecto ya activa el guardado automático</strong>, sin tener que pulsar Guardar proyecto primero. El mensaje bajo el árbol indica si los cambios actualizarán el archivo o solo la copia local.</p>
@@ -117,23 +133,36 @@ html:`
 </ol>
 <p>Importar la configuración al inicio no crea, abre ni recupera un proyecto. Se conserva el nombre escrito. Las demás acciones esperan mientras se lee o aplica el archivo. En la vista previa, <strong>Cancelar</strong> o <strong>Esc</strong> abandona solo la importación y mantiene abierta la ventana inicial. Al aplicar se actualizan el idioma y la preferencia de inicio; después elija cómo comenzar el trabajo.</p>
 <p>El proyecto abierto conserva sus operaciones, parámetros de herramienta y máquina aplicada. La copia de configuración no incluye su STL, proyectos, copia de recuperación ni permisos de acceso a archivos. Lleve también el <code>.ofcam</code> para transferir el mecanizado. Los ajustes predefinidos sin herramienta correspondiente se indican en la vista previa y se conservan para cuando la herramienta esté disponible.</p>
-<p>El mismo panel permite cambiar el idioma, activar <strong>Mostrar ventana inicial al abrir</strong>, <strong>Actualizar STL actual</strong> y <strong>Recuperar copia local</strong>. La actualización del STL sigue las reglas del panel del modelo: conserva las trayectorias si la geometría no cambió y exige recalcular si cambió.</p>
+<p>El mismo panel permite cambiar el idioma, activar <strong>Mostrar ventana inicial al abrir</strong>, <strong>Actualizar modelo actual</strong> y <strong>Recuperar copia local</strong>. La actualización del modelo sigue las reglas del panel del modelo: conserva las trayectorias si la geometría no cambió y exige recalcular si cambió.</p>
 <p>El formato admite proyectos de hasta 64 MB y hasta 20 operaciones. Si el mensaje indica que no se pudo guardar, mantenga abierta la sesión, corrija la condición indicada y utilice Guardar como o una descarga. No confunda una trayectoria calculada, una operación añadida y un proyecto guardado: son tres etapas diferentes.</p>`
 },
 {
-id:'modelo',title:'Importar y orientar modelos',group:'Proyecto y preparación',summary:'Importar, orientar, actualizar y exportar la malla incorporada sin confundir la pieza con la cámara.',
-html:`
-<p>Importe STL binario o ASCII en milímetros, STEP (.step, .stp, .ste), IGES (.igs, .iges), OBJ o DXF ASCII 2D. Los archivos STEP e IGES de una sola pieza se convierten localmente en malla. Para OBJ, elija la unidad y compruebe las dimensiones. Al importar DXF, la aplicación abre la configuración del bloque para ajustar los márgenes.</p>
-<h2 id="modelo-importar">Importar y comprobar</h2>
-<ol>
-<li>Pulse <strong>Importar modelo</strong>. En el navegador, seleccione directamente el archivo; en escritorio, elija Del equipo para un archivo o De SolidCraft para un cuerpo CAD.</li>
-<li>Compruebe el nombre, las dimensiones X × Y × Z y la cantidad de caras.</li>
-<li>Ajuste la orientación en el panel que se abre después de importar.</li>
-<li>Defina los márgenes y el origen y después cree las operaciones.</li>
-</ol>
+ id:"modelo",title:"Importar y orientar modelos",group:"Proyecto y preparación",
+ summary:"Elija un formato, compruebe las medidas y oriente la pieza antes de definir el origen de trabajo.",
+ html:`<p>Use <strong>Importar modelo</strong> para una pieza 3D, dibujo o imagen. El navegador abre el selector de archivos. En un proyecto vacío de escritorio elija <strong>Del equipo</strong> para un archivo o <a href="#solidcraft-desktop">De SolidCraft</a> para vincular un cuerpo CAD.</p>
+
+<h2 id="modelo-importar">Archivos 3D y escala</h2>
+<p>Use STL binario o ASCII en milímetros. Para OBJ, elija la unidad de origen y compare una medida conocida. Importe una sola pieza STEP (.step, .stp, .ste) o IGES (.igs, .iges). La conversión a malla es local. Compruebe X × Y × Z, oriente la pieza y defina los márgenes del bloque y G54.</p>
 <p>La importación de mallas admite archivos de hasta 25 MB y 250 mil triángulos. STL admite de 0,001 a 3000 mm por eje a escala original, incluida una plancha de 2440 × 1220 × 18 mm. STEP, IGES y OBJ admiten hasta 2000 mm por eje. Los mínimos X e Y de la malla quedan en cero y el punto superior en Z0. Configure el cero G54 por separado.</p>
-<p>Para DXF, compruebe o elija la unidad del dibujo e indique el espesor inicial del bloque. Abra Configuración → Bloque para añadir márgenes. En Alturas, elija Base del bloque para incluir el margen inferior en la profundidad. El importador lee líneas, arcos, círculos y polilíneas 2D. El proyecto conserva la geometría vectorial. Use regiones cerradas con Contorno 2D o Desbaste 2D. OFCAM guarda la malla y, cuando está disponible, el STEP original alineado con ella.</p>
-<p>Con un modelo cargado, el comando cambia a <strong>Configurar modelo</strong>. Este comando y el clic en el modelo del árbol abren el mismo panel, siempre para la pestaña de proyecto activa. Los controles corresponden al origen del modelo: un archivo del ordenador o un vínculo con SolidCraft. <strong>Orientar pieza</strong> abre la orientación; Exportar STL recupera la malla incorporada. El navegador mantiene la importación directa de archivos, sin selector CAD.</p>
+
+<h2 id="modelo-cad">Selección de geometría STEP</h2>
+<p>Cuando está disponible, el proyecto .ofcam conserva el STEP original alineado con la malla. En <strong>Geometría</strong>, pulse una cara visible y revise los contornos resaltados antes del cálculo. Con STL se selecciona la geometría de la malla.</p>
+<table><thead><tr><th>Operación</th><th>Cómo usa STEP</th></tr></thead><tbody>
+<tr><td><a href="#contorno-externo">Contorno 2D</a></td><td>Muestra los perfiles CAD cerrados de la cara que son paralelos al plano XY. Pulse el contorno que quiera cortar, incluso el de un agujero. El desplazamiento se aplica antes de la compensación de la fresa. Los círculos compatibles generan arcos G2/G3.</td></tr>
+<tr><td><a href="#desbaste-2d">Desbaste 2D</a></td><td>Al pulsar el fondo plano de una cavidad paralelo al plano XY, usa su Z, el contorno original y los contornos de las islas. Las alturas y el sobrematerial limitan la profundidad.</td></tr>
+<tr><td><a href="#adaptativo-2d">Estrategia adaptativa de Desbaste 2D</a></td><td>Seleccione el fondo de la cavidad con sus islas o una proyección compatible. Compruebe el límite antes de definir la carga radial.</td></tr>
+<tr><td><a href="#paralelo-3d">Paralelo 3D</a></td><td>Usa los bordes CAD de las caras seleccionadas y comprueba el contacto de la fresa en superficies compatibles, con protección de la malla. Las superficies libres y otros casos sin contacto analítico siguen usando la malla.</td></tr>
+<tr><td><a href="#furacao">Taladrado</a></td><td>Reconoce paredes cilíndricas alineadas con Z para sugerir el centro, el diámetro y la altura de entrada. Si identifica un fondo o una salida, puede revisar la profundidad antes de confirmar el Z de la punta.</td></tr>
+</tbody></table>
+
+<h2 id="modelo-vetores">DXF, SVG e imágenes</h2>
+<ul>
+<li><strong>DXF</strong> admite geometría ASCII del espacio modelo en un solo plano Z. Revise la unidad declarada o elija una si falta. Use LINE, ARC, CIRCLE, POLYLINE o LWPOLYLINE en 2D. Revise las entidades omitidas y convierta las curvas incompatibles o el texto en el programa de dibujo.</li>
+<li><strong>SVG</strong> lee líneas, polilíneas, polígonos, círculos, elipses y trayectos con curvas y arcos. Convierta el texto en trayectos. Se omiten las imágenes incrustadas. Use un dibujo sin scripts ni recursos externos. Si la escala es ambigua, indique <strong>Mayor dimensión del dibujo · mm</strong> y confirme el tamaño. Verifique el dibujo completo, incluso fuera de la página.</li>
+<li>Para <strong>PNG, JPG o JPEG</strong>, elija el resultado en <a href="#preparacao-imagens">Importación y preparación de imágenes</a>. El recorte y las medidas en milímetros se comparten entre pestañas.</li>
+</ul>
+<p>DXF y SVG admiten hasta 8 MB. Defina el espesor del bloque, revise el dibujo en milímetros y ajuste los márgenes. En <strong>Alturas</strong> use el fondo del bloque para incluir el margen inferior en un corte pasante. Para trazos abiertos use <a href="#gravacao-linha">Grabado en línea</a>. Para letras rellenas use <a href="#entalhe-v">Tallado en V</a>. El proyecto conserva los vectores.</p>
+<p>Tras importar, pulse el nombre del modelo en el árbol para abrir <strong>Configurar modelo</strong>. En español, el panel se titula «Configurar STL». Para una pieza 3D, <strong>Orientar pieza</strong> y <strong>Exportar STL</strong> están en este mismo panel. Con un dibujo vectorial puede configurar el bloque. La barra conserva <strong>Importar modelo</strong> para abrir otro archivo. Si ya hay trabajo, la importación abre otra pestaña.</p>
 <h2 id="modelo-orientacao">Controles de orientación</h2>
 <table><thead><tr><th>Campo o comando</th><th>Unidad / inicio</th><th>Uso</th></tr></thead><tbody>
 <tr><td>Rotación X, Y y Z</td><td>Grados; 0° en el STL importado</td><td>Define ángulos absolutos respecto a la malla original. El orden aplicado es X → Y → Z.</td></tr>
@@ -144,23 +173,25 @@ html:`
 <p>Ejemplo: para colocar la otra cara de la pieza hacia arriba, una rotación de 180° en X puede ser adecuada para la geometría. Después de aplicarla, compruebe de nuevo Z+, las dimensiones y la posición del cero. La aplicación no mueve ejes A, B o C; la pieza debe montarse físicamente en la posición programada.</p>
 <p>Escribir un ángulo deja una orientación pendiente e impide calcular hasta aplicarla. Cambiar la preparación marca las trayectorias existentes para recalcular. Se mantienen las selecciones que pueden reconocerse, pero las inclinaciones pueden invalidar cavidades y puentes definidos en el plano XY. La cámara sigue siendo independiente: arrastrar la imagen solo cambia la manera de ver la misma preparación.</p>
 <h2 id="modelo-atualizar">Actualizar el archivo vinculado</h2>
-<p>Para una malla o un modelo CAD importado del ordenador, pulse Configurar modelo o el modelo del árbol y utilice <strong>Actualizar modelo</strong>, también disponible en el menú del botón derecho. La aplicación intenta volver a leer el archivo autorizado previamente. Si la geometría no ha cambiado, conserva las trayectorias; si ha cambiado, actualiza la malla, intenta mantener las regiones reconocibles y deja pendientes las operaciones. El mismo panel ofrece Exportar STL y Orientar pieza.</p>
+<p>Para una malla o archivo CAD local, pulse el modelo en el árbol y elija <strong>Actualizar modelo</strong>. También puede usar el botón derecho. La aplicación intenta releer el archivo vinculado. Si la geometría es idéntica, conserva las trayectorias. Si cambió, revise las selecciones reconocidas y recalcule las operaciones pendientes.</p>
 <p>Cuando no hay un vínculo disponible, el archivo ya no existe o el navegador no puede volver a abrirlo, será necesario localizar un archivo del mismo formato. Un permiso denegado puede exigir autorizar de nuevo el archivo. Este acceso depende del navegador y no se transporta libremente a otro PC mediante el OFCAM. Cancelar la selección o fallar en la lectura conserva el trabajo actual.</p>
 <p>La conexión CAD del escritorio tiene su propio capítulo: <a href="#solidcraft-desktop">Integración con SolidCraft</a>, con selección del cuerpo, sincronización, reconexión y límites.</p>
 <h2 id="modelo-exportar">Exportar el STL incorporado</h2>
-<p><strong>Exportar STL</strong>, en el panel del modelo, descarga la malla incorporada como STL binario. Exporta la geometría de entrada recolocada por el importador, <strong>antes de la rotación CAM</strong>. No incluye márgenes del bloque, cero G54, trayectorias, puentes de mecanizado ni la forma eliminada por la simulación. Utilícelo para recuperar la geometría contenida en el proyecto; OFCAM sigue siendo el formato para preservar la programación.</p>`
+<p><strong>Exportar STL</strong>, en el panel del modelo, descarga la malla incorporada como STL binario. Exporta la geometría de entrada recolocada por el importador, <strong>antes de la rotación CAM</strong>. No incluye márgenes del bloque, cero G54, trayectorias, puentes de sujeción ni el resultado de la simulación. Utilícelo para recuperar la geometría contenida en el proyecto; OFCAM sigue siendo el formato para preservar la programación.</p>
+<p>Si el proyecto incluye el STEP de origen, <strong>Exportar STEP original</strong> guarda el archivo con sus coordenadas originales. Use esta opción para recuperar el CAD. Para obtener la malla incorporada use <strong>Exportar STL</strong>.</p>
+`
 },
 {
  id:'solidcraft-desktop',title:'Integración con SolidCraft',group:'Integración',
  summary:'Importe un cuerpo CAD, mantenga un vínculo independiente por proyecto y revise el mecanizado después de cambiar la pieza.',
  html:`<h2 id="modelo-solidcraft">Cómo funciona la conexión</h2>
-<p>Utilice <strong>Importar modelo → De SolidCraft</strong> para conectar ambas aplicaciones en el mismo ordenador. La conexión lee un cuerpo del documento activo; no modifica el diseño en SolidCraft. La versión web no ofrece este integrador y sigue abriendo directamente el selector de archivos locales.</p>
+<p>Use <strong>Importar modelo → De SolidCraft</strong> con las dos aplicaciones de escritorio en el mismo equipo. La conexión lee un cuerpo del documento activo sin modificar el diseño. La versión web no ofrece este integrador y abre el selector de archivos locales.</p>
 <figure><svg viewBox="0 0 760 150" role="img" aria-labelledby="modelo-solidcraft-fluxo-title"><title id="modelo-solidcraft-fluxo-title">Del cuerpo CAD al proyecto CAM</title><desc>El cuerpo del documento activo de SolidCraft actualiza la malla y el STEP disponible en la pestaña CAM activa; los cambios requieren revisar y recalcular las operaciones.</desc><g fill="#e9f2fa" stroke="#66869e" stroke-width="2"><rect x="10" y="20" width="218" height="90" rx="10"/><rect x="270" y="20" width="218" height="90" rx="10"/><rect x="530" y="20" width="218" height="90" rx="10"/></g><path d="M234 65h28m-8-7 8 7-8 7M494 65h28m-8-7 8 7-8 7" fill="none" stroke="#367bb0" stroke-width="3"/><g fill="#183347" text-anchor="middle" font-family="sans-serif" font-size="17"><text x="119" y="54">SolidCraft</text><text x="119" y="82">Documento activo + cuerpo</text><text x="379" y="54">Malla + STEP si disponible</text><text x="379" y="82">Pestaña CAM activa</text><text x="639" y="54">Operaciones</text><text x="639" y="82">Revisar y recalcular</text></g></svg><figcaption>El vínculo actualiza la geometría; la programación continúa en el proyecto CAM.</figcaption></figure>
 <h2 id="modelo-solidcraft-conectar">Elegir el cuerpo y controlar el vínculo</h2>
 <ol>
 <li>Abra la pieza en SolidCraft y mantenga activa su pestaña. Si la conexión no está disponible, active <strong>Preferences → Assistant → Agents through MCP → Let AI agents connect</strong>, según el <a href="https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md" target="_blank" rel="noopener">protocolo oficial de SolidCraft</a>.</li>
-<li>En Oficina CAM de escritorio, abra <strong>Importar modelo → De SolidCraft</strong>, utilice Buscar documentos y seleccione el cuerpo deseado. Para elegir un cuerpo de otro documento, active primero esa pestaña en SolidCraft.</li>
-<li>Utilice Importar y vincular. Compruebe dimensiones, orientación, bloque y cero G54. El botón cambia a Configurar modelo. Este y el modelo del árbol abren el mismo panel de configuración del vínculo.</li>
+<li>Si ya tiene un modelo cargado, pulse primero <strong>+ · Nuevo proyecto</strong>. En el proyecto vacío de escritorio, abra <strong>Importar modelo → De SolidCraft</strong>, pulse <strong>Buscar documentos</strong> y elija un cuerpo. Para otro documento, active su pestaña en SolidCraft.</li>
+<li>Pulse <strong>Importar y vincular</strong>. Revise las dimensiones, orientación, bloque y cero G54. Para gestionar después el vínculo, pulse el modelo en el árbol y abra <strong>Configurar modelo</strong>.</li>
 <li>Edite la pieza en SolidCraft. Cuando un cambio terminado modifica la malla, CAM sustituye el modelo y conserva los parámetros de las operaciones. Las trayectorias quedan pendientes; revise las regiones señaladas y utilice <strong>Recalcular operaciones</strong> antes de simular o exportar.</li>
 <li>Utilice <strong>Desvincular</strong> para detener la sincronización y continuar con la malla actual.</li>
 </ol>
@@ -177,16 +208,16 @@ html:`
 <p>Si cambia la geometría, se conservan los parámetros de mecanizado. La aplicación intenta preservar las selecciones reconocibles de caras y cavidades y señala las demás para revisión. Compruebe también orientación, bloque, origen y límites antes de recalcular; el vínculo no recalcula ni ejecuta el mecanizado automáticamente.</p>
 <h2 id="modelo-solidcraft-reconectar">Reabrir, trasladar y límites de la conexión</h2>
 <p>El <code>.ofcam</code> conserva la malla incorporada: puede cerrar SolidCraft y seguir trabajando en CAM. Si el documento CAD está guardado, el vínculo también conserva un identificador opaco de ese archivo. Con la actualización automática activada, al reabrir SolidCraft o restaurar el proyecto CAM se reconectan el mismo archivo y cuerpo cuando la coincidencia es única, aunque cambie el identificador de sesión. Con la actualización automática desactivada, utilice Actualizar ahora para reconectar ese vínculo manualmente. Los nombres iguales no bastan. Los documentos sin guardar, archivos movidos, vínculos antiguos sin este identificador o coincidencias ambiguas requieren seleccionar y vincular el cuerpo otra vez. Las credenciales y rutas locales completas no se guardan en el proyecto.</p>
-<p>Cuando SolidCraft puede exportar el cuerpo elegido como <strong>STEP</strong>, el proyecto conserva el archivo y su malla correspondiente. Consulta <a href="#novidades-089-cad">cómo cada operación usa el STEP original</a> para seleccionar contornos, calcular el desbaste y acabado o localizar agujeros. Si la transferencia STEP falla o el cuerpo es una malla, el vínculo utiliza STL. La geometría incorporada permite abrir el proyecto con SolidCraft cerrado.</p>
+<p>Cuando SolidCraft puede exportar el cuerpo elegido como <strong>STEP</strong>, el proyecto conserva el archivo y su malla correspondiente. Consulta <a href="#modelo-cad">cómo cada operación usa el STEP original</a> para seleccionar contornos, calcular el desbaste y acabado o localizar agujeros. Si la transferencia STEP falla o el cuerpo es una malla, el vínculo utiliza STL. La geometría incorporada permite abrir el proyecto con SolidCraft cerrado.</p>
 <p>Como al importar un STL, la malla se recoloca con el mínimo X/Y en cero y su parte superior en Z0, antes de la orientación CAM. Una traslación global del cuerpo en CAD no mueve el cero de la máquina. Los cambios en los límites de la pieza pueden cambiar esta colocación; compruebe bloque, alturas y selecciones después de actualizar.</p>
 <h2 id="solidcraft-desktop-problemas">Resolver problemas de sincronización</h2>
 <table><thead><tr><th>Situación</th><th>Qué comprobar</th></tr></thead><tbody>
-<tr><td>No aparece la opción SolidCraft</td><td>Abra Oficina CAM de escritorio. En el navegador, importa un archivo STEP o una malla exportada desde CAD.</td></tr>
+<tr><td>No aparece la opción SolidCraft</td><td>Abra Oficina CAM de escritorio. En el navegador, importe un archivo STEP o una malla exportada desde CAD.</td></tr>
 <tr><td>No hay cuerpos disponibles</td><td>Abra SolidCraft, active el documento deseado, compruebe el permiso de conexión en las preferencias y utilice Buscar documentos. Elija el cuerpo antes de Importar y vincular.</td></tr>
 <tr><td>Actualización en espera</td><td>Termine o descarte la edición, finalice el cálculo o cierre la simulación. Active la pestaña CAM vinculada y el documento CAD correcto. Utilice Actualizar ahora para comprobar un cambio concreto.</td></tr>
 <tr><td>SolidCraft se cerró y se volvió a abrir</td><td>Abra y active el archivo CAD original guardado. Espere la reconexión automática o utilice Actualizar ahora. Si no hay una coincidencia única, seleccione el cuerpo original y vincúlelo de nuevo.</td></tr>
 <tr><td>Selecciones por revisar</td><td>Abra la geometría de cada operación señalada, compruebe caras, cavidades y puentes, confirme o seleccione otra vez la región y recalcule las trayectorias.</td></tr>
-<tr><td>Continuar sin seguir los cambios CAD</td><td>Utilice Desvincular. La malla incorporada sigue en el proyecto y puede exportarse como STL. Configurar modelo sigue ofreciendo los controles del origen SolidCraft para volver a vincular.</td></tr>
+<tr><td>Continuar sin seguir los cambios CAD</td><td>Elija <strong>Desvincular</strong>. La malla incorporada sigue disponible para exportarla en STL. Para volver a vincular, pulse el modelo en el árbol y use los controles de SolidCraft en <strong>Configurar modelo</strong>.</td></tr>
 </tbody></table>
 <p>La conexión SolidCraft importa geometría. El <a href="#mcp-desktop">servidor MCP de Oficina CAM</a> es otra función que ofrece comandos CAM a asistentes de IA; no es necesario activarlo para importar un cuerpo.</p>`
 },
@@ -231,14 +262,14 @@ html:`
 <h2 id="operacoes-criar">De la programación a la tarjeta del árbol</h2>
 <ol>
 <li>Pulse la estrategia deseada en la barra superior para abrir un borrador.</li>
-<li>Compruebe la herramienta. Las operaciones nuevas utilizan la T1 de la biblioteca; <a href="#paralelo-3d">Paralelo 3D</a> utiliza T2. Taladrado usa una broca de la biblioteca. Si esos registros han cambiado, compruebe los valores realmente rellenados.</li>
+<li>Compruebe la herramienta sugerida. El fresado suele empezar con T1 y Paralelo 3D con T2. El taladrado elige una broca. Grabado en línea y Tallado en V proponen una fresa en V. Revise dimensiones y avances.</li>
 <li>Configure Pasadas, Herramienta, Geometría y Alturas. Asigne un nombre que identifique la etapa y compruebe el número T.</li>
 <li>Utilice <strong>Calcular trayectoria</strong> en el propio panel. El cálculo muestra el progreso y permite cancelar; un resultado incompleto no queda disponible para exportar.</li>
 <li>Compruebe la trayectoria y pulse <strong>Añadir operación</strong>. Aparecerá marcada en el árbol.</li>
 </ol>
 <p>Puede salir de un borrador todavía sin calcular. La confirmación permite <strong>Añadir</strong> con trayectoria pendiente, <strong>No añadir</strong> o <strong>Seguir editando</strong>. Esto evita perder los parámetros ya rellenados, pero la operación pendiente todavía necesita calcularse.</p>
-<h2 id="operacoes-editar">Editar sin cambiar la estrategia</h2>
-<p>Pulse la tarjeta o <strong>Editar</strong>. Se restauran los campos y las selecciones de esa operación. El tipo queda fijo y aparece como nombre compacto en la pestaña Pasadas. Para utilizar otra estrategia, cree otra operación desde el menú superior.</p>
+<h2 id="operacoes-editar">Editar una operación guardada</h2>
+<p>Abra la ficha para editarla. El tipo de operación permanece fijo. En Desbaste 2D o 3D puede cambiar la estrategia en Pasadas. Recalcule, compruebe y actualice. Para pasar al acabado, cree otra operación.</p>
 <p>Modificar parámetros invalida el resultado de la edición. Calcule y utilice <strong>Actualizar operación</strong> para sustituir la versión guardada. <strong>Descartar edición</strong> abandona los cambios del panel y mantiene la operación guardada. Al cambiar de panel o cerrarlo, la confirmación ofrece actualizar, descartar o continuar. La fresa del proyecto sigue rellenada aunque no exista en la biblioteca local.</p>
 <h2 id="operacoes-controles">Controles de la secuencia</h2>
 <table><thead><tr><th>Control</th><th>Efecto</th></tr></thead><tbody>
@@ -251,7 +282,8 @@ html:`
 </tbody></table>
 <h2 id="operacoes-recalculo">Cuándo recalcular</h2>
 <p>Editar origen, márgenes u orientación actualiza la preparación compartida y destaca las tarjetas que han perdido su trayectoria válida. Cambiar el STL también exige recalcular y puede exigir revisar Geometría. Abrir un OFCAM restaura los parámetros, pero sus trayectorias siempre se recalculan.</p>
-<p>El botón <strong>Calcular</strong> de la barra superior y <strong>Recalcular operaciones</strong> trabajan sobre <strong>todas las operaciones guardadas</strong>, no solo las marcadas o pendientes. La ventana de progreso indica la etapa actual y la cantidad procesada. Los errores dejan pendiente la operación correspondiente; los mensajes indican qué corregir. Utilice el menú contextual para actualizar solo una.</p>
+<p>Abra la flecha junto a <strong>Simular</strong> y elija <strong>Calcular</strong>. Este comando y <strong>Recalcular operaciones</strong> procesan <strong>todas las operaciones guardadas</strong> en el orden del árbol, incluso las desmarcadas. La ventana muestra el progreso. Una operación con error queda pendiente. Para recalcular una sola, pulse su tarjeta con el botón derecho y elija <strong>Actualizar trayectoria</strong>.</p>
+<p>En cálculos largos, observe la barra inferior izquierda. La etapa aparece debajo de Cancelar. Tras cancelar, compruebe qué operaciones siguen pendientes antes de exportar.</p>
 <p>El Desbaste 2D puede depender de la altura de la operación inmediatamente anterior, aunque esté desmarcada. Con la referencia <strong>Operación anterior</strong>, los cambios en esa etapa o en el orden del árbol exigen recalcular los acabados dependientes. Si la predecesora está pendiente, recalcule primero esa etapa o utilice el recálculo de la secuencia.</p>
 <p>Resuelva una edición pendiente y aplique los ángulos de orientación escritos antes de iniciar un recálculo general. Después, compruebe la selección de operaciones y la <a href="#simulacao">eliminación acumulada</a>. Las casillas controlan la simulación y la exportación. En Desbaste 3D, <strong>Usar material de las operaciones anteriores</strong> activa el cálculo sobre el material previsto después de todas las predecesoras, incluidas las desmarcadas. Recalcule las pendientes en el orden del árbol. Modificar, eliminar o reordenar una predecesora deja pendientes de recálculo los REST dependientes. Con la opción desactivada, cada operación mantiene los supuestos de material de su propia estrategia.</p>
 <h2 id="operacoes-tempo">Tiempo estimado y archivo final</h2>
@@ -271,11 +303,11 @@ html:`
 <tr><td>Cavidades</td><td>Aberturas detectadas en cadena, incluidas las islas interiores.</td><td>Trabajar dentro de una o varias cavidades con los mismos parámetros.</td></tr>
 </tbody></table>
 <p>En <a href="#desbaste-2d">Desbaste 2D</a> y <a href="#contorno-externo">Contorno 2D</a>, el botón <strong>Usar silueta completa</strong> muestra la opción <strong>Lado de la silueta</strong>. <strong>Interior</strong> trabaja dentro del límite completo; <strong>Exterior</strong> trabaja fuera de él. La elección se guarda en cada operación y no modifica el cero o la altura. Interior no significa seleccionar solo los agujeros.</p>
-<p>El Desbaste 2D empieza en Interior y también admite las selecciones de caras y cavidades descritas a continuación. Su modo Exterior está limitado por el bloque. El Contorno 2D empieza en Exterior, utiliza el contorno completo y ofrece puentes; no selecciona caras o cavidades separadas. En Contorno 2D, cambiar a Interior desplaza el canal hacia dentro del mismo contorno, sin crear trayectorias individuales en los agujeros.</p>
+<p>Desbaste 2D comienza dentro de la silueta. El exterior está limitado por el material. Contorno 2D comienza fuera. Para un bucle individual, seleccione una cara compatible o perfil cerrado. Cambiar el lado de la silueta completa no selecciona los agujeros.</p>
 <h2 id="geometria-faces">Seleccionar caras planas o curvas</h2>
 <ol>
 <li>En la operación, abra Geometría y pulse <strong>Limitar por caras</strong>.</li>
-<li>Pulse la superficie deseada. La aplicación agrupa los triángulos conectados hasta las aristas reconocidas.</li>
+<li>En una malla, pulse una superficie para agrupar triángulos conectados. En STEP revise la cara o el bucle CAD resaltado. En dibujos vectoriales elija los perfiles o trazos deseados.</li>
 <li>Pulse otras superficies para añadir regiones. Pulsar de nuevo una región seleccionada permite retirarla.</li>
 <li>Compruebe el resaltado y el contorno rosa. Utilice <strong>Terminar caras</strong> o Esc para finalizar la selección.</li>
 </ol>
@@ -316,7 +348,7 @@ html:`
 </tbody></table>
 <h2 id="alturas-exemplo">Ejemplo de referencias</h2>
 <p>Considere un STL de 10 mm de altura, margen superior de 2 mm y cero G54 en la parte superior del bloque. La parte superior del STL está en G54 Z−2 y su base en Z−12. Para detenerse 1 mm por encima de la base, elija <strong>Base del modelo STL + 1 mm</strong>: la línea inferior queda en G54 Z−11. Utilizar <strong>Z personalizada = −11</strong> define la misma altura con esa preparación.</p>
-<p>Si el campo <strong>Z segura sobre la parte superior del STL</strong> está en 10 mm, la coordenada correspondiente será G54 Z+8 en este ejemplo. Ese campo está en Herramienta, mide la altura sobre el STL y debe quedar por encima del bloque y de la línea superior. Cambiar el origen puede modificar el número exportado sin cambiar la distancia física.</p>
+<p>Si el campo <strong>Z seguro sobre la parte superior STL · mm</strong> está en 10 mm, la coordenada correspondiente será G54 Z+8 en este ejemplo. Ese campo está en Herramienta, mide la altura sobre el STL y debe quedar por encima del bloque y de la línea superior. Cambiar el origen puede modificar el número exportado sin cambiar la distancia física.</p>
 <h2 id="alturas-camadas">Profundidad, pasos y sobrematerial</h2>
 <table><thead><tr><th>Parámetro</th><th>Qué controla</th><th>No confundir con</th></tr></thead><tbody>
 <tr><td>Descenso máximo por capa</td><td>Mayor descenso entre capas. Planeado solo lo utiliza con varias pasadas activadas; Contorno 2D lo utiliza en el modo múltiple.</td><td>Profundidad total, comprobada mediante la longitud libre de la herramienta.</td></tr>
@@ -329,7 +361,7 @@ html:`
 <p>En Desbaste 3D, la <a href="#adaptativo-3d-ligacoes">microelevación de 0,3 mm</a> aporta holgura en las conexiones rápidas que se ha demostrado que están libres. Es un movimiento de desplazamiento, no una capa nueva de corte ni la Subida por las paredes. No sustituye la Z segura. El retorno a la altura de corte utiliza el avance de Penetración.</p>
 <h2 id="alturas-faixa">Reglas que afectan al resultado</h2>
 <p>Las alturas se redondean de forma conservadora a la precisión de 0,001 mm exportada a G-code. Normalmente, la línea inferior no puede sobrepasar la base del STL; Contorno 2D permite la base del bloque con margen inferior. Las pasadas adicionales de Planeado deben caber íntegramente en el intervalo: una cantidad excesiva causa un error en lugar de eliminar menos pasadas de forma silenciosa.</p>
-<p>En los demás cálculos, una línea superior por debajo de la parte superior del bloque puede representar material ya preparado por encima de ella. La vista previa aislada considera ese supuesto; no crea una operación que elimine ese exceso. En la simulación conjunta, el bloque empieza lleno y la eliminación se acumula mediante las operaciones marcadas. Planeado siempre empieza en la parte superior original del bloque y no permite bajar la línea superior para sustituir su opción de pasadas adicionales.</p>
+<p>Bajar el límite superior puede suponer que el material de encima ya se retiró. La vista aislada no crea ese corte. La secuencia suele partir del material completo. Si comienza con mecanizado de restos, compruebe el material inicial previsto. El planeado parte del tope original. Use pasadas adicionales para quitar más material. <a href="#simulacao">Simulación e inspección del acabado</a></p>
 <h2 id="alturas-tolerancia">Tolerancia y malla de apoyo</h2>
 <p>La <strong>Tolerancia de la trayectoria</strong>, en milímetros, controla el objetivo de aproximación de las curvas y la superficie. Los valores menores pueden generar más puntos y trabajo de cálculo. La <strong>Malla de apoyo</strong> controla la búsqueda de regiones, detalles estrechos y algunos límites de selección; reduzca su separación cuando no se encuentre un detalle. Los tramos rectos, como en Planeado, no necesitan puntos adicionales solo porque disminuya la tolerancia.</p>
 <p>La tolerancia no es el paso lateral, no modifica el tamaño de los triángulos del STL y no configura G64 de Mach3. Consulte el capítulo de la estrategia para su uso específico y <a href="#solucao-problemas">Resolución de problemas</a> cuando el intervalo, la herramienta o la región no produzcan una trayectoria.</p>`
@@ -417,5 +449,40 @@ html:`
 <tr><td>Aplicación ocupada o edición pendiente</td><td>Termine, guarde o descarte la edición en la interfaz, o espere a que termine la actividad actual. Después consulte el estado otra vez.</td></tr>
 </tbody></table>
 <p>MCP y el <a href="#solidcraft-desktop">vínculo con SolidCraft</a> son funciones distintas. El vínculo CAD actualiza la malla; MCP pone los comandos de Oficina CAM a disposición del asistente. Tener un vínculo no autoriza al asistente a modelar en SolidCraft. Ambas funciones respetan las pestañas y el estado de trabajo del CAM.</p>`
-  }
+  },
+{
+ id:"preparacao-imagens",title:"Importación y preparación de imágenes",group:"Proyecto y preparación",
+ summary:"Use el mismo PNG o JPEG para crear un relieve editable, una operación Photo V-Carve o un dibujo vectorial.",
+ html:`<p>En <strong>Importar modelo</strong>, abra un PNG, JPG o JPEG de hasta 25 MB y 32 megapíxeles. <strong>Importar imagen</strong> se abre en <strong>Relieve 3D · Editor</strong>. Defina el recorte en píxeles midiendo Y desde arriba. Ajuste el ancho o el alto en milímetros. La otra dimensión sigue la proporción del recorte. Cambie de pestaña para comparar las vistas previas. El proyecto solo cambia al confirmar. <strong>Cancelar</strong> lo deja intacto.</p>
+<p>Use un mapa de altura para una superficie con volumen, <a href="#photo-vcarve">Photo V-Carve</a> para surcos paralelos en un bloque plano o <strong>Vectorizar dibujo</strong> para obtener trazados seleccionables. El proceso es local. En la web, el contraste local carga OpenCV cuando se necesita.</p>
+
+<h2 id="imagem-relevo">De los tonos al relieve</h2>
+<ol>
+<li>Elija <strong>Escala de grises</strong> para un mapa de altura preparado. El blanco da la altura máxima y el negro queda en la base. La inversión intercambia los tonos. Los píxeles transparentes comienzan en la base. <strong>Equilibrado</strong> ajusta los tonos de una imagen normal. Las sombras y los reflejos pueden generar huecos o salientes indeseados.</li>
+<li>Defina el espesor de la base y la altura del relieve. Una base de 2 mm y un relieve de 3 mm dan hasta 5 mm en total. La altura de la imagen es la dimensión Y. Revise la vista 3D con varios ángulos de luz. La luz y el material solo cambian el aspecto.</li>
+<li>Pinte en la vista de relieve o de alturas. Las teclas 1–4 seleccionan <strong>Subir</strong>, <strong>Bajar</strong>, <strong>Suavizar</strong> e <strong>Invertir</strong>. Ajuste <strong>Radio</strong> e <strong>Intensidad</strong>. Pruebe <strong>Invertir solo el detalle</strong> para invertir la textura conservando el volumen local. Deshaga una pincelada o compare con <strong>Sin retoques</strong>.</li>
+</ol>
+
+{{screenshot:relief}}
+<p>Termine el recorte y la inversión antes de pintar. Si los cambia después, <strong>Recalcular relieve</strong> descarta los retoques y el historial del recorte. <strong>Conservar retoques</strong> restaura el recorte y la inversión anteriores.</p>
+<p><strong>Exportar PNG</strong> guarda el mapa de altura en 16 bits. <strong>Exportar STL</strong> usa la cuadrícula del editor, con hasta 1025 puntos en el lado mayor. <strong>Crear relieve</strong> genera el modelo CAM con hasta 250 000 triángulos. Compruebe los detalles finos y planifique el acabado <a href="#paralelo-3d">Paralelo 3D</a>. Guarde como .ofcam para reabrir el modelo en <strong>Editar relieve</strong>.</p>
+
+<h2 id="vetor-desenho">Vectorizar logotipos y dibujos</h2>
+<p>En <strong>Vectorizar dibujo</strong>, elija <strong>Logotipo o dibujo</strong>. Use <strong>Original</strong> para ajustar el umbral, <strong>Umbral automático</strong> para un valor global o <strong>Corrección adaptativa del papel</strong> para iluminación desigual. La transparencia es el fondo. Revise el área mínima de manchas en mm² a escala final.</p>
+<ul>
+<li><strong>Bordes (Tallado en V)</strong> crea contornos cerrados. Compare <strong>Original</strong>, <strong>Fiel</strong> para bordes con tonos intermedios y <strong>Compacto</strong> para reducir segmentos. Revise el centro de una O antes de <strong>Crear contornos</strong>.</li>
+<li><strong>Línea central (Trace)</strong> sigue el centro del trazo. Compare <strong>Original</strong> con <strong>Ajustada</strong>, que afina el centro a partir de los bordes. Revise uniones y extremos antes de eliminar ramas cortas. <strong>Mostrar en la vista previa</strong> permite superponer los resultados. Solo <strong>Enviar al proyecto</strong> determina la salida.</li>
+</ul>
+
+{{screenshot:vector}}
+
+<h2 id="vetor-foto">Simplificar una foto</h2>
+<p>Elija <strong>Foto: simplificar primero</strong> y <strong>Mixto</strong>. <strong>Vectorizar tonos claros</strong> se activa de inicio en este perfil. Desmarque para tonos oscuros. Cada perfil recuerda el ajuste. Empiece con cuadrícula de 384 px, corte de respuesta 6,5 y limpieza 10. Aumente el corte para eliminar marcas débiles. La limpieza puede quitar manchas y cerrar huecos. Enfoque el motivo o use <strong>Restablecer Mixto</strong> para reiniciar.</p>
+<p><strong>Franjas finas</strong> separa detalles. <strong>Contraste local (OpenCV)</strong> resalta marcas más oscuras que su entorno. En <strong>Reducción de tonos</strong> elija el tono que desea tallar. <strong>Cuatro tonos en capas</strong> solo permite una vista previa. Los perfiles de Trace siguen cambios de brillo y pueden marcar ambos lados de un trazo ancho. <strong>Rayado tonal</strong> crea líneas paralelas. Revise longitud y entradas antes de <strong>Crear trazos</strong>.</p>
+
+<h2 id="vetor-conferencia">Comprobar a tamaño final</h2>
+<p>Amplíe y active <strong>Mostrar detalles estrechos y eliminados</strong>. El rojo indica manchas o ramas eliminadas. El amarillo señala detalles estrechos para la cuadrícula o la punta plana de la fresa de comparación. <strong>Comparar alternativa para tallado en V</strong> puede sugerir una cuadrícula menor. Revise cambios en huecos e islas antes de aplicarla. La estimación no garantiza un recorrido válido.</p>
+<p>Confirme para crear el dibujo. Seleccione la geometría en <strong>Tallado en V</strong> o <strong>Grabado en línea</strong>. Guarde el .ofcam para conservar la imagen y los ajustes. Pulse el modelo en el árbol y elija <strong>Editar vectorización</strong>. Tras <strong>Aplicar cambios</strong>, vuelva a seleccionar los perfiles modificados y recalcule antes de simular o exportar.</p>
+`
+}
 ];

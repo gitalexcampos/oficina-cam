@@ -3,7 +3,7 @@ const copy = {
  pt: {
   title:'Suportes de fixação da peça', group:'Preparação',
   summary:'Represente grampos, batentes e apoios com caixas e cilindros para considerar a fixação no planejamento e na conferência dos percursos.',
-  intro:'Disponível na versão web e no desktop a partir da 0.87.0. Abra Configuração → Fixadores ou clique em Fixadores, dentro da montagem na árvore à esquerda. Os fixadores pertencem ao projeto, não a uma operação individual: ficam salvos no arquivo .ofcam e são independentes entre abas.',
+  intro:'Abra Configuração → Fixadores ou clique em Fixadores, dentro da montagem na árvore à esquerda. Os fixadores pertencem ao projeto, não a uma operação individual: ficam salvos no arquivo .ofcam e são independentes entre abas.',
   headings:['Cadastrar e posicionar','Dimensões, posição e folga','O que muda no percurso','Verificar antes de exportar','Exemplo de altura','Limites da verificação'],
   steps:[
    'Escolha + Caixa para um grampo ou batente retangular, ou + Cilindro para um apoio ou pino circular. Dê um nome que permita identificar o objeto real.',
@@ -45,7 +45,7 @@ const copy = {
  en: {
   title:'Workholding fixtures', group:'Preparation',
   summary:'Represent clamps, stops and supports with boxes and cylinders so workholding is considered during toolpath planning and checking.',
-  intro:'Available in the web app and desktop 0.87.0 or later. Open Setup → Fixtures or click Fixtures under the setup in the left tree. Fixtures belong to the project, not an individual operation: they are saved in the .ofcam file and remain independent between tabs.',
+  intro:'Open Setup → Fixtures or click Fixtures under the setup in the left tree. Fixtures belong to the project, not an individual operation: they are saved in the .ofcam file and remain independent between tabs.',
   headings:['Add and position fixtures','Dimensions, position and clearance','How toolpaths change','Check before exporting','Height example','Check limitations'],
   steps:[
    'Choose + Box for a rectangular clamp or stop, or + Cylinder for a round support or pin. Give it a name that identifies the physical object.',
@@ -87,7 +87,7 @@ const copy = {
  es: {
   title:'Soportes de fijación de la pieza', group:'Preparación',
   summary:'Represente abrazaderas, topes y apoyos con cajas y cilindros para considerar la fijación en la planificación y comprobación de las trayectorias.',
-  intro:'Disponible en la versión web y en desktop 0.87.0 o posterior. Abra Configuración → Fijaciones o pulse Fijaciones dentro del montaje en el árbol izquierdo. Las fijaciones pertenecen al proyecto, no a una operación individual: se guardan en el archivo .ofcam y son independientes entre pestañas.',
+  intro:'Abra Configuración → Fijaciones o pulse Fijaciones dentro del montaje en el árbol izquierdo. Las fijaciones pertenecen al proyecto, no a una operación individual: se guardan en el archivo .ofcam y son independientes entre pestañas.',
   headings:['Crear y colocar fijaciones','Dimensiones, posición y separación','Cómo cambian las trayectorias','Comprobar antes de exportar','Ejemplo de altura','Límites de la comprobación'],
   steps:[
    'Elija + Caja para una abrazadera o tope rectangular, o + Cilindro para un apoyo o pasador circular. Asigne un nombre que identifique el objeto real.',

@@ -20,11 +20,11 @@ html:`<p>Abra <strong>Configuración → Máquina</strong>. El registro inicial 
 </tbody></table>
 <h2 id="maquinas-modelo">Aceleración y reproducción</h2>
 <p>El planificador considera la longitud, el avance y la dirección de los movimientos; anticipa las frenadas necesarias en los siguientes segmentos. Los segmentos colineales mantienen la continuidad. Las inversiones, las esquinas, los arcos y los límites de eje reducen la velocidad disponible. La posición de la herramienta durante la reproducción sigue la aceleración, el tramo a velocidad constante y la desaceleración, en lugar de repartir el tiempo proporcionalmente a la distancia.</p>
-<p>Los 3 segundos de <code>G4 P3</code> exportados por operación se incluyen en el tiempo. Los cambios utilizan el valor manual registrado; se considera que la primera fresa ya está montada. Las conexiones entre operaciones pertenecen a la etapa siguiente. El árbol y el total consideran todas las operaciones válidas; la simulación considera solo las seleccionadas, por lo que puede mostrar otro total.</p>
-<p>Cambiar solo velocidades o aceleración actualiza la estimación y reinicia la simulación sin modificar trayectorias ni G-code. Cambiar el diámetro o la longitud del portaherramientas invalida las trayectorias y exige recalcularlas porque modifica las comprobaciones geométricas. Acelerar la reproducción a 50× tampoco modifica el tiempo estimado de la CNC.</p>
+<p>Los 3 segundos de <code>G4 P3</code> exportados por operación se incluyen en el tiempo. Para cada cambio de herramienta se utiliza la duración indicada manualmente. Se presupone que la primera fresa ya está montada. Las conexiones entre operaciones pertenecen a la etapa siguiente. El árbol y el total consideran todas las operaciones válidas; la simulación considera solo las seleccionadas, por lo que puede mostrar otro total.</p>
+<p>Cambiar solo velocidades o aceleración actualiza la estimación y reinicia la simulación sin modificar trayectorias ni G-code. Cambiar el diámetro o la longitud del portaherramientas invalida las trayectorias y exige recalcularlas porque modifica las comprobaciones geométricas. Acelerar la reproducción a 200× tampoco modifica el tiempo estimado de la CNC.</p>
 <h2 id="maquinas-limites">Cómo interpretar la estimación</h2>
 <p>Este es un modelo cinemático aproximado, no un emulador de Mach3. La desviación del modelo no corresponde directamente a CV Distance Tolerance. No calcula jerk, retrasos de la controladora, ajustes porcentuales, flexión, pérdida de velocidad bajo carga o tiempo humano no indicado. Tampoco se estima el desplazamiento desde la posición inicial desconocida de la CNC hasta el inicio del programa. Ajuste los campos con los valores reales de la máquina y compárelos con trabajos cronometrados.</p>
-<p>Los proyectos antiguos reciben la máquina predeterminada; sus trayectorias siguen siendo equivalentes. La estimación puede aumentar respecto a la versión anterior, que utilizaba velocidad constante. Consulte las <a href="https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf">notas oficiales de CV de Mach3</a> para entender cómo influyen la aceleración y el controlador en la ejecución.</p>`
+<p>Para comparar estrategias de desbaste mantenga máquina, herramienta, material y límites. Compare tiempos y enlaces con la misma selección. Las paradas exactas y tramos cortos pueden alargar el tiempo incluso con menos recorrido.</p>`
 },
 {
 id:'ferramentas',title:'Herramientas y parámetros de corte',group:'Herramientas y materiales',summary:'Registre las fresas, distinga longitud de corte útil y longitud libre y entienda avance, avance por diente, penetración, RPM y Vc.',
@@ -36,9 +36,10 @@ html:`<p>La biblioteca guarda herramientas para reutilizarlas. Cada operación r
 <h2 id="ferramentas-campos">Campos de la herramienta</h2>
 <table><thead><tr><th>Campo</th><th>Unidad y uso</th></tr></thead><tbody>
 <tr><td>Nombre / Número T</td><td>Nombre descriptivo e identificador entero de 1 a 999. La biblioteca exige números T únicos.</td></tr>
-<tr><td>Tipo / Geometría</td><td>Extremo plano, esférica o cónica de punta esférica. Planeado, Desbaste 2D, Contorno 2D y Desbaste 3D exigen extremo plano.</td></tr>
+<tr><td>Tipo / Geometría</td><td>Fresas planas, esféricas, cónicas esféricas, brocas y fresas en V. El planeado y desbaste usan fresas planas. Elija broca para taladrar y fresa en V para tallado en V o Photo V-Carve.</td></tr>
 <tr><td>Diámetro</td><td>Milímetros. En la cónica es el <strong>diámetro de la punta esférica</strong>: R0,5 significa Ø1,0 mm.</td></tr>
 <tr><td>Ángulo por lado</td><td>Grados entre el lateral del cono y el eje de la fresa. Un ángulo total de 8,36° corresponde a 4,18° por lado.</td></tr>
+<tr><td>Fresa en V</td><td>Introduzca el ángulo total, diámetro máximo de corte y longitud útil. Use diámetro de punta cero para una punta aguda. Una punta plana deja un surco al menos tan ancho como la punta.</td></tr><tr><td>Broca</td><td>Indique el ángulo total de punta y la longitud útil. La punta sobrepasa el fondo cilíndrico de un agujero ciego. Revise la Z de la punta y el espacio bajo el material.</td></tr>
 <tr><td>Longitud de corte útil</td><td>Longitud de las aristas que cortan, en mm. Limita el descenso por capa en las estrategias de desbaste.</td></tr>
 <tr><td>Longitud libre bajo la pinza</td><td>Distancia real de la punta a la fijación, en mm. Limita el alcance total en Z. En blanco, el cálculo utiliza la longitud de corte útil como límite conservador. No representa la forma del vástago o del portaherramientas.</td></tr>
 <tr><td>Número de filos</td><td>Cantidad de aristas, de 1 a 12. Participa en el cálculo del avance por diente.</td></tr>
@@ -50,7 +51,8 @@ html:`<p>La biblioteca guarda herramientas para reutilizarlas. Cada operación r
 <tr><td>Z segura en la operación</td><td>Altura sobre la parte superior del STL utilizada en aproximaciones y retracciones. No pertenece al registro de la biblioteca; consulte <a href="#alturas">Alturas</a>.</td></tr>
 </tbody></table>
 <h2 id="ferramentas-alcance">Analizar alcance de la herramienta</h2>
-<p>Abra <strong>Analizar alcance de la herramienta</strong> en la barra superior o en el panel del modelo. Elija una fresa, ajuste la resolución espacial y pulse <strong>Analizar</strong>. El resultado aparece sobre la pieza con la orientación actual de la preparación. Cambie la fresa y repita para comparar; <strong>Ocultar mapa</strong> restaura la presentación normal del STL.</p>
+<p>El mapa de alcance acepta fresas planas, esféricas y cónicas esféricas. Compruebe las brocas y fresas en V en sus operaciones.</p>
+<p>Abra la flecha junto a <strong>Simular</strong> y elija <strong>Analizar alcance</strong> o use el panel del modelo. Seleccione la fresa, ajuste la resolución espacial y pulse <strong>Analizar</strong>. El mapa usa la orientación actual del montaje. Repita con otra herramienta para comparar. <strong>Ocultar mapa</strong> restaura la vista normal.</p>
 <p>El análisis busca posiciones de contacto de la parte cortante sin invadir el modelo durante la aproximación desde arriba, incluido el contacto lateral en superficies inclinadas. Utiliza el diámetro de la esfera de la punta, el ángulo por lado y la longitud de corte útil de la cónica. Que una punta R0,5 quepa en la abertura no garantiza el acceso al fondo: el cono puede tocar las paredes antes que ella.</p>
 <table><thead><tr><th>Color</th><th>Interpretación</th></tr></thead><tbody><tr><td>Verde</td><td>Contacto y aproximación vertical encontrados en los puntos analizados, con los componentes considerados.</td></tr><tr><td>Rojo</td><td>La geometría impide el contacto considerado en la orientación de tres ejes.</td></tr><tr><td>Ámbar</td><td>Resultado no concluyente: faltan datos, la resolución es insuficiente o se ha alcanzado el presupuesto de análisis.</td></tr></tbody></table>
 <p>La fresa guarda el <strong>Diámetro del vástago</strong> y la longitud libre. El <strong>Diámetro / longitud del portaherramientas</strong> se registra en <strong>Configuración → Máquina</strong> y se utiliza con las fresas de esa máquina. Son envolventes cilíndricas: el vástago ocupa el tramo entre la longitud de corte útil y la longitud libre, y el portaherramientas empieza en la cara de fijación, a la distancia de la longitud libre desde la punta. El panel identifica los componentes incluidos y los datos ausentes; no inventa medidas para los registros antiguos.</p>
@@ -68,12 +70,12 @@ html:`<p>La biblioteca guarda herramientas para reutilizarlas. Cada operación r
 </tbody></table>
 <p><strong>Ejemplo matemático:</strong> Ø4 mm, 2 filos, 15.000 RPM y 1.800 mm/min producen fz = 0,06 mm/diente y Vc ≈ 188,50 m/min. Son cálculos de referencia, no una recomendación de mecanizado. En las fresas cónicas y esféricas, el diámetro efectivo de contacto puede variar; Vc utiliza el diámetro indicado en el registro.</p>
 <h2 id="ferramentas-iniciais">Biblioteca inicial y números repetidos en las operaciones</h2>
-<table><thead><tr><th>Registro inicial</th><th>Geometría</th><th>Corte útil / libre</th><th>Avance / penetración / RPM</th></tr></thead><tbody>
+<table><thead><tr><th>Registro inicial</th><th>Geometría</th><th>Longitud de corte útil / longitud libre</th><th>Avance / penetración / RPM</th></tr></thead><tbody>
 <tr><td>T1</td><td>Extremo plano Ø4 mm</td><td>15 / 40 mm</td><td>1.800 / 300 mm/min / 15.000 RPM</td></tr>
 <tr><td>T2</td><td>Esférica Ø4 mm</td><td>12 / 40 mm</td><td>1.800 / 300 mm/min / 15.000 RPM</td></tr>
 <tr><td>T3</td><td>Cónica R0,5; 4,18° por lado</td><td>20 / 40 mm</td><td>1.800 / 300 mm/min / 18.000 RPM</td></tr>
 </tbody></table>
-<p>Todas empiezan con 2 filos. Las operaciones nuevas utilizan T1; <a href="#paralelo-3d">Paralelo 3D</a> utiliza T2. Se respetan los cambios de su biblioteca. Si ese número no existe, la aplicación busca una herramienta compatible o rellena un valor predeterminado temporal, sin volver a crear automáticamente el registro eliminado. Los datos son valores predeterminados de la aplicación, no una comprobación de la preparación física.</p>
+<p>T1–T3 tienen dos filos. Una biblioteca nueva incluye brocas HSS en T4–T7 (Ø5, 3, 6 y 8 mm, 118°) y fresas en V en T8–T10 (60°, 30° y 90°, Ø3,175 mm con punta de 0,1 mm). Otras bibliotecas pueden usar otros números T. Compruebe la herramienta instalada.</p>
 <p>Distintas operaciones pueden guardar fresas diferentes con el mismo número T. Al aplicar una, la aplicación avisa del número reutilizado, pero conserva los parámetros independientes. La exportación incluye un cambio manual si cambia la geometría, incluso con el mismo T.</p>
 <h2 id="ferramentas-backup">Buscar, eliminar y transferir</h2>
 <p>Utilice <strong>Buscar herramienta</strong> por nombre o número. <strong>Eliminar</strong> pide confirmación y quita solo el registro, conservando las operaciones guardadas. <strong>Exportar biblioteca .json</strong> crea una copia de seguridad. La importación añade registros e ignora copias idénticas; un T ya existente con otros datos cancela toda la importación, sin sobrescribir herramientas. La biblioteca admite hasta 500 herramientas y la copia importada debe tener hasta 1 MB.</p>
@@ -85,8 +87,9 @@ html:`<p>Un ajuste predefinido es un conjunto de parámetros asociado a una <str
 <h2 id="presets-aplicar">Aplicar en la operación</h2>
 <ol><li>En la pestaña <strong>Pasadas</strong>, aplique la herramienta deseada en el cuadro <strong>Elegir de la biblioteca</strong>.</li><li>En el cuadro <strong>Ajustes predefinidos para esta operación</strong>, seleccione el <strong>Material</strong>.</li><li>Pulse <strong>Aplicar en esta operación</strong>. El programa utiliza el perfil correspondiente a la estrategia actual.</li><li>Compruebe los campos sustituidos, recalcule y actualice la operación del árbol.</li></ol>
 <p>Seleccionar un material no aplica valores por sí solo. Editar o guardar un ajuste predefinido tampoco modifica automáticamente las operaciones existentes. El ajuste no cambia la fresa, las selecciones de geometría, el bloque, el cero, el sobrematerial o la Z segura.</p>
+<p>Para taladrar, compruebe avance, giro y profundidad por picado según la broca y su longitud útil. El selector excluye fresas en V. Elegir madera en la simulación no aplica datos de corte.</p>
 <h2 id="presets-cadastro">Editar o crear material</h2>
-<ol><li>Abra <strong>Ajustes predefinidos</strong> en la barra superior o <strong>Biblioteca de ajustes predefinidos</strong> dentro de la operación.</li><li>Elija <strong>Herramienta registrada</strong> y <strong>Material</strong>. Para añadir otro, utilice <strong>Nuevo material</strong> e indique el nombre.</li><li>En el campo <strong>Operación</strong>, elija qué receta quiere editar. Cambiar ese selector conserva las ediciones de los otros perfiles del mismo material.</li><li>Rellene los valores y pulse <strong>Guardar ajuste predefinido</strong>. Utilice <strong>Descartar cambios</strong> para volver a lo que estaba guardado.</li><li>Si está programando, <strong>← Volver a la operación</strong> regresa al panel de mecanizado.</li></ol>
+<ol><li>Abra la flecha junto a <strong>Herramientas</strong> y elija <strong>Preajustes</strong> o abra la <strong>Biblioteca de presets</strong> en la operación.</li><li>Elija <strong>Herramienta registrada</strong> y <strong>Material</strong>. Para añadir otro, utilice <strong>Nuevo material</strong> e indique el nombre.</li><li>En el campo <strong>Operación</strong>, elija qué receta quiere editar. Cambiar ese selector conserva las ediciones de los otros perfiles del mismo material.</li><li>Rellene los valores y pulse <strong>Guardar ajuste predefinido</strong>. Utilice <strong>Descartar cambios</strong> para volver a lo que estaba guardado.</li><li>Si está programando, <strong>← Volver a la operación</strong> regresa al panel de mecanizado.</li></ol>
 <p>Al crear un material, el primer perfil rellenado sirve de base para los demás. Después puede elegir otra operación y ajustar su receta por separado. El botón <strong>Restaurar avances y RPM</strong> recupera los valores iniciales de avance, penetración y rotación del perfil seleccionado cuando existe una referencia predeterminada; conserva los porcentajes de paso lateral y descenso. Guarde para confirmar.</p>
 <h2 id="presets-campos">Campos y conversión a milímetros</h2>
 <table><thead><tr><th>Campo</th><th>Significado y aplicación</th></tr></thead><tbody>
@@ -114,7 +117,7 @@ html:`<p>Un ajuste predefinido es un conjunto de parámetros asociado a una <str
 },
 {
 id:'simulacao',title:'Simulación e inspección del acabado',group:'Verificación y salida',summary:'Reproduzca las operaciones seleccionadas, siga la eliminación de material y utilice los controles de calidad, luz y apariencia.',
-html:`<p>La simulación muestra la herramienta recorriendo los movimientos calculados y una aproximación del material eliminado. Utiliza el orden de las operaciones marcadas en el árbol. Elegir visualmente madera, grafito o aluminio cambia la apariencia sin modificar el cálculo del corte.</p>
+html:`<p>La simulación retira material siguiendo las trayectorias en el orden del árbol. Pause en una entrada, examine un enlace y compare la superficie final con el modelo.</p>
 {{screenshot:simulation}}
 <h2 id="simulacao-iniciar">Preparar y reproducir</h2>
 <ol><li>Calcule las operaciones que quiere comprobar. En el árbol, marque las casillas de las operaciones que entrarán en la simulación.</li><li>Abra <strong>Simular</strong> en el menú superior. Compruebe la secuencia y la herramienta indicadas en el panel derecho.</li><li>Utilice <strong>Simular seleccionadas</strong> o el botón de reproducción del panel flotante.</li><li>Pause, gire la vista y acerque las regiones importantes. Arrastre la barra de progreso para inspeccionar una etapa.</li><li>Para comprobar solo el resultado acumulado, utilice <strong>Ver resultado final</strong>.</li></ol>
@@ -135,7 +138,7 @@ html:`<p>La simulación muestra la herramienta recorriendo los movimientos calcu
 {{diagram:simulacao}}
 <table><thead><tr><th>Opción</th><th>Cómo utilizarla</th></tr></thead><tbody>
 <tr><td>Visualización</td><td><strong>Material simulado</strong> muestra el bloque mecanizado; <strong>Modelo STL</strong> muestra la referencia geométrica.</td></tr>
-<tr><td>Material del bloque</td><td>Predeterminado, Madera, Grafito o Aluminio. Elija la apariencia que facilite observar la superficie.</td></tr>
+<tr><td>Material del bloque</td><td>Predeterminado, nogal, roble, pino, ipé, peroba, MDF, contrachapado, grafito, aluminio o acero. Vetas y sombras de contacto facilitan la inspección sin cambiar avances ni dimensiones.</td></tr>
 <tr><td>Calidad de eliminación</td><td>Rápida, Detallada (inicial) o Acabado. Más detalle aumenta el coste de la simulación. El panel indica la separación XY y las dimensiones de la malla resultante.</td></tr>
 <tr><td>Inspeccionar acabado</td><td>Va al resultado final con calidad Acabado, selecciona material simulado y luz rasante y oculta herramienta, trayectorias y líneas de límite Z.</td></tr>
 <tr><td>Iluminación</td><td>Estudio o Luz rasante. La luz rasante destaca las diferencias de altura y las marcas entre pasadas.</td></tr>
@@ -144,12 +147,12 @@ html:`<p>La simulación muestra la herramienta recorriendo los movimientos calcu
 </tbody></table>
 <p>La simulación empieza con las trayectorias ocultas. Cuando se muestran, el <strong>rojo</strong> identifica entradas en hélice/rampa, el <strong>verde</strong> los movimientos de corte programados y el <strong>amarillo</strong> desplazamientos/tramos exteriores. El verde no demuestra que se esté arrancando viruta en ese instante: la clasificación procede del movimiento planificado.</p>
 <h2 id="simulacao-o-que-confere">Qué permite concluir la vista previa</h2>
-<p>Compruebe el orden de las operaciones, las regiones atendidas, las profundidades, los puentes preservados, el material restante y las aproximaciones. En la secuencia, el material eliminado se acumula de una operación a la siguiente. El cálculo individual solo utiliza el material anterior en Desbaste 3D con <strong>Usar material de las operaciones anteriores</strong> marcado. Ese cálculo considera todas las predecesoras del árbol, incluso las desmarcadas; deben estar calculadas y tener la misma preparación. Las demás operaciones mantienen sus propios supuestos de material.</p>
-<p>Los detalles menores que la separación indicada de la malla pueden no aparecer. Cambiar la calidad no rehace la trayectoria ni modifica el G-code. La vista previa no predice rugosidad física, flexión, vibración, esfuerzo o acabado real, ni comprueba colisiones de vástago, portaherramientas y fijaciones.</p>
+<p>Revise la profundidad, las islas, los puentes, las aproximaciones y el material restante. La simulación acumula el material retirado por las operaciones seleccionadas. Para calcular el material restante, Desbaste 3D tiene en cuenta todas las operaciones anteriores calculadas del mismo montaje, incluso las desmarcadas. Compruebe que el bloque real coincida con esa previsión.</p>
+<p>Para ver crestas leves, use el material predeterminado, inspeccione el acabado y gire la luz. Si el surco es más estrecho que el paso de la malla XY, aumente la calidad. Solo cambia la simulación. Para cambiar el corte, edite la operación y recalcule.</p><p>Revise los avisos de sujeción y portaherramientas al calcular y exportar. La simulación por sí sola no certifica holguras, fuerzas, vibraciones, acabado real ni recorridos.</p>
 <p>El tiempo utiliza la <a href="#maquinas">máquina aplicada al proyecto</a>: límites de velocidad y aceleración, frenadas en las esquinas, rápidos, pausas programadas y duración manual de los cambios cuando se indica. La posición sigue esa velocidad variable. La vista previa sigue los movimientos exportados, pero no reproduce el redondeo CV configurado en Mach3; 50× multiplica la reproducción sin modificar el tiempo estimado.</p>
 <p>Al cerrar la simulación, regresan el STL y el bloque original, se recupera la vista anterior y <strong>Mostrar trayectoria</strong> queda marcado para las operaciones seleccionadas. La eliminación simulada no es un cambio permanente del STL o del proyecto.</p>
 <h2 id="simulacao-spacemouse">Ratón y SpaceMouse</h2>
-<p>El botón izquierdo gira, el derecho desplaza la vista y la rueda acerca/aleja. Los botones 3D, Superior, Lateral, Ajustar y el cubo de orientación ayudan a comparar vistas. En <strong>Configuración de la aplicación → SpaceMouse</strong>, revisa el estado y usa <strong>Conectar</strong> o <strong>Desconectar</strong>. Con 3DxWare en ejecución, la aplicación intenta conectarse automáticamente de forma predeterminada y respeta tu preferencia. Si el navegador requiere una acción, usa Conectar. Los ejes y la velocidad siguen al controlador. La integración se implementó y probó en software, pero no se validó con un dispositivo físico. Girar la cámara con el ratón o SpaceMouse no cambia la <a href="#modelo">orientación de la preparación</a>.</p>`
+<p>El botón izquierdo gira, el derecho desplaza la vista y la rueda acerca/aleja. Los botones 3D, Superior, Lateral, Ajustar y el cubo de orientación ayudan a comparar vistas. En <strong>Configuración de la aplicación → SpaceMouse</strong>, revise el estado y use <strong>Conectar</strong> o <strong>Desconectar</strong>. Con 3DxWare en ejecución, la aplicación intenta conectarse automáticamente de forma predeterminada y respeta su preferencia. Si el navegador requiere una acción, use Conectar. Los ejes y la velocidad siguen al controlador. La integración se implementó y probó en software, pero no se validó con un dispositivo físico. Girar la cámara con el ratón o SpaceMouse no cambia la <a href="#modelo">orientación de la preparación</a>.</p>`
 },
 {
 id:'gcode',title:'Exportación y posprocesadores',group:'Verificación y salida',summary:'Elija Mach3, GRBL o LinuxCNC y exporte las operaciones marcadas con las convenciones del controlador.',
@@ -160,9 +163,9 @@ html:`<p><strong>Posprocesar</strong> transforma las trayectorias calculadas en 
 <h2 id="gcode-pos-processador">Elegir el posprocesador</h2>
 <p>En el panel <strong>Programa NC → G-code</strong>, elija <strong>Controlador</strong> antes de visualizar o exportar. La opción se guarda en el proyecto y es independiente en cada pestaña. Cambiar el posprocesador no recalcula ni modifica las trayectorias. Compruebe el programa en el controlador correspondiente.</p>
 <table><thead><tr><th>Opción</th><th>Archivo</th><th>Continuidad y herramientas</th></tr></thead><tbody>
-<tr><td>Mach3 · predeterminado</td><td><code>.tap</code></td><td>Conserva la salida anterior y el modo continuo G64. Admite cambios manuales Tn M6 entre operaciones.</td></tr>
+<tr><td>Mach3 · predeterminado</td><td><code>.tap</code></td><td>G64, G61 o su combinación según la operación. Cambios manuales Tn M6 entre operaciones.</td></tr>
 <tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>No emite G64, G61 ni M6. Exporte solo operaciones con la misma fresa física y el mismo número T por archivo.</td></tr>
-<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>Modo continuo G64 con P limitado y Q0. Esta versión también exige la misma fresa física y T por archivo, sin M6 ni G43.</td></tr>
+<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>G64 P… Q0 o G61. Una herramienta física y un T por archivo. Sin M6 ni G43.</td></tr>
 </tbody></table>
 <p>En los tres posprocesadores, monte y ponga a cero la punta de la primera fresa en G54 antes de empezar. La salida usa <strong>G49</strong>, sin compensación automática de la tabla de longitudes. Los números T compatibles van de 1 a 255. Los archivos GRBL y LinuxCNC pueden incluir varias operaciones con la misma herramienta; un cambio de geometría o de T impide la exportación. Cambiar solo el avance o las revoluciones no implica un cambio de herramienta.</p>
 <h2 id="gcode-interpretacao">Qué aparece en el archivo</h2>
@@ -171,7 +174,7 @@ html:`<p><strong>Posprocesar</strong> transforma las trayectorias calculadas en 
 <tr><td>G21 / G90 / G94</td><td>El programa declara milímetros, coordenadas absolutas y avance en mm/min.</td></tr>
 <tr><td>G54</td><td>Utiliza el sistema de referencia elegido en la aplicación. El código no crea ese cero mediante G92 o G10.</td></tr>
 <tr><td>G49</td><td>El programa trabaja con la punta puesta a cero manualmente, sin aplicar una tabla de compensación de longitud de herramienta.</td></tr>
-<tr><td>Control de trayectoria</td><td>Mach3 usa G64; LinuxCNC limita la desviación con G64 P… Q0. El posprocesador GRBL no emite G64/G61: el firmware controla su planificación.</td></tr>
+<tr><td>Control de trayectoria</td><td>G64 permite suavizado en Mach3. G61 exige parada exacta entre bloques. El desbaste híbrido alterna modos según el movimiento. Revise los bloques y los ajustes CV del control. GRBL usa el planificador del firmware.</td></tr>
 <tr><td>G0</td><td>Aproximaciones y retracciones rápidas. La estimación utiliza Avance rápido y los límites de la máquina aplicada al proyecto; inicialmente 3.000 mm/min.</td></tr>
 <tr><td>G1 y F</td><td>Movimiento lineal y avance. El exportador omite repeticiones cuando el comando o avance sigue vigente; no es necesario repetir G1 y F en cada línea.</td></tr>
 <tr><td>G2/G3</td><td>Tramos circulares cuando puede verificarse la aproximación. Los centros I/J/K son incrementales, con G91.1 y el plano correspondiente. Otros tramos, incluidas las entradas helicoidales, pueden seguir segmentados.</td></tr>
@@ -198,14 +201,14 @@ html:`<p><strong>Posprocesar</strong> transforma las trayectorias calculadas en 
 <h2 id="gcode-tempo">Estimaciones y comparación con la CNC</h2>
 <p>La tarjeta de cada operación muestra horas, minutos y segundos. La esquina inferior derecha suma las operaciones del proyecto, incluidas las desmarcadas, e indica pendientes cuando no están todos los cálculos. La simulación utiliza el conjunto seleccionado.</p>
 <p><strong>Ejemplo de unidad:</strong> 1.800 mm/min equivalen a 30 mm/s. Escribir 1.800 en el campo Avance solicita 1.800 mm por minuto, no por segundo. Si la ejecución real tarda más que la estimación, pueden contribuir la aceleración, la desaceleración, la configuración CV, las pausas y los segmentos pequeños. El valor de tolerancia del CAM no es una configuración de G64 en Mach3.</p>
-<p>Compruebe la preparación y el código en el controlador antes de ejecutar. La simulación es geométrica y no conoce los recorridos, las fijaciones o el portaherramientas reales. El archivo G-code no contiene la programación editable del proyecto: para continuar después, guarde también el <a href="#projetos">.ofcam</a>.</p>`
+<p>Antes de ejecutar, coteje primera aproximación, Z mínima, G54, números T, giro y retirada final con el montaje y los recorridos reales. Resuelva los avisos de sujeción y guarde el .ofcam editable por separado.</p>`
 },
 {
 id:'solucao-problemas',title:'Resolución de problemas',group:'Consulta y ayuda',summary:'Encuentre causas frecuentes de errores de cálculo, selección, herramientas, guardado, visualización y exportación.',
 html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso es comprobar <strong>operación, herramienta, área y alturas</strong>. Corregir una dimensión real es distinto de aumentar artificialmente un valor para que el cálculo sea aceptado.</p>
 <h2 id="solucao-problemas-calculo">Cálculo y geometría</h2>
 <table><thead><tr><th>Síntoma o mensaje</th><th>Qué comprobar</th></tr></thead><tbody>
-<tr><td>«No hay operaciones para calcular» en el menú superior</td><td>El botón superior trabaja con el árbol. En el borrador, utilice <strong>Calcular trayectoria</strong> en el panel y después añada la operación.</td></tr>
+<tr><td>No hay operaciones para calcular</td><td><strong>Simular</strong> → <strong>Calcular</strong> procesa las operaciones guardadas. En un borrador, use <strong>Calcular trayectoria</strong> en su panel y añada la operación al árbol.</td></tr>
 <tr><td>Operaciones pendientes al abrir el proyecto</td><td>Es el comportamiento actual: el .ofcam guarda la programación y el STL, no las trayectorias. Utilice <strong>Recalcular operaciones</strong>.</td></tr>
 <tr><td>El cálculo continúa después de 120 segundos</td><td>La versión actual informa de que sigue en curso y permite esperar o cancelar. No interprete el aviso de progreso como la antigua finalización obligatoria a los 120 segundos.</td></tr>
 <tr><td>«Malla demasiado grande» o cálculo complejo</td><td>Compruebe la malla de apoyo, el área seleccionada y el tamaño del STL. Una separación mayor reduce el coste, pero puede perder detalles estrechos. Pruebe primero una región menor; no aumente la tolerancia sin evaluar el resultado.</td></tr>
@@ -215,12 +218,12 @@ html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso
 <tr><td>Desbaste 2D exige recalcular la operación anterior</td><td>La referencia Operación anterior necesita una trayectoria calculada de la predecesora inmediata, incluso desmarcada. Recalcúlela o recalcule la secuencia. Si no hay predecesora, la aplicación informa de que utilizará la cara, la abertura o la parte superior del STL.</td></tr>
 <tr><td>La altura automática exige caras horizontales</td><td>En la referencia de superficie del Desbaste 2D, las caras a distintas alturas o inclinadas no definen un único plano. Elija caras horizontales compatibles, Línea inferior u Operación anterior con una predecesora calculada.</td></tr>
 <tr><td>Cavidad no reconocida o contorno abierto</td><td>Utilice la vista superior, pulse dentro de la abertura y compruebe el plano de selección. Revise la malla STL si hay grietas o cadenas rotas; la aplicación no cierra automáticamente todos los defectos.</td></tr>
-<tr><td>Las caras seleccionadas proyectan un área inesperada</td><td>El límite es la unión de las proyecciones superiores en XY, no una cara CAD analítica. Ajuste el ángulo de selección y compruebe el resaltado; seleccionar superficies ocultas no las vuelve accesibles.</td></tr>
+<tr><td>Las caras seleccionadas proyectan un área inesperada</td><td>En malla, compruebe proyección y ángulo. En STEP revise bucle, fondo e islas. Mire desde arriba y gire para comprobar el acceso.</td></tr>
 <tr><td>«Las pasadas adicionales… sobrepasan el límite inferior»</td><td>En el planeado, multiplique la cantidad adicional por el descenso. Reduzca uno de ellos o corrija el intervalo solo si corresponde al mecanizado previsto.</td></tr>
 <tr><td>El planeado no elimina material</td><td>Con Varias pasadas desactivado, pasa sobre la parte superior nominal. Para eliminar espesor, active la opción y programe pasadas adicionales.</td></tr>
 <tr><td>Márgenes exteriores del planeado no disponibles</td><td>Se aplican a Bloque completo. Silueta, caras y cavidades conservan sus límites seleccionados.</td></tr>
 <tr><td>Puentes sin apoyo o por debajo de la base de la pieza</td><td>En Contorno 2D, compruebe el margen del bloque, la anchura del canal y la posición y altura del puente respecto a la línea inferior y la base del STL.</td></tr>
-<tr><td>Error de límite de puntos</td><td>Compruebe qué estrategia generó el mensaje. Se eliminaron los antiguos límites generales de 350 mil puntos de Adaptativo 3D y Paralelo 3D; otras estrategias y selecciones todavía tienen límites específicos. Reduzca las pasadas o la región cuando se indique, conservando el detalle necesario.</td></tr>
+<tr><td>Error de límite de puntos</td><td>Aísle la región y revise tolerancia y separación. En una imagen compleja, previsualice la reducción de resolución sugerida. Compare huecos, islas y trazos finos antes de confirmar.</td></tr>
 </tbody></table>
 <h2 id="solucao-problemas-ferramentas">Herramientas y ajustes predefinidos</h2>
 <table><thead><tr><th>Mensaje o situación</th><th>Acción</th></tr></thead><tbody>
@@ -235,7 +238,7 @@ html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso
 <h2 id="solucao-problemas-arquivos">Archivos y bibliotecas</h2>
 <table><thead><tr><th>Situación</th><th>Acción</th></tr></thead><tbody>
 <tr><td>La biblioteca «desapareció»</td><td>Compruebe navegador, perfil, dirección y modo privado. Las exportaciones JSON son la copia transferible; el .ofcam preserva las fresas utilizadas en las operaciones, pero no sustituye la biblioteca completa.</td></tr>
-<tr><td>Actualizar modelo pide un archivo</td><td>El vínculo depende de los permisos y del soporte del navegador. Si no existe o no está accesible, seleccione el STL original. El proyecto incorporado puede seguir abriéndose sin ese vínculo.</td></tr>
+<tr><td>Actualizar modelo pide un archivo</td><td>Si el archivo de origen no está disponible o su permiso caducó, vuelva a seleccionarlo en el mismo formato. La geometría incorporada sigue abriéndose con el proyecto.</td></tr>
 <tr><td>Importación de JSON cancelada por un conflicto</td><td>Compruebe si es una biblioteca de herramientas o de ajustes predefinidos. No se sobrescriben herramientas con el mismo T y datos diferentes. Los ajustes en conflicto ofrecen una confirmación de sustitución.</td></tr>
 <tr><td>No hay confirmación de guardado</td><td>Compruebe el estado debajo del árbol y en Guardar proyecto. Un error de permisos no significa que el archivo del disco se haya actualizado. Guarde una copia explícita antes de cerrar.</td></tr>
 <tr><td>STL no válido, incompleto o con dimensiones inesperadas</td><td>Vuelva a exportarlo en milímetros y compruebe que el archivo contiene triángulos válidos. El importador interpreta los números como mm; no detecta la unidad original.</td></tr>
@@ -248,23 +251,27 @@ html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso
 <p>Indique la versión de la aplicación, navegador, operación, fresa, paso lateral, descenso, tolerancia, malla de apoyo, área y límites Z, además del mensaje completo y de los pasos. Un proyecto .ofcam de ejemplo reúne esos parámetros y el STL. Comparta únicamente archivos que se puedan divulgar; no hace falta publicar una pieza privada para describir el error.</p>`
 },
 {
-id:'instalacao',title:'Uso en línea, sin conexión y código fuente',group:'Consulta y ayuda',summary:'Acceda a Pages, genere una versión portátil y conozca la organización del código, las pruebas y la publicación.',
-html:`<p>Oficina CAM calcula localmente en el navegador. Hay una publicación en GitHub Pages y una versión portátil en HTML. La versión portátil ya generada no necesita Node.js ni un servidor para abrirse.</p>
+ id:"instalacao",title:"Uso en línea, sin conexión y código fuente",group:"Consulta y ayuda",
+ summary:"Use la web, instale la edición de escritorio o genere un HTML portátil con manuales sin conexión.",
+ html:`<p>Los cálculos son locales en las tres ediciones. La web carga componentes CAD y de imagen bajo demanda. Sin conexión, use la aplicación instalada o genere el archivo portátil.</p>
 <h2 id="instalacao-online">Acceso en línea</h2>
-<p>Abra <a href="https://gitalexcampos.github.io/oficina-cam/">Oficina CAM en GitHub Pages</a> en Chrome o Edge. El botón Documentación abre este manual. GitHub proporciona los archivos de la aplicación; importar un STL y calcular en el programa no envía automáticamente ese modelo al repositorio.</p>
+<p><a href="https://app.oficinacam.com/">app.oficinacam.com</a> · Ayuda → Documentación</p>
 <p>Los proyectos, las bibliotecas y los permisos de archivos siguen perteneciendo al entorno local. Utilizar la misma cuenta de GitHub no sincroniza sus fresas, ajustes predefinidos o recuperación entre ordenadores. Para transferirlos, utilice <a href="#projetos">.ofcam</a> y las copias JSON.</p>
+<h2 id="instalacao-desktop">Aplicación de escritorio</h2><p><a href="https://github.com/gitalexcampos/oficina-cam/releases/latest" target="_blank" rel="noopener noreferrer">Descargar la última versión estable</a> · Windows x64 (EXE / MSI), macOS (Intel / Apple Silicon DMG), Linux x64 (AppImage / DEB).</p><p>Elija un instalador para su sistema. Guarde copia de proyectos y ajustes antes de actualizar. La aplicación de escritorio incluye los manuales y las conexiones con SolidCraft y MCP. Consulte las actualizaciones con el botón de versión.</p>
 <h2 id="instalacao-fonte">Ejecutar la versión modular</h2>
-<p>Para trabajar con el código, instale Git y Node.js. El proyecto se prueba con Node.js 24 y utiliza API nativas, sin dependencias npm que instalar.</p>
+<p>Use Git y Node.js 24. Instale las dependencias fijadas en el proyecto antes de iniciar el servidor local.</p>
 <pre><code>git clone https://github.com/gitalexcampos/oficina-cam.git
 cd oficina-cam
+npm ci
 npm start</code></pre>
 <p>Abra <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. El servidor proporciona la versión modular en <code>dist/</code>. Recargue el navegador después de editar los módulos. Para detener el servidor en el terminal, utilice Ctrl+C. Si el puerto ya está ocupado, compruebe si se está ejecutando otra instancia.</p>
 <p>No abra directamente <code>dist/index.html</code> como sustituto de la versión portátil: los módulos y el Worker están organizados para ejecutarse mediante el servidor local.</p>
 <h2 id="instalacao-portatil">Generar la aplicación para usarla sin conexión</h2>
 <pre><code>npm run build</code></pre>
-<p>El build genera <code>site/index.html</code>, <code>site/manual.html</code> y el archivo auxiliar <code>site/.nojekyll</code>. El HTML de la aplicación incorpora interfaz, estilos, módulos y Worker. Copie los archivos generados y abra el HTML en el navegador del ordenador de destino.</p>
-<p>Otra opción para generar solo la aplicación con un nombre explícito es:</p>
-<pre><code>node portable.mjs portable-output</code></pre>
+<p>Para publicar la web, use toda la carpeta site/. Incluye seis manuales, workers, Open CASCADE y OpenCV. Copiar solo site/index.html impide algunas importaciones.</p>
+<p>Para la aplicación autónoma y los seis manuales sin conexión, ejecute ambos comandos en el repositorio y copie la carpeta completa.</p>
+<pre><code>node portable.mjs portable-output
+node build-manual.mjs portable-output</code></pre>
 <p>El resultado es <code>portable-output/Oficina-CAM.html</code>. Esa generación se realiza una vez en el ordenador con Node.js; el ordenador que abre el archivo ya creado no lo necesita. Los recursos dependientes de controladores o permisos, como SpaceMouse y el acceso persistente a archivos, siguen sujetos al entorno.</p>
 <p>La versión publicada no debe tratarse como una aplicación sin conexión instalada automáticamente. Para trabajar sin conexión de manera previsible, conserve la versión portátil generada. En el protocolo de archivo local, la persistencia de las bibliotecas puede variar según el navegador y la ruta; conserve las copias JSON y el proyecto .ofcam.</p>
 <h2 id="instalacao-organizacao">Organización y actualización</h2>
@@ -297,16 +304,16 @@ html:`<h2 id="glossario-termos">Términos de la aplicación</h2>
 <tr><td>Tolerancia</td><td>Objetivo de aproximación geométrica del CAM; no configura CV de Mach3 ni representa toda la precisión de la máquina.</td></tr>
 <tr><td>Malla de apoyo</td><td>Separación auxiliar utilizada para localizar regiones y apoyar el cálculo geométrico.</td></tr>
 <tr><td>Silueta</td><td>Proyección del contorno de la pieza o de la región sobre XY.</td></tr>
-<tr><td>Puente</td><td>Unión de material preservada entre la pieza y el bloque en Contorno 2D.</td></tr>
-<tr><td>Longitud de corte útil / longitud libre</td><td>Longitud de las aristas / distancia desde la punta hasta la fijación. Comprueban requisitos distintos.</td></tr>
+<tr><td>Puente de sujeción o pestaña</td><td>Pequeña unión de material que mantiene la pieza sujeta al bloque durante el corte en Contorno 2D.</td></tr>
+<tr><td>Longitud de corte útil / longitud libre</td><td>La longitud de corte útil corresponde a los filos de la herramienta. La longitud libre es la distancia desde la punta hasta la pinza o el portaherramientas.</td></tr>
 <tr><td>Avance F</td><td>Velocidad lineal programada en mm/min.</td></tr>
 <tr><td>Penetración</td><td>Avance utilizado en las entradas, en mm/min, según la estrategia.</td></tr>
 <tr><td>fz / avance por diente</td><td>Avance dividido por RPM y número de filos, en mm/diente.</td></tr>
 <tr><td>Vc</td><td>Velocidad de corte de referencia, en m/min, calculada con el diámetro nominal indicado.</td></tr>
-<tr><td>Retracción / Z segura</td><td>Movimiento de alejamiento / altura programada para aproximaciones y transferencias.</td></tr>
+<tr><td>Retracción / Z segura</td><td>La retracción aparta la herramienta del material. La Z segura es la altura programada para las aproximaciones y los desplazamientos entre zonas de corte.</td></tr>
 <tr><td>Ajuste predefinido</td><td>Receta editable por fresa, material y operación, aplicada explícitamente.</td></tr>
 <tr><td>Trayectoria</td><td>Secuencia de posiciones calculadas para la punta de la herramienta.</td></tr>
-<tr><td>.ofcam / .tap / .json</td><td>Proyecto editable con STL / programa de máquina / copia de biblioteca.</td></tr>
+<tr><td>.ofcam / .json</td><td>Proyecto editable / copia de bibliotecas o ajustes.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3 / GRBL 1.1 / LinuxCNC</td></tr><tr><td>Carga radial</td><td>Anchura de corte prevista en XY. El valor calculado en milímetros no mide la fuerza de corte.</td></tr>
 </tbody></table>
 <h2 id="glossario-unidades">Conversiones útiles</h2>
 <p><code>mm/s = mm/min ÷ 60</code>. <code>Diámetro = 2 × radio</code>. <code>Ángulo total del cono = 2 × ángulo por lado</code>. En los ajustes predefinidos, <code>paso en mm = diámetro × porcentaje ÷ 100</code>. RPM significa revoluciones por minuto.</p>

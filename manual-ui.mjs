@@ -19,6 +19,13 @@ export const manualStyles=`
  .article,.sidebar,.chapter-footer{overflow-wrap:anywhere}
  .article h1{font-size:26px}
 }
+.capture .enlarge{display:block;position:relative;width:100%;border:0;padding:0;background:none;cursor:zoom-in}
+.capture .enlarge img{display:block;width:100%;height:auto}
+.capture .enlarge span{position:absolute;right:8px;top:8px;background:#173649e6;color:#fff;font:22px/30px system-ui;width:32px;border:1px solid #fff;border-radius:6px}
+.capture-view{padding:0;border:none;max-width:98vw;max-height:98vh;overflow:auto;background:#142735;border-radius:6px}
+.capture-view::backdrop{background:#0b1c2ddd}
+.capture-view img{display:block;max-width:96vw;max-height:95vh;cursor:zoom-out}
+@media print{.capture .enlarge span,.capture-view{display:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sidebar{transition:none}}
 @media print{body{background:white;font-size:11pt;color:#111}.topbar,.sidebar,.toc,.search-panel,.chapter-footer,.page-note,.skip{display:none!important}.layout{margin:0;display:block;padding:0;max-width:none}.article,.article[hidden]{display:block!important;border:0;box-shadow:none;padding:0 0 24px;border-radius:0;break-before:page}.article:first-of-type{break-before:auto}.article h1{font-size:26pt}.article h2{font-size:18pt;break-after:avoid}.article h3{break-after:avoid}figure,table{break-inside:avoid}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}.manual-diagram{max-height:230px}figure img{max-height:350px;margin:auto}.article .lead{font-size:12pt}}
 `;
@@ -30,8 +37,15 @@ export const manualScript=`
  const searchableText=node=>{const copy=node.cloneNode(true);for(const decoration of copy.querySelectorAll('svg,style,script'))decoration.remove();return copy.textContent;};
  const index=articles.flatMap(article=>{const chapter=article.querySelector('h1').textContent;return [...article.querySelectorAll('h1,h2,h3')].map(heading=>{let text=heading.textContent,node=heading.nextElementSibling;while(node&&!/^H[123]$/.test(node.tagName)){text+=' '+searchableText(node);node=node.nextElementSibling;}const title=heading.tagName==='H1'?chapter:chapter+' › '+heading.textContent;return {id:heading.id||article.id,title,text,normalized:normalize(title+' '+text)};});});
  const closeMenu=()=>{sidebar.classList.remove('open');menu.setAttribute('aria-expanded','false');};
+ // Existing bookmarks into retired release articles lead to the current instructions.
+ const movedSections=new Map([
+  ['novidades-089-cad','modelo-cad'],['novidades-089-interface','interface-barra'],
+  ['novidades-091-relevo','imagem-relevo'],['novidades-091-imagem','vetor-foto'],
+  ['novidades-091-desbaste','adaptativo-3d-estrategias'],['novidades-091-idiomas','inicio']
+ ]);
  function route(){
   let hash;try{hash=decodeURIComponent(location.hash.slice(1));}catch{hash='inicio';}
+  hash=movedSections.get(hash)||(/^novidades-[0-9]+$/.test(hash)?'novidades':hash);
   if(hash==='main-content'){document.getElementById('main-content').focus();return;}
   const target=document.getElementById(hash||'inicio'),article=target?.closest('.article')||articles[0];
   for(const item of articles)item.hidden=item!==article;
@@ -56,6 +70,17 @@ export const manualScript=`
  document.getElementById('print-manual').addEventListener('click',()=>window.print());
  document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();openSearch();}if(event.key==='Escape'){searchPanel.hidden=true;closeMenu();}});
  document.addEventListener('click',event=>{const link=event.target.closest('a[href^="#"]');if(link&&link.getAttribute('href')===location.hash&&link.getAttribute('href')!=='#main-content'){route();}});
+ // One full-resolution view per document, created on demand. Escape closes it natively.
+ for(const button of document.querySelectorAll('.capture .enlarge')){
+  button.addEventListener('click',()=>{
+   const viewer=document.createElement('dialog'),image=button.querySelector('img').cloneNode();
+   viewer.className='capture-view';viewer.setAttribute('aria-label',image.alt);
+   image.loading='eager';viewer.append(image);document.body.append(viewer);
+   viewer.addEventListener('click',()=>viewer.close());
+   viewer.addEventListener('close',()=>{viewer.remove();button.focus({preventScroll:true});});
+   viewer.showModal();
+  });
+ }
  window.addEventListener('hashchange',route);route();
 })();
 `;

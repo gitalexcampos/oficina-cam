@@ -1,0 +1,99 @@
+// Match each caption to the example visible in the localized capture.
+export const pictureCaptions={
+  "workspace": {
+    "en": "A DXF rosette with the V-Carve toolpath and a preserved central opening.",
+    "pt": "Roseta em DXF com o percurso do Entalhe em V e a abertura central preservada.",
+    "es": "Roseta DXF con la trayectoria del tallado en V y la abertura central intacta.",
+    "fr": "Rosace DXF avec parcours de gravure en V et ouverture centrale préservée.",
+    "de": "DXF-Rosette mit V-Gravurbahn und erhaltener Mittelöffnung.",
+    "it": "Rosetta DXF con percorso di intaglio a V e apertura centrale preservata."
+  },
+  "simulation": {
+    "en": "Inspecting the same rosette in oak. Look at the narrow tips and the edge of the central opening.",
+    "pt": "Inspeção da mesma roseta em carvalho. Observe as pontas estreitas e a borda da abertura central.",
+    "es": "Inspección de la misma roseta en roble. Observe las puntas estrechas y el borde de la abertura central.",
+    "fr": "Inspection de la même rosace en chêne. Observez les pointes étroites et le bord de l’ouverture centrale.",
+    "de": "Prüfung derselben Rosette in Eiche. Achten Sie auf die Spitzen und den Rand der Mittelöffnung.",
+    "it": "Controllo della stessa rosetta in rovere. Osservare le punte strette e il bordo dell’apertura centrale."
+  },
+  "vcarve": {
+    "en": "The orange areas show stock left by a V-bit with a 0.2 mm flat tip.",
+    "pt": "As áreas laranja mostram a sobra deixada pela fresa em V com ponta plana de 0,2 mm.",
+    "es": "El naranja indica el material que deja la fresa en V de punta plana de 0,2 mm.",
+    "fr": "En orange, la matière laissée par la fraise en V à méplat de 0,2 mm.",
+    "de": "Orange zeigt das Restmaterial bei einer flachen V-Fräserspitze von 0,2 mm.",
+    "it": "Le zone arancioni mostrano il residuo della fresa a V con punta piatta da 0,2 mm."
+  },
+  "trace": {
+    "en": "Four strokes, including an open arc and a closed rectangle. Check the endpoints before calculating.",
+    "pt": "Quatro traços, incluindo um arco aberto e um retângulo fechado. Confira as extremidades antes de calcular.",
+    "es": "Cuatro trazos con un arco abierto y un rectángulo cerrado. Revise los extremos antes de calcular.",
+    "fr": "Quatre tracés dont un arc ouvert et un rectangle fermé. Vérifiez les extrémités avant le calcul.",
+    "de": "Vier Linienzüge, darunter ein offener Bogen und ein geschlossenes Rechteck. Prüfen Sie die Endpunkte.",
+    "it": "Quattro tratti con un arco aperto e un rettangolo chiuso. Controllare le estremità prima del calcolo."
+  },
+  "photo": {
+    "en": "Photo V-Carve in oak. Compare the groove spacing with the fine details in the portrait.",
+    "pt": "Photo V-Carve em carvalho. Compare o espaçamento dos sulcos com os detalhes finos do retrato.",
+    "es": "Photo V-Carve en roble. Compare la separación de los surcos con los detalles del retrato.",
+    "fr": "Photo V-Carve sur chêne. Comparez l’espacement des sillons aux détails du portrait.",
+    "de": "Photo V-Carve in Eiche. Vergleichen Sie den Rillenabstand mit den feinen Porträtdetails.",
+    "it": "Photo V-Carve in rovere. Confrontare la distanza fra i solchi con i dettagli del ritratto."
+  },
+  "relief": {
+    "en": "A 16-bit PNG height map at 80 × 80 mm. Inspect the raised areas before creating the relief.",
+    "pt": "Mapa de altura PNG de 16 bits em 80 × 80 mm. Confira as áreas elevadas antes de criar o relevo.",
+    "es": "Mapa de altura PNG de 16 bits a 80 × 80 mm. Compruebe las zonas elevadas antes de crear el relieve.",
+    "fr": "Carte de hauteur PNG 16 bits de 80 × 80 mm. Contrôlez les parties hautes avant de créer le relief.",
+    "de": "16-Bit-PNG-Höhenkarte mit 80 × 80 mm. Prüfen Sie die erhabenen Bereiche vor dem Erstellen des Reliefs.",
+    "it": "Mappa di altezza PNG a 16 bit da 80 × 80 mm. Verificare le zone rialzate prima di creare il rilievo."
+  },
+  "vector": {
+    "en": "Edges and centerline overlaid for comparison. Only the selected centerline goes to Trace.",
+    "pt": "Bordas e linha central sobrepostas para comparação. Só a linha central selecionada segue para Gravação em Linha.",
+    "es": "Bordes y línea central superpuestos. Solo se envía la línea central seleccionada a Trace.",
+    "fr": "Superposition des bords et de l’axe pour comparaison. Seul l’axe choisi est envoyé au tracé.",
+    "de": "Kanten und Mittellinie im Vergleich. Nur die gewählte Mittellinie wird für die Liniengravur übernommen.",
+    "it": "Bordi e linea centrale sovrapposti per il confronto. Solo la linea centrale scelta passa a Trace."
+  },
+  "roughing2d": {
+    "en": "2D Roughing with Adaptive selected, hybrid motion and a pocket island to preserve.",
+    "pt": "Desbaste 2D com estratégia adaptativa, movimento híbrido e uma ilha a preservar na cavidade.",
+    "es": "Desbaste 2D adaptativo con movimiento híbrido y una isla que conservar en la cavidad.",
+    "fr": "Ébauche 2D adaptative avec mouvement hybride et îlot à préserver dans la poche.",
+    "de": "Adaptives 2D-Schruppen mit Hybridbewegung und zu erhaltender Insel in der Tasche.",
+    "it": "Sgrossatura 2D adattiva con movimento ibrido e isola da mantenere nella tasca."
+  },
+  "roughing3d": {
+    "en": "Automatic 3D roughing near a curved island. The calculation can retain adaptive passes throughout the region.",
+    "pt": "Desbaste 3D automático junto a uma ilha curva. O cálculo pode manter passadas adaptativas em toda a região.",
+    "es": "Desbaste 3D automático junto a una isla curva. El cálculo puede mantener pasadas adaptativas en toda la región.",
+    "fr": "Ébauche 3D automatique près d’un îlot courbe. Le calcul peut conserver des passes adaptatives sur toute la zone.",
+    "de": "Automatisches 3D-Schruppen an einer gerundeten Insel. Der gesamte Bereich kann adaptiv bearbeitet werden.",
+    "it": "Sgrossatura 3D automatica vicino a un’isola curva. Il calcolo può mantenere passate adattive in tutta la zona."
+  },
+  "z-contour": {
+    "en": "Finishing contours at successive heights. Check the distance between levels on sloping walls.",
+    "pt": "Contornos de acabamento em alturas sucessivas. Confira o espaçamento entre níveis nas paredes inclinadas.",
+    "es": "Contornos de acabado a alturas sucesivas. Revise la distancia entre niveles en paredes inclinadas.",
+    "fr": "Contours de finition à hauteurs successives. Vérifiez l’écart entre niveaux sur les parois inclinées.",
+    "de": "Schlichtkonturen auf aufeinanderfolgenden Höhen. Prüfen Sie die Abstände an schrägen Wänden.",
+    "it": "Contorni di finitura a quote successive. Controllare la distanza tra livelli sulle pareti inclinate."
+  },
+  "scallop": {
+    "en": "Scallop finishing on a curved surface. Inspect the toolpath where the slope changes.",
+    "pt": "Acabamento por crista constante em uma superfície curva. Confira o percurso nas mudanças de inclinação.",
+    "es": "Acabado por cresta constante en una superficie curva. Revise la trayectoria en los cambios de pendiente.",
+    "fr": "Finition à hauteur de crête constante sur une surface courbe. Vérifiez le parcours aux changements de pente.",
+    "de": "Schlichten mit konstanter Reststeghöhe. Prüfen Sie den Bahnverlauf bei Neigungswechseln.",
+    "it": "Finitura a cresta costante su una superficie curva. Controllare il percorso dove cambia la pendenza."
+  }
+};
+export const zoomLabels={
+  "en": "Enlarge screenshot",
+  "pt": "Ampliar captura de tela",
+  "es": "Ampliar captura",
+  "fr": "Agrandir la capture",
+  "de": "Bildschirmfoto vergrößern",
+  "it": "Ingrandisci schermata"
+};

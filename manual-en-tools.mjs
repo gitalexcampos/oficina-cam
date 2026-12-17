@@ -21,10 +21,10 @@ fixtureChapter('en'),
 <h2 id="maquinas-modelo">Acceleration and playback</h2>
 <p>The planner considers movement length, feed and direction and looks ahead to the braking needed in subsequent segments. Collinear segments maintain continuity. Reversals, corners, arcs and axis limits reduce available speed. Playback tool position follows acceleration, constant speed and deceleration instead of distributing time proportionally to distance.</p>
 <p>The three seconds of <code>G4 P3</code> exported for each operation are included. Tool changes use the registered manual duration; the first cutter is assumed already installed. Links between operations belong to the following step. The tree and total include all valid operations; simulation includes only checked operations, so it may display a different total.</p>
-<p>Changing only speeds or acceleration updates estimates and restarts simulation without modifying toolpaths or G-code. Changing holder diameter or length invalidates toolpaths and requires recalculation because it changes geometry checks. Speeding playback up to 50× also does not change estimated CNC time.</p>
+<p>Changing only speeds or acceleration updates estimates and restarts simulation without modifying toolpaths or G-code. Changing holder diameter or length invalidates toolpaths and requires recalculation because it changes geometry checks. Speeding playback up to 200× also does not change estimated CNC time.</p>
 <h2 id="maquinas-limites">Interpreting the estimate</h2>
 <p>This is an approximate kinematic model, not a Mach3 emulator. Model deviation does not correspond directly to CV Distance Tolerance. It does not calculate jerk, controller delays, overrides, deflection, speed loss under load or unspecified human time. Travel from the CNC's unknown starting position to the program start is also not estimated. Set fields to the machine's actual values and compare with timed jobs.</p>
-<p>Older projects receive the default machine; their toolpaths remain equivalent. Estimates may increase relative to the previous constant-speed version. Consult the <a href="https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf">official Mach3 CV notes</a> to understand how acceleration and the controller affect execution.</p>`
+<p>To compare roughing strategies, keep the same machine, tool, stock and limits. Compare cutting time and links for the same selection. Exact stops and short segments can increase time even when the path is shorter.</p>`
 },
 {
  id:'ferramentas',title:'Tools and cutting parameters',group:'Tools and materials',
@@ -37,9 +37,10 @@ fixtureChapter('en'),
 <h2 id="ferramentas-campos">Tool fields</h2>
 <table><thead><tr><th>Field</th><th>Unit and use</th></tr></thead><tbody>
 <tr><td>Name / T number</td><td>A descriptive name and integer identifier from 1 to 999. The library requires unique T numbers.</td></tr>
-<tr><td>Type / Geometry</td><td>Flat end mill, ball end mill or tapered ball end mill. Face Milling, 2D Roughing, 2D Contour and 3D Roughing require flat end mills.</td></tr>
+<tr><td>Type / Geometry</td><td>Flat, ball and tapered ball end mills, drills and V-bits. Face milling and roughing use flat end mills. Choose a drill for holes and a V-bit for V-Carve or Photo V-Carve.</td></tr>
 <tr><td>Diameter</td><td>Millimeters. For a tapered tool, this is the <strong>spherical-tip diameter</strong>: R0.5 means Ø1.0 mm.</td></tr>
 <tr><td>Angle per side</td><td>Degrees between the cone side and cutter axis. An 8.36° included angle corresponds to 4.18° per side.</td></tr>
+<tr><td>V-bit</td><td>Enter the full included angle, maximum cutting diameter and usable cutting length. Set tip diameter to zero for a sharp point. A flat tip leaves a groove at least as wide as that tip.</td></tr><tr><td>Drill</td><td>Enter the full point angle and flute length. The point extends below the full-diameter part of a blind hole. Check tip Z and the clearance below the stock.</td></tr>
 <tr><td>Cutting length</td><td>Length of the cutting edges in mm. Limits stepdown in roughing strategies.</td></tr>
 <tr><td>Free length below collet</td><td>Actual distance from the tip to the clamping point in mm. Limits total Z reach. When blank, calculation conservatively uses cutting length as the limit. It does not describe shank or holder shape.</td></tr>
 <tr><td>Number of flutes</td><td>Number of cutting edges, from 1 to 12. Used in chip-load calculation.</td></tr>
@@ -51,7 +52,8 @@ fixtureChapter('en'),
 <tr><td>Operation safe Z</td><td>Height above the STL top used for approaches and retracts. Does not belong to the library record; see <a href="#alturas">Heights</a>.</td></tr>
 </tbody></table>
 <h2 id="ferramentas-alcance">Analyze tool reach</h2>
-<p>Open <strong>Analyze tool reach</strong> in the top toolbar or model panel. Choose a cutter, adjust spatial resolution and click <strong>Analyze</strong>. The result appears on the part in its current setup orientation. Change the cutter and repeat to compare; <strong>Hide map</strong> restores the normal STL display.</p>
+<p>The reach map accepts flat, ball and tapered ball cutters. Check drills and V-bits in their own operations.</p>
+<p>Open the arrow beside <strong>Simulate</strong> and choose <strong>Analyze reach</strong>, or use the model panel. Select a cutter, set the spatial resolution and click <strong>Analyze</strong>. The map uses the current setup orientation. Repeat with another tool to compare. <strong>Hide map</strong> restores the normal view.</p>
 <p>Analysis searches for cutting-body contact positions without invading the model during approach from above, including lateral contact on inclined surfaces. It uses the tip sphere diameter, angle per side and tapered cutting length. An R0.5 tip fitting through the opening does not guarantee access to the bottom: the cone may hit the walls first.</p>
 <table><thead><tr><th>Color</th><th>Interpretation</th></tr></thead><tbody><tr><td>Green</td><td>Contact and vertical approach found at the analyzed points with the components considered.</td></tr><tr><td>Red</td><td>Geometry prevents the considered contact in the three-axis orientation.</td></tr><tr><td>Amber</td><td>Inconclusive: data are missing, resolution is insufficient or the analysis budget was reached.</td></tr></tbody></table>
 <p>The cutter record contains <strong>Shank diameter</strong> and stickout. <strong>Holder diameter / length</strong> belongs to <strong>Setup → Machine</strong> and applies to cutters used with that machine. These are cylindrical envelopes: the shank occupies the section between cutting length and free length, and the holder begins at the clamping face, one free length from the tip. The panel identifies included components and missing data; it does not invent dimensions for older records.</p>
@@ -74,7 +76,7 @@ fixtureChapter('en'),
 <tr><td>T2</td><td>Ø4 mm ball end mill</td><td>12 / 40 mm</td><td>1,800 / 300 mm/min / 15,000 RPM</td></tr>
 <tr><td>T3</td><td>R0.5 tapered ball; 4.18° per side</td><td>20 / 40 mm</td><td>1,800 / 300 mm/min / 18,000 RPM</td></tr>
 </tbody></table>
-<p>All start with 2 flutes. New operations use T1; <a href="#paralelo-3d">3D Parallel</a> uses T2. Your library edits are respected. If that number is missing, the app finds a compatible tool or populates a temporary default without automatically recreating the deleted record. These are app defaults, not proof of the physical setup.</p>
+<p>T1–T3 have two flutes. A fresh library also contains HSS drills at T4–T7 (Ø5, 3, 6 and 8 mm, 118°) and V-bits at T8–T10 (60°, 30° and 90°, Ø3.175 mm with a 0.1 mm tip). Existing libraries can use other T numbers. Check the cutter mounted on the machine.</p>
 <p>Different operations may store different cutters under the same T number. Applying one triggers a reused-number warning, but preserves independent parameters. Export includes a manual change when geometry changes, even with the same T number.</p>
 <h2 id="ferramentas-backup">Searching, deleting and transferring</h2>
 <p>Use <strong>Search tools</strong> by name or number. <strong>Delete</strong> asks for confirmation and removes only the record, preserving saved operations. <strong>Export library .json</strong> creates a backup. Import adds records and ignores identical copies; an existing T number with different data cancels the entire import without overwriting tools. The library supports up to 500 tools, and imported backups must be no larger than 1 MB.</p>
@@ -87,8 +89,9 @@ fixtureChapter('en'),
 <h2 id="presets-aplicar">Applying to an operation</h2>
 <ol><li>In <strong>Passes</strong>, apply the desired tool in <strong>Choose from library</strong>.</li><li>In <strong>Presets for this operation</strong>, select the <strong>Material</strong>.</li><li>Click <strong>Apply to this operation</strong>. The program uses the profile corresponding to the current strategy.</li><li>Check the replaced fields, recalculate and update the operation in the tree.</li></ol>
 <p>Selecting a material does not apply values by itself. Editing or saving a preset also does not automatically change existing operations. A preset does not change the cutter, geometry selections, stock, zero, stock to leave or safe Z.</p>
+<p>For drilling, check feed, spindle speed and peck depth against the drill and usable flute length. V-bits are excluded from this preset selector. Choosing a wood appearance in simulation never applies cutting data.</p>
 <h2 id="presets-cadastro">Editing or creating a material</h2>
-<ol><li>Open <strong>Presets</strong> in the top toolbar or <strong>Preset library</strong> inside an operation.</li><li>Choose <strong>Registered tool</strong> and <strong>Material</strong>. To add another material, use <strong>New material</strong> and enter its name.</li><li>Under <strong>Operation</strong>, choose which recipe to edit. Switching this selector retains edits in the same material's other profiles.</li><li>Enter values and click <strong>Save preset</strong>. Use <strong>Discard changes</strong> to return to the saved data.</li><li>While programming, <strong>← Back to operation</strong> returns to the machining panel.</li></ol>
+<ol><li>Open the arrow next to <strong>Tools</strong> and choose <strong>Presets</strong>, or open <strong>Preset library</strong> inside an operation.</li><li>Choose <strong>Registered tool</strong> and <strong>Material</strong>. To add another material, use <strong>New material</strong> and enter its name.</li><li>Under <strong>Operation</strong>, choose which recipe to edit. Switching this selector retains edits in the same material's other profiles.</li><li>Enter values and click <strong>Save preset</strong>. Use <strong>Discard changes</strong> to return to the saved data.</li><li>While programming, <strong>← Back to operation</strong> returns to the machining panel.</li></ol>
 <p>When creating a material, the first completed profile becomes the basis for the others. You can then select another operation and adjust its recipe separately. <strong>Restore feeds and RPM</strong> restores the selected profile's initial feed, plunge and spindle values when a default reference exists; it retains stepover and stepdown percentages. Save to confirm.</p>
 <h2 id="presets-campos">Fields and conversion to millimeters</h2>
 <table><thead><tr><th>Field</th><th>Meaning and application</th></tr></thead><tbody>
@@ -117,7 +120,7 @@ fixtureChapter('en'),
 {
  id:'simulacao',title:'Simulation and finish inspection',group:'Verification and output',
  summary:'Play selected operations, follow material removal, and use quality, lighting and appearance controls.',
- html:`<p>Simulation shows the tool following calculated movements and an approximation of removed material. It follows the order of operations checked in the tree. Choosing a wood, graphite or aluminum appearance changes the look without altering cutting calculations.</p>
+ html:`<p>Simulation removes material along the calculated paths in tree order. Pause at an entry, examine a link, then compare the final surface with the model.</p>
 {{screenshot:simulation}}
 <h2 id="simulacao-iniciar">Preparing and playing</h2>
 <ol><li>Calculate the operations you want to inspect. Check the boxes of operations to include in simulation.</li><li>Open <strong>Simulate</strong> in the top toolbar. Check the sequence and tool shown in the right panel.</li><li>Use <strong>Simulate selected</strong> or the play button on the floating panel.</li><li>Pause, rotate the view and zoom into important regions. Drag the progress bar to inspect a stage.</li><li>To inspect only the cumulative result, use <strong>View final result</strong>.</li></ol>
@@ -137,8 +140,8 @@ fixtureChapter('en'),
 <h2 id="simulacao-acabamento">Inspection and appearance</h2>
 {{diagram:simulacao}}
 <table><thead><tr><th>Option</th><th>How to use it</th></tr></thead><tbody>
-<tr><td>View</td><td><strong>Simulated material</strong> displays the machined stock; <strong>STL model</strong> displays the geometric reference.</td></tr>
-<tr><td>Stock material</td><td>Default, Wood, Graphite or Aluminum. Choose the appearance that makes the surface easiest to inspect.</td></tr>
+<tr><td>View</td><td><strong>Simulated stock</strong> displays the machined stock; <strong>STL model</strong> displays the geometric reference.</td></tr>
+<tr><td>Stock material</td><td>Default, walnut, oak, pine, ipê, peroba, MDF, plywood, graphite, aluminum or steel. Grain and contact shadows are visual aids. They change neither feeds nor stock dimensions.</td></tr>
 <tr><td>Removal quality</td><td>Fast, Detailed (initial) or Finish. More detail increases simulation cost. The panel reports XY spacing and resulting grid dimensions.</td></tr>
 <tr><td>Inspect finish</td><td>Jumps to the final result at Finish quality, selects simulated material and grazing light, and hides the tool, toolpaths and Z-limit lines.</td></tr>
 <tr><td>Lighting</td><td>Studio or Grazing light. Grazing light highlights height differences and pass marks.</td></tr>
@@ -147,8 +150,8 @@ fixtureChapter('en'),
 </tbody></table>
 <p>Simulation starts with toolpaths hidden. When displayed, <strong>red</strong> identifies helix/ramp entries, <strong>green</strong> programmed cutting moves, and <strong>yellow</strong> transfers/outside sections. Green does not prove that chips are being removed at that moment: classification comes from the planned movement.</p>
 <h2 id="simulacao-o-que-confere">What the preview can establish</h2>
-<p>Check operation order, covered regions, depths, preserved tabs, remaining material and approaches. In a sequence, removal accumulates from one operation to the next. Individual calculation uses prior stock only in 3D Roughing with <strong>Use stock from previous operations</strong> checked. That calculation considers all predecessors in the tree, even unchecked ones; they must be calculated and share the setup. Other operations retain their own material assumptions.</p>
-<p>Details smaller than the reported grid spacing may not appear. Changing quality does not recalculate the toolpath or change G-code. The preview does not predict physical roughness, deflection, vibration, forces or actual finish, and does not check shank, holder or workholding collisions.</p>
+<p>Check depth, islands, holding tabs, approaches and remaining stock. Removal accumulates across the selected sequence. When computing rest machining, 3D Roughing uses all preceding calculated operations in the setup, including unchecked ones. Verify that the physical stock matches those assumptions.</p>
+<p>For faint ridges, switch to the default material, inspect the finish and rotate the light. If a groove is narrower than the displayed XY grid, use finer quality first. Quality changes the simulation only. To change the cut, edit the operation and recalculate.</p><p>Check fixture and holder warnings during calculation and export. Simulation alone cannot certify clearance, cutting forces, vibration, physical finish or machine travel.</p>
 <p>Timing uses the <a href="#maquinas">machine applied to the project</a>: speed and acceleration limits, corner braking, rapids, programmed pauses and manual tool-change duration when provided. Position follows that variable speed. The preview follows exported moves but does not reproduce the CV rounding configured in Mach3; 50× multiplies playback speed without changing estimated time.</p>
 <p>Closing simulation restores the original STL and stock, recovers the previous view, and leaves <strong>Show toolpath</strong> checked for selected operations. Simulated removal is not a permanent change to the STL or project.</p>
 <h2 id="simulacao-spacemouse">Mouse and SpaceMouse</h2>
@@ -164,9 +167,9 @@ fixtureChapter('en'),
 <h2 id="gcode-pos-processador">Choosing a post-processor</h2>
 <p>In the <strong>NC program → G-code</strong> panel, choose <strong>Controller</strong> before previewing or exporting. The choice is saved with the project and is independent in each tab. Changing the post does not recalculate or modify toolpaths. Check the program in its corresponding controller.</p>
 <table><thead><tr><th>Option</th><th>File</th><th>Continuity and tools</th></tr></thead><tbody>
-<tr><td>Mach3 · default</td><td><code>.tap</code></td><td>Retains the previous output and G64 continuous mode. Supports manual Tn M6 changes between operations.</td></tr>
+<tr><td>Mach3 · default</td><td><code>.tap</code></td><td>G64, G61 or a combination according to the operation. Manual Tn M6 changes between operations.</td></tr>
 <tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Does not emit G64, G61 or M6. Export only operations using the same physical cutter and the same T number per file.</td></tr>
-<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>G64 continuous mode with bounded P and Q0. This version also requires the same physical cutter and T per file, without M6 or G43.</td></tr>
+<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>G64 P… Q0 or G61. One physical tool and one T per file. No M6 or G43.</td></tr>
 </tbody></table>
 <p>For all three posts, mount the first cutter and zero its tip in G54 before starting. Output uses <strong>G49</strong>, without automatic tool-table length compensation. Compatible T numbers range from 1 to 255. GRBL and LinuxCNC files can contain multiple operations using the same tool; a change in geometry or T prevents export. Changing feed or spindle speed alone is not a tool change.</p>
 <h2 id="gcode-interpretacao">What appears in the file</h2>
@@ -175,7 +178,7 @@ fixtureChapter('en'),
 <tr><td>G21 / G90 / G94</td><td>The program declares millimeters, absolute coordinates and feed in mm/min.</td></tr>
 <tr><td>G54</td><td>Uses the reference selected in the app. Code does not establish this zero using G92 or G10.</td></tr>
 <tr><td>G49</td><td>The program uses a manually zeroed tip without applying a tool-length compensation table.</td></tr>
-<tr><td>Path control</td><td>Mach3 uses G64; LinuxCNC limits deviation with G64 P… Q0. The GRBL post emits no G64/G61: its firmware controls planning.</td></tr>
+<tr><td>Path control</td><td>Mach3 G64 allows blending. G61 stops at block boundaries. Hybrid roughing switches modes for specific moves. Check the exported blocks and the controller’s CV settings. GRBL uses its firmware planner.</td></tr>
 <tr><td>G0</td><td>Rapid approaches and retracts. The estimate uses Rapid feed and limits of the machine applied to the project; initially 3,000 mm/min.</td></tr>
 <tr><td>G1 and F</td><td>Linear movement and feed. The exporter omits repetitions while the command or feed remains active; G1 and F need not be repeated on every line.</td></tr>
 <tr><td>G2/G3</td><td>Circular sections when approximation can be verified. I/J/K centers are incremental, with G91.1 and the corresponding plane. Other sections, including helical entries, may remain segmented.</td></tr>
@@ -202,7 +205,7 @@ fixtureChapter('en'),
 <h2 id="gcode-tempo">Estimates and comparison with the CNC</h2>
 <p>Each operation card shows hours, minutes and seconds. The lower-right corner sums project operations, including unchecked ones, and reports pending items when not all calculations are available. Simulation uses the selected set.</p>
 <p><strong>Unit example:</strong> 1,800 mm/min equals 30 mm/s. Entering 1,800 in Feed requests 1,800 millimeters per minute, not per second. If actual execution takes longer than estimated, acceleration, deceleration, CV configuration, pauses and short segments may contribute. CAM tolerance is not a Mach3 G64 setting.</p>
-<p>Check setup and code in the controller before execution. Simulation is geometric and does not know actual machine travel, workholding or tool holder. The G-code file does not contain editable project programming: also save the <a href="#projetos">.ofcam</a> file to continue later.</p>`
+<p>Before running the program, compare the first approach, minimum Z, G54, tool numbers, spindle settings and final retract with the actual setup and machine travel. Resolve fixture warnings and save the editable .ofcam separately.</p>`
 },
 {
  id:'solucao-problemas',title:'Troubleshooting',group:'Reference and help',
@@ -210,7 +213,7 @@ fixtureChapter('en'),
  html:`<p>Read the message displayed beside calculation or the field. First check <strong>operation, tool, area and heights</strong>. Correcting a real dimension is different from artificially increasing a value just to make calculation succeed.</p>
 <h2 id="solucao-problemas-calculo">Calculation and geometry</h2>
 <table><thead><tr><th>Symptom or message</th><th>What to check</th></tr></thead><tbody>
-<tr><td>“There are no operations to calculate” in the top toolbar</td><td>The top button works with the tree. In a draft, use <strong>Calculate toolpath</strong> inside the panel, then add the operation.</td></tr>
+<tr><td>No operations to calculate</td><td><strong>Simulate</strong> → <strong>Calculate</strong> works on saved operations. For a draft use <strong>Calculate toolpath</strong> in its panel, then add the operation to the tree.</td></tr>
 <tr><td>Pending operations after opening a project</td><td>This is current behavior: .ofcam stores programming and STL, not toolpaths. Use <strong>Recalculate operations</strong>.</td></tr>
 <tr><td>Calculation continues after 120 seconds</td><td>The current version reports that calculation is still running and allows waiting or canceling. Do not interpret the progress notice as the old mandatory 120-second termination.</td></tr>
 <tr><td>“Grid too large” or complex calculation</td><td>Check the support grid, selected area and STL size. Larger spacing reduces cost but may lose narrow details. Test a smaller region first; do not increase tolerance without evaluating the result.</td></tr>
@@ -220,12 +223,12 @@ fixtureChapter('en'),
 <tr><td>2D Roughing requires recalculating the previous operation</td><td>The Previous operation reference needs a calculated toolpath from the immediate predecessor, even if unchecked. Recalculate it or the sequence. Without a predecessor, the app reports using a face, opening or STL top.</td></tr>
 <tr><td>Automatic height requires horizontal faces</td><td>For 2D Roughing's surface reference, faces at different heights or inclined faces do not define one plane. Choose compatible horizontal faces, Lower line, or Previous operation with a calculated predecessor.</td></tr>
 <tr><td>Cavity not recognized or open outline</td><td>Use the top view, click inside the opening and check the selection plane. Review the STL mesh for gaps or broken chains; the app does not automatically close every defect.</td></tr>
-<tr><td>Selected faces project an unexpected area</td><td>The boundary is the union of top XY projections, not an analytical CAD face. Adjust the selection angle and check the highlight; selecting hidden surfaces does not make them accessible.</td></tr>
+<tr><td>Selected faces project an unexpected area</td><td>On a mesh, check projection and chain angle. For STEP, check the selected loop, floor and islands. Inspect from above, then rotate to check tool access.</td></tr>
 <tr><td>“The extra passes… exceed the lower limit”</td><td>In Face Milling, multiply extra count by stepdown. Reduce either value or correct the range only if it matches the intended machining.</td></tr>
 <tr><td>Face Milling removes no material</td><td>With Multiple passes unchecked, it skims the nominal top. Enable the option and program extra passes to remove thickness.</td></tr>
 <tr><td>External Face Milling margins unavailable</td><td>They apply to Entire stock. Silhouette, faces and cavities retain their selected boundaries.</td></tr>
 <tr><td>Tabs lack support or lie below the part bottom</td><td>In 2D Contour, check stock margin, channel width, tab position and height relative to the lower line and STL bottom.</td></tr>
-<tr><td>Point-limit error</td><td>Check which strategy produced the message. The old general 350,000-point limits were removed from 3D Roughing and 3D Parallel; other strategies and selections still have specific limits. Reduce passes/region when indicated while retaining necessary detail.</td></tr>
+<tr><td>Point-limit error</td><td>Isolate the region and check path tolerance and spacing. For a complex image, preview any proposed resolution reduction. Compare counters, islands and narrow strokes before confirming.</td></tr>
 </tbody></table>
 <h2 id="solucao-problemas-ferramentas">Tools and presets</h2>
 <table><thead><tr><th>Message or situation</th><th>Action</th></tr></thead><tbody>
@@ -240,7 +243,7 @@ fixtureChapter('en'),
 <h2 id="solucao-problemas-arquivos">Files and libraries</h2>
 <table><thead><tr><th>Situation</th><th>Action</th></tr></thead><tbody>
 <tr><td>The library “disappeared”</td><td>Check browser, profile, address and private mode. JSON exports are transferable backups; .ofcam preserves tools used in operations, not the complete library.</td></tr>
-<tr><td>Update model asks for a file</td><td>The link depends on browser permissions and support. If absent or inaccessible, select the original STL. The embedded project can still open without this link.</td></tr>
+<tr><td>Update model asks for a file</td><td>If the original file is unavailable or its permission expired, select it again in the same format. The embedded geometry still opens with the project.</td></tr>
 <tr><td>JSON import canceled due to conflict</td><td>Check whether it is a tool or preset library. Tools sharing a T number with different data are not overwritten. Conflicting presets offer replacement confirmation.</td></tr>
 <tr><td>No save confirmation</td><td>Check status below the tree and in Save project. A permission error does not mean the disk file was updated. Explicitly save a copy before closing.</td></tr>
 <tr><td>Invalid/incomplete STL or unexpected dimensions</td><td>Export again in millimeters and check for valid triangles. The importer interprets numbers as mm; it does not detect the original unit.</td></tr>
@@ -253,24 +256,27 @@ fixtureChapter('en'),
 <p>Provide app version, browser, operation, cutter, stepover, stepdown, tolerance, support grid, area and Z limits, together with the full message and steps. An example .ofcam project groups these parameters and the STL. Share only files that may be disclosed; publishing a private part is not necessary to describe an error.</p>`
 },
 {
- id:'instalacao',title:'Online, offline and source-code use',group:'Reference and help',
- summary:'Access Pages, generate a portable edition and understand code, tests and publishing organization.',
- html:`<p>Oficina CAM calculates locally in the browser. A GitHub Pages publication and a portable HTML edition are available. Once generated, the portable edition needs neither Node.js nor a server to open.</p>
+ id:"instalacao",title:"Online, offline and source-code use",group:"Reference and help",
+ summary:"Use the web app, install the desktop edition or build a portable HTML file with offline manuals.",
+ html:`<p>Machining calculations run locally in all editions. The web app loads additional CAD and image files on demand. For offline work, use the installed desktop app or build the portable file below.</p>
 <h2 id="instalacao-online">Online access</h2>
-<p>Open <a href="https://gitalexcampos.github.io/oficina-cam/">Oficina CAM on GitHub Pages</a> in Chrome or Edge. Documentation opens this manual. GitHub serves the application files; importing an STL and calculating in the app does not automatically send the model to the repository.</p>
+<p><a href="https://app.oficinacam.com/">app.oficinacam.com</a> · Help → Documentation</p>
 <p>Projects, libraries and file permissions remain local to the environment. Using the same GitHub account does not synchronize cutters, presets or recovery between computers. Transfer them using <a href="#projetos">.ofcam</a> and JSON backups.</p>
+<h2 id="instalacao-desktop">Desktop</h2><p><a href="https://github.com/gitalexcampos/oficina-cam/releases/latest" target="_blank" rel="noopener noreferrer">Download the latest stable version</a> · Windows x64 (EXE / MSI), macOS (Intel / Apple Silicon DMG), Linux x64 (AppImage / DEB).</p><p>Choose one installer for your system. Back up projects and settings before updating. Desktop includes the manuals, SolidCraft and the optional MCP connection. To check for updates, use the version button.</p>
 <h2 id="instalacao-fonte">Running the modular edition</h2>
-<p>To work with the code, install Git and Node.js. The project is tested with Node.js 24 and uses native APIs, with no npm dependencies to install.</p>
+<p>Use Git and Node.js 24. Install the locked dependencies from the project directory before starting the local server.</p>
 <pre><code>git clone https://github.com/gitalexcampos/oficina-cam.git
 cd oficina-cam
+npm ci
 npm start</code></pre>
 <p>Open <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. The server serves the modular edition in <code>dist/</code>. Reload the browser after editing modules. Stop the server in the terminal with Ctrl+C. If the port is already occupied, check whether another instance is running.</p>
 <p>Do not open <code>dist/index.html</code> directly as a substitute for the portable edition: the modules and Worker are arranged to run through the local server.</p>
 <h2 id="instalacao-portatil">Building the app for offline use</h2>
 <pre><code>npm run build</code></pre>
-<p>The build generates <code>site/index.html</code>, <code>site/manual.html</code> and auxiliary file <code>site/.nojekyll</code>. Application HTML embeds the interface, styles, modules and Worker. Copy the generated files and open the HTML in a browser on the destination computer.</p>
-<p>Another option to generate only the application with an explicit name is:</p>
-<pre><code>node portable.mjs portable-output</code></pre>
+<p>For web hosting, deploy the whole site/ directory. It includes six manuals, workers, Open CASCADE and OpenCV. Copying just site/index.html leaves some import functions unavailable.</p>
+<p>For a self-contained application and the six standalone manuals, run both commands in the repository and take the entire output folder with you.</p>
+<pre><code>node portable.mjs portable-output
+node build-manual.mjs portable-output</code></pre>
 <p>The result is <code>portable-output/Oficina-CAM.html</code>. Generation runs once on the computer with Node.js; the computer opening the completed file does not need it. Features depending on drivers or permissions, such as SpaceMouse and persistent file access, still depend on the environment.</p>
 <p>The published version should not be treated as an automatically installed offline app. For predictable offline work, keep the generated portable edition. With local-file URLs, library persistence may vary by browser and path; retain JSON backups and the .ofcam project.</p>
 <h2 id="instalacao-organizacao">Organization and updates</h2>
@@ -313,7 +319,7 @@ npm run build</code></pre>
 <tr><td>Retract / safe Z</td><td>Withdrawal movement / programmed height for approaches and transfers.</td></tr>
 <tr><td>Preset</td><td>An editable recipe per cutter, material and operation, applied explicitly.</td></tr>
 <tr><td>Toolpath</td><td>Sequence of calculated positions for the tool tip.</td></tr>
-<tr><td>.ofcam / .tap / .json</td><td>Editable project with STL / machine program / library backup.</td></tr>
+<tr><td>.ofcam / .json</td><td>Editable job / library or settings backup.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3 / GRBL 1.1 / LinuxCNC</td></tr><tr><td>Radial load</td><td>Target width of engagement in the XY plane. A calculated value in millimeters does not measure cutting force.</td></tr>
 </tbody></table>
 <h2 id="glossario-unidades">Useful conversions</h2>
 <p><code>mm/s = mm/min ÷ 60</code>. <code>Diameter = 2 × radius</code>. <code>Included cone angle = 2 × angle per side</code>. In presets, <code>step in mm = diameter × percentage ÷ 100</code>. RPM means revolutions per minute.</p>
