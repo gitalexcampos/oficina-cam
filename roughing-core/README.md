@@ -10,13 +10,40 @@ The controlled planners use an early-exit collision query at the same
 clearance threshold. Conventional 3D
 roughing with adaptive mesh resolution uses exact distances. JS still controls
 step lengths, coverage, linking, fixture and selection checks, progress and
-output. The 2D projection and fixed-resolution conventional paths are unchanged.
+output.
 
 The browser, single-file HTML and Tauri WebView run the same WebAssembly code
 inside the calculation worker. Only the compiled module is cached. Each stock
 owns a separate instance, so overlapping levels, hybrid rechecks and rejected
 layouts cannot see each other's cuts. A terminated worker releases its stocks.
 There is no network request or per-point desktop IPC.
+
+## Conventional roughing, Z contours and rest machining
+
+The conventional 2D and 3D planners share the exact squared Euclidean
+distance transform and marching squares implementation. Pocket offsets
+must close. Z-level roughing also keeps open fronts and splits junctions.
+The intersection order, tie handling and endpoint conventions are specific
+to each planner. Conventional operations share the surface rasterizer with
+parallel finishing. The legacy raster roughing operation uses the same
+fixed-grid and adaptive surface queries.
+
+* For 2D pockets Rust computes offsets, sweep coverage and residual connector
+  candidates. JavaScript retains boundary certification and NC rounding.
+* For 3D levels Rust builds the mask and connected components, tracks
+  complete cells and partial boundary sweeps, and checks clearances, volume,
+  retracts and residual material. JavaScript sequences levels, refines
+  fronts, checks fixtures, selects entries and assembles the paths.
+* Z-contour finishing intersects clipped mesh and CAD patches with each
+  plane in Rust. It shares the surface and tool assembly queries with
+  parallel finishing. JavaScript joins and orders certified segments.
+* For rest machining Rust replays the exact prior motions with a conservative
+  upper bound over every stock cell. Arcs use points on the actual circle.
+  The worker exports an owned height array, independent of Wasm memory.
+
+The Node-only switches OFICINA_POCKET_JS, OFICINA_CONVENTIONAL_JS,
+OFICINA_Z_CONTOUR_JS and OFICINA_REST_JS select the respective reference
+implementations when set to 1. Project files do not store these switches.
 
 ## Material removal during playback
 
@@ -52,6 +79,10 @@ node roughing-ranking-parity.test.mjs
 node roughing-history.test.mjs
 node roughing-kernel-parity.test.mjs
 node adaptive-calculation-parity.test.mjs
+node pocket-kernel-parity.test.mjs
+node conventional-kernel-parity.test.mjs
+node z-contour-kernel-parity.test.mjs
+node rest-kernel-parity.test.mjs
 node rest-worker.test.mjs
 ```
 

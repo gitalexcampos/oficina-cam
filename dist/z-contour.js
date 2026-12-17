@@ -2,6 +2,7 @@ import {createCavityGeometry,selectedCavities} from './cavity.js';
 import {cadFaceSelection,isCADFaceAvailable} from './selection-geometry.js';
 import {createSurfaceOracle} from './surface-resolution.js';
 import {getToolReach} from './cutter.js';
+import {createZContourSections} from './z-contour-kernel.js';
 
 const edgeEpsilon=1e-7;
 const mix=(a,b,t)=>a.map((value,i)=>value+(b[i]-value)*t);
@@ -255,20 +256,24 @@ function zContourRows(edges){
 }
 
 function joinAdjacentFacets(edges,ends,clear,maxGap){
- const byEdge=new Map(),pending=[];
+ if(!ends.length||maxGap===0)return;
+ const byEdge=new Map(),pending=[],degree=new Map();
+ for(const [a,b] of edges)for(const point of [a,b]){
+  const key=point.join(',');degree.set(key,(degree.get(key)??0)+1);
+ }
+ // A bridge can only raise a degree. A point already attached to two
+ // certified edges can never need a seam lookup, even after later joins.
  for(const end of ends){
-  if(!end.edge)continue;
-  const list=byEdge.get(end.edge)??[];
+  if(degree.get(end.point.join(','))!==1)continue;
+  const seam=commonEdge(end.vertices,end.contact);
+  if(!seam)continue;
+  const list=byEdge.get(seam)??[];
   for(const other of list){
    const gap=distance(end.point,other.point);
    if(end.facet!==other.facet&&end.side===other.side&&gap>0&&gap<=maxGap)
     pending.push({a:end.point,b:other.point,gap});
   }
-  list.push(end);byEdge.set(end.edge,list);
- }
- const degree=new Map();
- for(const [a,b] of edges)for(const point of [a,b]){
-  const key=point.join(',');degree.set(key,(degree.get(key)??0)+1);
+  list.push(end);byEdge.set(seam,list);
  }
  pending.sort((a,b)=>a.gap-b.gap);
  for(const {a,b} of pending){
@@ -314,6 +319,7 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
  const top=Math.floor((limits.top-oz)*1000+1e-8),bottom=Math.ceil((limits.bottom-oz)*1000-1e-8);
  const step=Math.floor(p.depth*1000+1e-8),paths=[],layers=[];
  if((top-bottom)/step>4000)throw Error('Contorno 3D em Z: reduza a faixa ou aumente o passo vertical.');
+ const sections=createZContourSections(patches,remaining,radius,offset);
  let rejected=0,examined=0;
  const clear=(a,b)=>{
   if(areas.some(area=>area.segmentClearance(a,b)<(area.rectangle?radius:0)+edgeEpsilon))return false;
@@ -321,7 +327,7 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
   return assembly.every(({height,oracle})=>oracle.violation([a[0],a[1],a[2]+height],[b[0],b[1],b[2]+height],true)<=0);
  };
  for(let plane=top;;plane=Math.max(bottom,plane-step)){
-  const z=oz+plane/1000,edges=[],ends=[],segments=[
+  const z=oz+plane/1000,edges=[],ends=[],segments=sections?sections(z):[
    ...cadContourSections(patches,z),...zContourLevelSegments(remaining,z,radius,offset)
   ];
   const uncovered=new Map();let discarded=0;
@@ -339,7 +345,7 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
   };
   for(const {centers:[a,b],contacts:[c,d],facet,vertices,side} of segments){
    const before=discarded;
-   visit(snap(a,z),snap(b,z),c,d,0,{facet,side,edge:commonEdge(vertices,c)},{facet,side,edge:commonEdge(vertices,d)});
+   visit(snap(a,z),snap(b,z),c,d,0,{facet,side,vertices,contact:c},{facet,side,vertices,contact:d});
    // The unused normal of a vertical facet is not missing coverage if its
    // section has a fully verified cut from the other side.
    uncovered.set(facet,Math.min(uncovered.get(facet)??Infinity,discarded-before));

@@ -53,34 +53,7 @@ pub extern "C" fn simulation_init(
     ptr
 }
 
-const FLAT: u32 = 0;
-const BALL: u32 = 1;
-const TAPER: u32 = 2;
-const DRILL: u32 = 3;
-const VBIT: u32 = 4;
-
-struct Tool {
-    kind: u32,
-    radius: f64,
-    tip: f64,
-    tangent: f64,
-    join_z: f64,
-    slope: f64,
-    drill_length: f64,
-}
-
-impl Tool {
-    #[inline]
-    fn offset(&self, d: f64) -> f64 {
-        match self.kind {
-            VBIT => ((d - self.tip) / self.slope).max(0.),
-            DRILL => d / self.radius * self.drill_length,
-            TAPER if d > self.tangent => self.join_z + (d - self.tangent) / self.slope,
-            TAPER => self.tip - (self.tip * self.tip - d * d).max(0.).sqrt(),
-            _ => unreachable!(),
-        }
-    }
-}
+use crate::cutter::{Tool, BALL, FLAT};
 
 struct Motion {
     z: f64,

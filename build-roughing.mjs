@@ -12,6 +12,12 @@ const module=new WebAssembly.Module(bytes);
 const api=new WebAssembly.Instance(module).exports;
 if(WebAssembly.Module.imports(module).length||api.kernel_version()!==1||
  !['stock_init','geometry_start','geometry_append','geometry_finish','geometry_point','geometry_segment',
+   'z_contour_start','z_contour_append','z_contour_plane','z_contour_count',
+   'pocket_init','pocket_field','pocket_level','pocket_points','pocket_cover_init','pocket_covered',
+   'pocket_paint','pocket_segments','pocket_candidate',
+   'conventional_init','conventional_buffer','conventional_selection','conventional_mask','conventional_layer',
+   'conventional_fronts','conventional_cut','conventional_probe','conventional_point','conventional_safe',
+   'rest_init','rest_tool','rest_sweep','rest_stats',
    'simulation_init','simulation_sweep',
    'parallel_start','parallel_append','parallel_finish','parallel_query','parallel_row',
    'parallel_grid_init','parallel_grid_append','parallel_grid_cells','parallel_grid_tool','parallel_grid_height',

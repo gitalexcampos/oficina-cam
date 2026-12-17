@@ -1,3 +1,4 @@
+import {createPocketKernel} from './pocket-kernel.js';
 import {createSelectionGeometry} from './selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from './adaptive-geometry.js';
 import {refineAdaptiveContour} from './adaptive-contour-refinement.js';
@@ -23,12 +24,16 @@ function contourLinks(paths,p,origin,boundaryAt){
 // A cell is marked covered only when its whole square fits in a swept disk;
 // the certificate includes G54 rounding and the sagitta of exported arcs.
 // This closes the central strips/cores left when an offset branch collapses.
-function contourResidual(paths,pathArcs,area,p,origin,z,boundary){
+function contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket){
  const radius=p.diameter/2,h=Math.min(area.h,radius/3),x0=area.x0??0,y0=area.y0??0,nx=Math.ceil(area.nx*area.h/h),ny=Math.ceil(area.ny*area.h/h),diagonal=h*Math.SQRT2/2;
  if(nx*ny>1500000)throw Error('A verificação de cobertura excede 1,5 milhão de células. Reduza a região ou use uma fresa maior.');
- const covered=new Uint8Array(nx*ny),result={paths,pathArcs,p,origin},rows=[];let checked=0,remaining=0;
+ const coverage=pocket?.coverage(area,nx,ny,x0,y0,h,z,origin,contourRounded);
+ const selected=(x,y)=>area.rawMask[Math.min(area.ny-1,Math.floor((y+.5)*h/area.h))*area.nx+Math.min(area.nx-1,Math.floor((x+.5)*h/area.h))];
+ const pointAt=coverage?.point??((x,y)=>contourRounded([x0+(x+.5)*h,y0+(y+.5)*h,z],origin));
+ const covered=coverage?.cells??new Uint8Array(nx*ny),result={paths,pathArcs,p,origin},rows=[];let checked=0,remaining=0;
  const paint=(a,b,sagitta=0)=>{
   const r=radius-diagonal-.004-sagitta;if(r<=0)return;
+  if(coverage)return coverage.paint(a,b,r);
   const loX=Math.max(0,Math.ceil((Math.min(a[0],b[0])-r-x0)/h-.5)),hiX=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/h-.5)),loY=Math.max(0,Math.ceil((Math.min(a[1],b[1])-r-y0)/h-.5)),hiY=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+r-y0)/h-.5)),dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy;
   for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++){
    const k=y*nx+x;if(covered[k])continue;const px=x0+(x+.5)*h,py=y0+(y+.5)*h,t=q?Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/q)):0;
@@ -47,8 +52,8 @@ function contourResidual(paths,pathArcs,area,p,origin,z,boundary){
   // Alternate direction to make neighboring residual strokes connect locally.
   for(let j=0;j<nx;j++){
    const x=y%2?nx-1-j:j,k=y*nx+x;if(covered[k])continue;
-   const ax=Math.min(area.nx-1,Math.floor((x+.5)*h/area.h)),ay=Math.min(area.ny-1,Math.floor((y+.5)*h/area.h));if(!area.rawMask[ay*area.nx+ax])continue;
-   const point=contourRounded([x0+(x+.5)*h,y0+(y+.5)*h,z],origin);checked++;
+   if(!coverage&&!selected(x,y))continue;
+   const point=pointAt(x,y);checked++;
    if(boundary.query(point[0],point[1]).distance<radius+p.allowance+.003)continue;
    if(first&&!clear(last,point))flush();if(!first)first=point;last=point;
   }
@@ -57,22 +62,27 @@ function contourResidual(paths,pathArcs,area,p,origin,z,boundary){
  // Every eligible cell visited above is now wholly covered. Recheck the
  // certificate independently of scan order; never silently leave a nucleus.
  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(!covered[y*nx+x]){
-  const ax=Math.min(area.nx-1,Math.floor((x+.5)*h/area.h)),ay=Math.min(area.ny-1,Math.floor((y+.5)*h/area.h));if(!area.rawMask[ay*area.nx+ax])continue;
-  const point=contourRounded([x0+(x+.5)*h,y0+(y+.5)*h,z],origin);
+  if(!coverage&&!selected(x,y))continue;
+  const point=pointAt(x,y);
   if(boundary.query(point[0],point[1]).distance>=radius+p.allowance+.003)remaining++;
  }
  if(remaining)throw Error('Não foi possível completar a cobertura do acabamento nessa região. Reduza a malha de apoio ou revise a seleção.');
  return {rows,stats:{method:'whole-cell-swept-cutter',resolution:h,cells:nx*ny,checkedCells:checked,residualPaths:rows.length,remainingCells:remaining}};
 }
-function contourInsertResidual(paths,pathArcs,passIndices,rows,p,origin,boundary,pass){
+function contourInsertResidual(paths,pathArcs,passIndices,rows,p,origin,boundary,pass,pocket){
  const groups=[],baseLinks=contourLinks(paths,p,origin,()=>boundary).links;
  for(let i=0;i<paths.length;i++){if(i===0||!baseLinks[i])groups.push({records:[],residual:[]});groups.at(-1).records.push({row:paths[i],arcs:pathArcs[i],pass:passIndices[i]});}
- const fallback={records:[],residual:[]};
+ const fallback={records:[],residual:[]},search=rows.length?pocket?.segmentSearch(groups,origin):null;
  for(const row of rows){
   let owner=null,best=Infinity;
-  for(const group of groups)for(const record of group.records)for(let i=1;i<record.row.length;i++){
-   const a=record.row[i-1],b=record.row[i],dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,((row[0][0]-a[0])*dx+(row[0][1]-a[1])*dy)/q)):0,point=contourRounded([a[0]+t*dx,a[1]+t*dy,a[2]],origin),distance=Math.hypot(point[0]-row[0][0],point[1]-row[0][1]);
+  const test=(group,ax,ay,bx,by,z)=>{
+   const dx=bx-ax,dy=by-ay,q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,((row[0][0]-ax)*dx+(row[0][1]-ay)*dy)/q)):0,point=contourRounded([ax+t*dx,ay+t*dy,z],origin),distance=Math.hypot(point[0]-row[0][0],point[1]-row[0][1]);
    if(distance<best&&boundary.segmentClearance(row[0],point)>=p.diameter/2+p.allowance+.003){best=distance;owner=group;}
+   return best;
+  };
+  if(search)search(row[0],test);
+  else for(const group of groups)for(const {row:base} of group.records)for(let i=1;i<base.length;i++){
+   const a=base[i-1],b=base[i];test(group,a[0],a[1],b[0],b[1],a[2]);
   }
   (owner??fallback).residual.push(row);
  }
@@ -230,15 +240,21 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   mask[(y+1)*nx+x+1]=1;
  }
  report(.1);
- const field=squaredBoundaryDistance(mask,nx,ny);for(let i=0;i<field.length;i++)field[i]=Math.sqrt(field[i])*h;
+ const pocket=createPocketKernel(mask,nx,ny,h);
+ let field,maximum=pocket?.maximum??0;
+ if(!pocket){
+  field=squaredBoundaryDistance(mask,nx,ny);
+  for(let i=0;i<field.length;i++){field[i]=Math.sqrt(field[i])*h;maximum=Math.max(maximum,field[i]);}
+ }
  // Distance samples can overestimate distance between grid nodes. Two cell
  // diagonals conservatively cover interpolation, cell size and NC rounding.
  const extra=Math.SQRT2*h+.003,start=p.diameter/2+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
- let maximum=0;for(const distance of field)maximum=Math.max(maximum,distance);
  const passCount=Math.ceil((maximum-start)/p.step);
  for(let pass=0;start+pass*p.step<maximum;pass++){
   if(pass%Math.max(1,Math.ceil(passCount/50))===0)report(.2+.5*pass/passCount);
-  const loops=contourIsolines(field,nx,ny,h,start+pass*p.step).map(loop=>loop.map(([x,y])=>[x+(area.x0??0),y+(area.y0??0)]));if(!loops.length)break;actualPasses++;
+  const level=start+pass*p.step;
+  const loops=pocket?pocket.level(level,area.x0,area.y0):contourIsolines(field,nx,ny,h,level).map(loop=>loop.map(([x,y])=>[x+(area.x0??0),y+(area.y0??0)]));
+  if(!loops.length)break;actualPasses++;
   const fronts=[];groups.push({offset:pass*p.step,fronts});
   for(const loop of loops){
    let xy=loop,refined=null;
@@ -265,7 +281,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   catch{arcEnabled=false;return [];}
  });
  report(.8);
- const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary),residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses);
+ const residual=contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket),residualPathIndices=contourInsertResidual(paths,pathArcs,passIndices,residual.rows,p,origin,boundary,actualPasses,pocket);
  if(!paths.length&&allowEmpty&&!wallLevel)return null;
  if(!paths.length)throw Error(wallLevel?'Não há área livre para a haste acima do corte útil nessa altura. Desbaste o material restante nas paredes antes do Desbaste 2D ou selecione uma ferramenta com corte útil suficiente.':'A fresa não cabe na área nessa altura. Confira o diâmetro, a face e a altura do acabamento.');
  const direct=contourLinks(paths,p,origin,()=>boundary);

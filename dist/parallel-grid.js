@@ -1,16 +1,18 @@
 import {roughingKernel} from './roughing-kernel.js';
 
-// One separate instance per parallel grid. The exact surface oracle uses
+// One separate instance per surface grid. The exact surface oracle uses
 // another instance; neither owns any data in an exported stock envelope.
 export function createParallelGrid(model,p,h,limits,profile){
- if(p.operation!=='parallel'||(typeof process!=='undefined'&&process.env?.OFICINA_PARALLEL_JS==='1'))return null;
+ const reference=p.operation==='parallel'?'OFICINA_PARALLEL_JS':p.operation==='contours2d'?'OFICINA_POCKET_JS':
+  p.operation==='rough'||p.operation==='adaptive3d'&&!p.adaptiveEngagement?'OFICINA_CONVENTIONAL_JS':null;
+ if(!reference||(typeof process!=='undefined'&&process.env?.[reference]==='1'))return null;
  const k=roughingKernel();
  if(!k?.parallel_grid_init)return null;
  const [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);
  if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');
  // The tolerance planner uses only h unless an envelope must be returned.
  // The triangle work guard still applies in either case.
- const envelope=limits.assumesClearedAbove,chunk=1024;
+ const envelope=limits.assumesClearedAbove||p.operation==='adaptive3d'||p.operation==='contours2d',chunk=1024;
  const ptr=k.parallel_grid_init(nx,ny,h,z,!!profile||!!envelope);
  if(!ptr)return null;
  const input=new Float64Array(k.memory.buffer,ptr,chunk*9);

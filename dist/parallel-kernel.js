@@ -25,7 +25,9 @@ function orderSurfaceIds(extents,order){
 }
 
 export function createParallelSurface(model,p,profile,cad,organize){
- if(p.operation!=='parallel'||(typeof process!=='undefined'&&process.env?.OFICINA_PARALLEL_JS==='1'))return null;
+ const reference=p.operation==='parallel'?'OFICINA_PARALLEL_JS':p.operation==='zContour'?'OFICINA_Z_CONTOUR_JS':
+  p.operation==='rough'?'OFICINA_CONVENTIONAL_JS':null;
+ if(!reference||(typeof process!=='undefined'&&process.env?.[reference]==='1'))return null;
  const kind=['flat','ball','tapered-ball'].indexOf(p.tool);
  const facets=cad?.planarFacets??[],n=model.triangles.length+facets.length;
  if(kind<0||!n)return null;
