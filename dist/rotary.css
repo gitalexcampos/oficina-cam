@@ -42,3 +42,5 @@ body.has-rotary .workspace-label small:not(#rotary-axes),#rotary-axes[hidden],bo
 #rotary-position input,#rotary-position button{margin:0}
 #rotary-position .rotary-line button{height:34px}
 body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{display:none}
+
+#rotary-live{display:block;margin:7px 0 3px;color:#ffcf82;font-variant-numeric:tabular-nums}

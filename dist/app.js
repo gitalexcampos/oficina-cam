@@ -55,7 +55,9 @@ import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
 import {curvedFace} from './curved-faces.js';
 import {generate,parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
-import {Simulation} from './simulation.js';
+import {Simulation,simulationTimingSummary} from './simulation.js';
+import {stoppedLinearMotionDuration} from './machine-motion.js';
+import {stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps} from './stock-materials.js';
 import {assemblySimulationRegion,syncAssemblySimulation} from './assembly-simulation.js';
 import {createFixtureManager} from './fixture-manager.js';
 import {validateFixtures} from './fixtures.js';
@@ -595,7 +597,7 @@ function calculateSavedOperations(){
  if(!entries.length){status('Não há operações para serem calculadas. Crie uma operação e adicione-a ao projeto.','info');return;}
  return recalculateProgram();
 }
-function showProgram(play=false){if(editingDirty)throw Error('Atualize ou descarte a edição antes de simular as selecionadas.');const target=exportTarget();prepareSimulation(target);const program=target.rotaryNC?sim.result:target;$('passes').textContent=program.operations.reduce((n,e)=>n+(e.result.face?.cutPasses??e.result.paths.length),0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=program.paths.reduce((n,row)=>n+row.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('limits-result').hidden=true;draw();if(play)$('sim-play').click();}
+function showProgram(play=false){if(editingDirty)throw Error('Atualize ou descarte a edição antes de simular as selecionadas.');const target=exportTarget();prepareSimulation(target);const program=target;$('passes').textContent=program.operations.reduce((n,e)=>n+(e.result.face?.cutPasses??e.result.paths.length),0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=(program.rotaryNC?program.operations.reduce((n,e)=>n+e.result.paths.reduce((k,row)=>k+row.length,0),0):program.paths.reduce((n,row)=>n+row.length,0)).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('limits-result').hidden=true;draw();if(play)$('sim-play').click();}
 function operationParameters(entry){return {...(entry.parameters??entry.result?.p),pathControl:'continuous',meshMode:'adaptive'};}
 function programReady(chosen=selectedEntries()){return !rotationPending&&chosen.length>0&&chosen.every(e=>e.result?.paths?.length&&!e.needsAreaReview&&machineHolderResultMatches(e.result,selectedMachine)&&(typeof fixtureManager==='undefined'||!fixtureManager?.isResultCurrent||fixtureManager.isResultCurrent(e.result)));}
 function checkOperationMetadata(next){
@@ -1504,6 +1506,15 @@ function draw({frameOnly=false}={}){
   if(arrangingAssembly())return;
  }
  toolReachUI?.sync(false);$('showpath').closest('label').hidden=simActive||simulationPanelOpen;const reachDisplay=toolReachUI?.getDisplayModel({simulation:simActive||simulationPanelOpen}),reachLegend=reachDisplay?toolReachUI?.getMapLegend?.():null;$('reach-map-legend').hidden=!reachDisplay;$('reach-map-legend').closest('.legend').classList.toggle('reach-map-active',!!reachDisplay);$('reach-map-tool').textContent=reachLegend?.toolLabel??'Alcance da ferramenta';$('reach-map-coverage').textContent=reachLegend?.coverageLabel??'';orientationCube?.update(yaw+workAxisAngle(),pitch,roll);if(!model||!W)return;if(!frameOnly)ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
+if(simActive&&sim?.indexed){
+ cameraFrame=rotaryUI.frame(sim,{ctx,W,H,frameOnly,yaw,pitch,roll,panX,panY,zoom,projectViewDirection,
+  stock:$('sim-view').value==='stock',showTool:$('sim-show-tool').checked,drawTool,
+  limits:$('showlimits').checked?drawLimits:null,visual:{...stockAppearance(),preview:simPlaying||Math.abs(simTarget-sim.time)>1e-7},
+  paths:(group,project)=>{if($('sim-show-paths').checked)paintPaths(group,project);},
+  drawModel:(mesh,project)=>{if(!modelRenderer.draw(ctx,mesh,project,W,H,{areaMode:'stock'}))paintFallback(mesh,project,'stock');}
+ });
+ return;
+}
 const region=simActive&&sim?.stock?.region;
 const raw=([x,y,v])=>projectViewDirection([x-w/2,y-d/2,v],yaw,pitch,roll);
 const extent=Math.max(Number($('marginX').value)||0,Number($('marginY').value)||0)+(simActive&&sim&&!$('sim-show-tool').checked?0:operation==='profile2d'?(Number($('diameter').value)||0)+(Number($('profileWidth').value)||0):operation==='face'?(Number($('diameter').value)||0)/2+(Number($('faceExtension').value)||0)+.01:simActive&&sim?Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>cutterProfile(e.result.p).radius)):0),upper=simActive&&sim&&$('sim-show-tool').checked?sim.result.p.safe+Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>['vbit','tapered-ball'].includes(e.result.p.tool)?e.result.p.flute:Math.max(e.result.p.diameter/2,Math.min(e.result.p.flute,Math.max(...model.size)*.32)))):Math.max(0,Number($('top').value)||0),bounds=[];
@@ -1534,7 +1545,8 @@ const targetPanel=model.assemblyParts&&!reachDisplay&&!simActive&&!simulationPan
 const targetView=targetPanel?.panel==='operation'&&targetPanel.tab==='area'&&(assemblyTargets?.picking()||!zPreview&&['stock','silhouette'].includes(displayMode))
  ?assemblyTargetView(model,assemblyTargets.read()):null;
 if(targetView)displayFaces=targetView.selected;
-if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,displayModel,project,W,H,{areaMode:targetView||zPreview?'faces':displayMode,selectedFaces:displayFaces})){
+if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,displayModel,project,W,H,{areaMode:targetView||zPreview?'faces':displayMode,selectedFaces:displayFaces}))paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview);
+function paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview){
  // Full-mesh fallback when WebGL is unavailable: never skip STL triangles.
  const faces=displayModel.triangles.map((t,index)=>{const pts=[project(t.slice(0,3)),project(t.slice(3,6)),project(t.slice(6,9))];return {pts,depth:pts.reduce((s,p)=>s+p[2],0)/3,t,index};});faces.sort((a,b)=>a.depth-b.depth);
  for(const {pts,t,index} of faces){const ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz)||1,light=Math.abs((nx*.3+ny*-.5+nz*.8)/len),shade=Math.round(115+light*110);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=reachDisplay?reachStatusColor(reachDisplay.reachStatuses[index]):`rgb(${shade},${shade},${Math.min(255,shade+5)})`;ctx.fill();if(!reachDisplay&&(targetView?displayFaces.has(index):displayMode==='silhouette'||((zPreview||displayMode==='faces')&&displayFaces.has(index)))){ctx.fillStyle='#dc9bdf65';ctx.fill();}}
@@ -1542,7 +1554,8 @@ if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,dis
 if(targetView?.selected.size)for(const [a,b] of assemblyOutline(targetView))line([a[0],a[1],0],[b[0],b[1],0],'#ff96f1',2);
 if(simActive&&sim&&$('sim-view').value==='stock')drawStock(project);fixtureManager?.draw(ctx,project);if(!zPreview&&!['faces','cavity'].includes(displayMode))$('boundary-legend').hidden=true;
 const mx=Number($('marginX').value)||0,my=Number($('marginY').value)||0,top=Number($('top').value)||0;ctx.setLineDash([4,5]);let box=region?[[region.x0,region.y0],[region.x1,region.y0],[region.x1,region.y1],[region.x0,region.y1]]:[[-mx,-my],[w+mx,-my],[w+mx,d+my],[-mx,d+my]];if(typeof rotary!=='undefined'&&rotary){if(!simActive)rotaryUI.draw(line);}else for(let i=0;i<4;i++){let a=box[i],b=box[(i+1)%4];line([...a,top],[...b,top],'#a3b8ac65');line([...a,blockBottom],[...b,blockBottom],'#a3b8ac65');line([...a,blockBottom],[...a,top],'#a3b8ac45');}ctx.setLineDash([]);
-for(const visibleResult of pickingZero?[]:visibleToolpathResults()){
+for(const visibleResult of pickingZero?[]:visibleToolpathResults())paintPaths(visibleResult,project);
+function paintPaths(visibleResult,project){
  if(!simActive&&visibleResult.scallop?.missed?.length){
   ctx.fillStyle='#f5a661';
   for(const point of visibleResult.scallop.missed){const [x,y]=project(point);ctx.fillRect(x-1,y-1,2,2);}
@@ -1570,14 +1583,15 @@ if($('showlimits').checked&&!pickingZero)drawLimits(project,box);
 updateZeroHandles(project,box,top,blockBottom);
 const zero=currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText('G54 · ZERO',q[0]+9,q[1]+14);}
 }
-function drawLimits(project,box){
- const limits=simActive&&sim?.result.operations?sim.result.operations[sim.operationIndex].result.limits:currentLimits(),origin=currentOrigin();if(!limits||!origin)return;
+function drawLimits(project,box,setupOrigin){
+ const limits=simActive&&sim?.result.operations?sim.result.operations[sim.operationIndex].result.limits:currentLimits(),origin=setupOrigin??currentOrigin();if(!limits||!origin)return;
  for(const [level,color,label] of [[limits.top,'#7cd7ef','Superior'],[limits.bottom,'#f1b36c','Inferior']]){
   const points=box.map(p=>project([...p,level]));ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=color+'0a';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.8;ctx.setLineDash([7,4]);ctx.stroke();ctx.setLineDash([]);
   const anchor=points.reduce((best,p)=>p[0]>best[0]?p:best),text=label+' · G54 Z'+(level-origin.position[2]).toFixed(3);ctx.font='bold 10px sans-serif';const width=ctx.measureText(translateText(text)).width+12,x=Math.max(5,Math.min(W-width-5,anchor[0]+8)),y=Math.max(18,Math.min(H-12,anchor[1]+(label==='Superior'?-12:18)));ctx.fillStyle='#102025ed';ctx.fillRect(x-4,y-12,width,18);ctx.fillStyle=color;ctx.fillText(text,x+2,y);
  }
 }
 function clearSimulation(){
+ if(typeof sim!=='undefined'&&sim?.indexed)rotaryUI.clearFrame();
  if(typeof syncAssemblySimulation==='function')syncAssemblySimulation(document,model,null);
  $('sim-scope').textContent='Operação atual';cancelAnimationFrame(simFrame);simFrame=0;simLastDraw=0;sim=null;stockRenderer.clear?.();simPlaying=false;simActive=false;simTarget=0;
  for(const id of ['sim-play','sim-reset','sim-end','sim-progress','sim-view','sim-inspect'])$(id).disabled=true;
@@ -1585,12 +1599,12 @@ function clearSimulation(){
  $('sim-detail').textContent='A qualidade altera apenas a simulação. O percurso e o G-code são preservados.';
 }
 function updateSimulationDetail(basic=false){
- if(!sim)return;const s=sim.stock,h=Math.max(s.dx,s.dy),names={standard:'Rápida',detail:'Detalhada',finish:'Acabamento'};
+ if(!sim)return;if(sim.indexed)return rotaryUI.detail(sim);const s=sim.stock,h=Math.max(s.dx,s.dy),names={standard:'Rápida',detail:'Detalhada',finish:'Acabamento'};
  $('sim-detail').textContent=names[s.quality??'standard']+' · amostras XY a cada '+h.toFixed(3)+' mm · '+s.nx+' × '+s.ny+'. '+(s.samplingLimited?'Limite de detalhe para este tamanho de bloco. ':'')+'Detalhes próximos desse espaçamento ou menores podem não aparecer.'+(basic?' Visualização simplificada neste navegador.':'');
 }
 function describeSimulation(){
  if(typeof syncAssemblySimulation==='function')syncAssemblySimulation(document,model,sim);
- if(!sim)return;const target=sim.result,s=sim.stock,restStart=target.restStock??target.operations?.[0]?.result?.restStock;
+ if(!sim)return;if(sim.indexed)return rotaryUI.describe(sim);const target=sim.result,s=sim.stock,restStart=target.restStock??target.operations?.[0]?.result?.restStock;
  $('sim-scope').textContent=target.operations?'Operações selecionadas · '+target.operations.length+' operações':'Operação atual · prévia isolada';
  $('sim-note').textContent=(restStart?'Estoque previsto das operações anteriores: pressupõe que as predecessoras foram executadas. '+(target.operations?'A prévia acumula as operações selecionadas a partir desse estoque. ':''):target.operations?'Remoção acumulada somente das operações selecionadas, na ordem da árvore, desde o bloco completo. ':'Topo inicial: G54 Z'+(s.top-target.origin.position[2]).toFixed(3)+' mm. '+(target.limits?.assumesClearedAbove?(target.stockEnvelope?'Excesso acima considerado removido; picos protegidos preservados. ':'Material acima do topo inicial considerado removido. '):''))+'Prévia geométrica da ferramenta, sem prever rugosidade real, vibração ou flexão. '+(isBuiltInMachineName(selectedMachine)?'Tempo estimado com os limites e aceleração da máquina padrão.':'Tempo estimado com os limites e aceleração da máquina “'+selectedMachine.name+'”.')+' Inclui pausas do programa e o tempo configurado para trocas manuais. O ajuste de cantos é uma aproximação; não configura nem reproduz exatamente o CV do Mach3. A verificação de fixadores é separada: consulte Configuração → Fixadores e o escopo do relatório.';
  const scallops=target.operations?.map(entry=>entry.result.scallop).filter(Boolean)??(target.scallop?[target.scallop]:[]);
@@ -1598,14 +1612,18 @@ function describeSimulation(){
  updateSimulationDetail();
 }
 function applyProjectMachine(value){
- const next=validateMachineProfile(value),holderChanged=machineHolderKey(next)!==machineHolderKey(selectedMachine),target=sim?.result,wasActive=simActive,replacement=target&&!holderChanged?new Simulation(target,{quality:$('sim-quality').value,machine:next}):null;selectedMachine=next;
+ const next=validateMachineProfile(value),holderChanged=machineHolderKey(next)!==machineHolderKey(selectedMachine),target=sim?.source??sim?.result,wasActive=simActive,replacement=target&&!holderChanged&&!sim?.indexed?new Simulation(target,{quality:$('sim-quality').value,machine:next}):null;selectedMachine=next;
  if(holderChanged){toolReachUI?.cancel?.();setupChanged('Porta-ferramenta da máquina alterado');return;}
  if(target){prepareSimulation(target,replacement);simActive=wasActive;}
  markProjectChanged();renderProgram();draw();
 }
 function prepareSimulation(target=result,prepared=null){
- if(target?.rotaryNC)target=rotaryUI.simulated(target.rotaryNC);
- clearSimulation();sim=prepared??new Simulation(target,{quality:$('sim-quality').value,machine:selectedMachine});if(typeof rotary!=='undefined'&&rotary)rotaryUI.decorateSimulation(sim);simTarget=0;simActive=simulationPanelOpen;
+ clearSimulation();
+ // Do not allocate a volume while editing. Starting playback always prepares
+ // the full selected program, even if only one position is in the viewport.
+ if(typeof rotary!=='undefined'&&rotary&&!simulationPanelOpen)return;
+ const options={quality:$('sim-quality').value,machine:selectedMachine};
+ sim=prepared??(target?.rotaryNC?rotaryUI.simulated(target,options):new Simulation(target,options));simTarget=0;simActive=simulationPanelOpen;
  for(const id of ['sim-play','sim-reset','sim-end','sim-progress','sim-view','sim-inspect'])$(id).disabled=false;
  describeSimulation();updateSimulationUI();
 }
@@ -1615,8 +1633,8 @@ function rebuildSimulationQuality(toEnd=false,regionId=sim?.stock?.region?.id??'
  if(!regionChanged&&(regionId||old.stock.quality===$('sim-quality').value)){simPlaying=false;simActive=true;simTarget=Math.min(wanted,sim.plan.duration);describeSimulation();updateSimulationUI();draw();if(Math.abs(simTarget-sim.time)>1e-7)scheduleSimulation();return;}
  try{
   const region=regionId?assemblySimulationRegion(model,old.result,regionId):null;
-  const next=new Simulation(old.result,{quality:$('sim-quality').value,machine:selectedMachine,region});
-  if(typeof rotary!=='undefined'&&rotary)rotaryUI.decorateSimulation(next);
+  const options={quality:$('sim-quality').value,machine:selectedMachine,region};
+  const next=old.indexed?rotaryUI.simulated(old.source,options):new Simulation(old.result,options);
   if(regionChanged){
    if(region){
     next.wholeView=old.wholeView??{zoom,panX,panY,view:$('sim-view').value};
@@ -1631,9 +1649,9 @@ function rebuildSimulationQuality(toEnd=false,regionId=sim?.stock?.region?.id??'
 }
 function timeText(t){t=Math.floor(t);return `${Math.floor(t/60).toString().padStart(2,'0')}:${(t%60).toString().padStart(2,'0')}`;}
 function simulationOperationLabel(entry){return entry.name===operationNames[entry.result.p.operation]?translateText(entry.name):entry.name;}
-function updateSimulationUI(){if(!sim)return;$('sim-play').dataset.playing=String(simPlaying);const pct=sim.plan.duration?sim.time/sim.plan.duration:0;$('sim-progress').value=Math.round(pct*1000);$('sim-percent').textContent=(pct*100).toFixed(1)+'%';$('sim-time').textContent=timeText(sim.time)+' / '+timeText(sim.plan.duration);$('sim-position').textContent=toWork(sim.position,sim.result.origin).map((v,i)=>'XYZ'[i]+' '+v.toFixed(2)).join('   ');$('sim-volume').textContent=(sim.stock.region?assemblyText('simRegionVolume')+' ≈ ':'Removido ≈ ')+(sim.stock.removed/1000).toFixed(2)+' cm³';const labels={ready:'Pronta para simular',rapid:'Deslocamento rápido / retração',plunge:'Mergulho em avanço',cut:'Corte em avanço',dwell:'Pausa programada',done:'Simulação concluída'};const pending=Math.abs(simTarget-sim.time)>1e-7;$('sim-state').textContent=(pending?'Atualizando material… · ':simPlaying?'Reproduzindo · ':simActive&&sim.kind!=='done'?'Pausada · ':'')+(['ready','done','dwell'].includes(sim.kind)?labels[sim.kind]:currentDisplayKind()==='entry'?'Entrada em hélice / rampa / mergulho':currentDisplayKind()==='travel'?'Deslocamento / fora do bloco':labels.cut)+(sim.result.operations?' · '+(sim.operationIndex+1)+'/'+sim.result.operations.length+' “'+simulationOperationLabel(sim.result.operations[sim.operationIndex])+'” · T'+sim.result.operations[sim.operationIndex].toolNumber:'');$('sim-play').textContent=simPlaying?'Ⅱ Pausar':sim.time>=sim.plan.duration?'↻ Reproduzir':'▶ Simular';}
+function updateSimulationUI(){if(!sim)return;$('sim-play').dataset.playing=String(simPlaying);const pct=sim.plan.duration?sim.time/sim.plan.duration:0;$('sim-progress').value=Math.round(pct*1000);$('sim-percent').textContent=(pct*100).toFixed(1)+'%';$('sim-time').textContent=timeText(sim.time)+' / '+timeText(sim.plan.duration);$('sim-position').textContent=toWork(sim.position,sim.result.origin).map((v,i)=>'XYZ'[i]+' '+v.toFixed(2)).join('   ');$('sim-volume').textContent=(sim.stock.region?assemblyText('simRegionVolume')+' ≈ ':'Removido ≈ ')+(sim.stock.removed/1000).toFixed(2)+' cm³';const labels={ready:'Pronta para simular',rapid:'Deslocamento rápido / retração',plunge:'Mergulho em avanço',cut:'Corte em avanço',dwell:'Pausa programada',done:'Simulação concluída'};const pending=Math.abs(simTarget-sim.time)>1e-7;$('sim-state').textContent=(pending?'Atualizando material… · ':simPlaying?'Reproduzindo · ':simActive&&sim.kind!=='done'?'Pausada · ':'')+(['ready','done','dwell'].includes(sim.kind)?labels[sim.kind]:currentDisplayKind()==='entry'?'Entrada em hélice / rampa / mergulho':currentDisplayKind()==='travel'?'Deslocamento / fora do bloco':labels.cut)+(sim.result.operations?' · '+(sim.operationIndex+1)+'/'+sim.result.operations.length+' “'+simulationOperationLabel(sim.result.operations[sim.operationIndex])+'” · T'+sim.result.operations[sim.operationIndex].toolNumber:'');if(sim.indexed)rotaryUI.progress(sim,pending,simPlaying);$('sim-play').textContent=simPlaying?'Ⅱ Pausar':sim.time>=sim.plan.duration?'↻ Reproduzir':'▶ Simular';}
 function scheduleSimulation(){if(!simFrame)simFrame=requestAnimationFrame(tickSimulation);}
-function tickSimulation(now){simFrame=0;if(!sim)return;const dt=simLast?Math.min(.1,(now-simLast)/1000):0;simLast=now;if(simPlaying&&Math.abs(simTarget-sim.time)<1e-7)simTarget=Math.min(sim.plan.duration,simTarget+dt*Number($('sim-speed').value));const reached=sim.advance(simTarget,simPlaying?400:10000,simPlaying?10:20);if(sim.time>=sim.plan.duration-1e-7)simPlaying=false;updateSimulationUI();if(reached||now-simLastDraw>=120){draw();simLastDraw=now;}if(simPlaying||!reached)scheduleSimulation();}
+function tickSimulation(now){simFrame=0;if(!sim)return;const dt=simLast?Math.min(.1,(now-simLast)/1000):0;simLast=now;if(simPlaying&&Math.abs(simTarget-sim.time)<1e-7){const delta=dt*Number($('sim-speed').value);simTarget=sim.indexed?sim.playTarget(delta):Math.min(sim.plan.duration,simTarget+delta);}const reached=sim.advance(simTarget,simPlaying?400:10000,simPlaying?10:20);if(sim.time>=sim.plan.duration-1e-7)simPlaying=false;updateSimulationUI();if(reached||now-simLastDraw>=120){draw();simLastDraw=now;}if(simPlaying||!reached)scheduleSimulation();}
 $('sim-play').onclick=()=>{if(!sim)return;simActive=true;if(simPlaying){simPlaying=false;simTarget=sim.time;}else{if(sim.time>=sim.plan.duration-1e-7){sim.reset();simTarget=0;}simPlaying=true;simLast=0;}updateSimulationUI();scheduleSimulation();};
 $('sim-reset').onclick=()=>{if(!sim)return;simPlaying=false;simTarget=0;simActive=true;sim.reset();updateSimulationUI();draw();};
 $('sim-end').onclick=()=>{if(!sim)return;simPlaying=false;simActive=true;simTarget=sim.plan.duration;scheduleSimulation();};
@@ -1664,13 +1682,13 @@ function drawStock(project){
  polys.sort((a,b)=>a.depth-b.depth);for(const {pts,shade} of polys){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=shade;ctx.fill();}
 }
 function currentDisplayParts(){const segment=sim?.currentSegment;return segment?motionDisplayParts({...segment,b:sim.position},sim.result):[];}
-function currentDisplayKind(){return currentDisplayParts().at(-1)?.kind??(sim?.kind==='rapid'?'travel':sim?.kind==='plunge'?'entry':'cut');}
+function currentDisplayKind(){if(sim?.indexed&&!sim.currentSegment)return 'travel';return currentDisplayParts().at(-1)?.kind??(sim?.kind==='rapid'?'travel':sim?.kind==='plunge'?'entry':'cut');}
 function drawTool(project,line,scale){const pos=sim.position,p=sim.currentParameters,r=p.diameter/2,length=Math.min(p.flute,Math.max(...model.size)*.32),color=['ready','done'].includes(sim.kind)?'#d6e2e8':PATH_COLORS[currentDisplayKind()];
  const ring=(radius,z)=>Array.from({length:20},(_,i)=>[pos[0]+radius*Math.cos(i*Math.PI/10),pos[1]+radius*Math.sin(i*Math.PI/10),pos[2]+z]);
  const profile=cutterProfile(p),rings=p.tool==='vbit'?profile.sectionHeights.map(z=>ring(profile.radiusAtHeight(z),z)):p.tool==='drill'?[ring(profile.radiusAtHeight(0),0),ring(r,drillPointLength(p.diameter,p.drillAngle)),ring(r,p.flute)]:p.tool==='tapered-ball'?[...Array.from({length:7},(_,i)=>{const z=profile.tangentZ*i/6;return ring(profile.radiusAtHeight(z),z);}),ring(profile.radius, p.flute)]:p.tool==='ball'?[ring(0,0),ring(r*.707,r*.293),ring(r,r),ring(r,Math.max(length,r))]:[ring(r,0),ring(r,length)];let faces=[];
  for(let k=1;k<rings.length;k++)for(let i=0;i<20;i++){let q=[rings[k-1][i],rings[k-1][(i+1)%20],rings[k][(i+1)%20],rings[k][i]].map(project);faces.push({q,depth:q.reduce((n,v)=>n+v[2],0)/4});}
  faces.sort((a,b)=>a.depth-b.depth);ctx.globalAlpha=.8;for(const {q} of faces){ctx.beginPath();q.forEach((v,i)=>i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#192a2870';ctx.lineWidth=.5;ctx.stroke();}ctx.globalAlpha=1;
- let tip=project(pos);ctx.beginPath();ctx.arc(tip[0],tip[1],3,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle=color;ctx.font='10px sans-serif';ctx.fillText(sim.kind==='done'?'Fim':sim.kind==='ready'?'Ponta da fresa':currentDisplayKind()==='entry'?'G1 · entrada':currentDisplayKind()==='travel'?'Deslocamento':'G1 · corte',tip[0]+10,tip[1]-8);
+ let tip=project(pos);ctx.beginPath();ctx.arc(tip[0],tip[1],3,0,2*Math.PI);ctx.fillStyle='#fff';ctx.fill();ctx.fillStyle=color;ctx.font='10px sans-serif';ctx.fillText(sim.kind==='index'?rotaryUI.tr('indexing'):sim.kind==='done'?'Fim':sim.kind==='ready'?'Ponta da fresa':currentDisplayKind()==='entry'?'G1 · entrada':currentDisplayKind()==='travel'?'Deslocamento':'G1 · corte',tip[0]+10,tip[1]-8);
 }
 new ResizeObserver(()=>{let r=canvas.getBoundingClientRect(),dpi=window.devicePixelRatio||1;W=r.width;H=r.height;canvas.width=Math.round(W*dpi);canvas.height=Math.round(H*dpi);ctx.setTransform(dpi,0,0,dpi,0,0);draw();}).observe(canvas);
 function endViewDrag(){if(typeof assemblyPointer!=='undefined'&&assemblyPointer){assemblyUI?.pointerUp(0,0,assemblyPointer.id,true);assemblyPointer=null;}if(fixturePointer){fixtureManager?.pointerUp(0,0,fixturePointer.id,{cancel:true});fixturePointer=null;}drag=null;pointerStart=null;canvas.classList.remove('is-panning','is-rotating');}
@@ -1846,12 +1864,19 @@ async function indexedModule(){
  if(rotaryUI)return rotaryUI;
  if(!rotaryLoading)rotaryLoading=loadRotary().then(kit=>{
   rotaryUI=kit.mountRotary(kit,{
-   rotateModel,message:status,engine:{createProgram,gcodeLines,requiresToolChange},
+   rotateModel,message:status,engine:{createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,
+     stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps},
    state:()=>({assembly,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,
     fixtures:fixtureManager?.getFixtures()??[],busy:projectIOBusy||projectRestoring||worker||recalculationRun||cavityWorker||projectTabsBusy||assemblyUI?.isPacking?.(),
     editing:editingId!==null,draft:draftPending,pendingRotation:rotationPending}),
    toggle:toggleIndexed,position:setIndexedPosition,
-   simulate:target=>{prepareSimulation(target);renderProgram();draw();},
+    seek:i=>{
+     if(!sim?.indexed)return;
+     const t=sim.groupTime(i);if(t===undefined)return;
+     simPlaying=false;simActive=true;simTarget=t;
+     scheduleSimulation();
+    },
+    playback:()=>sim?.indexed?sim:null,
    repeat:(source,copies)=>{
     const added=copies.map(parameters=>({id:nextOperationId++,toolNumber:source.toolNumber,name:source.name,
      parameters,result:null,selected:true,needsAreaReview:false}));

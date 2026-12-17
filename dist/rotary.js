@@ -35,7 +35,12 @@ const labels={
  busy:['Termine o cálculo, a orientação ou a edição antes de continuar.','Finish the calculation, orientation or edit first.',"Finalice el cálculo, la orientación o la edición antes de continuar.", "Schließen Sie zuerst die Berechnung, die Ausrichtung oder die Bearbeitung der Einstellungen ab.", "Terminare il calcolo, l’orientamento o la modifica prima di continuare.", "Terminez le calcul, l’orientation ou la modification avant de continuer."],
  post:['O modo 3+1 requer Mach3 e uma montagem sem fixadores de três eixos.','3+1 requires Mach3 and a setup without 3-axis fixtures.',"El modo 3+1 requiere Mach3 y una configuración sin dispositivos de sujeción de 3 ejes.", "Für 3+1 benötigen Sie Mach3 und eine Einrichtung ohne 3-Achs-Spannmittel.", "La modalità 3+1 richiede Mach3 e una configurazione senza dispositivi di staffaggio a 3 assi.", "Le mode 3+1 nécessite Mach3 et une configuration sans dispositifs de serrage 3 axes."],
  review:['O ângulo mudou. Selecione novamente a geometria desta operação.','Angle changed. Select this operation’s geometry again.',"El ángulo ha cambiado. Vuelva a seleccionar la geometría de esta operación.", "Der Winkel hat sich geändert. Wählen Sie die Geometrie dieser Operation erneut aus.", "L’angolo è cambiato. Selezionare di nuovo la geometria dell’operazione.", "L’angle a changé. Sélectionnez à nouveau la géométrie de cette opération."],
- sim:['Simulação por posição. Cada grupo começa com bloco novo. A vista mostra a superfície superior.','Simulation by position. Each group starts with fresh stock. The view shows the upper surface.',"Simulación por posición. Cada grupo comienza con un bloque nuevo. La vista muestra la superficie superior.", "Simulation je Position. Jede Gruppe beginnt mit einem neuen Rohteil. Die Ansicht zeigt die Oberseite.", "Simulazione per posizione. Ogni gruppo inizia con un nuovo grezzo. La vista mostra la superficie superiore.", "Simulation par position. Chaque groupe commence avec un nouveau brut. La vue montre la surface supérieure."],
+ sim:['A remoção se acumula nas posições marcadas, na ordem da árvore. Selecione uma posição para ir ao início do corte.','Cuts accumulate across checked positions in tree order. Select a position to jump to the start of its cut.','La retirada se acumula en las posiciones marcadas en orden. Seleccione una posición para ir al inicio del corte.','Der Abtrag bleibt über alle ausgewählten Positionen erhalten. Position wählen, um zum Schnittanfang zu springen.','Il materiale asportato resta rimosso nelle posizioni selezionate, in ordine. Selezionare una posizione per andare a inizio taglio.','La matière retirée reste enlevée au fil des positions cochées. Sélectionnez une position pour aller au début de la coupe.'],
+ indexing:['Giro do eixo A','Indexing A','Giro del eje A','A-Achse dreht','Rotazione asse A','Rotation de l’axe A'],
+ grid:['Resolução do volume','Volume resolution','Resolución del volumen','Volumenauflösung','Risoluzione del volume','Résolution du volume'],
+ limitGrid:['Detalhes menores que a resolução podem não aparecer.','Details smaller than the resolution may be lost.','Los detalles menores que la resolución pueden perderse.','Kleinere Details als die Auflösung können verloren gehen.','I dettagli più piccoli della risoluzione potrebbero non apparire.','Les détails plus fins que la résolution peuvent disparaître.'],
+ accumulated:['Simulação acumulada','Cumulative simulation','Simulación acumulada','Kumulative Simulation','Simulazione cumulativa','Simulation cumulée'],
+ hint:['O giro começa em A0° e usa o avanço angular programado, sem aceleração de A. A marca âmbar acompanha a peça. A simulação não verifica colisões com a fixação.','Indexing starts at A0° at the programmed angular feed, without A acceleration. The amber mark follows the part. Fixture collisions are not checked.','Giro desde A0° al avance angular programado, sin aceleración de A. La marca ámbar gira con la pieza. No se verifican colisiones con la sujeción.','Drehung ab A0° mit programmiertem Winkelvorschub ohne Beschleunigung von A. Die gelbe Markierung dreht sich mit dem Werkstück. Keine Prüfung auf Kollisionen mit Spannmitteln.','Rotazione da A0° con avanzamento angolare programmato, senza accelerazione di A. Il segno ambra segue il pezzo. Collisioni con i fissaggi non verificate.','Rotation depuis A0° à l’avance programmée sans accélération de A. Le repère orange suit la pièce. Les collisions avec les fixations ne sont pas vérifiées.'],
  group:['Grupo de corte','Cutting group',"Grupo de corte", "Bearbeitungsgruppe", "Gruppo di lavorazione", "Groupe d’usinage"],
  time:['Giros de A, estimativa adicional','A indexing, extra estimated time',"Giros de A, tiempo adicional estimado", "Geschätzte Zusatzzeit für A-Drehungen", "Tempo aggiuntivo stimato per le rotazioni di A", "Temps supplémentaire estimé pour les rotations de A"],
  ready:['Eixo A ativo. Escolha o ângulo em Geometria antes de selecionar a região.','A axis active. Choose the angle under Geometry before selecting a region.',"Eje A activo. Elija el ángulo en Geometría antes de seleccionar la región.", "A-Achse aktiv. Stellen Sie unter Geometrie den Winkel ein, bevor Sie den Bereich auswählen.", "Asse A attivo. Impostare l’angolo in Geometria prima di selezionare la regione.", "Axe A actif. Réglez l’angle dans Géométrie avant de sélectionner la zone."],
@@ -73,7 +78,7 @@ export function mountRotary(kit,host){
  $('panel-area').prepend(position);
  const summary=panel('rotary-summary','<strong></strong><p></p>');
  $('rotary-open').after(summary);
- const sim=panel('rotary-sim','<label>'+span('group')+'<select id="rotary-group"></select></label><p data-i="sim"></p>');
+ const sim=panel('rotary-sim','<label>'+span('group')+'<select id="rotary-group"></select></label><strong id="rotary-live"></strong><p data-i="sim"></p>');
  $('sim-region-field').before(sim);
  const repeats=panel('rotary-repeats','<strong></strong><details><summary data-i="repeat"></summary><div class="rotary-line">'+input('count','count','','value="4" min="2" max="20"')+input('pitch','pitch','','value="90"')+button('repeat','repeat')+'</div><p data-i="only"></p></details>');
  $('program-list').before(repeats);
@@ -84,7 +89,7 @@ export function mountRotary(kit,host){
  });
  const get=id=>$('rotary-'+id);
  const controls=['length','width','height','offsetY','offsetZ','fixtureRadius','clearance','degreesPerMinute'];
- let session=null,selectedGroup=0;
+ let session=null,renderer;
  const refError=k=>{throw Error(tr(k));};
  function language(){
   for(const node of [dlg,position,summary,sim,repeats,...notes])for(const el of node.querySelectorAll('[data-i]')){
@@ -146,13 +151,7 @@ export function mountRotary(kit,host){
  get('angle-apply').onclick=()=>run(()=>turn(get('angle').valueAsNumber));
  get('angle').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();get('angle-apply').click();}};
  for(const b of position.querySelectorAll('[data-a]'))b.onclick=()=>run(()=>turn(+b.dataset.a));
- get('group').onchange=()=>run(()=>{
-  const s=host.state(),wanted=+get('group').value;
-  if(s.editing||s.draft){get('group').value=selectedGroup;refError('cancelEdit');}
-  const g=program(s.entries.filter(e=>e.selected!==false)).groups[wanted];
-  if(!g)refError('busy');
-  selectedGroup=wanted;host.position(session.geometry.pose(g.angle),true);host.simulate(g.program);
- });
+ get('group').onchange=()=>run(()=>host.seek(+get('group').value));
  get('repeat').onclick=()=>run(()=>{
   const s=host.state(),selected=s.entries.filter(e=>e.selected!==false);
   if(s.editing||s.draft||s.busy)refError('busy');
@@ -180,7 +179,7 @@ export function mountRotary(kit,host){
   return {config:geometry.config,geometry,view:geometry.pose(angle)};
  }
  function bind(next){
-  session=next;selectedGroup=0;
+  session=next;
   document.body.classList.toggle('has-rotary',!!next);
   for(const n of [position,summary,sim,axes,...notes])n.hidden=!next;
   document.querySelector('.workspace-top .machine').firstChild.nodeValue=next?'XYZ + A ':'XYZ ';
@@ -210,17 +209,32 @@ export function mountRotary(kit,host){
    ...session.config,sweepRadius:kit.sweptRadius(session.config),postProcessor:s.post,language:document.documentElement.lang.slice(0,2)
   },host.engine);
  }
- function simulated(seq){
-  if(seq.groups[selectedGroup]?.angle!==session.view.angle){
-   const index=seq.groups.findIndex(g=>g.angle===session.view.angle);
-   selectedGroup=Math.max(0,index);
-  }
-  const g=seq.groups[selectedGroup];
-  if(g.angle!==session.view.angle){
-   const s=host.state();if(s.draft||s.editing)refError('cancelEdit');
-   host.position(session.geometry.pose(g.angle),true);
-  }
-  return g.program;
+ function simulated(target,options){
+  return kit.createIndexedSimulation(target,session.config,options,kit,host.engine);
+ }
+ function frame(play,info){
+  renderer??=kit.createRotaryRenderer(host.engine);
+  return kit.indexedFrame(play,session.view,renderer,{...info,envelope:kit.indexedEnvelope});
+ }
+ function detail(play){
+  const v=play.stock,step=Math.max(v.effectiveSpacing,v.fieldSpacing??0);
+  $('sim-detail').textContent=tr('grid')+' · '+step.toFixed(3)+' mm · '+v.nx+' × '+v.ny+' × '+v.nz+'. '+tr('limitGrid');
+ }
+ function describe(play){
+  $('sim-scope').textContent=tr('accumulated')+' · 3+1';
+  $('sim-note').textContent=tr('hint');
+  const select=get('group');
+  select.replaceChildren(...play.plan.groups.map((g,i)=>new Option((i+1)+' · A '+g.angle+'°',i)));
+  select.disabled=select.length<2;
+  detail(play);
+ }
+ function progress(play,pending,playing){
+  const g=play.plan.groups[play.groupIndex],turning=play.kind==='index';
+  const text=turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
+  get('live').textContent=text+' · A '+Number(play.angle.toFixed(3))+'°';
+  if(turning)$('sim-state').textContent=text+' · G54 Z+'+play.plan.safeZ.toFixed(3)+' mm';
+  if(!pending||playing)get('group').value=play.groupIndex;
+  if(!pending)detail(play);
  }
  function render(entries,ready){
   if(!session)return;
@@ -232,23 +246,10 @@ export function mountRotary(kit,host){
   if(ready){
    for(const [i,g] of seq.groups.entries())select.add(new Option((i+1)+' · A '+g.angle+'°',i));
    repeats.querySelector('strong').textContent=tr('time')+' · '+seq.indexSeconds.toFixed(1)+' s';
-   if(seq.groups[selectedGroup]?.angle!==session.view.angle)selectedGroup=Math.max(0,seq.groups.findIndex(g=>g.angle===session.view.angle));
-   select.value=selectedGroup;
+   select.value=host.playback()?.groupIndex??0;
   }else select.add(new Option('A '+session.view.angle+'°','0'));
   select.disabled=select.length<2;
   return seq;
- }
- function decorateSimulation(sim){
-  const {stock:s,result:r}=sim;
-  const top=kit.indexedStockTop(session.config,r.p.rotaryAngle),o=r.origin.position;
-  for(let j=0;j<s.ny;j++){
-   const y=s.y0+(j+.5)*s.dy-o[1],z=top(y,s.bottom-o[2])+o[2];
-   for(let i=0;i<s.nx;i++){
-    const k=j*s.nx+i;
-    s.heights[k]=s.initialHeights[k]=Math.max(s.bottom,Math.min(s.initialHeights[k],z));
-   }
-  }
-  return sim;
  }
  function draw(line){
   const c=session.config,{angle,setup:s}=session.view,{cos,sin}=kit.indexedEnvelope(c,angle);
@@ -262,6 +263,6 @@ export function mountRotary(kit,host){
   }
  }
  language();
- return {configure,create,bind,refresh,language,program,simulated,render,decorateSimulation,draw,tr,
+ return {configure,create,bind,refresh,language,program,simulated,render,detail,describe,progress,frame,clearFrame:()=>renderer?.clear(),draw,tr,
   ensureApplied(){if(get('angle').valueAsNumber!==session.view.angle)refError('pending');}};
 }

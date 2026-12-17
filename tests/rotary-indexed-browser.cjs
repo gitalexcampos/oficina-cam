@@ -101,10 +101,40 @@ function cube(){
    fs.writeFileSync(path.join(dir,'Index-4.tap'),nc);
   }
   await page.locator('.ribbon [data-panel="simulation"]').first().click();
-  await $('rotary-group').selectOption('1');
-  assert(await page.evaluate(()=>sim?.result?.p.rotaryAngle===90&&rotary.view.angle===90));
-  await click('sim-end');await page.waitForFunction(()=>sim.time>=sim.plan.duration-.00001);
+  const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-7,null,{timeout:30000});
+  assert(await page.evaluate(()=>sim?.indexed&&sim.plan.groups.length===4),await $('status').textContent());
+  const inspect=()=>page.evaluate(()=>[sim.groupIndex,sim.angle,sim.kind,sim.stock.removed,sim.time,sim.plan.duration,sim.position[2]-sim.result.origin.position[2]]);
+  await $('rotary-group').selectOption('1');await settle();
+  console.log('A90 start',await inspect());
+  assert(await page.evaluate(()=>sim.result.p.rotaryAngle===90&&sim.angle===90&&sim.stock.removed===1700));
+  await shot('second');
+  const midTurn=async()=>{
+   await page.evaluate(()=>{
+    const g=sim.plan.groups[1],slider=document.getElementById('sim-progress');
+    slider.value=String(1000*(g.turnStart+g.turnEnd)/2/sim.plan.duration);
+    slider.dispatchEvent(new Event('input'));
+   });await settle();
+  };
+  await midTurn();
+  console.log('turn',await inspect());
+  assert(await page.evaluate(()=>sim.kind==='index'&&Math.abs(sim.angle-45)<3&&sim.stock.removed===1700&&Math.abs(sim.position[2]-sim.result.origin.position[2]-39)<1e-6));
+  await shot('turn');
+  await click('sim-end');await settle();
+  console.log('end',await inspect());
+  assert(await page.evaluate(()=>sim.angle===270&&sim.stock.removed===5600));
   await shot('simulation');
+  await click('sim-reset');
+  assert(await page.evaluate(()=>sim.time===0&&sim.stock.removed===0&&sim.angle===0));
+  await $('rotary-group').selectOption('3');await settle();
+  assert(await page.evaluate(()=>sim.stock.removed===4500));
+  await $('sim-quality').selectOption('standard');await settle();
+  assert(await page.evaluate(()=>sim.stock.removed===4500&&sim.groupIndex===3));
+  await $('sim-material').selectOption('walnut');
+  await midTurn();await shot('wood');
+  await $('sim-quality').selectOption('detail');await settle();
+  await click('sim-end');await settle();
+  assert(await page.evaluate(()=>sim.stock.removed===5600&&rotary.view.angle===0));
+  assert.equal((await readNC())===nc,true,'playback changed NC');
   await page.evaluate(()=>{camWorkspace.close();});
   await page.evaluate(async()=>{await newProjectTab()});
   assert(await page.evaluate(()=>!rotary));
