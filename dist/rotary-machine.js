@@ -1,6 +1,8 @@
 // This module is part of the optional A-axis bundle. A machine registration
 // only describes hardware. Indexed machining is enabled in the stock setup.
 const words={
+ continuous:['A contínuo · múltiplas voltas','Continuous A · multiple turns','A continuo · varias vueltas','A endlos · mehrere Umdrehungen','A continuo · più giri','A continu · plusieurs tours'],
+ rotations:['Ative apenas se o eixo aceitar ângulos absolutos acumulados, sem batentes nem retorno automático. No acabamento rotativo, essa opção libera o giro além dos limites de indexação.','Only enable for unrestricted absolute angles, with no end stops or rollover. Rotary finishing can then exceed the indexing limits.','Solo para ángulos absolutos acumulados sin topes ni reinicio automático. El acabado rotativo podrá superar los límites de indexación.','Nur für unbegrenzte Absolutwinkel ohne Anschläge oder automatischen Rücklauf. Rotationsschlichten kann die Indexiergrenzen überschreiten.','Solo per angoli assoluti cumulativi senza finecorsa né ritorno automatico. La finitura rotativa potrà superare i limiti di indicizzazione.','Uniquement pour les angles absolus cumulés sans butée ni retour automatique. La finition rotative pourra dépasser les limites d’indexation.'],
  limits:['Limites de A','A-axis limits','Límites de A','Grenzen der A-Achse','Limiti di A','Limites de A'],
  maxFeed:['Avanço máx.','Max. feed','Avance máx.','Max. Vorschub','Avanzamento max.','Avance max.'],
  acceleration:['Aceleração','Acceleration','Aceleración','Beschleunigung','Accelerazione','Accélération'],
@@ -72,6 +74,7 @@ export function installRotaryMachine(panel,getLanguage){
  const part=(key,help)=>'<div id="machine-a-'+key+'-group"><label class="hardware-switch"><input type="checkbox" id="machine-a-'+key+'">'+caption(key)+'</label>'+
   '<fieldset id="machine-a-'+key+'-fields">'+grid(key)+(help?hint(help):'')+'</fieldset></div>';
  panel.innerHTML='<legend data-am="limits"></legend>'+grid('axis')+
+  '<label class="hardware-switch"><input type="checkbox" id="machine-a-continuous">'+caption('continuous')+'</label>'+hint('rotations')+
   '<label class="hardware-side">'+caption('side')+'<select id="machine-a-side"><option value="x-">X−</option><option value="x+">X+</option></select></label>'+
   hint('placement')+part('chuck')+part('jaws','grip')+part('tailstock','cone')+hint('verify');
  const parts=['chuck','jaws','tailstock'];
@@ -89,6 +92,7 @@ export function installRotaryMachine(panel,getLanguage){
  for(const part of parts)node(part).onchange=update;
  function fill(value){
   node('side').value=value?.side??'x-';
+  node('continuous').checked=value?.continuous===true;
   for(const [part,entries] of Object.entries(fields)){
    const source=part==='axis'?value:value?.[part];
    if(part!=='axis')node(part).checked=!!source;
@@ -98,6 +102,7 @@ export function installRotaryMachine(panel,getLanguage){
  }
  function read(){
   const out={side:node('side').value};
+  if(node('continuous').checked)out.continuous=true;
   for(const [part,entries] of Object.entries(fields)){
    if(part!=='axis'&&node(part+'-fields').disabled)continue;
    const target=part==='axis'?out:(out[part]={});

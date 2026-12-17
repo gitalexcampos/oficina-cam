@@ -33,7 +33,7 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 // Older readers must not drop the index moves and regenerate a 3-axis job.
 // Older readers must not silently discard the spindle limits or workholding.
-const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28;
+const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29;
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
@@ -52,6 +52,31 @@ function wrappedTraceParameters(input){
   Math.abs(c.angle)>360||c.clearance<.1||c.clearance>10000)invalidWrappedTrace();
  const {diameter,length,offsetX,angle,reverse,clearance}=c;
  return {diameter,length,offsetX,angle,reverse,clearance};
+}
+function invalidRotaryFinish(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Confira a montagem cilíndrica, a fresa esférica e os parâmetros do acabamento rotativo.',
+  es:'Revise la configuración cilíndrica, la fresa esférica y el acabado rotativo.',
+  de:'Zylinderaufspannung, Kugelfräser und Einstellungen für Rotationsschlichten prüfen.',
+  it:'Controllare montaggio cilindrico, fresa sferica e impostazioni di finitura rotativa.',
+  fr:'Vérifiez le montage cylindrique, la fraise boule et les réglages de finition rotative.'
+ })[lang]??'Check the cylinder setup, ball end mill and rotary finishing parameters.');
+}
+function rotaryFinishParameters(input){
+ const f=input.rotaryFinish;
+ if(!f||input.operation!=='parallel'||input.tool!=='ball'||input.areaMode!=='stock'||input.cylinderTrace||
+    input.restMachining||input.assemblyIds||input.rotaryAngle!==undefined||input.areaFaces?.length||
+    !['model','relief'].includes(f.mode)||!['longitudinal','circular','spiral'].includes(f.strategy)||
+    typeof f.reverse!=='boolean'||typeof f.prepared!=='boolean')invalidRotaryFinish();
+ const {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared}=f;
+ if(![diameter,length,clearance,step,scallop,tolerance,depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
+    ![angle,offsetX,offsetY,offsetZ].every(x=>Number.isFinite(x)&&Math.abs(x)<=10000)||Math.abs(angle)>360||
+    clearance<.1||mode==='relief'&&(depth>=diameter/2||offsetY!==0||offsetZ!==0))invalidRotaryFinish();
+ return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared};
+}
+export function hasRotaryFinish(doc){
+ return !!(doc?.draft?.parameters?.rotaryFinish||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.rotaryFinish));
 }
 export function hasCylinderTrace(doc){
  return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
@@ -153,6 +178,10 @@ function projectCavity(input,budget,cadScope){
 }
 function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
+ if(Object.hasOwn(input,'rotaryFinish')){
+  if(setup||budget.rotary||budget.scope)invalidRotaryFinish();
+  out.rotaryFinish=rotaryFinishParameters(input);
+ }
  if(Object.hasOwn(input,'cylinderTrace')){
   if(setup||budget.rotary||budget.scope)invalidWrappedTrace();
   out.cylinderTrace=wrappedTraceParameters(input);
@@ -451,6 +480,13 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
    throw Error('Seleção de peças da montagem inválida.');
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ if(selectedCAD.some(p=>p.rotaryFinish)){
+  if(originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3'||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
+  const image=!!(source?.format==='image'||source?.reliefEditor);
+  if(selectedCAD.some(p=>p.rotaryFinish&&(p.rotaryFinish.mode==='relief')!==image)||image&&rotation.some(x=>x!==0))invalidRotaryFinish();
+  const first=operations[0]?.parameters.rotaryFinish;
+  if(operations.some(e=>!first||!e.parameters.rotaryFinish||['diameter','length','reverse','clearance','mode','offsetX','offsetY','offsetZ','angle','depth'].some(k=>first[k]!==e.parameters.rotaryFinish[k])))invalidRotaryFinish();
+ }
  if(selectedCAD.some(p=>p.cylinderTrace)){
   if(!originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3')invalidWrappedTrace();
   if(operations.some(e=>e.parameters.cylinderTrace)){
@@ -584,7 +620,7 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+ const protection=hasRotaryFinish(state)?{version:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
@@ -594,6 +630,12 @@ export function parseProject(raw){
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
  // A prior release must never open an X/A cut as an ordinary XY trace.
+ const finish=data.version===projectRotaryFinishVersion;
+ if(finish!==hasRotaryFinish(data))invalidRotaryFinish();
+ if(finish){
+  if(data.rotary||data.assembly||data.drawing||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)invalidRotaryFinish();
+  data.version=data.modelVersion;delete data.modelVersion;
+ }
  const cylinder=data.version===projectCylinderTraceVersion;
  if(cylinder!==hasCylinderTrace(data))invalidWrappedTrace();
  if(cylinder){

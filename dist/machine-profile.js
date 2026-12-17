@@ -27,11 +27,13 @@ function machineRotaryAxis(a){
   if(!Number.isFinite(v)||v<lo||v>hi)invalid();
   return v;
  }
- record(a,['maxFeed','acceleration','minAngle','maxAngle','side','chuck','jaws','tailstock']);
+ record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','chuck','jaws','tailstock']);
  if(!['x-','x+'].includes(a.side))invalid();
  const out={maxFeed:range(a.maxFeed,1,360000),acceleration:range(a.acceleration,.001,100000),
   minAngle:range(a.minAngle,-360,0),maxAngle:range(a.maxAngle,0,360),side:a.side};
  if(out.minAngle===out.maxAngle)invalid();
+ if(a.continuous!==undefined&&typeof a.continuous!=='boolean')invalid();
+ if(a.continuous===true)out.continuous=true;
  for(const [part,keys] of [['chuck',['diameter','length']],['jaws',['count','gripDiameter','depth','width','height','phase']],['tailstock',['diameter','length','tipDiameter','tipLength']]]){
   if(a[part]===undefined)continue;
   const v=a[part];record(v,keys);

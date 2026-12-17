@@ -81,6 +81,8 @@ export function mountCylinderTrace(kit,host){
  $('program-list').before(note);
  wrap('height').value=10;
  let preview=null,cache=null,activeView=false;
+ const surface=kit.mountSurfaceControls(host,{t,refresh,view:togglePreview,angle:a=>{if(preview)preview.angle=a;}});
+ const title=f=>f?.mode?surface.tr(f.mode):t('title');
  function textDrawing(){return kit.traceLettering(wrap('string').value,wrap('height').valueAsNumber,t('fontError'));}
  function letters(){
   const path=wrap('letters').firstChild;
@@ -97,7 +99,7 @@ export function mountCylinderTrace(kit,host){
  function language(){
   for(const n of [box,dlg])for(const item of n.querySelectorAll('[data-wrap]'))item.textContent=t(item.dataset.wrap);
   wrap('string').setAttribute('aria-label',t('lettering'));wrap('view').setAttribute('aria-label',t('angle'));
-  if(dlg.open)letters();
+  surface.language();if(dlg.open)letters();
   refresh();
  }
  function open(){
@@ -121,13 +123,13 @@ export function mountCylinderTrace(kit,host){
   if(!wrap('on').checked)return;
   return {...Object.fromEntries(keys.map(k=>[k,wrap(k).valueAsNumber])),reverse:wrap('reverse').checked};
  }
- const wrapOf=e=>e.parameters?.cylinderTrace??e.result?.p?.cylinderTrace;
+ const wrapOf=e=>e.parameters?.cylinderTrace??e.parameters?.rotaryFinish??e.result?.p?.cylinderTrace??e.result?.p?.rotaryFinish;
  const has=entries=>entries.some(wrapOf);
  function clear(){
-  preview=null;activeView=false;cache=null;wrap('show').checked=false;wrap('view').hidden=true;
+  surface.clear();preview=null;activeView=false;cache=null;wrap('show').checked=false;wrap('view').hidden=true;
  }
- function fill(c){
-  clear();wrap('on').checked=!!c;
+ function fill(c,f){
+  clear();surface.fill(f);wrap('on').checked=!!c;
   if(c){
    for(const k of keys)wrap(k).value=c[k];
    wrap('reverse').checked=c.reverse;
@@ -153,21 +155,24 @@ export function mountCylinderTrace(kit,host){
  function refresh(){
   const {operation,model,machine,entries}=host.state();
   box.hidden=operation!=='trace'||!model.dxf;
-  const stock=(!box.hidden&&read())||entries.map(wrapOf).find(Boolean);
+  const editingFinish=operation==='parallel'&&!!surface.current();
+  surface.refresh(editingFinish,preview);
+  const stock=(editingFinish&&surface.read())||(!box.hidden&&read())||entries.map(wrapOf).find(Boolean);
+  axes.textContent=stock?.mode?'X · Z · A':'Trace · X + A';
   const body=document.body.classList,wasWrapped=body.contains('has-cylinder-trace');
   body.toggle('has-cylinder-trace',!!stock);
   if((stock||wasWrapped)&&!body.contains('has-rotary')){
-   document.querySelector('.workspace-top .machine').firstChild.nodeValue=stock?'X + A ':'XYZ ';
+   document.querySelector('.workspace-top .machine').firstChild.nodeValue=stock?.mode?'X Z A ':stock?'X + A ':'XYZ ';
   }
   if(stock){
    dims.textContent=stock.diameter>0&&stock.length>0?'Ø'+stock.diameter.toFixed(2)+' × '+stock.length.toFixed(2)+' mm':'—';
   }
   if(stock)for(const {heading,detail} of notes){
-   heading.textContent=t('title')+' · '+dims.textContent;
-   detail.textContent=t('center')+' '+t('stockNote');
+   heading.textContent=title(stock)+' · '+dims.textContent;
+   detail.textContent=t('center')+' '+(stock?.mode?surface.tr('machineNote'):t('stockNote'));
   }
-  back.hidden=box.hidden||!wrap('on').checked;
-  if(!back.hidden)back.textContent='← '+t('title');
+  back.hidden=!editingFinish&&(box.hidden||!wrap('on').checked);
+  if(!back.hidden)back.textContent='← '+title(stock);
   if(box.hidden)return;
   wrap('fields').hidden=!wrap('on').checked;
   wrap('on').disabled=wrap('on').checked&&entries.some(wrapOf);
@@ -191,7 +196,7 @@ export function mountCylinderTrace(kit,host){
  wrap('all').onclick=()=>{selectAll();host.invalidate();};
  for(const k of [...keys,'reverse'])wrap(k).oninput=()=>{clear();host.invalidate();refresh();};
  function togglePreview(on){
-  activeView=!!(on&&preview);wrap('show').checked=activeView;wrap('view').hidden=!activeView;
+  activeView=!!(on&&preview);surface.toggle(activeView);wrap('show').checked=activeView;wrap('view').hidden=!activeView;
  }
  wrap('show').onchange=()=>{togglePreview(wrap('show').checked);host.draw();};
  wrap('view').oninput=()=>{if(preview){preview.angle=wrap('view').valueAsNumber;host.draw();}};
@@ -204,7 +209,8 @@ export function mountCylinderTrace(kit,host){
   const seq=program([row]);
   if(show){
    preview=kit.createCylindricalPreview({rotaryNC:seq},seq.config,kit);
-   preview.angle=row.result.p.cylinderTrace.angle;
+   preview.angle=wrapOf(row).angle;
+   if(row.result.p.rotaryFinish)surface.show(row.result.surfaceStats,preview.angle);
    wrap('view').value=preview.angle;
    togglePreview(true);refresh();
   }
@@ -219,14 +225,14 @@ export function mountCylinderTrace(kit,host){
   if(cache&&cache.machine===s.machine&&rows.length===cache.ids.length&&rows.every((e,i)=>cache.ids[i]===e.result&&cache.tools[i]===e.toolNumber)&&cache.post===s.post&&!s.fixtures.length)return cache.info;
   const seq=program(rows),perOperation=rows.map(e=>({id:e.id,duration:0}));
   for(const move of seq.moves)perOperation[move.operationIndex].duration+=move.end-move.start;
-  const info={duration:seq.duration,perOperation,safeZ:seq.safeZ,count:seq.moves.length};
+  const info={setup:wrapOf(rows[0]),duration:seq.duration,perOperation,safeZ:seq.safeZ,count:seq.moves.length};
   cache={info,machine:s.machine,ids:rows.map(e=>e.result),tools:rows.map(e=>e.toolNumber),post:s.post};
   return info;
  }
  function summary(info,err){
   note.hidden=!info&&!err;
   note.classList.toggle('wrap-alert',!!err);
-  note.textContent=err||(!info?'':t('title')+' · G93 · '+t('safe')+' G54 Z+'+info.safeZ.toFixed(3)+' mm · '+host.time(info.duration));
+  note.textContent=err||(!info?'':title(info.setup)+' · G93 · '+t('safe')+' G54 Z+'+info.safeZ.toFixed(3)+' mm · '+host.time(info.duration));
  }
  function hardware(config){
   return kit.createRotaryHardware(config,host.state().machine.rotaryA,null,kit.rotaryFixtureSolids);
@@ -236,23 +242,24 @@ export function mountCylinderTrace(kit,host){
   const isPreview=!play.cylindrical||play===preview;
   if(!isPreview)renderer??=kit.createRotaryRenderer(host.engine);
   return kit.cylindricalFrame(play,renderer,{...info,hardware:hardware(play.config),
-   showPaths:isPreview||$('sim-show-paths').checked,...(isPreview?{stock:false,showTool:false}:{})});
+   showPaths:isPreview?(!play.rotaryFinish||surface.lines()):$('sim-show-paths').checked,...(isPreview?{stock:false,showTool:false}:{})});
  }
  function simulate(target,options){
   return kit.createCylindricalSimulation(target,target.rotaryNC.config,options,kit,host.engine);
  }
  function describe(sim){
   const a=host.state().machine.rotaryA;
-  $('sim-scope').textContent=t('title')+' · G93';
-  $('sim-note').textContent=t('limit')+' '+(!a?.chuck&&!a?.tailstock?t('unsafe'):kit.rotaryGuardText('hardware',lang()));
+  const f=sim.result.operations[0]?.result?.p.rotaryFinish;
+  $('sim-scope').textContent=title(f)+' · G93';
+  $('sim-note').textContent=(f?surface.tr('machineNote'):t('limit'))+' '+(!a?.chuck&&!a?.tailstock?t('unsafe'):kit.rotaryGuardText('hardware',lang()));
   $('rotary-sim').hidden=false;
   const list=$('rotary-group');
   list.replaceChildren(...sim.result.operations.map((e,i)=>new Option((i+1)+' · '+e.name,i)));
   list.disabled=list.options.length<2;
-  $('rotary-sim').querySelector('[data-i="sim"]').textContent=t('guide');
+  $('rotary-sim').querySelector('[data-i="sim"]').textContent=f?surface.tr(f.strategy)+' · '+surface.tr('caution'):t('guide');
  }
  function resume(){togglePreview(false);}
  language();
- return {open,activate,program,verify,refresh,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
+ return {open,activate,program,verify,refresh,surface,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
   preview:()=>activeView?preview:null};
 }

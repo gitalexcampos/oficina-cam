@@ -293,7 +293,7 @@ export function mountRotary(kit,host){
  }
  function progress(play,pending,playing){
   const g=play.plan.groups[play.groupIndex],turning=play.kind==='index';
-  const text=play.cylindrical?'X/A':turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
+  const text=play.rotaryFinish?'X/Z/A':play.cylindrical?'X/A':turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
   get('live').textContent=text+' · A '+Number(play.angle.toFixed(3))+'°';
   if(turning)$('sim-state').textContent=text+' · G54 Z+'+play.plan.safeZ.toFixed(3)+' mm';
   if(!pending||playing)get('group').value=play.groupIndex;

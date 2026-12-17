@@ -510,6 +510,7 @@ function* compactMach3Motion(lines){
 // A standalone XYZ file would silently lose the index, even for an A0 cut.
 // Check all operations before a multi-operation export streams its header.
 export function assertThreeAxisExport(result){
+ if(result?.p?.rotaryFinish||result?.operations?.some(e=>e.result?.p?.rotaryFinish||e.parameters?.rotaryFinish))throw Error('X/Z/A · Mach3 · G93');
  if(result?.p?.cylinderTrace||result?.operations?.some(e=>e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace))throw Error('Trace · X/A · Mach3');
  if(result?.p?.rotaryAngle!==undefined||result?.operations?.some(e=>e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined))
   throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
@@ -865,6 +866,7 @@ function generateTrace(model,p){
  return {paths,p,origin,limits,modelSize:model.size};
 }
 export function generate(model,p,progress,jobContext={}){
+ if(p?.rotaryFinish)throw Error('X/Z/A · Mach3 · G93');
  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p?.assemblyIds!==undefined)
   return generateAssemblyMachining(model,p,progress,jobContext,generate);
  const machine=jobContext?.machine;

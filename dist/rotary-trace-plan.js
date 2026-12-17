@@ -1,6 +1,13 @@
-// Mach3 rotary Trace. Only rounded, absolute G54 moves are consumed by the
+// Mach3 cylindrical Trace and rotary finishing. Only rounded G54 moves feed
 // collision check, the timeline and the post. Never send this to the XYZ post.
 const messages={
+ prepared:['Confirme que a peça já foi desbastada antes do acabamento rotativo.','Confirm that the part has already been roughed before rotary finishing.','Confirme que la pieza ya se ha desbastado antes del acabado rotativo.','Bestätigen Sie vor dem Drehachs-Schlichten, dass das Werkstück bereits geschruppt wurde.','Confermare che il pezzo sia già stato sgrossato prima della finitura rotativa.','Confirmez que la pièce est déjà ébauchée avant la finition rotative.'],
+ spiral:['A espiral exige rotação contínua de A. Confira a máquina ou escolha outra estratégia.','Spiral requires continuous A rotation. Check the machine or choose another strategy.','La espiral requiere rotación continua de A. Revise la máquina o cambie de estrategia.','Die Spirale erfordert eine kontinuierliche A-Drehung. Maschine prüfen oder andere Strategie wählen.','La spirale richiede la rotazione continua di A. Controllare la macchina o cambiare strategia.','La spirale exige une rotation continue de A. Vérifiez la machine ou changez de stratégie.'],
+ finishSetup:['Use somente acabamentos rotativos da mesma peça e montagem.','Use only rotary finishing operations on the same part and setup.','Use solo acabados rotativos de la misma pieza y montaje.','Nur Drehachs-Schlichtbahnen am selben Teil in derselben Aufspannung verwenden.','Usare solo finiture rotative sullo stesso pezzo e staffaggio.','Utilisez uniquement des finitions rotatives de la même pièce et du même montage.'],
+ finishPath:['Percurso rotativo inválido ou fora do cilindro. Confira a montagem e recalcule.','Invalid rotary path or point outside cylinder. Check the setup and recalculate.','Recorrido rotativo no válido o fuera del cilindro. Revise el montaje y recalcule.','Ungültige Drehachsbahn oder Punkt außerhalb des Zylinders. Aufspannung prüfen und neu berechnen.','Percorso rotativo non valido o fuori dal cilindro. Controllare lo staffaggio e ricalcolare.','Parcours rotatif non valide ou hors du cylindre. Vérifiez le montage et recalculez.'],
+ finishTool:['Use uma fresa esférica e confira o comprimento útil de corte.','Use a ball end mill and check its flute length.','Utilice una fresa esférica y compruebe su longitud de corte.','Kugelfräser verwenden und Schneidenlänge prüfen.','Usare una fresa sferica e controllare la lunghezza di taglio.','Utilisez une fraise boule et vérifiez sa longueur de coupe.'],
+ finishLarge:['O acabamento excede 500 mil movimentos. Aumente o passo ou a tolerância.','Finishing exceeds 500,000 moves. Increase the stepover or tolerance.','El acabado supera 500 000 movimientos. Aumente el paso o la tolerancia.','Über 500 000 Bewegungen. Bahnabstand oder Toleranz erhöhen.','Oltre 500.000 movimenti. Aumentare il passo o la tolleranza.','Plus de 500 000 mouvements. Augmentez le pas ou la tolérance.'],
+ finishTravel:['A excede o limite de 10 milhões de graus. Aumente o passo.','A exceeds the limit of 10 million degrees. Increase the stepover.','A supera el límite de 10 millones de grados. Aumente el paso.','A überschreitet 10 Millionen Grad. Bahnabstand erhöhen.','A supera 10 milioni di gradi. Aumentare il passo.','A dépasse la limite de 10 millions de degrés. Augmentez le pas.'],
  machine:['Aplique uma máquina com o eixo A paralelo a X.','Apply a machine with an A axis parallel to X.','Aplique una máquina con eje A paralelo a X.','Maschine mit A-Achse parallel zu X anwenden.','Applicare una macchina con asse A parallelo a X.','Appliquez une machine avec axe A parallèle à X.'],
  setup:['Confira o diâmetro, o comprimento e a folga do cilindro.','Check cylinder diameter, length and clearance.','Revise diámetro, longitud y holgura del cilindro.','Zylinderdurchmesser, Länge und Abstand prüfen.','Verificare diametro, lunghezza e distanza del cilindro.','Vérifiez le diamètre, la longueur et le dégagement du cylindre.'],
  mixed:['Selecione somente traços cilíndricos da mesma montagem.','Select only cylindrical traces from the same setup.','Seleccione solo trazos cilíndricos del mismo montaje.','Nur zylindrische Gravuren derselben Aufspannung auswählen.','Selezionare solo tracce cilindriche dello stesso staffaggio.','Sélectionnez uniquement des tracés cylindriques du même montage.'],
@@ -18,6 +25,8 @@ const up=v=>Math.ceil(v*1000-1e-8)/1000;
 const positive=v=>Number.isFinite(v)&&v>0;
 const text=v=>String(v??'').normalize('NFD').replace(/[^A-Za-z0-9 ._+-]/g,' ').replace(/ +/g,' ').slice(0,44);
 const stockKeys=['diameter','length','clearance','reverse'];
+const finishSetupKeys=[...stockKeys,'mode','offsetX','offsetY','offsetZ','angle','depth'];
+const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared'];
 const same=(a,b,keys)=>a&&b&&keys.every(k=>a[k]===b[k]);
 
 function toolRadius(p,depth,engine,fail){
@@ -42,16 +51,16 @@ function stopped(tCruise,invAccel){
  const rampSeconds=Math.min(Math.sqrt(invAccel),invAccel/tCruise);
  return {duration:Math.max(tCruise,rampSeconds)+rampSeconds,rampSeconds};
 }
-function motion(kind,dx,dz,da,p,m,radius){
+function motion(kind,dx,dz,da,p,m,radius,descending){
  const A=m.rotaryA;
  const cap=axis=>Math.min(m.maxFeed,m.axes?.[axis]?.maxFeed??m.maxFeed);
  const accel=axis=>Math.min(m.acceleration,m.axes?.[axis]?.acceleration??m.acceleration);
  if(kind==='cut'){
   // G93 uses inverse minutes for a whole block. Surface speed refers to
   // the original cylinder, even for a cut with a recessed tip.
-  const length=Math.hypot(dx,da*radius*Math.PI/180);
-  const t=60*Math.max(length/p.feed,dx/cap('x'),da/A.maxFeed);
-  const invAccel=Math.max(dx/accel('x'),da/A.acceleration);
+  const length=Math.hypot(dx,da*radius*Math.PI/180,dz);
+  const t=60*Math.max(length/p.feed,dx/cap('x'),da/A.maxFeed,dz/cap('z'),descending?dz/p.plunge:0);
+  const invAccel=Math.max(dx/accel('x'),da/A.acceleration,dz/accel('z'));
   const ideal=stopped(t,invAccel);
   // Round down, so the command cannot ask for a shorter interpolation.
   const feed=Math.floor(60e6/ideal.duration)/1e6,duration=60/feed;
@@ -70,47 +79,68 @@ function motion(kind,dx,dz,da,p,m,radius){
 
 export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
  const language=['pt','en','es','de','it','fr'].indexOf(lang);
- const fail=k=>{throw Error(messages[k][language<0?1:language]);};
+ const finish=!!entries?.[0]?.result?.p?.rotaryFinish;
+ const finishErrors={mixed:'finishSetup',invalid:'finishPath',small:'finishPath',large:'finishLarge'};
+ const fail=k=>{throw Error(messages[finish?finishErrors[k]??k:k][language<0?1:language]);};
  const t=k=>kit.rotaryGuardText(k,lang),axis=machine?.rotaryA;
  if(!axis||![machine.maxFeed,machine.rapidFeed,machine.acceleration,axis.maxFeed,axis.acceleration].every(positive)||
     ![axis.minAngle,axis.maxAngle].every(Number.isFinite)||axis.minAngle>0||axis.maxAngle<0||
     axis.minAngle< -360||axis.maxAngle>360||axis.maxAngle<=axis.minAngle||axis.maxFeed<1||axis.maxFeed>360000)fail('machine');
  if(!Array.isArray(entries)||!entries.length||entries.length>20)fail('mixed');
- const setup=entries[0]?.result?.p?.cylinderTrace;
+ const operation=finish?'parallel':'trace',key=finish?'rotaryFinish':'cylinderTrace',other=finish?'cylinderTrace':'rotaryFinish';
+ const continuous=finish&&axis.continuous===true;
+ const setup=entries[0]?.result?.p?.[key];
  if(!setup)fail('mixed');
  const {length,diameter,reverse,clearance}=setup,radius=diameter/2;
  if(![diameter,length,clearance].every(v=>positive(v)&&v<=10000)||clearance<.1||typeof reverse!=='boolean')fail('setup');
  const config={shape:'cylinder',length,width:diameter,height:diameter,reverse,fixtureRadius:0,clearance,degreesPerMinute:axis.maxFeed};
  const guard=kit.guardRotarySetup(config,machine,kit,t);
+ const checkAngle=value=>{
+  if(!continuous)guard.angle(value);
+  else if(Math.abs(value)>1e7)fail('finishTravel');
+ };
  if(axis.jaws&&axis.jaws.gripDiameter>diameter+2e-6)throw Error(t('gap'));
  let lift=guard.sweepRadius+clearance;
  for(const e of entries){
-  const r=e?.result,p=r?.p,c=p?.cylinderTrace;
-  if(p?.operation!=='trace'||p.rotaryAngle!==undefined||p.assemblyIds||p.restMachining||r.assemblyParts||
-     !same(c,setup,stockKeys)||e.needsAreaReview||
-     e.parameters&&(e.parameters.operation!=='trace'||!same(c,e.parameters.cylinderTrace,[...stockKeys,'offsetX','angle'])))fail('mixed');
+  const r=e?.result,p=r?.p,c=p?.[key];
+  if(finish&&c&&(c.prepared!==true||e.parameters?.rotaryFinish&&e.parameters.rotaryFinish.prepared!==true))fail('prepared');
+  if(p?.operation!==operation||p[other]!=null||p.rotaryAngle!==undefined||p.assemblyIds||p.restMachining||r.assemblyParts||
+     !same(c,setup,finish?finishSetupKeys:stockKeys)||e.needsAreaReview||
+     e.parameters&&(e.parameters.operation!==operation||e.parameters[other]!=null||
+      !same(c,e.parameters[key],finish?finishKeys:[...stockKeys,'offsetX','angle'])))fail('mixed');
   if(!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>255)fail('tool');
-  if(![c.offsetX,c.angle,p.safe,p.top].every(Number.isFinite)||p.safe<=p.top||p.safe>1e6||
+  if(![p.safe,p.top].every(Number.isFinite)||p.safe<=p.top||p.safe>1e6||
+     (!finish&&![c.offsetX,c.angle].every(Number.isFinite))||
      !Array.isArray(r.modelSize)||r.modelSize.length!==3||!r.modelSize.every(Number.isFinite)||
      !Array.isArray(r.paths)||!r.paths.length)fail('invalid');
-  if(!positive(p.depth)||p.depth<.001||p.depth>=radius||p.depth>p.flute+1e-9)fail('depth');
-  guard.angle(c.angle);
+  if(finish){
+   if(!['model','relief'].includes(c.mode)||!['circular','longitudinal','spiral'].includes(c.strategy)||
+      p.areaMode!=null&&p.areaMode!=='stock'||p.areaFaces?.length||
+      ![c.offsetX,c.offsetY,c.offsetZ,c.angle].every(x=>Number.isFinite(x)&&Math.abs(x)<=10000)||Math.abs(c.angle)>360||
+      ![c.step,c.scallop,c.tolerance,c.depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
+      c.mode==='relief'&&(c.depth>=radius||c.offsetY!==0||c.offsetZ!==0))fail('finishSetup');
+   if(c.strategy==='spiral'&&!continuous)fail('spiral');
+   if(p.tool!=='ball'||!positive(p.diameter)||!positive(p.flute)||p.flute<p.diameter/2||
+      p.reach!=null&&p.reach!==''&&(!positive(p.reach)||p.reach+1e-9<p.flute))fail('finishTool');
+   if(!positive(p.feed)||!positive(p.plunge)||!Number.isFinite(p.rpm)||p.rpm<1||p.rpm>1e6)fail('tool');
+  }else if(!positive(p.depth)||p.depth<.001||p.depth>=radius||p.depth>p.flute+1e-9)fail('depth');
+  checkAngle((finish&&reverse?-1:1)*c.angle);
   lift=Math.max(lift,radius+p.safe-p.top);
  }
  const safeZ=up(lift),moves=[],operations=entries.slice(),headers=[];
  if(!positive(safeZ)||safeZ>1e6)fail('setup');
  let pos=Object.freeze([0,0,safeZ,0]),duration=0,toolChanges=0;
  for(const [operationIndex,e] of operations.entries()){
-  const {modelSize:[width,height],paths,p}=e.result,c=p.cylinderTrace;
-  const z=up(radius-p.depth);
-  if(z<=0||z>=radius)fail('depth');
-  const halfGroove=toolRadius(p,radius-z,engine,fail);
+  const {modelSize:[width,height],paths,p}=e.result,c=p[key];
+  const traceZ=finish?null:up(radius-p.depth);
+  if(!finish&&(traceZ<=0||traceZ>=radius))fail('depth');
+  const halfGroove=finish?0:toolRadius(p,radius-traceZ,engine,fail);
   let pathIndex=0,ymin=Infinity,ymax=-Infinity;
   const add=(kind,x,h,a,pause=0)=>{
    const dx=Math.abs(x-pos[0]),dz=Math.abs(h-pos[2]),da=Math.abs(a-pos[3]);
    if(!pause&&!dx&&!dz&&!da)return;
    if(moves.length>=500000)fail('large');
-   const info=kind==='dwell'?{duration:pause,feed:0,rampSeconds:0}:motion(kind,dx,dz,da,p,machine,radius);
+   const info=kind==='dwell'?{duration:pause,feed:0,rampSeconds:0}:motion(kind,dx,dz,da,p,machine,Math.max(radius,pos[2],h),h<pos[2]);
    if(!positive(info.duration)||kind!=='dwell'&&!positive(info.feed)||!Number.isFinite(info.rampSeconds))fail('invalid');
    const b=Object.freeze([x,0,h,a]),end=duration+info.duration;
    if(!Number.isFinite(end)||end<=duration)fail('invalid');
@@ -128,41 +158,56 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
    let first=null,cut=false;
    for(const point of path){
-    if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||
-       Math.abs(point[2]-(p.top-p.depth))>.00100001)fail('invalid');
-    const y=point[1]-height/2;
-    ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
-    if(ymax-ymin>Math.PI*diameter+1e-7)fail('wrap');
-    const rawX=c.offsetX+point[0]-width/2,x=Number(mm(rawX));
-    if(Math.max(Math.abs(x),Math.abs(rawX))+halfGroove>length/2+1e-8)fail('outside');
-    const rawA=c.angle+(reverse?-1:1)*360*y/(Math.PI*diameter),a=Number(deg(rawA));
-    guard.angle(a);
-    if(rawA<axis.minAngle-1e-8||rawA>axis.maxAngle+1e-8)guard.angle(rawA);
+    if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))fail('invalid');
+    let rawA,x,z;
+    if(finish){
+     // The surface planner already applied X offsets and the ball compensation.
+     // Its angles are unwrapped and physical. Change sign exactly once here.
+     x=Number(mm(point[0]));rawA=reverse?-point[1]:point[1];z=up(point[2]);
+     if(Math.abs(point[0])>length/2+1e-8||Math.abs(x)>length/2+.00050001||
+        point[2]<=0||point[2]>radius+.05000001||z<=0||z>=safeZ)fail('finishPath');
+     if(radius-point[2]>p.flute+1e-8)fail('finishTool');
+    }else{
+     if(Math.abs(point[2]-(p.top-p.depth))>.00100001)fail('invalid');
+     const y=point[1]-height/2;
+     ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);
+     if(ymax-ymin>Math.PI*diameter+1e-7)fail('wrap');
+     const rawX=c.offsetX+point[0]-width/2;
+     x=Number(mm(rawX));z=traceZ;
+     if(Math.max(Math.abs(x),Math.abs(rawX))+halfGroove>length/2+1e-8)fail('outside');
+     rawA=c.angle+(reverse?-1:1)*360*y/(Math.PI*diameter);
+    }
+    const a=Number(deg(rawA));
+    checkAngle(a);
+    if(rawA<axis.minAngle-1e-8||rawA>axis.maxAngle+1e-8)checkAngle(rawA);
     if(!first){
-     first=[x,a];
+     first=[x,a,z];
      add('rapid',x,safeZ,pos[3]);
      add('index',x,safeZ,a);
      add('plunge',x,z,a);
-    }else if(x!==pos[0]||a!==pos[3]){
+    }else if(x!==pos[0]||a!==pos[3]||z!==pos[2]){
      add('cut',x,z,a);cut=true;
     }
    }
    // Do not turn a collapsed polyline into a drill, or round an open
    // stroke closed without making the loss of resolution visible.
-   if(!cut||first[0]===pos[0]&&first[1]===pos[3]&&Math.hypot(path[0][0]-path.at(-1)[0],path[0][1]-path.at(-1)[1])>1e-8)fail('small');
+   if(!cut||first[0]===pos[0]&&first[1]===pos[3]&&first[2]===pos[2]&&
+      Math.hypot(path[0][0]-path.at(-1)[0],path[0][1]-path.at(-1)[1],path[0][2]-path.at(-1)[2])>1e-8)fail('small');
    add('rapid',pos[0],safeZ,pos[3]);
    pathIndex++;
   }
  }
  Object.freeze(moves);
- const plan={cylindrical:true,moves,operations,config,duration,safeZ,toolChanges};
+ const plan={cylindrical:true,...(finish?{rotaryFinish:true}:{}),moves,operations,config,duration,safeZ,toolChanges};
  const hit=kit.checkCylindricalCollisions(plan,config,machine,engine);
  if(hit)throw Object.assign(Error(kit.rotaryHitText(t,hit)),{rotaryHit:hit});
  const rate=mm(floorFeed(axis.maxFeed));
  // Do not expose a partial program before checking even the final move.
  // Metadata and frozen moves are snapshots, independent of later UI edits.
  function* lines(){
-  yield* ['(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
+  yield* [finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
+   ...(finish?['(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
+    ...(continuous?['(ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE)']:[])]:[]),
    '(A ABOUT X / G54 AT CYLINDER CENTRE / A0 START / ROLLOVER OFF)',
    '(CONFIRM G93 INVERSE TIME AND CONTINUOUS ROTARY DRIVE BEFORE USE)',
    '(FIRST TOOL MOUNTED / G49 TOOL TIP ZERO / START CLEAR / CHECK Z TRAVEL)',
@@ -189,7 +234,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
    const [x,,z,a]=m.b;
    if(m.kind==='cut'){
     if(!inverse){yield 'G93';inverse=true;}
-    yield 'G1 X'+mm(x)+' A'+deg(a)+' F'+m.feed.toFixed(6);
+    yield 'G1 X'+mm(x)+(finish?' Z'+mm(z):'')+' A'+deg(a)+' F'+m.feed.toFixed(6);
    }else{
     if(inverse){yield 'G94';inverse=false;}
     if(m.kind==='rapid')yield m.a[2]!==z?'G0 Z'+mm(z):'G0 X'+mm(x);

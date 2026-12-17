@@ -270,8 +270,12 @@ export function checkCylindricalCollisions(plan,config,machine,helpers={}){
    if(unknown.length)missing??={kind:'unknown',tool:unknown[0],missing:unknown,index};
    return components.map(c=>prepareTool(p,c));
   }):[];
+  // Only a preflighted finishing program on a continuous drive can travel
+  // beyond the index limits. Keep absolute A through every revolution.
+  const continuous=plan.rotaryFinish===true&&axis.continuous===true&&plan.operations.every(({result:r})=>
+   r.p.operation==='parallel'&&r.p.rotaryFinish?.prepared===true&&!r.p.cylinderTrace);
   const valid=p=>Array.isArray(p)&&p.length===4&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)&&
-   p[1]===0&&p[3]>=axis.minAngle&&p[3]<=axis.maxAngle;
+   p[1]===0&&(continuous?Math.abs(p[3])<=1e7:p[3]>=axis.minAngle&&p[3]<=axis.maxAngle);
   const same=(a,b)=>a.every((x,i)=>x===b[i]);
   let prev=null,operation=-1,cut=false;
   for(const move of plan.moves){

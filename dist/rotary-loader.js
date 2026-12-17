@@ -1,6 +1,6 @@
 // No rotary code, styles or workers run until a rotary project needs them.
 // The web build substitutes a content fingerprint. Desktop assets are local.
-export const ROTARY_ASSETS=['rotary.js','rotary-geometry.js','rotary-nc.js','rotary-volume.js','rotary-simulation.js','rotary-renderer.js','rotary-machine.js','rotary-hardware.js','rotary-collisions.js','rotary-guards.js','rotary-text.js','rotary-trace.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary.css'];
+export const ROTARY_ASSETS=['rotary.js','rotary-geometry.js','rotary-nc.js','rotary-volume.js','rotary-simulation.js','rotary-renderer.js','rotary-machine.js','rotary-hardware.js','rotary-collisions.js','rotary-guards.js','rotary-text.js','rotary-trace.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-surface-ui.js','rotary-surface.js','rotary.css'];
 let pending,attempt=0;
 async function openRotary(){
  const payload=document.getElementById('portable-rotary');
@@ -14,7 +14,15 @@ async function openRotary(){
   if(retry)url.searchParams.set('retry',retry);
   return url.href;
  };
- const modules=ROTARY_ASSETS.slice(0,-1),css=ROTARY_ASSETS.at(-1);
+ const surface='rotary-surface.js';
+ const modules=ROTARY_ASSETS.slice(0,-1).filter(name=>name!==surface),css=ROTARY_ASSETS.at(-1);
+ // Load the geometric solver in a cancellable worker only when calculating.
+ let surfaceURL;
+ function surfaceWorker(){
+  if(!embedded)return new Worker(local(surface),{type:'module'});
+  surfaceURL??=URL.createObjectURL(new Blob([embedded[surface].replace('export function rotarySurfacePaths','function rotarySurfacePaths')],{type:'text/javascript'}));
+  return new Worker(surfaceURL);
+ }
  const sheet=document.createElement(embedded?'style':'link');
  const urls=[];
  try{
@@ -33,7 +41,7 @@ async function openRotary(){
    return import(url);
   });
   const [loaded]=await Promise.all([Promise.all(tasks),styled]);
-  return Object.freeze(Object.assign({},...loaded));
+  return Object.freeze(Object.assign({surfaceWorker},...loaded));
  }catch(error){
   sheet.remove();
   throw error;

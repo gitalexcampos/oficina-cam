@@ -103,3 +103,30 @@ body.has-cylinder-trace #rotary-open,#wrap-return[hidden]{display:none!important
 body:not(.has-cylinder-trace) .wrap-note,
 body.has-cylinder-trace :is(#panel-origin,#panel-stock,#panel-orientation)>:not(.wrap-note),
 body.has-cylinder-trace #asm-add,body.has-cylinder-trace #tree-fixtures{display:none!important}
+
+/* The three operation tabs keep their normal positions. Never show the
+   planar cutting limits or the XY strategy controls for a radial job. */
+body.editing-rf #panel-strategy>section>:not(.operation-library):not(#material-presets),
+body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-section,
+.rf-panel[hidden],.rf-panel [hidden],#finish-dialog [hidden]{display:none!important}
+#finish-dialog{width:min(475px,91vw);color:#dcecf2;background:#1b2a33;border:1px solid #536973;border-radius:12px;padding:22px;font:14px/1.5 system-ui}
+#finish-dialog::backdrop{background:#061317a6}
+#finish-dialog h2{font-size:18px;margin:0}
+#finish-dialog>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
+#finish-dialog button{padding:7px 12px;width:auto}
+#finish-open{background:#206e62;color:white}
+.rf-panel{padding:12px;display:grid;gap:9px;min-width:0}
+.rf-panel .rf-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rf-head small{font-size:10px;letter-spacing:.8px;color:#fed09b;white-space:nowrap}
+.rf-panel .rf-grid,.rf-panel .rf-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rf-panel label{display:grid;gap:5px;margin:0;font-size:12px}
+.rf-panel input,.rf-panel select{min-width:0}
+.rf-panel p{margin:0}
+.rf-panel .rf-alert{color:#ffc289}
+.rf-panel label.rf-check{display:flex;align-items:center;gap:8px;margin:3px 0;cursor:pointer}
+.rf-panel .rf-check input{height:16px;width:16px;flex:none;accent-color:#79e2be;margin:0}
+.rf-panel input[type=range]{accent-color:#79e2be}
+#finish-preview-controls,.rf-confirm{border-top:1px solid #44605f;padding-top:8px}
+#finish-stats,#finish-part,#finish-title{color:#9be9d2}
+#finish-machine{justify-self:start}
+#finish-view{padding:0}

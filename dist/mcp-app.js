@@ -95,7 +95,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    idle({simulation:true});const s=state(args.projectId);mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');
    // A read-only export may target an inactive tab. The active tab's busy
    // check alone cannot establish that the requested project uses XYZ only.
-   mcpAssert(!s.rotary&&!s.entries.some(e=>e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace||e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined),'INDEXED_POST_REQUIRED','Export indexed 3+1 programs from the application using the Mach3 A-axis post.');
+   mcpAssert(!s.rotary&&!s.entries.some(e=>e.result?.p?.rotaryFinish||e.parameters?.rotaryFinish||e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace||e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined),'INDEXED_POST_REQUIRED','Export indexed 3+1 programs from the application using the Mach3 A-axis post.');
    const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),fixtures=validateFixtures(s.fixtures),lines=[];
    const fixtureFingerprint=JSON.stringify(fixtures);
    mcpAssert(program.operations.every(({result})=>fixtures.length?result.fixtureAvoidance?.version===1&&result.fixtureFingerprint===fixtureFingerprint:!result.fixtureFingerprint||result.fixtureFingerprint===fixtureFingerprint),'STALE_FIXTURE_PATH','Fixtures changed or toolpaths were calculated without fixture avoidance. Recalculate the selected operations before exporting.');

@@ -7,9 +7,29 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const portable=path.resolve(process.argv[2],'Oficina-CAM.html'),site=path.resolve(process.argv[3]||'site');
 const main=fs.readFileSync(path.join(site,'index.html')),prev=process.argv[4]&&process.argv[4]!=='-'&&fs.readFileSync(process.argv[4]);
 const address='https://oficina.invalid/';
-const assets=['rotary-collisions.js','rotary-geometry.js','rotary-guards.js','rotary-hardware.js','rotary-machine.js','rotary-nc.js','rotary-renderer.js','rotary-simulation.js','rotary-text.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-trace.js','rotary-volume.js','rotary.css','rotary.js'];
+const assets=['rotary-collisions.js','rotary-geometry.js','rotary-guards.js','rotary-hardware.js','rotary-machine.js','rotary-nc.js','rotary-renderer.js','rotary-simulation.js','rotary-surface-ui.js','rotary-text.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-trace.js','rotary-volume.js','rotary.css','rotary.js'];
 function hasRotaryStyle(){
  return Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText==='#rotary-dialog'));
+}
+// The ball-contact solver is a separate cancellable worker even after the
+// indexed setup UI is loaded. Exercise all three delivery formats.
+async function checkSurfaceWorker(page,desktop=false){
+ const rows=await page.evaluate(async desktop=>{
+  const kit=await (desktop?(await import('/rotary-loader.js')).loadRotary():loadRotary());
+  const worker=kit.surfaceWorker();
+  try{
+   return await new Promise((resolve,reject)=>{
+    worker.onmessage=({data})=>{
+     if(data.error)reject(Error(data.error));
+     if(data.result)resolve(data.result.paths.length);
+    };
+    worker.onerror=event=>reject(Error(event.message||'Worker load failed'));
+    worker.postMessage({model:{size:[8,10,1],triangles:[[0,0,-1,8,0,0,8,10,0],[0,0,-1,8,10,0,0,10,-1]]},
+     p:{operation:'parallel',tool:'ball',flute:10,diameter:3,rotaryFinish:{mode:'relief',strategy:'spiral',depth:1,diameter:12,length:20,offsetX:0,offsetY:0,offsetZ:0,angle:0,clearance:3,step:.6,scallop:.03,tolerance:.05,prepared:true,reverse:false}},context:{lang:'en'}});
+   });
+  }finally{worker.terminate();}
+ },desktop);
+ assert.equal(rows,1);
 }
 async function mainTest(browser,{html=main,offline=false,fail=false,measure=false}={}){
  const ctx=await browser.newContext({offline,reducedMotion:'reduce',viewport:{width:1366,height:768}});
@@ -27,7 +47,7 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
    if(offline||!url.href.startsWith(address)){errors.push(url.href);return route.abort();}
    if(url.pathname==='/')return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
    const name=url.pathname.slice(1);
-   if(!assets.includes(name))return route.fulfill({status:404});
+   if(name!=='rotary-surface.js'&&!assets.includes(name))return route.fulfill({status:404});
    downloads.push(name);
    if(fail&&name==='rotary-nc.js'&&!url.searchParams.has('retry'))return route.fulfill({status:503});
    return route.fulfill({body:fs.readFileSync(path.join(site,name)),contentType:name.endsWith('.css')?'text/css':'text/javascript'});
@@ -67,6 +87,10 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
   else if(fail)assert.equal(downloads.filter(f=>f==='rotary-nc.js').length,2);
   else assert.deepEqual(downloads.sort(),assets);
   assert.deepEqual(errors,[]);
+  if(!fail){
+   await checkSurfaceWorker(page);
+   assert.equal(downloads.filter(x=>x==='rotary-surface.js').length,offline?0:1);
+  }
   console.log('PASS:',offline?'portable offline':fail?'failed request and retry':'web, first use only',exports.length,'exports');
  }finally{await ctx.close();}
 }
@@ -80,7 +104,7 @@ async function desktopTest(browser,dir){
   await page.route('**/*',route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(!url.href.startsWith(address)||!files.has(file))return route.abort();
-   if(assets.includes(file))downloads.push(file);
+   if(assets.includes(file)||file==='rotary-surface.js')downloads.push(file);
    const contentType=file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html';
    return route.fulfill({path:path.join(dir,file),contentType,headers:{'Content-Security-Policy':csp}});
   });
@@ -96,6 +120,8 @@ async function desktopTest(browser,dir){
   await page.locator('body.has-rotary').waitFor({timeout:10000});
   assert.deepEqual(downloads.sort(),assets);
   assert.equal(await page.evaluate(hasRotaryStyle),true);
+  await checkSurfaceWorker(page,true);
+  assert.equal(downloads.filter(x=>x==='rotary-surface.js').length,1);
   console.log('PASS: desktop frontend local modules under the desktop content security policy.');
  }finally{await ctx.close();}
 }
