@@ -109,7 +109,7 @@ export function mountSurfaceControls(host,api){
   get('example-machine').hidden=!s.sampleMachine;
   align.hidden=!!s.model.dxf||image(s)||x>=Math.max(y,z)||s.rotation.some(Boolean)||s.pendingRotation||s.draft;
   align.textContent=tr('alignX')+' · '+(z>y?'Y':'Z')+' 90°';
-  get('stock-title').textContent=regions.tr('setup')+' · X / A';
+  get('stock-title').textContent=host.workbenchLabel('continuous')+' · X / A';
   get('stock-hint').textContent=s.model.dxf?api.t('stockNote'):tr(image(s)?'sourceRelief':'sourceModel');
   for(const key of ['diameter','length']){
    const field=get('stock-'+key);

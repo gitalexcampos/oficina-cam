@@ -253,8 +253,8 @@ body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-fiel
 .drill-point-description{grid-column:1/-1}
 
 /* The machining workspace stays in the same place even on compact ribbons. */
-.cad-app .ribbon [hidden],#rotary-open[hidden]{display:none!important}
-.cad-app .ribbon .workspace-label{position:relative;display:flex;align-self:stretch;justify-content:center;flex:0 0 clamp(128px,10.2vw,162px);padding:0 7px 0 0;white-space:normal;overflow:visible}
+.cad-app .ribbon [hidden],.cad-app .operation-picker [data-op][hidden]{display:none!important}
+.cad-app .ribbon .workspace-label{position:relative;display:flex;align-self:stretch;justify-content:center;flex:0 0 clamp(152px,11.5vw,170px);padding:0 7px 0 0;white-space:normal;overflow:visible}
 .workbench-switch,.workbench-options button{margin:0;box-sizing:border-box;text-align:left;color:#e7f3ff;line-height:1.2}
 .workspace-label .workbench-switch{display:grid;grid-template-columns:minmax(0,1fr) 14px;align-items:center;align-content:center;gap:4px 6px;height:100%;width:100%;padding:5px 8px;border:1px solid #657e98;border-radius:6px;background:#304357;white-space:normal}
 .workbench-switch>span{color:#b1cadf;font-size:9px;letter-spacing:.45px;font-weight:600}

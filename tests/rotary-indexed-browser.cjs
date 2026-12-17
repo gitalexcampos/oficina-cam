@@ -39,7 +39,7 @@ function cube(){
    await page.evaluate(lang=>setLanguage(lang,{persist:false}),lang);
    assert(await settings.locator('[data-i]').evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>n.textContent&&n.textContent!==n.dataset.i)));
   }
-  assert.match(await $('rotary-apply').textContent(),/Aplicar 3\+1/);
+  assert.match(await $('rotary-apply').textContent(),/Aplicar bloco/);
   await $('rotary-height').fill(String(initial.height+7));
   await click('rotary-cancel');await settings.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>rotary.config),initial,'Cancel must leave the active indexed blank unchanged');

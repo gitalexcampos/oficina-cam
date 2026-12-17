@@ -195,8 +195,7 @@ body.rotary-stock-setup #panel-stock>:not(#rotary-stock),
 body.rotary-stock-setup :is(.assembly-mode,#asm-add,#tree-fixtures,#pick-zero,#pick-zero-from-panel,[data-page=fixtures],.operation-picker),
 body:is(.rotary-stock-setup,.has-cylinder-trace,.has-rotary) :is(#demo,#demo-faces,#demo-adaptive3d,#demo-contours),
 body.rotary-stock-setup #panel-origin>:not(.wrap-note),
-body:is(.has-rotary,.has-cylinder-trace) [data-page=fixtures],
-body.has-rotary .operation-picker [data-op]:is([data-op=trace],[data-op=vcarve],[data-op=photo]){display:none!important}
+body:is(.has-rotary,.has-cylinder-trace) [data-page=fixtures]{display:none!important}
 #rotary-stock .rf-grid{margin-block:12px}
 #rotary-stock :is(#finish-continue,#finish-align){width:100%;padding:9px;margin-top:9px;border:1px solid #4d988c;border-radius:5px;background:#234840;color:#bbf3e5;white-space:normal;font-weight:600}
 #rotary-stock #finish-continue{background:#85ccf7;color:#132638;border-color:#85ccf7}

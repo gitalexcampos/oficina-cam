@@ -293,7 +293,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   });
  else panelCommand(libraryCommands,'Ferramentas','tool','library');
  const strategySync=[];
- const ops=group('OPERAÇÕES');
+ const ops=group('OPERAÇÕES');ops.id='workbench-operations';
  // A tab can enter the simultaneous workspace before it has a toolpath.
  // Once a cylinder is defined, its geometry determines the available commands.
  let rotaryMode=null,preferContinuous=false;
@@ -333,11 +333,21 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   if(mode)preferContinuous=mode!=='indexed';
   syncWorkbench();
  }
- const available=op=>currentWorkbench()!=='continuous'&&!(rotaryMode==='indexed'&&['trace','vcarve','photo'].includes(op))&&supportsOperation(op);
+ const indexedOperations=new Set(['face','contours2d','profile2d','adaptive3d','parallel','zContour','scallop','drill']);
+ function available(op){
+  const mode=currentWorkbench();
+  return mode!=='continuous'&&(mode!=='indexed'||indexedOperations.has(op))&&supportsOperation(op);
+ }
  const canStart=op=>available(op)&&canCreateOperation(op);
  function strategyButton(parent,op,label,image,beforeAction){
   const source=q('[data-op="'+op+'"]'),button=command(parent,label,image,()=>{if(!canStart(op))return;beforeAction?.();showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
-  const syncStrategy=()=>{button.hidden=!available(op);button.disabled=!canStart(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
+  const syncStrategy=()=>{
+   const show=available(op);
+   // Rotary editors still trigger the underlying planar command internally.
+   source.hidden=button.hidden=!show;
+   button.disabled=!show||!canCreateOperation(op);
+  };
+  strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
   return button;
  }
  strategyButton(ops,'face','Faceamento','face');

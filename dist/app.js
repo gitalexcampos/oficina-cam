@@ -2034,17 +2034,15 @@ const workbenchText={
  roughHint:["Comece pelo tarugo bruto e remova material em camadas.","Start from round stock and remove material in layers.","Empiece con el cilindro en bruto y retire material por capas.","Material vom runden Rohteil schichtweise abtragen.","Asporta materiale dal grezzo cilindrico a strati.","Retirez la matière du brut cylindrique par couches.","Снимайте материал с круглой заготовки послойно."],
  modelHint:["Finalize o modelo 3D após o desbaste, com fresa esférica.","Finish the roughed 3D model with a ball end mill.","Acabe el modelo 3D desbastado con fresa esférica.","Das vorgeschruppte 3D-Modell mit Kugelfräser schlichten.","Rifinisci il modello 3D sgrossato con una fresa sferica.","Finissez le modèle 3D ébauché avec une fraise boule.","Чистовая обработка 3D-модели сферической фрезой после черновой."],
  reliefHint:["Aplique um mapa de altura PNG ou JPG ao cilindro.","Wrap a PNG or JPG height map around the cylinder.","Aplique un mapa de altura PNG o JPG al cilindro.","PNG- oder JPG-Höhenkarte um den Zylinder legen.","Avvolgi una mappa di altezza PNG o JPG sul cilindro.","Enroulez une carte de hauteur PNG ou JPG sur le cylindre.","Нанесите карту высот PNG или JPG на цилиндр."],
- indexed:["Indexado · 3+1","Indexed · 3+1","Indexado · 3+1","Indexiert · 3+1","Indicizzato · 3+1","Indexé · 3+1","Индексация · 3+1"],
- continuous:["Rotativo simultâneo","Simultaneous rotary","Rotativo simultáneo","Simultane Drehachse","Rotativo simultaneo","Rotation simultanée","Непрерывное вращение"],
- indexedHint:["Gire até um ângulo e usine com a peça parada. Para faces, rasgos e furos.","Turn to an angle and cut with the part stationary. For faces, slots and holes.","Gire a un ángulo y mecanice con la pieza fija. Para caras, ranuras y agujeros.","Winkel einstellen und bei stehender Drehachse fräsen. Für Flächen, Nuten und Bohrungen.","Ruota a un angolo e lavora con il pezzo fermo. Per facce, cave e fori.","Orientez la pièce puis usinez à angle fixe. Pour faces, rainures et trous.","Поверните деталь на нужный угол и обрабатывайте без вращения. Для граней, пазов и отверстий."],
+ indexed:["4 eixos indexado","4-axis indexed","4 ejes indexados","4 Achsen indexiert","4 assi indicizzati","4 axes indexés","4 оси с индексацией"],
+ continuous:["4 eixos rotativo","4-axis rotary","4 ejes rotativos","4 Achsen rotierend","4 assi rotativi","4 axes rotatifs","4 оси с вращением"],
+ indexedHint:["3+1 · Gire até um ângulo e usine com a peça parada. Para faces, rasgos e furos.","3+1 · Turn to an angle and cut with the part stationary. For faces, slots and holes.","3+1 · Gire a un ángulo y mecanice con la pieza fija. Para caras, ranuras y agujeros.","3+1 · Winkel einstellen und bei stehender Drehachse fräsen. Für Flächen, Nuten und Bohrungen.","3+1 · Ruota a un angolo e lavora con il pezzo fermo. Per facce, cave e fori.","3+1 · Orientez la pièce puis usinez à angle fixe. Pour faces, rainures et trous.","3+1 · Поверните деталь на нужный угол и обрабатывайте без вращения. Для граней, пазов и отверстий."],
  continuousHint:["A peça gira durante o corte. Para cabos, relevos e gravações em cilindros.","The part rotates during the cut. For handles, reliefs and cylindrical engraving.","La pieza gira durante el corte. Para mangos, relieves y grabados cilíndricos.","Das Werkstück dreht sich beim Fräsen. Für Griffe, Reliefs und Zylindergravuren.","Il pezzo ruota durante il taglio. Per manici, rilievi e incisioni cilindriche.","La pièce tourne pendant la coupe. Pour manches, reliefs et gravures cylindriques.","Деталь вращается во время резания. Для рукояток, рельефов и гравировки на цилиндре."],
- title:['4 eixos · A indexado','4 axes · Indexed A',"4 ejes · A indexado", "4 Achsen · A indexiert", "4 assi · A indicizzato", "4 axes · A indexé","4 оси · индексация A"],
  busy:['Termine o cálculo, a orientação ou a edição antes de continuar.','Finish the calculation, orientation or edit first.',"Finalice el cálculo, la orientación o la edición antes de continuar.", "Schließen Sie zuerst die Berechnung, die Ausrichtung oder die Bearbeitung der Einstellungen ab.", "Terminare il calcolo, l’orientamento o la modifica prima di continuare.", "Terminez le calcul, l’orientation ou la modification avant de continuer.","Сначала завершите расчёт, ориентацию или редактирование."],
 };
 async function changeWorkbench(mode){
  const current=camWorkspace.currentWorkbench();
  if(modelSourceContext().imported&&(current==='xyz')!==(mode==='xyz'))return;
- if(mode===current&&mode!=='indexed')return;
  if(projectIOBusy||projectRestoring||worker||cavityWorker||recalculationRun||projectTabsBusy||assemblyUI?.isPacking?.()||rotationPending){
   status(rotaryLabel(workbenchText.busy),'error');return;
  }
@@ -2054,6 +2052,7 @@ async function changeWorkbench(mode){
  const trigger=$('ribbon-four-axis');
  if(trigger.disabled)return;
  try{
+  if(mode===current){camWorkspace.open('setup','stock');return;}
   trigger.disabled=true;
   // Do not reinterpret stored toolpaths in a different coordinate system.
   // A new tab preserves the old model, draft and setup as a unit.
@@ -2074,7 +2073,7 @@ async function changeWorkbench(mode){
   if(placeholder)showWorkbenchExample(mode);
   camWorkspace.setWorkbench(mode);
   cylTrace?.refresh();draw();
-  if(mode==='continuous')camWorkspace.open('setup','stock',{force:true});
+  camWorkspace.open('setup','stock',{force:true});
   if(modelSourceContext().imported)markProjectChanged();
  }catch(e){status(e.message,'error');}finally{trigger.disabled=false;}
 }
@@ -2119,7 +2118,7 @@ async function indexedModule(){
     fixtures:fixtureManager?.getFixtures()??[],busy:projectIOBusy||projectRestoring||worker||recalculationRun||cavityWorker||projectTabsBusy||assemblyUI?.isPacking?.(),
     editingId,editing:editingId!==null,draft:draftPending,pendingRotation:rotationPending,simulating:simulationPanelOpen}),
    toggle:toggleIndexed,position:setIndexedPosition,
-   workbench:camWorkspace.currentWorkbench,
+   workbench:camWorkspace.currentWorkbench,workbenchLabel:key=>rotaryLabel(workbenchText[key]),
    changeStock:value=>{rotaryStock=value;markProjectChanged();},
    alignStock:angles=>{if(!entries.length&&!draftPending&&!rotationPending&&!projectIOBusy)applyRotation(angles);},
    openStock:()=>camWorkspace.open('setup','stock',{force:true}),
