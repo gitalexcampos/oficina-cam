@@ -1512,14 +1512,17 @@ $('sim-light-angle').oninput=()=>{$('sim-light-angle-value').textContent=$('sim-
 $('sim-contrast').oninput=()=>{$('sim-contrast-value').textContent=$('sim-contrast').value+'%';draw();};
 $('sim-lighting').onchange=draw;$('sim-show-tool').onchange=draw;$('sim-show-paths').onchange=draw;
 $('sim-material').onchange=()=>{draw();markProjectChanged();};
+function stockAppearance(){
+ return {material:$('sim-material').value,contrast:Number($('sim-contrast').value)/100,lightAngle:Number($('sim-light-angle').value)*Math.PI/180,lighting:$('sim-lighting').value};
+}
 function drawStock(project){
- const visual={material:$('sim-material').value,contrast:Number($('sim-contrast').value)/100,lightAngle:Number($('sim-light-angle').value)*Math.PI/180,lighting:$('sim-lighting').value};
+ const visual={...stockAppearance(),preview:simPlaying||Math.abs(simTarget-sim.time)>1e-7};
  const s=sim.stock,rendered=stockRenderer.draw(ctx,s,project,W,H,visual);
  updateSimulationDetail(!rendered);if(rendered)return;
  // Bounded compatibility preview. Sample actual heights; never blur away ridges.
  const {nx,ny,dx,dy,x0,y0,heights,bottom}=s,step=Math.max(1,Math.ceil(Math.max(nx,ny)/120)),polys=[];
  const v=(i,j)=>[x0+i*dx,y0+j*dy,heights[Math.min(ny-1,j)*nx+Math.min(nx-1,i)]];
- const add=(vs,shade)=>{const pts=vs.map(project);polys.push({pts,depth:pts.reduce((n,p)=>n+p[2],0)/pts.length,shade:stockMaterialShade(visual.material,vs,{...visual,defaultColor:shade})});};
+ const add=(vs,shade)=>{const pts=vs.map(project);polys.push({pts,depth:pts.reduce((n,p)=>n+p[2],0)/pts.length,shade:stockMaterialShade(visual.material,vs,{...visual,stock:s,defaultColor:shade})});};
  for(let j=0;j<ny;j+=step)for(let i=0;i<nx;i+=step){const i1=Math.min(nx,i+step),j1=Math.min(ny,j+step),a=v(i,j),b=v(i1,j),c=v(i1,j1),d=v(i,j1);add([a,b,c],'#9daab5');add([a,c,d],'#a6b3bd');}
  for(let i=0;i<nx;i+=step)for(const j of [0,ny]){const a=v(i,j),b=v(Math.min(nx,i+step),j);add([a,b,[b[0],b[1],bottom],[a[0],a[1],bottom]],'#647583');}
  for(let j=0;j<ny;j+=step)for(const i of [0,nx]){const a=v(i,j),b=v(i,Math.min(ny,j+step));add([a,b,[b[0],b[1],bottom],[a[0],a[1],bottom]],'#738594');}
@@ -2125,7 +2128,9 @@ function applyProjectState(data,rotated=rotateModel(data.originalModel,data.rota
   applyParameterInputs(data.draft.parameters);for(const [id,value] of Object.entries(data.setup))if($(id))$(id).value=value===null?'':String(value);
   recalculationProgress=null;entries=data.operations.map(e=>({...structuredClone(e),parameters:updateSetupParameters({...e.parameters,pathControl:'continuous',meshMode:'adaptive'},data.setup),result:null}));nextOperationId=Math.max(0,...entries.map(e=>e.id))+1;draftPending=!!data.draft.pending;editingId=data.draft.editingId;selectedOperationId=editingId;editingDirty=data.draft.editingDirty;draftNeedsAreaReview=!!data.draft.needsAreaReview;
   rotationPending=!!data.draft.rotationPending;rotationIds.forEach((id,i)=>$(id).value=(data.draft.rotationInputs??data.rotation)[i]??'');$('operation-name').value=data.draft.name;$('tool-number').value=data.draft.toolNumber??'';$('project-name').value=data.name;
-  const v={simulationMaterial:'default',...projectDefaultView,...data.view};yaw=v.yaw??-.65;pitch=v.pitch??.8;roll=v.roll??0;zoom=v.zoom??1;panX=v.panX??0;panY=v.panY??0;for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationMaterial:'sim-material',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))if(v[key]!==undefined)$(id).value=String(v[key]);$('showpath').checked=v.showPath??true;$('showlimits').checked=v.showLimits??true;$('sim-show-tool').checked=v.showTool??true;
+  const v={simulationMaterial:'default',...projectDefaultView,...data.view};
+  if(v.simulationMaterial==='wood')v.simulationMaterial='walnut'; // Generic wood in earlier projects.
+  yaw=v.yaw??-.65;pitch=v.pitch??.8;roll=v.roll??0;zoom=v.zoom??1;panX=v.panX??0;panY=v.panY??0;for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationMaterial:'sim-material',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))if(v[key]!==undefined)$(id).value=String(v[key]);$('showpath').checked=v.showPath??true;$('showlimits').checked=v.showLimits??true;$('sim-show-tool').checked=v.showTool??true;
   result=null;clearSimulation();updateModelLabels(data.modelName);updateMeshUI();updateToolUI();updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();
   document.querySelectorAll('[data-origin-point]').forEach(b=>{const selected=Number(b.dataset.originPoint)===Number($('originPoint').value);b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
   $('sim-light-angle-value').textContent=$('sim-light-angle').value+'°';$('sim-contrast-value').textContent=$('sim-contrast').value+'%';renderProgram();draw();
@@ -2164,8 +2169,12 @@ function photoJob(choice,entry){
  delete p.id;delete p.toolNumber;delete p.name;
  return {model:stock,p,context:{machine:selectedMachine},fixtures:entry?fixtureManager.getFixtures():[]};
 }
+function imageMaterialContext(){
+ return {appearance:stockAppearance(),woods:$('sim-material').querySelectorAll('option[data-wood]')};
+}
 function photoPreviewContext(entry){
- return {photoJob:choice=>photoJob(choice,entry),createPhotoWorker:()=>new Worker('./worker.js',{type:'module'})};
+ return {...imageMaterialContext(),
+  photoJob:choice=>photoJob(choice,entry),createPhotoWorker:()=>new Worker('./worker.js',{type:'module'})};
 }
 function commitPhotoOperation(choice,entry=null){
  const {tool}=choice,{model:stock,p,context,fixtures}=photoJob(choice,entry);
@@ -2174,6 +2183,7 @@ function commitPhotoOperation(choice,entry=null){
  const next=entry?entries.map(e=>e.id===entry.id?updated:e):[updated];
  checkOperationMetadata(next);
  if(!entry){setModel(stock,'Bloco Photo V-Carve');nextOperationId++;}
+ if(choice.material)$('sim-material').value=choice.material;
  clearSimulation();entries=invalidateMachiningDependencies(next,entries,entry?[entry.id]:[]);editingId=null;editingDirty=false;result=null;
  selectedOperationId=updated.id;draftPending=false;markProjectChanged();$('showpath').checked=true;renderProgram();if(programReady())showProgram();draw();
  status('Photo V-Carve calculado. Confira os sulcos em Simular selecionadas.','success');
@@ -2214,10 +2224,15 @@ async function editProjectRelief(){
  projectIOBusy=true;updateProjectUI();
  try{
   const resume=reopenRelief(original,before);
-  const edit=await importImageRelief(resume.buffer,resume.record,document,{name:resume.record.name,resume});
+  const edit=await importImageRelief(resume.buffer,resume.record,document,{name:resume.record.name,resume,...imageMaterialContext()});
   if(!edit)return;
   if(!isCurrent())throw Error('O projeto mudou durante a importação.');
   if(edit.unchanged){
+   // A material edit belongs to the view. Keep the mesh, paths and simulation.
+   if(edit.material&&edit.material!==$('sim-material').value){
+    $('sim-material').value=edit.material;
+    $('sim-material').onchange();
+   }
    projectMessage('Relevo sem alterações. Os percursos foram mantidos.','success');
    return;
   }
@@ -2226,6 +2241,7 @@ async function editProjectRelief(){
    ...(fingerprint?{fingerprint}:{}),reliefEditor:edit.reliefEditor};
   if(!isCurrent())throw Error('O projeto mudou durante a importação.');
   const review=replaceProjectModel(edit.model,edit.name,source,null,{isCurrent});
+  if(edit.material)$('sim-material').value=edit.material;
   projectMessage(review?'Relevo atualizado. Revise as seleções em Geometria e recalcule os percursos.':
    entries.length?'Relevo atualizado. Recalcule as operações antes de simular ou exportar.':'Relevo atualizado.','success');
  }catch(error){projectMessage('Não foi possível editar o relevo. '+error.message,'error');}
@@ -2243,7 +2259,7 @@ async function loadSTLFile(file,handle,updating){
   const buffer=await file.arrayBuffer();
   let fingerprint=await stlFingerprint(buffer);
   const identical=updating&&fingerprint&&fingerprint===projectSource?.fingerprint;
-  let m=originalModel,sourceFormat={};
+  let m=originalModel,sourceFormat={},reliefMaterial;
   if(format==='stl'){
    if(!identical)m=parseSTL(buffer);
   }else if(format==='image'){
@@ -2251,6 +2267,7 @@ async function loadSTLFile(file,handle,updating){
    if(!relief)return {ok:false,cancelled:true};
    // A sculpted surface has its own identity. Finish validating it before opening a project tab.
    if(relief.mode==='editor'){
+    reliefMaterial=relief.material;
     file=new File([relief.buffer],relief.name,{type:'model/stl'});
     fingerprint=await stlFingerprint(relief.buffer);
     handle=null;
@@ -2294,6 +2311,7 @@ async function loadSTLFile(file,handle,updating){
    projectMessage(format==='stl'?'STL sem alterações na geometria. Os percursos e as seleções foram mantidos.':'Modelo sem alterações na geometria. Os percursos e as seleções foram mantidos.','success');return;
   }
   let review=0;if(updating)review=replaceProjectModel(m,file.name,source,handle);else{setModel(m,file.name);projectSource=source;linkedSTLHandle=handle;}
+  if(reliefMaterial)$('sim-material').value=reliefMaterial;
   if(handle)void rememberSTLHandle(source.key,handle);
   if(format!=='stl')markProjectChanged();
   camWorkspace.open(updating?'model':'setup',updating?undefined:'orientation');

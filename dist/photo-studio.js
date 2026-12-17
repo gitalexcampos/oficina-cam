@@ -39,6 +39,7 @@ export const photoStudioFields=`<div class="photo-fields">
 
 export const photoStudioPreviews=`<div class="photo-bar">
  <div class="photo-buttons" id="photo-layout"><button type="button" data-layout="both">Lado a lado</button><button type="button" data-layout="left">Referência</button><button type="button" data-layout="right">Resultado</button></div>
+ <label class="photo-material">Material do bloco<select id="photo-material"></select></label>
  <div class="photo-buttons"><button type="button" id="photo-minus" aria-label="Afastar">−</button><button type="button" id="photo-fit">Enquadrar</button><button type="button" id="photo-plus" aria-label="Aproximar">+</button><output id="photo-zoom">100%</output></div>
 </div>
 <div id="photo-frames" data-layout="both">
@@ -67,7 +68,16 @@ const mm=n=>Number(n.toFixed(3))+' mm';
 export function photoStudio(el,doc,context,refresh){
  const node=id=>el('photo-'+id),read=id=>node(id).valueAsNumber;
  const saved=context.edit?.photo,prior=saved?.finish;
- const viewport=photoViewport(el,doc);
+ const material=node('material');
+ const initial=context.appearance?.material;
+ material.value=initial;
+ const inherited=!!material.value;
+ if(!inherited)material.value='pine';
+ let picked=false;
+ const viewport=photoViewport(el,doc,context.appearance);
+ // Appearance is a view preference. Do not start a worker or reset the
+ // engraving when changing wood. Commit the preference only on acceptance.
+ material.oninput=event=>{event.stopPropagation();picked=true;viewport.paint();};
  const mode=saved?prior?.mode??'classic':'p1';
  node('profile').value=mode;
  node('spacing').value=saved?.spacing??profiles[mode][0];
@@ -160,7 +170,7 @@ export function photoStudio(el,doc,context,refresh){
   if(reply.error)throw Error(reply.error);
   const {plan,duration,short,shallow}=reply,g=plan.geometry;
   node('visual').setAttribute('aria-busy','false');node('progress').hidden=true;
-  viewport.update({bitmap,crop,raster:grid,plan,tool,spacing:g.spacing});
+  viewport.update({bitmap,crop,raster:grid,plan,tool,spacing:g.spacing,thickness});
   section(g,tool);
   const warnings=[];
   if(g.spacing>photo.spacing+1e-8)warnings.push('Passo ampliado para preservar a reserva.');
@@ -185,5 +195,10 @@ export function photoStudio(el,doc,context,refresh){
    'P1 equilibra detalhes e reserva entre sulcos. A madeira é ilustrativa. Teste em um retalho.';
   return {choice,info:plan.points+' '+translateText('pontos')+' · '+plan.paths.length+' '+translateText('trechos')+' · '+translateText('bloco plano de')+' '+mm(thickness)};
  }
- return {preview,suspend,close(){abort();viewport.close();}};
+ return {
+  preview,suspend,
+  // An older project may have an explicitly selected non-wood material.
+  get material(){return picked||inherited||!saved||initial==='default'?material.value:null;},
+  close(){abort();viewport.close();}
+ };
 }

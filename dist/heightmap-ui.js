@@ -67,6 +67,11 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    el('relief-title').textContent='Editar vetorização';
    el('relief-tab').hidden=el('photo-tab').hidden=true;
   }
+  // Both editors use the simulator's localized list and keep their own draft.
+  for(const option of context.woods??[]){
+   el('photo-material').append(option.cloneNode(true));
+   if(newRelief)el('editor-material').append(option.cloneNode(true));
+  }
   photo=photoStudio(el,doc,context,()=>{if(dialog.open&&mode==='photo')update();});
   vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open&&mode==='vector')update();},context.vectorEdit?previous.settings:null);
   if(newRelief){
@@ -150,8 +155,8 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    const original=context.vectorEdit?previous.original:photoEncode(new Uint8Array(buffer));
    return {...pending,vectorEditor:validateVectorEditor({...pending.vectorEditor,original},pending.drawing)};
   }
-  if(pending.mode==='editor')return pending;
-  if(mode==='photo')return {...pending,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
+  if(pending.mode==='editor')return {...pending,material:editor.material};
+  if(mode==='photo')return {...pending,material:photo.material,photo:{...pending.photo,name:context.name,original:saved?.original??photoEncode(new Uint8Array(buffer))}};
   return {...pending,model:reliefMesh(raster,cropValue().h/cropValue().w,pending.settings)};
  }finally{editor?.close();unsubscribeToolLabels?.();photo?.close();vector?.close();bitmap.close();dialog.remove();}
 }

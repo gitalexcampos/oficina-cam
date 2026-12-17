@@ -38,8 +38,21 @@ source.heights[1] = 0;
 assert.notDeepEqual(paint('shade', 0, Math.PI), fromLeft, 'In-place paint updates are visible');
 assert.equal(paint('height', 0, 0, true)[4], 0);
 
+const afterStroke = structuredClone(source);
+const woods = ['walnut','oak','pine','ipe','peroba','mdf','plywood'];
+const fallbackColors = new Set();
+for (const material of woods) {
+  const preview = paint('shade', 0, 0, false, material);
+  fallbackColors.add(preview.join(','));
+  assert.deepEqual(paint('height', 0, 0, false, material), paint('height'));
+  assert.deepEqual(paint('reference', 0, 0, false, material), source.reference);
+}
+assert.equal(fallbackColors.size, woods.length, 'Each board has its own fallback appearance');
+assert.deepEqual(paint('shade', 0, 0, false, 'default'), paint('shade'));
+assert.deepEqual(source, afterStroke, 'Wood is independent of the editable height field');
+
 for (const getContext of [() => null, () => { throw Error('GPU disabled'); }]) {
   const noGPU = {ownerDocument: {createElement: () => ({getContext})}};
   assert.equal(createReliefPreview(noGPU), null, 'A blocked GPU supports the 2D fallback');
 }
-console.log('Relief preview passed: light, heights, overlay, repaint and missing WebGL.');
+console.log('Relief preview passed: light, heights, overlay, repaint, seven boards and missing WebGL.');

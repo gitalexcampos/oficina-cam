@@ -130,7 +130,20 @@ assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
 c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths by default');
 vm.runInContext(source.split('\n').find(line=>line.startsWith("$('sim-material').onchange=")),c);
 const materialSimulation=c.sim,materialParameters=plain(c.entries.map(entry=>entry.parameters));
-for(const material of ['wood','graphite','aluminum','default']){
+const stockMenu=fs.readFileSync('dist/index.html','utf8').match(/<select id="sim-material">([\s\S]*?)<\/select>/)[1];
+const stockOptions=[...stockMenu.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)];
+assert.deepEqual(stockOptions.map(option=>option[1]),['default','walnut','oak','pine','ipe','peroba','mdf','plywood','aluminum','graphite','steel']);
+assert.deepEqual(stockOptions.filter(([tag])=>tag.includes('data-wood')).map(option=>option[1]),
+ ['walnut','oak','pine','ipe','peroba','mdf','plywood'],'Photo V-Carve shares the seven wood choices in simulation order');
+for(const [,material,label] of stockOptions){
+ if(['walnut','oak','pine','ipe','peroba'].includes(material)){
+  assert.match(label,/^Madeira · /);
+  for(const lang of ['en','es','de','it','fr'])assert.doesNotMatch(translateText(label,lang),/Madeira|Nogueira|Carvalho|Pinus/,material+' translated into '+lang);
+ }
+ if(material==='plywood'||material==='steel'){
+  for(const lang of ['en','es','de','it','fr'])assert.notEqual(translateText(label,lang),label,material+' translated into '+lang);
+ }
+ if(material==='mdf')assert.equal(label,'MDF');
  c.$('sim-material').value=material;c.$('sim-material').onchange();
  assert.equal(c.sim,materialSimulation,'appearance changes must not recreate removal or reset progress');
  assert.equal(c.sim.time,50);assert.equal(c.simTarget,50);
