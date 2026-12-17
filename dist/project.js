@@ -39,12 +39,12 @@ const projectRotaryRegionsVersion=31;
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
-  pt:'Projeto de Trace cilíndrico inválido. Confira o cilindro, o desenho e a compatibilidade das operações com Mach3.',
-  es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con Mach3.',
-  de:'Ungültige Zylindergravur. Zylinder, Zeichnung und Mach3-Kompatibilität prüfen.',
-  it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con Mach3.',
-  fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec Mach3.'
- })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and Mach3 compatibility.');
+  pt:'Projeto de Trace cilíndrico inválido. Confira o cilindro, o desenho e a compatibilidade do pós com G93.',
+  es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con G93.',
+  de:'Ungültige Zylindergravur. Zylinder, Zeichnung und G93-Kompatibilität prüfen.',
+  it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con G93.',
+  fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec G93.'
+ })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and G93 compatibility.');
 }
 function wrappedTraceParameters(input){
  const c=input.cylinderTrace;
@@ -148,7 +148,7 @@ function invalidRotaryProject(){throw Error('Projeto 3+1 inválido ou incompatí
 function projectRotary(input,model,source){
  const r=projectObject(input.rotary,'Projeto 3+1');
  if(input.assembly!=null||model.assemblyParts||model.dxf||model.photo||source?.format==='image'||source?.reliefEditor||
-    input.postProcessor!=='mach3'||input.fixtures?.length)invalidRotaryProject();
+    !input.postProcessor||!getPostProcessor(input.postProcessor).indexed||input.fixtures?.length)invalidRotaryProject();
  const {axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse}=r;
  const config={axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse};
  if(Object.keys(r).some(key=>!Object.hasOwn(config,key))||axis!=='A'||!['box','cylinder'].includes(shape)||
@@ -527,7 +527,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
  if(selectedCAD.some(p=>p.rotaryFinish)){
-  if(originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3'||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
+  if(originalModel.dxf||rotary||assembly||input.fixtures?.length||!input.postProcessor||!getPostProcessor(input.postProcessor).inverseTime||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
   const image=!!(source?.format==='image'||source?.reliefEditor);
   if(selectedCAD.some(p=>p.rotaryFinish&&(p.rotaryFinish.mode==='relief')!==image)||image&&rotation.some(x=>x!==0))invalidRotaryFinish();
   if(selectedCAD.some(p=>p.rotaryFinish?.regions)){
@@ -541,7 +541,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(operations.some(e=>!first||!e.parameters.rotaryFinish||['diameter','length','reverse','clearance','mode','offsetX','offsetY','offsetZ','angle','depth'].some(k=>first[k]!==e.parameters.rotaryFinish[k])))invalidRotaryFinish();
  }
  if(selectedCAD.some(p=>p.cylinderTrace)){
-  if(!originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3')invalidWrappedTrace();
+  if(!originalModel.dxf||rotary||assembly||input.fixtures?.length||!input.postProcessor||!getPostProcessor(input.postProcessor).inverseTime)invalidWrappedTrace();
   if(operations.some(e=>e.parameters.cylinderTrace)){
    const ref=operations[0].parameters.cylinderTrace;
    if(!ref||operations.some(e=>!e.parameters.cylinderTrace||['diameter','length','reverse','clearance'].some(k=>e.parameters.cylinderTrace[k]!==ref[k])))invalidWrappedTrace();

@@ -4,7 +4,7 @@ import {stepParallelFacesForModel,stepParallelFaceAt,stepParallelJob,stepParalle
 import {modelFileFormat,importCADInWorker,convertCADMesh,convertOBJTriangles,encodeSTEPSource,restoreSTEPFaceRanges,MODEL_MAX_BYTES} from './model-import.js';
 import {readOBJ} from './obj-import.js';
 import {chooseOBJUnit} from './obj-import-ui.js';
-import {getPostProcessor} from './post-processors.js';
+import {getPostProcessor,postRotaryLines} from './post-processors.js';
 import {renderPostProcessorUI} from './post-processor-ui.js';
 import {getDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from './desktop.js';
 import {initBrandUI} from './brand.js';
@@ -81,7 +81,7 @@ import {initMachineLibraryUI} from './machine-library-ui.js';
 import {readMachineLibrary} from './machine-library.js';
 import {createMCPApplication} from './mcp-app.js';
 import {initI18n,translateText,subscribeLanguage,setLanguage} from './i18n.js';
-import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from './program.js';
+import {createProgram,validateControllerProgram,validateMach4Tools,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from './program.js';
 // Complete any interrupted library transaction before default migrations run.
 try{recoverAppSettingsImport(appStorage());}catch(error){
  if(error.settingsRecoveryPending){
@@ -439,12 +439,19 @@ function exportTarget(){
 }
 function setOperationSelected(id,selected){const entry=entries.find(e=>e.id===id);if(!entry)return;entry.selected=!!selected;markProjectChanged();if(simulationPanelOpen){clearSimulation();try{prepareSimulation(exportTarget());}catch(error){status(error.message,'error');}}else{$('showpath').checked=true;clearSimulation();}renderProgram();draw();}
 function setProjectPostProcessor(id,{dirty=true}={}){
- if(typeof cylTrace!=='undefined'&&cylTrace&&id!=='mach3'&&!projectRestoring&&(entries.some(isWrapped)||operation==='trace'&&cylTrace.read()||operation==='parallel'&&cylTrace.surface.current()))throw Error(cylTrace.t('post'));
- if(typeof rotary!=='undefined'&&rotary&&id!=='mach3'&&!projectRestoring)throw Error(rotaryUI.tr('post'));
- const next=getPostProcessor(id).id,changed=next!==selectedPostProcessor;selectedPostProcessor=next;renderPostProcessorUI(document,next);if(changed&&dirty)markProjectChanged();
+ const post=getPostProcessor(id);
+ if(typeof cylTrace!=='undefined'&&cylTrace&&!post.inverseTime&&!projectRestoring&&(entries.some(isWrapped)||operation==='trace'&&cylTrace.read()||operation==='parallel'&&cylTrace.surface.current()))throw Error(cylTrace.t('post'));
+ if(typeof rotary!=='undefined'&&rotary&&!post.indexed&&!projectRestoring)throw Error(rotaryUI.tr('post'));
+ const next=post.id,changed=next!==selectedPostProcessor;selectedPostProcessor=next;renderPostProcessorUI(document,next);if(changed&&dirty)markProjectChanged();
 }
-$('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
-function exportLines(r){if(r.rotaryNC)return r.rotaryNC.lines();const options={postProcessor:selectedPostProcessor};return r.operations?programGcodeLines(r,options):gcodeLines(r,options);}
+$('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
+function exportLines(r){
+ const options={postProcessor:selectedPostProcessor,manualPause:$('post-manual-pause')?.checked===true};
+ if(r.rotaryNC){
+  if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
+  return r.rotaryNC.lines(options);
+ }
+ return r.operations?programGcodeLines(r,options):gcodeLines(r,options);}
 function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
 $('export').onclick=async()=>{try{const r=exportTarget();await fixtureManager?.assertExport(r);const post=getPostProcessor(selectedPostProcessor),name=(r.operations?'oficina-operacoes-selecionadas':'oficina-'+r.p.operation)+'-'+post.id+'.'+post.extension,blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'});if(await saveDownload(blob,name,{kind:'gcode'}))status('G-code salvo: '+name,'success');}catch(e){status(e.message,'error');}};
 $('code').onclick=async()=>{try{const r=exportTarget();await fixtureManager?.assertExport(r);$('modalbody').replaceChildren();const h=document.createElement('h2');h.textContent=(r.operations?'Operações selecionadas · '+r.operations.length+' operações':'Operação atual')+' · '+getPostProcessor(selectedPostProcessor).name;const pre=document.createElement('pre'),preview=previewCode(r);pre.textContent=preview.text;$('modalbody').append(h);if(preview.limited){const note=document.createElement('p');note.className='hint';note.textContent='Prévia limitada. O arquivo exportado contém todo o código.';$('modalbody').append(note);}$('modalbody').append(pre);$('modal').showModal();}catch(e){status(e.message,'error');}};$('close').onclick=()=>$('modal').close();
@@ -480,7 +487,8 @@ function adaptive2dWarning(result){
 function adaptive2dStatus(result){
  const a=result.adaptive2d,p=result.p;
  const cycles=a.trochoidal?.cycles??0,rotating=['trochoidal','auto'].includes(p.adaptive2dStrategy);
- const motion=a.hybrid?'Mach3 G61/G64':p.adaptive2dMotion==='continuous'?'Mach3 G64':'Mach3 G61';
+ const post=typeof selectedPostProcessor==='undefined'?{name:'Mach3',supportsToolChanges:true}:getPostProcessor(selectedPostProcessor);
+ const motion=post.name+(post.supportsToolChanges?(a.hybrid?' G61/G64':p.adaptive2dMotion==='continuous'?' G64':' G61'):'');
  return adaptiveStrategyName({adaptiveStrategy:p.adaptive2dStrategy})+' · '+motion
   +' · Carga radial · '+p.step.toFixed(3)+' mm.'
   +(rotating?' Ciclos trocoidais · '+cycles+'.'+(cycles===0?(p.adaptive2dStrategy==='auto'&&a.selectedStrategy==='engagement'?' O automático escolheu o adaptativo.':' Somente adaptativo neste percurso.'):''):'')
@@ -490,6 +498,7 @@ function adaptive2dStatus(result){
 }
 function adaptiveEngagementStatus(result){
  const a=result.adaptive3d;
+ const post=typeof selectedPostProcessor==='undefined'?{name:'Mach3',supportsToolChanges:true}:getPostProcessor(selectedPostProcessor);
  const continuous=result.p.adaptiveMotion==='continuous'||result.p.pathControl==='continuous';
  const cycles=a.trochoidal?.cycles??0;
  const cycleInfo=['trochoidal','auto'].includes(result.p.adaptiveStrategy)
@@ -498,7 +507,7 @@ function adaptiveEngagementStatus(result){
  const steps=a.fineLayers===1?'1 altura de subida nas paredes':a.fineLayers+' alturas de subida nas paredes';
  return adaptiveStrategyName(result.p)+' · '+cycleInfo+layers+' · '+steps+' · '
   +'Carga radial · '+result.p.adaptiveLoad.toFixed(3)+' mm · Limite de contato lateral · '+a.engagementLimitDegrees.toFixed(1)+'° · '
-  +(a.hybrid?'Mach3 G61/G64 · '+'Retrações evitadas · '+a.avoidedRetracts+' · Junções em G64 · '+a.hybrid.blended+' · Paradas internas · '+a.hybrid.exact+'. ':continuous?'Mach3 G64. ':'Mach3 G61. ')
+  +(post.supportsToolChanges?post.name+(a.hybrid?' G61/G64 · '+'Retrações evitadas · '+a.avoidedRetracts+' · Junções em G64 · '+a.hybrid.blended+' · Paradas internas · '+a.hybrid.exact+'. ':continuous?' G64. ':' G61. '):post.name+' · ')
   +'Volume residual estimado (conservador) · '+a.residualPercent.toFixed(1)+'%.'
   +(a.trochoidal?.bounded?' O cálculo das voltas atingiu o limite. O adaptativo continuou o desbaste.':'')
   +(a.unreachableContours>0?' Há regiões com material restante. Confira a simulação.':'');
@@ -559,12 +568,12 @@ function renderProgram(){const materialPresets=$('material-presets');if(material
  if(locked)message=chosen.length?chosen.length+' de '+entries.length+' operações selecionadas · '+chosen.filter(e=>!e.result?.paths?.length||e.needsAreaReview).length+' percurso(s) pendente(s). Recalcule as selecionadas antes de simular ou exportar.':'Nenhuma operação selecionada. Marque as caixas na árvore para simular ou exportar.';
  if(wrapped){
   if(coneError){message=coneError;$('simulate-program').disabled=$('export-program').disabled=true;}
-  else if(coneTime)message='Mach3 · '+(coneTime.setup?.mode?'X/Z/A':'X/A')+' · G93 · G54 Z+'+coneTime.safeZ.toFixed(3)+' mm';
+  else if(coneTime)message=getPostProcessor(selectedPostProcessor).name+' · '+(coneTime.setup?.mode?'X/Z/A':'X/A')+' · G93 · G54 Z+'+coneTime.safeZ.toFixed(3)+' mm';
  }else if(typeof rotary!=='undefined'&&rotary){
   try{
    const ready=programReady(chosen);
    const seq=rotaryUI.render(chosen,ready);
-   if(ready){message='Mach3 · '+seq.groups.map(g=>'A'+g.angle+'°').join(' → ')+' · G54 Z+'+seq.safeZ.toFixed(3)+' mm';}
+   if(ready){message=getPostProcessor(selectedPostProcessor).name+' · '+seq.groups.map(g=>'A'+g.angle+'°').join(' → ')+' · G54 Z+'+seq.safeZ.toFixed(3)+' mm';}
   }catch(error){message=error.message;$('simulate-program').disabled=$('export-program').disabled=true;}
  }else if(programReady()){try{const program=createProgram(chosen);message=chosen.length+' de '+entries.length+' operações selecionadas · '+program.toolChanges+' troca(s) manual(is) · retração comum Z'+(program.p.safe-program.origin.position[2]).toFixed(3)+' (G54). '+(editingDirty?'Edição pendente: recalcule e atualize, ou descarte a edição.':'Somente as operações marcadas entram no arquivo final, na ordem da árvore.');}catch(error){message=error.message;$('simulate-program').disabled=$('export-program').disabled=true;}}
  $('program-summary').textContent=message;$('export').textContent=locked?'↓ Exportar selecionadas':'↓ Exportar operação atual';$('code').textContent=locked?'Ver código das selecionadas':'Ver código gerado';$('export').disabled=$('code').disabled=editingDirty||!!recalculationRun||(locked?$('export-program').disabled:!result);updateProjectUI();updateToolNumberWarning();
@@ -1672,7 +1681,7 @@ function describeSimulation(){
  if(typeof syncAssemblySimulation==='function')syncAssemblySimulation(document,model,sim);
  if(!sim)return;if(sim.cylindrical){cylTrace.describe(sim);rotaryUI.detail(sim);return;}if(sim.indexed)return rotaryUI.describe(sim);const target=sim.result,s=sim.stock,restStart=target.restStock??target.operations?.[0]?.result?.restStock;
  $('sim-scope').textContent=target.operations?'Operações selecionadas · '+target.operations.length+' operações':'Operação atual · prévia isolada';
- $('sim-note').textContent=(restStart?'Estoque previsto das operações anteriores: pressupõe que as predecessoras foram executadas. '+(target.operations?'A prévia acumula as operações selecionadas a partir desse estoque. ':''):target.operations?'Remoção acumulada somente das operações selecionadas, na ordem da árvore, desde o bloco completo. ':'Topo inicial: G54 Z'+(s.top-target.origin.position[2]).toFixed(3)+' mm. '+(target.limits?.assumesClearedAbove?(target.stockEnvelope?'Excesso acima considerado removido; picos protegidos preservados. ':'Material acima do topo inicial considerado removido. '):''))+'Prévia geométrica da ferramenta, sem prever rugosidade real, vibração ou flexão. '+(isBuiltInMachineName(selectedMachine)?'Tempo estimado com os limites e aceleração da máquina padrão.':'Tempo estimado com os limites e aceleração da máquina “'+selectedMachine.name+'”.')+' Inclui pausas do programa e o tempo configurado para trocas manuais. O ajuste de cantos é uma aproximação; não configura nem reproduz exatamente o CV do Mach3. A verificação de fixadores é separada: consulte Configuração → Fixadores e o escopo do relatório.';
+ $('sim-note').textContent=(restStart?'Estoque previsto das operações anteriores: pressupõe que as predecessoras foram executadas. '+(target.operations?'A prévia acumula as operações selecionadas a partir desse estoque. ':''):target.operations?'Remoção acumulada somente das operações selecionadas, na ordem da árvore, desde o bloco completo. ':'Topo inicial: G54 Z'+(s.top-target.origin.position[2]).toFixed(3)+' mm. '+(target.limits?.assumesClearedAbove?(target.stockEnvelope?'Excesso acima considerado removido; picos protegidos preservados. ':'Material acima do topo inicial considerado removido. '):''))+'Prévia geométrica da ferramenta, sem prever rugosidade real, vibração ou flexão. '+(isBuiltInMachineName(selectedMachine)?'Tempo estimado com os limites e aceleração da máquina padrão.':'Tempo estimado com os limites e aceleração da máquina “'+selectedMachine.name+'”.')+(typeof selectedPostProcessor==='undefined'||selectedPostProcessor==='mach3'?' Inclui pausas do programa e o tempo configurado para trocas manuais. O ajuste de cantos é uma aproximação; não configura nem reproduz exatamente o CV do Mach3.':' A suavização e as pausas dependem do controlador. O tempo de troca manual pode variar.')+' A verificação de fixadores é separada: consulte Configuração → Fixadores e o escopo do relatório.';
  const scallops=target.operations?.map(entry=>entry.result.scallop).filter(Boolean)??(target.scallop?[target.scallop]:[]);
  if(scallops.length)$('sim-note').textContent+=' '+scallops.map(scallopStatusText).join(' ');
  updateSimulationDetail();
@@ -1842,7 +1851,7 @@ let camWorkspace;
 function updateToolNumberWarning(){
  const number=Number($('tool-number').value),others=entries.filter(e=>e.id!==editingId&&e.toolNumber===number),notice=$('tool-number-warning');
  let message='';
- if(others.length){const p=readParameters(),different=others.some(e=>toolSignature(operationParameters(e))!==toolSignature(p));message='Atenção: T'+number+' também é usada em '+others.map(e=>'“'+e.name+'”').join(', ')+'. Cada operação mantém os seus próprios parâmetros de fresa.'+(different?' Há fresas diferentes com esse número; o G-code usará Tn M6. As macros do Mach3 precisam executar a troca mesmo quando T se repete.':'');}
+ if(others.length){const p=readParameters(),different=others.some(e=>toolSignature(operationParameters(e))!==toolSignature(p));message='Atenção: T'+number+' também é usada em '+others.map(e=>'“'+e.name+'”').join(', ')+'. Cada operação mantém os seus próprios parâmetros de fresa.'+(different&&typeof selectedPostProcessor!=='undefined'&&(selectedPostProcessor!=='mach3'||$('post-manual-pause')?.checked)?' Use um número de ferramenta diferente para cada geometria de fresa.':different?' Há fresas diferentes com esse número; o G-code usará Tn M6. As macros do Mach3 precisam executar a troca mesmo quando T se repete.':'');}
  if(notice){notice.hidden=!message;notice.textContent=message;notice.dataset.kind='warning';}return message;
 }
 function applyLibraryTool(tool){
@@ -2036,7 +2045,7 @@ async function indexedModule(){
    paths:dxfPaths,tracePaths:dxfTracePaths,selected:()=>dxfProfileIds,select:ids=>{dxfProfileIds=ids;},
    machine:()=>camWorkspace.open('setup','machine',{force:true}),
    resume:()=>camWorkspace.open('operation','strategy',{force:true}),
-   engine:{cutterProfile,createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,
+   engine:{getPostProcessor,postRotaryLines,validateControllerProgram,validateMach4Tools,cutterProfile,createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,
      stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps},
    state:()=>({assembly,indexed:!!rotary,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,machine:selectedMachine,
     fixtures:fixtureManager?.getFixtures()??[],busy:projectIOBusy||projectRestoring||worker||recalculationRun||cavityWorker||projectTabsBusy||assemblyUI?.isPacking?.(),
@@ -2106,7 +2115,7 @@ function indexedEntry(r){
 function indexedContext(p,entryId){
  if(!rotary)return prepareMachiningContext(p,entries,entryId);
  if(p.restMachining)throw Error(rotaryUI.tr('unsupported'));
- if(assembly||fixtureManager?.getFixtures()?.length||selectedPostProcessor!=='mach3')throw Error(rotaryUI.tr('post'));
+ if(assembly||fixtureManager?.getFixtures()?.length||!getPostProcessor(selectedPostProcessor).indexed)throw Error(rotaryUI.tr('post'));
  // Never reuse a height field from another pose. The planar solver keeps
  // full-stock wall protection even on a repeated face.
  return prepareMachiningContext(p,[],null);
@@ -2360,7 +2369,11 @@ async function refreshProjectRecoveries(){
 function initProjectTabs(){
  const initial=createProjectTabRecord();projectTabs=[initial];activeProjectTabId=initial.id;
  if(!projectTabHasWork())$('project-name').value='';
- projectTabTemplate=captureProjectTabState();projectTabTemplate.document.name=translateText('Projeto CAM');projectTabTemplate.fields['project-name'].value='';
+ projectTabTemplate=captureProjectTabState();
+ // A new tab always starts on Mach3, even after restoring another controller.
+ projectTabTemplate.document.postProcessor='mach3';
+ if(projectTabTemplate.fields['post-processor'])projectTabTemplate.fields['post-processor'].value='mach3';
+ projectTabTemplate.document.name=translateText('Projeto CAM');projectTabTemplate.fields['project-name'].value='';
  projectTabTemplate.projectRecovery=null;projectTabTemplate.workspace=null;projectTabTemplate.labels={};projectTabTemplate.projectDirty=false;projectTabTemplate.projectAutosaveEnabled=false;
  projectTabUI=initProjectTabsUI({onNew:newProjectTab,onActivate:activateProjectTab,onClose:closeProjectTab});
  const newButton=$('project-new');if(newButton)newButton.onclick=()=>newProjectTab();

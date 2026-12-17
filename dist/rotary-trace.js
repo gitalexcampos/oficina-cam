@@ -24,7 +24,7 @@ const strings={
  machine:['Aplique uma máquina com eixo A.','Apply an A-axis machine.','Aplique una máquina con eje A.','Maschine mit A-Achse anwenden.','Applica una macchina con asse A.','Appliquez une machine avec axe A.'],
  setup:['Configurar máquina','Set up machine','Configurar máquina','Maschine einrichten','Configura macchina','Configurer la machine'],
  mixed:['Use um projeto separado para o Trace cilíndrico.','Use a separate project for cylindrical tracing.','Use un proyecto aparte para el Trace cilíndrico.','Für die Zylindergravur ein eigenes Projekt verwenden.','Usare un progetto separato per la traccia cilindrica.','Utilisez un projet distinct pour le tracé cylindrique.'],
- post:['Use Mach3 e remova os fixadores planos.','Use Mach3 and remove flat fixtures.','Use Mach3 y retire las fijaciones planas.','Mach3 nutzen und flache Spannmittel entfernen.','Usare Mach3 e togliere gli staffaggi piani.','Utilisez Mach3 et retirez les bridages plans.'],
+ post:["Use um pós com eixo A simultâneo em G93 e remova os fixadores planos.", "Choose a post with simultaneous A-axis motion in G93 and remove planar fixtures.", "Elija un posprocesador con eje A simultáneo en G93 y quite las fijaciones planas.", "Wählen Sie einen Postprozessor für simultane A-Bewegung in G93 und entfernen Sie flache Spannmittel.", "Usare un postprocessor con asse A simultaneo in G93 e rimuovere gli staffaggi piani.", "Choisissez un post-processeur avec axe A simultané en G93 et retirez les bridages plans."],
  unsafe:['Sem dispositivos cadastrados. Confira a fixação e o curso Z.','No hardware registered. Check workholding and Z travel.','Sin dispositivos registrados. Compruebe la sujeción y el recorrido Z.','Keine Spannmittel hinterlegt. Spannung und Z-Weg prüfen.','Nessuno staffaggio registrato. Verificare serraggio e corsa Z.','Aucun bridage enregistré. Vérifiez le serrage et la course Z.'],
  preview:['Prévia no cilindro','Preview on cylinder','Vista sobre cilindro','Zylindervorschau','Anteprima su cilindro','Aperçu sur le cylindre'],
  busy:['Conclua a edição ou o cálculo antes de continuar.','Finish editing or calculating first.','Termine la edición o el cálculo.','Erst Bearbeitung oder Berechnung beenden.','Concludere prima la modifica o il calcolo.','Terminez d’abord la modification ou le calcul.'],
@@ -105,6 +105,7 @@ export function mountCylinderTrace(kit,host){
  function open(){
   const state=host.state();
   if(state.busy)throw Error(t('busy'));
+  if(!host.engine.getPostProcessor(state.post).inverseTime||state.fixtures.length)throw Error(t('post'));
   wrap('current').hidden=!state.model.dxf;
   if(state.model.dxf)wrap('current').textContent=t('current')+' · '+state.model.dxf.name;
   letters();dlg.showModal();
@@ -144,7 +145,8 @@ export function mountCylinderTrace(kit,host){
   host.select([...byId.values()].filter(p=>p.parentId==null||!byId.has(p.parentId)).map(p=>p.id));
  }
  function activate(){
-  const {entries,model,machine}=host.state();
+  const {entries,model,machine,post,fixtures}=host.state();
+  if(!host.engine.getPostProcessor(post).inverseTime||fixtures.length)throw Error(t('post'));
   if(!model.dxf||entries.some(e=>!wrapOf(e)))throw Error(t('mixed'));
   const dia=machine.rotaryA?.jaws?.gripDiameter??Math.max(40,Math.ceil(model.size[1]/Math.PI));
   const first=wrapOf(entries[0]??{});
@@ -202,8 +204,8 @@ export function mountCylinderTrace(kit,host){
  wrap('view').oninput=()=>{if(preview){preview.angle=wrap('view').valueAsNumber;host.draw();}};
  function program(rows){
   const {post,fixtures,machine}=host.state();
-  if(post!=='mach3'||fixtures.length)throw Error(t('post'));
-  return kit.createCylindricalProgram(rows,machine,kit,host.engine,lang());
+  if(!host.engine.getPostProcessor(post).inverseTime||fixtures.length)throw Error(t('post'));
+  return kit.createCylindricalProgram(rows,machine,kit,host.engine,lang(),post);
  }
  // Provenance is session-local. Projects store parameters, never stock
  // snapshots. Recalculation assigns new identities even to identical paths.

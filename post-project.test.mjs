@@ -12,7 +12,7 @@ const model={size:[4,4,2],triangles:[[0,0,-2,4,0,0,0,4,0]]},parameters={operatio
 const state={name:'Portable post',modelName:'Part.stl',originalModel:model,rotation:[0,0,0],setup:{top:0,marginX:0,marginY:0},draft:{parameters,name:'Finish',toolNumber:2,editingId:null,editingDirty:true,pending:true},operations:[{id:1,name:'Finish',toolNumber:2,parameters,selected:true,needsAreaReview:false}],tools:[]};
 const baseline=parseProject(serializeProject(state));
 assert.equal(baseline.postProcessor,'mach3');assert.equal(Object.hasOwn(state,'postProcessor'),false);
-for(const postProcessor of ['mach3','grbl','linuxcnc']){
+for(const postProcessor of ['mach3','grbl','linuxcnc','mach4','fluidnc','ddcs31','ddcs41','ddcsexpert']){
  const raw=serializeProject({...state,postProcessor}),loaded=parseProject(raw);
  assert.equal(JSON.parse(raw).postProcessor,postProcessor);assert.equal(loaded.postProcessor,postProcessor);assert.equal(serializeProject(loaded),raw);
  for(const key of ['operations','draft','setup','originalModel','tools','machine'])assert.deepEqual(loaded[key],baseline[key],postProcessor+' cannot rewrite '+key);

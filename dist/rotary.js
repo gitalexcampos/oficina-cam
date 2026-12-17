@@ -19,7 +19,7 @@ const labels={
  clearance:['Folga radial','Radial clearance',"Holgura radial", "Radialer Abstand", "Distanza radiale di sicurezza", "Dégagement radial"],
  speed:['Avanço A · °/min','A feed · °/min',"Avance A · °/min", "Vorschub A · °/min", "Avanzamento A · °/min", "Avance A · °/min"],
  reverse:['Inverter sentido físico de A','Reverse physical A direction',"Invertir el sentido físico del eje A", "Drehrichtung der A-Achse umkehren", "Inverti il senso di rotazione dell’asse A", "Inverser le sens de rotation de l’axe A"],
- warning:['Mach3 · Confira o curso Z, a placa e o contraponto. O raio informado protege o giro. As colisões com a fixação durante o corte não são verificadas.','Mach3 · Check Z travel, chuck and tailstock. The specified radius protects indexing. Fixture collisions during cutting are not checked.',"Mach3 · Compruebe el recorrido Z, el plato y el contrapunto. El radio indicado protege el giro. No se comprueban las colisiones con la sujeción durante el corte.", "Mach3 · Prüfen Sie den Z-Verfahrweg, das Spannfutter und den Reitstock. Der angegebene Radius sichert die Drehung ab. Kollisionen mit Spannmitteln während des Fräsens werden nicht geprüft.", "Mach3 · Verificare la corsa Z, il mandrino portapezzo e la contropunta. Il raggio specificato protegge la rotazione. Il software non controlla le collisioni con lo staffaggio durante il taglio.", "Mach3 · Vérifiez la course en Z, le mandrin et la contre-pointe. Le rayon indiqué protège la rotation. Les collisions avec les dispositifs de serrage ne sont pas vérifiées pendant la coupe."],
+ warning:['Confira o curso Z, a placa e o contraponto. O raio informado protege o giro. As colisões com a fixação durante o corte não são verificadas.','Check Z travel, chuck and tailstock. The specified radius protects indexing. Fixture collisions during cutting are not checked.',"Compruebe el recorrido Z, el plato y el contrapunto. El radio indicado protege el giro. No se comprueban las colisiones con la sujeción durante el corte.", "Prüfen Sie den Z-Verfahrweg, das Spannfutter und den Reitstock. Der angegebene Radius sichert die Drehung ab. Kollisionen mit Spannmitteln während des Fräsens werden nicht geprüft.", "Verificare la corsa Z, il mandrino portapezzo e la contropunta. Il raggio specificato protegge la rotazione. Il software non controlla le collisioni con lo staffaggio durante il taglio.", "Vérifiez la course en Z, le mandrin et la contre-pointe. Le rayon indiqué protège la rotation. Les collisions avec les dispositifs de serrage ne sont pas vérifiées pendant la coupe."],
  activate:['Aplicar 3+1','Apply 3+1',"Aplicar 3+1", "3+1 anwenden", "Applica 3+1", "Appliquer le mode 3+1"],
  close:['Cancelar','Cancel',"Cancelar", "Abbrechen", "Annulla", "Annuler"],
  exit:['Voltar a 3 eixos','Return to 3 axes',"Volver a 3 ejes", "Zurück zu 3 Achsen", "Torna a 3 assi", "Revenir à 3 axes"],
@@ -34,7 +34,7 @@ const labels={
  badAngle:['Use um ângulo entre −360° e 360°, com até três casas decimais.','Use an angle from −360° to 360° with up to three decimal places.',"Indique un ángulo entre −360° y 360° con un máximo de tres decimales.", "Geben Sie einen Winkel zwischen −360° und 360° mit höchstens drei Nachkommastellen ein.", "Inserire un angolo tra −360° e 360° con un massimo di tre decimali.", "Saisissez un angle entre −360° et 360° avec trois décimales au maximum."],
  locked:['Configure o eixo antes de adicionar operações. Para alterar o bloco, use um projeto sem operações.','Set up the axis before adding operations. To change the stock, use a project without operations.',"Configure el eje antes de añadir operaciones. Para cambiar el bloque, use un proyecto sin operaciones.", "Richten Sie die Achse ein, bevor Sie Operationen hinzufügen. Das Rohteil lässt sich nur in einem Projekt ohne Operationen ändern.", "Configurare l’asse prima di aggiungere operazioni. Per modificare il grezzo, usare un progetto senza operazioni.", "Configurez l’axe avant d’ajouter des opérations. Pour modifier le brut, utilisez un projet sans opérations."],
  busy:['Termine o cálculo, a orientação ou a edição antes de continuar.','Finish the calculation, orientation or edit first.',"Finalice el cálculo, la orientación o la edición antes de continuar.", "Schließen Sie zuerst die Berechnung, die Ausrichtung oder die Bearbeitung der Einstellungen ab.", "Terminare il calcolo, l’orientamento o la modifica prima di continuare.", "Terminez le calcul, l’orientation ou la modification avant de continuer."],
- post:['O modo 3+1 requer Mach3 e uma montagem sem fixadores de três eixos.','3+1 requires Mach3 and a setup without 3-axis fixtures.',"El modo 3+1 requiere Mach3 y una configuración sin dispositivos de sujeción de 3 ejes.", "Für 3+1 benötigen Sie Mach3 und eine Einrichtung ohne 3-Achs-Spannmittel.", "La modalità 3+1 richiede Mach3 e una configurazione senza dispositivi di staffaggio a 3 assi.", "Le mode 3+1 nécessite Mach3 et une configuration sans dispositifs de serrage 3 axes."],
+ post:["O modo 3+1 requer um pós com indexação A e uma montagem sem fixadores planos.", "3+1 requires an A-axis indexing post and a setup without planar fixtures.", "3+1 requiere un posprocesador con indexación A y un montaje sin fijaciones planas.", "3+1 erfordert einen Postprozessor mit A-Indexierung und einen Aufbau ohne flache Spannmittel.", "3+1 richiede un postprocessor con indicizzazione A e un montaggio senza staffaggi piani.", "Le mode 3+1 requiert un post-processeur avec indexation A et un montage sans bridages plans."],
  review:['O ângulo mudou. Selecione novamente a geometria desta operação.','Angle changed. Select this operation’s geometry again.',"El ángulo ha cambiado. Vuelva a seleccionar la geometría de esta operación.", "Der Winkel hat sich geändert. Wählen Sie die Geometrie dieser Operation erneut aus.", "L’angolo è cambiato. Selezionare di nuovo la geometria dell’operazione.", "L’angle a changé. Sélectionnez à nouveau la géométrie de cette opération."],
  sim:['A remoção se acumula nas posições marcadas, na ordem da árvore. Selecione uma posição para ir ao início do corte.','Cuts accumulate across checked positions in tree order. Select a position to jump to the start of its cut.','La retirada se acumula en las posiciones marcadas en orden. Seleccione una posición para ir al inicio del corte.','Der Abtrag bleibt über alle ausgewählten Positionen erhalten. Position wählen, um zum Schnittanfang zu springen.','Il materiale asportato resta rimosso nelle posizioni selezionate, in ordine. Selezionare una posizione per andare a inizio taglio.','La matière retirée reste enlevée au fil des positions cochées. Sélectionnez une position pour aller au début de la coupe.'],
  indexing:['Giro do eixo A','Indexing A','Giro del eje A','A-Achse dreht','Rotazione asse A','Rotation de l’axe A'],
@@ -138,7 +138,7 @@ export function mountRotary(kit,host){
  function checkMode(){
   const s=host.state();
   if(s.assembly||s.original.dxf||s.source?.photo||s.source?.reliefEditor||s.source?.format==='image'||s.operation==='photo')refError('single');
-  if(s.post!=='mach3'||s.fixtures.length)refError('post');
+  if(!host.engine.getPostProcessor(s.post).indexed||s.fixtures.length)refError('post');
   if(s.busy||s.editing||s.pendingRotation)refError('busy');
   if(s.entries.length)refError('locked');
   if(s.draft)refError('busy');
@@ -264,7 +264,7 @@ export function mountRotary(kit,host){
  }
  function program(entries){
   const s=host.state();
-  if(s.post!=='mach3'||s.fixtures.length||s.assembly)refError('post');
+  if(!host.engine.getPostProcessor(s.post).indexed||s.fixtures.length||s.assembly)refError('post');
   const guard=session.guard;
   return guarded(()=>kit.createRotaryProgram(entries.map(e=>({...e,angle:e.result?.p.rotaryAngle})),{
    ...session.config,guard,sweepRadius:guard.sweepRadius,degreesPerMinute:guard.degreesPerMinute,
@@ -310,7 +310,7 @@ export function mountRotary(kit,host){
   select.replaceChildren();
   // Regenerating the sidebar must not rescan a large 3+1 job. Export and
   // simulation always run a fresh verification, independent of this UI cache.
-  const reuse=lastCheck&&lastCheck.results.length===entries.length&&entries.every((e,i)=>e.result===lastCheck.results[i]&&e.toolNumber===lastCheck.tools[i]);
+  const reuse=lastCheck&&lastCheck.seq.postProcessor===host.state().post&&lastCheck.results.length===entries.length&&entries.every((e,i)=>e.result===lastCheck.results[i]&&e.toolNumber===lastCheck.tools[i]);
   const seq=ready?(reuse?lastCheck.seq:program(entries)):null;
   if(seq&&session.guard.hardware){
    lastCheck={seq,results:entries.map(e=>e.result),tools:entries.map(e=>e.toolNumber)};

@@ -1,10 +1,10 @@
-// Lazy Mach3 3+1 post. An index is a separate, stopped event between XYZ
+// Lazy 3+1 post. An index is a separate, stopped event between XYZ
 // programs. Never carry an angular coordinate into the XYZ/Wasm motion writer.
 const messages={
- post:['Use o pós-processador Mach3 para o eixo A.','Use the Mach3 post for the A axis.','Use el posprocesador Mach3 para el eje A.','Wählen Sie für die A-Achse den Mach3-Postprozessor.','Selezionare il postprocessor Mach3 per l’asse A.','Choisissez le post-processeur Mach3 pour l’axe A.'],
+ post:['Escolha um pós-processador Mach3 ou outro perfil com indexação A.','Choose Mach3 or another post with A-axis indexing.','Elija Mach3 u otro perfil con indexación en A.','Wählen Sie Mach3 oder einen anderen Postprozessor mit A-Indexierung.','Scegliere Mach3 o un altro postprocessor con indicizzazione A.','Choisissez Mach3 ou un autre post-processeur avec indexation A.'],
  setup:['Confira o bloco, o raio de giro, a folga e o avanço angular.','Check stock, swept radius, clearance and angular feed.','Compruebe el bloque, el radio de giro, la holgura y el avance angular.','Prüfen Sie Rohteil, Schwenkradius, Sicherheitsabstand und Winkelvorschub.','Controllare grezzo, raggio di rotazione, distanza di sicurezza e avanzamento angolare.','Vérifiez le brut, le rayon de rotation, le dégagement et l’avance angulaire.'],
  invalid:['Confira o G54 no eixo A e recalcule as operações na posição indicada.','Check G54 on the A axis and recalculate the operations at the indicated angle.','Verifique G54 en el eje A y recalcule las operaciones en la posición indicada.','Prüfen Sie G54 auf der A-Achse und berechnen Sie die Bearbeitungen für den angegebenen Winkel neu.','Verificare G54 sull’asse A e ricalcolare le operazioni nella posizione indicata.','Vérifiez G54 sur l’axe A et recalculez les opérations à l’angle indiqué.'],
- tools:['Use números de ferramenta de 1 a 255 no Mach3.','Use tool numbers from 1 to 255 in Mach3.','Use números de herramienta de 1 a 255 en Mach3.','Verwenden Sie in Mach3 Werkzeugnummern von 1 bis 255.','Usare numeri utensile da 1 a 255 in Mach3.','Utilisez les numéros d’outil de 1 à 255 dans Mach3.'],
+ tools:['Use números de ferramenta de 1 a 255 no Mach3 / Mach4.','Use tool numbers from 1 to 255 in Mach3 / Mach4.','Use números de herramienta de 1 a 255 en Mach3 / Mach4.','Verwenden Sie in Mach3 / Mach4 Werkzeugnummern von 1 bis 255.','Usare numeri utensile da 1 a 255 in Mach3 / Mach4.','Utilisez les numéros d’outil de 1 à 255 dans Mach3 / Mach4.'],
 };
 const format=v=>v.toFixed(3);
 const ascii=v=>String(v).normalize('NFD').replace(/[^a-zA-Z0-9 ._\/+-]/g,' ').replace(/\s+/g,' ').slice(0,80);
@@ -34,12 +34,12 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,checked){
+function* indexedCut(result,gcodeLines,fail,checked,linearArcs){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
- for(const line of gcodeLines(r,{postProcessor:'mach3'})){
+ for(const line of gcodeLines(r,{postProcessor:'mach3',linearArcs})){
   if(line==='M30')continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
@@ -58,7 +58,8 @@ export function createRotaryProgram(entries,options,engine){
  const {postProcessor,shape,length,width,height,fixtureRadius=0,clearance,sweepRadius,degreesPerMinute,startAngle=0,acceleration}=options;
  const language=['pt','en','es','de','it','fr'].indexOf(options.language);
  const fail=key=>{throw Error(messages[key][language<0?1:language]);};
- if(postProcessor!=='mach3')fail('post');
+ const post=postProcessor==='mach3'?null:engine.getPostProcessor?.(postProcessor);
+ if(postProcessor!=='mach3'&&(!postProcessor||!post?.indexed||!engine.postRotaryLines))fail('post');
  if((options.axis??'A')!=='A'||!['cylinder','box'].includes(shape)||![length,width,height].every(positive)||
     shape==='cylinder'&&width!==height||!Number.isFinite(fixtureRadius)||fixtureRadius<0||fixtureRadius>10000||
     !positive(clearance)||clearance<.1||!validAngle(startAngle)||
@@ -75,7 +76,7 @@ export function createRotaryProgram(entries,options,engine){
  for(const entry of entries){
   guard?.angle(entry?.angle);
   if(!validPose(entry,length,radius))fail('invalid');
-  if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)fail('tools');
+  if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>(post?.manualPause?999:255))fail('tools');
   lift=Math.max(lift,entry.result.p.safe-entry.result.origin.position[2]);
  }
  // NC precision is 0.001 mm. Do not round down into the clearance or round
@@ -139,19 +140,20 @@ export function createRotaryProgram(entries,options,engine){
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail,guard?.hardware);
+    yield* indexedCut(r,gcodeLines,fail,guard?.hardware,post?.ddcs);
     prior=entry;
    }
   }
   yield 'M30';
  }
- // Preflight the entire Mach3 stream, including late operations, before
+ // Preflight the entire program, including late operations, before
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
- function* lines(){
+ function* lines(options={}){
+  if(post||options.manualPause===true){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,options);return;}
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
- const seq={groups,toolChanges,indexSeconds,safeZ,lines};
+ const seq={groups,toolChanges,indexSeconds,safeZ,lines,postProcessor};
  guard?.verify(seq,engine);
  return seq;
 }

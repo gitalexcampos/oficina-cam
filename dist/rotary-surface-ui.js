@@ -85,6 +85,7 @@ export function mountSurfaceControls(host,api){
   const s=host.state();
   if(s.busy)throw Error(tr('busy'));
   if(s.indexed||s.assembly)throw Error(tr('assembly'));
+  if(!host.engine.getPostProcessor(s.post).inverseTime||s.fixtures.length)throw Error(api.t('post'));
   requested=k;const relief=k==='relief';
   dialog.querySelector('h2').textContent=tr(k);dialog.querySelector('p').textContent=tr(relief?'sourceRelief':k==='rough'?'roughSource':'sourceModel');
   get('current').hidden=!allowed(s,k)||s.entries.some(e=>!e.parameters?.rotaryFinish);
@@ -125,7 +126,8 @@ export function mountSurfaceControls(host,api){
  function check(k){
   if(k==='rough')k='model';
   const s=host.state();
-  if(!allowed(s,k)||s.entries.some(e=>e.parameters?.rotaryFinish?.mode!==k)||s.fixtures.length||s.post!=='mach3')throw Error(tr('assembly'));
+  if(!host.engine.getPostProcessor(s.post).inverseTime||s.fixtures.length)throw Error(api.t('post'));
+  if(!allowed(s,k)||s.entries.some(e=>e.parameters?.rotaryFinish?.mode!==k))throw Error(tr('assembly'));
   if(k==='relief'&&s.rotation.some(a=>a!==0))throw Error(tr('sourceRelief'));
  }
  function activate(k){

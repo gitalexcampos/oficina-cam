@@ -171,7 +171,9 @@ export function rotaryAirLink(p,machine,safeZ){
  };
 }
 
-export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
+export function createCylindricalProgram(entries,machine,kit,engine,lang='en',postProcessor='mach3'){
+ const post=postProcessor==='mach3'?null:engine.getPostProcessor(postProcessor);
+ if(post&&!post.inverseTime)throw Error('O pós selecionado não admite movimentos simultâneos com A em G93.');
  const language=['pt','en','es','de','it','fr'].indexOf(lang);
  const finish=!!entries?.[0]?.result?.p?.rotaryFinish;
  const finishErrors={mixed:'finishSetup',invalid:'finishPath',small:'finishPath',large:'finishLarge'};
@@ -224,7 +226,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
      !same(c,setup,finish?finishSetupKeys:stockKeys)||e.needsAreaReview||
      e.parameters&&(e.parameters.operation!==operation||e.parameters[other]!=null||
       !same(c,e.parameters[key],finish?finishKeys:[...stockKeys,'offsetX','angle'])))fail('mixed');
-  if(!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>255)fail('tool');
+  if(!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>(post?.manualPause?999:255))fail('tool');
   if(![p.safe,p.top].every(Number.isFinite)||p.safe<=p.top||p.safe>1e6||
      (!finish&&![c.offsetX,c.angle].every(Number.isFinite))||
      !Array.isArray(r.modelSize)||r.modelSize.length!==3||!r.modelSize.every(Number.isFinite)||
@@ -334,7 +336,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
  const rate=mm(floorFeed(axis.maxFeed));
  // Do not expose a partial program before checking even the final move.
  // Metadata and frozen moves are snapshots, independent of later UI edits.
- function* lines(){
+ function* emit(){
   yield* [fromStock?'(OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3)':finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
    ...(finish?[fromStock?'(CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH)':'(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
     ...(continuous?['(ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE)']:[])]:[]),
@@ -379,5 +381,9 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
   }
   yield 'G94';yield 'M5';yield 'M30';
  }
- return {...plan,lines};
+ function lines(options={}){
+  if(!post&&options.manualPause!==true)return emit();
+  return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,options);
+ }
+ return {...plan,postProcessor,lines};
 }

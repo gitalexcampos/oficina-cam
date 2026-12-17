@@ -28,7 +28,7 @@ import {parallelFrame,parallelScanBounds,parallelScanInterval} from './parallel-
 import {createParallelGrid} from './parallel-grid.js';
 import {validatedParallelLoop} from './parallel-loops.js';
 import {stockMargins,stockBottom,boundedResolution} from './stock.js';
-import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
+import {validatedPathArcs,mach3ArcPlane,mach3ArcSamples} from './arc-motion.js';
 import {cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from './cutter.js';
 import {buildArea,restrictArea} from './area.js';
 import {getPostProcessor,postOutputLine,postProcessLines} from './post-processors.js';
@@ -432,13 +432,24 @@ function ncReferenceWriter(origin,safe){
  };
 }
 
-function* ncMotionLines(result,origin,hybridStops,writer){
+function* ncMotionLines(result,origin,hybridStops,writer,linearArcs){
+ // DDCS revisions do not share an unambiguous IJK mode. Reuse the swept
+ // arc samples from fixture validation, including the exact G54 endpoint.
+ function* writeArc(arc,feed){
+  if(!linearArcs){writer.arc(arc,mach3ArcPlane(arc),feed);return;}
+  let start=true;
+  for(const point of mach3ArcSamples(arc,origin,.001)){
+   if(start){start=false;continue;}
+   writer.line(point,feed,false);
+   if(writer.ready())yield* writer.flush();
+  }
+ }
  const {paths,p}=result,drill=p.operation==='drill';
  function* smoothLoopLines(loop){
   const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=ncCheckedFeed(p.feed);
   for(let i=1;i<loop.points.length;i++){
    const arc=arcs.get(i-1);
-   if(arc){writer.arc(arc,mach3ArcPlane(arc),feed);i=arc.end;}
+   if(arc){yield* writeArc(arc,feed);i=arc.end;}
    else writer.line(loop.points[i],feed,false);
    if(writer.ready())yield* writer.flush();
   }
@@ -477,7 +488,7 @@ function* ncMotionLines(result,origin,hybridStops,writer){
    if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
    if(stops&&stops.has(i)!==exact){exact=stops.has(i);writer.exact(exact);}
    const arc=arcs.get(i-1),feed=ncCheckedFeed(ncSegmentFeed(result,pathIndex,i,arc?.end??i));
-   if(arc){writer.arc(arc,mach3ArcPlane(arc),feed);i=arc.end;}
+   if(arc){yield* writeArc(arc,feed);i=arc.end;}
    else writer.line(row[i],feed,drill);
    if(writer.ready())yield* writer.flush();
   }
@@ -537,21 +548,26 @@ export function* postOperationLines(result,options={}){
   if(!Array.isArray(row)||!row.length)invalid();
   for(const point of row)if(!vector(point))invalid();
  }
- const stops=post.id==='mach3'?validatedHybridStops(result):null;
+ const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
+ const linearArcs=post.ddcs||options.linearArcs===true;
  const native=createNcKernel(post,origin,result.p.safe);
  function* source(){
   yield* gcodeHeader(result,origin,stops);
-  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe));
+  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),linearArcs);
  }
  function* checkedSource(){
   for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post);yield line;}
  }
- // Native batches already include modal compression, dialect checks and
- // termination. Only the header goes through the host dialect adapter.
+ // The three original native dialects already include motion and
+ // termination. New controllers also adapt the native motion stream.
  let lines=post.id==='mach3'?source():checkedSource();
  if(!native)lines=compactMach3Motion(lines);
+ if(native&&post.adaptMotion){
+  function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,linearArcs);}
+  yield* postProcessLines(combined(),post,result.p);return;
+ }
  if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p);
- if(native)yield* ncMotionLines(result,origin,stops,native);
+ if(native)yield* ncMotionLines(result,origin,stops,native,linearArcs);
 }
 export function* gcodeLines(result,options={}){
  const post=getPostProcessor(options.postProcessor);
