@@ -1,0 +1,224 @@
+// Optional relief and finishing controls. Model import, tools, persistence,
+// progress, cancellation, workholding and the post stay in the same CAM flow.
+const words={
+ rough:['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"],
+ restRough:['Redesbaste rotativo','Rotary rest roughing','Redesbaste rotativo','Rotations-Restschruppen','Sgrossatura rotativa del residuo','Reprise d’ébauche rotative',"Ротационная доработка остатков"],
+ allowance:['Sobremetal','Stock to leave','Sobrematerial','Aufmaß','Sovrametallo','Surépaisseur',"Оставляемый припуск"],
+ stepDown:['Passo radial','Radial stepdown','Paso radial','Radiale Zustellung','Passo radiale','Passe radiale',"Радиальный шаг по глубине"],
+ useRest:['Usar material restante acumulado','Use accumulated remaining stock','Usar material restante acumulado','Bisheriges Restmaterial nutzen','Usa materiale residuo cumulato','Utiliser le brut restant cumulé',"Учитывать накопленный остаток материала"],
+ restLimit:['Sobra máxima antes do acabamento','Maximum stock before finishing','Material máximo antes del acabado','Max. Aufmaß vor dem Schlichten','Residuo massimo prima della finitura','Surépaisseur maxi avant finition',"Максимальный остаток перед чистовой обработкой"],
+ roughTool:['Escolha uma fresa de topo reto ou esférica.','Choose a flat or ball end mill.','Elija una fresa plana o esférica.','Flach- oder Kugelfräser wählen.','Scegliere una fresa piana o sferica.','Choisissez une fraise plate ou boule.',"Выберите фрезу с плоским торцом или сферическую фрезу."],
+ roughInfo:['Camadas a partir do cilindro. A fresa deixa o sobremetal nas superfícies acessíveis.','Layers from the cylinder. The cutter leaves stock on accessible surfaces.','Capas desde el cilindro. La fresa deja sobrematerial en las superficies accesibles.','Schichten ab Zylinder mit Aufmaß auf erreichbaren Flächen.','Strati dal cilindro con sovrametallo sulle superfici accessibili.','Couches depuis le cylindre avec surépaisseur sur les surfaces accessibles.',"Слои отсчитываются от цилиндра. Фреза оставляет припуск на доступных поверхностях."],
+ restInfo:['Só são pulados trechos comprovadamente no vazio. Confira as retrações.','Only proven air cuts are skipped. Check retracts.','Solo se omiten cortes comprobados en vacío. Revise las retiradas.','Nur bestätigte Leerwege werden übersprungen. Rückzüge prüfen.','Si saltano solo tratti sicuramente a vuoto. Controllare le retrazioni.','Seuls les trajets à vide vérifiés sont ignorés. Vérifiez les retraits.',"Пропускаются только проверенные проходы по воздуху. Проверьте отводы."],
+ verifyInfo:['O acabamento mantém todas as passadas. Se a sobra estimada superar o limite, inclua um redesbaste.','Finishing keeps all passes. Add rest roughing if the estimated stock exceeds the limit.','El acabado conserva todas las pasadas. Añada redesbaste si se supera el límite.','Alle Schlichtbahnen bleiben erhalten. Bei zu viel Restmaterial erneut schruppen.','La finitura mantiene tutte le passate. Sgrossare di nuovo se il residuo supera il limite.','Toutes les passes de finition sont conservées. Si la limite est dépassée, ajoutez une reprise.',"При чистовой обработке сохраняются все проходы. Если расчётный остаток превышает предел, добавьте черновую доработку."],
+ stock:['Recalcule e inclua todas as operações anteriores de desbaste na ordem original.','Recalculate and include all previous roughing operations in their original order.','Recalcule e incluya todas las operaciones de desbaste previas en su orden original.','Alle vorigen Schruppvorgänge in der ursprünglichen Reihenfolge neu berechnen und auswählen.','Ricalcolare e includere tutte le sgrossature precedenti nel loro ordine originale.','Recalculez et incluez toutes les ébauches précédentes dans leur ordre initial.',"Пересчитайте и включите все предыдущие черновые операции в исходном порядке."],
+ layers:['Camadas','Layers','Capas','Schichten','Strati','Couches',"Слои"],
+ saved:['Corte no vazio evitado','Air cutting avoided','Corte en vacío evitado','Vermiedener Leerweg','Taglio a vuoto evitato','Trajet à vide évité',"Исключено проходов по воздуху"],
+ maximum:['Sobra estimada até','Estimated stock up to','Material estimado hasta','Restmaterial bis','Residuo stimato fino a','Surépaisseur estimée maxi',"Расчётный остаток до"],
+ accumulated:['Remoção estimada por operação e acumulada (Σ).','Estimated removal per operation and total (Σ).','Remoción estimada por operación y total (Σ).','Geschätzter Abtrag je Vorgang und gesamt (Σ).','Asportazione stimata per operazione e totale (Σ).','Volume retiré estimé par opération et total (Σ).',"Расчётный съём по операциям и суммарно (Σ)."],
+ roughSource:['Use uma peça única com o comprimento em X. Confira o diâmetro do tarugo e a posição do eixo A.','Use one part along X. Check the blank diameter and A-axis position.','Use una pieza a lo largo de X. Verifique el diámetro y la posición de A.','Ein Werkstück entlang X. Rohteildurchmesser und Lage der A-Achse prüfen.','Un pezzo lungo X. Controllare il diametro del grezzo e la posizione di A.','Une pièce le long de X. Vérifiez le diamètre du brut et la position de A.',"Используйте одну деталь вдоль X. Проверьте диаметр заготовки и положение оси A."],
+ roughSettings:['Confira o passo radial, o sobremetal e o limite do material restante.','Check radial stepdown, stock to leave and remaining stock limit.','Revise el paso radial, el sobrematerial y el límite de material restante.','Zustellung, Aufmaß und Restmaterialgrenze prüfen.','Controllare il passo radiale, il sovrametallo e il limite del residuo.','Vérifiez la passe radiale, la surépaisseur et la limite de matière restante.',"Проверьте радиальный шаг по глубине, оставляемый припуск и предел остатка материала."],
+ relief:['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique',"Цилиндрический рельеф"],
+ model:['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue',"Непрерывная ротационная чистовая обработка"],
+ strategy:['Estratégia','Strategy','Estrategia','Strategie','Strategia','Stratégie',"Стратегия"],
+ longitudinal:['Longitudinal','Longitudinal','Longitudinal','Längs','Longitudinale','Longitudinale','Продольные проходы'],
+ circular:['Circular','Circular','Circular','Kreisförmig','Circolare','Circulaire','Круговые проходы'],
+ spiral:['Espiral contínua','Continuous spiral','Espiral continua','Durchgehende Spirale','Spirale continua','Spirale continue',"Непрерывная спираль"],
+ step:['Passo máximo','Maximum step','Paso máximo','Max. Abstand','Passo massimo','Pas maximal',"Максимальный шаг"],
+ scallop:['Crista alvo','Target cusp','Cresta objetivo','Ziel-Rautiefe','Cresta obiettivo','Crête cible',"Заданная высота гребешка"],
+ tolerance:['Tolerância','Tolerance','Tolerancia','Toleranz','Tolleranza','Tolérance',"Допуск"],
+ depth:['Altura radial','Radial height','Altura radial','Radiale Höhe','Altezza radiale','Hauteur radiale',"Радиальная высота"],
+ offsetY:['Eixo ΔY','Axis ΔY','Eje ΔY','Achse ΔY','Asse ΔY','Axe ΔY',"Ось ΔY"],
+ offsetZ:['Eixo ΔZ','Axis ΔZ','Eje ΔZ','Achse ΔZ','Asse ΔZ','Axe ΔZ',"Ось ΔZ"],
+ angle:['Fase angular','Angular phase','Fase angular','Winkellage','Fase angolare','Phase angulaire',"Угловая фаза"],
+ openModel:['Abrir modelo 3D','Open 3D model','Abrir modelo 3D','3D-Modell öffnen','Apri modello 3D','Ouvrir un modèle 3D',"Открыть 3D-модель"],
+ openImage:['Abrir mapa de altura','Open height map','Abrir mapa de altura','Höhenkarte öffnen','Apri mappa di altezza','Ouvrir une carte de hauteur',"Открыть карту высот"],
+ current:['Usar peça atual','Use current part','Usar pieza actual','Aktuelles Teil verwenden','Usa pezzo attuale','Utiliser la pièce actuelle',"Использовать текущую деталь"],
+ sourceRelief:['Importe um PNG ou JPG em Relevo 3D. A largura ocupa X e a altura da imagem cobre uma volta completa.','Import a PNG or JPG in 3D Relief. Width runs along X and the image height wraps one full turn.','Importe un PNG o JPG en Relieve 3D. El ancho sigue X y la altura cubre una vuelta.','PNG oder JPG als 3D-Relief laden. Breite entlang X, Höhe über eine Umdrehung.','Importa PNG o JPG in Rilievo 3D. Larghezza su X e altezza su un giro.','Importez un PNG ou JPG en relief 3D. Largeur selon X et hauteur sur un tour.',"Импортируйте PNG или JPG в режиме «3D-рельеф». Ширина направлена вдоль X, высота изображения соответствует полному обороту."],
+ sourceModel:['Use uma peça única com o comprimento em X. Antes de criar a operação, ajuste a orientação em Configuração.','Use one part with its length along X. Set its orientation in Setup before creating the operation.','Use una pieza alineada con X. Ajuste la orientación en Configuración antes de crear la operación.','Ein Werkstück entlang X verwenden. Ausrichtung vor der Bearbeitung im Setup festlegen.','Usa un solo pezzo lungo X. Imposta l’orientamento prima di creare l’operazione.','Utilisez une pièce dans l’axe X. Réglez son orientation avant de créer l’opération.',"Используйте одну деталь, расположенную вдоль X. Перед созданием операции задайте её ориентацию в разделе «Установка»."],
+ assembly:['Use um projeto separado com uma peça e uma montagem cilíndrica.','Use a separate project with one part and one cylindrical setup.','Use un proyecto separado con una pieza y un montaje cilíndrico.','Separates Projekt mit einem Teil und einer Zylinderaufspannung verwenden.','Usa un progetto separato con un pezzo e un montaggio cilindrico.','Utilisez un projet distinct avec une pièce et un montage cylindrique.',"Используйте отдельный проект с одной деталью и одной цилиндрической установкой."],
+ prepare:['Confirme que a peça está pré-desbastada.','Confirm that the stock is pre-roughed.','Confirme que la pieza está desbastada.','Vorgeschrupptes Werkstück bestätigen.','Conferma che il pezzo è sgrossato.','Confirmez que la pièce est ébauchée.',"Подтвердите, что черновая обработка заготовки уже выполнена."],
+ prepared:['Peça preparada para acabamento','Stock prepared for finishing','Pieza preparada para acabado','Werkstück vorgeschruppt','Pezzo pronto per la finitura','Pièce prête pour la finition',"Заготовка подготовлена к чистовой обработке"],
+ caution:['Uma única camada. Confira o sobremetal antes de cortar. A simulação parte do cilindro cheio.','Single layer. Verify stock allowance before cutting. Simulation starts with a solid cylinder.','Una capa. Compruebe el sobremetal. La simulación parte del cilindro macizo.','Eine Lage. Aufmaß prüfen. Simulation startet mit einem Vollzylinder.','Uno strato. Verifica il sovrametallo. Simulazione da cilindro pieno.','Une couche. Vérifiez la surépaisseur. Simulation sur cylindre plein.',"Один слой. Перед резанием проверьте припуск. Симуляция начинается со сплошного цилиндра."],
+ toolOnly:['Selecione uma fresa esférica na aba Ferramenta.','Select a ball end mill on the Tool tab.','Seleccione una fresa esférica en Herramienta.','Kugelfräser unter Werkzeug wählen.','Seleziona una fresa sferica nella scheda Utensile.','Choisissez une fraise boule dans Outil.',"На вкладке «Инструмент» выберите сферическую фрезу."],
+ drive:['A espiral exige A contínuo na máquina e ângulos acumulados sem retorno automático.','Spiral requires continuous A and accumulated angles without rollover.','La espiral requiere A continuo y ángulos acumulados sin reinicio.','Spirale erfordert endlose A-Achse und fortlaufende Winkel ohne Rücklauf.','La spirale richiede asse A continuo e angoli cumulativi senza ritorno.','La spirale exige A continu et des angles cumulés sans retour automatique.',"Для спирали требуются непрерывная ось A и накопление угла без сброса после оборота."],
+ cuts:['Somente a superfície externa acessível à esfera. Reentrâncias podem reter material.','Only exterior surfaces accessible to the ball. Undercuts can retain stock.','Solo el exterior accesible a la esfera. Puede quedar material en entrantes.','Nur für den Kugelfräser erreichbare Außenflächen. Hinterschnitte bleiben ggf. stehen.','Solo l’esterno accessibile alla sfera. I sottosquadri possono trattenere materiale.','Extérieur accessible à la fraise boule. Les contre-dépouilles peuvent garder de la matière.',"Обрабатываются только наружные поверхности, доступные сферической вершине. В поднутрениях может остаться материал."],
+ height:['O ponto mais alto fica no raio externo. A base plana é ignorada. Confira a emenda entre o topo e a base da imagem.','The highest point is on the outer radius. The flat base is ignored. Check the top-to-bottom image seam.','El punto más alto queda en el radio exterior. Se ignora la base plana. Revise la unión de los bordes.','Höchster Punkt auf Außenradius. Flacher Sockel entfällt. Bildnaht oben und unten prüfen.','Il punto più alto è sul raggio esterno. Base piana ignorata. Controlla la giunzione dei bordi.','Point haut sur le rayon externe. Base plane ignorée. Vérifiez la jonction haut-bas.',"Высшая точка лежит на наружном радиусе. Плоское основание не учитывается. Проверьте стык верхнего и нижнего краёв изображения."],
+ seam:['Emenda ajustada. Confira os detalhes junto à junção.','Seam adjusted. Inspect details at the join.','Unión ajustada. Revise los detalles.','Naht angepasst. Details prüfen.','Giunzione adattata. Controlla i dettagli.','Raccord ajusté. Vérifiez les détails.',"Стык скорректирован. Проверьте детали в месте соединения."],
+ lines:['Mostrar passadas','Show passes','Mostrar pasadas','Bahnen anzeigen','Mostra passate','Afficher les passes',"Показать проходы"],
+ spacing:['Passo calculado','Calculated step','Paso calculado','Berechneter Abstand','Passo calcolato','Pas calculé',"Расчётный шаг"],
+ pathInfo:['A crista define o passo nominal da esfera. A inclinação e a tolerância também afetam o acabamento.','Cusp sets nominal ball stepover. Slope and tolerance also affect the finish.','La cresta fija el paso nominal. Pendiente y tolerancia también influyen.','Rautiefe bestimmt den Nennabstand. Neigung und Toleranz beeinflussen die Oberfläche.','La cresta imposta il passo nominale. Inclinazione e tolleranza influenzano la finitura.','La crête donne le pas nominal. Pente et tolérance influencent la finition.',"Высота гребешка задаёт номинальный поперечный шаг сферической фрезы. На качество поверхности также влияют уклон и допуск."],
+ working:['Calculando contato da esfera…','Calculating ball contact…','Calculando contacto esférico…','Kugelkontakt wird berechnet…','Calcolo del contatto sferico…','Calcul du contact de la fraise boule…',"Расчёт контакта сферической фрезы…"],
+ machineNote:['Confira G93, curso Z, sentido físico de A e a fixação.','Check G93, Z travel, A direction and workholding.','Revise G93, carrera Z, sentido de A y sujeción.','G93, Z-Verfahrweg, A-Richtung und Spannung prüfen.','Verifica G93, corsa Z, direzione A e staffaggio.','Vérifiez G93, course Z, sens de A et bridage.',"Проверьте G93, ход Z, направление A и крепление детали."]
+};
+export function mountSurfaceControls(host,api){
+ const $=id=>document.getElementById(id), get=k=>$('finish-'+k);
+ const tr=k=>words[k]?.[['pt','en','es','de','it','fr','ru'].indexOf(document.documentElement.lang.slice(0,2))]??words[k]?.[1]??api.t(k);
+ const label=k=>'<span data-rf="'+k+'"></span>';
+ const number=k=>'<label><span>'+label(k)+' · '+(k==='angle'?'°':'mm')+'</span><input id="finish-'+k+'" type="number" step="any" required></label>';
+ const checkbox=k=>'<label class="rf-check"><input type="checkbox" id="finish-'+k+'">'+label(k)+'</label>';
+ const grid=keys=>'<div class="rf-grid">'+keys.map(number).join('')+'</div>';
+ const section=(tab,html)=>{
+  const n=document.createElement('div');n.className='rotary-panel rf-panel';n.hidden=true;n.setAttribute('data-i18n-skip','');n.innerHTML=html;
+  $('panel-'+tab).prepend(n);return n;
+ };
+ const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small>X Z A</small></div>'+
+  '<label>'+label('strategy')+'<select id="finish-strategy">'+['longitudinal','circular','spiral'].map(k=>'<option value="'+k+'" data-rf="'+k+'"></option>').join('')+'</select></label>'+
+  grid(['step','scallop','tolerance','depth','stepDown','allowance',"гребешок"])+checkbox('useRest')+number('restLimit')+
+  '<p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
+  '<div id="finish-preview-controls">'+checkbox('preview')+'<input type="range" id="finish-view" min="-180" max="180" step="1" value="0">'+checkbox('lines')+'</div>'+
+  '<p id="finish-state"></p><button type="button" id="finish-machine" data-rf="setup"></button>');
+ const geometry=section('area','<div id="finish-regions"></div><details id="finish-fixture"><summary></summary><div class="rr-fixture"><strong id="finish-part"></strong><p id="finish-map"></p>'+grid(['diameter','length','offsetX','angle'])+
+  '<div id="finish-center">'+grid(['offsetY','offsetZ'])+'</div>'+checkbox('reverse')+'<p id="finish-span"></p><p data-rf="center"></p></div></details>');
+ const heights=section('heights','<strong>G54 · Z</strong>'+number('clearance')+'<p data-rf="caution"></p><p data-rf="machineNote"></p>');
+ // Keep the stock acknowledgement at hand before Calculate.
+ const confirm=document.createElement('div');confirm.className='rf-confirm';confirm.innerHTML=checkbox('prepared')+'<p data-rf="caution"></p>';passes.append(confirm);
+ const dialog=document.createElement('dialog');dialog.id='finish-dialog';dialog.setAttribute('data-i18n-skip','');
+ dialog.innerHTML='<h2></h2><p></p><input type="file" hidden id="finish-file"><div><button type="button" id="finish-cancel" data-rf="cancel"></button><button type="button" id="finish-current" data-rf="current"></button><button type="button" id="finish-open"></button></div>';document.body.append(dialog);
+ const panels=[passes,geometry,heights];
+ const controls=['step','scallop','tolerance','depth','diameter','length','offsetX','angle','offsetY','offsetZ','clearance'];
+ let mode=null,requested=null,stats=null,rough=false;
+ const regions=api.kit.mountRotaryRegions(host,api.kit,get('regions'),{read,setup:get('fixture'),active:()=>!!mode,edit:()=>api.view(false)});
+ const image=s=>s.source?.format==='image'||!!s.source?.reliefEditor;
+ function allowed(s,k){return !s.model.dxf&&!s.assembly&&!s.indexed&&!!s.source&&image(s)===(k==='relief');}
+ function open(k){
+  const s=host.state();
+  if(s.busy)throw Error(tr('busy'));
+  if(s.indexed||s.assembly)throw Error(tr('assembly'));
+  if(!host.engine.getPostProcessor(s.post).inverseTime||s.fixtures.length)throw Error(api.t('post'));
+  requested=k;const relief=k==='relief';
+  dialog.querySelector('h2').textContent=tr(k);dialog.querySelector('p').textContent=tr(relief?'sourceRelief':k==='rough'?'roughSource':'sourceModel');
+  get('current').hidden=!allowed(s,k)||s.entries.some(e=>!e.parameters?.rotaryFinish);
+  get('open').textContent=tr(relief?'openImage':'openModel');
+  get('file').accept=relief?'.png,.jpg,.jpeg':'.stl,.step,.stp,.obj';
+  dialog.showModal();
+ }
+ async function use(file){
+  dialog.close();
+  try{await host.startSurface(requested,file);}catch(e){host.message(e.message,'error');}
+ }
+ get('open').onclick=()=>{get('file').value='';get('file').click();};
+ get('file').onchange=()=>{const file=get('file').files[0];if(file)use(file);};
+ get('current').onclick=()=>use();
+ get('cancel').onclick=()=>dialog.close();
+ get('machine').onclick=host.machine;
+ function read(){
+  if(!mode)return;
+  const useRest=get('useRest').checked,selection=regions.read();
+  return {mode,...(selection?{regions:selection}:{}),strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,get(k).valueAsNumber])),
+   reverse:get('reverse').checked,prepared:!rough&&!useRest&&get('prepared').checked,
+   ...(rough?{roughing:true,useRest,stepDown:get('stepDown').valueAsNumber,allowance:get('allowance').valueAsNumber}:
+      useRest?{useRest,restLimit:get('restLimit').valueAsNumber}:{})};
+ }
+ function fill(f){
+  mode=f?.mode??null;stats=null;rough=!!f?.roughing;
+  if(!mode){regions.fill();return;}
+  for(const k of controls)get(k).value=f[k];
+  get('stepDown').value=f.stepDown??1.5;
+  get('allowance').value=f.allowance??.6;
+  get('restLimit').value=f.restLimit??2.5;
+  get('useRest').checked=!!f.useRest;
+  get('strategy').value=f.strategy;
+  for(const k of ['reverse','prepared'])get(k).checked=f[k];
+  get('lines').checked=false;
+  regions.fill(f);
+ }
+ function check(k){
+  if(k==='rough')k='model';
+  const s=host.state();
+  if(!host.engine.getPostProcessor(s.post).inverseTime||s.fixtures.length)throw Error(api.t('post'));
+  if(!allowed(s,k)||s.entries.some(e=>e.parameters?.rotaryFinish?.mode!==k))throw Error(tr('assembly'));
+  if(k==='relief'&&s.rotation.some(a=>a!==0))throw Error(tr('sourceRelief'));
+ }
+ function activate(k){
+  check(k);
+  const isRough=k==='rough';
+  if(isRough)k='model';
+  const {model,machine,source,entries}=host.state(),[x,y,z]=model.size;
+  let diameter=40;
+  if(k==='model'){
+   let r2=0;
+   for(const t of model.triangles)for(let i=0;i<9;i+=3)r2=Math.max(r2,(t[i+1]-y/2)**2+(t[i+2]+z/2)**2);
+   diameter=Math.ceil(Math.sqrt(r2)*2000)/1000;
+  }
+  const d=machine.rotaryA?.jaws?.gripDiameter??diameter;
+  const f=entries[0]?.parameters?.rotaryFinish??{diameter:d,length:Math.ceil(x+30),offsetX:0,offsetY:0,offsetZ:0,angle:0,clearance:5,reverse:false,
+   mode:k,strategy:'longitudinal',step:.6,scallop:.025,tolerance:.04,depth:k==='relief'?Math.min(d*.3,source.reliefEditor?.reliefMM??source.relief?.reliefMM??2):1};
+  const useRest=entries.some(e=>e.parameters?.rotaryFinish?.roughing);
+  const last=entries.at(-1)?.parameters?.rotaryFinish;
+  fill({...f,regions:last?.regions,roughing:isRough,prepared:false,useRest,restLimit:2.5,
+   stepDown:1.5,allowance:useRest ? .2 : .6,strategy:last?.regions?.some(r=>r.span<360)?'circular':isRough||useRest?machine.rotaryA?.continuous?'spiral':'circular':f.strategy,
+   step:isRough?useRest?1.25:3:useRest ? .6 : f.step,scallop:useRest ? .025 : f.scallop});
+  $('operation-name').value=tr(isRough?useRest?'restRough':'rough':k);
+  host.invalidate();api.refresh();
+ }
+ function language(){
+  for(const n of [...panels,dialog])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
+  get('view').setAttribute('aria-label',tr('angle'));
+  regions.language();get('fixture').querySelector('summary').textContent=regions.tr('setup');
+ }
+ function refresh(visible,preview){
+  for(const n of panels)n.hidden=!visible;
+  document.body.classList.toggle('editing-rf',visible);
+  if(!visible)return;
+  const s=host.state(),f=read(),a=s.machine.rotaryA,relief=mode==='relief';
+  const locked=s.entries.length>(s.editing?1:0);
+  for(const k of ['diameter','length','offsetX','offsetY','offsetZ','angle','depth','clearance','reverse'])get(k).disabled=locked;
+  get('depth').closest('label').hidden=!relief;
+  get('center').hidden=relief;
+  get('part').textContent=tr(rough?'rough':mode)+' · X '+s.model.size[0].toFixed(2)+' mm';
+  get('map').textContent=tr(relief?'sourceRelief':rough||f.useRest?'roughSource':'sourceModel');
+  get('span').textContent=tr('span')+' · '+(Math.PI*f.diameter).toFixed(2)+' mm · '+tr(relief?'height':rough?'roughInfo':'cuts');
+  const prior=s.editing?s.entries.slice(0,s.entries.findIndex(e=>e.id===s.editingId)):s.entries;
+  const follows=prior.some(e=>e.parameters?.rotaryFinish?.roughing);
+  const field=(k,on)=>{get(k).closest('label').hidden=!on;get(k).disabled=!on;};
+  field('scallop',!rough);field('stepDown',rough);field('allowance',rough);
+  field('useRest',!relief&&(follows||f.useRest));
+  get('useRest').disabled=!rough&&follows&&!!f.useRest;
+  field('restLimit',!rough&&!!f.useRest);
+  confirm.hidden=rough||!!f.useRest;
+  heights.querySelector('[data-rf="caution"]').hidden=confirm.hidden;
+  const role=rough?f.useRest?'restRough':'rough':mode;
+  get('title').textContent=tr(role);
+  regions.refresh();
+  get('help').textContent=tr(rough?f.useRest?'restInfo':'roughInfo':f.useRest?'verifyInfo':'pathInfo');
+  get('preview-controls').hidden=!preview;
+  get('stats').hidden=!stats;
+  get('stats').textContent=stats?tr('spacing')+' '+stats.step.toFixed(3)+' mm · Z '+stats.minZ.toFixed(3)+' … '+stats.maxZ.toFixed(3)+' mm':'';
+  if(stats?.layers)get('stats').textContent+=' · '+tr('layers')+' '+stats.layers;
+  if(stats?.restApplied)get('stats').textContent+=' · '+(rough?tr('saved')+' '+stats.restRemovedMM.toFixed(1):tr('maximum')+' '+stats.restMaxMM.toFixed(3))+' mm';
+  if(f.regions)get('help').textContent+=' '+regions.tr('regions')+' · '+f.regions.length+
+   (f.useRest&&!rough?' · '+regions.tr('border'):'');
+  get('seam').hidden=!stats?.seamAdjusted;
+  const issue=f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):!a?tr('machine'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
+  get('state').classList.toggle('rf-alert',!!issue);
+  get('state').textContent=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
+ }
+ function validTool(tool,isRough=rough){return tool==='ball'||isRough&&tool==='flat';}
+ function validate(p){
+  const f=p.rotaryFinish;
+  if(!validTool(p.tool,f.roughing===true))throw Error(tr(f.roughing?'roughTool':'toolOnly'));
+  if(!f.roughing&&!f.useRest&&!f.prepared)throw Error(tr('prepare'));
+  const valid=v=>Number.isFinite(v)&&v>=.001&&v<=10000;
+  if(f.roughing&&(!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000)||
+     !f.roughing&&f.useRest&&!valid(f.restLimit))throw Error(tr('roughSettings'));
+  regions.validate(f,p.diameter);
+  const a=host.state().machine.rotaryA;
+  if(!a)throw Error(tr('machine'));
+  if(f.strategy==='spiral'&&!a.continuous)throw Error(tr('drive'));
+  check(f.mode);
+ }
+ function clear(){stats=null;regions.stop();regions.show(null);get('preview').checked=false;get('preview-controls').hidden=true;}
+ for(const k of [...controls,'reverse','strategy','prepared','stepDown','allowance','useRest','restLimit'])get(k).addEventListener('input',()=>{
+  if(k!=='prepared'&&!['step','tolerance','scallop','strategy'].includes(k))get('prepared').checked=false;
+  host.invalidate();api.refresh();
+ });
+ get('preview').onchange=()=>{api.view(get('preview').checked);host.draw();};
+ get('lines').onchange=host.draw;
+ get('view').oninput=()=>{api.angle(get('view').valueAsNumber);host.draw();};
+ function show(info,angle){stats=info;regions.show(info);get('view').value=angle;}
+ language();
+ return {open,activate,fill,read,check,refresh,language,tr,validate,clear,show,regions,
+  current:()=>mode,lines:()=>get('lines').checked,
+  toggle(on){get('preview').checked=on;get('view').hidden=!on;get('lines').closest('label').hidden=!on;}};
+}

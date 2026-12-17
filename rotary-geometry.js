@@ -1,0 +1,94 @@
+// The part is stationary throughout every XYZ operation. The calibrated A
+// axis goes through the stock centre, including when the rotated mesh is
+// asymmetric. Work from the same source on every index, never from the last pose.
+const rad=Math.PI/180;
+const up=x=>Math.ceil((x-1e-9)*1000)/1000;
+export function indexedDefaults(model){
+ const [x,y,z]=model.size.map(v=>Math.ceil(v*1000)/1000);
+ return {axis:'A',shape:'box',length:x,width:y,height:z,offsetY:0,offsetZ:0,
+  clearance:5,fixtureRadius:0,degreesPerMinute:360,reverse:false};
+}
+export function sweptRadius(c){
+ return Math.max(c.fixtureRadius,c.shape==='box'?Math.hypot(c.width,c.height)/2:c.width/2);
+}
+export function indexedEnvelope(c,angle){
+ const t=(c.reverse?-angle:angle)*rad,cos=Math.cos(t),sin=Math.sin(t);
+ const [a,b]=[c.width/2,c.height/2],box=c.shape==='box';
+ return {cos,sin,y:box?Math.abs(cos)*a+Math.abs(sin)*b:a,z:box?Math.abs(sin)*a+Math.abs(cos)*b:a};
+}
+// Euler angles for Rx(index) * Rz(rz) * Ry(ry) * Rx(rx). The STEP selection
+// and the mesh must see the exact same orientation, even after pre-alignment.
+function compound([x,y,z],a){
+ if(!a||!(y%360||z%360))return [(x+a)%360,y,z];
+ const [cx,cy,cz,ca]=[x,y,z,a].map(v=>Math.cos(v*rad));
+ const [sx,sy,sz,sa]=[x,y,z,a].map(v=>Math.sin(v*rad));
+ const m00=cz*cy,m10=ca*sz*cy+sa*sy,m20=sa*sz*cy-ca*sy,
+  m21=sa*(sz*sy*sx+cz*cx)+ca*cy*sx,m22=sa*(sz*sy*cx-cz*sx)+ca*cy*cx;
+ const horizontal=Math.hypot(m00,m10);
+ return [horizontal<1e-12?Math.atan2(Math.sign(-m20)*(cz*sy*sx-sz*cx),Math.sign(-m20)*(cz*sy*cx+sz*sx)):Math.atan2(m21,m22),
+  Math.atan2(-m20,horizontal),horizontal<1e-12?0:Math.atan2(m10,m00)].map(v=>v/rad);
+}
+export function createIndexedGeometry(source,rotation,config,rotateModel,error=k=>k){
+ const c={...config};
+ const fail=k=>{throw Error(error(k));};
+ if(source.dxf||source.assemblyParts||!source.triangles?.length)fail('single');
+ if(c.axis!=='A'||!['box','cylinder'].includes(c.shape)||typeof c.reverse!=='boolean'||
+    ![c.width,c.height,c.length].every(v=>Number.isFinite(v)&&v>0&&v<=10000)||
+    ![c.offsetY,c.offsetZ].every(v=>Number.isFinite(v)&&Math.abs(v)<=10000)||
+    !(Number.isFinite(c.clearance)&&c.clearance>=.1&&c.clearance<=10000)||
+    !(Number.isFinite(c.fixtureRadius)&&c.fixtureRadius>=0&&c.fixtureRadius<=10000)||
+    !(Number.isFinite(c.degreesPerMinute)&&c.degreesPerMinute>=1&&c.degreesPerMinute<=360000)||
+    (c.shape==='cylinder'&&c.width!==c.height))fail('invalid');
+ const base=rotation.some(v=>v%360)?rotateModel(source,rotation):source;
+ const [w,d,h]=base.size, py=d/2+c.offsetY,pz=-h/2+c.offsetZ;
+ if(c.length+1e-7<w)fail('outside');
+ let radius=0;
+ for(const tri of base.triangles)for(let j=0;j<9;j+=3){
+  const y=tri[j+1]-py,z=tri[j+2]-pz;
+  if(c.shape==='box'&&(Math.abs(y)>c.width/2+1e-7||Math.abs(z)>c.height/2+1e-7))fail('outside');
+  radius=Math.max(radius,y*y+z*z);
+ }
+ radius=Math.sqrt(radius);
+ if(c.shape==='cylinder'&&radius>c.width/2+1e-7)fail('outside');
+ const first=base.triangles[0],y=first[1]-py,z=first[2]-pz;
+ const safety=up(sweptRadius(c)+c.clearance);
+ let last;
+ function pose(angle){
+  if(!Number.isFinite(angle)||Math.abs(angle)>360||Math.abs(Math.round(angle*1000)-angle*1000)>1e-7)fail('badAngle');
+  if(last?.angle===angle)return last;
+  const a=c.reverse?-angle:angle;
+  const model=rotateModel(source,compound(rotation,a)),[sx,sy,sz]=model.size;
+  const {cos,sin,y:hy,z:hz}=indexedEnvelope(c,angle);
+  // normalize() translates the minima in X/Y and the maximum in Z.
+  // Recover the pivot from a corresponding vertex instead of recentering
+  // on the new bounding box, whose centre need not lie on the A axis.
+  const originY=model.triangles[0][1]-(cos*y-sin*z);
+  const originZ=model.triangles[0][2]-(sin*y+cos*z);
+  if(Math.abs(sx-w)>1e-6||originY+hy<sy-1e-6||originY>hy+1e-6||
+     originZ+hz< -1e-6||hz-originZ<sz-1e-6)fail('outside');
+  // The XYZ planner accepts symmetric Y margins. Keep a conservative
+  // bounding prism here. The preview clips to the true upper stock surface.
+  const setup={originRef:'custom',originAxis:'x+',originPoint:4,originZ:'custom',originX:sx/2,originY,originZValue:originZ,
+   marginX:Math.max(0,(c.length-sx)/2),marginY:Math.max(0,hy-originY,hy+originY-sy),
+   top:Math.max(0,originZ+hz),bottomMargin:Math.max(0,hz-originZ-sz)};
+  return last={angle,model,setup,minSafe:Math.max(1,up(safety+originZ)),safeZ:safety};
+ }
+ function parameters(p,view=pose(p.rotaryAngle)){
+  if(p.rotaryAngle!==view.angle||p.assemblyIds||p.restMachining||p.areaMode==='dxf-profile'||
+    ['photo','trace','vcarve'].includes(p.operation)||p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous')fail('unsupported');
+  return {...p,...view.setup,safe:Number.isFinite(p.safe)?Math.max(p.safe,view.minSafe):p.safe};
+ }
+ return {config:c,pose,parameters,safety,radius};
+}
+
+// Trim the initial height field for this angle only. Never seed it with
+// material from another angle. A height field cannot model the underside.
+export function indexedStockTop(c,angle){
+ const {cos,sin,y:half}=indexedEnvelope(c,angle);
+ return (y,bottom)=>{
+  if(Math.abs(y)>half+1e-8)return bottom;
+  if(c.shape==='cylinder')return Math.sqrt(Math.max(0,half*half-y*y));
+  const limit=(k,t,b)=>Math.abs(k)<1e-12?Infinity:(Math.sign(k)*b/2-t*y)/k;
+  return Math.min(limit(sin,cos,c.width),limit(cos,-sin,c.height));
+ };
+}

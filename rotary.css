@@ -1,0 +1,155 @@
+#rotary-dialog{color:var(--text,#d8e4e8);background:#1a292f;border:1px solid #49616b;border-radius:14px;padding:0;width:min(590px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 80px #0007;font:14px/1.4 system-ui,sans-serif}
+#rotary-dialog::backdrop{background:#061317a6}
+#rotary-dialog form{display:grid;gap:14px;padding:20px}
+#rotary-dialog header,#rotary-dialog footer,.rotary-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#rotary-dialog header{justify-content:space-between}
+#rotary-dialog h2{margin:0;font-size:19px;color:#f1f7fa}
+#rotary-dialog header span,.rotary-badge{background:#503e23;color:#ffda90;font-size:12px;border-radius:5px;padding:4px 7px}
+#rotary-dialog fieldset{border:1px solid #3b5058;border-radius:8px;padding:12px;min-width:0;margin:0}
+#rotary-dialog legend{color:#84d9c6;padding:0 6px;font-weight:650}
+#rotary-dialog p,.rotary-panel p{margin:5px 0 0;color:#b4c7cf;font-size:12px;line-height:1.45}
+#rotary-dialog label,.rotary-panel label{font-size:12px;min-width:0;margin:0;display:grid;gap:4px;color:#d0dee4}
+#rotary-dialog label.check{display:flex;gap:8px;align-items:center;margin-top:10px}
+#rotary-dialog :is(input:not([type=checkbox]),select),.rotary-panel :is(input,select){box-sizing:border-box;background:#101d23;color:#eef6f7;width:100%;min-width:0;border:1px solid #425963;border-radius:5px;height:34px;margin:0;padding:6px 8px}
+#rotary-dialog .rotary-error{color:#ffb09c;font-weight:600}
+#rotary-dialog footer{justify-content:flex-end}
+#rotary-exit{margin-right:auto}
+#rotary-dialog button,.rotary-panel button{width:auto;min-height:32px;padding:6px 10px;font-size:12px;cursor:pointer}
+#rotary-apply,#rotary-angle-apply{background:#1b806c;color:white;border:1px solid #45a78f;font-weight:600}
+.rotary-panel{border:1px solid #416563;border-radius:8px;background:#1b3033;color:#c6ece2;padding:10px;margin:0 0 12px}
+.rotary-panel strong{font-size:13px;line-height:1.5}
+.rotary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rotary-line{margin-top:6px;align-items:end;gap:6px}
+.rotary-line label{flex:1 1 66px}
+.rotary-line button{flex:0 1 auto}
+.rotary-panel details{margin-top:8px}
+.rotary-panel summary{cursor:pointer;font-size:12px}
+#rotary-position{margin-top:10px}
+#rotary-position .rotary-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:7px}
+#rotary-position .rotary-presets button{padding:4px}
+#rotary-position [aria-pressed=true]{border-color:#64d5b6;color:#82efd3}
+#rotary-dialog [hidden],.rotary-panel[hidden],.rotary-panel [hidden]{display:none!important}
+body.has-rotary #asm-add,body.has-rotary .assembly-mode,body.has-rotary .rotation-grid,body.has-rotary #apply-rotation,body.has-rotary #reset-rotation,body.has-rotary #tree-fixtures,body.has-rotary #panel-stock section>.field-grid,body.has-rotary #stock-margin-note,body.has-rotary #panel-fixtures>:not(#rotary-note-fixtures){display:none!important}
+@media (max-width:520px){.rotary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#rotary-dialog form{padding:12px}}
+body.has-rotary .workspace-label small:not(#rotary-axes),#rotary-axes[hidden],body.has-rotary #pick-zero{display:none!important}
+#rotary-axes{color:#89e8d1}
+#rotary-repeats{margin:5px 0 8px;padding:7px}
+#rotary-repeats .rotary-line button{width:100%}
+.rotary-grid label{align-content:end}
+#rotary-dialog fieldset:disabled :is(input,select){opacity:.85}
+#rotary-dialog header{padding:0;background:none;border:none}
+#rotary-dialog form>header h2{line-height:1.3}
+#rotary-position input,#rotary-position button{margin:0}
+#rotary-position .rotary-line button{height:34px}
+body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{display:none}
+
+#rotary-live{display:block;margin:7px 0 3px;color:#ffcf82;font-variant-numeric:tabular-nums}
+
+#machine-rotary-fields{margin:10px 0 14px;border:1px solid #416563;border-radius:8px;padding:10px;min-width:0}
+#machine-rotary-fields [hidden],#machine-rotary-fields[hidden]{display:none!important}
+#machine-rotary-fields legend{padding:0 5px;color:#84d9c6;font-size:12px;font-weight:650}
+#machine-rotary-fields .hardware-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+#machine-rotary-fields label{font-size:12px;line-height:1.35;margin:0;min-width:0;overflow-wrap:anywhere}
+#machine-rotary-fields label>input[type=number]{margin:4px 0 0;min-width:0;width:100%;height:32px;box-sizing:border-box}
+#machine-rotary-fields :is(.hardware-switch,.hardware-side){display:flex;align-items:center;gap:8px;min-height:32px}
+#machine-rotary-fields .hardware-side{margin-top:10px;justify-content:space-between}
+#machine-rotary-fields select{width:46%;height:32px;margin:0}
+#machine-rotary-fields .hardware-switch{font-weight:650;border-top:1px solid var(--line);cursor:pointer}
+#machine-rotary-fields input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#84d9c6}
+#machine-rotary-fields fieldset{border:none;min-width:0;padding:2px 0 10px;margin:0}
+#machine-rotary-fields .hint{line-height:1.45;margin:6px 0 8px}
+
+#rotary-alarm:not([hidden]){display:block;color:#ffbbb1;background:#40272b;border-left:3px solid #ff7869;border-radius:4px;margin:6px 0;padding:9px 10px;font-size:12px;line-height:1.4}
+
+/* Cylindrical engraving stays in the existing Trace inspector. */
+#wrap-dialog{color:#e1ebee;background:#1b2831;width:min(494px,94vw);border:1px solid #546875;border-radius:14px;max-height:94vh;padding:0;box-shadow:0 25px 80px #0007;font:14px/1.45 system-ui}
+#wrap-dialog::backdrop{background:#071219ad}
+#wrap-dialog form{display:grid;padding:22px;gap:12px}
+#wrap-dialog h2,#wrap-dialog p{margin:0}
+#wrap-dialog h2{font-size:20px}
+#wrap-dialog p{font-size:13px;color:#b9c9d0}
+#wrap-dialog fieldset{margin:3px 0 0;border:1px solid #425862;border-radius:10px;min-width:0;padding:13px}
+#wrap-dialog legend{color:#8be1cb;padding:0 5px}
+#wrap-dialog label{font-size:12px;margin:0;min-width:0}
+#wrap-dialog input:not([type=file]){background:#101d25;color:#fafcfc;border-radius:5px;border:1px solid #56636f;padding:7px 9px;width:100%;height:36px;box-sizing:border-box}
+#wrap-dialog button{width:auto;padding:8px 14px;min-height:34px;border-radius:6px;white-space:normal}
+#wrap-current,#wrap-create{background:#196c5d;color:#fff;border:1px solid #5cbba7}
+#wrap-current{max-width:100%;overflow-wrap:anywhere}
+#wrap-letters{background:#111e24;border:1px solid #364b58;border-radius:6px;margin:10px 0 6px}
+#wrap-dialog footer,.wrap-actions{display:flex;gap:9px;flex-wrap:wrap}
+#wrap-dialog footer{justify-content:flex-end}
+#wrap-dialog [hidden],#wrap-options [hidden],#wrap-options[hidden],#wrap-summary[hidden]{display:none!important}
+#wrap-options label.wrap-check{display:flex;gap:7px;align-items:center;cursor:pointer}
+#wrap-options label.wrap-check input{height:16px;width:16px;flex:none;margin:0;accent-color:#6ce0b9}
+#wrap-options small{color:#e3bb79;margin-left:auto;letter-spacing:.7px}
+#wrap-options .wrap-grid,.wrap-type{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:10px 0}
+.wrap-type{grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin:0}
+#wrap-options .wrap-grid .wrap-check{align-self:center}
+#wrap-options .wrap-actions,#wrap-setup,#wrap-toggle{margin-top:9px}
+#wrap-options #wrap-info{color:#92dcc9;font-variant-numeric:tabular-nums}
+#wrap-options #wrap-view{accent-color:#7ed9c4}
+#wrap-options .wrap-alert,#wrap-summary.wrap-alert{color:#ffbf92}
+#wrap-summary{font-size:12px;line-height:1.35}
+
+body.has-cylinder-trace .workspace-label small:not(#wrap-axes),
+body:not(.has-cylinder-trace) #wrap-axes,body:not(.has-cylinder-trace) #wrap-dims,
+body.has-cylinder-trace #viewport-dimensions>span:not(#wrap-dims),
+body.has-cylinder-trace #pick-zero,body.has-cylinder-trace #pick-zero-from-panel,
+body.has-cylinder-trace #limits-result,body.has-cylinder-trace .operation-picker,
+body.has-cylinder-trace #rotary-open,#wrap-return[hidden]{display:none!important}
+#wrap-dims{display:block;grid-column:1/-1;width:max-content;white-space:nowrap;color:#9ae2d5;font-variant-numeric:tabular-nums;font-weight:600}
+#wrap-return{width:100%;margin-bottom:10px;color:#9ae2d5}
+#wrap-options{padding:11px 12px}
+body:not(.has-cylinder-trace) .wrap-note,
+body.has-cylinder-trace :is(#panel-origin,#panel-stock,#panel-orientation)>:not(.wrap-note),
+body.has-cylinder-trace #asm-add,body.has-cylinder-trace #tree-fixtures{display:none!important}
+
+/* The three operation tabs keep their normal positions. Never show the
+   planar cutting limits or the XY strategy controls for a radial job. */
+body.editing-rf #panel-strategy>section>:not(.operation-library):not(#material-presets),
+body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-section,
+.rf-panel[hidden],.rf-panel [hidden],#finish-dialog [hidden]{display:none!important}
+#finish-dialog{width:min(475px,91vw);color:#dcecf2;background:#1b2a33;border:1px solid #536973;border-radius:12px;padding:22px;font:14px/1.5 system-ui}
+#finish-dialog::backdrop{background:#061317a6}
+#finish-dialog h2{font-size:18px;margin:0}
+#finish-dialog>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
+#finish-dialog button{padding:7px 12px;width:auto}
+#finish-open{background:#206e62;color:white}
+.rf-panel{padding:12px;display:grid;gap:9px;min-width:0}
+.rf-panel .rf-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rf-head small{font-size:10px;letter-spacing:.8px;color:#fed09b;white-space:nowrap}
+.rf-panel .rf-grid,.rf-panel .rf-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rf-panel label{display:grid;gap:5px;margin:0;font-size:12px}
+.rf-panel input,.rf-panel select{min-width:0}
+.rf-panel p{margin:0}
+.rf-panel .rf-alert{color:#ffc289}
+.rf-panel label.rf-check{display:flex;align-items:center;gap:8px;margin:3px 0;cursor:pointer}
+.rf-panel .rf-check input{height:16px;width:16px;flex:none;accent-color:#79e2be;margin:0}
+.rf-panel input[type=range]{accent-color:#79e2be}
+#finish-preview-controls,.rf-confirm{border-top:1px solid #44605f;padding-top:8px}
+#finish-stats,#finish-part,#finish-title{color:#9be9d2}
+#finish-machine{justify-self:start}
+#finish-view{padding:0}
+
+/* Surface selection in G54 millimetres and physical part angles. */
+#finish-regions,#rr-editor,.rr-fixture{display:grid;gap:9px;min-width:0}
+#finish-fixture>summary{cursor:pointer;font-size:12px;font-weight:600;line-height:26px;color:#a1cbc7}
+#finish-fixture[open]>summary{margin-bottom:6px}
+#rr-editor{padding:10px 0 2px;border-top:1px solid #48616b;border-bottom:1px solid #48616b}
+#rr-editor .rr-row{display:flex;align-items:center;gap:6px;min-width:0}
+#rr-editor .rr-row select{flex:1;width:0;min-width:0;text-overflow:ellipsis}
+#rr-editor button{width:auto;min-height:29px;padding:5px 9px;font-size:12px}
+#rr-editor :is(#rr-add,#rr-remove){font:500 19px/20px system-ui;min-width:32px;padding:2px}
+#rr-editor .rr-actions{justify-content:space-between}
+#rr-editor .rr-actions button{background:none;border:none;color:#91d0ff;min-height:20px;padding:1px 0}
+#rr-editor .rr-actions button:hover{text-decoration:underline}
+#rr-pick[aria-pressed=true]{background:#176452;color:#e5fff7}
+#rr-map{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;user-select:none}
+#rr-map text{font:10px system-ui;fill:#c5d8e4;font-variant-numeric:tabular-nums}
+#rr-map text[text-anchor=middle]{font-weight:600;fill:#edf9f9}
+#rr-editor .rr-caption{font-size:11px;justify-content:space-between;color:#b8ccd7}
+#rr-output,#rr-center{color:#91ecd2}
+#rr-editor p{font-size:11px;line-height:1.4}
+#rr-help{color:#d9e8ee}
+#rr-circle{justify-self:start}
+#view.rr-picking:not(.is-rotating):not(.is-panning){cursor:crosshair}
