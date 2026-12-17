@@ -49,10 +49,10 @@ export function mountCylinderTrace(kit,host){
   '<svg id="wrap-letters" width="100%" height="90" viewBox="0 0 460 90" aria-hidden="true"><path fill="none" stroke="#89e8ce" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
   '<p data-wrap="alphabet"></p></fieldset><p id="wrap-error" role="alert"></p><footer>'+button('cancel')+'<button data-wrap="create" id="wrap-create"></button></footer></form>';
  document.body.append(dlg);
- const axes=document.createElement('small'),dims=document.createElement('span');
- axes.id='wrap-axes';axes.textContent='Trace · X + A';
+ const dims=document.createElement('span');
+
  dims.id='wrap-dims';dims.className='dimensions-item';
- document.querySelector('.workspace-label').append(axes);
+
  $('viewport-dimensions').append(dims);
  const notes=['orientation','origin','stock'].map(id=>{
   const node=document.createElement('div');
@@ -149,37 +149,42 @@ export function mountCylinderTrace(kit,host){
   const {entries,model,machine,post,fixtures}=host.state();
   if(!host.engine.getPostProcessor(post).inverseTime||fixtures.length)throw Error(t('post'));
   if(!model.dxf||entries.some(e=>!wrapOf(e)))throw Error(t('mixed'));
-  const dia=machine.rotaryA?.jaws?.gripDiameter??Math.max(40,Math.ceil(model.size[1]/Math.PI));
+  const stock=surface.stockFor(host.state());
   const first=wrapOf(entries[0]??{});
-  fill({...first??{diameter:dia,length:Math.ceil(model.size[0]+30),clearance:5,reverse:false},offsetX:0,angle:0});
+  fill({...first??{...stock,clearance:5,reverse:false},offsetX:0,angle:0});
   if(!host.selected().length)selectAll();
   host.invalidate();refresh();
  }
  function refresh(){
   const {operation,model,machine,entries}=host.state();
-  box.hidden=operation!=='trace'||!model.dxf;
+  box.hidden=operation!=='trace'||!model.dxf||!wrap('on').checked;
   const editingFinish=operation==='parallel'&&!!surface.current();
   surface.refresh(editingFinish,preview);
   const stock=(editingFinish&&surface.read())||(!box.hidden&&read())||entries.map(wrapOf).find(Boolean);
-  axes.textContent=stock?.mode?'X · Z · A':'Trace · X + A';
-  const body=document.body.classList,wasWrapped=body.contains('has-cylinder-trace');
+
+  const body=document.body.classList;
   body.toggle('has-cylinder-trace',!!stock);
   host.setRotaryMode(body.contains('has-rotary')?'indexed':stock?(stock.mode??'trace'):null);
-  if((stock||wasWrapped)&&!body.contains('has-rotary')){
-   document.querySelector('.workspace-top .machine').firstChild.nodeValue=stock?.mode?'X Z A ':stock?'X + A ':'XYZ ';
+  surface.syncStock(!!stock);
+  const visibleStock=stock||surface.blank();
+  if(!body.contains('has-rotary')){
+   const node=document.querySelector('.workspace-top .machine').firstChild;
+   const label=visibleStock?(model.dxf?'X + A ':'X Z A '):'XYZ ';
+   if(node.nodeValue!==label)node.nodeValue=label;
   }
-  if(stock){
-   dims.textContent=stock.diameter>0&&stock.length>0?'Ø'+stock.diameter.toFixed(2)+' × '+stock.length.toFixed(2)+' mm':'—';
+  if(visibleStock){
+   const {diameter,length}=visibleStock;
+   dims.textContent=diameter>0&&length>0?'Ø'+diameter.toFixed(2)+' × '+length.toFixed(2)+' mm':'—';
   }
-  if(stock)for(const {heading,detail} of notes){
-   heading.textContent=title(stock)+' · '+dims.textContent;
+  if(visibleStock)for(const {heading,detail} of notes){
+   heading.textContent=(stock?title(stock):surface.regions.tr('setup'))+' · '+dims.textContent;
    detail.textContent=t('center')+' '+(stock?.mode?surface.tr('machineNote'):t('stockNote'));
   }
   back.hidden=!editingFinish&&(box.hidden||!wrap('on').checked);
   if(!back.hidden)back.textContent='← '+title(stock);
   if(box.hidden)return;
   wrap('fields').hidden=!wrap('on').checked;
-  wrap('on').disabled=wrap('on').checked&&entries.some(wrapOf);
+  wrap('on').disabled=true;
   if(wrap('fields').hidden)return;
   const c=read(),a=machine.rotaryA;
   const arc=Math.PI*c.diameter;
@@ -193,10 +198,7 @@ export function mountCylinderTrace(kit,host){
   wrap('toggle').hidden=!preview;
  }
  wrap('setup').onclick=host.machine;
- wrap('on').onchange=()=>{
-  try{if(wrap('on').checked)activate();else{fill();host.invalidate();}}
-  catch(e){fill();host.message(e.message,'error');}
- };
+
  wrap('all').onclick=()=>{selectAll();host.invalidate();};
  for(const k of [...keys,'reverse'])wrap(k).oninput=()=>{clear();host.invalidate();refresh();};
  function togglePreview(on){

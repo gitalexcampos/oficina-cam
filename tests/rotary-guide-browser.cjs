@@ -1,8 +1,8 @@
-// node tests/rotary-guide-browser.cjs <portable folder> <surface samples> <evidence>
+// node tests/rotary-guide-browser.cjs <portable folder> <surface samples> <evidence> [custom STL]
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),samples=path.resolve(process.argv[3]),dir=path.resolve(process.argv[4]);
-const name='Cabo-canelado.stl',stl=fs.readFileSync(path.join(samples,name)).toString('base64');
+const stl=process.argv[5]||path.join(samples,'Cabo-canelado.stl');
 fs.mkdirSync(dir,{recursive:true});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
@@ -22,89 +22,153 @@ fs.mkdirSync(dir,{recursive:true});
    angle:rotary?.view.angle,wrapped:cylTrace?.surface.current()??null,assembly:!!assembly,
    operation,draft:draftPending,editing:editingId,entries:entries.length,result:!!result
   }));
-  const guide=async(id='ribbon-four-axis')=>{
-   await click(id);await visible('rotary-dialog');
-   await visible('rotary-mode-indexed');await visible('rotary-mode-continuous');
-  };
-  const continuous=async()=>{
-   await guide();await click('rotary-mode-continuous');
-   for(const k of ['rough','model','relief','trace'])await visible('rotary-choice-'+k);
-  };
+  const choose=async mode=>{await click('ribbon-four-axis');await click('workbench-'+mode);};
+  const mode=async key=>page.waitForFunction(k=>document.querySelector('.ribbon').dataset.workbench===k,key);
+  const actions=()=>page.locator('.ribbon [data-rotary-action]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction));
+  const normal=()=>page.locator('.ribbon [data-cam-help="parallel"]').isVisible();
+  const tabs=()=>page.evaluate(()=>projectTabs.length);
+  const imported=()=>page.waitForFunction(()=>!!projectSource&&!projectIOBusy);
   await page.goto(pathToFileURL(html).href);await click('startup-continue');
-  await page.evaluate(async({name,stl})=>{
-   setLanguage('pt',{persist:false});
-   const bytes=Uint8Array.from(atob(stl),ch=>ch.charCodeAt(0));
-   await loadSTLFile(new File([bytes],name,{type:'model/stl'}),null,false);
-  },{name,stl});
-  assert.match(await page.locator('html').getAttribute('lang'),/^pt\b/);
-  const initial=await state();
-  assert.equal(initial.name,name);assert(initial.triangles>0&&initial.source);
-  assert(!initial.indexed&&!initial.entries&&!initial.draft&&!initial.assembly);
-  assert.equal(await $('rotary-dialog').count(),0,'Importing an STL must not load the rotary editor');
-  assert.equal(await page.locator('.ribbon [data-rotary-action]:visible').count(),0);
-  await guide();await visible('rotary-apply');
-  await shot('Indexado-configurar');
-  assert(await $('rotary-choice-rough').isHidden(),'Indexed mode must open by default');
-  await click('rotary-mode-continuous');await visible('rotary-choice-rough');
-  await shot('Guia-4-eixos');
-  await click('rotary-cancel');await hidden('rotary-dialog');
-  assert.deepEqual(await state(),initial,'Opening and cancelling the guide changed the STL project');
-
-  await page.evaluate(()=>camWorkspace.open('setup','stock'));
-  await guide('rotary-open');await click('rotary-mode-indexed');await click('rotary-apply');
-  await hidden('rotary-dialog');await visible('rotary-dock');
-  assert.equal((await state()).angle,0);
-  for(const k of ['rough','model','relief'])assert(await $('ribbon-rotary-'+k).isDisabled());
-  assert(await $('ribbon-cylinder-trace').isDisabled());
-  assert(await page.locator('.ribbon [data-cam-help="parallel"]').isEnabled());
-  await guide();await click('rotary-mode-continuous');await click('rotary-cancel');
-  assert.equal((await state()).angle,0);
-  await page.locator('#rotary-dock [data-a="90"]').click();
-  await page.waitForFunction(()=>rotary?.view.angle===90);
-  assert.match(await $('rotary-dock-angle').innerText(),/A\s*90\s*°/);
-  assert.equal(await $('rotary-angle').inputValue(),'90');
-  await shot('Indexado-A90');
-  await guide();await click('rotary-exit');await hidden('rotary-dialog');await hidden('rotary-dock');
-  const xyz=await state();
-  assert(!xyz.indexed&&!xyz.entries&&!xyz.draft&&!xyz.wrapped);
-  assert.equal(xyz.source,initial.source);assert.deepEqual(xyz.setup,initial.setup);
-  for(const mode of ['rough','model','relief','trace']){
-   await continuous();await click('rotary-choice-'+mode);
-   const trace=mode==='trace',dialog=trace?'wrap-dialog':'finish-dialog';
-   await visible(dialog);
-   if(trace)assert(await $('wrap-current').isHidden());
-   else{
-    assert.equal(await $('finish-current').isVisible(),mode!=='relief');
-    assert.match(await page.locator('#finish-dialog h2').innerText(),{rough:/desbaste/i,model:/acabamento/i,relief:/relevo/i}[mode]);
-   }
-   await click(trace?'wrap-cancel':'finish-cancel');await hidden(dialog);
-   if(await $('rotary-dialog').isVisible())await click('rotary-cancel');
-   assert.deepEqual(await state(),xyz,'Cancelling '+mode+' changed the project');
+  assert.equal((await state()).machine.rotaryA.continuous,true);
+  await mode('xyz');assert(await normal());
+  await click('ribbon-four-axis');
+  assert.equal(await $('rotary-settings').count(),0);
+  await page.keyboard.press('ArrowDown');assert(await $('workbench-indexed').evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');await hidden('workbench-options');
+  for(const lang of ['en','it','fr','es','ru','de','pt']){
+   await page.evaluate(lang=>setLanguage(lang,{persist:false}),lang);
+   await click('ribbon-four-axis');
+   assert.equal(await page.locator('#workbench-options strong:visible').count(),3);
+   assert(await page.locator('.workspace-label').evaluate(el=>el.offsetLeft<20&&el.clientWidth>80));
+   assert(await page.locator('#workbench-options').evaluate(el=>el.clientHeight>=el.scrollHeight-1));
+   await page.keyboard.press('Escape');
   }
-  await continuous();await click('rotary-choice-rough');await visible('finish-dialog');
-  await click('finish-current');await visible('finish-strategy');
-  assert(await $('rotary-dock').isHidden());
-  const rough=await state();
-  assert.equal(rough.source,initial.source);assert.equal(rough.tab,initial.tab);
-  assert.equal(rough.wrapped,'model');assert(!rough.indexed&&!rough.entries);
-  assert(await page.evaluate(()=>cylTrace.surface.read().roughing===true));
-  await shot('Desbaste-rotativo');
-  assert.equal(await page.locator('.ribbon [data-cam-help="parallel"]:enabled').count(),0);
-  assert.equal(await page.locator('.ribbon [data-cam-help="face"]:enabled').count(),0);
-  assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),['rough','model']);
-  assert(await $('ribbon-cylinder-trace').isDisabled());
-  assert(await $('ribbon-rotary-relief').isDisabled());
-  await guide();
-  assert(await $('rotary-choice-relief').isDisabled());
-  assert(await $('rotary-choice-trace').isDisabled());
-  await click('rotary-cancel');
+  const initial=await state();
+  await choose('indexed');await visible('rotary-apply');await click('rotary-cancel');
+  await mode('indexed');assert((await state()).indexed);
+  assert(!await page.locator('dialog[open]').count());
+  page.once('dialog',d=>d.accept());await choose('xyz');await mode('xyz');
+  await page.evaluate(async()=>await newProjectTab());
+  await choose('continuous');await mode('continuous');
+  await page.waitForFunction(()=>originalModel===rotaryExample&&!!rotaryExample);
+  assert.deepEqual(await page.evaluate(()=>originalModel.size),[80,36,36]);
+  assert.deepEqual(await actions(),['rough','model','relief','trace']);assert(!await normal());
+  assert(!(await state()).dirty);
+  await shot('Cabo-exemplo');await click('ribbon-four-axis');await shot('Trocar-ambiente');await page.keyboard.press('Escape');
+  for(const key of ['rough','model','relief','trace']){
+   const before=await state();
+   await click('ribbon-active-'+key);const trace=key==='trace';
+   await visible(trace?'wrap-dialog':'finish-dialog');
+   if(!trace)assert.equal(await $('finish-current').isVisible(),key!=='relief');
+   await click(trace?'wrap-cancel':'finish-cancel');
+   assert.deepEqual(await state(),before);
+  }
+  await choose('xyz');await mode('xyz');
+  assert.deepEqual((await state()).triangles,initial.triangles);
+  await choose('indexed');await click('rotary-apply');await visible('rotary-dock');
+  assert.deepEqual(await actions(),[]);assert(await normal());
+  await page.locator('#rotary-dock [data-a="90"]').click();
+  assert.equal((await state()).angle,90);
+  await shot('Indexado-A90');
+  page.once('dialog',d=>d.accept());await choose('xyz');await mode('xyz');
+  assert.deepEqual((await state()).setup,initial.setup);
+  await page.evaluate(async()=>await newProjectTab());
+  await $('file').setInputFiles(stl);await imported();
+  assert(await normal());await click('ribbon-four-axis');
+  for(const key of ['continuous','indexed'])assert(await $('workbench-'+key).isDisabled());
+  await visible('workbench-lock');await page.keyboard.press('Escape');
+  const xyz=await state();
+  const xyzDocument=await page.evaluate(()=>serializeProject(captureProjectState()));
+  await page.evaluate(async()=>await newProjectTab());
+  await choose('continuous');await mode('continuous');
+  const count=await tabs();
+  await $('file').setInputFiles(stl);await imported();await visible('finish-stock-diameter');
+  assert.equal(await tabs(),count);
+  assert.deepEqual(await actions(),['rough','model']);assert(!await normal());
+  assert(await page.evaluate(()=>originalModel!==rotaryExample&&originalModel.triangles.length>0&&!entries.length&&!draftPending));
+  await shot('Bloco-rotativo');
+  const d=Number(await $('finish-stock-diameter').inputValue())+.5;
+  await $('finish-stock-diameter').fill(String(d));await $('finish-stock-diameter').blur();
+  const saved=await page.evaluate(()=>serializeProject(captureProjectState()));
+  assert.equal(JSON.parse(saved).rotaryStock.diameter,d);
+  await click('ribbon-four-axis');assert(await $('workbench-xyz').isDisabled());
+  await visible('workbench-lock');await shot('Bloqueio-4-eixos');await page.keyboard.press('Escape');
+  const active=await state();
+  await page.evaluate(async id=>await activateProjectTab(id),xyz.tab);await mode('xyz');
+  await page.evaluate(async id=>await activateProjectTab(id),active.tab);await mode('continuous');
+  await click('ribbon-active-rough');await click('finish-current');
+  await visible('finish-strategy');
+  assert.equal(Number(await $('finish-diameter').inputValue()),d);
+  assert(await page.evaluate(()=>cylTrace.surface.read().roughing));
   await click('ribbon-active-model');await click('finish-current');await visible('operation-confirm');
   await click('operation-confirm-cancel');
   assert(await page.evaluate(()=>cylTrace.surface.read().roughing));
   await click('ribbon-active-model');await click('finish-current');await click('operation-confirm-discard');
   await page.waitForFunction(()=>cylTrace.surface.operation()==='model');
-  assert(!await page.evaluate(()=>cylTrace.surface.read().roughing));
+  await page.evaluate(async()=>await newProjectTab());
+  const reopened=await page.evaluate(async text=>await openProjectFile(new File([text],'Stock.ofcam')),saved);
+  assert(reopened.ok,reopened.message);await mode('continuous');
+  assert.equal(await page.evaluate(()=>rotaryStock.diameter),d);
+  assert.deepEqual(await actions(),['rough','model']);assert(!await normal());
+  await page.evaluate(async()=>await newProjectTab());
+  await choose('continuous');await mode('continuous');
+  const beforeFile=await tabs();
+  await click('ribbon-active-rough');await $('finish-file').setInputFiles(stl);
+  await imported();await visible('finish-continue');await visible('finish-stock-diameter');assert.equal(await tabs(),beforeFile);
+  assert.deepEqual(await actions(),['rough','model']);assert(!await normal());
+  assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'stock');
+  await shot('Desbaste-rotativo');await click('finish-continue');await visible('finish-strategy');
+  assert.equal(await page.evaluate(()=>cylTrace.surface.operation()),'rough');
+  await click('generate');await page.waitForFunction(()=>!worker&&!recalculationRun,null,{timeout:90000});
+  const readCalculation=()=>page.evaluate(()=>[document.getElementById('status').textContent,result?.paths.length,selectedMachine.name,originalModel.triangles.length]);
+  let calculation=await readCalculation();
+  if(process.argv[5]&&!calculation[1]){
+   console.log('Initial tool:',calculation[0]);
+   assert.match(calculation[0],/Desbaste rotativo 3D.*corte útil/);
+   // Test fixture only. The production defaults must not bypass the flute check.
+   await page.evaluate(()=>{
+    for(const [key,v] of Object.entries({tool:'flat',diameter:12,flute:62,reach:75,shankDiameter:12,libraryToolId:''}))document.getElementById(key).value=v;
+    invalidate();
+   });
+   await click('generate');await page.waitForFunction(()=>!worker&&!recalculationRun,null,{timeout:90000});
+   calculation=await readCalculation();
+  }
+  console.log('Default machine, roughing:',calculation);
+  if(process.argv[5]&&!calculation[1]){
+   // An upright cross has sections away from the axis. Test the guard, then
+   // explicitly reorient the part along X through the normal setup panel.
+   assert.match(calculation[0],/Desbaste rotativo 3D.*superfície radial/);
+   await page.evaluate(async()=>await newProjectTab());
+   await choose('continuous');await mode('continuous');
+   await $('file').setInputFiles(stl);await imported();await visible('finish-stock-diameter');
+   await click('finish-align');assert.deepEqual((await state()).rotation,[0,90,0]);
+   await shot('Cruz-alinhada');
+   await click('ribbon-active-rough');await click('finish-current');await visible('finish-strategy');
+   await page.evaluate(()=>{
+    for(const [key,v] of Object.entries({tool:'flat',diameter:10,flute:40,reach:55,shankDiameter:10,libraryToolId:''}))document.getElementById(key).value=v;
+    invalidate();
+   });
+   await click('generate');await page.waitForFunction(()=>!worker&&!recalculationRun,null,{timeout:90000});
+   calculation=await readCalculation();
+   console.log('Aligned X:',calculation);
+  }
+  assert(calculation[1]>0,calculation[0]);
+  await shot('Percurso-rotativo');
+  await click('save-operation');
+  assert.equal((await state()).entries,1);
+  await click('ribbon-four-axis');assert(await $('workbench-xyz').isDisabled());await page.keyboard.press('Escape');
+  const xyzOpen=await page.evaluate(async text=>await openProjectFile(new File([text],'Planar.ofcam')),xyzDocument);
+  assert(xyzOpen.ok,xyzOpen.message);await mode('xyz');assert(await normal());assert.deepEqual(await actions(),[]);
+  await page.evaluate(async()=>await newProjectTab());
+  await choose('indexed');await click('rotary-apply');
+  const indexedTabs=await tabs();
+  await $('file').setInputFiles(stl);await imported();await visible('rotary-settings');
+  assert.equal(await tabs(),indexedTabs);assert(await page.locator('#panel-stock #rotary-settings').isVisible());
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.evaluate(()=>originalModel===rotaryExample),false);
+  await shot('Bloco-indexado');await click('rotary-apply');await mode('indexed');
+  await click('ribbon-four-axis');assert(await $('workbench-xyz').isDisabled());await page.keyboard.press('Escape');
   assert.deepEqual(errors,[]);
-  console.log('PASS: offline 4-axis guide at 1366×768, indexed A90, cancel all four choices and rough the current STL.');
+  console.log('PASS: workbenches, default A, example, import locks, stock, drafts, tab isolation, save/reopen, indexed and rotary STL.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

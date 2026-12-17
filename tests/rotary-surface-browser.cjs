@@ -31,11 +31,12 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   const $=id=>page.locator('#'+id),click=id=>$(id).click(),fill=(id,v)=>$(id).fill(String(v));
   const shot=key=>page.screenshot({path:path.join(dir,key+'.png')});
   const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-6&&!simPlaying,null,{timeout:90000});
-  const menu=async()=>{await page.locator('[aria-controls="ribbon-rotary-finish-menu"]').hover();await click('ribbon-rotary-'+mode);await $('finish-dialog').waitFor({state:'visible'});};
+  const menu=async()=>{await click('ribbon-active-'+mode);await $('finish-dialog').waitFor({state:'visible'});};
   try{
    await page.goto(pathToFileURL(html).href);await click('startup-continue');
    await page.evaluate(()=>setLanguage('pt',{persist:false}));
    assert.equal(await $('finish-dialog').count(),0);
+   await click('ribbon-four-axis');await click('workbench-continuous');
    await menu();await click('finish-cancel');
    assert(await page.evaluate(()=>!entries.length&&!projectSource));
    await menu();await $('finish-file').setInputFiles(path.join(samples,fn));
@@ -43,9 +44,12 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     await fill('relief-width',60);await fill('relief-range',2.4);
     await page.locator('[data-preset="tones"][aria-pressed="true"]').waitFor();await click('relief-accept');
    }
+   await $('finish-stock-diameter').waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'stock');
+   await click('finish-continue');
    await $('finish-strategy').waitFor({state:'visible',timeout:12000});
    assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),mode==='relief'?['relief']:['rough','model']);
-   assert.equal(await page.locator('.ribbon [data-cam-help="parallel"]:enabled').count(),0);
+   assert.equal(await page.locator('.ribbon [data-cam-help="parallel"]:visible').count(),0);
    await click('finish-machine');
    await page.evaluate(profile=>{applyProjectMachine(profile);machineLibraryUI.resetToProject();},profile);
    if(name==='Cabo-Espiral'){

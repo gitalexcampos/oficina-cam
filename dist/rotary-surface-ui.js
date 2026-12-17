@@ -1,6 +1,10 @@
 // Optional relief and finishing controls. Model import, tools, persistence,
 // progress, cancellation, workholding and the post stay in the same CAM flow.
 const words={
+ alignX:['Alinhar comprimento com X','Align length with X','Alinear longitud con X','Länge an X ausrichten','Allinea lunghezza a X','Aligner la longueur sur X','Выровнять длину по X'],
+ chooseOperation:['Confira o tarugo e escolha a operação na barra superior.','Check the stock and select an operation above.','Revise el material y elija la operación en la barra superior.','Rohteil prüfen und oben eine Operation wählen.','Controlla il grezzo e scegli una lavorazione in alto.','Vérifiez le brut et choisissez une opération en haut.','Проверьте заготовку и выберите операцию на верхней панели.'],
+ sampleMachine:['Máquina de exemplo. Confira os limites de A e cadastre a fixação antes de usinar.','Sample machine. Check A travel and configure workholding before machining.','Máquina de ejemplo. Revise los límites de A y configure la sujeción antes de mecanizar.','Beispielmaschine. Vor dem Fräsen A-Grenzen prüfen und Spannmittel einrichten.','Macchina di esempio. Verifica i limiti di A e configura il serraggio prima di lavorare.','Machine exemple. Vérifiez les limites de A et configurez le bridage avant usinage.','Пример станка. Перед обработкой проверьте пределы оси A и задайте крепления.'],
+ machine:['Para calcular, aplique uma máquina com eixo A paralelo a X.','To calculate the toolpath, apply a machine with an A axis parallel to X.','Para calcular la trayectoria, aplique una máquina con el eje A paralelo a X.','Wählen Sie für die Berechnung eine Maschine mit A-Achse parallel zu X und übernehmen Sie sie.','Per calcolare il percorso, applica una macchina con asse A parallelo a X.','Pour calculer le parcours, appliquez une machine avec un axe A parallèle à X.',"Для расчёта траектории примените станок с осью A, параллельной оси X."],
  rough:['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"],
  restRough:['Redesbaste rotativo','Rotary rest roughing','Redesbaste rotativo','Rotations-Restschruppen','Sgrossatura rotativa del residuo','Reprise d’ébauche rotative',"Ротационная доработка остатков"],
  allowance:['Sobremetal','Stock to leave','Sobrematerial','Aufmaß','Sovrametallo','Surépaisseur',"Оставляемый припуск"],
@@ -62,12 +66,79 @@ export function mountSurfaceControls(host,api){
   const n=document.createElement('div');n.className='rotary-panel rf-panel';n.hidden=true;n.setAttribute('data-i18n-skip','');n.innerHTML=html;
   $('panel-'+tab).prepend(n);return n;
  };
+ // Project stock is editable before the first toolpath. Once a draft or a
+ // saved operation owns the cylinder, its geometry remains authoritative.
+ const stockPanel=section('stock','<strong id="finish-stock-title"></strong><p id="finish-stock-hint"></p><button type="button" id="finish-align" hidden></button><div class="rf-grid">'+
+  ['diameter','length'].map(k=>'<label><span>'+label(k)+' · mm</span><input type="number" id="finish-stock-'+k+'" required min="0.001" max="10000" step="any"></label>').join('')+'</div><p data-rf="machineNote"></p><p class="rf-alert" id="finish-example-machine" data-rf="sampleMachine"></p><p id="finish-next-hint" data-rf="chooseOperation"></p><button type="button" id="finish-continue" hidden></button>');
+ stockPanel.id='rotary-stock';
+ let measuredModel,measuredDiameter,blank;
+ function stockFor(s){
+  if(s.rotaryStock)return s.rotaryStock;
+  const {model,machine}=s,[x,y,z]=model.size;
+  let diameter=machine.rotaryA?.jaws?.gripDiameter;
+  if(!diameter){
+   if(model.dxf)diameter=Math.max(40,Math.ceil(y/Math.PI));
+   else if(image(s))diameter=40;
+   else{
+    if(measuredModel!==model){
+     let r2=0;
+     for(const t of model.triangles)for(let i=0;i<9;i+=3)r2=Math.max(r2,(t[i+1]-y/2)**2+(t[i+2]+z/2)**2);
+     measuredDiameter=Math.ceil(Math.sqrt(r2)*2000)/1000;measuredModel=model;
+    }
+    diameter=measuredDiameter;
+   }
+  }
+  return {diameter,length:Math.ceil(x+30)};
+ }
+ const nextOperations=new WeakMap();
+ function reviewStock(key){
+  nextOperations.set(host.state().original,key);
+  syncStock(false);host.openStock();
+ }
+ function syncStock(active){
+  const s=host.state(),show=host.workbench()==='continuous'&&!active&&!s.indexed&&!s.assembly;
+  document.body.classList.toggle('rotary-stock-setup',show);stockPanel.hidden=!show;
+  blank=show?stockFor(s):null;
+  if(active)nextOperations.delete(s.original);
+  if(!show)return;
+  const stock=blank,key=nextOperations.get(s.original);
+  const next=get('continue'),align=get('align'),[x,y,z]=s.model.size;
+  next.hidden=!key;get('next-hint').hidden=!!key;
+  if(key)next.textContent=(key==='trace'?api.t('title'):tr(key))+' →';
+  next.disabled=s.pendingRotation||!!s.busy;
+  get('example-machine').hidden=!s.sampleMachine;
+  align.hidden=!!s.model.dxf||image(s)||x>=Math.max(y,z)||s.rotation.some(Boolean)||s.pendingRotation||s.draft;
+  align.textContent=tr('alignX')+' · '+(z>y?'Y':'Z')+' 90°';
+  get('stock-title').textContent=regions.tr('setup')+' · X / A';
+  get('stock-hint').textContent=s.model.dxf?api.t('stockNote'):tr(image(s)?'sourceRelief':'sourceModel');
+  for(const key of ['diameter','length']){
+   const field=get('stock-'+key);
+   if(document.activeElement!==field)field.value=stock[key];
+  }
+ }
+ get('align').onclick=()=>{
+  const [,y,z]=host.state().model.size;
+  host.alignStock(z>y?[0,90,0]:[0,0,90]);
+ };
+ get('continue').onclick=async()=>{
+  const s=host.state(),key=nextOperations.get(s.original);
+  if(s.busy||s.pendingRotation||!key||!host.rotaryActionAllowed(key))return;
+  try{if(key==='trace')await host.accept({});else await host.startSurface(key);}
+  catch(e){host.message(e.message,'error');}
+ };
+ stockPanel.onchange=e=>{
+  if(stockPanel.hidden)return;
+  const field=e.target;
+  if(!field.checkValidity()){field.reportValidity();field.value=stockFor(host.state())[field.id.split('-').at(-1)];return;}
+  host.changeStock({diameter:get('stock-diameter').valueAsNumber,length:get('stock-length').valueAsNumber});
+  api.refresh();host.draw();
+ };
  const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small>X Z A</small></div>'+
   '<label>'+label('strategy')+'<select id="finish-strategy">'+['longitudinal','circular','spiral'].map(k=>'<option value="'+k+'" data-rf="'+k+'"></option>').join('')+'</select></label>'+
   grid(['step','scallop','tolerance','depth','stepDown','allowance'])+checkbox('useRest')+number('restLimit')+
   '<p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
   '<div id="finish-preview-controls">'+checkbox('preview')+'<input type="range" id="finish-view" min="-180" max="180" step="1" value="0">'+checkbox('lines')+'</div>'+
-  '<p id="finish-state"></p><button type="button" id="finish-machine" data-rf="setup"></button>');
+  '<div id="finish-machine-panel"><p id="finish-state" role="status"></p><button type="button" id="finish-machine" data-rf="setup" aria-describedby="finish-state"></button></div>');
  const geometry=section('area','<div id="finish-regions"></div><details id="finish-fixture"><summary></summary><div class="rr-fixture"><strong id="finish-part"></strong><p id="finish-map"></p>'+grid(['diameter','length','offsetX','angle'])+
   '<div id="finish-center">'+grid(['offsetY','offsetZ'])+'</div>'+checkbox('reverse')+'<p id="finish-span"></p><p data-rf="center"></p></div></details>');
  const heights=section('heights','<strong>G54 · Z</strong>'+number('clearance')+'<p data-rf="caution"></p><p data-rf="machineNote"></p>');
@@ -80,7 +151,7 @@ export function mountSurfaceControls(host,api){
  let mode=null,requested=null,stats=null,rough=false;
  const regions=api.kit.mountRotaryRegions(host,api.kit,get('regions'),{read,setup:get('fixture'),active:()=>!!mode,edit:()=>api.view(false)});
  const image=s=>s.source?.format==='image'||!!s.source?.reliefEditor;
- function allowed(s,k){return !s.model.dxf&&!s.assembly&&!s.indexed&&!!s.source&&image(s)===(k==='relief');}
+ function allowed(s,k){return !s.model.dxf&&!s.assembly&&!s.indexed&&(s.imported||s.example)&&image(s)===(k==='relief');}
  function open(k){
   const s=host.state();
   if(s.busy)throw Error(tr('busy'));
@@ -134,15 +205,8 @@ export function mountSurfaceControls(host,api){
   check(k);
   const isRough=k==='rough';
   if(isRough)k='model';
-  const {model,machine,source,entries}=host.state(),[x,y,z]=model.size;
-  let diameter=40;
-  if(k==='model'){
-   let r2=0;
-   for(const t of model.triangles)for(let i=0;i<9;i+=3)r2=Math.max(r2,(t[i+1]-y/2)**2+(t[i+2]+z/2)**2);
-   diameter=Math.ceil(Math.sqrt(r2)*2000)/1000;
-  }
-  const d=machine.rotaryA?.jaws?.gripDiameter??diameter;
-  const f=entries[0]?.parameters?.rotaryFinish??{diameter:d,length:Math.ceil(x+30),offsetX:0,offsetY:0,offsetZ:0,angle:0,clearance:5,reverse:false,
+  const s=host.state(),{source,entries,machine}=s,stock=stockFor(s),d=stock.diameter;
+  const f=entries[0]?.parameters?.rotaryFinish??{...stock,offsetX:0,offsetY:0,offsetZ:0,angle:0,clearance:5,reverse:false,
    mode:k,strategy:'longitudinal',step:.6,scallop:.025,tolerance:.04,depth:k==='relief'?Math.min(d*.3,source.reliefEditor?.reliefMM??source.relief?.reliefMM??2):1};
   const useRest=entries.some(e=>e.parameters?.rotaryFinish?.roughing);
   const last=entries.at(-1)?.parameters?.rotaryFinish;
@@ -153,7 +217,7 @@ export function mountSurfaceControls(host,api){
   host.invalidate();api.refresh();
  }
  function language(){
-  for(const n of [...panels,dialog])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
+  for(const n of [...panels,stockPanel,dialog])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
   get('view').setAttribute('aria-label',tr('angle'));
   regions.language();get('fixture').querySelector('summary').textContent=regions.tr('setup');
  }
@@ -166,7 +230,8 @@ export function mountSurfaceControls(host,api){
   for(const k of ['diameter','length','offsetX','offsetY','offsetZ','angle','depth','clearance','reverse'])get(k).disabled=locked;
   get('depth').closest('label').hidden=!relief;
   get('center').hidden=relief;
-  get('part').textContent=tr(rough?'rough':mode)+' · X '+s.model.size[0].toFixed(2)+' mm';
+  const role=rough?f.useRest?'restRough':'rough':mode;
+  get('part').textContent=tr(role)+' · X '+s.model.size[0].toFixed(2)+' mm';
   get('map').textContent=tr(relief?'sourceRelief':rough||f.useRest?'roughSource':'sourceModel');
   get('span').textContent=tr('span')+' · '+(Math.PI*f.diameter).toFixed(2)+' mm · '+tr(relief?'height':rough?'roughInfo':'cuts');
   const prior=s.editing?s.entries.slice(0,s.entries.findIndex(e=>e.id===s.editingId)):s.entries;
@@ -178,7 +243,6 @@ export function mountSurfaceControls(host,api){
   field('restLimit',!rough&&!!f.useRest);
   confirm.hidden=rough||!!f.useRest;
   heights.querySelector('[data-rf="caution"]').hidden=confirm.hidden;
-  const role=rough?f.useRest?'restRough':'rough':mode;
   get('title').textContent=tr(role);
   regions.refresh();
   get('help').textContent=tr(rough?f.useRest?'restInfo':'roughInfo':f.useRest?'verifyInfo':'pathInfo');
@@ -190,9 +254,16 @@ export function mountSurfaceControls(host,api){
   if(f.regions)get('help').textContent+=' '+regions.tr('regions')+' · '+f.regions.length+
    (f.useRest&&!rough?' · '+regions.tr('border'):'');
   get('seam').hidden=!stats?.seamAdjusted;
-  const issue=f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):!a?tr('machine'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
+  const machinePanel=get('machine-panel'),needsAxis=!a;
+  if(machinePanel.classList.contains('rf-needs-axis')!==needsAxis){
+   machinePanel.classList.toggle('rf-needs-axis',needsAxis);
+   if(needsAxis)passes.querySelector('.rf-head').after(machinePanel);
+   else confirm.before(machinePanel);
+  }
+  const issue=!a?tr('machine'):f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
   get('state').classList.toggle('rf-alert',!!issue);
-  get('state').textContent=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
+  const message=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
+  if(get('state').textContent!==message)get('state').textContent=message;
  }
  function validTool(tool,isRough=rough){return tool==='ball'||isRough&&tool==='flat';}
  function validate(p){
@@ -218,7 +289,7 @@ export function mountSurfaceControls(host,api){
  get('view').oninput=()=>{api.angle(get('view').valueAsNumber);host.draw();};
  function show(info,angle){stats=info;regions.show(info);get('view').value=angle;}
  language();
- return {open,activate,fill,read,check,refresh,language,tr,validate,clear,show,regions,
+ return {open,activate,fill,read,check,refresh,syncStock,reviewStock,stockFor,blank:()=>blank,language,tr,validate,clear,show,regions,
   current:()=>mode,operation:()=>rough?'rough':mode,lines:()=>get('lines').checked,
   toggle(on){get('preview').checked=on;get('view').hidden=!on;get('lines').closest('label').hidden=!on;}};
 }

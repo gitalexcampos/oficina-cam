@@ -50,7 +50,39 @@ const old={originalModel:model,draft:{toolNumber:2,parameters:p},operations:[],t
 assert.equal(JSON.parse(oldRaw).version,PROJECT_VERSION);
 assert.equal(serializeProject({...old,rotary:null}),oldRaw);
 assert.equal(parseProject(oldRaw).rotary,undefined);
+assert.equal(parseProject(oldRaw).workbench,undefined);
+assert.equal(parseProject(oldRaw).rotaryStock,undefined);
 assert.throws(()=>serializeProject({...job,rotary:null}),/3\+1/);
+
+// Before the first cut, only the workbench and optional blank distinguish
+// an imported STL in the simultaneous workspace from an ordinary XYZ job.
+const imported={...old,source:{name:'handle.stl',key:'handle',size:184,lastModified:0}};
+const continuous={...imported,workbench:'continuous'},blank={diameter:40.75,length:98.125};
+for(const rotaryStock of [undefined,blank,{diameter:.001,length:10000}]){
+ const text=serializeProject({...continuous,rotaryStock}),file=JSON.parse(text),restored=parseProject(text);
+ assert.equal(file.version,PROJECT_VERSION);
+ assert.equal(file.workbench,'continuous');
+ assert.equal(Object.hasOwn(file,'rotaryStock'),rotaryStock!==undefined);
+ assert.equal(restored.workbench,'continuous');
+ assert.deepEqual(restored.rotaryStock,rotaryStock);
+ assert.deepEqual(restored.source,imported.source);
+ assert.deepEqual(restored.operations,[]);
+ assert.equal(restored.draft.parameters.rotaryFinish,undefined);
+ assert.equal(serializeProject(restored),text);
+}
+function rejectWorkbench(state,patch){
+ const file=JSON.parse(serializeProject(state));
+ assert.throws(()=>serializeProject({...state,...patch}),/machining mode/);
+ assert.throws(()=>parseProject(JSON.stringify({...file,...patch})),/machining mode/);
+}
+for(const workbench of [null,false,{},'indexed','xyz','other'])rejectWorkbench(imported,{workbench});
+rejectWorkbench(imported,{rotaryStock:blank});
+for(const rotaryStock of [null,false,[],{},[40,98],{diameter:40},{length:98},{...blank,offsetX:1}])
+ rejectWorkbench(continuous,{rotaryStock});
+for(const key of ['diameter','length'])for(const value of [null,false,'40',NaN,Infinity,-1,0,10000.001])
+ rejectWorkbench(continuous,{rotaryStock:{...blank,[key]:value}});
+rejectWorkbench(job,{workbench:'continuous'});
+rejectWorkbench({...old,operations:[{id:1,name:'XYZ',toolNumber:2,parameters:p,selected:false}]},{workbench:'continuous'});
 
 function corrupt(change,expected=/3\+1/){
  const copy=structuredClone(saved);
@@ -83,5 +115,6 @@ const assembly=createAssembly({model,size:[150,80,40]});
 for(const layout of [assembly,duplicateInstance(assembly,assembly.selectedId)]){
  assert.equal(layout.sources.length,1);
  assert.throws(()=>serializeProject({...job,assembly:layout}),/3\+1/);
+ rejectWorkbench({...old,assembly:layout},{workbench:'continuous'});
 }
 console.log('PASS: one 3+1 mesh, indexed edits, nested strategy version, legacy and incompatible project guards.');

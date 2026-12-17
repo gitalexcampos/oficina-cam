@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile,validateMachineProfile,machineProfileKey} from './dist/machine-profile.js';
+import {defaultMachineProfile,defaultProjectMachine,validateMachineProfile,machineProfileKey} from './dist/machine-profile.js';
 import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,parseMachineLibrary,serializeMachineLibrary,importMachineLibrary} from './dist/machine-library.js';
 import {createDesktopBridge} from './dist/desktop.js';
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value))};};
@@ -23,7 +23,34 @@ for(const bad of [{name:''},{name:'x'.repeat(81)},{name:'A\nB'},{id:'<script>'},
 assert.deepEqual(validateMachineProfile({axes:{x:{},y:{}}}),defaults);assert.deepEqual(validateMachineProfile(),defaults);
 
 const storage=memory();assert.deepEqual(readMachineLibrary(storage),[]);
-const seeded=seedDefaultMachines(storage);assert.equal(seeded.length,1);assert.equal(seeded[0].id,'default-machine-3axis');assert.equal(storage.getItem(MACHINE_DEFAULTS_KEY),'1');
+const seeded=seedDefaultMachines(storage),factory={...defaultProjectMachine(),id:'default-machine-xyza'};
+assert.deepEqual(seeded,[factory]);assert.equal(storage.getItem(MACHINE_DEFAULTS_KEY),'1');
+assert.equal(factory.name,'CNC XYZ + A');
+assert.deepEqual(factory.rotaryA,{maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true});
+assert.equal(machineProfileKey(factory),machineProfileKey(defaults),'the A preset keeps XYZ timing');
+assert.deepEqual(seedDefaultMachines(storage),[factory]);
+const legacy={...defaults,id:'default-machine-3axis'},other={...defaults,id:'router',name:'Router'};
+const oldLibrary=records=>{
+ const store=memory();store.setItem(MACHINE_LIBRARY_KEY,serializeMachineLibrary(records));store.setItem(MACHINE_DEFAULTS_KEY,'1');return store;
+};
+const migrated=oldLibrary([other,legacy]);
+assert.deepEqual(seedDefaultMachines(migrated),[other,legacy,factory],'legacy profiles retain their identity, order and XYZ settings');
+assert.deepEqual(seedDefaultMachines(migrated),[other,legacy,factory]);
+deleteLibraryMachine(migrated,factory);
+assert.deepEqual(seedDefaultMachines(migrated),[other,legacy],'an intact XYZ preset must not recreate a deleted XYZA preset');
+for(const records of [
+ [],[other],[{...legacy,name:'Personalizada'}],[{...legacy,maxFeed:2500}],
+ [{...legacy,holderDiameter:null,holderLength:null}],[{...legacy,axes:{z:{maxFeed:2000}}}],
+ [{...legacy,rotaryA:factory.rotaryA}],[{...legacy,id:'imported'}],
+ [legacy,{...other,name:'cnc xyz + a'}],[legacy,{...other,id:factory.id}],
+ [legacy,...Array.from({length:99},(_,i)=>({...other,id:'r'+i,name:'Router '+i}))]
+]){
+ const store=oldLibrary(records),raw=store.getItem(MACHINE_LIBRARY_KEY);
+ assert.deepEqual(seedDefaultMachines(store),records);
+ assert.equal(store.getItem(MACHINE_LIBRARY_KEY),raw,'edited, deleted, colliding and full libraries are not rewritten');
+}
+const foreign=memory();importMachineLibrary(foreign,serializeMachineLibrary([legacy]));
+assert.deepEqual(seedDefaultMachines(foreign),[legacy],'a library imported before startup is not a factory seed');
 const first=saveLibraryMachine(storage,{...defaults,name:'Router 2',axes:{z:{maxFeed:1800,acceleration:50}}}),snapshot=structuredClone(first),saved=saveLibraryMachine(storage,{...first,maxFeed:5000},first);
 assert.equal(snapshot.maxFeed,3000,'library edits do not alter a previously applied project snapshot');assert.equal(first.maxFeed,3000);assert.equal(saved.maxFeed,5000);
 assert.throws(()=>saveLibraryMachine(storage,{...snapshot,maxFeed:4000},snapshot),/outra aba/);assert.throws(()=>deleteLibraryMachine(storage,snapshot),/outra aba/);

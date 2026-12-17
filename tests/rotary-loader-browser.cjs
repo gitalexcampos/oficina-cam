@@ -9,7 +9,7 @@ const main=fs.readFileSync(path.join(site,'index.html')),prev=process.argv[4]&&p
 const address='https://oficina.invalid/';
 const assets=['rotary-collisions.js','rotary-geometry.js','rotary-guards.js','rotary-hardware.js','rotary-machine.js','rotary-nc.js','rotary-regions.js','rotary-renderer.js','rotary-simulation.js','rotary-surface-ui.js','rotary-text.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-trace.js','rotary-volume.js','rotary.css','rotary.js'];
 function hasRotaryStyle(){
- return Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText==='#rotary-dialog'));
+ return Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText==='#rotary-settings'));
 }
 // The ball-contact solver is a separate cancellable worker even after the
 // indexed setup UI is loaded. Exercise all three delivery formats.
@@ -84,10 +84,16 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
    await page.waitForFunction(()=>!worker&&result?.paths.length>0,null,{timeout:20000});
    assert(await page.evaluate(()=>!Array.from(exportLines(exportTarget())).some(l=>/^G[01] A/.test(l))));
    assert.deepEqual(downloads,[],'XYZ machining or export fetched a rotary asset');
-   await page.evaluate(async()=>{await newProjectTab();camWorkspace.open('setup','stock');});
-   await page.locator('#rotary-open').click();
-   await page.locator('#rotary-dialog').waitFor({state:'visible'});
+   await page.evaluate(async()=>{await newProjectTab();});
+   await page.locator('#ribbon-four-axis').click();
+   assert.deepEqual(downloads,[],'opening the workbench selector fetched a rotary asset');
+   await page.locator('#workbench-indexed').click();
+   const settings=page.locator('#panel-stock #rotary-settings');
+   await settings.waitFor({state:'visible'});
+   assert(await page.locator('body.has-rotary').count());
    await page.locator('#rotary-cancel').click();
+   await settings.waitFor({state:'hidden'});
+   assert(await page.locator('body.has-rotary').count());
   }
   if(fail){
    assert.equal(await page.evaluate(async()=>{try{await loadRotary();return true;}catch{return false;}}),false);
@@ -131,12 +137,15 @@ async function desktopTest(browser,dir){
   await page.locator('#startup-continue').click({timeout:15000});
   assert.deepEqual(downloads,[]);
   assert.equal(await page.evaluate(hasRotaryStyle),false);
-  await page.locator('#tree-setup').click();
-  await page.locator('[data-page="stock"]').click();
-  await page.locator('#rotary-open').click();
-  await page.locator('#rotary-dialog').waitFor({state:'visible',timeout:15000});
-  await page.locator('#rotary-apply').click();
+  await page.locator('#ribbon-four-axis').click();
+  assert.deepEqual(downloads,[]);
+  await page.locator('#workbench-indexed').click();
+  const settings=page.locator('#panel-stock #rotary-settings');
+  await settings.waitFor({state:'visible',timeout:15000});
   await page.locator('body.has-rotary').waitFor({timeout:10000});
+  await page.locator('#rotary-apply').click();
+  await settings.waitFor({state:'hidden'});
+  assert(await page.locator('body.has-rotary').count());
   assert.deepEqual(downloads.sort(),assets);
   assert.equal(await page.evaluate(hasRotaryStyle),true);
   await checkSurfaceWorker(page,true);

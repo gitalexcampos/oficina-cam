@@ -1,7 +1,10 @@
 import {appStorage} from './desktop.js';
-import {defaultMachineProfile,validateMachineProfile} from './machine-profile.js';
+import {defaultMachineProfile,defaultProjectMachine,validateMachineProfile} from './machine-profile.js';
 export const MACHINE_LIBRARY_KEY='oficina-cam.machines.v1';
 export const MACHINE_DEFAULTS_KEY='oficina-cam.default-machines.v1';
+// Settings imports still write the original seed marker. Keep this one-time
+// upgrade local so restoring a backup cannot bring a deleted preset back.
+const machineXYZASeedKey='oficina-cam.default-machine-xyza.v1';
 const machineLibraryFormat='oficina-cam-machine-library',machineLibraryLimit=100;
 const machineNameKey=name=>name.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
 function machineRecord(input){const profile=validateMachineProfile(input);if(!profile.id)throw Error('Identificador de máquina inválido.');return profile;}
@@ -18,12 +21,23 @@ export function serializeMachineLibrary(machines){return JSON.stringify({format:
 export function readMachineLibrary(storage=appStorage()){const raw=storage.getItem(MACHINE_LIBRARY_KEY);return raw===null?[]:parseMachineLibrary(raw);}
 function writeMachineLibrary(storage,machines){const raw=serializeMachineLibrary(machines);storage.setItem(MACHINE_LIBRARY_KEY,raw);return parseMachineLibrary(raw);}
 export function seedDefaultMachines(storage=appStorage()){
- const machines=readMachineLibrary(storage);if(storage.getItem(MACHINE_DEFAULTS_KEY)==='1')return machines;
- const preset={id:'default-machine-3axis',...defaultMachineProfile()};
- if(!machines.some(machine=>machine.id===preset.id||machineNameKey(machine.name)===machineNameKey(preset.name))){machines.push(preset);writeMachineLibrary(storage,machines);}
+ const machines=readMachineLibrary(storage);
+ if(storage.getItem(machineXYZASeedKey)==='1')return machines;
+ const seeded=storage.getItem(MACHINE_DEFAULTS_KEY)==='1';
+ const fresh=!seeded&&!machines.length&&storage.getItem(MACHINE_LIBRARY_KEY)===null;
+ // A prior seed is eligible only if the original, untouched XYZ record is
+ // still present. Keep it for old projects and append rather than replace.
+ const legacy=machineRecord({id:'default-machine-3axis',...defaultMachineProfile()});
+ const untouched=seeded&&machines.some(m=>m.id===legacy.id&&JSON.stringify(m)===JSON.stringify(legacy));
+ const preset={id:'default-machine-xyza',...defaultProjectMachine()};
+ if((fresh||untouched)&&machines.length<machineLibraryLimit&&
+    !machines.some(machine=>machine.id===preset.id||machineNameKey(machine.name)===machineNameKey(preset.name))){
+  machines.push(preset);writeMachineLibrary(storage,machines);
+ }
  // Commit the data before marking seeding complete. A failed marker write is
  // retryable; subsequent intentional deletion/edits are never undone.
- storage.setItem(MACHINE_DEFAULTS_KEY,'1');return machines;
+ if(!seeded)storage.setItem(MACHINE_DEFAULTS_KEY,'1');
+ storage.setItem(machineXYZASeedKey,'1');return machines;
 }
 export function saveLibraryMachine(storage,input,original=null){
  const profile=validateMachineProfile(input),machines=readMachineLibrary(storage);let index=-1;

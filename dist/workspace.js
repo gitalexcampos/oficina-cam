@@ -4,7 +4,7 @@ import {translateText} from './i18n.js';
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.fourAxis='M8 9h16c6 0 6 15 0 15H8c-6 0-6-15 0-15 M8 9c6 0 6 15 0 15 M1 16.5h4m3 0h4m3 0h4m3 0h4m3 0h2 M17 4c8 2 9 24 0 26m0-5v5l5 1';
@@ -14,12 +14,50 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  icons.trace='M13 2h6v9l-3 5-3-5z M4 26c5 0 5-7 10-7s5 7 10 7h4 M4 30h24';
  icons.zContour='M16 4a12 4 0 1 1 0 8a12 4 0 1 1 0-8z M16 14a8 3 0 1 1 0 6a8 3 0 1 1 0-6z M16 23a4 2 0 1 1 0 4a4 2 0 1 1 0-4z';
  icons.open='M3 10h10l3 4h13l-4 15H3z M3 22V6h11l4 4h9v4';icons.save='M5 3h20l4 4v24H3V3z M9 3v9h14V3 M8 31V19h16v12 M19 5v5';
+ icons.machineA='M3 25H29V30H3Z M4 25V7H10V25M10 11H14V21H10M14 13H24V19H14M28 25V10L24 16 28 21M16 8C21 4 24 8 22 11M19 9L22 11 25 8';
  const icon=name=>name==='flatFinish'?flatFinishIcon():`<svg viewBox="0 0 32 34" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
  const main=q('main'),oldAside=q('main>aside'),header=q('header');
  document.body.classList.add('cad-app');
  q('.header-meta').textContent='MANUFATURA';
  const title=make('span','document-title');title.setAttribute('data-i18n-skip','');header.insertBefore(title,$('header-credit'));
- const ribbon=make('nav','ribbon','<div class="workspace-label">MANUFATURA<small>Fresagem · 3 eixos</small></div>');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
+ const ribbon=make('nav','ribbon');ribbon.setAttribute('aria-label','Ferramentas de manufatura');header.after(ribbon);
+ const workbench=make('div','workspace-label');
+ const switcher=make('button','workbench-switch','<span>MANUFATURA</span><strong data-i18n-skip></strong><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="2" fill="none"/></svg>');
+ switcher.type='button';switcher.id='ribbon-four-axis';
+ switcher.setAttribute('aria-expanded','false');switcher.setAttribute('aria-controls','workbench-options');
+ const options=make('div','workbench-options');options.id='workbench-options';options.hidden=true;
+ options.setAttribute('data-i18n-skip','');
+ workbench.append(switcher,options);ribbon.append(workbench);
+ const modes={
+  xyz:'M6 15 21 8 36 15 21 22 6 15V28L21 35 36 28V15M21 22V35M21 2V13M17 9 21 13 25 9',
+  indexed:'M4 13 12 8H35L27 13H4V28H27V13M27 28 35 23V8M1 21H13M18 21H24M30 18H40M22 3C29 4 34 12 33 18M29 15 33 19 37 14',
+  continuous:'M10 10H32C41 10 41 29 32 29H10C1 29 1 10 10 10C19 10 19 29 10 29M1 20H8M12 20H21M25 20H41M21 4C33 8 33 31 21 35M22 29 20 35 26 36'
+ };
+ const lockNote=make('p','workbench-lock');lockNote.id='workbench-lock';lockNote.hidden=true;
+ const modeButtons=Object.entries(modes).map(([mode,path])=>{
+  const b=make('button','workbench-option','<svg viewBox="0 0 42 38" aria-hidden="true"><path d="'+path+'"/></svg><span><strong></strong><span></span></span>');
+  b.type='button';b.id='workbench-'+mode;b.dataset.mode=mode;options.append(b);
+  b.onclick=()=>{showOptions(false);switcher.focus();onWorkbenchChange(mode);};
+  return b;
+ });
+ options.append(lockNote);
+ function showOptions(visible){
+  if(visible)activeGrouping?.(false);
+  options.hidden=!visible;switcher.setAttribute('aria-expanded',String(visible));
+  if(visible)options.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+ }
+ switcher.onclick=()=>showOptions(options.hidden);
+ workbench.onkeydown=e=>{
+  if(e.key==='Escape'&&!options.hidden){e.preventDefault();e.stopPropagation();showOptions(false);switcher.focus();}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();
+   if(options.hidden)return showOptions(true);
+   const choices=modeButtons.filter(b=>!b.disabled),i=choices.indexOf(document.activeElement),n=choices.length;
+   choices[(i+n+(e.key==='ArrowDown'?1:-1))%n].focus();
+  }
+ };
+ workbench.onfocusout=e=>{if(e.relatedTarget&&!workbench.contains(e.relatedTarget))showOptions(false);};
+ document.addEventListener('pointerdown',e=>{if(!workbench.contains(e.target))showOptions(false);});
  const dimensions=make('div','workspace-dimensions','<span class="dimensions-order">X × Y × Z <span>· mm</span></span><span class="dimensions-item"><span id="viewport-model-kind">STL</span><strong id="viewport-stl-dimensions">—</strong></span><span class="dimensions-item"><span>Bloco</span><strong id="viewport-stock-dimensions">—</strong></span>');dimensions.id='viewport-dimensions';dimensions.setAttribute('role','group');dimensions.setAttribute('aria-label','Dimensões em milímetros, na ordem X, Y e Z');dimensions.dataset.camHelp='viewport-dimensions';dimensions.tabIndex=0;q('.viewport').prepend(dimensions);
  const group=(label)=>{const g=make('div','ribbon-group');const row=make('div','ribbon-row');g.append(row,make('small','ribbon-caption',label));ribbon.append(g);return row;};
  const command=(parent,label,image,fn)=>{const b=make('button','ribbon-command',icon(image)+`<span>${label}</span>`);b.type='button';b.onclick=fn;parent.append(b);return b;};
@@ -186,6 +224,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
  function open(which,tab,options={}){
+  if(which==='setup'&&!tab&&ribbon.dataset.workbench!=='xyz')tab='stock';
   if(typeof isAssembly==='function'&&isAssembly()){
    if(which==='model'||which==='setup'&&(!tab||tab==='orientation')){which='setup';tab='stock';}
   }
@@ -201,7 +240,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   toggle.setAttribute('aria-controls',menu.id);
   let pinned=false;
   function show(visible){
-   if(visible&&toggle.disabled)return;
+   if(visible&&(grouping.hidden||toggle.disabled))return;
    if(visible&&activeGrouping!==show){activeGrouping?.(false);activeGrouping=show;}
    if(!visible){pinned=false;if(activeGrouping===show)activeGrouping=null;}
    menu.hidden=!visible;
@@ -239,8 +278,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  const syncImport=()=>syncModelSource();new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
  const preparation=group('PREPARAÇÃO');
  panelCommand(preparation,'Configuração','setup','setup');
- const fourAxis=command(preparation,'4 axes','fourAxis',()=>$('rotary-open')?.click());
- fourAxis.id='ribbon-four-axis';fourAxis.setAttribute('aria-haspopup','dialog');fourAxis.setAttribute('data-i18n-skip','');
+ const machineButton=machineLibrary&&command(preparation,'Máquinas','machineA',()=>open('setup','machine'));
  const libraryCommands=group('BIBLIOTECA');
  if(presetLibrary||machineLibrary)ribbonGrouping(libraryCommands,'tools','Agrupamento de ferramentas',
   (parent,closeGrouping)=>panelCommand(parent,'Ferramentas','tool','library',closeGrouping),
@@ -256,85 +294,71 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  else panelCommand(libraryCommands,'Ferramentas','tool','library');
  const strategySync=[];
  const ops=group('OPERAÇÕES');
- let rotaryMode=null;
- // The two rotary workflows share a machine axis, but not a stock model.
- // A wrapped drawing, a relief and a solid also need different operations.
- const isContinuous=()=>!!rotaryMode&&rotaryMode!=='indexed';
- const rotaryActionAllowed=key=>!rotaryMode||(rotaryMode==='model'?(key==='model'||key==='rough'):rotaryMode===key);
- const canStart=op=>!isContinuous()&&!(rotaryMode==='indexed'&&['trace','vcarve','photo'].includes(op))&&canCreateOperation(op);
- const rotaryMenus=[];
- function setRotaryMode(mode){
-  if(mode===rotaryMode)return;
-  rotaryMode=mode;
+ // A tab can enter the simultaneous workspace before it has a toolpath.
+ // Once a cylinder is defined, its geometry determines the available commands.
+ let rotaryMode=null,preferContinuous=false;
+ const currentWorkbench=()=>rotaryMode==='indexed'?'indexed':rotaryMode||preferContinuous?'continuous':'xyz';
+ function rotaryActionAllowed(key){
+  if(currentWorkbench()!=='continuous'||isAssembly())return false;
+  const source=getModelSource();
+  const kind=rotaryMode||(source.kind==='none'?null:source.vector?'trace':source.format==='image'||source.internalRelief?'relief':'model');
+  return !kind||kind===(key==='rough'?'model':key);
+ }
+ function syncWorkbench(){
+  const mode=currentWorkbench();
+  if(ribbon.dataset.workbench!==mode)ribbon.dataset.workbench=mode;
+  if(machineButton)machineButton.hidden=mode==='xyz';
+  const imported=getModelSource().imported;
+  for(const id of ['demo-contours','demo-adaptive3d'])if($(id))$(id).hidden=!!imported||mode!=='xyz';
+  const locked=!!imported;
+  lockNote.hidden=!locked;
+  for(const b of modeButtons){
+   b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+   b.disabled=locked&&(b.dataset.mode==='xyz')!==(mode==='xyz');
+   if(b.disabled)b.setAttribute('aria-describedby',lockNote.id);else b.removeAttribute('aria-describedby');
+  }
+  const selected=$('workbench-'+mode);
+  const caption=switcher.querySelector('strong'),label=selected.querySelector('strong').textContent;
+  if(caption.textContent!==label)caption.textContent=label;
+  switcher.title=selected.querySelector('span span').textContent;
+
   for(const fn of strategySync)fn();
-  for(const refresh of rotaryMenus)refresh();
  }
- // Promote the compatible rotary action to the front of its existing split
- // button. Keep the original button and its event handlers for XYZ projects.
- function bindRotaryGroup(key,modes){
-  const menu=$('ribbon-'+key+'-menu');
-  if(!menu)return;
-  const group=menu.parentElement,normal=group.firstElementChild,toggle=menu.previousElementSibling;
-  const actions=modes.map(mode=>{
-   const item=$(mode==='trace'?'ribbon-cylinder-trace':'ribbon-rotary-'+mode);
-   if(!item)return;
-   const direct=item.cloneNode(true);
-   direct.id='ribbon-active-'+mode;
-   direct.dataset.rotaryAction=mode;
-   direct.onclick=()=>{if(!item.disabled)item.click();};
-   direct.hidden=true;group.insertBefore(direct,toggle);
-   return {mode,item,direct};
-  }).filter(Boolean);
-  if(!actions.length)return;
-  rotaryMenus.push(()=>{
-   let promoted=false;
-   for(const {mode,item,direct} of actions){
-    item.disabled=!rotaryActionAllowed(mode);
-    direct.disabled=direct.hidden=!isContinuous()||item.disabled;
-    if(!direct.hidden)promoted=true;
-   }
-   normal.hidden=promoted;
-   toggle.disabled=!!rotaryMode&&[...menu.querySelectorAll('button')].every(b=>b.disabled);
-   if(toggle.disabled){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}
-  });
+ function setWorkbench(mode){
+  preferContinuous=mode==='continuous';
+  showOptions(false);syncWorkbench();
  }
+ function setRotaryMode(mode){
+  rotaryMode=mode;
+  if(mode)preferContinuous=mode!=='indexed';
+  syncWorkbench();
+ }
+ const available=op=>currentWorkbench()!=='continuous'&&!(rotaryMode==='indexed'&&['trace','vcarve','photo'].includes(op))&&supportsOperation(op);
+ const canStart=op=>available(op)&&canCreateOperation(op);
  function strategyButton(parent,op,label,image,beforeAction){
   const source=q('[data-op="'+op+'"]'),button=command(parent,label,image,()=>{if(!canStart(op))return;beforeAction?.();showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
-  const syncStrategy=()=>{button.disabled=!canStart(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
+  const syncStrategy=()=>{button.hidden=!available(op);button.disabled=!canStart(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
   return button;
  }
  strategyButton(ops,'face','Faceamento','face');
  strategyButton(ops,'contours2d','Desbaste 2D','flatFinish');
  ribbonGrouping(ops,'engraving','Agrupamento de gravação',
   (parent,closeGrouping)=>strategyButton(parent,'vcarve','Entalhe em V','vcarve',closeGrouping),
-  (menu,choose)=>{
-   const buttons=[strategyButton(menu,'trace','Gravação em Linha','trace',choose)];
-   if(typeof onCylinderTrace==='function'){
-    const b=command(menu,'Cylindrical Trace','trace',()=>{choose();onCylinderTrace();});
-    b.id='ribbon-cylinder-trace';b.setAttribute('data-i18n-skip','');buttons.push(b);
-   }
-   return buttons;
-  }
- );
- for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']]){
-  if(op==='adaptive3d'&&typeof onRotaryFinish==='function'){
-   ribbonGrouping(ops,'rotary-rough',label,(parent,close)=>strategyButton(parent,op,label,image,close),
-    (menu,choose)=>{
-     const b=command(menu,'3D rotary roughing','adaptive3d',()=>{choose();onRotaryFinish('rough');});
-     b.id='ribbon-rotary-rough';b.setAttribute('data-i18n-skip','');return [b];
-    });
-   continue;
-  }
-  if(op!=='parallel'||typeof onRotaryFinish!=='function'){strategyButton(ops,op,label,image);continue;}
-  ribbonGrouping(ops,'rotary-finish',label,(parent,close)=>strategyButton(parent,op,label,image,close),
-   (menu,choose)=>['relief','model'].map(mode=>{
-    const b=command(menu,mode==='relief'?'Cylindrical relief':'Continuous rotary finishing',mode==='relief'?'scallop':'parallel',()=>{choose();onRotaryFinish(mode);});
-    b.id='ribbon-rotary-'+mode;b.setAttribute('data-i18n-skip','');return b;
-   }));
+  (menu,choose)=>[strategyButton(menu,'trace','Gravação em Linha','trace',choose)]);
+ const engraving=$('ribbon-engraving-menu').parentElement;
+ strategySync.push(()=>{engraving.hidden=!available('trace')&&!available('vcarve');});
+ for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
+ for(const [mode,image] of [['rough','adaptive3d'],['model','parallel'],['relief','scallop'],['trace','trace']]){
+  const button=command(ops,'',image,()=>{
+   if(!rotaryActionAllowed(mode))return;
+   if(mode==='trace')onCylinderTrace();else onRotaryFinish(mode);
+  });
+  button.id='ribbon-active-'+mode;button.dataset.rotaryAction=mode;button.setAttribute('data-i18n-skip','');
+  strategySync.push(()=>{
+   button.hidden=!rotaryActionAllowed(mode);
+   button.disabled=button.hidden||getModelSource().busy;
+  });
  }
- bindRotaryGroup('engraving',['trace']);
- bindRotaryGroup('rotary-rough',['rough']);
- bindRotaryGroup('rotary-finish',['model','relief']);
  const actions=group('AÇÕES');
  ribbonGrouping(actions,'actions','Agrupamento de simulação',
   (parent,closeGrouping)=>panelCommand(parent,'Simular','play','simulation',closeGrouping),
@@ -355,10 +379,10 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  for(const id of ['pick-zero-from-panel','view-limits'])$(id).addEventListener('click',()=>close({force:true,reason:'pick'}));
  $('pick-zero').addEventListener('click',()=>{if(window.innerWidth<1000)close({force:true,reason:'pick'});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!$('modal').open&&!$('operation-confirm').open&&!$('asm-pack-dialog')?.open&&!inspector.hidden)close();});
- function sync(){for(const refresh of strategySync)refresh();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
+ function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
- const getViewState=()=>({panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
+ const getViewState=()=>({workbench:currentWorkbench(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
+ const restoreViewState=state=>{closeContextMenu();setWorkbench(state?.workbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ return {open,close,sync,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
 }

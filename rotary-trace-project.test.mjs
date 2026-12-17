@@ -39,6 +39,8 @@ function recalculate(state){
 }
 const raw=serializeProject(job),file=JSON.parse(raw),restored=parseProject(raw);
 assert.equal(file.version,28);
+const marked=parseProject(serializeProject({...job,workbench:'continuous'}));
+assert.equal(marked.workbench,'continuous');assert.deepEqual(marked.operations,restored.operations);
 assert.equal(file.modelVersion,16);
 assert(hasCylinderTrace(restored));
 assert(!raw.includes('"paths"')&&!raw.includes('"moves"'));

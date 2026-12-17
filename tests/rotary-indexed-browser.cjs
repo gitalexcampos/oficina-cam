@@ -17,36 +17,48 @@ function cube(){
  page.on('pageerror',e=>{console.error(e.message,e.stack?.slice(0,380));errors.push(e.message);});
  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
  const $=id=>page.locator('#'+id),click=id=>$(id).click();
+ const settings=page.locator('#panel-stock #rotary-settings');
+ const indexed=async()=>{
+  await click('ribbon-four-axis');await click('workbench-indexed');
+  await settings.waitFor({state:'visible'});
+  assert(await page.evaluate(()=>rotary?.config.axis==='A'));
+ };
  const shot=async key=>{if(dir)await page.screenshot({path:path.join(dir,key+'.png')});};
  async function open(){
   await page.goto(pathToFileURL(path.join(folder,'Oficina-CAM.html')).href);
   await click('startup-continue');
-  assert.equal(await $('rotary-dialog').count(),0);
+  assert.equal(await $('rotary-settings').count(),0);
  }
  try{
   await open();
-  await page.evaluate(obj=>{setModel(obj,'Index 50 × 30 × 20');camWorkspace.open('setup','stock');},cube());
-  await click('rotary-open');
-  await $('rotary-dialog').waitFor({state:'visible'});
+  await page.evaluate(obj=>setModel(obj,'Index 50 × 30 × 20'),cube());
+  await indexed();
+  const initial=await page.evaluate(()=>rotary.config);
   assert.equal(await page.evaluate(()=>document.documentElement.lang),'en');
-  for(const lang of ['es','it','fr','de','pt']){
+  for(const lang of ['es','it','fr','de','ru','pt']){
    await page.evaluate(lang=>setLanguage(lang,{persist:false}),lang);
-   assert(await page.evaluate(()=>[...document.querySelectorAll('#rotary-dialog [data-i]')].every(n=>n.textContent&&n.textContent!==n.dataset.i)));
+   assert(await settings.locator('[data-i]').evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>n.textContent&&n.textContent!==n.dataset.i)));
   }
   assert.match(await $('rotary-apply').textContent(),/Aplicar 3\+1/);
-  await click('rotary-cancel');
-  assert(await page.evaluate(()=>!rotary&&!entries.length));
-  await click('rotary-open');
-  await click('rotary-apply');
+  await $('rotary-height').fill(String(initial.height+7));
+  await click('rotary-cancel');await settings.waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>rotary.config),initial,'Cancel must leave the active indexed blank unchanged');
+  assert.equal(await page.evaluate(()=>entries.length),0);
+  await page.evaluate(()=>camWorkspace.open('setup','stock'));
+  await settings.waitFor({state:'visible'});
+  assert.equal(Number(await $('rotary-height').inputValue()),initial.height);
+  await click('rotary-apply');await settings.waitFor({state:'hidden'});
   assert(await page.evaluate(()=>rotary?.config.axis==='A'));
-  await click('rotary-open');await click('rotary-exit');
+  await click('ribbon-four-axis');page.once('dialog',d=>d.accept());await click('workbench-xyz');
+  await page.waitForFunction(()=>!rotary);
   assert(await page.evaluate(()=>!rotary&&!assembly&&!document.getElementById('originRef').disabled));
-  await click('rotary-open');
+  await indexed();
   await $('rotary-height').fill('5');await click('rotary-apply');
   assert(await $('rotary-error').isVisible());
   await $('rotary-width').fill('34');await $('rotary-height').fill('24');
   await $('rotary-fixtureRadius').fill('26');
   await shot('setup');await click('rotary-apply');
+  await settings.waitFor({state:'hidden'});
   assert(await page.evaluate(()=>rotary?.view.safeZ===31),await $('rotary-error').textContent());
   assert(await $('assembly-mode').isHidden());
   await page.evaluate(()=>{try{changeStockMode(true)}catch{}if(assembly)throw Error('layout accepted');});
@@ -66,10 +78,11 @@ function cube(){
   await click('save-operation');
   assert.equal(await page.evaluate(()=>entries.length),1,await $('status').textContent());
   await page.evaluate(()=>camWorkspace.open('setup','stock'));
-  await click('rotary-open');
+  await settings.waitFor({state:'visible'});
   assert(await $('rotary-width').isDisabled());
   assert(await $('rotary-apply').isHidden());
-  await click('rotary-cancel');await page.evaluate(()=>camWorkspace.close());
+  await click('rotary-cancel');await settings.waitFor({state:'hidden'});
+  assert(await page.evaluate(()=>rotary?.config.axis==='A'&&entries.length===1));
   await page.locator('#rotary-repeats summary').click();
   await click('rotary-repeat');
   assert.equal(await page.evaluate(()=>entries.length),4,await $('status').textContent());
@@ -79,7 +92,8 @@ function cube(){
   console.log('groups',JSON.stringify(info));
   assert(info.every(e=>e[1]),JSON.stringify(info));
   const serialized=await page.evaluate(()=>serializeProject(captureProjectState()));
-  assert.equal(JSON.parse(serialized).version,26);
+  assert.equal(JSON.parse(serialized).version,27);
+  assert.equal(JSON.parse(serialized).machine.rotaryA.continuous,true);
   const readNC=()=>page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
   const nc=await readNC();assert.deepEqual(nc.match(/^G1 A[^\n]+/gm),['G1 A0.000 F360.000','G1 A90.000 F360.000','G1 A180.000 F360.000','G1 A270.000 F360.000']);
   const preview=await page.evaluate(async()=>{
@@ -152,22 +166,23 @@ function cube(){
   await click('save-operation');
   assert(await page.evaluate(()=>entries[1].parameters.rotaryAngle===45));
   assert((await readNC()).includes('G1 A45.000 '));
-  // A fresh instance must recognize v26 before any 4-axis UI has been opened.
+  // A fresh instance must recognize v27 before any 4-axis UI has been opened.
   await page.goto('about:blank');await open();
   const cold=await page.evaluate(async text=>await openProjectFile(new File([text],'Index-4.ofcam')),serialized);
   assert(cold.ok,cold.message);
   assert(await page.evaluate(()=>rotary&&entries.length===4&&rotaryUI!=null));
   await page.evaluate(async()=>{await newProjectTab()});
   await page.evaluate(()=>setLanguage('pt',{persist:false}));
+  await indexed();await click('rotary-apply');await settings.waitFor({state:'hidden'});
   const step=fs.readFileSync(path.resolve(__dirname,'fixtures/closed-profile-hole.step'));
   const geometry=await page.evaluate(async raw=>{
    await loadSTLFile(new File([Uint8Array.from(raw)],'closed-profile-hole.step'),null,false);
-   camWorkspace.open('setup','stock');
    return [projectSource?.format,model.size,originalModel.triangles.length];
   },[...step]);
   console.log('STEP',geometry);assert.equal(geometry[0],'step');
-  await click('rotary-open');await $('rotary-shape').selectOption('cylinder');
-  await click('rotary-apply');assert(await page.evaluate(()=>rotary?.config.shape==='cylinder'));
+  await settings.waitFor({state:'visible'});await $('rotary-shape').selectOption('cylinder');
+  await click('rotary-apply');await settings.waitFor({state:'hidden'});
+  assert(await page.evaluate(()=>rotary?.config.shape==='cylinder'));
   assert(await page.evaluate(async()=>!(await loadSTLFile(new File([],'other.step'),null,false,{append:true})).ok));
   await page.locator('.ribbon [data-cam-help="parallel"]').first().click();
   await page.evaluate(()=>camWorkspace.open('operation','area',{force:true}));

@@ -2,6 +2,12 @@
 // the setup machine and is used by reach/fixture checks. Neither configures a
 // controller or changes its exported G64 settings.
 export function defaultMachineProfile(){return {name:'CNC 3 eixos',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0};}
+// Only new projects and the factory library preset opt into A. Missing
+// rotary data in a saved machine must never imply continuous rotation.
+export function defaultProjectMachine(){
+ return {...defaultMachineProfile(),name:'CNC XYZ + A',
+  rotaryA:{maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true}};
+}
 export function isBuiltInMachineName(machine){return machine.name==='CNC 3 eixos'&&(!machine.id||machine.id==='default-machine-3axis');}
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}

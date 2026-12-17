@@ -24,18 +24,20 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
  const shot=key=>page.screenshot({path:path.join(dir,key+'.png')});
  const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-6&&!simPlaying,null,{timeout:120000});
  const menu=async k=>{
-  const group=k==='rough'?'rough':'finish';
-  await page.locator('[aria-controls="ribbon-rotary-'+group+'-menu"]').hover();
-  await click('ribbon-rotary-'+k);await $('finish-dialog').waitFor({state:'visible'});
+  await click('ribbon-active-'+k);await $('finish-dialog').waitFor({state:'visible'});
  };
  const generate=async()=>{await click('generate');await page.waitForFunction(()=>!worker,null,{timeout:150000});};
  const active=()=>page.evaluate(()=>[document.getElementById('status')?.innerText,document.querySelector('dialog[open]')?.innerText?.slice(0,240),entries.map(e=>[e.selected,e.staleReason])]);
  try{
   await page.goto(pathToFileURL(html).href);await click('startup-continue');
   await page.evaluate(()=>setLanguage('pt',{persist:false}));
+  await click('ribbon-four-axis');await click('workbench-continuous');
   await menu('rough');await click('finish-cancel');assert(await page.evaluate(()=>!entries.length&&!projectSource));
   await menu('rough');await $('finish-file').setInputFiles(path.join(samples,'Cabo-canelado.stl'));
-  await $('finish-strategy').waitFor({state:'visible'});
+  await $('finish-stock-diameter').waitFor({state:'visible'});
+   assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'stock');
+   await click('finish-continue');
+   await $('finish-strategy').waitFor({state:'visible'});
   await click('finish-machine');
   await page.evaluate(profile=>{applyProjectMachine(profile);machineLibraryUI.resetToProject();},profile);
   await click('wrap-return');

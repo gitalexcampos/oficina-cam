@@ -130,6 +130,29 @@ export function hasRotaryFinish(doc){
 export function hasCylinderTrace(doc){
  return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
 }
+// The workbench and blank may be chosen before the first operation. They
+// never turn an ordinary draft into a cut or replace an operation's setup.
+function projectWorkbench(input,rotary,assembly,operations){
+ const {workbench,rotaryStock}=input;
+ if(workbench===undefined&&rotaryStock===undefined)return {};
+ const validStock=rotaryStock===undefined||rotaryStock!==null&&typeof rotaryStock==='object'&&
+  !Array.isArray(rotaryStock)&&[Object.prototype,null].includes(Object.getPrototypeOf(rotaryStock))&&
+  Object.keys(rotaryStock).length===2&&['diameter','length'].every(k=>Object.hasOwn(rotaryStock,k)&&
+   Number.isFinite(rotaryStock[k])&&rotaryStock[k]>0&&rotaryStock[k]<=10000);
+ if(workbench!=='continuous'||!validStock||rotary||assembly||
+    operations.some(({parameters:p})=>!p.rotaryFinish&&!p.cylinderTrace)){
+  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+  throw Error(({
+   pt:'Confira o modo de usinagem, o tarugo e as operações do projeto.',
+   es:'Revise el modo de mecanizado, el material en bruto y las operaciones del proyecto.',
+   de:'Bearbeitungsmodus, Rohling und Bearbeitungsschritte des Projekts prüfen.',
+   it:'Controlla la modalità di lavorazione, il grezzo e le operazioni del progetto.',
+   fr:'Vérifiez le mode d’usinage, le brut et les opérations du projet.',
+   ru:'Проверьте режим обработки, заготовку и операции проекта.'
+  })[lang]??'Check the machining mode, blank and operations in the project.');
+ }
+ return {workbench,...(rotaryStock?{rotaryStock:{diameter:rotaryStock.diameter,length:rotaryStock.length}}:{})};
+}
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -563,7 +586,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
   if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
  }
- return {...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {...projectWorkbench(input,rotary,assembly,operations),...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){

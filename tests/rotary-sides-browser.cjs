@@ -38,11 +38,17 @@ function cross(){
  const sample=cross();fs.writeFileSync(path.join(dir,'Cruz-exemplo.stl'),sample);
  try{
   await page.goto(file);await click('startup-continue');
+  const settings=page.locator('#panel-stock #rotary-settings');
+  await click('ribbon-four-axis');await click('workbench-indexed');
+  await settings.waitFor({state:'visible'});
+  assert(await page.evaluate(()=>rotary?.config.axis==='A'));
+  await click('rotary-apply');await settings.waitFor({state:'hidden'});
   await page.evaluate(async bytes=>{
    setLanguage('pt',{persist:false});
    await loadSTLFile(new File([Uint8Array.from(bytes)],'Cruz-exemplo.stl'),null,false);
   },[...sample]);
-  await click('ribbon-four-axis');await click('rotary-apply');
+  await settings.waitFor({state:'visible'});
+  await click('rotary-apply');await settings.waitFor({state:'hidden'});
   const simulation=page.locator('.ribbon [data-panel="simulation"]').first();
   const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-6&&!simPlaying,null,{timeout:40000});
   for(const a of [0,180]){
@@ -82,10 +88,12 @@ function cross(){
   fs.writeFileSync(path.join(dir,'Cruz-A0-A180.ofcam'),project);
   await page.evaluate(async()=>{await newProjectTab();});
   assert(await $('rotary-dock').isHidden());
-  assert(await $('ribbon-rotary-model').isEnabled());
+  await click('ribbon-four-axis');await click('workbench-continuous');
+  await $('ribbon-active-model').waitFor({state:'visible'});
+  assert(await $('ribbon-active-model').isEnabled());
   assert((await page.evaluate(async text=>await openProjectFile(new File([text],'Cruz.ofcam')),project)).ok);
   assert(await $('rotary-dock').isVisible());
-  assert(await $('ribbon-rotary-model').isDisabled());
+  assert(await $('ribbon-active-model').isHidden());
   assert.deepEqual(await page.evaluate(()=>entries.map(e=>e.parameters.rotaryAngle)),[0,180]);
   assert.deepEqual(errors,[]);
   console.log('PASS: varying Z, single-angle explanation, A0 and A180 operations with indexed simulation.');
