@@ -32,7 +32,8 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 // strip a per-operation target when they resave a machining project.
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 // Older readers must not drop the index moves and regenerate a 3-axis job.
-const projectRotaryVersion=26;
+// Older readers must not silently discard the spindle limits or workholding.
+const projectRotaryVersion=26,projectRotaryMachineVersion=27;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -424,6 +425,8 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
    throw Error('Seleção de peças da montagem inválida.');
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ const axis=rotary&&input.machine?.rotaryA;
+ if(axis&&selectedCAD.some(p=>p.rotaryAngle<axis.minAngle||p.rotaryAngle>axis.maxAngle))invalidRotaryProject();
  if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo'].includes(p.operation)||
   p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
   p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous'))
@@ -549,7 +552,7 @@ export function serializeProject(input){
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
  const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
-  :state.rotary?{version:projectRotaryVersion,modelVersion:fileVersion.version}:{};
+  :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
@@ -557,7 +560,8 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
- if(data.version===projectRotaryVersion){
+ if(data.version===projectRotaryVersion||data.version===projectRotaryMachineVersion){
+  if((data.version===projectRotaryMachineVersion)!==!!data.machine?.rotaryA)invalidRotaryProject();
   if(!data.rotary||Object.hasOwn(data,'assembly')||Object.hasOwn(data,'drawing')||
      !Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)
    invalidRotaryProject();

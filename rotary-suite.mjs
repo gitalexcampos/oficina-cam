@@ -1,4 +1,4 @@
 import {execFileSync} from 'node:child_process';
-for(const name of ['geometry','project','nc','loader','volume','simulation','renderer']){
+for(const name of ['geometry','project','nc','loader','volume','simulation','renderer','machine','collisions','hardware','guards']){
  execFileSync(process.execPath,['rotary-'+name+'.test.mjs'],{stdio:'inherit'});
 }

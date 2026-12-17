@@ -14,6 +14,15 @@ const job={
 };
 const raw=serializeProject(job),saved=JSON.parse(raw),opened=parseProject(raw);
 assert.equal(saved.version,26);
+const axis={side:'x+',maxFeed:720,acceleration:90,minAngle:-90,maxAngle:270,chuck:{diameter:77,length:30}};
+const protectedRaw=serializeProject({...job,machine:{name:'A',rotaryA:axis}});
+const v27=JSON.parse(protectedRaw);
+assert.equal(v27.version,27);
+assert.deepEqual(parseProject(protectedRaw).machine.rotaryA,axis);
+assert.equal(serializeProject(parseProject(protectedRaw)),protectedRaw);
+for(const change of [{version:26},{machine:{}},{machine:{rotaryA:{...axis,maxAngle:180}}}]){
+ assert.throws(()=>parseProject(JSON.stringify({...v27,...change})),/3\+1/);
+}
 assert.equal(saved.modelVersion,PROJECT_VERSION);
 assert.equal((raw.match(/triangles-f64le-base64/g)??[]).length,1);
 assert.ok(!raw.includes('"paths"')&&!raw.includes('"assembly"'));

@@ -55,12 +55,12 @@ import {updateSetupParameters,rotateOperationRegions} from './setup-update.js';
 import {demoFaces,faceOutline} from './area.js';
 import {curvedFace} from './curved-faces.js';
 import {generate,parseSTL,demo,gcodeLines,ncTextChunks,resolveOrigin,resolveMachiningLimits,resolveFacePasses,adaptive2DProtectionCutoff,validate,rotateModel,toWork,fromWork,workAxes} from './engine.js';
-import {Simulation,simulationTimingSummary} from './simulation.js';
+import {Simulation,simulationTimingSummary,simulationMotionSegments} from './simulation.js';
 import {stoppedLinearMotionDuration} from './machine-motion.js';
 import {stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps} from './stock-materials.js';
 import {assemblySimulationRegion,syncAssemblySimulation} from './assembly-simulation.js';
 import {createFixtureManager} from './fixture-manager.js';
-import {validateFixtures} from './fixtures.js';
+import {validateFixtures,createFixtureCollisionQuery} from './fixtures.js';
 import {operationTimeEstimate,machiningTimeSummary,formatMachiningHours,renderMachiningEstimate} from './time-estimate.js';
 import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from './path-display.js';
 import {createStockRenderer,stockMaterialShade} from './stock-renderer.js';
@@ -379,10 +379,10 @@ $('generate').onclick=()=>{
  if(cavityWorker){status('Aguarde a seleção da cavidade ou cancele a busca.','busy');return;}
  invalidate();const current=version;let activeWorker=null;
  const finish=()=>{clearTimeout(calculationTimer);calculationTimer=0;if(activeWorker)activeWorker.terminate();if(worker===activeWorker)worker=null;$('cancel-calc').hidden=true;$('generate').disabled=false;$('generate').textContent='Calcular percurso →';};
- const fail=message=>{if(current!==version)return;finish();result=null;clearSimulation();$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';$('limits-result').hidden=true;status('Não foi possível calcular: '+operationNames[operation]+' · '+message,'error');renderProgram();$('calculation-status').scrollIntoView({block:'nearest'});};
+ const fail=message=>{if(current!==version)return;finish();result=null;clearSimulation();$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';$('limits-result').hidden=true;status('Não foi possível calcular: '+operationNames[operation]+' · '+message,'error');renderProgram();if(typeof rotary!=='undefined'&&rotary)draw();$('calculation-status').scrollIntoView({block:'nearest'});};
  try{
   if(projectIOBusy)throw Error('Aguarde a leitura do arquivo.');if(draftNeedsAreaReview)throw Error('Revise e confirme a seleção na aba Geometria antes de calcular.');if(rotationPending)throw Error('Aplique ou restaure a orientação da peça antes de calcular.');
-  if(typeof rotary!=='undefined'&&rotary)rotaryUI.ensureApplied();
+  if(typeof rotary!=='undefined'&&rotary){rotaryUI.ensureApplied();rotaryUI.resetCheck();}
   const p=withPreviousPlanarHeight(readParameters(),entries,editingId);
   if(typeof assembly!=='undefined'&&assembly)checkAssemblyTargets(p);
   if(['zContour','scallop'].includes(p.operation)&&!p.zPrecleared){
@@ -398,7 +398,7 @@ $('generate').onclick=()=>{
   activeWorker=new Worker('./worker.js',{type:'module'});worker=activeWorker;
   calculationTimer=setTimeout(()=>{if(current===version&&worker===activeWorker)status('O cálculo continua em andamento. Modelos detalhados podem levar mais tempo; você pode aguardar ou cancelar.','busy',{});},120000);
   activeWorker.onmessage=({data})=>{if(current!==version)return;if(data?.progress){status(data.progress.message??'Calculando…','busy',data.progress);return;}if(data?.error){fail(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error);return;}
-   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');finish();result=data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
+   try{if(!data?.result?.paths?.length)throw Error('O cálculo não retornou um percurso válido.');if(typeof rotary!=='undefined'&&rotary)rotaryUI.verifyResult(data.result);finish();result=data.result;if(!entries.length)fixtureManager?.acceptResult(result);prepareSimulation();$('passes').textContent=(result.face?.cutPasses??result.paths.length).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('points').textContent=result.paths.reduce((n,l)=>n+l.length,0).toLocaleString(globalThis.document?.documentElement?.lang||'en');$('export').disabled=$('code').disabled=false;
     const adaptive=result.adaptive2d,floorNote=Number.isFinite(adaptive?.floorZ)?'Profundidade limitada pelo fundo plano da cavidade.':'';
     if(result.limits?.enabled){const l=result.limits,oz=result.origin.position[2],bottom=adaptive?.effectiveBottom??l.bottom;$('limits-result').hidden=false;$('limits-result').textContent='Faixa de corte · G54 Z'+(bottom-oz).toFixed(3)+' → Z'+(l.top-oz).toFixed(3)+' mm'+(floorNote?' · '+floorNote:'')+(l.assumesClearedAbove?' · Excesso acima do limite superior considerado já removido.':'');}
     const entryNote=adaptive?.entryMode==='stock-edge'?'Entrada pela borda do bloco em cada camada. ':adaptive?.smallerEntry?'A hélice foi ajustada à largura da cavidade. ':adaptive?.relocatedEntry?'Entrada em hélice reposicionada dentro da cavidade. ':'';
@@ -1516,6 +1516,8 @@ if(simActive&&sim?.indexed){
  return;
 }
 const region=simActive&&sim?.stock?.region;
+const hardware=typeof rotary!=='undefined'&&rotary?rotaryUI.hardware():null;
+const machinePoint=hardware&&(([x,y,z])=>{const s=rotary.view.setup;return [x+s.originX,y+s.originY,z+s.originZValue];});
 const raw=([x,y,v])=>projectViewDirection([x-w/2,y-d/2,v],yaw,pitch,roll);
 const extent=Math.max(Number($('marginX').value)||0,Number($('marginY').value)||0)+(simActive&&sim&&!$('sim-show-tool').checked?0:operation==='profile2d'?(Number($('diameter').value)||0)+(Number($('profileWidth').value)||0):operation==='face'?(Number($('diameter').value)||0)/2+(Number($('faceExtension').value)||0)+.01:simActive&&sim?Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>cutterProfile(e.result.p).radius)):0),upper=simActive&&sim&&$('sim-show-tool').checked?sim.result.p.safe+Math.max(...(sim.result.operations??[{result:sim.result}]).map(e=>['vbit','tapered-ball'].includes(e.result.p.tool)?e.result.p.flute:Math.max(e.result.p.diameter/2,Math.min(e.result.p.flute,Math.max(...model.size)*.32)))):Math.max(0,Number($('top').value)||0),bounds=[];
 if(region){
@@ -1524,6 +1526,7 @@ if(region){
 const framingLimits=currentLimits();if(framingLimits)for(const x of [-extent,w+extent])for(const y of [-extent,d+extent])for(const v of [framingLimits.bottom,framingLimits.top])bounds.push(raw([x,y,v]));
 const zeroBounds=currentOrigin();if(zeroBounds){bounds.push(raw(zeroBounds.position));for(const axis of workAxes(zeroBounds))bounds.push(raw(zeroBounds.position.map((v,i)=>v+axis[i]*Math.max(w,d)*.16)));}
 for(const point of fixtureManager?.framingPoints()??[])bounds.push(raw(point));
+if(hardware)for(const point of hardware.bounds)bounds.push(raw(machinePoint(point)));
 for(const x of [-extent,w+extent])for(const y of [-extent,d+extent])for(const zz of [blockBottom,upper])bounds.push(raw([x,y,zz]));
 }
 const minX=Math.min(...bounds.map(v=>v[0])),maxX=Math.max(...bounds.map(v=>v[0])),minY=Math.min(...bounds.map(v=>v[1])),maxY=Math.max(...bounds.map(v=>v[1])),scale=Math.min((W-80)/(maxX-minX||1),(H-(pickingZero?125:65))/(maxY-minY||1))*zoom;
@@ -1545,7 +1548,10 @@ const targetPanel=model.assemblyParts&&!reachDisplay&&!simActive&&!simulationPan
 const targetView=targetPanel?.panel==='operation'&&targetPanel.tab==='area'&&(assemblyTargets?.picking()||!zPreview&&['stock','silhouette'].includes(displayMode))
  ?assemblyTargetView(model,assemblyTargets.read()):null;
 if(targetView)displayFaces=targetView.selected;
+const paintHardware=hardware&&(front=>hardware.paint(ctx,p=>project(machinePoint(p)),(rotary.config.reverse?-1:1)*rotary.view.angle*Math.PI/180,front));
+if(hardware)paintHardware(false);
 if(!(simActive&&sim&&$('sim-view').value==='stock')&&!modelRenderer.draw(ctx,displayModel,project,W,H,{areaMode:targetView||zPreview?'faces':displayMode,selectedFaces:displayFaces}))paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview);
+if(hardware)paintHardware(true);
 function paintFallback(displayModel,project,displayMode,displayFaces,reachDisplay,targetView,zPreview){
  // Full-mesh fallback when WebGL is unavailable: never skip STL triangles.
  const faces=displayModel.triangles.map((t,index)=>{const pts=[project(t.slice(0,3)),project(t.slice(3,6)),project(t.slice(6,9))];return {pts,depth:pts.reduce((s,p)=>s+p[2],0)/3,t,index};});faces.sort((a,b)=>a.depth-b.depth);
@@ -1612,6 +1618,21 @@ function describeSimulation(){
  updateSimulationDetail();
 }
 function applyProjectMachine(value){
+ if(typeof rotary!=='undefined'&&rotary){
+  const next=validateMachineProfile(value);
+  const changed=machineHolderKey(next)!==machineHolderKey(selectedMachine)||JSON.stringify(next.rotaryA)!==JSON.stringify(selectedMachine.rotaryA);
+  const nextSession=rotaryUI.changeMachine(next);
+  clearSimulation();selectedMachine=next;rotary=nextSession;rotaryUI.bind(rotary);
+  indexedFields(rotary.view);
+  if(changed){
+   toolReachUI?.cancel?.();
+   // Keep each saved operation in its own pose. A normal setup edit would
+   // incorrectly write the active face's XYZ origin into all other faces.
+   entries=entries.map(e=>({...e,parameters:operationParameters(e),result:null,staleReason:rotaryUI.tr('reviewMachine')}));
+   recalculationProgress=null;invalidate({operationChanged:false});
+  }
+  markProjectChanged();renderProgram();draw();return;
+ }
  const next=validateMachineProfile(value),holderChanged=machineHolderKey(next)!==machineHolderKey(selectedMachine),target=sim?.source??sim?.result,wasActive=simActive,replacement=target&&!holderChanged&&!sim?.indexed?new Simulation(target,{quality:$('sim-quality').value,machine:next}):null;selectedMachine=next;
  if(holderChanged){toolReachUI?.cancel?.();setupChanged('Porta-ferramenta da máquina alterado');return;}
  if(target){prepareSimulation(target,replacement);simActive=wasActive;}
@@ -1814,7 +1835,7 @@ function applyMaterialPreset(changes){
  invalidate();status('Preset aplicado somente na operação atual. Confira os valores e recalcule o percurso.','success');
 }
 toolReachUI=initToolReachUI({getMachine:()=>selectedMachine,getModel:()=>model,getTools:()=>readToolLibrary(appStorage()).filter(tool=>!['vbit','drill'].includes(tool.tool)),getCurrentTool:()=>({...readParameters(),toolNumber:Number($('tool-number').value)}),onMapChange:()=>draw()});
-machineLibraryUI=initMachineLibraryUI({getCurrent:()=>selectedMachine,onApply:applyProjectMachine,isBusy:()=>projectIOBusy});
+machineLibraryUI=initMachineLibraryUI({loadRotary,getLanguage:()=>document.documentElement.lang.slice(0,2),getCurrent:()=>selectedMachine,onApply:applyProjectMachine,isBusy:()=>projectIOBusy});
 function refreshImportedAppSettings(data){
  toolLibrary.refresh({reset:true});presetLibraryUI.refresh({sync:false,reset:true});materialPresetsUI.refresh();machineLibraryUI.refresh();toolReachUI.refresh();
  setLanguage(data.preferences.language,{persist:false});refreshLanguagePreferences();
@@ -1846,7 +1867,7 @@ function initIndexedEntry(){
  b.style.cssText='margin:0 0 12px;width:100%';
  const refresh=()=>{
   b.textContent=rotaryLabel(['4 eixos · A indexado (3+1)','4 axes · Indexed A (3+1)','4 ejes · A indexado (3+1)','4 Achsen · A indexiert (3+1)','4 assi · A indicizzato (3+1)','4 axes · A indexé (3+1)']);
-  rotaryUI?.language();
+  rotaryUI?.language();machineLibraryUI?.language?.();
  };
  const anchor=$('assembly-mode')?.parentElement;
  if(!anchor)return;
@@ -1864,9 +1885,9 @@ async function indexedModule(){
  if(rotaryUI)return rotaryUI;
  if(!rotaryLoading)rotaryLoading=loadRotary().then(kit=>{
   rotaryUI=kit.mountRotary(kit,{
-   rotateModel,message:status,engine:{createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,
+   rotateModel,message:status,engine:{createProgram,gcodeLines,requiresToolChange,Simulation,simulationTimingSummary,stoppedLinearMotionDuration,simulationMotionSegments,createFixtureCollisionQuery,
      stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps},
-   state:()=>({assembly,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,
+   state:()=>({assembly,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,machine:selectedMachine,
     fixtures:fixtureManager?.getFixtures()??[],busy:projectIOBusy||projectRestoring||worker||recalculationRun||cavityWorker||projectTabsBusy||assemblyUI?.isPacking?.(),
     editing:editingId!==null,draft:draftPending,pendingRotation:rotationPending}),
    toggle:toggleIndexed,position:setIndexedPosition,
@@ -2292,7 +2313,8 @@ async function recalculateProgram(operationId=null){
  const setup=captureSharedSetup(),targetSet=new Set(targets);
  entries=invalidateMachiningDependencies(entries.map(e=>targetSet.has(e.id)?{...e,parameters:typeof rotary!=='undefined'&&rotary?operationParameters(e):updateSetupParameters(operationParameters(e),setup),result:null,staleReason:'Recálculo pendente'}:e),entries,targets);
  if(targetSet.has(editingId)||usesMachiningDependencies(readParameters()))result=null;
- const run={cancelled:false,reject:null,label:'',currentId:null};recalculationRun=run;const failures=[];
+ if(typeof rotary!=='undefined'&&rotary)rotaryUI.resetCheck();
+  const run={cancelled:false,reject:null,label:'',currentId:null};recalculationRun=run;const failures=[];
  recalculationProgress={state:'running',completed:0,total:targets.length,label:'Preparando',message:''};
  $('generate').disabled=true;$('cancel-calc').hidden=true;renderProgram();
  try{
@@ -2306,6 +2328,7 @@ async function recalculateProgram(operationId=null){
     if(typeof assembly!=='undefined'&&assembly)checkAssemblyTargets(operationParameters(entry));
     const computed=await calculateProjectOperation(withPreviousPlanarHeight(structuredClone(operationParameters(entry)),entries,entry.id),run);
     if(run.cancelled||recalculationRun!==run)break;
+    if(typeof rotary!=='undefined'&&rotary)rotaryUI.verifyResult(computed);
     entries=entries.map(e=>e.id===entry.id?{...e,result:computed,needsAreaReview:false,staleReason:null}:e);
     if(editingId===entry.id)result=computed;
    }catch(error){if(run.cancelled||recalculationRun!==run)break;failures.push(entry.name+': '+error.message);entries=entries.map(e=>e.id===entry.id?{...e,staleReason:error.message}:e);}
@@ -2411,7 +2434,7 @@ function applyProjectState(data,rotated=rotateModel(data.originalModel,data.rota
  const restoredFixtures=validateFixtures(data.fixtures??[]),machine=validateMachineProfile(data.machine??defaultMachineProfile()),post=getPostProcessor(data.postProcessor===undefined?'mach3':data.postProcessor);
  projectRestoring=true;
  try{
-  if(typeof rotaryUI!=='undefined'&&rotaryUI){rotary=data.rotary?rotaryUI.create(data.rotary,data.originalModel,data.rotation,data.draft.parameters.rotaryAngle):null;rotaryUI.bind(rotary);}
+  if(typeof rotaryUI!=='undefined'&&rotaryUI){rotary=data.rotary?rotaryUI.create(data.rotary,data.originalModel,data.rotation,data.draft.parameters.rotaryAngle,machine):null;rotaryUI.bind(rotary);}
   if(typeof assemblyUI!=='undefined'&&assemblyUI){
    assemblyLinks.reset();assemblyUI.reset();
    assembly=data.assembly?{...data.assembly,sources:data.assembly.sources.map((s,i)=>i?s:{...s,model:data.originalModel,source:data.source??null})}:null;

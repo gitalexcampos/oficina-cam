@@ -1,0 +1,205 @@
+// G54 is fixed at the stock centre. These are also the solids drawn by the
+// 3+1 preview. x0 -> x1 is oriented, reversing X never changes the jaw phase.
+export function rotaryFixtureSolids(a,length,signedAngle=0){
+ const solids=[];
+ if(!a)return solids;
+ const {chuck,jaws,tailstock}=a,dir=a.side==='x+'?1:-1,face=dir*length/2;
+ if(chuck)solids.push({part:'chuck',x0:face,x1:face+dir*chuck.length,r0:chuck.diameter/2,r1:chuck.diameter/2});
+ if(jaws){
+  for(let i=0;i<jaws.count;i++){
+   const angle=(jaws.phase+signedAngle+360*i/jaws.count)*Math.PI/180;
+   solids.push({part:'jaws',jaw:i+1,x0:face,x1:face-dir*jaws.depth,cos:Math.cos(angle),sin:Math.sin(angle),
+    inner:jaws.gripDiameter/2,outer:jaws.gripDiameter/2+jaws.height,halfWidth:jaws.width/2});
+  }
+ }
+ if(tailstock){
+  const shoulder=-face-dir*tailstock.tipLength;
+  solids.push({part:'tip',x0:-face,x1:shoulder,r0:0,r1:tailstock.tipDiameter/2},
+   {part:'tailstock',x0:shoulder,x1:shoulder-dir*tailstock.length,r0:tailstock.diameter/2,r1:tailstock.diameter/2});
+ }
+ return solids;
+}
+const radialExtent=f=>f.part==='jaws'?Math.hypot(f.outer,f.halfWidth):Math.max(f.r0,f.r1);
+export function rotaryFixtureRadius(a){
+ return Math.max(0,...rotaryFixtureSolids(a,0).map(radialExtent));
+}
+
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const minus=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const plus=(a,v,s)=>[a[0]+s*v[0],a[1]+s*v[1],a[2]+s*v[2]];
+const E=1e-8;
+const finitePoint=p=>Array.isArray(p)&&p.length===3&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8);
+
+// Support points extremize the projection of each convex solid along a
+// direction. The cone is a hull of its end disks, the jaw an oriented box.
+function supportFixture(f,[x,y,z]){
+ if(f.part==='jaws'){
+  const u=y*f.cos+z*f.sin>=0?f.outer:f.inner,v=-y*f.sin+z*f.cos>=0?f.halfWidth:-f.halfWidth;
+  return [x*(f.x1-f.x0)>0?f.x1:f.x0,u*f.cos-v*f.sin,u*f.sin+v*f.cos];
+ }
+ const k=Math.hypot(y,z),far=x*(f.x1-f.x0)+k*(f.r1-f.r0)>0,r=far?f.r1:f.r0;
+ return [far?f.x1:f.x0,k?r*y/k:0,k?r*z/k:0];
+}
+function prepareSolid(f){
+ const min=[],max=[];
+ for(let i=0;i<3;i++){
+  const axis=[0,0,0];axis[i]=1;max[i]=supportFixture(f,axis)[i];
+  axis[i]=-1;min[i]=supportFixture(f,axis)[i];
+ }
+ return {...f,min,max};
+}
+
+// Use the same cutter sections as the fixture engine. Along -Z the support
+// of a ball tool is on its spherical cap or cone, that of a drill or V bit
+// on the tip or the shoulder. The shaft and holder are separate cylinders.
+function prepareTool(p,c){
+ const r=p.diameter/2,tool=c.name==='cutter'?p.tool:'flat';
+ let shoulder;
+ if(tool==='vbit')shoulder=(p.diameter-p.tipDiameter)/2/Math.tan(p.vAngle*Math.PI/360);
+ if(tool==='drill'){
+  shoulder=p.drillAngle===180?0:r/Math.tan(p.drillAngle*Math.PI/360);
+  if(!(shoulder<=c.high+1e-9))throw Error();
+ }
+ if(tool==='ball'||tool==='tapered-ball')shoulder=tool==='ball'?r:r*(1-Math.sin(p.taperAngle*Math.PI/180));
+ return {...c,support([x,y,z]){
+  const k=Math.hypot(x,y);
+  let h=c.high;
+  if(z<0){
+   if(tool==='flat')h=c.low;
+   else if(tool==='ball'||tool==='tapered-ball'){
+    const cap=r*(1+z/Math.hypot(k,z));
+    if(cap<=shoulder)h=Math.max(0,cap);
+    else if(tool==='ball')h=shoulder;
+   }else{
+    h=Math.min(c.high,shoulder);
+    if(k*(c.radiusAt(h)-c.radiusAt(0))+z*h<0)h=0;
+   }
+  }
+  const radius=c.radiusAt(h);
+  return [k?radius*x/k:0,k?radius*y/k:0,h];
+ }};
+}
+
+// Closest vertex, edge or triangle of a simplex. Only a negative support
+// bound can certify separation, so degeneracies, an enclosed origin, a
+// tangency or an iteration limit all conservatively report interference.
+function closest(points){
+ let best=Infinity,face,point;
+ function consider(p,...indices){
+  const d=dot(p,p);
+  if(d<best){best=d;point=p;face=indices.map(i=>points[i]);}
+ }
+ for(let i=0;i<points.length;i++){
+  const a=points[i];consider(a,i);
+  for(let j=i+1;j<points.length;j++){
+   const ab=minus(points[j],a),u=dot(ab,ab),q=-dot(a,ab);
+   if(q>0&&q<u)consider(plus(a,ab,q/u),i,j);
+   for(let k=j+1;k<points.length;k++){
+    const ac=minus(points[k],a),v=dot(ac,ac),w=dot(ab,ac),s=-dot(a,ac);
+    const det=u*v-w*w;
+    if(det<=0)continue;
+    const t=(v*q-w*s)/det,r=(u*s-w*q)/det;
+    if(t>0&&r>0&&t+r<1)consider(plus(plus(a,ab,t),ac,r),i,j,k);
+   }
+  }
+ }
+ return {point,face};
+}
+
+// GJK on the Minkowski difference of fixture and complete swept tool.
+// G1 uses the convex hull of both tool poses. G0 covers every monotone
+// dog-leg in the axis-aligned travel box, even a controller's Z-last rapid.
+function intersects(f,c,a,b,rapid,margin){
+ if(Math.min(a[0],b[0])-c.radius>f.max[0]+margin||Math.max(a[0],b[0])+c.radius<f.min[0]-margin||
+    Math.min(a[1],b[1])-c.radius>f.max[1]+margin||Math.max(a[1],b[1])+c.radius<f.min[1]-margin||
+    Math.min(a[2],b[2])+c.low>f.max[2]+margin||Math.max(a[2],b[2])+c.high<f.min[2]-margin)return false;
+ let simplex=[],d=[0,0,-1];
+ for(let i=0;i<48;i++){
+  const start=rapid?a.map((value,j)=>(b[j]-value)*d[j]>0?b[j]:value):dot(a,d)>dot(b,d)?a:b;
+  const w=minus(plus(start,c.support(d),1),supportFixture(f,d.map(v=>-v)));
+  if(dot(w,d)< -margin)return false;
+  simplex.push(w);
+  const {point,face}=closest(simplex);
+  const distance=Math.hypot(...point);
+  if(distance<=margin)return true;
+  d=point.map(v=>-v/distance);simplex=face;
+ }
+ return true;
+}
+
+function rotationEnvelope(config,a){
+ const envelope=rotaryFixtureSolids(a,config.length).map(f=>({part:f.part,radius:radialExtent(f)}));
+ const radius=config.shape==='box'?Math.hypot(config.width,config.height)/2:config.width/2;
+ envelope.push({part:'stock',radius},{part:'fixture',radius:config.fixtureRadius??0});
+ return envelope.reduce((largest,f)=>f.radius>largest.radius?f:largest);
+}
+
+// Input is the grouped program AFTER common retract normalization. A single
+// result may also be supplied as groups[0].program for calculation feedback.
+// Neither the direction of a G0 nor a second sampling of user paths is used
+// as a substitute for the final, rounded simulation/NC stream.
+export function checkRotaryCollisions(sequence,config,machine,helpers={}){
+ const a=machine?.rotaryA;
+ if(!a?.chuck&&!a?.jaws&&!a?.tailstock)return null;
+ const {simulationMotionSegments,createFixtureCollisionQuery}=helpers;
+ let angle=sequence?.groups?.[0]?.angle,index=1,missing=null;
+ try{
+  if(!sequence?.groups?.length||!Number.isFinite(sequence.safeZ)||!Number.isFinite(config.length)||config.length<=0||
+     !Number.isFinite(config.clearance)||config.clearance<.1||!['box','cylinder'].includes(config.shape)||
+     ![config.width,config.height].every(v=>Number.isFinite(v)&&v>0)||!['x-','x+'].includes(a.side)||
+     a.jaws&&(!a.chuck||!Number.isInteger(a.jaws.count)||a.jaws.count<2||a.jaws.count>12))throw Error();
+  // During A motion the entire tool is above this plane, including at any
+  // intermediate angle, independently of which XY was left by the last cut.
+  // It also covers the transfer between groups which starts at this same Z.
+  const {part,radius}=rotationEnvelope(config,a),required=radius+config.clearance;
+  if(!Number.isFinite(required))throw Error();
+  const unsafe=()=>({kind:'unsafe',part,tool:'cutter',angle,index,required});
+  if(Number(sequence.safeZ.toFixed(3))+E<required)return unsafe();
+  let base=1;
+  for(const group of sequence.groups){
+   angle=group.angle;index=base;
+   if(!Number.isFinite(angle)||Math.abs(angle)>360)throw Error();
+   const solids=rotaryFixtureSolids(a,config.length,config.reverse?-angle:angle).map(prepareSolid);
+   if(solids.some(f=>!finitePoint(f.min)||!finitePoint(f.max)))throw Error();
+   const program=group.program,origin=program.origin.position;
+   if(!finitePoint(origin)||program.origin.axisX&&program.origin.axisX!=='x+'||
+      program.origin.axes&&JSON.stringify(program.origin.axes)!=='[[1,0,0],[0,1,0],[0,0,1]]')throw Error();
+   const tools=(program.operations??[{result:program}]).map(({result},i)=>{
+    index=base+i;
+    const p={...result.p,holderDiameter:machine.holderDiameter,holderLength:machine.holderLength};
+    if(!Number.isFinite(p.safe)||p.rotaryAngle!==angle||!finitePoint(result.origin.position)||
+       result.origin.position.some((v,i)=>Math.abs(v-origin[i])>E))throw Error();
+    const {components,missing:unknown}=createFixtureCollisionQuery(p,[]);
+    if(unknown.length)missing??={kind:'unknown',tool:unknown[0],missing:unknown,angle,index};
+    return {parts:components.map(c=>prepareTool(p,c)),safe:Number((p.safe-origin[2]).toFixed(3))};
+   });
+   for(const [i,tool] of tools.entries()){
+    index=base+i;
+    if(tool.safe+E<required)return unsafe();
+   }
+   let checked=0;
+   for(const move of simulationMotionSegments(program)){
+    const op=move.operationIndex??0;
+    index=base+op;
+    if(!Number.isInteger(op)||!tools[op]||!finitePoint(move.a)||!finitePoint(move.b)||
+       !['cut','plunge','rapid','dwell'].includes(move.kind))throw Error();
+    checked++;
+    const from=minus(move.a,origin),to=minus(move.b,origin);
+    // Half a micron per rounded XYZ axis, plus the .001 mm maximum sagitta
+    // and centre rounding of mach3ArcSamples in G17, G18 or G19.
+    const margin=.001+E+(move.arc?.0011:0);
+    for(const f of solids)for(const c of tools[op].parts){
+     if(!intersects(f,c,from,to,move.kind==='rapid',margin))continue;
+     return {kind:'collision',part:f.part,jaw:f.jaw,tool:c.name,angle,index,
+      motion:move.kind,arc:!!move.arc,pathIndex:move.localPathIndex??move.pathIndex,from,to};
+    }
+   }
+   if(!checked)throw Error();
+   base+=tools.length;
+  }
+  return missing;
+ }catch{
+  // Invalid input or an incomplete motion stream never authorizes export.
+  return {kind:'invalid',angle,index};
+ }
+}

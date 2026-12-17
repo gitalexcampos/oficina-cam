@@ -6,6 +6,41 @@ export function isBuiltInMachineName(machine){return machine.name==='CNC 3 eixos
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
 function machineNumber(value,label,max,zero=false){if(typeof value!=='number'||!Number.isFinite(value)||(zero?value<0:value<=0)||value>max)throw Error(label+': informe um número '+(zero?'de zero':'maior que zero')+' até '+max+'.');return value;}
+// A travel is measured in degrees. Keep it separate from the linear axes
+// and their XYZ timing key. A malformed fixture must never disappear on import.
+function machineRotaryAxis(a){
+ const invalid=()=>{
+  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+  throw Error(({
+   pt:'Confira os limites do eixo A e as dimensões da fixação.',
+   es:'Revise los límites del eje A y las dimensiones de la sujeción.',
+   de:'Grenzwerte der A-Achse und Maße der Spannmittel prüfen.',
+   it:'Verificare i limiti dell’asse A e le dimensioni dello staffaggio.',
+   fr:'Vérifiez les limites de l’axe A et les dimensions du bridage.'
+  })[lang]??'Check A-axis limits and workholding dimensions.');
+ };
+ function record(o,keys){
+  if(!o||typeof o!=='object'||![Object.prototype,null].includes(Object.getPrototypeOf(o))||
+    Object.keys(o).some(k=>!keys.includes(k)))invalid();
+ }
+ function range(v,lo=.001,hi=10000){
+  if(!Number.isFinite(v)||v<lo||v>hi)invalid();
+  return v;
+ }
+ record(a,['maxFeed','acceleration','minAngle','maxAngle','side','chuck','jaws','tailstock']);
+ if(!['x-','x+'].includes(a.side))invalid();
+ const out={maxFeed:range(a.maxFeed,1,360000),acceleration:range(a.acceleration,.001,100000),
+  minAngle:range(a.minAngle,-360,0),maxAngle:range(a.maxAngle,0,360),side:a.side};
+ if(out.minAngle===out.maxAngle)invalid();
+ for(const [part,keys] of [['chuck',['diameter','length']],['jaws',['count','gripDiameter','depth','width','height','phase']],['tailstock',['diameter','length','tipDiameter','tipLength']]]){
+  if(a[part]===undefined)continue;
+  const v=a[part];record(v,keys);
+  if(part==='jaws'&&(!out.chuck||!Number.isInteger(v.count)))invalid();
+  out[part]={};
+  for(const k of keys)out[part][k]=k==='count'?range(v[k],2,12):k==='phase'?range(v[k],-360,360):range(v[k]);
+ }
+ return out;
+}
 export function validateMachineProfile(input={}){
  machineObject(input,'Cadastro de máquina');const defaults=defaultMachineProfile(),name=input.name===undefined?defaults.name:input.name;
  if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\u0000-\u001f]/.test(name))throw Error('Nome da máquina: informe até 80 caracteres.');
@@ -24,6 +59,7 @@ export function validateMachineProfile(input={}){
   }
   if(Object.keys(axes).length)out.axes=axes;
  }
+ if(input.rotaryA!==undefined)out.rotaryA=machineRotaryAxis(input.rotaryA);
  return out;
 }
 export function machineProfileKey(profile){

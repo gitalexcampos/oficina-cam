@@ -34,7 +34,7 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail){
+function* indexedCut(result,gcodeLines,fail,checked){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
@@ -43,13 +43,18 @@ function* indexedCut(result,gcodeLines,fail){
   if(line==='M30')continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
+   if(checked&&line==='(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'){
+    yield '(3+1 - ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)';continue;
+   }
    if(/^\((?:MM \/ G54|ZERO |CONFIGURAR G54)/.test(line))continue;
   }else if(!/^(?:[GMTFSXYZIJKPQ][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
   yield line;
  }
 }
 
-export function createRotaryProgram(entries,options,{createProgram,gcodeLines,requiresToolChange}){
+export function createRotaryProgram(entries,options,engine){
+ const {createProgram,gcodeLines,requiresToolChange}=engine;
+ const {guard}=options;
  const {postProcessor,shape,length,width,height,fixtureRadius=0,clearance,sweepRadius,degreesPerMinute,startAngle=0,acceleration}=options;
  const language=['pt','en','es','de','it','fr'].indexOf(options.language);
  const fail=key=>{throw Error(messages[key][language<0?1:language]);};
@@ -59,11 +64,16 @@ export function createRotaryProgram(entries,options,{createProgram,gcodeLines,re
     !positive(clearance)||clearance<.1||!validAngle(startAngle)||
     !Number.isFinite(degreesPerMinute)||degreesPerMinute<1||degreesPerMinute>360000||
     acceleration!==undefined&&!(Number.isFinite(acceleration)&&acceleration>0))fail('setup');
+ if(guard){
+  if(guard.sweepRadius>sweepRadius||degreesPerMinute>guard.degreesPerMinute)fail('setup');
+  guard.angle(startAngle);
+ }
  const radius=shape==='box'?Math.hypot(width,height)/2:width/2;
  if(!Number.isFinite(sweepRadius)||sweepRadius<Math.max(radius,fixtureRadius)-1e-9)fail('setup');
  if(!Array.isArray(entries)||!entries.length||entries.length>20)fail('invalid');
  let lift=Math.max(radius,fixtureRadius,sweepRadius)+clearance;
  for(const entry of entries){
+  guard?.angle(entry?.angle);
   if(!validPose(entry,length,radius))fail('invalid');
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)fail('tools');
   lift=Math.max(lift,entry.result.p.safe-entry.result.origin.position[2]);
@@ -97,7 +107,7 @@ export function createRotaryProgram(entries,options,{createProgram,gcodeLines,re
   }
   const program=createProgram(batch);
   if(groups.length&&requiresToolChange(groups.at(-1).program.operations.at(-1),program.operations[0]))toolChanges++;
-  groups.push({angle,program,indexSeconds:seconds});
+  groups.push({angle,program,indexSeconds:seconds,...(acceleration?{rampSeconds:Math.min(seconds/2,speed/acceleration)}:{})});
   toolChanges+=program.toolChanges;indexSeconds+=seconds;previous=angle;
  }
  function* emit(){
@@ -129,7 +139,7 @@ export function createRotaryProgram(entries,options,{createProgram,gcodeLines,re
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail);
+    yield* indexedCut(r,gcodeLines,fail,guard?.hardware);
     prior=entry;
    }
   }
@@ -141,5 +151,7 @@ export function createRotaryProgram(entries,options,{createProgram,gcodeLines,re
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
- return {groups,toolChanges,indexSeconds,safeZ,lines};
+ const seq={groups,toolChanges,indexSeconds,safeZ,lines};
+ guard?.verify(seq,engine);
+ return seq;
 }

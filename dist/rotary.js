@@ -1,5 +1,6 @@
 // UI and orchestration for single-part, indexed A work only.
 const labels={
+ reviewMachine:['Máquina alterada. Recalcule as operações.','Machine changed. Recalculate operations.','Máquina modificada. Recalcule las operaciones.','Maschine geändert. Bearbeitungen neu berechnen.','Macchina modificata. Ricalcolare le operazioni.','Machine modifiée. Recalculez les opérations.'],
  title:['4 eixos · A indexado','4 axes · Indexed A',"4 ejes · A indexado", "4 Achsen · A indexiert", "4 assi · A indicizzato", "4 axes · A indexé"],
  beta:['Experimental','Experimental',"Experimental", "Experimentell", "Sperimentale", "Expérimental"],
  shape:['Formato','Shape','Forma','Form','Forma','Forme'],
@@ -54,10 +55,13 @@ const labels={
  pending:['Aplique o ângulo ou restaure o valor anterior.','Apply the angle or restore the previous value.',"Aplique el ángulo o restablezca el valor anterior.", "Übernehmen Sie den Winkel oder stellen Sie den vorherigen Wert wieder her.", "Applicare l’angolo o ripristinare il valore precedente.", "Appliquez l’angle ou rétablissez la valeur précédente."]
 };
 
-const tr=k=>labels[k]?.[['pt','en','es','de','it','fr'].indexOf(document.documentElement.lang.slice(0,2))]??labels[k]?.[1]??k;
+const lang=()=>document.documentElement.lang.slice(0,2);
+const label=k=>labels[k]?.[['pt','en','es','de','it','fr'].indexOf(lang())]??labels[k]?.[1];
 const $=id=>document.getElementById(id);
 const clean=a=>+a.toFixed(5);
 export function mountRotary(kit,host){
+ const tr=k=>label(k)??(kit.rotaryGuardText(k,lang())||k);
+ const guardFor=(config,machine)=>kit.guardRotarySetup(config,machine,kit,tr);
  const panel=(id,html)=>{
   const node=document.createElement('div');node.className='rotary-panel';node.id=id;
   node.hidden=true;node.setAttribute('data-i18n-skip','');node.innerHTML=html;return node;
@@ -82,6 +86,9 @@ export function mountRotary(kit,host){
  $('sim-region-field').before(sim);
  const repeats=panel('rotary-repeats','<strong></strong><details><summary data-i="repeat"></summary><div class="rotary-line">'+input('count','count','','value="4" min="2" max="20"')+input('pitch','pitch','','value="90"')+button('repeat','repeat')+'</div><p data-i="only"></p></details>');
  $('program-list').before(repeats);
+ const alarm=document.createElement('p');
+ alarm.id='rotary-alarm';alarm.hidden=true;alarm.setAttribute('role','alert');
+ alarm.setAttribute('data-i18n-skip','');repeats.before(alarm);
  const axes=document.createElement('small');axes.textContent='3+1 · A / X';axes.id='rotary-axes';axes.hidden=true;
  document.querySelector('.workspace-label').append(axes);
  const notes=['orientation','origin','fixtures'].map(id=>{
@@ -89,7 +96,29 @@ export function mountRotary(kit,host){
  });
  const get=id=>$('rotary-'+id);
  const controls=['length','width','height','offsetY','offsetZ','fixtureRadius','clearance','degreesPerMinute'];
- let session=null,renderer;
+ let session=null,renderer,hit,lastCheck,hardwareCache;
+ function resetCheck(){
+  lastCheck=hit=hardwareCache=null;
+  alarm.hidden=true;alarm.textContent='';
+ }
+ function guarded(check){
+  try{return check();}catch(e){
+   if(e.rotaryHit){
+    hit=e.rotaryHit;hardwareCache=null;
+    alarm.textContent='⚠ '+e.message;alarm.hidden=false;
+   }
+   throw e;
+  }
+ }
+ function hardware(){
+  if(!session?.guard.hardware)return null;
+  return hardwareCache??=kit.createRotaryHardware(session.config,session.guard.axis,hit?.jaw?hit:hit?.part,kit.rotaryFixtureSolids);
+ }
+ function verifyResult(result){
+  if(!session.guard.hardware)return;
+  guarded(()=>session.guard.verify({groups:[{angle:result.p.rotaryAngle,program:result}],
+   safeZ:result.p.safe-result.origin.position[2]},host.engine));
+ }
  const refError=k=>{throw Error(tr(k));};
  function language(){
   for(const node of [dlg,position,summary,sim,repeats,...notes])for(const el of node.querySelectorAll('[data-i]')){
@@ -97,6 +126,7 @@ export function mountRotary(kit,host){
    const control=el.parentElement.matches('label')&&el.parentElement.querySelector('input');
    if(control)control.setAttribute('aria-label',el.textContent);
   }
+  if(hit)alarm.textContent='⚠ '+kit.rotaryHitText(tr,hit);
   updateShape();refresh();
  }
  function updateShape(){
@@ -114,10 +144,16 @@ export function mountRotary(kit,host){
   if(s.draft)refError('busy');
   return s;
  }
+ function showMachine(c,machine){
+  const warning=dlg.querySelector('[data-i="warning"]');
+  try{warning.textContent=guardFor(c,machine).note;}catch(e){warning.textContent=e.message;}
+ }
  function configure(){
   const locked=!!session&&host.state().entries.length>0;
   const s=locked?host.state():checkMode(),c=session?.config??kit.indexedDefaults(s.model);
   get('shape').value=c.shape;get('reverse').checked=c.reverse;
+  if(!session&&s.machine?.rotaryA)c.degreesPerMinute=Math.min(c.degreesPerMinute,s.machine.rotaryA.maxFeed);
+  showMachine(c,s.machine);
   for(const k of controls)get(k).value=c[k];
   for(const field of dlg.querySelectorAll('fieldset'))field.disabled=locked;
   get('apply').hidden=locked;
@@ -128,7 +164,13 @@ export function mountRotary(kit,host){
   if(get('shape').value==='cylinder')get('width').value=Math.ceil(Math.hypot(+get('width').value,+get('height').value)*1000)/1000;
   updateShape();
  };
- dlg.addEventListener('input',()=>{get('error').hidden=true;});
+ dlg.addEventListener('input',()=>{
+  get('error').hidden=true;
+  const c={shape:get('shape').value};
+  for(const k of controls)c[k]=get(k).valueAsNumber;
+  if(c.shape==='cylinder')c.height=c.width;
+  if(controls.every(k=>Number.isFinite(c[k])))showMachine(c,host.state().machine);
+ });
  get('cancel').onclick=()=>dlg.close();
  get('exit').onclick=()=>{try{checkMode();host.toggle(null);dlg.close();}catch(e){dialogError(e);}};
  function dialogError(e){get('error').textContent=e.message;get('error').hidden=false;}
@@ -145,7 +187,7 @@ export function mountRotary(kit,host){
  const run=f=>{try{f();}catch(e){host.message(e.message,'error');}};
  function turn(a){
   const s=host.state();if(s.busy||s.pendingRotation)refError('busy');
-  if(a!==session.view.angle)host.position(session.geometry.pose(a),false);
+  if(a!==session.view.angle){const view=session.geometry.pose(a);resetCheck();host.position(view,false);}
   get('angle').value=session.view.angle;
  }
  get('angle-apply').onclick=()=>run(()=>turn(get('angle').valueAsNumber));
@@ -174,12 +216,24 @@ export function mountRotary(kit,host){
   host.repeat(selected[0],copies);
   repeats.querySelector('details').open=false;
  });
- function create(config,model,rotation,angle){
-  const geometry=kit.createIndexedGeometry(model,rotation,config,host.rotateModel,tr);
-  return {config:geometry.config,geometry,view:geometry.pose(angle)};
+ function create(config,model,rotation,angle,machine=host.state().machine){
+  const guard=guardFor(config,machine);
+  const geometry=kit.createIndexedGeometry(model,rotation,guard.effective,host.rotateModel,tr);
+  const pose=geometry.pose;
+  geometry.pose=a=>{guard.angle(a);return pose(a);};
+  return {config:{...config},geometry,view:geometry.pose(angle),guard};
+ }
+ function changeMachine(machine){
+  const s=host.state();
+  if(s.busy||s.pendingRotation)refError('busy');
+  if(session.guard.axis&&!machine.rotaryA)refError('disabled');
+  const next=create(session.config,s.original,s.rotation,session.view.angle,machine);
+  for(const entry of s.entries)next.guard.angle((entry.parameters??entry.result?.p).rotaryAngle);
+  next.prior=session.prior;
+  return next;
  }
  function bind(next){
-  session=next;
+  session=next;resetCheck();
   document.body.classList.toggle('has-rotary',!!next);
   for(const n of [position,summary,sim,axes,...notes])n.hidden=!next;
   document.querySelector('.workspace-top .machine').firstChild.nodeValue=next?'XYZ + A ':'XYZ ';
@@ -195,26 +249,34 @@ export function mountRotary(kit,host){
  function refresh(){
   if(!session)return;
   const {view,config}=session;
+  const a=session.guard.axis;
+  // Rebuild the description for a language change without mutating the machine.
+  const note=guardFor(config,{rotaryA:a,name:host.state().machine?.name}).note;
+  $('rotary-note-fixtures').querySelector('p').textContent=note;
+  get('angle').min=a?.minAngle??-360;get('angle').max=a?.maxAngle??360;
+  for(const b of position.querySelectorAll('[data-a]'))b.disabled=!!a&&(+b.dataset.a<a.minAngle||+b.dataset.a>a.maxAngle);
   const heading=tr('applied')+' · A '+view.angle+'°';
   for(const n of [position,summary,...notes])n.querySelector('strong').textContent=heading;
   get('angle').value=view.angle;
   position.querySelector('p').textContent=tr('limit')+' · Z'+view.safeZ.toFixed(3)+' mm';
   for(const b of position.querySelectorAll('[data-a]'))b.setAttribute('aria-pressed',String(+b.dataset.a===view.angle));
-  summary.querySelector('p').textContent=tr(config.shape)+' · '+config.length+' × '+config.width+(config.shape==='box'?' × '+config.height:'')+' mm · '+tr('limit')+' G54 Z+'+view.safeZ.toFixed(3)+' mm. '+tr('ready');
+  summary.querySelector('p').textContent=tr(config.shape)+' · '+config.length+' × '+config.width+(config.shape==='box'?' × '+config.height:'')+' mm · '+tr('limit')+' G54 Z+'+view.safeZ.toFixed(3)+' mm. '+note;
  }
  function program(entries){
   const s=host.state();
   if(s.post!=='mach3'||s.fixtures.length||s.assembly)refError('post');
-  return kit.createRotaryProgram(entries.map(e=>({...e,angle:e.result?.p.rotaryAngle})),{
-   ...session.config,sweepRadius:kit.sweptRadius(session.config),postProcessor:s.post,language:document.documentElement.lang.slice(0,2)
-  },host.engine);
+  const guard=session.guard;
+  return guarded(()=>kit.createRotaryProgram(entries.map(e=>({...e,angle:e.result?.p.rotaryAngle})),{
+   ...session.config,guard,sweepRadius:guard.sweepRadius,degreesPerMinute:guard.degreesPerMinute,
+   acceleration:guard.acceleration,postProcessor:s.post,language:lang()
+  },host.engine));
  }
  function simulated(target,options){
   return kit.createIndexedSimulation(target,session.config,options,kit,host.engine);
  }
  function frame(play,info){
   renderer??=kit.createRotaryRenderer(host.engine);
-  return kit.indexedFrame(play,session.view,renderer,{...info,envelope:kit.indexedEnvelope});
+  return kit.indexedFrame(play,session.view,renderer,{...info,hardware:hardware(),envelope:kit.indexedEnvelope});
  }
  function detail(play){
   const v=play.stock,step=Math.max(v.effectiveSpacing,v.fieldSpacing??0);
@@ -222,7 +284,7 @@ export function mountRotary(kit,host){
  }
  function describe(play){
   $('sim-scope').textContent=tr('accumulated')+' · 3+1';
-  $('sim-note').textContent=tr('hint');
+  $('sim-note').textContent=session.guard.axis?tr('timing')+' '+tr(session.guard.hardware?'hardware':'manual'):tr('hint');
   const select=get('group');
   select.replaceChildren(...play.plan.groups.map((g,i)=>new Option((i+1)+' · A '+g.angle+'°',i)));
   select.disabled=select.length<2;
@@ -238,14 +300,22 @@ export function mountRotary(kit,host){
  }
  function render(entries,ready){
   if(!session)return;
+  if(!ready)lastCheck=null;
   repeats.hidden=!entries.length;
   repeats.querySelector('strong').textContent=tr('applied')+' · A '+session.view.angle+'°';
   const select=get('group');
   select.replaceChildren();
-  const seq=ready?program(entries):null;
+  // Regenerating the sidebar must not rescan a large 3+1 job. Export and
+  // simulation always run a fresh verification, independent of this UI cache.
+  const reuse=lastCheck&&lastCheck.results.length===entries.length&&entries.every((e,i)=>e.result===lastCheck.results[i]&&e.toolNumber===lastCheck.tools[i]);
+  const seq=ready?(reuse?lastCheck.seq:program(entries)):null;
+  if(seq&&session.guard.hardware){
+   lastCheck={seq,results:entries.map(e=>e.result),tools:entries.map(e=>e.toolNumber)};
+   if(hit&&!host.state().draft&&!host.state().editing){hit=hardwareCache=null;alarm.hidden=true;}
+  }
   if(ready){
    for(const [i,g] of seq.groups.entries())select.add(new Option((i+1)+' · A '+g.angle+'°',i));
-   repeats.querySelector('strong').textContent=tr('time')+' · '+seq.indexSeconds.toFixed(1)+' s';
+   repeats.querySelector('strong').textContent=tr('time')+' · '+seq.indexSeconds.toFixed(1)+' s'+(session.guard.hardware?' · '+tr('verified'):'');
    select.value=host.playback()?.groupIndex??0;
   }else select.add(new Option('A '+session.view.angle+'°','0'));
   select.disabled=select.length<2;
@@ -263,6 +333,7 @@ export function mountRotary(kit,host){
   }
  }
  language();
- return {configure,create,bind,refresh,language,program,simulated,render,detail,describe,progress,frame,clearFrame:()=>renderer?.clear(),draw,tr,
+ return {configure,create,bind,refresh,language,program,simulated,render,detail,describe,progress,frame,
+  hardware,changeMachine,resetCheck,verifyResult,clearFrame:()=>renderer?.clear(),draw,tr,
   ensureApplied(){if(get('angle').valueAsNumber!==session.view.angle)refError('pending');}};
 }

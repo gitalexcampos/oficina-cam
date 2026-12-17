@@ -5,7 +5,7 @@ const subtract=(p,o)=>p.map((v,i)=>v-o[i]);
 const add=(p,o)=>p.map((v,i)=>v+o[i]);
 function makePlan(seq,machine,engine){
  let time=0,previous=null,angle=0,end=null,count=0;
- const groups=seq.groups.map(({angle:to,indexSeconds,program})=>{
+ const groups=seq.groups.map(({angle:to,indexSeconds,program,rampSeconds=0})=>{
   const origin=program.origin.position;
   const timing=engine.simulationTimingSummary(program,machine);
   const first=program.operations[0],start=subtract(timing.start,origin);
@@ -16,7 +16,7 @@ function makePlan(seq,machine,engine){
   const turnStart=time+change,turnEnd=turnStart+indexSeconds;
   const transfer=engine.stoppedLinearMotionDuration(before,start,'rapid',machine.rapidFeed,machine);
   const travelStart=turnEnd+3,travelEnd=travelStart+transfer;
-  const g={program,origin,from:angle,angle:to,start:time,turnStart,turnEnd,travelStart,travelEnd,
+  const g={program,origin,from:angle,angle:to,rampSeconds,start:time,turnStart,turnEnd,travelStart,travelEnd,
    before,at:start,offset:turnEnd+transfer,cutDuration:timing.duration,
    end:turnEnd+transfer+timing.duration,firstOperation:count};
   time=g.end;count+=program.operations.length;
@@ -65,7 +65,10 @@ export function createIndexedSimulation(source,config,options,kit,engine){
    }
    const t=Math.min(stop,group.end);
    if(t<group.turnEnd){
-    const f=t<group.turnStart?0:(t-group.turnStart)/(group.turnEnd-group.turnStart);
+    // Integrate the same triangular/trapezoidal A move as the NC timing.
+    const elapsed=Math.max(0,t-group.turnStart),duration=group.turnEnd-group.turnStart,r=group.rampSeconds;
+    const distance=elapsed<r?elapsed**2/(2*r):elapsed>duration-r?duration-r-(duration-elapsed)**2/(2*r):elapsed-r/2;
+    const f=duration>0?distance/(duration-r):0;
     sim.angle=group.from+(group.angle-group.from)*f;
     sim.kind=t<group.turnStart?'dwell':'index';
     sim.time=t;break;
@@ -123,6 +126,7 @@ export function indexedFrame(sim,view,renderer,host){
  const top=showTool?sim.plan.safeZ+extra:ry;
  const bounds=[];
  for(const x of [-rx,rx])for(const y of [-ry,ry])for(const z of [-ry,top])bounds.push(raw([x,y,z]));
+ if(host.hardware)for(const p of host.hardware.bounds)bounds.push(raw(p));
  const xs=bounds.map(p=>p[0]),ys=bounds.map(p=>p[1]);
  const midX=(Math.min(...xs)+Math.max(...xs))/2,midY=(Math.min(...ys)+Math.max(...ys))/2;
  const scale=Math.max(.001,Math.min((W-84)/(Math.max(...xs)-Math.min(...xs)||1),(H-100)/(Math.max(...ys)-Math.min(...ys)||1))*zoom);
@@ -139,15 +143,17 @@ export function indexedFrame(sim,view,renderer,host){
   };
  }
  const line=lineFor(project),baseLine=lineFor(world);
- const span=Math.max(rx,ry)*1.55;
+ const floor=host.hardware?Math.min(-ry,...host.hardware.bounds.map(p=>p[2])):-ry;
+ const span=Math.max(rx,-floor)*1.55;
  for(let i=-10;i<=10;i++){
   const d=i*span/10;
-  baseLine([d,-span,-ry],[d,span,-ry],'#34454a55');
-  baseLine([-span,d,-ry],[span,d,-ry],'#34454a55');
+  baseLine([d,-span,floor],[d,span,floor],'#34454a55');
+  baseLine([-span,d,floor],[span,d,floor],'#34454a55');
  }
  ctx.setLineDash([6,5]);
  baseLine([-rx,0,0],[rx,0,0],'#eeb253cc',1.6);
  ctx.setLineDash([]);
+ host.hardware?.paint(ctx,world,rot,false);
  if(host.stock){
   renderer.draw(ctx,sim.stock,body,W,H,{...host.visual,rotation:rot});
  }else{
@@ -157,6 +163,7 @@ export function indexedFrame(sim,view,renderer,host){
   const modelPoint=([u,v,w])=>world([u-x,(v-y)*cos-(w-z)*sin,(v-y)*sin+(w-z)*cos]);
   host.drawModel(view.model,modelPoint);
  }
+ host.hardware?.paint(ctx,world,rot,true);
  if(sim.kind!=='index'){
   host.paths(sim.result,project);
   if(host.limits){
@@ -165,11 +172,12 @@ export function indexedFrame(sim,view,renderer,host){
   }
  }
  if(showTool)host.drawTool(project,line,scale);
- // Registration mark on the near end makes the rotation of a completely
- // round blank visible even before the first cut.
+ // Register the rotation on the chuck itself when its rear face hides
+ // the end of the blank, including a completely round uncut cylinder.
  const end=world([length,0,0])[2]>world([-length,0,0])[2]?1:-1;
- const mark=[length*end,0,c.height/2],tick=body(mark);
- lineFor(body)([length*end,0,c.height*.39],mark,'#ffbe55',2.5);
+ const reg=host.hardware?.registration;
+ const mark=reg&&reg[0]*end>0?reg:[length*end,0,c.height/2],tick=body(mark);
+ lineFor(body)([mark[0],0,mark[2]*.78],mark,'#ffbe55',2.5);
  ctx.fillStyle='#ffbe55';ctx.beginPath();ctx.arc(tick[0],tick[1],3,0,2*Math.PI);ctx.fill();
  ctx.save();
  const label='A  '+Number(sim.angle.toFixed(3))+'°';
