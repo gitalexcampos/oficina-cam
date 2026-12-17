@@ -1,3 +1,4 @@
+import {samplePlanarField} from './planar-kernel.js';
 import {cutterProfile} from './cutter.js';
 import {createCavityGeometry,selectedCavities} from './cavity.js';
 import {cadFaceSelection,createSelectionGeometry} from './selection-geometry.js';
@@ -86,8 +87,9 @@ export function buildArea(model,p,rawOnly=false,cadRegions){
  // Keep the sweep inside the sampled CAD boundary with a guard for tessellation.
  const cadGuard=cadFaces?(model.cadTessellationToleranceMM??0):0;
  const radius=rawOnly?0:cutterProfile(p).radius+.003+(cadTrim||cadFaces?.indices.length ? .002 : 0)+cadGuard;
+ const field=samplePlanarField(geometry,1,nx,ny,h);
  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-  const k=y*nx+x,clearance=geometry.cellClearance(x*h,y*h,(x+1)*h,(y+1)*h);
+  const k=y*nx+x,clearance=field?field[k]:geometry.cellClearance(x*h,y*h,(x+1)*h,(y+1)*h);
   if(clearance<cadGuard)continue;
   rawMask[k]=1;
   // The complete center cell plus the cutter disk remains in the silhouette.
@@ -102,11 +104,12 @@ function buildCavityArea(model,p,rawOnly){
  const geometry=createCavityGeometry(model,p),h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h),limit=rawOnly?170000:80000;
  if(!Number.isFinite(h)||h<.02||nx*ny>limit)throw Error('Silhueta da cavidade excede a malha de '+limit.toLocaleString('pt-BR')+' células. Aumente a resolução (mínimo 0,02 mm).');
  const rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny),diagonal=h*Math.SQRT2/2,radius=cutterProfile(p).radius+.003;
+ const field=samplePlanarField(geometry,2,nx,ny,h);
  // A signed-distance disk enclosing the complete cell certifies its area,
  // even across concave walls or islands smaller than one support cell.
  // The safe mask also contains the full cutter and the NC rounding margin.
  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-  const k=y*nx+x,distance=geometry.query((x+.5)*h,(y+.5)*h).distance;
+  const k=y*nx+x,distance=field?field[k]:geometry.query((x+.5)*h,(y+.5)*h).distance;
   if(distance>=diagonal+1e-9)rawMask[k]=1;
   if(!rawOnly&&distance>=diagonal+radius)mask[k]=1;
  }

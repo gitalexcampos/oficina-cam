@@ -1,3 +1,4 @@
+import {createPlanarIndex} from './planar-kernel.js';
 import {createCavityGeometry} from './cavity.js';
 // Boundary of the union of the selected projected STL triangles. Shared
 // triangulation edges and edges covered by another projection are removed.
@@ -162,16 +163,24 @@ export function createSelectionGeometry(model,p){
  // removes internal triangulation before doing any geometric overlap work.
  // Exact vertex IDs keep separate contours and sub-cell slits separate.
  const candidates=[...projectedEdges.values()].filter(edge=>edge.directions!==3);
- const stats={kind:'projected-triangle-union',sourceTriangles:indices.length,projectedTriangles:records.length,projectedEdges:projectedEdges.size,internalEdges:projectedEdges.size-candidates.length,candidateEdges:candidates.length,edgeCoverageChecks:0,boundarySegments:0,queries:0,segmentQueries:0,cellQueries:0,boundaryChecks:0},triangles=selectionIndex(records.slice()),segments=[],seenSegments=new Set();
+ const stats={kind:'projected-triangle-union',sourceTriangles:indices.length,projectedTriangles:records.length,projectedEdges:projectedEdges.size,internalEdges:projectedEdges.size-candidates.length,candidateEdges:candidates.length,edgeCoverageChecks:0,boundarySegments:0,queries:0,segmentQueries:0,cellQueries:0,boundaryChecks:0},native=createPlanarIndex(records,true),segments=[],seenSegments=new Set();
+ let triangles=native?null:selectionIndex(records.slice());
  vertices.clear();seenTriangles.clear();projectedEdges.clear();
  for(const {record:t,edge} of candidates){
   const a=t.points[edge],b=t.points[(edge+1)%3],bounds={minX:Math.min(a[0],b[0]),minY:Math.min(a[1],b[1]),maxX:Math.max(a[0],b[0]),maxY:Math.max(a[1],b[1])},covered=[];
-  selectionCandidates(triangles,bounds,other=>{if(other.id===t.id)return;if(++stats.edgeCoverageChecks>25000000)throw Error('União da seleção atingiu o limite de cálculo. Reduza a região ou simplifique o STL.');const interval=selectionCoveredRight(a,b,other);if(interval)covered.push(interval);});
-  covered.sort((a,b)=>a[0]-b[0]);const exposed=[];let cursor=0;for(const [lo,hi] of covered){if(lo>cursor+1e-11)exposed.push([cursor,lo]);cursor=Math.max(cursor,hi);if(cursor>=1-1e-11)break;}if(cursor<1-1e-11)exposed.push([cursor,1]);
+  let exposed;
+  if(native)exposed=native.exposed(t.id,edge,stats);
+  else{
+   selectionCandidates(triangles,bounds,other=>{if(other.id===t.id)return;if(++stats.edgeCoverageChecks>25000000)throw Error('União da seleção atingiu o limite de cálculo. Reduza a região ou simplifique o STL.');const interval=selectionCoveredRight(a,b,other);if(interval)covered.push(interval);});
+   covered.sort((a,b)=>a[0]-b[0]);exposed=[];let cursor=0;for(const [lo,hi] of covered){if(lo>cursor+1e-11)exposed.push([cursor,lo]);cursor=Math.max(cursor,hi);if(cursor>=1-1e-11)break;}if(cursor<1-1e-11)exposed.push([cursor,1]);
+  }
   for(const [lo,hi] of exposed){const aa=a.map((v,i)=>v+(b[i]-v)*lo),bb=a.map((v,i)=>v+(b[i]-v)*hi);if(Math.hypot(bb[0]-aa[0],bb[1]-aa[1])<1e-10)continue;const key=[aa.join(','),bb.join(',')].sort().join('|');if(seenSegments.has(key))continue;seenSegments.add(key);segments.push({a:aa,b:bb,minX:Math.min(aa[0],bb[0]),minY:Math.min(aa[1],bb[1]),maxX:Math.max(aa[0],bb[0]),maxY:Math.max(aa[1],bb[1])});if(segments.length>160000)throw Error('Fronteira da seleção muito complexa. Reduza a região.');}
  }
  if(!segments.length)throw Error('Não foi possível obter o contorno da seleção.');
- stats.boundarySegments=segments.length;const boundary=selectionIndex(segments.slice());
+ stats.boundarySegments=segments.length;
+ if(native?.boundary(segments))return native.attach({mode,boundarySegments:segments.map(s=>[s.a,s.b]),stats});
+ triangles??=selectionIndex(records.slice());
+ const boundary=selectionIndex(segments.slice());
  const inside=(x,y,strict=false)=>{let found=false;selectionCandidates(triangles,{minX:x,minY:y,maxX:x,maxY:y},t=>{if(selectionPointInTriangle(t,x,y,strict)){found=true;return false;}});return found;};
  const query=(x,y)=>{
   if(!Number.isFinite(x)||!Number.isFinite(y))throw Error('Ponto da seleção inválido.');stats.queries++;let squared=Infinity,nearest=null;const stack=[boundary];

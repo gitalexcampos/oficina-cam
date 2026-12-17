@@ -3,6 +3,7 @@
 // family over a small planar patch; it does not mean that stock/fixtures clear.
 import {cutterProfile,validateTaper} from './cutter.js';
 import {createSurfaceOracle} from './surface-resolution.js';
+import {createReachKernel} from './reach-kernel.js';
 
 const reachEPS=1e-7;
 const reachAdd=(a,b)=>a.map((x,i)=>x+b[i]);
@@ -96,7 +97,9 @@ export function analyzeToolReach(model,tool,options={},progress=()=>{}){
  if(!(typeof resolution==='number'&&Number.isFinite(resolution)&&resolution>0&&resolution<=2000))throw Error('Resolução da análise: informe um passo maior que zero e até 2000 mm.');
  if(!Number.isInteger(maxSamples)||maxSamples<1||maxSamples>200000)throw Error('Orçamento da análise: informe de 1 a 200000 amostras.');
  if(!model||!Array.isArray(model.triangles)||!model.triangles.length||model.triangles.some(t=>!t||t.length!==9||!Array.from(t).every(Number.isFinite)))throw Error('A análise de alcance precisa de uma malha STL válida.');
- const facets=model.triangles.map(reachFacet),tree=reachSpatialIndex(facets.slice()),maxZ=tree.maxZ,stats={sourceTriangles:facets.length,patches:0,analyzedPatches:0,reachable:0,unreachable:0,unknown:0,totalArea:0,reachableArea:0,unreachableArea:0,unknownArea:0,collisionQueries:0,facetChecks:0,searchBoxes:0,budgetLimited:0,resolution,method:'vertical-contact-patch-certificates'},warnings=[],problem=reachToolProblem(tool),components=reachComponentReport(tool);
+ const facets=model.triangles.map(reachFacet),problem=reachToolProblem(tool);
+ const kernel=problem?null:createReachKernel(facets,tool),tree=problem||kernel?null:reachSpatialIndex(facets.slice());
+ const maxZ=kernel?.maxZ??tree?.maxZ,stats={sourceTriangles:facets.length,patches:0,analyzedPatches:0,reachable:0,unreachable:0,unknown:0,totalArea:0,reachableArea:0,unreachableArea:0,unknownArea:0,collisionQueries:0,facetChecks:0,searchBoxes:0,budgetLimited:0,resolution,method:'vertical-contact-patch-certificates'},warnings=[],components=reachComponentReport(tool);
  const result={triangles:[],statuses:[],sourceTriangleIndices:[],poses:[],patchReasons:[],components,warnings,stats};
  if(problem)warnings.push(problem);
  const queryLimit=Math.max(256,Math.min(1000000,maxSamples*128)),facetLimit=12000000;
@@ -104,6 +107,7 @@ export function analyzeToolReach(model,tool,options={},progress=()=>{}){
  const append=(triangle,index,status,reason,pose=null)=>{result.triangles.push(triangle);result.sourceTriangleIndices.push(index);result.statuses.push(status);result.patchReasons.push(reason);result.poses.push(pose);stats[status]++;stats.patches++;const a=reachSub(triangle.slice(3,6),triangle.slice(0,3)),b=reachSub(triangle.slice(6,9),triangle.slice(0,3)),area=Math.hypot(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])/2;stats.totalArea+=area;stats[status+'Area']+=area;};
  const query=(shape,pose,plane=null,patch=null)=>{
   if(stats.collisionQueries>=queryLimit||stats.facetChecks>=facetLimit){exhausted=true;return null;}stats.collisionQueries++;
+  if(kernel)return kernel.query(shape,pose,plane,patch,stats);
   const profile=cutterProfile(shape),triangles=[];
   reachNearby(tree,pose[0],pose[1],profile.radius+reachEPS,pose[2],f=>{stats.facetChecks++;if(plane&&reachCoplanar(f,plane))return;if(patch&&reachPatchSeparated(f,patch,tool))return;triangles.push(f.triangle);});
   if(!triangles.length)return false;

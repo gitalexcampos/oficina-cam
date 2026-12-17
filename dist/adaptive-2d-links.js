@@ -1,3 +1,4 @@
+import {createLinkMotion} from './link-kernel.js';
 import {sweptStock,sweepAlreadyClear} from './adaptive-2d.js';
 import {createCavityGeometry} from './cavity.js';
 import {createAdaptiveGeometry} from './adaptive-geometry.js';
@@ -76,8 +77,8 @@ export function optimizeAdaptive2DLinks(r,model,machine,fixtures=[]){
  const events=originalEvents(r),layers=new Map(),neighbors=new Map();
  const result={...r,paths:[],pathSegmentFeeds:[],pathEntryHeights:[],pathRampEnds:[],
   adaptive2d:{...r.adaptive2d,clearedLinks:[]}};
- const cutFeed=motionFeedValue(p.feed);
- const stopped=(a,b,kind)=>stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,
+ const cutFeed=motionFeedValue(p.feed),motion=createLinkMotion(origin,machine);
+ const stopped=(a,b,kind)=>motion?motion(a,b,kind,cutFeed):stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,
   kind==='rapid'?machine.rapidFeed:cutFeed,machine);
  const rounded=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin);
  const append=e=>{

@@ -8,9 +8,9 @@ const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 // Compare against the nominal retreat, including its final feed descent.
 // Hybrid protects the transfer endpoints. G64 uses the same conservative
 // budget even when more of the approach will be performed at plunge feed.
-function transferTime(a,b,retract,entry,p,origin,machine){
+function transferTime(a,b,retract,entry,p,origin,machine,motion){
  const highA=[a[0],a[1],retract],highB=[b[0],b[1],retract],lowB=[b[0],b[1],entry];
- const duration=(x,y,kind)=>stoppedLinearMotionDuration(toWork(x,origin),toWork(y,origin),
+ const duration=(x,y,kind)=>motion?motion(x,y,kind,motionFeedValue(p.plunge)):stoppedLinearMotionDuration(toWork(x,origin),toWork(y,origin),
   kind,motionFeedValue(p.plunge),machine);
  return duration(a,highA,'rapid')+duration(highA,highB,'rapid')+
   duration(highB,lowB,'rapid')+duration(lowB,b,'plunge');
@@ -98,7 +98,7 @@ export function createHybridLinks({bounds,radius,z,p,origin,snap,safeModel,linkT
   if(!rampEnd&&previous&&previous[2]===z&&first[2]===z&&distance(previous,first)>1e-8){
    const entry=Math.max(z,Math.min(p.safe,entryHeight));
    const retract=retractHeight(previous,first,entry);
-   const budget=transferTime(previous,first,retract,entry,p,origin,linkTiming.machine);
+   const budget=transferTime(previous,first,retract,entry,p,origin,linkTiming.machine,linkTiming.motion);
    const path=route(previous,first,budget);
    if(path){
     const destinations=path.points.map(point=>[...point,z]);

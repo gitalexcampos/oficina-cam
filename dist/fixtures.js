@@ -2,6 +2,7 @@
 // model/setup frame: x/y are the centre, z is the bottom, rotation is about +Z.
 // This module does not reroute CAM paths. It checks the final rounded motion
 // stream supplied by simulationMotionSegments, including its arc subdivisions.
+import {createFixtureKernel} from './fixture-kernel.js';
 import {cutterProfile,validateTaper,validateToolReachParameters} from './cutter.js';
 
 export const FIXTURE_LIMIT=64;
@@ -119,12 +120,20 @@ function segmentCollision(segment,f,component){
 // Prepared narrow-phase query shared by planning and the final independent
 // report. No report allocation or fixture revalidation for every CAM segment.
 export function createFixtureCollisionQuery(p,input,padding=0){
+ return prepareFixtureQuery(p,input,padding).query;
+}
+export function prepareFixtureQuery(p,input,padding=0){
  if(!Number.isFinite(padding)||padding<0)throw Error('Folga de cálculo inválida.');
- const fixtures=validateFixtures(input).map(f=>({...f,clearance:f.clearance+padding,cos:Math.cos(f.rotation*Math.PI/180),sin:Math.sin(f.rotation*Math.PI/180)})),geometry=componentGeometry(p);
- return {...geometry,segmentClear(a,b,extra=0,kind='cut'){
+ const fixtures=validateFixtures(input).map(f=>({...f,cos:Math.cos(f.rotation*Math.PI/180),sin:Math.sin(f.rotation*Math.PI/180)})),geometry=componentGeometry(p);
+ const kernel=createFixtureKernel(fixtures);
+ if(kernel)kernel.tool(p,geometry.components);
+ else for(const f of fixtures)f.clearance+=padding;
+ const query={...geometry,segmentClear(a,b,extra=0,kind='cut'){
   if(![...a,...b,extra].every(Number.isFinite)||extra<0)throw Error('Movimento inválido na proteção dos fixadores.');
+  if(kernel)return kernel.clear(a,b,padding,extra,kind);
   return !fixtures.some(f=>geometry.components.some(c=>segmentCollision({a,b,kind},extra?{...f,clearance:f.clearance+extra}:f,c)));
  }};
+ return {query,kernel};
 }
 
 export function analyzeFixtureCollisions(result,input,options={}){
@@ -133,24 +142,35 @@ export function analyzeFixtureCollisions(result,input,options={}){
  const stream=typeof options.segments==='function'?options.segments():options.segments;
  if(!stream||typeof stream[Symbol.iterator]!=='function')throw Error('Verificação de fixadores: forneça o percurso final completo.');
  const prepared=fixtures.map(f=>({...f,cos:Math.cos(f.rotation*Math.PI/180),sin:Math.sin(f.rotation*Math.PI/180)})),tools=new Map(),found=new Set();
+ const kernel=createFixtureKernel(prepared);
  function tool(index){
   if(!tools.has(index)){
    const entry=result.operations?.[index],p=entry?.result?.p??result.p;if(result.operations&&!entry)throw Error('Verificação de fixadores: operação do movimento inválida.');
-   const geometry=componentGeometry(p);tools.set(index,geometry);
+   const geometry=componentGeometry(p);
+   if(kernel)geometry.handle=kernel.tool(p,geometry.components);
+   tools.set(index,geometry);
    report.checkedComponents.push({operationIndex:index,components:geometry.components.map(c=>c.name)});
    for(const component of geometry.missing)report.missingComponents.push({operationIndex:index,component});
   }
-  return tools.get(index).components;
+  return tools.get(index);
+ }
+ function record(segment,operationIndex,f,component,hit){
+  report.collisions.push({fixtureId:f.id,fixtureName:f.name,operationIndex,operationName:result.operations?.[operationIndex]?.name??null,component:component.name,pathIndex:segment.localPathIndex??segment.pathIndex??null,pointIndex:segment.pointIndex??null,segmentIndex:report.checkedSegments-1,kind:segment.kind??'unknown',a:segment.a.slice(),b:segment.b.slice(),...hit});
  }
  function check(segment){
   if(!segment||!Array.isArray(segment.a)||!Array.isArray(segment.b)||segment.a.length!==3||segment.b.length!==3||![...segment.a,...segment.b].every(n=>finite(n,1e8)))throw Error('Verificação de fixadores: movimento inválido.');
   if(!['rapid','cut','plunge','dwell','stationary'].includes(segment.kind))throw Error('Verificação de fixadores: tipo de movimento inválido.');
   const operationIndex=segment.operationIndex??0;if(!Number.isInteger(operationIndex)||operationIndex<0||!result.operations&&operationIndex!==0)throw Error('Verificação de fixadores: índice de operação inválido.');
-  const components=tool(operationIndex);report.checkedSegments++;
+  const {components,handle}=tool(operationIndex);report.checkedSegments++;
+  if(kernel){
+   const hits=kernel.report(segment,handle);
+   if(hits)for(const {f,index,hit} of hits)record(segment,operationIndex,f,components[index],hit);
+   return;
+  }
   for(const f of prepared)for(const component of components){
    const key=operationIndex+':'+f.id+':'+component.name;if(found.has(key))continue;
    const hit=segmentCollision(segment,f,component);if(!hit)continue;found.add(key);
-   report.collisions.push({fixtureId:f.id,fixtureName:f.name,operationIndex,operationName:result.operations?.[operationIndex]?.name??null,component:component.name,pathIndex:segment.localPathIndex??segment.pathIndex??null,pointIndex:segment.pointIndex??null,segmentIndex:report.checkedSegments-1,kind:segment.kind??'unknown',a:segment.a.slice(),b:segment.b.slice(),...hit});
+   record(segment,operationIndex,f,component,hit);
   }
  }
  for(const segment of stream)check(segment);

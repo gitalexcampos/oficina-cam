@@ -1,3 +1,4 @@
+import {samplePlanarField,planarOffsets} from './planar-kernel.js';
 import {createSelectionGeometry} from './selection-geometry.js';
 import {createAdaptiveGeometry} from './adaptive-geometry.js';
 import {contourIsolines} from './contours-2d.js';
@@ -142,12 +143,18 @@ function profileSafeContours(model,p,geometry,offset,progress,stats,{bounds=null
  const pad=target+Math.max(2,p.resolution*3),min=bounds?.min??[0,0],max=bounds?.max??model.size;
  const x0=min[0]-pad,y0=min[1]-pad,width=max[0]-min[0]+2*pad,height=max[1]-min[1]+2*pad;
  let h=Math.max(.02,Math.min(p.resolution,p.diameter/6),Math.sqrt(width*height/65000));while((Math.ceil(width/h)+1)*(Math.ceil(height/h)+1)>70000)h*=1.025;
- const nx=Math.ceil(width/h)+1,ny=Math.ceil(height/h)+1,field=new Float64Array(nx*ny);
- for(let y=0;y<ny;y++){
-  if(y%40===0)progress?.({message:'Compensando a silhueta '+label+': '+Math.round(y/ny*100)+'%…'});
-  for(let x=0;x<nx;x++)field[y*nx+x]=geometry.query(bounds?x0+x*h:-pad+x*h,bounds?y0+y*h:-pad+y*h).distance;
+ const nx=Math.ceil(width/h)+1,ny=Math.ceil(height/h)+1;
+ const report=y=>progress?.({message:'Compensando a silhueta '+label+': '+Math.round(y/ny*100)+'%…'});
+ let field=samplePlanarField(geometry,0,nx,ny,h,bounds?x0:-pad,bounds?y0:-pad,report);
+ if(!field){
+  field=new Float64Array(nx*ny);
+  for(let y=0;y<ny;y++){
+   if(y%40===0)report(y);
+   for(let x=0;x<nx;x++)field[y*nx+x]=geometry.query(bounds?x0+x*h:-pad+x*h,bounds?y0+y*h:-pad+y*h).distance;
+  }
  }
- const raw=contourIsolines(field,nx,ny,h,target).map(loop=>loop.map(([x,y])=>bounds?[x+x0+h/2,y+y0+h/2]:[x-pad+h/2,y-pad+h/2]));
+ const chains=planarOffsets(geometry,field,nx,ny,h,target)??contourIsolines(field,nx,ny,h,target);
+ const raw=chains.map(loop=>loop.map(([x,y])=>bounds?[x+x0+h/2,y+y0+h/2]:[x-pad+h/2,y-pad+h/2]));
  if(single&&raw.length!==1)throw Error('O contorno ficou vazio ou se dividiu em mais de um perfil.');
  const loops=profileOuterLoops(raw);
  if(!loops.length)throw Error(inside?'A fresa, o sobremetal e a largura adicional não cabem por dentro da silhueta. Reduza a largura ou escolha uma fresa menor.':'Não foi possível compensar a silhueta externa com esta fresa.');
@@ -179,7 +186,7 @@ export function closedProfileSeed(loop){
  throw Error('O contorno não tem uma região interna válida.');
 }
 
-function profileContourQuery(loop,outside){return createClosedContourGeometry(loop.slice(0,-1),closedProfileSeed(loop),outside);}
+function profileContourQuery(loop,outside,batch){return createClosedContourGeometry(loop.slice(0,-1),closedProfileSeed(loop),outside,batch);}
 
 function profileCirclePoints(circle,quadrants=false){
  const {center,radius}=circle;
@@ -194,6 +201,7 @@ function profileRefinementStats(){
 }
 
 export function resolveProfileGeometry(model,p,silhouettes){
+ const batch={};
  const mode=p.areaMode??'silhouette';
  let selections;
  if(mode==='dxf-profile'){
@@ -204,7 +212,7 @@ export function resolveProfileGeometry(model,p,silhouettes){
    const path=byId.get(id);
    if(path?.kind!=='closed')throw Error('O perfil DXF está aberto ou ramificado.');
    const original=path.circle?profileCirclePoints(path.circle):profileClose(path.chains[0]);
-   if(!path.circle)profileContourQuery(original,false);
+   if(!path.circle)profileContourQuery(original,false,batch);
    return {original,circle:path.circle??null,z:0};
   });
  }else if(mode==='cad-profile'){
@@ -230,9 +238,9 @@ export function resolveProfileGeometry(model,p,silhouettes){
    const target={center:circle.center,radius:circle.radius+(outside?distance:-distance)};
    return {...selection,loop:profileCirclePoints(target),circle:target};
   }
-  const geometry=profileContourQuery(original,outside);
+  const geometry=profileContourQuery(original,outside,batch);
   const [loop]=profileSafeContours(model,{...p,meshTolerance:Math.min(p.meshTolerance??.05,.05)},geometry,distance,null,profileRefinementStats(),{bounds:geometry.bounds,exactTarget:true,single:true});
-  profileContourQuery(loop,outside);
+  profileContourQuery(loop,outside,batch);
   return {...selection,loop};
  });
  return {profiles,original:selections.map(selection=>selection.original),loops:profiles.map(profile=>profile.loop),circle:profiles.length===1?profiles[0].circle:null};
@@ -257,7 +265,7 @@ export function generateProfile2D(model,p,{origin,limits},progress){
  const legacy=(p.areaMode??'silhouette')==='silhouette'&&!p.profileOffsetEnabled;
  const legacySource=legacy?(inside?profileInteriorGeometry(model,loops):createAdaptiveGeometry(model,{...p,allowance:0})):null;
  const legacyGeometry=legacy&&!inside?legacySource.level(-model.size[2]-.01):legacySource;
- const sources=legacy?[]:target.profiles.map(profile=>({...profile,geometry:!profile.circle||(!inside&&loops.length>1)?profileContourQuery(profile.loop,!inside):null}));
+ const batch={},sources=legacy?[]:target.profiles.map(profile=>({...profile,geometry:!profile.circle||(!inside&&loops.length>1)?profileContourQuery(profile.loop,!inside,batch):null}));
  const radius=p.diameter/2,width=p.profileWidth??0,tolerance=p.meshTolerance??.1;
  const radialCount=width>0?Math.ceil(width/p.step)+1:1,offsets=Array.from({length:radialCount},(_,i)=>width>0?Math.max(0,width-i*p.step):0),levels=[];
  const thickness=limits.stockTop-limits.bottom,count=(p.profilePassMode??'multiple')==='single'?1:Math.ceil(thickness/p.depth);

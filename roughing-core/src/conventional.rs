@@ -55,6 +55,7 @@ struct Grid {
     h: f64,
     diag: f64,
     adaptive: bool,
+    transfers_only: bool,
     initial: Vec<f64>,
     model: Vec<f64>,
     stock: Vec<u8>,
@@ -173,8 +174,13 @@ impl Grid {
             let y = self.y(j);
             for i in cols.clone() {
                 let k = j * self.nx + i;
+                // Engagement-controlled roughing needs just the whole-cell
+                // envelope. It cannot remove more stock below this cut Z.
+                if self.transfers_only && self.cleared[k] <= z {
+                    continue;
+                }
                 let d = line.distance(self.x(i), y);
-                if d <= r {
+                if !self.transfers_only && d <= r {
                     self.centers[k] = self.centers[k].min(z);
                 }
                 if d + self.diag <= r {
@@ -296,12 +302,34 @@ pub extern "C" fn conventional_init(
     adaptive: bool,
     selection: bool,
 ) -> bool {
+    init(nx, ny, h, x0, y0, adaptive, selection, false)
+}
+
+// Controlled roughing certifies links against emitted cuts only. It does not
+// construct distance fields, contact witnesses, labels or offset contours.
+#[no_mangle]
+pub extern "C" fn link_grid_init(nx: usize, ny: usize, h: f64, x0: f64, y0: f64) -> bool {
+    init(nx, ny, h, x0, y0, false, false, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn init(
+    nx: usize,
+    ny: usize,
+    h: f64,
+    x0: f64,
+    y0: f64,
+    adaptive: bool,
+    selection: bool,
+    transfers_only: bool,
+) -> bool {
     let Some(n) = nx.checked_mul(ny) else {
         return false;
     };
     if n == 0 || n > 180000 || !(h > 0.) {
         return false;
     }
+    let planning = if transfers_only { 0 } else { n };
     JOB.with(|job| {
         *job.borrow_mut() = Some(Grid {
             nx,
@@ -311,16 +339,17 @@ pub extern "C" fn conventional_init(
             h,
             diag: h * std::f64::consts::SQRT_2 / 2.,
             adaptive,
+            transfers_only,
             initial: vec![0.; n],
-            model: vec![0.; n],
+            model: vec![0.; planning],
             stock: vec![0; n],
-            selected: vec![0; n],
+            selected: vec![0; planning],
             cleared: vec![f64::INFINITY; n],
-            centers: vec![f64::INFINITY; n],
-            mask: vec![0; n],
-            fresh: vec![1; n],
-            labels: vec![-1; n],
-            distance: vec![0.; n],
+            centers: vec![f64::INFINITY; planning],
+            mask: vec![0; planning],
+            fresh: vec![1; planning],
+            labels: vec![-1; planning],
+            distance: vec![0.; planning],
             selection: vec![0.; if selection { n } else { 0 }],
             heads: vec![NONE; if adaptive { n } else { 0 }],
             links: vec![],

@@ -3,11 +3,14 @@
 mod anchors;
 mod conventional;
 mod cutter;
+mod fixture;
 mod geometry;
 mod hybrid;
 mod isolines;
+mod link;
 mod parallel;
 mod passage;
+mod planar;
 mod pocket;
 mod ranking;
 mod rest;

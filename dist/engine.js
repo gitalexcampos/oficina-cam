@@ -19,6 +19,7 @@ import {generateToleranceSurface,createSurfaceOracle} from './surface-resolution
 import {applyFaceResolution} from './face-resolution.js';
 import {compactLinearPaths} from './path-compaction.js';
 import {applyPathSmoothing,validatePathSmoothing} from './path-smoothing.js';
+import {createLinkMotion} from './link-kernel.js';
 import {applyLocalLinks} from './local-links.js';
 import {orderParallelPaths} from './parallel-order.js';
 import {parallelFrame,parallelScanBounds,parallelScanInterval} from './parallel-frame.js';
@@ -555,10 +556,11 @@ function adaptive2DRegions(model,p,limits,origin,cad){
 
 function adaptive2DLinkTiming(origin,machine,feed,safe){
  const speed=Math.min(machine.maxFeed,feed)/60;
- const stopped=(a,b,kind)=>stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,feed,machine);
+ const motion=createLinkMotion(origin,machine);
+ const stopped=(a,b,kind)=>motion?motion(a,b,kind,feed):stoppedLinearMotionDuration(toWork(a,origin),toWork(b,origin),kind,feed,machine);
  return {
-  machine,
-  cut:(a,b)=>stopped([...a,0],[...b,0],'cut'),
+  machine,motion,
+  cut:(a,b)=>motion?motion(a,b,'cut',feed):stopped([...a,0],[...b,0],'cut'),
   lowerBound:distance=>trapezoidalMotion(distance,0,0,speed,machine.acceleration).duration,
   retract:(a,b,z)=>stopped([...a,z],[...a,safe],'rapid')+
    stopped([...a,safe],[...b,safe],'rapid')+stopped([...b,safe],[...b,z],'rapid')

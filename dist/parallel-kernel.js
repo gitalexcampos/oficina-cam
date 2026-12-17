@@ -3,9 +3,9 @@ import {roughingKernel} from './roughing-kernel.js';
 // Use the runtime's stable Array.sort with the exact original expression.
 // Reassociating the two subtractions can change the witness on a shared edge.
 // Only IDs and four XY extents per facet are needed during construction.
-function orderSurfaceIds(extents,order){
+export function orderSurfaceIds(extents,order,leafSize=8){
  function partition(ids,start){
-  if(ids.length<=8){order.set(ids,start);return;}
+  if(ids.length<=leafSize){order.set(ids,start);return;}
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const id of ids){
    const i=4*id;

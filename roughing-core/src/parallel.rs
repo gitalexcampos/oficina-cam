@@ -2,6 +2,7 @@
 //! shared with roughing. The host orders IDs using its original comparator,
 //! including the intermediate subtraction at floating-point ties.
 mod grid;
+mod reach;
 mod rows;
 mod tool;
 

@@ -1,3 +1,4 @@
+import {createLinkKernel} from './link-kernel.js';
 import {cutterProfile,getToolReach} from './cutter.js';
 import {stockMargins} from './stock.js';
 import {validatedPathArcs,mach3ArcSamples} from './arc-motion.js';
@@ -34,22 +35,27 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
  // Prepared-stock limits can retain STL peaks above the nominal upper line.
  // A uniform upper envelope also protects them, at the cost of some clearance.
  if(result.limits?.assumesClearedAbove)for(const triangle of model.triangles)for(const k of [2,5,8])initialTop=Math.max(initialTop,triangle[k]+p.allowance);
- const remaining=new Float64Array(nx*ny).fill(initialTop),oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
+ const oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000;
  const maxWork=12000000;let testedCells=0,replayLimited=false,localRetracts=0,localEntries=0,savedVerticalDistance=0,directLinks=0,directDistance=0,directLimited=false,directWorkStart=null;
  const connections=new Array(paths.length).fill(null),smoothConnections=new Array(paths.length).fill(null),frame=p.operation==='parallel'?parallelFrame(p,origin):null;
+ const native=createLinkKernel(p,profile,frame,result.limits,{nx,ny,x0,y0,h,initialTop,maxWork,roundGuard,clearance,oz,shank,holder,reach});
+ const remaining=native?null:new Float64Array(nx*ny).fill(initialTop);
  let smoothLoops=0,loopArcs=0,loopSegments=0,smoothLimited=false,arcOracle=null,fixtureRetracts=0;
  // A short cross-feed between adjacent finishing rows is a CUT, not a rapid
  // through assumed empty stock. Certify its continuous full-cutter sweep
  // against every STL facet, retaining peaks outside the selected Z band.
  // Small scallops between rows can be removed at the programmed cutting feed.
- const directConnection=(a,b)=>{
+ const directConnection=(a,b,candidate)=>{
   if(p.operation!=='parallel'||!Number.isFinite(p.step))return false;
   if(fixtureObstacles&&!fixtureObstacles.segmentClear(a,b,0,{vertical:false,kind:'cut'}))return false;
-  const aa=frame.toScan(a),bb=frame.toScan(b),across=Math.abs(bb[1]-aa[1]),along=Math.abs(bb[0]-aa[0]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-  // A Z-clipped or sloping boundary shifts the row endpoint along the raster.
-  // Allow up to two stepovers diagonally, but never skip the adjacent row.
-  if(across<.0005||across>p.step+.002||along>p.step*2+.002||length>p.step*2+.004)return false;
-  if(result.limits?.enabled&&(Math.min(a[2],b[2])<result.limits.bottom-1e-9||Math.max(a[2],b[2])>result.limits.top+1e-9))return false;
+  if(native&&!candidate)return false;
+  if(!native){
+   const aa=frame.toScan(a),bb=frame.toScan(b),across=Math.abs(bb[1]-aa[1]),along=Math.abs(bb[0]-aa[0]),length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+   // A Z-clipped or sloping boundary shifts the row endpoint along the raster.
+   // Allow up to two stepovers diagonally, but never skip the adjacent row.
+   if(across<.0005||across>p.step+.002||along>p.step*2+.002||length>p.step*2+.004)return false;
+   if(result.limits?.enabled&&(Math.min(a[2],b[2])<result.limits.bottom-1e-9||Math.max(a[2],b[2])>result.limits.top+1e-9))return false;
+  }
   if(result.area){
    const pieces=restrictArea([[a,b]],result.area,true);let current=a;
    for(const piece of pieces){if(Math.hypot(...piece[0].map((n,i)=>n-current[i]))>1e-8)return false;current=piece.at(-1);}
@@ -99,6 +105,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
  };
  const cut=(a,b)=>{
   if(replayLimited)return;
+  if(native){replayLimited=native.cut(a,b);return;}
   const box=bounds(a,b,radius-roundGuard);
   for(let y=box.loY;y<=box.hiY;y++)for(let x=box.loX;x<=box.hiX;x++){
    if(++testedCells>maxWork){replayLimited=true;return;}
@@ -118,11 +125,15 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
   if(index%100===0)progress({message:'Conferindo ligações livres: '+(index+1)+'/'+paths.length+'…'});
   const first=localRounded(row[0],origin),old=index?localRounded(paths[index-1].at(-1),origin):null;
   if(index&&old){
-   const entry=ceilZ(Math.max(row[0][2],first[2],upperAlong(first,first)+clearance));
-   if(Number.isFinite(entry)&&entry<=p.safe&&entry>=row[0][2])entries[index]=entry;
-   const retract=ceilZ(Math.max(paths[index-1].at(-1)[2],old[2],row[0][2],first[2],entries[index],upperAlong(old,first)+clearance));
-   if(Number.isFinite(retract)&&retract<=p.safe&&retract>=entries[index])retracts[index]=retract;
-   if(p.operation==='contours2d'&&pathDirectLink(result,index)||directConnection(old,first)){
+   let candidate=false;
+   if(native)candidate=native.plan(old,first,paths[index-1].at(-1)[2],row[0][2],entries,retracts,index);
+   else{
+    const entry=ceilZ(Math.max(row[0][2],first[2],upperAlong(first,first)+clearance));
+    if(Number.isFinite(entry)&&entry<=p.safe&&entry>=row[0][2])entries[index]=entry;
+    const retract=ceilZ(Math.max(paths[index-1].at(-1)[2],old[2],row[0][2],first[2],entries[index],upperAlong(old,first)+clearance));
+    if(Number.isFinite(retract)&&retract<=p.safe&&retract>=entries[index])retracts[index]=retract;
+   }
+   if(p.operation==='contours2d'&&pathDirectLink(result,index)||directConnection(old,first,candidate)){
     connections[index]={from:old,to:first};directLinks++;directDistance+=Math.hypot(...first.map((n,i)=>n-old[i]));
     savedVerticalDistance+=Math.max(0,2*p.safe-old[2]-first[2]-Math.abs(first[2]-old[2]));
     const loop=p.operation==='parallel'?createParallelLoop(result,index,certifyLoop):null;
@@ -168,6 +179,7 @@ export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,
    }else cut(localRounded(row[point-1],origin),localRounded(row[point],origin));
   }
  }
+ if(native){testedCells=native.tested();replayLimited=testedCells>maxWork;}
  result.pathEntryHeights=entries;result.pathRetractHeights=retracts;
  if(p.operation==='parallel'){result.pathDirectLinks=connections;result.pathSmoothLinks=smoothConnections;}
  result.links={method:'conservative-remaining-stock',clearance,localRetracts,localEntries,fullRetracts:paths.length-localRetracts-directLinks,savedVerticalDistance,directLinks,directDistance,smoothLoops,loopArcs,loopSegments,smoothLimited,directMethod:p.operation==='contours2d'?'continuous-planar-boundary':'continuous-full-cutter-surface',directFacetChecks:directWorkStart===null?0:surfaceOracle.stats.facetChecks-directWorkStart+(arcOracle?.stats.facetChecks??0),directLimited,gridResolution:h,gridCells:nx*ny,testedCells:Math.min(testedCells,maxWork+1),replayLimited,...(fixtureObstacles?{fixtureExclusion:true,fixtureRetracts}:{})};

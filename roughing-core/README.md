@@ -9,8 +9,7 @@ triangle BVH and evaluates nearest points and continuous segment clearances.
 The controlled planners use an early-exit collision query at the same
 clearance threshold. Conventional 3D
 roughing with adaptive mesh resolution uses exact distances. JS still controls
-step lengths, coverage, linking, fixture and selection checks, progress and
-output.
+step lengths, coverage, candidate sequencing, progress and output.
 
 The browser, single-file HTML and Tauri WebView run the same WebAssembly code
 inside the calculation worker. Only the compiled module is cached. Each stock
@@ -44,6 +43,32 @@ fixed-grid and adaptive surface queries.
 The Node-only switches OFICINA_POCKET_JS, OFICINA_CONVENTIONAL_JS,
 OFICINA_Z_CONTOUR_JS and OFICINA_REST_JS select the respective reference
 implementations when set to 1. Project files do not store these switches.
+
+## Planar geometry, links and collision checks
+
+* Rust indexes projected triangles and closed chains, clips covered edges,
+  checks for crossings, measures signed point and continuous segment clearance
+  and certifies whole support cells. It samples offset fields and traces
+  isolines, including adaptive boundary splits at collinear overlaps. JS keeps
+  the stable split order, input normalization, analytic CAD arcs, final
+  refinement and NC rounding. A group of profiles shares one Wasm instance
+  and scratch field, with separate edge trees for each contour.
+* For local links Rust updates conservative stock heights and tests direct
+  moves and retract heights. It also calculates machine timing and checks
+  swept stock for controlled transfers. JS sequences candidates and applies
+  the surface, area and fixture constraints before accepting a move.
+* For fixtures Rust checks boxes and cylinders against the cutter, shank and
+  holder along linear moves and rapid envelopes. JS supplies the arc segments
+  and reports the first hit. Reach analysis shares the parallel finishing
+  BVH for contact with the part and keeps the original JS classifications
+  and handling of incomplete tool data. For planar walls Rust checks the
+  true shank and holder radii against closed rectangles of uncut stock,
+  including material left by earlier operations.
+
+The individual reference paths can be enabled in Node with
+`OFICINA_PLANAR_JS=1`, `OFICINA_LINK_JS=1`, `OFICINA_FIXTURE_JS=1` or
+`OFICINA_REACH_JS=1`. The normal portable build embeds the kernel.
+The geometry and stock checks retain their original budgets.
 
 ## Material removal during playback
 
@@ -83,6 +108,11 @@ node pocket-kernel-parity.test.mjs
 node conventional-kernel-parity.test.mjs
 node z-contour-kernel-parity.test.mjs
 node rest-kernel-parity.test.mjs
+node planar-kernel-parity.test.mjs
+node planar-batch.test.mjs
+node link-kernel-parity.test.mjs
+node fixture-kernel-parity.test.mjs
+node reach-kernel-parity.test.mjs
 node rest-worker.test.mjs
 ```
 
