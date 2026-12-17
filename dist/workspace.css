@@ -167,6 +167,7 @@
 .cad-app .ribbon-group:last-child{padding-right:0}
 .cad-app .ribbon-row{gap:2px;flex:1;flex-wrap:wrap;align-items:stretch}
 .cad-app .ribbon-command{width:var(--ribbon-command-width);min-width:0;flex:0 0 var(--ribbon-command-width);min-height:53px;padding:3px 4px;gap:3px;font-size:9.5px;line-height:1.15;white-space:normal}
+.cad-app .ribbon-command[data-rotary-action]{--ribbon-command-width:clamp(98px,8vw,124px)}
 .cad-app .ribbon-command[data-cam-help=adaptive3d]{width:calc(var(--ribbon-command-width) + 14px);flex-basis:calc(var(--ribbon-command-width) + 14px)}
 .cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
 .cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
@@ -260,14 +261,12 @@ body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-fiel
 .workbench-switch>span{color:#b1cadf;font-size:9px;letter-spacing:.45px;font-weight:600}
 .workbench-switch>strong{font-size:12px;line-height:1.16;overflow-wrap:anywhere}
 .workbench-switch svg{width:14px;grid-column:2;grid-row:1/3;color:#b4dcff}
-.ribbon:not([data-workbench=xyz]) .workbench-switch{background:#204543;border-color:#539e92}
-.ribbon:not([data-workbench=xyz]) .workbench-switch :is(span,svg){color:#9ce5d2}
 .workspace-label .workbench-switch:is(:hover,[aria-expanded=true]){background:#3a556e;border-color:#8ac7fb}
 .workspace-label .workbench-options{display:grid;gap:4px;position:absolute;left:0;top:calc(100% + 6px);width:min(345px,calc(100vw - 24px));max-height:calc(100dvh - 165px);overflow:auto;z-index:60;padding:6px;border-radius:9px;border:1px solid #627387;background:#222c38;box-shadow:0 14px 32px #0007}
 .workbench-options .workbench-option{display:grid;grid-template-columns:35px minmax(0,1fr) 14px;align-items:center;gap:10px;padding:10px;border:1px solid transparent;border-radius:6px;white-space:normal;background:transparent;font-size:13px}
 .workbench-option svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:35px;color:#a1cff4}
 .workbench-option span span{display:block;font-size:11.5px;font-weight:400;line-height:1.36;color:#cad7e4;margin-top:3px}
-.workbench-options .workbench-option[aria-pressed=true]{background:#1f423e;border-color:#57aa96;color:#a9f4de}
+.workbench-options .workbench-option[aria-pressed=true]{background:#344e69;border-color:#89bce2;color:#e0f2ff}
 .workbench-option[aria-pressed=true] svg{color:inherit}
 .workbench-option[aria-pressed=true]::after{content:'✓';font-size:15px}
 .workbench-options .workbench-option:hover{background:#35495f}

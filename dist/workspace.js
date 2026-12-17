@@ -114,7 +114,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   for(const id of ['demo','demo-faces'])if($(id))$(id).hidden=loaded||cad;
   modelExport.hidden=modelExportHint.hidden=modelOrientation.hidden=vector||!loaded;modelExport.disabled=modelOrientation.disabled=!!source.busy||!loaded;
   modelStock.hidden=!vector||!loaded;
-  const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=vector||!loaded;
+  const analyze=$('model-analyze-reach');if(analyze)analyze.hidden=vector||!loaded||ribbon.dataset.workbench==='continuous';
   if(typeof importButton!=='undefined'){
    const label='Importar modelo';importButton.querySelector('span').textContent=label;importButton.dataset.camHelp='import';importButton.setAttribute('aria-label',label);importButton.setAttribute('aria-haspopup',source.desktop&&!loaded?'false':'dialog');importButton.dataset.panel=source.desktop&&!loaded?'model':'';
    importButton.disabled=!!source.busy;
@@ -255,7 +255,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   const primary=addPrimary(grouping,()=>show(false));
   grouping.append(toggle,menu);
   parent.append(grouping);
-  const choices=addChoices(menu,()=>{toggle.focus();show(false);});
+  const choices=addChoices(menu,()=>{if(!grouping.hidden)toggle.focus();show(false);});
   show(false);
   grouping.onpointerenter=e=>{if(e.pointerType==='mouse')show(true);};
   grouping.onpointerleave=()=>{if(!pinned&&!menu.contains(document.activeElement))show(false);};
@@ -263,7 +263,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   grouping.onkeydown=e=>{
    if(e.key==='Escape'&&!menu.hidden){e.preventDefault();show(false);toggle.focus();}
    if(e.key==='ArrowDown'&&(e.target===toggle||e.target===primary)){
-    e.preventDefault();pinned=true;show(true);choices.find(button=>!button.disabled)?.focus();
+    e.preventDefault();pinned=true;show(true);choices.find(button=>!button.hidden&&!button.disabled)?.focus();
    }
   };
   grouping.onfocusout=e=>{if(e.relatedTarget&&!grouping.contains(e.relatedTarget))show(false);};
@@ -298,11 +298,16 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  // Once a cylinder is defined, its geometry determines the available commands.
  let rotaryMode=null,preferContinuous=false;
  const currentWorkbench=()=>rotaryMode==='indexed'?'indexed':rotaryMode||preferContinuous?'continuous':'xyz';
+ const rotaryCommands=new Map([
+  ['rough',{source:'model',icon:'adaptive3d'}],['model',{source:'model',icon:'parallel'}],
+  ['relief',{source:'relief',icon:'scallop'}],['trace',{source:'trace',icon:'trace'}]
+ ]);
  function rotaryActionAllowed(key){
   if(currentWorkbench()!=='continuous'||isAssembly())return false;
   const source=getModelSource();
   const kind=rotaryMode||(source.kind==='none'?null:source.vector?'trace':source.format==='image'||source.internalRelief?'relief':'model');
-  return !kind||kind===(key==='rough'?'model':key);
+  const command=rotaryCommands.get(key);
+  return !!command&&(!kind||kind===command.source);
  }
  function syncWorkbench(){
   const mode=currentWorkbench();
@@ -333,10 +338,12 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   if(mode)preferContinuous=mode!=='indexed';
   syncWorkbench();
  }
+ // Indexed cuts use the same solid strategies at a fixed A angle.
  const indexedOperations=new Set(['face','contours2d','profile2d','adaptive3d','parallel','zContour','scallop','drill']);
+ const planarOperations=new Set([...indexedOperations,'trace','vcarve']);
  function available(op){
   const mode=currentWorkbench();
-  return mode!=='continuous'&&(mode!=='indexed'||indexedOperations.has(op))&&supportsOperation(op);
+  return mode!=='continuous'&&(mode==='indexed'?indexedOperations:planarOperations).has(op)&&supportsOperation(op);
  }
  const canStart=op=>available(op)&&canCreateOperation(op);
  function strategyButton(parent,op,label,image,beforeAction){
@@ -352,13 +359,23 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  }
  strategyButton(ops,'face','Faceamento','face');
  strategyButton(ops,'contours2d','Desbaste 2D','flatFinish');
+ let traceCommand;
  ribbonGrouping(ops,'engraving','Agrupamento de gravação',
   (parent,closeGrouping)=>strategyButton(parent,'vcarve','Entalhe em V','vcarve',closeGrouping),
-  (menu,choose)=>[strategyButton(menu,'trace','Gravação em Linha','trace',choose)]);
- const engraving=$('ribbon-engraving-menu').parentElement;
- strategySync.push(()=>{engraving.hidden=!available('trace')&&!available('vcarve');});
+  (menu,choose)=>{
+   traceCommand=strategyButton(menu,'trace','Gravação em Linha','trace',choose);
+   return [traceCommand];
+  });
+ const engravingMenu=$('ribbon-engraving-menu'),engraving=engravingMenu.parentElement;
+ strategySync.push(()=>{
+  // With only open strokes, expose Trace directly instead of an empty split button.
+  engraving.hidden=!available('vcarve');
+  const traceOnly=engraving.hidden&&available('trace');
+  if(traceOnly&&traceCommand.parentElement!==ops)ops.insertBefore(traceCommand,engraving);
+  if(!traceOnly&&traceCommand.parentElement===ops)engravingMenu.append(traceCommand);
+ });
  for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
- for(const [mode,image] of [['rough','adaptive3d'],['model','parallel'],['relief','scallop'],['trace','trace']]){
+ for(const [mode,{icon:image}] of rotaryCommands){
   const button=command(ops,'',image,()=>{
    if(!rotaryActionAllowed(mode))return;
    if(mode==='trace')onCylinderTrace();else onRotaryFinish(mode);
@@ -377,6 +394,8 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
    if(reachAnalysis){
     const inspect=panelCommand(menu,'Analisar alcance','tool','reach',choose);
     inspect.setAttribute('aria-label','Analisar alcance da ferramenta');inspect.id='ribbon-analyze-reach';buttons.push(inspect);
+    // The reach map only inspects a stationary mesh along Z.
+    strategySync.push(()=>{inspect.hidden=!available('parallel');});
    }
    const calculate=command(menu,'Calcular','calc',()=>{choose();onCalculateProgram();});
    calculate.dataset.camHelp='calculate';buttons.push(calculate);

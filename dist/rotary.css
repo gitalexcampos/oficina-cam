@@ -14,16 +14,15 @@ body.has-rotary #panel-stock>:not(#rotary-settings){display:none!important}
 #rotary-settings .rotary-grid label.check{display:flex;align-items:center;min-height:32px;gap:7px;margin:0}
 #rotary-settings p{font-size:11px;line-height:1.35}
 #rotary-settings [data-i=centre]{margin-top:7px}
-#rotary-settings fieldset{border:1px solid #3b5058;border-radius:8px;padding:12px;min-width:0;margin:0}
-#rotary-settings legend{color:#84d9c6;padding:0 6px;font-weight:650}
+#rotary-settings fieldset{border:1px solid #50637a;border-radius:8px;padding:12px;min-width:0;margin:0}
+#rotary-settings legend{color:#a4d9ff;padding:0 6px;font-weight:650}
 #rotary-settings p,.rotary-panel p{margin:5px 0 0;color:#b4c7cf;font-size:12px;line-height:1.45}
 #rotary-settings label,.rotary-panel label{font-size:12px;min-width:0;margin:0;display:grid;gap:4px;color:#d0dee4}
 #rotary-settings label.check{display:flex;gap:8px;align-items:center;margin-top:10px}
-#rotary-settings :is(input:not([type=checkbox]),select),.rotary-panel :is(input,select){box-sizing:border-box;background:#101d23;color:#eef6f7;width:100%;min-width:0;border:1px solid #425963;border-radius:5px;height:34px;margin:0;padding:6px 8px}
+#rotary-settings :is(input:not([type=checkbox]),select),.rotary-panel :is(input,select){box-sizing:border-box;background:#242b35;color:#eef6f7;width:100%;min-width:0;border:1px solid #596677;border-radius:5px;height:34px;margin:0;padding:6px 8px}
 #rotary-settings .rotary-error{color:#ffb09c;font-weight:600}
 #rotary-settings button,.rotary-panel button{width:auto;min-height:32px;padding:6px 10px;font-size:12px;cursor:pointer}
-#rotary-apply,#rotary-angle-apply{background:#1b806c;color:white;border:1px solid #45a78f;font-weight:600}
-.rotary-panel{border:1px solid #416563;border-radius:8px;background:#1b3033;color:#c6ece2;padding:10px;margin:0 0 12px}
+.rotary-panel{--panel-bg:#293443;border:1px solid #50637a;border-radius:8px;background:var(--panel-bg);color:#e0efff;padding:10px;margin:0 0 12px}
 .rotary-panel strong{font-size:13px;line-height:1.5}
 .rotary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .rotary-line{margin-top:6px;align-items:end;gap:6px}
@@ -34,7 +33,7 @@ body.has-rotary #panel-stock>:not(#rotary-settings){display:none!important}
 #rotary-position{margin-top:10px}
 #rotary-position .rotary-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:7px}
 #rotary-position .rotary-presets button{padding:4px}
-#rotary-position [aria-pressed=true]{border-color:#64d5b6;color:#82efd3}
+#rotary-position [aria-pressed=true]{border-color:#89bce2;color:#c4e6ff}
 #rotary-settings [hidden],.rotary-panel[hidden],.rotary-panel [hidden]{display:none!important}
 body.has-rotary #asm-add,body.has-rotary .assembly-mode,body.has-rotary .rotation-grid,body.has-rotary #apply-rotation,body.has-rotary #reset-rotation,body.has-rotary #tree-fixtures,body.has-rotary #panel-stock section>.field-grid,body.has-rotary #stock-margin-note,body.has-rotary #panel-fixtures>:not(#rotary-note-fixtures){display:none!important}
 body.has-rotary #pick-zero{display:none!important}
@@ -50,9 +49,9 @@ body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{d
 
 #rotary-live{display:block;margin:7px 0 3px;color:#ffcf82;font-variant-numeric:tabular-nums}
 
-#machine-rotary-fields{margin:10px 0 14px;border:1px solid #416563;border-radius:8px;padding:10px;min-width:0}
+#machine-rotary-fields{margin:10px 0 14px;border:1px solid #50637a;border-radius:8px;padding:10px;min-width:0}
 #machine-rotary-fields [hidden],#machine-rotary-fields[hidden]{display:none!important}
-#machine-rotary-fields legend{padding:0 5px;color:#84d9c6;font-size:12px;font-weight:650}
+#machine-rotary-fields legend{padding:0 5px;color:#a4d9ff;font-size:12px;font-weight:650}
 #machine-rotary-fields .hardware-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
 #machine-rotary-fields label{font-size:12px;line-height:1.35;margin:0;min-width:0;overflow-wrap:anywhere}
 #machine-rotary-fields label>input[type=number]{margin:4px 0 0;min-width:0;width:100%;height:32px;box-sizing:border-box}
@@ -60,7 +59,7 @@ body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{d
 #machine-rotary-fields .hardware-side{margin-top:10px;justify-content:space-between}
 #machine-rotary-fields select{width:46%;height:32px;margin:0}
 #machine-rotary-fields .hardware-switch{font-weight:650;border-top:1px solid var(--line);cursor:pointer}
-#machine-rotary-fields input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#84d9c6}
+#machine-rotary-fields input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:#a4d9ff}
 #machine-rotary-fields fieldset{border:none;min-width:0;padding:2px 0 10px;margin:0}
 #machine-rotary-fields .hint{line-height:1.45;margin:6px 0 8px}
 
@@ -74,25 +73,24 @@ body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{d
 #wrap-dialog h2{font-size:20px}
 #wrap-dialog p{font-size:13px;color:#b9c9d0}
 #wrap-dialog fieldset{margin:3px 0 0;border:1px solid #425862;border-radius:10px;min-width:0;padding:13px}
-#wrap-dialog legend{color:#8be1cb;padding:0 5px}
+#wrap-dialog legend{color:#a4d9ff;padding:0 5px}
 #wrap-dialog label{font-size:12px;margin:0;min-width:0}
 #wrap-dialog input:not([type=file]){background:#101d25;color:#fafcfc;border-radius:5px;border:1px solid #56636f;padding:7px 9px;width:100%;height:36px;box-sizing:border-box}
 #wrap-dialog button{width:auto;padding:8px 14px;min-height:34px;border-radius:6px;white-space:normal}
-#wrap-current,#wrap-create{background:#196c5d;color:#fff;border:1px solid #5cbba7}
 #wrap-current{max-width:100%;overflow-wrap:anywhere}
 #wrap-letters{background:#111e24;border:1px solid #364b58;border-radius:6px;margin:10px 0 6px}
 #wrap-dialog footer,.wrap-actions{display:flex;gap:9px;flex-wrap:wrap}
 #wrap-dialog footer{justify-content:flex-end}
 #wrap-dialog [hidden],#wrap-options [hidden],#wrap-options[hidden],#wrap-summary[hidden]{display:none!important}
 #wrap-options label.wrap-check{display:flex;gap:7px;align-items:center;cursor:pointer}
-#wrap-options label.wrap-check input{height:16px;width:16px;flex:none;margin:0;accent-color:#6ce0b9}
+#wrap-options label.wrap-check input{height:16px;width:16px;flex:none;margin:0;accent-color:#a4d9ff}
 #wrap-options small{color:#e3bb79;margin-left:auto;letter-spacing:.7px}
 #wrap-options .wrap-grid,.wrap-type{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin:10px 0}
 .wrap-type{grid-template-columns:minmax(0,2fr) minmax(110px,1fr);margin:0}
 #wrap-options .wrap-grid .wrap-check{align-self:center}
 #wrap-options .wrap-actions,#wrap-setup,#wrap-toggle{margin-top:9px}
-#wrap-options #wrap-info{color:#92dcc9;font-variant-numeric:tabular-nums}
-#wrap-options #wrap-view{accent-color:#7ed9c4}
+#wrap-options #wrap-info{color:#a4d9ff;font-variant-numeric:tabular-nums}
+#wrap-options #wrap-view{accent-color:#a4d9ff}
 #wrap-options .wrap-alert,#wrap-summary.wrap-alert{color:#ffbf92}
 #wrap-summary{font-size:12px;line-height:1.35}
 
@@ -101,8 +99,8 @@ body:is(.has-cylinder-trace,.rotary-stock-setup) #viewport-dimensions>span:not(#
 body.has-cylinder-trace #pick-zero,body.has-cylinder-trace #pick-zero-from-panel,
 body.has-cylinder-trace #limits-result,body.has-cylinder-trace .operation-picker,
 #wrap-return[hidden]{display:none!important}
-#wrap-dims{display:block;grid-column:1/-1;width:max-content;white-space:nowrap;color:#9ae2d5;font-variant-numeric:tabular-nums;font-weight:600}
-#wrap-return{width:100%;margin-bottom:10px;color:#9ae2d5}
+#wrap-dims{display:block;grid-column:1/-1;width:max-content;white-space:nowrap;color:#a4d9ff;font-variant-numeric:tabular-nums;font-weight:600}
+#wrap-return{width:100%;margin-bottom:10px;color:#a4d9ff}
 #wrap-options{padding:11px 12px}
 body:not(.has-cylinder-trace) .wrap-note:not(#panel-origin .wrap-note),
 body:not(.has-cylinder-trace,.rotary-stock-setup) #panel-origin .wrap-note,
@@ -119,7 +117,6 @@ body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-
 #finish-dialog h2{font-size:18px;margin:0}
 #finish-dialog>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
 #finish-dialog button{padding:7px 12px;width:auto}
-#finish-open{background:#206e62;color:white}
 .rf-panel{padding:12px;display:grid;gap:9px;min-width:0}
 .rf-panel .rf-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .rf-head small{font-size:10px;letter-spacing:.8px;color:#fed09b;white-space:nowrap}
@@ -129,16 +126,16 @@ body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-
 .rf-panel p{margin:0}
 .rf-panel .rf-alert{color:#ffc289}
 .rf-panel label.rf-check{display:flex;align-items:center;gap:8px;margin:3px 0;cursor:pointer}
-.rf-panel .rf-check input{height:16px;width:16px;flex:none;accent-color:#79e2be;margin:0}
-.rf-panel input[type=range]{accent-color:#79e2be}
-#finish-preview-controls,.rf-confirm{border-top:1px solid #44605f;padding-top:8px}
-#finish-stats,#finish-part,#finish-title{color:#9be9d2}
+.rf-panel .rf-check input{height:16px;width:16px;flex:none;accent-color:#a4d9ff;margin:0}
+.rf-panel input[type=range]{accent-color:#a4d9ff}
+#finish-preview-controls,.rf-confirm{border-top:1px solid #50637a;padding-top:8px}
+#finish-stats,#finish-part,#finish-title{color:#a4d9ff}
 #finish-machine{justify-self:start}
 #finish-view{padding:0}
 
 /* Surface selection in G54 millimetres and physical part angles. */
 #finish-regions,#rr-editor,.rr-fixture{display:grid;gap:9px;min-width:0}
-#finish-fixture>summary{cursor:pointer;font-size:12px;font-weight:600;line-height:26px;color:#a1cbc7}
+#finish-fixture>summary{cursor:pointer;font-size:12px;font-weight:600;line-height:26px;color:#b1cadf}
 #finish-fixture[open]>summary{margin-bottom:6px}
 #rr-editor{padding:10px 0 2px;border-top:1px solid #48616b;border-bottom:1px solid #48616b}
 #rr-editor .rr-row{display:flex;align-items:center;gap:6px;min-width:0}
@@ -148,25 +145,22 @@ body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-
 #rr-editor .rr-actions{justify-content:space-between}
 #rr-editor .rr-actions button{background:none;border:none;color:#91d0ff;min-height:20px;padding:1px 0}
 #rr-editor .rr-actions button:hover{text-decoration:underline}
-#rr-pick[aria-pressed=true]{background:#176452;color:#e5fff7}
+#rr-pick[aria-pressed=true]{background:#344e69;color:#e0f2ff}
 #rr-map{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none;user-select:none}
 #rr-map text{font:10px system-ui;fill:#c5d8e4;font-variant-numeric:tabular-nums}
 #rr-map text[text-anchor=middle]{font-weight:600;fill:#edf9f9}
 #rr-editor .rr-caption{font-size:11px;justify-content:space-between;color:#b8ccd7}
-#rr-output,#rr-center{color:#91ecd2}
+#rr-output,#rr-center{color:#a4d9ff}
 #rr-editor p{font-size:11px;line-height:1.4}
 #rr-help{color:#d9e8ee}
 #rr-circle{justify-self:start}
 #view.rr-picking:not(.is-rotating):not(.is-panning){cursor:crosshair}
 
 /* Keep four-axis guidance with the on-demand rotary UI. */
-.cad-app .ribbon .ribbon-command[hidden]{display:none!important}
-.cad-app .ribbon .ribbon-command[data-rotary-action]{background:#21433f;color:#b0f2dd;border-color:#458d80;min-width:88px;width:auto;max-width:128px;flex-basis:auto}
-.cad-app .ribbon .ribbon-command[data-rotary-action]>span{white-space:normal;overflow-wrap:anywhere}
 #rotary-settings fieldset{margin:0;padding:6px 9px 8px}
 #rotary-settings fieldset p{font-size:11px;line-height:1.25;margin-top:5px}
 #rotary-settings fieldset .rotary-grid :is(input:not([type=checkbox]),select){height:29px;padding:4px 6px}
-#rotary-settings .rotary-buttons{position:sticky;bottom:0;background:#1b3033;padding:4px 0}
+#rotary-settings .rotary-buttons{position:sticky;bottom:0;background:var(--panel-bg);padding:4px 0}
 #rotary-settings .rotary-buttons button{min-height:30px}
 @media(max-height:820px){
  #rotary-settings{padding:8px}
@@ -177,11 +171,11 @@ body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-
 #rotary-settings #rotary-error{background:#493932;color:#ffd4af;border-radius:6px;padding:8px 11px;margin:0}
 #rotary-dock{padding:9px;margin:6px 0 8px}
 #rotary-dock>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-#rotary-dock strong{color:#90e8d0;font-size:12px}
+#rotary-dock strong{color:#a4d9ff;font-size:12px}
 #rotary-dock output{font-weight:650;font-size:13px;color:#fff;white-space:nowrap}
 #rotary-dock .rotary-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:7px}
-#rotary-dock .rotary-presets button{padding:2px;min-height:28px;margin:0;font-size:12px;border:1px solid #4c6a73;border-radius:4px;background:#253945;color:#e0eff8}
-#rotary-dock .rotary-presets button[aria-pressed=true]{color:#c5fff0;border-color:#71ceba;background:#175549}
+#rotary-dock .rotary-presets button{padding:2px;min-height:28px;margin:0;font-size:12px;border:1px solid #657e98;border-radius:4px;background:#304357;color:#e0eff8}
+#rotary-dock .rotary-presets button[aria-pressed=true]{color:#e0f2ff;border-color:#89bce2;background:#344e69}
 #rotary-dock .rotary-presets button:hover:enabled{border-color:#8fc9eb}
 #rotary-dock p{font-size:11px;color:#c1d9db;white-space:normal;line-height:1.4;margin-top:7px}
 #rotary-single-note,#rotary-dock p[data-i=noTurn]{color:#ffd19b;font-weight:600}
@@ -197,7 +191,7 @@ body:is(.rotary-stock-setup,.has-cylinder-trace,.has-rotary) :is(#demo,#demo-fac
 body.rotary-stock-setup #panel-origin>:not(.wrap-note),
 body:is(.has-rotary,.has-cylinder-trace) [data-page=fixtures]{display:none!important}
 #rotary-stock .rf-grid{margin-block:12px}
-#rotary-stock :is(#finish-continue,#finish-align){width:100%;padding:9px;margin-top:9px;border:1px solid #4d988c;border-radius:5px;background:#234840;color:#bbf3e5;white-space:normal;font-weight:600}
-#rotary-stock #finish-continue{background:#85ccf7;color:#132638;border-color:#85ccf7}
+#rotary-stock :is(#finish-continue,#finish-align){width:100%;padding:9px;margin-top:9px;border:1px solid #657e98;border-radius:5px;background:#304357;color:#e7f3ff;white-space:normal;font-weight:600}
+#rotary-apply,#rotary-angle-apply,#wrap-current,#wrap-create,#finish-open,#rotary-stock #finish-continue{background:#85ccf7;color:#132638;border:1px solid #85ccf7;font-weight:600}
 #rotary-stock :is(#finish-continue,#finish-align):hover{filter:brightness(1.15)}
-#finish-next-hint{color:#9be3d2!important;font-weight:600}
+#finish-next-hint{color:#a4d9ff!important;font-weight:600}
