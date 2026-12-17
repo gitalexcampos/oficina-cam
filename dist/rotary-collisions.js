@@ -273,7 +273,7 @@ export function checkCylindricalCollisions(plan,config,machine,helpers={}){
   // Only a preflighted finishing program on a continuous drive can travel
   // beyond the index limits. Keep absolute A through every revolution.
   const continuous=plan.rotaryFinish===true&&axis.continuous===true&&plan.operations.every(({result:r})=>
-   r.p.operation==='parallel'&&r.p.rotaryFinish?.prepared===true&&!r.p.cylinderTrace);
+   r.p.operation==='parallel'&&(r.p.rotaryFinish?.prepared===true||r.p.rotaryFinish?.roughing===true||r.p.rotaryFinish?.useRest===true&&r.surfaceStats?.restApplied===true)&&!r.p.cylinderTrace);
   const valid=p=>Array.isArray(p)&&p.length===4&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<1e8)&&
    p[1]===0&&(continuous?Math.abs(p[3])<=1e7:p[3]>=axis.minAngle&&p[3]<=axis.maxAngle);
   const same=(a,b)=>a.every((x,i)=>x===b[i]);

@@ -1,7 +1,10 @@
-// Radial ball finishing in the part frame. No DOM, workers or CAM imports:
+// Radial roughing and ball finishing in the part frame. No DOM, workers or CAM imports:
 // the same pure solver is used for the portable app and for numerical tests.
 const DEG=Math.PI/180, TAU=Math.PI*2, POINT_LIMIT=470000, FACE_LIMIT=1200000;
 const messages={
+ rough:['Confira o passo radial, o sobremetal e o bruto do desbaste rotativo.','Check radial stepdown, allowance and stock for rotary roughing.','Revise el paso radial, el sobrematerial y el bruto del desbaste rotativo.','Radiale Zustellung, Aufmaß und Rohling für das Rotationsschruppen prüfen.','Verificare il passo radiale, il sovrametallo e il grezzo della sgrossatura rotativa.','Vérifiez la passe radiale, la surépaisseur et le brut de l’ébauche rotative.'],
+ roughTool:['Use uma fresa de topo reto ou esférica com corte útil suficiente para o desbaste.','Use a flat or ball end mill with sufficient cutting length for roughing.','Use una fresa plana o esférica con longitud de corte suficiente para desbastar.','Schaft- oder Kugelfräser mit ausreichender Schneidenlänge zum Schruppen verwenden.','Usare una fresa piana o sferica con tagliente sufficiente per la sgrossatura.','Utilisez une fraise plate ou boule avec une longueur taillée suffisante pour l’ébauche.'],
+ empty:['Não há material acessível para desbastar. Confira o bruto, a fresa e o sobremetal.','No accessible stock to rough. Check stock, tool and allowance.','No hay material accesible para desbastar. Revise bruto, fresa y sobrematerial.','Kein erreichbares Material zum Schruppen. Rohling, Fräser und Aufmaß prüfen.','Nessun materiale accessibile da sgrossare. Verificare grezzo, fresa e sovrametallo.','Aucune matière accessible à ébaucher. Vérifiez le brut, la fraise et la surépaisseur.'],
  settings:['Confira o bruto, o passo, a crista e a tolerância do acabamento rotativo.','Check stock, stepover, scallop and rotary finishing tolerance.','Revise el bruto, el paso, la cresta y la tolerancia del acabado rotativo.','Rohling, Bahnabstand, Rautiefe und Toleranz prüfen.','Verificare grezzo, passo, cresta e tolleranza di finitura rotativa.','Vérifiez le brut, le pas, la crête et la tolérance de finition rotative.'],
  tool:['Use uma fresa esférica com corte útil suficiente para a profundidade radial.','Use a ball end mill with enough cutting length for the radial depth.','Use una fresa esférica con longitud de corte suficiente para la profundidad radial.','Kugelfräser mit ausreichender Schneidenlänge für die radiale Tiefe verwenden.','Usare una fresa sferica con tagliente sufficiente per la profondità radiale.','Utilisez une fraise boule avec une longueur taillée suffisante pour la profondeur radiale.'],
  model:['Selecione uma única malha 3D válida.','Select a single valid 3D mesh.','Seleccione una única malla 3D válida.','Ein einzelnes gültiges 3D-Netz auswählen.','Selezionare una sola mesh 3D valida.','Sélectionnez un seul maillage 3D valide.'],
@@ -145,22 +148,26 @@ function buildIndex(faces){
 // The maximum is either tangent to the plane inside the projected triangle
 // or on an edge (including its endpoints). No assumptions about face winding,
 // cavities or the number of layers at the same X and angle are needed.
-function contactSolver(faces,root,ball){
- const rr=ball*ball;
+// For a flat disk, maximize h alone over the same projected disk. The
+// extreme is a vertex, an edge / circle intersection or the point of the
+// circle in the steepest uphill direction in the triangle's plane.
+function contactSolver(faces,root,ball,disk=false){
+ const rr=ball*ball,rise=disk?0:ball;
  let x,s,c,sa,ca,best;
  function edge(ax,ay,az,bx,by,bz){
   const dx=bx-ax,dy=by-ay,dz=bz-az,d=dx*dx+dy*dy;
   if(d<1e-22){
    const q=rr-ax*ax-ay*ay;
-   if(q>=0)best=Math.max(best,Math.max(az,bz)+Math.sqrt(q));
+   if(q>=0)best=Math.max(best,Math.max(az,bz)+(disk?0:Math.sqrt(q)));
    return;
   }
   const t0=-(ax*dx+ay*dy)/d;
   const q=rr-sq(ax+t0*dx)-sq(ay+t0*dy);
   if(q<0)return;
-  const t=clamp(t0+dz*Math.sqrt(q/(d*(d+dz*dz))));
+  const delta=disk?(dz<0?-1:1)*Math.sqrt(q/d):dz*Math.sqrt(q/(d*(d+dz*dz)));
+  const t=clamp(t0+delta);
   const h=rr-sq(ax+t*dx)-sq(ay+t*dy);
-  if(h>=-1e-12)best=Math.max(best,az+t*dz+Math.sqrt(Math.max(0,h)));
+  if(h>=-1e-12)best=Math.max(best,az+t*dz+(disk?0:Math.sqrt(Math.max(0,h))));
  }
  function test(t){
   const ax=t[0]-x,bx=t[3]-x,cx=t[6]-x;
@@ -168,16 +175,16 @@ function contactSolver(faces,root,ball){
   const ay=t[1]*c-t[2]*s,by=t[4]*c-t[5]*s,cy=t[7]*c-t[8]*s;
   if(Math.min(ay,by,cy)>ball||Math.max(ay,by,cy)<-ball)return;
   const az=t[1]*s+t[2]*c,bz=t[4]*s+t[5]*c,cz=t[7]*s+t[8]*c;
-  if(Math.max(az,bz,cz)+ball<=best)return;
+  if(Math.max(az,bz,cz)+rise<=best)return;
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
   const nz=ux*vy-uy*vx;
   if(Math.abs(nz)>1e-15){
    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz;
-   const k=ball*Math.sign(nz)/Math.sqrt(nx*nx+ny*ny+nz*nz);
+   const k=ball*Math.sign(nz)/(disk?Math.sqrt(nx*nx+ny*ny)||1:Math.sqrt(nx*nx+ny*ny+nz*nz));
    const px=-nx*k-ax,py=-ny*k-ay;
    const u=(px*vy-py*vx)/nz,v=(ux*py-uy*px)/nz;
    if(u>=-1e-11&&v>=-1e-11&&u+v<=1+1e-11){
-    best=Math.max(best,az+u*uz+v*vz+nz*k);
+    best=Math.max(best,az+u*uz+v*vz+(disk?0:nz*k));
     return;
    }
   }
@@ -188,7 +195,7 @@ function contactSolver(faces,root,ball){
   if(dx>ball)return;
   const dy=Math.max(0,Math.abs(n.y*c-n.z*s)-ca*n.dy-sa*n.dz);
   const h=rr-dx*dx-dy*dy;
-  if(h<0||n.y*s+n.z*c+n.dy*sa+n.dz*ca+Math.sqrt(h)<=best)return;
+  if(h<0||n.y*s+n.z*c+n.dy*sa+n.dz*ca+(disk?0:Math.sqrt(h))<=best)return;
   if(n.left){
    const a=n.left,b=n.right;
    if((a.y-b.y)*s+(a.z-b.z)*c>=0){visit(a);visit(b);}
@@ -295,6 +302,159 @@ function segmentVerifier(faces,root,stock,r,margin){
  };
 }
 
+// For a flat cutter the entire end disk, including its rim, has to clear
+// every face between poses. In tool coordinates a moving triangle is inside
+// the hull of its six endpoint vertices enlarged by stock * deltaA² / 8.
+// Clip that hull at the end plane. A separating line between the remaining
+// XY polygon and the disk certifies both the end face and the full shank.
+function diskVerifier(faces,root,stock,r,margin){
+ let x0,x1,z0,z1,s0,s1,c0,c1,midX,dx,sag,reach,base,lo,hi;
+ const v=new Float64Array(18);
+ function separate(x,y){
+  const d2=x*x+y*y;
+  if(d2<=reach*reach)return false;
+  const a=Math.atan2(y,x),w=Math.acos(reach/Math.sqrt(d2));
+  if(base===undefined){base=a;lo=-w;hi=w;return true;}
+  let delta=a-base;
+  if(delta>Math.PI)delta-=TAU;
+  if(delta< -Math.PI)delta+=TAU;
+  lo=Math.max(lo,delta-w);hi=Math.min(hi,delta+w);
+  return hi>lo+1e-12;
+ }
+ function test(t){
+  base=undefined;
+  for(let j=0;j<9;j+=3){
+   const x=t[j],y=t[j+1],z=t[j+2];
+   v[j]=x-x0;v[j+1]=y*c0-z*s0;v[j+2]=y*s0+z*c0-z0+sag;
+   v[j+9]=x-x1;v[j+10]=y*c1-z*s1;v[j+11]=y*s1+z*c1-z1+sag;
+  }
+  // The vertices of a clipped hull are either original points or edge
+  // crossings. Including the interior diagonals only adds redundant points.
+  for(let i=0;i<18;i+=3){
+   if(v[i+2]<0)continue;
+   if(!separate(v[i],v[i+1]))return false;
+   for(let j=0;j<18;j+=3)if(v[j+2]<0){
+    const u=v[i+2]/(v[i+2]-v[j+2]);
+    if(!separate(v[i]+u*(v[j]-v[i]),v[i+1]+u*(v[j+1]-v[i+1])))return false;
+   }
+  }
+  return true;
+ }
+ function visit(n){
+  if(Math.abs(n.x-midX)>n.dx+dx+reach)return true;
+  const h0=n.y*s0+n.z*c0+Math.abs(s0)*n.dy+Math.abs(c0)*n.dz-z0;
+  const h1=n.y*s1+n.z*c1+Math.abs(s1)*n.dy+Math.abs(c1)*n.dz-z1;
+  if(Math.max(h0,h1)<-sag)return true;
+  const u0=n.y*c0-n.z*s0,u1=n.y*c1-n.z*s1;
+  const w0=n.dy*Math.abs(c0)+n.dz*Math.abs(s0),w1=n.dy*Math.abs(c1)+n.dz*Math.abs(s1);
+  if(Math.min(u0-w0,u1-w1)>reach||Math.max(u0+w0,u1+w1)<-reach)return true;
+  if(n.left)return visit(n.left)&&visit(n.right);
+  for(let i=n.lo;i<n.hi;i++)if(!test(faces[i]))return false;
+  return true;
+ }
+ return (a,b)=>{
+  const arc=Math.abs(b[1]-a[1])*DEG;
+  if(Math.hypot(b[0]-a[0],stock*arc)<=margin-1e-8)return true;
+  x0=a[0];x1=b[0];z0=a[2];z1=b[2];midX=(x0+x1)/2;dx=Math.abs(x1-x0)/2;
+  const t0=(a[1]%360)*DEG,t1=(b[1]%360)*DEG;
+  s0=Math.sin(t0);s1=Math.sin(t1);c0=Math.cos(t0);c1=Math.cos(t1);
+  sag=stock*arc*arc/8+1e-8;reach=r+sag;
+  return visit(root);
+ };
+}
+
+// Insert each shell intersection once, on the NC grid. All layers then
+// follow the same X/A knots. For layer i the command at each knot is
+// max(protected Z, stock - i * stepDown). Consecutive commands differ by
+// at most stepDown, so the same bound applies throughout each linear block.
+// Lifting along the already-cleared cutter axis preserves the certificate.
+function roughLayers(profiles,c,stock,stats,progress,fail){
+ const stepUM=Math.floor(c.stepDown*1000+1e-8),top=Math.ceil(stock*1000-1e-8);
+ const layers=Math.ceil((top-Math.round(stats.minZ*1000))/stepUM);
+ if(layers<=0)fail('empty');
+ if(layers>2000||layers*profiles.length>POINT_LIMIT)fail('limit');
+ let knots=0;
+ const grid=profiles.map(path=>{
+  const out=[path[0]];
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],z0=Math.round(a[2]*1000),z1=Math.round(b[2]*1000);
+   if(z0!==z1){
+    const sign=Math.sign(z1-z0);
+    let j=sign>0?Math.ceil((top-z0)/stepUM)-1:Math.max(0,Math.floor((top-z0)/stepUM)+1);
+    for(;j>=0&&j<layers;j-=sign){
+     const h=top-j*stepUM;
+     if((h-z1)*sign>=0)break;
+     const f=(h-z0)/(z1-z0);
+     if(knots+out.length>=POINT_LIMIT)fail('limit');
+     out.push([+(a[0]+(b[0]-a[0])*f).toFixed(3),+(a[1]+(b[1]-a[1])*f).toFixed(5),h/1000]);
+    }
+   }
+   out.push(b);
+  }
+  knots+=out.length;
+  if(knots>POINT_LIMIT)fail('limit');
+  return out;
+ });
+ if(knots*layers>20000000)fail('limit');
+ const paths=[],layerStarts=[];
+ let points=0,skippedAir=0,turns=0,minZ=Infinity,maxZ=-Infinity;
+ for(let layer=0;layer<layers;layer++){
+  const upper=(top-layer*stepUM)/1000,floor=(top-(layer+1)*stepUM)/1000;
+  layerStarts.push(paths.length);
+  for(const line of grid){
+   let path=[];
+   function emit(v){
+    const pt=[v[0],v[1],Math.max(v[2],floor)];
+    const b=path.at(-1);
+    if(b&&pt[0]===b[0]&&pt[1]===b[1]&&pt[2]===b[2])return;
+    // A straight, horizontal shelf needs just its two ends for a linear
+    // traverse. Retain rotary knots to keep the existing sweep resolution.
+    if(path.length>=2&&c.strategy==='longitudinal'&&b[2]===pt[2]&&path.at(-2)[2]===pt[2]){
+     path[path.length-1]=pt;
+    }else path.push(pt);
+   }
+   function close(){
+    if(path.length>1&&(path[0][0]!==path.at(-1)[0]||path[0][1]!==path.at(-1)[1])){
+     points+=path.length;
+     if(points+4*paths.length>POINT_LIMIT)fail('limit');
+     turns+=Math.abs(path.at(-1)[1]-path[0][1])/360;
+     for(const pt of path){minZ=Math.min(minZ,pt[2]);maxZ=Math.max(maxZ,pt[2]);}
+     paths.push(path);
+    }
+    path=[];
+   }
+   for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    if(a[2]>=upper&&b[2]>=upper){skippedAir++;if(path.length)close();continue;}
+    if(!path.length)emit(a);
+    emit(b);
+   }
+   if(path.length)close();
+  }
+  const start=layerStarts.at(-1);
+  if(paths.length===start)fail(layer?'precision':'empty');
+  if(c.strategy==='spiral'){
+   // Traverse the identical certified helix backwards on alternate layers.
+   // Between separated cuts A may move only in the safe plane. Choose its
+   // nearest equivalent turn without ever reducing a cutting span modulo 360.
+   if(layer%2){
+    for(let i=start,j=paths.length-1;i<j;i++,j--){
+     const tmp=paths[i];paths[i]=paths[j];paths[j]=tmp;
+    }
+    for(let i=start;i<paths.length;i++)paths[i].reverse();
+   }
+   for(let i=start;i<paths.length;i++){
+    const from=i?paths[i-1].at(-1)[1]:0;
+    const shift=360*Math.round((from-paths[i][0][1])/360);
+    if(shift)for(const pt of paths[i])pt[1]=+(pt[1]+shift).toFixed(5);
+   }
+  }
+  progress(.8+.2*(layer+1)/layers);
+ }
+ return {paths,stats:{...stats,roughing:true,layers,layerStarts,passes:paths.length,turns,points,minZ,maxZ,
+  maxDepth:Math.max(0,stock-minZ),stepDown:stepUM/1000,allowance:c.allowance,skippedAir}};
+}
+
 export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  const n=['pt','en','es','de','it','fr'].indexOf(lang);
  const fail=k=>{throw Error(messages[k][n<0?1:n]);};
@@ -304,7 +464,10 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
     ![c.diameter,c.length,c.step,c.tolerance,c.scallop,c.clearance].every(x=>positive(x)&&x<=10000)||
     c.clearance<.1||![c.offsetX,c.offsetY,c.offsetZ,c.angle].every(x=>x==null||Number.isFinite(x))||
     Math.abs(c.angle??0)>360||typeof c.reverse!=='boolean')fail('settings');
- if(p.tool!=='ball'||!positive(p.diameter)||!positive(p.flute)||p.flute<p.diameter/2)fail('tool');
+ const rough=c.roughing===true,disk=rough&&p.tool==='flat';
+ if(rough&&(!Number.isFinite(c.stepDown)||c.stepDown<.001||c.stepDown>10000||
+    !Number.isFinite(c.allowance)||c.allowance<0||c.allowance>10000||typeof c.useRest!=='boolean'||c.prepared!==false))fail('rough');
+ if((!disk&&p.tool!=='ball')||!positive(p.diameter)||!positive(p.flute)||!disk&&p.flute<p.diameter/2)fail(rough?'roughTool':'tool');
  if(!Array.isArray(model?.size)||model.size.length!==3||!model.size.every(positive)||
     !Array.isArray(model.triangles)||!model.triangles.length||model.assemblyParts||model.dxf)fail('model');
  if(model.triangles.length>FACE_LIMIT)fail('limit');
@@ -313,14 +476,14 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  if(c.tolerance<.004)fail('precision');
  if(c.mode==='relief'){
   if(c.offsetY||c.offsetZ||!positive(c.depth)||c.depth>=stock)fail('settings');
-  if(c.depth>p.flute)fail('tool');
+  if(!rough&&c.depth>p.flute)fail('tool');
  }
  const circular=c.strategy==='circular',spiral=c.strategy==='spiral',longitudinal=c.strategy==='longitudinal';
  const circumference=TAU*stock,scallop=Math.min(c.scallop,r),chord=Math.sqrt(scallop*(2*r-scallop));
  // On a convex cylinder the same projected spacing leaves a higher crest
  // than on a plane. This is the exact circular-section limit at the blank.
  const arcSpacing=4*stock*Math.asin(chord/(2*Math.sqrt((stock+r)*(stock+scallop))));
- const pitch=Math.min(c.step,longitudinal?arcSpacing:2*chord);
+ const pitch=Math.min(c.step,rough?2*r:longitudinal?arcSpacing:2*chord);
  const extent=longitudinal?circumference:length;
  const intervals=Math.max(longitudinal?3:1,Math.ceil(extent/pitch));
  const step=extent/intervals,passes=longitudinal?intervals:circular?intervals+1:1;
@@ -335,8 +498,15 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  if(!longitudinal&&step<.001)fail('precision');
  progress(0);
  const {faces,seamAdjusted}=meshForCut(model,c,stock,fail,progress);
- const root=buildIndex(faces),touch=contactSolver(faces,root,r+margin);
- const safe=segmentVerifier(faces,root,stock,r,margin);
+ // Offsetting only Z would shave vertical walls. Dilate the cutter laterally
+ // as well. Extra 0.0012 mm covers rounding a layer intersection to X 0.001
+ // and A 0.00001 degrees even at the largest supported cylinder radius.
+ const padding=rough?c.allowance+.0012:0;
+ const root=buildIndex(faces),touch=contactSolver(faces,root,r+padding+margin,disk);
+ const check=(disk?diskVerifier:segmentVerifier)(faces,root,stock,r+padding,margin);
+ // For the ball this changes the trial tip but keeps the sphere centre
+ // fixed. For the flat disk it protects both the lateral wall and end plane.
+ const safe=rough?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):check;
  progress(.15);
  let points=0,minZ=Infinity,maxZ=-Infinity,checks=0,splits=0,merged=0;
  const paths=[];
@@ -345,9 +515,9 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  // outwards can only move the cutter farther along its cleared axis.
  function sample(x,a){
   const xx=Math.max(-xBound,Math.min(xBound,+x.toFixed(3))),aa=+a.toFixed(5);
-  const z=Math.ceil((touch(xx,(aa%360)*DEG)-r)*1000-1e-8)/1000;
-  if(!positive(z)||z>stock+.05+1e-7)fail('gap');
-  if(stock-z>p.flute+1e-8)fail('tool');
+  const z=Math.ceil((touch(xx,(aa%360)*DEG)+(disk?padding+margin:-r))*1000-1e-8)/1000;
+  if(!positive(z)||z>stock+padding+.05+1e-7)fail('gap');
+  if(stock-z>p.flute+1e-8)fail(rough?'roughTool':'tool');
   return [xx,aa,z];
  }
  let path;
@@ -402,25 +572,39 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
    const b=sample(x0+(x1-x0)*j/samples,a0+(a1-a0)*j/samples);
    refine(path.at(-1),b,0);
    const f=(i+j/samples)/chunks;
-   if(f-lastProgress>=.005){progress(.15+.84*f);lastProgress=f;}
+   if(f-lastProgress>=.005){progress(.15+(rough ? .64 : .84)*f);lastProgress=f;}
   }
   if(path.length<2)fail('precision');
  }
+ const stats={mode:c.mode,strategy:c.strategy,step,scallop:c.scallop,tolerance,passes,turns,points,
+  minZ,maxZ,maxDepth:Math.max(0,stock-minZ),seamAdjusted,margin,checks,splits,merged,triangles:faces.length};
+ if(rough)return roughLayers(paths,c,stock,stats,progress,fail);
  progress(1);
- return {paths,stats:{mode:c.mode,strategy:c.strategy,step,scallop:c.scallop,tolerance,passes,turns,points,
-  minZ,maxZ,maxDepth:Math.max(0,stock-minZ),seamAdjusted,margin,checks,splits,merged,triangles:faces.length}};
+ return {paths,stats};
 }
 
 // Sole entry for this optional module worker. Never route radial points into
 // the conventional XYZ generator, and keep the selected holder fingerprint.
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
- self.onmessage=({data})=>{
+ self.onmessage=async({data})=>{
   try{
    const {model,p,context}=data;
    const {machineHolderFingerprint,message,lang}=context;
    const report=fraction=>self.postMessage({progress:{message,fraction}});
-   const {paths,stats}=rotarySurfacePaths(model,p,report,lang);
+   const stock=p.rotaryFinish?.useRest===true;
+   let computed=rotarySurfacePaths(model,p,stock?t=>report(.60*t):report,lang);
+   if(stock){
+    const apply=self.rotaryRest??(await import('./rotary-rest.js'+self.location.search)).applyRotaryRest;
+    let split;
+    if(p.rotaryFinish.roughing&&context.link){
+     const make=self.airLink??(await import('./rotary-trace-plan.js'+self.location.search)).rotaryAirLink;
+     split=make(p,context.link.machine,context.link.safeZ);
+    }
+    computed=apply({...computed,p},context.previous,t=>report(.60+.40*t),lang,split);
+   }
+   const {paths,stats}=computed;
    self.postMessage({result:{paths,p,modelSize:model.size.slice(),machineHolderFingerprint,
+    rotaryId:context.rotaryId,rotarySources:context.rotarySources,
     origin:{position:[0,0,0],axisX:'x+',axes:[[1,0,0],[0,1,0],[0,0,1]]},surfaceStats:stats}});
   }catch(e){self.postMessage({error:e.message||'X/Z/A'});}
  };

@@ -8,7 +8,7 @@ export const operationNames={scallop:'Crista Constante',zContour:'Contorno 3D em
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&!['dxf-profile','cad-pocket'].includes(p.areaMode)&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
-export function usesMachiningDependencies(p){return usesPlanarWallStock(p)||usesPreviousStock(p);}
+export function usesMachiningDependencies(p){return usesPlanarWallStock(p)||usesPreviousStock(p)||p?.rotaryFinish?.useRest===true;}
 // The physical sequence includes unchecked entries: visibility/export selection
 // does not change the stock the programmer says will precede this operation.
 // Context is transient worker input, never nested into project parameters.
@@ -85,7 +85,7 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
  for(const entry of next){
   const index=done.length,savedIndex=oldIndex.get(entry.id);let reason=null;
   if(savedIndex!==undefined){
-   if(usesPreviousStock(parameters(entry))||usesPlanarWallStock(parameters(entry))){
+   if(usesMachiningDependencies(parameters(entry))){
     const oldBefore=previous.slice(0,savedIndex);
     if(oldBefore.length!==index||done.some((before,i)=>before.id!==oldBefore[i]?.id||changedEntry(before,oldBefore[i])))reason=usesPlanarWallStock(parameters(entry))?'Estoque das paredes alterado. Recalcule o acabamento.':'Estoque das operações anteriores alterado. Recalcule o desbaste restante.';
    }else if(usesPreviousPlanarHeight(parameters(entry))){

@@ -82,7 +82,7 @@ export function mountCylinderTrace(kit,host){
  wrap('height').value=10;
  let preview=null,cache=null,activeView=false;
  const surface=kit.mountSurfaceControls(host,{t,refresh,view:togglePreview,angle:a=>{if(preview)preview.angle=a;}});
- const title=f=>f?.mode?surface.tr(f.mode):t('title');
+ const title=f=>f?.mode?surface.tr(f.roughing?f.useRest?'restRough':'rough':f.mode):t('title');
  function textDrawing(){return kit.traceLettering(wrap('string').value,wrap('height').valueAsNumber,t('fontError'));}
  function letters(){
   const path=wrap('letters').firstChild;
@@ -205,10 +205,38 @@ export function mountCylinderTrace(kit,host){
   if(post!=='mach3'||fixtures.length)throw Error(t('post'));
   return kit.createCylindricalProgram(rows,machine,kit,host.engine,lang());
  }
+ // Provenance is session-local. Projects store parameters, never stock
+ // snapshots. Recalculation assigns new identities even to identical paths.
+ let calculation=0;
+ function prefix(p,id){
+  if(!p.rotaryFinish?.useRest)return [];
+  const {entries}=host.state(),index=id==null?entries.length:entries.findIndex(e=>e.id===id);
+  const rows=entries.slice(0,index);
+  if(index<1||!host.ready(rows)||!rows[0].result.p.rotaryFinish?.roughing||
+     rows.some(e=>!e.result.rotaryId||!e.result.p.rotaryFinish))throw Error(surface.tr('stock'));
+  return rows;
+ }
+ function context(p,id){
+  const rows=prefix(p,id);
+  let link;
+  if(rows.length&&p.rotaryFinish.roughing){
+   const {machine}=host.state(),{diameter,length,clearance}=p.rotaryFinish;
+   const config={shape:'cylinder',length,width:diameter,height:diameter,fixtureRadius:0,clearance,degreesPerMinute:machine.rotaryA?.maxFeed};
+   const guard=kit.guardRotarySetup(config,machine,kit,k=>kit.rotaryGuardText(k,lang()));
+   const lift=Math.max(guard.sweepRadius+clearance,...[...rows.map(e=>e.result.p),p].map(q=>diameter/2+q.safe-q.top));
+   link={machine,safeZ:Math.ceil(lift*1000-1e-8)/1000};
+  }
+  return {link,rotaryId:'radial-'+(++calculation),rotarySources:rows.map(e=>e.result.rotaryId),
+   previous:rows.map(({result:{p,paths}})=>({p,paths}))};
+ }
+ function withStock(row){
+  const id=row.id||host.state().editingId;
+  return [...prefix(row.result.p,id),row];
+ }
  function verify(row,show=false){
-  const seq=program([row]);
+  const seq=program(withStock(row));
   if(show){
-   preview=kit.createCylindricalPreview({rotaryNC:seq},seq.config,kit);
+   preview=kit.createCylindricalPreview({rotaryNC:seq},seq.config,kit,host.engine);
    preview.angle=wrapOf(row).angle;
    if(row.result.p.rotaryFinish)surface.show(row.result.surfaceStats,preview.angle);
    wrap('view').value=preview.angle;
@@ -256,10 +284,10 @@ export function mountCylinderTrace(kit,host){
   const list=$('rotary-group');
   list.replaceChildren(...sim.result.operations.map((e,i)=>new Option((i+1)+' · '+e.name,i)));
   list.disabled=list.options.length<2;
-  $('rotary-sim').querySelector('[data-i="sim"]').textContent=f?surface.tr(f.strategy)+' · '+surface.tr('caution'):t('guide');
+  $('rotary-sim').querySelector('[data-i="sim"]').textContent=f?surface.tr(f.strategy)+' · '+surface.tr(f.roughing?'accumulated':'caution'):t('guide');
  }
  function resume(){togglePreview(false);}
  language();
- return {open,activate,program,verify,refresh,surface,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
+ return {open,activate,program,verify,context,withStock,refresh,surface,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
   preview:()=>activeView?preview:null};
 }

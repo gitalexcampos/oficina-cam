@@ -270,6 +270,14 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   }
  );
  for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']]){
+  if(op==='adaptive3d'&&typeof onRotaryFinish==='function'){
+   ribbonGrouping(ops,'rotary-rough',label,(parent,close)=>strategyButton(parent,op,label,image,close),
+    (menu,choose)=>{
+     const b=command(menu,'3D rotary roughing','adaptive3d',()=>{choose();onRotaryFinish('rough');});
+     b.id='ribbon-rotary-rough';b.setAttribute('data-i18n-skip','');return [b];
+    });
+   continue;
+  }
   if(op!=='parallel'||typeof onRotaryFinish!=='function'){strategyButton(ops,op,label,image);continue;}
   ribbonGrouping(ops,'rotary-finish',label,(parent,close)=>strategyButton(parent,op,label,image,close),
    (menu,choose)=>['relief','model'].map(mode=>{

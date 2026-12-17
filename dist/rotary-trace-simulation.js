@@ -25,16 +25,16 @@ function timeAt(m,f){
 // A rectangular bound in the local YZ plane is rotated back into the grid.
 // Check voxel centres against the actual cutter cross section, not a flat
 // footprint of constant width on the unwrapped drawing.
-function makeSweeper(stock,config,operations,engine){
+function makeSweeper(stock,config,operations,engine,record){
  const {nx,ny,nz,dx,dy,dz,x0,y0,z0,cells}=stock;
  const cx=x0+dx*.5,cy=y0+dy*.5,cz=z0+dz*.5,R=config.width/2;
  const tools=operations.map(({result:{p}})=>{
+  if(p.rotaryFinish)return null;
   const shape=engine.cutterProfile(p);
   const radius=p.tool==='ball'?h=>h>=shape.radius?shape.radius:Math.sqrt(Math.max(0,h*(2*shape.radius-h))):
    shape.radiusAtHeight??(()=>shape.radius);
   return {radius,flute:p.flute};
  });
- let count=0;
  function sweep(op,x1,x2,z,a){
   if(z>=R)return;
   const {radius,flute}=tools[op],c=Math.cos(a),s=Math.sin(a);
@@ -43,7 +43,7 @@ function makeSweeper(stock,config,operations,engine){
   const ylo=Math.max(0,Math.ceil((yc-hy-cy-eps)/dy)),yhi=Math.min(ny-1,Math.floor((yc+hy-cy+eps)/dy));
   const zlo=Math.max(0,Math.ceil((zc-hz-cz-eps)/dz)),zhi=Math.min(nz-1,Math.floor((zc+hz-cz+eps)/dz));
   const left=Math.min(x1,x2),right=Math.max(x1,x2);
-  let first=nx,last=-1;
+  let first=nx,last=-1,count=0;
   for(let k=zlo;k<=zhi;k++){
    const Z=cz+k*dz;
    for(let j=ylo;j<=yhi;j++){
@@ -67,30 +67,29 @@ function makeSweeper(stock,config,operations,engine){
   stock.dirty={x0:Math.min(d?.x0??nx,first),x1:Math.max(d?.x1??0,last+1),
    y0:Math.min(d?.y0??ny,ylo),y1:Math.max(d?.y1??0,yhi+1),
    z0:Math.min(d?.z0??nz,zlo),z1:Math.max(d?.z1??0,zhi+1)};
-  stock.removed=count*dx*dy*dz;stock.revision++;
+  record(op,count);stock.revision++;
  }
- return {sweep,reset(){count=0;stock.reset();}};
+ return {sweep};
 }
 
-// Finishing: sweep the sphere and its cylindrical flank continuously along
+// Roughing / finishing: sweep a flat or ball end mill continuously along
 // each XZA block. For a fixed row of cells (Y,Z), pull the row into the tool
-// frame. There X, lateral offset u and height v relative to the ball centre
+// frame. There X, lateral offset u and height v relative to the cutter
 // are linear in time, except for the holder-frame rotation. Subdivide only A
 // (never at playback frame boundaries), using chord error <= 1/8 of a cell.
-function makeBallSweeper(stock,config,operations){
+function makeSurfaceSweeper(stock,config,operations,record){
  const {nx,ny,nz,dx,dy,dz,x0,y0,z0,cells}=stock;
  const cx=x0+dx/2,cy=y0+dy/2,cz=z0+dz/2,R=config.width/2;
  const signed=(config.reverse?-1:1)*rad;
- const radii=operations.map(e=>e.result.p.diameter/2);
+ const tools=operations.map(({result:{p}})=>({r:p.diameter/2,flat:p.tool==='flat',flute:p.flute}));
  const step=Math.min(Math.PI/18,Math.sqrt(Math.min(dy,dz)/R));
  // Repeated finishing passes overlap substantially. Remember the most recent
  // contiguous cleared interval in each row, never a hull across uncut gaps.
  const start=new Uint16Array(ny*nz),end=new Uint16Array(ny*nz);
- let count=0;
- function reset(){count=0;end.fill(0);stock.reset();}
+ function reset(){end.fill(0);}
  const bins=m=>Math.max(1,Math.ceil(Math.abs(m.a[3]-m.b[3])*rad/step));
  function sweep(m,at,goal,bin,n){
-  const {a,b}=m,r=radii[m.operationIndex];
+  const {a,b,operationIndex}=m,{r,flat,flute}=tools[operationIndex];
   const next=(bin+1)/n,f=Math.min(next,goal);
   const x=lerp(a[0],b[0],at),x2=lerp(a[0],b[0],f),vx=x2-x;
   const z=lerp(a[2],b[2],at),z2=lerp(a[2],b[2],f),low=Math.min(z,z2);
@@ -109,7 +108,7 @@ function makeBallSweeper(stock,config,operations){
   const ylo=Math.max(0,Math.ceil((S*mid-hy-cy-eps)/dy)),yhi=Math.min(ny-1,Math.floor((S*mid+hy-cy+eps)/dy));
   const zlo=Math.max(0,Math.ceil((C*mid-hz-cz-eps)/dz)),zhi=Math.min(nz-1,Math.floor((C*mid+hz-cz+eps)/dz));
   const lower=Math.max(0,Math.ceil((Math.min(x,x2)-r-cx-eps)/dx)),upper=Math.min(nx,Math.floor((Math.max(x,x2)+r-cx+eps)/dx)+1);
-  let first=nx,last=-1,left,right;
+  let first=nx,last=-1,left,right,count=0;
   // Project the swept disk onto the row. Its half-width at t is
   // sqrt(r²-(u+t du)²-(v+t dv)²). Extremise x+t vx +/- that width.
   function interval(u,v,du,dv,t0,t1){
@@ -142,30 +141,36 @@ function makeBallSweeper(stock,config,operations){
     if(Y*Y+Z*Z>R*R+eps)continue;
     const u=c*Y-s*Z,du=vc*Y-vs*Z;
     if(Math.min(u,u+du)>r||Math.max(u,u+du)<-r)continue;
-    const v=s*Y+c*Z-z-r,dv=vs*Y+vc*Z-(z2-z);
-    if(Math.max(v,v+dv)<-r)continue;
+    const h=s*Y+c*Z-z,dv=vs*Y+vc*Z-(z2-z),h1=h+dv;
+    if(Math.max(h,h1)<0||Math.min(h,h1)>flute)continue;
     left=Infinity;right=-Infinity;
-    // The planner limits immersion to the flute length. Above the equator
-    // the flute is a cylinder, below it the section belongs to the sphere.
-    if(Math.max(v,v+dv)<=0)interval(u,v,du,dv,0,1);
-    else if(Math.min(v,v+dv)>=0)interval(u,0,du,0,0,1);
+    // First clip the time interval to the cutting length. A flat end
+    // clears the full disk the instant the face reaches this row. A ball
+    // transitions from the lower hemisphere to the cylindrical flank.
+    const t0=h>flute?(flute-h)/dv:0,t1=h1>flute?(flute-h)/dv:1;
+    if(flat)interval(u,0,du,0,h<0?-h/dv:t0,h1<0?-h/dv:t1);
     else{
-     const t=-v/dv;
-     interval(u,v,du,dv,v<0?0:t,v<0?t:1);
-     interval(u,0,du,0,v<0?t:0,v<0?1:t);
+     const v=h-r;
+     if(Math.max(h,h1)<=r)interval(u,v,du,dv,t0,t1);
+     else if(Math.min(h,h1)>=r)interval(u,0,du,0,t0,t1);
+     else{
+      const t=-v/dv;
+      interval(u,v,du,dv,v<0?t0:t,v<0?t:t1);
+      interval(u,0,du,0,v<0?t:t0,v<0?t1:t);
+     }
     }
     let lo=Math.max(0,Math.ceil((left-cx-eps)/dx)),hi=Math.min(nx,Math.floor((right-cx+eps)/dx)+1);
     if(hi<=lo||start[row]<=lo&&end[row]>=hi)continue;
-    const l=start[row],h=end[row],merge=h>0&&lo<=h&&hi>=l;
-    start[row]=merge?Math.min(l,lo):lo;end[row]=merge?Math.max(h,hi):hi;
-    if(merge){if(lo>=l)lo=h;else if(hi<=h)hi=l;}
+    const l=start[row],past=end[row],merge=past>0&&lo<=past&&hi>=l;
+    start[row]=merge?Math.min(l,lo):lo;end[row]=merge?Math.max(past,hi):hi;
+    if(merge){if(lo>=l)lo=past;else if(hi<=past)hi=l;}
     const offset=row*nx;
     for(let i=lo;i<hi;i++)if(cells[offset+i]){cells[offset+i]=0;count++;}
     if(lo<first)first=lo;if(hi>last)last=hi;
    }
   }
-  if(last>first){
-   stock.removed=count*dx*dy*dz;stock.revision++;
+  if(count){
+   record(operationIndex,count);stock.revision++;
    const d=stock.dirty;
    stock.dirty={x0:Math.min(d?.x0??nx,first),x1:Math.max(d?.x1??0,last),
     y0:Math.min(d?.y0??ny,ylo),y1:Math.max(d?.y1??0,yhi+1),
@@ -188,10 +193,11 @@ function cylinderModel(config){
 }
 
 // A model preview, not the removal verifier. Retain the deepest cutter
-// centre in each fine (X, angle) bin, then intersect each radial display ray
-// with nearby tool spheres. This also projects helical passes across the seam.
+// centre per operation in each fine (X, angle) bin, then intersect each
+// radial display ray with nearby tools. Layers share the radial envelope,
+// including when switching from a flat to a ball of the same diameter.
 // Generate triangles on first model draw only: stock playback never needs them.
-function finishModel(config,source){
+function finishModel(config,source,engine){
  const {length:L,width:D}=config,R=D/2,tau=2*Math.PI;
  const pitch=Math.sqrt(L*Math.PI*D/18000);
  const nx=Math.min(240,Math.max(20,Math.round(L/pitch)));
@@ -203,18 +209,41 @@ function finishModel(config,source){
   const heights=new Float64Array(stride*na).fill(R);
   const bins=(2*nx+1)*2*na,low=new Float64Array(bins).fill(Infinity);
   const x=new Float64Array(bins),a=new Float64Array(bins),occupied=[];
-  function envelope(r){
+  function envelope(id){
+   if(id<0)return;
+   const p=operations[id].result.p,r=p.diameter/2,ball=p.tool==='ball';
+   const v=p.tool==='vbit'&&engine?.cutterProfile?.(p);
+   const tip=v?v.radiusAtHeight(0):r;
    for(const n of occupied){
-    const c=low[n]+r,span=Math.asin(Math.min(1,r/c));
+    const z=low[n],c=z+r;
     low[n]=Infinity;
+    if(!ball&&p.tool!=='flat'&&!v)continue;
+    const top=v?Math.min(p.flute,v.coneHeight,R-z):0;
+    const edge=v?v.radiusAtHeight(top):r,slope=top>0?(edge-tip)/top:0;
+    const span=ball?Math.asin(Math.min(1,r/c)):Math.max(Math.atan2(tip,z),Math.atan2(edge,z+top));
     const lo=Math.ceil((a[n]-span)/da),hi=Math.floor((a[n]+span)/da);
     for(let j=lo;j<=hi;j++){
-     const delta=j*da-a[n],b=c*Math.cos(delta),w=r*r-(c*Math.sin(delta))**2;
+     const delta=j*da-a[n],cos=Math.cos(delta);
+     if(cos<=0)continue;
+     // In a flat or conical cutter, the squared available axial reach
+     // at height h is (tip + slope*h)^2 - ((z+h)*tan(delta))^2.
+     const t2=ball?0:Math.tan(delta)**2;
+     const A=slope*slope-t2,B=2*(tip*slope-z*t2),C=tip*tip-z*z*t2;
+     const peak=A<0?Math.min(top,Math.max(0,-B/(2*A))):top;
+     const w=ball?r*r-(c*Math.sin(delta))**2:Math.max(C,C+peak*(B+A*peak));
      if(w<0)continue;
      const q=x[n]+L/2,e=Math.sqrt(w),row=((j+na)%na)*stride;
      const left=Math.max(0,Math.ceil((q-e)/dx)),right=Math.min(nx,Math.floor((q+e)/dx));
      for(let i=left;i<=right;i++){
-      const radial=b-Math.sqrt(Math.max(0,w-(i*dx-q)**2));
+      const d2=(i*dx-q)**2;
+      let radial;
+      if(ball)radial=c*cos-Math.sqrt(Math.max(0,w-d2));
+      else if(d2<=C)radial=z/cos;
+      else if(v){
+       const gap=d2-C,root=Math.sqrt(Math.max(0,B*B+4*A*gap));
+       const h=B<0?(root-B)/(2*A):2*gap/(root+B);
+       radial=(z+h)/cos;
+      }else continue;
       if(radial<heights[row+i])heights[row+i]=radial;
      }
     }
@@ -225,9 +254,7 @@ function finishModel(config,source){
   for(const move of moves){
    if(move.kind!=='cut')continue;
    const {a:p,b:q,operationIndex:id}=move;
-   const r=operations[id].result.p.diameter/2;
-   if(prev>=0&&prev!==r)envelope(prev);
-   prev=r;
+   if(prev!==id){envelope(prev);prev=id;}
    const count=Math.max(1,Math.ceil(2*Math.max(Math.abs(q[0]-p[0])/dx,Math.abs(q[3]-p[3])*rad/da)));
    for(let i=0;i<=count;i++){
     const t=i/count,z=lerp(p[2],q[2],t);
@@ -261,9 +288,9 @@ function finishModel(config,source){
  return {size:[L,D,D],get triangles(){return cached??=build();}};
 }
 
-export function createCylindricalPreview(source,config,kit){
+export function createCylindricalPreview(source,config,kit,engine){
  const {operations,moves,safeZ,duration}=source.rotaryNC;
- const rotaryFinish=!!operations[0].result.p.rotaryFinish;
+ const rotaryFinish=operations.some(e=>e.result.p.rotaryFinish);
  const groups=operations.map((entry,i)=>({firstOperation:i,program:{operations:[entry],origin,p:entry.result.p}}));
  for(const m of moves){
   const g=groups[m.operationIndex];
@@ -273,7 +300,7 @@ export function createCylindricalPreview(source,config,kit){
   }
  }
  const plan={groups,operationCount:groups.length,duration,safeZ};
- const view={model:rotaryFinish?finishModel(config,source):cylinderModel(config),angle:0,setup:{originX:0,originY:0,originZValue:0}};
+ const view={model:rotaryFinish?finishModel(config,source,engine):cylinderModel(config),angle:0,setup:{originX:0,originY:0,originZValue:0}};
  return {indexed:true,cylindrical:true,rotaryFinish,view,frame:kit.indexedFrame,plan,source,config,
   angle:groups[0].angle??0,operationIndex:0,groupIndex:0,kind:'ready',
   result:{origin,operations,p:operations[0].result.p},
@@ -284,15 +311,28 @@ export function createCylindricalPreview(source,config,kit){
 }
 
 export function createCylindricalSimulation(source,config,options,kit,engine){
- const sim=createCylindricalPreview(source,config,kit);
+ const sim=createCylindricalPreview(source,config,kit,engine);
  const {moves,operations,duration}=source.rotaryNC;
  const stock=kit.createRotaryVolume(config,options.quality);
- const tool=sim.rotaryFinish?makeBallSweeper(stock,config,operations):makeSweeper(stock,config,operations,engine);
+ // One material grid for the entire program. Only occupied -> empty
+ // transitions count. Keep integer totals so seeking and long sequences
+ // of overlapping layers cannot introduce rounding drift.
+ const counts=new Uint32Array(operations.length),removedByOperation=Array(operations.length).fill(0);
+ const unit=stock.dx*stock.dy*stock.dz;
+ let total=0;
+ function record(op,count){
+  counts[op]+=count;total+=count;
+  removedByOperation[op]=counts[op]*unit;
+  stock.removed=total*unit;
+ }
+ const surface=sim.rotaryFinish?makeSurfaceSweeper(stock,config,operations,record):null;
+ const trace=operations.some(e=>!e.result.p.rotaryFinish)?makeSweeper(stock,config,operations,engine,record):null;
  const signed=(config.reverse?-1:1)*rad;
  const spacing=Math.min(stock.dy,stock.dz)/3;
  let i=0,at=0,bin=0;
  function reset(){
-  i=at=bin=0;tool.reset();start();
+  i=at=bin=total=0;counts.fill(0);removedByOperation.fill(0);
+  stock.reset();surface?.reset();start();
  }
  function start(){
   const p=moves[0].a;
@@ -308,9 +348,9 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
    const m=moves[i],{a,b,kind,operationIndex:op}=m;
    const t=Math.min(stop,m.end),goal=fraction(m,t);
    let f=goal;
-   if(sim.rotaryFinish&&(kind==='cut'||kind==='plunge')){
-    const n=tool.bins(m);
-    f=tool.sweep(m,at,goal,bin,n);
+   if(operations[op].result.p.rotaryFinish&&(kind==='cut'||kind==='plunge')){
+    const n=surface.bins(m);
+    f=surface.sweep(m,at,goal,bin,n);
     if(f===(bin+1)/n)bin++;
    }else if(kind==='cut'){
     // A is discretized on a *block-anchored* lattice, not once per frame.
@@ -321,10 +361,10 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
     const edge=n?(bin+.5)/n:Infinity;
     f=Math.min(goal,edge);
     const angle=n?lerp(a[3],b[3],bin/n):a[3];
-    tool.sweep(op,lerp(a[0],b[0],at),lerp(a[0],b[0],f),a[2],angle*signed);
+    trace.sweep(op,lerp(a[0],b[0],at),lerp(a[0],b[0],f),a[2],angle*signed);
     if(f>=edge)bin++;
    }else if(kind==='plunge'){
-    tool.sweep(op,b[0],b[0],lerp(a[2],b[2],f),b[3]*signed);
+    trace.sweep(op,b[0],b[0],lerp(a[2],b[2],f),b[3]*signed);
    }
    sim.currentSegment=m;
    sim.kind=kind;sim.groupIndex=sim.operationIndex=op;
@@ -354,7 +394,7 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
   }
   return stop;
  }
- Object.assign(sim,{stock,options,reset,advance,playTarget});
+ Object.assign(sim,{stock,removedByOperation,options,reset,advance,playTarget});
  start();
  return sim;
 }

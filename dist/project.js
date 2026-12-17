@@ -33,7 +33,7 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 // Older readers must not drop the index moves and regenerate a 3-axis job.
 // Older readers must not silently discard the spindle limits or workholding.
-const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29;
+const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29,projectRotaryStockVersion=30;
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
@@ -65,7 +65,8 @@ function invalidRotaryFinish(){
 }
 function rotaryFinishParameters(input){
  const f=input.rotaryFinish;
- if(!f||input.operation!=='parallel'||input.tool!=='ball'||input.areaMode!=='stock'||input.cylinderTrace||
+ const rough=f?.roughing===true,rest=f?.useRest===true;
+ if(!f||input.operation!=='parallel'||!(input.tool==='ball'||rough&&input.tool==='flat')||input.areaMode!=='stock'||input.cylinderTrace||
     input.restMachining||input.assemblyIds||input.rotaryAngle!==undefined||input.areaFaces?.length||
     !['model','relief'].includes(f.mode)||!['longitudinal','circular','spiral'].includes(f.strategy)||
     typeof f.reverse!=='boolean'||typeof f.prepared!=='boolean')invalidRotaryFinish();
@@ -73,7 +74,16 @@ function rotaryFinishParameters(input){
  if(![diameter,length,clearance,step,scallop,tolerance,depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
     ![angle,offsetX,offsetY,offsetZ].every(x=>Number.isFinite(x)&&Math.abs(x)<=10000)||Math.abs(angle)>360||
     clearance<.1||mode==='relief'&&(depth>=diameter/2||offsetY!==0||offsetZ!==0))invalidRotaryFinish();
- return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared};
+ const valid=v=>Number.isFinite(v)&&v>=.001&&v<=10000;
+ if(Object.hasOwn(f,'roughing')&&typeof f.roughing!=='boolean'||Object.hasOwn(f,'useRest')&&typeof f.useRest!=='boolean'||
+    (rough||rest)&&prepared||rough&&(mode!=='model'||!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000||typeof f.useRest!=='boolean')||
+    rest&&(mode!=='model'||!rough&&!valid(f.restLimit)))invalidRotaryFinish();
+ return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared,
+  ...(rough?{roughing:true,useRest:rest,stepDown:f.stepDown,allowance:f.allowance}:rest?{useRest:true,restLimit:f.restLimit}:{})};
+}
+function hasRotaryStock(doc){
+ const has=e=>{const f=e?.parameters?.rotaryFinish;return f?.roughing===true||f?.useRest===true;};
+ return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
 }
 export function hasRotaryFinish(doc){
  return !!(doc?.draft?.parameters?.rotaryFinish||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.rotaryFinish));
@@ -620,7 +630,7 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=hasRotaryFinish(state)?{version:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+ const protection=hasRotaryFinish(state)?{version:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
@@ -630,7 +640,9 @@ export function parseProject(raw){
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
  // A prior release must never open an X/A cut as an ordinary XY trace.
- const finish=data.version===projectRotaryFinishVersion;
+ const stockVersion=data.version===projectRotaryStockVersion;
+ if(stockVersion!==hasRotaryStock(data))invalidRotaryFinish();
+ const finish=stockVersion||data.version===projectRotaryFinishVersion;
  if(finish!==hasRotaryFinish(data))invalidRotaryFinish();
  if(finish){
   if(data.rotary||data.assembly||data.drawing||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)invalidRotaryFinish();

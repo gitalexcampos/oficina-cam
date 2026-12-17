@@ -1,6 +1,8 @@
 // Mach3 cylindrical Trace and rotary finishing. Only rounded G54 moves feed
 // collision check, the timeline and the post. Never send this to the XYZ post.
 const messages={
+ roughTool:['Use uma fresa de topo reto ou esférica com corte útil suficiente.','Use a flat or ball end mill with enough cutting length.','Use una fresa plana o esférica con suficiente longitud de corte.','Flach- oder Kugelfräser mit ausreichender Schneidenlänge verwenden.','Usare una fresa piana o sferica con taglio utile sufficiente.','Utilisez une fraise plate ou boule avec une longueur taillée suffisante.'],
+ stock:['Recalcule e inclua todas as operações anteriores de desbaste na ordem original.','Recalculate and include all previous roughing operations in their original order.','Recalcule e incluya todas las operaciones de desbaste previas en su orden original.','Alle vorigen Schruppvorgänge in der ursprünglichen Reihenfolge neu berechnen und auswählen.','Ricalcolare e includere tutte le sgrossature precedenti nel loro ordine originale.','Recalculez et incluez toutes les ébauches précédentes dans leur ordre initial.'],
  prepared:['Confirme que a peça já foi desbastada antes do acabamento rotativo.','Confirm that the part has already been roughed before rotary finishing.','Confirme que la pieza ya se ha desbastado antes del acabado rotativo.','Bestätigen Sie vor dem Drehachs-Schlichten, dass das Werkstück bereits geschruppt wurde.','Confermare che il pezzo sia già stato sgrossato prima della finitura rotativa.','Confirmez que la pièce est déjà ébauchée avant la finition rotative.'],
  spiral:['A espiral exige rotação contínua de A. Confira a máquina ou escolha outra estratégia.','Spiral requires continuous A rotation. Check the machine or choose another strategy.','La espiral requiere rotación continua de A. Revise la máquina o cambie de estrategia.','Die Spirale erfordert eine kontinuierliche A-Drehung. Maschine prüfen oder andere Strategie wählen.','La spirale richiede la rotazione continua di A. Controllare la macchina o cambiare strategia.','La spirale exige une rotation continue de A. Vérifiez la machine ou changez de stratégie.'],
  finishSetup:['Use somente acabamentos rotativos da mesma peça e montagem.','Use only rotary finishing operations on the same part and setup.','Use solo acabados rotativos de la misma pieza y montaje.','Nur Drehachs-Schlichtbahnen am selben Teil in derselben Aufspannung verwenden.','Usare solo finiture rotative sullo stesso pezzo e staffaggio.','Utilisez uniquement des finitions rotatives de la même pièce et du même montage.'],
@@ -26,7 +28,7 @@ const positive=v=>Number.isFinite(v)&&v>0;
 const text=v=>String(v??'').normalize('NFD').replace(/[^A-Za-z0-9 ._+-]/g,' ').replace(/ +/g,' ').slice(0,44);
 const stockKeys=['diameter','length','clearance','reverse'];
 const finishSetupKeys=[...stockKeys,'mode','offsetX','offsetY','offsetZ','angle','depth'];
-const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared'];
+const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared','roughing','stepDown','allowance','useRest','restLimit'];
 const same=(a,b,keys)=>a&&b&&keys.every(k=>a[k]===b[k]);
 
 function toolRadius(p,depth,engine,fail){
@@ -77,6 +79,29 @@ function motion(kind,dx,dz,da,p,m,radius,descending){
  return {feed,...stopped(60*length/feed,length/accel(axis))};
 }
 
+// Compare the actual air blocks with the same G61 retract, transfer and
+// plunge the post would emit. A tie keeps the original certified path.
+export function rotaryAirLink(p,machine,safeZ){
+ const radius=p.rotaryFinish.diameter/2;
+ return (path,start,end)=>{
+  const a=path[start],b=path[end];
+  const dx=Math.abs(b[0]-a[0]),da=b[1]-a[1];
+  const turn=Math.abs(machine.rotaryA.continuous?da-360*Math.round(da/360):da);
+  let transfer=motion('rapid',0,safeZ-a[2],0,p,machine).duration+
+   motion('plunge',0,safeZ-b[2],0,p,machine).duration;
+  if(dx)transfer+=motion('rapid',dx,0,0,p,machine).duration;
+  if(turn)transfer+=motion('index',0,0,turn,p,machine).duration;
+  let air=0;
+  for(let i=start;i<end;i++){
+   const q=path[i],r=path[i+1];
+   air+=motion('cut',Math.abs(q[0]-r[0]),Math.abs(q[2]-r[2]),Math.abs(q[1]-r[1]),
+    p,machine,Math.max(radius,q[2],r[2]),r[2]<q[2]).duration;
+   if(air>transfer)return true;
+  }
+  return false;
+ };
+}
+
 export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
  const language=['pt','en','es','de','it','fr'].indexOf(lang);
  const finish=!!entries?.[0]?.result?.p?.rotaryFinish;
@@ -101,9 +126,31 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
  };
  if(axis.jaws&&axis.jaws.gripDiameter>diameter+2e-6)throw Error(t('gap'));
  let lift=guard.sweepRadius+clearance;
+ const fromStock=finish&&setup.roughing===true;
+ const sources=[];
+ let finished=false;
  for(const e of entries){
   const r=e?.result,p=r?.p,c=p?.[key];
-  if(finish&&c&&(c.prepared!==true||e.parameters?.rotaryFinish&&e.parameters.rotaryFinish.prepared!==true))fail('prepared');
+  if(finish&&c){
+   const rough=c.roughing===true,rest=c.useRest===true;
+   if(!rough&&!rest&&(c.prepared!==true||e.parameters?.rotaryFinish&&e.parameters.rotaryFinish.prepared!==true))fail('prepared');
+   if(c.roughing!=null&&typeof c.roughing!=='boolean'||c.useRest!=null&&typeof c.useRest!=='boolean')fail('finishSetup');
+   if(fromStock){
+    if(typeof r.rotaryId!=='string'||!r.rotaryId.trim()||sources.includes(r.rotaryId)||rough&&finished)fail('stock');
+    if(e.parameters&&!same(p,e.parameters,['tool','diameter','flute']))fail('tool');
+    if(!rough)finished=true;
+   }
+   if((rough||rest)&&(c.prepared!==false||c.mode!=='model'||!fromStock))fail('stock');
+   if(rough&&(!positive(c.stepDown)||c.stepDown<.001||c.stepDown>10000||typeof c.useRest!=='boolean'||
+      !Number.isFinite(c.allowance)||c.allowance<0||c.allowance>10000))fail('finishSetup');
+   if(rest){
+    const stats=r.surfaceStats,ids=r.rotarySources;
+    if(!sources.length||stats?.restApplied!==true||stats.restOperations!==sources.length||
+       !Array.isArray(ids)||ids.length!==sources.length||sources.some((id,i)=>!id||id!==ids[i])||
+       !rough&&(!positive(c.restLimit)||!Number.isFinite(stats.restMaxMM)||stats.restMaxMM<0||stats.restMaxMM>c.restLimit+1e-8))fail('stock');
+   }else if(fromStock&&!rough)fail('stock');
+   sources.push(r.rotaryId);
+  }
   if(p?.operation!==operation||p[other]!=null||p.rotaryAngle!==undefined||p.assemblyIds||p.restMachining||r.assemblyParts||
      !same(c,setup,finish?finishSetupKeys:stockKeys)||e.needsAreaReview||
      e.parameters&&(e.parameters.operation!==operation||e.parameters[other]!=null||
@@ -120,8 +167,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
       ![c.step,c.scallop,c.tolerance,c.depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
       c.mode==='relief'&&(c.depth>=radius||c.offsetY!==0||c.offsetZ!==0))fail('finishSetup');
    if(c.strategy==='spiral'&&!continuous)fail('spiral');
-   if(p.tool!=='ball'||!positive(p.diameter)||!positive(p.flute)||p.flute<p.diameter/2||
-      p.reach!=null&&p.reach!==''&&(!positive(p.reach)||p.reach+1e-9<p.flute))fail('finishTool');
+   if(!(p.tool==='ball'||c.roughing&&p.tool==='flat')||!positive(p.diameter)||!positive(p.flute)||p.tool==='ball'&&p.flute<p.diameter/2||
+      p.reach!=null&&p.reach!==''&&(!positive(p.reach)||p.reach+1e-9<p.flute))fail(c.roughing?'roughTool':'finishTool');
    if(!positive(p.feed)||!positive(p.plunge)||!Number.isFinite(p.rpm)||p.rpm<1||p.rpm>1e6)fail('tool');
   }else if(!positive(p.depth)||p.depth<.001||p.depth>=radius||p.depth>p.flute+1e-9)fail('depth');
   checkAngle((finish&&reverse?-1:1)*c.angle);
@@ -148,7 +195,9 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
    duration=end;pos=b;
   };
   const change=operationIndex>0&&engine.requiresToolChange(operations[operationIndex-1],e);
-  headers.push({change,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
+  const stage=!finish?'':c.roughing?'(ROUGH / RADIAL STEP '+mm(c.stepDown)+' / ALLOWANCE '+mm(c.allowance)+(c.useRest?' / REST':'')+')':
+   c.useRest?'(FINISH / VERIFIED STOCK UP TO '+mm(e.result.surfaceStats.restMaxMM)+' MM)':'';
+  headers.push({stage,change,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
   if(change){
    toolChanges++;
    if(machine.toolChangeSeconds)add('dwell',pos[0],safeZ,pos[3],machine.toolChangeSeconds);
@@ -156,17 +205,23 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
   add('dwell',pos[0],safeZ,pos[3],3);
   for(const path of paths){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
-   let first=null,cut=false;
+   let first=null,cut=false,offsetA=0;
    for(const point of path){
     if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))fail('invalid');
     let rawA,x,z;
     if(finish){
-     // The surface planner already applied X offsets and the ball compensation.
+     // The surface planner already applied X offsets and cutter compensation.
      // Its angles are unwrapped and physical. Change sign exactly once here.
      x=Number(mm(point[0]));rawA=reverse?-point[1]:point[1];z=up(point[2]);
+     // Choose the nearest equivalent turn only at safe Z. Keep every
+     // subsequent delta intact, including multi-turn spiral segments.
+     if(fromStock&&continuous){
+      if(!first)offsetA=Math.round((pos[3]-rawA)/360)*360;
+      rawA+=offsetA;
+     }
      if(Math.abs(point[0])>length/2+1e-8||Math.abs(x)>length/2+.00050001||
         point[2]<=0||point[2]>radius+.05000001||z<=0||z>=safeZ)fail('finishPath');
-     if(radius-point[2]>p.flute+1e-8)fail('finishTool');
+     if(radius-point[2]>p.flute+1e-8)fail(c.roughing?'roughTool':'finishTool');
     }else{
      if(Math.abs(point[2]-(p.top-p.depth))>.00100001)fail('invalid');
      const y=point[1]-height/2;
@@ -205,8 +260,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
  // Do not expose a partial program before checking even the final move.
  // Metadata and frozen moves are snapshots, independent of later UI edits.
  function* lines(){
-  yield* [finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
-   ...(finish?['(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
+  yield* [fromStock?'(OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3)':finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
+   ...(finish?[fromStock?'(CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH)':'(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
     ...(continuous?['(ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE)']:[])]:[]),
    '(A ABOUT X / G54 AT CYLINDER CENTRE / A0 START / ROLLOVER OFF)',
    '(CONFIRM G93 INVERSE TIME AND CONTINUOUS ROTARY DRIVE BEFORE USE)',
@@ -222,6 +277,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
     if(prior>=0)yield 'M5';
     yield '(OP '+(m.operationIndex+1)+' / '+op.name+')';
     yield '(TOOL T'+op.tool+' / '+op.cutter+' / D'+op.diameter+')';
+    if(op.stage)yield op.stage;
     if(prior<0)yield 'T'+op.tool;
     if(op.change){
      if(op.tool===headers[prior].tool)yield '(SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED)';

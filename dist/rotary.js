@@ -294,7 +294,9 @@ export function mountRotary(kit,host){
  function progress(play,pending,playing){
   const g=play.plan.groups[play.groupIndex],turning=play.kind==='index';
   const text=play.rotaryFinish?'X/Z/A':play.cylindrical?'X/A':turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
-  get('live').textContent=text+' · A '+Number(play.angle.toFixed(3))+'°';
+  const removal=play.removedByOperation&&play.result?.operations?.[0]?.result.p.rotaryFinish?.roughing;
+  get('live').textContent=text+' · A '+Number(play.angle.toFixed(3))+'°'+(removal?
+   ' · −'+(play.removedByOperation[play.groupIndex]/1000).toFixed(2)+' cm³ · Σ −'+(play.removedByOperation.reduce((a,b)=>a+b,0)/1000).toFixed(2)+' cm³':'');
   if(turning)$('sim-state').textContent=text+' · G54 Z+'+play.plan.safeZ.toFixed(3)+' mm';
   if(!pending||playing)get('group').value=play.groupIndex;
   if(!pending)detail(play);
