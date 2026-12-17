@@ -3,6 +3,7 @@ import {getLanguage,subscribeLanguage} from './i18n.js';
 const webVersionText={
  de:{title:'Webversion',version:'Anwendungsversion',message:'Speichern Sie Ihr Projekt und laden Sie die Seite im Browser neu, um die neueste veröffentlichte Version zu verwenden.',close:'Schließen'},
  it:{title:'Versione web',version:'Versione dell’applicazione',message:'Per caricare l’ultima versione pubblicata, salva il progetto e ricarica la pagina nel browser.',close:'Chiudi'},
+ ru:{title:'Веб-версия',version:'Версия приложения',message:'Чтобы загрузить последнюю опубликованную версию, сохраните проект и обновите страницу в браузере.',close:'Закрыть'},
  fr:{title:'Version web',version:'Version de l’application',message:'Pour charger la dernière version publiée, enregistrez votre projet et actualisez la page du navigateur.',close:'Fermer'},
  pt:{title:'Versão web',version:'Versão do aplicativo',message:'Para carregar a versão publicada mais recente, salve seu projeto e atualize a página do navegador.',close:'Fechar'},
  en:{title:'Web version',version:'Application version',message:'To load the latest published version, save your project and refresh the browser page.',close:'Close'},
@@ -11,6 +12,7 @@ const webVersionText={
 const desktopDownload={
  de:{label:'Desktop-App herunterladen',page:''},
  it:{label:'Scarica app desktop',page:''},
+ ru:{label:'Скачать приложение',page:''},
  fr:{label:'Télécharger l’appli de bureau',page:''},
  pt:{label:'Baixar versão desktop',page:'pt.html'},
  en:{label:'Download desktop app',page:''},

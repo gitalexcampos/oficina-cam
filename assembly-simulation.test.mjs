@@ -83,7 +83,7 @@ const $=id=>{
  return nodes.get(id);
 };
 const doc={getElementById:$,createElement:()=>({})};
-for(const language of ['en','pt','es','fr','de','it']){
+for(const language of ['en','pt','es','fr','de','it','ru']){
  setLanguage(language,{persist:false});
  syncAssemblySimulation(doc,model,detail);
  assert.equal($('sim-region').value,'second');

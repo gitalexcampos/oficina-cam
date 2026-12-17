@@ -126,7 +126,7 @@ assert.throws(()=>run([band],{strategy:'spiral'}),/360/);
 assert.throws(()=>run([band],{step:.00001}),/large/);
 assert.doesNotThrow(()=>run([band],{},{flute:3.6}));
 assert.throws(()=>run([other],{},{flute:3.6}),/cutting length/);
-for(const lang of ['pt','en','es','de','it','fr']){
+for(const lang of ['pt','en','es','de','it','fr','ru']){
  assert.throws(()=>rotarySurfacePaths(model,tool({regions:[band],strategy:'spiral'}),()=>{},lang),
   e=>e.message.includes('360')&&e.message.length>35);
 }

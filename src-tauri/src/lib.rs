@@ -26,39 +26,47 @@ struct SelectedFile { path: String, name: String }
 struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
 // Same locale order for the file filters, titles and unsaved-work dialog.
-type DialogLabels = [&'static str; 6];
+type DialogLabels = [&'static str; 7];
 
-fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr]: DialogLabels) -> &'static str {
+fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru]: DialogLabels) -> &'static str {
     match language {
         Some("pt") => pt,
         Some("es") => es,
         Some("de") => de,
         Some("it") => it,
         Some("fr") => fr,
+        Some("ru") => ru,
         _ => en,
     }
 }
 
 fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
     let action = if save {
-        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer"])
+        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer", "Сохранить"])
     } else {
-        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir"])
+        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir", "Открыть"])
+    };
+    // The Russian filter uses the nominative, the verb in the title takes the accusative.
+    let label = match (language, label) {
+        (Some("ru"), "карта высот PNG") => "карту высот PNG",
+        (Some("ru"), "программа ЧПУ") => "программу ЧПУ",
+        (Some("ru"), "библиотека инструментов") => "библиотеку инструментов",
+        _ => label,
     };
     if language == Some("de") { format!("{label} {action}") } else { format!("{action} {label}") }
 }
 
 fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
     let (labels, extensions): (DialogLabels, &'static [&'static str]) = match kind {
-        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
-        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP"], &["step", "stp", "ste"]),
-        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL"], &["stl"]),
-        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG"], &["png"]),
-        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM"], &["ofcam", "json"]),
-        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC"], &["tap", "nc", "ngc", "gcode"]),
-        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils"], &["json"]),
-        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage"], &["json"]),
-        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO", "модель CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
+        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP", "модель STEP"], &["step", "stp", "ste"]),
+        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL", "модель STL"], &["stl"]),
+        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG"], &["png"]),
+        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM"], &["ofcam", "json"]),
+        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ"], &["tap", "nc", "ngc", "gcode"]),
+        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов"], &["json"]),
+        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки"], &["json"]),
+        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
         _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
     };
     Ok((dialog_text(language, labels), extensions))
@@ -166,23 +174,31 @@ fn notify_project_launch(app: &tauri::AppHandle, paths: impl IntoIterator<Item =
     }
 }
 
+fn close_prompt(language: Option<&str>) -> (&'static str, &'static str) {
+    let title = dialog_text(language, [
+        "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?",
+        "Oficina CAM schließen?", "Chiudere Oficina CAM?", "Fermer Oficina CAM ?",
+        "Закрыть Oficina CAM?",
+    ]);
+    let description = dialog_text(language, [
+        "You have unsaved changes. Close Oficina CAM without saving them?",
+        "Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?",
+        "Tiene cambios sin guardar. ¿Quiere cerrar Oficina CAM sin guardarlos?",
+        "Es gibt ungespeicherte Änderungen. Möchten Sie Oficina CAM schließen, ohne die Änderungen zu speichern?",
+        "Ci sono modifiche non salvate. Chiudere Oficina CAM senza salvarle?",
+        "Des modifications n’ont pas été enregistrées. Fermer Oficina CAM sans les enregistrer ?",
+        "Есть несохранённые изменения. Закрыть Oficina CAM без сохранения?",
+    ]);
+    (title, description)
+}
+
 #[tauri::command]
 async fn confirm_close(dirty: bool, language: Option<String>) -> Result<bool, String> {
     if !dirty { return Ok(true); }
-    let language = language.as_deref();
+    let (title, description) = close_prompt(language.as_deref());
     let answer = rfd::AsyncMessageDialog::new()
-        .set_title(dialog_text(language, [
-            "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?",
-            "Oficina CAM schließen?", "Chiudere Oficina CAM?", "Fermer Oficina CAM ?",
-        ]))
-        .set_description(dialog_text(language, [
-            "You have unsaved changes. Close Oficina CAM without saving them?",
-            "Há alterações que ainda não foram salvas. Deseja fechar o Oficina CAM sem salvar essas alterações?",
-            "Tiene cambios sin guardar. ¿Quiere cerrar Oficina CAM sin guardarlos?",
-            "Es gibt ungespeicherte Änderungen. Möchten Sie Oficina CAM schließen, ohne die Änderungen zu speichern?",
-            "Ci sono modifiche non salvate. Chiudere Oficina CAM senza salvarle?",
-            "Des modifications n’ont pas été enregistrées. Fermer Oficina CAM sans les enregistrer ?",
-        ]))
+        .set_title(title)
+        .set_description(description)
         .set_level(rfd::MessageLevel::Warning)
         .set_buttons(rfd::MessageButtons::YesNo)
         .show().await;
@@ -297,6 +313,28 @@ mod tests {
         for url in ["https://example.com", "file:///tmp/project.html", "https://tauri.localhost.evil.test", "http://tauri.localhost:3000"] {
             assert!(!local_navigation(&tauri::Url::parse(url).unwrap()));
         }
+    }
+
+    #[test]
+    fn russian_dialogs_preserve_extensions_and_localize_titles() {
+        let ru = Some("ru");
+        for (kind, noun) in [
+            ("model", "модель CAD"), ("step", "модель STEP"), ("stl", "модель STL"),
+            ("png", "карту высот PNG"), ("project", "проект Oficina CAM"),
+            ("gcode", "программу ЧПУ"), ("tools", "библиотеку инструментов"),
+            ("presets", "наборы параметров обработки"), ("export", "файл Oficina CAM"),
+        ] {
+            let (filter, extensions) = file_kind(kind, ru).unwrap();
+            assert_eq!(extensions, file_kind(kind, None).unwrap().1);
+            assert_eq!(file_title(ru, filter, false), format!("Открыть {noun}"));
+            assert_eq!(file_title(ru, filter, true), format!("Сохранить {noun}"));
+        }
+        assert_eq!(file_kind("tools", ru).unwrap().0, "библиотека инструментов");
+        assert_eq!(close_prompt(ru), (
+            "Закрыть Oficina CAM?",
+            "Есть несохранённые изменения. Закрыть Oficina CAM без сохранения?",
+        ));
+        assert_eq!(close_prompt(Some("unknown")), close_prompt(None));
     }
 
     #[test]

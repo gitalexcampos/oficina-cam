@@ -190,7 +190,7 @@ assert.throws(()=>rotarySurfacePaths(part,params({},{tool:'flat'})),/ball end/);
 assert.throws(()=>rotarySurfacePaths(part,params({mode:'relief'})),/stock/);
 assert.throws(()=>rotarySurfacePaths(image(1,false),params({...relief.rotaryFinish,depth:9})),/stock/);
 assert.throws(()=>rotarySurfacePaths({...part,triangles:[part.triangles[0]]},centred),/radial surface/);
-for(const lang of ['pt','en','es','de','it','fr']){
+for(const lang of ['pt','en','es','de','it','fr','ru']){
  assert.throws(()=>rotarySurfacePaths(part,params({step:0}),()=>{},lang),e=>e.message.length>24);
 }
 // Verify the actual nominal cusp at the midpoint of neighbouring paths.

@@ -43,6 +43,7 @@ function invalidWrappedTrace(){
   es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con G93.',
   de:'Ungültige Zylindergravur. Zylinder, Zeichnung und G93-Kompatibilität prüfen.',
   it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con G93.',
+  ru:'Неверный проект цилиндрической гравировки. Проверьте цилиндр, чертёж и совместимость с G93.',
   fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec G93.'
  })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and G93 compatibility.');
 }
@@ -62,6 +63,7 @@ function invalidRotaryFinish(){
   es:'Revise la configuración cilíndrica, la fresa esférica y el acabado rotativo.',
   de:'Zylinderaufspannung, Kugelfräser und Einstellungen für Rotationsschlichten prüfen.',
   it:'Controllare montaggio cilindrico, fresa sferica e impostazioni di finitura rotativa.',
+  ru:'Проверьте установку цилиндра, сферическую фрезу и настройки чистовой обработки с вращением.',
   fr:'Vérifiez le montage cylindrique, la fraise boule et les réglages de finition rotative.'
  })[lang]??'Check the cylinder setup, ball end mill and rotary finishing parameters.');
 }
@@ -72,6 +74,7 @@ function invalidRotaryRegions(){
   es:'Regiones rotativas no válidas. Revise los límites de X y A y evite solapamientos.',
   de:'Ungültige Drehbereiche. Grenzen für X und A prüfen und Überlappungen vermeiden.',
   it:'Regioni rotative non valide. Verificare i limiti X e A ed evitare sovrapposizioni.',
+  ru:'Некорректные области обработки с вращением. Проверьте границы по X и A и исключите пересечения.',
   fr:'Régions rotatives invalides. Vérifiez les limites de X et A et évitez les chevauchements.'
  })[lang]??'Invalid rotary regions. Check the X and A limits and avoid overlapping regions.');
 }

@@ -41,7 +41,7 @@ fs.mkdirSync(folder,{recursive:true});
   const ids=rotary?['mach3','mach4','fluidnc','ddcs31']:['mach3','mach4','fluidnc','ddcs31','ddcs41','ddcsexpert'];
   assert.equal(await select.locator('option').count(),8);
   if(!rotary){
-   const languages=['en','es','de','it','fr','pt'];
+   const languages=['en','es','de','it','fr','ru','pt'];
    for(const lang of languages){
     await page.evaluate(lang=>setLanguage(lang),lang);
     for(const id of [...ids,'grbl','linuxcnc']){

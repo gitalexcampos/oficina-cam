@@ -16,6 +16,7 @@ function machineRotaryAxis(a){
    es:'Revise los límites del eje A y las dimensiones de la sujeción.',
    de:'Grenzwerte der A-Achse und Maße der Spannmittel prüfen.',
    it:'Verificare i limiti dell’asse A e le dimensioni dello staffaggio.',
+   ru:'Проверьте пределы перемещения оси A и размеры креплений.',
    fr:'Vérifiez les limites de l’axe A et les dimensions du bridage.'
   })[lang]??'Check A-axis limits and workholding dimensions.');
  };

@@ -2006,24 +2006,24 @@ function wrappedTarget(chosen){
  return {rotaryNC,operations:rotaryNC.operations};
 }
 function rotaryLabel(values){
- return values[['pt','en','es','de','it','fr'].indexOf(document.documentElement.lang.slice(0,2))]??values[1];
+ return values[['pt','en','es','de','it','fr','ru'].indexOf(document.documentElement.lang.slice(0,2))]??values[1];
 }
 function initIndexedEntry(){
  const b=document.createElement('button');
  b.type='button';b.id='rotary-open';b.setAttribute('data-i18n-skip','');
  b.style.cssText='margin:0 0 12px;width:100%';
  const refresh=()=>{
-  b.textContent=rotaryLabel(['4 eixos · A indexado (3+1)','4 axes · Indexed A (3+1)','4 ejes · A indexado (3+1)','4 Achsen · A indexiert (3+1)','4 assi · A indicizzato (3+1)','4 axes · A indexé (3+1)']);
+  b.textContent=rotaryLabel(['4 eixos · A indexado (3+1)','4 axes · Indexed A (3+1)','4 ejes · A indexado (3+1)','4 Achsen · A indexiert (3+1)','4 assi · A indicizzato (3+1)','4 axes · A indexé (3+1)',"4 оси · Индексация A (3+1)"]);
   rotaryUI?.language();machineLibraryUI?.language?.();cylTrace?.language();
   for(const mode of ['rough','relief','model']){
    const button=$('ribbon-rotary-'+mode);
    if(button)button.querySelector('span').textContent=rotaryLabel(mode==='rough'?
-    ['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D']:mode==='relief'?
-    ['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique']:
-    ['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue']);
+    ['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"]:mode==='relief'?
+    ['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique',"Цилиндрический рельеф"]:
+    ['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue',"Непрерывная ротационная чистовая обработка"]);
   }
   const wrap=$('ribbon-cylinder-trace');
-  if(wrap)wrap.querySelector('span').textContent=rotaryLabel(['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique']);
+  if(wrap)wrap.querySelector('span').textContent=rotaryLabel(['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique',"Гравировка по линии на цилиндре"]);
  };
  const anchor=$('assembly-mode')?.parentElement;
  if(!anchor)return;
@@ -2070,7 +2070,7 @@ async function indexedModule(){
   return rotaryUI;
  }).catch(error=>{
   rotaryLoading=null;console.warn('3+1',error);
-  throw Error(rotaryLabel(['Falha ao carregar 3+1. Tente novamente.','Could not load 3+1. Please retry.','No se pudo cargar 3+1. Vuelva a intentarlo.','3+1 konnte nicht geladen werden. Erneut versuchen.','Impossibile caricare 3+1. Riprovare.','Impossible de charger 3+1. Réessayez.']));
+  throw Error(rotaryLabel(['Falha ao carregar 3+1. Tente novamente.','Could not load 3+1. Please retry.','No se pudo cargar 3+1. Vuelva a intentarlo.','3+1 konnte nicht geladen werden. Erneut versuchen.','Impossibile caricare 3+1. Riprovare.','Impossible de charger 3+1. Réessayez.',"Не удалось загрузить 3+1. Повторите попытку."]));
  });
  return rotaryLoading;
 }

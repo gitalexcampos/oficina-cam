@@ -1,10 +1,10 @@
 // Lazy 3+1 post. An index is a separate, stopped event between XYZ
 // programs. Never carry an angular coordinate into the XYZ/Wasm motion writer.
 const messages={
- post:['Escolha um pós-processador Mach3 ou outro perfil com indexação A.','Choose Mach3 or another post with A-axis indexing.','Elija Mach3 u otro perfil con indexación en A.','Wählen Sie Mach3 oder einen anderen Postprozessor mit A-Indexierung.','Scegliere Mach3 o un altro postprocessor con indicizzazione A.','Choisissez Mach3 ou un autre post-processeur avec indexation A.'],
- setup:['Confira o bloco, o raio de giro, a folga e o avanço angular.','Check stock, swept radius, clearance and angular feed.','Compruebe el bloque, el radio de giro, la holgura y el avance angular.','Prüfen Sie Rohteil, Schwenkradius, Sicherheitsabstand und Winkelvorschub.','Controllare grezzo, raggio di rotazione, distanza di sicurezza e avanzamento angolare.','Vérifiez le brut, le rayon de rotation, le dégagement et l’avance angulaire.'],
- invalid:['Confira o G54 no eixo A e recalcule as operações na posição indicada.','Check G54 on the A axis and recalculate the operations at the indicated angle.','Verifique G54 en el eje A y recalcule las operaciones en la posición indicada.','Prüfen Sie G54 auf der A-Achse und berechnen Sie die Bearbeitungen für den angegebenen Winkel neu.','Verificare G54 sull’asse A e ricalcolare le operazioni nella posizione indicata.','Vérifiez G54 sur l’axe A et recalculez les opérations à l’angle indiqué.'],
- tools:['Use números de ferramenta de 1 a 255 no Mach3 / Mach4.','Use tool numbers from 1 to 255 in Mach3 / Mach4.','Use números de herramienta de 1 a 255 en Mach3 / Mach4.','Verwenden Sie in Mach3 / Mach4 Werkzeugnummern von 1 bis 255.','Usare numeri utensile da 1 a 255 in Mach3 / Mach4.','Utilisez les numéros d’outil de 1 à 255 dans Mach3 / Mach4.'],
+ post:['Escolha um pós-processador Mach3 ou outro perfil com indexação A.','Choose Mach3 or another post with A-axis indexing.','Elija Mach3 u otro perfil con indexación en A.','Wählen Sie Mach3 oder einen anderen Postprozessor mit A-Indexierung.','Scegliere Mach3 o un altro postprocessor con indicizzazione A.','Choisissez Mach3 ou un autre post-processeur avec indexation A.',"Выберите Mach3 или другой постпроцессор с индексацией по оси A."],
+ setup:['Confira o bloco, o raio de giro, a folga e o avanço angular.','Check stock, swept radius, clearance and angular feed.','Compruebe el bloque, el radio de giro, la holgura y el avance angular.','Prüfen Sie Rohteil, Schwenkradius, Sicherheitsabstand und Winkelvorschub.','Controllare grezzo, raggio di rotazione, distanza di sicurezza e avanzamento angolare.','Vérifiez le brut, le rayon de rotation, le dégagement et l’avance angulaire.',"Проверьте заготовку, радиус вращения, зазор и угловую подачу."],
+ invalid:['Confira o G54 no eixo A e recalcule as operações na posição indicada.','Check G54 on the A axis and recalculate the operations at the indicated angle.','Verifique G54 en el eje A y recalcule las operaciones en la posición indicada.','Prüfen Sie G54 auf der A-Achse und berechnen Sie die Bearbeitungen für den angegebenen Winkel neu.','Verificare G54 sull’asse A e ricalcolare le operazioni nella posizione indicata.','Vérifiez G54 sur l’axe A et recalculez les opérations à l’angle indiqué.',"Проверьте G54 по оси A и пересчитайте операции при указанном угле."],
+ tools:['Use números de ferramenta de 1 a 255 no Mach3 / Mach4.','Use tool numbers from 1 to 255 in Mach3 / Mach4.','Use números de herramienta de 1 a 255 en Mach3 / Mach4.','Verwenden Sie in Mach3 / Mach4 Werkzeugnummern von 1 bis 255.','Usare numeri utensile da 1 a 255 in Mach3 / Mach4.','Utilisez les numéros d’outil de 1 à 255 dans Mach3 / Mach4.',"В Mach3 / Mach4 используйте номера инструментов от 1 до 255."],
 };
 const format=v=>v.toFixed(3);
 const ascii=v=>String(v).normalize('NFD').replace(/[^a-zA-Z0-9 ._\/+-]/g,' ').replace(/\s+/g,' ').slice(0,80);
@@ -56,7 +56,7 @@ export function createRotaryProgram(entries,options,engine){
  const {createProgram,gcodeLines,requiresToolChange}=engine;
  const {guard}=options;
  const {postProcessor,shape,length,width,height,fixtureRadius=0,clearance,sweepRadius,degreesPerMinute,startAngle=0,acceleration}=options;
- const language=['pt','en','es','de','it','fr'].indexOf(options.language);
+ const language=['pt','en','es','de','it','fr','ru'].indexOf(options.language);
  const fail=key=>{throw Error(messages[key][language<0?1:language]);};
  const post=postProcessor==='mach3'?null:engine.getPostProcessor?.(postProcessor);
  if(postProcessor!=='mach3'&&(!postProcessor||!post?.indexed||!engine.postRotaryLines))fail('post');
