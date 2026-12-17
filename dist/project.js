@@ -12,7 +12,7 @@ import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
 import {migrateLegacyMachineHolder} from './machine-tool.js';
 import {validateFixtures} from './fixtures.js';
-import {validateAssembly} from './assembly.js';
+import {instanceGeometry,validateAssembly} from './assembly.js';
 import {isCADFaceAvailable} from './selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 
@@ -34,6 +34,8 @@ const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 // Older readers must not drop the index moves and regenerate a 3-axis job.
 // Older readers must not silently discard the spindle limits or workholding.
 const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29,projectRotaryStockVersion=30;
+// A reader without window support would recalculate a full cylinder.
+const projectRotaryRegionsVersion=31;
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
@@ -63,6 +65,39 @@ function invalidRotaryFinish(){
   fr:'Vérifiez le montage cylindrique, la fraise boule et les réglages de finition rotative.'
  })[lang]??'Check the cylinder setup, ball end mill and rotary finishing parameters.');
 }
+function invalidRotaryRegions(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Regiões rotativas inválidas. Confira os limites em X e A e evite sobreposições.',
+  es:'Regiones rotativas no válidas. Revise los límites de X y A y evite solapamientos.',
+  de:'Ungültige Drehbereiche. Grenzen für X und A prüfen und Überlappungen vermeiden.',
+  it:'Regioni rotative non valide. Verificare i limiti X e A ed evitare sovrapposizioni.',
+  fr:'Régions rotatives invalides. Vérifiez les limites de X et A et évitez les chevauchements.'
+ })[lang]??'Invalid rotary regions. Check the X and A limits and avoid overlapping regions.');
+}
+function projectRotaryRegions(items,length){
+ if(!Array.isArray(items)||!items.length||items.length>16)invalidRotaryRegions();
+ const regions=[],eps=1e-8;
+ for(const item of items){
+  if(!item||typeof item!=='object'||Array.isArray(item)||![Object.prototype,null].includes(Object.getPrototypeOf(item))||
+     Object.keys(item).length!==4||!['x0','x1','a0','span'].every(k=>Object.hasOwn(item,k)&&Number.isFinite(item[k])))invalidRotaryRegions();
+  const {x0,x1,a0,span}=item;
+  if(x0>=x1||x0< -length/2-eps||x1>length/2+eps||Math.abs(a0)>360||span<=0||span>360)invalidRotaryRegions();
+  // Unwrap relative to each preceding start. Only two adjacent copies
+  // can intersect a single turn. Touching edges are allowed.
+  for(const prev of regions){
+   if(Math.min(x1,prev.x1)-Math.max(x0,prev.x0)<=eps)continue;
+   const delta=((a0-prev.a0)%360+360)%360;
+   if(delta<prev.span-eps||delta+span>360+eps)invalidRotaryRegions();
+  }
+  regions.push({x0,x1,a0,span});
+ }
+ return regions;
+}
+function hasRotaryRegions(doc){
+ const has=e=>Object.hasOwn((e?.parameters??e?.result?.p)?.rotaryFinish??{},'regions');
+ return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
+}
 function rotaryFinishParameters(input){
  const f=input.rotaryFinish;
  const rough=f?.roughing===true,rest=f?.useRest===true;
@@ -79,6 +114,7 @@ function rotaryFinishParameters(input){
     (rough||rest)&&prepared||rough&&(mode!=='model'||!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000||typeof f.useRest!=='boolean')||
     rest&&(mode!=='model'||!rough&&!valid(f.restLimit)))invalidRotaryFinish();
  return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared,
+  ...(Object.hasOwn(f,'regions')?{regions:projectRotaryRegions(f.regions,length)}:{}),
   ...(rough?{roughing:true,useRest:rest,stepDown:f.stepDown,allowance:f.allowance}:rest?{useRest:true,restLimit:f.restLimit}:{})};
 }
 function hasRotaryStock(doc){
@@ -494,6 +530,13 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3'||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
   const image=!!(source?.format==='image'||source?.reliefEditor);
   if(selectedCAD.some(p=>p.rotaryFinish&&(p.rotaryFinish.mode==='relief')!==image)||image&&rotation.some(x=>x!==0))invalidRotaryFinish();
+  if(selectedCAD.some(p=>p.rotaryFinish?.regions)){
+   // Reuse cached bounds of the actual oriented vertices. Pending angles
+   // in the draft have not changed the machining frame yet.
+   const width=rotation.every(a=>a%360===0)?originalModel.size[0]:
+    instanceGeometry({sources:[{id:'part',model:originalModel}]},{sourceId:'part',rotation,position:[0,0,0]}).size[0];
+   for(const {rotaryFinish:f} of selectedCAD)if(f?.regions?.some(r=>r.x0<f.offsetX-width/2-1e-8||r.x1>f.offsetX+width/2+1e-8))invalidRotaryRegions();
+  }
   const first=operations[0]?.parameters.rotaryFinish;
   if(operations.some(e=>!first||!e.parameters.rotaryFinish||['diameter','length','reverse','clearance','mode','offsetX','offsetY','offsetZ','angle','depth'].some(k=>first[k]!==e.parameters.rotaryFinish[k])))invalidRotaryFinish();
  }
@@ -630,7 +673,7 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=hasRotaryFinish(state)?{version:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+ const protection=hasRotaryFinish(state)?{version:hasRotaryRegions(state)?projectRotaryRegionsVersion:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
@@ -640,9 +683,11 @@ export function parseProject(raw){
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
  // A prior release must never open an X/A cut as an ordinary XY trace.
+ const regional=data.version===projectRotaryRegionsVersion;
+ if(regional!==hasRotaryRegions(data))invalidRotaryRegions();
  const stockVersion=data.version===projectRotaryStockVersion;
- if(stockVersion!==hasRotaryStock(data))invalidRotaryFinish();
- const finish=stockVersion||data.version===projectRotaryFinishVersion;
+ if(!regional&&stockVersion!==hasRotaryStock(data))invalidRotaryFinish();
+ const finish=regional||stockVersion||data.version===projectRotaryFinishVersion;
  if(finish!==hasRotaryFinish(data))invalidRotaryFinish();
  if(finish){
   if(data.rotary||data.assembly||data.drawing||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)invalidRotaryFinish();

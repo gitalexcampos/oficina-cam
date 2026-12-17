@@ -7,7 +7,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const portable=path.resolve(process.argv[2],'Oficina-CAM.html'),site=path.resolve(process.argv[3]||'site');
 const main=fs.readFileSync(path.join(site,'index.html')),prev=process.argv[4]&&process.argv[4]!=='-'&&fs.readFileSync(process.argv[4]);
 const address='https://oficina.invalid/';
-const assets=['rotary-collisions.js','rotary-geometry.js','rotary-guards.js','rotary-hardware.js','rotary-machine.js','rotary-nc.js','rotary-renderer.js','rotary-simulation.js','rotary-surface-ui.js','rotary-text.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-trace.js','rotary-volume.js','rotary.css','rotary.js'];
+const assets=['rotary-collisions.js','rotary-geometry.js','rotary-guards.js','rotary-hardware.js','rotary-machine.js','rotary-nc.js','rotary-regions.js','rotary-renderer.js','rotary-simulation.js','rotary-surface-ui.js','rotary-text.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-trace.js','rotary-volume.js','rotary.css','rotary.js'];
 function hasRotaryStyle(){
  return Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText==='#rotary-dialog'));
 }

@@ -81,7 +81,7 @@ export function mountCylinderTrace(kit,host){
  $('program-list').before(note);
  wrap('height').value=10;
  let preview=null,cache=null,activeView=false;
- const surface=kit.mountSurfaceControls(host,{t,refresh,view:togglePreview,angle:a=>{if(preview)preview.angle=a;}});
+ const surface=kit.mountSurfaceControls(host,{kit,t,refresh,view:togglePreview,angle:a=>{if(preview)preview.angle=a;}});
  const title=f=>f?.mode?surface.tr(f.roughing?f.useRest?'restRough':'rough':f.mode):t('title');
  function textDrawing(){return kit.traceLettering(wrap('string').value,wrap('height').valueAsNumber,t('fontError'));}
  function letters(){
@@ -267,6 +267,7 @@ export function mountCylinderTrace(kit,host){
  }
  let renderer;
  function frame(play,info){
+  if(play.regional)return play.frame(info,hardware(play.config));
   const isPreview=!play.cylindrical||play===preview;
   if(!isPreview)renderer??=kit.createRotaryRenderer(host.engine);
   return kit.cylindricalFrame(play,renderer,{...info,hardware:hardware(play.config),
@@ -289,5 +290,5 @@ export function mountCylinderTrace(kit,host){
  function resume(){togglePreview(false);}
  language();
  return {open,activate,program,verify,context,withStock,refresh,surface,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
-  preview:()=>activeView?preview:null};
+  preview:()=>activeView?preview:surface.regions.preview()};
 }

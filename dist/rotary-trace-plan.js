@@ -1,6 +1,11 @@
 // Mach3 cylindrical Trace and rotary finishing. Only rounded G54 moves feed
 // collision check, the timeline and the post. Never send this to the XYZ post.
 const messages={
+ regions:['Confira os limites em X e A das regiões rotativas. Recalcule a operação.','Check the X and A limits of the rotary regions. Recalculate the operation.','Revise los límites X y A de las regiones rotativas. Vuelva a calcular la operación.','X- und A-Grenzen der Rotationsbereiche prüfen und Vorgang neu berechnen.','Verificare i limiti X e A delle regioni rotative e ricalcolare l’operazione.','Vérifiez les limites X et A des zones rotatives et recalculez l’opération.'],
+ overlap:['Há regiões rotativas sobrepostas na mesma operação. Separe as regiões.','Rotary regions overlap in this operation. Separate the regions.','Hay regiones rotativas superpuestas en esta operación. Separe las regiones.','Rotationsbereiche in diesem Vorgang überlappen sich. Bereiche trennen.','Le regioni rotative si sovrappongono nella stessa operazione. Separare le regioni.','Des zones rotatives se chevauchent dans cette opération. Séparez-les.'],
+ sectorSpiral:['A espiral exige uma volta completa de 360°. Para setores, use passadas circulares ou longitudinais.','Spiral requires a full 360° turn. Use circular or longitudinal passes for sectors.','La espiral requiere una vuelta completa de 360°. Use pasadas circulares o longitudinales para sectores.','Die Spirale erfordert eine volle Umdrehung von 360°. Für Sektoren Kreis- oder Längsbahnen wählen.','La spirale richiede un giro completo di 360°. Per i settori usare passate circolari o longitudinali.','La spirale exige un tour complet de 360°. Utilisez des passes circulaires ou longitudinales pour les secteurs.'],
+ regionPath:['A fresa ultrapassa a região rotativa. Confira a seleção e recalcule.','The cutter extends outside the rotary region. Check the selection and recalculate.','La fresa sobrepasa la región rotativa. Revise la selección y vuelva a calcular.','Der Fräser überschreitet den Rotationsbereich. Auswahl prüfen und neu berechnen.','La fresa esce dalla regione rotativa. Verificare la selezione e ricalcolare.','La fraise sort de la zone rotative. Vérifiez la sélection et recalculez.'],
+ regionTravel:['A passada inteira não cabe no curso de A. Confira os limites da máquina e o setor.','The entire pass must fit within A travel. Check the machine limits and sector.','La pasada completa debe caber en el recorrido de A. Revise los límites de la máquina y el sector.','Die gesamte Bahn muss in den A-Verfahrweg passen. Maschinenlimits und Sektor prüfen.','La passata intera deve rientrare nella corsa di A. Controllare i limiti della macchina e il settore.','La passe entière doit tenir dans la course de A. Vérifiez les limites de la machine et le secteur.'],
  roughTool:['Use uma fresa de topo reto ou esférica com corte útil suficiente.','Use a flat or ball end mill with enough cutting length.','Use una fresa plana o esférica con suficiente longitud de corte.','Flach- oder Kugelfräser mit ausreichender Schneidenlänge verwenden.','Usare una fresa piana o sferica con taglio utile sufficiente.','Utilisez une fraise plate ou boule avec une longueur taillée suffisante.'],
  stock:['Recalcule e inclua todas as operações anteriores de desbaste na ordem original.','Recalculate and include all previous roughing operations in their original order.','Recalcule e incluya todas las operaciones de desbaste previas en su orden original.','Alle vorigen Schruppvorgänge in der ursprünglichen Reihenfolge neu berechnen und auswählen.','Ricalcolare e includere tutte le sgrossature precedenti nel loro ordine originale.','Recalculez et incluez toutes les ébauches précédentes dans leur ordre initial.'],
  prepared:['Confirme que a peça já foi desbastada antes do acabamento rotativo.','Confirm that the part has already been roughed before rotary finishing.','Confirme que la pieza ya se ha desbastado antes del acabado rotativo.','Bestätigen Sie vor dem Drehachs-Schlichten, dass das Werkstück bereits geschruppt wurde.','Confermare che il pezzo sia già stato sgrossato prima della finitura rotativa.','Confirmez que la pièce est déjà ébauchée avant la finition rotative.'],
@@ -30,6 +35,70 @@ const stockKeys=['diameter','length','clearance','reverse'];
 const finishSetupKeys=[...stockKeys,'mode','offsetX','offsetY','offsetZ','angle','depth'];
 const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared','roughing','stepDown','allowance','useRest','restLimit'];
 const same=(a,b,keys)=>a&&b&&keys.every(k=>a[k]===b[k]);
+
+const windowKeys=['x0','x1','a0','span'];
+function validateRegions(entry,fail){
+ const {p,modelSize,surfaceStats}=entry.result,f=p.rotaryFinish,regions=f.regions;
+ const saved=entry.parameters?.rotaryFinish?.regions,computed=surfaceStats?.regions;
+ if(regions===undefined&&saved===undefined&&computed===undefined)return;
+ if(!Array.isArray(regions)||!regions.length||regions.length>16||!positive(modelSize[0])||
+    !Array.isArray(computed)||computed.length!==regions.length||
+    entry.parameters&&(!Array.isArray(saved)||saved.length!==regions.length||
+     !same(p,entry.parameters,['tool','diameter','flute'])))fail('regions');
+ const left=Math.max(-f.length/2,f.offsetX-modelSize[0]/2);
+ const right=Math.min(f.length/2,f.offsetX+modelSize[0]/2);
+ for(const [i,r] of regions.entries()){
+  if(!same(r,computed[i],windowKeys)||entry.parameters&&!same(r,saved[i],windowKeys)||
+     !windowKeys.every(k=>Number.isFinite(r[k]))||r.x0<left-1e-8||r.x1>right+1e-8||
+     r.x1-r.x0<p.diameter+.001-1e-8||Math.abs(r.a0)>360||r.span<=0||r.span>360)fail('regions');
+  if(f.strategy==='spiral'&&r.span!==360)fail('sectorSpiral');
+  for(let j=0;j<i;j++){
+   const other=regions[j];
+   if(Math.min(r.x1,other.x1)-Math.max(r.x0,other.x0)<=1e-8)continue;
+   // A positive overlap may also occur at the far side of the seam.
+   const start=((r.a0-other.a0)%360+360)%360;
+   if(start<other.span-1e-8||start+r.span>360+1e-8)fail('overlap');
+  }
+ }
+}
+
+// Check the rounded sweep independently of the solver and its margins.
+// The whole path must belong to one window in one unwrapped revolution.
+// For each linear block, its smaller endpoint Z bounds the angular extent
+// of the cutter throughout that block, including the plunge and retract.
+function regionalTurn(path,regions,r,reverse,axis,position,fail){
+ let xmin=Infinity,xmax=-Infinity,amin=Infinity,amax=-Infinity,lo=Infinity,hi=-Infinity;
+ let lastA,lastZ;
+ for(const point of path){
+  if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)||point[2]<=0)fail('invalid');
+  if(Math.abs(point[1])>1e7)fail('finishTravel');
+  const x=Number(mm(point[0])),a=Number(deg(point[1])),z=up(point[2]);
+  xmin=Math.min(xmin,x-r);xmax=Math.max(xmax,x+r);
+  amin=Math.min(amin,a);amax=Math.max(amax,a);
+  if(lastA!==undefined){
+   const reach=Math.atan2(r,Math.min(lastZ,z))*180/Math.PI;
+   lo=Math.min(lo,Math.min(a,lastA)-reach);
+   hi=Math.max(hi,Math.max(a,lastA)+reach);
+  }
+  lastA=a;lastZ=z;
+ }
+ if(!regions.some(({x0,x1,a0,span})=>{
+  if(xmin<x0-1e-8||xmax>x1+1e-8)return false;
+  if(span===360)return true;
+  // Choose the copy beginning at or just before the swept interval.
+  const base=a0+360*Math.floor((lo-a0+1e-8)/360);
+  return lo>=base-1e-8&&hi<=base+span+1e-8;
+ }))fail('regionPath');
+ // Only a whole-turn offset at safe Z can change. In particular, never
+ // reduce individual A coordinates modulo 360 along a cut.
+ const continuous=axis.continuous===true;
+ const min=continuous?-1e7:axis.minAngle,max=continuous?1e7:axis.maxAngle;
+ const lower=Math.ceil((min-(reverse?-amax:amin)-1e-8)/360);
+ const upper=Math.floor((max-(reverse?-amin:amax)+1e-8)/360);
+ if(lower>upper)fail(continuous?'finishTravel':'regionTravel');
+ const start=Number(deg(path[0][1]))*(reverse?-1:1);
+ return 360*Math.max(lower,Math.min(upper,Math.round((position-start)/360)));
+}
 
 function toolRadius(p,depth,engine,fail){
  if(!['flat','ball','tapered-ball','vbit'].includes(p.tool)||![p.flute,p.diameter,p.plunge,p.feed,p.rpm].every(positive)||
@@ -170,8 +239,10 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
    if(!(p.tool==='ball'||c.roughing&&p.tool==='flat')||!positive(p.diameter)||!positive(p.flute)||p.tool==='ball'&&p.flute<p.diameter/2||
       p.reach!=null&&p.reach!==''&&(!positive(p.reach)||p.reach+1e-9<p.flute))fail(c.roughing?'roughTool':'finishTool');
    if(!positive(p.feed)||!positive(p.plunge)||!Number.isFinite(p.rpm)||p.rpm<1||p.rpm>1e6)fail('tool');
+   validateRegions(e,fail);
   }else if(!positive(p.depth)||p.depth<.001||p.depth>=radius||p.depth>p.flute+1e-9)fail('depth');
-  checkAngle((finish&&reverse?-1:1)*c.angle);
+  // With regions the model phase is not itself an A command.
+  if(!finish||!c.regions)checkAngle((finish&&reverse?-1:1)*c.angle);
   lift=Math.max(lift,radius+p.safe-p.top);
  }
  const safeZ=up(lift),moves=[],operations=entries.slice(),headers=[];
@@ -197,7 +268,10 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
   const change=operationIndex>0&&engine.requiresToolChange(operations[operationIndex-1],e);
   const stage=!finish?'':c.roughing?'(ROUGH / RADIAL STEP '+mm(c.stepDown)+' / ALLOWANCE '+mm(c.allowance)+(c.useRest?' / REST':'')+')':
    c.useRest?'(FINISH / VERIFIED STOCK UP TO '+mm(e.result.surfaceStats.restMaxMM)+' MM)':'';
-  headers.push({stage,change,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
+  const regions=finish&&c.regions;
+  const windows=regions?regions.map(({x0,x1,a0,span},i)=>
+   '(REGION '+(i+1)+' / X '+mm(x0)+' TO '+mm(x1)+' / PART A '+deg(a0)+' +'+deg(span)+' DEG)'):[];
+  headers.push({stage,windows,change,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
   if(change){
    toolChanges++;
    if(machine.toolChangeSeconds)add('dwell',pos[0],safeZ,pos[3],machine.toolChangeSeconds);
@@ -205,7 +279,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
   add('dwell',pos[0],safeZ,pos[3],3);
   for(const path of paths){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
-   let first=null,cut=false,offsetA=0;
+   let first=null,cut=false,offsetA=regions?regionalTurn(path,regions,p.diameter/2,reverse,axis,pos[3],fail):0;
    for(const point of path){
     if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))fail('invalid');
     let rawA,x,z;
@@ -215,7 +289,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
      x=Number(mm(point[0]));rawA=reverse?-point[1]:point[1];z=up(point[2]);
      // Choose the nearest equivalent turn only at safe Z. Keep every
      // subsequent delta intact, including multi-turn spiral segments.
-     if(fromStock&&continuous){
+     if(regions)rawA=Number(deg(rawA))+offsetA;
+     else if(fromStock&&continuous){
       if(!first)offsetA=Math.round((pos[3]-rawA)/360)*360;
       rawA+=offsetA;
      }
@@ -278,6 +353,10 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en'){
     yield '(OP '+(m.operationIndex+1)+' / '+op.name+')';
     yield '(TOOL T'+op.tool+' / '+op.cutter+' / D'+op.diameter+')';
     if(op.stage)yield op.stage;
+    if(op.windows.length){
+     yield '(REGIONS IN G54 X AND PHYSICAL A BEFORE DRIVE REVERSAL)';
+     yield* op.windows;
+    }
     if(prior<0)yield 'T'+op.tool;
     if(op.change){
      if(op.tool===headers[prior].tool)yield '(SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED)';

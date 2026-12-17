@@ -2,7 +2,7 @@
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
-const samples=path.resolve(process.argv[3]);
+const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--regions');
 fs.mkdirSync(dir,{recursive:true});
 const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
  holderDiameter:17,holderLength:22,rotaryA:{maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
@@ -64,7 +64,20 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    await $('finish-strategy').selectOption(strategy);
    if(mode==='relief')assert.equal(Number(await $('finish-depth').inputValue()),2.4);
    await page.locator('[data-page="area"]').first().click();
-   await fill('finish-diameter',40);await fill('finish-length',98);await shot(name+'-Geometria');
+   await fill('finish-diameter',40);await fill('finish-length',98);
+   if(regional){
+    assert.equal(await $('rr-mode').inputValue(),'whole');
+    await $('rr-mode').selectOption('regions');await fill('rr-x0',-16);await fill('rr-x1',16);
+    if(mode==='relief'){
+     await $('rr-shape').selectOption('sector');
+     await fill('rr-a0',305);await fill('rr-span',150);
+     await page.waitForFunction(()=>cylTrace.preview()?.regional,null,{timeout:30000});
+     await click('rr-aim');
+     assert(Math.abs(await page.evaluate(()=>cylTrace.preview().angle)-20)<1e-8);
+    }else assert.equal(await $('rr-shape').inputValue(),'band');
+    await page.evaluate(()=>{yaw=-.23;pitch=.91;roll=0;zoom=1.16;draw();});
+   }
+   await shot(name+'-Geometria');
    await page.locator('[data-page="strategy"]').first().click();
    const params=await page.evaluate(()=>{
     const values={tool:'ball',diameter:4,flute:16,reach:30,shankDiameter:4,feed:1150,plunge:275,rpm:16000};
@@ -92,7 +105,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    await $('finish-lines').check();await shot(name+'-Passadas');
    await click('save-operation');await page.waitForFunction(()=>entries.length===1);
    const data=await page.evaluate(()=>JSON.parse(serializeProject(captureProjectState())));
-   assert.equal(data.version,29);file(name+'.ofcam',data);
+   assert.equal(data.version,regional?31:29);file(name+'.ofcam',data);
    const report=await page.evaluate(()=>{
     const target=exportTarget(),plan=target.rotaryNC,cuts=plan.moves.filter(m=>m.kind==='cut');
     const simultaneous=cuts.filter(m=>m.a[0]!==m.b[0]&&m.a[2]!==m.b[2]&&m.a[3]!==m.b[3]).length;
@@ -111,7 +124,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    console.log('Done',name,report);assert(report.removed>0);
    file(name+'.json',report);await shot(name+'-Acabamento');
    await click('sim-reset');await settle();assert.equal(await page.evaluate(()=>sim.stock.removed),0);
-   if(['Cabo-Espiral','Relevo-Longitudinal'].includes(name)){
+   if(regional||['Cabo-Espiral','Relevo-Longitudinal'].includes(name)){
     const cold=await browser.newPage({offline:true,acceptDownloads:true});
     cold.on('pageerror',e=>errors.push(e.message));
     await cold.goto(pathToFileURL(html).href);await cold.locator('#startup-continue').click();
@@ -125,6 +138,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     assert(fs.readFileSync(await download.path(),'utf8').trim().replaceAll('\r','')===nc.trim(),'Regenerated NC mismatch');
     await cold.evaluate(()=>editOperation(entries[0].id,true));
     assert.equal(await cold.locator('#finish-strategy').inputValue(),strategy);
+    if(regional)assert.equal(await cold.locator('#rr-x1').inputValue(),'16');
     await cold.locator('#finish-step').fill('0.45');
     assert(await cold.evaluate(()=>editingDirty&&!result));await cold.close();
    }

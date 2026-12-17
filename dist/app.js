@@ -1388,9 +1388,11 @@ function commitVectorDrawing(drawing,vectorEditor){
 function clearAreaSelection(){zRegion=null;zRegionFirst=null;zRegionPicking=false;if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if(model.dxf)dxfProfileIds=[];selectedFaces.clear();cavitySelections=[];if(operation==='profile2d'){cadProfileSelections=[];profileTabPoints=[];}pickingArea=false;invalidate();status('Todas as seleções desta operação foram removidas. Selecione uma nova região ou altere a área antes de calcular.','success');}
 function leaveGeometrySelection(){if(typeof assemblyTargets!=='undefined')assemblyTargets?.stop();if(pickingProfileTabs){pickingProfileTabs=false;updateAreaUI();draw();}if(pickingArea||cavityWorker)setAreaPicking(false);}
  $('demo-faces').onclick=()=>setModel(demoFaces(),'Bloco com faces planas');
-function visibleMeshHitAt(x,y){if(!faceProjection)return null;let best=-Infinity,index=-1,weights;for(let k=0;k<model.triangles.length;k++){const t=model.triangles[k],a=faceProjection(t.slice(0,3)),b=faceProjection(t.slice(3,6)),c=faceProjection(t.slice(6,9)),den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-8)continue;const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/den,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/den;if(u<0||v<0||u+v>1)continue;const depth=u*a[2]+v*b[2]+(1-u-v)*c[2];if(depth>best){best=depth;index=k;weights=[u,v,1-u-v];}}
+function visibleMeshHitAt(x,y,modelMesh=model,faceProjectionFn=faceProjection){
+ const triangleList=modelMesh.triangles;
+ if(!faceProjectionFn)return null;let best=-Infinity,index=-1,weights;for(let k=0;k<triangleList.length;k++){const t=triangleList[k],a=faceProjectionFn(t.slice(0,3)),b=faceProjectionFn(t.slice(3,6)),c=faceProjectionFn(t.slice(6,9)),den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);if(Math.abs(den)<1e-8)continue;const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/den,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/den;if(u<0||v<0||u+v>1)continue;const depth=u*a[2]+v*b[2]+(1-u-v)*c[2];if(depth>best){best=depth;index=k;weights=[u,v,1-u-v];}}
  if(index<0)return null;
- const t=model.triangles[index],vertices=[t.slice(0,3),t.slice(3,6),t.slice(6,9)];
+ const t=triangleList[index],vertices=[t.slice(0,3),t.slice(3,6),t.slice(6,9)];
  return {index,vertices,point:vertices[0].map((_,axis)=>vertices.reduce((sum,vertex,i)=>sum+weights[i]*vertex[axis],0))};
 }
 function pickZRegionAt(x,y){
@@ -1562,7 +1564,10 @@ if(simActive&&sim?.indexed||projected){
   stock:$('sim-view').value==='stock',showTool:$('sim-show-tool').checked,drawTool,
   limits:$('showlimits').checked?drawLimits:null,visual:{...stockAppearance(),preview:!!projected||simPlaying||Math.abs(simTarget-sim.time)>1e-7},
   paths:(group,project)=>{if($('sim-show-paths').checked)paintPaths(group,project);},
-  drawModel:(mesh,project)=>{if(!modelRenderer.draw(ctx,mesh,project,W,H,{areaMode:'stock'}))paintFallback(mesh,project,'stock');}
+  drawModel:(mesh,project,selectedFaces)=>{
+   const areaMode=selectedFaces?'faces':'stock';
+   if(!modelRenderer.draw(ctx,mesh,project,W,H,{areaMode,selectedFaces}))paintFallback(mesh,project,areaMode,selectedFaces);
+  }
  });
  return;
 }
@@ -1817,6 +1822,10 @@ canvas.onpointerup=e=>{
  const select=drag.mode==='rotate'&&e.button===0&&!drag.moved&&pointerStart&&Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])<5;
  endViewDrag();if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
  if(assembly&&arrangingAssembly()){const r=canvas.getBoundingClientRect();assemblyUI.pointerUp(e.clientX-r.left,e.clientY-r.top,e.pointerId,!select);return;}
+ if(select&&!simActive&&!simulationPanelOpen&&cylTrace?.surface.regions.picking()){
+  const r=canvas.getBoundingClientRect();
+  cylTrace.surface.regions.pick(e.clientX-r.left,e.clientY-r.top);return;
+ }
  if(select&&assembly&&assemblyTargets?.picking()){
   const r=canvas.getBoundingClientRect(),hit=visibleMeshHitAt(e.clientX-r.left,e.clientY-r.top);
   const part=hit&&model.assemblyParts.find(item=>hit.index>=item.start&&hit.index<item.start+item.count);
@@ -1916,7 +1925,7 @@ const settingsBackupUI=initAppSettingsUI({
 const planarPicker=document.querySelector('.operation-picker [data-op="contours2d"] strong');if(planarPicker)planarPicker.innerHTML=flatFinishIcon()+' <span>Desbaste 2D</span>';
 fixtureManager=createFixtureManager({getStock:()=>({min:[-(Number($('marginX').value)||0),-(Number($('marginY').value)||0),-model.size[2]-(Number($('bottomMargin').value)||0)],max:[model.size[0]+(Number($('marginX').value)||0),model.size[1]+(Number($('marginY').value)||0),Number($('top').value)||0]}),getOrigin:currentOrigin,getTarget:exportTarget,getTargetIdentity:fixtureTargetIdentity,isBusy:()=>!!(projectIOBusy||worker||cavityWorker||recalculationRun||projectTabsBusy||simPlaying),onChange:fixturesChanged,onDraw:()=>draw(),onStatus:status,onOpen:()=>camWorkspace?.open('setup','fixtures'),onPlace:id=>{if(id){leaveGeometrySelection();setZeroPicking(false);$('topview').click();}}});
 document.querySelector('.viewport').append(fixtureManager.badge);
-camWorkspace=initWorkspace({onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!['vcarve','trace'].includes(op)||!!model.dxf)&&(!model.dxf||['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='area')leaveGeometrySelection();if(assembly)draw();}});
+camWorkspace=initWorkspace({onCylinderTrace:openTraceCylinder,onRotaryFinish:openRotaryFinish,isAssembly:()=>!!assembly,getModelActions:()=>assemblyUI?.modelActions()??[],fixtures:fixtureManager.ui,settingsBackup:settingsBackupUI,machineLibrary:machineLibraryUI,reachAnalysis:toolReachUI,getEditingOperation:()=>['contours2d','adaptive2d'].includes(operation)?operationNames.contours2d:editingId===null?null:operationNames[operation],library:toolLibrary,presetLibrary:presetLibraryUI,onCalculateProgram:calculateSavedOperations,onNewOperation:startNewOperation,canCreateOperation:op=>(!['vcarve','trace'].includes(op)||!!model.dxf)&&(!model.dxf||['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(op))&&!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun,getModelSource:modelSourceContext,onOpenSolidCraft:openSolidCraftOptions,importModel:requestModelFile,onRefreshModel:()=>requestSTL(true),onEditRelief:editProjectRelief,onEditVectorization:editProjectVectorization,onExportModel:exportEmbeddedModel,onExportSTEP:exportOriginalSTEP,onRecalculateOperation:id=>recalculateProgram(id),canRecalculateOperation:()=>!projectIOBusy&&!worker&&!cavityWorker&&!recalculationRun&&!editingDirty&&!rotationPending,beforePanelChange,onPanelChange:which=>{if(assembly)draw();if(which!=='setup')fixtureManager?.setActive(false);if(which!=='operation')leaveGeometrySelection();setSimulationPanelOpen(which==='simulation');simulationTimeline?.setVisible(which==='simulation');},onTabChange:tab=>{if(tab==='area'&&cylTrace?.preview()){cylTrace.resume();draw();}fixtureManager?.setActive(tab==='fixtures');if(tab!=='area'){leaveGeometrySelection();cylTrace?.surface.regions.stop();}if(assembly)draw();}});
 simulationTimeline=initSimulationTimeline({panel:$('sim-timeline'),handle:$('sim-timeline-handle'),container:document.querySelector('.viewport'),resetButton:$('sim-timeline-reset')});
 updateRotationUI();
 applyNewOperationTool('parallel');
@@ -2023,7 +2032,7 @@ async function indexedModule(){
  if(rotaryUI)return rotaryUI;
  if(!rotaryLoading)rotaryLoading=loadRotary().then(kit=>{
   const host={
-   ready:programReady,rotateModel,message:status,draw,invalidate,accept:acceptCylinderSource,startSurface:startRotarySurface,time:formatMachiningHours,
+   visibleMeshHitAt,createModelRenderer,ready:programReady,rotateModel,message:status,draw,invalidate,accept:acceptCylinderSource,startSurface:startRotarySurface,time:formatMachiningHours,
    paths:dxfPaths,tracePaths:dxfTracePaths,selected:()=>dxfProfileIds,select:ids=>{dxfProfileIds=ids;},
    machine:()=>camWorkspace.open('setup','machine',{force:true}),
    resume:()=>camWorkspace.open('operation','strategy',{force:true}),

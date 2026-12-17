@@ -68,8 +68,8 @@ export function mountSurfaceControls(host,api){
   '<p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
   '<div id="finish-preview-controls">'+checkbox('preview')+'<input type="range" id="finish-view" min="-180" max="180" step="1" value="0">'+checkbox('lines')+'</div>'+
   '<p id="finish-state"></p><button type="button" id="finish-machine" data-rf="setup"></button>');
- const geometry=section('area','<strong id="finish-part"></strong><p id="finish-map"></p>'+grid(['diameter','length','offsetX','angle'])+
-  '<div id="finish-center">'+grid(['offsetY','offsetZ'])+'</div>'+checkbox('reverse')+'<p id="finish-span"></p><p data-rf="center"></p>');
+ const geometry=section('area','<div id="finish-regions"></div><details id="finish-fixture"><summary></summary><div class="rr-fixture"><strong id="finish-part"></strong><p id="finish-map"></p>'+grid(['diameter','length','offsetX','angle'])+
+  '<div id="finish-center">'+grid(['offsetY','offsetZ'])+'</div>'+checkbox('reverse')+'<p id="finish-span"></p><p data-rf="center"></p></div></details>');
  const heights=section('heights','<strong>G54 · Z</strong>'+number('clearance')+'<p data-rf="caution"></p><p data-rf="machineNote"></p>');
  // Keep the stock acknowledgement at hand before Calculate.
  const confirm=document.createElement('div');confirm.className='rf-confirm';confirm.innerHTML=checkbox('prepared')+'<p data-rf="caution"></p>';passes.append(confirm);
@@ -78,6 +78,7 @@ export function mountSurfaceControls(host,api){
  const panels=[passes,geometry,heights];
  const controls=['step','scallop','tolerance','depth','diameter','length','offsetX','angle','offsetY','offsetZ','clearance'];
  let mode=null,requested=null,stats=null,rough=false;
+ const regions=api.kit.mountRotaryRegions(host,api.kit,get('regions'),{read,setup:get('fixture'),active:()=>!!mode,edit:()=>api.view(false)});
  const image=s=>s.source?.format==='image'||!!s.source?.reliefEditor;
  function allowed(s,k){return !s.model.dxf&&!s.assembly&&!s.indexed&&!!s.source&&image(s)===(k==='relief');}
  function open(k){
@@ -102,15 +103,15 @@ export function mountSurfaceControls(host,api){
  get('machine').onclick=host.machine;
  function read(){
   if(!mode)return;
-  const useRest=get('useRest').checked;
-  return {mode,strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,get(k).valueAsNumber])),
+  const useRest=get('useRest').checked,selection=regions.read();
+  return {mode,...(selection?{regions:selection}:{}),strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,get(k).valueAsNumber])),
    reverse:get('reverse').checked,prepared:!rough&&!useRest&&get('prepared').checked,
    ...(rough?{roughing:true,useRest,stepDown:get('stepDown').valueAsNumber,allowance:get('allowance').valueAsNumber}:
       useRest?{useRest,restLimit:get('restLimit').valueAsNumber}:{})};
  }
  function fill(f){
   mode=f?.mode??null;stats=null;rough=!!f?.roughing;
-  if(!mode)return;
+  if(!mode){regions.fill();return;}
   for(const k of controls)get(k).value=f[k];
   get('stepDown').value=f.stepDown??1.5;
   get('allowance').value=f.allowance??.6;
@@ -119,6 +120,7 @@ export function mountSurfaceControls(host,api){
   get('strategy').value=f.strategy;
   for(const k of ['reverse','prepared'])get(k).checked=f[k];
   get('lines').checked=false;
+  regions.fill(f);
  }
  function check(k){
   if(k==='rough')k='model';
@@ -141,8 +143,9 @@ export function mountSurfaceControls(host,api){
   const f=entries[0]?.parameters?.rotaryFinish??{diameter:d,length:Math.ceil(x+30),offsetX:0,offsetY:0,offsetZ:0,angle:0,clearance:5,reverse:false,
    mode:k,strategy:'longitudinal',step:.6,scallop:.025,tolerance:.04,depth:k==='relief'?Math.min(d*.3,source.reliefEditor?.reliefMM??source.relief?.reliefMM??2):1};
   const useRest=entries.some(e=>e.parameters?.rotaryFinish?.roughing);
-  fill({...f,roughing:isRough,prepared:false,useRest,restLimit:2.5,
-   stepDown:1.5,allowance:useRest ? .2 : .6,strategy:isRough||useRest?machine.rotaryA?.continuous?'spiral':'circular':f.strategy,
+  const last=entries.at(-1)?.parameters?.rotaryFinish;
+  fill({...f,regions:last?.regions,roughing:isRough,prepared:false,useRest,restLimit:2.5,
+   stepDown:1.5,allowance:useRest ? .2 : .6,strategy:last?.regions?.some(r=>r.span<360)?'circular':isRough||useRest?machine.rotaryA?.continuous?'spiral':'circular':f.strategy,
    step:isRough?useRest?1.25:3:useRest ? .6 : f.step,scallop:useRest ? .025 : f.scallop});
   $('operation-name').value=tr(isRough?useRest?'restRough':'rough':k);
   host.invalidate();api.refresh();
@@ -150,6 +153,7 @@ export function mountSurfaceControls(host,api){
  function language(){
   for(const n of [...panels,dialog])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
   get('view').setAttribute('aria-label',tr('angle'));
+  regions.language();get('fixture').querySelector('summary').textContent=regions.tr('setup');
  }
  function refresh(visible,preview){
   for(const n of panels)n.hidden=!visible;
@@ -174,14 +178,17 @@ export function mountSurfaceControls(host,api){
   heights.querySelector('[data-rf="caution"]').hidden=confirm.hidden;
   const role=rough?f.useRest?'restRough':'rough':mode;
   get('title').textContent=tr(role);
+  regions.refresh();
   get('help').textContent=tr(rough?f.useRest?'restInfo':'roughInfo':f.useRest?'verifyInfo':'pathInfo');
   get('preview-controls').hidden=!preview;
   get('stats').hidden=!stats;
   get('stats').textContent=stats?tr('spacing')+' '+stats.step.toFixed(3)+' mm · Z '+stats.minZ.toFixed(3)+' … '+stats.maxZ.toFixed(3)+' mm':'';
   if(stats?.layers)get('stats').textContent+=' · '+tr('layers')+' '+stats.layers;
   if(stats?.restApplied)get('stats').textContent+=' · '+(rough?tr('saved')+' '+stats.restRemovedMM.toFixed(1):tr('maximum')+' '+stats.restMaxMM.toFixed(3))+' mm';
+  if(f.regions)get('help').textContent+=' '+regions.tr('regions')+' · '+f.regions.length+
+   (f.useRest&&!rough?' · '+regions.tr('border'):'');
   get('seam').hidden=!stats?.seamAdjusted;
-  const issue=!a?tr('machine'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
+  const issue=f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):!a?tr('machine'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
   get('state').classList.toggle('rf-alert',!!issue);
   get('state').textContent=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
  }
@@ -193,12 +200,13 @@ export function mountSurfaceControls(host,api){
   const valid=v=>Number.isFinite(v)&&v>=.001&&v<=10000;
   if(f.roughing&&(!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000)||
      !f.roughing&&f.useRest&&!valid(f.restLimit))throw Error(tr('roughSettings'));
+  regions.validate(f,p.diameter);
   const a=host.state().machine.rotaryA;
   if(!a)throw Error(tr('machine'));
   if(f.strategy==='spiral'&&!a.continuous)throw Error(tr('drive'));
   check(f.mode);
  }
- function clear(){stats=null;get('preview').checked=false;get('preview-controls').hidden=true;}
+ function clear(){stats=null;regions.stop();regions.show(null);get('preview').checked=false;get('preview-controls').hidden=true;}
  for(const k of [...controls,'reverse','strategy','prepared','stepDown','allowance','useRest','restLimit'])get(k).addEventListener('input',()=>{
   if(k!=='prepared'&&!['step','tolerance','scallop','strategy'].includes(k))get('prepared').checked=false;
   host.invalidate();api.refresh();
@@ -206,9 +214,9 @@ export function mountSurfaceControls(host,api){
  get('preview').onchange=()=>{api.view(get('preview').checked);host.draw();};
  get('lines').onchange=host.draw;
  get('view').oninput=()=>{api.angle(get('view').valueAsNumber);host.draw();};
- function show(info,angle){stats=info;get('view').value=angle;}
+ function show(info,angle){stats=info;regions.show(info);get('view').value=angle;}
  language();
- return {open,activate,fill,read,check,refresh,language,tr,validate,clear,show,
+ return {open,activate,fill,read,check,refresh,language,tr,validate,clear,show,regions,
   current:()=>mode,lines:()=>get('lines').checked,
   toggle(on){get('preview').checked=on;get('view').hidden=!on;get('lines').closest('label').hidden=!on;}};
 }

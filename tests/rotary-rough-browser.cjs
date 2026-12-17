@@ -2,7 +2,8 @@
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
-const samples=path.resolve(process.argv[3]);
+const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--regions');
+const name=regional?'Cabo-Regioes':'Cabo-Completo';
 fs.mkdirSync(dir,{recursive:true});
 const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
  holderDiameter:17,holderLength:22,rotaryA:{maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
@@ -42,6 +43,53 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   await fill('finish-diameter',40);await fill('finish-length',98);await shot('Cabo-Geometria');
   await page.locator('[data-page="strategy"]').first().click();
   const stages=['Desbaste','Redesbaste','Acabamento'];
+  const tab=k=>page.locator('[data-page="'+k+'"]').first().click();
+  const windows=[[[-29,-2,310,150],[2,29,105,140]],[[-28,-3,315,140],[3,28,110,130]]];
+  async function limits(r){
+   if(await $('rr-shape').inputValue()==='band')await $('rr-shape').selectOption('sector');
+   for(const [j,k] of ['x0','x1','a0','span'].entries())await fill('rr-'+k,r[j]);
+  }
+  async function selectAreas(){
+   await tab('area');assert.equal(await $('rr-mode').inputValue(),'whole');
+   await $('rr-mode').selectOption('regions');
+   await page.evaluate(()=>{yaw=-.22;pitch=.78;roll=0;zoom=1.12;draw();});
+   await shot('Faixa');
+   const box=await $('view').boundingBox();
+   const pick=(x,y)=>page.mouse.click(box.x+x*box.width,box.y+y*box.height);
+   const read=()=>page.evaluate(()=>readParameters().rotaryFinish.regions);
+   const saved=await read();
+   await click('rr-pick');await pick(.43,.5);await page.keyboard.press('Escape');
+   assert.deepEqual(await read(),saved);
+   await click('rr-pick');await pick(.425,.48);await pick(.58,.53);
+   assert.notDeepEqual(await read(),saved,'3D point pick');
+   assert.equal((await read())[0].span,360);
+   await $('rr-shape').selectOption('sector');
+   await $('rr-map').scrollIntoViewIfNeeded();
+   const rect=await $('rr-map').boundingBox();
+   await page.mouse.move(rect.x+.2*rect.width,rect.y+.24*rect.height);
+   await page.mouse.down();await page.mouse.move(rect.x+.61*rect.width,rect.y+.67*rect.height,{steps:4});await page.mouse.up();
+   const r=(await read())[0];assert(r.x0< -20&&r.x1>0&&r.span>150&&r.span<240);
+   await click('rr-swap');assert(Math.abs((await read())[0].span+r.span-360)<.002);
+   await limits(windows[0][0]);
+   assert(await $('rr-circle').isVisible());await click('rr-circle');
+   assert.equal(await $('finish-strategy').inputValue(),'circular');
+   await click('rr-add');await limits(windows[0][0]);assert.match(await $('rr-warning').textContent(),/sobrepostas/);
+   await click('rr-remove');await click('rr-add');await limits(windows[0][1]);
+   await $('rr-list').selectOption('0');assert.equal((await read()).length,2);
+   await $('rr-mode').selectOption('whole');assert.equal(await read(),undefined);
+   await $('rr-mode').selectOption('regions');assert.equal((await read()).length,2);
+   await shot('Regioes');
+   await $('rr-list').selectOption('1');await click('rr-aim');await shot('Outra-regiao');await click('rr-aim');
+   assert.deepEqual((await read()).map(r=>[r.x0,r.x1,r.a0,r.span]),windows[0]);
+   const names=[];
+   for(const lang of ['en','es','it','de','fr','pt']){
+    await page.evaluate(lang=>setLanguage(lang,{persist:false}),lang);
+    names.push(await $('rr-pick').textContent());
+    assert.equal(await page.evaluate(()=>document.getElementById('rr-editor').scrollWidth<=document.getElementById('rr-editor').clientWidth+1),true);
+    assert.equal(await $('rr-mode').inputValue(),'regions');
+   }
+   assert.equal(new Set(names).size,6);await tab('strategy');
+  }
   for(const [i,diameter] of [10,6,4].entries()){
    if(i){
     await menu(i<2?'rough':'model');await click('finish-current');
@@ -49,7 +97,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    }
    assert.equal(await $('finish-stepDown').isVisible(),i<2);
    assert.equal(await $('finish-prepared').isVisible(),false);
-   await $('finish-strategy').selectOption('spiral');
+   await $('finish-strategy').selectOption(regional&&i?(i===1?'longitudinal':'circular'):'spiral');
    await fill('finish-step',[3,1.25,.6][i]);
    if(i<2){await fill('finish-allowance',i ? .20 : .6);await fill('finish-stepDown',1.5);}
    console.log('inputs',await page.evaluate(({i,diameter})=>{
@@ -59,20 +107,29 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     document.getElementById('libraryToolId').value='';
     invalidate();return readParameters().rotaryFinish;
    },{i,diameter}));
+   if(regional&&i===0)await selectAreas();
+   if(regional&&i)assert.equal(await page.evaluate(()=>readParameters().rotaryFinish.regions.length),2);
    if(i===2){
-    await fill('finish-restLimit',.05);await generate();
+    await fill('finish-restLimit',regional?1:.05);await generate();
     assert(await page.evaluate(()=>!result&&entries.length===2));
-    console.log('blocked',await active());await fill('finish-restLimit',2.5);
+    console.log('blocked',await active());
+    if(regional){
+     assert.match(await $('status').innerText(),/sobremetal/i);
+     await tab('area');
+     for(const [j,r] of windows[1].entries()){await $('rr-list').selectOption(String(j));await limits(r);}
+     await tab('strategy');
+    }else await fill('finish-restLimit',2.5);
    }
    const start=Date.now();await generate();
    assert(await page.evaluate(()=>!!result?.p.rotaryFinish),JSON.stringify(await active()));
    console.log('calculated',stages[i],Date.now()-start,await page.evaluate(()=>result.surfaceStats.points));
    await page.evaluate(()=>{yaw=-.23;pitch=.91;roll=0;zoom=1.16;draw();});
+   if(regional)assert.equal(await page.evaluate(()=>result.surfaceStats.regions.length),2);
    await shot(stages[i]+'-Previa');await $('finish-lines').check();await shot(stages[i]+'-Passadas');
    await click('save-operation');await page.waitForFunction(n=>entries.length===n,i+1);
   }
   const data=await page.evaluate(()=>serializeProject(captureProjectState()));
-  assert.equal(JSON.parse(data).version,30);file('Cabo-Completo.ofcam',data);
+  assert.equal(JSON.parse(data).version,regional?31:30);file(name+'.ofcam',data);
   const report=await page.evaluate(()=>{
    const plan=exportTarget().rotaryNC;
    return {duration:plan.duration,changes:plan.toolChanges,safe:plan.safeZ,moves:plan.moves.length,
@@ -119,6 +176,13 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    finally{setOperationSelected(entries[0].id,true);}
   }));
   await cold.evaluate(()=>editOperation(entries[0].id,true));
+  if(regional){
+   assert.equal(await cold.locator('#rr-mode').inputValue(),'regions');
+   assert.equal(await cold.locator('#rr-x0').inputValue(),'-29');
+   await cold.locator('[data-page="area"]').first().click();await cold.locator('#rr-x0').fill('-28.5');
+   assert(await cold.evaluate(()=>editingDirty&&!result));
+   await cold.locator('[data-page="strategy"]').first().click();
+  }
   const allowance=cold.locator('#finish-allowance');assert.equal(Number(await allowance.inputValue()),.6);
   await allowance.fill('0.65');assert(await cold.evaluate(()=>editingDirty&&!result));
   await cold.locator('#generate').click();await cold.waitForFunction(()=>!worker&&result!=null);

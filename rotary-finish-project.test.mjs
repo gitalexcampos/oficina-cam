@@ -40,7 +40,8 @@ function job(mode){
 function calculate(state){
  const entries=state.operations.map(e=>{
   const p=e.parameters,model=state.originalModel;
-  return {...e,result:{p,modelSize:model.size,paths:rotarySurfacePaths(model,p).paths}};
+  const {paths,stats}=rotarySurfacePaths(model,p);
+  return {...e,result:{p,modelSize:model.size,paths,surfaceStats:stats}};
  });
  const plan=createCylindricalProgram(entries,state.machine,kit,engine);
  return {entries,nc:[...plan.lines()],duration:plan.duration};
@@ -183,5 +184,76 @@ assert.deepEqual(changed([rough,rest,final],[rough.id]),[true,false,false]);
 assert.deepEqual(changed([rough,rest,final],[rest.id]),[true,true,false]);
 assert.deepEqual(changed([rest,rough,final]),[false,true,false]);
 assert.deepEqual(changed([rough,final]),[true,false]);
+// Protected selection is local to each operation. Overlap across two
+// operations is expected when a smaller cutter follows a roughing pass.
+const windowA={x0:-1.75,x1:4.25,a0:315,span:90};
+const windowB={x0:-1.75,x1:4.25,a0:45,span:270};
+const regional=structuredClone(stock);
+regional.operations[1].parameters.rotaryFinish.regions=[{...windowA,a0:-360,span:360}];
+regional.operations[2].parameters.rotaryFinish.regions=[windowA,windowB];
+regional.operations[2].parameters.rotaryFinish.strategy='circular';
+regional.draft.parameters.rotaryFinish.regions=[{...windowA,a0:-45}];
+const regionText=serializeProject(regional),regionDoc=JSON.parse(regionText),roundtrip=parseProject(regionText);
+assert.equal(regionDoc.version,31);
+assert.equal(serializeProject(roundtrip),regionText);
+assert.equal(roundtrip.operations[0].parameters.rotaryFinish.regions,undefined);
+assert.deepEqual(roundtrip.operations[2].parameters.rotaryFinish.regions,[windowA,windowB]);
+assert.deepEqual(roundtrip.draft.parameters.rotaryFinish.regions,[{...windowA,a0:-45}]);
+assert.throws(()=>assertThreeAxisExport(roundtrip),/X\/Z\/A/);
+for(const version of [2,29,30])corrupt(regionDoc,d=>d.version=version);
+corrupt(regionDoc,d=>{for(const e of [d.draft,...d.operations])delete e.parameters.rotaryFinish.regions;});
+corrupt(stockFile,d=>d.version=31);
+corrupt(file,d=>d.version=31);
+const changedArea=structuredClone(regional.operations[1]);
+changedArea.parameters.rotaryFinish.regions[0].x0+=.25;
+const reordered=invalidateMachiningDependencies([regional.operations[0],changedArea,regional.operations[2]],regional.operations);
+assert.equal(reordered[2].result,null);
+
+const draftOnly=job('model');
+draftOnly.operations=[];draftOnly.draft.editingId=null;
+draftOnly.draft.parameters.rotaryFinish.regions=[windowA];
+const draftFile=JSON.parse(serializeProject(draftOnly));
+assert.equal(draftFile.version,31);
+assert.deepEqual(parseProject(JSON.stringify(draftFile)).draft.parameters.rotaryFinish.regions,[windowA]);
+corrupt(draftFile,d=>d.version=29);
+const reliefRegions=structuredClone(editable);
+reliefRegions.operations[0].parameters.rotaryFinish.regions=[windowA,windowB];
+const reliefText=serializeProject(reliefRegions),reliefFile=JSON.parse(reliefText);
+assert.deepEqual([reliefFile.version,reliefFile.modelVersion],[31,21]);
+assert.equal(serializeProject(parseProject(reliefText)),reliefText);
+corrupt(reliefFile,d=>d.version=29);
+assert.deepEqual(calculate(parseProject(reliefText)).nc,calculate(reliefRegions).nc);
+const mixed=job('model');
+mixed.operations[0].parameters.rotaryFinish.regions=[windowA,windowB];
+mixed.operations[1].parameters.rotaryFinish.regions=[{...windowA,x0:-1,x1:4,a0:-360,span:360}];
+const mixedRaw=serializeProject(mixed);
+assert.deepEqual(calculate(parseProject(mixedRaw)).nc,calculate(mixed).nc);
+
+const badRegions=value=>corrupt(draftFile,d=>d.draft.parameters.rotaryFinish.regions=value);
+for(const bad of [null,[],{},true,['x'],[null],[[1,2,3,4]],[{...windowA,extra:1}],
+   [windowA,{...windowA,a0:-45}],[windowA,{...windowB,a0:44.99}],
+   [windowA,{...windowB,a0:-10,span:1}],[windowA,{...windowB,span:360}]])badRegions(bad);
+for(const [key,value] of [['x0','0'],['x1',null],['x0',-1.76],['x1',4.26],['x0',4.25],['x1',-1.76],
+   ['a0',-360.001],['a0',360.001],['span',0],['span',-1],['span',360.001],['a0',false],['span',undefined]])
+ badRegions([{...windowA,[key]:value}]);
+corrupt(draftFile,d=>d.draft.parameters.rotaryFinish.length=8);
+const adjacent=structuredClone(draftFile),f=adjacent.draft.parameters.rotaryFinish;
+f.regions=[{...windowA,x1:0},{...windowA,x0:0}];
+assert.doesNotThrow(()=>parseProject(JSON.stringify(adjacent)));
+f.regions=Array.from({length:16},(_,i)=>({...windowA,a0:360-i*22.5,span:22.5}));
+assert.doesNotThrow(()=>parseProject(JSON.stringify(adjacent)));
+badRegions(Array.from({length:17},(_,i)=>({...windowA,a0:i*20,span:20})));
+const malformed=structuredClone(draftOnly);malformed.draft.parameters.rotaryFinish.regions[0].x1=Infinity;
+assert.throws(()=>serializeProject(malformed),/rotary regions/);
+// At 45 degrees the actual X extent exceeds the original width but is
+// smaller than a rotation of the axis-aligned source bounding box.
+const tilted=structuredClone(draftOnly);
+tilted.rotation=[0,45,0];tilted.draft.rotationPending=true;tilted.draft.rotationInputs=[0,90,0];
+tilted.draft.parameters.rotaryFinish.regions=[{...windowA,x0:-2.25,x1:4.75}];
+const tiltedFile=JSON.parse(serializeProject(tilted));
+assert.doesNotThrow(()=>parseProject(JSON.stringify(tiltedFile)));
+corrupt(tiltedFile,d=>d.draft.parameters.rotaryFinish.regions[0].x1=5);
+corrupt(tiltedFile,d=>d.rotation=[0,90,0]);
+console.log('PASS: v31 full and regional rotary stock, editable relief, angular seam, adjacency, rotated extents and upgrade guards.');
 console.log('PASS: v30 rotary stock, reload, malformed projects, order and dependency invalidation.');
 console.log('PASS: v29 model and relief persistence, XZA paths and NC after edits, continuous A, malformed packages, XYZ export guards.');

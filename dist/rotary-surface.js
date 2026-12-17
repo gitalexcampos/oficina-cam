@@ -2,6 +2,10 @@
 // the same pure solver is used for the portable app and for numerical tests.
 const DEG=Math.PI/180, TAU=Math.PI*2, POINT_LIMIT=470000, FACE_LIMIT=1200000;
 const messages={
+ region:['Escolha de 1 a 16 regiões dentro do comprimento da peça, com abertura maior que 0° e até 360°.','Select 1–16 regions within the part length, each with a span greater than 0° and up to 360°.','Seleccione entre 1 y 16 regiones dentro de la longitud de la pieza, con apertura mayor que 0° y hasta 360°.','Wählen Sie 1 bis 16 Bereiche innerhalb der Werkstücklänge mit Öffnung über 0° bis 360°.','Scegliere da 1 a 16 regioni entro la lunghezza del pezzo, con apertura maggiore di 0° e fino a 360°.','Choisissez de 1 à 16 zones dans la longueur de la pièce, avec une ouverture supérieure à 0° et jusqu’à 360°.'],
+ overlap:['Há regiões sobrepostas. Confira também a passagem por 0°.','Regions overlap. Check the crossing at 0° as well.','Hay regiones superpuestas. Revise también el paso por 0°.','Bereiche überschneiden sich. Prüfen Sie auch den Übergang bei 0°.','Alcune regioni si sovrappongono. Controllare anche il passaggio per 0°.','Des zones se chevauchent. Vérifiez aussi le passage à 0°.'],
+ narrow:['A fresa não cabe na região. Amplie os limites ou use uma fresa menor.','The cutter does not fit the region. Expand the boundaries or use a smaller tool.','La fresa no cabe en la región. Amplíe los límites o use una fresa menor.','Der Fräser passt nicht in den Bereich. Bereich vergrößern oder kleineren Fräser wählen.','La fresa non entra nella zona. Ampliare i limiti o usare una fresa più piccola.','La fraise ne tient pas dans la zone. Élargissez les limites ou utilisez une fraise plus petite.'],
+ sector:['A espiral precisa de 360°. Para um setor parcial, escolha Circular ou Longitudinal.','Spiral needs 360°. For a partial sector, choose Circular or Longitudinal.','La espiral requiere 360°. En un sector parcial, elija Circular o Longitudinal.','Die Spirale benötigt 360°. Für einen Teilbereich Kreis- oder Längsbahnen wählen.','La spirale richiede 360°. Per un settore parziale scegliere Circolare o Longitudinale.','La spirale exige 360°. Pour un secteur partiel, choisissez Circulaire ou Longitudinal.'],
  rough:['Confira o passo radial, o sobremetal e o bruto do desbaste rotativo.','Check radial stepdown, allowance and stock for rotary roughing.','Revise el paso radial, el sobrematerial y el bruto del desbaste rotativo.','Radiale Zustellung, Aufmaß und Rohling für das Rotationsschruppen prüfen.','Verificare il passo radiale, il sovrametallo e il grezzo della sgrossatura rotativa.','Vérifiez la passe radiale, la surépaisseur et le brut de l’ébauche rotative.'],
  roughTool:['Use uma fresa de topo reto ou esférica com corte útil suficiente para o desbaste.','Use a flat or ball end mill with sufficient cutting length for roughing.','Use una fresa plana o esférica con longitud de corte suficiente para desbastar.','Schaft- oder Kugelfräser mit ausreichender Schneidenlänge zum Schruppen verwenden.','Usare una fresa piana o sferica con tagliente sufficiente per la sgrossatura.','Utilisez une fraise plate ou boule avec une longueur taillée suffisante pour l’ébauche.'],
  empty:['Não há material acessível para desbastar. Confira o bruto, a fresa e o sobremetal.','No accessible stock to rough. Check stock, tool and allowance.','No hay material accesible para desbastar. Revise bruto, fresa y sobrematerial.','Kein erreichbares Material zum Schruppen. Rohling, Fräser und Aufmaß prüfen.','Nessun materiale accessibile da sgrossare. Verificare grezzo, fresa e sovrametallo.','Aucune matière accessible à ébaucher. Vérifiez le brut, la fraise et la surépaisseur.'],
@@ -455,6 +459,35 @@ function roughLayers(profiles,c,stock,stats,progress,fail){
   maxDepth:Math.max(0,stock-minZ),stepDown:stepUM/1000,allowance:c.allowance,skippedAir}};
 }
 
+// G54 X, material-frame angles before reversing A. A sector is a single
+// positive interval, including one that straddles 0 or the +/-180 seam.
+function surfaceWindows(c,length,offset,r,fail){
+ const lo=offset-length/2,hi=offset+length/2,eps=1e-8;
+ if(!Object.hasOwn(c,'regions'))return [{start:lo,end:hi,width:length}];
+ if(!Array.isArray(c.regions)||!c.regions.length||c.regions.length>16)fail('region');
+ const out=[];
+ for(const value of c.regions){
+  const {x0,x1,a0,span}=value??{};
+  if(![x0,x1,a0,span].every(Number.isFinite)||x0<lo-eps||x1>hi+eps||
+     x1<=x0||Math.abs(a0)>360||span<=0||span>360)fail('region');
+  if(span<360&&c.strategy==='spiral')fail('sector');
+  for(const {region:b} of out){
+   if(Math.min(x1,b.x1)-Math.max(x0,b.x0)<=eps)continue;
+   for(let n=-2;n<=2;n++){
+    const from=b.a0+360*n;
+    if(Math.min(a0+span,from+b.span)-Math.max(a0,from)>eps)fail('overlap');
+   }
+  }
+  // Reserve the physical radius, then quantize inward before generating
+  // the first or last station. A raised stock allowance cannot enlarge X.
+  const start=Math.ceil((x0+r)*1000-1e-9)/1000,end=Math.floor((x1-r)*1000+1e-9)/1000;
+  if(end<=start)fail('narrow');
+  out.push({start,end,width:end-start,region:{x0,x1,a0,span},
+   base:a0-360*Math.round((a0+span/2)/360),partial:span<360});
+ }
+ return out;
+}
+
 export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  const n=['pt','en','es','de','it','fr'].indexOf(lang);
  const fail=k=>{throw Error(messages[k][n<0?1:n]);};
@@ -473,10 +506,11 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  if(model.triangles.length>FACE_LIMIT)fail('limit');
  const stock=c.diameter/2,r=p.diameter/2,length=model.size[0],offset=c.offsetX??0;
  if(length+2*Math.abs(offset)>c.length+1e-7)fail('outside');
+ const windows=surfaceWindows(c,length,offset,r,fail);
  if(c.tolerance<.004)fail('precision');
  if(c.mode==='relief'){
   if(c.offsetY||c.offsetZ||!positive(c.depth)||c.depth>=stock)fail('settings');
-  if(!rough&&c.depth>p.flute)fail('tool');
+  if(!rough&&!c.regions&&c.depth>p.flute)fail('tool');
  }
  const circular=c.strategy==='circular',spiral=c.strategy==='spiral',longitudinal=c.strategy==='longitudinal';
  const circumference=TAU*stock,scallop=Math.min(c.scallop,r),chord=Math.sqrt(scallop*(2*r-scallop));
@@ -484,18 +518,33 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  // than on a plane. This is the exact circular-section limit at the blank.
  const arcSpacing=4*stock*Math.asin(chord/(2*Math.sqrt((stock+r)*(stock+scallop))));
  const pitch=Math.min(c.step,rough?2*r:longitudinal?arcSpacing:2*chord);
- const extent=longitudinal?circumference:length;
- const intervals=Math.max(longitudinal?3:1,Math.ceil(extent/pitch));
- const step=extent/intervals,passes=longitudinal?intervals:circular?intervals+1:1;
- const turns=spiral?intervals+2:circular?passes:0;
  const tolerance=c.tolerance,margin=Math.min(.045,Math.max(.002,tolerance*.3));
  const axialResolution=Math.max(.15,Math.min(2,Math.sqrt(6*r*tolerance)));
  const angularResolution=Math.min(.12,Math.sqrt(5*margin/(stock+r+margin)),axialResolution/stock);
- const samples=longitudinal?Math.max(2,Math.ceil(length/axialResolution)):
-   Math.ceil(Math.max(TAU/angularResolution,spiral?step/axialResolution:0));
- const chunks=longitudinal?passes:turns;
- if(intervals>10000||chunks*samples+passes>POINT_LIMIT)fail('limit');
- if(!longitudinal&&step<.001)fail('precision');
+ function layout(w,inset){
+  const {width,partial,base,region}=w;
+  const a=partial?Math.ceil((base+inset)*1e5)/1e5:spiral?0:-180;
+  const b=partial?Math.floor((base+region.span-inset)*1e5)/1e5:a+360;
+  if(b<=a)fail('narrow');
+  const sweep=partial?(b-a)*DEG:TAU;
+  const extent=longitudinal?(partial?sweep*stock:circumference):width;
+  const intervals=Math.max(longitudinal&&!partial?3:1,Math.ceil(extent/pitch));
+  const step=extent/intervals,passes=longitudinal?intervals+Number(!!partial):circular?intervals+1:1;
+  const chunks=spiral?intervals+2:passes;
+  const samples=longitudinal?Math.max(2,Math.ceil(width/axialResolution)):
+    Math.ceil(Math.max(sweep/angularResolution,spiral?step/axialResolution:0));
+  const work=chunks*samples+passes;
+  if(intervals>10000||work>POINT_LIMIT)fail('limit');
+  if(!longitudinal&&step<.001-1e-12||longitudinal&&partial&&(b-a)/intervals<.00001-1e-12)fail('precision');
+  return {a,b,intervals,step,passes,chunks,samples,work};
+ }
+ // In the rotating frame, each contacting point has axial distance <= r
+ // and angular distance <= atan2(r,tipZ). At a plunge the tip only rises
+ // from that bound. Keep one NC angular unit against subsequent rounding.
+ const guard=z=>Math.atan2(r,z)/DEG+.00001;
+ const costs=windows.map(w=>layout(w,guard(stock)).work);
+ const work=costs.reduce((a,b)=>a+b,0);
+ if(work>POINT_LIMIT)fail('limit');
  progress(0);
  const {faces,seamAdjusted}=meshForCut(model,c,stock,fail,progress);
  // Offsetting only Z would shave vertical walls. Dilate the cutter laterally
@@ -509,6 +558,7 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
  const safe=rough?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):check;
  progress(.15);
  let points=0,minZ=Infinity,maxZ=-Infinity,checks=0,splits=0,merged=0;
+ let windowMin,windowMax;
  const paths=[];
  const xBound=Math.floor(c.length*500+1e-7)/1000;
  // Certify exactly the rounded X/A consumed by the post. Rounding Z
@@ -517,12 +567,12 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
   const xx=Math.max(-xBound,Math.min(xBound,+x.toFixed(3))),aa=+a.toFixed(5);
   const z=Math.ceil((touch(xx,(aa%360)*DEG)+(disk?padding+margin:-r))*1000-1e-8)/1000;
   if(!positive(z)||z>stock+padding+.05+1e-7)fail('gap');
-  if(stock-z>p.flute+1e-8)fail(rough?'roughTool':'tool');
+  if(!c.regions&&stock-z>p.flute+1e-8)fail(rough?'roughTool':'tool');
   return [xx,aa,z];
  }
  let path;
  function put(pt){
-  minZ=Math.min(minZ,pt[2]);maxZ=Math.max(maxZ,pt[2]);
+  windowMin=Math.min(windowMin,pt[2]);windowMax=Math.max(windowMax,pt[2]);
   // Longitudinal X is monotone and A is fixed. Collinearity in integer
   // NC microns leaves the certified interpolant identical, without a G61
   // stop at every internal sample of a cylindrical or conical flank.
@@ -549,35 +599,73 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en'){
   splits++;
   refine(a,m,level+1);refine(m,b,level+1);
  }
- let lastProgress=0;
- for(let i=0;i<chunks;i++){
-  const start=offset-length/2,end=offset+length/2;
-  let x0,x1,a0,a1;
-  if(longitudinal){
-   x0=i%2?end:start;x1=i%2?start:end;
-   a0=a1=-180+360*i/intervals;
-  }else if(circular){
-   x0=x1=start+length*i/intervals;
-   a0=i%2?180:-180;a1=-a0;
-  }else{
-   // Two edge laps cover the triangular slivers left by a bare helix.
-   // No retract, reset or modulo reduction is inserted between turns.
-   x0=start+length*clamp((i-1)/intervals);x1=start+length*clamp(i/intervals);
-   a0=360*i;a1=360*(i+1);
+ let lastProgress=0,done=0,step=0,passes=0,turns=0;
+ const regions=[];
+ function cut(w,plan,cost){
+  const {start,end,width}=w,{a,b,intervals,samples,chunks}=plan;
+  windowMin=Infinity;windowMax=-Infinity;
+  for(let i=0;i<chunks;i++){
+   let x0,x1,a0,a1;
+   if(longitudinal){
+    x0=i%2?end:start;x1=i%2?start:end;
+    a0=a1=a+(b-a)*i/intervals;
+   }else if(circular){
+    x0=x1=start+width*i/intervals;
+    a0=i%2?b:a;a1=i%2?a:b;
+   }else{
+    // Two edge laps cover the triangular slivers left by a bare helix.
+    // No retract, reset or modulo reduction is inserted between turns.
+    x0=start+width*clamp((i-1)/intervals);x1=start+width*clamp(i/intervals);
+    a0=360*i;a1=360*(i+1);
+   }
+   if(!spiral||i===0){
+    path=[];paths.push(path);put(sample(x0,a0));
+   }
+   for(let j=1;j<=samples;j++){
+    const q=sample(x0+(x1-x0)*j/samples,a0+(a1-a0)*j/samples);
+    refine(path.at(-1),q,0);
+    const f=(done+cost*((i+j/samples)/chunks))/work;
+    if(f-lastProgress>=.005){progress(.15+(rough ? .64 : .84)*f);lastProgress=f;}
+   }
+   if(path.length<2)fail('precision');
   }
-  if(!spiral||i===0){
-   path=[];paths.push(path);put(sample(x0,a0));
+ }
+ for(const [index,w] of windows.entries()){
+  const {region,start,end,width,partial,base}=w;
+  let inset=0;
+  if(partial){
+   // A few central poses only seed the inset. Use contact with the whole
+   // model (including adjacent, protected material) and share its BVH.
+   let low=stock;
+   for(let j=0;j<=8;j++){
+    const z=sample(start+width*j/8,base+region.span/2)[2];
+    low=Math.min(low,z);
+   }
+   inset=guard(low);
   }
-  for(let j=1;j<=samples;j++){
-   const b=sample(x0+(x1-x0)*j/samples,a0+(a1-a0)*j/samples);
-   refine(path.at(-1),b,0);
-   const f=(i+j/samples)/chunks;
-   if(f-lastProgress>=.005){progress(.15+(rough ? .64 : .84)*f);lastProgress=f;}
+  const first=paths.length,count=points;
+  let plan;
+  for(let n=0;;n++){
+   plan=layout(w,inset);
+   cut(w,plan,costs[index]);
+   // Verify the actual rounded profile, not the seed. Each interpolated
+   // tip is at least windowMin, and later radial roughing can only raise
+   // it. Recompute this window alone if deeper areas need more margin.
+   if(!partial||guard(windowMin)<=inset)break;
+   if(n>=5)fail('precision');
+   inset=guard(windowMin);
+   paths.length=first;points=count;
   }
-  if(path.length<2)fail('precision');
+  if(stock-windowMin>p.flute+1e-8)fail(rough?'roughTool':'tool');
+  minZ=Math.min(minZ,windowMin);maxZ=Math.max(maxZ,windowMax);
+  done+=costs[index];passes+=plan.passes;step=Math.max(step,plan.step);
+  turns+=spiral?plan.chunks:circular?plan.passes*((plan.b-plan.a)/360):0;
+  if(region)regions.push({...region,centerX0:start,centerX1:end,centerA0:plan.a,centerA1:plan.b,
+   angularMargin:inset,step:plan.step});
  }
  const stats={mode:c.mode,strategy:c.strategy,step,scallop:c.scallop,tolerance,passes,turns,points,
   minZ,maxZ,maxDepth:Math.max(0,stock-minZ),seamAdjusted,margin,checks,splits,merged,triangles:faces.length};
+ if(regions.length)stats.regions=regions;
  if(rough)return roughLayers(paths,c,stock,stats,progress,fail);
  progress(1);
  return {paths,stats};
@@ -590,6 +678,15 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){
   try{
    const {model,p,context}=data;
    const {machineHolderFingerprint,message,lang}=context;
+   if(data.regionalPreview){
+    // Generate the registered relief surface off the UI thread, using
+    // exactly the same wrapping, subdivision and seam as the cutter.
+    const f=p.rotaryFinish;
+    const {faces}=meshForCut(model,f,f.diameter/2,()=>{throw Error('X/Z/A');},()=>{});
+    const surface=new Float32Array(9*faces.length);
+    for(let i=0;i<faces.length;i++)surface.set(faces[i],i*9);
+    self.postMessage({surface},[surface.buffer]);return;
+   }
    const report=fraction=>self.postMessage({progress:{message,fraction}});
    const stock=p.rotaryFinish?.useRest===true;
    let computed=rotarySurfacePaths(model,p,stock?t=>report(.60*t):report,lang);
