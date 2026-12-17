@@ -1,12 +1,26 @@
 //! An instance owns one blank. Keep the planner's exact f64 samples and
 //! ordered predicates across the JS/Wasm boundary, one call per proposed cut.
 mod anchors;
+mod conventional;
+mod cutter;
+mod fixture;
 mod geometry;
 mod hybrid;
+mod image;
+mod isolines;
+mod link;
+mod nc;
 mod parallel;
 mod passage;
+mod planar;
+mod pocket;
 mod ranking;
+mod rest;
+mod simulation;
 mod stock;
+mod timing;
+mod vcarve;
+mod z_contour;
 use std::cell::RefCell;
 use stock::{Stock, Sweep};
 

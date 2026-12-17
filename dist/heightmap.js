@@ -1,3 +1,5 @@
+import {nativeReliefMesh} from './image-kernel.js';
+
 export const RELIEF_SAMPLES=[65,129,257];
 
 export function reliefSettings(input){
@@ -39,6 +41,8 @@ export function reliefMesh(raster,aspect,options){
  const heightMM=reliefHeightMM(settings,aspect),{width:nx,height:ny}=raster;
  if(![nx,ny].every(n=>Number.isInteger(n)&&n>=2&&n<=samples)||raster.tones.length!==nx*ny||raster.alpha.length!==nx*ny)
   throw Error('A grade do relevo é inválida.');
+ const native=nativeReliefMesh(raster,widthMM,heightMM,reliefMM,baseMM,invert);
+ if(native)return native;
  const vertices=[],triangles=[];
  let peak=0;
  for(let row=0;row<ny;row++)for(let col=0;col<nx;col++){

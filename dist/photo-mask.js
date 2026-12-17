@@ -1,3 +1,5 @@
+import {nativePhotoMask} from './image-kernel.js';
+
 // Squared distance from every sample to the nearest alpha-zero rectangle.
 // Pixels extend halfway to their neighbours. Work in mm in both directions,
 // even if the two grid spacings differ. Time and storage are linear in pixels.
@@ -51,6 +53,8 @@ function maskDistances(bytes,cols,rows,dx,dy){
 // Clamp depths BEFORE bilinear interpolation. Split paths at half-cell
 // boundaries and skip intervals whose nearest sample has a zero limit.
 export function photoMaskLimits(bytes,cols,rows,width,height,tool){
+ const native=nativePhotoMask(bytes,cols,rows,width,height,tool);
+ if(native!==undefined)return native;
  let first=1;
  while(first<bytes.length&&bytes[first]!==0)first+=2;
  if(first>=bytes.length)return null;

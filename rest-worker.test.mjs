@@ -36,6 +36,18 @@ assert.equal(decoded,0,'worker startup should not decode Rust for unrelated oper
  }}},{codeGeneration:{wasm:false}});
  vm.runInContext(JSON.parse(literal),fallback);
  assert.equal(vm.runInContext('roughingKernel()',fallback),null);
+ // Exercise the same flattened playback modules used in the standalone UI.
+ const playback=`(()=>{
+  const p={tool:'ball',diameter:2,top:0,resolution:.25};
+  const s=createStock({p,modelSize:[8,6,3]});
+  removeSweep(s,[1,1,-.1],[7,5,-2],p);
+  return s;
+ })()`;
+ const fast=vm.runInContext(playback,context),compat=vm.runInContext(playback,fallback);
+ assert.ok(fast.heights.byteOffset>0&&fast.removed>0);
+ assert.equal(compat.heights.byteOffset,0);
+ assert.deepEqual(structuredClone(fast),structuredClone(compat));
+ assert.equal(decoded,1,'playback must share the cached offline Wasm module');
  fallback.self.onmessage({data:structuredClone(task)});
  assert.deepEqual(returned,fallback.self.result,'offline Wasm and CSP fallback must match');
  returned=null;

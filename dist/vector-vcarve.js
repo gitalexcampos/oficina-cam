@@ -1,5 +1,6 @@
 import {dxfPaths,DXF_ARC_TOLERANCE} from './dxf.js';
 import {cutterProfile} from './cutter.js';
+import {createVCarveKernel} from './vcarve-kernel.js';
 
 // All distances are in model millimetres. The normal of each oriented edge
 // points into the material to engrave (CCW outer ring, CW holes).
@@ -25,16 +26,10 @@ function crosses(e,f){
  const sign=n=>Math.abs(n)<eps?0:Math.sign(n);
  return sign(side(e,f.a))*sign(side(e,f.b))<=0&&sign(side(f,e.a))*sign(side(f,e.b))<=0;
 }
-export const VCARVE_EDGE_LIMIT=5000;
-export function vcarveTopology(drawing){
- if(cache.has(drawing))return cache.get(drawing);
- const rings=[],edges=[];
- for(const path of dxfPaths(drawing)){
-  if(path.kind!=='closed'||path.rule==='none')continue;
-  const points=path.chains[0],sides=points.slice(1).map((p,i)=>edge(points[i],p));
-  if(edges.length+sides.length>VCARVE_EDGE_LIMIT)throw Error(complex);
-  const area=sides.reduce((sum,e)=>sum+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)/2;
-  const ring={id:path.id,group:path.group,rule:path.rule,circle:path.circle??path.drillCircle,points,area,parent:null,level:0,invalid:Math.abs(area)<eps,curved:path.approximated||path.segmentIds.some(id=>drawing.segments[id].c)};
+function checkRings(rings,groups){
+ const edges=[];
+ for(const [ringId,sides] of groups.entries()){
+  const ring=rings[ringId];
   for(const [i,e] of sides.entries()){
    if(e.len<eps)ring.invalid=true;
    const next=sides[(i+1)%sides.length];
@@ -47,10 +42,28 @@ export function vcarveTopology(drawing){
    }
    e.index=i;e.ring=ring;edges.push(e);
   }
-  rings.push(ring);
  }
- for(const r of rings){
-  const parents=rings.filter(s=>s!==r&&Math.abs(s.area)>Math.abs(r.area)&&inside(r.points[0],s.points)).sort((a,b)=>Math.abs(a.area)-Math.abs(b.area));
+}
+export const VCARVE_EDGE_LIMIT=5000;
+export function vcarveTopology(drawing){
+ if(cache.has(drawing))return cache.get(drawing);
+ const rings=[],groups=[];let total=0;
+ for(const path of dxfPaths(drawing)){
+  if(path.kind!=='closed'||path.rule==='none')continue;
+  const points=path.chains[0],sides=points.slice(1).map((p,i)=>edge(points[i],p));
+  total+=sides.length;
+  if(total>VCARVE_EDGE_LIMIT)throw Error(complex);
+  const area=sides.reduce((sum,e)=>sum+e.a[0]*e.b[1]-e.b[0]*e.a[1],0)/2;
+  const ring={id:path.id,group:path.group,rule:path.rule,circle:path.circle??path.drillCircle,points,area,parent:null,level:0,invalid:Math.abs(area)<eps,curved:path.approximated||path.segmentIds.some(id=>drawing.segments[id].c)};
+  rings.push(ring);groups.push(sides);
+ }
+ const n=rings.length,flags=n?createVCarveKernel()?.topology(groups,rings,DXF_ARC_TOLERANCE):null;
+ if(!flags)checkRings(rings,groups);
+ for(const [i,r] of rings.entries()){
+  // Diagonal entries mark ambiguous rings. Off-diagonal entries record
+  // enclosing contours before application of the SVG fill rule.
+  if(flags)r.invalid=!!flags[i*n+i];
+  const parents=rings.filter((s,j)=>i!==j&&(flags?flags[i*n+j]:Math.abs(s.area)>Math.abs(r.area)&&inside(r.points[0],s.points))).sort((a,b)=>Math.abs(a.area)-Math.abs(b.area));
   r.ancestors=parents.map(p=>p.id);r.parent=r.ancestors[0]??null;r.level=parents.length;
  }
  let boundaries=rings;
@@ -121,9 +134,15 @@ function footprintContains(a,b,r,s,x,y){
  const t=A>0?Math.min(1,Math.max(0,(ax*dx+ay*dy+r*dr)/A)):0;
  return Math.min(at(t),at(1))<=0;
 }
-function residualMap(loops,rows,profile,stockTop,maxDepth){
+function residualMap(loops,rows,profile,stockTop,maxDepth,native){
  const outer=loops[0],xs=outer.map(q=>q[0]),ys=outer.map(q=>q[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0,h=Math.max(...ys)-y0;
- const cell=Math.max(.025,w/180,h/180),nx=Math.ceil(w/cell),ny=Math.ceil(h/cell),covered=new Uint8Array(nx*ny),floorCut=new Uint8Array(nx*ny),wallBand=new Uint8Array(nx*ny);
+ const cell=Math.max(.025,w/180,h/180),nx=Math.ceil(w/cell),ny=Math.ceil(h/cell);
+ if(native){
+  const map=native.residual(rows,x0,y0,cell,nx,ny);
+  if(!map)throw Error(complex);
+  return map;
+ }
+ const covered=new Uint8Array(nx*ny),floorCut=new Uint8Array(nx*ny),wallBand=new Uint8Array(nx*ny);
  let visits=0;
  function paint(mask,a,b,r,s){
   const R=Math.max(r,s);
@@ -175,18 +194,21 @@ export function estimateVCarveWork(drawing,p,depth){
  const profile=cutterProfile(p),limit=Math.min(depth,p.flute,profile.coneHeight);
  const regions=vcarveRegions(drawing,p.dxfProfileIds);
  const spacing=Math.max(.03,Math.min(.2,p.meshTolerance??.1));
+ const kernel=createVCarveKernel();
  let work=0,largest=0;
  for(const region of regions){
   const loops=region.loops.map(loop=>loop.slice(1).map((b,i)=>edge(loop[i],b)));
   const edges=loops.flat(),cap=profile.radiusAtHeight(limit)+region.arcMargin+.0015;
   largest=Math.max(largest,edges.length);
   if(region.circular)continue; // analytic branch, no polygonal sampling
+  const native=kernel?.region(loops,p,limit,region.arcMargin,cap)?kernel:null;
+  let offset=0;
   for(const sides of loops){
    let samples=0;
    for(let i=0;i<sides.length;i++){
     const e=sides[i],{n,fan}=edgeSamples(e,sides[(i+sides.length-1)%sides.length],cap,spacing);
-    let near=0;
-    for(const other of edges)if(overlap(e,other,2*cap+.002))near++;
+    let near=native?native.near(offset++):0;
+    if(!native)for(const other of edges)if(overlap(e,other,2*cap+.002))near++;
     samples+=n+fan+1;
     work+=(n+fan+1)*(near+edges.length);
     if(samples>ringSampleLimit||work>regionWorkLimit)return {fits:false,work,largest};
@@ -198,14 +220,24 @@ export function estimateVCarveWork(drawing,p,depth){
 
 export function planVectorCarve(drawing,p,maxDepth,quantize){
  const profile=cutterProfile(p),radius=q=>profile.radiusAtHeight(p.top-q[2]),regions=vcarveRegions(drawing,p.dxfProfileIds);
+ const kernel=createVCarveKernel();
  const paths=[],maps=[];let work=0,holes=0,rejected=0,tipLimited=false;
  for(const region of regions){
-  const loops=region.loops,edges=loops.flatMap(loop=>loop.slice(1).map((b,i)=>edge(loop[i],b)));
+  const loops=region.loops,groups=loops.map(loop=>loop.slice(1).map((b,i)=>edge(loop[i],b))),edges=groups.flat();
   const margin=region.arcMargin+.0015,cap=profile.radiusAtHeight(maxDepth)+margin,rows=[],seen=new Set();
+  const native=kernel?.region(groups,p,maxDepth,region.arcMargin,cap)?kernel:null;
+  let offset=0;
   holes+=region.holes.length;
   // Largest tangent disk along the inward normal, stopping at a second edge
   // or the active depth cap. Tangent disks on this ray are nested.
   function sample(x,y,nx,ny,near){
+   if(native){
+    const point=native.sample(x,y,nx,ny);
+    if(point===1)tipLimited=true;
+    if(point===0||point===1)return null;
+    const q=quantize(point);
+    return q[2]<p.top-1e-9?q:null;
+   }
    const fits=r=>near.every(e=>distanceSq(e,x+r*nx,y+r*ny)>=(r-1e-9)**2);
    let r=cap;
    if(!fits(cap)){let lo=0,hi=cap;for(let k=0;k<25;k++){const m=(lo+hi)/2;if(fits(m))lo=m;else hi=m;}r=lo;}
@@ -215,6 +247,7 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
    return q[2]<p.top-1e-9?q:null;
   }
   function safe(a,b){
+   if(native)return native.safe(a,b);
    const R=radius(a)+region.arcMargin,S=radius(b)+region.arcMargin,pad=Math.max(R,S);
    const box={x0:Math.min(a[0],b[0]),x1:Math.max(a[0],b[0]),y0:Math.min(a[1],b[1]),y1:Math.max(a[1],b[1])};
    return edges.every(e=>!overlap(e,box,pad)||minimumGap(e,a,b,R,S)>=-1e-10);
@@ -224,7 +257,7 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
    function end(){if(row.length){rows.push(row);row=[];}}
    for(const q of samples){
     if(!q){end();previous=null;continue;}
-    if(!inside(q,loops[0])||loops.slice(1).some(hole=>inside(q,hole))||!safe(q,q)){rejected++;end();previous=null;continue;}
+    if(native?!native.safe(q,q,true):!inside(q,loops[0])||loops.slice(1).some(hole=>inside(q,hole))||!safe(q,q)){rejected++;end();previous=null;continue;}
     if(previous){
      const u=previous.join(','),v=q.join(',');
      if(u===v)continue;
@@ -260,14 +293,14 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
      rows.push(row);
     }
    }
-  }else for(const loop of loops){
-   const sides=loop.slice(1).map((b,i)=>edge(loop[i],b));
+  }else for(const sides of groups){
    // One chain per boundary. Breaks and unverified chords always retract.
    const samples=[];
    for(let i=0;i<sides.length;i++){
-    const e=sides[i],prev=sides[(i+sides.length-1)%sides.length],near=edges.filter(f=>overlap(e,f,2*cap+.002));
+    const e=sides[i],prev=sides[(i+sides.length-1)%sides.length],near=native?null:edges.filter(f=>overlap(e,f,2*cap+.002));
+    const nearCount=native?native.near(offset++):near.length;
     const spacing=Math.max(.03,Math.min(.2,p.meshTolerance??.1)),{n,turn,fan}=edgeSamples(e,prev,cap,spacing);
-    work+=(fan+n+1)*(near.length+edges.length);
+    work+=(fan+n+1)*(nearCount+edges.length);
     if(work>regionWorkLimit||samples.length+n+fan>ringSampleLimit)throw Error(complex);
     for(let j=0;j<fan;j++){
      const a=Math.atan2(prev.ny,prev.nx)+turn*j/fan;
@@ -293,7 +326,7 @@ export function planVectorCarve(drawing,p,maxDepth,quantize){
    }
    emit(samples);
   }
-  paths.push(...rows);maps.push(residualMap(loops,rows,profile,p.top,maxDepth));
+  paths.push(...rows);maps.push(residualMap(loops,rows,profile,p.top,maxDepth,native));
  }
  if(!paths.length)throw Error('A ponta não cabe nas regiões selecionadas na profundidade disponível.');
  let minDepth=Infinity,peakDepth=0;

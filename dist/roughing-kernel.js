@@ -8,7 +8,10 @@ export function roughingKernel(){
  if(compiled===null)return null;
  try{
   if(!compiled){
-   const bytes=Uint8Array.from(atob(roughingBase64),c=>c.charCodeAt(0));
+   // Decode straight into a typed buffer, without a temporary JS array
+   // of one number per byte on the first simulation or machining job.
+   const binary=atob(roughingBase64),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
    compiled=new WebAssembly.Module(bytes);
   }
   const kernel=new WebAssembly.Instance(compiled).exports;

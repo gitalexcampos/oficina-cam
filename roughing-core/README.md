@@ -9,14 +9,113 @@ triangle BVH and evaluates nearest points and continuous segment clearances.
 The controlled planners use an early-exit collision query at the same
 clearance threshold. Conventional 3D
 roughing with adaptive mesh resolution uses exact distances. JS still controls
-step lengths, coverage, linking, fixture and selection checks, progress and
-output. The 2D projection and fixed-resolution conventional paths are unchanged.
+step lengths, coverage, candidate sequencing, progress and output.
 
 The browser, single-file HTML and Tauri WebView run the same WebAssembly code
 inside the calculation worker. Only the compiled module is cached. Each stock
 owns a separate instance, so overlapping levels, hybrid rechecks and rejected
 layouts cannot see each other's cuts. A terminated worker releases its stocks.
 There is no network request or per-point desktop IPC.
+
+## Conventional roughing, Z contours and rest machining
+
+The conventional 2D and 3D planners share the exact squared Euclidean
+distance transform and marching squares implementation. Pocket offsets
+must close. Z-level roughing also keeps open fronts and splits junctions.
+The intersection order, tie handling and endpoint conventions are specific
+to each planner. Conventional operations share the surface rasterizer with
+parallel finishing. The legacy raster roughing operation uses the same
+fixed-grid and adaptive surface queries.
+
+* For 2D pockets Rust computes offsets, sweep coverage and residual connector
+  candidates. JavaScript retains boundary certification and NC rounding.
+* For 3D levels Rust builds the mask and connected components, tracks
+  complete cells and partial boundary sweeps, and checks clearances, volume,
+  retracts and residual material. JavaScript sequences levels, refines
+  fronts, checks fixtures, selects entries and assembles the paths.
+* Z-contour finishing intersects clipped mesh and CAD patches with each
+  plane in Rust. It shares the surface and tool assembly queries with
+  parallel finishing. JavaScript joins and orders certified segments.
+* For rest machining Rust replays the exact prior motions with a conservative
+  upper bound over every stock cell. Arcs use points on the actual circle.
+  The worker exports an owned height array, independent of Wasm memory.
+
+The Node-only switches OFICINA_POCKET_JS, OFICINA_CONVENTIONAL_JS,
+OFICINA_Z_CONTOUR_JS and OFICINA_REST_JS select the respective reference
+implementations when set to 1. Project files do not store these switches.
+
+## Planar geometry, links and collision checks
+
+* Rust indexes projected triangles and closed chains, clips covered edges,
+  checks for crossings, measures signed point and continuous segment clearance
+  and certifies whole support cells. It samples offset fields and traces
+  isolines, including adaptive boundary splits at collinear overlaps. JS keeps
+  the stable split order, input normalization, analytic CAD arcs, final
+  refinement and NC rounding. A group of profiles shares one Wasm instance
+  and scratch field, with separate edge trees for each contour.
+* For local links Rust updates conservative stock heights and tests direct
+  moves and retract heights. It also calculates machine timing and checks
+  swept stock for controlled transfers. JS sequences candidates and applies
+  the surface, area and fixture constraints before accepting a move.
+* For fixtures Rust checks boxes and cylinders against the cutter, shank and
+  holder along linear moves and rapid envelopes. JS supplies the arc segments
+  and reports the first hit. Reach analysis shares the parallel finishing
+  BVH for contact with the part and keeps the original JS classifications
+  and handling of incomplete tool data. For planar walls Rust checks the
+  true shank and holder radii against closed rectangles of uncut stock,
+  including material left by earlier operations.
+
+The individual reference paths can be enabled in Node with
+`OFICINA_PLANAR_JS=1`, `OFICINA_LINK_JS=1`, `OFICINA_FIXTURE_JS=1` or
+`OFICINA_REACH_JS=1`. The normal portable build embeds the kernel.
+The geometry and stock checks retain their original budgets.
+
+## V-carving, images, machine timing and NC output
+
+The vector V-carve kernel checks closed-ring topology and nearby edges,
+finds tangent disks, verifies swept segments and measures residual areas.
+The host keeps SVG fill rules, exact CAD circles, angular sampling, ordering
+and G54 quantization. The portable vector worker receives the embedded Wasm
+bytes from the page when it starts.
+
+Photo V-Carve uses Rust to limit depth along each scanline, preserve mask
+clearance and build paths. Relief processing uses Rust for grayscale,
+tone balance, smoothing, resampling, mesh generation and streamed binary STL
+facets. Image decoding, interactive editing and saved sources stay with the
+host. No Wasm view is serialized as project state.
+
+With a machine profile, the timing kernel computes acceleration, axis limits,
+junction speeds, lookahead and movement durations. The host enumerates the
+same rounded commands used for playback and maps them to operations. The
+legacy numeric feed-only interface still uses the constant-speed model.
+
+Each NC export owns a streaming Rust writer. It consumes validated line,
+rapid, plunge, arc and exact-stop events in bounded batches. G54 coordinates,
+XYZ and IJK decimals, modal feeds, plane changes and end commands are emitted
+in Rust for Mach3, GRBL and LinuxCNC. The decimal conversion uses the actual
+binary64 significand to match Number.toFixed at half ticks. Timing reuses
+the same rounding rule. JavaScript retains controller setup, program and
+tool-change policy, preflight, comments, and the public iterator API.
+
+For differential checks set OFICINA_VCARVE_JS, OFICINA_IMAGE_JS,
+OFICINA_TIMING_JS or OFICINA_NC_JS to 1 in Node. These switches are
+independent and are never written into a project.
+
+## Material removal during playback
+
+The main thread uses a separate instance of the same module for each live
+simulation. JavaScript prepares the initial envelope or rest stock, bounds
+the active cutter profile and advances the rounded motion timeline. Rust
+evaluates each swept flat, ball, tapered-ball, drill or V-bit surface on the
+display grid and accumulates the removed volume in row-major order. The
+renderer reads a stable Float64Array view, so a sweep never copies the grid.
+The reset snapshot stays outside Wasm. No allocations or memory growth are
+allowed once the view has been returned.
+
+Missing Wasm, manual stock objects and the Node setting
+`OFICINA_SIMULATION_JS=1` use the JavaScript implementation. Run
+`node simulation-kernel-parity.test.mjs` to compare both implementations,
+including changes of tool, resolution, rest material and resets.
 
 ## Rebuild
 
@@ -36,6 +135,19 @@ node roughing-ranking-parity.test.mjs
 node roughing-history.test.mjs
 node roughing-kernel-parity.test.mjs
 node adaptive-calculation-parity.test.mjs
+node pocket-kernel-parity.test.mjs
+node conventional-kernel-parity.test.mjs
+node z-contour-kernel-parity.test.mjs
+node rest-kernel-parity.test.mjs
+node planar-kernel-parity.test.mjs
+node planar-batch.test.mjs
+node link-kernel-parity.test.mjs
+node fixture-kernel-parity.test.mjs
+node reach-kernel-parity.test.mjs
+node vcarve-kernel-parity.test.mjs
+node image-kernel-parity.test.mjs
+node timing-kernel-parity.test.mjs
+node nc-kernel-parity.test.mjs
 node rest-worker.test.mjs
 ```
 

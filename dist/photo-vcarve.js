@@ -1,3 +1,4 @@
+import {createPhotoRaster} from './image-kernel.js';
 import {cutterProfile,validateTaper} from './cutter.js';
 import {photoGrooveGeometry,photoDepthGrid} from './photo-finish.js';
 
@@ -42,10 +43,25 @@ export function validatePhoto(p,withOriginal=true,available=Infinity){
 }
 
 // The original is retained for editing. Only the luminance/alpha grid is sampled by CAM.
-export function photoPaths(p,available=Infinity){
+export function photoPaths(p,available=Infinity){return buildPhoto(p,available,null);}
+function buildPhoto(p,available,rounding){
  const {profile,height,geometry}=validatePhoto(p,false,available),f=p.photo,w=f.widthMM,h=height,nx=f.cols,ny=f.rows;
  const bytes=photoDecode(f.pixels),{spacing,depth}=geometry;
  if(bytes.length!==nx*ny*2)fail('Amostras da foto inválidas.');
+ const rim=f.finish?(f.finish.tipError+geometry.slope*f.finish.zError)/2:0;
+ const r=profile.radiusAtHeight(depth)+.0015+rim,hw=w/2-r,hh=h/2-r;
+ if(hw<=0||hh<=0)fail('O sulco não cabe na área de gravação.');
+ const rad=f.angle*Math.PI/180,dx=Math.cos(rad),dy=Math.sin(rad);
+ const reach=Math.abs(dy)*hw+Math.abs(dx)*hh,half=Math.floor(reach/spacing);
+ if(2*half+1>5000)fail('Mais de 5000 linhas. Aumente o espaçamento ou reduza a área.');
+ const native=createPhotoRaster(p,bytes,height,geometry);
+ if(native){
+  const plan=native.scan(r,dx,dy,half,PHOTO_TOLERANCE,rounding);
+  if(plan===-1)fail('O percurso excede 200 mil pontos. Reduza a área ou aumente o espaçamento.');
+  if(plan===-2)fail('A área excede o limite de cálculo. Reduza a área ou aumente o espaçamento.');
+  const {paths,points,peak}=plan;
+  return {paths,points,width:w,height:h,geometry,protectedSamples:native.protectedSamples,maxWidth:peak?2*profile.radiusAtHeight(peak):0};
+ }
  const {values,protectedSamples}=f.finish?photoDepthGrid(p,bytes,height,geometry):{values:new Float64Array(nx*ny),protectedSamples:0};
  if(!f.finish)for(let i=0;i<values.length;i++){
   const tone=Math.max(0,Math.min(1,.5+(bytes[2*i]/255-.5)*f.contrast));
@@ -60,12 +76,6 @@ export function photoPaths(p,available=Infinity){
   const i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v)),a=u-i,b=v-j,k=j*nx+i;
   return (1-b)*((1-a)*values[k]+a*values[k+1])+b*((1-a)*values[k+nx]+a*values[k+nx+1]);
  };
- const rim=f.finish?(f.finish.tipError+geometry.slope*f.finish.zError)/2:0;
- const r=profile.radiusAtHeight(depth)+.0015+rim,hw=w/2-r,hh=h/2-r;
- if(hw<=0||hh<=0)fail('O sulco não cabe na área de gravação.');
- const rad=f.angle*Math.PI/180,dx=Math.cos(rad),dy=Math.sin(rad);
- const reach=Math.abs(dy)*hw+Math.abs(dx)*hh,half=Math.floor(reach/spacing);
- if(2*half+1>5000)fail('Mais de 5000 linhas. Aumente o espaçamento ou reduza a área.');
  const paths=[];let points=0,work=0,peak=0;
  for(let k=-half;k<=half;k++){
   const x=w/2-dy*k*spacing,y=h/2+dx*k*spacing;
@@ -120,12 +130,15 @@ export function photoPaths(p,available=Infinity){
   for(let j=1;j<knots.length;j++)if(Math.abs(knots[j]-knots[j-1])>1e-10)interval(knots[j-1],knots[j],value(knots[j-1]),value(knots[j]));
   finish();
  }
- return {paths,points,width:w,height:h,geometry,protectedSamples,maxWidth:peak?2*profile.radiusAtHeight(peak):0};
+ const plan={paths,points,width:w,height:h,geometry,protectedSamples,maxWidth:peak?2*profile.radiusAtHeight(peak):0};
+ return rounding?roundPhoto(plan,profile,rounding.top,rounding.zero):plan;
 }
 
 // Apply the postprocessor's Z precision before displaying or simulating a groove.
 export function photoMachiningPaths(p,stockTop=0,workZero=0,available=Infinity){
- const plan=photoPaths(p,available),profile=cutterProfile(p);
+ return buildPhoto(p,available,{top:stockTop,zero:workZero});
+}
+function roundPhoto(plan,profile,stockTop,workZero){
  let peak=0,points=0;
  plan.paths=plan.paths.filter(row=>{
   let cut=false;

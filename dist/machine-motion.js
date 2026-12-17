@@ -1,6 +1,7 @@
 // Timing only. Junction deviation is an estimator for controller blending; it
 // neither rounds the exported path nor changes any machine/CV configuration.
 import {validateMachineProfile,machineProfileKey} from './machine-profile.js';
+import {createTimingKernel} from './timing-kernel.js';
 
 const machineMotionAxes=['x','y','z'];
 const machineMotionNorm=v=>Math.hypot(...v);
@@ -60,31 +61,42 @@ export function segmentMotionFraction(segment,time){
  else {const remaining=Math.max(0,duration-elapsed);distance=motion.length-motion.exitSpeed*remaining-.5*motion.acceleration*remaining*remaining;}
  return Math.max(0,Math.min(1,distance/motion.length));
 }
-export function createMachineMotionTiming(factory,input){
- const machine=validateMachineProfile(input),table=new MachineMotionTable(),operationIndices=[],boundaries=[],operationDurations=[];
+export function createMachineMotionTiming(factory,input,planner){
+ const machine=validateMachineProfile(input),native=planner===undefined?createTimingKernel(machine):planner;
+ const table=native??new MachineMotionTable(),operationIndices=[],boundaries=[],operationDurations=[];
  let previous=null,start=null,end=null,sourceSummary=null,previousOperation=-1,index=0;const cursor=factory();let item=cursor.next();
  while(!item.done){
   const segment=item.value;if(!start)start=segment.a.slice();end=segment.b.slice();const operation=segment.operationIndex??0;
-  if(operation!==previousOperation){operationIndices.push([index,operation]);previousOperation=operation;}
-  if(segment.kind==='dwell'){
+  const changed=operation!==previousOperation;
+  if(changed){operationIndices.push([index,operation]);previousOperation=operation;}
+  if(native)native.push(segment,changed);
+  else if(segment.kind==='dwell'){
    const pause=segment.pauseSeconds??segment.end-segment.start;if(!Number.isFinite(pause)||pause<0)throw Error('Tempo de pausa inválido.');table.append([0,0,0,0,pause,0]);previous={kind:'dwell',operation};
   }else{const current=machineMotionLimits(segment,machine),junction=machineMotionJunction(previous,current,machine);table.append([current.length,current.speed,current.acceleration,junction,0,0]);previous=current;}
   index++;item=cursor.next();
  }
  sourceSummary=item.value??{};if(!start)start=sourceSummary.start?.slice()??[0,0,0];if(!end)end=start.slice();
+ const duration=native?native.finish(operationIndices,operationDurations):planMotionReference(table,operationIndices,operationDurations);
+ for(const [first,operation] of operationIndices){
+  const time=first?table.get(first-1,5):0;
+  boundaries.push({...sourceSummary.boundaries?.find(boundary=>boundary.operationIndex===operation),operationIndex:operation,time});
+ }
+ return {table,machine,key:machineProfileKey(machine),summary:{...sourceSummary,duration,start,end,rapidFeed:machine.rapidFeed,machine,segmentCount:table.length,boundaries,operationDurations,timingModel:'acceleration-lookahead'}};
+}
+function planMotionReference(table,operationIndices,operationDurations){
  let nextSpeed=0;
  for(let i=table.length-1;i>=0;i--){if(table.get(i,4)>0||table.get(i,0)===0){table.set(i,3,0);nextSpeed=0;continue;}const reachable=Math.sqrt(nextSpeed*nextSpeed+2*table.get(i,2)*table.get(i,0)),speed=Math.min(table.get(i,3),table.get(i,1),reachable);table.set(i,3,speed);nextSpeed=speed;}
  for(let i=0;i<table.length-1;i++){const speed=table.get(i,4)>0?0:Math.sqrt(table.get(i,3)**2+2*table.get(i,2)*table.get(i,0));table.set(i+1,3,Math.min(table.get(i+1,3),table.get(i,1),speed));}
  let duration=0,operationCursor=0,operation=operationIndices[0]?.[1]??0;
  for(let i=0;i<table.length;i++){
-  if(operationIndices[operationCursor]?.[0]===i){operation=operationIndices[operationCursor++][1];boundaries.push({...sourceSummary.boundaries?.find(boundary=>boundary.operationIndex===operation),operationIndex:operation,time:duration});}
+  if(operationIndices[operationCursor]?.[0]===i)operation=operationIndices[operationCursor++][1];
   const pause=table.get(i,4),motion=pause?null:trapezoidalMotion(table.get(i,0),table.get(i,3),i+1<table.length?table.get(i+1,3):0,table.get(i,1),table.get(i,2)),seconds=pause??0;
   const elapsed=pause>0?seconds:motion.duration;duration+=elapsed;table.set(i,5,duration);operationDurations[operation]=(operationDurations[operation]??0)+elapsed;
  }
- return {table,machine,key:machineProfileKey(machine),summary:{...sourceSummary,duration,start,end,rapidFeed:machine.rapidFeed,machine,segmentCount:table.length,boundaries,operationDurations,timingModel:'acceleration-lookahead'}};
+ return duration;
 }
 export function* timedMachineMotionSegments(factory,timing){
  const {table}=timing,cursor=factory();let item=cursor.next(),index=0,start=0;
- while(!item.done){const segment=item.value;if(index>=table.length)throw Error('O percurso mudou durante a estimativa.');const end=table.get(index,5),pause=table.get(index,4),motion=pause>0?{length:0,duration:pause,pause:true}:trapezoidalMotion(table.get(index,0),table.get(index,3),index+1<table.length?table.get(index+1,3):0,table.get(index,1),table.get(index,2));yield {...segment,start,end,motion};start=end;index++;item=cursor.next();}
+ while(!item.done){const segment=item.value;if(index>=table.length)throw Error('O percurso mudou durante a estimativa.');const end=table.get(index,5),pause=table.get(index,4),motion=pause>0?{length:0,duration:pause,pause:true}:table.profile?table.profile(index):trapezoidalMotion(table.get(index,0),table.get(index,3),index+1<table.length?table.get(index+1,3):0,table.get(index,1),table.get(index,2));yield {...segment,start,end,motion};start=end;index++;item=cursor.next();}
  if(index!==table.length)throw Error('O percurso mudou durante a estimativa.');return timing.summary;
 }

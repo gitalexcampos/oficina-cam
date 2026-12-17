@@ -1,3 +1,4 @@
+import {createPlanarWallIndex} from './planar-kernel.js';
 import {createRestStock} from './rest-stock.js';
 import {stockMargins} from './stock.js';
 import {getToolReach} from './cutter.js';
@@ -30,9 +31,12 @@ function planarWallRectangles(stock,cutoff,bounds){
  }
  return {rectangles,cells};
 }
-function planarWallOracle(rectangles){
- const root=planarWallIndex(rectangles);let checks=0;
- const budget=()=>{if(++checks>250000000)throw Error('A verificação das paredes atingiu o limite de cálculo. O percurso não foi gerado; revise a geometria do bloco e da ferramenta.');};
+function planarWallOracle(rectangles,batch){
+ let checks=0;
+ const budget=(count=1)=>{if((checks+=count)>250000000)throw Error('A verificação das paredes atingiu o limite de cálculo. O percurso não foi gerado; revise a geometria do bloco e da ferramenta.');};
+ const native=createPlanarWallIndex(rectangles,batch,budget);
+ if(native)return native;
+ const root=planarWallIndex(rectangles);
  return {query(x,y){let best=Infinity,nearest=null;const stack=root?[root]:[];while(stack.length){const node=stack.pop();if(planarWallPointDistance(node,x,y).squared>=best)continue;if(node.rectangles){for(const box of node.rectangles){budget();const value=planarWallPointDistance(box,x,y);if(value.squared<best){best=value.squared;nearest=value.nearest;if(!best)return {distance:0,nearest};}}}else{stack.push(node.left,node.right);}}return {distance:Math.sqrt(best),nearest};},segmentClearance(a,b){let best=Infinity;const bounds={minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minY:Math.min(a[1],b[1]),maxY:Math.max(a[1],b[1])},stack=root?[root]:[];while(stack.length){const node=stack.pop();if(planarWallBoxDistance(node,bounds)>=best)continue;if(node.rectangles){for(const box of node.rectangles){if(planarWallBoxDistance(box,bounds)>=best)continue;budget();best=Math.min(best,planarWallSegmentDistance(box,a,b));if(!best)return 0;}}else stack.push(node.left,node.right);}return Math.sqrt(best);}};
 }
 
@@ -48,7 +52,7 @@ export function createPlanarWallClearance(model,p,{previousOperations=[],progres
  const components=[{kind:'shank',radius:shankDiameter/2,start:p.flute}],holder=Number.isFinite(p.holderDiameter)&&p.holderDiameter>0&&Number.isFinite(p.holderLength)&&p.holderLength>0;
  if(holder)components.push({kind:'holder',radius:p.holderDiameter/2,start:reach});
  const metadata={active:false,adjusted:false,source:previousOperations.length?'previous-operations':'initial-stock',sourceOperations:previousOperations.length,sourceOperationIds:previousOperations.map(entry=>entry.id??null),sourceNames:previousOperations.map(entry=>String(entry.name??'')),resolution:null,fluteLength:p.flute,shankDiameter,assumedShankDiameter:!suppliedShank,holderIncluded:holder,blockedCells:0,protectedAreaMm2:0,areaEstimate:true,levels:[],clearanceMm:.003};
- let stock=null;const cache=new Map();
+ let stock=null;const cache=new Map(),batch={};
  function ensureStock(){
   if(stock)return stock;
   const h=Math.min(p.resolution,p.diameter/8),nx=Math.ceil(width/h),ny=Math.ceil(height/h);
@@ -62,7 +66,7 @@ export function createPlanarWallClearance(model,p,{previousOperations=[],progres
   const possible=components.filter(component=>p.top>z+component.start+1e-8);
   if(!possible.length){cache.set(z,null);return null;}
   const material=ensureStock(),active=[];let occupied=0;
-  for(const component of possible){const data=planarWallRectangles(material,z+component.start,bounds);if(!data.rectangles.length)continue;occupied=Math.max(occupied,data.cells);active.push({...component,oracle:planarWallOracle(data.rectangles)});}
+  for(const component of possible){const data=planarWallRectangles(material,z+component.start,bounds);if(!data.rectangles.length)continue;occupied=Math.max(occupied,data.cells);active.push({...component,oracle:planarWallOracle(data.rectangles,batch)});}
   if(!active.length){cache.set(z,null);return null;}
   metadata.active=true;metadata.levels.push({z,stockCells:occupied,components:active.map(component=>component.kind)});
   // Existing contour certificates compare every move to nominalRadius. Shift

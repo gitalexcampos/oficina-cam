@@ -1,4 +1,4 @@
-import {validateFixtures,createFixtureCollisionQuery} from './fixtures.js';
+import {validateFixtures,prepareFixtureQuery} from './fixtures.js';
 
 // The planning envelope includes vertical access to the safe plane. A cut may
 // be geometrically clear at its final Z but inaccessible under a clamp/holder.
@@ -20,7 +20,7 @@ function footprintSegmentDistance(a,b,f){
  return distance;
 }
 export function createFixtureObstacles(input,p){
- const fixtures=validateFixtures(input),query=createFixtureCollisionQuery(p,fixtures,guard),prepared=fixtures.map(f=>({...f,c:Math.cos(f.rotation*Math.PI/180),s:Math.sin(f.rotation*Math.PI/180)}));
+ const fixtures=validateFixtures(input),{query,kernel}=prepareFixtureQuery(p,fixtures,guard),prepared=kernel?null:fixtures.map(f=>({...f,c:Math.cos(f.rotation*Math.PI/180),s:Math.sin(f.rotation*Math.PI/180)}));
  const requiredSafeZ=Math.max(p.safe,...fixtures.map(f=>f.z+f.height+f.clearance+.01));
  function radiusFor(f,z,extra=0){
   const high=f.z+f.height+f.clearance+guard+extra,low=f.z-f.clearance-guard-extra;let radius=-Infinity;
@@ -32,11 +32,13 @@ export function createFixtureObstacles(input,p){
  }
  function clearanceAt(x,y,z){
   if(![x,y,z].every(Number.isFinite))throw Error('Posição inválida na proteção dos fixadores.');
+  if(kernel)return kernel.clearanceAt(x,y,z,requiredSafeZ,guard);
   let distance=Infinity;for(const f of prepared){const radius=radiusFor(f,z);if(radius===-Infinity)continue;distance=Math.min(distance,footprintDistance([x,y],f)-radius-f.clearance-guard);}return distance;
  }
  function segmentClear(a,b,extra=0,{vertical=true,kind='cut'}={}){
   if(![...a,...b,extra].every(Number.isFinite)||a.length!==3||b.length!==3||extra<0)throw Error('Movimento inválido na proteção dos fixadores.');
   if(!vertical)return query.segmentClear(a,b,extra,kind);
+  if(kernel)return kernel.vertical(a,b,requiredSafeZ,guard,extra);
   // Taking the lower tip over the whole segment is conservative for tapered
   // profiles and never misses a thin fixture between two sampled points.
   for(const f of prepared){const radius=radiusFor(f,Math.min(a[2],b[2]),extra);if(radius===-Infinity)continue;if(footprintSegmentDistance(a,b,f)<=radius+f.clearance+guard+extra)return false;}return true;

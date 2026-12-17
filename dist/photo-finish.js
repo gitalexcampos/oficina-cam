@@ -1,3 +1,4 @@
+import {createPhotoRaster} from './image-kernel.js';
 import {photoMaskLimits} from './photo-mask.js';
 
 export function photoFinishSettings(input){
@@ -71,6 +72,8 @@ function smoothAxis(src,alpha,cols,rows,vertical,sigma){
 }
 
 export function photoDepthGrid(p,bytes,height,geometry){
+ const native=createPhotoRaster(p,bytes,height,geometry);
+ if(native)return {values:native.depths(),protectedSamples:native.protectedSamples};
  const {cols,rows,widthMM,finish,contrast,invert}=p.photo;
  const {spacing,depth,coverage,slope}=geometry;
  const size=cols*rows,ink=new Float64Array(size),alpha=new Uint8Array(size);

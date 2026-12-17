@@ -13,7 +13,15 @@ const floor=[0,0,-5,12,0,-5,0,10,-5],sliver=[0,0,-5,12,0,-5,0,10,-5+1e-12];
 const shape={size:[12,10,5],triangles:[floor,sliver,[0,0,-4,12,0,0,12,10,-2],
  [0,0,-4,12,10,-2,0,10,-5],[6,0,-5,6,10,-5,6,10,-1]]};
 const grid=(model,h,limits=envelope)=>createParallelGrid(model,base,h,limits);
-assert.equal(createParallelGrid(shape,{...base,operation:'rough'},.5,envelope),null);
+// Conventional roughing shares the rasterizer. The controlled engagement
+// planner owns its own geometry and must not acquire this grid.
+for(const operation of ['rough','adaptive3d','contours2d']){
+ const {grid:stock}=createParallelGrid(shape,{...base,operation},.5,envelope);
+ assert.deepEqual(stock,heightGrid(shape,.5));
+ assert.equal(stock.cells.buffer.byteLength,stock.cells.byteLength);
+}
+assert.equal(createParallelGrid(shape,{...base,operation:'adaptive3d',adaptiveEngagement:true},.5,envelope),null);
+assert.equal(createParallelGrid(shape,{...base,operation:'face'},.5,envelope),null);
 
 // Include degenerate, clipped and exterior facets, a partial last batch and
 // vertices exactly on grid lines. Grid cells must be bit-for-bit identical.

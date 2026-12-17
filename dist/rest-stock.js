@@ -2,6 +2,7 @@ import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
 import {simulationMotionSegments} from './simulation.js';
 import {resolveOrigin} from './engine.js';
+import {createRestKernel} from './rest-kernel.js';
 
 function restEqual(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((value,i)=>Array.isArray(value)?restEqual(value,b[i]):Number.isFinite(value)&&Number.isFinite(b[i])&&Math.abs(value-b[i])<1e-8);}
 
@@ -13,7 +14,8 @@ export function createRestStock(model,p,previousOperations,grid,progress=()=>{})
  if(!Array.isArray(previousOperations)||!previousOperations.length)throw Error('Usinagem de resíduos exige pelo menos uma operação anterior calculada.');
  const {x0,y0,h,nx,ny}=grid;
  if(![x0,y0,h].every(Number.isFinite)||h<=0||!Number.isSafeInteger(nx)||!Number.isSafeInteger(ny)||nx<1||ny<1||!Number.isSafeInteger(nx*ny))throw Error('Grade do estoque restante inválida.');
- const origin=resolveOrigin(model.size,p),[mx,my]=stockMargins(p),bottom=stockBottom(model.size,p),stock={minX:-mx,maxX:model.size[0]+mx,minY:-my,maxY:model.size[1]+my},heights=new Float64Array(nx*ny).fill(p.top),diagonal=h*Math.SQRT2/2,guard=.004;
+ const origin=resolveOrigin(model.size,p),[mx,my]=stockMargins(p),bottom=stockBottom(model.size,p),stock={minX:-mx,maxX:model.size[0]+mx,minY:-my,maxY:model.size[1]+my};
+ const kernel=createRestKernel(grid,stock,bottom,p.top),heights=kernel?null:new Float64Array(nx*ny).fill(p.top),diagonal=h*Math.SQRT2/2,guard=.004;
  const stats={sourceOperations:previousOperations.length,segments:0,cutSegments:0,arcSamples:0,testedCells:0,loweredCells:0,removedVolume:0},sources=[];
  for(const [operationIndex,entry] of previousOperations.entries()){
   const result=entry?.result,tool=result?.p,previousOrigin=result?.origin;
@@ -21,6 +23,7 @@ export function createRestStock(model,p,previousOperations,grid,progress=()=>{})
   if(!restEqual(result.modelSize,model.size)||!restEqual(result.orientation??[0,0,0],model.orientation??[0,0,0])||!restEqual(previousOrigin?.position,origin.position)||!restEqual(previousOrigin?.axes,origin.axes)||!restEqual(stockMargins(tool),[mx,my])||!Number.isFinite(tool.top)||Math.abs(tool.top-p.top)>1e-8||!Number.isFinite(tool.bottomMargin??0)||Math.abs((tool.bottomMargin??0)-(p.bottomMargin??0))>1e-8)throw Error('Operação anterior incompatível com o modelo, a origem ou o bloco atual. Recalcule as operações anteriores.');
   if(!['flat','ball','tapered-ball','drill','vbit'].includes(tool.tool)||![tool.diameter,tool.flute].every(value=>Number.isFinite(value)&&value>0))throw Error('Ferramenta da operação anterior inválida para reconstruir o estoque.');
   const profile=cutterProfile(tool),radius=profile.radius;if(!Number.isFinite(radius)||radius<=0)throw Error('Perfil da ferramenta anterior inválido para reconstruir o estoque.');
+  kernel?.tool(tool,profile);
   const source={id:entry.id??null,name:String(entry.name??'Operação '+(operationIndex+1))};sources.push(source);
   progress({message:'Reconstruindo estoque: '+source.name+' · operação '+(operationIndex+1)+'/'+previousOperations.length+'…'});
   const lower=(a,b,verticalSweep=false)=>{
@@ -42,10 +45,12 @@ export function createRestStock(model,p,previousOperations,grid,progress=()=>{})
    stats.segments++;
    if(![segment.a,segment.b].every(point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite)))throw Error('Percurso anterior contém coordenadas inválidas. Recalcule essa operação.');
    if(segment.kind==='rapid')continue;stats.cutSegments++;
-   if(segment.arc){lower(segment.a,segment.a);lower(segment.b,segment.b);stats.arcSamples+=2;}
+   if(segment.arc)stats.arcSamples+=2;
+   if(kernel)kernel.sweep(segment.a,segment.b,segment.arc);
+   else if(segment.arc){lower(segment.a,segment.a);lower(segment.b,segment.b);}
    else lower(segment.a,segment.b,Math.hypot(segment.b[0]-segment.a[0],segment.b[1]-segment.a[1])<1e-12);
    if(stats.cutSegments%10000===0)progress({message:'Reconstruindo estoque: '+source.name+' · '+stats.cutSegments.toLocaleString('pt-BR')+' movimentos de corte…'});
   }
  }
- return {x0,y0,h,nx,ny,heights,stats,sources};
+ return {x0,y0,h,nx,ny,heights:kernel?kernel.finish(stats):heights,stats,sources};
 }

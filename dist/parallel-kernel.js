@@ -3,9 +3,9 @@ import {roughingKernel} from './roughing-kernel.js';
 // Use the runtime's stable Array.sort with the exact original expression.
 // Reassociating the two subtractions can change the witness on a shared edge.
 // Only IDs and four XY extents per facet are needed during construction.
-function orderSurfaceIds(extents,order){
+export function orderSurfaceIds(extents,order,leafSize=8){
  function partition(ids,start){
-  if(ids.length<=8){order.set(ids,start);return;}
+  if(ids.length<=leafSize){order.set(ids,start);return;}
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   for(const id of ids){
    const i=4*id;
@@ -25,7 +25,9 @@ function orderSurfaceIds(extents,order){
 }
 
 export function createParallelSurface(model,p,profile,cad,organize){
- if(p.operation!=='parallel'||(typeof process!=='undefined'&&process.env?.OFICINA_PARALLEL_JS==='1'))return null;
+ const reference=p.operation==='parallel'?'OFICINA_PARALLEL_JS':p.operation==='zContour'?'OFICINA_Z_CONTOUR_JS':
+  p.operation==='rough'?'OFICINA_CONVENTIONAL_JS':null;
+ if(!reference||(typeof process!=='undefined'&&process.env?.[reference]==='1'))return null;
  const kind=['flat','ball','tapered-ball'].indexOf(p.tool);
  const facets=cad?.planarFacets??[],n=model.triangles.length+facets.length;
  if(kind<0||!n)return null;

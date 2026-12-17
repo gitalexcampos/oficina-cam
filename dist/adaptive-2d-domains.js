@@ -1,3 +1,4 @@
+import {splitPlanarBoundaries} from './planar-kernel.js';
 import {createCavityGeometry,createClosedContourGeometry} from './cavity.js';
 import {closedProfileSeed,profileSilhouetteLoops} from './profile-2d.js';
 import {createSelectionGeometry} from './selection-geometry.js';
@@ -125,7 +126,7 @@ function segmentsForLoop(loop){return loop.map((a,i)=>[a,loop[(i+1)%loop.length]
 
 function filledSilhouetteGeometry(model,p){
  const loops=profileSilhouetteLoops(model,p);
- const regions=loops.map(loop=>createClosedContourGeometry(loop.slice(0,-1),closedProfileSeed(loop),false));
+ const batch={},regions=loops.map(loop=>createClosedContourGeometry(loop.slice(0,-1),closedProfileSeed(loop),false,batch));
  return {boundarySegments:loops.flatMap(loop=>segmentsForLoop(loop.slice(0,-1))),query(x,y){
   let distance=-Infinity;
   for(const region of regions)distance=Math.max(distance,region.query(x,y).distance);
@@ -198,19 +199,21 @@ function boundarySlices(records,other,reverse,epsilon){
 
 function subtractBoundaries(subject,avoid,epsilon){
  const source=subject.boundarySegments.map(segmentRecord),blockers=avoid.boundarySegments.map(segmentRecord);
- const index=boundaryIndex(blockers.slice());
- const intersects=(a,b)=>a.min[0]<=b.max[0]+epsilon&&a.max[0]>=b.min[0]-epsilon&&
-  a.min[1]<=b.max[1]+epsilon&&a.max[1]>=b.min[1]-epsilon;
- let checks=0;
- for(const record of source){
-  const stack=[index];
-  while(stack.length){
-   const node=stack.pop();
-   if(!intersects(record,node))continue;
-   if(!node.records){stack.push(node.left,node.right);continue;}
-   for(const other of node.records){
-    if(++checks>25_000_000)throw Error('O recorte da seleção excede o limite geométrico. Reduza a área selecionada.');
-    if(intersects(record,other))findIntersections(record,other,epsilon);
+ if(!splitPlanarBoundaries(source,blockers,epsilon)){
+  const index=boundaryIndex(blockers.slice());
+  const intersects=(a,b)=>a.min[0]<=b.max[0]+epsilon&&a.max[0]>=b.min[0]-epsilon&&
+   a.min[1]<=b.max[1]+epsilon&&a.max[1]>=b.min[1]-epsilon;
+  let checks=0;
+  for(const record of source){
+   const stack=[index];
+   while(stack.length){
+    const node=stack.pop();
+    if(!intersects(record,node))continue;
+    if(!node.records){stack.push(node.left,node.right);continue;}
+    for(const other of node.records){
+     if(++checks>25_000_000)throw Error('O recorte da seleção excede o limite geométrico. Reduza a área selecionada.');
+     if(intersects(record,other))findIntersections(record,other,epsilon);
+    }
    }
   }
  }

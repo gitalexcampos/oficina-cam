@@ -1,3 +1,4 @@
+import {nativeImageGray} from './image-kernel.js';
 import {balance,beginStroke,applyBrush,camGrid,binarySTL,grayPNG16} from './relief-core.js';
 import {sampleReliefPNG16} from './relief-png.js';
 import {parseSTL} from './engine.js';
@@ -17,8 +18,9 @@ export function reliefSource(bitmap,crop,invert,exact,doc){
  const reference=ctx.getImageData(0,0,width,height).data;
  canvas.width=canvas.height=1;
  if(exact&&(exact.width!==bitmap.width||exact.height!==bitmap.height))throw Error('Orientação do mapa de 16 bits incompatível.');
- const tones=exact?sampleReliefPNG16(exact,crop,width,height,invert):new Float32Array(width*height);
- if(!exact){
+ let tones=exact?sampleReliefPNG16(exact,crop,width,height,invert):nativeImageGray(reference,true,invert);
+ if(!tones){
+  tones=new Float32Array(width*height);
   for(let i=0;i<tones.length;i++){
    const p=4*i;
    const light=.2126*reference[p]+.7152*reference[p+1]+.0722*reference[p+2];
