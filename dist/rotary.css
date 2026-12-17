@@ -153,3 +153,48 @@ body.editing-rf #panel-area>#area-fields,body.editing-rf #panel-heights>#limits-
 #rr-help{color:#d9e8ee}
 #rr-circle{justify-self:start}
 #view.rr-picking:not(.is-rotating):not(.is-panning){cursor:crosshair}
+
+/* Keep four-axis guidance with the on-demand rotary UI. */
+#rotary-dialog{width:min(710px,94vw);max-height:94dvh;border-color:#536575;background:#202932;color:#e1ecf4}
+#rotary-dialog form{gap:12px;padding:18px 20px}
+#rotary-dialog section{display:grid;gap:10px;background:none;border:0;box-shadow:none;padding:0;margin:0}
+#rotary-dialog .rotary-modes,#rotary-dialog .rotary-choices{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#rotary-dialog :is(.rotary-modes,.rotary-choices) button{display:grid;gap:5px;align-content:start;min-width:0;height:auto;margin:0;border:1px solid #495c6b;background:#293642;border-radius:8px;text-align:left;line-height:1.4;padding:11px 13px;color:#e9f2fa;white-space:normal;font-weight:400}
+#rotary-dialog .rotary-modes button{grid-template-columns:39px minmax(0,1fr);gap:12px}
+#rotary-dialog .rotary-modes svg{width:39px;align-self:center;color:#a8cfea}
+#rotary-dialog :is(.rotary-modes,.rotary-choices) strong{font-size:14px;display:block;font-weight:650}
+#rotary-dialog .rotary-modes span span,#rotary-dialog .rotary-choices span{display:block;color:#c1d0df;margin-top:3px}
+#rotary-dialog .rotary-modes button[aria-pressed=true]{background:#193b3c;border-color:#67cbb5;box-shadow:inset 0 0 0 1px #67cbb5}
+#rotary-dialog .rotary-modes button[aria-pressed=true] :is(strong,svg){color:#8de9cf}
+#rotary-dialog :is(.rotary-modes,.rotary-choices) button:enabled:hover{border-color:#8fc9eb;background:#304558}
+#rotary-dialog .rotary-choices button{position:relative;padding-right:32px}
+.cad-app .ribbon .ribbon-command[hidden]{display:none!important}
+.cad-app .ribbon .ribbon-command[data-rotary-action]{background:#21433f;color:#b0f2dd;border-color:#458d80;min-width:88px;width:auto;max-width:128px;flex-basis:auto}
+.cad-app .ribbon .ribbon-command[data-rotary-action]>span{white-space:normal;overflow-wrap:anywhere}
+.cad-app .ribbon .ribbon-split-toggle:disabled,#rotary-dialog .rotary-choices button:disabled{opacity:.36;cursor:not-allowed}
+#rotary-dialog .rotary-choices button:after{content:'›';position:absolute;right:12px;top:calc(50% - 15px);font-size:20px;color:#99d6ff}
+#rotary-dialog h3{font-size:14px;margin:4px 0 0;color:#d6e5ef}
+#rotary-dialog fieldset{margin:0;padding:9px 12px}
+#rotary-dialog #rotary-error{background:#493932;color:#ffd4af;border-radius:6px;padding:8px 11px;margin:0}
+#rotary-dialog footer{padding:0;background:none;border:0}
+#rotary-dialog footer button{margin:0}
+#rotary-dialog footer #rotary-exit{margin-right:auto}
+#rotary-dialog footer #rotary-apply{padding-inline:18px}
+#rotary-dock{padding:9px;margin:6px 0 8px}
+#rotary-dock>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#rotary-dock strong{color:#90e8d0;font-size:12px}
+#rotary-dock output{font-weight:650;font-size:13px;color:#fff;white-space:nowrap}
+#rotary-dock .rotary-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:7px}
+#rotary-dock .rotary-presets button{padding:2px;min-height:28px;margin:0;font-size:12px;border:1px solid #4c6a73;border-radius:4px;background:#253945;color:#e0eff8}
+#rotary-dock .rotary-presets button[aria-pressed=true]{color:#c5fff0;border-color:#71ceba;background:#175549}
+#rotary-dock .rotary-presets button:hover:enabled{border-color:#8fc9eb}
+#rotary-dock p{font-size:11px;color:#c1d9db;white-space:normal;line-height:1.4;margin-top:7px}
+#rotary-summary .rotary-next{color:#9ae8d2}
+#rotary-single-note,#rotary-dock p[data-i=noTurn]{color:#ffd19b;font-weight:600}
+#rotary-single-note{border-top:1px solid #436162;padding-top:7px}
+body:is(.has-rotary,.has-cylinder-trace) #ribbon-four-axis{background:#194743;border-color:#57b7a7;color:#a6f1dc}
+body:is(.has-rotary,.has-cylinder-trace) #ribbon-four-axis svg{color:#a6f1dc}
+@media(max-width:590px){
+ #rotary-dialog form{padding:12px}
+ #rotary-dialog .rotary-modes,#rotary-dialog .rotary-choices{grid-template-columns:1fr}
+}

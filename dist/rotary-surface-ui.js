@@ -64,7 +64,7 @@ export function mountSurfaceControls(host,api){
  };
  const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small>X Z A</small></div>'+
   '<label>'+label('strategy')+'<select id="finish-strategy">'+['longitudinal','circular','spiral'].map(k=>'<option value="'+k+'" data-rf="'+k+'"></option>').join('')+'</select></label>'+
-  grid(['step','scallop','tolerance','depth','stepDown','allowance',"гребешок"])+checkbox('useRest')+number('restLimit')+
+  grid(['step','scallop','tolerance','depth','stepDown','allowance'])+checkbox('useRest')+number('restLimit')+
   '<p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
   '<div id="finish-preview-controls">'+checkbox('preview')+'<input type="range" id="finish-view" min="-180" max="180" step="1" value="0">'+checkbox('lines')+'</div>'+
   '<p id="finish-state"></p><button type="button" id="finish-machine" data-rf="setup"></button>');
@@ -84,7 +84,7 @@ export function mountSurfaceControls(host,api){
  function open(k){
   const s=host.state();
   if(s.busy)throw Error(tr('busy'));
-  if(s.indexed||s.assembly)throw Error(tr('assembly'));
+  if(s.indexed||s.assembly||!host.rotaryActionAllowed(k))throw Error(tr('assembly'));
   if(!host.engine.getPostProcessor(s.post).inverseTime||s.fixtures.length)throw Error(api.t('post'));
   requested=k;const relief=k==='relief';
   dialog.querySelector('h2').textContent=tr(k);dialog.querySelector('p').textContent=tr(relief?'sourceRelief':k==='rough'?'roughSource':'sourceModel');
@@ -219,6 +219,6 @@ export function mountSurfaceControls(host,api){
  function show(info,angle){stats=info;regions.show(info);get('view').value=angle;}
  language();
  return {open,activate,fill,read,check,refresh,language,tr,validate,clear,show,regions,
-  current:()=>mode,lines:()=>get('lines').checked,
+  current:()=>mode,operation:()=>rough?'rough':mode,lines:()=>get('lines').checked,
   toggle(on){get('preview').checked=on;get('view').hidden=!on;get('lines').closest('label').hidden=!on;}};
 }

@@ -40,6 +40,8 @@ fs.mkdirSync(dir,{recursive:true});
    }
    await $('wrap-fields').waitFor({state:'visible'});
    assert(await $('wrap-on').isChecked());
+   assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),['trace']);
+   assert.equal(await page.locator('.ribbon [data-cam-help="vcarve"]:enabled').count(),0);
    if(name==='Logo'){
     assert(await $('wrap-setup').isVisible());
     await click('wrap-setup');

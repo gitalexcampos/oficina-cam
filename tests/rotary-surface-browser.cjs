@@ -44,6 +44,8 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     await page.locator('[data-preset="tones"][aria-pressed="true"]').waitFor();await click('relief-accept');
    }
    await $('finish-strategy').waitFor({state:'visible',timeout:12000});
+   assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),mode==='relief'?['relief']:['rough','model']);
+   assert.equal(await page.locator('.ribbon [data-cam-help="parallel"]:enabled').count(),0);
    await click('finish-machine');
    await page.evaluate(profile=>{applyProjectMachine(profile);machineLibraryUI.resetToProject();},profile);
    if(name==='Cabo-Espiral'){

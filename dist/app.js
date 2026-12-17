@@ -591,7 +591,7 @@ function startNewOperation(op,resume,surface=false){
  if(projectIOBusy||worker||cavityWorker||recalculationRun)return;
  const button=document.querySelector('[data-op="'+op+'"]');if(!button)return;
  if(typeof presetLibraryUI!=='undefined'&&presetLibraryUI?.hasUnsavedChanges()){presetLibraryUI.beforeLeave(()=>startNewOperation(op,resume,surface));return;}
- if(editingId===null&&draftPending&&(op!=='parallel'||surface===!!(typeof cylTrace!=='undefined'&&cylTrace?.surface.current()))&&(op===operation||op==='contours2d'&&operation==='adaptive2d')){resume();return;}
+ if(editingId===null&&draftPending&&(op!=='parallel'||surface===(typeof cylTrace!=='undefined'&&cylTrace?.surface.operation()||false))&&(op===operation||op==='contours2d'&&operation==='adaptive2d')){resume();return;}
  const start=()=>{
   resetDraft();
   // These pass fields are shared across strategies. A discarded Z contour
@@ -1950,8 +1950,8 @@ function surfaceContext(p,id){
   message:cylTrace.surface.tr(p.rotaryFinish.roughing?'rough':p.rotaryFinish.useRest?'useRest':'working')};
 }
 async function openRotaryFinish(mode){
- const tab=activeProjectTabId;
- try{await indexedModule();if(tab===activeProjectTabId)cylTrace.surface.open(mode);}
+ const tab=activeProjectTabId,revision=projectRevision;
+ try{await indexedModule();if(tab===activeProjectTabId&&revision===projectRevision)cylTrace.surface.open(mode);}
  catch(error){status(error.message,'error');}
 }
 async function startRotarySurface(mode,file){
@@ -1972,11 +1972,11 @@ async function startRotarySurface(mode,file){
     cylTrace.surface.activate(mode);
    }
   camWorkspace.open('operation','strategy',{force:true});
- },true);
+ },mode);
 }
 async function openTraceCylinder(){
- const tab=activeProjectTabId;
- try{await indexedModule();if(tab===activeProjectTabId)cylTrace.open();}
+ const tab=activeProjectTabId,revision=projectRevision;
+ try{await indexedModule();if(tab===activeProjectTabId&&revision===projectRevision)cylTrace.open();}
  catch(error){status(error.message,'error');}
 }
 async function acceptCylinderSource({file,drawing}){
@@ -2010,10 +2010,12 @@ function rotaryLabel(values){
 }
 function initIndexedEntry(){
  const b=document.createElement('button');
- b.type='button';b.id='rotary-open';b.setAttribute('data-i18n-skip','');
+ b.type='button';b.id='rotary-open';b.setAttribute('aria-haspopup','dialog');b.setAttribute('data-i18n-skip','');
  b.style.cssText='margin:0 0 12px;width:100%';
  const refresh=()=>{
-  b.textContent=rotaryLabel(['4 eixos · A indexado (3+1)','4 axes · Indexed A (3+1)','4 ejes · A indexado (3+1)','4 Achsen · A indexiert (3+1)','4 assi · A indicizzato (3+1)','4 axes · A indexé (3+1)',"4 оси · Индексация A (3+1)"]);
+  b.textContent=rotaryLabel(['4 eixos · Escolher modo','4 axes · Choose mode','4 ejes · Elegir modo','4 Achsen · Modus wählen','4 assi · Scegli modalità','4 axes · Choisir le mode','4 оси · Выбрать режим']);
+  const ribbon=$('ribbon-four-axis');
+  if(ribbon)ribbon.querySelector('span').textContent=rotaryLabel(['4 eixos','4 axes','4 ejes','4 Achsen','4 assi','4 axes','4 оси']);
   rotaryUI?.language();machineLibraryUI?.language?.();cylTrace?.language();
   for(const mode of ['rough','relief','model']){
    const button=$('ribbon-rotary-'+mode);
@@ -2021,9 +2023,13 @@ function initIndexedEntry(){
     ['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"]:mode==='relief'?
     ['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique',"Цилиндрический рельеф"]:
     ['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue',"Непрерывная ротационная чистовая обработка"]);
+   const direct=$('ribbon-active-'+mode);
+   if(direct&&button)direct.querySelector('span').textContent=button.querySelector('span').textContent;
   }
   const wrap=$('ribbon-cylinder-trace');
   if(wrap)wrap.querySelector('span').textContent=rotaryLabel(['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique',"Гравировка по линии на цилиндре"]);
+  const trace=$('ribbon-active-trace');
+  if(trace&&wrap)trace.querySelector('span').textContent=wrap.querySelector('span').textContent;
  };
  const anchor=$('assembly-mode')?.parentElement;
  if(!anchor)return;
@@ -2049,8 +2055,12 @@ async function indexedModule(){
      stockMaterialId,stockSurfaceSample,stockSurfaceShader,createStockMaps},
    state:()=>({assembly,indexed:!!rotary,model,original:originalModel,rotation:appliedRotation,entries,operation,source:projectSource,post:selectedPostProcessor,machine:selectedMachine,
     fixtures:fixtureManager?.getFixtures()??[],busy:projectIOBusy||projectRestoring||worker||recalculationRun||cavityWorker||projectTabsBusy||assemblyUI?.isPacking?.(),
-    editingId,editing:editingId!==null,draft:draftPending,pendingRotation:rotationPending}),
+    editingId,editing:editingId!==null,draft:draftPending,pendingRotation:rotationPending,simulating:simulationPanelOpen}),
    toggle:toggleIndexed,position:setIndexedPosition,
+   setRotaryMode:camWorkspace.setRotaryMode,rotaryActionAllowed:camWorkspace.rotaryActionAllowed,
+   closePlayback:()=>camWorkspace.close(),
+   openRotaryOperation:mode=>mode==='trace'?cylTrace.open():cylTrace.surface.open(mode),
+   rotaryOperationName:mode=>mode==='trace'?cylTrace.t('title'):cylTrace.surface.tr(mode),
     seek:i=>{
      if(!sim?.indexed)return;
      const t=sim.groupTime(i);if(t===undefined)return;
@@ -2096,7 +2106,7 @@ function toggleIndexed(next){
   updateModelLabels(currentModelName());updateRotationUI();
  }
  assemblyUI.sync();resetDraft();draftPending=false;
- renderProgram();draw();status(next?rotaryUI.tr('ready'):'3 XYZ','success');
+ renderProgram();draw();status(next?rotaryUI.tr('next'):'3 XYZ','success');
 }
 function setIndexedPosition(view,inspect){
  leaveGeometrySelection();setZeroPicking(false);
@@ -2106,7 +2116,9 @@ function setIndexedPosition(view,inspect){
  if(hadSelection){$('areaMode').value='stock';$('profileTabs').checked=false;}
  indexedFields(view);
  if(inspect){clearSimulation();result=null;updateOriginPreview();updateLimitsPreview();updateAreaUI();return;}
- draftNeedsAreaReview=!!hadSelection;invalidate();
+ // Positioning the blank alone must not create a pending operation.
+  const operationChanged=!!hadSelection||editingId!==null||draftPending;
+  draftNeedsAreaReview=!!hadSelection;invalidate({operationChanged});
  if(hadSelection)status(rotaryUI.tr('review'),'error');
 }
 function indexedEntry(r){

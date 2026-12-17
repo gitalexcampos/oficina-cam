@@ -7,6 +7,7 @@ export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="
 export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
+ icons.fourAxis='M8 9h16c6 0 6 15 0 15H8c-6 0-6-15 0-15 M8 9c6 0 6 15 0 15 M1 16.5h4m3 0h4m3 0h4m3 0h4m3 0h2 M17 4c8 2 9 24 0 26m0-5v5l5 1';
  icons.profile='M4 9c0-3 24-3 24 0s-24 3-24 0 M4 16c0-3 24-3 24 0s-24 3-24 0 M4 23c0-3 24-3 24 0s-24 3-24 0 M8 24.7v5h5v-4.5 M19 25.2v4.5h5v-5';
  icons.adaptive2d='M3 5h26v24H3z M17 17c0-2-4-2-4 1s6 5 8 1-1-8-5-8-8 4-8 8 4 7 8 7 10-4 10-10-5-8-10-8';
  icons.vcarve='M5 19h5l6 10 6-10h5 M12 3h8v8l-4 7-4-7z M16 19v4';
@@ -200,6 +201,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   toggle.setAttribute('aria-controls',menu.id);
   let pinned=false;
   function show(visible){
+   if(visible&&toggle.disabled)return;
    if(visible&&activeGrouping!==show){activeGrouping?.(false);activeGrouping=show;}
    if(!visible){pinned=false;if(activeGrouping===show)activeGrouping=null;}
    menu.hidden=!visible;
@@ -235,7 +237,10 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  }
  const importButton=command(fileCommands,'Importar modelo','file',()=>{const source=getModelSource();if(source.busy)return;if(source.kind==='none'&&source.desktop){open('model',undefined,{afterOpen:syncModelSource});return;}if(importModel)importModel();else $('file').click();});importButton.id='ribbon-model';importButton.dataset.camHelp='import';importButton.setAttribute('aria-haspopup','dialog');
  const syncImport=()=>syncModelSource();new MutationObserver(syncImport).observe($('file'),{attributes:true,attributeFilter:['disabled']});syncImport();
- panelCommand(group('PREPARAÇÃO'),'Configuração','setup','setup');
+ const preparation=group('PREPARAÇÃO');
+ panelCommand(preparation,'Configuração','setup','setup');
+ const fourAxis=command(preparation,'4 axes','fourAxis',()=>$('rotary-open')?.click());
+ fourAxis.id='ribbon-four-axis';fourAxis.setAttribute('aria-haspopup','dialog');fourAxis.setAttribute('data-i18n-skip','');
  const libraryCommands=group('BIBLIOTECA');
  if(presetLibrary||machineLibrary)ribbonGrouping(libraryCommands,'tools','Agrupamento de ferramentas',
   (parent,closeGrouping)=>panelCommand(parent,'Ferramentas','tool','library',closeGrouping),
@@ -251,9 +256,51 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  else panelCommand(libraryCommands,'Ferramentas','tool','library');
  const strategySync=[];
  const ops=group('OPERAÇÕES');
+ let rotaryMode=null;
+ // The two rotary workflows share a machine axis, but not a stock model.
+ // A wrapped drawing, a relief and a solid also need different operations.
+ const isContinuous=()=>!!rotaryMode&&rotaryMode!=='indexed';
+ const rotaryActionAllowed=key=>!rotaryMode||(rotaryMode==='model'?(key==='model'||key==='rough'):rotaryMode===key);
+ const canStart=op=>!isContinuous()&&!(rotaryMode==='indexed'&&['trace','vcarve','photo'].includes(op))&&canCreateOperation(op);
+ const rotaryMenus=[];
+ function setRotaryMode(mode){
+  if(mode===rotaryMode)return;
+  rotaryMode=mode;
+  for(const fn of strategySync)fn();
+  for(const refresh of rotaryMenus)refresh();
+ }
+ // Promote the compatible rotary action to the front of its existing split
+ // button. Keep the original button and its event handlers for XYZ projects.
+ function bindRotaryGroup(key,modes){
+  const menu=$('ribbon-'+key+'-menu');
+  if(!menu)return;
+  const group=menu.parentElement,normal=group.firstElementChild,toggle=menu.previousElementSibling;
+  const actions=modes.map(mode=>{
+   const item=$(mode==='trace'?'ribbon-cylinder-trace':'ribbon-rotary-'+mode);
+   if(!item)return;
+   const direct=item.cloneNode(true);
+   direct.id='ribbon-active-'+mode;
+   direct.dataset.rotaryAction=mode;
+   direct.onclick=()=>{if(!item.disabled)item.click();};
+   direct.hidden=true;group.insertBefore(direct,toggle);
+   return {mode,item,direct};
+  }).filter(Boolean);
+  if(!actions.length)return;
+  rotaryMenus.push(()=>{
+   let promoted=false;
+   for(const {mode,item,direct} of actions){
+    item.disabled=!rotaryActionAllowed(mode);
+    direct.disabled=direct.hidden=!isContinuous()||item.disabled;
+    if(!direct.hidden)promoted=true;
+   }
+   normal.hidden=promoted;
+   toggle.disabled=!!rotaryMode&&[...menu.querySelectorAll('button')].every(b=>b.disabled);
+   if(toggle.disabled){menu.hidden=true;toggle.setAttribute('aria-expanded','false');}
+  });
+ }
  function strategyButton(parent,op,label,image,beforeAction){
-  const source=q('[data-op="'+op+'"]'),button=command(parent,label,image,()=>{if(!canCreateOperation(op))return;beforeAction?.();showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
-  const syncStrategy=()=>{button.disabled=!canCreateOperation(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
+  const source=q('[data-op="'+op+'"]'),button=command(parent,label,image,()=>{if(!canStart(op))return;beforeAction?.();showPresetReview();const resume=()=>open('operation',undefined,{force:true});if(onNewOperation)onNewOperation(op,resume);else if(!source.disabled)open('operation',undefined,{afterOpen:()=>{if(!source.disabled)source.click();}});showPresetReview();});button.dataset.camHelp=op;
+  const syncStrategy=()=>{button.disabled=!canStart(op);};strategySync.push(syncStrategy);const observer=new MutationObserver(syncStrategy);observer.observe(source,{attributes:true,attributeFilter:['disabled']});observer.observe($('generate'),{attributes:true,attributeFilter:['disabled']});syncStrategy();
   return button;
  }
  strategyButton(ops,'face','Faceamento','face');
@@ -285,6 +332,9 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
     b.id='ribbon-rotary-'+mode;b.setAttribute('data-i18n-skip','');return b;
    }));
  }
+ bindRotaryGroup('engraving',['trace']);
+ bindRotaryGroup('rotary-rough',['rough']);
+ bindRotaryGroup('rotary-finish',['model','relief']);
  const actions=group('AÇÕES');
  ribbonGrouping(actions,'actions','Agrupamento de simulação',
   (parent,closeGrouping)=>panelCommand(parent,'Simular','play','simulation',closeGrouping),
@@ -310,5 +360,5 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
  const getViewState=()=>({panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
  const restoreViewState=state=>{closeContextMenu();if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
+ return {open,close,sync,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
 }

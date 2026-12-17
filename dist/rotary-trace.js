@@ -105,6 +105,7 @@ export function mountCylinderTrace(kit,host){
  function open(){
   const state=host.state();
   if(state.busy)throw Error(t('busy'));
+  if(!host.rotaryActionAllowed('trace'))throw Error(t('mixed'));
   if(!host.engine.getPostProcessor(state.post).inverseTime||state.fixtures.length)throw Error(t('post'));
   wrap('current').hidden=!state.model.dxf;
   if(state.model.dxf)wrap('current').textContent=t('current')+' · '+state.model.dxf.name;
@@ -163,6 +164,7 @@ export function mountCylinderTrace(kit,host){
   axes.textContent=stock?.mode?'X · Z · A':'Trace · X + A';
   const body=document.body.classList,wasWrapped=body.contains('has-cylinder-trace');
   body.toggle('has-cylinder-trace',!!stock);
+  host.setRotaryMode(body.contains('has-rotary')?'indexed':stock?(stock.mode??'trace'):null);
   if((stock||wasWrapped)&&!body.contains('has-rotary')){
    document.querySelector('.workspace-top .machine').firstChild.nodeValue=stock?.mode?'X Z A ':stock?'X + A ':'XYZ ';
   }
