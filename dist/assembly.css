@@ -1,0 +1,102 @@
+.cad-app .asm-surface{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.cad-app .asm-surface[hidden],.cad-app .asm-badge[hidden],.cad-app .asm-panel [hidden],.cad-app .asm-panel[hidden],.cad-app .asm-add[hidden],.cad-app .assembly-mode[hidden],.cad-app #tree-model[hidden]{display:none!important}
+.asm-arranging #view{opacity:0}
+body:not(.asm-arranging) :is(.asm-surface,.asm-badge){display:none!important}
+.has-assembly #panel-stock>section>.field-grid,.has-assembly :is(#stock-summary,#stock-margin-note,#tab-orientation,#stl-refresh,#project-source-label),.asm-arranging :is(#pick-zero,.viewport>.legend,#zero-pick-message,#area-message){display:none!important}
+.has-assembly .inspector-tabs:has(#tab-stock){grid-template-columns:repeat(4,minmax(0,1fr))}
+.cad-app .asm-badge{position:absolute;bottom:42px;left:14px;max-width:calc(100% - 150px);pointer-events:none;background:#172533ed;border:1px solid #496781;color:#c8e8ff;padding:7px 10px;border-radius:4px;line-height:1.4;font-size:12px}
+.cad-app .asm-badge.asm-alert{color:#ffdbbc;border-color:#da8b56;background:#422c22f0}
+.cad-app .tree-link.asm-add{color:#8ed6ff;border:1px dashed #536b80;margin:4px 0 6px}
+.asm-tree .tree-link[aria-pressed=true]{background:#345670;box-shadow:inset 3px 0 #8bd5ff;color:#fff}
+.asm-tree .tree-link.asm-alert{color:#ffc49e}
+.asm-tree .tree-link.asm-alert:before{content:"⚠ ";color:#ffb585}
+.cad-app .asm-tree .tree-link{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;display:block}
+.cad-app #panel-stock .assembly-mode{display:grid;gap:5px;margin:4px 0 14px}
+.cad-app .asm-panel{display:grid;gap:10px;min-width:0;font-size:12px}
+.cad-app .asm-panel :is(label,input,button,div){min-width:0}
+.cad-app .asm-panel label{display:grid;gap:4px;margin:0;font-size:11px;line-height:1.3}
+.cad-app .asm-panel input:not([type=checkbox]){width:100%;height:32px;padding:5px 7px;font-size:12px;margin:0;font-variant-numeric:tabular-nums}
+.cad-app .asm-panel button{margin:0;padding:7px 8px;border:1px solid #607589;background:#3d5063;color:#e3f1fa;border-radius:4px;font-size:12px;font-weight:500;line-height:1.2}
+.cad-app .asm-panel button:hover:enabled{background:#49657c;border-color:#90c7ee}
+.cad-app .asm-panel button:disabled{opacity:.55}
+.cad-app .asm-panel :is(#asm-local,#asm-apply,#asm-connect){background:#74c3f2;color:#132839;border-color:#8fcff5;font-weight:600}
+.cad-app .asm-panel :is(#asm-local,#asm-apply,#asm-connect):hover:enabled{background:#a0dcff}
+.cad-app .asm-panel .asm-check{display:flex;align-items:center;gap:6px;font-size:12px;overflow-wrap:anywhere}
+.cad-app .asm-check input{width:15px;flex:none;margin:0}
+.asm-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;color:#edf6ff;font-weight:600;font-size:13px}
+.asm-heading #asm-total{font-weight:500;color:#95d9ff}
+.asm-three,.asm-two,.asm-offsets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.asm-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.asm-offsets{grid-template-columns:1fr 54px 1fr}
+.asm-offsets button{height:32px}
+.asm-actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:5px}
+.asm-actions button{flex:auto}
+.asm-three .asm-actions{margin-top:4px;gap:3px}
+.cad-app .asm-three .asm-actions button{font-size:11px;padding:5px 1px;flex:1}
+.asm-box{display:grid;gap:9px;padding:10px;background:#252f3a;border:1px solid #485b6c;border-radius:6px}
+.asm-note,.asm-stage,#asm-feedback,#asm-link-status,#asm-pattern-count,#asm-docs{line-height:1.45;font-size:12px;overflow-wrap:anywhere;color:#bdcfdf}
+.asm-stage{border-left:3px solid #7fb9dd;background:#25313c;padding:8px 10px}
+#asm-linked,#asm-array,#asm-browser,#asm-docs{display:grid;gap:9px}
+#asm-array{border-top:1px solid #506275;padding-top:9px}
+#asm-docs{max-height:215px;overflow:auto}
+#asm-docs strong{color:#f0f7fa}
+#asm-docs label{padding:4px}
+#asm-feedback.asm-error,#asm-link-status.asm-error{color:#ffb7ac}
+.cad-app #asm-targets{min-width:0;margin-bottom:15px;gap:8px}
+.cad-app #asm-targets[hidden],.cad-app #asm-targets [hidden]{display:none!important}
+#asm-target-count{color:#95d9ff;white-space:nowrap;font-variant-numeric:tabular-nums}
+#asm-targets :is(.asm-target-bar,.asm-target-row){display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+#asm-targets .asm-target-bar{flex-wrap:wrap}
+#asm-targets label{display:flex;align-items:center;gap:7px;min-width:0;margin:0;cursor:pointer;font-size:12px;line-height:1.4}
+#asm-targets input[type=checkbox]{width:15px;height:15px;flex:none;margin:0;accent-color:#8bd5ff}
+#asm-targets button{flex:none;width:auto;margin:0;padding:6px 8px;border:1px solid #59728b;background:#36495c;color:#e3f1fa;border-radius:4px;font-size:12px;line-height:1.2}
+#asm-targets button:hover:enabled{background:#49657c;border-color:#90c7ee}
+#asm-targets button[aria-pressed=true]{background:#83cff9;border-color:#b0e4ff;color:#182834}
+#asm-targets :focus-visible{outline:2px solid #95d9ff;outline-offset:1px}
+#asm-target-list{display:grid;gap:2px;max-height:180px;overflow:auto}
+#asm-target-list .asm-target-row{border-radius:3px;padding:1px 5px}
+#asm-target-list label{flex:1;min-height:28px}
+#asm-target-list label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#asm-target-list .asm-target-row:has(input:checked){background:#324b62}
+#asm-target-list .asm-target-row:has(input:checked) label{color:#ecf7ff}
+#asm-target-list button{padding:4px 5px;background:transparent;font-size:11px;color:#bfe4ff;border-color:#536e85}
+#asm-target-list button:disabled{opacity:.6}
+#asm-targets #asm-target-hint.asm-target-warning{color:#ffcc91}
+
+.asm-operation-parts{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9ad6ff;max-width:100%}
+.cad-app .asm-arrange-actions button{border-color:#5883a2;background:#28465e;color:#c3e8ff}
+.cad-app .asm-pack-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:0;border:1px solid #566e85;border-radius:9px;background:#222e3a;color:#edf5fc;box-shadow:0 16px 52px #080e16ab;font:inherit}
+.asm-pack-dialog::backdrop{background:#0b131ec7}
+.asm-pack-dialog :is(header,footer),.asm-pack-map>div{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.cad-app .asm-pack-dialog header,.cad-app .asm-pack-dialog footer{background:#2c3a4a;padding:12px 17px;position:static}
+.cad-app .asm-pack-dialog header{border-bottom:1px solid #465869}
+.cad-app .asm-pack-dialog h2{margin:0;font-size:17px;font-weight:600}
+.cad-app .asm-pack-dialog button{background:#394d60;color:#f2f6fb;border:1px solid #61778b;border-radius:4px;font-size:13px;padding:8px 13px;margin:0;width:auto;min-width:0;line-height:1.3}
+.cad-app .asm-pack-dialog #asm-pack-close{border:0;padding:0 6px;background:transparent;font-size:22px}
+.cad-app .asm-pack-dialog #asm-pack-apply{background:#80ceff;color:#102b3a;border-color:#a8deff;font-weight:600}
+.cad-app .asm-pack-dialog #asm-pack-preview{border-color:#74adcd;color:#bce6ff;background:#29475d}
+.cad-app .asm-pack-dialog button:hover:enabled{filter:brightness(1.16)}
+.cad-app .asm-pack-dialog button:disabled{opacity:.5}
+.cad-app .asm-pack-dialog :focus-visible{outline:2px solid #9edbff;outline-offset:1px}
+.asm-pack-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,30%);gap:18px;padding:16px}
+.asm-pack-map{display:grid;grid-template-rows:auto minmax(210px,1fr) auto;min-width:0;gap:10px;font-size:12px;color:#acc3d6}
+.asm-pack-map canvas{background:#16202b;border:1px solid #405466;border-radius:5px;width:100%;height:100%;min-width:0;min-height:0;max-height:55vh;align-self:center}
+.asm-pack-map strong{color:#e7effa;font-weight:500}
+#asm-pack-clamps{color:#ffb2a4}
+#asm-pack-clamps:before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;background:#e7745f}
+#asm-pack-metrics{margin-left:auto;color:#c4e4fc}
+.asm-pack-options{display:flex;flex-direction:column;gap:12px;min-width:0}
+.asm-pack-options strong{overflow-wrap:anywhere;color:#cfebff;font-size:14px}
+.cad-app .asm-pack-options p{margin:0;color:#b6c9db;line-height:1.45;font-size:12px}
+.cad-app .asm-pack-options label{display:grid;gap:5px;font-size:12px;color:#e2ecf4;margin:0}
+.cad-app .asm-pack-options :is(input,select){box-sizing:border-box;height:34px;padding:5px 8px;margin:0;width:100%;min-width:0;font-size:13px;background:#172431;color:#eff6fc;border:1px solid #51677a;border-radius:4px}
+.cad-app .asm-pack-options .asm-pack-caution{padding-left:9px;border-left:2px solid #e1b467;color:#e4cfab}
+.cad-app .asm-pack-dialog footer{flex-wrap:wrap;border-top:1px solid #485a6d}
+#asm-pack-status{flex:1 1 190px;font-size:13px;color:#b6e0fa;line-height:1.4;white-space:normal}
+#asm-pack-status.asm-error{color:#ffb4a6}
+@media(max-width:680px){
+ .asm-pack-main{grid-template-columns:minmax(0,1fr)}
+ .asm-pack-map canvas{height:240px}
+ .asm-pack-options{gap:9px}
+ .asm-pack-map>div{flex-wrap:wrap}
+}

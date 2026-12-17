@@ -1,5 +1,6 @@
 //! Planar boundaries from selected triangles or closed chains. The host supplies
 //! the original stable split order so equal-distance witnesses do not move.
+mod assembly;
 mod intersections;
 mod walls;
 use crate::{isolines, stock::js_length as hypot};

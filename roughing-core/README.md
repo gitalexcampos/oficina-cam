@@ -250,6 +250,26 @@ Once calculation starts, errors are propagated instead of replacing state.
 Run `node parallel-surface-parity.test.mjs` and `node parallel-grid-parity.test.mjs`
 to compare contacts, margins, row certificates, budgets, envelopes and NC output.
 
+## Multi-model layout
+
+Each distinct orientation exposes its projected triangles once. The assembly
+kernel builds a pair of spatial indexes for overlap and minimum-gap queries.
+Translations are query parameters, so a rectangular pattern shares its source
+index. The same test checks a cutter sweep or the full XY bounding rectangle
+of a rapid against another part. Contact without overlap is allowed in a
+zero-gap layout. Machining checks always account for a positive clearance.
+
+The browser and desktop use the same optional Wasm module for transformed
+mesh bounds and visible-depth picking. Small meshes use JavaScript directly.
+The JS adapter limits the number of resident indexes, never serializes
+pointers and falls back to JS if Wasm is unavailable. In Node,
+`OFICINA_ASSEMBLY_JS=1` selects the reference implementation. Run
+`node assembly-kernel.test.mjs --bench` to check parity and time repeated
+queries with warm indexes, followed by a complete fill of a 150 × 100 mm
+sheet with Ø24 mm rings and a 1 mm margin and gap. The fill includes
+building the indexes from fresh input and verifies identical placement.
+Both tests exclude rendering, toolpath generation and machining.
+
 ## Compare a saved project
 
 Use a single-operation .ofcam project with an experimental roughing strategy.

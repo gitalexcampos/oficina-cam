@@ -35,7 +35,7 @@ function boundaryWithin(segments,geometry,tolerance){
  return true;
 }
 
-function trianglesAbove(triangles,z){
+export function trianglesAbove(triangles,z){
  const clipped=[];
  for(const triangle of triangles){
   const polygon=[];
