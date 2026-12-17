@@ -1,3 +1,4 @@
+import {bindSimulationStock,simulationSweep} from './simulation-kernel.js';
 import {stockMargins,stockBottom} from './stock.js';
 import {cutterProfile} from './cutter.js';
 import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue,validatedHybridStops,hybridRowStops} from './engine.js';
@@ -174,7 +175,7 @@ export function createStock(result,options={}){
   }
  }
  let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
- return {...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,heights,initialHeights:heights.slice(),maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})};
+ return bindSimulationStock({...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,initialHeights:heights,maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})});
 }
 export function removeSweep(stock,a,b,p){
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
@@ -186,6 +187,7 @@ export function removeSweep(stock,a,b,p){
   // cannot remove anything. Restrict candidates, retain the exact full profile.
   boundsRadius=Math.min(r,profile.radiusAtHeight(axialHeight)+1e-7);
  }
+ if(simulationSweep(stock,a,b,p,profile,boundsRadius))return;
  const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;

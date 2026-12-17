@@ -18,6 +18,22 @@ owns a separate instance, so overlapping levels, hybrid rechecks and rejected
 layouts cannot see each other's cuts. A terminated worker releases its stocks.
 There is no network request or per-point desktop IPC.
 
+## Material removal during playback
+
+The main thread uses a separate instance of the same module for each live
+simulation. JavaScript prepares the initial envelope or rest stock, bounds
+the active cutter profile and advances the rounded motion timeline. Rust
+evaluates each swept flat, ball, tapered-ball, drill or V-bit surface on the
+display grid and accumulates the removed volume in row-major order. The
+renderer reads a stable Float64Array view, so a sweep never copies the grid.
+The reset snapshot stays outside Wasm. No allocations or memory growth are
+allowed once the view has been returned.
+
+Missing Wasm, manual stock objects and the Node setting
+`OFICINA_SIMULATION_JS=1` use the JavaScript implementation. Run
+`node simulation-kernel-parity.test.mjs` to compare both implementations,
+including changes of tool, resolution, rest material and resets.
+
 ## Rebuild
 
 The prebuilt module is checked in as `dist/roughing-bytes.js`. Normal builds

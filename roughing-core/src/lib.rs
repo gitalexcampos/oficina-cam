@@ -6,6 +6,7 @@ mod hybrid;
 mod parallel;
 mod passage;
 mod ranking;
+mod simulation;
 mod stock;
 use std::cell::RefCell;
 use stock::{Stock, Sweep};
