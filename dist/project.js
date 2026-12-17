@@ -31,6 +31,8 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 // Layout-only projects have no instance targets. Older readers must never
 // strip a per-operation target when they resave a machining project.
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
+// Older readers must not drop the index moves and regenerate a 3-axis job.
+const projectRotaryVersion=26;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -45,6 +47,24 @@ function projectInteger(value,label,min,max){projectNumber(value,label,max);if(!
 function projectBool(value,label){if(typeof value!=='boolean')throw Error(label+' inválido.');return value;}
 function projectVector(value,length,label,max=100000000,blank=false){if(!Array.isArray(value)||value.length!==length)throw Error(label+' inválido.');return value.map(v=>projectNumber(v,label,max,blank));}
 function projectEnum(value,choices,label){if(typeof value!=='string'||!choices.includes(value))throw Error(label+' inválido.');return value;}
+
+// Only the file contract is eager. No rotary planner, geometry or UI is needed
+// to safely identify, save or validate a project (including recovery files).
+function invalidRotaryProject(){throw Error('Projeto 3+1 inválido ou incompatível.');}
+function projectRotary(input,model,source){
+ const r=projectObject(input.rotary,'Projeto 3+1');
+ if(input.assembly!=null||model.assemblyParts||model.dxf||model.photo||source?.format==='image'||source?.reliefEditor||
+    input.postProcessor!=='mach3'||input.fixtures?.length)invalidRotaryProject();
+ const {axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse}=r;
+ const config={axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse};
+ if(Object.keys(r).some(key=>!Object.hasOwn(config,key))||axis!=='A'||!['box','cylinder'].includes(shape)||
+    typeof reverse!=='boolean'||shape==='cylinder'&&width!==height||
+    ![length,width,height].every(v=>Number.isFinite(v)&&v>0&&v<=10000)||
+    ![offsetY,offsetZ,clearance,fixtureRadius].every(v=>Number.isFinite(v)&&Math.abs(v)<=10000)||
+    clearance<.1||fixtureRadius<0||!Number.isFinite(degreesPerMinute)||degreesPerMinute<1||degreesPerMinute>360000)
+  invalidRotaryProject();
+ return config;
+}
 
 function projectModelGeometry(model){
  projectObject(model,'Modelo do projeto');const size=projectVector(model.size,3,'Dimensões do modelo',MODEL_MAX_DIMENSION_MM);
@@ -110,6 +130,11 @@ function projectCavity(input,budget,cadScope){
 }
 function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
+ if(budget.rotary&&!setup){
+  const a=input.rotaryAngle;
+  if(!Number.isFinite(a)||Math.abs(a)>360||Math.round(a*1000)/1000!==a)invalidRotaryProject();
+  out.rotaryAngle=a;
+ }else if(Object.hasOwn(input,'rotaryAngle'))invalidRotaryProject();
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
  if(setup){
@@ -375,9 +400,10 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   source={name:originalModel.dxf.name,vectorEditor};
  }else source=projectSourceMetadata(input.source);
  projectCheckCADSource(originalModel,source);
+ const rotary=input.rotary==null?null:projectRotary(input,originalModel,source);
  const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing):null;
  const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
- const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope};
+ const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
  const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
@@ -398,6 +424,10 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
    throw Error('Seleção de peças da montagem inválida.');
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo'].includes(p.operation)||
+  p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
+  p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous'))
+  invalidRotaryProject();
  if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')))
   throw Error('Montagem do projeto inválida.');
  if(!scope){
@@ -405,7 +435,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
   if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
  }
- return {...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){
@@ -518,7 +548,8 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}:{};
+ const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+  :state.rotary?{version:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
@@ -526,6 +557,13 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ if(data.version===projectRotaryVersion){
+  if(!data.rotary||Object.hasOwn(data,'assembly')||Object.hasOwn(data,'drawing')||
+     !Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)
+   invalidRotaryProject();
+  data.version=data.modelVersion;
+  delete data.modelVersion;
+ }else if(Object.hasOwn(data,'rotary'))invalidRotaryProject();
  const layoutVersion=[projectAssemblyVersion,projectAssemblyMachiningVersion].includes(data.version)?data.version:0;
  if(layoutVersion){
   if(!data.assembly||data.drawing!==undefined||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)throw Error('Montagem do projeto inválida.');

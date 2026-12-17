@@ -1,6 +1,6 @@
 import {getToolReach} from './cutter.js';
 import {stockMargins,stockBottom} from './stock.js';
-import {gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from './engine.js';
+import {assertThreeAxisExport,gcodeLines,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from './engine.js';
 import {validatedPathArcs,mach3ArcPlane} from './arc-motion.js';
 import {getPostProcessor,postComment} from './post-processors.js';
 
@@ -170,6 +170,7 @@ function* controllerProgramLines(program,post){
  yield post.id==='linuxcnc'?'M2':'M30';
 }
 export function* programGcodeLines(program,options={}){
+ assertThreeAxisExport(program);
  const post=getPostProcessor(options.postProcessor);
  if(post.id!=='mach3'){
   validateControllerProgram(program,post);

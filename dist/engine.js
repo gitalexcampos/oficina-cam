@@ -507,9 +507,16 @@ function* compactMach3Motion(lines){
   motion=mode;feed=nextFeed;position=next;
  }
 }
+// A standalone XYZ file would silently lose the index, even for an A0 cut.
+// Check all operations before a multi-operation export streams its header.
+export function assertThreeAxisExport(result){
+ if(result?.p?.rotaryAngle!==undefined||result?.operations?.some(e=>e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined))
+  throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
+}
 // Shared low-level iterator for program preflight/streaming. Public exports
 // preflight every operation before yielding any part of a new-controller file.
 export function* postOperationLines(result,options={}){
+ assertThreeAxisExport(result);
  const post=getPostProcessor(options.postProcessor);
  if(result.p.tool==='drill'||result.p.operation==='drill')validate(result.p,{size:result.modelSize,assemblyParts:result.assemblyDrillParts,dxf:Array.isArray(result.p.drillHoles)&&result.p.drillHoles.some(hole=>hole.kind==='dxf')});
  if(!['continuous','exact'].includes(result.p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');
