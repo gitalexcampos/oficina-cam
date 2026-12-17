@@ -70,6 +70,37 @@ The individual reference paths can be enabled in Node with
 `OFICINA_REACH_JS=1`. The normal portable build embeds the kernel.
 The geometry and stock checks retain their original budgets.
 
+## V-carving, images, machine timing and NC output
+
+The vector V-carve kernel checks closed-ring topology and nearby edges,
+finds tangent disks, verifies swept segments and measures residual areas.
+The host keeps SVG fill rules, exact CAD circles, angular sampling, ordering
+and G54 quantization. The portable vector worker receives the embedded Wasm
+bytes from the page when it starts.
+
+Photo V-Carve uses Rust to limit depth along each scanline, preserve mask
+clearance and build paths. Relief processing uses Rust for grayscale,
+tone balance, smoothing, resampling, mesh generation and streamed binary STL
+facets. Image decoding, interactive editing and saved sources stay with the
+host. No Wasm view is serialized as project state.
+
+With a machine profile, the timing kernel computes acceleration, axis limits,
+junction speeds, lookahead and movement durations. The host enumerates the
+same rounded commands used for playback and maps them to operations. The
+legacy numeric feed-only interface still uses the constant-speed model.
+
+Each NC export owns a streaming Rust writer. It consumes validated line,
+rapid, plunge, arc and exact-stop events in bounded batches. G54 coordinates,
+XYZ and IJK decimals, modal feeds, plane changes and end commands are emitted
+in Rust for Mach3, GRBL and LinuxCNC. The decimal conversion uses the actual
+binary64 significand to match Number.toFixed at half ticks. Timing reuses
+the same rounding rule. JavaScript retains controller setup, program and
+tool-change policy, preflight, comments, and the public iterator API.
+
+For differential checks set OFICINA_VCARVE_JS, OFICINA_IMAGE_JS,
+OFICINA_TIMING_JS or OFICINA_NC_JS to 1 in Node. These switches are
+independent and are never written into a project.
+
 ## Material removal during playback
 
 The main thread uses a separate instance of the same module for each live
@@ -113,6 +144,10 @@ node planar-batch.test.mjs
 node link-kernel-parity.test.mjs
 node fixture-kernel-parity.test.mjs
 node reach-kernel-parity.test.mjs
+node vcarve-kernel-parity.test.mjs
+node image-kernel-parity.test.mjs
+node timing-kernel-parity.test.mjs
+node nc-kernel-parity.test.mjs
 node rest-worker.test.mjs
 ```
 

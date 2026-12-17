@@ -1,3 +1,5 @@
+import {nativeImageGray} from './image-kernel.js';
+
 // Inspect encoded dimensions before asking the browser to allocate a decoded image.
 function rasterHeader(buffer){
  const view=new DataView(buffer),n=view.byteLength;
@@ -30,6 +32,8 @@ export async function decodeRasterImage(buffer){
 export function grayscaleRaster(imageData){
  const {width,height,data}=imageData,count=width*height;
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||data.length!==4*count)throw Error('Pixels da imagem inválidos.');
+ const native=nativeImageGray(data,false,false);
+ if(native)return {width,height,...native};
  const tones=new Uint8Array(count),alpha=new Uint8Array(count);
  for(let i=0;i<count;i++){
   const p=i*4;

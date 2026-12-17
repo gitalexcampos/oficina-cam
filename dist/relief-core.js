@@ -1,3 +1,4 @@
+import {nativeImageBalance,nativeImageBlur,nativeImageResample,nativeImageSTL} from './image-kernel.js';
 import {STL_EXPORT_MAX_TRIANGLES} from './stl-export.js';
 
 const gridError = 'A grade do relevo é inválida.';
@@ -59,6 +60,8 @@ function soften(data, width, height, rx, ry, repeatEdges) {
 export function balance(tones, rgba, width, height) {
  checkMap(tones, width, height, 1);
  if (rgba?.length !== tones.length * 4) throw Error(gridError);
+ const native = nativeImageBalance(tones, rgba, width, height);
+ if (native) return native;
  const smoothing = (data, fraction) => {
   const radius = Math.max(1, Math.round(Math.max(width, height) * fraction));
   return soften(data, width, height, radius, radius, true);
@@ -118,7 +121,8 @@ export function applyBrush(heights, width, height, stroke, x, y, options) {
  const needsMean = mode === 'smooth' || (mode === 'invert' && detail);
  if (needsMean && !stroke.local) {
   const radius = size => Math.max(1, Math.round(size / 3));
-  stroke.local = soften(original, width, height, radius(radiusX), radius(radiusY), false);
+  const rx = radius(radiusX), ry = radius(radiusY);
+  stroke.local = nativeImageBlur(original, width, height, rx, ry) ?? soften(original, width, height, rx, ry, false);
  }
  if (mode === 'invert' && !detail && stroke.pivot === undefined) {
   let sum = 0, count = 0;
@@ -192,6 +196,8 @@ export function camGrid(values, width, height, maxTriangles = STL_EXPORT_MAX_TRI
   if (nextY >= nextX) rows--;
  }
  if (columns === width && rows === height) return {values, width, height};
+ const native = nativeImageResample(values, width, height, columns, rows);
+ if (native) return {values:native, width:columns, height:rows};
  const first = resampleRows(values, width, height, columns);
  return {values: resampleRows(first, height, columns, rows), width: columns, height: rows};
 }
@@ -208,6 +214,7 @@ export function binarySTL(heights, width, height, widthMM, reliefMM, baseMM, hei
  file.set(new TextEncoder().encode('Oficina CAM | Photo relief | mm'));
  const stl = new DataView(file.buffer);
  stl.setUint32(80, count, true);
+ if (nativeImageSTL(heights, width, height, widthMM, heightMM, reliefMM, baseMM, file, gridError)) return file.buffer;
  let position = 84;
 
  function writePoint(x, y, z) {

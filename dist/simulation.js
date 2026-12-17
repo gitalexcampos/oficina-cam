@@ -5,6 +5,7 @@ import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractH
 import {validatedPathArcs,mach3ArcSamples,mach3ArcPlane} from './arc-motion.js';
 import {requiresToolChange} from './program.js';
 import {validatedParallelLoop} from './parallel-loops.js';
+import {createTimingKernel} from './timing-kernel.js';
 import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from './machine-motion.js';
 import {validateMachineProfile,machineProfileKey} from './machine-profile.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
@@ -25,22 +26,26 @@ const simulationMachineCache=new WeakMap();
 function simulationMachineTiming(result,input){
  const machine=validateMachineProfile(input),key=machineProfileKey(machine);let cache=simulationMachineCache.get(result);if(!cache){cache=new Map();simulationMachineCache.set(result,cache);}
  if(cache.has(key))return cache.get(key);
- const factory=()=>result.operations?simulationProgramSegments(result,machine.rapidFeed,machine):simulationOperationSegments(result,machine.rapidFeed,machine),timing=createMachineMotionTiming(factory,machine),entry={factory,timing};
+ const planner=createTimingKernel(machine);
+ const factory=()=>result.operations?simulationProgramSegments(result,machine.rapidFeed,machine,planner):simulationOperationSegments(result,machine.rapidFeed,machine,true,planner);
+ const timing=createMachineMotionTiming(factory,machine,planner),entry={factory,timing};
  // Avoid accumulating many full timing tables while editing machine settings.
  if(cache.size>=2)cache.delete(cache.keys().next().value);cache.set(key,entry);return entry;
 }
-function simulationLineGeometry(a,b,origin,commandId,exactStop){const delta=b.map((x,i)=>x-a[i]),length=Math.hypot(...delta),axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],tangent=axes.map(axis=>axis.reduce((s,x,i)=>s+x*delta[i],0)/(length||1));return {length,tangentStart:tangent,tangentEnd:tangent,commandId,exactStop};}
+function simulationLineGeometry(a,b,origin,commandId,exactStop,knownLength){const delta=b.map((x,i)=>x-a[i]),length=knownLength??Math.hypot(...delta),axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],tangent=axes.map(axis=>axis.reduce((s,x,i)=>s+x*delta[i],0)/(length||1));return {length,tangentStart:tangent,tangentEnd:tangent,commandId,exactStop};}
 function simulationArcGeometry(arc,index,count,commandId,exactStop){const basis=mach3ArcPlane(arc),[u,v]=basis.axes,angle=Math.atan2(arc.startPoint[v]-arc.center[1],arc.startPoint[u]-arc.center[0]),sign=arc.clockwise?-1:1,tangent=at=>{const theta=angle+sign*arc.sweep*at/count,out=[0,0,0];out[u]=-sign*Math.sin(theta);out[v]=sign*Math.cos(theta);return out;};return {length:arc.radius*arc.sweep/count,tangentStart:tangent(index-1),tangentEnd:tangent(index),radius:arc.radius,arcAxes:basis.axes,commandId,exactStop};}
 function simulationStartPoint(result){
  const {paths,p}=result;if(!paths.length||!paths[0].length)throw Error('Percurso vazio.');
  const origin=result.origin??resolveOrigin(result.modelSize,p),first=paths[0][0];
  return fromWork(toWork([first[0],first[1],p.safe],origin).map(n=>Number(n.toFixed(3))),origin);
 }
-function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell=true){
- const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),round=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
+function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell=true,planner=null){
+ const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p);
+ const reference=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
+ const round=planner?planner.rounder(origin,reference):reference;
  const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0,commandIndex=0;
  const hybridStops=machine?validatedHybridStops(result):null;
- const add=(to,kind,feed,arcLength,geometry)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=geometry??simulationLineGeometry(pos,to,origin,commandIndex++,p.pathControl==='exact');time+=duration;}pos=to;return segment;};
+ const add=(to,kind,feed,arcLength,geometry)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=geometry??simulationLineGeometry(pos,to,origin,commandIndex++,p.pathControl==='exact',length);time+=duration;}pos=to;return segment;};
  if(machine&&includeDwell){yield {a:pos.slice(),b:pos.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:0,start:time,end:time+3};time+=3;}
  function* microLiftSegments(link){let segment=add([pos[0],pos[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};for(const point of link.points){segment=add([point[0],point[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};}segment=add(link.to,'plunge',motionFeedValue(p.plunge));if(segment)yield {...segment,microLift:true,pointIndex:link.end};}
  function* smoothLoopSegments(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=motionFeedValue(p.feed);for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1),command='arc-'+commandIndex++;for(let k=1;k<points.length;k++){const segment=add(points[k],'cut',feed,length,machine?simulationArcGeometry(arc,k,points.length-1,command,p.pathControl==='exact'):null);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true,arc:true};}i=arc.end;}else{const segment=add(loop.points[i],'cut',feed);if(segment)yield {...segment,pointIndex:0,link:true,smoothLoop:true};}}}
@@ -77,14 +82,14 @@ function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell
  const segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
  return {duration:time,start,rapidFeed};
 }
-function* simulationProgramSegments(result,rapidFeed,machine=null){
+function* simulationProgramSegments(result,rapidFeed,machine=null,planner=null){
  const boundaries=[];let time=0,pos=null,start=null,pathOffset=0;
  for(let operationIndex=0;operationIndex<result.operations.length;operationIndex++){
   const entry=result.operations[operationIndex],opStart=simulationStartPoint(entry.result);if(!start)start=opStart.slice();
   boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:requiresToolChange(result.operations[operationIndex-1],entry)});
   if(machine){const point=(pos??opStart).slice(),toolChange=requiresToolChange(result.operations[operationIndex-1],entry);if(toolChange&&machine.toolChangeSeconds>0){yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'tool-change',pauseSeconds:machine.toolChangeSeconds,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+machine.toolChangeSeconds};time+=machine.toolChangeSeconds;}yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+3};time+=3;}
   if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){const segment={a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=simulationLineGeometry(pos,opStart,entry.result.origin??resolveOrigin(entry.result.modelSize,entry.result.p),'connector',entry.result.p.pathControl==='exact');yield segment;time+=duration;}}
-  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed,machine,false);let item=cursor.next();pos=opStart;
+  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed,machine,false,planner);let item=cursor.next();pos=opStart;
   while(!item.done){const s=item.value;yield {...s,operationIndex,localPathIndex:s.pathIndex,pathIndex:s.pathIndex+pathOffset,start:s.start+offset,end:s.end+offset};pos=s.b;item=cursor.next();}
   time+=item.value.duration;pathOffset+=entry.result.paths.length;
  }

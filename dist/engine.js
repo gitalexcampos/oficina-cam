@@ -1,3 +1,4 @@
+import {createNcKernel} from './nc-kernel.js';
 import {planPlanarRoughing} from './adaptive-2d-roughing.js';
 import {adaptive3DMotion,validateAdaptive3DMotion,validatePlanarStrategy} from './adaptive-3d-motion.js';
 import {optimizeAdaptive2DLinks} from './adaptive-2d-links.js';
@@ -283,12 +284,16 @@ export function pathRetractHeight(result,index){
 // Feed values are per destination vertex, matching G1 and arc endpoint indices.
 // Invalid/stale reductions cannot increase the nominal feed. Quantize once so
 // the simulation uses exactly the F word emitted by the Mach3 post.
-export function motionFeedValue(feed){if(!Number.isFinite(feed)||feed<=0)throw Error('Avanço inválido: informe um valor positivo em mm/min.');return Math.max(.001,Number(feed.toFixed(3)));}
-export function pathSegmentFeed(result,pathIndex,pointIndex,endIndex=pointIndex){
+function ncCheckedFeed(feed){if(!Number.isFinite(feed)||feed<=0)throw Error('Avanço inválido: informe um valor positivo em mm/min.');return feed;}
+export function motionFeedValue(feed){return Math.max(.001,Number(ncCheckedFeed(feed).toFixed(3)));}
+function ncSegmentFeed(result,pathIndex,pointIndex,endIndex){
  const nominal=result.pathFeeds?.[pathIndex]??result.p.feed,feeds=['adaptive3d','adaptive2d'].includes(result.p.operation)?result.pathSegmentFeeds?.[pathIndex]:null;
  let feed=nominal;
  if(Array.isArray(feeds))for(let i=pointIndex;i<=endIndex;i++){const value=feeds[i];if(Number.isFinite(value)&&value>0&&(result.p.operation==='adaptive2d'||value<=nominal))feed=result.p.operation==='adaptive2d'?value:Math.min(feed,value);}
- return motionFeedValue(feed);
+ return feed;
+}
+export function pathSegmentFeed(result,pathIndex,pointIndex,endIndex=pointIndex){
+ return motionFeedValue(ncSegmentFeed(result,pathIndex,pointIndex,endIndex));
 }
 // Only the experimental planner may relax its exact-stop default. Validate
 // the entire index table before streaming any motion. Missing or malformed
@@ -382,7 +387,7 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
  }
  return runs;
 }
-function* gcodeVerboseLines(result,hybridStops=null){const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p),[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
+function* gcodeHeader(result,origin,hybridStops){const {p}=result,[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
  const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)',
   ...(p.adaptive2dStrategy?['(DESBASTE 2D / '+p.adaptive2dStrategy.toUpperCase()+' / AE '+f(p.step)+' MM / '+(p.adaptive2dMotion??'hybrid').toUpperCase()+')']:[]),
   ...(result.adaptive2d?.remainingBeyondTolerance>0?['(ATENCAO / SOBRAS JUNTO AS PAREDES - CONFERIR SIMULACAO)']:[]),
@@ -397,39 +402,86 @@ function* gcodeVerboseLines(result,hybridStops=null){const {paths,p}=result,orig
  const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
  const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
  yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...(Number.isFinite(result.contours?.cadPocketFloorZ)?['(FUNDO CAD G54 Z'+f(result.contours.cadPocketFloorZ-oz)+' / ILHAS PRESERVADAS)']:[]),...adaptiveComments,...experimentalComments,...(p.operation==='vcarve'?['(ENTALHE EM V / PROFUNDIDADE MAXIMA '+f(p.depth)+' MM)']:[]),...(p.operation==='trace'?['(GRAVACAO EM LINHA / CENTRO DO TRACO / PROFUNDIDADE '+f(p.depth)+' MM)']:[]),...parallelComments,...(result.profile2d?[`(CONTORNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(result.contours.layers?'(DESBASTE 2D / '+result.contours.layers.length+' CAMADAS / Z FINAL G54 '+f(result.contours.z-oz)+')':contourZs.length>1?`(ACABAMENTO PLANO / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(ACABAMENTO PLANO / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),(result.contours.layers?'(DESBASTE 2D: PASSADAS EM PROFUNDIDADE / ENTRADAS VERTICAIS)':'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)'),...(result.contours.wallClearance?.adjusted?['(AFASTAMENTO DAS PAREDES - MATERIAL ACIMA DO CORTE UTIL PRESERVADO)',`(HASTE D${f(result.contours.wallClearance.shankDiameter)} / ESTOQUE PREVISTO / MALHA ${f(result.contours.wallClearance.resolution)} MM)`]:[])]:[]),...(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'?[`(LADO DA SILHUETA: ${(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'))==='outside'?'EXTERNO':'INTERNO'})`]:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)',(result.fixtureReport?'(FIXADORES: CONSULTE O RELATORIO E OS COMPONENTES NAO VERIFICADOS)':'(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'),'G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)?['G91.1',(result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'&&!hybridStops?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
- let activeArcPlane='G17';
- function* arcLines(arc,feed){const [x,y,z]=arc.endPoint,plane=mach3ArcPlane(arc);if(activeArcPlane!==plane.code){yield plane.code;activeArcPlane=plane.code;}const offsets=arc.center.map((v,k)=>plane.offsets[k]+(v-arc.startPoint[plane.axes[k]]).toFixed(6));yield `${arc.clockwise?'G2':'G3'} X${f(x)} Y${f(y)} Z${f(z)} ${offsets.join(' ')} F${feed}`;}
- function* smoothLoopLines(loop){const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=f(motionFeedValue(p.feed));for(let i=1;i<loop.points.length;i++){const arc=arcs.get(i-1);if(arc){yield* arcLines(arc,feed);i=arc.end;}else{const [x,y,z]=toWork(loop.points[i],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}}} 
- function* microLiftLines(link){yield `G0 Z${f(link.z-oz)}`;for(const point of link.points){const [x,y]=toWork(point,origin);yield `G0 X${f(x)} Y${f(y)}`;}yield `G1 Z${f(link.to[2]-oz)} F${f(motionFeedValue(p.plunge))}`;}
+}
+
+// Reference writer used when WebAssembly is unavailable. Share path traversal
+// and every arc, link, feed and exact-stop certificate with the native writer.
+function ncReferenceWriter(origin,safe){
+ const oz=origin.position[2],f=value=>value.toFixed(3),feed=value=>f(motionFeedValue(value));
+ let active='G17',lines=[];
+ return {
+  rapidZ:z=>lines.push('G0 Z'+f(z-oz)),
+  rapidXY(point){const [x,y]=toWork(point,origin);lines.push('G0 X'+f(x)+' Y'+f(y));},
+  plunge:(z,v)=>lines.push('G1 Z'+f(z-oz)+' F'+feed(v)),
+  line(point,v,drill){
+   const [x,y,z]=toWork(point,origin);
+   lines.push((drill?'G1':'G1 X'+f(x)+' Y'+f(y))+' Z'+f(z)+' F'+feed(v));
+  },
+  arc(arc,plane,v){
+   if(active!==plane.code){lines.push(plane.code);active=plane.code;}
+   const [x,y,z]=arc.endPoint;
+   const offsets=arc.center.map((value,k)=>plane.offsets[k]+(value-arc.startPoint[plane.axes[k]]).toFixed(6));
+   lines.push((arc.clockwise?'G2':'G3')+' X'+f(x)+' Y'+f(y)+' Z'+f(z)+' '+offsets.join(' ')+' F'+feed(v));
+  },
+  exact:value=>lines.push(value?'G61':'G64'),
+  finish(){if(active!=='G17')lines.push('G17');lines.push('G0 Z'+f(safe-oz),'M5','M30');},
+  ready:()=>lines.length>=1000,
+  flush(){const batch=lines;lines=[];return batch;}
+ };
+}
+
+function* ncMotionLines(result,origin,hybridStops,writer){
+ const {paths,p}=result,drill=p.operation==='drill';
+ function* smoothLoopLines(loop){
+  const arcs=new Map(loop.arcs.map(arc=>[arc.start,arc])),feed=ncCheckedFeed(p.feed);
+  for(let i=1;i<loop.points.length;i++){
+   const arc=arcs.get(i-1);
+   if(arc){writer.arc(arc,mach3ArcPlane(arc),feed);i=arc.end;}
+   else writer.line(loop.points[i],feed,false);
+   if(writer.ready())yield* writer.flush();
+  }
+ }
+ function* microLiftLines(link){
+  writer.rapidZ(link.z);
+  for(const point of link.points){
+   writer.rapidXY(point);
+   if(writer.ready())yield* writer.flush();
+  }
+  writer.plunge(link.to[2],ncCheckedFeed(p.plunge));
+ }
  for(const [pathIndex,row] of paths.entries()){
-  const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));let firstPoint=1;
+  if(writer.ready())yield* writer.flush();
+  const microLifts=new Map(pathMicroLiftRuns(result,pathIndex,origin).map(link=>[link.start,link]));
+  let firstPoint=1;
   if(microLifts.has(-1)){const lift=microLifts.get(-1);yield* microLiftLines(lift);firstPoint=lift.end+1;}
   else if(pathDirectLink(result,pathIndex)){
-   const loop=validatedParallelLoop(result,pathIndex,origin);if(loop)yield* smoothLoopLines(loop);else{const [x,y,z]=toWork(row[0],origin);yield `G1 X${f(x)} Y${f(y)} Z${f(z)} F${f(motionFeedValue(p.feed))}`;}
+   const loop=validatedParallelLoop(result,pathIndex,origin);
+   if(loop)yield* smoothLoopLines(loop);
+   else writer.line(row[0],ncCheckedFeed(p.feed),false);
   }else if(!pathContinues(result,pathIndex)){
-   const retract=pathRetractHeight(result,pathIndex);yield `G0 Z${f(retract-oz)}`;
+   const retract=pathRetractHeight(result,pathIndex);
+   writer.rapidZ(retract);
    const prior=paths[pathIndex-1]?.at(-1);
-   if(p.operation!=='drill'||!prior||prior[0]!==row[0][0]||prior[1]!==row[0][1])yield `G0 X${f(toWork(row[0],origin)[0])} Y${f(toWork(row[0],origin)[1])}`;
+   if(!drill||!prior||prior[0]!==row[0][0]||prior[1]!==row[0][1])writer.rapidXY(row[0]);
    const entry=pathEntryHeight(result,pathIndex);
-   if(entry<p.safe&&(entry!==retract||p.operation!=='drill'&&p.operation!=='scallop'))yield `G0 Z${f(entry-oz)}`;
-   if(p.operation!=='drill')yield `G1 Z${f(row[0][2]-oz)} F${f(motionFeedValue(p.plunge))}`;
+   if(entry<p.safe&&(entry!==retract||!drill&&p.operation!=='scallop'))writer.rapidZ(entry);
+   if(!drill)writer.plunge(row[0][2],ncCheckedFeed(p.plunge));
   }
   const stops=hybridRowStops(result,hybridStops,pathIndex,origin);
   let exact=true;
   const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
   for(let i=firstPoint;i<row.length;i++){
-   const lift=microLifts.get(i-1);if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
-   if(stops&&stops.has(i)!==exact){
-    exact=stops.has(i);
-    yield exact?'G61':'G64';
-   }
-   const arc=arcs.get(i-1),feed=f(pathSegmentFeed(result,pathIndex,i,arc?.end??i));
-   if(arc){yield* arcLines(arc,feed);i=arc.end;}
-   else{const [x,y,z]=toWork(row[i],origin);yield p.operation==='drill'?`G1 Z${f(z)} F${feed}`:`G1 X${f(x)} Y${f(y)} Z${f(z)} F${feed}`;}
+   const lift=microLifts.get(i-1);
+   if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
+   if(stops&&stops.has(i)!==exact){exact=stops.has(i);writer.exact(exact);}
+   const arc=arcs.get(i-1),feed=ncCheckedFeed(ncSegmentFeed(result,pathIndex,i,arc?.end??i));
+   if(arc){writer.arc(arc,mach3ArcPlane(arc),feed);i=arc.end;}
+   else writer.line(row[i],feed,drill);
+   if(writer.ready())yield* writer.flush();
   }
  }
- if(activeArcPlane!=='G17')yield 'G17';
- yield `G0 Z${f(safe)}`;yield 'M5';yield 'M30';
+ writer.finish();
+ yield* writer.flush();
 }
 // G1 and F are modal in Mach3. Arcs always state G2/G3 and I/J explicitly;
 // returning to a line restores G1, including when its feed did not change.
@@ -459,16 +511,36 @@ export function* postOperationLines(result,options={}){
  const post=getPostProcessor(options.postProcessor);
  if(result.p.tool==='drill'||result.p.operation==='drill')validate(result.p,{size:result.modelSize,dxf:Array.isArray(result.p.drillHoles)&&result.p.drillHoles.some(hole=>hole.kind==='dxf')});
  if(!['continuous','exact'].includes(result.p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');
- if(post.id!=='mach3'){
-  // The modal formatter assumes valid coordinates and intentionally drops
-  // empty cuts. Reject corrupt input before NaN words could be discarded.
-  if(!Array.isArray(result.paths)||!result.paths.length||result.paths.some(row=>!Array.isArray(row)||!row.length||row.some(point=>!Array.isArray(point)||point.length!==3||point.some(value=>!Number.isFinite(value)))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
+ // Validate before packing coordinates into a fixed-width Wasm frame. A
+ // missing component or a fourth axis must never be silently coerced away.
+ const origin=result.origin??resolveOrigin(result.modelSize,result.p);
+ const vector=v=>Array.isArray(v)&&v.length===3&&Number.isFinite(v[0])&&Number.isFinite(v[1])&&Number.isFinite(v[2]);
+ const axes=workAxes(origin),invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ if(!vector(origin.position)||!Array.isArray(axes)||axes.length!==3||!vector(axes[0])||!vector(axes[1])||!vector(axes[2])||
+    !Number.isFinite(result.p.safe)||Math.abs(result.p.safe-origin.position[2])>=1e21)invalid();
+ const [u,v,w]=axes;
+ if(u[2]!==0||v[2]!==0||w[0]!==0||w[1]!==0||w[2]!==1||u[0]!==v[1]||u[1]!==-v[0]||
+    Math.abs(u[0]*u[0]+u[1]*u[1]-1)>1e-12)invalid();
+ if(!Array.isArray(result.paths)||(!result.paths.length&&post.id!=='mach3'))invalid();
+ for(const row of result.paths){
+  if(!Array.isArray(row)||!row.length)invalid();
+  for(const point of row)if(!vector(point))invalid();
  }
- function* checkedSource(){for(const line of gcodeVerboseLines(result)){if(!line.startsWith('('))postOutputLine(line,post);yield line;}}
- // Other dialects retain the operation's exact-stop fallback. The GRBL
- // formatter removes the unsupported trajectory control word altogether.
- const lines=compactMach3Motion(post.id==='mach3'?gcodeVerboseLines(result,validatedHybridStops(result)):checkedSource());
+ const stops=post.id==='mach3'?validatedHybridStops(result):null;
+ const native=createNcKernel(post,origin,result.p.safe);
+ function* source(){
+  yield* gcodeHeader(result,origin,stops);
+  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe));
+ }
+ function* checkedSource(){
+  for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post);yield line;}
+ }
+ // Native batches already include modal compression, dialect checks and
+ // termination. Only the header goes through the host dialect adapter.
+ let lines=post.id==='mach3'?source():checkedSource();
+ if(!native)lines=compactMach3Motion(lines);
  if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p);
+ if(native)yield* ncMotionLines(result,origin,stops,native);
 }
 export function* gcodeLines(result,options={}){
  const post=getPostProcessor(options.postProcessor);
