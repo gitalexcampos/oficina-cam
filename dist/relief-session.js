@@ -35,9 +35,9 @@ export function reliefDimensions(widthMM,reliefMM,baseMM,crop,pixelAspect=1){
  return {widthMM,heightMM:reliefHeightMM({widthMM},crop.h/crop.w*pixelAspect),reliefMM,baseMM};
 }
 
-export function createReliefSession(source,resume){
+export function createReliefSession(source,resume,preferTones=false){
  const {width,height,reference,tones,exact}=source;
- const initial=exact?'tones':'balanced';
+ const initial=exact||preferTones?'tones':'balanced';
  let preset=resume?.record.preset??initial,balanced,stroke;
  const base=()=>preset==='tones'?tones:(balanced??=balance(tones,reference,width,height));
  if(resume&&resume.heights.length!==width*height)throw Error('Dados de edição do relevo inválidos.');

@@ -214,9 +214,9 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
    if(!active||disposed||id!==request)return;
    const source=reliefSource(bitmap,crop,invert.checked,exact,doc);
    const restoring=resume&&!session;
-   session=createReliefSession(source,restoring?resume:undefined);
+   session=createReliefSession(source,restoring?resume:undefined,context.cylindrical);
    before=false;zoom=1;offsetX=offsetY=0;
-   feedback.textContent=restoring?(resume.recovered?'Relevo recuperado da malha. A foto original não está disponível.':'Retoques do projeto carregados.'):exact?'Mapa de 16 bits carregado.':'Relevo equilibrado gerado a partir da foto.';
+   feedback.textContent=restoring?(resume.recovered?'Relevo recuperado da malha. A foto original não está disponível.':'Retoques do projeto carregados.'):exact?'Mapa de 16 bits carregado.':context.cylindrical?'Tons de cinza':'Relevo equilibrado gerado a partir da foto.';
    ready();
   }catch(error){if(active&&id===request)fail(error);}
  }

@@ -167,7 +167,7 @@ export function stockContact(stock,position,n){
  return 1-.16*sum;
 }
 
-export function stockSurfaceShader(webgl2,derivatives){
+export function stockSurfaceShader(webgl2,derivatives,shadows){
  const lookup=webgl2?'texture':'texture2D';
  return `
 ${Object.entries(materials).map(([name,id])=>'const float MAT_'+name.toUpperCase()+' = '+id+'.0;').join('\n')}
@@ -185,7 +185,7 @@ float timberNoise(vec3 p){
  return mix(pair.x,pair.y,f.x)-0.5;
 }
 
-// Approximate horizon occlusion in the local tangent frame. A ramp on its
+${shadows??`// Approximate horizon occlusion in the local tangent frame. A ramp on its
 // own plane casts no contact shadow. Outside the blank there is no occluder.
 float stockHorizon(vec3 p,vec3 n,vec2 offset){
  vec2 uv=(p.xy+offset-uBoard.xy)/uBoard.zw;
@@ -235,7 +235,7 @@ float stockBlocker(vec3 p,vec2 jitter){
  return occlusion;
 }
 
-vec3 solidWood(vec3 p,vec3 axis,vec3 n,vec3 detail,vec3 halfVector,vec3 light,float key,float pixel){
+`}vec3 solidWood(vec3 p,vec3 axis,vec3 n,vec3 detail,vec3 halfVector,vec3 light,float key,float pixel){
  // Saw through a bent log off its axis. The pith is below the bottom of
  // the blank. The longitudinal axis follows the longer side of the board.
  bool pine=uMaterial==MAT_PINE;

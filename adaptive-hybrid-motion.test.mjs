@@ -34,6 +34,26 @@ assert.ok(actual.includes('G64'));
 assert.ok(actual.some(line=>line.includes('CONFIGURACOES CV DO MACH3')));
 assert.ok(!baseline.some(line=>line.includes('CONFIGURACOES CV DO MACH3')));
 assert.equal(actual.filter(s=>s==='G64').length,3);
+for(const post of ['mach4','fluidnc','ddcs31','ddcs41','ddcsexpert']){
+ const blocks=lines(hybrid,post).filter(l=>!l.startsWith('('));
+ assert.deepEqual(ncMotionRecords(blocks),ncMotionRecords(actual));
+ if(post==='mach4'){
+  assert.deepEqual(blocks.filter(l=>/G6[14]/.test(l)),actual.filter(l=>!l.startsWith('(')&&/G6[14]/.test(l)));
+  continue;
+ }
+ assert(!blocks.some(l=>/G6[14]/.test(l)));
+ const sync=post==='fluidnc'?'G4 P0':'G4 P1';
+ let protectedArrival=true,i=0;
+ for(const block of actual){
+  if(block.startsWith('('))continue;
+  if(/\bG6[14]\b/.test(block))protectedArrival=block.endsWith('G61');
+  if(!/^(?:G[01] |[XYZ])/.test(block))continue;
+  const at=blocks.indexOf(block,i);
+  assert(at>=i,post+' must preserve the motion block '+block);
+  assert.equal(blocks[at+1]===sync,protectedArrival||block.startsWith('G0 '));
+  i=at+1;
+ }
+}
 
 // Check the mode at each destination independently of the simulation helper.
 let mode=null;

@@ -226,7 +226,10 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  for(const [projectId,override,id,label,ext] of [
   ['p1',undefined,'grbl','GRBL 1.1','nc'],['p1','mach3','mach3','Mach3','tap'],
   ['p1','linuxcnc','linuxcnc','LinuxCNC','ngc'],['p2',undefined,'linuxcnc','LinuxCNC','ngc'],
-  ['p2','grbl','grbl','GRBL 1.1','nc']
+  ['p2','grbl','grbl','GRBL 1.1','nc'],
+  ['p1','mach4','mach4','Mach4','tap'],['p1','fluidnc','fluidnc','FluidNC','nc'],
+  ['p1','ddcs31','ddcs31','DDCS 3.1','nc'],['p1','ddcs41','ddcs41','DDCS 4.1','nc'],
+  ['p1','ddcsexpert','ddcsexpert','DDCS Expert','nc']
  ]){
   const args={projectId,...(override?{postProcessor:override}:{})},exported=success(await h.call('export_gcode',args,readContext)),text=await readAll(h,exported.artifactId,500);
   assert.equal(exported.postProcessor,label);assert.equal(exported.postProcessorId,id);assert.ok(exported.name.endsWith('.'+ext));assert.equal(exported.projectId,projectId);

@@ -13,7 +13,7 @@ const exact={...result,p:{...p,pathControl:'exact'}},first={name:'Desbaste',resu
 for(const [text,hash] of [[gcode(result),'63176a70cdbaf0c10351ac094442c6a59554cd717fc4803066ed101590d15a63'],[gcode(exact),'e03ee28c389b9234634c2fe3f88f39f6a42661c0bd36c8e9331f277eb0f9041e'],[programGcode(program),'b57fca23ba37e04de82108b2efd8a7eaf7a622e4100194246c138f5869926693']])assert.equal(createHash('sha256').update(text).digest('hex'),hash,'default Mach3 bytes remain unchanged');
 assert.equal(gcode(result),gcode(result,{postProcessor:'mach3'}));
 assert.equal(programGcode(program),programGcode(program,{postProcessor:'mach3'}));
-assert.deepEqual(postProcessors.map(post=>[post.id,post.extension]),[['mach3','tap'],['grbl','nc'],['linuxcnc','ngc']]);
+assert.deepEqual(postProcessors.map(post=>[post.id,post.extension]),[['mach3','tap'],['grbl','nc'],['linuxcnc','ngc'],['mach4','tap'],['fluidnc','nc'],['ddcs31','nc'],['ddcs41','nc'],['ddcsexpert','nc']]);
 assert.equal(getPostProcessor().id,'mach3');
 for(const id of ['',null,'GRBL','foo','__proto__']){
  assert.throws(()=>getPostProcessor(id),/Pós-processador inválido/);

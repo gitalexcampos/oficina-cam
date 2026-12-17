@@ -14,7 +14,7 @@ for(const savedLanguage of [null,'','xx']){
  assert.equal(exported.preferences.language,'en','settings export uses the same English fallback as the interface');
  assert.deepEqual(Array.from(defaults.data),before,'exporting defaults does not write or replace a language preference');
 }
-for(const language of ['pt','en','es','de','it','fr'])assert.equal(captureAppSettings(memory([[LANGUAGE_STORAGE_KEY,language]])).preferences.language,language,'settings export preserves an explicit saved language');
+for(const language of ['pt','en','es','de','it','fr','ru'])assert.equal(captureAppSettings(memory([[LANGUAGE_STORAGE_KEY,language]])).preferences.language,language,'settings export preserves an explicit saved language');
 const tools=defaultLibraryTools().map((tool,i)=>({...tool,id:'portable-tool-'+i,feed:1923+i}));
 tools.push({...tools[0],id:'custom-6mm',name:'Custom six',diameter:6,toolNumber:17});
 const machines=[{...defaultMachineProfile(),id:'router-01',name:'Router oficina',maxFeed:4200,axes:{z:{maxFeed:1900,acceleration:75}}}];

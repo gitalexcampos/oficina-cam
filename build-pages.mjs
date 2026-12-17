@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, 'site');
-const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad', '--separate-opencv'], {
+const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad', '--separate-opencv', '--separate-rotary'], {
   cwd: root,
   stdio: 'inherit',
 });

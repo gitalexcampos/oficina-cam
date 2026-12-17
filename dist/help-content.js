@@ -1,4 +1,5 @@
 // Plain, local help content: diagrams are drawn by the tooltip component.
+const postProcessorHelp="O projeto salva o controlador escolhido. Mach3 é o padrão. Mach3 usa M6 ou pausa manual M0. Mach4 usa M6. GRBL e LinuxCNC exigem uma fresa por arquivo. FluidNC e DDCS também usam uma fresa por padrão e oferecem troca manual experimental com M0. Confira os requisitos no painel.";
 export const CAM_COMMAND_HELP = {
  scallop:{title:'Crista Constante',text:'Experimental para acabamento com fresa esférica. Em Geometria, selecione as superfícies suaves. Em Passadas, ajuste a altura de crista desejada. O espaçamento acompanha a inclinação e a curvatura, e o resultado informa onde a crista estimada excede a meta ou onde a ferramenta não chegou.',diagram:'stepdown'},
  zContour:{title:'Contorno 3D em Z',text:'Acaba paredes íngremes em alturas sucessivas com uma fresa esférica. Em Geometria, escolha uma cavidade, delimite uma região XY ou selecione faces STEP. Ajuste a inclinação e confirme o desbaste prévio da região. Confira na simulação os trechos omitidos por falta de folga.',diagram:'stepdown'},
@@ -22,7 +23,7 @@ export const CAM_COMMAND_HELP = {
  parallel:{title:'Paralelo 3D',text:'Faz o acabamento com linhas no ângulo escolhido, cujo Z acompanha o STL. Pode unir faixas com uma curva suave quando há espaço e a passagem da fresa inteira é certificada contra o STL e a seleção. Sem essa confirmação, conserva a ligação de corte ou a retração segura. Passo lateral menor reduz marcas e aumenta o tempo.',diagram:'parallel'},
  calculate:{title:'Calcular operações do projeto',text:'Recalcula as operações adicionadas à árvore usando os parâmetros salvos. Se a árvore estiver vazia, informa que não há operações para calcular. Para calcular uma operação em criação ou edição, use Calcular percurso dentro do painel.'},
  simulation:{title:'Simulação de usinagem',text:'Mostra a remoção aproximada das operações marcadas na árvore, na ordem de execução. Os percursos começam ocultos; use Mostrar percursos para exibi-los. Ao fechar, o bloco e o STL voltam à vista anterior e Mostrar percurso fica marcado, exibindo as operações selecionadas.'},
- output:{title:'Exportar G-code',text:"Escolha Mach3 (.tap), GRBL 1.1 (.nc) ou LinuxCNC (.ngc). Mach3 é o padrão inicial. A escolha fica salva neste projeto e não altera os percursos. GRBL e LinuxCNC exportam várias operações somente com a mesma fresa e o mesmo número T; trocas exigem arquivos separados."},
+ output:{title:'Exportar G-code',text:postProcessorHelp},
  'operation-selection':{title:'Selecionar operação',text:'Marque para mostrar o percurso e incluir esta operação na simulação e na exportação. Você pode marcar várias; a execução segue a ordem da árvore. Desmarcar não remove a operação do projeto. A seleção também fica salva no arquivo .ofcam.'},
  'operation-edit':{title:'Editar operação salva',text:'Abre os parâmetros desta operação para edição, sem mudar as operações marcadas. O tipo fica fixo. Para recalcular os parâmetros já salvos, clique com o botão direito e escolha Atualizar percurso; Shift+F10 também abre esse menu.'}
 };
@@ -36,7 +37,7 @@ export const CAM_HELP = {
  drillPeck:{title:'Passo máximo de furação',text:'Limita a descida a cada passo da furação profunda. Entre passos, a broca volta acima da abertura. O último passo pode ser menor.'},
  drillRetract:{title:'Retração acima do furo',text:'Altura acima da abertura para retrair a broca entre passos. Para mover em XY entre furos, a operação usa o Z seguro.'},
  'drill-safe':{title:'Z seguro para deslocamento',text:'Altura absoluta no eixo Z da montagem, medida a partir do topo do modelo antes das margens. Precisa alcançar a altura de retração e ficar acima do bloco.'},
- 'post-processor':{title:'PÓS-PROCESSADOR',text:"Escolha Mach3 (.tap), GRBL 1.1 (.nc) ou LinuxCNC (.ngc). Mach3 é o padrão inicial. A escolha fica salva neste projeto e não altera os percursos. GRBL e LinuxCNC exportam várias operações somente com a mesma fresa e o mesmo número T; trocas exigem arquivos separados."},
+ 'post-processor':{title:'PÓS-PROCESSADOR',text:postProcessorHelp},
  'machine-list':{title:'Biblioteca de máquinas',text:'Escolha os dados de uma máquina cadastrada. Confira os campos e use Aplicar ao projeto. O projeto mantém uma cópia independente da biblioteca.'},
  'machine-name':{title:'Nome da máquina',text:'Identifica a CNC no cadastro e no projeto. O nome não afeta o cálculo do tempo.'},
  'machine-maxFeed':{title:'Velocidade máxima',text:'Limite de velocidade da estimativa, em mm/min. O avanço pedido pela operação também é respeitado. A máquina inicial usa 3.000 mm/min; os eixos podem ter limites individuais.'},
@@ -174,7 +175,7 @@ export const CAM_HELP = {
  'save-operation':{title:'Salvar operação na sequência',text:'Adiciona a operação à árvore ou atualiza a operação em edição, guardando suas próprias faces e cavidades. O rascunho seguinte fica sem seleções. Uma nova operação fica marcada para exibição, simulação e exportação. Para guardar o trabalho depois de fechar o aplicativo, use também Salvar projeto.'},
  'discard-edit':{title:'Descartar edição da operação',text:'Abandona as alterações ainda não salvas e limpa as faces e cavidades do rascunho. A versão já registrada na sequência e suas seleções são mantidas; clique em Editar para restaurá-las.'},
  'simulate-program':{title:'Simular operações selecionadas',text:'Simula a remoção acumulada somente das operações marcadas, na ordem da árvore, começando pelo bloco completo. As operações selecionadas precisam ter percursos calculados com o modelo atual. As desmarcadas são ignoradas.'},
- 'export-program':{title:'Exportar operações selecionadas',text:"Escolha Mach3 (.tap), GRBL 1.1 (.nc) ou LinuxCNC (.ngc). Mach3 é o padrão inicial. A escolha fica salva neste projeto e não altera os percursos. GRBL e LinuxCNC exportam várias operações somente com a mesma fresa e o mesmo número T; trocas exigem arquivos separados."},
+ 'export-program':{title:'Exportar operações selecionadas',text:postProcessorHelp},
  'clear-program':{title:'Limpar programa',text:'Remove todas as operações da sequência. Salve um projeto antes se quiser recuperar esse trabalho depois. Para alterar apenas a montagem, use Configuração; não é necessário remover as operações.'},
  'sim-view':{title:'Visualização da simulação',text:'Alterna entre o material que ainda resta no bloco e o modelo STL de referência. Isso altera somente a exibição, sem mudar o cálculo da operação.'},
  'sim-material':{title:'Aparência do bloco simulado',text:'Escolha uma madeira, MDF, compensado, alumínio, grafite ou aço para visualizar a peça usinada. A aparência fica salva no projeto e não altera os parâmetros de corte, a remoção de material nem o G-code.'},
@@ -192,7 +193,7 @@ export const CAM_HELP = {
  'sim-speed':{title:'Velocidade da reprodução',text:'Acelera a animação da simulação. Não altera o avanço enviado à máquina nem o tempo de usinagem estimado.'},
  'sim-end':{title:'Ver resultado final',text:'Calcula a remoção até o fim do percurso sem esperar a animação completa. Use para conferir o material restante e as marcas entre passes.'},
  'sim-progress':{title:'Posição na simulação',text:'Avança ou recua até um ponto do percurso. A remoção exibida corresponde aos movimentos acumulados até essa posição.'},
- export:{title:'Exportar G-code',text:"Escolha Mach3 (.tap), GRBL 1.1 (.nc) ou LinuxCNC (.ngc). Mach3 é o padrão inicial. A escolha fica salva neste projeto e não altera os percursos. GRBL e LinuxCNC exportam várias operações somente com a mesma fresa e o mesmo número T; trocas exigem arquivos separados."},
+ export:{title:'Exportar G-code',text:postProcessorHelp},
  code:{title:'Ver código gerado',text:'Abre os comandos G-code produzidos para o percurso. As coordenadas usam milímetros e o zero G54 configurado.'},
  close:{title:'Fechar janela',text:'Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.'},
  'close-inspector':{title:'Fechar painel de opções',text:'Fecha o painel lateral. Se houver uma operação ainda não adicionada ou alterações pendentes, permite salvar, descartar ou continuar editando. Ao fechar a simulação, restaura a vista do bloco e do STL e volta a mostrar os percursos das operações marcadas.'},

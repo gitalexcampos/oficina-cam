@@ -1,5 +1,11 @@
 // Supplemental interface messages and validation fragments. Machine commands and user names stay untouched.
 export const I18N_GAPS = {
+ "Pós-processador inválido. Selecione um perfil da lista.":{"en":"Invalid post processor. Select a profile from the list.","es":"Posprocesador no válido. Seleccione un perfil de la lista."},
+ "Pós-processador alterado. Tente exportar novamente.":{"en":"Post processor changed. Export again.","es":"El posprocesador cambió. Vuelva a exportar."},
+ "Mach4: use números de ferramenta de 1 a 255.":{"en":"Mach4: use tool numbers 1 through 255.","es":"Mach4: use números de herramienta del 1 al 255."},
+ "Use um número de ferramenta diferente para cada geometria de fresa.":{"en":"Use a distinct tool number for each cutter geometry.","es":"Use un número de herramienta distinto para cada geometría de fresa."},
+ "O pós selecionado não admite movimentos simultâneos com A em G93.":{"en":"The selected post does not allow simultaneous A-axis motion in G93.","es":"El posprocesador seleccionado no admite movimientos simultáneos con A en G93."},
+ "A suavização e as pausas dependem do controlador. O tempo de troca manual pode variar.":{"en":"Blending and pauses depend on the controller. Manual tool change time may vary.","es":"El suavizado y las pausas dependen del controlador. El tiempo de cambio manual puede variar."},
  "Não foi possível identificar o contorno externo da ilha selecionada.":{"en":"Could not identify the outer boundary of the selected island.","es":"No se pudo identificar el contorno exterior de la isla seleccionada."},
  "O recorte da seleção excede o limite geométrico. Reduza a área selecionada.":{"en":"Clipping the selection exceeds the geometry limit. Select a smaller area.","es":"El recorte de la selección supera el límite geométrico. Seleccione un área menor."},
  "Desbaste 3D: altura":{"en":"3D Roughing: level","es":"Desbaste 3D: altura"},

@@ -12,7 +12,7 @@ import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
 import {migrateLegacyMachineHolder} from './machine-tool.js';
 import {validateFixtures} from './fixtures.js';
-import {validateAssembly} from './assembly.js';
+import {instanceGeometry,validateAssembly} from './assembly.js';
 import {isCADFaceAvailable} from './selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 
@@ -31,6 +31,105 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 // Layout-only projects have no instance targets. Older readers must never
 // strip a per-operation target when they resave a machining project.
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
+// Older readers must not drop the index moves and regenerate a 3-axis job.
+// Older readers must not silently discard the spindle limits or workholding.
+const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29,projectRotaryStockVersion=30;
+// A reader without window support would recalculate a full cylinder.
+const projectRotaryRegionsVersion=31;
+function invalidWrappedTrace(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Projeto de Trace cilíndrico inválido. Confira o cilindro, o desenho e a compatibilidade do pós com G93.',
+  es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con G93.',
+  de:'Ungültige Zylindergravur. Zylinder, Zeichnung und G93-Kompatibilität prüfen.',
+  it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con G93.',
+  ru:'Неверный проект цилиндрической гравировки. Проверьте цилиндр, чертёж и совместимость с G93.',
+  fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec G93.'
+ })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and G93 compatibility.');
+}
+function wrappedTraceParameters(input){
+ const c=input.cylinderTrace;
+ if(input.operation!=='trace'||input.areaMode!=='dxf-profile'||!c||typeof c.reverse!=='boolean'||
+  ![c.diameter,c.length,c.offsetX,c.angle,c.clearance].every(Number.isFinite)||
+  c.diameter<=0||c.diameter>10000||c.length<=0||c.length>10000||Math.abs(c.offsetX)>10000||
+  Math.abs(c.angle)>360||c.clearance<.1||c.clearance>10000)invalidWrappedTrace();
+ const {diameter,length,offsetX,angle,reverse,clearance}=c;
+ return {diameter,length,offsetX,angle,reverse,clearance};
+}
+function invalidRotaryFinish(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Confira a montagem cilíndrica, a fresa esférica e os parâmetros do acabamento rotativo.',
+  es:'Revise la configuración cilíndrica, la fresa esférica y el acabado rotativo.',
+  de:'Zylinderaufspannung, Kugelfräser und Einstellungen für Rotationsschlichten prüfen.',
+  it:'Controllare montaggio cilindrico, fresa sferica e impostazioni di finitura rotativa.',
+  ru:'Проверьте установку цилиндра, сферическую фрезу и настройки чистовой обработки с вращением.',
+  fr:'Vérifiez le montage cylindrique, la fraise boule et les réglages de finition rotative.'
+ })[lang]??'Check the cylinder setup, ball end mill and rotary finishing parameters.');
+}
+function invalidRotaryRegions(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Regiões rotativas inválidas. Confira os limites em X e A e evite sobreposições.',
+  es:'Regiones rotativas no válidas. Revise los límites de X y A y evite solapamientos.',
+  de:'Ungültige Drehbereiche. Grenzen für X und A prüfen und Überlappungen vermeiden.',
+  it:'Regioni rotative non valide. Verificare i limiti X e A ed evitare sovrapposizioni.',
+  ru:'Некорректные области обработки с вращением. Проверьте границы по X и A и исключите пересечения.',
+  fr:'Régions rotatives invalides. Vérifiez les limites de X et A et évitez les chevauchements.'
+ })[lang]??'Invalid rotary regions. Check the X and A limits and avoid overlapping regions.');
+}
+function projectRotaryRegions(items,length){
+ if(!Array.isArray(items)||!items.length||items.length>16)invalidRotaryRegions();
+ const regions=[],eps=1e-8;
+ for(const item of items){
+  if(!item||typeof item!=='object'||Array.isArray(item)||![Object.prototype,null].includes(Object.getPrototypeOf(item))||
+     Object.keys(item).length!==4||!['x0','x1','a0','span'].every(k=>Object.hasOwn(item,k)&&Number.isFinite(item[k])))invalidRotaryRegions();
+  const {x0,x1,a0,span}=item;
+  if(x0>=x1||x0< -length/2-eps||x1>length/2+eps||Math.abs(a0)>360||span<=0||span>360)invalidRotaryRegions();
+  // Unwrap relative to each preceding start. Only two adjacent copies
+  // can intersect a single turn. Touching edges are allowed.
+  for(const prev of regions){
+   if(Math.min(x1,prev.x1)-Math.max(x0,prev.x0)<=eps)continue;
+   const delta=((a0-prev.a0)%360+360)%360;
+   if(delta<prev.span-eps||delta+span>360+eps)invalidRotaryRegions();
+  }
+  regions.push({x0,x1,a0,span});
+ }
+ return regions;
+}
+function hasRotaryRegions(doc){
+ const has=e=>Object.hasOwn((e?.parameters??e?.result?.p)?.rotaryFinish??{},'regions');
+ return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
+}
+function rotaryFinishParameters(input){
+ const f=input.rotaryFinish;
+ const rough=f?.roughing===true,rest=f?.useRest===true;
+ if(!f||input.operation!=='parallel'||!(input.tool==='ball'||rough&&input.tool==='flat')||input.areaMode!=='stock'||input.cylinderTrace||
+    input.restMachining||input.assemblyIds||input.rotaryAngle!==undefined||input.areaFaces?.length||
+    !['model','relief'].includes(f.mode)||!['longitudinal','circular','spiral'].includes(f.strategy)||
+    typeof f.reverse!=='boolean'||typeof f.prepared!=='boolean')invalidRotaryFinish();
+ const {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared}=f;
+ if(![diameter,length,clearance,step,scallop,tolerance,depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
+    ![angle,offsetX,offsetY,offsetZ].every(x=>Number.isFinite(x)&&Math.abs(x)<=10000)||Math.abs(angle)>360||
+    clearance<.1||mode==='relief'&&(depth>=diameter/2||offsetY!==0||offsetZ!==0))invalidRotaryFinish();
+ const valid=v=>Number.isFinite(v)&&v>=.001&&v<=10000;
+ if(Object.hasOwn(f,'roughing')&&typeof f.roughing!=='boolean'||Object.hasOwn(f,'useRest')&&typeof f.useRest!=='boolean'||
+    (rough||rest)&&prepared||rough&&(mode!=='model'||!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000||typeof f.useRest!=='boolean')||
+    rest&&(mode!=='model'||!rough&&!valid(f.restLimit)))invalidRotaryFinish();
+ return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared,
+  ...(Object.hasOwn(f,'regions')?{regions:projectRotaryRegions(f.regions,length)}:{}),
+  ...(rough?{roughing:true,useRest:rest,stepDown:f.stepDown,allowance:f.allowance}:rest?{useRest:true,restLimit:f.restLimit}:{})};
+}
+function hasRotaryStock(doc){
+ const has=e=>{const f=e?.parameters?.rotaryFinish;return f?.roughing===true||f?.useRest===true;};
+ return has(doc?.draft)||Array.isArray(doc?.operations)&&doc.operations.some(has);
+}
+export function hasRotaryFinish(doc){
+ return !!(doc?.draft?.parameters?.rotaryFinish||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.rotaryFinish));
+}
+export function hasCylinderTrace(doc){
+ return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
+}
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -45,6 +144,24 @@ function projectInteger(value,label,min,max){projectNumber(value,label,max);if(!
 function projectBool(value,label){if(typeof value!=='boolean')throw Error(label+' inválido.');return value;}
 function projectVector(value,length,label,max=100000000,blank=false){if(!Array.isArray(value)||value.length!==length)throw Error(label+' inválido.');return value.map(v=>projectNumber(v,label,max,blank));}
 function projectEnum(value,choices,label){if(typeof value!=='string'||!choices.includes(value))throw Error(label+' inválido.');return value;}
+
+// Only the file contract is eager. No rotary planner, geometry or UI is needed
+// to safely identify, save or validate a project (including recovery files).
+function invalidRotaryProject(){throw Error('Projeto 3+1 inválido ou incompatível.');}
+function projectRotary(input,model,source){
+ const r=projectObject(input.rotary,'Projeto 3+1');
+ if(input.assembly!=null||model.assemblyParts||model.dxf||model.photo||source?.format==='image'||source?.reliefEditor||
+    !input.postProcessor||!getPostProcessor(input.postProcessor).indexed||input.fixtures?.length)invalidRotaryProject();
+ const {axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse}=r;
+ const config={axis,shape,length,width,height,offsetY,offsetZ,clearance,fixtureRadius,degreesPerMinute,reverse};
+ if(Object.keys(r).some(key=>!Object.hasOwn(config,key))||axis!=='A'||!['box','cylinder'].includes(shape)||
+    typeof reverse!=='boolean'||shape==='cylinder'&&width!==height||
+    ![length,width,height].every(v=>Number.isFinite(v)&&v>0&&v<=10000)||
+    ![offsetY,offsetZ,clearance,fixtureRadius].every(v=>Number.isFinite(v)&&Math.abs(v)<=10000)||
+    clearance<.1||fixtureRadius<0||!Number.isFinite(degreesPerMinute)||degreesPerMinute<1||degreesPerMinute>360000)
+  invalidRotaryProject();
+ return config;
+}
 
 function projectModelGeometry(model){
  projectObject(model,'Modelo do projeto');const size=projectVector(model.size,3,'Dimensões do modelo',MODEL_MAX_DIMENSION_MM);
@@ -110,6 +227,19 @@ function projectCavity(input,budget,cadScope){
 }
 function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
+ if(Object.hasOwn(input,'rotaryFinish')){
+  if(setup||budget.rotary||budget.scope)invalidRotaryFinish();
+  out.rotaryFinish=rotaryFinishParameters(input);
+ }
+ if(Object.hasOwn(input,'cylinderTrace')){
+  if(setup||budget.rotary||budget.scope)invalidWrappedTrace();
+  out.cylinderTrace=wrappedTraceParameters(input);
+ }
+ if(budget.rotary&&!setup){
+  const a=input.rotaryAngle;
+  if(!Number.isFinite(a)||Math.abs(a)>360||Math.round(a*1000)/1000!==a)invalidRotaryProject();
+  out.rotaryAngle=a;
+ }else if(Object.hasOwn(input,'rotaryAngle'))invalidRotaryProject();
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
  if(setup){
@@ -375,9 +505,10 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   source={name:originalModel.dxf.name,vectorEditor};
  }else source=projectSourceMetadata(input.source);
  projectCheckCADSource(originalModel,source);
+ const rotary=input.rotary==null?null:projectRotary(input,originalModel,source);
  const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing):null;
  const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
- const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope};
+ const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
  const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
@@ -398,6 +529,33 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
    throw Error('Seleção de peças da montagem inválida.');
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ if(selectedCAD.some(p=>p.rotaryFinish)){
+  if(originalModel.dxf||rotary||assembly||input.fixtures?.length||!input.postProcessor||!getPostProcessor(input.postProcessor).inverseTime||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
+  const image=!!(source?.format==='image'||source?.reliefEditor);
+  if(selectedCAD.some(p=>p.rotaryFinish&&(p.rotaryFinish.mode==='relief')!==image)||image&&rotation.some(x=>x!==0))invalidRotaryFinish();
+  if(selectedCAD.some(p=>p.rotaryFinish?.regions)){
+   // Reuse cached bounds of the actual oriented vertices. Pending angles
+   // in the draft have not changed the machining frame yet.
+   const width=rotation.every(a=>a%360===0)?originalModel.size[0]:
+    instanceGeometry({sources:[{id:'part',model:originalModel}]},{sourceId:'part',rotation,position:[0,0,0]}).size[0];
+   for(const {rotaryFinish:f} of selectedCAD)if(f?.regions?.some(r=>r.x0<f.offsetX-width/2-1e-8||r.x1>f.offsetX+width/2+1e-8))invalidRotaryRegions();
+  }
+  const first=operations[0]?.parameters.rotaryFinish;
+  if(operations.some(e=>!first||!e.parameters.rotaryFinish||['diameter','length','reverse','clearance','mode','offsetX','offsetY','offsetZ','angle','depth'].some(k=>first[k]!==e.parameters.rotaryFinish[k])))invalidRotaryFinish();
+ }
+ if(selectedCAD.some(p=>p.cylinderTrace)){
+  if(!originalModel.dxf||rotary||assembly||input.fixtures?.length||!input.postProcessor||!getPostProcessor(input.postProcessor).inverseTime)invalidWrappedTrace();
+  if(operations.some(e=>e.parameters.cylinderTrace)){
+   const ref=operations[0].parameters.cylinderTrace;
+   if(!ref||operations.some(e=>!e.parameters.cylinderTrace||['diameter','length','reverse','clearance'].some(k=>e.parameters.cylinderTrace[k]!==ref[k])))invalidWrappedTrace();
+  }
+ }
+ const axis=rotary&&input.machine?.rotaryA;
+ if(axis&&selectedCAD.some(p=>p.rotaryAngle<axis.minAngle||p.rotaryAngle>axis.maxAngle))invalidRotaryProject();
+ if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo'].includes(p.operation)||
+  p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
+  p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous'))
+  invalidRotaryProject();
  if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')))
   throw Error('Montagem do projeto inválida.');
  if(!scope){
@@ -405,7 +563,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
   if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
  }
- return {...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){
@@ -518,7 +676,8 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}:{};
+ const protection=hasRotaryFinish(state)?{version:hasRotaryRegions(state)?projectRotaryRegionsVersion:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+  :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
@@ -526,6 +685,31 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ // A prior release must never open an X/A cut as an ordinary XY trace.
+ const regional=data.version===projectRotaryRegionsVersion;
+ if(regional!==hasRotaryRegions(data))invalidRotaryRegions();
+ const stockVersion=data.version===projectRotaryStockVersion;
+ if(!regional&&stockVersion!==hasRotaryStock(data))invalidRotaryFinish();
+ const finish=regional||stockVersion||data.version===projectRotaryFinishVersion;
+ if(finish!==hasRotaryFinish(data))invalidRotaryFinish();
+ if(finish){
+  if(data.rotary||data.assembly||data.drawing||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)invalidRotaryFinish();
+  data.version=data.modelVersion;delete data.modelVersion;
+ }
+ const cylinder=data.version===projectCylinderTraceVersion;
+ if(cylinder!==hasCylinderTrace(data))invalidWrappedTrace();
+ if(cylinder){
+  if(data.rotary||data.assembly||!data.drawing||![projectTraceVersion,projectVectorVersion,projectVectorEditorVersion].includes(data.modelVersion))invalidWrappedTrace();
+  data.version=data.modelVersion;delete data.modelVersion;
+ }
+ if(data.version===projectRotaryVersion||data.version===projectRotaryMachineVersion){
+  if((data.version===projectRotaryMachineVersion)!==!!data.machine?.rotaryA)invalidRotaryProject();
+  if(!data.rotary||Object.hasOwn(data,'assembly')||Object.hasOwn(data,'drawing')||
+     !Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)
+   invalidRotaryProject();
+  data.version=data.modelVersion;
+  delete data.modelVersion;
+ }else if(Object.hasOwn(data,'rotary'))invalidRotaryProject();
  const layoutVersion=[projectAssemblyVersion,projectAssemblyMachiningVersion].includes(data.version)?data.version:0;
  if(layoutVersion){
   if(!data.assembly||data.drawing!==undefined||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)throw Error('Montagem do projeto inválida.');

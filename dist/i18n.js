@@ -4,15 +4,16 @@ import {I18N_EXTRA} from './i18n-extra.js';
 import {I18N_HELP} from './i18n-help.js';
 import {I18N_GAPS} from './i18n-gaps.js';
 import {I18N_EUROPE} from './i18n-europe.js';
+import {I18N_RU} from './i18n-ru.js';
 
 export const LANGUAGE_STORAGE_KEY='oficina-cam.language.v1';
 export const DEFAULT_LANGUAGE='en';
-export const INTERFACE_LANGUAGES=Object.freeze(['pt','en','es','de','it','fr']);
+export const INTERFACE_LANGUAGES=Object.freeze(['pt','en','es','de','it','fr','ru']);
 const i18nLanguages=new Set(INTERFACE_LANGUAGES),i18nSubscribers=new Set(),i18nRoots=new Set(),i18nTextSources=new WeakMap(),i18nAttributeSources=new WeakMap();
 let i18nLanguage=DEFAULT_LANGUAGE,i18nLoaded=false,i18nStorageProvider=appStorage;
 const i18nNormalizeLanguage=value=>i18nLanguages.has(value)?value:DEFAULT_LANGUAGE;
 const i18nCatalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS};
-for(const [key,translations] of Object.entries(I18N_EUROPE))i18nCatalog[key]={...i18nCatalog[key],...translations};
+for(const [key,translations] of Object.entries(I18N_EUROPE))i18nCatalog[key]={...i18nCatalog[key],...translations,ru:I18N_RU[key]};
 const i18nExact=new Map(Object.entries(i18nCatalog).map(([source,value])=>[source.normalize('NFC'),value]));
 const i18nFragments=Object.entries(i18nCatalog).filter(([source])=>source.length>=3).sort((a,b)=>b[0].length-a[0].length);
 const i18nEscaped=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -30,7 +31,13 @@ export function translateText(value,target=getLanguage()){
   }
   return value;
  }
- const source=value.replace(/^(\s*\d+) de (\d+)(?= operações (?:processadas|selecionadas)\b)/u,(_,n,total)=>n+' '+({en:'of',de:'von',it:'di',fr:'sur',es:'de'})[target]+' '+total);
+ const source=value.replace(/^(\s*\d+) de (\d+)(?= operações (?:processadas|selecionadas)\b)/u,(_,n,total)=>n+' '+({en:'of',de:'von',it:'di',fr:'sur',es:'de',ru:'из'})[target]+' '+total);
+ // Fixture validation includes a storage key. Use the same axis labels as the editor.
+ const dimension=/(?:^|: )Dimensão do fixador inválida: (width|depth|height|diameter)\.$/u.exec(source);
+ if(dimension){
+  const field={width:'Largura X',depth:'Largura Y',height:'Altura',diameter:'Diâmetro'}[dimension[1]];
+  return translateText(source.slice(0,-dimension[1].length-1),target)+translateText(field,target)+'.';
+ }
  const trimmed=source.trim(),entry=i18nExact.get(trimmed.normalize('NFC'));
  if(entry?.[target])return source.slice(0,source.indexOf(trimmed))+entry[target]+source.slice(source.indexOf(trimmed)+trimmed.length);
  // Only authored phrases are substituted. Numbers, file names and unmatched

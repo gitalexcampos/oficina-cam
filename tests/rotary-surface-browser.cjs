@@ -1,0 +1,151 @@
+// node tests/rotary-surface-browser.cjs <portable folder> <input fixtures> <output folder>
+const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
+const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
+const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--regions');
+fs.mkdirSync(dir,{recursive:true});
+const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
+ holderDiameter:17,holderLength:22,rotaryA:{maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
+ chuck:{diameter:66,length:18},jaws:{count:3,gripDiameter:40,depth:7,width:9,height:8,phase:90},
+ tailstock:{diameter:26,length:21,tipDiameter:16,tipLength:14}}};
+const file=(name,data)=>fs.writeFileSync(path.join(dir,name),typeof data==='string'?data:JSON.stringify(data));
+file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines:[{id:'acabamento-a40',...profile}]});
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
+ const errors=[];
+ try{
+ for(const [mode,strategy,fn,name] of [
+  ['model','spiral','Cabo-canelado.stl','Cabo-Espiral'],
+  ['relief','longitudinal','Faixa-ondulada.png','Relevo-Longitudinal'],
+  ['model','circular','Cabo-canelado.stl','Cabo-Circular'],
+  ['model','longitudinal','Cabo-canelado.stl','Cabo-Longitudinal'],
+  ['relief','spiral','Faixa-ondulada.png','Relevo-Espiral'],
+  ['relief','circular','Faixa-ondulada.png','Relevo-Circular']
+ ]){
+  if(process.argv[5]&&!new RegExp(process.argv[5]).test(name))continue;
+  const page=await browser.newPage({offline:true,viewport:{width:1480,height:910},acceptDownloads:true});
+  page.setDefaultTimeout(8500);
+  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,320));});
+  page.on('pageerror',e=>{console.error(e.message,e.stack?.slice(0,320));errors.push(e.message);});
+  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
+  const $=id=>page.locator('#'+id),click=id=>$(id).click(),fill=(id,v)=>$(id).fill(String(v));
+  const shot=key=>page.screenshot({path:path.join(dir,key+'.png')});
+  const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-6&&!simPlaying,null,{timeout:90000});
+  const menu=async()=>{await page.locator('[aria-controls="ribbon-rotary-finish-menu"]').hover();await click('ribbon-rotary-'+mode);await $('finish-dialog').waitFor({state:'visible'});};
+  try{
+   await page.goto(pathToFileURL(html).href);await click('startup-continue');
+   await page.evaluate(()=>setLanguage('pt',{persist:false}));
+   assert.equal(await $('finish-dialog').count(),0);
+   await menu();await click('finish-cancel');
+   assert(await page.evaluate(()=>!entries.length&&!projectSource));
+   await menu();await $('finish-file').setInputFiles(path.join(samples,fn));
+   if(mode==='relief'){
+    await fill('relief-width',60);await fill('relief-range',2.4);
+    await page.locator('[data-preset="tones"][aria-pressed="true"]').waitFor();await click('relief-accept');
+   }
+   await $('finish-strategy').waitFor({state:'visible',timeout:12000});
+   await click('finish-machine');
+   await page.evaluate(profile=>{applyProjectMachine(profile);machineLibraryUI.resetToProject();},profile);
+   if(name==='Cabo-Espiral'){
+    const flag=$('machine-a-continuous');
+    await flag.waitFor({state:'visible'});
+    assert(await flag.isChecked());
+    await flag.uncheck();await click('machine-apply');
+    await page.waitForFunction(()=>!selectedMachine.rotaryA.continuous);
+    await click('wrap-return');
+    await $('finish-strategy').selectOption('spiral');
+    await $('finish-prepared').check();await click('generate');
+    assert.match(await $('status').textContent(),/contínuo/);
+    assert(await page.evaluate(()=>!worker&&!result));
+    await click('finish-machine');await flag.check();await click('machine-apply');
+    await page.waitForFunction(()=>selectedMachine.rotaryA.continuous);
+   }
+   await click('wrap-return');
+   await $('finish-strategy').selectOption(strategy);
+   if(mode==='relief')assert.equal(Number(await $('finish-depth').inputValue()),2.4);
+   await page.locator('[data-page="area"]').first().click();
+   await fill('finish-diameter',40);await fill('finish-length',98);
+   if(regional){
+    assert.equal(await $('rr-mode').inputValue(),'whole');
+    await $('rr-mode').selectOption('regions');await fill('rr-x0',-16);await fill('rr-x1',16);
+    if(mode==='relief'){
+     await $('rr-shape').selectOption('sector');
+     await fill('rr-a0',305);await fill('rr-span',150);
+     await page.waitForFunction(()=>cylTrace.preview()?.regional,null,{timeout:30000});
+     await click('rr-aim');
+     assert(Math.abs(await page.evaluate(()=>cylTrace.preview().angle)-20)<1e-8);
+    }else assert.equal(await $('rr-shape').inputValue(),'band');
+    await page.evaluate(()=>{yaw=-.23;pitch=.91;roll=0;zoom=1.16;draw();});
+   }
+   await shot(name+'-Geometria');
+   await page.locator('[data-page="strategy"]').first().click();
+   const params=await page.evaluate(()=>{
+    const values={tool:'ball',diameter:4,flute:16,reach:30,shankDiameter:4,feed:1150,plunge:275,rpm:16000};
+    for(const [key,v] of Object.entries(values))document.getElementById(key).value=v;
+    document.getElementById('tool-number').value='3';
+    document.getElementById('libraryToolId').value='';
+    invalidate();
+    return [model.size,readParameters().rotaryFinish];
+   });
+   console.log(name,params);
+   await click('generate');await page.waitForFunction(()=>!worker);
+   assert(!await page.evaluate(()=>!!result),'Requires finishing confirmation.');
+   await $('finish-prepared').check();
+   if(name==='Cabo-Espiral'){
+    await page.evaluate(()=>{document.getElementById('generate').click();document.getElementById('cancel-calc').click();});
+    assert(await page.evaluate(()=>!worker&&!result&&!entries.length));
+   }
+   const t=Date.now();await click('generate');
+   await page.waitForFunction(()=>!worker,null,{timeout:150000});
+   const status=await $('status').textContent();
+   assert(await page.evaluate(()=>!!result?.p.rotaryFinish),status);
+   console.log('Calculated',Date.now()-t,await page.evaluate(()=>result.surfaceStats));
+   await page.evaluate(()=>{yaw=-.23;pitch=.91;roll=0;zoom=1.16;draw();});
+   await shot(name+'-Previa');
+   await $('finish-lines').check();await shot(name+'-Passadas');
+   await click('save-operation');await page.waitForFunction(()=>entries.length===1);
+   const data=await page.evaluate(()=>JSON.parse(serializeProject(captureProjectState())));
+   assert.equal(data.version,regional?31:29);file(name+'.ofcam',data);
+   const report=await page.evaluate(()=>{
+    const target=exportTarget(),plan=target.rotaryNC,cuts=plan.moves.filter(m=>m.kind==='cut');
+    const simultaneous=cuts.filter(m=>m.a[0]!==m.b[0]&&m.a[2]!==m.b[2]&&m.a[3]!==m.b[3]).length;
+    return {duration:plan.duration,finish:plan.rotaryFinish,points:entries[0].result.surfaceStats.points,moves:plan.moves.length,cuts:cuts.length,simultaneous,angle:plan.moves.at(-1).b[3],safe:plan.safeZ};
+   });
+   assert(report.finish&&report.cuts>0);
+   if(strategy==='spiral')assert(report.simultaneous>0&&report.angle>360);
+   const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
+   assert(nc.includes('G93')&&nc.endsWith('M30'));
+   await page.locator('.ribbon [data-panel="simulation"]').first().click();
+   await page.waitForFunction(()=>sim?.rotaryFinish);
+   await $('sim-material').selectOption('oak');
+   await page.evaluate(()=>{yaw=-.29;pitch=.82;roll=0;zoom=1.18;draw();});
+   await click('sim-end');await settle();await click('sim-inspect');await settle();
+   report.removed=await page.evaluate(()=>sim.stock.removed);
+   console.log('Done',name,report);assert(report.removed>0);
+   file(name+'.json',report);await shot(name+'-Acabamento');
+   await click('sim-reset');await settle();assert.equal(await page.evaluate(()=>sim.stock.removed),0);
+   if(regional||['Cabo-Espiral','Relevo-Longitudinal'].includes(name)){
+    const cold=await browser.newPage({offline:true,acceptDownloads:true});
+    cold.on('pageerror',e=>errors.push(e.message));
+    await cold.goto(pathToFileURL(html).href);await cold.locator('#startup-continue').click();
+    await cold.evaluate(async raw=>{
+     const loaded=await openProjectFile(new File([raw],'Modelo.ofcam'));
+     if(!loaded.ok)throw Error(loaded.message);
+     await recalculateProgram();
+    },JSON.stringify(data));
+    await cold.locator('#recalc-dialog-close').click();
+    const [download]=await Promise.all([cold.waitForEvent('download',{timeout:15000}),cold.evaluate(async()=>await document.getElementById('export').onclick())]);
+    assert(fs.readFileSync(await download.path(),'utf8').trim().replaceAll('\r','')===nc.trim(),'Regenerated NC mismatch');
+    await cold.evaluate(()=>editOperation(entries[0].id,true));
+    assert.equal(await cold.locator('#finish-strategy').inputValue(),strategy);
+    if(regional)assert.equal(await cold.locator('#rr-x1').inputValue(),'16');
+    await cold.locator('#finish-step').fill('0.45');
+    assert(await cold.evaluate(()=>editingDirty&&!result));await cold.close();
+   }
+  }catch(e){
+   console.log(await page.evaluate(()=>[document.getElementById('status')?.innerText,document.querySelector('dialog[open]')?.innerText?.slice(0,120)]));await shot('Erro');throw e;
+  }finally{await page.close();}
+ }
+ assert.deepEqual(errors,[]);console.log('PASS: offline rotary relief and solid model, simulation, Mach3, edit and project restore.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(String(e.stack||e).slice(0,650));process.exitCode=1;});

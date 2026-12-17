@@ -1,4 +1,6 @@
 import {createPortableCADPayload} from './build-cad.mjs';
+import {ROTARY_ASSETS} from './dist/rotary-loader.js';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';import path from 'node:path';
 const appVersion=JSON.parse(fs.readFileSync('package.json','utf8')).version;
 if(!/^\d+\.\d+\.\d+$/.test(appVersion))throw Error('Versão inválida.');
@@ -66,6 +68,15 @@ const workerCore=postProcessorsModule+'\n'+machineProfile+'\n'+machineMotion+'\n
 const worker=workerCore+'\n'+fs.readFileSync('dist/worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
 const fixturesWorker=workerCore+'\n'+fs.readFileSync('dist/fixtures-worker.js','utf8').replace(/^import[^\n]*\n/gm,'');
 let app=fs.readFileSync('dist/app.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
+// Keep the optional implementation out of both the web entry and workerCore.
+// For file://, inert JSON can be decoded into local module URLs on demand.
+const rotaryFiles=Object.fromEntries(ROTARY_ASSETS.map(name=>[name,fs.readFileSync(path.join('dist',name),'utf8')]));
+const rotaryJSON=JSON.stringify(rotaryFiles).replaceAll('<','\\u003c');
+const rotaryRevision=createHash('sha256').update(rotaryJSON).digest('hex').slice(0,16);
+const splitRotary=process.argv.includes('--separate-rotary');
+if(splitRotary)for(const [name,source] of Object.entries(rotaryFiles))fs.writeFileSync(path.join(out,name),source);
+const rotaryPayload=splitRotary?'':'<script type="application/json" id="portable-rotary">'+rotaryJSON+'</script>';
+app=scopedModule('rotary-loader.js',[['__ROTARY_REVISION__',rotaryRevision]])+'\n'+app;
 const timeEstimate=fs.readFileSync('dist/time-estimate.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const pathDisplay=fs.readFileSync('dist/path-display.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const workspace=fs.readFileSync('dist/workspace.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
@@ -75,7 +86,7 @@ const appSettingsModules=['app-settings.js','app-settings-ui.js'].map(name=>fs.r
 const stockRenderer=[scopedModule('stock-materials.js'),...['stock-renderer.js','model-renderer.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function'))].join('\n');
 const viewCube=fs.readFileSync('dist/view-cube.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-persistence.js','project-regions.js','setup-update.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
-const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n-gaps.js','i18n-europe.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
+const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n-gaps.js','i18n-europe.js','i18n-ru.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const materialPresets=['material-presets.js','preset-library.js','material-presets-ui.js','preset-library-ui.js'].map(name=>fs.readFileSync('dist/'+name,'utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const brand=fs.readFileSync('dist/brand.js','utf8').replaceAll('export function','function').replaceAll('export const','const');
@@ -118,5 +129,5 @@ for(const name of ['style.css','workspace.css','assembly.css','relief-editor.css
 }
 const notices='<script type="text/plain" id="oficina-cam-license">'+fs.readFileSync('LICENSE','utf8').replaceAll('</script','<\\/script')+'</script><script type="text/plain" id="spacemouse-sdk-license">'+fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8').replaceAll('</script','<\\/script')+'</script>';
 html=html.replace(/<meta name="application-version" content="[^"]*">/,'<meta name="application-version" content="'+appVersion+'">')
- .replace(appTag,()=>photoAssets+vectorAsset+notices+cadPayload+'<script>'+script.replaceAll('</script','<\\/script')+'</script>');
+ .replace(appTag,()=>photoAssets+vectorAsset+notices+cadPayload+rotaryPayload+'<script>'+script.replaceAll('</script','<\\/script')+'</script>');
 fs.writeFileSync(path.join(out,'Oficina-CAM.html'),html);console.log('HTML portátil criado.');
