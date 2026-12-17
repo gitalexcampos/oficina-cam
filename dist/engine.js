@@ -510,6 +510,7 @@ function* compactMach3Motion(lines){
 // A standalone XYZ file would silently lose the index, even for an A0 cut.
 // Check all operations before a multi-operation export streams its header.
 export function assertThreeAxisExport(result){
+ if(result?.p?.cylinderTrace||result?.operations?.some(e=>e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace))throw Error('Trace · X/A · Mach3');
  if(result?.p?.rotaryAngle!==undefined||result?.operations?.some(e=>e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined))
   throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
 }

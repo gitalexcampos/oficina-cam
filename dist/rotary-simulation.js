@@ -164,7 +164,7 @@ export function indexedFrame(sim,view,renderer,host){
   host.drawModel(view.model,modelPoint);
  }
  host.hardware?.paint(ctx,world,rot,true);
- if(sim.kind!=='index'){
+ if(sim.kind!=='index'||sim.cylindrical){
   host.paths(sim.result,project);
   if(host.limits){
    const {y}=host.envelope(c,sim.angle);

@@ -4,7 +4,7 @@ import {translateText} from './i18n.js';
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onNewOperation,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.profile='M4 9c0-3 24-3 24 0s-24 3-24 0 M4 16c0-3 24-3 24 0s-24 3-24 0 M4 23c0-3 24-3 24 0s-24 3-24 0 M8 24.7v5h5v-4.5 M19 25.2v4.5h5v-5';
@@ -260,7 +260,14 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  strategyButton(ops,'contours2d','Desbaste 2D','flatFinish');
  ribbonGrouping(ops,'engraving','Agrupamento de gravação',
   (parent,closeGrouping)=>strategyButton(parent,'vcarve','Entalhe em V','vcarve',closeGrouping),
-  (menu,choose)=>[strategyButton(menu,'trace','Gravação em Linha','trace',choose)]
+  (menu,choose)=>{
+   const buttons=[strategyButton(menu,'trace','Gravação em Linha','trace',choose)];
+   if(typeof onCylinderTrace==='function'){
+    const b=command(menu,'Cylindrical Trace','trace',()=>{choose();onCylinderTrace();});
+    b.id='ribbon-cylinder-trace';b.setAttribute('data-i18n-skip','');buttons.push(b);
+   }
+   return buttons;
+  }
  );
  for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
  const actions=group('AÇÕES');

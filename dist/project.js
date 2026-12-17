@@ -33,7 +33,29 @@ const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVe
 const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 // Older readers must not drop the index moves and regenerate a 3-axis job.
 // Older readers must not silently discard the spindle limits or workholding.
-const projectRotaryVersion=26,projectRotaryMachineVersion=27;
+const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28;
+function invalidWrappedTrace(){
+ const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+ throw Error(({
+  pt:'Projeto de Trace cilíndrico inválido. Confira o cilindro, o desenho e a compatibilidade das operações com Mach3.',
+  es:'Proyecto de Trace cilíndrico no válido. Revise el cilindro, el dibujo y la compatibilidad con Mach3.',
+  de:'Ungültige Zylindergravur. Zylinder, Zeichnung und Mach3-Kompatibilität prüfen.',
+  it:'Traccia cilindrica non valida. Controllare cilindro, disegno e compatibilità con Mach3.',
+  fr:'Tracé cylindrique invalide. Vérifiez le cylindre, le dessin et la compatibilité avec Mach3.'
+ })[lang]??'Invalid cylindrical Trace project. Check the cylinder, drawing and Mach3 compatibility.');
+}
+function wrappedTraceParameters(input){
+ const c=input.cylinderTrace;
+ if(input.operation!=='trace'||input.areaMode!=='dxf-profile'||!c||typeof c.reverse!=='boolean'||
+  ![c.diameter,c.length,c.offsetX,c.angle,c.clearance].every(Number.isFinite)||
+  c.diameter<=0||c.diameter>10000||c.length<=0||c.length>10000||Math.abs(c.offsetX)>10000||
+  Math.abs(c.angle)>360||c.clearance<.1||c.clearance>10000)invalidWrappedTrace();
+ const {diameter,length,offsetX,angle,reverse,clearance}=c;
+ return {diameter,length,offsetX,angle,reverse,clearance};
+}
+export function hasCylinderTrace(doc){
+ return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
+}
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -131,6 +153,10 @@ function projectCavity(input,budget,cadScope){
 }
 function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
+ if(Object.hasOwn(input,'cylinderTrace')){
+  if(setup||budget.rotary||budget.scope)invalidWrappedTrace();
+  out.cylinderTrace=wrappedTraceParameters(input);
+ }
  if(budget.rotary&&!setup){
   const a=input.rotaryAngle;
   if(!Number.isFinite(a)||Math.abs(a)>360||Math.round(a*1000)/1000!==a)invalidRotaryProject();
@@ -425,6 +451,13 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
    throw Error('Seleção de peças da montagem inválida.');
  }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ if(selectedCAD.some(p=>p.cylinderTrace)){
+  if(!originalModel.dxf||rotary||assembly||input.fixtures?.length||input.postProcessor!=='mach3')invalidWrappedTrace();
+  if(operations.some(e=>e.parameters.cylinderTrace)){
+   const ref=operations[0].parameters.cylinderTrace;
+   if(!ref||operations.some(e=>!e.parameters.cylinderTrace||['diameter','length','reverse','clearance'].some(k=>e.parameters.cylinderTrace[k]!==ref[k])))invalidWrappedTrace();
+  }
+ }
  const axis=rotary&&input.machine?.rotaryA;
  if(axis&&selectedCAD.some(p=>p.rotaryAngle<axis.minAngle||p.rotaryAngle>axis.maxAngle))invalidRotaryProject();
  if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo'].includes(p.operation)||
@@ -551,7 +584,7 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
+ const protection=hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
@@ -560,6 +593,13 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ // A prior release must never open an X/A cut as an ordinary XY trace.
+ const cylinder=data.version===projectCylinderTraceVersion;
+ if(cylinder!==hasCylinderTrace(data))invalidWrappedTrace();
+ if(cylinder){
+  if(data.rotary||data.assembly||!data.drawing||![projectTraceVersion,projectVectorVersion,projectVectorEditorVersion].includes(data.modelVersion))invalidWrappedTrace();
+  data.version=data.modelVersion;delete data.modelVersion;
+ }
  if(data.version===projectRotaryVersion||data.version===projectRotaryMachineVersion){
   if((data.version===projectRotaryMachineVersion)!==!!data.machine?.rotaryA)invalidRotaryProject();
   if(!data.rotary||Object.hasOwn(data,'assembly')||Object.hasOwn(data,'drawing')||

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="63mm" height="20mm" viewBox="0 0 63 20" overflow="visible">
+  <title>Serra e Sol</title>
+  <desc>Paisagem em linhas simples para gravar com o Trace do Oficina CAM.</desc>
+  <g fill="none" stroke="#163e4a" stroke-width=".45" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 16 H5.5 L13.5 8.3 L16 10.9 L25.6 0 L34.1 9.2 L37.8 5.7 L48.7 16 H63"/>
+    <path d="M21.1 7.8 L24 6.1 L25.9 7.7 L27.45 6.2 L30 7.6"/>
+    <path d="M34.95 11.3 L37.45 9.14 L39.96 11.35"/>
+    <path d="M7.5 16.2 C16 11.8 20.8 11.7 29.4 15 C35.8 17.4 41.7 17.9 46.5 16.7"/>
+    <path d="M14 18 C23 15 29 20 37.8 20 C43.5 20 46.6 18.7 52 18.7"/>
+    <path d="M3.8 5.7 Q5.6 4.9 7.3 6.3 Q8.4 4.1 10.7 4.4"/>
+    <path d="M11.7 2.1 Q13.2 1.4 14.4 2.9 Q15.2 1.4 16.5 1.6"/>
+    <circle cx="48.5" cy="6.4" r="3.7" stroke="#c85d25"/>
+    <path d="M51 12.5 H59.4 M54 10.3 H62"/>
+  </g>
+</svg>

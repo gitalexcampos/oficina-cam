@@ -283,6 +283,7 @@ export function mountRotary(kit,host){
   $('sim-detail').textContent=tr('grid')+' · '+step.toFixed(3)+' mm · '+v.nx+' × '+v.ny+' × '+v.nz+'. '+tr('limitGrid');
  }
  function describe(play){
+  sim.querySelector('[data-i="sim"]').textContent=tr('sim');
   $('sim-scope').textContent=tr('accumulated')+' · 3+1';
   $('sim-note').textContent=session.guard.axis?tr('timing')+' '+tr(session.guard.hardware?'hardware':'manual'):tr('hint');
   const select=get('group');
@@ -292,7 +293,7 @@ export function mountRotary(kit,host){
  }
  function progress(play,pending,playing){
   const g=play.plan.groups[play.groupIndex],turning=play.kind==='index';
-  const text=turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
+  const text=play.cylindrical?'X/A':turning?tr('indexing')+' · '+g.from+'° → '+g.angle+'°':tr('applied');
   get('live').textContent=text+' · A '+Number(play.angle.toFixed(3))+'°';
   if(turning)$('sim-state').textContent=text+' · G54 Z+'+play.plan.safeZ.toFixed(3)+' mm';
   if(!pending||playing)get('group').value=play.groupIndex;
