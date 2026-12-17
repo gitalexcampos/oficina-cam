@@ -277,7 +277,6 @@ function updateMeshUI(){
  const radial=adaptive2d&&!roughing2dDraft.legacy&&Number($('diameter').value)>0;
  $('step').min=radial?String(Number($('diameter').value)*.011):'0.01';
  $('step').max=radial?String(Number($('diameter').value)/2):'';
- $('step').step=radial?'any':'0.1';
  const strategy=$('adaptiveStrategy').value;
  const adaptive=operation==='adaptive3d'&&['engagement','trochoidal','auto'].includes(strategy);
  $('adaptiveStrategy').disabled=$('restMachining').checked;
@@ -293,7 +292,6 @@ function updateMeshUI(){
  const diameter=Number($('diameter').value),load=$('adaptiveLoad');
  load.max=adaptive&&diameter>0?String(diameter/2):'';
  load.min=adaptive&&diameter>0?String(diameter*.011):'0.01';
- load.step=adaptive?'any':'0.1';
  $('pathControl').value='continuous';$('meshMode').value='adaptive';$('mesh-tolerance-field').hidden=operation==='trace';$('resolution-field').hidden=operation==='face';$('resolution-label').textContent=operation==='trace'?'Resolução da simulação · mm':'Malha de apoio · mm';
 }
 function invalidate({operationChanged=true,target}={}){fixtureManager?.invalidate();if(operationChanged&&!projectRestoring&&projectDefaultParameters&&editingId===null)draftPending=true;if(operationChanged&&editingId===null)selectedOperationId=null;cancelProgramRecalculation();if(!projectRestoring)markProjectChanged();cancelCavityDetection();updateMeshUI();updateToolUI(['feed','rpm','flutes','feedPerTooth','diameter','cuttingSpeed'].includes(target?.id)?({feedPerTooth:'tooth',cuttingSpeed:'vc'}[target.id]??target.id):null);if(operationChanged&&editingId!==null)editingDirty=true;clearTimeout(calculationTimer);calculationTimer=0;$('cancel-calc').hidden=true;$('limits-result').hidden=true;if(!pickingZero)$('zero-pick-message').hidden=true;clearSimulation();version++;if(worker){worker.terminate();worker=null;}$('generate').disabled=false;$('generate').textContent='Calcular percurso →';result=null;$('export').disabled=$('code').disabled=true;$('passes').textContent=$('points').textContent='—';status('Parâmetros alterados. Calcule novamente o percurso.');updateOriginPreview();updateLimitsPreview();updateFacePreview();updateAreaUI();renderProgram();draw();}
@@ -511,6 +509,13 @@ function startNewOperation(op,resume){
  if(editingId===null&&draftPending&&(op===operation||op==='contours2d'&&operation==='adaptive2d')){resume();return;}
  const start=()=>{
   resetDraft();
+  // These pass fields are shared across strategies. A discarded Z contour
+  // must not leave a 0.4 mm depth paired with a 0.5 mm roughing fine step.
+  // Keep the live draft, setup, clearance and configured lateral step intact.
+  for(const id of ['meshTolerance','depth','resolution','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','scallopHeight']){
+   const field=$(id);
+   if(field?.defaultValue!==undefined)field.value=field.defaultValue;
+  }
   if(model.dxf&&op!=='drill'){
    $('limitBottomRef').value='stock-bottom';
    $('limitBottomOffset').value='0';
@@ -533,8 +538,8 @@ function applyNewOperationTool(op){
  $('reach').value=tool.reach==null?'':String(tool.reach);for(const key of ['shankDiameter'])$(key).value=tool[key]==null?'':String(tool[key]);$('tool-number').value=String(tool.toolNumber);
  if(Number($('step').value)>tool.diameter*.8)$('step').value=String(tool.diameter*.8);
  if(op==='adaptive2d'){roughing2dDraft={};$('roughing2dStrategy').value='engagement';$('adaptive2dMotion').value='hybrid';$('adaptive2dHelixDiameter').value='';$('optimizeAdaptiveLinks').checked=false;$('adaptive2dRampAngle').value='4';$('areaMode').value=model.dxf?'dxf-profile':projectSource?.step?'cad-pocket':'cavity';$('step').value=String(tool.diameter/4);$('meshTolerance').value=String(Math.min(.24,tool.diameter/16));}
- if(op==='zContour'){$('areaMode').value='cavity';$('depth').value='.4';$('meshTolerance').value='.15';}
- if(op==='scallop'){$('areaMode').value='cavity';$('meshTolerance').value='.15';$('scallopHeight').value='.05';$('zSlopeMin').value='0';$('zSlopeMax').value='45';}
+ if(op==='zContour'){$('areaMode').value='cavity';$('depth').value='0.4';$('meshTolerance').value='0.15';}
+ if(op==='scallop'){$('areaMode').value='cavity';$('meshTolerance').value='0.15';$('scallopHeight').value='0.05';$('zSlopeMin').value='0';$('zSlopeMax').value='45';}
  if(['vcarve','trace'].includes(op)){$('depth').value=op==='vcarve'?'2':'0.5';$('areaMode').value='dxf-profile';}
  $('allowance').value=['vcarve','trace','parallel','contours2d','profile2d','face','zContour','scallop'].includes(op)?'0':'0.4';
  invalidate();

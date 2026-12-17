@@ -28,7 +28,7 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const calculated=generate(model,base);
 function element(){return {value:'0',get valueAsNumber(){return this.value===''?NaN:Number(this.value);},checked:false,disabled:false,hidden:false,open:false,textContent:'',style:{},dataset:{},classList:{toggle(){}},click(){if(!this.disabled)this.onclick?.();},showModal(){this.open=true;},close(){this.open=false;}};}
 function harness(){
- const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel','scallop'].map(op=>({...element(),dataset:{op}}));
+ const nodes=new Map(),messages=[],strategies=['face','rough','adaptive3d','contours2d','parallel','zContour','scallop'].map(op=>({...element(),dataset:{op}}));
  const context={fixtureManager:null,model,entries:[],result:structuredClone(calculated),editingId:null,editingDirty:false,nextOperationId:1,selectedOperationId:null,draftPending:true,draftNeedsAreaReview:false,
   operation:'parallel',selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,
   projectDirty:false,projectRestoring:false,projectIOBusy:false,projectDefaultParameters:structuredClone(base),recalculationRun:null,worker:null,cavityWorker:null,rotationPending:false,calculationTimer:0,version:0,
@@ -63,6 +63,45 @@ function harness(){
  return {context,nodes,messages,strategies,leave,resumes:()=>resumes};
 }
 
+// A rejected draft shares DOM controls with the next operation. In particular,
+// Z contour defaults to 0.4 mm, less than the 0.5 mm roughing fine step.
+{
+ const {context:c,leave}=harness(),html=fs.readFileSync('dist/index.html','utf8');
+ for(const match of html.matchAll(/<input id="([^"]+)" type="number"([^>]*)>/g)){
+  const [,id,attrs]=match,field=c.$(id);
+  field.defaultValue=attrs.match(/\bvalue="([^"]*)"/)?.[1]??'';
+  const value=Number(field.defaultValue),min=Number(attrs.match(/\bmin="([^"]*)"/)?.[1]);
+  const step=Number(attrs.match(/\bstep="([^"]*)"/)?.[1]??1);
+  if(field.defaultValue!==''&&Number.isFinite(min)&&Number.isFinite(step)){
+   const n=(value-min)/step;
+   assert.ok(Math.abs(n-Math.round(n))<1e-8,id+' starts on a valid native numeric step');
+  }
+ }
+ c.draftPending=false;c.result=null;
+ c.startNewOperation('zContour',()=>{});
+ assert.equal(c.$('depth').value,'0.4');
+ assert.equal(c.$('meshTolerance').value,'0.15');
+ c.$('meshTolerance').value='0.1875';
+ c.$('resolution').value='';
+ c.startNewOperation('zContour',()=>{});
+ assert.equal(c.$('meshTolerance').value,'0.1875','reopening the active draft must not reset numeric inputs');
+ leave();c.$('operation-confirm-discard').click();
+ c.startNewOperation('adaptive3d',()=>{});
+ assert.equal(c.readParameters().meshTolerance,.1);
+ assert.equal(c.readParameters().depth,1);
+ assert.equal(c.readParameters().adaptiveFineStep,.5);
+ assert.equal(c.readParameters().resolution,.5);
+ assert.doesNotThrow(()=>validate(c.readParameters(),model));
+ c.startNewOperation('scallop',()=>{});c.$('operation-confirm-discard').click();
+ assert.equal(c.$('scallopHeight').value,'0.05');
+ assert.equal(c.$('meshTolerance').value,'0.15');
+ leave();c.$('operation-confirm-discard').click();
+ c.startNewOperation('parallel',()=>{});
+ assert.equal(c.readParameters().meshTolerance,.1);
+ assert.equal(c.readParameters().depth,1);
+ assert.equal(c.entries.length,0);
+ assert.doesNotThrow(()=>validate(c.readParameters(),model));
+}
 {
  const {context:c}=harness();
  c.applyParameterInputs({...base,operation:'scallop',scallopHeight:.037,zPrecleared:true,zSlopeMin:3,zSlopeMax:48,zRegion:[[1,1],[9,8]]});

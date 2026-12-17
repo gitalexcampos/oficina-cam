@@ -1,0 +1,37 @@
+import {roughingKernel} from './roughing-kernel.js';
+
+// One separate instance per parallel grid. The exact surface oracle uses
+// another instance; neither owns any data in an exported stock envelope.
+export function createParallelGrid(model,p,h,limits,profile){
+ if(p.operation!=='parallel'||(typeof process!=='undefined'&&process.env?.OFICINA_PARALLEL_JS==='1'))return null;
+ const k=roughingKernel();
+ if(!k?.parallel_grid_init)return null;
+ const [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);
+ if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');
+ // The tolerance planner uses only h unless an envelope must be returned.
+ // The triangle work guard still applies in either case.
+ const envelope=limits.assumesClearedAbove,chunk=1024;
+ const ptr=k.parallel_grid_init(nx,ny,h,z,!!profile||!!envelope);
+ if(!ptr)return null;
+ const input=new Float64Array(k.memory.buffer,ptr,chunk*9);
+ for(let first=0;first<model.triangles.length;first+=chunk){
+  const n=Math.min(chunk,model.triangles.length-first);
+  for(let i=0;i<n;i++){
+   const triangle=model.triangles[first+i];
+   for(let j=0;j<9;j++)input[i*9+j]=triangle[j];
+  }
+  if(!k.parallel_grid_append(n))throw Error('STL muito complexo para esta resolução.');
+ }
+ // Copy only a published envelope. Its buffer must survive the worker
+ // transfer, and retaining the Wasm heap here would expose unrelated bytes.
+ const grid=envelope?{cells:new Float64Array(k.memory.buffer,k.parallel_grid_cells(),nx*ny).slice(),nx,ny,h,z}:{h};
+ if(!profile)return {grid};
+ const kind=p.tool==='flat'?0:p.tool==='ball'?1:2;
+ k.parallel_grid_tool(kind,profile.radius,p.diameter/2,profile.tangentRadius??0,profile.tangentZ??0,
+  kind===2?Math.tan(p.taperAngle*Math.PI/180):0,Math.min(h,p.step),p.allowance);
+ return {grid,height(x,y){
+  const result=k.parallel_grid_height(x,y);
+  if(Number.isNaN(result))throw Error('Cálculo muito grande. Aumente resolução/passo ou reduza modelo.');
+  return result;
+ }};
+}
