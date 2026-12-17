@@ -280,9 +280,26 @@ export function installSolidCraftUI(desktop,{doc=globalThis.document,schedule,ca
   refresh.disabled=busy;connect.disabled=busy||!state.documents.some(item=>item.id===selectedDocument&&item.active)||!selectedBody;update.disabled=busy||!state.link&&!stableKey(state.savedLink?.documentKey);disconnect.disabled=!state.link&&!state.savedLink;documents.disabled=busy;bodies.disabled=busy;automatic.disabled=busy;panel.setAttribute('aria-busy',String(busy));
  }
  const handlers=()=>desktop.getSolidCraftHandlers();
- controller=createSolidCraftController({status:()=>desktop.solidcraftStatus(),exportModel:request=>desktop.solidcraftExport(request),getContext:()=>handlers().getContext(),applyModel:(output,options)=>handlers().applyModel(output,options),setLink:link=>handlers().setLink(link),onChange:render,...(schedule?{schedule}:{}),...(cancelSchedule?{cancelSchedule}:{})});
+ // Concurrent source polls can share one in-flight read, never an export or a
+ // cached revision. Every child owns its own live binding and stale-read guard.
+ // The native bridge has one request lane. Don't make two changing bodies
+ // contend for its try_lock or let a failed transfer poison the queue.
+ let pendingStatus=null,lane=Promise.resolve();
+ function nativeRequest(run){
+  const result=lane.then(run);
+  lane=result.catch(()=>{});
+  return result;
+ }
+ const transport={
+  status:()=>pendingStatus??=nativeRequest(()=>desktop.solidcraftStatus()).finally(()=>{pendingStatus=null;}),
+  exportModel:request=>nativeRequest(()=>desktop.solidcraftExport(request)),
+  ...(schedule?{schedule}:{}),...(cancelSchedule?{cancelSchedule}:{})
+ };
+ const createChild=options=>createSolidCraftController({...options,...transport});
+ controller=createChild({getContext:()=>handlers().getContext(),applyModel:(output,options)=>handlers().applyModel(output,options),setLink:link=>handlers().setLink(link),onChange:render});
  function show(){if(handlers().openModelOptions?.()===false)return Promise.resolve(false);controller.refreshContext();panel.focus();return controller.refresh();}
- desktop.setSolidCraftController?.({...controller,show});
+ desktop.setSolidCraftController?.({...controller,show,createChild});
+ handlers().onInstalled?.();
  refresh.onclick=()=>controller.refresh();connect.onclick=()=>controller.connect(selectedDocument,selectedBody,{automatic:automatic.checked});update.onclick=()=>controller.updateNow();disconnect.onclick=()=>controller.disconnect();automatic.onchange=()=>controller.setAutomatic(automatic.checked);documents.onchange=()=>{selectionPending=false;manualChoice=true;selectedDocument=documents.value;selectedBody='';fillBodies(controller.getState());render(controller.getState());};bodies.onchange=()=>{selectionPending=false;manualChoice=true;selectedBody=bodies.value;render(controller.getState());};
  const unsubscribe=subscribeLanguage(()=>render(controller.getState()));controller.start();render(controller.getState());
  return {controller,element:panel,show,destroy(){controller.destroy();desktop.setSolidCraftController?.(null);unsubscribe();panel.remove();style.remove();}};

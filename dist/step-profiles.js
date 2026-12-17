@@ -60,9 +60,12 @@ function stepFaceKey(type,regions){
 // Read analytic Part 21 boundary curves. The mesh is used only for the setup
 // transform. EDGE_LOOP supplies topology, so nearby endpoints are never joined
 // by geometric proximity.
-export function readSTEPProfiles(text,translationMM,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
+export function readSTEPProfiles(text,translationMM,original,oriented,options){
+ return profilesFromRecords(stepRecords(text),translationMM,original,oriented,options);
+}
+function profilesFromRecords(records,translationMM,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(detectAdaptiveFaces)detectParallelFaces=true;
- const records=stepRecords(text),scale=millimeterFactor(records);
+ const scale=millimeterFactor(records);
  const transform=setupRotationTransform(original,oriented);
  if(!transform)throw Error('Não foi possível alinhar as arestas CAD à peça.');
  const vector=(id,type)=>{
@@ -436,13 +439,23 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
  }catch{ /* An unsupported adjacent face cannot establish a rising wall. */ }
  return floors.filter(({floor,boundaryEdges})=>!ambiguous.has(floor.matchKey)&&boundaryEdges.some(id=>rimHeights.get(id)>floor.planeZ+eps)).map(({floor})=>floor);
 }
+// Instances can share the decoded STEP records, never the placed geometry.
+// A weak value lets the parser release large B-reps between calculations.
+const decodedSteps=new WeakMap();
+function recordsForStep(step){
+ const cached=decodedSteps.get(step)?.deref();
+ if(cached)return cached;
+ const binary=atob(step.data);
+ const text=new TextDecoder().decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));
+ const records=stepRecords(text);
+ if(typeof WeakRef==='function')decodedSteps.set(step,new WeakRef(records));
+ return records;
+}
 function stepDataForModel(source,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(!source?.step)return [];
  const cache=detectAdaptiveFaces?stepAdaptiveCache:detectParallelFaces?stepParallelCache:detectContourFaces?stepContourCache:detectPocketFloors?stepPocketCache:detectHoles?stepHolesCache:stepProfilesCache,cached=cache.get(oriented);
  if(cached?.source===source.step)return cached.profiles;
- const binary=atob(source.step.data);
- const text=new TextDecoder().decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));
- const profiles=readSTEPProfiles(text,source.step.translationMM,original,oriented,{detectHoles,detectPocketFloors,detectContourFaces,detectParallelFaces,detectAdaptiveFaces});
+ const profiles=profilesFromRecords(recordsForStep(source.step),source.step.translationMM,original,oriented,{detectHoles,detectPocketFloors,detectContourFaces,detectParallelFaces,detectAdaptiveFaces});
  cache.set(oriented,{source:source.step,profiles});
  return profiles;
 }

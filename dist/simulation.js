@@ -152,10 +152,19 @@ function stockSampling(result,options,width,depth){
  return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny};
 }
 export function createStock(result,options={}){
- const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p),width=w+2*mx,depth=d+2*my;
- const sampling=stockSampling(result,options,width,depth),{nx,ny}=sampling;
+ const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p);
+ const region=options.region;
+ // Restrict only the sample domain. In particular, never crop or translate
+ // machine moves, the G54 origin, the envelope or any previous stock.
+ if(region&&(![region.x0,region.y0,region.x1,region.y1].every(Number.isFinite)||
+  region.x0< -mx||region.y0< -my||region.x1>w+mx||region.y1>d+my||
+  region.x0>=region.x1||region.y0>=region.y1))throw Error('Qualidade de simulação inválida.');
+ const x0=region?.x0??-mx,y0=region?.y0??-my;
+ const width=region?region.x1-x0:w+2*mx,depth=region?region.y1-y0:d+2*my;
+ const sampling=stockSampling(result,region?{quality:'finish'}:options,width,depth),{nx,ny}=sampling;
+ if(region)sampling.region={...region};
  const restSeed=result.restStock??result.operations?.[0]?.result?.restStock;
- const top=restSeed?p.top:result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,x0=-mx,y0=-my,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
+ const top=restSeed?p.top:result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
  // Preparing the accessible material down to the top limit does not erase
  // protected peaks of the STL. Keep their conservative height in the preview.
  if(envelope){for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
@@ -192,6 +201,9 @@ export function removeSweep(stock,a,b,p){
   // cannot remove anything. Restrict candidates, retain the exact full profile.
   boundsRadius=Math.min(r,profile.radiusAtHeight(axialHeight)+1e-7);
  }
+ const region=stock.region;
+ if(region&&(Math.max(a[0],b[0])+boundsRadius<x0||Math.min(a[0],b[0])-boundsRadius>region.x1||
+  Math.max(a[1],b[1])+boundsRadius<y0||Math.min(a[1],b[1])-boundsRadius>region.y1))return;
  if(simulationSweep(stock,a,b,p,profile,boundsRadius))return;
  const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));

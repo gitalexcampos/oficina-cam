@@ -28,6 +28,8 @@ if(WebAssembly.Module.imports(module).length||api.kernel_version()!==1||
    'link_init','link_cut','link_plan','link_stats','link_motion','link_duration','link_grid_init',
    'planar_select','planar_wall','planar_alloc','planar_order','planar_build','planar_info','planar_output','planar_inside','planar_query',
    'planar_sample','planar_field','planar_offsets','planar_exposed','planar_validate','planar_split',
+   'assembly_alloc','assembly_build','assembly_clear','assembly_conflict','assembly_sweep',
+   'assembly_mesh','assembly_bounds','assembly_hit',
    'rest_init','rest_tool','rest_sweep','rest_stats',
    'simulation_init','simulation_sweep',
    'parallel_start','parallel_append','parallel_finish','parallel_query','parallel_row',

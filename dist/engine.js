@@ -1,4 +1,5 @@
 import {createNcKernel} from './nc-kernel.js';
+import {assemblyHeightParameters,generateAssemblyMachining} from './assembly-machining.js';
 import {planPlanarRoughing} from './adaptive-2d-roughing.js';
 import {adaptive3DMotion,validateAdaptive3DMotion,validatePlanarStrategy} from './adaptive-3d-motion.js';
 import {optimizeAdaptive2DLinks} from './adaptive-2d-links.js';
@@ -104,6 +105,7 @@ function drillingContext(model,p){
  return {origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),bounds:[-mx,-my,width+mx,length+my]};
 }
 export function validate(p,m){
+ if(m?.assemblyParts)p=assemblyHeightParameters(m,p);
  validateAdaptive3DMotion(p);
  validatePlanarStrategy(p);
  if(p.adaptive2dStrategy){
@@ -509,7 +511,7 @@ function* compactMach3Motion(lines){
 // preflight every operation before yielding any part of a new-controller file.
 export function* postOperationLines(result,options={}){
  const post=getPostProcessor(options.postProcessor);
- if(result.p.tool==='drill'||result.p.operation==='drill')validate(result.p,{size:result.modelSize,dxf:Array.isArray(result.p.drillHoles)&&result.p.drillHoles.some(hole=>hole.kind==='dxf')});
+ if(result.p.tool==='drill'||result.p.operation==='drill')validate(result.p,{size:result.modelSize,assemblyParts:result.assemblyDrillParts,dxf:Array.isArray(result.p.drillHoles)&&result.p.drillHoles.some(hole=>hole.kind==='dxf')});
  if(!['continuous','exact'].includes(result.p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');
  // Validate before packing coordinates into a fixed-width Wasm frame. A
  // missing component or a fourth axis must never be silently coerced away.
@@ -855,6 +857,8 @@ function generateTrace(model,p){
  return {paths,p,origin,limits,modelSize:model.size};
 }
 export function generate(model,p,progress,jobContext={}){
+ if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p?.assemblyIds!==undefined)
+  return generateAssemblyMachining(model,p,progress,jobContext,generate);
  const machine=jobContext?.machine;
  if(machine!==undefined)p=withMachineHolder(p,machine);
  validatePathSmoothing(p);

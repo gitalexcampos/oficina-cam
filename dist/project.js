@@ -12,6 +12,7 @@ import {validateLibraryTool} from './tool-library.js';
 import {validateMachineProfile} from './machine-profile.js';
 import {migrateLegacyMachineHolder} from './machine-tool.js';
 import {validateFixtures} from './fixtures.js';
+import {validateAssembly} from './assembly.js';
 import {isCADFaceAvailable} from './selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from './model-dimensions.js';
 
@@ -26,6 +27,10 @@ const projectFixturesVersion=3, projectSTEPVersion=4, projectClosedProfileVersio
 // conventional contour path. Retain the underlying model format and checks.
 const projectEngagementVersion=18,projectTrochoidalVersion=19,projectPlanarStrategyVersion=20;
 const projectEditorVersion=21,projectVectorEditorVersion=22,projectPhotoFinishVersion=23;
+// A reader that only understands single-model projects must reject this file.
+// Layout-only projects have no instance targets. Older readers must never
+// strip a per-operation target when they resave a machining project.
+const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
@@ -84,10 +89,22 @@ function projectDecodeModel(input){
  const view=new DataView(bytes.buffer),triangles=[];for(let i=0;i<count;i++){const t=[];for(let j=0;j<9;j++)t.push(view.getFloat64((i*9+j)*8,true));triangles.push(t);}
  const model={triangles,size:input.size};const size=projectModelGeometry(model);return {triangles,size,...projectCADFaceMetadata(input,count)};
 }
-function projectCavity(input,budget){
- projectObject(input,'Cavidade');const planeZ=projectNumber(input.planeZ,'Altura da cavidade'),seed=projectVector(input.seed,2,'Ponto da cavidade');
+// STEP positions in a layout are already expressed in the stock frame.
+// Allow 1 mm for tessellation at the bounds, retaining legacy limits elsewhere.
+function projectCADXY(value,label,scope,legacyMax){
+ const point=projectVector(value,2,label,scope?100001:legacyMax);
+ if(scope&&point.some((n,axis)=>n< -1||n>scope.size[axis]+1))throw Error('Seleção de peças da montagem inválida.');
+ return point;
+}
+function projectCADZ(value,label,scope,legacyMax){
+ const z=projectNumber(value,label,scope?scope.size[2]+1:legacyMax);
+ if(scope&&z>1)throw Error('Seleção de peças da montagem inválida.');
+ return z;
+}
+function projectCavity(input,budget,cadScope){
+ projectObject(input,'Cavidade');const planeZ=projectCADZ(input.planeZ,'Altura da cavidade',cadScope),seed=projectCADXY(input.seed,'Ponto da cavidade',cadScope);
  if(!Array.isArray(input.loops)||!input.loops.length||input.loops.length>10000)throw Error('Contornos da cavidade inválidos.');
- const loops=input.loops.map(loop=>{if(!Array.isArray(loop)||loop.length<3||loop.length>250000)throw Error('Contorno da cavidade inválido.');budget.points+=loop.length;if(budget.points>1000000)throw Error('Projeto com contornos de cavidade muito grandes.');return loop.map(p=>projectVector(p,2,'Vértice da cavidade'));});
+ const loops=input.loops.map(loop=>{if(!Array.isArray(loop)||loop.length<3||loop.length>250000)throw Error('Contorno da cavidade inválido.');budget.points+=loop.length;if(budget.points>1000000)throw Error('Projeto com contornos de cavidade muito grandes.');return loop.map(p=>projectCADXY(p,'Vértice da cavidade',cadScope));});
  let min=[Infinity,Infinity],max=[-Infinity,-Infinity];for(const p of loops[0])for(let a=0;a<2;a++){min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);}
  return {planeZ,seed,loops,bounds:{min,max},...(input.clippedToModelBounds===undefined?{}:{clippedToModelBounds:projectBool(input.clippedToModelBounds,'Limite de cavidade aberta')})};
 }
@@ -95,7 +112,38 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
  for(const key of projectNumericParameters)if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectNumber(input[key],'Parâmetro '+key,100000000,true);
  for(const [key,choices] of Object.entries(projectParameterEnums))if(Object.hasOwn(input,key)&&(!setup||projectSetupKeys.includes(key)))out[key]=projectEnum(input[key],choices,'Parâmetro '+key);
- if(setup)return out;
+ if(setup){
+  if(Object.hasOwn(input,'assemblyIds'))throw Error('Seleção de peças da montagem inválida.');
+  return out;
+ }
+ if(Object.hasOwn(input,'assemblyIds')){
+  const ids=input.assemblyIds,scope=budget.scope;
+  if(!scope||!Array.isArray(ids)||ids.length>scope.parts.size||new Set(ids).size!==ids.length||
+     !Array.from(ids).every(id=>scope.parts.has(id))||out.operation==='face'&&ids.length!==scope.parts.size)
+   throw Error('Seleção de peças da montagem inválida.');
+  out.assemblyIds=ids.slice();
+ }else if(budget.scope&&out.operation!=='face')throw Error('Seleção de peças da montagem inválida.');
+ const {scope}=budget,selected=scope&&new Set(out.assemblyIds);
+ // Only the first colon separates the instance ID. The original STEP key
+ // is opaque and may itself contain several colons.
+ function cadReference(key){
+  const separator=typeof key==='string'?key.indexOf(':'):-1,id=separator>0?key.slice(0,separator):null;
+  const source=scope.parts.get(id);
+  if(!selected.has(id)||!source?.source?.step)throw Error('Seleção de peças da montagem inválida.');
+  return {model:source.model,local:key.slice(separator+1)};
+ }
+ function matchKey(value,label='Identificação do perfil CAD'){
+  if(!scope)return projectText(value,label,48000);
+  const {local}=cadReference(value);
+  projectText(local,label,48000);
+  return value;
+ }
+ function validFace(id,parallel){
+  if(typeof id!=='string')return false;
+  const {model,local}=scope?cadReference(id):{local:id};
+  if(parallel)return /^step-face-[a-f\d]{32}$/.test(local);
+  return /^occt:[a-f\d]{16}$/.test(local)&&(!scope||isCADFaceAvailable(model,local));
+ }
  if(out.operation==='photo'){
   validatePhoto({...out,photo:input.photo});const f=input.photo;
   out.photo={name:f.name,original:f.original,sourceWidth:f.sourceWidth,sourceHeight:f.sourceHeight,crop:{x:f.crop.x,y:f.crop.y,w:f.crop.w,h:f.crop.h},widthMM:f.widthMM,cols:f.cols,rows:f.rows,pixels:f.pixels,angle:f.angle,spacing:f.spacing,contrast:f.contrast,invert:f.invert};
@@ -122,11 +170,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(out.areaMode!=='stock'||!['simple','peck'].includes(out.drillCycle)||!Array.isArray(input.drillHoles)||input.drillHoles.length>DRILL_MAX_HOLES)throw Error('Seleção de furação inválida.');
   out.drillHoles=input.drillHoles.map(hole=>{
    projectObject(hole,'Centro de furação');
-   const kind=projectEnum(hole.kind,['manual','step','dxf'],'Origem do centro'),xy=projectVector(hole.xy,2,'Centro de furação');
+   const kind=projectEnum(hole.kind,['manual','step','dxf'],'Origem do centro'),xy=projectCADXY(hole.xy,'Centro de furação',kind==='step'?scope:null);
    if(kind==='manual')return {kind,xy};
    const radius=projectNumber(hole.radius,'Raio do furo',10000);
    if(radius<=0)throw Error('Seleção de furação inválida.');
-   return kind==='step'?{kind,xy,radius,matchKey:projectText(hole.matchKey,'Identificação do perfil CAD',48000),z:projectNumber(hole.z,'Plano do perfil CAD',3001)}
+   return kind==='step'?{kind,xy,radius,matchKey:matchKey(hole.matchKey),z:projectCADZ(hole.z,'Plano do perfil CAD',scope,3001)}
     :{kind,xy,radius,profileId:projectInteger(hole.profileId,'Perfil DXF',0,39999)};
   });
  }
@@ -174,9 +222,9 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(out.areaMode==='cad-pocket'){
   if(!projectPocketOperations.has(out.operation))throw Error('Fundo CAD disponível somente no Desbaste 2D e no Adaptativo 2D.');
   if(input.cadPocket!=null){
-   const floor=projectObject(input.cadPocket,'Fundo CAD'),geometry=projectCavity(floor,budget);
+   const floor=projectObject(input.cadPocket,'Fundo CAD'),geometry=projectCavity(floor,budget,scope);
    if(geometry.planeZ>=0)throw Error('Altura inválida do fundo CAD.');
-   out.cadPocket={...geometry,matchKey:projectText(floor.matchKey,'Identificação do fundo CAD',48000)};
+   out.cadPocket={...geometry,matchKey:matchKey(floor.matchKey,'Identificação do fundo CAD')};
   }
  }
  if(out.areaMode==='cad-profile'&&out.operation!=='profile2d')throw Error('O perfil CAD é exclusivo do Contorno 2D.');
@@ -186,11 +234,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(!Array.isArray(profile.points)||profile.points.length<3||profile.points.length>12000)throw Error('Pontos do perfil CAD inválidos.');
   budget.points+=profile.points.length;
   if(budget.points>1000000)throw Error('Projeto com seleções muito grandes.');
-  const result={matchKey:projectText(profile.matchKey,'Identificação do perfil CAD',48000),z:projectNumber(profile.z,'Plano do perfil CAD',2001),points:profile.points.map(point=>projectVector(point,2,'Ponto CAD',2001))};
+  const result={matchKey:matchKey(profile.matchKey),z:projectCADZ(profile.z,'Plano do perfil CAD',scope,2001),points:profile.points.map(point=>projectCADXY(point,'Ponto CAD',scope,2001))};
   if(profile.circle!==undefined){
    const circle=projectObject(profile.circle,'Círculo CAD'),radius=projectNumber(circle.radius,'Raio CAD',10000);
    if(radius<=0)throw Error('Raio CAD inválido.');
-   result.circle={center:projectVector(circle.center,2,'Centro CAD',2001),radius};
+   result.circle={center:projectCADXY(circle.center,'Centro CAD',scope,2001),radius};
   }
   return result;
  };
@@ -215,7 +263,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(Object.hasOwn(input,'areaFaces')){if(!Array.isArray(input.areaFaces)||input.areaFaces.length>triangleCount)throw Error('Seleção de faces inválida.');const faces=input.areaFaces.map(v=>projectInteger(v,'Índice de face',0,triangleCount-1));if(new Set(faces).size!==faces.length)throw Error('Seleção de faces repetida.');out.areaFaces=faces;}
  if(input.cadFaces!==undefined){
   const ids=input.cadFaces;
-  if(!['adaptive3d','parallel','zContour','scallop'].includes(out.operation)||out.areaMode!=='faces'||out.areaFaces?.length||input.cadParallelFaces!==undefined||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!/^occt:[a-f\d]{16}$/.test(id)))throw Error('Seleção de faces CAD inválida.');
+  if(!['adaptive3d','parallel','zContour','scallop'].includes(out.operation)||out.areaMode!=='faces'||out.areaFaces?.length||input.cadParallelFaces!==undefined||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>!validFace(id,false)))throw Error('Seleção de faces CAD inválida.');
   out.cadFaces=ids.slice();
  }
  if(['zContour','scallop'].includes(out.operation)){
@@ -227,12 +275,13 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  }
  if(input.cadParallelFaces!==undefined){
   const ids=input.cadParallelFaces;
-  if(out.operation!=='parallel'||out.areaMode!=='faces'||out.areaFaces?.length||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!/^step-face-[a-f\d]{32}$/.test(id)))throw Error('Seleção de faces CAD inválida.');
+  if(out.operation!=='parallel'||out.areaMode!=='faces'||out.areaFaces?.length||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>!validFace(id,true)))throw Error('Seleção de faces CAD inválida.');
   out.cadParallelFaces=ids.slice();
  }
  if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}
  // Accept the older single-cavity shape when saving an existing in-memory operation.
  if(!out.areaCavities&&input.areaCavity!==undefined)out.areaCavities=[projectCavity(input.areaCavity,budget)];
+
  return out;
 }
 // Reuse the portable operation validator without re-encoding the complete mesh.
@@ -295,8 +344,40 @@ function projectSourceMetadata(input){
   ...(input.reliefEditor!==undefined?{reliefEditor:validateReliefEditor(input.reliefEditor)}:{}),
   ...(format?{format}:{}),...(format==='image'?{relief:reliefSettings(input.relief)}:{}),...(objUnit?{objUnit}:{}),...(step?{step}:{})};
 }
-function projectState(input,originalModel){
- projectObject(input,'Projeto');const triangleCount=originalModel.triangles.length,budget={points:0};
+function projectCheckCADSource(model,source){
+ if(model.cadFaceRanges&&(!source?.step||source.step.toleranceMM!==model.cadTessellationToleranceMM))throw Error('A associação de faces CAD exige a malha vinculada ao STEP original.');
+}
+// The working mesh concatenates instances in placement order. One shared
+// source may occupy several disjoint ranges. Check ownership without ever
+// materializing the combined mesh just to save or reopen the project.
+function projectAssemblyScope(assembly){
+ const sources=new Map(assembly.sources.map(s=>[s.id,s]));
+ const parts=new Map(assembly.instances.map(part=>[part.id,sources.get(part.sourceId)]));
+ let triangleCount=0;
+ const ends=assembly.instances.map(part=>triangleCount+=parts.get(part.id).model.triangles.length);
+ function partAt(index){
+  let lo=0,hi=ends.length-1;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(index<ends[mid])hi=mid;else lo=mid+1;
+  }
+  return assembly.instances[lo].id;
+ }
+ return {parts,size:assembly.size,triangleCount,partAt};
+}
+function projectState(input,originalModel,layoutVersion=0,writing=false){
+ projectObject(input,'Projeto');
+ // Keep the photo separate from the drawing sent to the CAM workers.
+ let source;
+ if(input.source?.vectorEditor!==undefined){
+  if(Object.keys(input.source).some(key=>!['name','vectorEditor'].includes(key)))throw Error('Dados de edição da vetorização inválidos.');
+  const vectorEditor=validateVectorEditor(input.source.vectorEditor,originalModel.dxf);
+  source={name:originalModel.dxf.name,vectorEditor};
+ }else source=projectSourceMetadata(input.source);
+ projectCheckCADSource(originalModel,source);
+ const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing):null;
+ const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
+ const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
  const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
@@ -308,19 +389,23 @@ function projectState(input,originalModel){
  if(draft.editingId!==null&&!ids.has(draft.editingId))throw Error('A operação em edição não existe no projeto.');
  if(!Array.isArray(input.tools)||input.tools.length>projectMaxTools)throw Error('Ferramentas do projeto inválidas.');
  const tools=input.tools.map(item=>{const tool=validateLibraryTool(item);if(item.id!==undefined){const id=projectText(item.id,'Identificador da ferramenta',80);if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');return {id,...tool};}return tool;});
- // Keep the photo separate from the drawing sent to the CAM workers.
- let source;
- if(input.source?.vectorEditor!==undefined){
-  if(Object.keys(input.source).some(key=>!['name','vectorEditor'].includes(key)))throw Error('Dados de edição da vetorização inválidos.');
-  const vectorEditor=validateVectorEditor(input.source.vectorEditor,originalModel.dxf);
-  source={name:originalModel.dxf.name,vectorEditor};
- }else source=projectSourceMetadata(input.source);
- if(originalModel.cadFaceRanges&&(!source?.step||source.step.toleranceMM!==originalModel.cadTessellationToleranceMM))throw Error('A associação de faces CAD exige a malha vinculada ao STEP original.');
+ // Drafts may be mid-selection. Preserve those and operations awaiting
+ // review, but never let a ready operation refer to a different part.
+ if(scope)for(const {parameters:p,needsAreaReview} of operations){
+  if(needsAreaReview||p.operation==='face')continue;
+  const selected=new Set(p.assemblyIds);
+  if(!selected.size||p.areaFaces?.some(index=>!selected.has(scope.partAt(index))))
+   throw Error('Seleção de peças da montagem inválida.');
+ }
  const selectedCAD=[draft,...operations].map(item=>item.parameters);
- if(selectedCAD.some(p=>p.cadParallelFaces?.length||p.cadFaces?.length)&&!source?.step)throw Error('A seleção de faces exige o STEP original. Selecione novamente.');
- if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
- if([draft,...operations].some(item=>item.parameters.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
- return {postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')))
+  throw Error('Montagem do projeto inválida.');
+ if(!scope){
+  if(selectedCAD.some(p=>p.cadParallelFaces?.length||p.cadFaces?.length)&&!source?.step)throw Error('A seleção de faces exige o STEP original. Selecione novamente.');
+  if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
+  if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
+ }
+ return {...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){
@@ -338,11 +423,90 @@ function projectFaceReferences(state){
  return state;
 }
 
+// Each 9-double triangle occupies 72 bytes, exactly 96 ASCII base64 bytes.
+// STEP and relief payloads are already encoded. Copies carry only a transform.
+function projectSourcePayloadBytes({model,source}){
+ return model.triangles.length*96+(source?.step?.data?.length??0)+
+  (source?.reliefEditor?.original?.length??0)+(source?.reliefEditor?.field?.length??0);
+}
+// Preflight only when adding/replacing a source. Reserve 256 KiB for the
+// project envelope, tool snapshots and ordinary operation parameters. Large
+// selections are still subject to the exact UTF-8 check in serializeProject.
+export function checkAssemblyBudget(a){
+ const encoder=new TextEncoder(),length=value=>encoder.encode(JSON.stringify(value)).byteLength;
+ const instances=a.instances.map(({id,sourceId,name,position,rotation})=>({id,sourceId,name,position,rotation}));
+ let bytes=256*1024+length({size:a.size,selectedId:a.selectedId,instances});
+ // Worst-case validated face ID and indices, including a separator. Avoid
+ // building a multi-megabyte JSON copy of the triangle-to-face index.
+ const rangeBytes=length({id:'occt:0000000000000000',first:projectMaxTriangles-1,last:projectMaxTriangles-1})+1;
+ for(const item of a.sources){
+  const {id,name,model,source}=item;
+  const {key,name:fileName,lastModified,size,fingerprint,format,objUnit,step,relief,reliefEditor,solidcraft,solidcraftOrigin}=source??{};
+  const metadata=source?{key,name:fileName,lastModified,size,fingerprint,format,objUnit,relief,solidcraft,solidcraftOrigin,
+   step:step&&{...step,data:''},reliefEditor:reliefEditor&&{...reliefEditor,original:'',field:''}}:null;
+  bytes+=projectSourcePayloadBytes(item)+rangeBytes*(model.cadFaceRanges?.length??0);
+  bytes+=length({id,name,source:metadata,model:{encoding:'triangles-f64le-base64',triangleCount:model.triangles.length,
+   size:model.size,data:'',cadFaceRanges:[],cadTessellationToleranceMM:model.cadTessellationToleranceMM}})+1;
+  if(bytes>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
+ }
+ return a;
+}
+
+// The first source is the project's existing model, including its CAD/relief
+// metadata. Instances refer to sources by ID and never carry their own mesh.
+function projectAssembly(input,state,writing){
+ const invalid=()=>{throw Error('Montagem do projeto inválida.');};
+ if(!input||!Array.isArray(input.sources)||!input.sources.length||input.sources.length>256||
+    !Array.isArray(input.instances)||!input.instances.length||input.instances.length>256||
+    state.originalModel.dxf)invalid();
+ if(writing){
+  validateAssembly(input);
+  // Reject oversized batches before allocating a base64 copy of every mesh.
+  let bytes=0;
+  for(const item of input.sources){
+   bytes+=projectSourcePayloadBytes(item);
+   if(bytes>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
+  }
+ }
+ const instances=input.instances.map(item=>{
+  const {id,sourceId,name,position,rotation}=projectObject(item,'Montagem do projeto');
+  return {id,sourceId,name,position,rotation};
+ });
+ const sources=input.sources.map((item,index)=>{
+  const {id,name,model,source}=projectObject(item,'Montagem do projeto');
+  if(!index){
+   if(writing){
+    if(model!==state.originalModel||(source??null)!==(state.source??null))invalid();
+    return {id,name};
+   }
+   if(Object.hasOwn(item,'model')||Object.hasOwn(item,'source'))invalid();
+   return {id,name,model:state.originalModel,source:state.source};
+  }
+  if(model?.dxf||source?.vectorEditor!==undefined)invalid();
+  const geometry=writing?projectEncodeModel(model):projectDecodeModel(model);
+  const metadata=projectSourceMetadata(source);
+  projectCheckCADSource(geometry,metadata);
+  return {id,name,model:geometry,source:metadata};
+ });
+ const assembly={size:input.size,sources,instances,selectedId:input.selectedId};
+ // Preserve the last single-part settings without applying those margins
+ // to a fixed stock or silently adding them to its dimensions on reopen.
+ if(input.margins!==undefined){
+  const m=input.margins;
+  if(!Array.isArray(m)||m.length!==4||Array.from(m).some(v=>!Number.isFinite(v)||v<0||v>10000))invalid();
+  assembly.margins=m.slice();
+ }
+ return writing?assembly:validateAssembly(assembly);
+}
+
 // Projects deliberately contain editable parameters, not cached toolpaths. Every
 // operation must be recalculated after opening, using the embedded geometry.
 export function serializeProject(input){
  const drawing=input.originalModel.dxf&&validateDXFDrawing(input.originalModel.dxf);
- const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel)),{originalModel,...metadata}=state;
+ const targeted=input.assembly&&[input.draft,...(Array.isArray(input.operations)?input.operations:[])].some(
+  item=>Object.hasOwn(item?.parameters??item?.result?.p??{},'assemblyIds'));
+ const layoutVersion=input.assembly==null?0:targeted?projectAssemblyMachiningVersion:projectAssemblyVersion;
+ const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel,layoutVersion,true)),{originalModel,assembly,...metadata}=state;
  const operations=[state.draft,...state.operations];
  const layered=operations.some(({parameters})=>parameters.contourMultiLayer||projectPocketOperations.has(parameters.operation)&&parameters.areaMode==='dxf-profile');
  const hasTrace=operations.some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit');
@@ -354,13 +518,19 @@ export function serializeProject(input){
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
  const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
   ?{version:controlledVersion,baseVersion:version}:{version};
- const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...metadata,model:encoded,...(drawing?{drawing}:{})});
+ const protection=assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}:{};
+ const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ const layoutVersion=[projectAssemblyVersion,projectAssemblyMachiningVersion].includes(data.version)?data.version:0;
+ if(layoutVersion){
+  if(!data.assembly||data.drawing!==undefined||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)throw Error('Montagem do projeto inválida.');
+  data.version=data.modelVersion;
+ }else if(Object.hasOwn(data,'assembly')||Object.hasOwn(data,'modelVersion'))throw Error('Montagem do projeto inválida.');
  const hasFinish=[data.draft,...(Array.isArray(data.operations)?data.operations:[])].some(e=>e?.parameters?.operation==='photo'&&e.parameters.photo?.finish!==undefined);
  // Local editor previews used 18–20 before those IDs were assigned to
  // roughing strategies. Only strategy wrappers carry a baseVersion.
@@ -407,7 +577,7 @@ export function parseProject(raw){
   return state;
  }
  if(![projectPhotoFinishVersion,projectClosedProfileVersion,projectLayeredPocketVersion,projectDrillingVersion,projectCADPocketVersion,projectCADFaceVersion,projectZContourVersion,projectScallopVersion,projectTraceVersion,projectImageVersion,projectPhotoVersion,projectVCarveVersion,projectVectorVersion].includes(data.version)&&(data.version===projectSTEPVersion)!==(data.source?.format==='step'))throw Error('Versão do projeto incompatível com o STEP incorporado.');
- const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model)));
+ const state=projectFaceReferences(projectState(data,projectDecodeModel(data.model),layoutVersion));
  if(data.version===1&&[state.draft,...state.operations].some(item=>item.parameters.operation==='face'))state.faceTopMigration=true;
  return state;
 }
