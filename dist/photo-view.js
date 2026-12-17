@@ -1,4 +1,5 @@
 import {cutterProfile} from './cutter.js';
+import {photoWoodView} from './photo-wood.js';
 
 // Use a local frame with u along each pass and v across it. All disjoint
 // runs of the same pass share a centre, including after an alpha-mask gap.
@@ -95,30 +96,6 @@ export function paintPhotoMask({lines},image,u0,v0,scale,pitch=0){
  }
 }
 
-// Fixed in workpiece coordinates. Build it once per dialog, independently
-// from the photo, to avoid grain shimmer during pan or parameter changes.
-function paleWood(doc){
- const tile=doc.createElement('canvas');
- tile.width=tile.height=1024;
- const ctx=tile.getContext('2d'),base=ctx.createLinearGradient(0,0,290,1024);
- base.addColorStop(0,'#f7e3c3');base.addColorStop(.46,'#f2d7ab');base.addColorStop(1,'#edd0a2');
- ctx.fillStyle=base;ctx.fillRect(0,0,1024,1024);
- let seed=27;
- const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- for(let y=-20;y<1044;y+=.45+noise()*1.3){
-  const light=noise()>.48;
-  ctx.strokeStyle=light?'#fff7dc':'#99591d';
-  ctx.lineWidth=.4+noise()**4*3;ctx.globalAlpha=.018+.083*noise()**2;
-  ctx.beginPath();
-  for(let x=-8;x<1040;x+=8){
-   const wave=5*Math.sin(x*.008+y*.019)+1.6*Math.sin(x*.016-y*.044);
-   ctx.lineTo(x,y+wave+.6*noise());
-  }
-  ctx.stroke();
- }
- return tile;
-}
-
 function sampleGrid(doc,{width,height,tones,alpha}){
  const grid=doc.createElement('canvas');
  grid.width=width;grid.height=height;
@@ -130,7 +107,7 @@ function sampleGrid(doc,{width,height,tones,alpha}){
  ctx.putImageData(image,0,0);return grid;
 }
 
-export function photoViewport(el,doc){
+export function photoViewport(el,doc,appearance){
  const node=id=>el('photo-'+id),left=node('original'),right=node('preview'),canvases=[left,right];
  const win=doc.defaultView,mask=doc.createElement('canvas'),maskCtx=mask.getContext('2d');
  const clamp=(v,min=0,max=1)=>Math.min(max,Math.max(min,v));
@@ -141,10 +118,15 @@ export function photoViewport(el,doc){
   const w=width*scale,h=height*scale;
   return {box,scale,w,h,l:box.width/2-x*w,t:box.height/2-y*h};
  }
- function engrave(ctx,{box,scale,l,t,w,h},ratio){
-  if(render==='wood')ctx.drawImage(wood??=paleWood(doc),l,t,w,h);
+ function engrave(ctx,bounds,ratio){
+  const {box,scale,l,t,w,h}=bounds;
   if(!frame.plan.paths.length)return;
   envelope??=photoEnvelope(frame.plan,frame.tool);
+  if(render==='wood'){
+   wood??=photoWoodView(doc);
+   if(wood.draw(ctx,frame,envelope,bounds,ratio,{...appearance,material:node('material').value}))return;
+   ctx.globalCompositeOperation='multiply';
+  }
   const {c,s}=envelope;
   // Bound the temporary mask to the visible part of the workpiece, even
   // when zoomed into a small detail of a large or oblique plan.
@@ -183,7 +165,8 @@ export function photoViewport(el,doc){
   const ctx=canvas.getContext('2d'),{bitmap,crop,raster}=frame;
   ctx.clearRect(0,0,width,height);ctx.save();ctx.scale(ratio,ratio);
   ctx.beginPath();ctx.rect(l,t,w,h);ctx.clip();
-  ctx.fillStyle='#fff';ctx.fillRect(l,t,w,h);ctx.imageSmoothingQuality='high';
+  if(canvas!==right||render!=='wood'){ctx.fillStyle='#fff';ctx.fillRect(l,t,w,h);}
+  ctx.imageSmoothingQuality='high';
   if(canvas===right)engrave(ctx,b,ratio);
   else if(source==='grid'){
    ctx.imageSmoothingEnabled=false;ctx.drawImage(grid??=sampleGrid(doc,raster),l,t,w,h);
@@ -219,9 +202,10 @@ export function photoViewport(el,doc){
   for(const button of buttons)button.onclick=()=>select(button.dataset[name]);
   select(initial);
  }
- options('layout','both',value=>{node('frames').dataset.layout=value;});
+ function materialState(){node('material').disabled=render!=='wood'||node('frames').dataset.layout==='left';}
+ options('layout','both',value=>{node('frames').dataset.layout=value;materialState();});
  options('source',source,value=>{source=value;});
- options('render',render,value=>{render=value;});
+ options('render',render,value=>{render=value;materialState();});
  node('minus').onclick=()=>magnify(1/1.4);node('plus').onclick=()=>magnify(1.4);node('fit').onclick=()=>magnify(0);
  const observer=new win.ResizeObserver(paint);
  for(const canvas of canvases){
@@ -258,7 +242,7 @@ export function photoViewport(el,doc){
  magnify(0);
  function clear(){
   if(queued!=null)win.cancelAnimationFrame(queued);
-  queued=frame=envelope=cache=grid=drag=null;
+  queued=frame=envelope=cache=grid=drag=null;wood?.clear();
   for(const canvas of canvases)canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
  }
  return {
@@ -267,7 +251,7 @@ export function photoViewport(el,doc){
    if(frame?.plan!==next.plan||frame?.tool!==next.tool)envelope=cache=null;
    frame=next;paint();
   },
-  clear,
-  close(){observer.disconnect();clear();wood=null;mask.width=mask.height=1;}
+  clear,paint,
+  close(){observer.disconnect();clear();wood?.dispose();wood=null;mask.width=mask.height=1;}
  };
 }

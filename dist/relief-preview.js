@@ -1,9 +1,10 @@
 import {createStockRenderer} from './stock-renderer.js';
+import {stockMaterialId,stockSurfaceSample} from './stock-materials.js';
 import {sample} from './relief-core.js';
 
 // The editor keeps the first image row at +Y. Use the same physical slopes
 // and light direction for the editing canvas and the machining preview.
-function paintRelief(pixels, source, dimensions, angle, dragging) {
+function paintRelief(pixels, source, dimensions, angle, dragging, material) {
   const {width, height, heights} = source;
   const dx = dimensions.widthMM / (width - 1);
   const dy = dimensions.heightMM / (height - 1);
@@ -12,6 +13,9 @@ function paintRelief(pixels, source, dimensions, angle, dragging) {
   const lightX = Math.cos(angle), lightY = Math.sin(angle);
   const rimX = Math.max(1, Math.round(.8 / dx));
   const rimY = Math.max(1, Math.round(.8 / dy));
+  const wood = stockMaterialId(material);
+  const board = {nx: 1, ny: 1, dx: dimensions.widthMM, dy: dimensions.heightMM,
+    x0: 0, y0: 0, bottom: 0, top: dimensions.baseMM + dimensions.reliefMM};
   for (let row = 0; row < height; row++) {
     const north = Math.max(row - 1, 0) * width;
     const south = Math.min(row + 1, height - 1) * width;
@@ -33,15 +37,22 @@ function paintRelief(pixels, source, dimensions, angle, dragging) {
         const recess = Math.max(0, average - heights[i]) * dimensions.reliefMM;
         shade /= 1 + Math.min(.8, recess * 1.5);
       }
-      pixels[4 * i] = 219 * shade;
-      pixels[4 * i + 1] = 185 * shade;
-      pixels[4 * i + 2] = 143 * shade;
+      if (wood) {
+        // Only used by the compatibility preview, never by the brush canvas.
+        const position = [x * dx, (height - 1 - row) * dy, dimensions.baseMM + heights[i] * dimensions.reliefMM];
+        const {base} = stockSurfaceSample(wood, position, 0, board);
+        for (let j = 0; j < 3; j++) pixels[4 * i + j] = 255 * shade * Math.pow(base[j], .454545);
+      } else {
+        pixels[4 * i] = 219 * shade;
+        pixels[4 * i + 1] = 185 * shade;
+        pixels[4 * i + 2] = 143 * shade;
+      }
       pixels[4 * i + 3] = 255;
     }
   }
 }
 
-export function renderReliefMap(canvas, source, dimensions, mode = 'shade', overlay = 0, angle = 0, dragging = false) {
+export function renderReliefMap(canvas, source, dimensions, mode = 'shade', overlay = 0, angle = 0, dragging = false, material = 'default') {
   const {width, height, heights, reference} = source;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
@@ -57,7 +68,7 @@ export function renderReliefMap(canvas, source, dimensions, mode = 'shade', over
       pixels[start + 3] = 255;
     }
   } else {
-    paintRelief(pixels, source, dimensions, angle, dragging);
+    paintRelief(pixels, source, dimensions, angle, dragging, material);
   }
   if (overlay > 0 && mode !== 'reference') {
     for (let i = 0; i < pixels.length; i += 4) {
@@ -80,7 +91,8 @@ function updateDisplay(stock, data, width, height, dimensions, dragging) {
   const nx = Math.max(2, Math.round(width * scale));
   const ny = Math.max(2, Math.round(height * scale));
   const dx = widthMM / nx, dy = heightMM / ny;
-  if (!stock || stock.nx !== nx || stock.ny !== ny || stock.dx !== dx || stock.dy !== dy) {
+  // A thinner blank needs a fresh texture extent too (ply count and MDF skin).
+  if (!stock || stock.nx !== nx || stock.ny !== ny || stock.dx !== dx || stock.dy !== dy || stock.top !== baseMM + reliefMM) {
     stock = {nx, ny, dx, dy, x0: -widthMM / 2, y0: -heightMM / 2, bottom: 0,
       heights: new Float32Array(nx * ny), revision: 0};
   }
@@ -147,7 +159,7 @@ export function createReliefPreview(canvas, onContextLost) {
     update(heights, width, height, dimensions, dragging = false) {
       if (!disposed) stock = updateDisplay(stock, heights, width, height, dimensions, dragging);
     },
-    draw(view, angle) {
+    draw(view, angle, appearance = {}) {
       if (!stock || !canvas.clientWidth || !canvas.clientHeight) return;
       const ratio = Math.min(2, canvas.ownerDocument.defaultView?.devicePixelRatio || 1);
       const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
@@ -155,7 +167,10 @@ export function createReliefPreview(canvas, onContextLost) {
       if (h !== canvas.height) canvas.height = h;
       context.clearRect(0, 0, w, h);
       const project = displayProjection(stock, view, w, h);
-      if (!renderer.draw(context, stock, project, w, h, {material: 'default', lighting: 'raking', contrast: .92, lightAngle: angle})) unavailable();
+      const visual = appearance.material && appearance.material !== 'default'
+        ? {...appearance, lightAngle: angle}
+        : {material: 'default', lighting: 'raking', contrast: .92, lightAngle: angle};
+      if (!renderer.draw(context, stock, project, w, h, visual)) unavailable();
     },
     dispose
   };

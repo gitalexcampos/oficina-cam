@@ -58,6 +58,13 @@
 .relief-head>div:first-child{min-width:0;max-width:100%}
 .relief-head p{margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(205px,19vw)}
 .relief-head>div:last-child{gap:2px}
+#editor-model{container-type:inline-size}
+#editor-model .relief-appearance{gap:7px}
+.relief-appearance label{display:flex;align-items:center;gap:7px;font-size:12px;color:#bccdda}
+#editor-material{width:auto;max-width:100%;height:30px;margin:0;padding:3px 8px;font-size:13px}
+@container (max-width: 620px){
+ .relief-appearance label span{display:none}
+}
 .relief-head button,.relief-foot button{padding:7px 8px;font-weight:600;font-size:12px}
 .relief-stage{
  position:relative;min-width:0;min-height:0;display:grid;place-items:center;overflow:hidden;
@@ -66,7 +73,8 @@
 #editor-stage{background:repeating-conic-gradient(#1d2832 0 25%,#222e39 0 50%) 0/22px 22px}
 #editor-panel .relief-stage canvas{height:100%;width:100%;background:transparent;position:absolute;touch-action:none;border-radius:0}
 #editor-map{cursor:crosshair}
-#editor-orbit{cursor:grab;filter:sepia(.8) saturate(1.24) brightness(.95) contrast(1.14)}
+#editor-orbit{cursor:grab}
+#editor-orbit:not(.wood){filter:sepia(.8) saturate(1.24) brightness(.95) contrast(1.14)}
 #editor-orbit:active{cursor:grabbing}
 #editor-cursor{position:absolute;pointer-events:none;border-radius:50%;border:1px solid white;box-shadow:0 0 0 1px #102431;transform:translate(-50%,-50%)}
 #editor-comparison{position:absolute;top:8px;left:8px;padding:5px 9px;border-radius:4px;background:#101b27db;pointer-events:none}

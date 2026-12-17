@@ -94,7 +94,8 @@ c.recalculationRun={};c.renderProgram();assert.equal(c.$('export-program').disab
 c.recalculationRun=null;c.editingDirty=true;c.renderProgram();assert.equal(c.$('export-program').disabled,true,'draft edits gate export');
 
 const projectHandlers=[...shared,'rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','applyParameterInputs','editOperation','invalidate','cancelProgramRecalculation','updateModelLabels','replaceProjectModel','applyProjectState','projectMessage','calculateProjectOperation','recalculateProgram','loadSTLFile','requestSTL'];
-const refresh=harness(projectHandlers),r=refresh.context;
+const refresh=harness([...projectHandlers,'captureProjectState']),r=refresh.context;
+r.collectProjectTools=()=>[];
 r.appliedRotation=[0,0,90];r.model=rotateModel(original,r.appliedRotation);
 r.rotationIds.forEach((id,i)=>r.$(id).value=String(r.appliedRotation[i]));
 const faceParameters={...base,areaMode:'faces',areaFaces:[0]};
@@ -121,7 +122,13 @@ const restored={name:'Projeto salvo',modelName:'original.stl',originalModel:orig
 restored.machine={...defaultMachineProfile(),id:'other-computer',name:'Máquina do arquivo',maxFeed:2400,acceleration:90,axes:{z:{acceleration:45}}};let machineRefreshes=0;r.machineLibraryUI={resetToProject(){machineRefreshes++;}};
 restored.view.simulationMaterial='wood';r.applyProjectState(restored);
 assert.deepEqual(r.selectedMachine,restored.machine);assert.notEqual(r.selectedMachine,restored.machine);assert.equal(machineRefreshes,1,'loading the project refreshes the machine editor from its snapshot');
-assert.equal(r.$('sim-material').value,'wood','opening a project restores its visual stock material');
+assert.equal(r.$('sim-material').value,'walnut','opening a legacy wood project selects walnut');
+assert.equal(restored.view.simulationMaterial,'wood','legacy view data remains intact');
+for(const simulationMaterial of ['walnut','oak','pine','ipe','peroba','mdf','plywood','aluminum','graphite','steel']){
+ r.applyProjectState({...restored,view:{...restored.view,simulationMaterial}});
+ assert.equal(r.$('sim-material').value,simulationMaterial);
+ assert.equal(r.captureProjectState().view.simulationMaterial,simulationMaterial);
+}
 assert.deepEqual(plain(r.model),plain(rotateModel(original,[30,0,0])));assert.equal(r.nextOperationId,16);assert.equal(r.entries[0].result,null);assert.equal(r.editingId,15);assert.equal(r.editingDirty,true);assert.equal(r.draftNeedsAreaReview,true);
 assert.equal(r.$('feed').value,'999');assert.equal(r.entries[0].parameters.feed,800);assert.equal(r.$('marginX').value,'3');assert.equal(r.$('project-name').value,'Projeto salvo');assert.equal(r.$('operation-name').value,'Rascunho independente');
 for(const [key,value] of Object.entries(restored.setup))assert.equal(r.entries[0].parameters[key],value,'restored shared setup replaces old operation snapshots: '+key);

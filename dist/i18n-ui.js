@@ -1302,6 +1302,38 @@ export const I18N_UI = {
   "en": "Default",
   "es": "Predeterminado"
  },
+ "Madeira · Nogueira": {
+  "en": "Wood · Walnut",
+  "es": "Madera · Nogal"
+ },
+ "Madeira · Carvalho": {
+  "en": "Wood · Oak",
+  "es": "Madera · Roble"
+ },
+ "Madeira · Pinus": {
+  "en": "Wood · Pine",
+  "es": "Madera · Pino"
+ },
+ "Madeira · Ipê": {
+  "en": "Wood · Ipe",
+  "es": "Madera · Ipé"
+ },
+ "Madeira · Peroba": {
+  "en": "Wood · Peroba",
+  "es": "Madera · Peroba"
+ },
+ "MDF": {
+  "en": "MDF",
+  "es": "MDF"
+ },
+ "Compensado": {
+  "en": "Plywood",
+  "es": "Contrachapado"
+ },
+ "Aço": {
+  "en": "Steel",
+  "es": "Acero"
+ },
  "Madeira": {
   "en": "Wood",
   "es": "Madera"

@@ -1,3 +1,5 @@
+import {stockMaterialId,createStockMaps,stockSurfaceShader,stockSurfaceSample,stockContact} from './stock-materials.js';
+
 // Height samples are retained at their exact cell centers. Interpolation adds
 // vertices between samples; it never filters the stock or changes its volume.
 function stockRendererValidate(stock){
@@ -76,21 +78,7 @@ export function* stockRendererChunks(stock,tileSize=128){
  const fields=stockRendererFields(stock),workspace={};tileSize=Math.max(1,Math.min(128,Math.floor(tileSize)));
  for(let j=0;j<stock.ny;j+=tileSize)for(let i=0;i<stock.nx;i+=tileSize){const mesh=stockRendererTile(stock,fields,i,j,Math.min(tileSize,stock.nx-i),Math.min(tileSize,stock.ny-j),i===0&&j===0,workspace);yield {...mesh,vertices:mesh.vertices.slice(),indices:mesh.indices.slice()};}
 }
-const stockMaterialIds={default:0,wood:1,graphite:2,aluminum:3};
-function stockMaterialId(material){return Object.hasOwn(stockMaterialIds,material)?stockMaterialIds[material]:0;}
-// Materials change light response only. The wood pattern is evaluated in model
-// millimetres, so it stays attached to the stock while the camera or cut moves.
-function stockMaterialSample(material,position,raking){
- const [x,y,z]=position,id=stockMaterialId(material);
- if(id===1){
-  const phase=y*.9+z*.32+1.5*Math.sin(x*.035)+.3*Math.sin(x*.13+z*.1),grain=.5+.5*Math.sin(phase),blend=.35+.45*grain+.03*Math.sin(phase*4+x*.11);
-  return {base:[.35+(.58-.35)*blend,.16+(.32-.16)*blend,.055+(.135-.055)*blend],specular:.055,power:28};
- }
- if(id===2){const grain=.97+.03*Math.sin(x*1.7+Math.sin(y*1.3))*Math.sin(z*1.9+y*1.1);return {base:[.11*grain,.12*grain,.135*grain],specular:.022,power:18};}
- if(id===3)return {base:[.68,.73,.79],specular:.36,power:84+36*raking};
- return {base:[.57,.59,.61],specular:.7,power:72+56*raking};
-}
-// Bounded Canvas fallback: one shade per polygon, no texture allocation. Pass
+// Bounded Canvas fallback: one shade per polygon, no GPU allocation. Pass
 // defaultColor to preserve the established compatibility appearance exactly.
 export function stockMaterialShade(material,vertices,options={}){
  if(!stockMaterialId(material)&&typeof options.defaultColor==='string')return options.defaultColor;
@@ -103,47 +91,70 @@ export function stockMaterialShade(material,vertices,options={}){
  const dot=(a,b)=>a.reduce((sum,n,i)=>sum+n*b[i],0);
  // Compatibility polygons can have either winding; shade their visible side.
  if(dot(normal,view)<0)normal=normal.map(v=>-v);
- const sample=stockMaterialSample(material,center,raking),diffuse=Math.max(dot(normal,light),0),fill=Math.max(dot(normal,normalize([-light[0],-light[1],.65])),0),half=normalize(light.map((v,i)=>v+view[i])),specular=Math.pow(Math.max(dot(normal,half),0),sample.power),contrast=Math.max(0,Math.min(1,Number.isFinite(options.contrast)?options.contrast:.6));
- const rgb=sample.base.map(value=>{const linear=value*(.22-.07*raking+(.65+.13*raking)*diffuse+.12*fill)+sample.specular*specular,srgb=Math.pow(Math.max(0,linear),.454545);return Math.round(255*Math.max(0,Math.min(1,(srgb-.5)*(.8+.7*contrast)+.5)));});
+ const id=stockMaterialId(material),visibility=id?stockContact(options.stock,center,normal):1;
+ const sample=stockSurfaceSample(id,center,raking,options.stock),diffuse=Math.max(dot(normal,light),0),fill=Math.max(dot(normal,normalize([-light[0],-light[1],.65])),0),half=normalize(light.map((v,i)=>v+view[i])),specular=Math.pow(Math.max(dot(normal,half),0),sample.power),contrast=Math.max(0,Math.min(1,Number.isFinite(options.contrast)?options.contrast:.6));
+ const rgb=sample.base.map(value=>{const linear=value*(.22-.07*raking+(.65+.13*raking)*diffuse+.12*fill)+sample.specular*specular,srgb=Math.pow(Math.max(0,linear*visibility),.454545);return Math.round(255*Math.max(0,Math.min(1,(srgb-.5)*(.8+.7*contrast)+.5)));});
  return 'rgb('+rgb.join(',')+')';
 }
 export function createStockRenderer(configuration={}){
+ // A head-on photo needs only two triangles. Sample the swept groove heights
+ // in the fragment shader so fine details do not require a full 3D mesh.
+ const overhead=configuration.overhead===true;
  let canvas=configuration.canvas??null,gl=null,program=null,locations=null,lost=false,disposed=false,cache=null,webgl2=false,index32=false,derivatives=false,failed=null;
  const stats={builds:0,tileBuilds:0,draws:0,triangles:0,vertices:0,gpuBytes:0,buildMs:0,lastDirtyTiles:0,reason:null};
- const release=()=>{if(cache&&gl&&!lost)for(const tile of cache.tiles){if(tile?.vertexBuffer)gl.deleteBuffer(tile.vertexBuffer);if(tile?.indexBuffer)gl.deleteBuffer(tile.indexBuffer);}cache=null;stats.gpuBytes=0;stats.triangles=0;stats.vertices=0;};
+ const programs=new Map();
+ const release=()=>{if(cache&&gl&&!lost){
+  cache.maps?.dispose();
+  for(const tile of cache.tiles){if(tile?.vertexBuffer)gl.deleteBuffer(tile.vertexBuffer);if(tile?.indexBuffer)gl.deleteBuffer(tile.indexBuffer);}
+ }cache=null;stats.gpuBytes=0;stats.triangles=0;stats.vertices=0;};
  const shader=(type,source)=>{const value=gl.createShader(type);gl.shaderSource(value,source);gl.compileShader(value);if(!gl.getShaderParameter(value,gl.COMPILE_STATUS)){const message=gl.getShaderInfoLog(value);gl.deleteShader(value);throw Error(message||'Shader indisponível.');}return value;};
- const initialize=()=>{
-  if(gl&&program)return true;if(disposed||lost)return false;
+ const initialize=textured=>{
+  if(disposed||lost)return false;
+  if(programs.has(textured)){({program,locations}=programs.get(textured));return true;}
+  program=null;
   if(!canvas){if(typeof document==='undefined')return false;canvas=document.createElement('canvas');}
   if(!gl){const options={alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false};gl=canvas.getContext('webgl2',options);webgl2=!!gl;if(!gl)gl=canvas.getContext('webgl',options);if(!gl)return false;
    
-   canvas.addEventListener?.('webglcontextlost',event=>{event.preventDefault();lost=true;cache=null;program=null;failed=null;stats.reason='context-lost';});
+   canvas.addEventListener?.('webglcontextlost',event=>{event.preventDefault();lost=true;cache=null;program=null;programs.clear();failed=null;stats.reason='context-lost';});
    canvas.addEventListener?.('webglcontextrestored',()=>{lost=false;program=null;cache=null;failed=null;stats.reason=null;});
   }
   index32=webgl2||!!gl.getExtension('OES_element_index_uint');derivatives=webgl2||!!gl.getExtension('OES_standard_derivatives');
   const header=webgl2?'#version 300 es\n':'',attribute=webgl2?'in':'attribute',varyingOut=webgl2?'out':'varying',varyingIn=webgl2?'in':'varying';
   let vertex=null,fragment=null;try{vertex=shader(gl.VERTEX_SHADER,header+`precision highp float;\n${attribute} vec3 aPosition;${attribute} vec3 aNormal;uniform vec4 uX;uniform vec4 uY;uniform vec4 uZ;${varyingOut} vec3 vNormal;${varyingOut} vec3 vPosition;void main(){vec4 p=vec4(aPosition,1.0);gl_Position=vec4(dot(uX,p),dot(uY,p),dot(uZ,p),1.0);vNormal=aNormal;vPosition=aPosition;}`);
   fragment=shader(gl.FRAGMENT_SHADER,header+(!webgl2&&derivatives?'#extension GL_OES_standard_derivatives : enable\n':'')+`precision highp float;${varyingIn} vec3 vNormal;${varyingIn} vec3 vPosition;uniform vec3 uLight;uniform vec3 uView;uniform float uContrast;uniform float uRaking;uniform float uMaterial;${webgl2?'out vec4 outColor;':''}
+${textured?stockSurfaceShader(webgl2,derivatives):''}
+${overhead&&textured?`uniform vec2 uBlank;
+float grooveHeight(vec2 uv){
+ vec2 rg=${webgl2?'texture':'texture2D'}(uSurface,uv).rg;
+ return uGrid.z+dot(rg,vec2(256.0,1.0))*(uGrid.w/257.0);
+}`:''}
 void main(){
  vec3 n=normalize(vNormal);if(n.z< -0.99&&dot(n,uView)<=0.0)discard;vec3 face=n;
  ${derivatives?'face=normalize(cross(dFdx(vPosition),dFdy(vPosition)));if(dot(face,n)<0.0)face=-face;':''}
  vec3 detail=normalize(mix(n,face,0.35+0.2*uRaking));float diffuse=max(dot(normalize(mix(n,face,0.18)),uLight),0.0);vec3 halfVector=normalize(uLight+uView);
+${textured?overhead?`
+ vec2 uv=(vPosition.xy-uBoard.xy)/uBoard.zw;
+ vec2 stepUV=uGrid.xy/uBoard.zw;
+ vec2 ex=vec2(stepUV.x,0.0),ey=vec2(0.0,stepUV.y);
+ float z=grooveHeight(uv);
+ vec2 gradient=vec2(grooveHeight(uv+ex)-grooveHeight(uv-ex),
+                    grooveHeight(uv+ey)-grooveHeight(uv-ey))/(2.0*uGrid.xy);
+ n=normalize(n-vec3(gradient,0.0));
+ vec3 color=finishedMaterial(vec3(vPosition.xy,z),vec4(0.0,0.0,uBlank),n,n,halfVector);
+`:'vec3 color=finishedMaterial(vPosition,uBoard,n,detail,halfVector);':`
  vec3 base=vec3(0.57,0.59,0.61);float reflection=0.7;float power=72.0+56.0*uRaking;
- if(uMaterial>0.5&&uMaterial<1.5){
-  float phase=vPosition.y*0.9+vPosition.z*0.32+1.5*sin(vPosition.x*0.035)+0.3*sin(vPosition.x*0.13+vPosition.z*0.1);
-  float grain=0.5+0.5*sin(phase);float blend=0.35+0.45*grain+0.03*sin(phase*4.0+vPosition.x*0.11);
-  base=mix(vec3(0.35,0.16,0.055),vec3(0.58,0.32,0.135),blend);reflection=0.055;power=28.0;
- }else if(uMaterial>1.5&&uMaterial<2.5){
-  float grain=0.97+0.03*sin(vPosition.x*1.7+sin(vPosition.y*1.3))*sin(vPosition.z*1.9+vPosition.y*1.1);
-  base=vec3(0.11,0.12,0.135)*grain;reflection=0.022;power=18.0;
- }else if(uMaterial>2.5){base=vec3(0.68,0.73,0.79);reflection=0.36;power=84.0+36.0*uRaking;}
+
  float specular=pow(max(dot(detail,halfVector),0.0),power);float fill=max(dot(n,normalize(vec3(-uLight.xy,0.65))),0.0);
  vec3 color=base*(0.22-0.07*uRaking+(0.65+0.13*uRaking)*diffuse+0.12*fill)+vec3(reflection)*specular;
+`}
  color=pow(max(color,vec3(0.0)),vec3(0.454545));color=clamp((color-0.5)*(0.8+0.7*uContrast)+0.5,0.0,1.0);${webgl2?'outColor':'gl_FragColor'}=vec4(color,1.0);
 }`);
   program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'Renderização indisponível.');
   }catch(error){if(program)gl.deleteProgram(program);program=null;throw error;}finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
-  locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal')};for(const name of ['X','Y','Z','Light','View','Contrast','Raking','Material'])locations[name]=gl.getUniformLocation(program,'u'+name);return true;
+  locations={position:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal')};
+  for(const name of ['X','Y','Z','Light','View','Contrast','Raking','Material',...(textured?['Board','Grid','Surface','Grain','Preview']:[])])locations[name]=gl.getUniformLocation(program,'u'+name);
+  if(overhead&&textured)locations.Blank=gl.getUniformLocation(program,'uBlank');
+  programs.set(textured,{program,locations});return true;
  };
  const upload=(mesh,old)=>{
   if(mesh.indices instanceof Uint32Array&&!index32)throw Error('Índices da superfície indisponíveis.');const bytes=mesh.vertices.byteLength+mesh.indices.byteLength;
@@ -155,6 +166,16 @@ void main(){
   Object.assign(tile,{bytes,triangles:mesh.indices.length/3,vertices:mesh.vertices.length/6,count:mesh.indices.length,type:mesh.indices instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT});stats.tileBuilds++;return tile;
  };
  const synchronize=stock=>{
+  if(overhead){
+   if(cache?.stock===stock)return;
+   release();
+   const {x0,y0,nx,ny,dx,dy,top}=stock,x1=x0+nx*dx,y1=y0+ny*dy;
+   const vertices=new Float32Array([x0,y0,top,0,0,1,x1,y0,top,0,0,1,x1,y1,top,0,0,1,x0,y1,top,0,0,1]);
+   const tile=upload({vertices,indices:new Uint16Array([0,1,2,0,2,3])});
+   cache={stock,tiles:[tile],fields:{maxHeight:top}};
+   stats.builds++;
+   return;
+  }
   const revision=stock.revision??stock.removed,signature=[stock.nx,stock.ny,stock.dx,stock.dy,stock.x0,stock.y0,stock.bottom].join(','),started=performance.now();let dirty;
   if(!cache||cache.stock!==stock||cache.heights!==stock.heights||cache.signature!==signature){release();const tileSize=index32?128:48,fields=stockRendererFields(stock),columns=Math.ceil(stock.nx/tileSize),rows=Math.ceil(stock.ny/tileSize);
    if(stock.nx*stock.ny*96+fields.edges*256>112*1024*1024)throw Error('Superfície excede a memória disponível.');
@@ -166,24 +187,43 @@ void main(){
    }
    cache.revision=revision;for(const id of dirty){const tx=id%columns*tileSize,ty=Math.floor(id/columns)*tileSize;stockRendererUpdateFields(stock,cache.fields,tx-2,ty-2,tx+tileSize+1,ty+tileSize+1);}
   }
-  for(const id of dirty){const {tileSize,columns}=cache,tx=id%columns*tileSize,ty=Math.floor(id/columns)*tileSize;cache.tiles[id]=upload(stockRendererTile(stock,cache.fields,tx,ty,Math.min(tileSize,stock.nx-tx),Math.min(tileSize,stock.ny-ty),id===0,cache.workspace),cache.tiles[id]);}
+  for(const id of dirty){
+   const {tileSize,columns}=cache,tx=id%columns*tileSize,ty=Math.floor(id/columns)*tileSize;
+   const tw=Math.min(tileSize,stock.nx-tx),th=Math.min(tileSize,stock.ny-ty);
+   cache.tiles[id]=upload(stockRendererTile(stock,cache.fields,tx,ty,tw,th,id===0,cache.workspace),cache.tiles[id]);
+   cache.maps?.invalidate(tx,ty,tw,th);
+  }
   if(dirty.size&&gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar a superfície na GPU.');
   stats.lastDirtyTiles=dirty.size;if(dirty.size)stats.builds++;stats.buildMs=performance.now()-started;
  };
  const draw=(ctx,stock,project,W,H,options={})=>{
+  const material=stockMaterialId(options.material),textured=material!==0;
   try{
-   if(failed&&failed.stock===stock&&failed.heights===stock?.heights&&failed.signature===[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(','))return false;
-   if(!ctx||!stock||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize())return false;synchronize(stock);
-   const ratio=Math.max(.5,Math.min(2,options.pixelRatio??Math.max((ctx.canvas?.width??W)/W,(ctx.canvas?.height??H)/H))),pixelScale=Math.min(ratio,Math.sqrt(4000000/(W*H))),width=Math.max(1,Math.round(W*pixelScale)),height=Math.max(1,Math.round(H*pixelScale));
+   if(failed&&failed.textured===textured&&failed.stock===stock&&failed.heights===stock?.heights&&failed.signature===[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(','))return false;
+   if(!ctx||!stock||!Number.isFinite(W)||!Number.isFinite(H)||W<=0||H<=0||!initialize(textured))return false;synchronize(stock);
+   // Limit shading work during playback/seeks, never the stock sample grid.
+   const budget=textured&&options.preview?520000:4000000;
+   const ratio=Math.max(.5,Math.min(2,options.pixelRatio??Math.max((ctx.canvas?.width??W)/W,(ctx.canvas?.height??H)/H))),pixelScale=Math.min(ratio,Math.sqrt(budget/(W*H))),width=Math.max(1,Math.round(W*pixelScale)),height=Math.max(1,Math.round(H*pixelScale));
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}gl.viewport(0,0,width,height);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.useProgram(program);
    const origin=project([0,0,0]),basis=[[1,0,0],[0,1,0],[0,0,1]].map(axis=>project(axis).map((value,i)=>value-origin[i]));if(![...origin,...basis.flat()].every(Number.isFinite))throw Error('Projeção da superfície inválida.');let lo=Infinity,hi=-Infinity;
    for(const x of [stock.x0,stock.x0+stock.nx*stock.dx])for(const y of [stock.y0,stock.y0+stock.ny*stock.dy])for(const z of [stock.bottom,cache.fields.maxHeight]){const value=project([x,y,z])[2];lo=Math.min(lo,value);hi=Math.max(hi,value);}
    const middle=(lo+hi)/2,span=Math.max(1,(hi-lo)/2)*1.1,view=basis.map(axis=>axis[2]),viewLength=Math.hypot(...view)||1;
    gl.uniform4f(locations.X,2*basis[0][0]/W,2*basis[1][0]/W,2*basis[2][0]/W,2*origin[0]/W-1);gl.uniform4f(locations.Y,-2*basis[0][1]/H,-2*basis[1][1]/H,-2*basis[2][1]/H,1-2*origin[1]/H);gl.uniform4f(locations.Z,-basis[0][2]/span,-basis[1][2]/span,-basis[2][2]/span,(middle-origin[2])/span);
    const angle=Number.isFinite(options.lightAngle)?options.lightAngle:-.8,raking=options.lighting==='raking',elevation=raking?.22:.8,horizontal=Math.cos(elevation);gl.uniform3f(locations.Light,Math.cos(angle)*horizontal,Math.sin(angle)*horizontal,Math.sin(elevation));gl.uniform3f(locations.View,view[0]/viewLength,view[1]/viewLength,view[2]/viewLength);gl.uniform1f(locations.Contrast,Math.max(0,Math.min(1,options.contrast??.6)));gl.uniform1f(locations.Raking,raking?1:0);
-   gl.uniform1f(locations.Material,stockMaterialId(options.material));
+   gl.uniform1f(locations.Material,material);
+   if(textured){
+    gl.uniform1f(locations.Preview,options.preview?1:0);
+    if(!cache.maps){
+     cache.maps=createStockMaps(gl,stock);
+     stats.gpuBytes+=cache.maps.bytes;
+     if(stats.gpuBytes>112*1024*1024)throw Error('Limite de memória da superfície.');
+    }
+    cache.maps.bind(locations,cache.fields.maxHeight);
+    if(overhead)gl.uniform2f(locations.Blank,stock.blankWidth,stock.blankHeight);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('Não foi possível carregar a superfície na GPU.');
+   }
    gl.enableVertexAttribArray(locations.position);gl.enableVertexAttribArray(locations.normal);for(const tile of cache.tiles){gl.bindBuffer(gl.ARRAY_BUFFER,tile.vertexBuffer);gl.vertexAttribPointer(locations.position,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(locations.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,tile.indexBuffer);gl.drawElements(gl.TRIANGLES,tile.count,tile.type,0);}ctx.drawImage(canvas,0,0,W,H);stats.draws++;stats.reason=null;failed=null;return true;
-  }catch(error){stats.reason=String(error?.message??error);failed={stock,heights:stock?.heights,signature:[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(',')};release();return false;}
+  }catch(error){stats.reason=String(error?.message??error);failed={textured,stock,heights:stock?.heights,signature:[stock?.nx,stock?.ny,stock?.dx,stock?.dy,stock?.x0,stock?.y0,stock?.bottom].join(',')};release();return false;}
  };
- return {draw,clear(){release();failed=null;stats.reason=null;},getStats:()=>({...stats}),dispose(){release();if(gl&&program&&!lost)gl.deleteProgram(program);program=null;disposed=true;}};
+ return {draw,clear(){release();failed=null;stats.reason=null;},getStats:()=>({...stats}),dispose(){release();if(gl&&!lost)for(const item of programs.values())gl.deleteProgram(item.program);programs.clear();program=null;disposed=true;}};
 }

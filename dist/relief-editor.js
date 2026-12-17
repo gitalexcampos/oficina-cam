@@ -65,7 +65,12 @@ export const reliefEditorPanel=`
    </div>
    <div class="relief-card" id="editor-model">
     <div class="relief-head"><div><strong id="editor-preview-title">Prévia 3D</strong><p id="editor-physical"></p></div>
-     <button type="button" id="editor-before" aria-pressed="false">Sem retoques</button>
+     <div class="relief-appearance">
+      <label><span>Material do bloco</span>
+       <select id="editor-material" aria-label="Material do bloco" title="Material do bloco"><option value="default">Padrão</option></select>
+      </label>
+      <button type="button" id="editor-before" aria-pressed="false">Sem retoques</button>
+     </div>
     </div>
     <div class="relief-stage"><canvas id="editor-orbit" aria-label="Prévia 3D do relevo"></canvas><canvas id="editor-fallback" hidden></canvas>
      <span hidden id="editor-comparison">Antes dos retoques</span></div>
@@ -88,6 +93,9 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  const shortLabels=['Largura','Altura','Relevo','Base'].map(name=>doc.createTextNode(name));
  const homes=[cropFields,invert.parentElement,...shared].map(node=>({node,parent:node.parentElement}));
  const stage=el('editor-stage'),map=el('editor-map'),cursor=el('editor-cursor'),orbit=el('editor-orbit');
+ const material=el('editor-material'),appearance=context.appearance??{};
+ let pickedMaterial=false;
+ if(Array.from(material.options).some(o=>o.value===appearance.material))material.value=appearance.material;
  const number=id=>el(id).valueAsNumber;
  const format=value=>value.toLocaleString(getLanguage(),{maximumFractionDigits:3});
  const view=doc.defaultView;
@@ -157,8 +165,8 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   if(!active||disposed||!session||!dimensions)return;
   const {width,height,reference,tones}=session.source;
   const angle=number('editor-light')*Math.PI/180;
-  const render=(id,heights,display='shade',overlay=0)=>{
-   renderReliefMap(el(id),{width,height,reference,heights},dimensions,display,overlay,angle,session.drawing);
+  const render=(id,heights,display='shade',overlay=0,wood)=>{
+   renderReliefMap(el(id),{width,height,reference,heights},dimensions,display,overlay,angle,session.drawing,wood);
   };
   if(compare){
    el('editor-gallery').style.setProperty('--relief-zoom',zoom);
@@ -171,9 +179,10 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   const surface=before?session.base:session.heights;
   if(preview){
    if(meshDirty)preview.update(surface,width,height,dimensions,session.drawing);
-   preview.draw(camera,angle);
+   orbit.classList.toggle('wood',material.value!=='default');
+   preview.draw(camera,angle,{...appearance,material:material.value,preview:session.drawing||!!orbitDrag});
    if(!preview)return;
-  }else if(mapDirty||meshDirty)render('editor-fallback',surface);
+  }else if(mapDirty||meshDirty)render('editor-fallback',surface,'shade',0,material.value);
   meshDirty=mapDirty=false;
  }
  function draw(mesh=false,flat=true){
@@ -290,6 +299,10 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  panel.oninput=event=>{
   if(!event.target.id.startsWith('editor-'))return;
   event.stopPropagation();controls();
+  if(event.target===material){
+   pickedMaterial=true;
+   draw(false,!preview);
+  }
   if(['editor-light','editor-overlay'].includes(event.target.id))draw();
  };
  dialog.addEventListener('keydown',event=>{
@@ -350,7 +363,9 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
   camera.tilt=Math.max(0,Math.min(1.32,camera.tilt+(e.clientY-orbitDrag.y)*.007));
   orbitDrag.x=e.clientX;orbitDrag.y=e.clientY;draw(false,false);
  };
- orbit.onpointerup=orbit.onpointercancel=orbit.onlostpointercapture=()=>{orbitDrag=null;};
+ orbit.onpointerup=orbit.onpointercancel=orbit.onlostpointercapture=()=>{
+  if(orbitDrag){orbitDrag=null;draw(false,false);}
+ };
  orbit.onwheel=e=>{
   e.preventDefault();
   camera.zoom=Math.max(.47,Math.min(3.2,camera.zoom*Math.exp(-e.deltaY*.002)));
@@ -390,7 +405,10 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
    busy=false;feedback.textContent=error.message;ready();
   }
  });
- return {activate,close(){
+ return {activate,
+  // A non-wood simulation material has no matching option in this editor.
+  get material(){return pickedMaterial||material.value!=='default'?material.value:null;},
+  close(){
   disposed=true;active=false;request++;
   clearTimeout(timer);view.cancelAnimationFrame(frame);resize.disconnect();preview?.dispose();
   decoded=session=null;
