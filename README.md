@@ -1,370 +1,53 @@
-# Oficina CAM 0.93.0
-
-Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
-
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.93.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0)
-
-## Illustrated manuals
-
-[English](https://app.oficinacam.com/manual-en.html) · [Português](https://app.oficinacam.com/manual.html) · [Español](https://app.oficinacam.com/manual-es.html) · [Deutsch](https://app.oficinacam.com/manual-de.html) · [Italiano](https://app.oficinacam.com/manual-it.html) · [Français](https://app.oficinacam.com/manual-fr.html)
-
-Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
-
-## What’s new in 0.93.0
-
-- Choose a machining mode in the upper left. Three-axis projects can place several models on one blank. Both four-axis modes take one model with the A axis parallel to X.
-- For **indexed 3+1**, select several A positions in Geometry. Each position uses a fixed angle. Heights shows the safety plane, end reserves and the lower bound at the rotary centreline. Simulation carries removed stock between positions.
-- For **continuous rotation**, wrap Trace or a height map around a cylinder. Rough a 3D part, select axial and angular regions, and finish with longitudinal, circular or spiral passes.
-- Check the spindle setup, chuck, jaws, tailstock and holder against their actual dimensions. The simulator can warn about proximity and pause for a possible collision. The supplied machine is an example.
-- New controller profiles include Mach4, FluidNC, DDCS 3.1, DDCS 4.1 and DDCS Expert. Russian is now available in the application.
-
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](release-notes-0.93.0.md)
-
-## First job
-
-1. Choose **Import model** to open a local file, or **Open project** for an existing `.ofcam`. The startup window also offers a new project, recovery and settings import. The gear lets you restore the startup window if you hid it.
-2. Check the dimensions in millimeters. In **Setup**, review orientation, stock, G54 origin, fixtures and machine. Confirm that the work origin matches the intended setup.
-3. Select an operation, check **Passes**, **Tool**, **Geometry** and **Heights** as applicable, then calculate and add it to the tree. Open an existing operation to edit, recalculate and update it.
-4. Check the operations you intend to run. Examine entries, retracts and the final surface in **Simulate**. Review warnings and resolve interference before export.
-5. Save the editable project. In **Post process**, select the controller and inspect the NC preview before exporting. Verify the resulting program against your controller and physical setup.
-
-### A rosette from drawing to simulation
-
-The DXF defines a closed band with a central opening. V-Carve varies cutting depth across the band. The tree shows the operation, cutter and time estimate.
-
-![English workspace with the selected DXF rosette, V-Carve toolpaths, G54 origin and operation tree](screenshot-oficina-cam-workspace.jpg)
-
-The same job after **Inspect finish**. An oak preview shows the groove and the material preserved in the center. Changing the stock appearance leaves the toolpath unchanged.
-
-![Finish inspection of the carved rosette in simulated oak](screenshot-oficina-cam-simulation.jpg)
-
-## Privacy, local processing and ownership
-
-Oficina CAM is free and open source under the [MIT license](LICENSE). There is no account, subscription, usage tracking or online license check. Models, image preparation, toolpaths, simulation and NC generation are processed on your computer.
-
-The web edition downloads application files, including the CAD and local-contrast components when requested. The portable HTML and installed desktop application can do CAM work offline. Desktop checks GitHub for updates. External links and the optional forms under **Help** use the network. You choose what to submit. Hosting, downloads, Tally forms and videos on the separate product site are subject to their providers’ policies.
-
-SolidCraft and the optional desktop MCP server communicate locally. An AI client may send information to its own provider. Review that client’s settings before sharing a project. SpaceMouse support uses the local 3DxWare driver.
-
-## Models, drawings and setup
-
-**Import model** is the single entry point for supported files. On an empty desktop tab, choose **From computer** or **From SolidCraft**. If the active project already has a model, importing another file opens a new project tab. To inspect the current part, click the model in the tree. This opens **Configure model**.
-
-| Input | What to check |
-| --- | --- |
-| STL | Binary or ASCII, in millimeters. Check scale and orientation. The model limit is 3,000 mm per axis. |
-| STEP and IGES | Import one part. Open CASCADE converts units to millimeters and builds the mesh. Supported operations can use [original STEP geometry](#original-step-geometry-in-machining). |
-| OBJ | Set the source units and confirm dimensions. Polygonal faces can be concave. Materials and textures are ignored. |
-| DXF | Use planar ASCII lines, arcs, circles and polylines. Check units and physical stock thickness. |
-| SVG | Check the size in millimeters and confirm ambiguous scale. Review warnings about unsupported elements. Convert text to paths in your drawing program. |
-| PNG and JPEG | Set the physical size and crop, then choose a relief, a photo engraving or vectors. See [image preparation](#images-and-engraving). |
-
-A STEP project stores the original bytes and the transformation into the mesh coordinates. Use **Export original STEP** to recover the file. The model panel can export the embedded mesh as binary STL. Refresh a linked file where permissions allow. After a change, check the orientation, selections and any operations marked for recalculation.
-
-- Rotate about X, Y and Z. Set X and Y margins independently, plus top and bottom stock. A lower margin adds support below the model. Review any cut referenced to **Stock bottom**.
-- Pick the G54 origin at a corner, edge midpoint or center on the top or bottom of the stock. Check the XY reference, Z plane and positive X direction. Model bounds and custom coordinates are also available.
-- Under **Setup → Fixtures**, represent clamps, stops and supports with boxes and cylinders. Enter their actual position, size and clearance. A composite clamp may need several volumes. Set the cutter’s shank and free length, plus the holder dimensions in the machine profile. Recalculate after changing the assembly and run the path checks before exporting. A detected fixture collision blocks export.
-
-[Model import](https://app.oficinacam.com/manual-en.html#modelo) · [Stock and G54](https://app.oficinacam.com/manual-en.html#bloco-origem) · [Fixtures](https://app.oficinacam.com/manual-en.html#fixadores)
-
-### Images and engraving
-
-Import a PNG or JPEG through **Import model**. The three tabs share the source, crop and scale. Review the preview and confirm the chosen result. Switching tabs or canceling leaves the project unchanged.
-
-| Tab | Result and checks |
-| --- | --- |
-| **3D Relief** | Use a height map. Light pixels are high by default and transparent pixels stay at the base. Set width, relief height and base thickness. Compare the original and edited surface, adjust it with the brushes and create a relief model. Program a finishing operation such as 3D Parallel separately. |
-| **Photo V-Carve** | Choose a V-bit and compare the photo with the groove preview. Inspect the spacing, depth, line angle, tone settings, remaining land and any warnings. Confirm to create a variable-depth engraving operation. |
-| **Vectorize drawing** | For a clean logo, preview closed edges for V-Carve or a centerline for Trace. Showing both overlays still sends only the chosen output. Photo preparation offers additional methods, including local contrast with OpenCV. Check holes, small regions and any loss at the selected resolution before creating vectors. |
-
-For imported vectors, use **Trace** for open strokes or closed paths at a chosen depth. For **V-Carve**, select a closed region and check its holes, the depth limit and any leftover material. A flat tip can leave narrow corners uncut. An image-derived vector goes directly to the same selection tools.
-
-[Image preparation](https://app.oficinacam.com/manual-en.html#preparacao-imagens) · [Trace DXF](tests/fixtures/trace.dxf) · [DXF with a hole](tests/fixtures/vcarve/Letra-O.dxf) · [Equivalent SVG](tests/fixtures/vectors/Letra-O.svg) · [Transparent PNG](tests/fixtures/vectors/Letra-O.png)
-
-## Machining strategies
-
-| Operation | Purpose |
-| --- | --- |
-| **Face Milling** | Plane the stock top, extend passes beyond X/Y edges where clear and add depth passes when needed. |
-| **2D Roughing** | Clear a bounded region at a selected height or in layers. Review the reference height, islands and stock allowance. |
-| **2D Contour** | Follow silhouettes or selected closed profiles. Choose the side, depths, ramp entry and holding tabs. |
-| **3D Roughing** | Clear stock by levels, with intermediate passes along walls. Use previous operations to target remaining stock where supported. |
-| **3D Parallel** | Sweep across a surface at a chosen G54 angle. Use one finishing stage or multiple layers with a maximum stepdown. |
-| **Z-Level 3D Contour** (experimental) | Finish steep walls at successive Z levels in a selected, pre-roughed region. |
-| **Scallop** (experimental) | Finish a pre-roughed surface with a ball end mill and a target cusp height. Review the coverage report. |
-| **Drilling** | Use common hole-top and tip depths with simple or full-retract peck drilling. Select compatible STEP holes, circular profiles or XY centers. |
-| **V-Carve** | Fit the V profile inside a closed region, varying depth with available width. |
-| **Trace** | Follow an open chain, individual segment or closed path on the centerline. Separate strokes use safe transfers. |
-| **Photo V-Carve** | Engrave parallel lines at depths derived from the image. Create this operation in the image dialog. |
-
-### Roughing choices
-
-Open **2D Roughing** or **3D Roughing**, then choose **Passes → Roughing strategy**. Both operations offer the same four choices. Review the strategy in saved jobs and recalculate before use.
-
-| Strategy | When to try it |
-| --- | --- |
-| **Standard roughing** (default) | Use conventional passes with the chosen stepover and depth limits. |
-| **Adaptive** (experimental) | Limit radial engagement using a flat end mill. Check entry space, load and remaining material. |
-| **Trochoidal** (experimental) | Try cyclic passes in narrow passages where the cutter can turn safely. Review the actual number of cycles. |
-| **Adaptive + automatic trochoidal** (experimental) | Let the planner use trochoidal cycles when they fit. A job can contain only adaptive passes. |
-
-For experimental strategies, **Mach3 motion** offers **Hybrid**, **G61** and **G64**. Hybrid can use continuous motion on verified sections and exact stops at critical points. G61 favors exact stops and may take longer. G64 favors speed and may round transitions according to the machine’s settings. The load target is geometric. Acceleration, runout, cutter deflection and machine blending can affect real engagement.
-
-In standard 2D Roughing, **Previous operation** takes its height from the preceding operation, including an unchecked one. A single low point does not establish that the entire area is clear. For layered clearing, review the bottom reference and maximum depth per layer. In standard 3D Roughing, verified clear rapid links can share a 0.3 mm lift and return at plunge feed. Local corner feeds can vary from 60% to 100% of the programmed feed.
-
-**Use stock from previous operations** reconstructs material from previous toolpaths and cutter geometry, including unchecked predecessors. Only use that result if those cuts will have been made. Missing or modified paths can invalidate dependent operations. The residual-stock map is a sampled prediction of stock accessible from above.
-
-### Finishing and links
-
-In **3D Parallel**, 0° follows G54 X, 90° follows Y and 45° gives diagonal passes. Stepover is perpendicular to the passes. Adjacent passes can use tangent links where the cutter clears the model, fixtures and selected boundary. Compatible curves can use G2/G3. Other sections retain validated linear motion or retracts.
-
-**Smooth toolpath** filters compatible cutting moves within a tolerance, initially 0.01 mm. It preserves pass boundaries, entries, exits and changes of feed or machine state. Preview, simulation, remaining stock and export use the resulting path.
-
-For **Z-Level 3D Contour** and **Scallop**, use a ball end mill, select a supported region and confirm previous roughing only after checking the material left for finishing. Review slope limits, omissions and estimated coverage. The target scallop height is a planning input. Inspect the resulting surface before relying on it.
-
-Existing **Layer Roughing** jobs can still be reopened. Use **3D Parallel → Passes → Multiple layers** for new layered raster operations.
-
-### Geometry and height limits
-
-Depending on the operation, limit the cut by the whole stock, part silhouette, selected faces or cavity openings. Select multiple connected flat or curved surfaces, or several cavities. Face selections use their top-view silhouette and preserve holes and gaps. Their chain angle controls where surface selection stops at edges. Selections belong to individual operations and are restored when editing them.
-
-The full silhouette in 2D Roughing and 2D Contour supports **Inside** or **Outside**. Inside means inside the whole outline, not only its holes. Upper and lower limits restrict the cutting tip's height independently of the XY boundary. Selecting a region does not make inaccessible undercuts reachable in a 3-axis setup.
-
-#### Original STEP geometry in machining
-
-These workflows use STEP files imported locally or transferred by the SolidCraft desktop link. In the **Geometry** tab, click a visible face from a view where you can distinguish it, including angled views.
-
-| Operation | What the STEP source provides |
-| --- | --- |
-| [2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo) | Open **Select by Face** and click the desired closed loop parallel to setup XY. Choose an inner hole or add several loops. Set **Inside** or **Outside**, apply an optional offset before cutter compensation, and set cutting depth under **Heights**. Eligible constant-depth circles and validated planar curves can export as G2/G3. |
-| [2D Roughing](https://app.oficinacam.com/manual-en.html#desbaste-2d) | Select a planar pocket floor parallel to setup XY to use its Z, original boundary and island loops. Heights and stock to leave limit the depth. |
-| [2D Roughing with Adaptive](https://app.oficinacam.com/manual-en.html#desbaste-2d) | Use a planar pocket floor with islands or a supported CAD projection. Check the helical entry and links for the selected region. |
-| [3D Parallel](https://app.oficinacam.com/manual-en.html#paralelo-3d) | Use original CAD face boundaries. Cutter contact uses supported planar, cylindrical and spherical surfaces with mesh protection. Freeform surfaces and IGES use the mesh for contact. |
-| [Drilling](https://app.oficinacam.com/manual-en.html#furacao) | **Detect STEP holes** uses eligible cylindrical walls aligned with setup Z to suggest center, diameter and entry. When a floor or exit is verified, review the suggested depth and confirm drill tip Z. |
-
-STL and mesh-only SolidCraft links use the available mesh geometry selectors. After updating a model, review flagged selections before recalculating. [CAD workflows in the manual](https://app.oficinacam.com/manual-en.html#modelo-cad)
-
-### Tool reach analysis
-
-Use **Analyze tool reach** from the toolbar action menu or model panel before programming a finish. Select a tool and run the analysis in the current setup orientation. The overlay shows **green** for certified accessible sample contact, **red** for identified obstruction and **amber** for inconclusive regions. Large triangles are subdivided and sampled; details below the chosen resolution may require a finer analysis.
-
-Analysis considers the cutting profile, including tapered sides and lateral contact, plus optional cylindrical shank and holder envelopes. The UI identifies the included components. Unknown dimensions are not invented. Repeat analysis after changing model or tool geometry.
-
-Reach and remaining stock are different: a reachable surface can still contain stock because no programmed trajectory passed over it. The map is a sampled geometric assessment of access from above, not a continuous-surface or complete CNC-program certification. It does not model fixtures, flex, machine travel or unremoved stock. The cutting planner retains its own separate checks.
-
-## Tools, presets and machine
-
-### Tool Library
-
-The initial library contains five tool geometries. Review the saved tool and measure the physical assembly before applying parameters.
-
-| Cutter | What to enter |
-| --- | --- |
-| Flat end mill | Diameter, flute length and free length. The initial T1 is Ø4 mm. |
-| Ball end mill | Diameter of the ball. The initial T2 is Ø4 mm. Use a ball end mill for Scallop and Z-Level 3D Contour. |
-| Tapered ball end mill | Tip diameter and taper angle **per side** relative to Z. A 0.5 mm tip radius means a 1 mm diameter. |
-| V-bit | **Included angle**, tip diameter (zero for a sharp point), maximum cutting diameter and usable flute length. Check both the length and the depth at which the cone reaches maximum diameter. |
-| Drill | Diameter, included point angle and useful cutting length. The final depth is measured at the tip. |
-
-The starter set includes 30°, 60° and 90° V-bits and Ø3, Ø5, Ø6 and Ø8 mm drills. For tool reach and collision checks, enter the shank diameter, stickout and machine holder dimensions. The project keeps a copy of each operation’s cutter data.
-
-### Presets and cutting data
-
-In tool and preset editors, changing feed per tooth updates feed and vice versa. Editing RPM or flute count preserves feed per tooth. Editing cutting speed Vc changes RPM and feed. Editing diameter updates Vc. The effective cutting diameter of a tapered tool depends on contact depth.
-
-Presets are indexed by tool, material and operation. Milling profiles include stepover, stepdown and cutting data where applicable. Select a matching profile and use **Apply to this operation**. Saving a library preset alone leaves the project unchanged. Treat defaults as examples and verify them against the actual tool, stock and machine.
-
-Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
-
-### Machine library and time estimates
-
-Under **Setup → Machine**, select or edit a machine and click **Apply to project**. The initial machine uses **3,000 mm/min** maximum speed and **150 mm/s²** acceleration. Advanced settings include rapid feed, X/Y/Z overrides, a corner-deviation parameter for the time model and estimated manual tool-change duration. Blank axis fields inherit general limits.
-
-Each project keeps a separate snapshot of the applied machine. Editing the library alone leaves existing projects untouched. Applying different motion limits updates timing and restarts the simulation. A change in holder geometry affects clearance checks and can require recalculation.
-
-The time model includes acceleration, braking, continuity across collinear segments, corner slowdowns, arcs, axis limits, rapids and the exported **G4 P3** pause for each operation. Manual waiting is included only when a tool change is required and a duration has been configured. A value of zero excludes human waiting time. Travel from the machine's unknown position before program start is not included.
-
-This is a kinematic approximation, not an exact emulator of Mach3 CV, LookAhead, jerk, overrides or communication delay. Its corner-deviation field does not configure the controller or round the actual toolpath. Compare estimated times with measured CNC jobs. See the [Mach3 CV notes](https://www.machsupport.com/wp-content/uploads/2013/02/Mach3_CVSettings_v2.pdf).
-
-## Operation sequence and G-code
-
-Keep up to 20 saved operations in the project tree. Use the arrows to order them and the checkboxes to choose what to simulate or export. When leaving an unfinished edit, save it to the sequence, discard it or return to the editor.
-
-**Recalculate operations** appears when saved paths are pending. A progress panel reports results by operation. Use the context menu to recalculate one operation. Recheck the model, selections, tool and stock assumptions if a calculation fails.
-
-Open **Post process** to choose a controller. Mach3 is the default for new projects. Mach4, GRBL 1.1, LinuxCNC, FluidNC and DDCS 3.1, 4.1 and Expert are also available. The selection is stored per project. Mach3 and Mach4 export **.tap**, LinuxCNC exports **.ngc** and the other posts export **.nc**. Checked operations retain tree order. Review the NC preview and the controller’s support for the selected motions. Continuous four-axis cutting requires inverse-time feed (G93).
-
-The **Mach3** post uses the planned motion mode, including G61/G64 transitions for eligible hybrid paths. It supports manual tool changes using **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://app.oficinacam.com/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
-
-**GRBL 1.1 and LinuxCNC currently require one physical cutter and the same T number per file.** Multiple same-tool operations can share a file; a change in tool number or geometry blocks export. Export consecutive groups in machining order, complete a program, then change the cutter and set the new tip Z in the same G54 before running the next file. Both posts use **G49**, without tool-table length compensation or **M6**. GRBL emits no **G64/G61** and leaves trajectory planning to its firmware. LinuxCNC uses **G64 P… Q0**, with P bounded by the smaller of 0.01 mm and positive operation tolerance, rounded down; exact-mode paths or tolerances below 0.000001 mm use **G61**. LinuxCNC also declares **G97** for spindle RPM and ends with **M2**. Controller blending adds to CAM approximation and is not reproduced in simulation. See the [post-processor guide](https://app.oficinacam.com/manual-en.html#gcode-pos-processador), [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md) and [LinuxCNC path-control documentation](https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64). Software tests do not replace validation on the target machine.
-
-Each calculated operation and the footer display hours, minutes and seconds. The footer includes all saved operations, even unchecked ones; simulation and export use the selected subset. Pending paths produce a subtotal. Unsaved draft estimates appear separately.
-
-## Simulation and 3D navigation
-
-Select the operations in the tree and choose **Simulate**. Simulated removal accumulates in tree order. Play, pause, restart or jump to the end. Drag the playback bar to move it. The 1×, 10×, 50× and 200× speeds affect playback only.
-
-- **Inspect finish** selects the detailed finishing grid, switches to simulated stock, hides the tool and uses raking light. Compare the reported XY spacing with the smallest feature you need to inspect.
-- **Stock material** offers Default, Walnut, Oak, Pine, Ipe, Peroba, MDF, Plywood, Aluminum, Graphite and Steel. This changes the preview. To change feeds, use the tool and material presets.
-- **Show toolpaths** reveals the paths during simulation. Red marks entries, green cutting and yellow travel outside stock or rapid movement. Close the simulation to return to the model and selected paths.
-
-Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. In **Application settings → SpaceMouse**, check the connection, connect or disconnect, and set the automatic connection preference. The app uses the **3DconnexionJS** SDK and the local **3DxWare** driver. Use **Connect** manually if your browser requires interaction. [SDK terms](dist/3dconnexion-LICENSE.txt)
-
-## Projects, saving and recovery
-
-Click **+** next to the project tabs to start another job. **Open project** preserves existing work in its own tab. Each tab has its own model, setup, operation sequence, draft parameters, paths, file destination, autosave state and optional CAD link. Switching tabs keeps calculated paths. Tool, machine and preset libraries are shared across projects.
-
-Close a project with its tab's **×**. For unsaved changes, choose **Save**, **Discard** or **Cancel**; canceling or failing to save keeps the tab open. A calculation or file operation must finish or be canceled before switching projects. Each project's local backup is stored independently; the recovery selector under **Application settings → Project and recovery** lets you choose which project to recover.
-
-A `.ofcam` project stores geometry, setup, origin, fixtures, operations, selections, cutting data, the applied machine and controller. Depending on the source it can include the original STEP, imported vectors or editable image data. Reopen an editable relief or Photo V-Carve operation to adjust the stored settings. Older mesh-only projects may lack the original image.
-
-Reopening the file requires **Recalculate operations** before simulation or export. Generated toolpaths and simulated stock are rebuilt from the saved inputs.
-
-**Save project** writes directly from the toolbar. The **Project name** is stored inside the OFCAM and can be edited under **Application settings → Project and recovery**. It supplies the suggested filename, but remains independent of the actual filename: choosing another filename or opening an externally renamed file preserves the saved project name. The first save opens a destination picker where supported; later saves update the same authorized file. Use **Save project as…** to choose another destination. Browsers without persistent file access ask for **Project name** on the first save or Save as and download a file named after it.
-
-**Opening an existing project enables autosave immediately**, without requiring a manual save first. After opening or the first save, changes are saved on a debounced schedule. Where supported and authorized, the linked file is updated; otherwise a local recovery copy is maintained. Permission is requested only when needed. The status below the tree distinguishes file updates from local-only recovery; autosave cannot replace a previously downloaded file in a browser without persistent file access.
-
-Recovery is available in the startup dialog and under **Application settings → Recover local copy**. It belongs to the same browser, profile and address and may be erased when clearing browser data. Save a current OFCAM before transferring work.
-
-### Transfer application settings
-
-Open the **gear to the right of GitHub → Export settings** to download one JSON containing the **tool, machine and material preset libraries**, selected language and startup-window preference. On another computer, use **Import settings** in the startup dialog or the settings gear, inspect the counts in the preview and click **Apply import**. Canceling or pressing Esc during the startup preview abandons that import while keeping the startup dialog and typed project name. Applying updates the libraries and preferences without opening, creating or recovering a project. Import replaces the local libraries rather than merging them; export the destination's settings first if you want to keep a copy.
-
-The settings file excludes models, machining projects, local recovery copies, file permissions and MCP credentials. Transfer your `.ofcam` separately. The open project retains its operation data and applied machine.
-
-## Desktop integrations
-
-### SolidCraft connection (desktop only)
-
-On an empty desktop project tab, use **Import model → From SolidCraft** to select a body from the active SolidCraft document and connect it to the CAM project. Both applications run on the same computer. If needed, enable **Preferences → Assistant → Agents through MCP → Let AI agents connect** in SolidCraft; see its [official control protocol](https://github.com/tangency-labs/solidcraft/blob/main/docs/control-protocol.md). Activate another document in SolidCraft to choose one of its bodies.
-
-After importing, select the model in the tree to open the **Configure model** panel. For a computer file, it offers linked-file refresh, embedded STL export and part orientation. For a SolidCraft model, it also provides document/body selection, **Import and link**, **Update automatically**, **Update now** and **Unlink**. There is no separate SolidCraft header button. Export and orientation remain available for the embedded CAD mesh.
-
-Automatic updates are enabled initially. Only the active CAM project tab synchronizes; other tabs retain their own embedded mesh and link. Synchronization waits during calculations, simulation, pending edits or when another CAD document is active. Return to the linked CAD document and CAM project tab to resume. Geometry changes preserve machining parameters, invalidate toolpaths and retain recognizable region selections; review flagged regions and recalculate before exporting. Unchanged geometry keeps calculated paths. Deleted or recreated bodies require explicit selection.
-
-The project keeps its embedded mesh, so CAM continues working with SolidCraft closed. For a saved CAD document, the link also stores an opaque saved-file identifier. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects when the same saved file and body are uniquely identified, even when the CAD session ID changes. With automatic updates disabled, **Update now** can reconnect that saved link explicitly. Matching names alone never restores a connection. Unsaved documents, moved files, older links without this identifier, or ambiguous matches require selecting and linking the body again. Tokens and raw local paths are excluded from portable projects.
-
-When SolidCraft can export the chosen body as STEP, the desktop connection stores the original STEP alongside its corresponding mesh and makes the CAD geometry available to compatible operations. Mesh bodies and unavailable STEP exports use STL transfer. The import places minimum X/Y at zero and the top at Z0 before CAM orientation. The CAM setup defines G54 independently of global CAD translations. Review the setup and selections after changes to the model bounds. [Illustrated SolidCraft integration guide](https://app.oficinacam.com/manual-en.html#solidcraft-desktop)
-
-### MCP server for AI assistants (desktop only)
-
-Open **the settings gear → MCP · AI assistants** to connect a compatible local AI client. The server is **disabled by default**, with project changes separately disabled. Enable it and apply to serve MCP Streamable HTTP at `http://127.0.0.1:49731/mcp`; the local port is configurable. Every request requires the installation's Bearer key, including read-only queries. **Copy HTTP configuration** provides the endpoint and authentication for your client. The application must remain open, and a cloud-hosted MCP client cannot reach this loopback address.
-
-An assistant can inspect projects, setup, operations and libraries. With **Allow project changes** enabled, the exposed commands can create a project, import STL content, change setup and operations, organize the sequence and start calculation jobs. Calls identify the target `projectId`; mutations check its revision to avoid applying stale changes to another tab or a newer edit. Calculations return a job identifier for status/cancellation. Project and G-code exports return content in chunks; MCP does not accept arbitrary filesystem paths or run CNC hardware. The authoritative command schemas are published through `tools/list`. `export_gcode` uses the project's selected post unless its optional `postProcessor` argument overrides that export with `mach3`, `grbl` or `linuxcnc`; the override does not change project settings.
-
-The connection panel shows status, masks the key initially, can rotate it and reports the last command without its arguments. Preferences are remembered per desktop installation; the key is excluded from OFCAM files and exported application settings. Client configuration formats vary: adapt the copied HTTP configuration to the client's URL/header fields. Data returned to the client is handled by the chosen client and AI provider. This MCP server is separate from the SolidCraft mesh connection and is not included in the browser application. See the dedicated [MCP and AI assistants guide](https://app.oficinacam.com/manual-en.html#mcp-desktop) for setup, project revisions, jobs and troubleshooting.
-
-## Verification and limits
-
-Oficina CAM plans three-axis machining from above. Undercuts may need another setup. Simulated stock is a sampled height field. Features smaller than the sampling interval can disappear. Reach analysis checks component envelopes at sampled locations. It cannot establish that a complete program is collision-free.
-
-Review G54, safe heights, tool dimensions, fixture positions, approach moves, retracts, spindle commands and controller settings before machining. CAM tolerance and controller blending are independent. Verify the code on your actual setup before cutting material.
-
-## Installation and local use
-
-### Install on Windows, macOS or Linux
-
-Download an installer from [Releases](https://github.com/gitalexcampos/oficina-cam/releases):
-
-| Platform | Package |
-| --- | --- |
-| Windows x64 | `.exe` (NSIS) or `.msi` |
-| macOS Apple Silicon | `macos-arm64.dmg` |
-| macOS Intel | `macos-x64.dmg` |
-| Linux x64 | `.AppImage` or `.deb` |
-
-Full filenames include the application name and version. Windows may require WebView2 on first installation. On macOS, open the DMG and copy the app to Applications. On Linux, install the DEB with your package manager or allow execution of the AppImage; the DEB declares WebKitGTK 4.1 dependencies.
-
-The installed app calculates paths and opens its bundled manual offline. Initial dependency installation and external links may require internet. Local data is stored separately from installed files. Transfer work using .ofcam projects and tool/preset/machine JSON backups; the desktop app does not automatically read private browser storage.
-
-Desktop packages use ad-hoc macOS signing without Apple notarization and have no commercial Windows signing certificate. Release `SHA256SUMS.txt` files allow installer integrity checks. The updater has its own signature verification; this is separate from operating-system code signing.
-
-### Update an installed desktop app
-
-The version button in the header displays the installed version. The desktop app checks the latest stable GitHub release on startup. When a newer release is available, the button offers **Update**. Clicking it checks again, saves the project and settings when possible, downloads the matching package, verifies its signature and starts installation. Finish calculations and save or discard pending operation and library edits first. The app restarts after installation and offers a retry if automatic restart fails.
-
-No update is installed just by launching the app. If a successful check finds no newer version, the dialog says the installed version is current. A connection or server error is shown as a failed check, never as confirmation that you have the latest version. The browser application does not show the desktop updater.
-
-The updater supports Windows NSIS/MSI, Linux AppImage/DEB and macOS Intel/Apple Silicon. The operating system may require installation permissions. If the installed version has no updater, back up projects and settings and use the [latest installer](https://github.com/gitalexcampos/oficina-cam/releases/latest).
-
-### Run the source
-
-Install Git and Node.js. The application is tested with Node.js 24. Browser calculations use JavaScript ES modules and native APIs, independently of Tauri.
-
-```sh
-git clone https://github.com/gitalexcampos/oficina-cam.git
-cd oficina-cam
-npm ci
-npm start
-```
-
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `dist/`; reload after editing source. Stop it with Ctrl+C. Use the local server for the modular app so ES modules and Workers load correctly.
-
-### Build the web app and manuals
-
-```sh
-npm run build
-```
-
-This generates `site/index.html`, six illustrated manuals, the CAD loader, workers, OpenCV files, license notices and GitHub Pages configuration. Serve the **entire** `site/` directory. The web build loads some components separately. To host it under your own domain, review `site/CNAME` first.
-
-### Build the portable app and offline manuals
-
-After `npm ci`, run these commands from the repository root.
-
-```sh
-node portable.mjs portable-output
-node build-manual.mjs portable-output
-```
-
-Open `portable-output/Oficina-CAM.html` in a browser. The portable build embeds the CAM, CAD and image components. To read the English guide offline, open `portable-output/manual-en.html` directly. The other files are `manual.html` (Portuguese), `manual-es.html`, `manual-de.html`, `manual-it.html` and `manual-fr.html`. Each standalone manual embeds navigation, search, diagrams and screenshots. The browser’s **Help → Documentation** opens the online guide.
-
-The bundled WebAssembly kernel is already in the repository. For Rust source changes, follow the [kernel build and test instructions](roughing-core/README.md) and run `npm run build:roughing` before rebuilding the app.
-
-### Build the desktop application
-
-Install Node.js 24, stable Rust and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. Run the following from the repository root.
-
-```sh
-npm ci
-npm run desktop:dev
-```
-
-To generate installers locally:
-
-```sh
-npm run desktop:build
-```
-
-`build-desktop.mjs` copies public application assets and generated manuals into `desktop-dist/` and switches to the desktop bootstrap. `src-tauri/` contains the native window and file integration. Do not edit or commit generated `desktop-dist/` or `src-tauri/target/` content.
-
-For a desktop release, keep versions synchronized in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, together with their lockfiles. Use **Actions → Release desktop → Run workflow**, or a `v*` tag when deliberately publishing a release. The workflow tests the application and builds Windows x64, Linux x64 and both macOS architectures. A published version is not overwritten; fixes need a new release version. Ordinary web updates do not require this workflow.
-
-Signed updater artifacts require the GitHub Actions secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (the password used for that key). The matching public key is configured in `src-tauri/tauri.conf.json`. Keep the private key and password out of source, logs and release assets, and retain a secure backup: installed versions trust that public key for future updates. The release workflow publishes signed packages and `latest.json` for the official latest-release endpoint only after validation. See the [Tauri updater documentation](https://v2.tauri.app/plugin/updater/) for key generation and signing configuration. Operating-system signing/notarization is a separate process.
-
-### Validate changes
-
-```sh
-npm test
-npm run build
-```
-
-The suite covers geometry, tool clearance, residual stock, post-processing, simulation, project persistence, libraries, timing and user-interface flows. The multilingual manual build also checks chapter IDs, internal links and standalone navigation scripts.
-
-## Source and contributions
-
-- `main` holds source, tests and documentation. The editable browser application is in `dist/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
-- `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
-- Edit the English chapters in `manual-en-workflow.mjs`, `manual-en-operations.mjs` and `manual-en-tools.mjs`. Portuguese uses the corresponding names without `-en`. Spanish uses `-es`. German, French and Italian use `manual-de.mjs`, `manual-fr.mjs` and `manual-it.mjs`. Keep the chapter IDs and links aligned across editions.
-- `manual-news.mjs` holds the current release highlights. `manual-pictures.mjs` and `manual-screenshots/` supply localized illustrations. See [the capture script](tests/manual-screenshots.cjs) for regenerating the interface photos. Run `node build-manual.mjs portable-output` to check all six manuals.
-- Interface translations are in `dist/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
-
-When reporting a bug, include the operation, parameters, platform and steps to reproduce it. Only share models and projects you have permission to publish.
-
-## License
-
-Original Oficina CAM code and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 Alex Campos.
-
-Third-party components retain their own licenses and notices. Local STEP and IGES import uses occt-import-js and Open CASCADE. The packages include the LGPL 2.1 texts, the OCCT exception and links to the exact corresponding source. See [CAD license and rebuild instructions](CAD-LICENSE.txt). In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [dist/3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
-
-The local contrast option uses [OpenCV.js 4.10.0](dist/vendor/opencv-4.10.0/LICENSE.txt). The web app loads it on demand. Offline distributions bundle it locally.
+<p align="center">
+  <img src="src-tauri/icons/128x128.png" width="96" height="96" alt="Oficina CAM logo">
+</p>
+
+<h1 align="center">Oficina CAM</h1>
+
+<p align="center">
+  <strong>Open-source CAM for 3-axis and 4-axis CNC milling.</strong><br>
+  Plan, simulate and export toolpaths in your browser or on Windows, macOS and Linux.
+</p>
+
+<p align="center">
+  <a href="https://github.com/gitalexcampos/oficina-cam/releases/latest"><img src="https://img.shields.io/github/v/release/gitalexcampos/oficina-cam?label=release&amp;color=167ba3" alt="Latest release"></a>
+  <a href="https://github.com/gitalexcampos/oficina-cam/actions/workflows/release.yml"><img src="https://github.com/gitalexcampos/oficina-cam/actions/workflows/release.yml/badge.svg" alt="Desktop release checks"></a>
+  <a href="https://github.com/gitalexcampos/oficina-cam/releases"><img src="https://img.shields.io/github/downloads/gitalexcampos/oficina-cam/total?color=16806a" alt="GitHub downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-167ba3" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/three-axis-walnut.gif" width="100%" alt="Oficina CAM simulating a ball end mill following the carved details of a walnut cross in X, Y and Z">
+  <br>
+  <em>3D Parallel finishing on a walnut cross. The workpiece stays fixed as the cutter moves in X, Y and Z.</em>
+</p>
+
+<p align="center">
+  <strong><a href="https://app.oficinacam.com/">Open in browser</a></strong> ·
+  <strong><a href="https://github.com/gitalexcampos/oficina-cam/releases/latest">Download desktop</a></strong> ·
+  <a href="https://www.oficinacam.com/">Website</a> ·
+  <a href="https://app.oficinacam.com/manual-en.html">Manual</a> ·
+  <a href="GUIDE.md">Project guide</a> ·
+  <a href="https://github.com/gitalexcampos/oficina-cam/issues">Issues</a>
+</p>
+
+## Features
+
+- **3-axis milling.** Arrange multiple parts on one blank. Face stock, rough pockets, drill holes and finish curved surfaces with parallel, constant Z or scallop passes.
+- **Indexed 4-axis machining (3+1).** Choose several A angles for one operation. The stock rotates between cuts, and the simulation carries the remaining material from one position to the next.
+- **Continuous 4-axis machining.** Wrap a drawing or height map around a cylinder. Rough a 3D part, revisit remaining stock and finish with longitudinal, circular or spiral passes.
+- **Engraving and reliefs.** Follow open or closed lines with Trace, carve lettering with V-Carve, or turn an image into engraving passes with Photo V-Carve.
+- **Simulation and workholding.** Inspect stock removal, tool reach and estimated machining time. Check the holder, chuck, jaws and tailstock for close approaches and possible collisions.
+- **Local workflow.** Import STL, OBJ, STEP, IGES, DXF, SVG, PNG and JPEG files. Save editable `.ofcam` projects. The desktop app also supports [SolidCraft](GUIDE.md#solidcraft-connection-desktop-only) and [MCP](GUIDE.md#mcp-server-for-ai-assistants-desktop-only).
+- **G-code.** Choose Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1 or DDCS Expert. See the [controller guide](GUIDE.md#operation-sequence-and-g-code) for output options.
+
+> Four-axis machining is experimental. It uses one model with the A axis parallel to X. Continuous rotation requires inverse-time feed (G93). Check your controller, actual fixture dimensions, work offsets and tool clearances before cutting.
+
+## For developers
+
+Use Node.js 24. From the repository root, run `npm ci` and `npm start`, then open [localhost:4173](http://127.0.0.1:4173/).
+
+- **Web.** Edit the source in [`dist/`](dist/). Run `npm test` for regressions and `npm run build` to generate the web app and six manuals in `site/`.
+- **CAM kernel.** The [Rust kernel](roughing-core/README.md) ships as WebAssembly. After changing Rust code, run `npm run build:roughing` before testing the app.
+- **Desktop.** Follow the [Tauri setup](GUIDE.md#build-the-desktop-application), then use `npm run desktop:dev`. The [portable build](GUIDE.md#build-the-portable-app-and-offline-manuals) runs from a local HTML file.
+- **Contributing.** Include the operation, tool, settings and steps to reproduce a bug. Share only models you have permission to publish. See the [MIT license](LICENSE) and [third-party notices](GUIDE.md#license).
