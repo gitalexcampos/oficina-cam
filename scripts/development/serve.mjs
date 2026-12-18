@@ -8,7 +8,7 @@ const cadAssets=new Map(
  ['occt-import-js.js','occt-import-js.wasm','license.occt.txt','license.occt-import-js.txt']
   .map(name=>['/'+name,path.join(cadRoot,name)])
 );
-for(const name of ['CAD-LICENSE.txt','OCCT-LGPL-EXCEPTION.txt'])cadAssets.set('/'+name,path.resolve(name));
+for(const name of ['CAD-LICENSE.txt','OCCT-LGPL-EXCEPTION.txt'])cadAssets.set('/'+name,path.resolve('licenses',name));
 const contentTypes={'.html':'text/html','.css':'text/css','.js':'text/javascript','.wasm':'application/wasm','.txt':'text/plain'};
 
 http.createServer((req,res)=>{

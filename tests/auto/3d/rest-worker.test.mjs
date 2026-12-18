@@ -10,7 +10,7 @@ import {analyzeToolReach} from '../../../dist/tool-reach-analysis.js';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-rest-worker-'));
-const build=spawnSync(process.execPath,['portable.mjs',directory],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
+const build=spawnSync(process.execPath,['scripts/build/portable.mjs',directory],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
 const html=fs.readFileSync(path.join(directory,'Oficina-CAM.html'),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];assert.ok(script);new vm.Script(script);
 const literal=script.match(/const workerURL=URL.createObjectURL\(new Blob\(\[("(?:[^"\\]|\\.)*")\]/)?.[1];assert.ok(literal);
 let decoded=0;

@@ -1,4 +1,4 @@
-// Run with playwright-core, CAM_BROWSER and the directory produced by portable.mjs.
+// Run with playwright-core, CAM_BROWSER and the directory produced by npm run portable.
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');

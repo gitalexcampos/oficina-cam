@@ -8,7 +8,7 @@ import {simulationMotionSegments} from '../../../dist/simulation.js';
 import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
 
 const output=process.argv[2]??'portable-output/fixtures-preview';
-const build=spawnSync(process.execPath,['portable.mjs',output],{encoding:'utf8'});
+const build=spawnSync(process.execPath,['scripts/build/portable.mjs',output],{encoding:'utf8'});
 assert.equal(build.status,0,build.stderr||build.stdout);
 const html=fs.readFileSync(path.join(output,'Oficina-CAM.html'),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
 assert.ok(script,'actual standalone application script exists');new vm.Script(script,{filename:'fixtures-portable-app.js'});

@@ -277,8 +277,8 @@ npm start</code></pre>
  <pre><code>npm run build</code></pre>
  <p>Para hospedar a web, use toda a pasta site/. Ela inclui seis manuais, workers, Open CASCADE e OpenCV. Copiar apenas site/index.html deixa parte das importações indisponível.</p>
  <p>Para gerar o aplicativo autônomo e os seis manuais offline, rode os dois comandos no repositório e leve a pasta de saída inteira.</p>
- <pre><code>node portable.mjs portable-output
-node build-manual.mjs portable-output</code></pre>
+ <pre><code>npm run portable
+npm run manual</code></pre>
  <p>O resultado é <code>portable-output/Oficina-CAM.html</code>. Essa geração é feita uma vez no computador com Node.js; o computador que abre o arquivo pronto não precisa dele. Recursos dependentes de driver ou permissões, como SpaceMouse e acesso persistente aos arquivos, continuam sujeitos ao ambiente.</p>
  <p>A versão publicada não deve ser tratada como um aplicativo offline instalado automaticamente. Para trabalhar sem conexão de forma previsível, guarde a versão portátil gerada. No protocolo de arquivo local, a persistência das bibliotecas pode variar conforme navegador e caminho; conserve os backups JSON e o projeto .ofcam.</p>
  <h2 id="instalacao-organizacao">Organização e atualização</h2>

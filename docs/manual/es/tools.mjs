@@ -271,8 +271,8 @@ npm start</code></pre>
 <pre><code>npm run build</code></pre>
 <p>Para publicar la web, use toda la carpeta site/. Incluye seis manuales, workers, Open CASCADE y OpenCV. Copiar solo site/index.html impide algunas importaciones.</p>
 <p>Para la aplicación autónoma y los seis manuales sin conexión, ejecute ambos comandos en el repositorio y copie la carpeta completa.</p>
-<pre><code>node portable.mjs portable-output
-node build-manual.mjs portable-output</code></pre>
+<pre><code>npm run portable
+npm run manual</code></pre>
 <p>El resultado es <code>portable-output/Oficina-CAM.html</code>. Esa generación se realiza una vez en el ordenador con Node.js; el ordenador que abre el archivo ya creado no lo necesita. Los recursos dependientes de controladores o permisos, como SpaceMouse y el acceso persistente a archivos, siguen sujetos al entorno.</p>
 <p>La versión publicada no debe tratarse como una aplicación sin conexión instalada automáticamente. Para trabajar sin conexión de manera previsible, conserve la versión portátil generada. En el protocolo de archivo local, la persistencia de las bibliotecas puede variar según el navegador y la ruta; conserve las copias JSON y el proyecto .ofcam.</p>
 <h2 id="instalacao-organizacao">Organización y actualización</h2>

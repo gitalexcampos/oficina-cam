@@ -10,12 +10,12 @@ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-rotary-'));
 const sources=Object.fromEntries(ROTARY_ASSETS.map(file=>[file,fs.readFileSync(path.join(root,'dist',file),'utf8')]));
 const build=(folder,...args)=>{
  const out=path.join(tmp,folder);
- execFileSync(process.execPath,['portable.mjs',out,'--separate-cad','--separate-opencv',...args],{cwd:root});
+ execFileSync(process.execPath,['scripts/build/portable.mjs',out,'--separate-cad','--separate-opencv',...args],{cwd:root});
  return fs.readFileSync(path.join(out,'Oficina-CAM.html'),'utf8');
 };
 try{
  const web=build('web','--separate-rotary'),portable=build('portable');
- assert.match(fs.readFileSync(path.join(root,'build-pages.mjs'),'utf8'),/'--separate-rotary'/);
+ assert.match(fs.readFileSync(path.join(root,'scripts/build/build-pages.mjs'),'utf8'),/'--separate-rotary'/);
  assert.doesNotMatch(web,/<script[^>]*id="portable-rotary"|__ROTARY_REVISION__/);
  assert.match(web,/const revision='[0-9a-f]{16}'/);
  for(const [file,source] of Object.entries(sources)){

@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const script=fileURLToPath(new URL('../../../collect-desktop-artifacts.mjs',import.meta.url));
+const script=fileURLToPath(new URL('../../../scripts/release/collect-desktop-artifacts.mjs',import.meta.url));
 const version='0.79.0',product='Oficina CAM',slug='oficina-cam',commit='fixture-commit';
 const fixtures=[
  {platform:'linux-x64',target:'x86_64-unknown-linux-gnu',files:[['deb',`${slug}_${version}_amd64.deb`],['appimage',`${product}_${version}_amd64.AppImage`]]},

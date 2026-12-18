@@ -276,8 +276,8 @@ npm start</code></pre>
 <pre><code>npm run build</code></pre>
 <p>For web hosting, deploy the whole site/ directory. It includes six manuals, workers, Open CASCADE and OpenCV. Copying just site/index.html leaves some import functions unavailable.</p>
 <p>For a self-contained application and the six standalone manuals, run both commands in the repository and take the entire output folder with you.</p>
-<pre><code>node portable.mjs portable-output
-node build-manual.mjs portable-output</code></pre>
+<pre><code>npm run portable
+npm run manual</code></pre>
 <p>The result is <code>portable-output/Oficina-CAM.html</code>. Generation runs once on the computer with Node.js; the computer opening the completed file does not need it. Features depending on drivers or permissions, such as SpaceMouse and persistent file access, still depend on the environment.</p>
 <p>The published version should not be treated as an automatically installed offline app. For predictable offline work, keep the generated portable edition. With local-file URLs, library persistence may vary by browser and path; retain JSON backups and the .ofcam project.</p>
 <h2 id="instalacao-organizacao">Organization and updates</h2>

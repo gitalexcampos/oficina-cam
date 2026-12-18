@@ -1,5 +1,5 @@
 import {createPortableCADPayload} from './build-cad.mjs';
-import {ROTARY_ASSETS} from './dist/rotary-loader.js';
+import {ROTARY_ASSETS} from '../../dist/rotary-loader.js';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';import path from 'node:path';
 const appVersion=JSON.parse(fs.readFileSync('package.json','utf8')).version;

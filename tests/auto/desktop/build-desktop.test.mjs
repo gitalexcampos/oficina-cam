@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {prepareDesktop} from '../../../build-desktop.mjs';
+import {prepareDesktop} from '../../../scripts/build/build-desktop.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..'),source=path.join(root,'dist'),output=path.join(root,'desktop-dist');
 const original=fs.readFileSync(path.join(source,'index.html'),'utf8');

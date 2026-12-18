@@ -154,7 +154,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Separar instaladores e calcular hashes
-        run: node collect-desktop-artifacts.mjs ${{ matrix.id }} ${{ matrix.target }}
+        run: node scripts/release/collect-desktop-artifacts.mjs ${{ matrix.id }} ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.id }}
@@ -187,7 +187,7 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.verify.outputs.version }}
           RELEASE_SHA: ${{ needs.verify.outputs.commit }}
-        run: node desktop-release-manifest.mjs
+        run: node scripts/release/desktop-release-manifest.mjs
       - name: Criar Release completa
         env:
           GH_TOKEN: ${{ github.token }}

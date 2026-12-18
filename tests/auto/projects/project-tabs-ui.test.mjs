@@ -32,5 +32,5 @@ const workspace=fs.readFileSync('dist/workspace.js','utf8');
 const fileRibbon=workspace.slice(workspace.indexOf('const fileCommands'),workspace.indexOf('const importButton'));
 assert.match(fileRibbon,/'project-open'/);
 assert.doesNotMatch(fileRibbon,/'project-new'/,'New remains in the project tabs');
-assert.match(fs.readFileSync('portable.mjs','utf8'),/'project-tabs.js'/);assert.match(fs.readFileSync('portable.mjs','utf8'),/project-tabs\.css/);
+assert.match(fs.readFileSync('scripts/build/portable.mjs','utf8'),/'project-tabs.js'/);assert.match(fs.readFileSync('scripts/build/portable.mjs','utf8'),/project-tabs\.css/);
 console.log('PASS: project tab names, selection, keyboard navigation, stable controls, localized UI and explicit save/discard/cancel close choices.');

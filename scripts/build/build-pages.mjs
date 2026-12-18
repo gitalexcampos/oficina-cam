@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import {copyCADAssets} from './build-cad.mjs';
 import { spawnSync } from 'node:child_process';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const output = path.join(root, 'site');
-const build = spawnSync(process.execPath, ['portable.mjs', output, '--separate-cad', '--separate-opencv', '--separate-rotary'], {
+const build = spawnSync(process.execPath, ['scripts/build/portable.mjs', output, '--separate-cad', '--separate-opencv', '--separate-rotary'], {
   cwd: root,
   stdio: 'inherit',
 });
@@ -23,7 +23,7 @@ fs.mkdirSync(path.join(output,opencv),{recursive:true});
 for(const file of ['opencv.js','LICENSE.txt'])fs.copyFileSync(path.join(root,'dist',opencv,file),path.join(output,opencv,file));
 fs.writeFileSync(path.join(output, '.nojekyll'), '');
 fs.writeFileSync(path.join(output, 'CNAME'), 'app.oficinacam.com\n');
-const manual = spawnSync(process.execPath, ['build-manual.mjs', output], {cwd: root, stdio: 'inherit'});
+const manual = spawnSync(process.execPath, ['scripts/build/build-manual.mjs', output], {cwd: root, stdio: 'inherit'});
 if (manual.error) throw manual.error;
 if (manual.status !== 0) process.exit(manual.status || 1);
 console.log('GitHub Pages: site/index.html, seis manuais ilustrados e site/.nojekyll');

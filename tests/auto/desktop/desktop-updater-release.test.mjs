@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createDesktopReleaseManifest,signatureText} from '../../../desktop-release-manifest.mjs';
+import {createDesktopReleaseManifest,signatureText} from '../../../scripts/release/desktop-release-manifest.mjs';
 
-const script=fileURLToPath(new URL('../../../collect-desktop-artifacts.mjs',import.meta.url));
+const script=fileURLToPath(new URL('../../../scripts/release/collect-desktop-artifacts.mjs',import.meta.url));
 const version='0.85.0',commit='test-source-commit',product='Oficina CAM';
 const fixtures=[
  {id:'windows-x64',target:'x86_64-pc-windows-msvc',bundles:[['nsis',`${product}_${version}_x64-setup.exe`],['msi',`${product}_${version}_x64_en-US.msi`]]},

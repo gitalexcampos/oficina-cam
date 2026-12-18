@@ -1,4 +1,4 @@
-// Run after build-pages.mjs and portable.mjs. All HTTP traffic stays on loopback.
+// Run after npm run build and npm run portable. All HTTP traffic stays on loopback.
 // node tests/browser/boot-browser.cjs <portable output directory>
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');

@@ -211,8 +211,8 @@ Abra http://127.0.0.1:4173 e use Ctrl+C para encerrar o servidor. Os módulos ed
 
 Para gerar o HTML portátil e os seis manuais, execute na raiz após npm ci
 
-    node portable.mjs portable-output
-    node build-manual.mjs portable-output
+    npm run portable
+    npm run manual
 
 Abra portable-output/Oficina-CAM.html. Para consultar o manual em português offline, abra portable-output/manual.html diretamente. Os outros idiomas usam manual-en.html, manual-es.html, manual-de.html, manual-it.html e manual-fr.html. O link Ajuda → Documentação da versão de navegador usa o endereço online.
 

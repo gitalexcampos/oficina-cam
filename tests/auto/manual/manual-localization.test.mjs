@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {renderManual} from '../../../build-manual.mjs';
+import {renderManual} from '../../../scripts/build/build-manual.mjs';
 import {manualDiagrams} from '../../../docs/manual/pt/diagrams.mjs';
 import {diagramTranslations as enDiagrams} from '../../../docs/manual/en/diagrams.mjs';
 import {diagramTranslations as esDiagrams} from '../../../docs/manual/es/diagrams.mjs';
@@ -214,7 +214,7 @@ for(const language of languages)runNavigation(language);
 // Exercise the public CLI used by Pages. No generated artifacts enter the source tree.
 const tempBase=fs.realpathSync(os.tmpdir()),output=fs.mkdtempSync(path.join(tempBase,'oficina-manual-languages-'));
 try{
- const command=spawnSync(process.execPath,['build-manual.mjs',output],{cwd:root,encoding:'utf8'});
+ const command=spawnSync(process.execPath,['scripts/build/build-manual.mjs',output],{cwd:root,encoding:'utf8'});
  assert.equal(command.status,0,command.stderr||command.stdout);
  assert.deepEqual(fs.readdirSync(output).sort(),['manual-de.html','manual-en.html','manual-es.html','manual-fr.html','manual-it.html','manual.html']);
  for(const language of languages){const name=language==='pt'?'manual.html':'manual-'+language+'.html';assert.equal(fs.readFileSync(path.join(output,name),'utf8'),built[language].html,'CLI and rendered '+language+' manual match');}
