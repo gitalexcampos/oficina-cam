@@ -1,6 +1,60 @@
 // Only loaded with the optional indexed A modules. Gear and angles live in
 // the machine snapshot. Stock size, manual sweep and clearance live in setup.
 const words={
+ exampleTitle:['Montagem de exemplo','Example setup','Montaje de ejemplo','Beispielaufspannung','Montaggio di esempio','Montage d’exemple','Пример установки'],
+ exampleNotice:[
+  'As medidas são de exemplo. A montagem real não foi verificada.',
+  'These dimensions are examples. The actual setup has not been verified.',
+  'Las medidas son de ejemplo. No se ha verificado el montaje real.',
+  'Die Maße sind Beispiele. Die tatsächliche Aufspannung wurde nicht geprüft.',
+  'Le misure sono di esempio. Il montaggio reale non è stato verificato.',
+  'Les dimensions sont données à titre d’exemple. Le montage réel n’a pas été vérifié.',
+  'Размеры приведены для примера. Фактическая установка не проверена.'
+ ],
+ exampleRisk:[
+  'Há risco de colisão. Antes de usinar, confira as medidas da placa, das castanhas, do contraponto e do porta-ferramentas. Atualize o cadastro da máquina e recalcule os percursos.',
+  'There is a collision risk. Before machining, check the chuck, jaws, tailstock and tool holder dimensions. Update the machine profile and recalculate the toolpaths.',
+  'Hay riesgo de colisión. Antes de mecanizar, compruebe las medidas del plato, las mordazas, el contrapunto y el portaherramientas. Actualice el perfil de la máquina y recalcule las trayectorias.',
+  'Kollisionsgefahr. Prüfen Sie vor der Bearbeitung die Maße von Spannfutter, Spannbacken, Reitstock und Werkzeughalter. Aktualisieren Sie das Maschinenprofil und berechnen Sie die Werkzeugwege neu.',
+  'Rischio di collisione. Prima di lavorare il pezzo, verificare le misure di mandrino, griffe, contropunta e portautensile. Aggiornare il profilo della macchina e ricalcolare i percorsi.',
+  'Risque de collision. Avant l’usinage, vérifiez les dimensions du mandrin, des mors, de la poupée mobile et du porte-outil. Mettez à jour le profil de la machine et recalculez les parcours.',
+  'Возможна коллизия. До начала обработки проверьте размеры патрона, кулачков, задней бабки и держателя инструмента. Обновите профиль станка и пересчитайте траектории.'
+ ],
+ exampleAck:[
+  'Entendo que as medidas são de exemplo e que preciso conferir a montagem real antes de usinar.',
+  'I understand these dimensions are examples and I must check the actual setup before machining.',
+  'Entiendo que las medidas son de ejemplo y que debo comprobar el montaje real antes de mecanizar.',
+  'Ich verstehe, dass die Maße Beispiele sind und ich die tatsächliche Aufspannung vor der Bearbeitung prüfen muss.',
+  'Ho capito che le misure sono di esempio e devo verificare il montaggio reale prima della lavorazione.',
+  'Je comprends que ces dimensions sont des exemples et que je dois vérifier le montage réel avant l’usinage.',
+  'Я понимаю, что размеры приведены для примера и перед обработкой нужно проверить фактическую установку.'
+ ],
+ outputTitle:['Verificação de fixação incompleta','Incomplete workholding check','Comprobación de sujeción incompleta','Unvollständige Spannmittelprüfung','Verifica dello staffaggio incompleta','Vérification du bridage incomplète','Неполная проверка крепления'],
+ outputMissing:['Sem medidas para verificar','No dimensions to check','Faltan medidas para verificar','Fehlende Maße zur Prüfung','Misure mancanti per la verifica','Dimensions manquantes pour la vérification','Нет размеров для проверки'],
+ outputRisk:[
+  'A ferramenta ou o porta-ferramentas pode atingir uma peça da fixação que não foi cadastrada. Confira a montagem real e os movimentos durante o corte e o giro.',
+  'The cutter or holder could hit a fixture that was not added to the setup. Check the actual workholding and all cutting and rotary moves.',
+  'La herramienta o el portaherramientas podría chocar con un elemento de sujeción sin registrar. Revise el montaje real y los movimientos de corte y giro.',
+  'Werkzeug oder Halter können mit nicht erfassten Spannmitteln kollidieren. Prüfen Sie die tatsächliche Aufspannung sowie alle Schnitt- und Drehbewegungen.',
+  'L’utensile o il portautensile potrebbe urtare uno staffaggio non registrato. Verificare il montaggio reale e i movimenti di taglio e rotazione.',
+  'L’outil ou le porte-outil peut heurter un élément de bridage non renseigné. Vérifiez le montage réel ainsi que les mouvements de coupe et de rotation.',
+  'Инструмент или патрон может столкнуться с неуказанным креплением. Проверьте реальную установку и все движения при резании и повороте.'
+ ],
+ outputAck:[
+  'Entendo o risco e quero prosseguir desta vez sem a verificação completa.',
+  'I understand the risk and want to proceed this time without a full check.',
+  'Entiendo el riesgo y quiero continuar esta vez sin la comprobación completa.',
+  'Ich verstehe das Risiko und möchte diesmal ohne vollständige Prüfung fortfahren.',
+  'Comprendo il rischio e desidero procedere questa volta senza la verifica completa.',
+  'Je comprends le risque et souhaite continuer cette fois sans vérification complète.',
+  'Я понимаю риск и хочу продолжить в этот раз без полной проверки.'
+ ],
+ outputReview:['Revisar máquina','Review machine','Revisar máquina','Maschine prüfen','Controlla macchina','Vérifier la machine','Проверить станок'],
+ outputCancel:['Cancelar','Cancel','Cancelar','Abbrechen','Annulla','Annuler','Отмена'],
+ outputPreview:['Ver código mesmo assim','Preview code anyway','Ver código de todos modos','Code trotzdem anzeigen','Mostra comunque il codice','Afficher le code quand même','Всё равно показать код'],
+ outputDownload:['Exportar mesmo assim','Export anyway','Exportar de todos modos','Trotzdem exportieren','Esporta comunque','Exporter quand même','Всё равно экспортировать'],
+ outputChanged:['O projeto mudou. Confira a seleção e tente novamente.','The project changed. Check your selection and try again.','El proyecto cambió. Compruebe la selección y vuelva a intentarlo.','Das Projekt wurde geändert. Auswahl prüfen und erneut versuchen.','Il progetto è cambiato. Verifica la selezione e riprova.','Le projet a changé. Vérifiez la sélection et réessayez.','Проект изменился. Проверьте выбор и повторите попытку.'],
+ safetyMargin:['Margem de segurança','Safety margin','Margen de seguridad','Sicherheitsabstand','Margine di sicurezza','Marge de sécurité','Запас безопасности'],
  jaw:['castanha','jaw','mordaza','Spannbacke','griffa','mors',"кулачок"],
  drill:['broca','drill','broca','Bohrer','punta','foret',"сверло"],
  chuck:['placa','chuck','plato','Spannfutter','mandrino','mandrin',"зажимной патрон"],
@@ -30,12 +84,67 @@ export function rotaryGuardText(key,lang){
  const list=words[key];
  return list?.[['pt','en','es','de','it','fr','ru'].indexOf(lang)]??list?.[1]??'';
 }
+// The machine profile has already validated every supplied solid. A tailstock
+// is optional, but registering it alone can't verify the clamping end.
+export function rotaryOutputReview(machine,t){
+ const axis=machine?.rotaryA;
+ const missing=['chuck','jaws'].filter(part=>!axis?.[part]);
+ const holderMissing=![machine?.holderDiameter,machine?.holderLength].every(n=>Number.isFinite(n)&&n>0);
+ if(holderMissing)missing.push('holder');
+ return {
+  blocked:holderMissing&&!!(axis?.chuck||axis?.jaws||axis?.tailstock),
+  warning:[axis?.exampleHardware===true&&t('exampleNotice'),
+   missing.length?t('outputMissing')+' · '+missing.map(t).join(', '):''].filter(Boolean).join(' · ')
+ };
+}
+
+// Created anew on each request, never retained as project/session consent.
+export async function confirmRotaryOutput(machine,preview,t,doc=document){
+ const {blocked,warning}=rotaryOutputReview(machine,t);
+ if(blocked)throw Error(t('unknown')+' · '+t('holder'));
+ if(!warning)return 'proceed';
+ if(doc.getElementById('rotary-output-confirm'))return 'cancel';
+ const dialog=doc.createElement('dialog');
+ dialog.id='rotary-output-confirm';
+ dialog.dataset.i18nSkip='';
+ dialog.setAttribute('aria-labelledby','rotary-output-title');
+ dialog.setAttribute('aria-describedby','rotary-output-missing rotary-output-risk');
+ dialog.innerHTML='<h2 id="rotary-output-title"></h2><p id="rotary-output-missing"></p><p id="rotary-output-risk"></p>'+
+  '<label><input type="checkbox" id="rotary-output-ack" autocomplete="off"><span></span></label>'+
+  '<div><button type="button" id="rotary-output-cancel" autofocus></button>'+
+  '<button type="button" id="rotary-output-review"></button><button type="button" id="rotary-output-proceed" disabled></button></div>';
+ const node=id=>dialog.querySelector('#rotary-output-'+id);
+ const example=machine?.rotaryA?.exampleHardware===true;
+ node('title').textContent=t(example?'exampleTitle':'outputTitle');
+ node('missing').textContent=warning;
+ node('risk').textContent=t(example?'exampleRisk':'outputRisk');
+ dialog.querySelector('label span').textContent=t(example?'exampleAck':'outputAck');
+ const ack=node('ack'),proceed=node('proceed');
+ ack.checked=false;
+ ack.onchange=()=>{proceed.disabled=!ack.checked;};
+ proceed.textContent=t(preview?'outputPreview':'outputDownload');
+ let decision='cancel';
+ for(const id of ['cancel','review','proceed']){
+  if(id!=='proceed')node(id).textContent=t(id==='cancel'?'outputCancel':'outputReview');
+  node(id).onclick=()=>{
+   if(id==='proceed'&&(!ack.checked||proceed.disabled))return;
+   decision=id;dialog.close();
+  };
+ }
+ // Escape closes this dialog only, keeping the output panel and draft intact.
+ dialog.onkeydown=event=>event.stopPropagation();
+ doc.body.append(dialog);
+ try{
+  await new Promise(resolve=>{dialog.onclose=resolve;dialog.showModal();});
+  return decision;
+ }finally{dialog.remove();}
+}
 export function rotaryHitText(t,hit){
  const where=Number.isFinite(hit.angle)?' · A'+hit.angle+'°':'';
  const part=hit.jaw?t('jaw')+' '+hit.jaw:t(hit.part),tool=t(hit.tool==='cutter'&&hit.drill?'drill':hit.tool);
  const text=hit.kind==='collision'&&part&&tool?t('collision')+' · '+tool+' × '+part:
   hit.kind==='unknown'&&tool?t('unknown')+' · '+tool:hit.kind==='unsafe'?t('unsafe'):t('invalid');
- return text+where;
+ return text+where+(hit.safetyMargin>0?' · '+t('safetyMargin')+' '+hit.safetyMargin+' mm':'');
 }
 export function checkAxisTravel(a,angle,t){
  if(a&&(angle<a.minAngle||angle>a.maxAngle))throw Error(t('travel')+' · A'+angle+'° ('+a.minAngle+'° … '+a.maxAngle+'°)');
@@ -59,17 +168,26 @@ export function rotaryGrip(config,a,t){
 }
 
 export function guardRotarySetup(config,machine,kit,t){
- const a=machine?.rotaryA,fixtureRadius=Math.max(config.fixtureRadius,kit.rotaryFixtureRadius(a));
- const effective={...config,fixtureRadius};
+ const a=machine?.rotaryA?.exampleHardware?kit.rotaryStockAxis(machine.rotaryA,config):machine?.rotaryA,fixtureRadius=Math.max(config.fixtureRadius,kit.rotaryFixtureRadius(a));
+ const clearance=a?.safetyMargin===undefined?config.clearance:kit.rotaryWorkholdingClearance(a,config.clearance);
+ const effective={...config,fixtureRadius,clearance};
  const sweepRadius=kit.sweptRadius(effective);
  const degreesPerMinute=Math.min(config.degreesPerMinute,a?.maxFeed??Infinity);
  const hardware=!!(a?.chuck||a?.tailstock);
+ // Keep this warning with the file even after it leaves the screen on which
+ // the operator acknowledged the geometry limits. NC comments are ASCII.
+ const missing=!a?.chuck?'CHUCK AND JAWS NOT CHECKED':!a.jaws?'CHUCK JAWS NOT CHECKED':'';
+ const example=a?.exampleHardware===true;
+ const outputWarning=example?'(WARNING - EXAMPLE DIMENSIONS - '+(missing||'ACTUAL SETUP NOT VERIFIED')+')':
+  missing?'(WARNING - '+missing+')':'';
  const gap=rotaryGrip(config,a,t);
- const parts=['chuck','jaws','tip','tailstock'].filter(k=>a?.[k]||k==='tip'&&a?.tailstock).map(t);
+ const parts=['chuck','jaws','tip','tailstock'].filter(k=>a?.[k]||k==='tip'&&a?.tailstock).map(k=>
+  k==='jaws'&&example?t(k)+' Ø'+Number(a.jaws.gripDiameter.toFixed(3))+' mm':t(k));
  const note=[a&&machine.name,parts.join(' · '),t('envelope')+' '+(Math.ceil(sweepRadius*1000)/1000)+' mm',
   a&&'A '+a.minAngle+'° … '+a.maxAngle+'°',degreesPerMinute<config.degreesPerMinute&&t('limited')+' · '+degreesPerMinute+' °/min',
-  gap,t(hardware?'hardware':'manual')].filter(Boolean).join(' · ');
- return {hardware,effective,note,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
+  hardware&&a.safetyMargin>0&&t('safetyMargin')+' '+a.safetyMargin+' mm',
+  gap,t(example?'exampleNotice':hardware?'hardware':'manual')].filter(Boolean).join(' · ');
+ return {hardware,effective,note,outputWarning,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
   angle(value){checkAxisTravel(a,value,t);},
   verify(sequence,engine){
    if(!hardware)return;

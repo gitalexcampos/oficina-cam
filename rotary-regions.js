@@ -79,6 +79,27 @@ function selectionTint(){
 function coordinates(p,origin){
  return {x:p[0]-origin[0],a:wrap((Math.atan2(p[1]-origin[1],p[2]-origin[2])+origin[3])/rad)};
 }
+function drawStockEnds(ctx,project,origin,f,x){
+ // Indicate the registered blank past the two end faces. Drawing a
+ // ghost outline keeps the actual target visible for point picking.
+ ctx.save();ctx.strokeStyle='#85b7ce88';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+ const point=(u,theta)=>project([u+origin[0],origin[1]+f.diameter/2*Math.sin(theta),origin[2]+f.diameter/2*Math.cos(theta)]);
+ for(const side of [-1,1]){
+  const end=side*f.length/2,edge=f.offsetX+side*x/2;
+  if((end-edge)*side<.01)continue;
+  ctx.beginPath();
+  for(const u of [end,edge])for(let i=0;i<=64;i++){
+   const [h,k]=point(u,i*Math.PI/32);if(i)ctx.lineTo(h,k);else ctx.moveTo(h,k);
+  }
+  for(let i=0;i<8;i++){
+   const theta=i*Math.PI/4;
+   const [h,k]=point(edge,theta),[l,m]=point(end,theta);
+   ctx.moveTo(h,k);ctx.lineTo(l,m);
+  }
+  ctx.stroke();
+ }
+ ctx.restore();
+}
 function regionScene(host,kit,notify){
  const tint=selectionTint();
  let painter,job,cache,projection,coarse=false;
@@ -127,25 +148,7 @@ function regionScene(host,kit,notify){
      drawModel:(mesh,project)=>{
       const {ctx,W,H}=info;
       projection={mesh,project,origin};
-      // Indicate the registered blank past the two end faces. Drawing a
-      // ghost outline keeps the actual target visible for point picking.
-      ctx.save();ctx.strokeStyle='#85b7ce88';ctx.lineWidth=1;ctx.setLineDash([4,4]);
-      const point=(u,theta)=>project([u+origin[0],origin[1]+f.diameter/2*Math.sin(theta),origin[2]+f.diameter/2*Math.cos(theta)]);
-      for(const side of [-1,1]){
-       const end=side*f.length/2,edge=f.offsetX+side*x/2;
-       if((end-edge)*side<.01)continue;
-       ctx.beginPath();
-       for(const u of [end,edge])for(let i=0;i<=64;i++){
-        const [h,k]=point(u,i*Math.PI/32);if(i)ctx.lineTo(h,k);else ctx.moveTo(h,k);
-       }
-       for(let i=0;i<8;i++){
-        const theta=i*Math.PI/4;
-        const [h,k]=point(edge,theta),[l,m]=point(end,theta);
-        ctx.moveTo(h,k);ctx.lineTo(l,m);
-       }
-       ctx.stroke();
-      }
-      ctx.restore();
+      drawStockEnds(ctx,project,origin,f,x);
       painter??=host.createModelRenderer({tint,onRestore:host.draw});
       tint.windows=new Float32Array(64);tint.origin=origin;tint.active=active;
       for(const [i,r] of f.regions.entries())if(legal(r))tint.windows.set([r.x0,r.x1,(r.a0+r.span/2)*rad,r.span*rad/2],4*i);
@@ -407,7 +410,7 @@ export function mountRotaryRegions(host,kit,panel,settings){
   if(!enabled||operation!=='parallel'||!model||!settings.active())return null;
   return scene.create(settings.read(),model,idx,first,focus);
  }
- return {read:()=>enabled?rows.map(r=>({...r})):undefined,fill,preview,pick,stop,language,tr,
+ return {drawStockEnds,read:()=>enabled?rows.map(r=>({...r})):undefined,fill,preview,pick,stop,language,tr,
   picking:()=>pickMode&&enabled&&!!panel.offsetParent,show:s=>{info=s;update();},
   refresh:()=>{if(enabled)update();},
   validate:(f,d)=>{const err=issue(f,d);if(err)throw Error(tr(err));}};

@@ -1,5 +1,21 @@
-// G54 is fixed at the stock centre. These are also the solids drawn by the
-// 3+1 preview. x0 -> x1 is oriented, reversing X never changes the jaw phase.
+// The factory jaws move with the blank. Never infer the opening of a
+// measured chuck. Non-square blanks can have a gap, reported by rotaryGrip.
+export function rotaryStockAxis(axis,stock){
+ if(!axis?.exampleHardware||!axis.jaws)return axis;
+ const j=axis.jaws,w=stock.width??stock.diameter,h=stock.height??w;
+ if(!Number.isInteger(j.count)||j.count<2||j.count>12)return axis;
+ let opening=w;
+ if(stock.shape==='box'){
+  opening=0;
+  for(let i=0;i<j.count;i++){
+   const a=(j.phase+360*i/j.count)*Math.PI/180;
+   opening=Math.max(opening,w*Math.abs(Math.cos(a))+h*Math.abs(Math.sin(a)));
+  }
+ }
+ const gripDiameter=Math.max(opening,j.width/Math.tan(Math.PI/j.count));
+ return {...axis,jaws:{...j,gripDiameter}};
+}
+// G54 is fixed at the stock centre. x0 -> x1 is oriented; reversing X never changes jaw phase.
 export function rotaryFixtureSolids(a,length,signedAngle=0){
  const solids=[];
  if(!a)return solids;
@@ -22,6 +38,19 @@ export function rotaryFixtureSolids(a,length,signedAngle=0){
 const radialExtent=f=>f.part==='jaws'?Math.hypot(f.outer,f.halfWidth):Math.max(f.r0,f.r1);
 export function rotaryFixtureRadius(a){
  return Math.max(0,...rotaryFixtureSolids(a,0).map(radialExtent));
+}
+export function rotarySafetyMargin(axis){
+ const margin=axis?.safetyMargin;
+ if(margin===undefined)return 0;
+ if(!Number.isFinite(margin)||margin<0||margin>1000)throw Error();
+ return margin;
+}
+// The programmed sweep plane must clear both limits. A lift exactly at
+// the requested gap is still a tangency for the conservative GJK test.
+// Round the lift up in the planner, leaving room for the NC precision.
+export function rotaryWorkholdingClearance(axis,clearance){
+ const margin=rotarySafetyMargin(axis);
+ return axis?.chuck||axis?.tailstock?Math.max(clearance,margin+.002):clearance;
 }
 
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -148,7 +177,7 @@ function rotationEnvelope(config,a){
 // Neither the direction of a G0 nor a second sampling of user paths is used
 // as a substitute for the final, rounded simulation/NC stream.
 export function checkRotaryCollisions(sequence,config,machine,helpers={}){
- const a=machine?.rotaryA;
+ const a=rotaryStockAxis(machine?.rotaryA,config);
  if(!a?.chuck&&!a?.jaws&&!a?.tailstock)return null;
  const {simulationMotionSegments,createFixtureCollisionQuery}=helpers;
  let angle=sequence?.groups?.[0]?.angle,index=1,missing=null;
@@ -160,7 +189,8 @@ export function checkRotaryCollisions(sequence,config,machine,helpers={}){
   // During A motion the entire tool is above this plane, including at any
   // intermediate angle, independently of which XY was left by the last cut.
   // It also covers the transfer between groups which starts at this same Z.
-  const {part,radius}=rotationEnvelope(config,a),required=radius+config.clearance;
+  const safetyMargin=rotarySafetyMargin(a);
+  const {part,radius}=rotationEnvelope(config,a),required=radius+rotaryWorkholdingClearance(a,config.clearance);
   if(!Number.isFinite(required))throw Error();
   const unsafe=()=>({kind:'unsafe',part,tool:'cutter',angle,index,required});
   if(Number(sequence.safeZ.toFixed(3))+E<required)return unsafe();
@@ -196,10 +226,10 @@ export function checkRotaryCollisions(sequence,config,machine,helpers={}){
     const from=minus(move.a,origin),to=minus(move.b,origin);
     // Half a micron per rounded XYZ axis, plus the .001 mm maximum sagitta
     // and centre rounding of mach3ArcSamples in G17, G18 or G19.
-    const margin=.001+E+(move.arc?.0011:0);
+    const margin=safetyMargin+.001+E+(move.arc?.0011:0);
     for(const f of solids)for(const c of tools[op].parts){
      if(!intersects(f,c,from,to,move.kind==='rapid',margin))continue;
-     return {kind:'collision',part:f.part,jaw:f.jaw,tool:c.name,angle,index,
+     return {kind:'collision',part:f.part,jaw:f.jaw,tool:c.name,angle,index,safetyMargin,
       motion:move.kind,arc:!!move.arc,pathIndex:move.localPathIndex??move.pathIndex,from,to};
     }
    }
@@ -219,8 +249,7 @@ export function checkRotaryCollisions(sequence,config,machine,helpers={}){
 // the entire trajectory lies within R * deltaRadians^2 / 8 of its chord.
 // Only a separating bound can discard an interval. Refine ambiguous ones,
 // including intervals crossing a full revolution, without A modulo wrapping.
-const traceMargin=.001+E;
-function movingJawContact(f,c,from,to,first,last,reverse){
+function movingJawContact(f,c,from,to,first,last,reverse,traceMargin,playback=null){
  const r=radialExtent(f);
  if(Math.min(from[0],to[0])-c.radius>f.max[0]+traceMargin||
     Math.max(from[0],to[0])+c.radius<f.min[0]-traceMargin||
@@ -231,16 +260,103 @@ function movingJawContact(f,c,from,to,first,last,reverse){
   return {...f,cos:f.cos*cos-f.sin*sin,sin:f.sin*cos+f.cos*sin};
  }
  if(first===last)return intersects(prepareSolid(oriented(first)),c,from,to,false,traceMargin)?first:null;
- function contact(a,b,start,end,fa,fb){
+ function contact(a,b,start,end,fa,fb,lo,hi){
   const error=r*((end-start)*radians)**2/8;
   if(!intersects(fa,c,a,b,false,traceMargin+error,fb))return null;
   const middle=(start+end)/2;
   // Also bound the displayed contact angle for small tools on a small blank.
-  if(error<=.0005&&Math.abs(end-start)<=.001)return middle;
+  const mid=(lo+hi)/2;
+  if(playback){
+   // A tiny angle change may accompany a long XYZ traverse. Bound both
+   // errors and return the block fraction directly, even on a multi-turn A.
+   if(mid===lo||mid===hi)return lo;
+   if(error<=.0005&&(playback==='near'||
+      Math.abs(end-start)<=.001&&Math.max(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]),Math.abs(a[2]-b[2]))<=.0005)){
+    return lo===0&&intersects(fa,c,a,a,false,traceMargin,fa)?0:mid;
+   }
+  }else if(error<=.0005&&Math.abs(end-start)<=.001)return middle;
   const p=a.map((v,i)=>(v+b[i])/2),fm=oriented(middle);
-  return contact(a,p,start,middle,fa,fm)??contact(p,b,middle,end,fm,fb);
+  return contact(a,p,start,middle,fa,fm,lo,mid)??contact(p,b,middle,end,fm,fb,mid,hi);
  }
- return contact(from,to,first,last,oriented(first),oriented(last));
+ return contact(from,to,first,last,oriented(first),oriented(last),0,1);
+}
+
+// Probe one playback interval in fixed G54 coordinates. Angles are absolute
+// controller values, before applying the configured A direction. The caller
+// converts a swept block fraction to its own acceleration-aware clock.
+export function createRotarySimulationProbe(config,machine,engine){
+ const axis=rotaryStockAxis(machine?.rotaryA,config);
+ const solids=rotaryFixtureSolids(axis,config.length).map(prepareSolid);
+ if(!solids.length)return ()=>null;
+ const safetyMargin=rotarySafetyMargin(axis);
+ const outer=Math.max(...solids.map(radialExtent));
+ const cache=new WeakMap();
+ let fixedAngle=0,fixed=solids;
+ function tool(p){
+  if(cache.has(p))return cache.get(p);
+  const mounted={...p,holderLength:machine.holderLength,holderDiameter:machine.holderDiameter};
+  const {components}=engine.createFixtureCollisionQuery(mounted,[]);
+  const parts=components.map(c=>prepareTool(mounted,c));
+  const value={parts,radius:Math.max(...parts.map(c=>c.radius))};
+  cache.set(p,value);
+  return value;
+ }
+ return function probe(p,from,to,first,last,kind,gap=1,arc=false){
+  const margin=safetyMargin+.001+E+(arc?.0011:0);
+  const warning=margin+(Number.isFinite(gap)?Math.max(0,gap):1);
+  const z=Math.min(from[2],to[2]);
+  if(z>outer+warning)return null;
+  const {parts,radius}=tool(p);
+  const x0=Math.min(from[0],to[0]),x1=Math.max(from[0],to[0]);
+  const rapid=kind==='rapid';
+  let hit=null;
+  for(let i=0;i<solids.length;i++){
+   let f=solids[i];
+   if(x0>f.max[0]+radius+warning||x1<f.min[0]-radius-warning)continue;
+   const rotating=f.part==='jaws'&&first!==last;
+   if(f.part==='jaws'&&!rotating){
+    if(first!==fixedAngle){
+     fixed=rotaryFixtureSolids(axis,config.length,config.reverse?-first:first).map(prepareSolid);
+     fixedAngle=first;
+    }
+    f=fixed[i];
+   }
+   const height=rotating?radialExtent(f):f.max[2];
+   for(const c of parts){
+    const limit=hit?margin:warning;
+    if(z+c.low>height+limit||x0>f.max[0]+c.radius+limit||x1<f.min[0]-c.radius-limit)continue;
+    const movingContact=(distance,mode)=>movingJawContact(f,c,from,to,first,last,config.reverse,distance,mode);
+    let fraction=rotating?movingContact(margin,'collision'):intersects(f,c,from,to,rapid,margin)?1:null;
+    const collision=fraction!==null;
+    if(!collision){
+     if(hit||gap<=0)continue;
+     fraction=rotating?movingContact(warning,'near'):intersects(f,c,from,to,rapid,warning)?1:null;
+     if(fraction===null)continue;
+    }else if(!rotating){
+     // Segment prefixes (and the enclosing boxes for dog-leg G0s) are
+     // nested. Bisect to find the first protected position, not the end.
+     if(intersects(f,c,from,from,false,margin))fraction=0;
+     else{
+      const delta=minus(to,from),span=Math.max(...delta.map(Math.abs));
+      let lo=0;
+      while((fraction-lo)*span>.0005){
+       const mid=(lo+fraction)/2;
+       if(intersects(f,c,from,plus(from,delta,mid),rapid,margin))fraction=mid;
+       else lo=mid;
+      }
+     }
+    }
+    if(hit?.kind==='collision'&&fraction>=hit.fraction)continue;
+    // Distinguish a margin, rounding allowance or a possible controller
+    // dog-leg from physical interference on the interpolated centreline.
+    const conservative=collision&&(rotating?movingContact(E,'collision')===null:!intersects(f,c,from,to,false,E));
+    hit={kind:collision?'collision':'near',part:f.part,jaw:f.jaw,tool:c.name,
+     angle:first+(last-first)*fraction,fraction,safetyMargin,conservative};
+    if(collision&&fraction===0)return hit;
+   }
+  }
+  return hit;
+ };
 }
 
 // Consume the very same rounded absolute [X,Y,Z,A] endpoints used for NC.
@@ -249,7 +365,7 @@ function movingJawContact(f,c,from,to,first,last,reverse){
 export function checkCylindricalCollisions(plan,config,machine,helpers={}){
  let index=1,angle=0,missing=null;
  try{
-  const axis=machine?.rotaryA;
+  const axis=rotaryStockAxis(machine?.rotaryA,config);
   if(!axis||!['x-','x+'].includes(axis.side)||!Number.isFinite(axis.minAngle)||!Number.isFinite(axis.maxAngle)||
      axis.minAngle>0||axis.maxAngle<0||axis.minAngle>=axis.maxAngle||
      config.shape!=='cylinder'||config.width!==config.height||typeof config.reverse!=='boolean'||
@@ -257,7 +373,8 @@ export function checkCylindricalCollisions(plan,config,machine,helpers={}){
      !Number.isFinite(config.clearance)||config.clearance<.1||!Number.isFinite(plan.safeZ)||
      !plan.moves?.length||!plan.operations?.length||
      axis.jaws&&(!axis.chuck||!Number.isInteger(axis.jaws.count)||axis.jaws.count<2||axis.jaws.count>12))throw Error();
-  const {radius,part}=rotationEnvelope(config,axis),required=radius+config.clearance;
+  const safetyMargin=rotarySafetyMargin(axis),traceMargin=safetyMargin+.001+E;
+  const {radius,part}=rotationEnvelope(config,axis),required=radius+rotaryWorkholdingClearance(axis,config.clearance);
   if(!Number.isFinite(required))throw Error();
   const unsafe=()=>({kind:'unsafe',part,tool:'cutter',angle,index,required});
   if(plan.safeZ+E<required)return unsafe();
@@ -301,10 +418,10 @@ export function checkCylindricalCollisions(plan,config,machine,helpers={}){
    for(const f of fixtures)for(const c of tools[op]){
     let at=angle;
     if(f.part==='jaws'){
-     at=movingJawContact(f,c,from,to,angle,b[3],config.reverse);
+     at=movingJawContact(f,c,from,to,angle,b[3],config.reverse,traceMargin);
      if(at===null)continue;
     }else if(!intersects(f,c,from,to,kind==='rapid',traceMargin))continue;
-    return {kind:'collision',part:f.part,jaw:f.jaw,tool:c.name,angle:+at.toFixed(5),index,
+    return {kind:'collision',part:f.part,jaw:f.jaw,tool:c.name,angle:+at.toFixed(5),index,safetyMargin,
      motion:kind,pathIndex:move.pathIndex,from:a,to:b};
    }
   }

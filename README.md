@@ -1,7 +1,7 @@
 # Oficina CAM — published web application
 
-[Open Oficina CAM](https://gitalexcampos.github.io/oficina-cam/)
+[Open Oficina CAM](https://app.oficinacam.com/)
 
-Illustrated manuals: [English](https://gitalexcampos.github.io/oficina-cam/manual-en.html) · [Spanish](https://gitalexcampos.github.io/oficina-cam/manual-es.html) · [Portuguese](https://gitalexcampos.github.io/oficina-cam/manual.html).
+Illustrated manuals: [English](https://app.oficinacam.com/manual-en.html) · [Spanish](https://app.oficinacam.com/manual-es.html) · [Portuguese](https://app.oficinacam.com/manual.html) · [German](https://app.oficinacam.com/manual-de.html) · [Italian](https://app.oficinacam.com/manual-it.html) · [French](https://app.oficinacam.com/manual-fr.html).
 
 This branch contains the standalone browser application and its documentation. See the [main branch](https://github.com/gitalexcampos/oficina-cam/tree/main) for source code, features, screenshots and installation instructions.

@@ -1,6 +1,7 @@
 // Lazy 3+1 post. An index is a separate, stopped event between XYZ
 // programs. Never carry an angular coordinate into the XYZ/Wasm motion writer.
 const messages={
+ sides:['Corte fora dos limites laterais ou abaixo do eixo A. Confira Alturas e recalcule.','Cut outside the side limits or below the A axis. Check Heights and recalculate.','Corte fuera de los límites laterales o por debajo del eje A. Revise Alturas y recalcule.','Schnitt außerhalb der Seitengrenzen oder unter der A-Achse. Höhen prüfen und neu berechnen.','Taglio oltre i limiti laterali o sotto l’asse A. Verificare le altezze e ricalcolare.','Coupe hors limites latérales ou sous l’axe A. Vérifiez les hauteurs et recalculez.','Рез за боковыми границами или ниже оси A. Проверьте высоты и пересчитайте.'],
  post:['Escolha um pós-processador Mach3 ou outro perfil com indexação A.','Choose Mach3 or another post with A-axis indexing.','Elija Mach3 u otro perfil con indexación en A.','Wählen Sie Mach3 oder einen anderen Postprozessor mit A-Indexierung.','Scegliere Mach3 o un altro postprocessor con indicizzazione A.','Choisissez Mach3 ou un autre post-processeur avec indexation A.',"Выберите Mach3 или другой постпроцессор с индексацией по оси A."],
  setup:['Confira o bloco, o raio de giro, a folga e o avanço angular.','Check stock, swept radius, clearance and angular feed.','Compruebe el bloque, el radio de giro, la holgura y el avance angular.','Prüfen Sie Rohteil, Schwenkradius, Sicherheitsabstand und Winkelvorschub.','Controllare grezzo, raggio di rotazione, distanza di sicurezza e avanzamento angolare.','Vérifiez le brut, le rayon de rotation, le dégagement et l’avance angulaire.',"Проверьте заготовку, радиус вращения, зазор и угловую подачу."],
  invalid:['Confira o G54 no eixo A e recalcule as operações na posição indicada.','Check G54 on the A axis and recalculate the operations at the indicated angle.','Verifique G54 en el eje A y recalcule las operaciones en la posición indicada.','Prüfen Sie G54 auf der A-Achse und berechnen Sie die Bearbeitungen für den angegebenen Winkel neu.','Verificare G54 sull’asse A e ricalcolare le operazioni nella posizione indicata.','Vérifiez G54 sur l’axe A et recalculez les opérations à l’angle indiqué.',"Проверьте G54 по оси A и пересчитайте операции при указанном угле."],
@@ -34,7 +35,7 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,checked,linearArcs){
+function* indexedCut(result,gcodeLines,fail,guard,linearArcs){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
@@ -43,12 +44,41 @@ function* indexedCut(result,gcodeLines,fail,checked,linearArcs){
   if(line==='M30')continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
-   if(checked&&line==='(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'){
-    yield '(3+1 - ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)';continue;
+   if(guard?.hardware&&line==='(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'){
+    // The header already flags an illustrative machine as unverified.
+    if(!guard.axis?.exampleHardware)yield '(3+1 - ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)';
+    continue;
    }
    if(/^\((?:MM \/ G54|ZERO |CONFIGURAR G54)/.test(line))continue;
   }else if(!/^(?:[GMTFSXYZIJKPQ][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
   yield line;
+ }
+}
+
+// Check the rounded motion stream, not just the selected area. Retractions
+// and transfers can cross X limits above the stock, never cutting blocks.
+function checkIndexedBounds(program,length,engine,fail){
+ const bands=program.operations.map(({result:r,parameters:saved})=>{
+  const s=r.p.rotarySides,min=(length-r.modelSize[0])/2;
+  const radius=engine.cutterProfile?.(r.p).radius??r.p.diameter/2;
+  if(!s||![s.left,s.right,radius].every(Number.isFinite)||s.left<min-1e-7||s.right<min-1e-7||
+    saved?.rotarySides&&(s.left!==saved.rotarySides.left||s.right!==saved.rotarySides.right))fail('sides');
+  const [ox,,oz]=r.origin.position;
+  return {lo:ox-length/2+s.left+radius,hi:ox+length/2-s.right-radius,oz};
+ });
+ function test(q,i,rapid=false,extra=0){
+  const band=bands[i];
+  if(!band||!Number.isFinite(q[0]+q[2])||q[2]<band.oz-1e-7||
+    !rapid&&(q[0]<band.lo+extra-1e-7||q[0]>band.hi-extra+1e-7))fail('sides');
+ }
+ if(engine.simulationMotionSegments){
+  for(const move of engine.simulationMotionSegments(program)){
+   if(move.kind==='dwell')continue;
+   const i=move.operationIndex??0,rapid=move.kind==='rapid',extra=move.arc?.0011:0;
+   test(move.a,i,rapid,extra);test(move.b,i,rapid,extra);
+  }
+ }else for(const [i,e] of program.operations.entries()){
+  for(const path of e.result.paths)for(const q of path)test(q,i);
  }
 }
 
@@ -72,7 +102,8 @@ export function createRotaryProgram(entries,options,engine){
  const radius=shape==='box'?Math.hypot(width,height)/2:width/2;
  if(!Number.isFinite(sweepRadius)||sweepRadius<Math.max(radius,fixtureRadius)-1e-9)fail('setup');
  if(!Array.isArray(entries)||!entries.length||entries.length>20)fail('invalid');
- let lift=Math.max(radius,fixtureRadius,sweepRadius)+clearance;
+ const liftClearance=Math.max(clearance,guard?.effective?.clearance??0);
+ let lift=Math.max(radius,fixtureRadius,sweepRadius)+liftClearance;
  for(const entry of entries){
   guard?.angle(entry?.angle);
   if(!validPose(entry,length,radius))fail('invalid');
@@ -107,6 +138,7 @@ export function createRotaryProgram(entries,options,engine){
    available.add(entry.id);
   }
   const program=createProgram(batch);
+  checkIndexedBounds(program,length,engine,fail);
   if(groups.length&&requiresToolChange(groups.at(-1).program.operations.at(-1),program.operations[0]))toolChanges++;
   groups.push({angle,program,indexSeconds:seconds,...(acceleration?{rampSeconds:Math.min(seconds/2,speed/acceleration)}:{})});
   toolChanges+=program.toolChanges;indexSeconds+=seconds;previous=angle;
@@ -117,14 +149,17 @@ export function createRotaryProgram(entries,options,engine){
    '(START CLEAR WITH FIRST TOOL MOUNTED AND TOOL TIP ZEROED - G49)',
    '(M6 - STOP AND TOUCH OFF TOOL TIP IN SAME G54 BEFORE RESUMING)',
    '(VERIFY ROTARY DRIVE AND CLAMPING - NO CLAMP MACROS ISSUED)',
-   '(SAFE Z'+format(safeZ)+' G54 / SWEEP R'+format(sweepRadius)+' / CLEARANCE '+format(clearance)+' MM)',
+   '(SAFE Z'+format(safeZ)+' G54 / SWEEP R'+format(sweepRadius)+' / CLEARANCE '+format(liftClearance)+' MM)',
    '(KEEP G54 FIXED - START ABOVE STOCK AND CONFIRM MACHINE Z TRAVEL)'];
+  if(guard?.outputWarning)yield guard.outputWarning;
   let prior=null,number=0;
   for(const [index,{program,angle}] of groups.entries()){
    for(const [i,entry] of program.operations.entries()){
     const r=entry.result,tool=entry.toolNumber;
     yield '(OP '+(++number)+' / A'+format(angle)+' DEG / '+ascii(entry.name)+')';
     yield '(TOOL T'+tool+' / '+ascii(r.p.tool)+' / D'+format(r.p.diameter)+' MM)';
+    yield '(X RESERVES L '+format(r.p.rotarySides.left)+' R '+format(r.p.rotarySides.right)+' MM / G54 Z MIN 0)';
+    if(r.rotaryExclusion)yield '(WORKHOLDING EXCLUSION - CHECK REMAINING STOCK'+(r.rotaryExclusion.holes?' / SKIPPED HOLES '+r.rotaryExclusion.holes.length:'')+')';
     if(!prior)yield 'T'+tool;
     else if(requiresToolChange(prior,entry)){
      if(tool===prior.toolNumber)yield '(SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED)';
@@ -140,7 +175,7 @@ export function createRotaryProgram(entries,options,engine){
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail,guard?.hardware,post?.ddcs);
+    yield* indexedCut(r,gcodeLines,fail,guard,post?.ddcs);
     prior=entry;
    }
   }
