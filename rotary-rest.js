@@ -20,6 +20,37 @@ function pose(pt){
  return [+pt[0].toFixed(3),+pt[1].toFixed(5)*rad,Math.ceil(pt[2]*1000-1e-8)/1000];
 }
 
+// This lazy worker also runs embedded without module imports. Match
+// cutterProfile's tangent join: diameter is the nose, angle is per side.
+function taperProfile(p,fail){
+ if(p.tool!=='tapered-ball')return null;
+ if(p.rotaryFinish.roughing||!positive(p.taperAngle)||p.taperAngle>45)fail('invalid');
+ const r=p.diameter/2,a=p.taperAngle*rad,rt=r*Math.cos(a),zt=r*(1-Math.sin(a)),m=Math.tan(a);
+ if(!positive(m)||p.flute<zt||rt+(p.flute-zt)*m>1000)fail('invalid');
+ return {r,r2:r*r,rt,rt2:rt*rt,zt,m};
+}
+// Bound just the portion of the cone that can be inside the blank.
+function taperRadius(t,depth){
+ return Math.max(t.r,t.rt+(depth-t.zt)*t.m)+eps;
+}
+function taperOffset(t,d2){
+ return d2<=t.rt2?t.r-Math.sqrt(Math.max(0,t.r2-d2)):t.zt+(Math.sqrt(d2)-t.rt)/t.m;
+}
+// Maximum of rho*c - profile(hypot(d,rho*s)) on [0,M]. This is concave.
+// If the ray is steeper than the flank it peaks at M. Otherwise solve
+// for the stationary point on the cap or on the tangent cone, in y=rho*s.
+function taperHeight(t,d,c,s,M){
+ const dd=d*d,k=t.m*c;
+ let rho=M;
+ if(s>k){
+  const capY2=Math.max(0,t.r2-dd)*c*c;
+  const y=dd+capY2<=t.rt2?Math.sqrt(capY2):
+   Math.max(Math.sqrt(Math.max(0,t.rt2-dd)),d*k/Math.sqrt((s-k)*(s+k)));
+  rho=Math.min(M,y/s);
+ }
+ return rho*c-taperOffset(t,dd+(rho*s)**2);
+}
+
 export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthRetracting=null){
  const {p,paths,stats}=result,f=p?.rotaryFinish;
  if(!f?.useRest)return {paths,stats};
@@ -39,14 +70,16 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  const step=prepare?Math.floor(Math.min(f.restLimit,lastRough.p.rotaryFinish.stepDown)*1000+1e-8):0;
  const top=Math.ceil(R*1000-1e-8),levels=[];
  if(prepare&&(!positive(step)||Math.ceil(top/step)>2000))fail('large');
+ const tapers=new Map();
  let budget=0,segments=0;
  for(const op of [...previous,result]){
   const q=op?.p,c=q?.rotaryFinish;
   if(!c||common.some(k=>c[k]!==f[k]))fail('prior');
   if(q.operation!=='parallel'||c.prepared===true||rough&&!c.roughing||
-     !positive(q.diameter)||!positive(q.flute)||!(q.tool==='ball'||c.roughing===true&&q.tool==='flat')||
+     !positive(q.diameter)||!positive(q.flute)||!(q.tool==='ball'||q.tool==='tapered-ball'||c.roughing===true&&q.tool==='flat')||
      q.tool==='ball'&&q.flute<q.diameter/2||!Array.isArray(op.paths)||!op.paths.length)fail('invalid');
-  const r=q.diameter/2;
+  const taper=taperProfile(q,fail);
+  if(taper)tapers.set(op,taper);
   for(const path of op.paths){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
    segments+=path.length-1;
@@ -57,7 +90,8 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
        Math.abs(b[1])>1e7||b[2]<=0||b[2]>R+.051||R-b[2]>q.flute+eps)fail('invalid');
     if(a){
      const span=Math.abs(a[1]-b[1])*rad;
-     const width=Math.min(Math.PI,2*Math.atan2(r,Math.min(a[2],b[2])));
+     const z=Math.min(a[2],b[2]),r=taper?taperRadius(taper,R-z):q.diameter/2;
+     const width=Math.min(Math.PI,2*Math.atan2(r,z));
      budget+=(Math.abs(a[0]-b[0])+2*r)*R*(span+width);
     }
     a=b;
@@ -111,10 +145,11 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  // unwrapped radians and wrap only when indexing, even at a spiral seam.
  // A point in the cutter must have rho*cos(delta)>=tip and
  // rho*abs(sin(delta))<=r, hence abs(delta)<=atan2(r,tip).
- function sweep(a,b,r,ball,prior){
+ function sweep(a,b,r,ball,prior,taper){
   const [x0,a0,z0]=a,[x1,a1,z1]=b;
   const xlo=Math.min(x0,x1),xhi=Math.max(x0,x1),zlo=Math.min(z0,z1);
   if(zlo>R+eps)return false;
+  if(taper)r=taperRadius(taper,R-zlo);
   const lo=Math.min(a0,a1),hi=Math.max(a0,a1),aperture=Math.atan2(r,zlo)+eps;
   const il=Math.max(0,Math.floor((xlo-r+L/2-eps)/dx)),ih=Math.min(nx-1,Math.floor((xhi+r+L/2+eps)/dx));
   const jl=Math.floor((lo-aperture)/da),jh=Math.floor((hi+aperture)/da);
@@ -144,7 +179,8 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
      if(e>=Math.PI/2)continue;
      const y=M*(fixed?sn:Math.sin(e)),sq=rr-d*d-y*y;
      if(sq<=0)continue;
-     const h=(z0+t*vz+(ball?r-Math.sqrt(sq):0)+eps)/(fixed?co:Math.cos(e));
+     const offset=taper?taperOffset(taper,d*d+y*y):ball?r-Math.sqrt(sq):0;
+     const h=(z0+t*vz+offset+eps)/(fixed?co:Math.cos(e));
      if(h<M)map[row+i]=h;
     }
    }else{
@@ -162,7 +198,8 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
      if(d>r)continue;
      const k2=rr-d*d,y=M*s;
      let excess=M*c-zlo;
-     if(ball)excess=(y*y<=k2*c*c?M*c+Math.sqrt(Math.max(0,k2-y*y)):Math.sqrt(k2)/s)-zlo-r;
+     if(taper)excess=taperHeight(taper,d,c,s,M)-zlo;
+     else if(ball)excess=(y*y<=k2*c*c?M*c+Math.sqrt(Math.max(0,k2-y*y)):Math.sqrt(k2)/s)-zlo-r;
      else if(y*y>k2)excess=Math.sqrt(k2)*c/s-zlo;
      if(excess>=-eps)cutting=true;
      if(excess>maximum)maximum=excess;
@@ -177,7 +214,7 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  }
 
  function pass(op,prior){
-  const r=op.p.diameter/2,ball=op.p.tool==='ball';
+  const r=op.p.diameter/2,ball=op.p.tool==='ball',taper=tapers.get(op);
   for(const [pathIndex,path] of op.paths.entries()){
    if(!prior&&rough&&pathIndex===stats?.layerStarts?.[starts.length])starts.push(kept.length);
    let a=pose(path[0]);
@@ -194,7 +231,7 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
     if(prepare&&!prior){height=0;excessBound=0;}
     for(let j=1;j<=n;j++){
      const end=j===n?b:[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,a[2]+(b[2]-a[2])*j/n];
-     if(sweep(start,end,r,ball,prior)&&flags)flags[i-1]=1;
+     if(sweep(start,end,r,ball,prior,taper)&&flags)flags[i-1]=1;
      start=end;
     }
     if(prepare&&!prior)stage(path,i);

@@ -13,7 +13,7 @@ const messages={
  spiral:['A espiral exige rotação contínua de A. Confira a máquina ou escolha outra estratégia.','Spiral requires continuous A rotation. Check the machine or choose another strategy.','La espiral requiere rotación continua de A. Revise la máquina o cambie de estrategia.','Die Spirale erfordert eine kontinuierliche A-Drehung. Maschine prüfen oder andere Strategie wählen.','La spirale richiede la rotazione continua di A. Controllare la macchina o cambiare strategia.','La spirale exige une rotation continue de A. Vérifiez la machine ou changez de stratégie.',"Для спирали нужно непрерывное вращение A. Проверьте станок или выберите другую стратегию."],
  finishSetup:['Use somente acabamentos rotativos da mesma peça e montagem.','Use only rotary finishing operations on the same part and setup.','Use solo acabados rotativos de la misma pieza y montaje.','Nur Drehachs-Schlichtbahnen am selben Teil in derselben Aufspannung verwenden.','Usare solo finiture rotative sullo stesso pezzo e staffaggio.','Utilisez uniquement des finitions rotatives de la même pièce et du même montage.',"Используйте только операции ротационной чистовой обработки одной детали в одной установке."],
  finishPath:['Percurso rotativo inválido ou fora do cilindro. Confira a montagem e recalcule.','Invalid rotary path or point outside cylinder. Check the setup and recalculate.','Recorrido rotativo no válido o fuera del cilindro. Revise el montaje y recalcule.','Ungültige Drehachsbahn oder Punkt außerhalb des Zylinders. Aufspannung prüfen und neu berechnen.','Percorso rotativo non valido o fuori dal cilindro. Controllare lo staffaggio e ricalcolare.','Parcours rotatif non valide ou hors du cylindre. Vérifiez le montage et recalculez.',"Недопустимая ротационная траектория или точка за пределами цилиндра. Проверьте установку и пересчитайте операцию."],
- finishTool:['Use uma fresa esférica e confira o comprimento útil de corte.','Use a ball end mill and check its flute length.','Utilice una fresa esférica y compruebe su longitud de corte.','Kugelfräser verwenden und Schneidenlänge prüfen.','Usare una fresa sferica e controllare la lunghezza di taglio.','Utilisez une fraise boule et vérifiez sa longueur de coupe.',"Используйте сферическую фрезу и проверьте длину её режущей части."],
+ finishTool:['Use uma fresa esférica ou cônica esférica e confira as dimensões de corte.','Use a ball or tapered ball end mill and check its cutting dimensions.','Utilice una fresa esférica o cónica de punta esférica y compruebe sus dimensiones de corte.','Kugelfräser oder konischen Kugelfräser verwenden und Schneidenmaße prüfen.','Usare una fresa sferica o conica a punta sferica e controllare le dimensioni di taglio.','Utilisez une fraise boule ou conique à bout sphérique et vérifiez ses dimensions de coupe.',"Используйте сферическую или коническую сферическую фрезу и проверьте размеры режущей части."],
  finishLarge:['O acabamento excede 500 mil movimentos. Aumente o passo ou a tolerância.','Finishing exceeds 500,000 moves. Increase the stepover or tolerance.','El acabado supera 500 000 movimientos. Aumente el paso o la tolerancia.','Über 500 000 Bewegungen. Bahnabstand oder Toleranz erhöhen.','Oltre 500.000 movimenti. Aumentare il passo o la tolleranza.','Plus de 500 000 mouvements. Augmentez le pas ou la tolérance.',"Более 500 000 перемещений при чистовой обработке. Увеличьте поперечный шаг или допуск."],
  finishTravel:['A excede o limite de 10 milhões de graus. Aumente o passo.','A exceeds the limit of 10 million degrees. Increase the stepover.','A supera el límite de 10 millones de grados. Aumente el paso.','A überschreitet 10 Millionen Grad. Bahnabstand erhöhen.','A supera 10 milioni di gradi. Aumentare il passo.','A dépasse la limite de 10 millions de degrés. Augmentez le pas.',"Угол A превышает предел в 10 миллионов градусов. Увеличьте поперечный шаг."],
  machine:['Aplique uma máquina com o eixo A paralelo a X.','Apply a machine with an A axis parallel to X.','Aplique una máquina con eje A paralelo a X.','Maschine mit A-Achse parallel zu X anwenden.','Applicare una macchina con asse A parallelo a X.','Appliquez une machine avec axe A parallèle à X.',"Примените станок с осью A, параллельной X."],
@@ -38,7 +38,7 @@ const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','pr
 const same=(a,b,keys)=>a&&b&&keys.every(k=>a[k]===b[k]);
 
 const windowKeys=['x0','x1','a0','span'];
-function validateRegions(entry,fail){
+function validateRegions(entry,radius,fail){
  const {p,modelSize,surfaceStats}=entry.result,f=p.rotaryFinish,regions=f.regions;
  const saved=entry.parameters?.rotaryFinish?.regions,computed=surfaceStats?.regions;
  if(regions===undefined&&saved===undefined&&computed===undefined)return;
@@ -51,7 +51,7 @@ function validateRegions(entry,fail){
  for(const [i,r] of regions.entries()){
   if(!same(r,computed[i],windowKeys)||entry.parameters&&!same(r,saved[i],windowKeys)||
      !windowKeys.every(k=>Number.isFinite(r[k]))||r.x0<left-1e-8||r.x1>right+1e-8||
-     r.x1-r.x0<p.diameter+.001-1e-8||Math.abs(r.a0)>360||r.span<=0||r.span>360)fail('regions');
+     r.x1-r.x0<2*radius+.001-1e-8||Math.abs(r.a0)>360||r.span<=0||r.span>360)fail('regions');
   if(f.strategy==='spiral'&&r.span!==360)fail('sectorSpiral');
   for(let j=0;j<i;j++){
    const other=regions[j];
@@ -99,6 +99,19 @@ function regionalTurn(path,regions,r,reverse,axis,position,fail){
  if(lower>upper)fail(continuous?'finishTravel':'regionTravel');
  const start=Number(deg(path[0][1]))*(reverse?-1:1);
  return 360*Math.max(lower,Math.min(upper,Math.round((position-start)/360)));
+}
+
+// Recheck the physical envelope even when no workholding is configured.
+// Use the full flute radius for X reserves and angular sectors, as in
+// the surface solver. The spherical diameter alone only describes the tip.
+function finishRadius(p,engine,fail){
+ const r=p.diameter/2;
+ if(p.tool!=='tapered-ball')return r;
+ if(!positive(p.taperAngle)||p.taperAngle>45||p.diameter>2000||p.flute>2000||p.reach>2000)fail('finishTool');
+ const a=p.taperAngle*Math.PI/180,h=r*(1-Math.sin(a));
+ const radius=engine.cutterProfile?.(p).radius??(r*Math.cos(a)+(p.flute-h)*Math.tan(a));
+ if(!(a>0)||p.flute<h||!positive(radius)||radius>1000)fail('finishTool');
+ return radius;
 }
 
 function toolRadius(p,depth,engine,fail){
@@ -227,7 +240,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  if(guard.axis?.jaws&&guard.axis.jaws.gripDiameter>diameter+2e-6)throw Error(t('gap'));
  let lift=guard.sweepRadius+guard.effective.clearance;
  const fromStock=finish&&setup.roughing===true;
- const sources=[];
+ const sources=[],radii=[];
  let finished=false;
  for(const e of entries){
   const r=e?.result,p=r?.p,c=p?.[key];
@@ -271,10 +284,14 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
       ![c.step,c.scallop,c.tolerance,c.depth].every(x=>Number.isFinite(x)&&x>=.001&&x<=10000)||
       c.mode==='relief'&&(c.depth>=radius||c.offsetY!==0||c.offsetZ!==0))fail('finishSetup');
    if(c.strategy==='spiral'&&!continuous)fail('spiral');
-   if(!(p.tool==='ball'||c.roughing&&p.tool==='flat')||!positive(p.diameter)||!positive(p.flute)||p.tool==='ball'&&p.flute<p.diameter/2||
+   if(!(p.tool==='ball'||(c.roughing?p.tool==='flat':p.tool==='tapered-ball'))||!positive(p.diameter)||!positive(p.flute)||p.tool==='ball'&&p.flute<p.diameter/2||
       p.reach!=null&&p.reach!==''&&(!positive(p.reach)||p.reach+1e-9<p.flute))fail(c.roughing?'roughTool':'finishTool');
+   if(e.parameters&&(p.tool==='tapered-ball'||e.parameters.tool==='tapered-ball')&&
+      !same(p,e.parameters,['tool','diameter','flute','taperAngle','reach','shankDiameter']))fail('finishTool');
    if(!positive(p.feed)||!positive(p.plunge)||!Number.isFinite(p.rpm)||p.rpm<1||p.rpm>1e6)fail('tool');
-   validateRegions(e,fail);
+   const rCut=finishRadius(p,engine,fail);
+   validateRegions(e,rCut,fail);
+   radii.push(rCut);
   }else if(!positive(p.depth)||p.depth<.001||p.depth>=radius||p.depth>p.flute+1e-9)fail('depth');
   // With regions the model phase is not itself an A command.
   if(!finish||!c.regions)checkAngle((finish&&reverse?-1:1)*c.angle);
@@ -287,11 +304,11 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const {modelSize:[width,height],paths,p}=e.result,c=p[key];
   const traceZ=finish?null:up(radius-p.depth);
   if(!finish&&(traceZ<=0||traceZ>=radius))fail('depth');
-  const halfGroove=finish?0:toolRadius(p,radius-traceZ,engine,fail);
-  const range=axialRange(p.rotarySides,length,finish?p.diameter/2:halfGroove,fail);
+  const halfGroove=finish?radii[operationIndex]:toolRadius(p,radius-traceZ,engine,fail);
+  const range=axialRange(p.rotarySides,length,halfGroove,fail);
   if(e.parameters){
    const saved=e.parameters.rotarySides;
-   if(saved!==undefined)axialRange(saved,length,finish?p.diameter/2:halfGroove,fail);
+   if(saved!==undefined)axialRange(saved,length,halfGroove,fail);
    if((saved?.left??0)!==(p.rotarySides?.left??0)||(saved?.right??0)!==(p.rotarySides?.right??0))fail('sides');
    if(range&&!same(p,e.parameters,finish?['diameter','tool']:['diameter','tool','depth','tipDiameter','vAngle','taperAngle']))fail('sides');
   }
@@ -314,6 +331,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const windows=regions?regions.map(({x0,x1,a0,span},i)=>
    '(REGION '+(i+1)+' / X '+mm(x0)+' TO '+mm(x1)+' / PART A '+deg(a0)+' +'+deg(span)+' DEG)'):[];
   const notes=[],report=e.result.surfaceStats;
+  if(finish&&p.tool==='tapered-ball')notes.push('(TIP D'+mm(p.diameter)+' / DEG PER SIDE '+mm(p.taperAngle)+' / FLUTE '+mm(p.flute)+' / MAX D'+mm(2*halfGroove)+')');
   if(range)notes.push('(X STOCK RESERVES MM / LEFT '+mm(p.rotarySides.left)+' / RIGHT '+mm(p.rotarySides.right)+')');
   if(report?.prepasses)notes.push('(STOCK PREP / '+report.prepasses+' PASSES / MAX STEP '+mm(report.prepassStep)+' MM)');
   for(const [lo,hi] of report?.trimmedEnds??[])notes.push('(NO RADIAL SUPPORT / CENTRES OMITTED X '+mm(lo)+' TO '+mm(hi)+')');
@@ -325,7 +343,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   add('dwell',pos[0],safeZ,pos[3],3);
   for(const path of paths){
    if(!Array.isArray(path)||path.length<2)fail('invalid');
-   let first=null,cut=false,offsetA=regions?regionalTurn(path,regions,p.diameter/2,reverse,axis,pos[3],fail):0;
+   let first=null,cut=false,offsetA=regions?regionalTurn(path,regions,halfGroove,reverse,axis,pos[3],fail):0;
    for(const point of path){
     if(!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite))fail('invalid');
     let rawA,x,z;
@@ -385,7 +403,9 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  // Metadata and frozen moves are snapshots, independent of later UI edits.
  function* emit(){
   yield* [fromStock?'(OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3)':finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
-   ...(finish?[fromStock?'(CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH)':'(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
+   ...(finish?[fromStock?'(CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH)':
+    headers.some(op=>op.cutter==='tapered-ball')?'(FINISH ONLY - PRE-ROUGHED STOCK - CHECK TAPER AND TIP DIAMETER)':
+    '(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
     ...(continuous?['(ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE)']:[])]:[]),
    '(A ABOUT X / G54 AT CYLINDER CENTRE / A0 START / ROLLOVER OFF)',
    '(CONFIRM G93 INVERSE TIME AND CONTINUOUS ROTARY DRIVE BEFORE USE)',
