@@ -32,8 +32,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    const p={...projectDefaultParameters,...imageToolChoices()[0],operation:'trace',dxfProfileIds:dxfPaths(model.dxf).map(q=>q.id),areaMode:'dxf-profile',depth:.4,safe:5,marginX:0,marginY:0,top:0};
    const r=generate(model,p);return {paths:r.paths.length,safe:motionPlan(r).segments.filter(s=>s.kind==='rapid'&&(s.a[0]!==s.b[0]||s.a[1]!==s.b[1])).every(s=>Math.min(s.a[2],s.b[2])===5)};
   });assert.deepEqual(trace,{paths:2,safe:true});
-  await page.locator('[aria-controls="ribbon-engraving-menu"]').click();
-  await page.locator('#ribbon-engraving-menu button[data-cam-help="trace"]').click();await $('tab-area').click();await $('pick-dxf-profile').click();
+  assert(!await page.locator('[aria-controls="ribbon-engraving-menu"]').isVisible());
+  await page.locator('#workbench-operations > [data-cam-help="trace"]').click();await $('tab-area').click();await $('pick-dxf-profile').click();
   const points=await page.evaluate(()=>dxfPaths(model.dxf).map(path=>{
    const chain=path.chains[0],p=faceProjection([...chain[Math.floor(chain.length/2)],0]),r=canvas.getBoundingClientRect();return [p[0]+r.x,p[1]+r.y];
   }));

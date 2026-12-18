@@ -14,6 +14,7 @@
     "test:3d": "node --test --test-concurrency=1 \"tests/auto/3d/*.test.mjs\"",
     "test:adaptive": "node --test --test-concurrency=1 \"tests/auto/adaptive/*.test.mjs\"",
     "test:assembly": "node --test --test-concurrency=1 \"tests/auto/assembly/*.test.mjs\"",
+    "test:build": "node --test --test-concurrency=1 \"tests/auto/build/*.test.mjs\"",
     "test:core": "node --test --test-concurrency=1 \"tests/auto/core/*.test.mjs\"",
     "test:desktop": "node --test --test-concurrency=1 \"tests/auto/desktop/*.test.mjs\"",
     "test:geometry": "node --test --test-concurrency=1 \"tests/auto/geometry/*.test.mjs\"",
@@ -30,6 +31,10 @@
     "test:simulation": "node --test --test-concurrency=1 \"tests/auto/simulation/*.test.mjs\"",
     "test:tools": "node --test --test-concurrency=1 \"tests/auto/tools/*.test.mjs\"",
     "test:ui": "node --test --test-concurrency=1 \"tests/auto/ui/*.test.mjs\"",
+    "test:portable": "node tests/portable/web-loading.mjs site portable-output && node --test --test-concurrency=1 \"tests/portable/verify*.mjs\"",
+    "test:browser": "node tests/browser/smoke.mjs",
+    "test:rust": "cargo test --locked --manifest-path roughing-core/Cargo.toml",
+    "test:tauri": "npm run desktop:prepare && cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "benchmark": "node benchmarks/adaptive-2d-benchmark.mjs"
   },
   "name": "oficina-cam",

@@ -369,6 +369,8 @@ The suite covers geometry, tool clearance, residual stock, post-processing, simu
 
 ## Source and contributions
 
+See the [architecture guide](docs/development/architecture.md) for module ownership and [CONTRIBUTING.md](CONTRIBUTING.md) for the test matrix.
+
 - `main` holds source, tests and documentation. The editable browser application is in `src/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
 - Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. Keep chapter IDs and links aligned across editions.

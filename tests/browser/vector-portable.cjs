@@ -34,7 +34,7 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
  }
  await downloadNC('Entalhe-Mach3.nc');
  await page.evaluate(()=>{camWorkspace.open('simulation',undefined,{force:true});showProgram();});await $('sim-inspect').click();await page.waitForFunction(()=>sim?.kind==='done',null,{timeout:90000});
- assert.ok(await page.evaluate(()=>sim.stock.removed>0));await $('sim-material').selectOption('wood');await page.screenshot({path:path.join(out,'Simulacao-Entalhe.png')});
+ assert.ok(await page.evaluate(()=>sim.stock.removed>0));await $('sim-material').selectOption('walnut');assert.equal(await $('sim-material').inputValue(),'walnut');await page.screenshot({path:path.join(out,'Simulacao-Entalhe.png')});
  await $('file').setInputFiles(path.resolve(__dirname,'../fixtures/vcarve/Logo.dxf'));await $('dxf-accept').click();
  await page.locator('button[data-cam-help="vcarve"]').filter({visible:true}).first().click();await $('tab-area').click();await $('pick-dxf-profile').click();await pick(5,5);
  await page.waitForFunction(()=>dxfProfileIds.length===1);await $('pick-dxf-profile').click();

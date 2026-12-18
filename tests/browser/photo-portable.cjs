@@ -51,7 +51,7 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
   await edit();await $('photo-angle').fill('27');await ready();await $('photo-preview').screenshot({path:path.join(out,'Previa-Photo.png')});await $('relief-accept').click();await page.waitForFunction(()=>entries[0].parameters.photo.angle===27&&!projectIOBusy);
   await page.evaluate(()=>calculateSavedOperations());await page.waitForFunction(()=>entries[0].result?.paths.length&&!recalculationRun,null,{timeout:90000});await $('recalc-dialog-close').click();
   await page.evaluate(()=>{camWorkspace.open('simulation',undefined,{force:true});showProgram();});await $('sim-inspect').click();await page.waitForFunction(()=>sim?.kind==='done',null,{timeout:100000});
-  assert.ok(await page.evaluate(()=>sim.stock.removed>0));await $('sim-material').selectOption('wood');await page.screenshot({path:path.join(out,'Simulacao-Photo.png')});
+  assert.ok(await page.evaluate(()=>sim.stock.removed>0));await $('sim-material').selectOption('walnut');assert.equal(await $('sim-material').inputValue(),'walnut');await page.screenshot({path:path.join(out,'Simulacao-Photo.png')});
   const nc=await page.evaluate(()=>Array.from(programGcodeLines(createProgram(entries))).join('\n'));assert.match(nc,/G1/);fs.writeFileSync(path.join(out,'Photo-Mach3.nc'),nc);
   const save2=page.waitForEvent('download');await $('ribbon-project-save').click();await (await save2).saveAs(f);
   await openImage('tons-transparentes.png');await $('photo-tab').click();await $('photo-invert').check();await $('relief-accept').click();

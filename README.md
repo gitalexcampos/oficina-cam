@@ -45,6 +45,8 @@
 
 ## For developers
 
+Start with the [architecture guide](docs/development/architecture.md) and [contribution guide](CONTRIBUTING.md) for the project layout, focused tests and build commands.
+
 Use Node.js 24. From the repository root, run `npm ci` and `npm start`, then open [localhost:4173](http://127.0.0.1:4173/).
 
 - **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and six manuals in `site/`.

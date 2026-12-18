@@ -56,8 +56,8 @@ const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('n
    await page.locator('#program-list .operation-node').nth(index).click();
    await page.waitForFunction(i=>editingId===entries[i].id&&draftNeedsAreaReview,index);
   }else{
-   await page.locator('[aria-controls="ribbon-engraving-menu"]').click();
-   await page.locator('#ribbon-engraving-menu button[data-cam-help="trace"]').click();
+   assert(!await page.locator('[aria-controls="ribbon-engraving-menu"]').isVisible());
+   await page.locator('#workbench-operations > [data-cam-help="trace"]').click();
    await by('operation-name').fill('Hachura '+(index+1));
   }
   await click('tab-area');await click('pick-dxf-profile');

@@ -28,7 +28,11 @@ const path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('n
      rect('.relief-side').right<=rect('#editor-flat').left&&rect('#editor-flat').right<=rect('#editor-model').left&&
      rect('#editor-stage').height>0&&rect('#editor-stage').width>0&&rect('#editor-model').width>0&&
      [...d.querySelectorAll('#editor-measures input')].every(e=>e.getBoundingClientRect().right<=rect('.relief-side').right):
-     [...d.querySelectorAll('input,select')].filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().right<=rect('.image-preview-column').left);
+     [...d.querySelectorAll('input,select')].filter(e=>e.getClientRects().length).every(e=>{
+      const field=e.getBoundingClientRect(),preview=rect('.image-preview-column');
+      if(e.id==='photo-material')return field.left>=preview.left&&field.right<=preview.right&&field.top>=preview.top&&field.bottom<=preview.bottom;
+      return field.left>=box.left&&field.right<=preview.left;
+     });
     return {w:box.width,h:box.height,scrollY:d.scrollHeight-d.clientHeight,scrollX:d.scrollWidth-d.clientWidth,
      aligned,
      visible:box.top>=0&&box.bottom<=innerHeight+1&&footer.bottom<=box.bottom};
@@ -43,6 +47,7 @@ const path=require('node:path'),fs=require('node:fs'),{pathToFileURL}=require('n
    console.log(w+'x'+h,'relief',await fits('relief'));
    if(w===1366)await dialog.screenshot({path:path.join(out,'Mapa-de-altura.png')});
    await by('photo-tab').click();await fits('Photo V-Carve');
+   assert.equal(await dialog.locator('.image-preview-column #photo-material:visible').count(),1);
    assert.equal(await dialog.locator('.image-dimensions #crop-w:visible').count(),1);
    assert.equal(await dialog.locator('.image-dimensions #relief-width:visible').count(),1);
    await by('vector-tab').click();await by('vector-mode').selectOption('logo');
