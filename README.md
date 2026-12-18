@@ -1,8 +1,8 @@
-# Oficina CAM 0.92.0
+# Oficina CAM 0.93.0
 
-Plan a three-axis CNC milling job in the browser or on the desktop. Import a solid, mesh, drawing or image, define the stock and work origin, calculate toolpaths and simulate removal before exporting G-code for Mach3, GRBL 1.1 or LinuxCNC.
+Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.92.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.92.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.93.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0)
 
 ## Illustrated manuals
 
@@ -10,14 +10,15 @@ Plan a three-axis CNC milling job in the browser or on the desktop. Import a sol
 
 Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.92.0
+## What’s new in 0.93.0
 
-- The shared Rust and WebAssembly engine handles more of the geometry, roughing, finishing, engraving, relief and remaining-stock calculations. It also checks links, retracts, fixtures and tool assembly clearance.
-- Material removal uses the same local engine. Volumetric materials and contact shadows help reveal surface details in the simulation and the image previews.
-- The machine-based time estimate and G-code motion writer now use WebAssembly. Each post-processor keeps its own commands and export checks.
-- The **3D Parallel → Passes** controls have more space. Decimal inputs retain the leading zero when you switch operations.
+- Choose a machining mode in the upper left. Three-axis projects can place several models on one blank. Both four-axis modes take one model with the A axis parallel to X.
+- For **indexed 3+1**, select several A positions in Geometry. Each position uses a fixed angle. Heights shows the safety plane, end reserves and the lower bound at the rotary centreline. Simulation carries removed stock between positions.
+- For **continuous rotation**, wrap Trace or a height map around a cylinder. Rough a 3D part, select axial and angular regions, and finish with longitudinal, circular or spiral passes.
+- Check the spindle setup, chuck, jaws, tailstock and holder against their actual dimensions. The simulator can warn about proximity and pause for a possible collision. The supplied machine is an example.
+- New controller profiles include Mach4, FluidNC, DDCS 3.1, DDCS 4.1 and DDCS Expert. Russian is now available in the application.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](release-notes-0.92.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](release-notes-0.93.0.md)
 
 ## First job
 
@@ -191,7 +192,7 @@ Keep up to 20 saved operations in the project tree. Use the arrows to order them
 
 **Recalculate operations** appears when saved paths are pending. A progress panel reports results by operation. Use the context menu to recalculate one operation. Recheck the model, selections, tool and stock assumptions if a calculation fails.
 
-Open **Post process**, then use **Controller** in **NC program → G-code** to choose **Mach3** (initial default), **GRBL 1.1** or **LinuxCNC**. The project saves this choice independently in each tab; older projects default to Mach3. Exports use **.tap**, **.nc** and **.ngc**, respectively. Checked operations retain tree order. All posts use millimeters, feed in **mm/min**, G54, incremental arc centers and modal commands. Changing the post does not recalculate the planned motion. Verified compatible curves use **G2/G3**; other sections remain linear. Proximity ordering and verified local retracts reduce travel. Program start, end and operation transitions retain safe clearance.
+Open **Post process** to choose a controller. Mach3 is the default for new projects. Mach4, GRBL 1.1, LinuxCNC, FluidNC and DDCS 3.1, 4.1 and Expert are also available. The selection is stored per project. Mach3 and Mach4 export **.tap**, LinuxCNC exports **.ngc** and the other posts export **.nc**. Checked operations retain tree order. Review the NC preview and the controller’s support for the selected motions. Continuous four-axis cutting requires inverse-time feed (G93).
 
 The **Mach3** post uses the planned motion mode, including G61/G64 transitions for eligible hybrid paths. It supports manual tool changes using **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://app.oficinacam.com/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
 

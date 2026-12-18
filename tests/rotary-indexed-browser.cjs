@@ -31,7 +31,13 @@ function cube(){
  }
  try{
   await open();
-  await page.evaluate(obj=>setModel(obj,'Index 50 × 30 × 20'),cube());
+  // Retain the legacy no-hardware case for the exact 50 mm stock volume
+  // reference. rotary-multiple-browser covers the mounted factory profile.
+  await page.evaluate(obj=>{
+   setModel(obj,'Index 50 × 30 × 20');
+   applyProjectMachine({...defaultMachineProfile(),name:'Legacy A',rotaryA:{
+    maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true,safetyMargin:1,autoAvoid:true}});
+  },cube());
   await indexed();
   const initial=await page.evaluate(()=>rotary.config);
   assert.equal(await page.evaluate(()=>document.documentElement.lang),'en');
@@ -92,24 +98,44 @@ function cube(){
   console.log('groups',JSON.stringify(info));
   assert(info.every(e=>e[1]),JSON.stringify(info));
   const serialized=await page.evaluate(()=>serializeProject(captureProjectState()));
-  assert.equal(JSON.parse(serialized).version,27);
+  assert.equal(JSON.parse(serialized).version,32);
   assert.equal(JSON.parse(serialized).machine.rotaryA.continuous,true);
   const readNC=()=>page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
   const nc=await readNC();assert.deepEqual(nc.match(/^G1 A[^\n]+/gm),['G1 A0.000 F360.000','G1 A90.000 F360.000','G1 A180.000 F360.000','G1 A270.000 F360.000']);
-  const preview=await page.evaluate(async()=>{
-   await document.getElementById('code').onclick();
+  await page.locator('.ribbon [data-panel="output"]').first().click();
+  assert(await $('post-processor').isEnabled());
+  for(const post of ['mach4','ddcs31','ddcs41','ddcsexpert','fluidnc','mach3']){
+   await $('post-processor').selectOption(post);
+   assert.equal(await page.evaluate(()=>exportTarget().rotaryNC.postProcessor),post);
+  }
+  assert(await $('post-processor').evaluate(node=>Array.from(node.options).every(opt=>opt.disabled===['grbl','linuxcnc'].includes(opt.value))));
+  assert.equal((await readNC())===nc,true,'switching the post changed Mach3 output');
+  // The legacy A machine has no measured chuck/jaws. Each access to NC
+  // on this offline sample must request its own explicit acknowledgement.
+  const acceptUnverifiedMount=async id=>{
+   await click(id);
+   assert(await $('rotary-output-proceed').isDisabled());
+   await $('rotary-output-ack').check();
+   await click('rotary-output-proceed');
+  };
+  await acceptUnverifiedMount('code');
+  await page.locator('#modalbody pre').waitFor();
+  const preview=await page.evaluate(()=>{
    const out=document.querySelector('#modalbody pre')?.textContent;
    document.getElementById('modal').close();
    return out;
   });
   assert.equal(preview===nc,true,'NC preview differs');
   const download=page.waitForEvent('download');
-  await page.evaluate(async()=>await document.getElementById('export').onclick());
+  await acceptUnverifiedMount('export');
   const saved=await download;
   assert.equal(fs.readFileSync(await saved.path(),'utf8')===nc,true,'actual NC file differs from preview');
+  const total=await $('machining-estimate').textContent();
   await page.evaluate(()=>setOperationSelected(entries[1].id,false));
+  assert.notEqual(await $('machining-estimate').textContent(),total);
   assert.equal((await readNC()).includes('G1 A90.000 '),false);
   await page.evaluate(()=>setOperationSelected(entries[1].id,true));
+  assert.equal(await $('machining-estimate').textContent(),total);
   if(dir){
    fs.writeFileSync(path.join(dir,'Index-4.ofcam'),serialized);
    fs.writeFileSync(path.join(dir,'Index-4.tap'),nc);
@@ -117,10 +143,15 @@ function cube(){
   await page.locator('.ribbon [data-panel="simulation"]').first().click();
   const settle=()=>page.waitForFunction(()=>sim&&Math.abs(simTarget-sim.time)<1e-7,null,{timeout:30000});
   assert(await page.evaluate(()=>sim?.indexed&&sim.plan.groups.length===4),await $('status').textContent());
+  assert.equal(total,await page.evaluate(()=>'3+1 · '+formatMachiningHours(Math.floor(sim.plan.duration))));
   const inspect=()=>page.evaluate(()=>[sim.groupIndex,sim.angle,sim.kind,sim.stock.removed,sim.time,sim.plan.duration,sim.position[2]-sim.result.origin.position[2]]);
   await $('rotary-group').selectOption('1');await settle();
   console.log('A90 start',await inspect());
-  assert(await page.evaluate(()=>sim.result.p.rotaryAngle===90&&sim.angle===90&&sim.stock.removed===1700));
+  // The end planes remove the old overrun of the facing rows. Small
+  // uncut crescents at their rounded ends depend on the voxel spacing.
+  const afterFirst=await page.evaluate(()=>sim.stock.removed);
+  assert(afterFirst>1690&&afterFirst<=1700);
+  assert(await page.evaluate(()=>sim.result.p.rotaryAngle===90&&sim.angle===90));
   await shot('second');
   const midTurn=async()=>{
    await page.evaluate(()=>{
@@ -131,23 +162,32 @@ function cube(){
   };
   await midTurn();
   console.log('turn',await inspect());
-  assert(await page.evaluate(()=>sim.kind==='index'&&Math.abs(sim.angle-45)<3&&sim.stock.removed===1700&&Math.abs(sim.position[2]-sim.result.origin.position[2]-39)<1e-6));
+  assert(await page.evaluate(v=>{
+   // The 1000-step scrubber may land half a tick off the exact midpoint.
+   // Check both the tick and the exact interpolated angle at that time.
+   const g=sim.plan.groups[1],dt=sim.time-(g.turnStart+g.turnEnd)/2;
+   const expected=45+90*dt/(g.turnEnd-g.turnStart-g.rampSeconds);
+   return sim.kind==='index'&&Math.abs(dt)<=sim.plan.duration/2000+1e-7&&
+    Math.abs(sim.angle-expected)<1e-6&&sim.stock.removed===v&&Math.abs(sim.position[2]-sim.result.origin.position[2]-39)<1e-6;
+  },afterFirst));
   await shot('turn');
   await click('sim-end');await settle();
   console.log('end',await inspect());
-  assert(await page.evaluate(()=>sim.angle===270&&sim.stock.removed===5600));
+  const finalVolume=await page.evaluate(()=>sim.stock.removed);
+  assert(finalVolume>5570&&finalVolume<=5600);
+  assert(await page.evaluate(()=>sim.angle===270));
   await shot('simulation');
   await click('sim-reset');
   assert(await page.evaluate(()=>sim.time===0&&sim.stock.removed===0&&sim.angle===0));
   await $('rotary-group').selectOption('3');await settle();
-  assert(await page.evaluate(()=>sim.stock.removed===4500));
+  assert(await page.evaluate(()=>sim.stock.removed>4470&&sim.stock.removed<=4500));
   await $('sim-quality').selectOption('standard');await settle();
-  assert(await page.evaluate(()=>sim.stock.removed===4500&&sim.groupIndex===3));
+  assert(await page.evaluate(()=>sim.stock.removed>4470&&sim.stock.removed<=4500&&sim.groupIndex===3));
   await $('sim-material').selectOption('walnut');
   await midTurn();await shot('wood');
   await $('sim-quality').selectOption('detail');await settle();
   await click('sim-end');await settle();
-  assert(await page.evaluate(()=>sim.stock.removed===5600&&rotary.view.angle===0));
+  assert(await page.evaluate(v=>sim.stock.removed===v&&rotary.view.angle===0,finalVolume));
   assert.equal((await readNC())===nc,true,'playback changed NC');
   await page.evaluate(()=>{camWorkspace.close();});
   await page.evaluate(async()=>{await newProjectTab()});
@@ -180,9 +220,20 @@ function cube(){
    return [projectSource?.format,model.size,originalModel.triangles.length];
   },[...step]);
   console.log('STEP',geometry);assert.equal(geometry[0],'step');
+  assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'orientation');
+  await click('rotary-orientation-stock');
   await settings.waitFor({state:'visible'});await $('rotary-shape').selectOption('cylinder');
   await click('rotary-apply');await settings.waitFor({state:'hidden'});
   assert(await page.evaluate(()=>rotary?.config.shape==='cylinder'));
+  // A user-defined cylinder cannot silently grow on reorientation. The STEP
+  // is 50 mm long but the manually selected blank is only about Ø41 mm.
+  const stockBefore=await page.evaluate(()=>rotary.config);
+  await page.evaluate(()=>camWorkspace.open('setup','orientation'));
+  await page.locator('[data-rotate-axis="1"][data-rotate-step="90"]').click();
+  assert.deepEqual(await page.evaluate(()=>appliedRotation),[0,0,0]);
+  assert.deepEqual(await page.evaluate(()=>rotary.config),stockBefore);
+  assert.match(await $('status').textContent(),/ultrapassa o bloco/);
+  await click('rotary-orientation-stock');await click('rotary-apply');
   assert(await page.evaluate(async()=>!(await loadSTLFile(new File([],'other.step'),null,false,{append:true})).ok));
   await page.locator('.ribbon [data-cam-help="parallel"]').first().click();
   await page.evaluate(()=>camWorkspace.open('operation','area',{force:true}));

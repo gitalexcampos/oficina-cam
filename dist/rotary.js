@@ -1,10 +1,31 @@
 // UI and orchestration for single-part, indexed A work only.
 const labels={
+ reserveX:["Reservas nas extremidades · X","End allowances · X","Reservas en los extremos · X","Schutzbereiche an den Enden · X","Margini alle estremità · X","Réserves aux extrémités · X","Запас на торцах · X"],
+ sideLeft:["Esquerda","Left","Izquierda","Links","Sinistra","Gauche","Слева"],
+ sideRight:["Direita","Right","Derecha","Rechts","Destra","Droite","Справа"],
+ sideInfo:["Meça de cada ponta do bloco para dentro. O limite vale para a borda da fresa.","Measure inward from each stock end. The limit applies to the cutter edge.","Mida desde cada extremo del material hacia dentro. El límite se aplica al filo de la fresa.","Von jedem Rohteilende nach innen messen. Die Grenze gilt für die Schneide.","Misurare verso l’interno da ciascuna estremità del grezzo. Il limite vale per il tagliente.","Mesurer depuis chaque extrémité du brut vers l’intérieur. La limite concerne le bord de la fraise.","Отступ от каждого торца заготовки внутрь. Ограничение относится к режущей кромке."],
+ indexedFloor:["Corte limitado ao comprimento do modelo e até o eixo A (G54 Z0), inclusive na furação.","Cutting stays within the model length and stops at the A axis (G54 Z0), including drilling.","El corte respeta la longitud del modelo y se detiene en el eje A (G54 Z0), incluso al taladrar.","Schnitt auf die Modelllänge und bis zur A-Achse (G54 Z0) begrenzt, auch beim Bohren.","Taglio limitato alla lunghezza del modello e fino all’asse A (G54 Z0), anche in foratura.","Coupe limitée à la longueur du modèle et à l’axe A (G54 Z0), perçage inclus.","Обработка ограничена длиной модели и осью A (G54 Z0), включая сверление."],
+ stockMin:["Mínimo por lado","Minimum per side","Mínimo por lado","Minimum je Seite","Minimo per lato","Minimum par côté","Минимум с каждой стороны"],
+ badSides:["Confira as reservas. Mantenha o mínimo por lado e deixe uma faixa para o corte.","Check both end allowances. Keep the minimum per side and leave room for cutting.","Compruebe las reservas. Respete el mínimo por lado y deje espacio para cortar.","Schutzbereiche prüfen. Mindestmaß je Seite einhalten und Platz zum Fräsen lassen.","Controllare i margini. Rispettare il minimo per lato e lasciare spazio per il taglio.","Vérifiez les réserves. Respectez le minimum de chaque côté et laissez de la place pour la coupe.","Проверьте запас. Соблюдайте минимум с каждой стороны и оставьте место для обработки."],
+ safeIndexed:["Z acima do topo do modelo nesta posição. A retração respeita também a folga de giro.","Z above the model top at this angle. Retracts also respect rotary clearance.","Z sobre el modelo en esta posición. Las retracciones respetan la holgura de giro.","Z über der Modelloberseite bei diesem Winkel. Der Rückzug berücksichtigt auch den Drehfreiraum.","Z sopra il modello in questa posizione. La retrazione rispetta anche il gioco di rotazione.","Z au-dessus du modèle dans cette position. Le retrait respecte aussi la garde de rotation.","Z над моделью в этом положении. Отвод учитывает зазор при вращении."],
+ safeRadial:["Z acima da superfície do cilindro. A retração respeita também a folga de giro.","Z above the cylinder surface. Retracts also respect rotary clearance.","Z sobre el cilindro. Las retracciones respetan la holgura de giro.","Z über der Zylinderoberfläche. Der Rückzug berücksichtigt auch den Drehfreiraum.","Z sopra il cilindro. La retrazione rispetta anche il gioco di rotazione.","Z au-dessus du cylindre. Le retrait respecte aussi la garde de rotation.","Z над поверхностью цилиндра. Отвод учитывает зазор при вращении."],
+ batch:["Calcular várias posições de A","Calculate multiple A positions","Calcular varias posiciones de A","Mehrere A-Positionen berechnen","Calcola più posizioni di A","Calculer plusieurs positions de A","Рассчитать несколько положений A"],
+ batchHint:["A posição atual vem primeiro. Selecione os outros ângulos na ordem de corte. Use bloco, silhueta ou furos manuais.","The current position comes first. Pick the other angles in cutting order. Use stock, silhouette or manual holes.","La posición actual va primero. Elige los demás ángulos en orden de corte. Usa bloque, silueta o agujeros manuales.","Die aktuelle Position kommt zuerst. Weitere Winkel in Schnittreihenfolge wählen. Rohteil, Silhouette oder manuelle Bohrungen verwenden.","Si inizia dalla posizione attuale. Seleziona gli altri angoli in ordine di taglio. Usa grezzo, sagoma o fori manuali.","La position actuelle passe en premier. Choisissez les autres angles dans l’ordre de coupe. Utilisez le brut, la silhouette ou des trous manuels.","Первой идёт текущая позиция. Выберите остальные углы в порядке обработки. Используйте заготовку, силуэт или ручные отверстия."],
+ extraAngle:["Outro ângulo · °","Other angle · °","Otro ángulo · °","Weiterer Winkel · °","Altro angolo · °","Autre angle · °","Другой угол · °"],
+ addAngle:["+ Incluir","+ Add","+ Añadir","+ Hinzufügen","+ Aggiungi","+ Ajouter","+ Добавить"],
+ removeAngle:["Remover posição","Remove position","Eliminar posición","Position entfernen","Rimuovi posizione","Supprimer la position","Убрать положение"],
+ sameAngle:["Esta posição de A já está na sequência.","This A position is already in the sequence.","Esta posición de A ya está en la secuencia.","Diese A-Position ist bereits in der Folge.","Questa posizione A è già nella sequenza.","Cette position de A figure déjà dans la séquence.","Это положение A уже есть в последовательности."],
+ batchLimit:["O programa comporta até 20 operações. Cada ângulo usa uma operação.","Up to 20 operations per program. Each angle uses one operation.","Hasta 20 operaciones por programa. Cada ángulo usa una operación.","Bis zu 20 Operationen pro Programm. Jeder Winkel belegt eine Operation.","Fino a 20 operazioni per programma. Ogni angolo usa un’operazione.","20 opérations par programme au maximum. Chaque angle correspond à une opération.","До 20 операций в программе. На каждый угол нужна одна операция."],
+ batchArea:["Para várias posições, use bloco, silhueta sem abas ou furos manuais. Selecione regiões específicas em cada posição separadamente.","For multiple positions, use stock, a silhouette without tabs or manual holes. Select specific regions separately at each position.","Usa bloque, silueta sin pestañas o agujeros manuales. Selecciona las regiones específicas en cada posición por separado.","Rohteil, Silhouette ohne Stege oder manuelle Bohrungen verwenden. Bestimmte Bereiche für jede Position separat wählen.","Usa grezzo, sagoma senza ponticelli o fori manuali. Seleziona le aree specifiche per ogni posizione separatamente.","Utilisez le brut, une silhouette sans attaches ou des trous manuels. Sélectionnez les zones spécifiques séparément pour chaque position.","Используйте заготовку, силуэт без перемычек или ручные отверстия. Для каждого положения выбирайте отдельные области заново."],
+ chooseAngles:["Escolha pelo menos mais uma posição. Confirme o ângulo digitado com Incluir.","Choose at least one more position. Confirm a typed angle with Add.","Elige al menos otra posición. Confirma el ángulo escrito con Añadir.","Mindestens eine weitere Position wählen. Eingaben mit Hinzufügen bestätigen.","Scegli almeno un’altra posizione. Conferma l’angolo con Aggiungi.","Choisissez une autre position au minimum. Confirmez l’angle saisi avec Ajouter.","Выберите ещё хотя бы одну позицию. Подтвердите угол кнопкой «Добавить»."],
+ batchAdd:["+ Adicionar {n} operações","+ Add {n} operations","+ Añadir {n} operaciones","+ {n} Operationen hinzufügen","+ Aggiungi {n} operazioni","+ Ajouter {n} opérations","+ Добавить операции ({n})"],
+ batchReady:["{n} percursos calculados. A prévia mostra a primeira posição. Adicione as operações para conferir cada posição na árvore.","{n} paths calculated. The preview shows the first position. Add the operations to inspect each position in the tree.","{n} trayectorias calculadas. La vista muestra la primera posición. Añade las operaciones para ver cada posición en el árbol.","{n} Bahnen berechnet. Die Vorschau zeigt die erste Position. Operationen hinzufügen, um jede Position im Baum zu prüfen.","{n} percorsi calcolati. Anteprima della prima posizione. Aggiungi le operazioni per esaminare ogni posizione nell’albero.","{n} parcours calculés. Aperçu de la première position. Ajoutez les opérations pour les vérifier dans l’arbre.","Рассчитано траекторий — {n}. Показана первая позиция. Добавьте операции, чтобы проверить каждую позицию в дереве."],
+ batchFirst:["Calcule todas as posições antes de adicionar as operações.","Calculate all positions before adding operations.","Calcula todas las posiciones antes de añadir las operaciones.","Vor dem Hinzufügen alle Positionen berechnen.","Calcola tutte le posizioni prima di aggiungere le operazioni.","Calculez toutes les positions avant d’ajouter les opérations.","Перед добавлением операций рассчитайте все позиции."],
  singlePosition:["Uma única posição de corte. Para usinar outro lado, adicione uma operação em outro ângulo.","Only one cutting position. To machine another side, add an operation at a different angle.","Una sola posición de corte. Para mecanizar otro lado, añada una operación en otro ángulo.","Nur eine Schnittposition. Für eine weitere Seite eine Operation mit anderem Winkel hinzufügen.","Una sola posizione di taglio. Per lavorare un altro lato, aggiungi una lavorazione con un angolo diverso.","Une seule position de coupe. Pour usiner un autre côté, ajoutez une opération à un angle différent.","Одна позиция резания. Для обработки другой стороны добавьте операцию под другим углом."],
  noTurn:["Só A0° selecionado. A peça não vai girar. Para usinar o verso, crie outra operação em A180°.","Only A0° selected. The part will not rotate. To cut the opposite side, create another operation at A180°.","Solo A0° seleccionado. La pieza no girará. Para la cara opuesta, cree otra operación a A180°.","Nur A0° ausgewählt. Das Werkstück dreht sich nicht. Für die Rückseite eine weitere Operation bei A180° anlegen.","È selezionato solo A0°. Il pezzo non ruota. Per il lato opposto crea una lavorazione ad A180°.","Seul A0° est sélectionné. La pièce ne tournera pas. Créez une autre opération à A180° pour usiner le dos.","Выбрано только A0°. Деталь не будет вращаться. Для обработки обратной стороны добавьте операцию при A180°."],
  fixedHint:["Em 3+1, o eixo A gira entre posições e fica parado durante o corte.","In 3+1, the A axis turns between positions and stays still during the cut.","En 3+1, el eje A gira entre posiciones y permanece fijo durante el corte.","Bei 3+1 dreht sich die A-Achse zwischen den Positionen und steht beim Fräsen still.","In 3+1, l’asse A ruota tra le posizioni e resta fermo durante il taglio.","En 3+1, l’axe A tourne entre les positions et reste fixe pendant la coupe.","В режиме 3+1 ось A поворачивается между позициями и остаётся неподвижной во время резания."],
  editAngle:["Para mudar o ângulo desta operação, abra Geometria.","Open Geometry to change this operation’s angle.","Abra Geometría para cambiar el ángulo de esta operación.","Den Winkel dieser Operation unter Geometrie ändern.","Apri Geometria per cambiare l’angolo della lavorazione.","Ouvrez Géométrie pour modifier l’angle de cette opération.","Измените угол этой операции на вкладке «Геометрия»."],
- next:["Escolha o ângulo e depois uma operação 2D ou 3D na barra superior. Outros ângulos em Geometria.","Pick an angle, then a 2D or 3D operation above. Set custom angles in Geometry.","Elija el ángulo y una operación 2D o 3D en la barra superior. Otros ángulos en Geometría.","Winkel und dann oben eine 2D- oder 3D-Operation wählen. Weitere Winkel unter Geometrie.","Scegli un angolo, poi una lavorazione 2D o 3D in alto. Altri angoli in Geometria.","Choisissez un angle, puis une opération 2D ou 3D en haut. Autres angles dans Géométrie.","Задайте угол и выберите вверху операцию 2D или 3D. Другие углы задаются на вкладке «Геометрия»."],
+ next:["Escolha um ângulo e uma operação 2D ou 3D. Para calcular vários ângulos de uma vez, abra Geometria.","Pick an angle and a 2D or 3D operation. Open Geometry to calculate several angles at once.","Elige un ángulo y una operación 2D o 3D. Abre Geometría para calcular varios ángulos a la vez.","Winkel und 2D- oder 3D-Operation wählen. Unter Geometrie lassen sich mehrere Winkel auf einmal berechnen.","Scegli un angolo e una lavorazione 2D o 3D. Apri Geometria per calcolare più angoli insieme.","Choisissez un angle et une opération 2D ou 3D. Ouvrez Géométrie pour calculer plusieurs angles à la fois.","Выберите угол и операцию 2D или 3D. Для одновременного расчёта нескольких углов откройте вкладку «Геометрия»."],
  reviewMachine:['Máquina alterada. Recalcule as operações.','Machine changed. Recalculate operations.','Máquina modificada. Recalcule las operaciones.','Maschine geändert. Bearbeitungen neu berechnen.','Macchina modificata. Ricalcolare le operazioni.','Machine modifiée. Recalculez les opérations.',"Станок изменён. Пересчитайте операции."],
  beta:['Experimental','Experimental',"Experimental", "Experimentell", "Sperimentale", "Expérimental", "Экспериментально"],
  shape:['Formato','Shape','Forma','Form','Forma','Forme',"Форма"],
@@ -47,7 +68,8 @@ const labels={
  accumulated:['Simulação acumulada','Cumulative simulation','Simulación acumulada','Kumulative Simulation','Simulazione cumulativa','Simulation cumulée',"Накопительная симуляция"],
  hint:['O giro começa em A0° e usa o avanço angular programado, sem aceleração de A. A marca âmbar acompanha a peça. A simulação não verifica colisões com a fixação.','Indexing starts at A0° at the programmed angular feed, without A acceleration. The amber mark follows the part. Fixture collisions are not checked.','Giro desde A0° al avance angular programado, sin aceleración de A. La marca ámbar gira con la pieza. No se verifican colisiones con la sujeción.','Drehung ab A0° mit programmiertem Winkelvorschub ohne Beschleunigung von A. Die gelbe Markierung dreht sich mit dem Werkstück. Keine Prüfung auf Kollisionen mit Spannmitteln.','Rotazione da A0° con avanzamento angolare programmato, senza accelerazione di A. Il segno ambra segue il pezzo. Collisioni con i fissaggi non verificate.','Rotation depuis A0° à l’avance programmée sans accélération de A. Le repère orange suit la pièce. Les collisions avec les fixations ne sont pas vérifiées.',"Индексация начинается с A0° при заданной угловой подаче без учёта ускорения оси A. Янтарная метка движется вместе с деталью. Столкновения с креплениями не проверяются."],
  group:['Grupo de corte','Cutting group',"Grupo de corte", "Bearbeitungsgruppe", "Gruppo di lavorazione", "Groupe d’usinage","Группа операций"],
- time:['Giros de A, estimativa adicional','A indexing, extra estimated time',"Giros de A, tiempo adicional estimado", "Geschätzte Zusatzzeit für A-Drehungen", "Tempo aggiuntivo stimato per le rotazioni di A", "Temps supplémentaire estimé pour les rotations de A","Дополнительное расчётное время индексации A"],
+ time:['Giros de A incluídos no total','A indexing included in total','Giros de A incluidos en el total','A-Drehungen in Gesamtzeit enthalten','Rotazioni di A incluse nel totale','Rotations de A incluses dans le total','Индексация A включена в общее время'],
+ duration:['Tempo da seleção com giros de A, ligações, pausas e trocas de ferramenta.','Selection time including A indexing, transfers, dwells and tool changes.','Tiempo de la selección con giros de A, enlaces, pausas y cambios de herramienta.','Zeit der Auswahl mit A-Drehungen, Verbindungen, Pausen und Werkzeugwechseln.','Tempo della selezione con rotazioni di A, collegamenti, pause e cambi utensile.','Durée de la sélection avec rotations de A, liaisons, pauses et changements d’outil.','Время выбранных операций с поворотами A, переходами, паузами и сменой инструмента.'],
  ready:['Eixo A ativo. Escolha o ângulo em Geometria antes de selecionar a região.','A axis active. Choose the angle under Geometry before selecting a region.',"Eje A activo. Elija el ángulo en Geometría antes de seleccionar la región.", "A-Achse aktiv. Stellen Sie unter Geometrie den Winkel ein, bevor Sie den Bereich auswählen.", "Asse A attivo. Impostare l’angolo in Geometria prima di selezionare la regione.", "Axe A actif. Réglez l’angle dans Géométrie avant de sélectionner la zone.","Ось A активна. Перед выбором области задайте угол на вкладке «Геометрия»."],
  restricted:['No modo 3+1, use o modelo atual. Para substituir a peça, abra outro projeto.','In 3+1 mode use the current model. Open another project to replace the part.',"En modo 3+1, use el modelo actual. Para sustituir la pieza, abra otro proyecto.", "Verwenden Sie im Modus 3+1 das aktuelle Modell. Öffnen Sie ein anderes Projekt, um das Werkstück zu ersetzen.", "In modalità 3+1 usare il modello attuale. Per sostituire il pezzo, aprire un altro progetto.", "En mode 3+1, utilisez le modèle actuel. Pour remplacer la pièce, ouvrez un autre projet.","В режиме 3+1 используйте текущую модель. Для замены детали откройте другой проект."],
  repeat:['Repetir em A','Repeat on A',"Repetir en A", "Um A wiederholen", "Ripeti su A", "Répéter sur A","Повторить по A"],
@@ -71,7 +93,7 @@ export function mountRotary(kit,host){
   node.hidden=true;node.setAttribute('data-i18n-skip','');node.innerHTML=html;return node;
  };
  const span=k=>'<span data-i="'+k+'"></span>';
- const input=(k,id=k,unit=' · mm',attrs='')=>'<label>'+span(k)+'<input required type="number" step="any" id="rotary-'+id+'" aria-label="'+k+unit+'" '+attrs+'></label>';
+ const input=(k,id=k,unit=' · mm',attrs='',required=true)=>'<label>'+span(k)+'<input '+(required?'required ':'')+'type="number" step="any" id="rotary-'+id+'" aria-label="'+k+unit+'" '+attrs+'></label>';
  const button=(id,k)=>'<button type="button" id="rotary-'+id+'">'+span(k)+'</button>';
  const settings=panel('rotary-settings','');settings.setAttribute('aria-labelledby','rotary-title');
  settings.innerHTML='<form><div class="rotary-heading"><strong id="rotary-title" data-i="indexed"></strong>'+span('beta')+'</div>'+
@@ -86,8 +108,19 @@ export function mountRotary(kit,host){
  const dock=panel('rotary-dock','<div><strong data-i="indexed"></strong><output id="rotary-dock-angle"></output></div><div class="rotary-presets">'+presetButtons+'</div><p data-i="next"></p>');
  $('operations-folder').before(dock);
  const position=panel('rotary-position','<strong></strong><div class="rotary-line">'+input('angle','angle','','min="-360" max="360"')+button('angle-apply','at')+
-  '</div><div class="rotary-presets">'+presetButtons+'</div><p></p>');
+  '</div><label class="check"><input id="rotary-multiple" type="checkbox">'+span('batch')+'</label>'+
+  '<div class="rotary-presets">'+presetButtons+'</div><div id="rotary-batch-tools" hidden>'+
+  '<div id="rotary-order" aria-live="polite"></div><div class="rotary-line">'+input('extraAngle','extra-angle','','',false)+button('add-angle','addAngle')+
+  '</div><small data-i="batchHint"></small></div><p></p>');
  $('panel-area').prepend(position);
+ const sidePanel=panel('rotary-sides','<strong data-i="reserveX"></strong>'+
+  '<div class="rotary-grid">'+input('sideLeft','side-left')+input('sideRight','side-right')+'</div>'+
+  '<p data-i="sideInfo"></p><p id="rotary-indexed-floor" data-i="indexedFloor"></p>'+
+  '<output id="rotary-side-range" aria-live="polite"></output>');
+ $('operation-clearance').after(sidePanel);
+ const safeHint=document.createElement('p');
+ safeHint.id='rotary-safe-hint';safeHint.className='hint';safeHint.hidden=true;
+ safeHint.setAttribute('data-i18n-skip','');$('operation-clearance').append(safeHint);
  const sim=panel('rotary-sim','<label>'+span('group')+'<select id="rotary-group"></select></label><strong id="rotary-live"></strong><p data-i="sim"></p>');
  $('sim-region-field').before(sim);
  const singleNote=document.createElement('p');singleNote.id='rotary-single-note';singleNote.hidden=true;
@@ -98,12 +131,66 @@ export function mountRotary(kit,host){
  const alarm=document.createElement('p');
  alarm.id='rotary-alarm';alarm.hidden=true;alarm.setAttribute('role','alert');
  alarm.setAttribute('data-i18n-skip','');repeats.before(alarm);
+ const outputNote=document.createElement('p');
+ outputNote.id='rotary-output-warning';outputNote.hidden=true;outputNote.dataset.i18nSkip='';
+ $('export').before(outputNote);
+ function outputWarning(active){
+  const warning=active?kit.rotaryOutputReview(host.state().machine,tr).warning:'';
+  outputNote.textContent=warning?'⚠ '+warning:'';
+  outputNote.hidden=!warning;
+ }
  const notes=['orientation','origin','fixtures'].map(id=>{
   const n=panel('rotary-note-'+id,'<strong></strong><p data-i="'+(id==='fixtures'?'warning':'centre')+'"></p>');$('panel-'+id)?.prepend(n);return n;
  });
  const get=id=>$('rotary-'+id);
  const controls=['length','width','height','offsetY','offsetZ','fixtureRadius','clearance','degreesPerMinute'];
+ const nextStock=document.createElement('button');
+ nextStock.type='button';nextStock.id='rotary-orientation-stock';nextStock.setAttribute('data-i18n-skip','');
+ nextStock.onclick=()=>{if(!host.state().pendingRotation)host.openStock();};
+ $('rotation-summary').after(nextStock);
  let session=null,renderer,hit,lastCheck,hardwareCache;
+ const sideFields=[get('side-left'),get('side-right')];
+ const minimumSide=()=>session?Math.max(0,Math.ceil((session.config.length-session.view.model.size[0])*500-1e-8)/1000):0;
+ let previousMinimum;
+ function setSides(saved){
+  const min=minimumSide();
+  for(const [i,key] of ['left','right'].entries()){
+   const field=sideFields[i],v=saved?.[key];
+   field.min=String(min);
+   field.value=v===null?'':String(v===undefined?min:v);
+  }
+  previousMinimum=min;
+ }
+ function readSides(){
+  if(previousMinimum!==minimumSide())setSides();
+  return {left:sideFields[0].valueAsNumber,right:sideFields[1].valueAsNumber};
+ }
+ function invalidSides({left,right},length){
+  const min=minimumSide();
+  return !Number.isFinite(left+right)||left<min||right<min||!(left+right<length);
+ }
+ function validateSides(p){
+  const length=(p.rotaryFinish??p.cylinderTrace??session?.config)?.length;
+  if(invalidSides(p.rotarySides,length))refError('badSides');
+ }
+ function refreshSides(){
+  const radial=$('finish-length'),wrapped=$('wrap-on');
+  const cylinder=document.body.classList.contains('editing-rf')?radial:wrapped?.checked?$('wrap-length'):null;
+  const active=!!(session||cylinder);
+  sidePanel.hidden=safeHint.hidden=!active;
+  $('safe-height-help').hidden=active;
+  if(!active)return;
+  safeHint.textContent=tr(session?'safeIndexed':'safeRadial');
+  get('indexed-floor').hidden=!session;
+  const length=session?.config.length??cylinder.valueAsNumber;
+  const pair=readSides(),invalid=invalidSides(pair,length),range=get('side-range');
+  range.classList.toggle('invalid',invalid);
+  const msg=tr('stockMin')+' '+minimumSide().toFixed(3)+' mm';
+  range.textContent=msg+' · '+(invalid?tr('badSides'):
+   'G54 X '+(pair.left-length/2).toFixed(3)+' … '+(length/2-pair.right).toFixed(3)+' mm');
+ }
+ for(const field of sideFields)field.oninput=()=>host.invalidate();
+
  function resetCheck(){
   lastCheck=hit=hardwareCache=null;
   alarm.hidden=true;alarm.textContent='';
@@ -121,14 +208,38 @@ export function mountRotary(kit,host){
   if(!session?.guard.hardware)return null;
   return hardwareCache??=kit.createRotaryHardware(session.config,session.guard.axis,hit?.jaw?hit:hit?.part,kit.rotaryFixtureSolids);
  }
- function verifyResult(result){
+ function checkResult(result){
   if(!session.guard.hardware)return;
-  guarded(()=>session.guard.verify({groups:[{angle:result.p.rotaryAngle,program:result}],
-   safeZ:result.p.safe-result.origin.position[2]},host.engine));
+  session.guard.verify({groups:[{angle:result.p.rotaryAngle,program:result}],
+   safeZ:result.p.safe-result.origin.position[2]},host.engine);
  }
+ function verifyResult(result){guarded(()=>checkResult(result));}
+ // One retry at most. Never repair an invalid program at export time.
+ function protect(data,verify,restart){
+  if(data.result?.p?.cylinderTrace&&data.result.p.rotarySides)data.result=kit.limitRotaryTrace(data.result,host.engine,lang(),kit);
+  const r=data.result;
+  try{
+   verify(r);
+   if(r.rotaryExclusion)resetCheck();
+   return true;
+  }
+  catch(error){
+   const machine=host.state().machine;
+   if(r.rotaryExclusion||!error.rotaryHit||machine.rotaryA?.autoAvoid!==true)throw error;
+   const change=kit.planRotaryExclusion(r,error.rotaryHit,session?.config,machine,kit,host.engine,lang(),checkResult);
+   if(!change)throw error;
+   if(change.retry){restart(change.retry);return false;}
+   verify(change.result);data.result=change.result;
+  }
+  resetCheck();return true;
+ }
+ const exclusionText=r=>kit.rotaryExclusionLabel(r,lang());
+ function highlight(ctx,project,r){if(session)kit.paintRotaryExclusion(ctx,project,r,session.config);}
  const refError=k=>{throw Error(tr(k));};
  function language(){
-  for(const node of [settings,dock,position,sim,repeats,...notes])for(const el of node.querySelectorAll('[data-i]')){
+  nextStock.textContent=tr('geometry')+' →';
+  if(!outputNote.hidden)outputWarning(true);
+  for(const node of [settings,dock,position,sidePanel,sim,repeats,...notes])for(const el of node.querySelectorAll('[data-i]')){
    el.textContent=tr(el.dataset.i)+(el.closest('label')?.querySelector('input[aria-label$="mm"]')?' · mm':'');
    const control=el.parentElement.matches('label')&&el.parentElement.querySelector('input');
    if(control)control.setAttribute('aria-label',el.textContent);
@@ -167,11 +278,26 @@ export function mountRotary(kit,host){
  }
  let stockEdited=false;
  function fit(model,shape='box'){
-  const c=kit.indexedDefaults(model);
+  const c=kit.indexedDefaults(model),axis=host.state().machine.rotaryA;
+  if(axis?.exampleHardware&&axis.jaws)c.length+=2*(axis.jaws.depth+8);
   if(shape==='cylinder'){
    c.shape=shape;c.height=c.width=Math.ceil(Math.hypot(c.width,c.height)*1000)/1000;
   }
   return c;
+ }
+ function canOrient(){
+  const s=host.state();
+  return !!session&&!s.example&&!stockEdited&&!s.busy&&!s.editing&&!s.draft&&!s.entries.length;
+ }
+ function reorient(rotated){
+  const s=host.state();
+  if(!canOrient())refError('busy');
+  // Refit the suggested blank only. Keep manually entered and restored stock
+  // fixed and let the usual centre, size and hardware checks reject a poor fit.
+  const c=session.fitOnOrientation?fit(rotated,session.config.shape):session.config;
+  const next=create(c,s.original,rotated.orientation,session.view.angle);
+  next.fitOnOrientation=session.fitOnOrientation;
+  return next;
  }
  function loadStock(){
   if(!session)return;
@@ -224,6 +350,115 @@ export function mountRotary(kit,host){
   if(!get('apply').disabled&&applyStock())host.closePlayback();
  };
  const run=f=>{try{f();}catch(e){host.message(e.message,'error');}};
+ // The current pose is the first cut and the preview. Extra positions are
+ // ordered, independent operations. Nothing enters the tree during calculation.
+ const extras=[],drafts=new WeakMap();
+ let running=null;
+ const angleKey=a=>((Math.round(a*1000)%360000)+360000)%360000;
+ const multi=()=>!!session&&get('multiple').checked;
+ const positions=()=>[session.view.angle,...extras];
+ function exampleTool(tool){
+  if(['default-flat-4-15','default-ball-4-12'].includes(tool.id)&&tool.diameter===4)tool.shankDiameter??=4;
+  if(tool.id==='default-tapered-ball-1-20'&&tool.diameter===1&&tool.flute===20)tool.shankDiameter??=6;
+  if(tool.id?.startsWith('default-vbit-')&&tool.tool==='vbit')tool.reach??=Math.max(tool.flute,20);
+  if(/^default-(wood|hss)-drill-/.test(tool.id)&&tool.tool==='drill')tool.reach??=tool.flute+10;
+ }
+ function resetBatch(){
+  extras.length=0;get('multiple').checked=false;get('extra-angle').value='';
+  if(session)updateBatch();
+ }
+ function updateBatch(){
+  const s=host.state(),enabled=multi(),angles=positions(),a=session.guard.axis;
+  const locked=!!s.busy||!!s.pendingRotation||!!running;
+  get('multiple').parentElement.hidden=s.editing||['zContour','scallop'].includes(s.operation);
+  get('multiple').disabled=locked;
+  get('angle').closest('.rotary-line').hidden=enabled;
+  get('batch-tools').hidden=!enabled;
+  const field=get('extra-angle');
+  field.min=a?.minAngle??-360;field.max=a?.maxAngle??360;
+  field.disabled=get('add-angle').disabled=locked;
+  for(const b of position.querySelectorAll('[data-a]')){
+   const value=+b.dataset.a;
+   b.setAttribute('aria-pressed',String(angles.includes(value)));
+   b.disabled=locked||!!a&&(value<a.minAngle||value>a.maxAngle)||enabled&&angleKey(value)===angleKey(angles[0]);
+  }
+  const list=get('order');
+  if(!enabled){list.replaceChildren();return;}
+  list.replaceChildren(...angles.map((angle,i)=>{
+   const item=document.createElement(i?'button':'span');
+   item.textContent=angle+'°'+(i?' ×':'');
+   if(i){
+    item.type='button';item.disabled=locked;
+    item.setAttribute('aria-label',tr('removeAngle')+' '+angle+'°');
+    item.onclick=()=>run(()=>toggleExtra(angle,true));
+   }
+   return item;
+  }));
+ }
+ function toggleExtra(a,toggle){
+  const s=host.state();
+  if(s.busy||s.pendingRotation)refError('busy');
+  if(!Number.isFinite(a)||Math.abs(a)>360||Math.abs(a*1000-Math.round(a*1000))>1e-7)refError('badAngle');
+  session.guard.angle(a);
+  const index=extras.indexOf(a);
+  if(toggle&&index>=0)extras.splice(index,1);
+  else{
+   if(positions().some(v=>angleKey(v)===angleKey(a)))refError('sameAngle');
+   if(s.entries.length+extras.length+2>20)refError('batchLimit');
+   extras.push(a);
+  }
+  get('extra-angle').value='';host.invalidate();
+ }
+ get('multiple').onchange=()=>run(()=>{
+  if(get('angle').valueAsNumber!==session.view.angle){
+   get('multiple').checked=false;refError('pending');
+  }
+  extras.length=0;get('extra-angle').value='';host.invalidate();
+ });
+ get('add-angle').onclick=()=>run(()=>toggleExtra(get('extra-angle').valueAsNumber,false));
+ get('extra-angle').oninput=()=>{if(!$('save-operation').disabled)host.invalidate();};
+ get('extra-angle').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();get('add-angle').click();}};
+ function repeatable(p){
+  return p&&['stock','silhouette'].includes(p.areaMode)&&!p.profileTabs&&!p.zRegion&&!p.cadProfile&&!p.cadProfiles?.length&&
+   (p.operation!=='drill'||p.drillHoles.every(h=>h.kind==='manual'));
+ }
+ function parametersAt(p,a){
+  const v=session.geometry.pose(a),q=session.geometry.parameters({...structuredClone(p),rotaryAngle:a},v);
+  if(p.operation==='drill')for(const h of q.drillHoles){
+   h.xy=[h.xy[0]-p.originX+q.originX,h.xy[1]-p.originY+q.originY];
+  }
+  return q;
+ }
+ function stopBatch(){
+  if(!running)return;
+  running.cancelled=true;
+  running.reject?.(Error(tr('cancelEdit')));running=null;
+ }
+ function batchRows(first){
+  const rows=drafts.get(first.result);
+  return rows?rows.map((result,i)=>({...first,id:first.id+i,parameters:result.p,result})):[first];
+ }
+ async function calculateBatch(p,calculate){
+  const s=host.state(),angles=positions();
+  if(s.editing||!repeatable(p))refError('batchArea');
+  if(angles.length<2||get('extra-angle').value!==''||get('extra-angle').validity.badInput)refError('chooseAngles');
+  if(s.entries.length+angles.length>20)refError('batchLimit');
+  const results=[],job={cancelled:false,currentId:null};
+  running=job;updateBatch();
+  try{
+   for(const [i,a] of angles.entries()){
+    job.label=(i+1)+'/'+angles.length+' · A '+a+'°';
+    job.report=(message,progress={})=>host.message(job.label+' · '+message,'busy',{fraction:(i+(progress.fraction??0))/angles.length});
+    job.report(tr('batch'));
+    const r=await calculate(parametersAt(p,a),job);
+    if(job.cancelled)throw Error(tr('cancelEdit'));
+    results.push(r);
+   }
+   drafts.set(results[0],results);
+   return results;
+  }catch(error){throw Error(job.label+' · '+error.message);}
+  finally{if(running===job){running=null;updateBatch();}}
+ }
  function turn(a){
   const s=host.state();if(s.busy||s.pendingRotation)refError('busy');
   if(a!==session.view.angle){const view=session.geometry.pose(a);resetCheck();host.position(view,false);}
@@ -233,6 +468,7 @@ export function mountRotary(kit,host){
  get('angle').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();get('angle-apply').click();}};
  const presets=[...position.querySelectorAll('[data-a]'),...dock.querySelectorAll('[data-a]')];
  for(const b of presets)b.onclick=()=>run(()=>{
+  if(position.contains(b)&&multi())return toggleExtra(+b.dataset.a,true);
   if(dock.contains(b)){
    const s=host.state();
    if(s.busy||s.pendingRotation)refError('busy');
@@ -248,8 +484,7 @@ export function mountRotary(kit,host){
   const s=host.state(),selected=s.entries.filter(e=>e.selected!==false);
   if(s.editing||s.draft||s.busy)refError('busy');
   const p=selected[0]?.result?.p;
-  if(selected.length!==1||!p||!['stock','silhouette'].includes(p.areaMode)||p.profileTabs||p.zRegion||p.cadProfile||p.cadProfiles?.length||
-     p.operation==='drill'&&p.drillHoles.some(h=>h.kind!=='manual'))refError('only');
+  if(selected.length!==1||!repeatable(p))refError('only');
   const count=get('count').valueAsNumber,step=get('pitch').valueAsNumber;
   if(!Number.isInteger(count)||count<2||s.entries.length+count-1>20||!Number.isFinite(step)||!step)refError('invalid');
   const copies=[],seen=new Set([((p.rotaryAngle%360)+360)%360]);
@@ -257,11 +492,7 @@ export function mountRotary(kit,host){
    const a=clean(p.rotaryAngle+i*step),key=clean(((a%360)+360)%360);
    if(seen.has(key))refError('badAngle');
    seen.add(key);
-   const v=session.geometry.pose(a),q=session.geometry.parameters({...structuredClone(p),rotaryAngle:a},v);
-   if(p.operation==='drill')for(const h of q.drillHoles){
-    h.xy=[h.xy[0]-p.originX+q.originX,h.xy[1]-p.originY+q.originY];
-   }
-   copies.push(q);
+   copies.push(parametersAt(p,a));
   }
   host.repeat(selected[0],copies);
   repeats.querySelector('details').open=false;
@@ -283,7 +514,7 @@ export function mountRotary(kit,host){
   return next;
  }
  function bind(next){
-  session=next;stockEdited=false;resetCheck();
+  session=next;stockEdited=false;resetCheck();resetBatch();
   host.setRotaryMode(next?'indexed':null);
   singleNote.hidden=fixedNote.hidden=true;
   document.body.classList.toggle('has-rotary',!!next);
@@ -291,7 +522,10 @@ export function mountRotary(kit,host){
   document.querySelector('.workspace-top .machine').firstChild.nodeValue=next?'XYZ + A ':'XYZ ';
   repeats.hidden=true;
   sim.querySelector('[data-i="sim"]').hidden=false;
-  for(const id of ['post-processor','restMachining','pick-zero-from-panel','originX','originY','originZValue','originAxis','originRef','originZ','flip-origin-axes','marginX','marginY','top','bottomMargin']){
+  for(const option of $('post-processor').options){
+   option.disabled=option.hidden=!!next&&!host.engine.getPostProcessor(option.value).indexed;
+  }
+  for(const id of ['restMachining','pick-zero-from-panel','originX','originY','originZValue','originAxis','originRef','originZ','flip-origin-axes','marginX','marginY','top','bottomMargin']){
    const node=$(id);if(node)node.disabled=!!next;
   }
   const prev=$('contourHeight').querySelector('[value="previous"]');prev.disabled=!!next;
@@ -300,6 +534,7 @@ export function mountRotary(kit,host){
   refresh();
  }
  function refresh(){
+  refreshSides();
   if(!session)return;
   const {view,config}=session;
   const a=session.guard.axis;
@@ -315,6 +550,7 @@ export function mountRotary(kit,host){
   get('dock-angle').textContent='A '+view.angle+'°';
 
   for(const b of presets)b.setAttribute('aria-pressed',String(+b.dataset.a===view.angle));
+  updateBatch();
   if(!stockEdited)updateAccess();
  }
  function program(entries){
@@ -331,7 +567,7 @@ export function mountRotary(kit,host){
  }
  function frame(play,info){
   renderer??=kit.createRotaryRenderer(host.engine);
-  return kit.indexedFrame(play,session.view,renderer,{...info,hardware:hardware(),envelope:kit.indexedEnvelope});
+  return kit.indexedFrame(play,session.view,renderer,{...info,hardware:hardware(),envelope:kit.indexedEnvelope,highlight:kit.paintRotaryExclusion});
  }
  function detail(play){
   const v=play.stock,step=Math.max(v.effectiveSpacing,v.fieldSpacing??0);
@@ -351,7 +587,7 @@ export function mountRotary(kit,host){
   overview.hidden=groups.length===1;
   overview.textContent=tr('sim');
   $('sim-scope').textContent=tr('accumulated')+' · 3+1';
-  $('sim-note').textContent=session.guard.axis?tr('timing')+' '+tr(session.guard.hardware?'hardware':'manual'):tr('hint');
+  $('sim-note').textContent=session.guard.axis?tr('timing')+' '+tr(session.guard.axis.exampleHardware?'exampleNotice':session.guard.hardware?'hardware':'manual'):tr('hint');
   const select=get('group');
   select.replaceChildren(...play.plan.groups.map((g,i)=>new Option((i+1)+' · A '+g.angle+'°',i)));
   select.disabled=select.length<2;
@@ -367,9 +603,10 @@ export function mountRotary(kit,host){
   if(!pending||playing)get('group').value=play.groupIndex;
   if(!pending)detail(play);
  }
- function render(entries,ready){
+ function render(entries,ready,draft){
   if(!session)return;
-  if(!ready)lastCheck=null;
+  if(host.state().editing&&multi())resetBatch();else updateBatch();
+  if(!ready&&!draft)lastCheck=null;
   repeats.hidden=!entries.length;
   const guide=dock.querySelector('p');
   guide.dataset.i='next';guide.textContent=tr('next');
@@ -378,15 +615,19 @@ export function mountRotary(kit,host){
   select.replaceChildren();
   // Regenerating the sidebar must not rescan a large 3+1 job. Export and
   // simulation always run a fresh verification, independent of this UI cache.
-  const reuse=lastCheck&&lastCheck.seq.postProcessor===host.state().post&&lastCheck.results.length===entries.length&&entries.every((e,i)=>e.result===lastCheck.results[i]&&e.toolNumber===lastCheck.tools[i]);
-  const seq=ready?(reuse?lastCheck.seq:program(entries)):null;
-  if(seq&&session.guard.hardware){
-   lastCheck={seq,results:entries.map(e=>e.result),tools:entries.map(e=>e.toolNumber)};
-   if(hit&&!host.state().draft&&!host.state().editing){hit=hardwareCache=null;alarm.hidden=true;}
+  const rows=draft?batchRows(draft):entries,s=host.state();
+  const reuse=lastCheck&&lastCheck.machine===s.machine&&lastCheck.seq.postProcessor===s.post&&lastCheck.results.length===rows.length&&
+   rows.every((e,i)=>e.id===lastCheck.ids[i]&&e.result===lastCheck.results[i]&&e.toolNumber===lastCheck.tools[i]);
+  const seq=ready||draft?(reuse?lastCheck.seq:program(rows)):null;
+  const timing=seq?(reuse?lastCheck.timing:kit.indexedTimingSummary(seq,s.machine,host.engine)):null;
+  if(seq){
+   if(!reuse)lastCheck={seq,timing,machine:s.machine,ids:rows.map(e=>e.id),results:rows.map(e=>e.result),tools:rows.map(e=>e.toolNumber)};
+   if(session.guard.hardware&&hit&&!s.draft&&!s.editing){hit=hardwareCache=null;alarm.hidden=true;}
   }
   if(ready){
    for(const [i,g] of seq.groups.entries())select.add(new Option((i+1)+' · A '+g.angle+'°',i));
-   repeats.querySelector('strong').textContent=tr('time')+' · '+seq.indexSeconds.toFixed(1)+' s'+(session.guard.hardware?' · '+tr('verified'):'');
+   const verification=session.guard.outputWarning?'⚠ '+tr('outputTitle'):tr('verified');
+   repeats.querySelector('strong').textContent=tr('time')+' · '+seq.indexSeconds.toFixed(1)+' s · '+verification;
    const hint=singlePositionHint(seq.groups);
    if(hint&&seq.groups[0].angle===session.view.angle){
     guide.dataset.i=hint;guide.textContent=tr(hint);
@@ -394,7 +635,7 @@ export function mountRotary(kit,host){
    select.value=host.playback()?.groupIndex??0;
   }else select.add(new Option('A '+session.view.angle+'°','0'));
   select.disabled=select.length<2;
-  return seq;
+  return {seq,timing};
  }
  function draw(line,blank){
   const c=blank?{shape:'cylinder',width:blank.diameter,height:blank.diameter,length:blank.length}:session.config;
@@ -411,7 +652,8 @@ export function mountRotary(kit,host){
   }
  }
  language();
- return {configure,create,bind,fit,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
-  hardware,changeMachine,resetCheck,verifyResult,clearFrame:()=>renderer?.clear(),draw,tr,
+ return {readSides,setSides,validateSides,refreshSides,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
+  hardware,changeMachine,resetCheck,verifyResult,protect,exclusionText,highlight,clearFrame:()=>renderer?.clear(),draw,tr,
+  outputWarning,confirmOutput:preview=>kit.confirmRotaryOutput(host.state().machine,preview,tr),
   ensureApplied(){if(get('angle').valueAsNumber!==session.view.angle)refError('pending');}};
 }

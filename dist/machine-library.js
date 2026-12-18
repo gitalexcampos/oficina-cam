@@ -5,6 +5,7 @@ export const MACHINE_DEFAULTS_KEY='oficina-cam.default-machines.v1';
 // Settings imports still write the original seed marker. Keep this one-time
 // upgrade local so restoring a backup cannot bring a deleted preset back.
 const machineXYZASeedKey='oficina-cam.default-machine-xyza.v1';
+const machineXYZAHardwareKey='oficina-cam.default-machine-xyza-hardware.v1';
 const machineLibraryFormat='oficina-cam-machine-library',machineLibraryLimit=100;
 const machineNameKey=name=>name.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
 function machineRecord(input){const profile=validateMachineProfile(input);if(!profile.id)throw Error('Identificador de máquina inválido.');return profile;}
@@ -20,10 +21,30 @@ export function parseMachineLibrary(raw){
 export function serializeMachineLibrary(machines){return JSON.stringify({format:machineLibraryFormat,version:1,machines:machineRecords(machines)},null,2);}
 export function readMachineLibrary(storage=appStorage()){const raw=storage.getItem(MACHINE_LIBRARY_KEY);return raw===null?[]:parseMachineLibrary(raw);}
 function writeMachineLibrary(storage,machines){const raw=serializeMachineLibrary(machines);storage.setItem(MACHINE_LIBRARY_KEY,raw);return parseMachineLibrary(raw);}
+function machineUntouchedXYZA(machine){
+ if(machine.id!=='default-machine-xyza')return false;
+ // These are the two historical factory profiles, before and after adding
+ // avoidance. Match every field including the name and absent holder values.
+ const previous={id:'default-machine-xyza',name:'CNC XYZ + A',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0};
+ const axis={maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true};
+ return [axis,{...axis,safetyMargin:1,autoAvoid:true}].some(rotaryA=>
+  JSON.stringify(machine)===JSON.stringify(machineRecord({...previous,rotaryA})));
+}
 export function seedDefaultMachines(storage=appStorage()){
  const machines=readMachineLibrary(storage);
- if(storage.getItem(machineXYZASeedKey)==='1')return machines;
  const seeded=storage.getItem(MACHINE_DEFAULTS_KEY)==='1';
+ if(storage.getItem(machineXYZASeedKey)==='1'){
+  if(storage.getItem(machineXYZAHardwareKey)==='1')return machines;
+  // Upgrade a seeded registration in place only once. Never infer hardware
+  // when parsing a project, importing a backup or reading a user profile.
+  const index=seeded?machines.findIndex(machineUntouchedXYZA):-1;
+  if(index>=0){
+   machines[index]=machineRecord({id:machines[index].id,...defaultProjectMachine()});
+   writeMachineLibrary(storage,machines);
+  }
+  storage.setItem(machineXYZAHardwareKey,'1');
+  return machines;
+ }
  const fresh=!seeded&&!machines.length&&storage.getItem(MACHINE_LIBRARY_KEY)===null;
  // A prior seed is eligible only if the original, untouched XYZ record is
  // still present. Keep it for old projects and append rather than replace.
@@ -37,6 +58,7 @@ export function seedDefaultMachines(storage=appStorage()){
  // Commit the data before marking seeding complete. A failed marker write is
  // retryable; subsequent intentional deletion/edits are never undone.
  if(!seeded)storage.setItem(MACHINE_DEFAULTS_KEY,'1');
+ storage.setItem(machineXYZAHardwareKey,'1');
  storage.setItem(machineXYZASeedKey,'1');return machines;
 }
 export function saveLibraryMachine(storage,input,original=null){

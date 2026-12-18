@@ -47,6 +47,8 @@ function cross(){
    setLanguage('pt',{persist:false});
    await loadSTLFile(new File([Uint8Array.from(bytes)],'Cruz-exemplo.stl'),null,false);
   },[...sample]);
+  assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'orientation');
+  await click('tab-stock');
   await settings.waitFor({state:'visible'});
   await click('rotary-apply');await settings.waitFor({state:'hidden'});
   const simulation=page.locator('.ribbon [data-panel="simulation"]').first();

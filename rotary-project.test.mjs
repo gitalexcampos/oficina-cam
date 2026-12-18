@@ -20,6 +20,26 @@ const v27=JSON.parse(protectedRaw);
 assert.equal(v27.version,27);
 assert.deepEqual(parseProject(protectedRaw).machine.rotaryA,axis);
 assert.equal(serializeProject(parseProject(protectedRaw)),protectedRaw);
+// New readers preserve separate draft and operation reserves. A downgrade
+// must not silently remove the ends from an older or malformed project.
+for(const original of [raw,protectedRaw]){
+ const edited=parseProject(original);
+ edited.draft.parameters.rotarySides={left:13.5,right:15};
+ edited.operations[0].parameters.rotarySides={left:14,right:13};
+ const text=serializeProject(edited),file=JSON.parse(text),restored=parseProject(text);
+ assert.equal(file.version,32);
+ assert.equal(file.rotaryVersion,JSON.parse(original).version);
+ assert.deepEqual(restored.draft.parameters.rotarySides,{left:13.5,right:15});
+ assert.deepEqual(restored.operations[0].parameters.rotarySides,{left:14,right:13});
+ assert.equal(serializeProject(restored),text);
+ assert.throws(()=>parseProject(JSON.stringify({...file,version:file.rotaryVersion,rotaryVersion:undefined})));
+ assert.throws(()=>parseProject(JSON.stringify({...file,rotaryVersion:32})));
+ for(const sides of [{left:10},{left:24,right:24},{left:-1,right:4},{left:1,right:1,foo:2},null]){
+  const broken=structuredClone(file);
+  broken.operations[0].parameters.rotarySides=sides;
+  assert.throws(()=>parseProject(JSON.stringify(broken)));
+ }
+}
 for(const change of [{version:26},{machine:{}},{machine:{rotaryA:{...axis,maxAngle:180}}}]){
  assert.throws(()=>parseProject(JSON.stringify({...v27,...change})),/3\+1/);
 }

@@ -9,7 +9,7 @@ import {createRotaryProgram} from './dist/rotary-nc.js';
 import {Simulation,simulationTimingSummary} from './dist/simulation.js';
 import {stoppedLinearMotionDuration} from './dist/machine-motion.js';
 import {createRotaryVolume} from './dist/rotary-volume.js';
-import {createIndexedSimulation} from './dist/rotary-simulation.js';
+import {createIndexedSimulation,indexedTimingSummary} from './dist/rotary-simulation.js';
 
 const model=demoFaces(),machine=defaultMachineProfile();
 const engine={createProgram,requiresToolChange,gcodeLines,Simulation,simulationTimingSummary,stoppedLinearMotionDuration};
@@ -40,6 +40,16 @@ function cell(sim,x,y,z){
 const src=sequence(box,[[0,-10],[0,10],[90,-10,2],[180,10,2],[0,-10]]);
 const before=[...src.rotaryNC.lines()];
 const sim=run(src,box);
+for(const toolChangeSeconds of [0,42]){
+ const profile={...machine,toolChangeSeconds};
+ for(const sequence of [src, {rotaryNC:{...src.rotaryNC,groups:src.rotaryNC.groups.slice(0,2)}}]){
+  const estimate=indexedTimingSummary(sequence.rotaryNC,profile,engine);
+  const preview=createIndexedSimulation(sequence,box,{quality:'standard',machine:profile},{createRotaryVolume},engine);
+  assert.equal(estimate.duration,preview.plan.duration);
+  assert.deepEqual(estimate.perOperation.map(o=>o.id),sequence.rotaryNC.groups.flatMap(g=>g.program.operations.map(e=>e.id)));
+  assert(Math.abs(estimate.perOperation.reduce((s,x)=>s+x.duration,0)-estimate.duration)<1e-7);
+ }
+}
 assert.equal(sim.plan.operationCount,5);
 assert.deepEqual(sim.plan.groups.map(g=>g.angle),[0,90,180,0]);
 assert.equal(sim.plan.indexSeconds,60);

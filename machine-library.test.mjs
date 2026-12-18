@@ -26,13 +26,60 @@ const storage=memory();assert.deepEqual(readMachineLibrary(storage),[]);
 const seeded=seedDefaultMachines(storage),factory={...defaultProjectMachine(),id:'default-machine-xyza'};
 assert.deepEqual(seeded,[factory]);assert.equal(storage.getItem(MACHINE_DEFAULTS_KEY),'1');
 assert.equal(factory.name,'CNC XYZ + A');
-assert.deepEqual(factory.rotaryA,{maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true});
+const bareAxis={maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true};
+const oldAxis={...bareAxis,safetyMargin:1,autoAvoid:true};
+const {exampleHardware,chuck,jaws,tailstock,...motion}=factory.rotaryA;
+assert.deepEqual(motion,oldAxis);assert.equal(exampleHardware,true);
+assert.ok(factory.holderDiameter>0&&factory.holderLength>0&&chuck?.diameter>0&&tailstock?.diameter>0);
+assert.equal(jaws.count,4);
 assert.equal(machineProfileKey(factory),machineProfileKey(defaults),'the A preset keeps XYZ timing');
 assert.deepEqual(seedDefaultMachines(storage),[factory]);
 const legacy={...defaults,id:'default-machine-3axis'},other={...defaults,id:'router',name:'Router'};
 const oldLibrary=records=>{
  const store=memory();store.setItem(MACHINE_LIBRARY_KEY,serializeMachineLibrary(records));store.setItem(MACHINE_DEFAULTS_KEY,'1');return store;
 };
+// Simulate an existing installation, including its local seed marker. Backups
+// contain the machine records without this marker, and must remain authoritative.
+const previousXYZA=records=>{
+ const store=oldLibrary(records);store.setItem('oficina-cam.default-machine-xyza.v1','1');return store;
+};
+const barePreset={...defaults,id:factory.id,name:factory.name,rotaryA:bareAxis};
+const oldPreset={...barePreset,rotaryA:oldAxis};
+for(const previous of [barePreset,oldPreset]){
+ const backup=serializeMachineLibrary([other,previous,legacy]);
+ const store=previousXYZA([other,previous,legacy]),snapshot=readMachineLibrary(store)[1];
+ assert.deepEqual(seedDefaultMachines(store),[other,factory,legacy],'only the exact old preset is upgraded in place');
+ assert.deepEqual(readMachineLibrary(store),[other,factory,legacy]);
+ assert.deepEqual(snapshot,previous,'existing project snapshots keep their original dimensions');
+ assert.deepEqual(parseMachineLibrary(backup),[other,previous,legacy]);
+ assert.throws(()=>saveLibraryMachine(store,{...previous,name:'Stale'},snapshot),/outra aba/);
+ deleteLibraryMachine(store,factory);
+ assert.deepEqual(seedDefaultMachines(store),[other,legacy],'a deleted registration stays deleted');
+ assert.deepEqual(importMachineLibrary(store,backup),{added:1,skipped:2});
+ assert.deepEqual(seedDefaultMachines(store),[other,legacy,previous],'a restored backup is not upgraded a second time');
+ const imported=oldLibrary([previous]);
+ assert.deepEqual(seedDefaultMachines(imported),[previous],'settings restored before startup are not a local XYZA seed');
+ assert.deepEqual(seedDefaultMachines(imported),[previous]);
+}
+for(const profile of [
+ null,{...oldPreset,name:'Meu torno'},{...oldPreset,id:'user-copy'},
+ {...oldPreset,holderDiameter:null,holderLength:null},{...oldPreset,holderDiameter:32,holderLength:48},
+ {...oldPreset,maxFeed:4200},{...oldPreset,axes:{x:{maxFeed:3000}}},
+ {...oldPreset,rotaryA:{...oldAxis,chuck,jaws:{...jaws,count:3},tailstock}},
+ ...[{autoAvoid:false},{safetyMargin:2},{side:'x+'},{maxFeed:360},{chuck:{diameter:60,length:50}},
+     {tailstock:{diameter:35,length:40,tipDiameter:8,tipLength:12}}].map(change=>({...oldPreset,rotaryA:{...oldAxis,...change}}))
+]){
+ const records=profile?[legacy,profile,other]:[legacy,other],store=previousXYZA(records),raw=store.getItem(MACHINE_LIBRARY_KEY);
+ assert.deepEqual(seedDefaultMachines(store),records);
+ assert.equal(store.getItem(MACHINE_LIBRARY_KEY),raw,'preserve customized, renamed, deleted and copied records without rewriting the library');
+}
+{
+ const store=previousXYZA([barePreset]),before=store.getItem(MACHINE_LIBRARY_KEY);
+ const interrupted={getItem:store.getItem,setItem(key,value){if(key===MACHINE_LIBRARY_KEY)throw Error('Quota');store.setItem(key,value);}};
+ assert.throws(()=>seedDefaultMachines(interrupted),/Quota/);
+ assert.equal(store.getItem(MACHINE_LIBRARY_KEY),before);
+ assert.deepEqual(seedDefaultMachines(store),[factory],'a failed write leaves the hardware migration retryable');
+}
 const migrated=oldLibrary([other,legacy]);
 assert.deepEqual(seedDefaultMachines(migrated),[other,legacy,factory],'legacy profiles retain their identity, order and XYZ settings');
 assert.deepEqual(seedDefaultMachines(migrated),[other,legacy,factory]);

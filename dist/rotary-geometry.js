@@ -111,7 +111,8 @@ export function createIndexedGeometry(source,rotation,config,rotateModel,error=k
  function parameters(p,view=pose(p.rotaryAngle)){
   if(p.rotaryAngle!==view.angle||p.assemblyIds||p.restMachining||p.areaMode==='dxf-profile'||
     ['photo','trace','vcarve'].includes(p.operation)||p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous')fail('unsupported');
-  return {...p,...view.setup,safe:Number.isFinite(p.safe)?Math.max(p.safe,view.minSafe):p.safe};
+  const hold=up(view.setup.marginX),rotarySides=p.rotarySides??{left:hold,right:hold};
+  return {...p,...view.setup,rotarySides,safe:Number.isFinite(p.safe)?Math.max(p.safe,view.minSafe):p.safe};
  }
  return {config:c,pose,parameters,safety,radius};
 }

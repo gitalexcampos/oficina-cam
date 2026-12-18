@@ -153,7 +153,7 @@ export const CAM_HELP = {
  plunge:{title:'Avanço de mergulho e rampa',text:'É a velocidade usada nas entradas e descidas da ferramenta, em milímetros por minuto. Um valor menor alonga o tempo das entradas. No Adaptativo, também controla a hélice e o retorno à altura de corte após a microelevação de uma ligação rápida.',diagram:'helix'},
  cuttingSpeed:{title:'Velocidade de corte Vc',text:'Referência em metros por minuto: π × diâmetro em mm × rotação ÷ 1000. Editar Vc recalcula a rotação e o avanço, mantendo o avanço por dente. Usa o diâmetro informado: nominal na esférica e da ponta na cônica; o diâmetro efetivo de contato varia durante o corte.'},
  rpm:{title:'Rotação do spindle',text:'Rotações por minuto enviadas ao Mach3 pelo comando S. Ao editar a rotação, atualiza Vc, mantém o avanço por dente e recalcula o avanço em mm/min. Use uma rotação compatível com a ferramenta, o material e o spindle.'},
- safe:{title:'Z seguro sobre o topo do STL',text:'É a altura segura medida acima do topo do STL, não acima do zero G54. Deve ficar acima do bloco e da linha superior. O Desbaste 3D pode usar ligações mais baixas quando comprova que não atravessam material restante; início, fim e trocas de operação usam o Z seguro. Confira a folga física das fixações.',diagram:'heights'},
+ safe:{title:'Altura de segurança',text:'Acima do topo do modelo ou, em giro contínuo, da superfície do cilindro. Confira a folga sobre o bloco e a fixação. O Desbaste 3D pode usar ligações mais baixas onde o material já foi removido. Em quatro eixos, a folga de giro também pode elevar a retração.',diagram:'heights'},
  marginX:{title:'Margem lateral em X',text:'Acrescenta material em cada um dos dois lados do eixo X. Por exemplo, 2 mm de margem aumentam a largura total do bloco em 4 mm.',diagram:'stock-xy'},
  marginY:{title:'Margem lateral em Y',text:'Acrescenta material em cada um dos dois lados do eixo Y. É independente da margem X; 2 mm de margem aumentam essa dimensão total em 4 mm.',diagram:'stock-xy'},
  top:{title:'Margem superior do bloco',text:'Acrescenta material acima do ponto mais alto do STL. Esse material pode ser retirado no faceamento ou no desbaste, conforme os limites de altura.',diagram:'stock-z'},
@@ -167,7 +167,7 @@ export const CAM_HELP = {
  sideview:{title:'Vista lateral',text:'Mostra o perfil da peça e as alturas de usinagem. Ajuda a comparar as linhas superior e inferior com o bloco.',diagram:'heights'},
  fit:{title:'Ajustar a vista',text:'Centraliza a peça e ajusta o enquadramento para caber na área 3D. Não modifica o bloco, o zero nem o percurso.'},
  showpath:{title:'Mostrar percursos',text:'Liga ou desliga os percursos das operações marcadas na árvore. A seleção define também quais operações serão simuladas e exportadas. Vermelho indica hélice ou rampa, verde indica corte e amarelo indica deslocamento ou trecho fora do bloco.'},
- showlimits:{title:'Mostrar limites Z',text:'Liga ou desliga as linhas que indicam a faixa de alturas da operação. A visibilidade não altera os valores nem o percurso calculado.',diagram:'heights'},
+ showlimits:{title:'Mostrar limites',text:'Mostra o plano de segurança, os limites de corte e as reservas laterais em quatro eixos. A visibilidade não altera o percurso.',diagram:'heights'},
  generate:{title:'Calcular percurso da operação',text:'Gera o percurso da operação atual usando os parâmetros do painel. Depois de conferir o resultado, adicione a operação à sequência ou atualize a operação em edição.'},
  'cancel-calc':{title:'Cancelar cálculo',text:'Interrompe o cálculo em andamento. O percurso incompleto não fica disponível para simular ou exportar.'},
  'operation-name':{title:'Nome da operação',text:'Escolha um nome para reconhecer esta etapa na árvore e no programa. Por exemplo, Desbaste da cavidade ou Acabamento final.'},
@@ -251,7 +251,7 @@ export const CAM_TAB_HELP = {
  strategy:{title:'Estratégia e passadas',text:'Escolha o tipo ao criar uma operação e ajuste os passes, as camadas, o sobremetal e a resolução. Ao editar uma operação salva, o tipo fica fixo; somente os parâmetros podem mudar. Use o ícone da estratégia na barra superior para iniciar outra operação.'},
  tool:{title:'Ferramenta da operação',text:'Ao abrir ou editar uma operação, estes campos mostram a fresa salva nela. Você pode alterar os valores ou aplicar outra fresa da biblioteca para substituí-los somente nesta operação. Recalcule o percurso depois da troca.',diagram:'tool-flat'},
  area:{title:'Geometria da usinagem',text:'Use Limitar por faces para superfícies planas ou curvas, ou Limitar por cavidade para aberturas desta operação. Limpar todas as seleções esvazia suas faces e cavidades. Sair da aba encerra a seleção por clique e mantém os contornos. Adicionar, atualizar ou descartar limpa a seleção do rascunho seguinte; Editar restaura os limites salvos daquele item. A profundidade fica na aba Alturas.',diagram:'contour'},
- heights:{title:'Alturas de usinagem',text:'Defina os limites superior e inferior da faixa de corte. O Z seguro das aproximações e retrações fica na aba Ferramenta.',diagram:'heights'},
+ heights:{title:'Alturas de usinagem',text:'Defina a altura de segurança e os limites de corte. Em quatro eixos, confira também as reservas nas extremidades do bloco.',diagram:'heights'},
  simulation:CAM_COMMAND_HELP.simulation,
  output:CAM_COMMAND_HELP.output
 };

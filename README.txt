@@ -1,12 +1,12 @@
-OFICINA CAM 0.92.0
+OFICINA CAM 0.93.0
 Guia rápido em português
 
-O Oficina CAM prepara usinagem em três eixos XYZ. Importe uma peça, um desenho ou uma imagem, defina a montagem e calcule os percursos. Confira a simulação antes de exportar o programa para Mach3, GRBL 1.1 ou LinuxCNC.
+O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.92.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.92.0
+Arquivos da versão 0.93.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,12 +19,13 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.92.0
+NOVIDADES DA VERSÃO 0.93.0
 
-- O núcleo compartilhado em Rust e WebAssembly assume mais cálculos de geometria, desbaste, acabamento, gravação, relevo e material restante. Também participa das verificações de ligações, retrações, fixadores e conjunto da ferramenta.
-- A simulação de remoção usa o mesmo núcleo. Os materiais volumétricos e as sombras de contato ajudam a examinar a superfície simulada e as prévias de imagem.
-- A estimativa de tempo baseada na máquina e a geração dos movimentos do G-code passaram a usar WebAssembly. Cada pós-processador mantém as verificações e comandos próprios.
-- Os campos de Passadas do Paralelo 3D ganharam mais espaço. Ao alternar operações, os valores decimais conservam o zero à esquerda.
+- Escolha o modo no canto superior esquerdo. Em três eixos, distribua vários modelos em um bloco. Os dois modos de quatro eixos usam um único modelo com o eixo A paralelo a X.
+- Em 4 eixos indexado, selecione vários ângulos em Geometria. Confira em Alturas o plano de segurança, as reservas nas pontas do bloco e a profundidade limitada ao centro de A. A simulação acumula a remoção entre posições.
+- No giro contínuo, aplique um traço ou mapa de altura a um cilindro. Desbaste o modelo 3D, selecione regiões e faça o acabamento longitudinal, circular ou em espiral.
+- Confira as medidas reais da placa, das castanhas, do contraponto e do porta-ferramentas. A simulação avisa sobre proximidade e pode pausar em caso de possível colisão. A máquina fornecida é um exemplo.
+- Há novos pós-processadores para Mach4, FluidNC, DDCS 3.1, DDCS 4.1 e DDCS Expert. O aplicativo também está disponível em russo.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 
@@ -163,7 +164,7 @@ PÓS-PROCESSAR E CONFERIR O G-CODE
 
 O programa admite até 20 operações. Use as setas da árvore para reordenar. O tempo no rodapé inclui as operações salvas, mesmo desmarcadas. Com cálculos pendentes, o total é parcial. A simulação e a exportação usam as operações marcadas na ordem da árvore.
 
-Em Pós-processar, confira o controlador guardado no projeto. A saída usa milímetros, avanço em mm/min e G54. Os arcos compatíveis usam G2/G3. Confira o arquivo e o comportamento do controlador antes de usinar.
+Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1 e DDCS Expert. A saída usa milímetros e G54. O giro contínuo exige suporte ao avanço por tempo inverso (G93). Confira a compatibilidade do controlador com cada movimento.
 
 - Mach3 (.tap) é a seleção inicial. A primeira ferramenta deve estar montada e zerada corretamente. A seleção T inicial não solicita M6. Para trocar, confira a retração, a parada do spindle e o comando Tn M6. Verifique a configuração de troca, os macros M6 e o plugin da controladora. Preserve XY e restabeleça a referência Z da ponta no mesmo G54. Confira os modos G61 e G64 no arquivo.
 - GRBL 1.1 (.nc) e LinuxCNC (.ngc) exigem a mesma ferramenta física e o mesmo número T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas. Não há M6 nesses dois pós-processadores.

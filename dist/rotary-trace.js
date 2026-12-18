@@ -76,11 +76,14 @@ export function mountCylinderTrace(kit,host){
   '<input type="range" id="wrap-view" min="-360" max="360" step="1" value="0" hidden>'+
   '<p data-wrap="limit"></p></div>';
  $('panel-strategy').prepend(box);
+ const clearanceField=wrap('clearance').closest('label');
+ clearanceField.hidden=true;clearanceField.setAttribute('data-i18n-skip','');
+ $('operation-clearance').append(clearanceField);
  const note=document.createElement('div');
  note.id='wrap-summary';note.className='rotary-panel';note.setAttribute('data-i18n-skip','');note.hidden=true;
  $('program-list').before(note);
  wrap('height').value=10;
- let preview=null,cache=null,activeView=false;
+ let preview=null,cache=null,overview=null,activeView=false;
  const surface=kit.mountSurfaceControls(host,{kit,t,refresh,view:togglePreview,angle:a=>{if(preview)preview.angle=a;}});
  const title=f=>f?.mode?surface.tr(f.roughing?f.useRest?'restRough':'rough':f.mode):t('title');
  function textDrawing(){return kit.traceLettering(wrap('string').value,wrap('height').valueAsNumber,t('fontError'));}
@@ -97,7 +100,7 @@ export function mountCylinderTrace(kit,host){
   }catch(e){path.removeAttribute('d');wrap('error').textContent=e.message;wrap('create').disabled=true;}
  }
  function language(){
-  for(const n of [box,dlg])for(const item of n.querySelectorAll('[data-wrap]'))item.textContent=t(item.dataset.wrap);
+  for(const n of [box,dlg,clearanceField])for(const item of n.querySelectorAll('[data-wrap]'))item.textContent=t(item.dataset.wrap);
   wrap('string').setAttribute('aria-label',t('lettering'));wrap('view').setAttribute('aria-label',t('angle'));
   surface.language();if(dlg.open)letters();
   refresh();
@@ -128,7 +131,7 @@ export function mountCylinderTrace(kit,host){
  const wrapOf=e=>e.parameters?.cylinderTrace??e.parameters?.rotaryFinish??e.result?.p?.cylinderTrace??e.result?.p?.rotaryFinish;
  const has=entries=>entries.some(wrapOf);
  function clear(){
-  surface.clear();preview=null;activeView=false;cache=null;wrap('show').checked=false;wrap('view').hidden=true;
+  surface.clear();preview=null;activeView=false;cache=overview=null;wrap('show').checked=false;wrap('view').hidden=true;
  }
  function fill(c,f){
   clear();surface.fill(f);wrap('on').checked=!!c;
@@ -159,7 +162,9 @@ export function mountCylinderTrace(kit,host){
   const {operation,model,machine,entries}=host.state();
   box.hidden=operation!=='trace'||!model.dxf||!wrap('on').checked;
   const editingFinish=operation==='parallel'&&!!surface.current();
+  clearanceField.hidden=box.hidden;
   surface.refresh(editingFinish,preview);
+  host.refreshSides();
   const stock=(editingFinish&&surface.read())||(!box.hidden&&read())||entries.map(wrapOf).find(Boolean);
 
   const body=document.body.classList;
@@ -193,7 +198,8 @@ export function mountCylinderTrace(kit,host){
   wrap('info').textContent=arc>0?`X ${model.size[0].toFixed(2)} mm · A ${(360*model.size[1]/arc).toFixed(1)}° (${model.size[1].toFixed(2)} mm) · ${t('span')} ${arc.toFixed(2)} mm`:'—';
   wrap('selection').textContent=t('selected')+' · '+host.selected().length;
   wrap('machine').textContent=a?machine.name+' · A '+a.minAngle+'° … '+a.maxAngle+'° · '+a.maxFeed+' °/min'+(!a.chuck&&!a.tailstock?' · '+t('unsafe'):''):t('machine');
-  wrap('machine').classList.toggle('wrap-alert',!a||!a.chuck&&!a.tailstock);
+  if(a?.exampleHardware)wrap('machine').textContent+=' · '+kit.rotaryGuardText('exampleNotice',lang());
+  wrap('machine').classList.toggle('wrap-alert',!a||a.exampleHardware===true||!a.chuck&&!a.tailstock);
   wrap('setup').hidden=!!a;
   wrap('toggle').hidden=!preview;
  }
@@ -225,11 +231,11 @@ export function mountCylinderTrace(kit,host){
  function context(p,id){
   const rows=prefix(p,id);
   let link;
-  if(rows.length&&p.rotaryFinish.roughing){
+  if(rows.length&&(p.rotaryFinish.roughing||p.rotaryFinish.prepasses)){
    const {machine}=host.state(),{diameter,length,clearance}=p.rotaryFinish;
    const config={shape:'cylinder',length,width:diameter,height:diameter,fixtureRadius:0,clearance,degreesPerMinute:machine.rotaryA?.maxFeed};
    const guard=kit.guardRotarySetup(config,machine,kit,k=>kit.rotaryGuardText(k,lang()));
-   const lift=Math.max(guard.sweepRadius+clearance,...[...rows.map(e=>e.result.p),p].map(q=>diameter/2+q.safe-q.top));
+   const lift=Math.max(guard.sweepRadius+guard.effective.clearance,...[...rows.map(e=>e.result.p),p].map(q=>diameter/2+q.safe-q.top));
    link={machine,safeZ:Math.ceil(lift*1000-1e-8)/1000};
   }
   return {link,rotaryId:'radial-'+(++calculation),rotarySources:rows.map(e=>e.result.rotaryId),
@@ -239,11 +245,20 @@ export function mountCylinderTrace(kit,host){
   const id=row.id||host.state().editingId;
   return [...prefix(row.result.p,id),row];
  }
+ function displayAngle(row){
+  const c=wrapOf(row),region=c.regions?.[0];
+  // A narrow region can be entirely behind the blank at the model phase.
+  const a=region&&region.span<360?(c.reverse?-1:1)*(region.a0+region.span/2):c.angle;
+  return (a%360+540)%360-180;
+ }
  function verify(row,show=false){
   const seq=program(withStock(row));
   if(show){
    preview=kit.createCylindricalPreview({rotaryNC:seq},seq.config,kit,host.engine);
-   preview.angle=wrapOf(row).angle;
+   preview.angle=displayAngle(row);
+   // The prefix supplies rest stock, but the final operation is being edited.
+   preview.operationIndex=seq.operations.length-1;
+   preview.pathIndices=new Set([preview.operationIndex]);
    if(row.result.p.rotaryFinish)surface.show(row.result.surfaceStats,preview.angle);
    wrap('view').value=preview.angle;
    togglePreview(true);refresh();
@@ -251,33 +266,95 @@ export function mountCylinderTrace(kit,host){
   return seq;
  }
 
- // Only the side bar may reuse a timing summary. Preflight, playback and
- // the post always obtain a fresh sequence with the current machine.
+ // The sidebar and stationary 3D view can share a verified sequence.
+ // Preflight, playback and the post always obtain a fresh one.
+ function matches(item,rows,s){
+  return item&&item.machine===s.machine&&item.post===s.post&&!s.fixtures.length&&
+   rows.length===item.ids.length&&rows.every((e,i)=>item.ids[i]===e.result&&item.tools[i]===e.toolNumber);
+ }
+ function key(rows,s){return {machine:s.machine,post:s.post,ids:rows.map(e=>e.result),tools:rows.map(e=>e.toolNumber)};}
  function timing(rows){
   const s=host.state();
   if(!rows.length||!has(rows)||rows.some(e=>!e.result||e.needsAreaReview))return;
-  if(cache&&cache.machine===s.machine&&rows.length===cache.ids.length&&rows.every((e,i)=>cache.ids[i]===e.result&&cache.tools[i]===e.toolNumber)&&cache.post===s.post&&!s.fixtures.length)return cache.info;
+  if(matches(cache,rows,s))return cache.info;
   const seq=program(rows),perOperation=rows.map(e=>({id:e.id,duration:0}));
   for(const move of seq.moves)perOperation[move.operationIndex].duration+=move.end-move.start;
   const info={setup:wrapOf(rows[0]),duration:seq.duration,perOperation,safeZ:seq.safeZ,count:seq.moves.length};
-  cache={info,machine:s.machine,ids:rows.map(e=>e.result),tools:rows.map(e=>e.toolNumber),post:s.post};
+  cache={info,...key(rows,s)};
+  if(s.entries.length&&!s.editing&&!surface.current()&&!wrap('on').checked)overview={...cache,seq};
   return info;
+ }
+ function savedPreview(){
+  // Outside the operation editor, hiding paths restores the source model
+  // (or the flat vector drawing) instead of leaving a machined preview.
+  if(!$('showpath').checked)return null;
+  const s=host.state();
+  if(!s.entries.length||s.indexed||s.editing||surface.current()||wrap('on').checked||!has(s.entries))return null;
+  const selected=s.entries.filter(e=>e.selected!==false&&e.result?.paths?.length&&!e.needsAreaReview);
+  if(!selected.length)return null;
+  // Rest machining must retain the actual stock prefix even if the user
+  // hides an earlier path. Only checked cuts get painted on that surface.
+  const last=selected.at(-1);
+  const rows=last.result.p.rotaryFinish?.useRest?s.entries.slice(0,s.entries.indexOf(last)+1):selected;
+  if(!matches(overview,rows,s)){
+   if(s.busy||!host.ready(rows))return null;
+   overview=key(rows,s);
+   try{overview.seq=program(rows);}catch{return null;}
+  }
+  const {seq}=overview;
+  if(!seq)return null;
+  const view=overview.view??=kit.createCylindricalPreview({rotaryNC:seq},seq.config,kit,host.engine);
+  view.operationIndex=rows.length-1;
+  view.angle=displayAngle(last);
+  view.pathIndices=new Set(rows.flatMap((e,i)=>e.selected===false?[]:[i]));
+  return view;
  }
  function summary(info,err){
   note.hidden=!info&&!err;
   note.classList.toggle('wrap-alert',!!err);
-  note.textContent=err||(!info?'':title(info.setup)+' · G93 · '+t('safe')+' G54 Z+'+info.safeZ.toFixed(3)+' mm · '+host.time(info.duration));
+  note.textContent=err||(!info?'':title(info.setup)+' · G93 · '+t('safe')+' G54 Z+'+info.safeZ.toFixed(3)+' mm · '+host.time(Math.floor(info.duration)));
  }
  function hardware(config){
-  return kit.createRotaryHardware(config,host.state().machine.rotaryA,null,kit.rotaryFixtureSolids);
+  return kit.createRotaryHardware(config,kit.rotaryStockAxis(host.state().machine.rotaryA,config),null,kit.rotaryFixtureSolids);
  }
- let renderer;
+ // The unrolled image / drawing has no physical Z coordinate. On Heights,
+ // show the actual blank and A pivot without manufacturing a toolpath.
+ let ghost,renderer;
+ function heightPreview(p){
+  const f=p.rotaryFinish??p.cylinderTrace;
+  if(!f||![f.length,f.diameter,f.clearance,p.safe].every(x=>Number.isFinite(x)&&x>0)||
+     ![f.angle,f.offsetX,p.top].every(Number.isFinite))return;
+  const {model,machine,entries,editingId}=host.state(),r=f.diameter/2;
+  const config={shape:'cylinder',width:f.diameter,height:f.diameter,length:f.length,reverse:f.reverse,
+   clearance:f.clearance,fixtureRadius:0,degreesPerMinute:machine.rotaryA?.maxFeed};
+  const guard=kit.guardRotarySetup(config,machine,kit,k=>kit.rotaryGuardText(k,lang()));
+  let lift=Math.max(guard.sweepRadius+guard.effective.clearance,r+p.safe-p.top);
+  for(const e of entries){
+   const q=e.result?.p;
+   if(e.id!==editingId&&e.selected!==false&&q)lift=Math.max(lift,r+q.safe-q.top);
+  }
+  const mesh=f.mode==='model';
+  if(!mesh&&(!ghost||ghost.size[0]!==f.length||ghost.size[1]!==f.diameter))ghost=kit.cylinderModel(config);
+  if(mesh&&![f.offsetY,f.offsetZ].every(Number.isFinite))return;
+  const [x,y,z]=model.size,view={model:mesh?model:ghost,angle:mesh?(f.reverse?-1:1)*f.angle:0,
+   setup:mesh?{originX:x/2-f.offsetX,originY:y/2+f.offsetY,originZValue:-z/2+f.offsetZ}:{originX:0,originY:0,originZValue:0}};
+  return {draftLimits:true,cylindrical:true,config,view,frame:kit.indexedFrame,
+   result:{origin:{position:[0,0,0]},p},plan:{safeZ:Math.ceil(lift*1000-1e-8)/1000},
+   angle:0,rotation:0,kind:'ready'};
+ }
  function frame(play,info){
   if(play.regional)return play.frame(info,hardware(play.config));
-  const isPreview=!play.cylindrical||play===preview;
+  if(play.draftLimits&&play.result.p.rotaryFinish?.mode==='model'){
+   const {drawModel,ctx}=info,{originX,originY,originZValue}=play.view.setup;
+   info={...info,drawModel(mesh,project){
+    surface.regions.drawStockEnds(ctx,project,[originX,originY,originZValue],play.result.p.rotaryFinish,mesh.size[0]);
+    drawModel(mesh,project);
+   }};
+  }
+  const isPreview=play.draftLimits||!play.cylindrical||play===preview||play===overview?.view;
   if(!isPreview)renderer??=kit.createRotaryRenderer(host.engine);
-  return kit.cylindricalFrame(play,renderer,{...info,hardware:hardware(play.config),
-   showPaths:isPreview?(!play.rotaryFinish||surface.lines()):$('sim-show-paths').checked,...(isPreview?{stock:false,showTool:false}:{})});
+  return kit.cylindricalFrame(play,renderer,{...info,hardware:hardware(play.config),highlight:kit.paintRotaryExclusion,
+   envelope:kit.indexedEnvelope,showPaths:!play.draftLimits&&$(isPreview?'showpath':'sim-show-paths').checked,...(isPreview?{stock:false,showTool:false}:{})});
  }
  function simulate(target,options){
   return kit.createCylindricalSimulation(target,target.rotaryNC.config,options,kit,host.engine);
@@ -286,7 +363,7 @@ export function mountCylinderTrace(kit,host){
   const a=host.state().machine.rotaryA;
   const f=sim.result.operations[0]?.result?.p.rotaryFinish;
   $('sim-scope').textContent=title(f)+' · G93';
-  $('sim-note').textContent=(f?surface.tr('machineNote'):t('limit'))+' '+(!a?.chuck&&!a?.tailstock?t('unsafe'):kit.rotaryGuardText('hardware',lang()));
+  $('sim-note').textContent=(f?surface.tr('machineNote'):t('limit'))+' '+(!a?.chuck&&!a?.tailstock?t('unsafe'):kit.rotaryGuardText(a?.exampleHardware?'exampleNotice':'hardware',lang()));
   $('rotary-sim').hidden=false;
   const list=$('rotary-group');
   list.replaceChildren(...sim.result.operations.map((e,i)=>new Option((i+1)+' · '+e.name,i)));
@@ -295,6 +372,6 @@ export function mountCylinderTrace(kit,host){
  }
  function resume(){togglePreview(false);}
  language();
- return {open,activate,program,verify,context,withStock,refresh,surface,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
-  preview:()=>activeView?preview:surface.regions.preview()};
+ return {open,activate,program,verify,context,withStock,refresh,surface,heightPreview,worker:kit.surfaceWorker,clearFrame:()=>renderer?.clear(),read,fill,clear,has,timing,summary,frame,simulate,describe,resume,language,t,
+  preview:()=>activeView?preview:surface.regions.preview()??savedPreview()};
 }

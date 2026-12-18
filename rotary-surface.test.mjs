@@ -176,6 +176,18 @@ for(const path of map.paths){
  const centre=path.reduce((a,b)=>Math.abs(a[1])<Math.abs(b[1])?a:b);
  assert.ok(centre[2]<7.09);
 }
+// The wrapped relief is constrained by exactly the same physical cutter
+// radius and independent, asymmetric X planes as an imported mesh.
+for(const strategy of ['circular','longitudinal','spiral']){
+ const p=structuredClone(relief);
+ p.rotaryFinish.strategy=strategy;
+ p.rotarySides={left:2.1234,right:2.6554};
+ const limited=rotarySurfacePaths(image(1,false),p);
+ const xs=limited.paths.flatMap(row=>row.map(q=>q[0]));
+ assert.equal(Math.min(...xs),-1.376);
+ assert.equal(Math.max(...xs),.844);
+ if(strategy==='spiral')assert.equal(limited.paths.length,1);
+}
 const seam=rotarySurfacePaths(image(1,true),relief);
 assert.equal(seam.stats.seamAdjusted,true);
 for(const path of seam.paths)close(path[0][2],path.at(-1)[2],.00101);
@@ -190,6 +202,26 @@ assert.throws(()=>rotarySurfacePaths(part,params({},{tool:'flat'})),/ball end/);
 assert.throws(()=>rotarySurfacePaths(part,params({mode:'relief'})),/stock/);
 assert.throws(()=>rotarySurfacePaths(image(1,false),params({...relief.rotaryFinish,depth:9})),/stock/);
 assert.throws(()=>rotarySurfacePaths({...part,triangles:[part.triangles[0]]},centred),/radial surface/);
+// A narrow off-axis projection at one end loses support for part of the
+// turn. Only the unsupported end of the centre domain may be shortened.
+{
+ const shift=(m,x)=>m.triangles.map(t=>t.map((v,i)=>i%3?v:v+x));
+ const tip={size:[30,6,6],triangles:[[0,5.9,-3,2.5,5.8,-3,2.5,6,-3],...shift(frustum(27.5,3),2.5)]};
+ const split={size:tip.size,triangles:[...frustum(10,3).triangles,...shift(frustum(10,3),20)]};
+ for(const strategy of ['longitudinal','circular','spiral']){
+  const p=params({length:42,diameter:10,offsetX:0,offsetY:0,offsetZ:0,angle:0,strategy});
+  const saved=structuredClone(p),res=rotarySurfacePaths(tip,p);
+  assert.deepEqual(p,saved);
+  assert.equal(res.stats.trimmedEnds.length,1);
+  const [[left,start]]=res.stats.trimmedEnds;
+  assert.equal(left,-15);assert(start>left&&start<=-12);
+  assert(res.paths.every(row=>row.length>=2&&row.every(([x,a,z])=>x>=start&&z>0)));
+  assert.equal(res.stats.minZ,Math.min(...res.paths.flat().map(q=>q[2])));
+  if(strategy==='spiral')assert.equal(res.paths.length,1);
+  assert.throws(()=>rotarySurfacePaths(split,p),/radial surface/);
+  assert.throws(()=>rotarySurfacePaths(tip,{...p,flute:1.5}),/cutting length/);
+ }
+}
 for(const lang of ['pt','en','es','de','it','fr','ru']){
  assert.throws(()=>rotarySurfacePaths(part,params({step:0}),()=>{},lang),e=>e.message.length>24);
 }

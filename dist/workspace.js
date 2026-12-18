@@ -130,6 +130,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  page('library','Fresas',library.element);if(presetLibrary)page('presetlibrary','Presets',presetLibrary.element);
  page('orientation','Orientação',q('.rotation-panel'));page('origin','Zero G54',q('.origin-section'));page('stock','Bloco',$('marginX').closest('section'));if(machineLibrary)page('machine','Máquina',machineLibrary.element);if(fixtures)page('fixtures','Fixadores',fixtures.element);
  const strategy=$('parallelAngle').closest('section');page('strategy','Passadas',strategy);page('tool','Ferramenta',$('tool').closest('section'));page('area','Geometria',$('area-fields'));page('heights','Alturas',$('limits-section'));
+ pages.heights.node.prepend($('operation-clearance'));
  const strategyPicker=strategy.querySelector('.operation-picker'),strategyName=make('p','operation-strategy-name');strategyName.id='operation-strategy-name';strategyName.hidden=true;strategyName.setAttribute('aria-label','Estratégia da operação');strategyPicker.after(strategyName);
  const operationTools=q('.operation-library'),operationPresets=$('material-presets');strategyName.after(...[operationTools,operationPresets].filter(Boolean));
  const toolWarning=make('p','tool-number-warning');toolWarning.id='tool-number-warning';toolWarning.hidden=true;toolWarning.setAttribute('role','status');toolWarning.setAttribute('aria-live','polite');pages.tool.node.querySelector('h2').after(toolWarning);
@@ -159,7 +160,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   recalcClose.hidden=recalcState==='running';recalcDialog.dataset.state=recalcState??'';
   if(!progress){closeRecalculationProgress({force:true});return;}
   $('recalc-dialog-title').textContent=({running:'Recalculando percursos',done:'Percursos atualizados',error:'Recálculo incompleto',cancelled:'Recálculo cancelado'})[recalcState]??'Recálculo de percursos';
-  $('recalc-dialog-count').textContent=progress.completed+' de '+progress.total+' operações processadas';
+  $('recalc-dialog-count').textContent=progress.completed+' de '+progress.total+(progress.total===1?' operação processada':' operações processadas');
   if(recalcState==='running'&&previous!=='running'){
    recalcReturnFocus=document.activeElement;if(!recalcDialog.open){if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');}
    (cancel??recalcClose).focus({preventScroll:true});

@@ -34,6 +34,9 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   await click('ribbon-four-axis');await click('workbench-continuous');
   await menu('rough');await click('finish-cancel');assert(await page.evaluate(()=>!entries.length&&!projectSource));
   await menu('rough');await $('finish-file').setInputFiles(path.join(samples,'Cabo-canelado.stl'));
+  await $('apply-rotation').waitFor({state:'visible'});
+  assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'orientation');
+  await click('rotary-orientation-stock');
   await $('finish-stock-diameter').waitFor({state:'visible'});
    assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'stock');
    await click('finish-continue');

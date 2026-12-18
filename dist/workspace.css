@@ -242,6 +242,11 @@
 .obj-import-dialog{width:min(420px,calc(100% - 24px));border:1px solid #63778b;border-radius:8px;background:#263442;color:#e1ebf4;padding:20px}
 .obj-import-dialog::backdrop{background:#0009}.obj-import-dialog h2{margin-top:0}.obj-import-dialog label{display:grid;gap:6px}.obj-import-dialog select{width:100%}.obj-import-dialog p{min-height:2.5em}.obj-import-dialog .library-actions{justify-content:flex-end}
 
+#operation-clearance{margin-top:0;border-left-color:#80dfb8}
+#operation-clearance label{margin:0}
+#operation-clearance .hint{margin:6px 0 0}
+body:not([data-drilling=true]) #drill-safe-label{display:none}
+body[data-drilling=true] #drill-heights>label{grid-column:1/-1}
 body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field,#resolution-field,#plunge-label,#milling-safe-label){display:none}
 #drill-geometry .field-grid{margin:10px 0}
 #drill-hole-list{margin-top:12px}
@@ -274,3 +279,20 @@ body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-fiel
 
 .workbench-options .workbench-option:disabled{opacity:.48;cursor:not-allowed;background:none}
 .workbench-options .workbench-lock{color:#ffda9e;line-height:1.4;font-size:12px;font-weight:400;margin:0;padding:8px 10px;border-top:1px solid #465668}
+
+#sim-safety{--signal:#6dd9ab;margin:0 0 14px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#sim-safety[data-level=near]{--signal:#ffb75d}
+#sim-safety[data-level=collision]{--signal:#ff827b}
+#sim-safety[data-level=unknown]{--signal:#b4c4d5}
+#sim-safety .sim-alert-message{display:grid;gap:3px;background:#202c38;border-inline-start:3px solid var(--signal);border-radius:3px;padding:8px 10px}
+#sim-alert-title{color:var(--signal)}
+#sim-alert-hit{font-variant-numeric:tabular-nums;color:#f2f6fa}
+#sim-alert-missing{color:#cfdae6}
+#sim-safety :is(strong,span):empty{display:none}
+#sim-safety label.sim-check{display:flex;flex-flow:row nowrap;align-items:center;gap:7px;margin:8px 0 0;font-size:12px}
+#sim-safety input[type=checkbox]{margin:0;flex:none}
+#sim-safety input:disabled+span{color:#9baebe}
+
+#sim-contact{position:absolute;top:55px;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;max-width:calc(100% - 28px);width:max-content;box-sizing:border-box;background:#281e12f2;border:1px solid #c58b48;color:#ffd397;font-size:12px;font-weight:600;text-align:center;line-height:1.45;overflow-wrap:anywhere;border-radius:5px;padding:6px 12px;box-shadow:0 2px 8px #10182044}
+#sim-contact[data-level=collision]{background:#391d23f5;color:#ffdce0;border-color:#fa7480}
+#sim-safety #sim-alert-scope{margin:5px 0 0;font-size:11px;color:#bfcede;line-height:1.4}

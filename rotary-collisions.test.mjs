@@ -51,6 +51,20 @@ for(const tool of ['ball','tapered-ball','drill','vbit']){
 }
 assert.equal(point([-48,0,0],{p:{shankDiameter:6}}).tool,'shank');
 assert.equal(point([-47,0,0]).tool,'holder');
+// The margin is a 3D offset of each swept component, not just an increased
+// jaw width or a radial lift. The original shapes have a positive gap.
+const marginMachine={...machine,rotaryA:{...axis,safetyMargin:1}};
+for(const [coord,tool] of [[[-60,0,25.75],'cutter'],[[-47.5,0,13.5],'shank'],[[-45.5,0,0],'holder']]){
+ assert.equal(point(coord),null);
+ const hit=point(coord,{m:marginMachine});
+ assert.equal(hit.tool,tool);
+ assert.equal(hit.safetyMargin,1);
+}
+assert.equal(point([-60,0,26.002],{m:marginMachine}),null);
+assert.equal(point([-60,0,26.002],{m:marginMachine,arc:true}).part,'chuck');
+assert.equal(single([-60,-33,25.5],[-60,33,25.5],{kind:'rapid'}),null);
+assert.equal(single([-60,-33,25.5],[-60,33,25.5],{kind:'rapid',m:marginMachine}).motion,'rapid');
+assert.equal(point([0,0,0],{m:{...machine,rotaryA:{...axis,safetyMargin:Infinity}}}).kind,'invalid');
 assert.equal(point([-47,0,0],{m:{...machine,holderDiameter:4},p:{holderDiameter:100}}),null,'machine holder overrides stale tool-local data');
 assert.equal(point([0,0,0],{m:{rotaryA:axis},p:{holderDiameter:20,holderLength:25}}).tool,'holder');
 assert.equal(point([0,0,0],{p:{shankDiameter:null}}).tool,'shank');
@@ -100,7 +114,11 @@ const p=geo.parameters({operation:'face',diameter:6,step:3,resolution:1,feed:800
  facePattern:'zigzag',pathControl:'continuous',rotaryAngle:-90});
 const op={angle:-90,toolNumber:1,parameters:p,result:generate(pose.model,p)};
 const nc=createRotaryProgram([op],{...cfg,sweepRadius:sweptRadius(cfg),postProcessor:'mach3'},{createProgram,requiresToolChange,gcodeLines});
-assert.equal(checkRotaryCollisions(nc,cfg,machine,helpers).kind,'collision');
+// The old facing overrun intersected the jaws beyond the part. Protected
+// facing must stay clear. A longer jaw can still reach inside the model.
+assert.equal(checkRotaryCollisions(nc,cfg,machine,helpers),null);
+const extended={...machine,rotaryA:{...axis,jaws:{...axis.jaws,depth:18,count:4,height:12}}};
+assert.equal(checkRotaryCollisions(nc,cfg,extended,helpers).kind,'collision');
 assert.equal(checkRotaryCollisions(nc,cfg,{},helpers),null);
 // A constructive oracle independent of support mapping: pick an interior
 // point of the fixture and of a cutter and align them strictly between

@@ -22,6 +22,11 @@ const i18nFragmentPattern=new RegExp(i18nFragments.map(([source])=>i18nEscaped(s
 const i18nPortugueseDiagnostics=Object.entries(I18N_GAPS).filter(([,row])=>row.pt);
 const i18nWordChar=char=>!!char&&/[\p{L}\p{N}_]/u.test(char);
 export function getLanguage(){if(!i18nLoaded){i18nLoaded=true;i18nLanguage=DEFAULT_LANGUAGE;try{i18nLanguage=i18nNormalizeLanguage(i18nStorageProvider().getItem(LANGUAGE_STORAGE_KEY));}catch{}}return i18nLanguage;}
+// Return the Portuguese source so a language change can translate an existing view again.
+export function selectedOperationsLabel(count,total){
+ const quantity=total==null?count:count+' de '+total;
+ return quantity+((total??count)===1?' operação selecionada':' operações selecionadas');
+}
 export function translateText(value,target=getLanguage()){
  if(typeof value!=='string'||!i18nLanguages.has(target)||!value)return value;
  if(target==='pt'){
@@ -31,7 +36,16 @@ export function translateText(value,target=getLanguage()){
   }
   return value;
  }
- const source=value.replace(/^(\s*\d+) de (\d+)(?= operações (?:processadas|selecionadas)\b)/u,(_,n,total)=>n+' '+({en:'of',de:'von',it:'di',fr:'sur',es:'de',ru:'из'})[target]+' '+total);
+ if(target==='ru'){
+  const counter=/^(\d+)(?: de |\/)(\d+) opera(?:ção|ções) (selecionad|processad)as?(?= · |$)/u.exec(value);
+  if(counter)return (counter[3]==='selecionad'?'Выбрано операций':'Обработано операций')+' · '+counter[1]+' из '+counter[2]+translateText(value.slice(counter[0].length),target);
+  const selected=/^(\d+) operações selecionadas(?= · |$)/u.exec(value);
+  if(selected){
+   const form=new Intl.PluralRules('ru').select(Number(selected[1]));
+   return selected[1]+({one:' операция выбрана',few:' операции выбраны',many:' операций выбрано'})[form]+translateText(value.slice(selected[0].length),target);
+  }
+ }
+ const source=value.replace(/^(\s*\d+) de (\d+)(?= opera(?:ção|ções) (?:processad|selecionad)as?\b)/u,(_,n,total)=>n+' '+({en:'of',de:'von',it:'di',fr:'sur',es:'de',ru:'из'})[target]+' '+total);
  // Fixture validation includes a storage key. Use the same axis labels as the editor.
  const dimension=/(?:^|: )Dimensão do fixador inválida: (width|depth|height|diameter)\.$/u.exec(source);
  if(dimension){

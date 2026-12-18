@@ -3,7 +3,9 @@
 // signed angle a, the point under the tip has (Y,Z) = r (sin a,cos a).
 const rad=Math.PI/180,eps=1e-9;
 const origin={position:[0,0,0],axisX:'x+',axes:[[1,0,0],[0,1,0],[0,0,1]]};
-const lerp=(a,b,t)=>a+(b-a)*t;
+// Pin commanded endpoints exactly. A rounding residual in X or A would
+// otherwise turn a pure Z retraction into a spurious simultaneous move.
+const lerp=(a,b,t)=>t===1?b:a+(b-a)*t;
 
 // Integrate the symmetric trapezoid, including triangular short moves.
 // Position and angle must use exactly the same interpolation parameter.
@@ -181,7 +183,7 @@ function makeSurfaceSweeper(stock,config,operations,record){
  return {sweep,reset,bins};
 }
 
-function cylinderModel(config){
+export function cylinderModel(config){
  const l=config.length/2,r=config.width/2,n=128;
  const triangles=[],ring=Array.from({length:n},(_,i)=>[r*Math.cos(i*2*Math.PI/n),r*Math.sin(i*2*Math.PI/n)]);
  for(let i=0;i<n;i++){
@@ -312,6 +314,7 @@ export function createCylindricalPreview(source,config,kit,engine){
 
 export function createCylindricalSimulation(source,config,options,kit,engine){
  const sim=createCylindricalPreview(source,config,kit,engine);
+ sim.makeRotaryProbe=()=>kit.createRotarySimulationProbe(config,options.machine,engine);
  const {moves,operations,duration}=source.rotaryNC;
  const stock=kit.createRotaryVolume(config,options.quality);
  // One material grid for the entire program. Only occupied -> empty
@@ -329,9 +332,10 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
  const trace=operations.some(e=>!e.result.p.rotaryFinish)?makeSweeper(stock,config,operations,engine,record):null;
  const signed=(config.reverse?-1:1)*rad;
  const spacing=Math.min(stock.dy,stock.dz)/3;
- let i=0,at=0,bin=0;
+ let i=0,at=0,bin=0,clearMove=null;
  function reset(){
-  i=at=bin=total=0;counts.fill(0);removedByOperation.fill(0);
+  sim.safety?.reset();
+  clearMove=null;i=at=bin=total=0;counts.fill(0);removedByOperation.fill(0);
   stock.reset();surface?.reset();start();
  }
  function start(){
@@ -342,30 +346,35 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
  function advance(target,maxSegments=300,budgetMs=12){
   const stop=Math.max(0,Math.min(duration,target));
   if(stop<sim.time-eps)reset();
+  if(sim.safety?.paused)return Math.abs(stop-sim.time)<1e-7;
   const began=performance.now();
   let work=0;
   while(i<moves.length&&stop>sim.time+eps){
    const m=moves[i],{a,b,kind,operationIndex:op}=m;
    const t=Math.min(stop,m.end),goal=fraction(m,t);
-   let f=goal;
-   if(operations[op].result.p.rotaryFinish&&(kind==='cut'||kind==='plunge')){
-    const n=surface.bins(m);
-    f=surface.sweep(m,at,goal,bin,n);
-    if(f===(bin+1)/n)bin++;
-   }else if(kind==='cut'){
-    // A is discretized on a *block-anchored* lattice, not once per frame.
-    // Each orientation owns its nearest interval of exact X motion. The
-    // maximum tangential displacement of the approximation is 1/6 voxel,
-    // and the first/last contact and all axial-only sweeps are exact.
-    const n=Math.ceil(Math.abs(b[3]-a[3])*rad*config.width/(2*spacing));
-    const edge=n?(bin+.5)/n:Infinity;
-    f=Math.min(goal,edge);
-    const angle=n?lerp(a[3],b[3],bin/n):a[3];
-    trace.sweep(op,lerp(a[0],b[0],at),lerp(a[0],b[0],f),a[2],angle*signed);
-    if(f>=edge)bin++;
-   }else if(kind==='plunge'){
-    trace.sweep(op,b[0],b[0],lerp(a[2],b[2],f),b[3]*signed);
+   const finish=operations[op].result.p.rotaryFinish&&(kind==='cut'||kind==='plunge');
+   const n=finish?surface.bins(m):kind==='cut'?Math.ceil(Math.abs(b[3]-a[3])*rad*config.width/(2*spacing)):0;
+   const edge=n?(bin+(finish?1:.5))/n:Infinity;
+   let f=Math.min(goal,edge);
+   if(sim.safety&&m!==clearMove&&sim.safety.clearCylinder(operations[op].result.p,m)){
+    clearMove=m;sim.safety.clear();
    }
+   if(sim.safety&&m!==clearMove){
+    const next=[lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f)];
+    const limit=sim.safety.check(operations[op].result.p,sim.position,next,kind,sim.angle,lerp(a[3],b[3],f),origin.position);
+    if(limit<1)f=at+(f-at)*limit;
+   }
+   if(f>at){
+    if(finish)surface.sweep(m,at,f,bin,n);
+    else if(kind==='cut'){
+     // Each angular bin owns an exact axial sweep, also after a pause.
+     const angle=n?lerp(a[3],b[3],bin/n):a[3];
+     trace.sweep(op,lerp(a[0],b[0],at),lerp(a[0],b[0],f),a[2],angle*signed);
+    }else if(kind==='plunge'){
+     trace.sweep(op,b[0],b[0],lerp(a[2],b[2],f),b[3]*signed);
+    }
+   }
+   if(f>=edge)bin++;
    sim.currentSegment=m;
    sim.kind=kind;sim.groupIndex=sim.operationIndex=op;
    sim.position=[lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f)];
@@ -373,6 +382,7 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
    sim.time=f===goal?t:timeAt(m,f);
    at=f;
    if(sim.time===m.end){i++;at=bin=0;}
+   if(sim.safety?.paused)break;
    if(++work>=maxSegments||performance.now()-began>=budgetMs)break;
   }
   if(i===moves.length){sim.kind='done';sim.time=duration;}
@@ -431,7 +441,7 @@ function drawTrace(sim,ctx,project){
  ctx.save();ctx.lineWidth=sim.rotaryFinish ? .85 : 1.9;ctx.strokeStyle=sim.rotaryFinish?'#3bb697b8':'#5ff6c5';ctx.lineJoin='round';ctx.lineCap='round';
  ctx.beginPath();
  for(const m of moves){
-  if(m.kind!=='cut'){prev=null;continue;}
+  if(m.kind!=='cut'||sim.pathIndices&&!sim.pathIndices.has(m.operationIndex)){prev=null;continue;}
   const {a,b}=m,n=Math.max(1,Math.ceil(Math.abs(b[3]-a[3])/3));
   if(prev!==a)point(a[0],a[3],sim.rotaryFinish?a[2]:r,true);
   for(let j=1;j<n;j++)point(lerp(a[0],b[0],j/n),lerp(a[3],b[3],j/n),sim.rotaryFinish?lerp(a[2],b[2],j/n):r,false);
@@ -441,6 +451,6 @@ function drawTrace(sim,ctx,project){
  ctx.stroke();ctx.restore();
 }
 export function cylindricalFrame(sim,renderer,host){
- return sim.frame(sim,sim.view,renderer,{...host,limits:null,
+ return sim.frame(sim,sim.view,renderer,{...host,
   paths:(_,project)=>{if(host.showPaths)drawTrace(sim,host.ctx,project);}});
 }

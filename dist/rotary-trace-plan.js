@@ -1,6 +1,7 @@
 // Mach3 cylindrical Trace and rotary finishing. Only rounded G54 moves feed
 // collision check, the timeline and the post. Never send this to the XYZ post.
 const messages={
+ sides:["Confira os limites esquerdo e direito em Alturas. A fresa deve caber no trecho de corte. Recalcule o percurso.","Check the left and right limits in Heights. The cutter must fit the cutting span. Recalculate the path.","Revise los límites izquierdo y derecho en Alturas. La fresa debe caber en el tramo de corte. Recalcule la trayectoria.","Linke und rechte Grenze unter Höhen prüfen. Der Fräser muss in den Bearbeitungsbereich passen. Bahn neu berechnen.","Controlla i limiti sinistro e destro in Altezze. La fresa deve rientrare nella zona di taglio. Ricalcola il percorso.","Vérifiez les limites gauche et droite dans Hauteurs. La fraise doit tenir dans la zone de coupe. Recalculez le parcours.","Проверьте левую и правую границы на вкладке «Высоты». Фреза должна помещаться в зоне резания. Пересчитайте траекторию."],
  regions:['Confira os limites em X e A das regiões rotativas. Recalcule a operação.','Check the X and A limits of the rotary regions. Recalculate the operation.','Revise los límites X y A de las regiones rotativas. Vuelva a calcular la operación.','X- und A-Grenzen der Rotationsbereiche prüfen und Vorgang neu berechnen.','Verificare i limiti X e A delle regioni rotative e ricalcolare l’operazione.','Vérifiez les limites X et A des zones rotatives et recalculez l’opération.',"Проверьте границы областей по X и A на поворотной оси. Пересчитайте операцию."],
  overlap:['Há regiões rotativas sobrepostas na mesma operação. Separe as regiões.','Rotary regions overlap in this operation. Separate the regions.','Hay regiones rotativas superpuestas en esta operación. Separe las regiones.','Rotationsbereiche in diesem Vorgang überlappen sich. Bereiche trennen.','Le regioni rotative si sovrappongono nella stessa operazione. Separare le regioni.','Des zones rotatives se chevauchent dans cette opération. Séparez-les.',"Области обработки на поворотной оси перекрываются. Разделите их."],
  sectorSpiral:['A espiral exige uma volta completa de 360°. Para setores, use passadas circulares ou longitudinais.','Spiral requires a full 360° turn. Use circular or longitudinal passes for sectors.','La espiral requiere una vuelta completa de 360°. Use pasadas circulares o longitudinales para sectores.','Die Spirale erfordert eine volle Umdrehung von 360°. Für Sektoren Kreis- oder Längsbahnen wählen.','La spirale richiede un giro completo di 360°. Per i settori usare passate circolari o longitudinali.','La spirale exige un tour complet de 360°. Utilisez des passes circulaires ou longitudinales pour les secteurs.',"Для спирали нужен полный оборот 360°. Для секторов используйте круговые или продольные проходы."],
@@ -33,7 +34,7 @@ const positive=v=>Number.isFinite(v)&&v>0;
 const text=v=>String(v??'').normalize('NFD').replace(/[^A-Za-z0-9 ._+-]/g,' ').replace(/ +/g,' ').slice(0,44);
 const stockKeys=['diameter','length','clearance','reverse'];
 const finishSetupKeys=[...stockKeys,'mode','offsetX','offsetY','offsetZ','angle','depth'];
-const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared','roughing','stepDown','allowance','useRest','restLimit'];
+const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared','roughing','stepDown','allowance','useRest','restLimit','prepasses'];
 const same=(a,b,keys)=>a&&b&&keys.every(k=>a[k]===b[k]);
 
 const windowKeys=['x0','x1','a0','span'];
@@ -113,6 +114,34 @@ function toolRadius(p,depth,engine,fail){
  const radius=profile.radiusAtHeight(depth);
  if(!positive(radius))fail('tool');
  return radius;
+}
+
+// Protect the actual cut width in G54. In cylindrical Trace, only the
+// cutter profile below the blank surface can remove material. The rounded
+// depth is identical to the one used in the post and volume simulation.
+function axialRange(sides,length,r,fail){
+ if(sides===undefined)return null;
+ const {left,right}=sides??{};
+ if(![left,right].every(x=>Number.isFinite(x)&&x>=0)||left+right>=length)fail('sides');
+ if(!left&&!right)return null;
+ const lo=left?Math.ceil((left-length/2+r)*1000-1e-9)/1000:-Infinity;
+ const hi=right?Math.floor((length/2-right-r)*1000+1e-9)/1000:Infinity;
+ if(lo>hi)fail('sides');
+ return {lo,hi};
+}
+
+// Only during generation. Every retained stroke is independently approached
+// at safe Z. Reopening a project regenerates from the original vector IDs.
+export function limitRotaryTrace(result,engine,lang,kit){
+ const {p}=result,c=p.cylinderTrace;
+ const index=['pt','en','es','de','it','fr','ru'].indexOf(lang);
+ const error=k=>Error(messages[k][index<0?1:index]);
+ const fail=k=>{throw error(k);};
+ if(!c||!positive(c.length)||!positive(c.diameter)||!Number.isFinite(c.offsetX))fail('setup');
+ if(!positive(p.depth)||p.depth>=c.diameter/2)fail('depth');
+ const radius=c.diameter/2,depth=radius-up(radius-p.depth);
+ const range=axialRange(p.rotarySides,c.length,toolRadius(p,depth,engine,fail),fail);
+ return range?kit.trimTrace(result,range,()=>error('sides')):result;
 }
 
 // In G61 each segment begins and ends at rest. Work in fractions of the
@@ -195,8 +224,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   if(!continuous)guard.angle(value);
   else if(Math.abs(value)>1e7)fail('finishTravel');
  };
- if(axis.jaws&&axis.jaws.gripDiameter>diameter+2e-6)throw Error(t('gap'));
- let lift=guard.sweepRadius+clearance;
+ if(guard.axis?.jaws&&guard.axis.jaws.gripDiameter>diameter+2e-6)throw Error(t('gap'));
+ let lift=guard.sweepRadius+guard.effective.clearance;
  const fromStock=finish&&setup.roughing===true;
  const sources=[];
  let finished=false;
@@ -214,8 +243,12 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    if((rough||rest)&&(c.prepared!==false||c.mode!=='model'||!fromStock))fail('stock');
    if(rough&&(!positive(c.stepDown)||c.stepDown<.001||c.stepDown>10000||typeof c.useRest!=='boolean'||
       !Number.isFinite(c.allowance)||c.allowance<0||c.allowance>10000))fail('finishSetup');
+   if(c.prepasses!=null&&(!rest||rough||typeof c.prepasses!=='boolean'))fail('stock');
    if(rest){
     const stats=r.surfaceStats,ids=r.rotarySources;
+    if(stats?.prepasses!=null&&(!c.prepasses||!Number.isInteger(stats.prepasses)||stats.prepasses<1||
+       stats.prepasses>=r.paths?.length||!positive(stats.prepassStep)||stats.prepassStep>c.restLimit+1e-8||
+       !positive(stats.restBeforeMM)||stats.restBeforeMM<=c.restLimit))fail('stock');
     if(!sources.length||stats?.restApplied!==true||stats.restOperations!==sources.length||
        !Array.isArray(ids)||ids.length!==sources.length||sources.some((id,i)=>!id||id!==ids[i])||
        !rough&&(!positive(c.restLimit)||!Number.isFinite(stats.restMaxMM)||stats.restMaxMM<0||stats.restMaxMM>c.restLimit+1e-8))fail('stock');
@@ -255,6 +288,13 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const traceZ=finish?null:up(radius-p.depth);
   if(!finish&&(traceZ<=0||traceZ>=radius))fail('depth');
   const halfGroove=finish?0:toolRadius(p,radius-traceZ,engine,fail);
+  const range=axialRange(p.rotarySides,length,finish?p.diameter/2:halfGroove,fail);
+  if(e.parameters){
+   const saved=e.parameters.rotarySides;
+   if(saved!==undefined)axialRange(saved,length,finish?p.diameter/2:halfGroove,fail);
+   if((saved?.left??0)!==(p.rotarySides?.left??0)||(saved?.right??0)!==(p.rotarySides?.right??0))fail('sides');
+   if(range&&!same(p,e.parameters,finish?['diameter','tool']:['diameter','tool','depth','tipDiameter','vAngle','taperAngle']))fail('sides');
+  }
   let pathIndex=0,ymin=Infinity,ymax=-Infinity;
   const add=(kind,x,h,a,pause=0)=>{
    const dx=Math.abs(x-pos[0]),dz=Math.abs(h-pos[2]),da=Math.abs(a-pos[3]);
@@ -273,7 +313,11 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const regions=finish&&c.regions;
   const windows=regions?regions.map(({x0,x1,a0,span},i)=>
    '(REGION '+(i+1)+' / X '+mm(x0)+' TO '+mm(x1)+' / PART A '+deg(a0)+' +'+deg(span)+' DEG)'):[];
-  headers.push({stage,windows,change,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
+  const notes=[],report=e.result.surfaceStats;
+  if(range)notes.push('(X STOCK RESERVES MM / LEFT '+mm(p.rotarySides.left)+' / RIGHT '+mm(p.rotarySides.right)+')');
+  if(report?.prepasses)notes.push('(STOCK PREP / '+report.prepasses+' PASSES / MAX STEP '+mm(report.prepassStep)+' MM)');
+  for(const [lo,hi] of report?.trimmedEnds??[])notes.push('(NO RADIAL SUPPORT / CENTRES OMITTED X '+mm(lo)+' TO '+mm(hi)+')');
+  headers.push({stage,windows,notes,change,excluded:!!e.result.rotaryExclusion,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
   if(change){
    toolChanges++;
    if(machine.toolChangeSeconds)add('dwell',pos[0],safeZ,pos[3],machine.toolChangeSeconds);
@@ -309,6 +353,9 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
      if(Math.max(Math.abs(x),Math.abs(rawX))+halfGroove>length/2+1e-8)fail('outside');
      rawA=c.angle+(reverse?-1:1)*360*y/(Math.PI*diameter);
     }
+    // G1 interpolates X monotonically, so both rounded endpoints certify
+    // the entire block. Never silently alter a stale path at export time.
+    if(range&&(x<range.lo||x>range.hi))fail('sides');
     const a=Number(deg(rawA));
     checkAngle(a);
     if(rawA<axis.minAngle-1e-8||rawA>axis.maxAngle+1e-8)checkAngle(rawA);
@@ -345,7 +392,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    '(FIRST TOOL MOUNTED / G49 TOOL TIP ZERO / START CLEAR / CHECK Z TRAVEL)',
    '(M6 - REZERO TIP IN SAME G54 AND RETURN TO SAME XYZ A BEFORE RESUMING)',
    '(D'+mm(diameter)+' / LENGTH '+mm(length)+' / SAFE Z'+mm(safeZ)+')',
-   guard.hardware?'(ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)':'(NO WORKHOLDING GEOMETRY - VERIFY CLEARANCES)',
+   ...(guard.axis?.exampleHardware?[]:[guard.hardware?'(ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)':'(NO WORKHOLDING GEOMETRY - VERIFY CLEARANCES)']),
+   ...(guard.outputWarning?[guard.outputWarning]:[]),
    'G21 G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+mm(safeZ),'G0 X0.000 Y0.000','G1 A0.00000 F'+rate];
   let prior=-1,inverse=false;
   for(const m of moves){
@@ -354,6 +402,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
     if(prior>=0)yield 'M5';
     yield '(OP '+(m.operationIndex+1)+' / '+op.name+')';
     yield '(TOOL T'+op.tool+' / '+op.cutter+' / D'+op.diameter+')';
+    if(op.excluded)yield '(WORKHOLDING EXCLUSION - CHECK REMAINING STOCK)';
+    yield* op.notes;
     if(op.stage)yield op.stage;
     if(op.windows.length){
      yield '(REGIONS IN G54 X AND PHYSICAL A BEFORE DRIVE REVERSAL)';

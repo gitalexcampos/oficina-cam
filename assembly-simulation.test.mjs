@@ -1,3 +1,4 @@
+import {monitorSimulation} from './dist/simulation-safety.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -96,11 +97,13 @@ for(const language of ['en','pt','es','fr','de','it','ru']){
 $('sim-view').value='stock';$('sim-quality').value='detail';
 const app=fs.readFileSync(new URL('./dist/app.js',import.meta.url),'utf8');
 const noop=()=>{};
-const c={$,model,Simulation,assemblySimulationRegion,selectedMachine:machine,sim:whole,simTarget:whole.plan.duration,
+const c={$,model,Simulation,fixtureManager:null,monitorSimulation,assemblySimulationRegion,selectedMachine:machine,sim:whole,simTarget:whole.plan.duration,
  simFrame:0,simActive:true,simPlaying:false,zoom:2,panX:40,panY:-8,draw:noop,scheduleSimulation:noop,updateSimulationUI:noop,
  describeSimulation(){syncAssemblySimulation(doc,model,c.sim);},cancelAnimationFrame:noop,status(m){throw Error(m);}};
+vm.runInNewContext(app.slice(app.indexOf('function watchSimulation('),app.indexOf('function prepareSimulation(')),c);
 vm.runInNewContext(app.slice(app.indexOf('function rebuildSimulationQuality('),app.indexOf('function timeText(')),c);
 c.rebuildSimulationQuality(false,'second');
+assert(c.sim.safety&&c.sim.safety.tool(c.sim.currentParameters).missing.includes('holder'));
 assert.equal(c.simTarget,whole.plan.duration);assert.equal(c.zoom,1);assert.equal(c.panX,0);
 assert.deepEqual(seek(c.sim).stock.heights,saved);
 c.rebuildSimulationQuality(false,'');

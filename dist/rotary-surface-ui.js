@@ -1,9 +1,14 @@
 // Optional relief and finishing controls. Model import, tools, persistence,
 // progress, cancellation, workholding and the post stay in the same CAM flow.
 const words={
+ prepasses:["Retirar excesso antes de acabar","Remove excess before finishing","Retirar el exceso antes del acabado","Überschuss vor dem Schlichten entfernen","Rimuovi eccesso prima della finitura","Retirer l’excédent avant finition","Снять излишки перед чистовой обработкой"],
+ prepInfo:["Se a sobra superar o limite, a mesma fresa fará pré-passadas. O passo radial respeita o limite e o passo do último desbaste. Confira se a fresa permite essas entradas.","Above the limit, the same cutter makes preliminary passes. Radial step is capped by both the limit and the last roughing step. Check that the tool allows these entries.","Si se supera el límite, la misma fresa dará pasadas previas. El paso radial respeta el límite y el último paso de desbaste. Compruebe las entradas.","Über dem Grenzwert erfolgen Vorbahnen mit demselben Fräser. Grenzwert und letzte Schruppzustellung begrenzen die radiale Zustellung. Eintauchen prüfen.","Oltre il limite, la stessa fresa esegue passate preliminari. Il passo radiale rispetta il limite e l’ultima passata di sgrossatura. Verificare le entrate.","Au-delà de la limite, la même fraise effectue des passes préalables. Le pas radial respecte la limite et le dernier pas d’ébauche. Vérifier les plongées.","При превышении предела та же фреза сделает предварительные проходы. Радиальный шаг ограничен пределом и шагом последней черновой обработки. Проверьте врезания."],
+ prepCount:["Pré-passadas","Preliminary passes","Pasadas previas","Vorbahnen","Passate preliminari","Passes préalables","Предварительные проходы"],
+ unsupported:["Extremidade sem apoio radial. Faixa omitida do percurso do centro da fresa","End without radial support. Omitted cutter centre range","Extremo sin apoyo radial. Rango omitido del centro de la fresa","Ende ohne radiale Auflage. Ausgelassener Fräsermittelpunktbereich","Estremità priva di appoggio radiale. Intervallo escluso del centro fresa","Extrémité sans appui radial. Plage exclue du centre de la fraise","Торец без радиальной опоры. Пропущен диапазон центра фрезы"],
+ remaining:["Pode sobrar material. Confira a simulação.","Stock may remain. Check the simulation.","Puede quedar material. Revise la simulación.","Restmaterial möglich. Simulation prüfen.","Può rimanere materiale. Verificare la simulazione.","Du brut peut rester. Vérifiez la simulation.","Может остаться материал. Проверьте симуляцию."],
  alignX:['Alinhar comprimento com X','Align length with X','Alinear longitud con X','Länge an X ausrichten','Allinea lunghezza a X','Aligner la longueur sur X','Выровнять длину по X'],
  chooseOperation:['Confira o tarugo e escolha a operação na barra superior.','Check the stock and select an operation above.','Revise el material y elija la operación en la barra superior.','Rohteil prüfen und oben eine Operation wählen.','Controlla il grezzo e scegli una lavorazione in alto.','Vérifiez le brut et choisissez une opération en haut.','Проверьте заготовку и выберите операцию на верхней панели.'],
- sampleMachine:['Máquina de exemplo. Confira os limites de A e cadastre a fixação antes de usinar.','Sample machine. Check A travel and configure workholding before machining.','Máquina de ejemplo. Revise los límites de A y configure la sujeción antes de mecanizar.','Beispielmaschine. Vor dem Fräsen A-Grenzen prüfen und Spannmittel einrichten.','Macchina di esempio. Verifica i limiti di A e configura il serraggio prima di lavorare.','Machine exemple. Vérifiez les limites de A et configurez le bridage avant usinage.','Пример станка. Перед обработкой проверьте пределы оси A и задайте крепления.'],
+ sampleMachine:["Montagem de exemplo. Abertura conforme o bruto. Confira a fixação e as medidas da ferramenta antes de usinar.","Example setup. Jaw opening follows the stock. Check the mounting and tool dimensions before cutting.","Montaje de ejemplo. La apertura sigue el bruto. Comprueba la fijación y las medidas de la herramienta antes de mecanizar.","Beispielaufspannung. Die Backenöffnung folgt dem Rohteil. Vor dem Fräsen Aufspannung und Werkzeugmaße prüfen.","Montaggio di esempio. Apertura in base al grezzo. Verifica fissaggio e misure dell’utensile prima di lavorare.","Montage d’exemple. Ouverture adaptée au brut. Vérifiez le bridage et les dimensions de l’outil avant usinage.","Пример установки. Раскрытие зависит от заготовки. Проверьте крепление и размеры инструмента до обработки."],
  machine:['Para calcular, aplique uma máquina com eixo A paralelo a X.','To calculate the toolpath, apply a machine with an A axis parallel to X.','Para calcular la trayectoria, aplique una máquina con el eje A paralelo a X.','Wählen Sie für die Berechnung eine Maschine mit A-Achse parallel zu X und übernehmen Sie sie.','Per calcolare il percorso, applica una macchina con asse A parallelo a X.','Pour calculer le parcours, appliquez une machine avec un axe A parallèle à X.',"Для расчёта траектории примените станок с осью A, параллельной оси X."],
  rough:['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"],
  restRough:['Redesbaste rotativo','Rotary rest roughing','Redesbaste rotativo','Rotations-Restschruppen','Sgrossatura rotativa del residuo','Reprise d’ébauche rotative',"Ротационная доработка остатков"],
@@ -75,7 +80,8 @@ export function mountSurfaceControls(host,api){
  function stockFor(s){
   if(s.rotaryStock)return s.rotaryStock;
   const {model,machine}=s,[x,y,z]=model.size;
-  let diameter=machine.rotaryA?.jaws?.gripDiameter;
+  const axis=machine.rotaryA;
+  let diameter=axis?.exampleHardware?null:axis?.jaws?.gripDiameter;
   if(!diameter){
    if(model.dxf)diameter=Math.max(40,Math.ceil(y/Math.PI));
    else if(image(s))diameter=40;
@@ -88,12 +94,16 @@ export function mountSurfaceControls(host,api){
     diameter=measuredDiameter;
    }
   }
-  return {diameter,length:Math.ceil(x+30)};
+  const ends=axis?.exampleHardware&&axis.jaws?axis.jaws.depth+8:15;
+  return {diameter,length:Math.ceil(x+2*ends)};
  }
  const nextOperations=new WeakMap();
  function reviewStock(key){
   nextOperations.set(host.state().original,key);
-  syncStock(false);host.openStock();
+  syncStock(false);
+  // Mesh imports already opened Orientation. Retain the requested operation
+  // for the next step, including after the user rotates the model.
+  if(key==='trace'||key==='relief')host.openStock();
  }
  function syncStock(active){
   const s=host.state(),show=host.workbench()==='continuous'&&!active&&!s.indexed&&!s.assembly;
@@ -135,13 +145,17 @@ export function mountSurfaceControls(host,api){
  };
  const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small>X Z A</small></div>'+
   '<label>'+label('strategy')+'<select id="finish-strategy">'+['longitudinal','circular','spiral'].map(k=>'<option value="'+k+'" data-rf="'+k+'"></option>').join('')+'</select></label>'+
-  grid(['step','scallop','tolerance','depth','stepDown','allowance'])+checkbox('useRest')+number('restLimit')+
-  '<p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
+  grid(['step','scallop','tolerance','depth','stepDown','allowance'])+checkbox('useRest')+number('restLimit')+checkbox('prepasses')+
+  '<p id="finish-trim" class="rf-alert" hidden></p><p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
   '<div id="finish-preview-controls">'+checkbox('preview')+'<input type="range" id="finish-view" min="-180" max="180" step="1" value="0">'+checkbox('lines')+'</div>'+
   '<div id="finish-machine-panel"><p id="finish-state" role="status"></p><button type="button" id="finish-machine" data-rf="setup" aria-describedby="finish-state"></button></div>');
  const geometry=section('area','<div id="finish-regions"></div><details id="finish-fixture"><summary></summary><div class="rr-fixture"><strong id="finish-part"></strong><p id="finish-map"></p>'+grid(['diameter','length','offsetX','angle'])+
   '<div id="finish-center">'+grid(['offsetY','offsetZ'])+'</div>'+checkbox('reverse')+'<p id="finish-span"></p><p data-rf="center"></p></div></details>');
  const heights=section('heights','<strong>G54 · Z</strong>'+number('clearance')+'<p data-rf="caution"></p><p data-rf="machineNote"></p>');
+ const clearanceField=get('clearance').closest('label');
+ clearanceField.hidden=true;clearanceField.setAttribute('data-i18n-skip','');
+ $('operation-clearance').append(clearanceField);
+ get('clearance').min='0.1';
  // Keep the stock acknowledgement at hand before Calculate.
  const confirm=document.createElement('div');confirm.className='rf-confirm';confirm.innerHTML=checkbox('prepared')+'<p data-rf="caution"></p>';passes.append(confirm);
  const dialog=document.createElement('dialog');dialog.id='finish-dialog';dialog.setAttribute('data-i18n-skip','');
@@ -179,7 +193,7 @@ export function mountSurfaceControls(host,api){
   return {mode,...(selection?{regions:selection}:{}),strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,get(k).valueAsNumber])),
    reverse:get('reverse').checked,prepared:!rough&&!useRest&&get('prepared').checked,
    ...(rough?{roughing:true,useRest,stepDown:get('stepDown').valueAsNumber,allowance:get('allowance').valueAsNumber}:
-      useRest?{useRest,restLimit:get('restLimit').valueAsNumber}:{})};
+      useRest?{useRest,restLimit:get('restLimit').valueAsNumber,...(get('prepasses').checked?{prepasses:true}:{})}:{})};
  }
  function fill(f){
   mode=f?.mode??null;stats=null;rough=!!f?.roughing;
@@ -189,9 +203,10 @@ export function mountSurfaceControls(host,api){
   get('allowance').value=f.allowance??.6;
   get('restLimit').value=f.restLimit??2.5;
   get('useRest').checked=!!f.useRest;
+  get('prepasses').checked=!!f.prepasses;
   get('strategy').value=f.strategy;
   for(const k of ['reverse','prepared'])get(k).checked=f[k];
-  get('lines').checked=false;
+  get('lines').checked=$('showpath').checked;
   regions.fill(f);
  }
  function check(k){
@@ -213,16 +228,23 @@ export function mountSurfaceControls(host,api){
   fill({...f,regions:last?.regions,roughing:isRough,prepared:false,useRest,restLimit:2.5,
    stepDown:1.5,allowance:useRest ? .2 : .6,strategy:last?.regions?.some(r=>r.span<360)?'circular':isRough||useRest?machine.rotaryA?.continuous?'spiral':'circular':f.strategy,
    step:isRough?useRest?1.25:3:useRest ? .6 : f.step,scallop:useRest ? .025 : f.scallop});
+  $('safe').value=String(f.clearance);
   $('operation-name').value=tr(isRough?useRest?'restRough':'rough':k);
   host.invalidate();api.refresh();
  }
  function language(){
-  for(const n of [...panels,stockPanel,dialog])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
+  for(const n of [...panels,stockPanel,dialog,clearanceField])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
   get('view').setAttribute('aria-label',tr('angle'));
   regions.language();get('fixture').querySelector('summary').textContent=regions.tr('setup');
  }
+ function trimNote(info){
+  if(!info?.trimmedEnds?.length)return '';
+  const bands=info.trimmedEnds.map(([a,b])=>'X '+a.toFixed(3)+' … '+b.toFixed(3)+' mm');
+  return '⚠ '+tr('unsupported')+' · '+bands.join(' / ')+'. '+tr('remaining');
+ }
  function refresh(visible,preview){
   for(const n of panels)n.hidden=!visible;
+  clearanceField.hidden=!visible;
   document.body.classList.toggle('editing-rf',visible);
   if(!visible)return;
   const s=host.state(),f=read(),a=s.machine.rotaryA,relief=mode==='relief';
@@ -241,16 +263,22 @@ export function mountSurfaceControls(host,api){
   field('useRest',!relief&&(follows||f.useRest));
   get('useRest').disabled=!rough&&follows&&!!f.useRest;
   field('restLimit',!rough&&!!f.useRest);
+  field('prepasses',!rough&&!!f.useRest);
+  get('prepasses').closest('label').title=tr('prepInfo');
+  get('trim').textContent=trimNote(stats);
+  get('trim').hidden=!stats?.trimmedEnds;
   confirm.hidden=rough||!!f.useRest;
   heights.querySelector('[data-rf="caution"]').hidden=confirm.hidden;
   get('title').textContent=tr(role);
   regions.refresh();
-  get('help').textContent=tr(rough?f.useRest?'restInfo':'roughInfo':f.useRest?'verifyInfo':'pathInfo');
+  get('help').textContent=tr(rough?f.useRest?'restInfo':'roughInfo':f.prepasses?'prepInfo':f.useRest?'verifyInfo':'pathInfo');
   get('preview-controls').hidden=!preview;
+  get('lines').checked=$('showpath').checked;
   get('stats').hidden=!stats;
   get('stats').textContent=stats?tr('spacing')+' '+stats.step.toFixed(3)+' mm · Z '+stats.minZ.toFixed(3)+' … '+stats.maxZ.toFixed(3)+' mm':'';
   if(stats?.layers)get('stats').textContent+=' · '+tr('layers')+' '+stats.layers;
   if(stats?.restApplied)get('stats').textContent+=' · '+(rough?tr('saved')+' '+stats.restRemovedMM.toFixed(1):tr('maximum')+' '+stats.restMaxMM.toFixed(3))+' mm';
+  if(stats?.prepasses)get('stats').textContent+=' · '+tr('prepCount')+' '+stats.prepasses+' · '+tr('stepDown')+' '+stats.prepassStep.toFixed(3)+' mm';
   if(f.regions)get('help').textContent+=' '+regions.tr('regions')+' · '+f.regions.length+
    (f.useRest&&!rough?' · '+regions.tr('border'):'');
   get('seam').hidden=!stats?.seamAdjusted;
@@ -260,7 +288,7 @@ export function mountSurfaceControls(host,api){
    if(needsAxis)passes.querySelector('.rf-head').after(machinePanel);
    else confirm.before(machinePanel);
   }
-  const issue=!a?tr('machine'):f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):'';
+  const issue=!a?tr('machine'):f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):a.exampleHardware?tr('sampleMachine'):'';
   get('state').classList.toggle('rf-alert',!!issue);
   const message=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
   if(get('state').textContent!==message)get('state').textContent=message;
@@ -280,16 +308,22 @@ export function mountSurfaceControls(host,api){
   check(f.mode);
  }
  function clear(){stats=null;regions.stop();regions.show(null);get('preview').checked=false;get('preview-controls').hidden=true;}
- for(const k of [...controls,'reverse','strategy','prepared','stepDown','allowance','useRest','restLimit'])get(k).addEventListener('input',()=>{
+ for(const k of [...controls,'reverse','strategy','prepared','stepDown','allowance','useRest','restLimit','prepasses'])get(k).addEventListener('input',()=>{
   if(k!=='prepared'&&!['step','tolerance','scallop','strategy'].includes(k))get('prepared').checked=false;
   host.invalidate();api.refresh();
  });
  get('preview').onchange=()=>{api.view(get('preview').checked);host.draw();};
- get('lines').onchange=host.draw;
+ // The passes control is a second location for the viewport toggle.
+ $('showpath').addEventListener('change',()=>{get('lines').checked=$('showpath').checked;});
+ get('lines').onchange=()=>{
+  $('showpath').checked=get('lines').checked;
+  $('showpath').dispatchEvent(new Event('input',{bubbles:true}));
+  host.draw();
+ };
  get('view').oninput=()=>{api.angle(get('view').valueAsNumber);host.draw();};
  function show(info,angle){stats=info;regions.show(info);get('view').value=angle;}
  language();
- return {open,activate,fill,read,check,refresh,syncStock,reviewStock,stockFor,blank:()=>blank,language,tr,validate,clear,show,regions,
-  current:()=>mode,operation:()=>rough?'rough':mode,lines:()=>get('lines').checked,
+ return {open,activate,fill,read,check,refresh,trimNote,syncStock,reviewStock,stockFor,blank:()=>blank,language,tr,validate,clear,show,regions,
+  current:()=>mode,operation:()=>rough?'rough':mode,
   toggle(on){get('preview').checked=on;get('view').hidden=!on;get('lines').closest('label').hidden=!on;}};
 }

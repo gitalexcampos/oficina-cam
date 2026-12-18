@@ -24,7 +24,7 @@ const model=dxfStockModel(prepareDXFDrawing(parsed,{unit:'mm',thickness:3,name:'
   readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths,confirmDXFImport:async()=>({unit:'mm',thickness:3}),
   setModel(value){context.model=value;},startNewOperation(operation,onReady){context.operation=operation;context.draftPending=true;onReady();},
   dxfProfileIds:[],draftPending:false,yaw:1,pitch:1,roll:1,workAxisAngle:()=>0,
-  $:()=>name,camWorkspace:{open:(panel,tab)=>openings.push([panel,tab])},draw(){},markProjectChanged(){},status:(...args)=>messages.push(args)
+  $:()=>name,replaceableRotaryExample:()=>false,camWorkspace:{currentWorkbench:()=>'xyz',open:(panel,tab)=>openings.push([panel,tab])},draw(){},markProjectChanged(){},status:(...args)=>messages.push(args)
  };
  const importDXF=vm.runInNewContext(handler+'\nimportVectorFile',context);
  await importDXF({name:'square-hole.dxf',size:sample.length,text:async()=>sample});

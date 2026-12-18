@@ -154,7 +154,7 @@ for(const button of ['export','code']){
  const h=harness(),c=h.c,gate=deferred(),target={p:{operation:'parallel'}},calls=[];
  c.exportTarget=()=>target;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
  c.exportLines=()=>['G1 X1'];c.ncTextChunks=lines=>lines;c.previewCode=()=>({text:'G1 X1',limited:false});c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
- vm.runInContext(appStatement("$('"+button+"').onclick="),c);
+ vm.runInContext(appFunction('checkedOutputTarget')+'\n'+appStatement("$('"+button+"').onclick="),c);
  const click=h.$(button).onclick();await Promise.resolve();
  assert.deepEqual(calls,[['check',target]]);assert.equal(h.$('modal').open,undefined);
  gate.reject(Error('Fixador: conflito confirmado'));await click;

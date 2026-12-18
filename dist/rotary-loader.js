@@ -1,6 +1,6 @@
 // No rotary code, styles or workers run until a rotary project needs them.
 // The web build substitutes a content fingerprint. Desktop assets are local.
-export const ROTARY_ASSETS=['rotary.js','rotary-geometry.js','rotary-nc.js','rotary-volume.js','rotary-simulation.js','rotary-renderer.js','rotary-machine.js','rotary-hardware.js','rotary-collisions.js','rotary-guards.js','rotary-text.js','rotary-trace.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-surface-ui.js','rotary-regions.js','rotary-surface.js','rotary-rest.js','rotary.css'];
+export const ROTARY_ASSETS=['rotary.js','rotary-geometry.js','rotary-nc.js','rotary-volume.js','rotary-simulation.js','rotary-renderer.js','rotary-machine.js','rotary-hardware.js','rotary-collisions.js','rotary-avoidance.js','rotary-guards.js','rotary-text.js','rotary-trace.js','rotary-trace-plan.js','rotary-trace-simulation.js','rotary-surface-ui.js','rotary-regions.js','rotary-surface.js','rotary-rest.js','rotary.css'];
 let pending,attempt=0;
 async function openRotary(){
  const payload=document.getElementById('portable-rotary');

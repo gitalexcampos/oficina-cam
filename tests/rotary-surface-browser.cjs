@@ -43,6 +43,10 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    if(mode==='relief'){
     await fill('relief-width',60);await fill('relief-range',2.4);
     await page.locator('[data-preset="tones"][aria-pressed="true"]').waitFor();await click('relief-accept');
+   }else{
+    await $('apply-rotation').waitFor({state:'visible'});
+    assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'orientation');
+    await click('rotary-orientation-stock');
    }
    await $('finish-stock-diameter').waitFor({state:'visible'});
    assert.equal(await page.evaluate(()=>camWorkspace.getViewState().tab),'stock');
@@ -103,6 +107,15 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    }
    const t=Date.now();await click('generate');
    await page.waitForFunction(()=>!worker,null,{timeout:150000});
+   if(regional&&mode==='relief'&&strategy==='spiral'){
+    assert.match(await $('status').textContent(),/espiral exige 360/);
+    assert(await page.evaluate(()=>!result&&!worker&&!entries.length));
+    await shot('Espiral-Bloqueada');
+    await page.locator('[data-page="area"]').first().click();
+    await $('rr-shape').selectOption('band');
+    await page.locator('[data-page="strategy"]').first().click();
+    await click('generate');await page.waitForFunction(()=>!worker,null,{timeout:150000});
+   }
    const status=await $('status').textContent();
    assert(await page.evaluate(()=>!!result?.p.rotaryFinish),status);
    console.log('Calculated',Date.now()-t,await page.evaluate(()=>result.surfaceStats));
@@ -144,8 +157,16 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     assert(fs.readFileSync(await download.path(),'utf8').trim().replaceAll('\r','')===nc.trim(),'Regenerated NC mismatch');
     await cold.evaluate(()=>editOperation(entries[0].id,true));
     assert.equal(await cold.locator('#finish-strategy').inputValue(),strategy);
-    if(regional)assert.equal(await cold.locator('#rr-x1').inputValue(),'16');
+    if(regional){
+     assert.equal(await cold.locator('#rr-x1').inputValue(),'16');
+     await cold.evaluate(()=>camWorkspace.open('operation','area',{force:true}));
+     assert(await cold.locator('#rr-center').isVisible());
+     assert.match(await cold.locator('#rr-center').textContent(),/X .+ mm/);
+     assert(await cold.evaluate(()=>!document.getElementById('finish-preview-controls').hidden&&!editingDirty));
+     await cold.evaluate(()=>camWorkspace.open('operation','strategy',{force:true}));
+    }
     await cold.locator('#finish-step').fill('0.45');
+    if(regional)assert(await cold.evaluate(()=>document.getElementById('finish-preview-controls').hidden&&document.getElementById('rr-center').hidden));
     assert(await cold.evaluate(()=>editingDirty&&!result));await cold.close();
    }
   }catch(e){
