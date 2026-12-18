@@ -26,19 +26,19 @@ jobs:
       - run: npm ci
       - name: Test desktop MCP, CAD connection and project updates
         run: |
-          node mcp-desktop.test.mjs
+          node tests/auto/mcp/mcp-desktop.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node mcp-app.test.mjs
+          node tests/auto/mcp/mcp-app.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node mcp-session.test.mjs
+          node tests/auto/mcp/mcp-session.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node solidcraft-desktop.test.mjs
+          node tests/auto/desktop/solidcraft-desktop.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node project.test.mjs
+          node tests/auto/projects/project.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node project-session.test.mjs
+          node tests/auto/projects/project-session.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node desktop.test.mjs
+          node tests/auto/desktop/desktop.test.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: npm run desktop:prepare
       - name: Resolve Rust dependencies

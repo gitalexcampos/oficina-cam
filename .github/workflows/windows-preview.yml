@@ -22,10 +22,10 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: node help-menu.test.mjs
-      - run: node desktop.test.mjs
-      - run: node solidcraft-step-link.test.mjs
-      - run: node closed-profiles.test.mjs
+      - run: node tests/auto/ui/help-menu.test.mjs
+      - run: node tests/auto/desktop/desktop.test.mjs
+      - run: node tests/auto/importers/solidcraft-step-link.test.mjs
+      - run: node tests/auto/geometry/closed-profiles.test.mjs
       - run: npm run desktop:build -- --no-bundle
       - uses: actions/upload-artifact@v4
         with:

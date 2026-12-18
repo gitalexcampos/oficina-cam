@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../dist/tool-library.js';
+import {syncToolPresets,readPresetLibrary} from '../../../dist/preset-library.js';
+
+// Drive the real library event handlers with in-memory storage and a small DOM.
+// Application errors must stay beside the initiating control; no panel changes
+// or edits are synthesized by this harness when the application rejects a tool.
+function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed}={}){
+ const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
+ function element(tag='div'){
+  const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
+   setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name]??null;},
+   append(...items){this.children.push(...items);},prepend(...items){this.children.unshift(...items);},replaceChildren(...items){this.children=items;},
+   querySelector(selector){return nodes.get(selector.replace(/^#/,''))??null;},closest(){return section;},
+   click(){if(!this.disabled)this.onclick?.();},focus(){},
+   get innerHTML(){return this.html??'';},set innerHTML(html){this.html=html;for(const match of html.matchAll(/<([a-z]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){const node=element(match[1]);node.id=match[3];for(const attr of match[2].matchAll(/([\w-]+)="([^"]*)"/g))node.setAttribute(attr[1],attr[2]);node.hidden=/\bhidden(?:\s|$)/.test(match[2]);node.disabled=/\bdisabled(?:\s|$)/.test(match[2]);node.value=node.getAttribute('value')??'';nodes.set(node.id,node);}}
+  };return e;
+ }
+ const section=element('section');nodes.set('tool',element('select'));
+ const first={id:'ball',name:'Esférica Ø4',toolNumber:1,tool:'ball',diameter:4,flute:15,reach:25,feed:800,plunge:150,rpm:12000,notes:''};
+ data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([first]));data.set(TOOL_DEFAULTS_KEY,'1');
+ const storage={getItem(key){if(storageFailure)throw Error('Armazenamento indisponível');return data.get(key)??null;},setItem(key,value){if(writeFailure)throw Error('Gravação indisponível');data.set(key,value);}};
+ globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
+ globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
+ globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
+ const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
+ return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
+}
+
+{
+ const h=harness(),n=h.nodes,notice=n.get('operation-library-message');
+ const picker=h.section.children[0];assert.match(picker.className,/operation-library-compact/);assert.doesNotMatch(picker.innerHTML,/class="hint"|Aplicar copia/,'operation picker has no permanent explanation');assert.match(picker.innerHTML,/Escolher da biblioteca/);
+ assert.equal(notice.hidden,true);assert.equal(notice.getAttribute('role'),'status');assert.equal(notice.getAttribute('aria-live'),'polite');
+ assert.equal(n.get('operation-library-select').getAttribute('aria-describedby'),notice.id);
+ assert.equal(n.get('operation-library-use').getAttribute('aria-describedby'),notice.id);
+ h.choose('ball');h.failure='Esta operação exige fresa de topo reto.';const before=h.data.get(TOOL_LIBRARY_KEY);
+ n.get('operation-library-use').click();assert.equal(h.opens,0);assert.equal(h.applications.length,0);assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);
+ assert.equal(notice.hidden,false);assert.equal(notice.dataset.kind,'error');assert.match(notice.textContent,/topo reto/);assert.equal(n.get('library-message').textContent,'');
+ h.choose('');assert.equal(notice.hidden,true);assert.equal(notice.textContent,'');assert.equal(n.get('operation-library-use').disabled,true);
+ h.choose('ball');h.failure=null;n.get('operation-library-use').click();assert.equal(notice.hidden,true);assert.equal(h.opens,0);assert.equal(h.applications[0].reach,40);
+ h.applications[0].reach=30;assert.equal(readToolLibrary(h.storage)[0].reach,40,'operation receives a copy, not the stored tool');assert.equal(h.first.reach,25,'previous operation snapshot remains unchanged by the library migration');
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([]));n.get('operation-library-use').click();assert.match(notice.textContent,/não está mais na biblioteca/);assert.equal(h.opens,0);
+ h.storageFailure=true;n.get('operation-library-use').click();assert.match(notice.textContent,/Armazenamento indisponível/);assert.equal(h.opens,0);
+ h.ui.clearOperationMessage();assert.equal(notice.hidden,true);assert.equal(notice.textContent,'');
+ n.get('operation-library-open').click();assert.equal(h.opens,1,'only the explicit management action opens the library');
+}
+
+// Starting from the library, a rejection is shown there and does not navigate.
+{
+ const h=harness(),n=h.nodes;n.get('library-list').value='ball';n.get('library-list').onchange();
+ h.failure='Esta operação exige fresa de topo reto.';n.get('library-use').click();
+ assert.equal(h.opens,0);assert.equal(h.applications.length,0);assert.equal(n.get('library-message').dataset.kind,'error');assert.match(n.get('library-message').textContent,/topo reto/);
+ assert.equal(n.get('operation-library-message').hidden,true);
+}
+
+// Reach is optional when adding/editing tools, and clearing it removes an old
+// value rather than reusing it silently in subsequent projects.
+{
+ const h=harness(),n=h.nodes;assert.equal(n.get('library-reach').value,'40');assert.equal(n.get('library-reach').getAttribute('placeholder'),'Não informado');
+ n.get('library-name').value='Topo reto';n.get('library-reach').value='24';n.get('library-form').onsubmit({preventDefault(){}});
+ let saved=readToolLibrary(h.storage).find(t=>t.name==='Topo reto');assert.equal(saved.reach,24);assert.equal(saved.flute,15);
+ n.get('library-reach').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ saved=readToolLibrary(h.storage).find(t=>t.name==='Topo reto');assert.equal(Object.hasOwn(saved,'reach'),false);
+ n.get('library-reach').value='10';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ assert.equal(n.get('library-message').dataset.kind,'error');assert.match(n.get('library-message').textContent,/menor que o corte útil/);assert.equal(Object.hasOwn(readToolLibrary(h.storage).find(t=>t.name==='Topo reto'),'reach'),false);
+}
+
+// New forms use the requested defaults; an unavailable local-storage backend
+// cannot prevent creation of an operation with an independent fallback cutter.
+{
+ const h=harness(),n=h.nodes;assert.equal(n.get('library-shankDiameter').value,'');
+ for(const key of ['holderDiameter','holderLength'])assert.equal(n.has('library-'+key),false,'holder dimensions belong to the machine');
+ n.get('library-name').value='Montagem medida';n.get('library-shankDiameter').value='4';
+ n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ const saved=readToolLibrary(h.storage).find(t=>t.name==='Montagem medida');assert.ok(saved);assert.equal(saved.shankDiameter,4);assert.equal(saved.holderDiameter,undefined);assert.equal(saved.holderLength,undefined);
+ n.get('library-list').value=saved.id;n.get('library-list').onchange();assert.equal(n.get('library-shankDiameter').value,'4');
+ n.get('library-shankDiameter').value='';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).shankDiameter,undefined);
+ n.get('library-shankDiameter').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(n.get('library-message').dataset.kind,'error');assert.equal(readToolLibrary(h.storage).find(t=>t.id===saved.id).shankDiameter,undefined);
+}
+
+// Hidden fields in old backups remain recoverable; editing a tool never
+// creates new holder settings or discards the older migration information.
+{
+ const h=harness(),n=h.nodes,legacy={...readToolLibrary(h.storage)[0],holderDiameter:20,holderLength:30};
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([legacy]));h.ui.refresh();n.get('library-list').value=legacy.id;n.get('library-list').onchange();
+ n.get('library-name').value='Legacy holder metadata';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ const saved=readToolLibrary(h.storage).find(t=>t.id===legacy.id);assert.equal(saved.holderDiameter,20);assert.equal(saved.holderLength,30);
+}
+{
+ const h=harness(),n=h.nodes;
+ for(const [key,value] of [['feed',1800],['plunge',300],['reach',40],['rpm',15000]])assert.equal(n.get('library-'+key).value,String(value));
+ n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'18000');
+ n.get('library-tool').value='ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'15000');
+ n.get('library-rpm').value='12345';n.get('library-tool').value='tapered-ball';n.get('library-tool').onchange();assert.equal(n.get('library-rpm').value,'12345','an explicitly typed speed is not replaced');
+ const beforeDefaults=readToolLibrary(h.storage);
+ const ball=h.ui.getDefaultForOperation('parallel');assert.equal(ball.id,'ball');assert.equal(ball.tool,'ball');assert.equal(ball.diameter,4);assert.equal(ball.flute,15);assert.equal(ball.feed,1800);assert.equal(ball.rpm,15000);assert.equal(h.ui.getDefaultForOperation('drill').diameter,5);assert.deepEqual(readToolLibrary(h.storage),beforeDefaults,'default selection does not recreate deleted library tools');
+ h.storageFailure=true;assert.deepEqual(h.ui.getDefaultForOperation('parallel'),ball);
+}
+
+// The editable edge count survives saving, reopening, copying and applying.
+// Invalid input is rejected in-place without changing an existing record.
+{
+ const h=harness(),n=h.nodes,count=n.get('library-flutes');
+ assert.equal(count.value,'2');assert.equal(count.getAttribute('min'),'1');assert.equal(count.getAttribute('max'),'12');assert.equal(count.getAttribute('step'),'1');
+ assert.equal(count.getAttribute('aria-describedby'),'library-flutes-hint');
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(count.value,'2','legacy record has a two-edge default');
+ count.value='3';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ assert.equal(readToolLibrary(h.storage)[0].flutes,3);
+ h.choose('ball');n.get('operation-library-use').click();assert.equal(h.applications.at(-1).flutes,3);
+ h.applications.at(-1).flutes=4;assert.equal(readToolLibrary(h.storage)[0].flutes,3,'applied tool is a separate copy');
+ count.value='1.5';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ assert.equal(n.get('library-message').dataset.kind,'error');assert.match(n.get('library-message').textContent,/Número de cortes/);assert.equal(readToolLibrary(h.storage)[0].flutes,3);
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(count.value,'3');
+ n.get('library-new').click();assert.equal(count.value,'2');
+ h.first.flutes=4;n.get('library-from-operation').click();assert.equal(count.value,'4');
+ delete h.first.flutes;n.get('library-from-operation').click();assert.equal(count.value,'2');
+}
+
+// Preset observers receive the committed library, including stable IDs. UI
+// previews, validation failures and failed writes never announce a change.
+{
+ const h=harness({observe:true}),n=h.nodes;assert.equal(h.notifications.length,1,'initial successful migration/read notifies once');
+ assert.deepEqual(h.notifications[0].tools,h.notifications[0].committed);assert.equal(h.notifications[0].tools[0].id,'ball');
+ h.notifications[0].tools[0].feed=1;assert.equal(readToolLibrary(h.storage)[0].feed,1800,'observer receives a detached snapshot');
+ h.choose('ball');n.get('operation-library-use').click();assert.equal(h.applications.at(-1).id,'ball','applying a tool retains its library link');assert.equal(h.notifications.length,1,'applying does not alter the library');
+ n.get('library-name').value='Ferramenta vinculada';n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
+ const saved=h.notifications.at(-1).tools.find(tool=>tool.name==='Ferramenta vinculada');assert.ok(saved.id);assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
+ n.get('library-flutes').value='0';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);
+ n.get('library-flutes').value='2';h.writeFailure=true;const before=h.data.get(TOOL_LIBRARY_KEY);n.get('library-form').onsubmit({preventDefault(){}});assert.equal(h.notifications.length,2);assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);h.writeFailure=false;
+ n.get('library-list').value=saved.id;n.get('library-list').onchange();n.get('library-delete').click();n.get('library-delete-no').click();assert.equal(h.notifications.length,2);
+ n.get('library-delete').click();n.get('library-delete-yes').click();assert.equal(h.notifications.length,3);assert.equal(h.notifications.at(-1).tools.some(tool=>tool.id===saved.id),false);assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
+ const incoming={...h.first,id:'imported-88',toolNumber:88,name:'Importada'};const importFile=raw=>({target:{files:[{size:raw.length,text:async()=>raw}],value:'file.json'}});
+ await n.get('library-import').onchange(importFile(serializeToolLibrary([incoming])));assert.equal(h.notifications.length,4);assert.ok(h.notifications.at(-1).tools.some(tool=>tool.id==='imported-88'));assert.deepEqual(h.notifications.at(-1).tools.toSorted((a,b)=>a.toolNumber-b.toolNumber),h.notifications.at(-1).committed.toSorted((a,b)=>a.toolNumber-b.toolNumber));
+ await n.get('library-import').onchange(importFile(serializeToolLibrary([{...incoming,name:'Conflito'}])));assert.equal(h.notifications.length,4,'conflicting import never announces an update');
+ const external=readToolLibrary(h.storage).map(tool=>tool.id==='ball'?{...tool,flutes:3}:tool);h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary(external));h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'external reads are not local mutations and must not reseed presets');assert.equal(h.refreshNotifications.length,1);assert.equal(h.refreshNotifications[0].find(tool=>tool.id==='ball').flutes,3);
+ h.storageFailure=true;h.listeners.get('storage')({key:TOOL_LIBRARY_KEY});assert.equal(h.notifications.length,4,'failed external reads do not propagate stale data');assert.equal(h.refreshNotifications.length,1);
+}
+{
+ const h=harness({observe:true,initialStorageFailure:true});assert.equal(h.notifications.length,0,'an unreadable initial library is not reported as an empty committed library');
+}
+{
+ const h=harness({observe:true}),n=h.nodes;h.observerFailure='Falha ao sincronizar';n.get('library-name').value='Já gravada';n.get('library-form').onsubmit({preventDefault(){}});
+ assert.ok(readToolLibrary(h.storage).some(tool=>tool.name==='Já gravada'),'a downstream preset failure does not undo a committed tool');assert.equal(h.notifications.length,2);
+ assert.match(n.get('library-message').textContent,/Biblioteca atualizada.*presets.*Falha ao sincronizar/);assert.doesNotMatch(n.get('library-message').textContent,/cadastros existentes foram preservados/);
+}
+// Exercise the callback actually wired by app.js. Refresh stubs deliberately
+// do not synchronize presets, so a missing immediate-save hook cannot pass.
+{
+ const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\},\s*\r?\n\s*onRefreshed:/)?.[1];
+ assert.ok(body,'application must wire committed tool changes to preset synchronization');
+ let managerRefreshes=0,operationRefreshes=0;
+ const context={toolReachUI:null,window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};
+ context.appStorage=()=>context.window.localStorage;
+ const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
+ const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
+ const initialPresets=readPresetLibrary(h.storage);assert.equal(initialPresets.length,29);assert.equal(initialPresets.filter(record=>record.referenceCutter.tool==='drill'&&!record.needsReview).length,24);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
+ n.get('library-name').value='Nova ferramenta com presets';n.get('library-form').onsubmit({preventDefault(){}});
+ const created=readToolLibrary(h.storage).find(tool=>tool.name==='Nova ferramenta com presets');assert.ok(created);
+ let linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
+ assert.equal(linked.length,5,'saving a cutter creates its five recipes before opening the preset manager');
+ assert.deepEqual(new Set(linked.map(record=>record.material)),new Set(['softwood','plywood','hardwood','aluminum','graphite']));
+ assert.ok(linked.every(record=>record.depthPercent===150&&record.stepPercent===25));
+ assert.equal(managerRefreshes,2);assert.equal(operationRefreshes,2);assert.equal(h.applications.length,0);
+ const before=linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]);
+ n.get('library-diameter').value='5';n.get('library-form').oninput();n.get('library-form').onsubmit({preventDefault(){}});
+ linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
+ assert.ok(linked.every(record=>record.needsReview));assert.deepEqual(linked.map(record=>[record.id,record.feed,record.rpm,record.plunge]),before,'editing cutter geometry flags recipes without replacing their saved rates');
+ assert.equal(h.applications.length,0);
+}
+// The editable chip-load field is derived from each opened tool and participates
+// in explicit form edits only. It is not a second persisted source of truth.
+{
+ const h=harness(),n=h.nodes,form=n.get('library-form'),tooth=n.get('library-feedPerTooth');
+ const input=(key,value)=>{const node=n.get('library-'+key);node.value=value;form.oninput({target:node});};
+ assert.equal(tooth.value,'0.06');assert.equal(tooth.getAttribute('step'),'any');
+ n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(tooth.value,'0.06');
+ const libraryBefore=h.data.get(TOOL_LIBRARY_KEY),sourceBefore=structuredClone(h.first);
+ input('feedPerTooth','0.05');assert.equal(n.get('library-feed').value,'1500');assert.equal(n.get('library-rpm').value,'15000');assert.equal(n.get('library-flutes').value,'2');
+ input('rpm','20000');assert.equal(n.get('library-feed').value,'2000');assert.equal(tooth.value,'0.05');
+ input('flutes','3');assert.equal(n.get('library-feed').value,'3000');assert.equal(tooth.value,'0.05');
+ input('feed','2400');assert.equal(tooth.value,'0.04');assert.equal(n.get('library-rpm').value,'20000');assert.equal(n.get('library-flutes').value,'3');
+ input('plunge','222');assert.equal(tooth.value,'0.04');assert.equal(n.get('library-feed').value,'2400');
+ assert.equal(n.get('library-use').disabled,true);assert.equal(h.data.get(TOOL_LIBRARY_KEY),libraryBefore);assert.deepEqual(h.first,sourceBefore);assert.equal(h.applications.length,0);
+ form.onsubmit({preventDefault(){}});const saved=readToolLibrary(h.storage)[0];
+ assert.deepEqual([saved.feed,saved.rpm,saved.flutes,saved.plunge],[2400,20000,3,222]);assert.equal(Object.hasOwn(saved,'feedPerTooth'),false);assert.equal(Object.hasOwn(saved,'tooth'),false);assert.equal(tooth.value,'0.04');
+ assert.doesNotMatch(h.data.get(TOOL_LIBRARY_KEY),/feedPerTooth|"tooth"/);assert.deepEqual(h.first,sourceBefore);
+ n.get('library-new').click();assert.equal(tooth.value,'0.06');n.get('library-list').value='ball';n.get('library-list').onchange();assert.equal(tooth.value,'0.04','reopening derives the saved relation');
+ n.get('library-use').click();assert.equal(h.applications.at(-1).feed,2400);assert.equal(h.applications.at(-1).flutes,3);assert.equal(Object.hasOwn(h.applications.at(-1),'feedPerTooth'),false);
+ const committed=h.data.get(TOOL_LIBRARY_KEY);input('feedPerTooth','0');assert.equal(tooth.value,'0');assert.equal(n.get('library-feed').value,'');form.onsubmit({preventDefault(){}});assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed,'invalid tooth input cannot save stale feed');
+ input('feedPerTooth','0.045');assert.equal(n.get('library-feed').value,'2700');input('rpm','');assert.equal(n.get('library-feed').value,'');assert.equal(tooth.value,'0.045');input('rpm','18000');assert.equal(n.get('library-feed').value,'2430');
+ input('flutes','1.5');assert.equal(n.get('library-feed').value,'');assert.equal(n.get('library-flutes').value,'1.5');input('flutes','2');assert.equal(n.get('library-feed').value,'1620');assert.equal(tooth.value,'0.045');
+ n.get('library-from-operation').click();assert.ok(Math.abs(Number(tooth.value)-800/(12000*2))<1e-13);assert.equal(n.get('library-feed').value,'800','copying an operation never recalculates its saved feed');assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed);
+}
+console.log('Tool library UI: inline failures, isolated copies, edge/reach editing, stable IDs and committed-only preset change notifications OK.');
+console.log('PASS: library tooth-feed editing, coupled RPM/edge changes, invalid-input recovery and unchanged snapshot/backup persistence.');
+
+// Real library events couple Vc to RPM/feed, while geometry edits leave the
+// existing spindle/feed settings unchanged and only update the reference.
+{
+ const h=harness(),n=h.nodes,form=n.get('library-form'),vc=n.get('library-cuttingSpeed'),tooth=n.get('library-feedPerTooth');
+ const input=(key,value)=>{const node=n.get('library-'+key);node.value=value;form.oninput({target:node});};
+ const approx=(actual,expected)=>assert.ok(Math.abs(Number(actual)-expected)<=Math.max(1,Math.abs(expected))*1e-11);
+ approx(vc.value,60*Math.PI);assert.equal(vc.getAttribute('step'),'any');
+ n.get('library-list').value='ball';n.get('library-list').onchange();const before=h.data.get(TOOL_LIBRARY_KEY);
+ input('cuttingSpeed',String(72*Math.PI));assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');assert.equal(tooth.value,'0.06');assert.equal(vc.value,String(72*Math.PI));
+ input('diameter','8');assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');approx(vc.value,144*Math.PI);
+ input('rpm','15000');assert.equal(n.get('library-feed').value,'1800');approx(vc.value,120*Math.PI);
+ assert.equal(h.data.get(TOOL_LIBRARY_KEY),before);assert.equal(h.applications.length,0);assert.equal(n.get('library-use').disabled,true);
+ form.onsubmit({preventDefault(){}});const saved=readToolLibrary(h.storage)[0];assert.equal(saved.diameter,8);assert.equal(saved.rpm,15000);assert.equal(saved.feed,1800);
+ assert.doesNotMatch(h.data.get(TOOL_LIBRARY_KEY),/cuttingSpeed|"vc"|feedPerTooth/);
+ n.get('library-new').click();approx(vc.value,60*Math.PI);n.get('library-list').value='ball';n.get('library-list').onchange();approx(vc.value,120*Math.PI);assert.equal(tooth.value,'0.06');
+ const committed=h.data.get(TOOL_LIBRARY_KEY);input('cuttingSpeed','0');assert.equal(vc.value,'0');assert.equal(n.get('library-rpm').value,'');assert.equal(n.get('library-feed').value,'');assert.equal(tooth.value,'0.06');
+ form.onsubmit({preventDefault(){}});assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed,'invalid Vc cannot save the preceding RPM/feed');
+ input('cuttingSpeed',String(144*Math.PI));assert.equal(n.get('library-rpm').value,'18000');assert.equal(n.get('library-feed').value,'2160');
+ input('diameter','');assert.equal(vc.value,'');assert.equal(n.get('library-rpm').value,'18000');input('diameter','4');approx(vc.value,72*Math.PI);
+ input('rpm','');assert.equal(vc.value,'');assert.equal(n.get('library-feed').value,'');input('rpm','15000');approx(vc.value,60*Math.PI);assert.equal(n.get('library-feed').value,'1800');
+ n.get('library-from-operation').click();assert.equal(n.get('library-rpm').value,'12000');assert.equal(n.get('library-feed').value,'800');approx(vc.value,48*Math.PI);assert.equal(h.data.get(TOOL_LIBRARY_KEY),committed);
+ h.first.tool='tapered-ball';h.first.diameter=1;h.first.taperAngle=4.18;h.first.flute=20;n.get('library-from-operation').click();approx(vc.value,12*Math.PI,'tapered tool uses its configured tip diameter');
+}
+console.log('PASS: library Vc editing, inverse RPM/feed updates, diameter reference, invalid-input recovery and derived-only persistence.');
