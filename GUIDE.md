@@ -1,8 +1,8 @@
-# Oficina CAM 0.93.0 project guide
+# Oficina CAM 0.94.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.93.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.94.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0)
 
 ## Illustrated manuals
 
@@ -10,15 +10,14 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.93.0
+## What’s new in 0.94.0
 
-- Choose a machining mode in the upper left. Three-axis projects can place several models on one blank. Both four-axis modes take one model with the A axis parallel to X.
-- For **indexed 3+1**, select several A positions in Geometry. Each position uses a fixed angle. Heights shows the safety plane, end reserves and the lower bound at the rotary centreline. Simulation carries removed stock between positions.
-- For **continuous rotation**, wrap Trace or a height map around a cylinder. Rough a 3D part, select axial and angular regions, and finish with longitudinal, circular or spiral passes.
-- Check the spindle setup, chuck, jaws, tailstock and holder against their actual dimensions. The simulator can warn about proximity and pause for a possible collision. The supplied machine is an example.
-- New controller profiles include Mach4, FluidNC, DDCS 3.1, DDCS 4.1 and DDCS Expert. Russian is now available in the application.
+- G-code comments follow the interface language across all eight post-processors. Choose **Comments in English** to use English in both the preview and the file. Russian always uses English comments.
+- **Continuous rotary finishing** and **Cylindrical relief** accept tapered ball end mills, including T3. Check tip diameter, angle per side, cutting length and holder clearance.
+- In three-axis **2D Contour → Heights**, choose **Spoilboard** and enter a positive penetration to cut through the stock while keeping the bottom margin unchanged.
+- Support and project submission forms open in English. The [contributor guide](CONTRIBUTING.md) explains the new source and test layout.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.93.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.94.0.md)
 
 ## Four-axis setup
 
@@ -202,7 +201,7 @@ This is a kinematic approximation, not an exact emulator of Mach3 CV, LookAhead,
 | DDCS 4.1, DDCS Expert | Yes | Yes | No |
 | GRBL 1.1, LinuxCNC | Yes | No | No |
 
-This table describes the posts in Oficina CAM 0.93.0. Check the supported commands and settings on your own controller.
+This table describes the posts in Oficina CAM 0.94.0. Check the supported commands and settings on your own controller.
 
 Keep up to 20 saved operations in the project tree. Use the arrows to order them and the checkboxes to choose what to simulate or export. When leaving an unfinished edit, save it to the sequence, discard it or return to the editor.
 

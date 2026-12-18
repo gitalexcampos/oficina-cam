@@ -74,6 +74,7 @@ fs.mkdirSync(dir,{recursive:true});
    const data=await page.evaluate(()=>JSON.parse(serializeProject(captureProjectState())));
    assert.equal(data.version,28);file(name+'.ofcam',data);
    const nc=await post();assert(nc.includes('G93')&&nc.endsWith('M30'));
+   assert(nc.includes('GRAVACAO CILINDRICA EXPERIMENTAL'));
    if(name==='Volta'){
     const runs=await page.evaluate(()=>exportTarget().rotaryNC.moves.filter(m=>m.kind==='cut').map(m=>[m.pathIndex,m.b[3]-m.a[3],m.b[0]-m.a[0]]));
     assert.equal(params[3],3);
@@ -123,6 +124,7 @@ fs.mkdirSync(dir,{recursive:true});
   cold.on('pageerror',e=>errors.push(e.message));
   cold.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
   await cold.goto(pathToFileURL(html).href);
+  await cold.locator('#startup-language').selectOption('pt');
   await cold.locator('#startup-continue').click();
   assert.equal(await cold.locator('#wrap-dialog').count(),0);
   await cold.evaluate(async raw=>{

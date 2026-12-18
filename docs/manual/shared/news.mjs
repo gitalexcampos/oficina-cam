@@ -2,74 +2,74 @@
 export const newsChapters={
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.93.0 · Choose your machining mode before importing a model.",
- html:`<h2 id="novidades-calculo">Indexed and continuous machining</h2><p>For indexed 3+1 machining, select several A positions in Geometry. Each cut runs with A locked. In Heights, check the safety plane and the stock reserved at both ends. Indexed cuts stop at the A centreline (G54 Z0) or a shallower limit.</p>
-<p>For continuous rotation, wrap a drawing or height map around a cylinder. Rough a 3D model and finish the remaining stock with longitudinal, circular or spiral passes. Both four-axis modes use a single model and an A axis parallel to X.</p>
-<p><a href="#desbaste-2d">2D Roughing</a> · <a href="#adaptativo-3d">3D Roughing</a> · <a href="#paralelo-3d">3D Parallel</a> · <a href="#preparacao-imagens">Image import and preparation</a></p>
-<h2 id="novidades-simulacao">Simulation and output</h2><p>Follow the toolholder and stock through the rotations. A proximity alert draws attention to a tight gap. A possible collision pauses playback. Replace the example chuck, jaw and tailstock dimensions with your own before relying on the preview.</p>
-<p>Alternative posts include Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert and FluidNC. Check which motions your controller supports. Mach3 remains the default. Russian is now available in the app.</p>
+ summary:"Oficina CAM 0.94.0 · G-code in your language, rotary cutters and through cuts.",
+ html:`<h2 id="novidades-calculo">Tool choice and cut depth</h2><p>For <strong>continuous rotary finishing</strong> and <strong>cylindrical relief</strong>, you can now use a tapered ball end mill such as T3. Check the tip diameter, taper per side and flute length. Inspect the shank and holder in simulation.</p>
+<p>In three-axis <a href="#contorno-externo">2D Contour</a>, open Heights and choose Spoilboard as the bottom reference. Enter a positive penetration, such as 0.2 mm, to cut that far below the stock. The bottom margin stays unchanged. The option does not apply to indexed 3+1 cuts, which stop at or above G54 Z0.</p>
+
+<h2 id="novidades-simulacao">Preview and export</h2><p>All eight post-processors, including DDCS Expert and FluidNC, translate generated G-code comments into the interface language. Select <strong>Comments in English</strong> to use English in the preview and file. The Russian interface always exports English comments. Machine commands and coordinates stay unchanged.</p>
+<p>The help and project submission forms now open in English in every language.</p>
 <p><a href="#simulacao">Simulation and finish inspection</a> · <a href="#fixadores">Workholding fixtures</a> · <a href="#maquinas">Machines and machining time</a> · <a href="#gcode">Export and post-processors</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.94.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.93.0 · Escolha o modo de usinagem antes de importar o modelo.",
- html:`<h2 id="novidades-calculo">Usinagem indexada e rotativa</h2><p>Em 4 eixos indexado (3+1), selecione vários ângulos de A em Geometria. Cada corte ocorre com o eixo A parado. Em Alturas, confira o plano de segurança e as reservas nas pontas do bloco. A profundidade vai até o centro de A (G54 Z0) ou até um limite mais raso.</p>
-<p>Em 4 eixos rotativo, aplique um desenho ou mapa de altura ao cilindro. Desbaste o modelo 3D e faça o acabamento do material restante em passadas longitudinais, circulares ou em espiral. Os dois modos de quatro eixos usam um único modelo e o eixo A paralelo a X.</p>
-<p><a href="#desbaste-2d">Desbaste 2D</a> · <a href="#adaptativo-3d">Desbaste 3D</a> · <a href="#paralelo-3d">Paralelo 3D</a> · <a href="#preparacao-imagens">Importação e preparação de imagens</a></p>
-<h2 id="novidades-simulacao">Simulação e saída</h2><p>Acompanhe o porta-ferramentas e a remoção acumulada durante os giros. Uma aproximação gera um aviso e uma possível colisão pausa a simulação. Substitua as medidas de exemplo da placa, das castanhas e do contraponto pelas reais antes de avaliar as folgas.</p>
-<p>Há novos pós para Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert e FluidNC. Confira quais movimentos seu controlador aceita. O Mach3 continua como padrão. O app também está disponível em russo.</p>
+ summary:"Oficina CAM 0.94.0 · Comentários do G-code, fresas para o rotativo e corte passante.",
+ html:`<h2 id="novidades-calculo">Escolha da fresa e profundidade</h2><p>O <strong>Acabamento rotativo contínuo</strong> e o <strong>Relevo cilíndrico</strong> agora aceitam fresas cônicas esféricas como a T3. Confira o diâmetro da ponta, o ângulo por lado e o comprimento útil. Observe a haste e o porta-ferramentas na simulação.</p>
+<p>Em <a href="#contorno-externo">Contorno 2D</a> de três eixos, abra Alturas e escolha Placa de sacrifício como referência inferior. Informe uma penetração positiva, por exemplo 0,2 mm, para cortar essa distância abaixo do bloco. A margem inferior permanece igual. A opção não se aplica ao modo indexado 3+1, que limita o corte a G54 Z0 ou acima.</p>
+
+<h2 id="novidades-simulacao">Prévia e exportação</h2><p>Os oito pós-processadores, incluindo DDCS Expert e FluidNC, geram os comentários do G-code no idioma da interface. Marque <strong>Comentários em inglês</strong> para usar inglês na prévia e no arquivo. A interface em russo sempre gera comentários em inglês. Os comandos e as coordenadas permanecem iguais.</p>
+<p>Os formulários de ajuda e envio de projetos agora abrem em inglês em todos os idiomas.</p>
 <p><a href="#simulacao">Simulação e inspeção do acabamento</a> · <a href="#fixadores">Suportes de fixação da peça</a> · <a href="#maquinas">Máquinas e tempo de usinagem</a> · <a href="#gcode">Exportação e pós-processadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.94.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.93.0 · Elija el modo de mecanizado antes de importar el modelo.",
- html:`<h2 id="novidades-calculo">Mecanizado indexado y rotativo</h2><p>En 3+1 indexado, seleccione varios ángulos de A en Geometría. Cada corte se realiza con A fijo. En Alturas, compruebe el plano de seguridad y las reservas en ambos extremos del bloque. El corte llega como máximo al centro de A (G54 Z0).</p>
-<p>En rotación continua, aplique un dibujo o mapa de alturas a un cilindro. Desbaste el modelo 3D y acabe el material restante con pasadas longitudinales, circulares o en espiral. Ambos modos de cuatro ejes utilizan un solo modelo y el eje A paralelo a X.</p>
-<p><a href="#desbaste-2d">Desbaste 2D</a> · <a href="#adaptativo-3d">Desbaste 3D</a> · <a href="#paralelo-3d">Paralelo 3D</a> · <a href="#preparacao-imagens">Importación y preparación de imágenes</a></p>
-<h2 id="novidades-simulacao">Simulación y salida</h2><p>Observe el portaherramientas y la eliminación acumulada durante los giros. La proximidad genera un aviso y una posible colisión pausa la simulación. Sustituya las medidas de ejemplo del plato, las garras y el contrapunto por las reales.</p>
-<p>Hay nuevos posprocesadores para Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert y FluidNC. Compruebe los movimientos que admite su controlador. Mach3 sigue siendo la opción predeterminada. La aplicación también está disponible en ruso.</p>
+ summary:"Oficina CAM 0.94.0 · Comentarios del código G, fresas rotativas y cortes pasantes.",
+ html:`<h2 id="novidades-calculo">Elección de la fresa y profundidad</h2><p>El <strong>acabado rotativo continuo</strong> y el <strong>relieve cilíndrico</strong> ahora admiten fresas cónicas de punta esférica como la T3. Compruebe el diámetro de la punta, el ángulo por lado y la longitud de corte. Revise el mango y el portaherramientas en la simulación.</p>
+<p>En <a href="#contorno-externo">Contorno 2D</a> de tres ejes, abra Alturas y elija la placa de sacrificio como referencia inferior. Indique una penetración positiva, por ejemplo 0,2 mm, para cortar esa distancia por debajo del bruto. El margen inferior no cambia. El modo indexado 3+1 mantiene el límite en G54 Z0 o por encima.</p>
+
+<h2 id="novidades-simulacao">Vista previa y exportación</h2><p>Los ocho postprocesadores, incluidos DDCS Expert y FluidNC, generan comentarios de código G en el idioma de la interfaz. Active <strong>Comentarios en inglés</strong> para usar inglés en la vista previa y en el archivo. La interfaz rusa siempre usa inglés para los comentarios. Los comandos y las coordenadas se mantienen.</p>
+<p>Los formularios de ayuda y envío de proyectos se abren en inglés en todos los idiomas.</p>
 <p><a href="#simulacao">Simulación e inspección del acabado</a> · <a href="#fixadores">Soportes de fijación de la pieza</a> · <a href="#maquinas">Máquinas y tiempo de mecanizado</a> · <a href="#gcode">Exportación y posprocesadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.94.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.93.0 · Choisissez le mode d’usinage avant d’importer le modèle.",
- html:`<h2 id="novidades-calculo">Usinage indexé et rotation continue</h2><p>En mode indexé 3+1, sélectionnez plusieurs angles A dans Géométrie. L’axe A reste fixe pendant chaque coupe. Dans Hauteurs, vérifiez le plan de sécurité et les réserves aux extrémités du brut. La coupe s’arrête au plus tard au centre de A (G54 Z0).</p>
-<p>En rotation continue, appliquez un dessin ou une carte de hauteur sur un cylindre. Ébauchez le modèle 3D puis finissez la matière restante par passes longitudinales, circulaires ou en spirale. Les deux modes à quatre axes utilisent un seul modèle et un axe A parallèle à X.</p>
-<p><a href="#desbaste-2d">Ébauche 2D</a> · <a href="#adaptativo-3d">Ébauche 3D</a> · <a href="#paralelo-3d">Parallèle 3D</a> · <a href="#preparacao-imagens">Importer et préparer les images</a></p>
-<h2 id="novidades-simulacao">Simulation et sortie</h2><p>Suivez le porte-outil et l’enlèvement cumulé au fil des rotations. Un écart réduit déclenche une alerte et une collision possible suspend la simulation. Remplacez les dimensions indicatives du mandrin, des mors et de la contre-pointe par vos mesures.</p>
-<p>De nouveaux post-processeurs sont proposés pour Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert et FluidNC. Vérifiez les mouvements acceptés par votre commande. Mach3 reste le choix par défaut. L’application est aussi disponible en russe.</p>
+ summary:"Oficina CAM 0.94.0 · Commentaires du code G, fraises coniques et découpe traversante.",
+ html:`<h2 id="novidades-calculo">Choix de la fraise et profondeur</h2><p>La <strong>finition rotative continue</strong> et le <strong>relief cylindrique</strong> acceptent désormais les fraises coniques à bout sphérique comme la T3. Vérifiez le diamètre de la pointe, le demi-angle et la longueur de coupe. Contrôlez la queue et le porte-outil en simulation.</p>
+<p>Dans <a href="#contorno-externo">Contour 2D</a> à trois axes, ouvrez Hauteurs et choisissez le plateau martyr comme référence inférieure. Saisissez une pénétration positive, par exemple 0,2 mm, pour descendre de cette valeur sous le brut. La marge inférieure reste inchangée. En mode indexé 3+1, la coupe s’arrête toujours à G54 Z0 ou au-dessus.</p>
+
+<h2 id="novidades-simulacao">Aperçu et exportation</h2><p>Les huit post-processeurs, dont DDCS Expert et FluidNC, génèrent les commentaires du code G dans la langue de l’interface. Cochez <strong>Commentaires en anglais</strong> pour les afficher en anglais dans l’aperçu et le fichier. Avec l’interface russe, les commentaires sont toujours en anglais. Les commandes et les coordonnées restent identiques.</p>
+<p>Les formulaires d’aide et d’envoi de projets s’ouvrent en anglais dans toutes les langues.</p>
 <p><a href="#simulacao">Simulation et contrôle de la finition</a> · <a href="#fixadores">Dispositifs de bridage</a> · <a href="#maquinas">Machines et temps d’usinage</a> · <a href="#gcode">Exportation et postprocesseurs</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.94.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.93.0 · Wählen Sie vor dem Modellimport den Bearbeitungsmodus.",
- html:`<h2 id="novidades-calculo">Indexierte und kontinuierliche Bearbeitung</h2><p>Wählen Sie bei 3+1 unter Geometrie mehrere Winkel für A. Beim Schnitt steht A still. Prüfen Sie unter Höhen die Sicherheitsebene und die Zugaben an beiden Enden. Der Schnitt endet spätestens auf der Drehachse (G54 Z0).</p>
-<p>Bei kontinuierlicher Drehung lassen sich Zeichnungen und Höhenkarten auf einen Zylinder übertragen. Schruppen Sie das 3D-Modell und schlichten Sie das Restmaterial in Längs-, Kreis- oder Spiralbahnen. Beide Vierachsmodi verwenden ein Modell und eine zu X parallele A-Achse.</p>
-<p><a href="#desbaste-2d">2D-Schruppen</a> · <a href="#adaptativo-3d">3D-Schruppen</a> · <a href="#paralelo-3d">3D-Parallelfräsen</a> · <a href="#preparacao-imagens">Bilder importieren und vorbereiten</a></p>
-<h2 id="novidades-simulacao">Simulation und Ausgabe</h2><p>Beobachten Sie Werkzeughalter und kumulierten Abtrag bei der Drehung. Bei geringem Abstand erscheint ein Hinweis, bei möglicher Kollision hält die Simulation an. Ersetzen Sie die Beispielmaße von Futter, Backen und Reitstock durch die tatsächlichen Werte.</p>
-<p>Neue Postprozessoren unterstützen Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert und FluidNC. Prüfen Sie die unterstützten Bewegungen Ihrer Steuerung. Mach3 bleibt die Vorgabe. Russisch ist jetzt als Sprache verfügbar.</p>
+ summary:"Oficina CAM 0.94.0 · G-Code-Kommentare, konische Kugelfräser und Durchfräsen.",
+ html:`<h2 id="novidades-calculo">Werkzeugwahl und Schnitttiefe</h2><p>Beim <strong>kontinuierlichen Rotationsschlichten</strong> und beim <strong>Zylinderrelief</strong> können Sie jetzt konische Kugelfräser wie T3 einsetzen. Prüfen Sie Spitzendurchmesser, Winkel je Seite und Schneidenlänge. Achten Sie in der Simulation auf Schaft und Halter.</p>
+<p>Wählen Sie bei der dreiachsigen <a href="#contorno-externo">2D-Kontur</a> unter Höhen die Opferplatte als unteren Bezug. Eine positive Eintauchtiefe von beispielsweise 0,2 mm führt den Schnitt so weit unter die Rohteilunterseite. Die untere Zugabe bleibt gleich. Im indexierten Betrieb 3+1 endet der Schnitt weiterhin bei G54 Z0 oder darüber.</p>
+
+<h2 id="novidades-simulacao">Vorschau und Export</h2><p>Alle acht Postprozessoren, darunter DDCS Expert und FluidNC, erzeugen G-Code-Kommentare in der Sprache der Oberfläche. Aktivieren Sie <strong>Kommentare auf Englisch</strong> für englische Kommentare in Vorschau und Datei. Die russische Oberfläche gibt Kommentare immer auf Englisch aus. Befehle und Koordinaten bleiben unverändert.</p>
+<p>Die Formulare für Hilfe und Projektübermittlung öffnen sich in allen Sprachen auf Englisch.</p>
 <p><a href="#simulacao">Simulation und Oberflächenkontrolle</a> · <a href="#fixadores">Spannmittel</a> · <a href="#maquinas">Maschinen und Bearbeitungszeit</a> · <a href="#gcode">Export und Postprozessoren</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.94.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.93.0 · Scegli la modalità di lavorazione prima di importare il modello.",
- html:`<h2 id="novidades-calculo">Lavorazione indicizzata e rotazione continua</h2><p>In modalità indicizzata 3+1, seleziona più angoli di A in Geometria. Durante ogni taglio A resta fermo. In Altezze, controlla il piano di sicurezza e le riserve alle estremità del grezzo. La profondità massima è il centro di A (G54 Z0).</p>
-<p>In rotazione continua, applica un disegno o una mappa di altezza a un cilindro. Sgrossa il modello 3D e rifinisci il materiale residuo con passate longitudinali, circolari o a spirale. Entrambe le modalità a quattro assi utilizzano un solo modello e un asse A parallelo a X.</p>
-<p><a href="#desbaste-2d">Sgrossatura 2D</a> · <a href="#adaptativo-3d">Sgrossatura 3D</a> · <a href="#paralelo-3d">Parallelo 3D</a> · <a href="#preparacao-imagens">Importare e preparare le immagini</a></p>
-<h2 id="novidades-simulacao">Simulazione e uscita</h2><p>Segui il portautensile e l’asportazione cumulativa durante le rotazioni. Un avviso segnala le distanze ridotte e una possibile collisione interrompe la simulazione. Sostituisci le dimensioni di esempio di mandrino, griffe e contropunta con le misure reali.</p>
-<p>Sono disponibili nuovi post-processori per Mach4, DDCS 3.1, DDCS 4.1, DDCS Expert e FluidNC. Verifica i movimenti supportati dal controllo. Mach3 resta la scelta predefinita. L’app è disponibile anche in russo.</p>
+ summary:"Oficina CAM 0.94.0 · Commenti del codice G, frese coniche e tagli passanti.",
+ html:`<h2 id="novidades-calculo">Scelta della fresa e profondità</h2><p>La <strong>finitura rotativa continua</strong> e il <strong>rilievo cilindrico</strong> ora accettano frese coniche a punta sferica come la T3. Verifica il diametro della punta, l’angolo per lato e la lunghezza di taglio. Controlla il gambo e il portautensile nella simulazione.</p>
+<p>In <a href="#contorno-externo">Contorno 2D</a> a tre assi, apri Altezze e scegli il piano sacrificale come riferimento inferiore. Inserisci una penetrazione positiva, per esempio 0,2 mm, per scendere di tale distanza sotto il grezzo. Il margine inferiore rimane invariato. In modalità indicizzata 3+1 il taglio si arresta sempre a G54 Z0 o più in alto.</p>
+
+<h2 id="novidades-simulacao">Anteprima ed esportazione</h2><p>Tutti gli otto postprocessor, compresi DDCS Expert e FluidNC, generano i commenti del codice G nella lingua dell’interfaccia. Seleziona <strong>Commenti in inglese</strong> per usare l’inglese nell’anteprima e nel file. Con l’interfaccia russa i commenti sono sempre in inglese. I comandi e le coordinate restano invariati.</p>
+<p>I moduli di assistenza e invio progetti si aprono in inglese in tutte le lingue.</p>
 <p><a href="#simulacao">Simulazione e controllo della finitura</a> · <a href="#fixadores">Dispositivi di fissaggio</a> · <a href="#maquinas">Macchine e tempi di lavorazione</a> · <a href="#gcode">Esportazione e post-processori</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.93.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.94.0 ↗</a></p>
 `
 }
 };

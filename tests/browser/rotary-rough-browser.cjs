@@ -153,7 +153,8 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   if(tapered)assert.equal(report.stages[2].tool,'tapered-ball');
   assert(report.stages[1].restRemovedSegments>0);assert(report.stages[2].restMaxMM<=2.5);
   const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
-  assert(nc.includes('G93')&&nc.endsWith('M30')&&!nc.includes('PRE-ROUGHED')&&nc.match(/ M6\n/g).length===2);
+  assert(nc.includes('G93')&&nc.endsWith('M30')&&nc.match(/ M6\n/g).length===2);
+  assert(nc.includes('DESBASTE ROTATIVO EXPERIMENTAL')&&!nc.includes('BLOCO JA DESBASTADO'));
   await page.locator('.ribbon [data-panel="simulation"]').first().click();await page.waitForFunction(()=>sim?.rotaryFinish);
   await $('sim-material').selectOption('oak');
   await page.evaluate(()=>{yaw=-.29;pitch=.82;roll=0;zoom=1.18;draw();});
@@ -172,7 +173,9 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   }
   await click('sim-reset');await settle();assert.deepEqual(await page.evaluate(()=>sim.removedByOperation),[0,0,0]);
   const cold=await browser.newPage({offline:true,acceptDownloads:true});track(cold);
-  await cold.goto(pathToFileURL(html).href);await cold.locator('#startup-continue').click();
+  await cold.goto(pathToFileURL(html).href);
+  await cold.locator('#startup-language').selectOption('pt');
+  await cold.locator('#startup-continue').click();
   await cold.evaluate(async raw=>{
    const loaded=await openProjectFile(new File([raw],'Cabo.ofcam'));
    if(!loaded.ok)throw Error(loaded.message);

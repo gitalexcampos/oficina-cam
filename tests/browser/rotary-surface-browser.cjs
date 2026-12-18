@@ -152,6 +152,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    if(strategy==='spiral')assert(report.simultaneous>0&&report.angle>360);
    const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
    assert(nc.includes('G93')&&nc.endsWith('M30'));
+   assert(nc.includes('ACABAMENTO ROTATIVO EXPERIMENTAL')&&nc.includes('BLOCO JA DESBASTADO'));
    await page.locator('.ribbon [data-panel="simulation"]').first().click();
    await page.waitForFunction(()=>sim?.rotaryFinish);
    await $('sim-material').selectOption('oak');
@@ -175,7 +176,9 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    if(regional||['Cabo-Espiral','Relevo-Longitudinal'].includes(name)){
     const cold=await browser.newPage({offline:true,acceptDownloads:true});
     cold.on('pageerror',e=>errors.push(e.message));
-    await cold.goto(pathToFileURL(html).href);await cold.locator('#startup-continue').click();
+    await cold.goto(pathToFileURL(html).href);
+    await cold.locator('#startup-language').selectOption('pt');
+    await cold.locator('#startup-continue').click();
     await cold.evaluate(async raw=>{
      const loaded=await openProjectFile(new File([raw],'Modelo.ofcam'));
      if(!loaded.ok)throw Error(loaded.message);

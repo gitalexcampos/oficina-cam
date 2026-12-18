@@ -1,7 +1,7 @@
 [package]
 name = "oficina-cam"
-version = "0.93.0"
-description = "Oficina CAM: programação de usinagem CNC de três eixos"
+version = "0.94.0"
+description = "Oficina CAM para usinagem CNC de três e quatro eixos"
 authors = ["Alex Campos"]
 license = "MIT"
 edition = "2021"

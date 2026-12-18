@@ -69,7 +69,9 @@ export function createDesktopReleaseManifest({directory,version,commit,pubkey,ve
  }
  if(installerCount!==6||verified!==6||Object.keys(platforms).length!==6)throw Error('Esperados seis instaladores e seis destinos assinados.');
  for(const name of fs.readdirSync(directory))if(!allowed.has(name))throw Error('Arquivo fora da lista pública: '+name);
- const update={version,notes:'Oficina CAM '+version+' — Rust and WebAssembly for toolpaths, simulation, machining time estimates and G-code export.',pub_date:date,platforms};
+ const releaseNotes=path.resolve(directory,'..','docs','releases','release-notes-'+version+'.md');
+ const summary=fs.existsSync(releaseNotes)?fs.readFileSync(releaseNotes,'utf8').trim().split(/\r?\n\s*\r?\n/,1)[0]:'';
+ const update={version,notes:summary||'Oficina CAM '+version,pub_date:date,platforms};
  fs.writeFileSync(path.join(directory,'latest.json'),JSON.stringify(update,null,2)+'\n');
  fs.writeFileSync(path.join(directory,'SHA256SUMS.txt'),checks.sort().join('\n')+'\n');
  return {installers:installerCount,signedTargets:verified,artifacts:checks.length,version};

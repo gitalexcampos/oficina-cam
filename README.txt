@@ -1,4 +1,4 @@
-OFICINA CAM 0.93.0
+OFICINA CAM 0.94.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.93.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.93.0
+Arquivos da versão 0.94.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,13 +19,12 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.93.0
+NOVIDADES DA VERSÃO 0.94.0
 
-- Escolha o modo no canto superior esquerdo. Em três eixos, distribua vários modelos em um bloco. Os dois modos de quatro eixos usam um único modelo com o eixo A paralelo a X.
-- Em 4 eixos indexado, selecione vários ângulos em Geometria. Confira em Alturas o plano de segurança, as reservas nas pontas do bloco e a profundidade limitada ao centro de A. A simulação acumula a remoção entre posições.
-- No giro contínuo, aplique um traço ou mapa de altura a um cilindro. Desbaste o modelo 3D, selecione regiões e faça o acabamento longitudinal, circular ou em espiral.
-- Confira as medidas reais da placa, das castanhas, do contraponto e do porta-ferramentas. A simulação avisa sobre proximidade e pode pausar em caso de possível colisão. A máquina fornecida é um exemplo.
-- Há novos pós-processadores para Mach4, FluidNC, DDCS 3.1, DDCS 4.1 e DDCS Expert. O aplicativo também está disponível em russo.
+- Os oito pós-processadores geram os comentários do G-code no idioma da interface. Marque Comentários em inglês para mudar a prévia e o arquivo. Em russo, os comentários sempre saem em inglês.
+- Acabamento rotativo contínuo e Relevo cilíndrico aceitam fresas cônicas esféricas como a T3. Confira a ponta, o ângulo por lado, o comprimento útil e a folga do porta-ferramentas.
+- Em Contorno 2D de três eixos, escolha Placa de sacrifício na aba Alturas e informe a penetração positiva. A margem inferior do bloco permanece igual.
+- Os formulários de ajuda e de envio de projetos abrem em inglês. O arquivo CONTRIBUTING.md explica como localizar os arquivos do app e executar os testes.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 

@@ -30,11 +30,14 @@ try{
   const collected=spawnSync(process.execPath,[script,fixture.id,fixture.target],{cwd:root,encoding:'utf8',env:{...process.env,GITHUB_SHA:commit}});
   assert.equal(collected.status,0,collected.stderr);
  }
+ const summary='Oficina CAM '+version+' test release.';
+ write('docs/releases/release-notes-'+version+'.md',summary+'\r\n\r\n### Downloads\r\n');
  const assets=path.join(root,'release-assets'),verified=[];
  const options={directory:assets,version,commit,pubkey:'test-key',date:'2026-12-07T00:00:00Z',verifySignature(args){verified.push(args);}};
  assert.deepEqual(createDesktopReleaseManifest(options),{installers:6,signedTargets:6,artifacts:14,version});
  assert.equal(verified.length,6,'Every update payload must reach the signature verifier');
  const update=JSON.parse(fs.readFileSync(path.join(assets,'latest.json'),'utf8'));
+ assert.equal(update.notes,summary);
  assert.deepEqual(Object.keys(update.platforms).sort(),['darwin-aarch64','darwin-x86_64','linux-x86_64-appimage','linux-x86_64-deb','windows-x86_64-msi','windows-x86_64-nsis']);
  for(const [target,item] of Object.entries(update.platforms)){
   assert.equal(item.signature,signature());

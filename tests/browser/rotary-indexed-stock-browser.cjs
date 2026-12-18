@@ -92,7 +92,9 @@ fs.mkdirSync(d,{recursive:true});
  console.log('simulation',JSON.stringify(out));fs.writeFileSync(d+'/'+key+'-sim.json',JSON.stringify(out,null,2));await shot('Simulacao');
  assert(!out.paused&&out.time>=out.duration-.0001&&out.progress.at(-1).removed>0);assert(out.progress.every(row=>row.changed===0&&row.blocked===0));
  const cold=await browser.newPage({offline:true,viewport:{width:1440,height:900}});
- await cold.goto(pathToFileURL(path.join(folder,'Oficina-CAM.html')).href);await cold.locator('#startup-continue').click();
+ await cold.goto(pathToFileURL(path.join(folder,'Oficina-CAM.html')).href);
+ await cold.locator('#startup-language').selectOption('pt');
+ await cold.locator('#startup-continue').click();
  const reload=await cold.evaluate(async raw=>{
   const loaded=await openProjectFile(new File([raw],'Cabo.ofcam'));if(!loaded.ok)throw Error(loaded.message);
   await recalculateProgram();
