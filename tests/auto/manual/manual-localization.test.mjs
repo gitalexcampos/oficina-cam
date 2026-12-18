@@ -63,7 +63,7 @@ assert.deepEqual(dxfPaths(drawing).map(p=>p.kind),['closed','closed']);
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,35,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,39,language+': complete manual, including generated field reference');
  assert.ok(html.includes('download="Rosette.dxf" href="data:application/dxf;base64,'+example.toString('base64')+'"'),language+': exercise drawing available offline');
  assert.doesNotMatch(html,/\{\{example:/);
  const versions=chapters.filter(({id})=>id.startsWith('novidades'));
@@ -74,7 +74,7 @@ for(const language of languages){
  assert.doesNotMatch(html.split('<script>')[0],/novidades-0[0-9]+|0[.,](?:8[0-9]|9[012])\.0\b/,'No stale release chapters or links');
  const updates=articles(html).find(([,id])=>id==='modelo')?.[2];
  assert.ok(updates?.includes('id="modelo-cad"'),language+': CAD guidance lives in the import chapter');
- for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief']){
+ for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief','rotary-setup','rotary-index','rotary-cut']){
   const image=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
   assert.ok(html.includes('data:image/jpeg;base64,'+image.toString('base64')),language+': own screenshot '+id);
  }
@@ -120,7 +120,7 @@ for(const language of languages){
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
- assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,11,'all screenshots work offline');
+ assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,14,'all screenshots work offline');
  assert.doesNotMatch(html,/\{\{(?:diagram|screenshot):/);
  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+rel="stylesheet"/,'manual remains standalone');
  for(const [,source] of html.matchAll(/<img[^>]*\bsrc="([^"]+)"/g))assert.ok(source.startsWith('data:'));
@@ -224,4 +224,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES/DE/IT/FR complete standalone manual builds, 35 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES/DE/IT/FR complete standalone manual builds, 39 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

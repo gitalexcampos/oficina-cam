@@ -27,6 +27,7 @@ export const manualStyles=`
 .capture-view img{display:block;max-width:96vw;max-height:95vh;cursor:zoom-out}
 @media print{.capture .enlarge span,.capture-view{display:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sidebar{transition:none}}
+.datum-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.datum-views svg{margin:auto;max-width:455px}@media screen and (max-width:680px){.datum-views{grid-template-columns:1fr}}.rotary-datum{break-inside:avoid}
 @media print{body{background:white;font-size:11pt;color:#111}.topbar,.sidebar,.toc,.search-panel,.chapter-footer,.page-note,.skip{display:none!important}.layout{margin:0;display:block;padding:0;max-width:none}.article,.article[hidden]{display:block!important;border:0;box-shadow:none;padding:0 0 24px;border-radius:0;break-before:page}.article:first-of-type{break-before:auto}.article h1{font-size:26pt}.article h2{font-size:18pt;break-after:avoid}.article h3{break-after:avoid}figure,table{break-inside:avoid}.table-wrap{overflow:visible}a{color:inherit;text-decoration:none}.manual-diagram{max-height:230px}figure img{max-height:350px;margin:auto}.article .lead{font-size:12pt}}
 `;
 

@@ -8,6 +8,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Preview and export</h2><p>All eight post-processors, including DDCS Expert and FluidNC, translate generated G-code comments into the interface language. Select <strong>Comments in English</strong> to use English in the preview and file. The Russian interface always exports English comments. Machine commands and coordinates stay unchanged.</p>
 <p>The help and project submission forms now open in English in every language.</p>
+<p><a href="#quatro-eixos">Four-axis setup</a> · <a href="#zeramento-a">Set G54 and A0</a> · <a href="#rotativo">Rotary operations</a></p>
 <p><a href="#simulacao">Simulation and finish inspection</a> · <a href="#fixadores">Workholding fixtures</a> · <a href="#maquinas">Machines and machining time</a> · <a href="#gcode">Export and post-processors</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.94.0 ↗</a></p>
 `
@@ -20,6 +21,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Prévia e exportação</h2><p>Os oito pós-processadores, incluindo DDCS Expert e FluidNC, geram os comentários do G-code no idioma da interface. Marque <strong>Comentários em inglês</strong> para usar inglês na prévia e no arquivo. A interface em russo sempre gera comentários em inglês. Os comandos e as coordenadas permanecem iguais.</p>
 <p>Os formulários de ajuda e envio de projetos agora abrem em inglês em todos os idiomas.</p>
+<p><a href="#quatro-eixos">Configuração de quatro eixos</a> · <a href="#zeramento-a">Zeramento do G54 e do eixo A</a> · <a href="#rotativo">Operações rotativas</a></p>
 <p><a href="#simulacao">Simulação e inspeção do acabamento</a> · <a href="#fixadores">Suportes de fixação da peça</a> · <a href="#maquinas">Máquinas e tempo de usinagem</a> · <a href="#gcode">Exportação e pós-processadores</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.94.0 ↗</a></p>
 `
@@ -32,6 +34,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Vista previa y exportación</h2><p>Los ocho postprocesadores, incluidos DDCS Expert y FluidNC, generan comentarios de código G en el idioma de la interfaz. Active <strong>Comentarios en inglés</strong> para usar inglés en la vista previa y en el archivo. La interfaz rusa siempre usa inglés para los comentarios. Los comandos y las coordenadas se mantienen.</p>
 <p>Los formularios de ayuda y envío de proyectos se abren en inglés en todos los idiomas.</p>
+<p><a href="#quatro-eixos">Configuración de cuatro ejes</a> · <a href="#zeramento-a">Ajuste de G54 y A0</a> · <a href="#rotativo">Operaciones rotativas</a></p>
 <p><a href="#simulacao">Simulación e inspección del acabado</a> · <a href="#fixadores">Soportes de fijación de la pieza</a> · <a href="#maquinas">Máquinas y tiempo de mecanizado</a> · <a href="#gcode">Exportación y posprocesadores</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.94.0 ↗</a></p>
 `
@@ -44,6 +47,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Aperçu et exportation</h2><p>Les huit post-processeurs, dont DDCS Expert et FluidNC, génèrent les commentaires du code G dans la langue de l’interface. Cochez <strong>Commentaires en anglais</strong> pour les afficher en anglais dans l’aperçu et le fichier. Avec l’interface russe, les commentaires sont toujours en anglais. Les commandes et les coordonnées restent identiques.</p>
 <p>Les formulaires d’aide et d’envoi de projets s’ouvrent en anglais dans toutes les langues.</p>
+<p><a href="#quatro-eixos">Configuration des quatre axes</a> · <a href="#zeramento-a">Réglage de G54 et de A0</a> · <a href="#rotativo">Opérations rotatives</a></p>
 <p><a href="#simulacao">Simulation et contrôle de la finition</a> · <a href="#fixadores">Dispositifs de bridage</a> · <a href="#maquinas">Machines et temps d’usinage</a> · <a href="#gcode">Exportation et postprocesseurs</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.94.0 ↗</a></p>
 `
@@ -56,6 +60,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Vorschau und Export</h2><p>Alle acht Postprozessoren, darunter DDCS Expert und FluidNC, erzeugen G-Code-Kommentare in der Sprache der Oberfläche. Aktivieren Sie <strong>Kommentare auf Englisch</strong> für englische Kommentare in Vorschau und Datei. Die russische Oberfläche gibt Kommentare immer auf Englisch aus. Befehle und Koordinaten bleiben unverändert.</p>
 <p>Die Formulare für Hilfe und Projektübermittlung öffnen sich in allen Sprachen auf Englisch.</p>
+<p><a href="#quatro-eixos">Vier Achsen einrichten</a> · <a href="#zeramento-a">G54 und A0 einrichten</a> · <a href="#rotativo">Rotationsbearbeitung</a></p>
 <p><a href="#simulacao">Simulation und Oberflächenkontrolle</a> · <a href="#fixadores">Spannmittel</a> · <a href="#maquinas">Maschinen und Bearbeitungszeit</a> · <a href="#gcode">Export und Postprozessoren</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.94.0 ↗</a></p>
 `
@@ -68,6 +73,7 @@ export const newsChapters={
 
 <h2 id="novidades-simulacao">Anteprima ed esportazione</h2><p>Tutti gli otto postprocessor, compresi DDCS Expert e FluidNC, generano i commenti del codice G nella lingua dell’interfaccia. Seleziona <strong>Commenti in inglese</strong> per usare l’inglese nell’anteprima e nel file. Con l’interfaccia russa i commenti sono sempre in inglese. I comandi e le coordinate restano invariati.</p>
 <p>I moduli di assistenza e invio progetti si aprono in inglese in tutte le lingue.</p>
+<p><a href="#quatro-eixos">Configurazione a quattro assi</a> · <a href="#zeramento-a">Azzeramento di G54 e A0</a> · <a href="#rotativo">Operazioni rotative</a></p>
 <p><a href="#simulacao">Simulazione e controllo della finitura</a> · <a href="#fixadores">Dispositivi di fissaggio</a> · <a href="#maquinas">Macchine e tempi di lavorazione</a> · <a href="#gcode">Esportazione e post-processori</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.94.0 ↗</a></p>
 `

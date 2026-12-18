@@ -24,7 +24,7 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
    assert.equal(download.suggestedFilename(),'Rosette.dxf');
    assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf')));
    const ids=await page.locator('#manual-nav [data-chapter]').evaluateAll(links=>links.map(a=>a.dataset.chapter));
-   assert.equal(ids.length,35);
+   assert.equal(ids.length,39);
    assert.deepEqual(ids.filter(id=>id.startsWith('novidades')),['novidades']);
    for(const width of [1440,390]){
     await page.setViewportSize({width,height:width===390?844:960});
@@ -56,6 +56,22 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
     assert(await page.locator('#search-results a').count()>0);
     assert.match(await page.locator('#search-results').innerText(),/FluidNC/i);
     await page.keyboard.press('Escape');
+    await page.evaluate(()=>{location.hash='zeramento-a';});
+    const datum=page.locator('#zeramento-a .datum-views');
+    await datum.waitFor({state:'visible'});
+    assert.equal(await datum.locator('svg').count(),2);
+    const frames=await datum.locator('svg').evaluateAll(nodes=>nodes.map(node=>{
+     const {x,y,width,height}=node.getBoundingClientRect();
+     return {x,y,width,height};
+    }));
+    assert(frames.every(view=>view.width>270&&view.height>180));
+    if(width===390)assert(frames[1].y>frames[0].y);
+    else assert(frames[1].x>frames[0].x);
+    if(evidence)await datum.screenshot({path:path.join(evidence,lang+'-datum-'+width+'.png')});
+    await page.evaluate(()=>{location.hash='indexado-lote';});
+    await page.locator('#indexado .enlarge').click();
+    await page.locator('dialog.capture-view img').waitFor({state:'visible'});
+    await page.keyboard.press('Escape');
     await page.evaluate(()=>{location.hash='simulacao';});
     await page.locator('#simulacao .enlarge').click();
     await page.locator('dialog.capture-view img').waitFor({state:'visible'});
@@ -66,10 +82,15 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
     await page.evaluate(id=>{location.hash=id;},id);
     await page.locator('article#'+dest).waitFor({state:'visible'});
    }
-   await page.evaluate(()=>{location.hash='modelo-cad';});
+   await page.evaluate(()=>{location.hash='zero-procedimento';});
+   await page.locator('article#zeramento-a').waitFor({state:'visible'});
    const next=languages[(languages.indexOf(lang)+1)%languages.length];
    await page.locator('#manual-language').selectOption(next);
-   await page.waitForURL(file(next)+'#modelo-cad');
+   await page.waitForURL(file(next)+'#zero-procedimento');
+   await page.locator('article#zeramento-a').waitFor({state:'visible'});
+   await page.evaluate(()=>{location.hash='modelo-cad';});
+   await page.locator('#manual-language').selectOption(lang);
+   await page.waitForURL(file(lang)+'#modelo-cad');
    await page.locator('article#modelo').waitFor({state:'visible'});
    await page.emulateMedia({media:'print'});
    assert.equal(await page.locator('article:visible').count(),ids.length);

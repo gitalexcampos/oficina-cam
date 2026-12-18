@@ -4,7 +4,7 @@ fixtureChapter('en'),
 {
  id:'maquinas',title:'Machines and machining time',group:'Tools and materials',
  summary:'Register machines, apply their limits to the project and estimate time including acceleration, corners and pauses.',
- html:`<p>Open <strong>Setup → Machine</strong>. The initial <strong>3-axis CNC</strong> record uses a maximum speed of <strong>3,000 mm/min</strong>, acceleration of <strong>150 mm/s²</strong> and rapids of <strong>3,000 mm/min</strong>. These are editable reference values.</p>
+ html:`<p>Open <strong>Setup → Machine</strong>. New projects use <strong>CNC XYZ + A</strong>, with maximum and rapid speeds of 3,000 mm/min and acceleration of 150 mm/s². Existing projects keep their saved machine. Replace the example dimensions and limits with measurements from your setup.</p><p>For <a href="#quatro-eixos">four axes</a>, check the A drive, angular travel, speed in degrees/min, acceleration in degrees/s² and whether continuous rotation is possible. Set the chuck side, jaw opening and phase, tailstock, holder and safety margin. The example jaw opening follows stock size. It cannot verify your grip.</p>
 <h2 id="maquinas-cadastro">Library and project machine</h2>
 <ol><li>Choose a machine from the library or click <strong>+ New machine</strong>.</li><li>Enter its name and limits. Use <strong>Save to library</strong> to store the record in this browser or installation.</li><li>Click <strong>Apply to project</strong> to update the current job's estimate and simulation.</li></ol>
 <p>Selecting or saving a record does not apply it automatically. The project keeps its own copy: editing or deleting library records does not modify existing projects. <strong>Project data</strong> restores the fields from that copy. Use <strong>Export library</strong> and <strong>Import library</strong> to transfer all records as JSON to another computer. The <code>.ofcam</code> file already contains the applied machine, even if the destination library has no matching record.</p>
@@ -20,8 +20,7 @@ fixtureChapter('en'),
 </tbody></table>
 <h2 id="maquinas-modelo">Acceleration and playback</h2>
 <p>The planner considers movement length, feed and direction and looks ahead to the braking needed in subsequent segments. Collinear segments maintain continuity. Reversals, corners, arcs and axis limits reduce available speed. Playback tool position follows acceleration, constant speed and deceleration instead of distributing time proportionally to distance.</p>
-<p>The three seconds of <code>G4 P3</code> exported for each operation are included. Tool changes use the registered manual duration; the first cutter is assumed already installed. Links between operations belong to the following step. The tree and total include all valid operations; simulation includes only checked operations, so it may display a different total.</p>
-<p>Changing only speeds or acceleration updates estimates and restarts simulation without modifying toolpaths or G-code. Changing holder diameter or length invalidates toolpaths and requires recalculation because it changes geometry checks. Speeding playback up to 200× also does not change estimated CNC time.</p>
+<p>Allow three seconds per operation for spindle startup (<code>G4 P3</code>, or G4 P3000 on DDCS). Enter the manual change time separately. Mount the first tool before starting. The tree totals all calculated operations, while simulation times the selected sequence.</p><p>Changing XYZ timing limits updates estimates. A-axis limits can also affect indexing and inverse-time feeds. After changing workholding or holder dimensions, recalculate and check the new clearance and program.</p>
 <h2 id="maquinas-limites">Interpreting the estimate</h2>
 <p>This is an approximate kinematic model, not a Mach3 emulator. Model deviation does not correspond directly to CV Distance Tolerance. It does not calculate jerk, controller delays, overrides, deflection, speed loss under load or unspecified human time. Travel from the CNC's unknown starting position to the program start is also not estimated. Set fields to the machine's actual values and compare with timed jobs.</p>
 <p>To compare roughing strategies, keep the same machine, tool, stock and limits. Compare cutting time and links for the same selection. Exact stops and short segments can increase time even when the path is shorter.</p>`
@@ -37,7 +36,7 @@ fixtureChapter('en'),
 <h2 id="ferramentas-campos">Tool fields</h2>
 <table><thead><tr><th>Field</th><th>Unit and use</th></tr></thead><tbody>
 <tr><td>Name / T number</td><td>A descriptive name and integer identifier from 1 to 999. The library requires unique T numbers.</td></tr>
-<tr><td>Type / Geometry</td><td>Flat, ball and tapered ball end mills, drills and V-bits. Face milling and roughing use flat end mills. Choose a drill for holes and a V-bit for V-Carve or Photo V-Carve.</td></tr>
+<tr><td>Type / Geometry</td><td>Flat, ball and tapered ball end mills, drills and V-bits. Use a flat end mill for facing and planar roughing. Rotary roughing accepts flat and ball end mills. Use a drill for holes and a V-bit for V-Carve or Photo V-Carve.</td></tr>
 <tr><td>Diameter</td><td>Millimeters. For a tapered tool, this is the <strong>spherical-tip diameter</strong>: R0.5 means Ø1.0 mm.</td></tr>
 <tr><td>Angle per side</td><td>Degrees between the cone side and cutter axis. An 8.36° included angle corresponds to 4.18° per side.</td></tr>
 <tr><td>V-bit</td><td>Enter the full included angle, maximum cutting diameter and usable cutting length. Set tip diameter to zero for a sharp point. A flat tip leaves a groove at least as wide as that tip.</td></tr><tr><td>Drill</td><td>Enter the full point angle and flute length. The point extends below the full-diameter part of a blind hole. Check tip Z and the clearance below the stock.</td></tr>
@@ -49,7 +48,7 @@ fixtureChapter('en'),
 <tr><td>Spindle speed</td><td>Spindle RPM requested in G-code.</td></tr>
 <tr><td>Feed per tooth / Vc</td><td>Synchronized references explained below.</td></tr>
 <tr><td>Material / notes</td><td>Free text for manufacturer, reference and record information. Does not automatically select a preset.</td></tr>
-<tr><td>Operation safe Z</td><td>Height above the STL top used for approaches and retracts. Does not belong to the library record; see <a href="#alturas">Heights</a>.</td></tr>
+<tr><td>Operation safe Z</td><td>Set retract height under <a href="#alturas">Heights</a>. For four axes, check the clearance above the full swept envelope.</td></tr>
 </tbody></table>
 <h2 id="ferramentas-alcance">Analyze tool reach</h2>
 <p>The reach map accepts flat, ball and tapered ball cutters. Check drills and V-bits in their own operations.</p>
@@ -77,7 +76,7 @@ fixtureChapter('en'),
 <tr><td>T3</td><td>R0.5 tapered ball; 4.18° per side</td><td>20 / 40 mm</td><td>1,800 / 300 mm/min / 18,000 RPM</td></tr>
 </tbody></table>
 <p>T1–T3 have two flutes. A fresh library also contains HSS drills at T4–T7 (Ø5, 3, 6 and 8 mm, 118°) and V-bits at T8–T10 (60°, 30° and 90°, Ø3.175 mm with a 0.1 mm tip). Existing libraries can use other T numbers. Check the cutter mounted on the machine.</p>
-<p>Different operations may store different cutters under the same T number. Applying one triggers a reused-number warning, but preserves independent parameters. Export includes a manual change when geometry changes, even with the same T number.</p>
+<p>For <a href="#rotativo">continuous rotary finishing and cylindrical relief</a>, use a ball or tapered ball end mill. For T3 enter the ball diameter Ø1 mm and the angle per side, 4.18°. Check the wider cone, shank and holder against the workpiece.</p><p>A project may store different geometries under the same T. Assign a distinct number to each cutter before export. Mach4 and manual M0 programs reject ambiguous numbers.</p>
 <h2 id="ferramentas-backup">Searching, deleting and transferring</h2>
 <p>Use <strong>Search tools</strong> by name or number. <strong>Delete</strong> asks for confirmation and removes only the record, preserving saved operations. <strong>Export library .json</strong> creates a backup. Import adds records and ignores identical copies; an existing T number with different data cancels the entire import without overwriting tools. The library supports up to 500 tools, and imported backups must be no larger than 1 MB.</p>
 <p>Storage belongs to the browser, profile and address used. For another computer, take the <a href="#projetos">.ofcam project</a> and, if you want reusable records, tool and <a href="#presets">preset</a> JSON files.</p>`
@@ -125,7 +124,7 @@ fixtureChapter('en'),
 <h2 id="simulacao-iniciar">Preparing and playing</h2>
 <ol><li>Calculate the operations you want to inspect. Check the boxes of operations to include in simulation.</li><li>Open <strong>Simulate</strong> in the top toolbar. Check the sequence and tool shown in the right panel.</li><li>Use <strong>Simulate selected</strong> or the play button on the floating panel.</li><li>Pause, rotate the view and zoom into important regions. Drag the progress bar to inspect a stage.</li><li>To inspect only the cumulative result, use <strong>View final result</strong>.</li></ol>
 <p>When the tree has no sequence, the current calculated operation can be simulated. Selecting a different combination rebuilds simulation for that set. Unchecked operations do not remove material in this preview.</p>
-<p>The selected sequence normally starts from full stock. If its first operation enables <strong>Use stock from previous operations</strong>, it starts with the stock predicted by those operations, assuming they have already run. That initial state is not reapplied midway through the sequence. A partial selection omitting a predecessor required by a later REST operation is rejected: include the predecessors or start the selection with REST itself. Check the <strong>Predicted stock from previous operations</strong> indication in the panel.</p>
+<p><strong>XYZ</strong> · The selected sequence normally starts from full stock. If its first operation enables <strong>Use stock from previous operations</strong>, it starts with the stock predicted by those operations, assuming they have already run. That initial state is not reapplied midway through the sequence. A partial selection omitting a predecessor required by a later REST operation is rejected: include the predecessors or start the selection with REST itself. Check the <strong>Predicted stock from previous operations</strong> indication in the panel.</p>
 <p>The isolated preview of a non-REST operation may assume excess above its upper line has already been removed according to the programmed range, preserving protected peaks where that calculation exists. Check the <strong>Initial top</strong> text: this assumption does not perform previous roughing.</p>
 <h2 id="simulacao-controles">Floating panel</h2>
 <table><thead><tr><th>Control</th><th>Function</th></tr></thead><tbody>
@@ -149,6 +148,8 @@ fixtureChapter('en'),
 <tr><td>Show tool / Show toolpaths</td><td>Let you inspect cutter position and trajectory, or clear the view to evaluate the surface.</td></tr>
 </tbody></table>
 <p>Simulation starts with toolpaths hidden. When displayed, <strong>red</strong> identifies helix/ramp entries, <strong>green</strong> programmed cutting moves, and <strong>yellow</strong> transfers/outside sections. Green does not prove that chips are being removed at that moment: classification comes from the planned movement.</p>
+<h2 id="simulacao-seguranca">Holder, clearance and automatic pause</h2>
+<p>Turn on <strong>Show tool</strong>. Check the stickout and shank diameter on the cutter and the holder dimensions on the machine. Select <strong>Translucent holder</strong> to see behind it. A partial check indicates missing data.</p><p>A close approach warns within 1 mm of a limit. A possible collision or safety limit pauses playback. Read the component pair and position. Rotate the view and inspect the shank, holder, remaining stock and fixtures. Check the actual dimensions and recalculate before export. Resuming playback only acknowledges that event in simulation.</p><p>In multi-model XYZ jobs, use <strong>Region detail</strong> to inspect a part at finish quality. Volume covers the selected area and time covers the whole sequence. Cuts from neighboring parts can enter the area. Return to the full stock to check transfers.</p><p>In <a href="#indexado">3+1</a>, follow the cutting groups and A angle. Material removal carries over between positions. Check the entire setup at the displayed resolution, including retracts and rotation.</p>
 <h2 id="simulacao-o-que-confere">What the preview can establish</h2>
 <p>Check depth, islands, holding tabs, approaches and remaining stock. Removal accumulates across the selected sequence. When computing rest machining, 3D Roughing uses all preceding calculated operations in the setup, including unchecked ones. Verify that the physical stock matches those assumptions.</p>
 <p>For faint ridges, switch to the default material, inspect the finish and rotate the light. If a groove is narrower than the displayed XY grid, use finer quality first. Quality changes the simulation only. To change the cut, edit the operation and recalculate.</p><p>Check fixture and holder warnings during calculation and export. Simulation alone cannot certify clearance, cutting forces, vibration, physical finish or machine travel.</p>
@@ -159,34 +160,43 @@ fixtureChapter('en'),
 },
 {
  id:'gcode',title:'Export and post-processors',group:'Verification and output',
- summary:'Choose Mach3, GRBL or LinuxCNC and export checked operations using the controller conventions.',
- html:`<p><strong>Post process</strong> converts calculated toolpaths into G-code for the selected controller in millimeters. <strong>Mach3 is the initial default</strong>, including older projects without this setting. The file contains XYZ movements; rotating the STL during preparation does not create A, B or C axis commands.</p>
+ summary:'Choose one of eight posts, check the machining mode and decide how to handle comments and tool changes.',
+ html:`<p><strong>Post process</strong> exports millimeter coordinates. <strong>Mach3</strong> is the default for new projects and older files without a saved profile. For A moves, choose a <a href="#quatro-eixos">four-axis mode</a> before importing the part.</p>
 <h2 id="gcode-sequencia">Choosing what to export</h2>
 <ol><li>Check the desired operations in the tree and adjust their order using the arrows.</li><li>Recalculate pending operations. After editing parameters, use <strong>Update operation</strong> to store the intended version.</li><li>Simulate exactly the same set and check zero, heights and tool.</li><li>Open <strong>Post process</strong>. Use <strong>View selected code</strong> and <strong>Export selected</strong>. Without a sequence, these appear as <strong>View generated code</strong> and <strong>Export current operation</strong>.</li></ol>
 <p>With operations in the tree, export uses checked operations in displayed order. With no added operations, it can use the current calculated operation. The program requires compatible model, stock, orientation and G54 across all operations. A sequence can contain up to 20 operations.</p>
 <h2 id="gcode-pos-processador">Choosing a post-processor</h2>
 <p>In the <strong>NC program → G-code</strong> panel, choose <strong>Controller</strong> before previewing or exporting. The choice is saved with the project and is independent in each tab. Changing the post does not recalculate or modify toolpaths. Check the program in its corresponding controller.</p>
-<table><thead><tr><th>Option</th><th>File</th><th>Continuity and tools</th></tr></thead><tbody>
-<tr><td>Mach3 · default</td><td><code>.tap</code></td><td>G64, G61 or a combination according to the operation. Manual Tn M6 changes between operations.</td></tr>
-<tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Does not emit G64, G61 or M6. Export only operations using the same physical cutter and the same T number per file.</td></tr>
-<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>G64 P… Q0 or G61. One physical tool and one T per file. No M6 or G43.</td></tr>
+<table><thead><tr><th>Profile</th><th>File</th><th>XYZ</th><th>3+1</th><th>Continuous A</th><th>Tool change</th></tr></thead><tbody>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 / M0</td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 + M0</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool or M0</td></tr>
+<tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool or M0</td></tr>
+<tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>No</td><td>One tool or M0</td></tr>
+<tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>No</td><td>One tool or M0</td></tr>
+<tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Yes</td><td>No</td><td>No</td><td>One tool</td></tr>
+<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>Yes</td><td>No</td><td>No</td><td>One tool</td></tr>
 </tbody></table>
-<p>For all three posts, mount the first cutter and zero its tip in G54 before starting. Output uses <strong>G49</strong>, without automatic tool-table length compensation. Compatible T numbers range from 1 to 255. GRBL and LinuxCNC files can contain multiple operations using the same tool; a change in geometry or T prevents export. Changing feed or spindle speed alone is not a tool change.</p>
+<p>These are the capabilities of the app profiles. Check the actual controller and firmware. Simultaneous A motion requires G93. DDCS 3.1 requires firmware 2019-05-27-111 or later for G93. DDCS uses linear moves. On FluidNC check that A uses degrees without automatic rollover.</p><p>Set the first tool tip in G54 with length compensation off. The program uses tip coordinates. DDCS 3.1 omits G49. On four axes, keep the <a href="#zeramento-a">same work zero on the A axis</a> throughout the job.</p>
+<h2 id="gcode-idioma">Comment language</h2>
+<p>By default, all eight posts use the interface language for generated comments. In a non-English interface select <strong>Comments in English</strong> for the preview and file. The choice is temporary. In Russian, English is automatic and locked. The English interface needs no switch.</p><p>Comments use ASCII. Accents may disappear and long warnings may wrap. Compare the coordinates, feeds and motion commands in both previews. Only the generated text changes.</p>
+<h2 id="gcode-trocas-opcoes">Choosing a tool-change method</h2>
+<p>With <strong>Manual tool change with M0 (experimental)</strong>, Mach3, FluidNC and DDCS retract, stop the spindle with M5 and pause without calling M6. Use only tools preset to the same gauge length. Verify the spindle has stopped and that resuming preserves XYZ, A and G54 until the programmed restart. Recheck the option after changing profiles or reopening a project.</p><p>With M0 off, FluidNC and DDCS require one cutter and T per file. For different lengths, export consecutive tool groups and touch off each new tip in the same reference. GRBL and LinuxCNC always require separate groups.</p><p>Mach4 requires a tested M6 macro and a unique T1–T255 for each tool geometry. After M6 the program restores G90 G54 G49 and pauses at M0 for confirmation. Verify the new tip reference and return position before resuming.</p>
 <h2 id="gcode-interpretacao">What appears in the file</h2>
 <table><thead><tr><th>Element</th><th>Post-processor behavior</th></tr></thead><tbody>
 <tr><td>Opening comments</td><td>Identify operation, cutter, setup, zero, limits and toolpath assumptions.</td></tr>
-<tr><td>G21 / G90 / G94</td><td>The program declares millimeters, absolute coordinates and feed in mm/min.</td></tr>
+<tr><td>G21 / G90 / G94</td><td>Metric units and absolute coordinates. In G94, linear feeds use mm/min and pure A indexing uses degrees/min.</td></tr><tr><td>G93</td><td>Inverse time for simultaneous rotary cuts. Each block has its own F. F60 means one second for that block.</td></tr>
 <tr><td>G54</td><td>Uses the reference selected in the app. Code does not establish this zero using G92 or G10.</td></tr>
 <tr><td>G49</td><td>The program uses a manually zeroed tip without applying a tool-length compensation table.</td></tr>
 <tr><td>Path control</td><td>Mach3 G64 allows blending. G61 stops at block boundaries. Hybrid roughing switches modes for specific moves. Check the exported blocks and the controller’s CV settings. GRBL uses its firmware planner.</td></tr>
 <tr><td>G0</td><td>Rapid approaches and retracts. The estimate uses Rapid feed and limits of the machine applied to the project; initially 3,000 mm/min.</td></tr>
 <tr><td>G1 and F</td><td>Linear movement and feed. The exporter omits repetitions while the command or feed remains active; G1 and F need not be repeated on every line.</td></tr>
-<tr><td>G2/G3</td><td>Circular sections when approximation can be verified. I/J/K centers are incremental, with G91.1 and the corresponding plane. Other sections, including helical entries, may remain segmented.</td></tr>
-<tr><td>S… M3 / M5</td><td>Requests spindle speed and starts the spindle; ends each operation with a stop. Code includes an initial G4 P3 wait. LinuxCNC declares G97 to interpret S in RPM.</td></tr>
-<tr><td>Tn M6 / M30 / M2</td><td>Mach3 requests a manual change between operations when required. GRBL and LinuxCNC emit no M6 and require one cutter per file. M30 ends Mach3/GRBL programs; LinuxCNC uses M2.</td></tr>
+<tr><td>G2/G3</td><td>Incremental I/J/K centers where supported. DDCS receives linear segments. Inspect the active plane.</td></tr>
+<tr><td>S… M3 / M5</td><td>Spindle start and stop. Check the dwell units. DDCS uses milliseconds.</td></tr>
+<tr><td>Tn M6 / M30 / M2</td><td>The preselected tool and change commands depend on the profile. LinuxCNC ends with M2. The other profiles end with M30.</td></tr>
 </tbody></table>
 <p>The exporter does not guarantee arcs for every curve. Some movements must remain linear to respect tolerance, geometry or strategy. In this version, <a href="#contorno-externo">2D Contour</a> uses linear segments, including ramps and tabs. Omitting repeated G1 words also does not change the trajectory.</p>
-<h2 id="gcode-troca">Manual changes in Mach3</h2>
+<h2 id="gcode-troca">Mach3 with M0 off</h2>
 <p>The first tool must be mounted and zeroed before starting, with the current tool checked in Mach3. The initial <strong>Tn</strong> only selects the tool; it does not execute M6 or, by itself, update the record of the mounted tool. Between operations, changing the T number or cutter geometry generates <strong>Tn M6</strong>. Changing only feed or RPM does not require a tool change.</p>
 <p>Before a change, the program retracts to shared safe Z and stops the spindle with <strong>M5</strong>. Set Mach3 to <strong>Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start</strong>. Do not use <strong>Ignore Tool Change</strong>, which would skip the change. In manual mode, M6 calls <strong>M6Start</strong> and waits for Cycle Start before M6End and continuation. See the <a href="https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf" target="_blank" rel="noopener">official Mach3 manual, sections 10.8.3 and 10.10.3</a>.</p>
 <p>During the change, install the indicated cutter, re-zero its tip Z in the same G54 reference while preserving X and Y, and check clearance before Cycle Start. The program retains <strong>G49</strong>: it does not apply automatic tool-length compensation. The app does not install macros, configure Mach3 or add G53 tool-change positions.</p>
@@ -253,7 +263,7 @@ fixtureChapter('en'),
 <p>If toolpaths disappear, check operation checkboxes and <strong>Show toolpath</strong>; simulation's own option starts unchecked. If detail looks coarse, check quality and reported spacing; increasing visual detail does not correct an inaccurate toolpath. Use <strong>Fit</strong>, Top or 3D to recover the view.</p>
 <p>If SpaceMouse will not connect, check that 3DxWare and its service are available and the browser allows the connection. Try Connect again and click the 3D view to focus it. Dialogs and selection modes suspend navigation; speed and axes belong to the driver.</p>
 <p>If the CNC is slower than estimated, compare mm/min units, code values and limits under <strong>Setup → Machine</strong>. The model includes acceleration but does not exactly reproduce your controller's CV, LookAhead, jerk or delays. There is no universal acceleration percentage derivable from maximum feed.</p>
-<h2 id="solucao-problemas-relatar">Reporting a reproducible problem</h2>
+<h2 id="solucao-problemas-relatar">Reporting a reproducible problem</h2><p>The help and project submission forms open in English in every interface language. Check attachments for private information before sending.</p>
 <p>Provide app version, browser, operation, cutter, stepover, stepdown, tolerance, support grid, area and Z limits, together with the full message and steps. An example .ofcam project groups these parameters and the STL. Share only files that may be disclosed; publishing a private part is not necessary to describe an error.</p>`
 },
 {
@@ -299,9 +309,9 @@ npm run build</code></pre>
  html:`<h2 id="glossario-termos">Application terms</h2>
 <table><thead><tr><th>Term</th><th>Meaning in Oficina CAM</th></tr></thead><tbody>
 <tr><td>STL</td><td>A triangle mesh used as the part reference. The app interprets its coordinates in millimeters.</td></tr>
-<tr><td>Stock</td><td>Nominal starting volume, defined by the oriented STL bounding box and setup margins.</td></tr>
+<tr><td>Stock</td><td>Starting material. Check XYZ margins or the dimensions of the rotary blank.</td></tr>
 <tr><td>Setup</td><td>Part orientation, stock, zero point and axis directions shared by operations.</td></tr>
-<tr><td>G54 / zero point</td><td>Reference for exported coordinates. Its physical point must match the one set on the machine.</td></tr>
+<tr><td>G54 / zero point</td><td>Reference for exported coordinates. Its physical point must match the one set on the machine.</td></tr><tr><td>A</td><td>Rotation in absolute degrees about X. The center of the stock defines the <a href="#zeramento-a">four-axis zero</a>.</td></tr>
 <tr><td>Stock margin</td><td>Material added to the nominal box in X, Y, at the top or bottom.</td></tr>
 <tr><td>External face-milling margin</td><td>Additional toolpath coverage beyond stock; does not change the setup.</td></tr>
 <tr><td>Stock to leave</td><td>Material left by a strategy for subsequent machining. Not the margin defining the stock.</td></tr>
@@ -320,7 +330,7 @@ npm run build</code></pre>
 <tr><td>Retract / safe Z</td><td>Withdrawal movement / programmed height for approaches and transfers.</td></tr>
 <tr><td>Preset</td><td>An editable recipe per cutter, material and operation, applied explicitly.</td></tr>
 <tr><td>Toolpath</td><td>Sequence of calculated positions for the tool tip.</td></tr>
-<tr><td>.ofcam / .json</td><td>Editable job / library or settings backup.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3 / GRBL 1.1 / LinuxCNC</td></tr><tr><td>Radial load</td><td>Target width of engagement in the XY plane. A calculated value in millimeters does not measure cutting force.</td></tr>
+<tr><td>.ofcam / .json</td><td>Editable job / library or settings backup.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3, Mach4 / GRBL 1.1, FluidNC, DDCS / LinuxCNC</td></tr><tr><td>Radial load</td><td>Target width of engagement in the XY plane. A calculated value in millimeters does not measure cutting force.</td></tr>
 </tbody></table>
 <h2 id="glossario-unidades">Useful conversions</h2>
 <p><code>mm/s = mm/min ÷ 60</code>. <code>Diameter = 2 × radius</code>. <code>Included cone angle = 2 × angle per side</code>. In presets, <code>step in mm = diameter × percentage ÷ 100</code>. RPM means revolutions per minute.</p>

@@ -5,7 +5,7 @@ fixtureChapter('pt'),
 {
  id:'maquinas',title:'Máquinas e tempo de usinagem',group:'Ferramentas e materiais',
  summary:'Cadastre máquinas, aplique seus limites ao projeto e estime o tempo incluindo aceleração, cantos e pausas.',
- html:`<p>Abra <strong>Configuração → Máquina</strong>. O cadastro inicial <strong>CNC 3 eixos</strong> usa velocidade máxima de <strong>3.000 mm/min</strong>, aceleração de <strong>150 mm/s²</strong> e rápidos de <strong>3.000 mm/min</strong>. São valores editáveis de referência.</p>
+ html:`<p>Abra <strong>Configuração → Máquina</strong>. Projetos novos usam a <strong>CNC XYZ + A</strong>, com velocidade máxima e rápidos de 3.000 mm/min e aceleração de 150 mm/s². Projetos existentes mantêm a máquina salva. Substitua as medidas e os limites de exemplo pelos da sua montagem.</p><p>Para <a href="#quatro-eixos">quatro eixos</a>, confira o acionamento de A, o curso angular, o avanço em graus/min, a aceleração em graus/s² e a possibilidade de giro contínuo. Informe o lado da placa, a abertura e a fase das castanhas, o contraponto, o porta-ferramentas e a margem de segurança. A abertura de exemplo acompanha o tamanho do bloco. A fixação real precisa ser conferida na máquina.</p>
  <h2 id="maquinas-cadastro">Biblioteca e máquina do projeto</h2>
  <ol><li>Escolha uma máquina na biblioteca ou clique em <strong>+ Nova máquina</strong>.</li><li>Preencha o nome e os limites. Use <strong>Salvar na biblioteca</strong> para guardar o cadastro neste navegador ou instalação.</li><li>Clique em <strong>Aplicar ao projeto</strong> para atualizar a estimativa e a simulação do trabalho atual.</li></ol>
  <p>Selecionar ou salvar um cadastro não o aplica automaticamente. O projeto guarda sua própria cópia: editar ou excluir a biblioteca não modifica projetos existentes. <strong>Dados do projeto</strong> restaura os campos dessa cópia. Use <strong>Exportar biblioteca</strong> e <strong>Importar biblioteca</strong> para levar todos os cadastros em JSON a outro computador. O arquivo <code>.ofcam</code> já leva a máquina aplicada, mesmo sem o cadastro na biblioteca de destino.</p>
@@ -21,8 +21,7 @@ fixtureChapter('pt'),
  </tbody></table>
  <h2 id="maquinas-modelo">Aceleração e reprodução</h2>
  <p>O planejador considera o comprimento, avanço e direção dos movimentos; faz a previsão das frenagens necessárias nos próximos segmentos. Segmentos colineares mantêm continuidade. Reversões, cantos, arcos e limites de eixo reduzem a velocidade disponível. A posição da ferramenta na reprodução acompanha aceleração, trecho em velocidade constante e desaceleração, em vez de dividir o tempo proporcionalmente à distância.</p>
- <p>Os 3 segundos de <code>G4 P3</code> exportados por operação entram no tempo. As trocas usam o valor manual cadastrado; a primeira fresa é considerada montada. Ligações entre operações pertencem à etapa seguinte. A árvore e o total consideram todas as operações válidas; a simulação considera apenas as selecionadas, por isso pode mostrar outro total.</p>
- <p>Alterar apenas velocidades ou acelerações atualiza a estimativa e reinicia a simulação, sem modificar os percursos ou o G-code. Alterar o diâmetro ou comprimento do porta-ferramenta invalida os percursos e exige recálculo, pois modifica as verificações geométricas. Acelerar a reprodução para 200× também não altera o tempo estimado da CNC.</p>
+ <p>Considere três segundos por operação para a partida do spindle (<code>G4 P3</code>, ou G4 P3000 no DDCS). Informe à parte o tempo da troca manual. Monte a primeira ferramenta antes de começar. A árvore soma as operações calculadas e a simulação considera a sequência selecionada.</p><p>Os limites de velocidade e aceleração XYZ atualizam a estimativa. Os limites de A também podem afetar a indexação e os avanços em tempo inverso. Ao mudar a fixação ou as dimensões do porta-ferramentas, recalcule e confira novamente as folgas e o programa.</p>
  <h2 id="maquinas-limites">Como interpretar a estimativa</h2>
  <p>Este é um modelo cinemático aproximado, não um emulador do Mach3. O desvio do modelo não corresponde diretamente a CV Distance Tolerance. Não calcula jerk, atrasos da controladora, overrides, flexão, perda de velocidade sob carga ou tempo humano não informado. O deslocamento desde a posição inicial desconhecida da CNC até o início do programa também não é estimado. Ajuste os campos com os valores reais da máquina e compare com trabalhos cronometrados.</p>
  <p>Para comparar estratégias de desbaste, mantenha máquina, ferramenta, bloco e limites. Compare tempo de corte e ligações para a mesma seleção. Paradas exatas e segmentos curtos podem aumentar o tempo mesmo em percurso menor.</p>`
@@ -38,7 +37,7 @@ fixtureChapter('pt'),
  <h2 id="ferramentas-campos">Campos da ferramenta</h2>
  <table><thead><tr><th>Campo</th><th>Unidade e uso</th></tr></thead><tbody>
  <tr><td>Nome / Número T</td><td>Nome descritivo e identificador inteiro de 1 a 999. A biblioteca exige números T únicos.</td></tr>
- <tr><td>Tipo / Geometria</td><td>Fresas de topo reto, esféricas, cônicas esféricas, brocas e fresas em V. Faceamento e desbaste usam topo reto. Use broca para furos e fresa em V para Entalhe em V ou Photo V-Carve.</td></tr>
+ <tr><td>Tipo / Geometria</td><td>Fresas de topo reto, esféricas, cônicas esféricas, brocas e fresas em V. Use topo reto no faceamento e no desbaste planar. O desbaste rotativo aceita fresas de topo reto e esféricas. Use broca nos furos e fresa em V no Entalhe em V ou Photo V-Carve.</td></tr>
  <tr><td>Diâmetro</td><td>Milímetros. Na cônica é o <strong>diâmetro da ponta esférica</strong>: R0,5 significa Ø1,0 mm.</td></tr>
  <tr><td>Ângulo por lado</td><td>Graus entre a lateral do cone e o eixo da fresa. Um ângulo total de 8,36° corresponde a 4,18° por lado.</td></tr>
 <tr><td>Fresa em V</td><td>Informe o ângulo total, o diâmetro máximo de corte e o comprimento útil. Use diâmetro de ponta zero para ponta aguda. O sulco de uma ponta plana tem pelo menos a largura da ponta.</td></tr><tr><td>Broca</td><td>Informe o ângulo total da ponta e o corte útil. A ponta avança abaixo da parte cilíndrica de um furo cego. Confira o Z da ponta e a folga sob o bloco.</td></tr>
@@ -50,7 +49,7 @@ fixtureChapter('pt'),
  <tr><td>Rotação</td><td>RPM do spindle solicitado no G-code.</td></tr>
  <tr><td>Avanço por dente / Vc</td><td>Referências sincronizadas, explicadas abaixo.</td></tr>
  <tr><td>Material / observações</td><td>Texto livre para fabricante, referência e informações do cadastro. Não escolhe automaticamente um preset.</td></tr>
- <tr><td>Z seguro na operação</td><td>Altura sobre o topo do STL usada em aproximações e retrações. Não pertence ao cadastro da biblioteca; veja <a href="#alturas">Alturas</a>.</td></tr>
+ <tr><td>Z seguro na operação</td><td>Ajuste a retração em <a href="#alturas">Alturas</a>. Em quatro eixos, confira a folga acima de todo o volume varrido no giro.</td></tr>
  </tbody></table>
  <h2 id="ferramentas-alcance">Analisar alcance da ferramenta</h2>
  <p>O mapa de alcance aceita fresas de topo reto, esféricas e cônicas esféricas. Confira brocas e fresas em V nas próprias operações.</p>
@@ -78,7 +77,7 @@ fixtureChapter('pt'),
  <tr><td>T3</td><td>Cônica R0,5; 4,18° por lado</td><td>20 / 40 mm</td><td>1.800 / 300 mm/min / 18.000 RPM</td></tr>
  </tbody></table>
  <p>T1–T3 têm dois cortes. Uma biblioteca nova também contém brocas HSS em T4–T7 (Ø5, 3, 6 e 8 mm, 118°) e fresas em V em T8–T10 (60°, 30° e 90°, Ø3,175 mm com ponta de 0,1 mm). Bibliotecas existentes podem usar outros números T. Confira a ferramenta montada.</p>
- <p>Operações distintas podem guardar fresas diferentes com o mesmo número T. Ao aplicar uma delas, o aplicativo avisa sobre o número reutilizado, mas preserva os parâmetros independentes. A exportação inclui troca manual se a geometria mudar, mesmo com o mesmo T.</p>
+<p>No <a href="#rotativo">acabamento rotativo contínuo e no relevo cilíndrico</a>, use fresa esférica ou cônica esférica. Para a T3, informe o diâmetro da ponta esférica Ø1 mm e o ângulo de 4,18° por lado. Confira a folga entre a peça e a parte mais larga do cone, a haste e o porta-ferramentas.</p><p>O projeto pode guardar geometrias diferentes com o mesmo T. Use um número próprio para cada ferramenta antes de exportar. O Mach4 e os programas com troca manual por M0 rejeitam números ambíguos.</p>
  <h2 id="ferramentas-backup">Buscar, excluir e transferir</h2>
  <p>Use <strong>Buscar ferramenta</strong> por nome ou número. <strong>Excluir</strong> pede confirmação e remove apenas o cadastro, preservando operações salvas. <strong>Exportar biblioteca .json</strong> cria um backup. A importação acrescenta registros e ignora cópias idênticas; um T já existente com outros dados cancela a importação inteira, sem sobrescrever ferramentas. A biblioteca comporta até 500 ferramentas e o backup importado deve ter até 1 MB.</p>
  <p>O armazenamento pertence ao navegador, perfil e endereço usados. Para outro computador, leve o <a href="#projetos">projeto .ofcam</a> e, se quiser os cadastros reutilizáveis, os JSON de ferramentas e <a href="#presets">presets</a>.</p>`
@@ -126,7 +125,7 @@ fixtureChapter('pt'),
  <h2 id="simulacao-iniciar">Preparar e reproduzir</h2>
  <ol><li>Calcule as operações que deseja conferir. Na árvore, marque as caixas das operações que entrarão na simulação.</li><li>Abra <strong>Simular</strong> no menu superior. Confira a sequência e a ferramenta indicadas no painel à direita.</li><li>Use <strong>Simular selecionadas</strong> ou o botão de reprodução no painel flutuante.</li><li>Pause, gire a vista e aproxime regiões importantes. Arraste a barra de progresso para inspecionar uma etapa.</li><li>Para conferir apenas o resultado acumulado, use <strong>Ver resultado final</strong>.</li></ol>
  <p>Quando não existe sequência na árvore, a operação atual calculada pode ser simulada. Ao selecionar outra combinação de operações, a simulação é reconstruída para esse conjunto. Operações desmarcadas não removem material nessa prévia.</p>
- <p>A sequência selecionada normalmente começa do bloco completo. Se a primeira operação usa <strong>Usar estoque das operações anteriores</strong>, inicia no estoque previsto por essas operações, pressupondo que elas já foram executadas. Esse estado inicial não é aplicado novamente no meio da sequência. Uma seleção parcial que omite uma predecessora necessária a um REST posterior é recusada: inclua as anteriores ou inicie a seleção pelo próprio REST. Confira a indicação <strong>Estoque previsto das operações anteriores</strong> no painel.</p>
+ <p><strong>XYZ</strong> · A sequência selecionada normalmente começa do bloco completo. Se a primeira operação usa <strong>Usar estoque das operações anteriores</strong>, inicia no estoque previsto por essas operações, pressupondo que elas já foram executadas. Esse estado inicial não é aplicado novamente no meio da sequência. Uma seleção parcial que omite uma predecessora necessária a um REST posterior é recusada: inclua as anteriores ou inicie a seleção pelo próprio REST. Confira a indicação <strong>Estoque previsto das operações anteriores</strong> no painel.</p>
 <p>A prévia isolada de uma operação sem REST pode assumir que o excesso acima de sua linha superior foi removido, conforme a faixa programada, preservando os picos protegidos quando esse cálculo existe. Confira o texto <strong>Topo inicial</strong>: esse pressuposto não executa um desbaste anterior.</p>
  <h2 id="simulacao-controles">Painel flutuante</h2>
  <table><thead><tr><th>Controle</th><th>Função</th></tr></thead><tbody>
@@ -150,7 +149,9 @@ fixtureChapter('pt'),
  <tr><td>Mostrar ferramenta / Mostrar percursos</td><td>Permitem conferir posição da fresa e trajetória ou limpar a vista para avaliar a superfície.</td></tr>
  </tbody></table>
  <p>A simulação começa com os percursos ocultos. Quando exibidos, <strong>vermelho</strong> identifica entradas em hélice/rampa, <strong>verde</strong> os movimentos de corte programados e <strong>amarelo</strong> deslocamentos/trechos externos. Verde não comprova que existe cavaco sendo removido naquele instante: a classificação vem do movimento planejado.</p>
- <h2 id="simulacao-o-que-confere">O que a prévia permite concluir</h2>
+ <h2 id="simulacao-seguranca">Porta-ferramentas, folga e pausa automática</h2>
+<p>Ative <strong>Mostrar ferramenta</strong>. Confira o balanço e o diâmetro da haste na ferramenta e as medidas do porta-ferramentas na máquina. Marque <strong>Porta-ferramentas translúcido</strong> para enxergar por trás dele. Uma verificação parcial indica dados ausentes.</p><p>O aviso de proximidade aparece a até 1 mm do limite. Uma possível colisão ou violação da margem de segurança pausa a simulação. Leia os componentes envolvidos e a posição. Gire a vista e confira haste, porta-ferramentas, material restante e fixadores. Verifique as medidas reais e recalcule antes de exportar. Continuar a simulação apenas reconhece o alerta naquele trecho.</p><p>Com vários modelos em XYZ, use <strong>Detalhe por região</strong> para examinar uma peça em qualidade de acabamento. O volume corresponde à área selecionada e o tempo à sequência inteira. Cortes das peças vizinhas podem atingir essa área. Volte ao bloco inteiro para conferir as ligações.</p><p>No <a href="#indexado">3+1</a>, acompanhe os grupos de corte e o ângulo A. A remoção se acumula entre posições. Confira toda a montagem na resolução indicada, inclusive retrações e giros.</p>
+<h2 id="simulacao-o-que-confere">O que a prévia permite concluir</h2>
  <p>Confira profundidade, ilhas, pontes de fixação, aproximações e sobras. A remoção se acumula na sequência selecionada. Ao calcular material restante, o Desbaste 3D usa todas as operações anteriores calculadas na montagem, inclusive as desmarcadas. Confira se o bloco real corresponde a essa previsão.</p>
  <p>Para conferir cristas discretas, escolha o material padrão, inspecione o acabamento e gire a luz. Se o sulco for menor que o passo da grade XY exibida, aumente a qualidade primeiro. Isso altera só a simulação. Para mudar o corte, edite a operação e recalcule.</p><p>Confira os avisos sobre fixadores e porta-ferramentas no cálculo e na exportação. A simulação isolada não certifica folgas, forças de corte, vibração, acabamento real ou cursos da máquina.</p>
  <p>O tempo usa a <a href="#maquinas">máquina aplicada ao projeto</a>: limites de velocidade e aceleração, frenagens em cantos, rápidos, pausas programadas e duração manual das trocas quando informada. A posição acompanha essa velocidade variável. A prévia segue os movimentos exportados, mas não reproduz o arredondamento CV configurado no Mach3; 50× multiplica a reprodução, sem mudar o tempo estimado.</p>
@@ -160,34 +161,43 @@ fixtureChapter('pt'),
 },
 {
  id:'gcode',title:'Exportação e pós-processadores',group:'Verificação e saída',
- summary:'Escolha Mach3, GRBL ou LinuxCNC e exporte as operações marcadas com as convenções do controlador.',
- html:`<p><strong>Pós-processar</strong> transforma os percursos calculados em G-code para o controlador selecionado, em milímetros. <strong>Mach3 é o padrão inicial</strong>, inclusive ao abrir projetos antigos sem essa escolha. O arquivo contém movimentos XYZ; girar o STL na preparação não cria comandos de eixo A, B ou C.</p>
+ summary:'Escolha um dos oito pós-processadores, confira a modalidade de usinagem e defina o idioma dos comentários e as trocas de ferramenta.',
+ html:`<p><strong>Pós-processar</strong> exporta as coordenadas em milímetros. <strong>Mach3</strong> é o padrão em projetos novos e nos antigos sem perfil salvo. Para gerar movimentos de A, escolha um <a href="#quatro-eixos">modo de quatro eixos</a> antes de importar a peça.</p>
  <h2 id="gcode-sequencia">Escolher o que exportar</h2>
  <ol><li>Na árvore, marque as operações desejadas e ajuste sua ordem pelas setas.</li><li>Recalcule as que estiverem pendentes. Se editou parâmetros, use <strong>Atualizar operação</strong> para registrar a versão pretendida.</li><li>Simule exatamente o mesmo conjunto de operações e confira o zero, as alturas e a ferramenta.</li><li>Abra <strong>Pós-processar</strong>. Use <strong>Ver código das selecionadas</strong> e <strong>Exportar selecionadas</strong>. Sem sequência, esses comandos aparecem como <strong>Ver código gerado</strong> e <strong>Exportar operação atual</strong>.</li></ol>
  <p>Com operações na árvore, a exportação usa as marcadas, na ordem exibida. Sem operações adicionadas, pode usar a operação atual calculada. O programa exige modelo, bloco, orientação e G54 compatíveis entre todas as operações. Uma sequência pode conter até 20 operações.</p>
  <h2 id="gcode-pos-processador">Escolher o pós-processador</h2>
 <p>No painel <strong>Programa NC → G-code</strong>, escolha <strong>Controlador</strong> antes de visualizar ou exportar. A opção fica salva no projeto e é independente em cada aba. Trocar o pós não recalcula nem modifica os percursos. Confira o programa no controlador correspondente.</p>
-<table><thead><tr><th>Opção</th><th>Arquivo</th><th>Continuidade e ferramentas</th></tr></thead><tbody>
-<tr><td>Mach3 · padrão</td><td><code>.tap</code></td><td>G64, G61 ou a combinação definida pela operação. Trocas manuais Tn M6 entre operações.</td></tr>
-<tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Não emite G64, G61 ou M6. Exporte somente operações com a mesma fresa física e o mesmo número T por arquivo.</td></tr>
-<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>G64 P… Q0 ou G61. Uma ferramenta física e um T por arquivo. Sem M6 ou G43.</td></tr>
+<table><thead><tr><th>Perfil</th><th>Arquivo</th><th>XYZ</th><th>3+1</th><th>A contínuo</th><th>Troca de ferramenta</th></tr></thead><tbody>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 / M0</td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 + M0</td></tr>
+<tr><td>FluidNC</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta ou M0</td></tr>
+<tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta ou M0</td></tr>
+<tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Não</td><td>Uma ferramenta ou M0</td></tr>
+<tr><td>DDCS Expert</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Não</td><td>Uma ferramenta ou M0</td></tr>
+<tr><td>GRBL 1.1</td><td><code>.nc</code></td><td>Sim</td><td>Não</td><td>Não</td><td>Uma ferramenta</td></tr>
+<tr><td>LinuxCNC</td><td><code>.ngc</code></td><td>Sim</td><td>Não</td><td>Não</td><td>Uma ferramenta</td></tr>
 </tbody></table>
-<p>Nos três pós, monte e zere a ponta da primeira fresa no G54 antes de iniciar. A saída usa <strong>G49</strong>, sem compensação automática da tabela de comprimentos. Números T compatíveis vão de 1 a 255. Arquivos GRBL e LinuxCNC aceitam várias operações se todas usarem a mesma ferramenta; uma mudança de geometria ou de T impede a exportação. Alterar apenas avanço ou rotação não caracteriza troca.</p>
+<p>A tabela descreve os perfis do aplicativo. Confira o controlador e o firmware instalados. Movimentos simultâneos com A exigem G93. No DDCS 3.1, G93 requer o firmware 2019-05-27-111 ou mais recente. Os perfis DDCS usam segmentos lineares. No FluidNC, confira se A usa graus sem retorno automático a zero.</p><p>Zere a ponta da primeira ferramenta no G54 com a compensação de comprimento desativada. O programa usa as coordenadas da ponta. O DDCS 3.1 omite G49. Em quatro eixos, mantenha o <a href="#zeramento-a">mesmo zero de trabalho no eixo A</a> durante todo o serviço.</p>
+<h2 id="gcode-idioma">Idioma dos comentários</h2>
+<p>Por padrão, os oito pós-processadores geram os comentários no idioma da interface. Se estiver usando outro idioma, marque <strong>Comentários em inglês</strong> para mudar a prévia e o arquivo. A escolha é temporária. Em russo, o inglês é obrigatório e vem marcado. Na interface em inglês, a opção fica oculta.</p><p>Os comentários usam ASCII. Acentos podem ser removidos e avisos longos podem ocupar várias linhas. Compare coordenadas, avanços e comandos nas duas prévias. Só o texto gerado muda.</p>
+<h2 id="gcode-trocas-opcoes">Como escolher a troca de ferramenta</h2>
+<p>Com <strong>Troca manual com M0 (experimental)</strong>, Mach3, FluidNC e DDCS retraem, desligam o spindle com M5 e pausam sem chamar M6. Use apenas pontas pré-ajustadas à mesma altura. Confira a parada do spindle e se a retomada preserva XYZ, A e G54 até a partida programada. Verifique a opção ao trocar de perfil ou reabrir o projeto.</p><p>Com M0 desmarcado, FluidNC e DDCS exigem a mesma ferramenta e o mesmo T por arquivo. Para comprimentos diferentes, exporte grupos consecutivos por ferramenta e zere cada ponta na mesma referência. GRBL e LinuxCNC sempre exigem essa separação.</p><p>O Mach4 exige uma macro M6 testada e um T exclusivo de 1 a 255 por geometria de ferramenta. Após M6, o programa restabelece G90 G54 G49 e pausa com M0 para confirmação. Confira a referência da nova ponta e a posição de retorno antes de continuar.</p>
 <h2 id="gcode-interpretacao">O que aparece no arquivo</h2>
  <table><thead><tr><th>Elemento</th><th>Comportamento do pós-processador</th></tr></thead><tbody>
  <tr><td>Comentários iniciais</td><td>Identificam operação, fresa, montagem, zero, limites e pressupostos do percurso.</td></tr>
- <tr><td>G21 / G90 / G94</td><td>O programa declara milímetros, coordenadas absolutas e avanço em mm/min.</td></tr>
+ <tr><td>G21 / G90 / G94</td><td>Unidades métricas e coordenadas absolutas. Em G94, avanços lineares usam mm/min e a indexação pura de A usa graus/min.</td></tr><tr><td>G93</td><td>Tempo inverso nos cortes rotativos simultâneos. Cada bloco tem seu próprio F. F60 significa um segundo para aquele bloco.</td></tr>
  <tr><td>G54</td><td>Usa o referencial escolhido no aplicativo. O código não cria esse zero por G92 ou G10.</td></tr>
  <tr><td>G49</td><td>O programa trabalha com a ponta zerada manualmente, sem aplicar uma tabela de compensação de comprimento de ferramenta.</td></tr>
  <tr><td>Controle de trajetória</td><td>G64 permite suavização no Mach3. G61 exige parada exata entre blocos. O desbaste híbrido alterna modos conforme o movimento. Confira os blocos e a configuração CV do comando. O GRBL usa o planejador do firmware.</td></tr>
  <tr><td>G0</td><td>Aproximações e retrações rápidas. A estimativa usa Avanço rápido e limites da máquina aplicada ao projeto; inicialmente 3.000 mm/min.</td></tr>
  <tr><td>G1 e F</td><td>Movimento linear e avanço. O exportador omite repetições quando o comando ou avanço continua vigente; não é necessário repetir G1 e F em toda linha.</td></tr>
- <tr><td>G2/G3</td><td>Trechos circulares quando a aproximação pode ser verificada. Centros I/J/K são incrementais, com G91.1 e plano correspondente. Outros trechos, incluindo entradas helicoidais, podem continuar segmentados.</td></tr>
- <tr><td>S… M3 / M5</td><td>Solicita a rotação e partida do spindle; encerra cada operação com parada. O código inclui uma espera inicial G4 P3. LinuxCNC declara G97 para interpretar S em RPM.</td></tr>
- <tr><td>Tn M6 / M30 / M2</td><td>Mach3 solicita troca manual entre operações quando necessária. GRBL e LinuxCNC não emitem M6 e exigem uma fresa por arquivo. M30 encerra o programa Mach3/GRBL; LinuxCNC usa M2.</td></tr>
+ <tr><td>G2/G3</td><td>Centros I/J/K incrementais quando aceitos. Os perfis DDCS recebem segmentos lineares. Confira o plano ativo.</td></tr>
+ <tr><td>S… M3 / M5</td><td>Partida e parada do spindle. Confira a unidade da espera. O DDCS usa milissegundos.</td></tr>
+ <tr><td>Tn M6 / M30 / M2</td><td>A pré-seleção e a troca dependem do perfil. O LinuxCNC encerra com M2. Os demais perfis usam M30.</td></tr>
  </tbody></table>
  <p>O exportador não garante arcos em toda curva. Alguns movimentos precisam permanecer lineares para respeitar a tolerância, a geometria ou a estratégia. Nesta versão, o <a href="#contorno-externo">Contorno 2D</a> usa segmentos lineares, inclusive nas rampas e guias. A ausência de G1 repetido também não modifica a trajetória.</p>
- <h2 id="gcode-troca">Troca manual no Mach3</h2>
+ <h2 id="gcode-troca">Mach3 com M0 desmarcado</h2>
  <p>A primeira ferramenta precisa estar montada e zerada antes do início, com a ferramenta atual conferida no Mach3. O primeiro <strong>Tn</strong> apenas seleciona a ferramenta; não executa M6 nem atualiza, por si só, o registro da ferramenta montada. Entre operações, mudar o número T ou a geometria da fresa gera <strong>Tn M6</strong>. Alterar somente avanço ou RPM não exige troca.</p>
  <p>Antes da troca, o programa retrai ao Z seguro compartilhado e para o spindle com <strong>M5</strong>. Configure o Mach3 em <strong>Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start</strong>. Não use <strong>Ignore Tool Change</strong>, pois a troca seria ignorada. Nesse modo manual, M6 chama <strong>M6Start</strong> e aguarda Cycle Start antes de M6End e da continuação. Consulte o <a href="https://www.machsupport.com/wp-content/uploads/2013/02/Mach3Mill_1.84.pdf" target="_blank" rel="noopener">manual oficial do Mach3, seções 10.8.3 e 10.10.3</a>.</p>
  <p>Durante a troca, monte a ferramenta indicada, ajuste novamente o Z da ponta no mesmo referencial G54, preservando X e Y, e confira a folga antes de Cycle Start. O programa mantém <strong>G49</strong>: não aplica compensação automática de comprimento. O aplicativo não instala macros, altera o Mach3 nem acrescenta posições G53 de troca.</p>
@@ -254,7 +264,7 @@ fixtureChapter('pt'),
  <p>Se os percursos desaparecerem, confira as caixas das operações e <strong>Mostrar percurso</strong>; na simulação, a opção própria começa desmarcada. Se o detalhe parecer grosseiro, confira a qualidade e o espaçamento informado; aumentar o detalhe visual não corrige um percurso impreciso. Use <strong>Ajustar</strong>, Topo ou 3D para recuperar a vista.</p>
  <p>Se SpaceMouse não conectar, confira se o driver 3DxWare e seu serviço estão disponíveis e se o navegador permite a conexão. Tente o botão Conectar novamente e clique na vista 3D para dar foco a ela. Diálogos e modos de seleção suspendem essa navegação; velocidade e eixos pertencem ao driver.</p>
  <p>Se a CNC estiver mais lenta que a estimativa, compare as unidades em mm/min, os valores no código e os limites em <strong>Configuração → Máquina</strong>. O modelo inclui aceleração, mas não reproduz exatamente o CV, LookAhead, jerk ou atrasos da sua controladora. Não existe percentual universal de aceleração que possa ser deduzido do avanço máximo.</p>
- <h2 id="solucao-problemas-relatar">Como relatar um problema reproduzível</h2>
+ <h2 id="solucao-problemas-relatar">Como relatar um problema reproduzível</h2><p>Os formulários de ajuda e envio de projeto abrem em inglês em todos os idiomas. Confira se os anexos contêm dados privados antes de enviar.</p>
  <p>Informe versão do aplicativo, navegador, operação, fresa, passo lateral, descida, tolerância, malha de apoio, área e limites Z, além da mensagem completa e dos passos. Um projeto .ofcam de exemplo reúne esses parâmetros e o STL. Compartilhe somente arquivos que possam ser divulgados; não é necessário publicar uma peça privada para descrever o erro.</p>`
 },
 {
@@ -300,9 +310,9 @@ npm run build</code></pre>
  html:`<h2 id="glossario-termos">Termos do aplicativo</h2>
  <table><thead><tr><th>Termo</th><th>Significado no Oficina CAM</th></tr></thead><tbody>
  <tr><td>STL</td><td>Malha de triângulos usada como referência da peça. O aplicativo interpreta suas coordenadas em milímetros.</td></tr>
- <tr><td>Bloco</td><td>Volume inicial nominal, definido pela caixa do STL orientado e pelas margens da montagem.</td></tr>
+ <tr><td>Bloco</td><td>Material inicial. Confira as margens em XYZ ou as dimensões do tarugo rotativo.</td></tr>
  <tr><td>Montagem</td><td>Orientação da peça, bloco, ponto zero e sentidos dos eixos compartilhados pelas operações.</td></tr>
- <tr><td>G54 / ponto zero</td><td>Referencial das coordenadas exportadas. Seu ponto físico deve coincidir com o definido na máquina.</td></tr>
+ <tr><td>G54 / ponto zero</td><td>Referencial das coordenadas exportadas. Seu ponto físico deve coincidir com o definido na máquina.</td></tr><tr><td>A</td><td>Rotação em graus absolutos em torno de X. O centro do bloco define o <a href="#zeramento-a">zero em quatro eixos</a>.</td></tr>
  <tr><td>Margem do bloco</td><td>Material acrescentado à caixa nominal em X, Y, topo ou base.</td></tr>
  <tr><td>Margem externa do faceamento</td><td>Cobertura adicional do percurso além do bloco; não muda a montagem.</td></tr>
  <tr><td>Sobremetal</td><td>Material deixado pela estratégia para uma usinagem posterior. Não é a margem de definição do bloco.</td></tr>
@@ -321,7 +331,7 @@ npm run build</code></pre>
  <tr><td>Retração / Z seguro</td><td>Movimento de afastamento / altura programada para aproximações e transferências.</td></tr>
  <tr><td>Preset</td><td>Receita editável por fresa, material e operação, aplicada explicitamente.</td></tr>
  <tr><td>Percurso</td><td>Sequência de posições calculadas para a ponta da ferramenta.</td></tr>
- <tr><td>.ofcam / .json</td><td>Projeto editável / backup de biblioteca ou configurações.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3 / GRBL 1.1 / LinuxCNC</td></tr><tr><td>Carga radial</td><td>Largura de engajamento desejada no plano XY. O valor calculado em milímetros não mede a força de corte.</td></tr>
+ <tr><td>.ofcam / .json</td><td>Projeto editável / backup de biblioteca ou configurações.</td></tr><tr><td>.tap / .nc / .ngc</td><td>Mach3, Mach4 / GRBL 1.1, FluidNC, DDCS / LinuxCNC</td></tr><tr><td>Carga radial</td><td>Largura de engajamento desejada no plano XY. O valor calculado em milímetros não mede a força de corte.</td></tr>
  </tbody></table>
  <h2 id="glossario-unidades">Conversões úteis</h2>
  <p><code>mm/s = mm/min ÷ 60</code>. <code>Diâmetro = 2 × raio</code>. <code>Ângulo total do cone = 2 × ângulo por lado</code>. Nos presets, <code>passo em mm = diâmetro × percentual ÷ 100</code>. RPM significa rotações por minuto.</p>

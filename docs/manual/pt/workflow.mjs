@@ -4,8 +4,9 @@ export const workflowChapters = [
  id:"inicio",title:"Primeiros passos",group:"Comece aqui",
  summary:"Da peça, desenho ou imagem ao percurso conferido e ao projeto salvo.",
  html:`
-<p>O Oficina CAM prepara percursos para uma máquina CNC de três eixos XYZ a partir de modelos STL, STEP, IGES e OBJ ou desenhos DXF e SVG. Você também pode importar imagens PNG e JPEG. Você define a montagem, escolhe as ferramentas e as operações, confere a remoção simulada e exporta um programa para Mach3, GRBL 1.1 ou LinuxCNC. O cálculo acontece no próprio navegador; a geometria fica no seu computador.</p>
-<p>O idioma padrão de uma instalação nova é inglês. Uma preferência de idioma já salva continua sendo respeitada. Use o seletor ao lado de <strong>Ajuda</strong>, a janela inicial ou <strong>Configurações do aplicativo</strong> para escolher português, inglês, espanhol, alemão, italiano ou francês. A documentação está disponível nos seis idiomas. Na janela inicial, marque “Não mostrar esta janela nas próximas vezes” se preferir entrar diretamente. Para exibi-la novamente, abra a engrenagem à direita do GitHub e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
+<p>O Oficina CAM calcula os percursos no seu computador a partir de modelos STL, STEP, IGES e OBJ, desenhos DXF e SVG ou imagens PNG e JPEG. Confira o bloco, as ferramentas e a remoção simulada antes de exportar com um dos <a href="#gcode-pos-processador">oito pós-processadores</a>.</p>
+<p><strong>Antes de importar</strong>, use o seletor no canto superior esquerdo. Escolha <strong>3 eixos</strong> para usinar em XYZ, inclusive <a href="#bloco-multimodelo">várias peças no mesmo bloco</a>. Para uma peça no eixo A paralelo a X, consulte <a href="#quatro-eixos">Quatro eixos</a> e <a href="#zeramento-a">Zeramento da peça</a>. Use <a href="#indexado">3+1 indexado</a> para cortar em ângulos fixos ou <a href="#rotativo">giro contínuo</a> para girar a peça durante o corte. Os dois modos são experimentais. Após a importação, abra outro projeto para trocar de modo.</p>
+<p>A interface oferece inglês, português, espanhol, alemão, italiano, francês e russo. O inglês é o padrão até você salvar uma preferência. Selecione o idioma ao iniciar, ao lado de <strong>Ajuda</strong> ou em <strong>Configurações do aplicativo</strong>. Há seis versões do manual. A interface em russo abre o manual em inglês. Para entrar diretamente no aplicativo, marque “Não mostrar esta janela nas próximas vezes”. Para recuperar a janela inicial, clique na engrenagem e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-roseta">Experimente a roseta da imagem</h2><p><a download="Rosette.dxf" href="{{example:rosette}}">Baixar o exemplo · Rosette.dxf</a></p><ol>
 <li>Abra o arquivo baixado em Importar modelo. Confirme milímetros, desenho de 88 × 88 mm e espessura de 12 mm. Use margens X e Y de 5 mm para obter um bloco de 98 × 98 mm.</li>
@@ -15,7 +16,7 @@ export const workflowChapters = [
 </ol>
 <p><a href="#entalhe-v">Entalhe em V</a> · <a href="#simulacao">Simulação e inspeção do acabamento</a></p>
 
-<h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho</h2>
+<h2 id="inicio-primeiro-trabalho">Seu primeiro trabalho em três eixos</h2>
 <ol>
 <li><strong>Escolha como começar.</strong> Na janela inicial, <strong>Começar sem salvar</strong> abre uma peça de exemplo. Para trabalhar em um arquivo desde o começo, use <strong>Criar e salvar um projeto</strong>, informe o nome e escolha o destino do <code>.ofcam</code>.</li>
 <li>Escolha <strong>Importar modelo</strong>. O navegador abre o seletor de arquivos. Em um projeto vazio no desktop, escolha <strong>Do computador</strong> ou <strong>Do SolidCraft</strong>. Confira X × Y × Z na vista. Para abrir <strong>Configurar modelo</strong>, clique no modelo na árvore do projeto.</li>
@@ -56,14 +57,15 @@ export const workflowChapters = [
 <tr><td>+ · Novo projeto</td><td>Use o + junto das abas de projeto. Ele cria outra aba quando já há trabalho e reutiliza uma aba vazia.</td></tr>
 <tr><td>Abrir projeto</td><td>Abra um projeto .ofcam com sua geometria e configurações. O trabalho atual permanece na própria aba.</td></tr>
 <tr><td>Salvar projeto</td><td>Grava diretamente o projeto. Na primeira vez, pede o destino; depois atualiza o arquivo vinculado quando o navegador permite. O nome do projeto é salvo dentro do OFCAM e pode ser diferente do nome do arquivo.</td></tr>
-<tr><td>Importar modelo</td><td>Abre um arquivo ou, em um projeto vazio no desktop, a escolha entre arquivo e SolidCraft. Se a aba atual já tiver trabalho, a importação abre em outra aba. Clique no modelo na árvore para abrir <strong>Configurar modelo</strong>.</td></tr>
+<tr><td>Importar modelo</td><td>Abre o seletor de arquivos ou, em um projeto vazio no desktop, a escolha entre arquivo e SolidCraft. No modo de <a href="#bloco-multimodelo">bloco fixo</a>, a importação adiciona peças ao mesmo bloco. Para iniciar um trabalho separado, use <strong>+</strong>.</td></tr>
 <tr><td>Configuração</td><td>Orientação, origem G54, bloco, dispositivos e máquina do projeto.</td></tr>
 <tr><td><a href="#ferramentas">Ferramentas e parâmetros de corte</a> · <a href="#presets">Presets por fresa, material e operação</a> · <a href="#maquinas">Máquinas e tempo de usinagem</a></td><td>Use o menu da biblioteca para editar cadastros reutilizáveis. Aplique a máquina ao projeto para usar seus limites de movimento.</td></tr>
 <tr><td>Ícones das operações</td><td>Abra a seta junto de Entalhe em V para acessar Gravação em Linha. Para fotos, relevos ou vetorização, comece em Importar modelo. Selecione a estratégia em Passadas dentro de Desbaste 2D ou 3D.</td></tr>
 <tr><td>Simular → Calcular</td><td>Abra a seta ao lado de <strong>Simular</strong> e escolha <strong>Calcular</strong> para recalcular as operações da árvore. No rascunho use <strong>Calcular percurso</strong> no painel da operação. O mesmo menu oferece <strong>Analisar alcance</strong>.</td></tr>
 <tr><td>Simular / Pós-processar</td><td>Abre a inspeção da remoção e a exportação de G-code no pós-processador escolhido.</td></tr>
 </tbody></table>
-<p>No cabeçalho, <strong>Ajuda → Documentação</strong> abre este manual no idioma selecionado ao lado. O ícone do GitHub leva ao código-fonte e às informações do projeto. A engrenagem à direita abre <strong>Configurações do aplicativo</strong>: transferência de cadastros, idioma, janela inicial, atualização do modelo e recuperação local. Os ícones compactos da barra se reorganizam em mais linhas quando a largura não é suficiente, sem ocultar comandos.</p>
+<p><strong>Ajuda → Documentação</strong> abre o manual no idioma selecionado, com a versão em inglês para a interface em russo. O ícone do GitHub abre o repositório. A engrenagem ao lado abre <strong>Configurações do aplicativo</strong> para transferir cadastros, escolher o idioma e ajustar a janela inicial, a atualização do modelo e a recuperação local. Em telas estreitas, os comandos ocupam mais linhas.</p>
+<p>Em <strong>Ajuda</strong>, escolha <strong>Relatar um problema</strong> ou <strong>Enviar um projeto feito</strong>. Os dois formulários do Tally estão em inglês e precisam de internet. Só a versão e a plataforma são preenchidas automaticamente. Você escolhe quais arquivos anexar. Se o formulário não carregar no aplicativo, use <strong>Abrir no navegador</strong>.</p>
 <p>No desktop, a engrenagem também oferece <strong>MCP · Assistentes de IA</strong>. Consulte o capítulo <a href="#mcp-desktop">MCP e assistentes de IA</a> para habilitar a conexão local, escolher permissões e configurar o cliente.</p>
 <h2 id="interface-atualizacoes">Atualizar o aplicativo desktop</h2>
 <p>Ao iniciar, o desktop procura uma versão estável mais recente no GitHub. O botão de versão mostra a instalada e avisa quando você pode iniciar uma atualização verificada.</p>
@@ -76,9 +78,9 @@ export const workflowChapters = [
 <h2 id="interface-painel">Abas de uma operação</h2>
 <table><thead><tr><th>Aba</th><th>Conteúdo</th></tr></thead><tbody>
 <tr><td>Passadas</td><td>Estratégia, escolha da biblioteca, preset, tolerância, espaçamentos e ajustes próprios da operação.</td></tr>
-<tr><td>Ferramenta</td><td>Geometria e medidas da fresa, avanços, RPM, referências de corte e Z seguro.</td></tr>
+<tr><td>Ferramenta</td><td>Geometria e dimensões da fresa, avanços, rotação do spindle e dados de corte.</td></tr>
 <tr><td>Geometria</td><td>Área XY, faces, cavidades ou, no contorno externo, silhueta e guias.</td></tr>
-<tr><td>Alturas</td><td>Linhas superior e inferior que delimitam o corte.</td></tr>
+<tr><td>Alturas</td><td>Limites superior e inferior de corte, altura de segurança para deslocamentos e reservas nas extremidades quando disponíveis.</td></tr>
 </tbody></table>
 <p>O rodapé do painel reúne nome, número T, cálculo e gravação da operação. Em uma operação salva, aparece somente o nome da estratégia em vez do seletor completo. <strong>Gerenciar biblioteca</strong> e <strong>Biblioteca de presets</strong> oferecem <strong>Voltar para a operação</strong> quando foram abertos a partir dela.</p>
 <h2 id="interface-vista">Vista 3D e ajuda</h2>
@@ -172,7 +174,7 @@ export const workflowChapters = [
 <tr><td>Aplicar orientação</td><td>Após digitar ângulos</td><td>Transforma a malha usada no cálculo e ajusta o bloco, conservando as margens.</td></tr>
 <tr><td>Restaurar orientação original</td><td>Retorna a 0°, 0°, 0°</td><td>Volta à orientação de entrada sem acumular giros sucessivos.</td></tr>
 </tbody></table>
-<p>Exemplo: para colocar a outra face da peça voltada para cima, uma rotação de 180° em X pode ser adequada à geometria. Depois de aplicar, confira novamente Z+, as dimensões e a posição do zero. O aplicativo não movimenta eixos A, B ou C; a peça precisa ser montada fisicamente na posição programada.</p>
+<p>Em três eixos, gire o modelo em 180° em torno de X para colocar a face oposta para cima. Confira Z+, dimensões e zero. Monte a peça nessa posição. Girar o modelo por si só não programa um movimento em A. Para usar vários ângulos na mesma fixação, consulte <a href="#indexado">Usinagem indexada</a>.</p>
 <p>Digitar um ângulo deixa uma orientação pendente e impede calcular até aplicá-la. Alterar a montagem marca os percursos existentes para recálculo. As seleções que podem ser reconhecidas são mantidas, mas inclinações podem invalidar cavidades e guias definidas no plano XY. A câmera continua independente: arrastar a imagem só muda a maneira de enxergar a mesma montagem.</p>
 <h2 id="modelo-atualizar">Atualizar o arquivo vinculado</h2>
 <p>Para uma malha ou arquivo CAD local, clique no modelo na árvore e escolha <strong>Atualizar modelo</strong>. Você também pode clicar com o botão direito no modelo. O app tenta reler o arquivo vinculado. Se a geometria for igual, mantém os percursos. Se mudou, confira as seleções reconhecidas e recalcule as operações pendentes.</p>
@@ -206,7 +208,8 @@ export const workflowChapters = [
 <tr><td>Exportar STL / Orientar peça</td><td>Exporta a malha incorporada ou abre sua orientação CAM, como no modelo importado de arquivo.</td></tr>
 </tbody></table>
 <h2 id="modelo-solidcraft-sincronizar">Sincronização, abas e recálculo</h2>
-<p>Somente a aba de projeto ativa no CAM sincroniza. Cada aba conserva seu próprio corpo, vínculo e malha; abas inativas não recebem alterações em segundo plano. A atualização também aguarda enquanto o CAM calcula, simula ou mantém uma edição pendente, e enquanto outro documento está ativo no SolidCraft. Volte à aba CAM desejada e ao documento CAD vinculado, e conclua a atividade pendente para sincronizar. Uma revisão sem mudança geométrica mantém os percursos. O aplicativo não troca automaticamente para um corpo com o mesmo nome se o original for removido ou recriado.</p>
+<p>Somente a aba de projeto ativa no CAM sincroniza. Ative o documento vinculado no SolidCraft e conclua cálculos, simulações ou edições pendentes. Se a malha permanecer igual, os percursos continuam válidos. Se o corpo foi excluído ou recriado, verifique o vínculo mesmo que o nome coincida.</p>
+<p>Para <a href="#bloco-multimodelo">várias peças no mesmo bloco</a>, abra <strong>Adicionar modelos → Do SolidCraft</strong> no desktop. Escolha um ou mais corpos do documento ativo e clique em <strong>Adicionar e vincular</strong>. Atualizar ou desvincular uma origem afeta todas as cópias daquele corpo.</p>
 <p>Quando a geometria muda, os parâmetros de usinagem são mantidos. O aplicativo tenta preservar as seleções de faces e cavidades reconhecíveis e marca as demais para revisão. Confira também a orientação, o bloco, a origem e os limites antes de recalcular; o vínculo não recalcula nem executa a usinagem automaticamente.</p>
 <h2 id="modelo-solidcraft-reconectar">Reabrir, transportar e limites da conexão</h2>
 <p>O <code>.ofcam</code> conserva a malha incorporada: você pode fechar o SolidCraft e continuar trabalhando no CAM. Quando o documento CAD está salvo, o vínculo guarda também um identificador opaco desse arquivo. Com a atualização automática habilitada, reabrir o SolidCraft ou restaurar o projeto CAM reconecta o mesmo arquivo e corpo quando a correspondência é única, mesmo que o identificador da sessão tenha mudado. Com a atualização automática desativada, use Atualizar agora para reconectar esse vínculo manualmente. Nomes iguais não bastam. Documentos ainda não salvos, arquivos movidos, vínculos antigos sem esse identificador ou correspondências ambíguas exigem selecionar e vincular o corpo novamente. Credenciais e caminhos locais completos não são gravados no projeto.</p>
@@ -227,7 +230,7 @@ export const workflowChapters = [
     id: 'bloco-origem', title: 'Bloco e ponto zero G54', group: 'Projeto e montagem',
     summary: 'Margens independentes, pontos no topo e na base e o sentido dos eixos exportados.',
     html: `
-<p>O bloco representa o material inicial e a origem define como suas coordenadas serão expressas no programa. Esses ajustes são compartilhados pela sequência. Mudar a montagem depois de criar operações é permitido, mas os percursos precisam ser recalculados.</p>
+<p>O bloco representa o material inicial. A origem G54 define as coordenadas compartilhadas pelas operações. Recalcule os percursos após alterar a montagem. O exemplo abaixo usa três eixos. Para um bloco montado no eixo A, siga as instruções de <a href="#zeramento-a">zeramento da peça</a>.</p>
 {{diagram:bloco-origem}}
 <h2 id="bloco-origem-margens">Dimensões e margens</h2>
 <table><thead><tr><th>Campo</th><th>Padrão</th><th>O que acrescenta</th></tr></thead><tbody>
@@ -238,6 +241,16 @@ export const workflowChapters = [
 </tbody></table>
 <p>Para um STL de 60 × 40 × 12 mm, margens X = 2, Y = 3, superior = 1 e inferior = 2 produzem um bloco de <strong>64 × 46 × 15 mm</strong>. No sistema reposicionado do modelo, esse bloco vai de X−2 a X62, de Y−3 a Y43 e de Z−14 a Z+1. As dimensões permanecem visíveis na vista 3D.</p>
 <p>A margem inferior acrescenta material sob o modelo. No <a href="#contorno-externo">Contorno 2D</a> em 3 eixos, use <a href="#contorno-externo-placa">Placa de sacrifício</a> para ultrapassar a base do bloco sem alterar essa margem. A <strong>margem externa do Faceamento</strong> amplia apenas a cobertura da operação.</p>
+<h2 id="bloco-multimodelo">Vários modelos no mesmo bloco em três eixos</h2>
+<ol>
+<li>Importe um modelo 3D. Em <strong>Configuração → Bloco → Tipo de bloco</strong>, escolha <strong>Dimensões fixas</strong> e informe as medidas reais em X, Y e Z. Para experimentar na simulação, coloque duas peças de 40 × 30 × 10 mm em um bloco de 120 × 60 × 12 mm.</li>
+<li>Use <strong>Adicionar modelos</strong> na árvore para trazer outra peça, <strong>Duplicar</strong> para criar uma cópia ou <strong>Padrão retangular</strong> para distribuir em linhas e colunas. Selecione uma peça e arraste as setas ou digite as distâncias até as faces do bloco. Confira a altura na vista lateral.</li>
+<li><strong>Preencher bloco</strong> reposiciona a peça selecionada e acrescenta cópias nos espaços livres. <strong>Encaixe inteligente</strong> reorganiza todas as peças pelas silhuetas. Defina o espaço entre peças, a margem nas bordas e o giro permitido em Z.</li>
+<li>Clique em <strong>Calcular encaixe</strong>. Verifique sobreposições, bordas, fixadores e passagem da fresa e do porta-ferramentas. O espaçamento por si só não garante a folga necessária. Se as posições estiverem corretas, escolha <strong>Aplicar ao bloco</strong>.</li>
+<li>Em cada operação, confira <strong>Geometria → Peças a usinar</strong>. Marque peças individuais, <strong>Todas as cópias</strong> de uma origem ou <strong>Todas as peças</strong>. Com <strong>Escolher na vista 3D</strong>, clique nas peças para marcar ou desmarcar. O Faceamento cobre todo o bloco. Depois de mover peças, revise as faces e cavidades selecionadas e recalcule.</li>
+<li>Simule o trabalho. Use <strong>Detalhe por região</strong> para inspecionar uma peça na resolução de acabamento. O volume corresponde à região e o tempo ao programa inteiro. Volte a <strong>Bloco inteiro</strong> para conferir as ligações entre as peças.</li>
+</ol>
+<p>Salve o projeto .ofcam para manter os modelos juntos. Para voltar ao bloco por margens, primeiro salve uma cópia, remova as operações da montagem e mantenha uma única peça. O aplicativo vai recentralizá-la.</p>
 <h2 id="bloco-origem-campos">Configuração da origem</h2>
 <table><thead><tr><th>Campo</th><th>Padrão / opções</th><th>Significado</th></tr></thead><tbody>
 <tr><td>Referência XY</td><td>Limites do bloco</td><td>Usa a caixa do bloco, a caixa do STL ou uma posição personalizada para escolher X0 e Y0.</td></tr>
@@ -351,11 +364,11 @@ export const workflowChapters = [
 <tr><td>Penetração · mm</td><td>Em branco</td><td>Informe a distância positiva abaixo da base do bloco. O mínimo é 0,001 mm.</td></tr>
 <tr><td>Z personalizado (G54)</td><td>Alternativa em cada referência</td><td>O valor informado é a coordenada Z desejada no zero de trabalho, não a distância ao topo do STL.</td></tr>
 <tr><td>Ver linhas na vista lateral</td><td>Comando</td><td>Ajuda a comparar faixa, peça e bloco sem alterar os parâmetros.</td></tr>
-<tr><td>Mostrar limites Z</td><td>Marcado inicialmente</td><td>Controla apenas a visibilidade das linhas azul e laranja.</td></tr>
+<tr><td>Mostrar limites Z</td><td>Marcado inicialmente</td><td>Mostra ou oculta os limites de corte e o plano de segurança sem alterar o percurso.</td></tr>
 </tbody></table>
 <h2 id="alturas-exemplo">Exemplo de referências</h2>
 <p>Considere um STL com 10 mm de altura, margem superior de 2 mm e zero G54 no topo do bloco. O topo do STL está em G54 Z−2 e sua base em Z−12. Para parar 1 mm acima da base, escolha <strong>Base do modelo STL + 1 mm</strong>: a linha inferior fica em G54 Z−11. Usar <strong>Z personalizado = −11</strong> define a mesma altura nessa montagem.</p>
-<p>Se o campo <strong>Z seguro sobre topo STL</strong> estiver em 10 mm, a coordenada correspondente será G54 Z+8 nesse exemplo. Esse campo fica em Ferramenta, mede altura sobre o STL e precisa ficar acima do bloco e da linha superior. Trocar a origem pode mudar o número exportado sem mudar a distância física.</p>
+<p>Na aba <strong>Alturas</strong>, defina <strong>Altura de segurança · mm</strong> como 10 neste exemplo de três eixos. A referência é o topo do STL, portanto o plano fica em G54 Z+8. Na furação, use <strong>Z seguro para deslocamento · mm</strong>. Confira se a retração passa acima do bloco, do limite superior e da fixação. Mudar o G54 pode alterar o valor exibido sem mudar a distância física.</p>
 <h2 id="alturas-camadas">Profundidade, passos e sobremetal</h2>
 <table><thead><tr><th>Parâmetro</th><th>O que controla</th><th>Não confundir com</th></tr></thead><tbody>
 <tr><td>Descida máxima por camada</td><td>Maior descida entre camadas. O Faceamento a usa somente com múltiplas passagens ativadas; o Contorno 2D a usa no modo múltiplo.</td><td>Profundidade total, verificada pelo comprimento livre da ferramenta.</td></tr>
@@ -442,7 +455,7 @@ export const workflowChapters = [
 <p>Os valores seguem as unidades do CAM: dimensões e tolerâncias em milímetros, avanços em mm/min, ângulos em graus e rotação em rpm. <code>toolId</code> identifica o cadastro da biblioteca; <code>toolNumber</code> é o número T da operação. Um <code>presetMaterial</code> aplica o preset correspondente à ferramenta e à estratégia, e os campos de <code>parameters</code> enviados junto substituem os valores resultantes. Uma solicitação de IA não transforma os valores iniciais em condições de corte validadas para sua máquina.</p>
 <p>Limites por faces podem usar IDs de triângulos; uma seleção por cavidade precisa existir no projeto. O MCP não inventa cadeias de cavidade nem oferece seleção interativa de todas as entidades CAD. Confira as regiões na vista 3D. Operações preservam seus próprios parâmetros de ferramenta, e as bibliotecas continuam compartilhadas e disponíveis apenas para consulta pelo MCP.</p>
 <p>Uma sequência possível é: consultar o estado e os projetos, ativar explicitamente o trabalho desejado, ler sua revisão, consultar o esquema da estratégia, adicionar a operação e acompanhar seu cálculo. Depois, peça a abertura da simulação ou uma captura da vista e revise o resultado. O MCP não envia comandos para a CNC, não inicia o spindle e não executa o programa na máquina.</p>
-<p>Em <code>export_gcode</code>, o campo opcional <code>postProcessor</code> aceita <code>mach3</code>, <code>grbl</code> ou <code>linuxcnc</code>. Sem ele, usa o pós escolhido no projeto; o padrão inicial é Mach3. Informar o campo muda somente essa exportação. As mesmas restrições de uma fresa por arquivo para GRBL/LinuxCNC são aplicadas. Consulte <a href="#gcode-pos-processador">Pós-processadores</a>.</p>
+<p>O campo opcional <code>postProcessor</code> de <code>export_gcode</code> aceita <code>mach3</code>, <code>mach4</code>, <code>grbl</code>, <code>linuxcnc</code>, <code>fluidnc</code>, <code>ddcs31</code>, <code>ddcs41</code>, <code>ddcsexpert</code>. A escolha vale só para essa exportação. Omita o campo para usar o perfil do projeto, inicialmente Mach3. O comando MCP não ativa a troca manual opcional com M0. Consulte os <a href="#gcode-pos-processador">limites dos pós-processadores</a> antes de combinar ferramentas.</p>
 <h2 id="mcp-desktop-arquivos">Importação e exportações em partes</h2>
 <p><code>import_stl</code> aceita <code>dataBase64</code> com STL binário ou ASCII de até 25 MiB antes da codificação. Os limites e a normalização do importador continuam valendo. Não há argumento de caminho local: quem fornece o conteúdo é o cliente. Para trabalhos maiores que o limite de mensagens do cliente de IA, importe o STL pela interface e use o MCP no projeto já aberto.</p>
 <p><code>export_project</code> e <code>export_gcode</code> retornam metadados e um <code>artifactId</code>. Use <code>read_artifact</code> começando no deslocamento zero, concatene o texto na ordem recebida e continue pelo <code>nextOffset</code> até <code>eof</code>. Deslocamentos e tamanhos são contados em bytes UTF-8; cada leitura tem no máximo 65.536 bytes e respeita os limites de caracteres completos. Não conte os caracteres visíveis para inventar o próximo deslocamento.</p>

@@ -4,8 +4,9 @@ export const workflowChapters = [
  id:"inicio",title:"Getting started",group:"Start here",
  summary:"From a part, drawing or image to a checked toolpath and a saved project.",
  html:`
-<p>Oficina CAM prepares toolpaths for a three-axis XYZ CNC machine from STL, STEP, IGES and OBJ models or DXF and SVG drawings. You can also import PNG and JPEG images. Define the setup, choose tools and operations, inspect simulated material removal, and export a program for Mach3, GRBL 1.1 or LinuxCNC. Calculations run in your browser; the geometry stays on your computer.</p>
-<p>A new installation defaults to English. An explicitly saved language preference is retained. Use the selector beside <strong>Help</strong>, the startup dialog or <strong>Application settings</strong> to choose English, Portuguese, Spanish, German, Italian or French. The manual is available in all six languages. In the startup dialog, select “Do not show this window next time” if you prefer to enter the app directly. To show it again, open the gear to the right of GitHub and enable <strong>Show startup window on opening</strong>.</p>
+<p>Oficina CAM calculates toolpaths locally from STL, STEP, IGES and OBJ models, DXF and SVG drawings, and PNG and JPEG images. Check the stock, tools and simulated removal before exporting with one of the <a href="#gcode-pos-processador">eight post-processors</a>.</p>
+<p><strong>Before importing</strong>, use the selector at the upper left. Choose <strong>3 axes</strong> for XYZ machining, including <a href="#bloco-multimodelo">several parts on one stock</a>. For a single part on an A axis parallel to X, see <a href="#quatro-eixos">Four axes</a> and <a href="#zeramento-a">Setting the work zero</a>. Use <a href="#indexado">indexed 3+1</a> to cut at fixed angles or <a href="#rotativo">continuous rotation</a> to turn the stock during a cut. Both modes are experimental. Once you import a part, start a new project to change modes.</p>
+<p>The interface offers English, Portuguese, Spanish, German, Italian, French and Russian. English is the default until you save a preference. Choose a language at startup, beside <strong>Help</strong> or in <strong>Application settings</strong>. Six manuals are available. Russian opens the English manual. To skip the dialog, select “Do not show this window next time”. To restore the startup dialog, use the gear icon and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-roseta">Try the rosette in the screenshot</h2><p><a download="Rosette.dxf" href="{{example:rosette}}">Download the example · Rosette.dxf</a></p><ol>
 <li>Open the downloaded file with Import model. Confirm millimeters, an 88 × 88 mm drawing and 12 mm thickness. Set X and Y margins to 5 mm to obtain 98 × 98 mm stock.</li>
@@ -15,7 +16,7 @@ export const workflowChapters = [
 </ol>
 <p><a href="#entalhe-v">V-Carve</a> · <a href="#simulacao">Simulation and finish inspection</a></p>
 
-<h2 id="inicio-primeiro-trabalho">Your first job</h2>
+<h2 id="inicio-primeiro-trabalho">Your first three-axis job</h2>
 <ol>
 <li><strong>Choose how to begin.</strong> In the startup dialog, <strong>Start without saving</strong> opens an example part. To work in a file from the beginning, use <strong>Create and save a project</strong>, enter a name, and choose the destination for the <code>.ofcam</code> file.</li>
 <li>Select <strong>Import model</strong>. The browser opens the file picker. In an empty desktop project choose <strong>From computer</strong> or <strong>From SolidCraft</strong>. Check X × Y × Z in the view. To open <strong>Configure model</strong>, click the model in the project tree.</li>
@@ -56,14 +57,15 @@ export const workflowChapters = [
 <tr><td>+ · New project</td><td>Use the + beside the project tabs. It creates a tab when the active project contains work and reuses an empty tab.</td></tr>
 <tr><td>Open project</td><td>Open an .ofcam project with its geometry and settings. Existing work stays in its tab.</td></tr>
 <tr><td>Save project</td><td>Saves the project directly. The first save asks for a destination; later saves update the linked file when supported. The project name is stored inside the OFCAM and may differ from the filename.</td></tr>
-<tr><td>Import model</td><td>Opens a file or, in an empty desktop project, the choice of file or SolidCraft. When the current tab contains work, a new import opens in another tab. Click the model in the tree for <strong>Configure model</strong>.</td></tr>
+<tr><td>Import model</td><td>Opens the file picker or, in an empty desktop project, the choice of a file or SolidCraft. In a <a href="#bloco-multimodelo">fixed stock layout</a>, imports add parts to the same stock. To start a separate job, use <strong>+</strong>.</td></tr>
 <tr><td>Setup</td><td>Orientation, G54 origin, stock, fixtures and machine for the project.</td></tr>
 <tr><td><a href="#ferramentas">Tools and cutting parameters</a> · <a href="#presets">Presets by tool, material and operation</a> · <a href="#maquinas">Machines and machining time</a></td><td>Use the library menu to edit reusable records. Apply the machine to the project to use its motion limits.</td></tr>
 <tr><td>Operation icons</td><td>Open the arrow next to V-Carve for Trace. For a photo, relief or vectorization, start with Import model. Select the roughing strategy in Passes inside 2D or 3D Roughing.</td></tr>
 <tr><td>Simulate → Calculate</td><td>Open the arrow next to <strong>Simulate</strong> and choose <strong>Calculate</strong> to recalculate operations in the tree. For a draft use <strong>Calculate toolpath</strong> in the operation panel. The same menu offers <strong>Analyze reach</strong>.</td></tr>
 <tr><td>Simulate / Post process</td><td>Opens material-removal inspection and G-code export with the selected post-processor.</td></tr>
 </tbody></table>
-<p>In the header, <strong>Help → Documentation</strong> opens this manual in the language selected beside it. The GitHub icon links to the source code and project information. The gear to its right opens <strong>Application settings</strong>: library transfer, language, startup preferences, model refresh and local recovery. Compact toolbar commands wrap onto additional rows when needed, without hiding commands.</p>
+<p><strong>Help → Documentation</strong> opens the manual for the selected language, with English for Russian. The GitHub icon opens the repository. The gear beside it opens <strong>Application settings</strong> for library transfer, language, startup preferences, model updates and local recovery. The toolbar wraps on narrow screens.</p>
+<p>Under <strong>Help</strong>, choose <strong>Report a problem</strong> or <strong>Submit a finished project</strong>. Both Tally forms are in English and require internet access. Only version and platform are filled in automatically. Choose any attachments yourself. If the form does not load inside the app, use <strong>Open in browser</strong>.</p>
 <p>On desktop, the gear also provides <strong>MCP · AI assistants</strong>. See the <a href="#mcp-desktop">MCP and AI assistants</a> chapter to enable the local connection, choose permissions and configure the client.</p>
 <h2 id="interface-atualizacoes">Updating the desktop application</h2>
 <p>At startup the desktop app checks GitHub for a newer stable release. The version button shows the installed version. A notification lets you start a verified update.</p>
@@ -76,9 +78,9 @@ export const workflowChapters = [
 <h2 id="interface-painel">Operation tabs</h2>
 <table><thead><tr><th>Tab</th><th>Contents</th></tr></thead><tbody>
 <tr><td>Passes</td><td>Strategy, library selection, preset, tolerance, spacing and operation-specific adjustments.</td></tr>
-<tr><td>Tool</td><td>Cutter geometry and dimensions, feeds, RPM, cutting references and safe Z.</td></tr>
+<tr><td>Tool</td><td>Cutter geometry and dimensions, feeds, spindle speed and cutting data.</td></tr>
 <tr><td>Geometry</td><td>XY area, faces, cavities or, for outside profiling, silhouette and tabs.</td></tr>
-<tr><td>Heights</td><td>Upper and lower lines that bound the cut.</td></tr>
+<tr><td>Heights</td><td>Upper and lower cutting limits, safe height for travel and end reserves where applicable.</td></tr>
 </tbody></table>
 <p>The panel footer groups the name, T number, calculation and operation-saving controls. A saved operation shows only its strategy name instead of the full selector. <strong>Manage library</strong> and <strong>Preset library</strong> offer <strong>Back to operation</strong> when opened from an operation.</p>
 <h2 id="interface-vista">3D view and help</h2>
@@ -172,7 +174,7 @@ export const workflowChapters = [
 <tr><td>Apply orientation</td><td>After entering angles</td><td>Transforms the mesh used for calculation and adjusts the stock while retaining its margins.</td></tr>
 <tr><td>Restore original orientation</td><td>Returns to 0°, 0°, 0°</td><td>Returns to the input orientation without accumulating successive rotations.</td></tr>
 </tbody></table>
-<p>For example, rotate the part 180° about X to bring the opposite side up. After applying it, check Z+, the dimensions and zero position again. The app does not move A, B or C rotary axes. Mount the part in the programmed orientation.</p>
+<p>In a three-axis job, rotate the model 180° about X to bring the opposite face up. Check Z+, dimensions and work zero again. Mount the part in that orientation. A model rotation alone does not program an A move. For several angles in one setup, see <a href="#indexado">indexed machining</a>.</p>
 <p>Entering an angle leaves a pending orientation and prevents calculation until it is applied. Changing the setup marks existing toolpaths for recalculation. Recognizable selections are retained, but tilting can invalidate cavities and tabs defined in the XY plane. The camera remains independent. Dragging the image only changes the view.</p>
 <h2 id="modelo-atualizar">Updating the linked file</h2>
 <p>For a locally imported mesh or CAD file, click the model in the tree and choose <strong>Update model</strong>. You can also right-click the model. The app tries to read the linked file again. With unchanged geometry it preserves toolpaths. If geometry changed, check which selections were matched and recalculate pending operations.</p>
@@ -206,7 +208,8 @@ export const workflowChapters = [
 <tr><td>Export STL / Orient part</td><td>Exports the embedded mesh or opens its CAM orientation, as with a model imported from a file.</td></tr>
 </tbody></table>
 <h2 id="modelo-solidcraft-sincronizar">Synchronization, tabs and recalculation</h2>
-<p>Only the active CAM project tab synchronizes. Each tab keeps its own body, link and mesh; inactive tabs do not receive changes in the background. Updating also waits while CAM calculates, simulates or has a pending edit, and while another document is active in SolidCraft. Return to the desired CAM tab and the linked CAD document, and finish the pending activity to synchronize. A revision with unchanged geometry retains toolpaths. The application does not automatically switch to a same-named body when the original is deleted or recreated.</p>
+<p>Only the active CAM project tab synchronizes. Activate the linked SolidCraft document and finish any calculation, simulation or pending edit. An unchanged mesh retains its toolpaths. If a body was deleted or recreated, verify the link even when the name matches.</p>
+<p>For <a href="#bloco-multimodelo">several parts on one stock</a>, open <strong>Add models → From SolidCraft</strong> on desktop. Choose one or more bodies in the active document and select <strong>Add and link</strong>. Updating or unlinking a source affects all copies of that body.</p>
 <p>When geometry changes, machining parameters are retained. The app attempts to preserve recognizable face and cavity selections and flags the others for review. Also check orientation, stock, origin and limits before recalculating; the link does not automatically recalculate or run machining.</p>
 <h2 id="modelo-solidcraft-reconectar">Reopening, transferring and connection limits</h2>
 <p>The <code>.ofcam</code> retains the embedded mesh: you can close SolidCraft and continue working in CAM. For a saved CAD document, the link also stores an opaque identifier for that file. With automatic updates enabled, reopening SolidCraft or restoring the CAM project reconnects the same file and body when the match is unique, even if the session ID has changed. With automatic updates disabled, use Update now to reconnect that link manually. Matching names are insufficient. Unsaved documents, moved files, older links without this identifier or ambiguous matches require selecting and linking the body again. Credentials and full local paths are not saved in the project.</p>
@@ -227,7 +230,7 @@ export const workflowChapters = [
  id:'bloco-origem',title:'Stock and G54 zero',group:'Project and setup',
  summary:'Independent margins, points on the top and bottom, and the directions of the exported axes.',
  html:`
-<p>Stock represents the starting material, and the origin defines how coordinates are expressed in the program. The sequence shares these settings. You may change the setup after creating operations, but their toolpaths must be recalculated.</p>
+<p>Stock represents the starting material. The G54 origin determines the coordinates shared by the operations. Recalculate after a setup change. The example below uses three axes. For stock mounted on A, follow <a href="#zeramento-a">Setting the work zero</a>.</p>
 {{diagram:bloco-origem}}
 <h2 id="bloco-origem-margens">Dimensions and margins</h2>
 <table><thead><tr><th>Field</th><th>Default</th><th>What it adds</th></tr></thead><tbody>
@@ -238,6 +241,16 @@ export const workflowChapters = [
 </tbody></table>
 <p>For a 60 × 40 × 12 mm STL, margins X = 2, Y = 3, top = 1 and bottom = 2 produce <strong>64 × 46 × 15 mm</strong> stock. In the repositioned model coordinate system, that stock spans X−2 to X62, Y−3 to Y43, and Z−14 to Z+1. The dimensions remain visible in the 3D view.</p>
 <p>The bottom margin adds material below the model. In 3-axis <a href="#contorno-externo">2D Contour</a>, choose <a href="#contorno-externo-placa">Spoilboard</a> to cut below the stock without changing this margin. The <strong>external Face Milling margin</strong> extends only the area covered by that operation.</p>
+<h2 id="bloco-multimodelo">Several models on one stock in three axes</h2>
+<ol>
+<li>Import a 3D model. In <strong>Setup → Stock → Stock type</strong>, choose <strong>Fixed dimensions</strong> and enter the measured X, Y and Z sizes. For example, try two 40 × 30 × 10 mm parts on 120 × 60 × 12 mm stock in simulation.</li>
+<li>Use <strong>Add models</strong> in the tree for a different part, <strong>Duplicate</strong> for another copy or <strong>Rectangular pattern</strong> for rows and columns. Select a part and drag the arrows or enter its distances from the stock faces. Check its height from the side.</li>
+<li><strong>Fill stock</strong> repositions the selected part and adds copies around the others. <strong>Smart nesting</strong> rearranges all parts by their outlines. Set the part spacing, edge margin and allowed Z rotation.</li>
+<li>Choose <strong>Preview layout</strong>. Check overlaps, edges, clamps and room for the cutter and holder. Spacing alone does not guarantee clearance. Choose <strong>Apply to stock</strong> only when the layout is satisfactory.</li>
+<li>In each operation, check <strong>Geometry → Parts to machine</strong>. Select individual parts, <strong>All copies</strong> of a source or <strong>All parts</strong>. <strong>Pick in 3D view</strong> toggles parts by clicking. Face Milling covers the whole stock. After moving parts, review face and cavity selections and recalculate.</li>
+<li>Simulate the job. Use <strong>Region detail</strong> to inspect one part at finishing resolution. Volume refers to that region, while time covers the whole program. Return to <strong>Entire stock</strong> to check transfers between parts.</li>
+</ol>
+<p>Save the .ofcam project to keep the models together. To return to margin-based stock, save a copy first, remove the layout operations and keep one part. The app recenters it.</p>
 <h2 id="bloco-origem-campos">Origin settings</h2>
 <table><thead><tr><th>Field</th><th>Default / options</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>XY reference</td><td>Stock bounds</td><td>Uses the stock box, STL box or a custom position to choose X0 and Y0.</td></tr>
@@ -351,11 +364,11 @@ export const workflowChapters = [
 <tr><td>Penetration · mm</td><td>Blank</td><td>Enter a positive distance below the stock bottom. The minimum is 0.001 mm.</td></tr>
 <tr><td>Custom Z (G54)</td><td>An alternative for either reference</td><td>The entered value is the desired Z coordinate relative to work zero, not the distance from the STL top.</td></tr>
 <tr><td>View lines from the side</td><td>Command</td><td>Helps compare the range, part and stock without changing parameters.</td></tr>
-<tr><td>Show Z limits</td><td>Initially checked</td><td>Controls only the visibility of the blue and orange lines.</td></tr>
+<tr><td>Show Z limits</td><td>Initially checked</td><td>Shows or hides the cutting limits and safety plane without changing the toolpath.</td></tr>
 </tbody></table>
 <h2 id="alturas-exemplo">Reference example</h2>
 <p>Consider a 10 mm tall STL with a 2 mm top margin and G54 zero at the stock top. The STL top is G54 Z−2 and its bottom is Z−12. To stop 1 mm above the bottom, choose <strong>STL model bottom + 1 mm</strong>: the lower line becomes G54 Z−11. <strong>Custom Z = −11</strong> defines the same height in this setup.</p>
-<p>If <strong>Safe Z above STL top</strong> is 10 mm, the corresponding coordinate in this example is G54 Z+8. This field is in Tool, measures height above the STL, and must remain above the stock and upper line. Changing the origin may change the exported number without changing the physical distance.</p>
+<p>In <strong>Heights</strong>, set <strong>Safe height · mm</strong> to 10 in this three-axis example. The reference is the STL top, so the plane is G54 Z+8. Drilling uses <strong>Safe travel Z · mm</strong>. Verify that the retract clears the stock, upper limit and workholding. Changing G54 can change the displayed coordinate without changing the physical distance.</p>
 <h2 id="alturas-camadas">Depth, steps and stock to leave</h2>
 <table><thead><tr><th>Parameter</th><th>What it controls</th><th>Do not confuse with</th></tr></thead><tbody>
 <tr><td>Maximum stepdown</td><td>Largest descent between layers. Face Milling uses it only when multiple passes are enabled; 2D Contour uses it in multiple-pass mode.</td><td>Total depth, checked against the tool's free length.</td></tr>
@@ -441,7 +454,7 @@ export const workflowChapters = [
 <p>Values use CAM units: dimensions and tolerances in millimeters, feeds in mm/min, angles in degrees and spindle speed in rpm. <code>toolId</code> identifies the library record; <code>toolNumber</code> is the operation's T number. A <code>presetMaterial</code> applies the matching tool/strategy preset, and any accompanying <code>parameters</code> fields override the resulting values. An AI request does not turn initial values into cutting conditions validated for your machine.</p>
 <p>Face boundaries can use triangle IDs; a cavity selection must already exist in the project. MCP does not invent cavity chains or offer interactive selection of every CAD entity. Inspect regions in the 3D view. Operations retain their own tool parameters, and libraries remain shared and accessible through MCP for inspection only.</p>
 <p>One possible sequence is to query status and projects, explicitly activate the intended job, read its revision, inspect the strategy schema, add an operation and track its calculation. Then request simulation or a view capture and review the result. MCP does not send commands to a CNC, start the spindle or execute the program on the machine.</p>
-<p>In <code>export_gcode</code>, the optional <code>postProcessor</code> field accepts <code>mach3</code>, <code>grbl</code> or <code>linuxcnc</code>. When omitted, it uses the project choice; the initial default is Mach3. Providing this field changes only that export. The same one-cutter-per-file restrictions for GRBL/LinuxCNC apply. See <a href="#gcode-pos-processador">Post-processors</a>.</p>
+<p>The optional <code>postProcessor</code> field in <code>export_gcode</code> accepts <code>mach3</code>, <code>mach4</code>, <code>grbl</code>, <code>linuxcnc</code>, <code>fluidnc</code>, <code>ddcs31</code>, <code>ddcs41</code>, <code>ddcsexpert</code>. It affects only this export. Omit it to use the project profile, initially Mach3. The MCP command does not enable the optional manual M0. Check <a href="#gcode-pos-processador">post-processor limits</a> before combining tools.</p>
 <h2 id="mcp-desktop-arquivos">Import and chunked exports</h2>
 <p><code>import_stl</code> accepts <code>dataBase64</code> containing binary or ASCII STL up to 25 MiB before encoding. Importer limits and normalization still apply. There is no local-path argument: the client supplies the content. For work exceeding the AI client's message limit, import the STL through the interface and use MCP with the already open project.</p>
 <p><code>export_project</code> and <code>export_gcode</code> return metadata and an <code>artifactId</code>. Use <code>read_artifact</code> starting at offset zero, concatenate text in the received order and continue at <code>nextOffset</code> until <code>eof</code>. Offsets and lengths count UTF-8 bytes; each read is at most 65,536 bytes and preserves complete character boundaries. Do not count visible characters to invent the next offset.</p>

@@ -1,5 +1,29 @@
 // Match each caption to the example visible in the localized capture.
 export const pictureCaptions={
+  "rotary-setup": {
+    "en": "Indexed setup for the sample handle. Check the stock length and the position of the A axis in Y and Z.",
+    "pt": "Bloco do cabo de exemplo no modo indexado. Confira o comprimento e a posição do eixo A em Y e Z.",
+    "es": "Material del mango de ejemplo en modo indexado. Compruebe la longitud y la posición del eje A en Y y Z.",
+    "de": "Rohteil für den Beispielgriff im indexierten Betrieb. Länge und Lage der A-Achse in Y und Z prüfen.",
+    "it": "Grezzo dell’impugnatura di esempio in modalità indicizzata. Verificare lunghezza e posizione dell’asse A in Y e Z.",
+    "fr": "Brut de la poignée d’exemple en mode indexé. Vérifiez la longueur et la position de l’axe A en Y et Z."
+  },
+  "rotary-index": {
+    "en": "Four roughing positions calculated in one batch. Review the first toolpath before adding all four operations.",
+    "pt": "Quatro posições de desbaste calculadas juntas. Confira o primeiro percurso antes de adicionar as quatro operações.",
+    "es": "Cuatro posiciones de desbaste calculadas juntas. Revise la primera trayectoria antes de añadir las cuatro operaciones.",
+    "de": "Vier Schrupppositionen in einem Durchgang berechnet. Die erste Werkzeugbahn vor dem Hinzufügen aller vier Operationen prüfen.",
+    "it": "Quattro posizioni di sgrossatura calcolate insieme. Controllare il primo percorso prima di aggiungere le quattro operazioni.",
+    "fr": "Quatre positions d’ébauche calculées ensemble. Vérifiez la première trajectoire avant d’ajouter les quatre opérations."
+  },
+  "rotary-cut": {
+    "en": "Spiral finishing on the handle with T3. The simulation shows the cut surface and the uncut cylinder in oak.",
+    "pt": "Acabamento do cabo em espiral com a T3. A simulação em carvalho mostra a superfície usinada e a parte ainda cilíndrica.",
+    "es": "Acabado en espiral del mango con T3. La simulación en roble muestra la superficie mecanizada y la parte todavía cilíndrica.",
+    "de": "Spiralförmiges Schlichten des Griffs mit T3. Die Simulation in Eiche zeigt die bearbeitete Fläche und den noch zylindrischen Teil.",
+    "it": "Finitura a spirale dell’impugnatura con T3. La simulazione in rovere mostra la superficie lavorata e la parte ancora cilindrica.",
+    "fr": "Finition en spirale de la poignée avec T3. La simulation en chêne montre la surface usinée et la partie encore cylindrique."
+  },
   "workspace": {
     "en": "A DXF rosette with the V-Carve toolpath and a preserved central opening.",
     "pt": "Roseta em DXF com o percurso do Entalhe em V e a abertura central preservada.",
