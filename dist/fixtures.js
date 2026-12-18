@@ -66,7 +66,7 @@ function rectangleSegmentDistance(a,b,w,d){
  for(const x of [-w,w])for(const y of [-d,d])distance=Math.min(distance,pointSegmentDistance(x,y,a,b));
  return distance;
 }
-function componentGeometry(p){
+export function componentGeometry(p){
  if(!p||!['flat','ball','tapered-ball','drill','vbit'].includes(p.tool)||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
  validateTaper(p);validateToolReachParameters(p);
  if(p.tool==='ball'&&p.flute<p.diameter/2)throw Error('Verificação de fixadores: corte útil menor que o raio da ponta.');
@@ -192,4 +192,43 @@ export function assertFixtureClearance(report){
  if(!report||!['clear','collision','incomplete'].includes(report.status)||!Array.isArray(report.collisions))throw Error('Verificação de fixadores ausente ou inválida.');
  if(report.collisions.length){const hit=report.collisions[0],component={cutter:'fresa',shank:'haste',holder:'porta-ferramenta'}[hit.component]??'ferramenta',error=Error('Fixador “'+hit.fixtureName+'”: interferência com '+component+' ou com a folga de segurança. Revise a posição do fixador e o percurso.');error.code='FIXTURE_COLLISION';error.fixtureReport=report;throw error;}
  return report;
+}
+
+// Playback shares the NC audit's analytic components, fixture clearances,
+// arc padding and conservative G0 envelope. Locate first entry, not deepest
+// penetration. A rapid envelope alone is reported as a safety limit.
+export function simulationFixtureProbe(input,margin){
+ const fixtures=validateFixtures(input).map(f=>{
+  const angle=f.rotation*Math.PI/180;
+  const mounted={...f,cos:Math.cos(angle),sin:Math.sin(angle)};
+  return {mounted,near:{...mounted,clearance:f.clearance+margin},
+   extent:(f.type==='box'?Math.hypot(f.width,f.depth):f.diameter)/2+f.clearance+margin};
+ });
+ return (components,a,b,arc=false,kind='cut')=>{
+  let best=null;
+  const segment={a,b,arc,kind};
+  const rapid=kind==='rapid'&&a.filter((x,i)=>Math.abs(x-b[i])>epsilon).length>1;
+  for(const {mounted:f,near,extent} of fixtures){
+   for(const c of components){
+    if(Math.min(a[2],b[2])+c.low>f.z+f.height+near.clearance+.002||
+       Math.max(a[2],b[2])+c.high<f.z-near.clearance-.002||
+       !rapid&&pointSegmentDistance(f.x,f.y,a,b)>extent+c.radius+.002)continue;
+    const hit=segmentCollision(segment,f,c);
+    if(!hit){
+     if(!best&&segmentCollision(segment,near,c))best={component:c.name,obstacle:'fixture',name:f.name,id:f.id,collision:false};
+     continue;
+    }
+    let lo=0,hi=hit.fraction??1;
+    if(segmentCollision({...segment,b:a},f,c))hi=0;
+    for(let i=0;i<28&&hi-lo>1e-9;i++){
+     const mid=(lo+hi)/2,point=a.map((v,j)=>v+mid*(b[j]-v));
+     if(segmentCollision({...segment,a:rapid?a:point,b:point},f,c))hi=mid;
+     else lo=mid;
+    }
+    if(!best?.collision||hi<best.fraction)best={component:c.name,obstacle:'fixture',name:f.name,id:f.id,
+     collision:true,fraction:hi,conservative:f.clearance>0||arc||hit.conservative};
+   }
+  }
+  return best;
+ };
 }

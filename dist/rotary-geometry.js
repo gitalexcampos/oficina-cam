@@ -3,6 +3,41 @@
 // asymmetric. Work from the same source on every index, never from the last pose.
 const rad=Math.PI/180;
 const up=x=>Math.ceil((x-1e-9)*1000)/1000;
+
+// Axial stations (X, outside radius) from the rolled end bead to the
+// crown of the grip. A mirrored profile keeps both ends concentric with A.
+export function rotaryDemoModel(){
+ const length=80,axis=18,sectors=48,flutes=6;
+ const half=[[0,16.5],[.4,17],[1.15,17.54],[2.4,17.89],[3.8,18],[5.2,18],
+  [6.7,17.82],[8,17.28],[9.8,16.48],[11.3,16.02],[12.8,15.85],[14.4,15.92],
+  [16.4,16.13],[18.6,16.47],[21,16.78],[24.5,17.12],[29,17.42],[34,17.61],[40,17.7]];
+ const stations=half.concat(half.slice(0,-1).reverse().map(([x,r])=>[length-x,r]));
+ // Round toward the spindle: trig noise at the bead must not make the
+ // automatic stock chooser round a 36 mm diameter up to 36.001 mm.
+ const inward=v=>Math.trunc(v*1e9)/1e9;
+ const rings=stations.map(([x,radius])=>{
+  // Rotate the sampling spokes with the channels so each valley follows
+  // a coherent, gently twisted line. Ease its depth into the end collars.
+  const twist=30*rad*Math.max(0,Math.min(1,(x-13)/(length-26)));
+  const u=Math.max(0,Math.min(1,(Math.min(x,length-x)-13)/11));
+  const depth=1.85*u*u*(3-2*u);
+  return Array.from({length:sectors},(_,i)=>{
+   const a=2*Math.PI*i/sectors,r=radius-depth*((1+Math.cos(flutes*a))/2)**2;
+   return [x,axis+inward(r*Math.cos(a+twist)),-axis+inward(r*Math.sin(a+twist))];
+  });
+ });
+ const triangles=[],first=rings[0],last=rings.at(-1);
+ for(let j=0;j<sectors;j++){
+  const k=(j+1)%sectors;
+  for(let i=1;i<rings.length;i++){
+   const a=rings[i-1][j],b=rings[i-1][k],c=rings[i][j],d=rings[i][k];
+   triangles.push([...a,...b,...c],[...b,...d,...c]);
+  }
+  triangles.push([0,axis,-axis,...first[k],...first[j]],[length,axis,-axis,...last[j],...last[k]]);
+ }
+ return {size:[length,axis*2,axis*2],triangles};
+}
+
 export function indexedDefaults(model){
  const [x,y,z]=model.size.map(v=>Math.ceil(v*1000)/1000);
  return {axis:'A',shape:'box',length:x,width:y,height:z,offsetY:0,offsetZ:0,
@@ -76,7 +111,8 @@ export function createIndexedGeometry(source,rotation,config,rotateModel,error=k
  function parameters(p,view=pose(p.rotaryAngle)){
   if(p.rotaryAngle!==view.angle||p.assemblyIds||p.restMachining||p.areaMode==='dxf-profile'||
     ['photo','trace','vcarve'].includes(p.operation)||p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous')fail('unsupported');
-  return {...p,...view.setup,safe:Number.isFinite(p.safe)?Math.max(p.safe,view.minSafe):p.safe};
+  const hold=up(view.setup.marginX),rotarySides=p.rotarySides??{left:hold,right:hold};
+  return {...p,...view.setup,rotarySides,safe:Number.isFinite(p.safe)?Math.max(p.safe,view.minSafe):p.safe};
  }
  return {config:c,pose,parameters,safety,radius};
 }

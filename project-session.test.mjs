@@ -4,7 +4,7 @@ import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profi
 import {getPostProcessor} from './dist/post-processors.js';
 import {validateFixtures} from './dist/fixtures.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
-import {translateText} from './dist/i18n.js';
+import {translateText,selectedOperationsLabel} from './dist/i18n.js';
 import {flatFinishIcon} from './dist/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
  const context={fixtureManager:null,validateFixtures,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
-  projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
+  projectSource:null,linkedSTLHandle:null,projectFileHandle:null,projectAutosaveEnabled:false,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},
   projectDefaultView:{yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true},
   originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
@@ -69,7 +69,7 @@ function harness(names){
  for(const key of ['shankDiameter'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of context.rotationIds)context.$(id).value='0';
  context.$('project-name').value='Projeto de teste';context.$('filename').textContent='original.stl';context.$('tool-number').value='2';context.$('cavity-height-mode').value='auto';context.$('cavity-height').value='0';
- Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(context);vm.runInContext([...new Set([...names,'setProjectPostProcessor','readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry','currentModelName','setModelNameLabels'])].map(appFunction).join('\n'),context);
+ Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(context);vm.runInContext([...new Set([...names,'setProjectPostProcessor','readParameters','captureProjectParameters','captureSharedSetup','updateRecalculationProgress','stlFingerprint','sameSTLGeometry','currentModelName','setModelNameLabels'])].map(appFunction).join('\n'),context);
  return {context,nodes,messages,workers,calls};
 }
 

@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import {createRotaryHardware} from './dist/rotary-hardware.js';
 import {rotaryFixtureSolids} from './dist/rotary-collisions.js';
 import {indexedFrame} from './dist/rotary-simulation.js';
+import {indexedEnvelope} from './dist/rotary-geometry.js';
+import {cylindricalFrame} from './dist/rotary-trace-simulation.js';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {projectViewDirection} from './dist/view-cube.js';
 
 const c={length:80,width:34,height:34,shape:'cylinder'};
@@ -84,4 +88,39 @@ assert.deepEqual(draw(-.7,true),frame);
 assert.deepEqual(draw(1.18,false),frame);
 assert.ok(frame.scale<draw(0,false,null).scale);
 assert.deepEqual(a,initial);
+
+// Exercise the app's real canvas helper at the physical G54 of a rotated
+// workpiece. The per-operation display must use the actual common safe Z.
+{
+ const text=readFileSync(new URL('./dist/app.js',import.meta.url),'utf8');
+ const drawCode=text.slice(text.indexOf('function drawLimits('),text.indexOf('function clearSimulation()'));
+ for(const mode of ['indexed','indexing','continuous']){
+  const ctx=context(),labels=[],backplates=[];
+  ctx.measureText=t=>({width:t.length*6});
+  ctx.fillText=(t,x,y)=>{if(t.includes(' · G54 '))labels.push(t);};
+  ctx.fillRect=(x,y,w,h)=>backplates.push({x,y,w,h});
+  const W=820,H=680,drawLimits=runInNewContext(drawCode+';drawLimits',{ctx,W,H,translateText:x=>x,simActive:true});
+  const p={rotarySides:{left:11,right:9},safe:12};
+  const active={p,limits:{top:0,bottom:-34}};
+  const sim={config:c,result:{origin:{position:[40,17,-17]},operations:[{result:active}]},
+   operationIndex:0,rotation:Math.PI/2,angle:90,frame:indexedFrame,view,plan:{safeZ:39.25},
+   kind:mode==='indexing'?'index':'cut',cylindrical:mode==='continuous'};
+  const host={ctx,W,H,projectViewDirection,yaw:-.15,pitch:.58,roll:0,zoom:1.12,panX:0,panY:0,
+   stock:true,paths(){},limits:drawLimits,envelope:indexedEnvelope};
+  const render=()=>sim.cylindrical?cylindricalFrame(sim,{draw(){}},host):indexedFrame(sim,view,{draw(){}},host);
+  render();
+  for(const label of ['Segurança · G54 Z39.250','Esquerda · G54 X-29.000','Direita · G54 X31.000'])
+   assert(labels.includes(label),mode+' '+label);
+  assert.equal(labels.includes('Inferior · G54 Z0.000'),mode==='indexed');
+  for(const [i,b] of backplates.entries()){
+   assert(b.y+b.h<H-110||b.x+b.w<W/2-220||b.x>W/2+220);
+   for(const q of backplates.slice(0,i))assert(b.x+b.w<q.x||q.x+q.w<b.x||b.y+b.h<q.y||q.y+q.h<b.y);
+  }
+  if(mode==='indexed'){
+   labels.length=0;active.limits.bottom=-14;render();
+   assert(labels.includes('Inferior · G54 Z3.000'),'a shallower manual floor must remain visible');
+  }
+  labels.length=0;host.limits=null;render();assert.deepEqual(labels,[]);
+ }
+}
 console.log('PASS: shared 3+1 fixture solids, camera bounds, hidden jaw, machine-side reversal, warning colours, fixed tailstock, rotating jaws and both model/stock passes.');

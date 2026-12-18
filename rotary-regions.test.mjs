@@ -108,6 +108,21 @@ for(const strategy of ['circular','longitudinal','spiral']){
 // Adjacent half-open windows are allowed. A positive overlap, including
 // across 0° and the 360° equivalent of a negative angle, must be rejected.
 const run=(regions,params={},cutter={})=>rotarySurfacePaths(model,tool({regions,...params},cutter));
+{
+ const p=tool({regions:[band,other]},{rotarySides:{left:6.3001,right:7.1024}});
+ const original=structuredClone(p),result=rotarySurfacePaths(model,p);
+ assert.deepEqual(p,original);
+ assert.equal(result.stats.regions[0].centerX0,-8.449);
+ assert.equal(result.stats.regions[1].centerX1,7.647);
+ verify(result,p);
+ // Intersect a stricter left clamp and a stricter right manual boundary.
+ const restricted=rotarySurfacePaths(model,p,()=>{},'en',{lo:-7.3,hi:8.0,failure:'fixture'});
+ assert.equal(restricted.stats.regions[0].centerX0,-7.3);
+ assert.equal(restricted.stats.regions[1].centerX1,7.647);
+ for(const sides of [{left:-1,right:0},{left:0,right:NaN},{left:14,right:5},{left:20,right:0},null,{}]){
+  assert.throws(()=>rotarySurfacePaths(model,{...p,rotarySides:sides}),/left and right/);
+ }
+}
 const adjacent=[band,{...band,a0:50,span:70},{...band,x0:band.x1,x1:other.x1}];
 assert.doesNotThrow(()=>run(adjacent));
 const all={...band,a0:-360,span:360};

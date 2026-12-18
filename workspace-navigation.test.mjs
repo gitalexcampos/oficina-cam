@@ -74,7 +74,7 @@ function ribbonNode(cls){
 }
 const ribbonContext={
  active:null,activeGrouping:null,presetLibrary:{},machineLibrary:{},reachAnalysis:{},onCalculateProgram(){calculations++;},
- showPresetReview(){},$(){return {disabled:false};},
+ showPresetReview(){},supportsOperation(){return true;},$(){return {disabled:false};},
  make(tag,cls){return ribbonNode(cls);},group(){return ribbonNode('row');},q(selector){if(!controls.has(selector))controls.set(selector,{disabled:true,clicks:0,click(){this.clicks++;}});return controls.get(selector);},
  command(parent,label,image,onclick){const node=Object.assign(ribbonNode('command'),{label,image,onclick});parent.append(node);commands.push(node);return node;},
  onNewOperation(op,resume){newOperations.push(op);if(acceptNewOperation)resume();},canCreateOperation(){return createAllowed;},
@@ -108,7 +108,8 @@ tools.onclick();assert.deepEqual(openedOperations.pop(),['library',undefined]);
 assert.equal(translateText('Agrupamento de ferramentas','en'),'Tool group');
 assert.equal(translateText('Agrupamento de ferramentas','es'),'Agrupación de herramientas');
 assert.equal(translateText('Máquinas','en'),'Machines');
-assert.deepEqual(ribbon.children.map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Entalhe em V','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
+assert.deepEqual(ribbon.children.filter(item=>item.dataset.rotaryAction).map(item=>item.dataset.rotaryAction),['rough','model','relief','trace']);
+assert.deepEqual(ribbon.children.filter(item=>!item.dataset.rotaryAction).map(item=>item.label??item.children[0].label),['Faceamento','Desbaste 2D','Entalhe em V','Contorno 2D','Desbaste 3D','Paralelo 3D','Contorno 3D em Z','Crista Constante','Furação']);
 const [engrave,engraveArrow,engraveMenu]=ribbon.children[2].children;
 assert.equal(engrave.image,'vcarve');
 assert.deepEqual(engraveMenu.children.map(item=>[item.label,item.image]),[['Gravação em Linha','trace']]);
@@ -174,13 +175,14 @@ assert.ok(!source.includes("panelCommand(fileCommands,'Projeto'"),'project setti
 
 // The model entry point is source-aware. Web keeps its direct STL picker;
 // desktop chooses PC/SolidCraft, and loaded models share one configuration pane.
-const modelStart=source.indexOf(" page('model'"),modelEnd=source.indexOf(' let reachReturn=',modelStart),modelRibbonStart=source.indexOf(' const importButton='),modelRibbonEnd=source.indexOf(" panelCommand(group('PREPARAÇÃO')",modelRibbonStart);
+const modelStart=source.indexOf(" page('model'"),modelEnd=source.indexOf(' let reachReturn=',modelStart),modelRibbonStart=source.indexOf(' const importButton='),modelRibbonEnd=source.indexOf(' const preparation=group(',modelRibbonStart);
+assert.ok(modelStart>0&&modelEnd>modelStart&&modelRibbonStart>0&&modelRibbonEnd>modelRibbonStart,'model panel and import command must be isolated from the rest of initWorkspace');
 const modelNodes=new Map(),modelButtons=[],modelCalls=[],modelOpens=[];
 function modelElement(tag='div',text=''){return {...element(),tag,textContent:text,hidden:false,disabled:false,append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);}};}
 const modelHint=modelElement('p'),modelUpload=modelElement('label'),modelSection=modelElement('section');modelSection.querySelector=()=>modelHint;
 const modelNode=id=>{if(!modelNodes.has(id))modelNodes.set(id,modelElement());return modelNodes.get(id);};modelNode('file').closest=selector=>selector==='section'?modelSection:modelUpload;modelNode('file').click=()=>modelCalls.push('fallback-picker');
 let modelSource={kind:'none',desktop:false,busy:false,canImport:true,key:'initial'},modelNavigationAllowed=true,deferredModelOpen=null;
-const modelContext={pages:{},sets:{model:{title:''}},active:null,fileCommands:{},$:modelNode,getModelSource:()=>modelSource,
+const modelContext={ribbon:{dataset:{workbench:'xyz'}},pages:{},sets:{model:{title:''}},active:null,fileCommands:{},$:modelNode,getModelSource:()=>modelSource,
  page(id,label,node){modelContext.pages[id]={label,node:{querySelector:()=>node}};},
  make(tag,cls,text){const node=modelElement(tag,text);node.className=cls;modelButtons.push(node);return node;},
  onRefreshModel(){modelCalls.push('refresh');},onExportModel(){modelCalls.push('export');},importModel(){modelCalls.push('picker');},onOpenSolidCraft(){modelCalls.push('solidcraft');},
@@ -197,6 +199,9 @@ modelButton('model-import-computer').onclick();assert.equal(modelCalls.at(-1),'p
 modelNavigationAllowed=false;modelButton('model-import-solidcraft').onclick();assert.equal(cadHost.hidden,true);assert.notEqual(modelCalls.at(-1),'solidcraft','a rejected/deferred draft guard never opens the connector');deferredModelOpen();assert.equal(cadHost.hidden,false);assert.equal(modelCalls.at(-1),'solidcraft');
 modelSource={...modelSource,key:'new-tab'};modelContext.syncModelSource();assert.equal(cadHost.hidden,true,'new project context clears an unfinished CAD choice');
 modelSource={kind:'file',desktop:true,busy:false,canImport:false,key:'pc-model'};modelNode('file').disabled=true;modelContext.syncModelSource();assert.equal(ribbonModel.disabled,false,'configuration stays available after operations disable new imports');assert.equal(ribbonModel.querySelector('span').textContent,'Importar modelo');assert.equal(chooser.hidden,true);assert.equal(cadHost.hidden,true);assert.equal(refreshButton.hidden,false);assert.equal(exportButton.hidden,false);assert.equal(orientationButton.hidden,false);ribbonModel.onclick();assert.equal(modelCalls.at(-1),'picker');
+assert.equal(modelNode('model-analyze-reach').hidden,false);
+modelContext.ribbon.dataset.workbench='continuous';modelContext.syncModelSource();assert.equal(modelNode('model-analyze-reach').hidden,true);
+modelContext.ribbon.dataset.workbench='indexed';modelContext.syncModelSource();assert.equal(modelNode('model-analyze-reach').hidden,false);
 refreshButton.onclick();assert.equal(modelCalls.at(-1),'refresh');refreshButton.disabled=true;const callCount=modelCalls.length;refreshButton.onclick();assert.equal(modelCalls.length,callCount);
 assert.equal(exportButton.textContent,'Exportar STL');assert.match(exportButton.title,/antes da orientação CAM/);exportButton.onclick();assert.equal(modelCalls.at(-1),'export');exportButton.disabled=true;exportButton.onclick();assert.equal(modelCalls.length,callCount+1);
 orientationButton.onclick();assert.deepEqual(modelOpens.at(-1),{panel:'setup',tab:'orientation'});

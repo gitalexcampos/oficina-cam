@@ -17,7 +17,7 @@ let desktop=null,liveLink=null,showResult=true;
 const controller={refreshContext(){calls.push({action:'context'});},getState:()=>({link:liveLink}),show(){calls.push({action:'show'});return showResult;},async updateNow(){calls.push({action:'update'});return true;}};
 const desktopBridge={getSolidCraftController:()=>controller};
 const c={
- $:node,getDesktop:()=>desktop,structuredClone,projectSource:null,projectFileHandle:null,projectSessionVersion:1,projectIOVersion:1,version:1,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,entries:[],editingDirty:false,rotationPending:false,draftNeedsAreaReview:false,linkedSTLHandle:null,projectRecovery:null,
+ $:node,getDesktop:()=>desktop,structuredClone,assembly:null,originalModel:{},rotaryExample:null,projectAutosaveEnabled:false,projectSource:null,projectFileHandle:null,projectSessionVersion:1,projectIOVersion:1,version:1,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,entries:[],editingDirty:false,rotationPending:false,draftNeedsAreaReview:false,linkedSTLHandle:null,projectRecovery:null,
  projectMessage(message,kind){calls.push({action:'message',message,kind});},updateRecalculationProgress(){},
  markProjectChanged(){calls.push({action:'changed'});},
  camWorkspace:{sync(){synced.push(c.modelSourceContext());}},

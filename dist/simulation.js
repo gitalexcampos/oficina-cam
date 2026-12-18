@@ -9,7 +9,7 @@ import {createTimingKernel} from './timing-kernel.js';
 import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from './machine-motion.js';
 import {validateMachineProfile,machineProfileKey} from './machine-profile.js';
 // The simulation follows rounded tool-tip coordinates used in the Mach3 export.
-// It is a height-field preview, not a machine, fixture or holder collision solver.
+// The optional playback monitor reads the live material before each sweep.
 export function motionPlan(result, rapidFeed=3000){
  const segments=[],cursor=simulationMotionSegments(result,rapidFeed);let item=cursor.next();
  while(!item.done){segments.push(item.value);item=cursor.next();}
@@ -161,7 +161,18 @@ export function createStock(result,options={}){
   region.x0>=region.x1||region.y0>=region.y1))throw Error('Qualidade de simulação inválida.');
  const x0=region?.x0??-mx,y0=region?.y0??-my;
  const width=region?region.x1-x0:w+2*mx,depth=region?region.y1-y0:d+2*my;
- const sampling=stockSampling(result,region?{quality:'finish'}:options,width,depth),{nx,ny}=sampling;
+ const sampling=stockSampling(result,region?{quality:'finish'}:options,width,depth);
+ // A rotation about X leaves every material column at the very same X.
+ // Sample those exact centres so a neighbouring cut does not project into
+ // protected end stock. Y and Z still follow the rotated section.
+ if(!region&&p.rotaryAngle!==undefined&&options.indexedColumns!==undefined){
+  const n=options.indexedColumns;
+  if(!Number.isInteger(n)||n<1||n>768)throw Error('Qualidade de simulação inválida.');
+  sampling.nx=n;sampling.sampleCount=n*sampling.ny;
+  sampling.effectiveSpacing=Math.max(width/n,depth/sampling.ny);
+  sampling.samplingLimited=sampling.effectiveSpacing>sampling.requestedSpacing*(1+1e-9);
+ }
+ const {nx,ny}=sampling;
  if(region)sampling.region={...region};
  const restSeed=result.restStock??result.operations?.[0]?.result?.restStock;
  const top=restSeed?p.top:result.limits?.stockTop??p.top,dx=width/nx,dy=depth/ny,heights=new Float64Array(nx*ny).fill(top),envelope=result.stockEnvelope;
@@ -213,15 +224,42 @@ export function removeSweep(stock,a,b,p){
 }
 export class Simulation {
  constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);this.reset();}
- reset(){this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
+ reset(){this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
  get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
  get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
  advance(target,maxSegments=300,budgetMs=12){
  target=Math.max(0,Math.min(this.plan.duration,target));if(target<this.time-1e-8)this.reset();
+  if(this.safety?.paused)return Math.abs(target-this.time)<1e-7;
  const started=performance.now();let count=0;
- while(this.time<target-1e-9&&this.index<this.plan.segmentCount){const s=this.currentSegment,end=Math.min(target,s.end),t=segmentMotionFraction(s,end),next=s.a.map((v,i)=>v+(s.b[i]-v)*t);
- this.operationIndex=s.operationIndex??0;if(s.kind!=='rapid'&&s.kind!=='dwell')removeSweep(this.stock,this.position,next,this.currentParameters);
- this.position=next;this.kind=s.kind;this.pathIndex=s.pathIndex;this.time=end;if(end>=s.end-1e-9){this.index++;this.lastSegment=s;this.segment=null;}
+ while(this.time<target-1e-9&&this.index<this.plan.segmentCount){
+  const s=this.currentSegment;
+  let end=Math.min(target,s.end);
+  const t=segmentMotionFraction(s,end);
+  // Keep the exact NC endpoint: even a few ulps of XY drift at the end
+  // of a cut make the next vertical retract look like a lateral rapid.
+  let next=end===s.end?s.b.slice():s.a.map((v,i)=>v+(s.b[i]-v)*t);
+  this.operationIndex=s.operationIndex??0;
+  if(this.safety){
+   const fraction=this.safety.check(this.currentParameters,this.position,next,s.kind,0,0,null,null,!!s.arc);
+   if(fraction<1){
+    // Recover the machine clock, including acceleration, at the first contact.
+    const start=segmentMotionFraction(s,this.time),stop=start+(t-start)*fraction;
+    let lo=this.time,hi=end;
+    for(let k=0;k<40&&hi-lo>1e-10;k++){
+     const mid=(lo+hi)/2;
+     if(segmentMotionFraction(s,mid)<stop)lo=mid;else hi=mid;
+    }
+    end=fraction===0?this.time:hi;
+    next=this.position.map((v,i)=>v+(next[i]-v)*fraction);
+   }
+  }
+  if(end>this.time&&s.kind!=='rapid'&&s.kind!=='dwell'){
+   removeSweep(this.stock,this.position,next,this.currentParameters);
+   this.safety?.swept?.(this.currentParameters,this.position,next,!!s.arc);
+  }
+  this.position=next;this.kind=s.kind;this.pathIndex=s.pathIndex;this.time=end;
+  if(end>=s.end-1e-9){this.index++;this.lastSegment=s;this.segment=null;}
+  if(this.safety?.paused)break;
  if(++count>=maxSegments||performance.now()-started>=budgetMs)break;
  }
  if(this.time>=this.plan.duration-1e-9)this.kind='done';return Math.abs(this.time-target)<1e-7;

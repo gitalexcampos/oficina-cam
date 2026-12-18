@@ -149,13 +149,17 @@ export function resolveOrigin(size,p){
  return {position:[x,y,zz],xyLabel,zLabel,axisX,axes:[u,v,[0,0,1]],axisLabel};
 }
 export function resolveMachiningLimits(size,p){
- const enabled=['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
+ const indexed=p.rotaryAngle!==undefined;
+ const enabled=indexed||['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
  if(!enabled)return {enabled:false,top:p.operation==='face'?resolveFaceTarget(size,p):p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
  const dxf=p.areaMode==='dxf-profile',bottomOfStock=stockBottom(size,p);
  const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
  if(dxf)refs['stock-bottom']=bottomOfStock;
  const value=(prefix,fallback)=>{const ref=p[prefix+'Ref']??fallback,offset=p[prefix+'Offset']??0;if(!Object.hasOwn(refs,ref)||!Number.isFinite(offset)||Math.abs(offset)>100000)throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');return refs[ref]+offset;};
- const requestedTop=value('limitTop','stock-top'),requestedBottom=value('limitBottom','model-bottom');
+ // G54 Z0 is the spindle plane even for an eccentric or asymmetric mesh.
+ // A shallower user limit is still binding. Round only after intersection.
+ const requestedTop=value('limitTop','stock-top'),bottomInput=value('limitBottom','model-bottom');
+ const requestedBottom=indexed?Math.max(oz,bottomInput):bottomInput;
  if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||p.operation!=='drill'&&requestedBottom<(dxf||p.operation==='profile2d'?bottomOfStock:base)-1e-9)throw Error(!dxf&&(p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
  // Facing always starts at the stock top. Do not reinterpret a lower upper limit
  // as already removed stock, and round the plane upward so NC cannot skim
@@ -881,6 +885,30 @@ function generateTrace(model,p){
  }
  return {paths,p,origin,limits,modelSize:model.size};
 }
+// Workholding at the ends of an indexed part is stock, even if no jaw
+// intersects the cutter. Constrain centres in model coordinates before
+// planning entries. Keep the same two physical planes at every A position.
+function indexedEndObstacles(model,p,obstacles,range){
+ const {left,right}=p.rotarySides,m=p.marginX,w=model.size[0];
+ const radius=cutterProfile(p).radius;
+ const offset=w/2,guard=.006;
+ if(![m,left,right,radius].every(Number.isFinite)||left<m-1e-7||right<m-1e-7||m<0)
+  throw Error('Confira os limites laterais do eixo A. Preserve as duas extremidades do bloco.');
+ // Even on an upper pass, preserve the full cutting profile. A later pass
+ // may approach the same end at a different angle. Retry limits already
+ // include the component radii and the fixture clearance.
+ const lo=Math.max(left-m+radius+guard,offset+(range?.lo??-Infinity));
+ const hi=Math.min(w+m-right-radius-guard,offset+(range?.hi??Infinity));
+ if(hi-lo<.001)throw Error('A fresa não cabe entre os limites laterais do eixo A.');
+ const requiredSafeZ=obstacles?.requiredSafeZ??p.safe;
+ return {requiredSafeZ,
+  clearanceAt(x,y,z){return Math.min(x-lo,hi-x,obstacles?.clearanceAt(x,y,z)??Infinity);},
+  segmentClear(a,b,extra=0,options){
+   return Math.min(a[0],b[0])>=lo+extra&&Math.max(a[0],b[0])<=hi-extra&&
+    (!obstacles||obstacles.segmentClear(a,b,extra,options));
+  }
+ };
+}
 export function generate(model,p,progress,jobContext={}){
  if(p?.rotaryFinish)throw Error('X/Z/A · Mach3 · G93');
  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p?.assemblyIds!==undefined)
@@ -892,8 +920,14 @@ export function generate(model,p,progress,jobContext={}){
  if(p.operation==='face')p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
  validate(p,model);
  if(machine!==undefined&&(p.restMachining||p.operation==='contours2d'))for(const entry of jobContext?.previousOperations??[])if(!machineHolderResultMatches(entry.result,machine))throw Error('Porta-ferramenta da máquina alterado: recalcule primeiro a operação “'+(entry.name??entry.id??'anterior')+'”.');
- const fixtures=validateFixtures(jobContext?.fixtures??[]),fixtureObstacles=fixtures.length?createFixtureObstacles(fixtures,p):null,originalSafeZ=p.safe;
- if(fixtureObstacles){
+ const fixtures=validateFixtures(jobContext?.fixtures??[]),physical=fixtures.length?createFixtureObstacles(fixtures,p):null,originalSafeZ=p.safe;
+ const indexed=p.rotaryAngle!==undefined;
+ if(indexed&&!p.rotarySides){
+  const hold=Math.ceil(p.marginX*1000-1e-8)/1000;
+  p={...p,rotarySides:{left:hold,right:hold}};
+ }
+ const fixtureObstacles=indexed?indexedEndObstacles(model,p,physical,jobContext.rotaryRange):physical;
+ if(physical){
   p={...p,safe:fixtureObstacles.requiredSafeZ};
   const fingerprint=JSON.stringify(fixtures);
   if(p.restMachining||p.operation==='contours2d')for(const entry of jobContext?.previousOperations??[])if(entry.result?.fixtureFingerprint!==fingerprint||entry.result?.fixtureAvoidance?.version!==1)throw Error('Fixadores alterados: recalcule primeiro a operação “'+(entry.name??entry.id??'anterior')+'” para atualizar o estoque.');
@@ -934,7 +968,7 @@ export function generate(model,p,progress,jobContext={}){
   if((linked.links?.localEntries||linked.links?.localRetracts)&&simulationTimingSummary(linked,profile).duration<simulationTimingSummary({...result},profile).duration)
    Object.assign(result,{pathEntryHeights:linked.pathEntryHeights,pathRetractHeights:linked.pathRetractHeights,links:linked.links});
  }
- if(fixtureObstacles&&!zContour&&!scallop&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress);
+ if(fixtureObstacles&&(indexed||jobContext.rotaryRetry||!zContour&&!scallop)&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress);
  result.orientation=model.orientation?.slice()??[0,0,0];
  const oz=result.origin.position[2],roundedZ=v=>Number((v-oz).toFixed(3))+oz;let lowest=Infinity;for(const row of result.paths)for(const point of row)lowest=Math.min(lowest,roundedZ(point[2]));
  // A lower machining top assumes cleared stock, but preserves taller model
@@ -942,7 +976,18 @@ export function generate(model,p,progress,jobContext={}){
  // collisions against the shaft, holder or machine fixture geometry.
  const ceiling=result.limits.assumesClearedAbove?Math.max(result.limits.stockTop,p.allowance??0):result.limits.stockTop;
  assertToolReach(p,Math.max(0,ceiling-lowest));
- if(fixtureObstacles){
+ if(indexed){
+  // Never split a peck, adaptive entry or ramp at the end planes. Other
+  // operations have already rebuilt their links against the restricted area.
+  const floor=result.origin.position[2];
+  for(const move of simulationMotionSegments(result)){
+   if(move.kind==='dwell')continue;
+   if(Math.min(move.a[2],move.b[2])<floor-1e-7)throw Error('O corte ultrapassa o centro do eixo A (G54 Z0).');
+   if(move.kind!=='rapid'&&!fixtureObstacles.segmentClear(move.a,move.b,move.arc?.0011:0))
+    throw Error('O percurso ultrapassa um limite lateral do eixo A. Confira a região e a fresa.');
+  }
+ }
+ if(physical){
   result.fixtureAvoidance={...result.fixtureAvoidance,enabled:true,version:1,fixtureCount:fixtures.length,originalSafeZ,safeZ:result.p.safe,raisedSafeZ:result.p.safe>originalSafeZ+.0001};
   result.fixtureFingerprint=JSON.stringify(fixtures);
   progress?.({message:'Conferindo cortes, entradas, arcos e ligações finais contra os fixadores…'});

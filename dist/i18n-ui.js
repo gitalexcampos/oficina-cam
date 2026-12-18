@@ -1046,9 +1046,9 @@ export const I18N_UI = {
   "en": "Show toolpaths",
   "es": "Mostrar trayectorias"
  },
- "Mostrar limites Z": {
-  "en": "Show Z limits",
-  "es": "Mostrar límites Z"
+ "Mostrar limites": {
+  "en": "Show limits",
+  "es": "Mostrar límites"
  },
  "Esquerdo: girar": {
   "en": "Left: rotate",
@@ -1106,6 +1106,9 @@ export const I18N_UI = {
   "en": "Back",
   "es": "Posterior"
  },
+ "Segurança":{"en":"Safety","es":"Seguridad"},
+ "Altura de segurança · mm":{"en":"Safe height · mm","es":"Altura de seguridad · mm"},
+ "Z medido acima do topo do modelo. O plano de segurança deve ficar acima do bloco e da fixação.":{"en":"Z measured above the model top. Keep the safety plane above the stock and workholding.","es":"Z medido sobre el modelo. Mantenga el plano de seguridad por encima del material y las fijaciones."},
  "Esquerda": {
   "en": "Left",
   "es": "Izquierda"
@@ -1665,6 +1668,10 @@ export const I18N_UI = {
  "Recálculo de percursos": {
   "en": "Toolpath recalculation",
   "es": "Recálculo de trayectorias"
+ },
+ "operação processada": {
+  "en": "operation processed",
+  "es": "operación procesada"
  },
  "operações processadas": {
   "en": "operations processed",
@@ -3037,6 +3044,10 @@ O limite inferior do faceamento não pode ficar acima do topo do bloco.|Facing b
 Z seguro deve ficar acima do topo do bloco e do limite superior de usinagem.|Safe Z must be above stock top and machining top limit.|Z seguro debe superar la parte superior del bloque y el límite superior.
 O limite superior deve ficar acima do inferior, com faixa útil de pelo menos 0,001 mm.|Top limit must be above bottom limit, with at least 0.001 mm usable range.|El límite superior debe superar al inferior, con al menos 0,001 mm útiles.
 A faixa de usinagem não contém espessura útil do bloco.|Machining range contains no usable stock thickness.|El intervalo no contiene espesor útil del bloque.
+Confira os limites laterais do eixo A. Preserve as duas extremidades do bloco.|Check the A-axis side limits. Preserve both ends of the stock.|Revise los límites laterales del eje A. Conserve ambos extremos del material.
+A fresa não cabe entre os limites laterais do eixo A.|The cutter does not fit between the A-axis side limits.|La fresa no cabe entre los límites laterales del eje A.
+O corte ultrapassa o centro do eixo A (G54 Z0).|The cut extends below the A-axis centre (G54 Z0).|El corte supera el centro del eje A (G54 Z0).
+O percurso ultrapassa um limite lateral do eixo A. Confira a região e a fresa.|Toolpath beyond an A-axis side limit. Check the region and cutter.|La trayectoria excede un límite lateral del eje A. Revise la región y la fresa.
 Z seguro deve ficar acima do limite superior de usinagem.|Safe Z must be above machining top limit.|Z seguro debe superar el límite superior de mecanizado.
 As margens externas X e Y do faceamento devem ficar entre 0 e 10000 mm.|Facing external X/Y margins must be from 0 to 10000 mm.|Los márgenes externos X/Y del planeado deben estar entre 0 y 10000 mm.
 Passagens extras do faceamento: informe um número inteiro de 1 a 100000.|Extra facing passes: enter an integer from 1 to 100000.|Pasadas adicionales de planeado: introduzca un entero de 1 a 100000.

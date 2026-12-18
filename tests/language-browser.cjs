@@ -9,6 +9,7 @@ const labels={
  it:['Importa modello','Vettorizza disegno','Annulla'],
  fr:['Importer un modèle','Vectoriser le dessin','Annuler'],
  es:['Importar modelo','Vectorizar dibujo','Cancelar'],
+ ru:['Импорт модели','Векторизовать рисунок','Отмена'],
  pt:['Importar modelo','Vetorizar desenho','Cancelar']
 };
 (async()=>{

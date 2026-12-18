@@ -167,6 +167,7 @@
 .cad-app .ribbon-group:last-child{padding-right:0}
 .cad-app .ribbon-row{gap:2px;flex:1;flex-wrap:wrap;align-items:stretch}
 .cad-app .ribbon-command{width:var(--ribbon-command-width);min-width:0;flex:0 0 var(--ribbon-command-width);min-height:53px;padding:3px 4px;gap:3px;font-size:9.5px;line-height:1.15;white-space:normal}
+.cad-app .ribbon-command[data-rotary-action]{--ribbon-command-width:clamp(98px,8vw,124px)}
 .cad-app .ribbon-command[data-cam-help=adaptive3d]{width:calc(var(--ribbon-command-width) + 14px);flex-basis:calc(var(--ribbon-command-width) + 14px)}
 .cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
 .cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
@@ -241,6 +242,11 @@
 .obj-import-dialog{width:min(420px,calc(100% - 24px));border:1px solid #63778b;border-radius:8px;background:#263442;color:#e1ebf4;padding:20px}
 .obj-import-dialog::backdrop{background:#0009}.obj-import-dialog h2{margin-top:0}.obj-import-dialog label{display:grid;gap:6px}.obj-import-dialog select{width:100%}.obj-import-dialog p{min-height:2.5em}.obj-import-dialog .library-actions{justify-content:flex-end}
 
+#operation-clearance{margin-top:0;border-left-color:#80dfb8}
+#operation-clearance label{margin:0}
+#operation-clearance .hint{margin:6px 0 0}
+body:not([data-drilling=true]) #drill-safe-label{display:none}
+body[data-drilling=true] #drill-heights>label{grid-column:1/-1}
 body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field,#resolution-field,#plunge-label,#milling-safe-label){display:none}
 #drill-geometry .field-grid{margin:10px 0}
 #drill-hole-list{margin-top:12px}
@@ -251,3 +257,42 @@ body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-fiel
 #step-drill-confirm{width:min(480px,90vw)}
 #step-drill-confirm-error{color:#ffacac}
 .drill-point-description{grid-column:1/-1}
+
+/* The machining workspace stays in the same place even on compact ribbons. */
+.cad-app .ribbon [hidden],.cad-app .operation-picker [data-op][hidden]{display:none!important}
+.cad-app .ribbon .workspace-label{position:relative;display:flex;align-self:stretch;justify-content:center;flex:0 0 clamp(152px,11.5vw,170px);padding:0 7px 0 0;white-space:normal;overflow:visible}
+.workbench-switch,.workbench-options button{margin:0;box-sizing:border-box;text-align:left;color:#e7f3ff;line-height:1.2}
+.workspace-label .workbench-switch{display:grid;grid-template-columns:minmax(0,1fr) 14px;align-items:center;align-content:center;gap:4px 6px;height:100%;width:100%;padding:5px 8px;border:1px solid #657e98;border-radius:6px;background:#304357;white-space:normal}
+.workbench-switch>span{color:#b1cadf;font-size:9px;letter-spacing:.45px;font-weight:600}
+.workbench-switch>strong{font-size:12px;line-height:1.16;overflow-wrap:anywhere}
+.workbench-switch svg{width:14px;grid-column:2;grid-row:1/3;color:#b4dcff}
+.workspace-label .workbench-switch:is(:hover,[aria-expanded=true]){background:#3a556e;border-color:#8ac7fb}
+.workspace-label .workbench-options{display:grid;gap:4px;position:absolute;left:0;top:calc(100% + 6px);width:min(345px,calc(100vw - 24px));max-height:calc(100dvh - 165px);overflow:auto;z-index:60;padding:6px;border-radius:9px;border:1px solid #627387;background:#222c38;box-shadow:0 14px 32px #0007}
+.workbench-options .workbench-option{display:grid;grid-template-columns:35px minmax(0,1fr) 14px;align-items:center;gap:10px;padding:10px;border:1px solid transparent;border-radius:6px;white-space:normal;background:transparent;font-size:13px}
+.workbench-option svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:35px;color:#a1cff4}
+.workbench-option span span{display:block;font-size:11.5px;font-weight:400;line-height:1.36;color:#cad7e4;margin-top:3px}
+.workbench-options .workbench-option[aria-pressed=true]{background:#344e69;border-color:#89bce2;color:#e0f2ff}
+.workbench-option[aria-pressed=true] svg{color:inherit}
+.workbench-option[aria-pressed=true]::after{content:'✓';font-size:15px}
+.workbench-options .workbench-option:hover{background:#35495f}
+.workspace-label button:focus-visible{outline:2px solid #9ad2ff;outline-offset:-2px}
+
+.workbench-options .workbench-option:disabled{opacity:.48;cursor:not-allowed;background:none}
+.workbench-options .workbench-lock{color:#ffda9e;line-height:1.4;font-size:12px;font-weight:400;margin:0;padding:8px 10px;border-top:1px solid #465668}
+
+#sim-safety{--signal:#6dd9ab;margin:0 0 14px;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+#sim-safety[data-level=near]{--signal:#ffb75d}
+#sim-safety[data-level=collision]{--signal:#ff827b}
+#sim-safety[data-level=unknown]{--signal:#b4c4d5}
+#sim-safety .sim-alert-message{display:grid;gap:3px;background:#202c38;border-inline-start:3px solid var(--signal);border-radius:3px;padding:8px 10px}
+#sim-alert-title{color:var(--signal)}
+#sim-alert-hit{font-variant-numeric:tabular-nums;color:#f2f6fa}
+#sim-alert-missing{color:#cfdae6}
+#sim-safety :is(strong,span):empty{display:none}
+#sim-safety label.sim-check{display:flex;flex-flow:row nowrap;align-items:center;gap:7px;margin:8px 0 0;font-size:12px}
+#sim-safety input[type=checkbox]{margin:0;flex:none}
+#sim-safety input:disabled+span{color:#9baebe}
+
+#sim-contact{position:absolute;top:55px;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;max-width:calc(100% - 28px);width:max-content;box-sizing:border-box;background:#281e12f2;border:1px solid #c58b48;color:#ffd397;font-size:12px;font-weight:600;text-align:center;line-height:1.45;overflow-wrap:anywhere;border-radius:5px;padding:6px 12px;box-shadow:0 2px 8px #10182044}
+#sim-contact[data-level=collision]{background:#391d23f5;color:#ffdce0;border-color:#fa7480}
+#sim-safety #sim-alert-scope{margin:5px 0 0;font-size:11px;color:#bfcede;line-height:1.4}

@@ -60,7 +60,13 @@ checkIndex(plan);
 assert(lines.some(l=>l==='G54 G61')&&lines.some(l=>l==='G54 G64'));
 assert(lines.some(l=>l.includes('INDEX 4/4 / A0.000')));
 assert.equal(lines.filter(l=>l.startsWith('(OP ')).length,5);
-assert.deepEqual(lines.filter(l=>l.startsWith('G1 Z')).map(l=>l.split(' ')[1]),['Z12.000','Z12.000','Z19.000','Z19.000','Z12.000']);
+// A zigzag overrun outside an end plane now has to retract. Each new
+// approach must land on its own operation's exact G54 face height.
+const heights=['Z12.000','Z12.000','Z19.000','Z19.000','Z12.000'];
+for(const [i,block] of lines.join('\n').split('(OP ').slice(1).entries()){
+ const z=block.split('\n').filter(l=>l.startsWith('G1 Z')).map(l=>l.split(' ')[1]);
+ assert.ok(z.length&&z.every(v=>v===heights[i]));
+}
 
 // The larger rotating fixture controls the index height. Cross the signed
 // 360 boundary without choosing a shortcut that changes the actual command.
@@ -109,8 +115,7 @@ for(const item of [{angle:90},{angle:NaN},{angle:370},{angle:.0001},{toolNumber:
  assert.throws(()=>build([e,{...e,...item}]));
 }
 for(const wrong of [[0,0,0,90],[0,0,NaN]]){
- const broken=build([e,{...e,result:{...r,paths:[[[0,0,0],wrong]]}}]);
- assert.throws(()=>broken.lines().next());
+ assert.throws(()=>build([e,{...e,result:{...r,paths:[[[10,0,0],wrong]]}}]).lines().next());
 }
 // Neither a standalone writer nor the normal program writer can drop A,
 // including zero degrees or an indexed operation late in a mixed list.

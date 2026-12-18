@@ -57,6 +57,63 @@ function play(nc){
  return sim;
 }
 const sim=play(plan);
+// Three independent tools use the same physical reservations. Recalculate
+// in sequence, then prove that the NC and the voxel simulation preserve
+// both ends, not just the paths' unrounded centre coordinates.
+{
+ const left=4.2013,right=5.9027,rows=[];
+ for(const e of entries){
+  const p={...e.parameters,rotarySides:{left,right}};
+  const previous=rows.map(q=>q.result);
+  const calculated=rotarySurfacePaths(model,p);
+  const {stats,paths}=applyRotaryRest({...calculated,p},previous);
+  rows.push({...e,parameters:p,result:{...e.result,p,paths,surfaceStats:stats,rotaryId:e.result.rotaryId+'-limited',
+   rotarySources:previous.map(r=>r.rotaryId)}});
+ }
+ const nc=post(rows);
+ assert.equal([...nc.lines()].filter(line=>line.includes('X STOCK RESERVES MM')).length,3);
+ for(const m of nc.moves)if(m.kind==='cut'||m.kind==='plunge'){
+  const r=rows[m.operationIndex].parameters.diameter/2;
+  for(const [x] of [m.a,m.b]){
+   assert(x-r>=left-setup.length/2-1e-8);
+   assert(x+r<=setup.length/2-right+1e-8);
+  }
+ }
+ const played=play(nc),s=played.stock,bulk=createRotaryVolume(nc.config,'finish');
+ assert.equal(played.kind,'done');
+ assert(s.removed>0);
+ for(let i=0;i<s.nx;i++){
+  const x=(i+.5)*s.dx;
+  if(x>=left&&x<=setup.length-right)continue;
+  for(let j=i;j<s.cells.length;j+=s.nx)assert.equal(s.cells[j],bulk.cells[j]);
+ }
+ const bad=structuredClone(rows);
+ bad.at(-1).result.paths[0][0][0]=-3.8;
+ assert.throws(()=>post(bad),/left and right/);
+ const stale=structuredClone(rows);
+ stale[0].parameters={...stale[0].parameters,rotarySides:{left,right:0}};
+ assert.throws(()=>post(stale),/left and right/);
+ const wrong=structuredClone(rows);
+ wrong.at(-1).result.rotarySources[0]='different paths';
+ assert.throws(()=>post(wrong));
+}
+// Prepasses and the final pass travel through the normal post / simulator.
+// The extra cuts are raised copies and cannot remove any new target cells.
+{
+ const clone=structuredClone(entries),last=clone.at(-1),p=last.result.p;
+ Object.assign(p.rotaryFinish,{prepasses:true,restLimit:.055});
+ const prior=clone.slice(0,-1).map(e=>e.result);
+ const out=applyRotaryRest({...rotarySurfacePaths(model,p),p},prior);
+ assert(out.stats.prepasses>0);
+ last.result.paths=out.paths;last.result.surfaceStats=out.stats;
+ const seq=post(clone);
+ assert([...seq.lines()].some(line=>line.includes('STOCK PREP')));
+ assert.equal(seq.moves.filter(m=>m.operationIndex===2&&m.kind==='plunge').length,out.paths.length);
+ const replay=play(seq);
+ assert.deepEqual(replay.stock.cells,sim.stock.cells);
+ last.parameters={...p,rotaryFinish:{...p.rotaryFinish,prepasses:false}};
+ assert.throws(()=>post(clone));
+}
 // A small void costs less to traverse than a retract and a fresh plunge.
 // A full turn in air can instead be skipped at safe Z on this drive.
 const worth=rotaryAirLink(rest.result.p,machine,plan.safeZ);

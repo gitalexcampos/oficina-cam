@@ -16,8 +16,7 @@ fs.mkdirSync(dir,{recursive:true});
  const file=(name,data)=>fs.writeFileSync(path.join(dir,name),typeof data==='string'?data:JSON.stringify(data));
  const post=()=>page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
  const menu=async()=>{
-  await page.locator('[aria-controls="ribbon-engraving-menu"]').hover();
-  await click('ribbon-cylinder-trace');await $('wrap-dialog').waitFor({state:'visible'});
+  await click('ribbon-active-trace');await $('wrap-dialog').waitFor({state:'visible'});
  };
  const profile={name:'Oficina · Trace A40',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
   holderDiameter:17,holderLength:22,rotaryA:{maxFeed:2400,acceleration:360,minAngle:-360,maxAngle:360,side:'x-',
@@ -28,6 +27,9 @@ fs.mkdirSync(dir,{recursive:true});
   await page.goto(pathToFileURL(html).href);await click('startup-continue');
   await page.evaluate(()=>setLanguage('pt',{persist:false}));
   assert.equal(await $('wrap-dialog').count(),0);
+  await click('ribbon-four-axis');await click('workbench-continuous');
+  // Explicit XYZ-only machine still needs the setup shortcut.
+  await page.evaluate(()=>{applyProjectMachine(defaultMachineProfile());machineLibraryUI.resetToProject();});
   await menu();await shot('Dialog');await click('wrap-cancel');
   assert(await page.evaluate(()=>!model.dxf&&!entries.length));
   for(const [sample,name] of [['Serra-e-Sol.svg','Logo'],['Arcos-e-Diagonais.dxf','Arcos'],['','Texto'],['Ondas-360.svg','Volta']]){
@@ -38,8 +40,11 @@ fs.mkdirSync(dir,{recursive:true});
    }else{
     await fill('wrap-string','OFICINA');await fill('wrap-height',10);await click('wrap-create');
    }
+   await $('finish-stock-diameter').waitFor({state:'visible'});await click('finish-continue');
    await $('wrap-fields').waitFor({state:'visible'});
    assert(await $('wrap-on').isChecked());
+   assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),['trace']);
+   assert.equal(await page.locator('.ribbon [data-cam-help="vcarve"]:visible').count(),0);
    if(name==='Logo'){
     assert(await $('wrap-setup').isVisible());
     await click('wrap-setup');

@@ -1,7 +1,9 @@
 import {machineHolderResultMatches} from './dist/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from './dist/machine-profile.js';
 import {planarWallWarning} from './dist/planar-wall-warning.js';
-import {translateText} from './dist/i18n.js';
+import {translateText,selectedOperationsLabel} from './dist/i18n.js';
+import {updateSimulationAlert} from './dist/simulation-alerts.js';
+import {monitorSimulation} from './dist/simulation-safety.js';
 import {flatFinishIcon} from './dist/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,7 +41,8 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const first=generate(model,base),second=generate(model,{...base,direction:'y',step:2.5});
 function harness(names){
  const nodes=new Map(),rendered=[],messages=[],prepared=[],scene={model:0,stock:0,clears:0};
- const context={fixtureManager:null,
+ const context={fixtureManager:null,updateSimulationAlert,monitorSimulation,
+  projectSource:null,projectFileHandle:null,projectAutosaveEnabled:false,
   model,entries:[{id:1,name:'Passadas X',toolNumber:1,selected:true,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,selected:true,parameters:structuredClone(second.p),result:second}],
   result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,
   toolReachUI:null,sim:null,simActive:false,simPlaying:false,simTarget:0,simFrame:0,simLast:0,simLastDraw:0,worker:null,cavityWorker:null,recalculationRun:null,
@@ -51,10 +54,10 @@ function harness(names){
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),setupIds:[],
   ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,console,createProgram,snapshotOperationResult,operationNames,requiresToolChange,toolSignature,cutterProfile,cutterLabel,selectedCavities,updateSetupParameters,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
-  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  document:{getElementById:id=>context.$(id),createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
   ctx:new Proxy({measureText:()=>({width:0})},{get(target,key){return key in target?target[key]:()=>{};}}),
   modelRenderer:{draw:()=>{scene.model++;return true;}},stockRenderer:{clear(){scene.clears++;}},
-  projectViewDirection:p=>p,currentLimits:()=>null,currentOrigin:()=>null,workAxisAngle:()=>0,
+  projectViewDirection:p=>p,currentLimits:()=>null,currentOrigin:()=>null,workAxes:origin=>origin.axes,workAxisAngle:()=>0,
   drawStock(){scene.stock++;},drawTool(){},drawLimits(){},updateZeroHandles(){},
   toolpathDisplay(target){rendered.push(target);return {segments:[],simplified:false};},
   status(message,kind){messages.push({message,kind});},
@@ -69,12 +72,12 @@ function harness(names){
  context.$('smoothingTolerance').value='0.01'; // Match the optional field's HTML default.
  for(const key of ['shankDiameter'])context.$(key).value=''; // Optional assembly geometry starts unknown.
  context.$('showpath').checked=true;context.$('sim-quality').value='detail';context.$('sim-view').value='stock';context.$('areaMode').value='stock';context.$('operation-name').value='';context.$('tool-number').value='1';
- Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
+ Object.assign(context,{machineHolderResultMatches,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(context);vm.runInContext([...names,'watchSimulation','readParameters','captureProjectParameters','captureSharedSetup'].map(appFunction).join('\n'),context);
  const draw=()=>{rendered.length=0;scene.model=scene.stock=0;context.pathDisplayCache=new WeakMap();context.draw();return rendered;};
  return {context,nodes,messages,prepared,scene,draw};
 }
 
-const functions=['visibleToolpathResults','selectedEntries','setOperationSelected','setSimulationPanelOpen','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','removeOperation','moveOperation','showProgram','prepareSimulation','clearSimulation','invalidate','exportTarget','draw'];
+const functions=['visibleToolpathResults','selectedEntries','setOperationSelected','setSimulationPanelOpen','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','removeOperation','moveOperation','showProgram','prepareSimulation','clearSimulation','invalidate','exportTarget','limitView','draw'];
 const h=harness(functions),c=h.context,originalEntries=plain(c.entries);
 const ids=entries=>plain(entries.map(entry=>entry.id));
 const pathShapes=results=>plain(results.map(value=>value.paths));

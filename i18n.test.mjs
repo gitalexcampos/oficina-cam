@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from './dist/i18n.js';
 import {operationNames} from './dist/program.js';
-import {INTERFACE_LANGUAGES} from './dist/i18n.js';
+import {INTERFACE_LANGUAGES,selectedOperationsLabel} from './dist/i18n.js';
 import {I18N_UI} from './dist/i18n-ui.js';
 import {I18N_EXTRA} from './dist/i18n-extra.js';
 import {I18N_HELP} from './dist/i18n-help.js';
@@ -36,6 +36,27 @@ const diagnostic='Adaptive 2D requires a flat-end mill.';
 assert.equal(translateText('Não foi possível calcular: '+diagnostic,'pt'),'Não foi possível calcular: '+I18N_GAPS[diagnostic].pt);
 console.log('PASS: '+Object.keys(catalog).length+' shared messages across seven languages, coordinate labels, calculation errors and user data.');
 
+for(const [lang,singular,plural] of [
+ ['pt','1 operação selecionada','2 operações selecionadas'],
+ ['en','1 operation selected','2 operations selected'],
+ ['es','1 operación seleccionada','2 operaciones seleccionadas'],
+ ['de','1 Bearbeitung ausgewählt','2 Bearbeitungen ausgewählt'],
+ ['it','1 operazione selezionata','2 operazioni selezionate'],
+ ['fr','1 opération sélectionnée','2 opérations sélectionnées'],
+ ['ru','1 операция выбрана','2 операции выбраны']
+]){
+ for(const suffix of ['',' · Mach3']){
+  assert.equal(translateText(selectedOperationsLabel(1)+suffix,lang),singular+suffix);
+  assert.equal(translateText(selectedOperationsLabel(2)+suffix,lang),plural+suffix);
+ }
+}
+assert.equal(translateText(selectedOperationsLabel(1,1),'en'),'1 of 1 operation selected');
+assert.equal(translateText(selectedOperationsLabel(1,2),'en'),'1 of 2 operations selected');
+assert.equal(translateText('1 de 1 operação processada','en'),'1 of 1 operation processed');
+assert.equal(translateText('1 de 1 operação processada','ru'),'Обработано операций · 1 из 1');
+assert.equal(translateText(selectedOperationsLabel(1,2)+' · Calcular percurso','ru'),'Выбрано операций · 1 из 2 · Рассчитать траекторию');
+assert.equal(translateText(selectedOperationsLabel(11),'ru'),'11 операций выбрано');
+assert.equal(translateText(selectedOperationsLabel(21),'ru'),'21 операция выбрана');
 assert.equal(translateText('Largura','en'),'Width');
 assert.equal(translateText('Largura','es'),'Ancho');
 assert.equal(translateText('V de referência do Trace · Ø 0 mm','en'),'Trace reference V-bit · Ø 0 mm');

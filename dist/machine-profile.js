@@ -2,6 +2,17 @@
 // the setup machine and is used by reach/fixture checks. Neither configures a
 // controller or changes its exported G64 settings.
 export function defaultMachineProfile(){return {name:'CNC 3 eixos',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0};}
+// Only new projects and the factory library preset opt into A. Missing
+// rotary data in a saved machine must never imply continuous rotation.
+export function defaultProjectMachine(){
+ // Illustrative K02-50 style mounting, ER16 nose and live centre (mm).
+ // These are editable envelopes, never a measured setup or a motion preset.
+ return {...defaultMachineProfile(),name:'CNC XYZ + A',holderDiameter:28,holderLength:35,
+  rotaryA:{maxFeed:720,acceleration:90,minAngle:-360,maxAngle:360,side:'x-',continuous:true,safetyMargin:1,autoAvoid:true,
+   exampleHardware:true,chuck:{diameter:50,length:40},
+   jaws:{count:4,gripDiameter:36,depth:14,width:8,height:10,phase:0},
+   tailstock:{diameter:40,length:60,tipDiameter:21,tipLength:18.2}}};
+}
 export function isBuiltInMachineName(machine){return machine.name==='CNC 3 eixos'&&(!machine.id||machine.id==='default-machine-3axis');}
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -28,13 +39,24 @@ function machineRotaryAxis(a){
   if(!Number.isFinite(v)||v<lo||v>hi)invalid();
   return v;
  }
- record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','chuck','jaws','tailstock']);
+ record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','safetyMargin','autoAvoid','exampleHardware','chuck','jaws','tailstock']);
  if(!['x-','x+'].includes(a.side))invalid();
  const out={maxFeed:range(a.maxFeed,1,360000),acceleration:range(a.acceleration,.001,100000),
   minAngle:range(a.minAngle,-360,0),maxAngle:range(a.maxAngle,0,360),side:a.side};
  if(out.minAngle===out.maxAngle)invalid();
  if(a.continuous!==undefined&&typeof a.continuous!=='boolean')invalid();
  if(a.continuous===true)out.continuous=true;
+ // Older setups had collision blocking only. Preserve that choice and the
+ // old machine snapshot until the user explicitly edits these settings.
+ if(Object.hasOwn(a,'safetyMargin'))out.safetyMargin=range(a.safetyMargin,0,1000);
+ if(Object.hasOwn(a,'autoAvoid')){
+  if(typeof a.autoAvoid!=='boolean')invalid();
+  out.autoAvoid=a.autoAvoid;
+ }
+ if(Object.hasOwn(a,'exampleHardware')){
+  if(typeof a.exampleHardware!=='boolean')invalid();
+  if(a.exampleHardware)out.exampleHardware=true;
+ }
  for(const [part,keys] of [['chuck',['diameter','length']],['jaws',['count','gripDiameter','depth','width','height','phase']],['tailstock',['diameter','length','tipDiameter','tipLength']]]){
   if(a[part]===undefined)continue;
   const v=a[part];record(v,keys);

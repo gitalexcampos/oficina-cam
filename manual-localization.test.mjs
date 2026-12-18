@@ -71,8 +71,8 @@ for(const language of languages){
  assert.deepEqual(versions.map(c=>c.id),['novidades']);
  const guide=articles(html).find(([,id])=>id==='novidades')?.[2];
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
- for(const word of ['v'+version,'Rust','WebAssembly','Photo V-Carve','novidades-simulacao'])assert.ok(guide?.includes(word),language+': current news '+word);
- assert.doesNotMatch(html.split('<script>')[0],/novidades-0[0-9]+|0[.,](?:8[0-9]|9[01])\.0\b/,'No stale release chapters or links');
+ for(const word of ['v'+version,'3+1','G54 Z0','DDCS Expert','FluidNC','novidades-simulacao'])assert.ok(guide?.includes(word),language+': current news '+word);
+ assert.doesNotMatch(html.split('<script>')[0],/novidades-0[0-9]+|0[.,](?:8[0-9]|9[012])\.0\b/,'No stale release chapters or links');
  const updates=articles(html).find(([,id])=>id==='modelo')?.[2];
  assert.ok(updates?.includes('id="modelo-cad"'),language+': CAD guidance lives in the import chapter');
  for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief']){

@@ -4,7 +4,15 @@ import {simulationTimingSummary} from './simulation.js';
 import {detectCavity} from './cavity.js';
 import {validateFixtures} from './fixtures.js';
 self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:value});if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
- const fixtures=validateFixtures(data.fixtures??[]),result=generate(data.model,data.p,progress,{...data.context,fixtures});
+ const retry=data.rotaryRetry;
+ const fixtures=validateFixtures(retry?.fixtures??data.fixtures??[]);
+ const result=generate(data.model,data.p,progress,{...data.context,fixtures,rotaryRetry:!!retry,rotaryRange:retry});
+ if(retry){
+  // Temporary indexed obstacles are not XYZ fixtures in the project.
+  // The independent rotary verifier checks the actual solids again.
+  result.rotaryExclusion={bands:retry.bands};
+  delete result.fixtureFingerprint;delete result.fixtureReport;delete result.fixtureAvoidance;
+ }
  if(data.task==='photo-preview'){
   const duration=simulationTimingSummary(result,data.context.machine).duration;
   const plan={...result.photoInfo,paths:result.paths};
@@ -22,4 +30,4 @@ self.onmessage=({data})=>{try{const progress=value=>self.postMessage({progress:v
   }
   self.postMessage({plan,duration,short,shallow});
  }else self.postMessage({result});
-}}catch(e){self.postMessage({error:e.message});}};
+}}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message});}};

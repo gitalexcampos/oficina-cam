@@ -1,6 +1,26 @@
 // This module is part of the optional A-axis bundle. A machine registration
 // only describes hardware. Indexed machining is enabled in the stock setup.
 const words={
+ demo:["Medidas de exemplo. A abertura das castanhas acompanha o bruto. Confira placa, castanhas, contraponto, porta-ferramenta e limites de A na sua máquina.","Example dimensions. The jaws open to fit the stock. Check your chuck, jaws, tailstock, tool holder and A travel.","Medidas de ejemplo. La apertura de las garras sigue el bruto. Comprueba plato, garras, contrapunto, portaherramientas y límites de A.","Beispielmaße. Die Backenöffnung folgt dem Rohteil. Futter, Backen, Reitstock, Werkzeughalter und A-Verfahrweg prüfen.","Misure di esempio. Le griffe si aprono in base al grezzo. Verifica mandrino, griffe, contropunta, portautensile e corsa A.","Dimensions d’exemple. Les mors s’ouvrent selon le brut. Vérifiez le mandrin, les mors, la contre-pointe, le porte-outil et la course A.","Пример размеров. Раскрытие кулачков зависит от заготовки. Проверьте патрон, кулачки, заднюю бабку, держатель и пределы A."],
+ measured:["Conferi as medidas reais e vou definir a abertura de aperto","I checked the actual dimensions and will set the jaw opening","He comprobado las medidas reales y definiré la apertura de las garras","Ich habe die Maße geprüft und lege die Backenöffnung fest","Ho verificato le misure reali e imposterò l’apertura delle griffe","J’ai vérifié les dimensions réelles et je vais régler l’ouverture des mors","Я проверил размеры и задам раскрытие кулачков"],
+ safetyMargin:['Margem de segurança','Safety margin','Margen de seguridad','Sicherheitsabstand','Margine di sicurezza','Marge de sécurité','Запас безопасности'],
+ autoAvoid:['Limitar usinagem perto da fixação','Limit machining near workholding','Limitar el mecanizado cerca de la sujeción','Bearbeitung nahe den Spannmitteln begrenzen','Limita la lavorazione vicino allo staffaggio','Limiter l’usinage près du bridage','Ограничить обработку у креплений'],
+ marginHint:[
+  'Distância mínima entre a fixação cadastrada e a ferramenta, a haste ou o porta-ferramenta. No giro, prevalece a maior folga.',
+  'Minimum gap between registered workholding and the cutter, shank or holder. Indexing uses the larger clearance.',
+  'Distancia mínima entre la sujeción registrada y la herramienta, el vástago o el portaherramientas. Al girar se usa la mayor holgura.',
+  'Mindestabstand der erfassten Spannmittel zu Schneide, Schaft und Halter. Beim Drehen gilt der größere Abstand.',
+  'Distanza minima tra lo staffaggio registrato e tagliente, gambo o portautensile. In rotazione vale la distanza maggiore.',
+  'Distance minimale entre le bridage enregistré et la fraise, la queue ou le porte-outil. La rotation utilise le plus grand dégagement.',
+  'Минимальный зазор от заданных креплений до фрезы, хвостовика или патрона. При повороте действует больший зазор.'],
+ avoidHint:[
+  'Limita a área de corte perto dos dispositivos cadastrados. Pode sobrar material. Se desmarcada, mantém o percurso completo e bloqueia colisões.',
+  'Restricts the cutting area near registered workholding and may leave stock. When off, keeps the full path and blocks collisions.',
+  'Limita el corte cerca de la sujeción registrada y puede dejar material. Al desactivarla se conserva la trayectoria completa y se bloquean las colisiones.',
+  'Begrenzt den Schnitt an erfassten Spannmitteln. Es kann Material stehen bleiben. Ausgeschaltet bleibt die volle Bahn erhalten und Kollisionen werden gesperrt.',
+  'Limita il taglio vicino allo staffaggio registrato e può lasciare materiale. Se disattivata, mantiene il percorso completo e blocca le collisioni.',
+  'Limite la coupe près du bridage enregistré. De la matière peut subsister. Désactivée, cette option conserve le parcours entier et bloque les collisions.',
+  'Ограничивает резание у заданных креплений. Может остаться материал. Если отключить, траектория сохраняется целиком, а столкновения блокируются.'],
  continuous:['A contínuo · múltiplas voltas','Continuous A · multiple turns','A continuo · varias vueltas','A endlos · mehrere Umdrehungen','A continuo · più giri','A continu · plusieurs tours',"Непрерывная ось A · несколько оборотов"],
  rotations:['Ative apenas se o eixo aceitar ângulos absolutos acumulados, sem batentes nem retorno automático. No acabamento rotativo, essa opção libera o giro além dos limites de indexação.','Only enable for unrestricted absolute angles, with no end stops or rollover. Rotary finishing can then exceed the indexing limits.','Solo para ángulos absolutos acumulados sin topes ni reinicio automático. El acabado rotativo podrá superar los límites de indexación.','Nur für unbegrenzte Absolutwinkel ohne Anschläge oder automatischen Rücklauf. Rotationsschlichten kann die Indexiergrenzen überschreiten.','Solo per angoli assoluti cumulativi senza finecorsa né ritorno automatico. La finitura rotativa potrà superare i limiti di indicizzazione.','Uniquement pour les angles absolus cumulés sans butée ni retour automatique. La finition rotative pourra dépasser les limites d’indexation.',"Включайте только для неограниченных абсолютных углов, без концевых упоров и сброса угла после оборота. Тогда при ротационной чистовой обработке можно выходить за пределы индексации."],
  limits:['Limites de A','A-axis limits','Límites de A','Grenzen der A-Achse','Limiti di A','Limites de A',"Ограничения оси A"],
@@ -55,7 +75,7 @@ const words={
 };
 
 // [field, unit, minimum, maximum, initial value]. Hardware dimensions are
-// deliberately empty on first use. They must be measured on the real machine.
+// blank on user-created profiles. Only the factory machine has a sample mount.
 const fields={
  axis:[['maxFeed','°/min',1,360000,720],['acceleration','°/s²',.001,100000,90],['minAngle','°',-360,0,-360],['maxAngle','°',0,360,360]],
  chuck:[['diameter'],['length']],
@@ -76,13 +96,25 @@ export function installRotaryMachine(panel,getLanguage){
  panel.innerHTML='<legend data-am="limits"></legend>'+grid('axis')+
   '<label class="hardware-switch"><input type="checkbox" id="machine-a-continuous">'+caption('continuous')+'</label>'+hint('rotations')+
   '<label class="hardware-side">'+caption('side')+'<select id="machine-a-side"><option value="x-">X−</option><option value="x+">X+</option></select></label>'+
-  hint('placement')+part('chuck')+part('jaws','grip')+part('tailstock','cone')+hint('verify');
+  '<div id="machine-a-example" hidden>'+hint('demo')+'<label class="hardware-switch"><input type="checkbox" id="machine-a-measured">'+caption('measured')+'</label></div>'+
+  hint('placement')+part('chuck')+part('jaws','grip')+part('tailstock','cone')+hint('verify')+
+  '<fieldset id="machine-a-protection"><div class="hardware-grid"><label><span>'+caption('safetyMargin')+' · mm</span>'+
+  '<input type="number" min="0" max="1000" step="any" required id="machine-a-safetyMargin"></label>'+
+  '<label class="hardware-switch" id="machine-a-avoid-label"><input type="checkbox" id="machine-a-autoAvoid">'+caption('autoAvoid')+'</label></div>'+
+  hint('marginHint')+hint('avoidHint')+'</fieldset>';
  const parts=['chuck','jaws','tailstock'];
+ let prior;
  function language(){
   for(const item of panel.querySelectorAll('[data-am]'))item.textContent=tr(item.dataset.am);
+  node('avoid-label').title=node('autoAvoid').title=tr('avoidHint');
+  node('safetyMargin').title=tr('marginHint');
  }
  function update(){
   const chuck=node('chuck').checked;
+  const automatic=!!prior?.exampleHardware&&!node('measured').checked;
+  node('jaws-gripDiameter').parentElement.hidden=automatic;
+  node('jaws-gripDiameter').disabled=automatic;
+  node('protection').hidden=node('protection').disabled=!chuck&&!node('tailstock').checked;
   node('jaws-group').hidden=!chuck;
   for(const part of parts){
    const group=node(part+'-fields');
@@ -90,7 +122,15 @@ export function installRotaryMachine(panel,getLanguage){
   }
  }
  for(const part of parts)node(part).onchange=update;
+ node('measured').onchange=update;
  function fill(value){
+  prior=value;
+  node('example').hidden=!value?.exampleHardware;node('measured').checked=false;
+  // New hardware starts protected. Never change a mounted legacy setup by
+  // merely displaying it or switching library records.
+  const mounted=value?.chuck||value?.tailstock;
+  node('safetyMargin').value=value?.safetyMargin??(mounted?0:1);
+  node('autoAvoid').checked=value?.autoAvoid??!mounted;
   node('side').value=value?.side??'x-';
   node('continuous').checked=value?.continuous===true;
   for(const [part,entries] of Object.entries(fields)){
@@ -102,11 +142,31 @@ export function installRotaryMachine(panel,getLanguage){
  }
  function read(){
   const out={side:node('side').value};
+  if(prior?.exampleHardware&&!node('measured').checked)out.exampleHardware=true;
   if(node('continuous').checked)out.continuous=true;
+  const margin=node('safetyMargin'),avoid=node('autoAvoid').checked;
+  if(!node('protection').disabled){
+   const v=margin.valueAsNumber;
+   if(!Number.isFinite(v)||v<0||v>1000){
+    margin.focus();
+    throw Error(tr('safetyMargin')+' · '+tr('invalid')+' (0 … 1000 mm).');
+   }
+   const newMount=!prior?.chuck&&!prior?.tailstock;
+   if(newMount||v!==0||prior?.safetyMargin!==undefined)out.safetyMargin=v;
+   if(newMount||avoid||prior?.autoAvoid!==undefined)out.autoAvoid=avoid;
+  }else{
+   if(prior?.safetyMargin!==undefined)out.safetyMargin=prior.safetyMargin;
+   if(prior?.autoAvoid!==undefined)out.autoAvoid=prior.autoAvoid;
+  }
   for(const [part,entries] of Object.entries(fields)){
    if(part!=='axis'&&node(part+'-fields').disabled)continue;
    const target=part==='axis'?out:(out[part]={});
    for(const [key,,min=.001,max=10000] of entries){
+    // In sample mode this nominal value is kept for project compatibility.
+    // Runtime geometry derives the actual demonstration opening from stock.
+    if(part==='jaws'&&key==='gripDiameter'&&out.exampleHardware){
+     target[key]=prior.jaws?.gripDiameter??36;continue;
+    }
     const field=node(id(part,key)),v=field.valueAsNumber;
     if(!Number.isFinite(v)||v<min||v>max||key==='count'&&!Number.isInteger(v)){
      field.focus();

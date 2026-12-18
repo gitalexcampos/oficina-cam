@@ -56,4 +56,11 @@ function documentHarness({hasBrand=true,hasMark=true,hasHead=true,icons=0}={}){
  const noBrand=documentHarness({hasBrand:false});assert.equal(initBrandUI({document:noBrand.doc}).brand,null);assert.equal(noBrand.head.querySelectorAll('link[rel~="icon"]').length,1);
  const noHead=documentHarness({hasHead:false});assert.equal(initBrandUI({document:noHead.doc}).favicon,null);assert.equal(noHead.brand.getAttribute('aria-label'),BRAND_NAME);assert.deepEqual(initBrandUI({document:null}),{brand:null,favicon:null});
 }
+for(const [url,href] of [['file:///C:/Oficina%20CAM/Oficina-CAM.html',null],['https://example.test/cam/','./']]){
+ const h=documentHarness();h.doc.location=new URL(url);h.brand.setAttribute('href','./');
+ for(let run=0;run<2;run++){
+  initBrandUI({document:h.doc});assert.equal(h.brand.getAttribute('href'),href,url);
+  assert.equal(h.brand.getAttribute('aria-label'),BRAND_NAME);assert.ok(h.brand.children.includes(h.wordmark));
+ }
+}
 console.log('PASS: offline vector brand, small-size geometry and contrast, safe encoded SVG, accessible preserved wordmark/navigation, favicon replacement and idempotent DOM initialization.');

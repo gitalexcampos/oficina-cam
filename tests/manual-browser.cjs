@@ -52,8 +52,9 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
     await page.locator('article#novidades').waitFor({state:'visible'});
     if(evidence)await page.screenshot({path:path.join(evidence,lang+'-'+width+'.png')});
     await page.keyboard.press('Control+k');
-    await page.locator('#manual-search').fill('WebAssembly');
+    await page.locator('#manual-search').fill('FluidNC');
     assert(await page.locator('#search-results a').count()>0);
+    assert.match(await page.locator('#search-results').innerText(),/FluidNC/i);
     await page.keyboard.press('Escape');
     await page.evaluate(()=>{location.hash='simulacao';});
     await page.locator('#simulacao .enlarge').click();

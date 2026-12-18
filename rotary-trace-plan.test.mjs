@@ -6,7 +6,8 @@ import {requiresToolChange} from './dist/program.js';
 import {cutterProfile} from './dist/cutter.js';
 import {createFixtureCollisionQuery} from './dist/fixtures.js';
 import {defaultMachineProfile} from './dist/machine-profile.js';
-import {createCylindricalProgram} from './dist/rotary-trace-plan.js';
+import {createCylindricalProgram,limitRotaryTrace} from './dist/rotary-trace-plan.js';
+import {trimTrace} from './dist/rotary-avoidance.js';
 import {sweptRadius} from './dist/rotary-geometry.js';
 import * as guards from './dist/rotary-guards.js';
 import * as collisions from './dist/rotary-collisions.js';
@@ -30,6 +31,17 @@ const build=(entries=[primary],m=machine,k=kit)=>createCylindricalProgram(entrie
 const job=build();
 assert.equal(job.cylindrical,true);
 assert.equal(job.safeZ,25);
+const raised=build([primary],{...machine,holderDiameter:8,holderLength:10,
+ rotaryA:{...axis,chuck:{diameter:60,length:20},safetyMargin:6}});
+assert.equal(raised.safeZ,36.002);
+assert.ok([...raised.lines()].includes('G0 Z36.002'));
+const fixture={...machine,holderDiameter:8,holderLength:10,rotaryA:{...axis,chuck:{diameter:60,length:20},
+ jaws:{count:3,depth:3,width:6,height:6,phase:0,gripDiameter:40},tailstock:{diameter:28,length:20,tipLength:10,tipDiameter:12}}};
+const sampleLines=[...build([primary],{...fixture,rotaryA:{...fixture.rotaryA,exampleHardware:true}}).lines()];
+assert(sampleLines.some(line=>line.includes('EXAMPLE DIMENSIONS - ACTUAL SETUP NOT VERIFIED')));
+assert(!sampleLines.some(line=>line.includes('ONLY REGISTERED WORKHOLDING CHECKED')));
+assert(sampleLines.every(s=>s.length<=79&&/^[ -~]+$/.test(s)));
+assert.deepEqual(sampleLines.filter(s=>!s.startsWith('(')),[...build([primary],fixture).lines()].filter(s=>!s.startsWith('(')));
 assert.equal(job.config.width,40);
 assert.equal(job.moves.filter(m=>m.kind==='plunge').length,4);
 assert.equal(job.moves.filter(m=>m.kind==='cut').length,result.paths.reduce((n,path)=>n+path.length-1,0));
@@ -85,6 +97,51 @@ const entry=(points,extra={},tool={},number=4)=>({name:'Cylindrical',toolNumber:
  result:{...result,modelSize:[40,40,3],p:{...p,...tool,cylinderTrace:{...cylinderTrace,...extra}},
  paths:[points.map(([x,y])=>[20+x,20+y,.5])]}});
 
+// A manual reserve is measured from the blank, before A reversals. A
+// disconnected return must not be joined along the new X boundary.
+for(const reverse of [false,true])for(const shape of [{},{tipDiameter:.4},{tool:'ball'},{tool:'flat'},{tool:'tapered-ball',taperAngle:3}]){
+ const source=entry([[-20,-9],[12,-3],[12,1],[-20,9]],{offsetX:1.6,reverse},
+  {...shape,rotarySides:{left:18.2013,right:23.6027}});
+ const saved=structuredClone(source),tool=source.result.p;
+ const radius=tool.tool==='flat'?3:tool.tool==='ball'?Math.sqrt(2.75):cutterProfile(tool).radiusAtHeight(.5);
+ const clipped=limitRotaryTrace(source.result,engine,'en',{trimTrace});
+ assert.deepEqual(source,saved);
+ assert.equal(clipped.paths.length,2);
+ assert(!clipped.rotaryExclusion);
+ const request={...source,parameters:tool,result:clipped};
+ const sim=build([request]);
+ compare(sim);
+ assert.equal(sim.moves.filter(m=>m.kind==='plunge').length,2);
+ assert([...sim.lines()].some(l=>l.includes('X STOCK RESERVES MM')));
+ for(const m of sim.moves)if(m.kind==='cut'){
+  for(const [x] of [m.a,m.b]){
+   assert(x-radius>=-11.7987-1e-9&&x+radius<=6.3973+1e-9);
+   assert(Math.min(x-radius+11.7987,6.3973-x-radius)<.001001);
+  }
+ }
+ assert.throws(()=>build([source]),/left and right/);
+ assert.throws(()=>build([{...request,parameters:{...tool,rotarySides:{left:0,right:1}}}]),/left and right/);
+}
+{
+ const original=entry([[-20,0],[20,2]],{},{tool:'flat',rotarySides:{left:22,right:0}});
+ const clip=r=>limitRotaryTrace(r,engine,'en',{trimTrace});
+ const row=clip(original.result),seq=build([{...original,result:row}]);
+ assert.equal(seq.moves.find(m=>m.kind==='cut').a[0],-5);
+ assert.equal(seq.moves.find(m=>m.kind==='cut').b[0],20);
+ for(const sides of [null,{},[1,2],{left:-1,right:0},{left:31,right:29},{left:29,right:29},
+  {left:NaN,right:3},{left:1,right:Infinity},{left:0,right:58}]){
+  const invalid=structuredClone(original);
+  invalid.result.p.rotarySides=sides;
+  assert.throws(()=>clip(invalid.result),/left and right/);
+  assert.throws(()=>build([invalid]),/left and right/);
+ }
+ const zero=structuredClone(original);
+ zero.result.p.rotarySides={left:0,right:0};
+ assert.equal(clip(zero.result),zero.result);
+ const ordinary=structuredClone(zero);
+ delete ordinary.result.p.rotarySides;
+ assert.deepEqual([...build([zero]).lines()],[...build([ordinary]).lines()]);
+}
 const spiral=entry([[-7,-20*Math.PI],[8,20*Math.PI]]);
 const wrap=build([spiral]);
 const turn=wrap.moves.find(m=>m.kind==='cut');

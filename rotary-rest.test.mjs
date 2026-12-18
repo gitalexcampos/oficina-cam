@@ -70,6 +70,39 @@ const finish=job([[[0,0,7.6],[0,720,7.6]]],2,'ball',{roughing:false,restLimit:.4
 const out=applyRotaryRest(finish,[multi]);
 assert.equal(out.paths,finish.paths);assert.equal(out.stats.restRemovedSegments,0);
 assert(out.stats.restMaxMM>=.4&&out.stats.restMaxMM<=.405);
+// An interrupted previous operation leaves the second turn unprepared.
+// Recheck the radial step at interior positions along every original NC
+// segment against an independent, initially solid cylinder.
+{
+ const path=[[-7,90,9.7],[-6,96,6.4],[-5,120,6.6],[-4,142,9.9],[-3,173,5.6],[-2,179,6.7]];
+ const f=job([path],2,'ball',{roughing:false,restLimit:.46,prepasses:true});
+ const prev=job([line(-20,9)],2,'flat',{stepDown:.35,useRest:false});
+ const saved=structuredClone(f);
+ const result=applyRotaryRest(f,[prev],()=>{},'en',()=>false);
+ assert.deepEqual(f,saved);
+ assert.equal(result.stats.prepassStep,.35);
+ assert(result.stats.restBeforeMM>4&&result.stats.restMaxMM<=.46);
+ assert.deepEqual(result.paths.at(-1),path);
+ assert.equal(result.paths.length,result.stats.prepasses+1);
+ assert.equal(result.stats.points,result.paths.flat().length);
+ const seen=new Map();
+ for(const row of result.paths)for(let k=1;k<row.length;k++){
+  const a=row[k-1],b=row[k],index=path.findIndex(q=>q[0]===a[0]);
+  assert(index>=0);assert.equal(path[index+1][0],b[0]);
+  assert.equal(a[1],path[index][1]);assert.equal(b[1],path[index+1][1]);
+  for(let j=0;j<=10;j++){
+   const at=(a,b)=>a[2]+(b[2]-a[2])*j/10;
+   const z=at(a,b),key=index*11+j,last=seen.get(key)??10;
+   assert(z>=at(path[index],path[index+1])-1e-8);
+   assert(last-z<=.3500001&&last>=z-1e-8);
+   seen.set(key,z);
+  }
+ }
+ assert.throws(()=>applyRotaryRest(job([path],2,'ball',{roughing:false,restLimit:.46}),[prev]),/limit/);
+ assert.throws(()=>applyRotaryRest(job([path],2,'ball',{roughing:false,prepasses:'yes'}),[prev]));
+ const thin=structuredClone(finish);thin.p.rotaryFinish.prepasses=true;
+ assert.deepEqual(applyRotaryRest(thin,[multi]),out);
+}
 // An uncovered side wall must block a wide tool even if the tip was clear.
 const shallow=job([line(0,7.8,-1,1)],2,'ball',{roughing:false,restLimit:.6});
 assert.throws(()=>applyRotaryRest(shallow,[job([line(0,7.9)],.6,'flat',{useRest:false})]),/limit/);

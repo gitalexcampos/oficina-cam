@@ -36,6 +36,9 @@ const projectAssemblyVersion=24,projectAssemblyMachiningVersion=25;
 const projectRotaryVersion=26,projectRotaryMachineVersion=27,projectCylinderTraceVersion=28,projectRotaryFinishVersion=29,projectRotaryStockVersion=30;
 // A reader without window support would recalculate a full cylinder.
 const projectRotaryRegionsVersion=31;
+// Older readers ignored operator-defined stock reserves. Fail closed there
+// rather than recomputing a wider toolpath on project open.
+const projectRotarySidesVersion=32;
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
@@ -115,10 +118,11 @@ function rotaryFinishParameters(input){
  const valid=v=>Number.isFinite(v)&&v>=.001&&v<=10000;
  if(Object.hasOwn(f,'roughing')&&typeof f.roughing!=='boolean'||Object.hasOwn(f,'useRest')&&typeof f.useRest!=='boolean'||
     (rough||rest)&&prepared||rough&&(mode!=='model'||!valid(f.stepDown)||!Number.isFinite(f.allowance)||f.allowance<0||f.allowance>10000||typeof f.useRest!=='boolean')||
+    Object.hasOwn(f,'prepasses')&&(!rest||rough||typeof f.prepasses!=='boolean')||
     rest&&(mode!=='model'||!rough&&!valid(f.restLimit)))invalidRotaryFinish();
  return {mode,strategy,diameter,length,offsetX,offsetY,offsetZ,angle,clearance,reverse,step,scallop,tolerance,depth,prepared,
   ...(Object.hasOwn(f,'regions')?{regions:projectRotaryRegions(f.regions,length)}:{}),
-  ...(rough?{roughing:true,useRest:rest,stepDown:f.stepDown,allowance:f.allowance}:rest?{useRest:true,restLimit:f.restLimit}:{})};
+  ...(rough?{roughing:true,useRest:rest,stepDown:f.stepDown,allowance:f.allowance}:rest?{useRest:true,restLimit:f.restLimit,...(f.prepasses?{prepasses:true}:{})}:{})};
 }
 function hasRotaryStock(doc){
  const has=e=>{const f=e?.parameters?.rotaryFinish;return f?.roughing===true||f?.useRest===true;};
@@ -129,6 +133,29 @@ export function hasRotaryFinish(doc){
 }
 export function hasCylinderTrace(doc){
  return !!(doc?.draft?.parameters?.cylinderTrace||Array.isArray(doc?.operations)&&doc.operations.some(e=>e?.parameters?.cylinderTrace));
+}
+// The workbench and blank may be chosen before the first operation. They
+// never turn an ordinary draft into a cut or replace an operation's setup.
+function projectWorkbench(input,rotary,assembly,operations){
+ const {workbench,rotaryStock}=input;
+ if(workbench===undefined&&rotaryStock===undefined)return {};
+ const validStock=rotaryStock===undefined||rotaryStock!==null&&typeof rotaryStock==='object'&&
+  !Array.isArray(rotaryStock)&&[Object.prototype,null].includes(Object.getPrototypeOf(rotaryStock))&&
+  Object.keys(rotaryStock).length===2&&['diameter','length'].every(k=>Object.hasOwn(rotaryStock,k)&&
+   Number.isFinite(rotaryStock[k])&&rotaryStock[k]>0&&rotaryStock[k]<=10000);
+ if(workbench!=='continuous'||!validStock||rotary||assembly||
+    operations.some(({parameters:p})=>!p.rotaryFinish&&!p.cylinderTrace)){
+  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+  throw Error(({
+   pt:'Confira o modo de usinagem, o tarugo e as operações do projeto.',
+   es:'Revise el modo de mecanizado, el material en bruto y las operaciones del proyecto.',
+   de:'Bearbeitungsmodus, Rohling und Bearbeitungsschritte des Projekts prüfen.',
+   it:'Controlla la modalità di lavorazione, il grezzo e le operazioni del progetto.',
+   fr:'Vérifiez le mode d’usinage, le brut et les opérations du projet.',
+   ru:'Проверьте режим обработки, заготовку и операции проекта.'
+  })[lang]??'Check the machining mode, blank and operations in the project.');
+ }
+ return {workbench,...(rotaryStock?{rotaryStock:{diameter:rotaryStock.diameter,length:rotaryStock.length}}:{})};
 }
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
@@ -234,6 +261,13 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(Object.hasOwn(input,'cylinderTrace')){
   if(setup||budget.rotary||budget.scope)invalidWrappedTrace();
   out.cylinderTrace=wrappedTraceParameters(input);
+ }
+ if(Object.hasOwn(input,'rotarySides')){
+  const sides=input.rotarySides,c=budget.rotary??out.rotaryFinish??out.cylinderTrace;
+  if(setup||!c||!sides||typeof sides!=='object'||Array.isArray(sides)||
+     Object.keys(sides).some(k=>k!=='left'&&k!=='right')||
+     ![sides.left,sides.right].every(v=>Number.isFinite(v)&&v>=0)||sides.left+sides.right>=c.length)invalidRotaryProject();
+  if(budget.rotary||sides.left||sides.right)out.rotarySides={left:sides.left,right:sides.right};
  }
  if(budget.rotary&&!setup){
   const a=input.rotaryAngle;
@@ -563,7 +597,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
   if(selectedCAD.some(p=>p.cadFaces?.some(id=>!isCADFaceAvailable(originalModel,id))))throw Error('A seleção de faces CAD não corresponde ao modelo incorporado.');
   if(selectedCAD.some(p=>p.cadPocket)&&!source?.step)throw Error('O fundo CAD exige o STEP original incorporado ao projeto.');
  }
- return {...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
+ return {...projectWorkbench(input,rotary,assembly,operations),...(rotary?{rotary}:{}),...(assembly?{assembly}:{}),postProcessor:getPostProcessor(input.postProcessor===undefined?'mach3':input.postProcessor).id,name:projectText(input.name??'Projeto CAM','Nome do projeto',120),modelName:projectText(input.modelName??'Modelo incorporado','Nome do modelo',255),originalModel,rotation,setup,draft,operations,tools,fixtures:validateFixtures(input.fixtures),machine:migrateLegacyMachineHolder(input.machine,[...operations.map(entry=>entry.parameters),draft.parameters]),source,...(input.view===undefined?{}:{view:projectView(input.view)})};
 }
 
 function projectFaceReferences(state){
@@ -678,6 +712,10 @@ export function serializeProject(input){
   ?{version:controlledVersion,baseVersion:version}:{version};
  const protection=hasRotaryFinish(state)?{version:hasRotaryRegions(state)?projectRotaryRegionsVersion:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
+ if(operations.some(e=>e.parameters.rotarySides)){
+  protection.rotaryVersion=protection.version;
+  protection.version=projectRotarySidesVersion;
+ }
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
@@ -685,6 +723,13 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ const protectedEnds=data.version===projectRotarySidesVersion;
+ const declaresSides=e=>Object.hasOwn(e?.parameters??{},'rotarySides');
+ if(protectedEnds!==!!(declaresSides(data.draft)||Array.isArray(data.operations)&&data.operations.some(declaresSides)))invalidRotaryProject();
+ if(protectedEnds){
+  if(!Number.isInteger(data.rotaryVersion)||data.rotaryVersion<projectRotaryVersion||data.rotaryVersion>projectRotaryRegionsVersion)invalidRotaryProject();
+  data.version=data.rotaryVersion;delete data.rotaryVersion;
+ }else if(Object.hasOwn(data,'rotaryVersion'))invalidRotaryProject();
  // A prior release must never open an X/A cut as an ordinary XY trace.
  const regional=data.version===projectRotaryRegionsVersion;
  if(regional!==hasRotaryRegions(data))invalidRotaryRegions();

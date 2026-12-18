@@ -7,7 +7,7 @@ const messages={
  prior:['Selecione um desbaste rotativo anterior da mesma montagem.','Select a previous rotary roughing operation from the same setup.','Seleccione un desbaste rotativo anterior de la misma configuración.','Vorherige Drehachs-Schruppbearbeitung derselben Aufspannung wählen.','Selezionare una sgrossatura rotativa precedente dello stesso staffaggio.','Sélectionnez une ébauche rotative précédente du même montage.',"Выберите предыдущую операцию ротационной черновой обработки в той же установке."],
  invalid:['Confira a fresa, os percursos anteriores e a montagem rotativa.','Check the tool, previous paths and rotary setup.','Revise la fresa, las trayectorias anteriores y el montaje rotativo.','Werkzeug, vorherige Bahnen und Drehachsaufspannung prüfen.','Controllare utensile, percorsi precedenti e staffaggio rotativo.','Vérifiez la fraise, les parcours précédents et le montage rotatif.',"Проверьте инструмент, предыдущие траектории и установку поворотной оси."],
  empty:['Sem material para este redesbaste. Remova a operação redundante.','No material remains for this roughing pass. Remove the redundant operation.','No queda material para este desbaste. Quite la operación redundante.','Kein Restmaterial für diesen Schruppgang. Überflüssige Bearbeitung entfernen.','Nessun materiale rimasto per questa sgrossatura. Rimuovere la lavorazione ridondante.','Aucune matière restante pour cette ébauche. Supprimez l’opération redondante.',"Для этого чернового прохода не осталось материала. Удалите лишнюю операцию."],
- limit:['Sobremetal estimado de até {max} mm, acima do limite de {limit} mm. Faça outro desbaste antes do acabamento.','Estimated remaining stock up to {max} mm exceeds the {limit} mm limit. Rough again before finishing.','El material restante estimado de hasta {max} mm supera el límite de {limit} mm. Vuelva a desbastar antes del acabado.','Geschätztes Restaufmaß bis {max} mm über dem Grenzwert von {limit} mm. Vor dem Schlichten erneut schruppen.','Sovrametallo stimato fino a {max} mm oltre il limite di {limit} mm. Sgrossare ancora prima della finitura.','Surépaisseur estimée jusqu’à {max} mm au-delà de la limite de {limit} mm. Refaire une ébauche avant la finition.',"Расчётный остаток материала до {max} мм превышает предел {limit} мм. Перед чистовой обработкой повторите черновую."],
+ limit:["Sobremetal estimado de até {max} mm, acima do limite de {limit} mm. Faça outro desbaste ou marque “Retirar excesso antes de acabar” em Passadas.","Estimated remaining stock up to {max} mm exceeds the {limit} mm limit. Rough again or select “Remove excess before finishing” in Passes.","El material restante estimado de hasta {max} mm supera el límite de {limit} mm. Vuelva a desbastar o active “Retirar el exceso antes del acabado” en Pasadas.","Geschätztes Restaufmaß bis {max} mm über dem Grenzwert von {limit} mm. Erneut schruppen oder unter Bahnen „Überschuss vor dem Schlichten entfernen“ wählen.","Sovrametallo stimato fino a {max} mm oltre il limite di {limit} mm. Sgrossare ancora o scegliere “Rimuovi eccesso prima della finitura” in Passate.","Surépaisseur estimée jusqu’à {max} mm au-delà de la limite de {limit} mm. Refaire une ébauche ou sélectionner « Retirer l’excédent avant finition » dans Passes.","Расчётный остаток до {max} мм превышает предел {limit} мм. Повторите черновую обработку или включите «Снять излишки перед чистовой обработкой» в разделе проходов."],
  large:['Não foi possível verificar o material restante. Reduza o número de passadas.','Could not verify remaining stock. Reduce the number of passes.','No se pudo verificar el material restante. Reduzca el número de pasadas.','Restmaterialprüfung nicht möglich. Anzahl der Bahnen reduzieren.','Verifica del materiale residuo non riuscita. Ridurre il numero di passate.','Vérification de la matière restante impossible. Réduisez le nombre de passes.',"Не удалось проверить остаток материала. Уменьшите число проходов."]
 };
 const common=['mode','diameter','length','offsetX','offsetY','offsetZ','reverse','angle','clearance','depth'];
@@ -27,9 +27,18 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  const fail=(key,max=0)=>{throw Error(messages[key][index<0?1:index].replace('{max}',mm(max)).replace('{limit}',f.restLimit));};
  if(!Array.isArray(previous)||!previous.some(op=>op?.p?.rotaryFinish?.roughing===true))fail('prior');
  const R=f.diameter/2,L=f.length,C=TAU*R,rough=f.roughing===true;
+ const prepare=f.prepasses===true;
+ if(f.prepasses!=null&&(typeof f.prepasses!=='boolean'||rough))fail('invalid');
  if(f.useRest!==true||f.mode!=='model'||!positive(L)||!positive(f.diameter)||L>10000||f.diameter>10000||
     !rough&&!positive(f.restLimit)||previous.length>19)fail('invalid');
  progress(0);
+ // Optional stock-limited prepasses use the exact finishing X/A blocks.
+ // One layer can only raise each certified endpoint. The previous level
+ // passes the same tool over the same interpolant, at most step higher.
+ const lastRough=previous.findLast(op=>op?.p?.rotaryFinish?.roughing===true);
+ const step=prepare?Math.floor(Math.min(f.restLimit,lastRough.p.rotaryFinish.stepDown)*1000+1e-8):0;
+ const top=Math.ceil(R*1000-1e-8),levels=[];
+ if(prepare&&(!positive(step)||Math.ceil(top/step)>2000))fail('large');
  let budget=0,segments=0;
  for(const op of [...previous,result]){
   const q=op?.p,c=q?.rotaryFinish;
@@ -63,6 +72,38 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  if(nx*na>2200000)fail('large');
  const map=new Float64Array(nx*na).fill(R);
  let visits=0,done=0,last=0,maximum=0;
+ let height,excessBound,added=0,preCount=0;
+ function stage(path,i){
+  // height bounds the material under the cutter after subtracting the
+  // nose profile, even across subdivisions of steep NC blocks. Floors
+  // at/above it are proven air. Below both endpoints the original cut
+  // suffices. Round inwards on the already quantised NC grid.
+  if(mm(excessBound)<=step/1000)return;
+  const a=path[i-1],b=path[i];
+  const upper=Math.min(top,Math.ceil(height*1000));
+  const lower=Math.round(Math.min(a[2],b[2])*1000);
+  for(let n=Math.floor((top-upper)/step)+1;top-n*step>lower;n++){
+   const level=levels[n]??={lines:[]},z=(top-n*step)/1000;
+   const lift=q=>[q[0],q[1],Math.max(q[2],z)];
+   // A short interval between two cuts can follow the *original* raised
+   // blocks, never a shortcut. A missing level there is either air or
+   // already within one step of the finished surface.
+   if(worthRetracting&&level.path===path&&level.end<i-1&&i-level.end<=48){
+    const bridge=path.slice(level.end,i).map(lift);
+    if(!worthRetracting(bridge,0,bridge.length-1)){
+     level.lines.at(-1).push(...bridge.slice(1));
+     added+=bridge.length-1;level.end=i-1;
+    }
+   }
+   if(level.path!==path||level.end!==i-1){
+    level.lines.push([lift(a)]);added++;preCount++;
+   }
+   level.lines.at(-1).push(lift(b));added++;
+   if(added+4*preCount+paths.length*5+pathsSegments>470000)fail('large');
+   level.path=path;level.end=i;
+  }
+ }
+ const pathsSegments=prepare?paths.reduce((n,line)=>n+line.length-1,0):0;
  const report=()=>{if(++done/segments>=last+.01){last=done/segments;progress(.05+.94*last);}};
  progress(.05);
 
@@ -125,6 +166,10 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
      else if(y*y>k2)excess=Math.sqrt(k2)*c/s-zlo;
      if(excess>=-eps)cutting=true;
      if(excess>maximum)maximum=excess;
+     if(prepare&&excess>0){
+      excessBound=Math.max(excessBound,excess);
+      height=Math.max(height,excess+zlo);
+     }
     }
    }
   }
@@ -146,11 +191,13 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
      Math.hypot(b[0]-a[0],R*(b[1]-a[1])))/Math.max(h,.1)));
     if(n>100000)fail('large');
     let start=a;
+    if(prepare&&!prior){height=0;excessBound=0;}
     for(let j=1;j<=n;j++){
      const end=j===n?b:[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,a[2]+(b[2]-a[2])*j/n];
      if(sweep(start,end,r,ball,prior)&&flags)flags[i-1]=1;
      start=end;
     }
+    if(prepare&&!prior)stage(path,i);
     a=b;report();
    }
    if(flags)trim(path,flags);
@@ -180,8 +227,10 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  }
  for(const op of previous)pass(op,true);
  pass(result,false);
- if(!rough&&mm(maximum)>f.restLimit+eps)fail('limit',maximum);
- const output=rough?kept:paths;
+ const needed=!rough&&mm(maximum)>f.restLimit+eps;
+ if(needed&&(!prepare||!preCount))fail('limit',maximum);
+ const extra=needed?levels.flatMap(level=>level.lines):[];
+ const output=rough?kept:extra.length?[...extra,...paths]:paths;
  if(!output.length)fail('empty');
  let points=0,minZ=Infinity,maxZ=0,turns=0;
  for(const path of output){
@@ -204,6 +253,8 @@ export function applyRotaryRest(result,previous,progress=()=>{},lang='en',worthR
  progress(1);
  return {paths:output,stats:{...stats,passes:output.length,points,minZ,maxZ,maxDepth:Math.max(0,R-minZ),
   ...(layerStarts.length?{layerStarts,layers:layerStarts.length,turns,restOriginalLayers:stats.layers}:{}),
-  restApplied:true,restOperations:previous.length,restOriginalSegments:original,restRemovedSegments:original-points+output.length,
-  restOriginalMM:full,restRemovedMM:removed,restMaxMM:mm(maximum),restCellMM:Math.max(dx,R*da)}};
+  restApplied:true,restOperations:previous.length,restOriginalSegments:original,restRemovedSegments:rough?original-points+output.length:0,
+  restOriginalMM:full,restRemovedMM:removed,
+  ...(extra.length?{prepasses:extra.length,prepassStep:step/1000,restBeforeMM:mm(maximum),turns}:{}),
+  restMaxMM:extra.length?step/1000:mm(maximum),restCellMM:Math.max(dx,R*da)}};
 }

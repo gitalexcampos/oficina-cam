@@ -54,6 +54,9 @@ function corrupt(file,mutate){
 for(const mode of ['model','relief']){
  const doc=job(mode),raw=serializeProject(doc),file=JSON.parse(raw),opened=parseProject(raw);
  assert.deepEqual([file.version,file.modelVersion],[29,mode==='model'?PROJECT_VERSION:17]);
+ const marked=parseProject(serializeProject({...doc,workbench:'continuous'}));
+ assert.equal(marked.workbench,'continuous');
+ assert.deepEqual(marked.operations,opened.operations);
  assert(hasRotaryFinish(opened));
  assert(!raw.includes('"paths"')&&!raw.includes('"moves"'));
  assert.equal(serializeProject(opened),raw);

@@ -13,6 +13,10 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
  const bitmap=await decodeRasterImage(buffer),dialog=doc.createElement('dialog');
  let vector,photo,unsubscribeToolLabels,editor;
  const newRelief=!context.edit&&!context.updating&&!context.vectorEdit;
+ const {allowPhoto=true,allowVector=true}=context;
+ // A dedicated cylindrical relief import must never return a planar operation
+ // or a drawing. General image import can still offer vectors for wrapped Trace.
+ const blocked=name=>name==='photo'?context.cylindrical||!allowPhoto:name==='vector'?context.cylindrical||!allowVector:false;
  try{
   dialog.className='obj-import-dialog relief-import';
   dialog.setAttribute('aria-labelledby','relief-title');
@@ -58,6 +62,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
   };
   updateToolLabels();unsubscribeToolLabels=subscribeLanguage(updateToolLabels);
   let mode=context.edit?'photo':context.vectorEdit?'vector':'relief',cacheKey='',raster,pending;
+  if(blocked(mode))return null;
   if(context.edit){
    el('relief-title').textContent='Editar Photo V-Carve';
    el('relief-tab').hidden=el('vector-tab').hidden=true;
@@ -72,8 +77,8 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    el('photo-material').append(option.cloneNode(true));
    if(newRelief)el('editor-material').append(option.cloneNode(true));
   }
-  photo=photoStudio(el,doc,context,()=>{if(dialog.open&&mode==='photo')update();});
-  vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open&&mode==='vector')update();},context.vectorEdit?previous.settings:null);
+  if(!blocked('photo'))photo=photoStudio(el,doc,context,()=>{if(dialog.open&&mode==='photo')update();});
+  if(!blocked('vector'))vector=rasterVectorPanel(el,doc,tools,context.name,()=>{if(dialog.open&&mode==='vector')update();},context.vectorEdit?previous.settings:null);
   if(newRelief){
    el('relief-tab').textContent='Relevo 3D · Editor';
    if(context.resume){
@@ -142,15 +147,17 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    }
   }
   for(const name of ['relief','photo','vector']){
-   el(name+'-tab').disabled=!!context.vectorEdit&&name!=='vector'||!!context.resume&&name!=='relief'||!!context.edit&&name!=='photo'||context.updating&&name!=='relief';
-   el(name+'-tab').onclick=()=>{if(mode==='vector'&&name!==mode)vector.suspend();if(mode==='photo'&&name!==mode)photo.suspend();mode=name;update();};
+   const tab=el(name+'-tab');
+   if(blocked(name))tab.hidden=tab.disabled=true;
+   else tab.disabled=!!context.vectorEdit&&name!=='vector'||!!context.resume&&name!=='relief'||!!context.edit&&name!=='photo'||context.updating&&name!=='relief';
+   tab.onclick=()=>{if(tab.disabled||blocked(name))return;if(mode==='vector'&&name!==mode)vector.suspend();if(mode==='photo'&&name!==mode)photo.suspend();mode=name;update();};
   }
   dialog.addEventListener('input',update);
   dialog.addEventListener('keydown',e=>e.stopPropagation());
   el('relief-cancel').onclick=()=>dialog.close();
   doc.body.append(dialog);update();dialog.showModal();
   await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
-  if(dialog.returnValue!=='import'||!pending)return null;
+  if(dialog.returnValue!=='import'||!pending||blocked(mode)||blocked(pending.mode))return null;
   if(mode==='vector'){
    const original=context.vectorEdit?previous.original:photoEncode(new Uint8Array(buffer));
    return {...pending,vectorEditor:validateVectorEditor({...pending.vectorEditor,original},pending.drawing)};
