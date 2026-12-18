@@ -212,7 +212,10 @@ export function mountRotaryRegions(host,kit,panel,settings){
  function issue(f,diameter){
   if(!f.regions)return;
   const l=f.offsetX-host.state().model.size[0]/2,h=2*f.offsetX-l;
-  const d=diameter??Number(document.getElementById('diameter').value);
+  const field=id=>document.getElementById(id).valueAsNumber;
+  const d=diameter??(document.getElementById('tool').value==='tapered-ball'
+   ?2*host.engine.cutterProfile({tool:'tapered-ball',diameter:field('diameter'),flute:field('flute'),taperAngle:field('taperAngle')}).radius
+   :field('diameter'));
   for(const [i,r] of f.regions.entries()){
    if(!legal(r)||r.x0<l-1e-7||r.x1>h+1e-7||r.x0< -f.length/2||r.x1>f.length/2)return 'invalid';
    if(f.regions.slice(0,i).some(v=>overlaps(v,r)))return 'overlap';

@@ -1,7 +1,8 @@
-// Radial roughing and ball finishing in the part frame. No DOM, workers or CAM imports:
+// Radial roughing and ball / tapered-ball finishing in the part frame. No DOM or CAM imports:
 // the same pure solver is used for the portable app and for numerical tests.
 const DEG=Math.PI/180, TAU=Math.PI*2, POINT_LIMIT=470000, FACE_LIMIT=1200000;
 const messages={
+ taper:["Confira o diâmetro da ponta, o ângulo por lado e o corte útil da fresa cônica esférica.","Check the tapered ball end mill tip diameter, taper per side and cutting length.","Revise el diámetro de punta, el ángulo por lado y la longitud de corte de la fresa cónica esférica.","Spitzendurchmesser, Winkel pro Seite und Schneidenlänge des konischen Kugelfräsers prüfen.","Controlla il diametro della punta, l’angolo per lato e la lunghezza di taglio della fresa conica sferica.","Vérifiez le diamètre de pointe, le demi-angle et la longueur de coupe de la fraise conique à bout sphérique.","Проверьте диаметр наконечника, угол на сторону и длину режущей части конической сферической фрезы."],
  sides:["Confira os limites esquerdo e direito em Alturas. A fresa deve caber no trecho de corte. Recalcule o percurso.","Check the left and right limits in Heights. The cutter must fit the cutting span. Recalculate the path.","Revise los límites izquierdo y derecho en Alturas. La fresa debe caber en el tramo de corte. Recalcule la trayectoria.","Linke und rechte Grenze unter Höhen prüfen. Der Fräser muss in den Bearbeitungsbereich passen. Bahn neu berechnen.","Controlla i limiti sinistro e destro in Altezze. La fresa deve rientrare nella zona di taglio. Ricalcola il percorso.","Vérifiez les limites gauche et droite dans Hauteurs. La fraise doit tenir dans la zone de coupe. Recalculez le parcours.","Проверьте левую и правую границы на вкладке «Высоты». Фреза должна помещаться в зоне резания. Пересчитайте траекторию."],
  region:['Escolha de 1 a 16 regiões dentro do comprimento da peça, com abertura maior que 0° e até 360°.','Select 1–16 regions within the part length, each with a span greater than 0° and up to 360°.','Seleccione entre 1 y 16 regiones dentro de la longitud de la pieza, con apertura mayor que 0° y hasta 360°.','Wählen Sie 1 bis 16 Bereiche innerhalb der Werkstücklänge mit Öffnung über 0° bis 360°.','Scegliere da 1 a 16 regioni entro la lunghezza del pezzo, con apertura maggiore di 0° e fino a 360°.','Choisissez de 1 à 16 zones dans la longueur de la pièce, avec une ouverture supérieure à 0° et jusqu’à 360°.',"Выберите от 1 до 16 областей в пределах длины детали, каждую с угловым диапазоном больше 0° и не более 360°."],
  overlap:['Há regiões sobrepostas. Confira também a passagem por 0°.','Regions overlap. Check the crossing at 0° as well.','Hay regiones superpuestas. Revise también el paso por 0°.','Bereiche überschneiden sich. Prüfen Sie auch den Übergang bei 0°.','Alcune regioni si sovrappongono. Controllare anche il passaggio per 0°.','Des zones se chevauchent. Vérifiez aussi le passage à 0°.',"Области перекрываются. Проверьте также переход через 0°."],
@@ -11,7 +12,7 @@ const messages={
  roughTool:['Use uma fresa de topo reto ou esférica com corte útil suficiente para o desbaste.','Use a flat or ball end mill with sufficient cutting length for roughing.','Use una fresa plana o esférica con longitud de corte suficiente para desbastar.','Schaft- oder Kugelfräser mit ausreichender Schneidenlänge zum Schruppen verwenden.','Usare una fresa piana o sferica con tagliente sufficiente per la sgrossatura.','Utilisez une fraise plate ou boule avec une longueur taillée suffisante pour l’ébauche.',"Для черновой обработки используйте фрезу с плоским торцом или сферическую фрезу с достаточной длиной режущей части."],
  empty:['Não há material acessível para desbastar. Confira o bruto, a fresa e o sobremetal.','No accessible stock to rough. Check stock, tool and allowance.','No hay material accesible para desbastar. Revise bruto, fresa y sobrematerial.','Kein erreichbares Material zum Schruppen. Rohling, Fräser und Aufmaß prüfen.','Nessun materiale accessibile da sgrossare. Verificare grezzo, fresa e sovrametallo.','Aucune matière accessible à ébaucher. Vérifiez le brut, la fraise et la surépaisseur.',"Нет доступного материала для черновой обработки. Проверьте заготовку, инструмент и припуск."],
  settings:['Confira o bruto, o passo, a crista e a tolerância do acabamento rotativo.','Check stock, stepover, scallop and rotary finishing tolerance.','Revise el bruto, el paso, la cresta y la tolerancia del acabado rotativo.','Rohling, Bahnabstand, Rautiefe und Toleranz prüfen.','Verificare grezzo, passo, cresta e tolleranza di finitura rotativa.','Vérifiez le brut, le pas, la crête et la tolérance de finition rotative.',"Проверьте заготовку, поперечный шаг, высоту гребешка и допуск ротационной чистовой обработки."],
- tool:['Use uma fresa esférica com corte útil suficiente para a profundidade radial.','Use a ball end mill with enough cutting length for the radial depth.','Use una fresa esférica con longitud de corte suficiente para la profundidad radial.','Kugelfräser mit ausreichender Schneidenlänge für die radiale Tiefe verwenden.','Usare una fresa sferica con tagliente sufficiente per la profondità radiale.','Utilisez une fraise boule avec une longueur taillée suffisante pour la profondeur radiale.',"Используйте сферическую фрезу, длина режущей части которой достаточна для заданной радиальной глубины."],
+ tool:["Use uma fresa esférica ou cônica esférica com corte útil suficiente para a profundidade radial.","Use a ball end mill or tapered ball end mill with enough cutting length for the radial depth.","Use una fresa esférica o cónica de punta esférica con longitud de corte suficiente para la profundidad radial.","Kugel- oder konischen Kugelfräser mit ausreichender Schneidenlänge für die radiale Tiefe verwenden.","Usare una fresa sferica o conica a punta sferica con tagliente sufficiente per la profondità radiale.","Utilisez une fraise boule ou conique à bout sphérique avec une longueur taillée suffisante pour la profondeur radiale.","Используйте сферическую или коническую сферическую фрезу с достаточной длиной режущей части."],
  model:['Selecione uma única malha 3D válida.','Select a single valid 3D mesh.','Seleccione una única malla 3D válida.','Ein einzelnes gültiges 3D-Netz auswählen.','Selezionare una sola mesh 3D valida.','Sélectionnez un seul maillage 3D valide.',"Выберите одну корректную 3D-сетку."],
  outside:['O modelo ultrapassa o cilindro. Confira o diâmetro, o comprimento e os deslocamentos.','Model extends outside the cylinder. Check diameter, length and offsets.','El modelo sobresale del cilindro. Revise diámetro, longitud y desplazamientos.','Modell außerhalb des Zylinders. Durchmesser, Länge und Versätze prüfen.','Il modello supera il cilindro. Verificare diametro, lunghezza e offset.','Le modèle dépasse du cylindre. Vérifiez diamètre, longueur et décalages.',"Модель выходит за пределы цилиндра. Проверьте диаметр, длину и смещения."],
  relief:['Use um mapa de altura plano, com variação de altura e sem inclinação.','Use a flat, untilted heightmap with height variation.','Use un mapa de altura plano, sin inclinar y con variación de altura.','Ebene, nicht geneigte Höhenkarte mit Höhenunterschieden verwenden.','Usare una mappa piana, non inclinata e con variazioni di altezza.','Utilisez une carte de hauteur plane, sans inclinaison et avec des variations de hauteur.',"Используйте плоскую карту высот без наклона с перепадами высоты."],
@@ -156,18 +157,45 @@ function buildIndex(faces){
 // For a flat disk, maximize h alone over the same projected disk. The
 // extreme is a vertex, an edge / circle intersection or the point of the
 // circle in the steepest uphill direction in the triangle's plane.
-function contactSolver(faces,root,ball,disk=false){
+// A tapered ball has a spherical cap up to d=R cos(alpha), then the
+// tangent line. Inflating R at the same centre offsets BOTH by the same
+// normal margin. Extending the cone beyond the flute cannot lift any
+// valid cut: stock - tipZ is required to be <= flute.
+function contactSolver(faces,root,ball,disk=false,cone=null){
  const rr=ball*ball,rise=disk?0:ball;
+ const shoulder=cone?ball*cone.cos:ball,shoulder2=shoulder*shoulder;
+ const extent=cone?cone.radius+(ball-cone.r)/cone.cos:ball;
+ function lift(d2){
+  return d2<=shoulder2?Math.sqrt(Math.max(0,rr-d2)):
+   ball*cone.sin-(Math.sqrt(d2)-shoulder)/cone.slope;
+ }
  let x,s,c,sa,ca,best;
  function edge(ax,ay,az,bx,by,bz){
   const dx=bx-ax,dy=by-ay,dz=bz-az,d=dx*dx+dy*dy;
   if(d<1e-22){
+   if(cone){best=Math.max(best,Math.max(az,bz)+lift(ax*ax+ay*ay));return;}
    const q=rr-ax*ax-ay*ay;
    if(q>=0)best=Math.max(best,Math.max(az,bz)+(disk?0:Math.sqrt(q)));
    return;
   }
   const t0=-(ax*dx+ay*dy)/d;
-  const q=rr-sq(ax+t0*dx)-sq(ay+t0*dy);
+  const nearest=sq(ax+t0*dx)+sq(ay+t0*dy);
+  const q=rr-nearest;
+  if(cone){
+   // Maximize linear height minus radial offset along this edge. The
+   // derivative is continuous at tangency. Use the sphere's stationary
+   // point if it lies on the cap, otherwise solve the cone derivative.
+   let t;
+   if(q>=0){
+    t=clamp(t0+dz*Math.sqrt(q/(d*(d+dz*dz))));
+    const d2=sq(ax+t*dx)+sq(ay+t*dy);
+    if(d2<=shoulder2){best=Math.max(best,az+t*dz+lift(d2));return;}
+   }
+   const k=dz*cone.slope;
+   t=k*k>=d?(k>0?1:0):clamp(t0+k*Math.sqrt(nearest/(d*(d-k*k))));
+   best=Math.max(best,az+t*dz+lift(sq(ax+t*dx)+sq(ay+t*dy)));
+   return;
+  }
   if(q<0)return;
   const delta=disk?(dz<0?-1:1)*Math.sqrt(q/d):dz*Math.sqrt(q/(d*(d+dz*dz)));
   const t=clamp(t0+delta);
@@ -176,9 +204,9 @@ function contactSolver(faces,root,ball,disk=false){
  }
  function test(t){
   const ax=t[0]-x,bx=t[3]-x,cx=t[6]-x;
-  if(Math.min(ax,bx,cx)>ball||Math.max(ax,bx,cx)<-ball)return;
+  if(Math.min(ax,bx,cx)>extent||Math.max(ax,bx,cx)<-extent)return;
   const ay=t[1]*c-t[2]*s,by=t[4]*c-t[5]*s,cy=t[7]*c-t[8]*s;
-  if(Math.min(ay,by,cy)>ball||Math.max(ay,by,cy)<-ball)return;
+  if(Math.min(ay,by,cy)>extent||Math.max(ay,by,cy)<-extent)return;
   const az=t[1]*s+t[2]*c,bz=t[4]*s+t[5]*c,cz=t[7]*s+t[8]*c;
   if(Math.max(az,bz,cz)+rise<=best)return;
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
@@ -188,7 +216,8 @@ function contactSolver(faces,root,ball,disk=false){
    const k=ball*Math.sign(nz)/(disk?Math.sqrt(nx*nx+ny*ny)||1:Math.sqrt(nx*nx+ny*ny+nz*nz));
    const px=-nx*k-ax,py=-ny*k-ay;
    const u=(px*vy-py*vx)/nz,v=(ux*py-uy*px)/nz;
-   if(u>=-1e-11&&v>=-1e-11&&u+v<=1+1e-11){
+   // A plane steeper than the flank attains its maximum on an edge.
+   if((!cone||nz*k>=ball*cone.sin)&&u>=-1e-11&&v>=-1e-11&&u+v<=1+1e-11){
     best=Math.max(best,az+u*uz+v*vz+(disk?0:nz*k));
     return;
    }
@@ -197,10 +226,10 @@ function contactSolver(faces,root,ball,disk=false){
  }
  function visit(n){
   const dx=Math.max(0,Math.abs(n.x-x)-n.dx);
-  if(dx>ball)return;
+  if(dx>extent)return;
   const dy=Math.max(0,Math.abs(n.y*c-n.z*s)-ca*n.dy-sa*n.dz);
-  const h=rr-dx*dx-dy*dy;
-  if(h<0||n.y*s+n.z*c+n.dy*sa+n.dz*ca+(disk?0:Math.sqrt(h))<=best)return;
+  const d2=dx*dx+dy*dy;
+  if(d2>extent*extent||n.y*s+n.z*c+n.dy*sa+n.dz*ca+(disk?0:lift(d2))<=best)return;
   if(n.left){
    const a=n.left,b=n.right;
    if((a.y-b.y)*s+(a.z-b.z)*c>=0){visit(a);visit(b);}
@@ -218,7 +247,7 @@ function contactSolver(faces,root,ball,disk=false){
 // shortest distance between an edge and the interior of the centre chord
 // is found by projecting the edge perpendicular to the chord. If the nearest
 // point is beyond an endpoint the endpoint certificate already applies.
-function segmentVerifier(faces,root,stock,r,margin){
+function segmentVerifier(faces,root,stock,r,margin,capOnly=false){
  let ax,ay,az,dx,dy,dz,len2,rr,midX,s,c,sa,ca,proj,low,high,spanX;
  function nearEdge(t,i,j){
   const px=t[i]-ax,py=t[i+1]-ay,pz=t[i+2]-az;
@@ -282,7 +311,7 @@ function segmentVerifier(faces,root,stock,r,margin){
    const t=faces[i];
    if(Math.min(t[0],t[3],t[6])>midX+spanX||Math.max(t[0],t[3],t[6])<midX-spanX)continue;
    if(nearEdge(t,0,3)||nearEdge(t,3,6)||nearEdge(t,6,0)||pierces(t))return false;
-   if(h>=low&&high>=low&&shaftPossible(t))return false;
+   if(!capOnly&&h>=low&&high>=low&&shaftPossible(t))return false;
   }
   return true;
  }
@@ -301,8 +330,9 @@ function segmentVerifier(faces,root,stock,r,margin){
   len2=dx*dx+dy*dy+dz*dz;
   rr=sq(r+sag+1e-8);midX=ax+dx/2;
   s=Math.sin(m);c=Math.cos(m);sa=Math.abs(s);ca=Math.abs(c);
-  spanX=r+Math.abs(dx)/2+1e-8;proj=r+travel/2+1e-8;
+  spanX=r+Math.abs(dx)/2+1e-8+(capOnly?sag:0);proj=r+travel/2+1e-8+(capOnly?sag:0);
   low=Math.min(a[2],b[2])+r-stock*arc/2-1e-8;high=stock;
+  if(capOnly)low-=sag;
   return visit(root);
  };
 }
@@ -312,13 +342,18 @@ function segmentVerifier(faces,root,stock,r,margin){
 // the hull of its six endpoint vertices enlarged by stock * deltaA² / 8.
 // Clip that hull at the end plane. A separating line between the remaining
 // XY polygon and the disk certifies both the end face and the full shank.
-function diskVerifier(faces,root,stock,r,margin){
+// The same test certifies the conical flank above its tangency circle.
+// At each clipped vertex the required projection is affine in height,
+// so one common separating direction also separates the entire hull.
+function diskVerifier(faces,root,stock,r,margin,cone=null){
  let x0,x1,z0,z1,s0,s1,c0,c1,midX,dx,sag,reach,base,lo,hi;
+ let rim;
  const v=new Float64Array(18);
- function separate(x,y){
+ function separate(x,y,h=0){
   const d2=x*x+y*y;
-  if(d2<=reach*reach)return false;
-  const a=Math.atan2(y,x),w=Math.acos(reach/Math.sqrt(d2));
+  const radius=cone?rim+h*cone.slope:reach;
+  if(d2<=radius*radius)return false;
+  const a=Math.atan2(y,x),w=Math.acos(radius/Math.sqrt(d2));
   if(base===undefined){base=a;lo=-w;hi=w;return true;}
   let delta=a-base;
   if(delta>Math.PI)delta-=TAU;
@@ -337,7 +372,7 @@ function diskVerifier(faces,root,stock,r,margin){
   // crossings. Including the interior diagonals only adds redundant points.
   for(let i=0;i<18;i+=3){
    if(v[i+2]<0)continue;
-   if(!separate(v[i],v[i+1]))return false;
+   if(!separate(v[i],v[i+1],v[i+2]))return false;
    for(let j=0;j<18;j+=3)if(v[j+2]<0){
     const u=v[i+2]/(v[i+2]-v[j+2]);
     if(!separate(v[i]+u*(v[j]-v[i]),v[i+1]+u*(v[j+1]-v[i+1])))return false;
@@ -364,6 +399,14 @@ function diskVerifier(faces,root,stock,r,margin){
   const t0=(a[1]%360)*DEG,t1=(b[1]%360)*DEG;
   s0=Math.sin(t0);s1=Math.sin(t1);c0=Math.cos(t0);c1=Math.cos(t1);
   sag=stock*arc*arc/8+1e-8;reach=r+sag;
+  if(cone){
+   rim=(r+sag)*cone.cos;
+   reach=cone.radius+sag/cone.cos;
+   // test() adds sag to the vertex heights for a disk. For the cone,
+   // clip at the actual tangent height of the sag-inflated profile.
+   const shift=r-(r+sag)*cone.sin+sag;
+   z0+=shift;z1+=shift;
+  }
   return visit(root);
  };
 }
@@ -501,21 +544,33 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  const rough=c.roughing===true,disk=rough&&p.tool==='flat';
  if(rough&&(!Number.isFinite(c.stepDown)||c.stepDown<.001||c.stepDown>10000||
     !Number.isFinite(c.allowance)||c.allowance<0||c.allowance>10000||typeof c.useRest!=='boolean'||c.prepared!==false))fail('rough');
- if((!disk&&p.tool!=='ball')||!positive(p.diameter)||!positive(p.flute)||!disk&&p.flute<p.diameter/2)fail(rough?'roughTool':'tool');
+ const tapered=!rough&&p.tool==='tapered-ball';
+ if((!disk&&!tapered&&p.tool!=='ball')||!positive(p.diameter)||!positive(p.flute)||p.tool==='ball'&&p.flute<p.diameter/2)fail(rough?'roughTool':'tool');
  if(!Array.isArray(model?.size)||model.size.length!==3||!model.size.every(positive)||
     !Array.isArray(model.triangles)||!model.triangles.length||model.assemblyParts||model.dxf)fail('model');
  if(model.triangles.length>FACE_LIMIT)fail('limit');
  const stock=c.diameter/2,r=p.diameter/2,length=model.size[0],offset=c.offsetX??0;
  if(length+2*Math.abs(offset)>c.length+1e-7)fail('outside');
- const windows=surfaceWindows(c,length,offset,r,fail);
+ // The portable worker is self-contained. Match cutterProfile: diameter
+ // is the tip diameter and the taper is measured per side from the axis.
+ let cone=null;
+ if(tapered){
+  if(!positive(p.taperAngle)||p.taperAngle>45)fail('taper');
+  const a=p.taperAngle*DEG,cos=Math.cos(a),sin=Math.sin(a),slope=Math.tan(a);
+  const tangentZ=r*(1-sin),radius=r*cos+(p.flute-tangentZ)*slope;
+  if(!(slope>0)||p.flute<tangentZ||!positive(radius)||radius>1000)fail('taper');
+  cone={r,cos,sin,slope,tangentZ,radius};
+ }
+ const envelope=cone?.radius??r;
+ const windows=surfaceWindows(c,length,offset,envelope,fail);
  // Distances are from the ends of the blank, not the offset mesh. Restrict
  // centres before sampling, including the edge laps of a continuous spiral.
  // Zero leaves that end subject to the original region and hardware limits.
  if(p.rotarySides!==undefined){
   const {left,right}=p.rotarySides??{};
   if(![left,right].every(x=>Number.isFinite(x)&&x>=0)||left+right>=c.length)fail('sides');
-  const lo=left?Math.ceil((left-c.length/2+r)*1000-1e-9)/1000:-Infinity;
-  const hi=right?Math.floor((c.length/2-right-r)*1000+1e-9)/1000:Infinity;
+  const lo=left?Math.ceil((left-c.length/2+envelope)*1000-1e-9)/1000:-Infinity;
+  const hi=right?Math.floor((c.length/2-right-envelope)*1000+1e-9)/1000:Infinity;
   if(left||right)for(const w of windows){
    w.start=Math.max(w.start,lo);
    w.end=Math.min(w.end,hi);
@@ -539,7 +594,7 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
   if(!rough&&!c.regions&&c.depth>p.flute)fail('tool');
  }
  const circular=c.strategy==='circular',spiral=c.strategy==='spiral',longitudinal=c.strategy==='longitudinal';
- const circumference=TAU*stock,scallop=Math.min(c.scallop,r),chord=Math.sqrt(scallop*(2*r-scallop));
+ const circumference=TAU*stock,scallop=Math.min(c.scallop,cone?.tangentZ??r),chord=Math.sqrt(scallop*(2*r-scallop));
  // On a convex cylinder the same projected spacing leaves a higher crest
  // than on a plane. This is the exact circular-section limit at the blank.
  const arcSpacing=4*stock*Math.asin(chord/(2*Math.sqrt((stock+r)*(stock+scallop))));
@@ -564,10 +619,10 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
   if(!longitudinal&&step<.001-1e-12||longitudinal&&partial&&(b-a)/intervals<.00001-1e-12)fail('precision');
   return {a,b,intervals,step,passes,chunks,samples,work};
  }
- // In the rotating frame, each contacting point has axial distance <= r
- // and angular distance <= atan2(r,tipZ). At a plunge the tip only rises
+ // Protect the entire cutting envelope at the deepest tip position,
+ // including the wide end of a taper. At a plunge the tip only rises
  // from that bound. Keep one NC angular unit against subsequent rounding.
- const guard=z=>Math.atan2(r,z)/DEG+.00001;
+ const guard=z=>Math.atan2(envelope,z)/DEG+.00001;
  const costs=windows.map(w=>layout(w,guard(stock)).work);
  const work=costs.reduce((a,b)=>a+b,0);
  if(work>POINT_LIMIT)fail('limit');
@@ -577,11 +632,13 @@ export function rotarySurfacePaths(model,p,progress=()=>{},lang='en',exclusion=n
  // as well. Extra 0.0012 mm covers rounding a layer intersection to X 0.001
  // and A 0.00001 degrees even at the largest supported cylinder radius.
  const padding=rough?c.allowance+.0012:0;
- const root=buildIndex(faces),touch=contactSolver(faces,root,r+padding+margin,disk);
- const check=(disk?diskVerifier:segmentVerifier)(faces,root,stock,r+padding,margin);
+ const root=buildIndex(faces),touch=contactSolver(faces,root,r+padding+margin,disk,cone);
+ const check=disk?diskVerifier(faces,root,stock,r+padding,margin):segmentVerifier(faces,root,stock,r+padding,margin,tapered);
+ const flank=cone&&diskVerifier(faces,root,stock,r,margin,cone);
  // For the ball this changes the trial tip but keeps the sphere centre
  // fixed. For the flat disk it protects both the lateral wall and end plane.
- const safe=rough?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):check;
+ const safe=rough?(a,b)=>check([a[0],a[1],a[2]-padding],[b[0],b[1],b[2]-padding]):
+  flank?(a,b)=>check(a,b)&&flank(a,b):check;
  progress(.15);
  let points=0,minZ=Infinity,maxZ=-Infinity,checks=0,splits=0,merged=0;
  let windowMin,windowMax;

@@ -2166,6 +2166,11 @@ function updateToolNumberWarning(){
 }
 function applyLibraryTool(tool){
  tool={...tool,...validateLibraryTool({...tool,name:tool.name??'Ferramenta'})};
+ // Match the sample mounting used when opening a new rotary operation.
+ // Never fill unknown shank dimensions on a user's measured setup.
+ if(tool.tool==='tapered-ball'&&typeof cylTrace!=='undefined'&&cylTrace?.surface.current()&&selectedMachine.rotaryA?.exampleHardware){
+  rotaryUI.exampleTool(tool);
+ }
  if(operation==='vcarve'&&tool.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
  if(tool.tool==='vbit'&&!['vcarve','trace'].includes(operation))throw Error('Use a fresa em V na Gravação em Linha.');
  if((operation==='drill')!==(tool.tool==='drill'))throw Error('Furação exige uma broca.');

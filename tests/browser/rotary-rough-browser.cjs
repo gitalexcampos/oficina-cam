@@ -1,8 +1,9 @@
-// node tests/browser/rotary-rough-browser.cjs <portable> <surface samples> <evidence>
+// node tests/browser/rotary-rough-browser.cjs <portable> <surface samples> <evidence> [--regions] [--t3]
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
 const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--regions');
+const tapered=process.argv.includes('--t3');
 const name=regional?'Cabo-Regioes':'Cabo-Completo';
 fs.mkdirSync(dir,{recursive:true});
 const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
@@ -105,7 +106,11 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    await $('finish-strategy').selectOption(regional&&i?(i===1?'longitudinal':'circular'):'spiral');
    await fill('finish-step',[3,1.25,.6][i]);
    if(i<2){await fill('finish-allowance',i ? .20 : .6);await fill('finish-stepDown',1.5);}
-   console.log('inputs',await page.evaluate(({i,diameter})=>{
+   if(tapered&&i===2){
+    await $('operation-library-select').selectOption('default-tapered-ball-1-20');
+    await click('operation-library-use');
+    await tab('tool');await fill('shankDiameter',6);await tab('strategy');
+   }else console.log('inputs',await page.evaluate(({i,diameter})=>{
     const values={tool:i?'ball':'flat',diameter,flute:16,reach:30,shankDiameter:diameter,feed:1150,plunge:275,rpm:16000};
     for(const [key,v] of Object.entries(values))document.getElementById(key).value=v;
     document.getElementById('tool-number').value=String(i+1);
@@ -145,6 +150,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
     })};
   });
   assert.equal(report.changes,2);assert(report.stages.every(s=>s.maxIndex<=180.00001));
+  if(tapered)assert.equal(report.stages[2].tool,'tapered-ball');
   assert(report.stages[1].restRemovedSegments>0);assert(report.stages[2].restMaxMM<=2.5);
   const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
   assert(nc.includes('G93')&&nc.endsWith('M30')&&!nc.includes('PRE-ROUGHED')&&nc.match(/ M6\n/g).length===2);
@@ -153,6 +159,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   await page.evaluate(()=>{yaw=-.29;pitch=.82;roll=0;zoom=1.18;draw();});
   await click('sim-reset');await settle();await shot('Tarugo');
   await click('sim-end');await settle();await click('sim-inspect');await settle();
+  assert(await page.evaluate(()=>!sim.safety.paused&&Math.abs(sim.time-sim.plan.duration)<1e-6));
   report.removed=await page.evaluate(()=>sim.stock.removed);
   report.removal=await page.evaluate(()=>sim.removedByOperation.slice());assert(report.removal.every(v=>v>0));
   assert(Math.abs(report.removal.reduce((a,b)=>a+b,0)-report.removed)<1e-4);

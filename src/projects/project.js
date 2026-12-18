@@ -9,6 +9,7 @@ import {DRILL_MAX_HOLES} from '../cam/2d/drilling.js';
 import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from '../importers/dxf.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
 import {validateLibraryTool} from '../tools/tool-library.js';
+import {validateTaper,validateToolReachParameters} from '../tools/cutter.js';
 import {validateMachineProfile} from '../machines/machine-profile.js';
 import {migrateLegacyMachineHolder} from '../machines/machine-tool.js';
 import {validateFixtures} from '../safety/fixtures.js';
@@ -62,13 +63,13 @@ function wrappedTraceParameters(input){
 function invalidRotaryFinish(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
-  pt:'Confira a montagem cilíndrica, a fresa esférica e os parâmetros do acabamento rotativo.',
-  es:'Revise la configuración cilíndrica, la fresa esférica y el acabado rotativo.',
-  de:'Zylinderaufspannung, Kugelfräser und Einstellungen für Rotationsschlichten prüfen.',
-  it:'Controllare montaggio cilindrico, fresa sferica e impostazioni di finitura rotativa.',
-  ru:'Проверьте установку цилиндра, сферическую фрезу и настройки чистовой обработки с вращением.',
-  fr:'Vérifiez le montage cylindrique, la fraise boule et les réglages de finition rotative.'
- })[lang]??'Check the cylinder setup, ball end mill and rotary finishing parameters.');
+  pt:'Confira a montagem cilíndrica, a fresa de ponta esférica e os parâmetros do acabamento rotativo.',
+  es:'Revise la configuración cilíndrica, la fresa de punta esférica y el acabado rotativo.',
+  de:'Zylinderaufspannung, Werkzeug mit Kugelspitze und Einstellungen für Rotationsschlichten prüfen.',
+  it:'Controllare montaggio cilindrico, fresa a punta sferica e impostazioni di finitura rotativa.',
+  ru:'Проверьте установку цилиндра, фрезу со сферическим концом и настройки чистовой обработки с вращением.',
+  fr:'Vérifiez le montage cylindrique, la fraise à bout sphérique et les réglages de finition rotative.'
+ })[lang]??'Check the cylinder setup, ball-nose tool and rotary finishing parameters.');
 }
 function invalidRotaryRegions(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
@@ -107,7 +108,12 @@ function hasRotaryRegions(doc){
 function rotaryFinishParameters(input){
  const f=input.rotaryFinish;
  const rough=f?.roughing===true,rest=f?.useRest===true;
- if(!f||input.operation!=='parallel'||!(input.tool==='ball'||rough&&input.tool==='flat')||input.areaMode!=='stock'||input.cylinderTrace||
+ const tapered=!rough&&input.tool==='tapered-ball';
+ if(tapered){
+  if(![input.diameter,input.flute].every(v=>Number.isFinite(v)&&v>0&&v<=2000))invalidRotaryFinish();
+  try{validateTaper(input);validateToolReachParameters(input);}catch{invalidRotaryFinish();}
+ }
+ if(!f||input.operation!=='parallel'||!(input.tool==='ball'||tapered||rough&&input.tool==='flat')||input.areaMode!=='stock'||input.cylinderTrace||
     input.restMachining||input.assemblyIds||input.rotaryAngle!==undefined||input.areaFaces?.length||
     !['model','relief'].includes(f.mode)||!['longitudinal','circular','spiral'].includes(f.strategy)||
     typeof f.reverse!=='boolean'||typeof f.prepared!=='boolean')invalidRotaryFinish();

@@ -74,16 +74,20 @@ function makeSweeper(stock,config,operations,engine,record){
  return {sweep};
 }
 
-// Roughing / finishing: sweep a flat or ball end mill continuously along
+// Roughing / finishing: sweep a flat, ball or tapered ball mill along
 // each XZA block. For a fixed row of cells (Y,Z), pull the row into the tool
 // frame. There X, lateral offset u and height v relative to the cutter
 // are linear in time, except for the holder-frame rotation. Subdivide only A
 // (never at playback frame boundaries), using chord error <= 1/8 of a cell.
-function makeSurfaceSweeper(stock,config,operations,record){
+function makeSurfaceSweeper(stock,config,operations,engine,record){
  const {nx,ny,nz,dx,dy,dz,x0,y0,z0,cells}=stock;
  const cx=x0+dx/2,cy=y0+dy/2,cz=z0+dz/2,R=config.width/2;
  const signed=(config.reverse?-1:1)*rad;
- const tools=operations.map(({result:{p}})=>({r:p.diameter/2,flat:p.tool==='flat',flute:p.flute}));
+ const tools=operations.map(({result:{p}})=>({
+  r:p.diameter/2,flat:p.tool==='flat',flute:p.flute,
+  cone:p.tool==='tapered-ball'?engine.cutterProfile(p):null,
+  slope:p.tool==='tapered-ball'?Math.tan(p.taperAngle*rad):0
+ }));
  const step=Math.min(Math.PI/18,Math.sqrt(Math.min(dy,dz)/R));
  // Repeated finishing passes overlap substantially. Remember the most recent
  // contiguous cleared interval in each row, never a hull across uncut gaps.
@@ -91,7 +95,7 @@ function makeSurfaceSweeper(stock,config,operations,record){
  function reset(){end.fill(0);}
  const bins=m=>Math.max(1,Math.ceil(Math.abs(m.a[3]-m.b[3])*rad/step));
  function sweep(m,at,goal,bin,n){
-  const {a,b,operationIndex}=m,{r,flat,flute}=tools[operationIndex];
+  const {a,b,operationIndex}=m,{r,flat,flute,cone,slope}=tools[operationIndex];
   const next=(bin+1)/n,f=Math.min(next,goal);
   const x=lerp(a[0],b[0],at),x2=lerp(a[0],b[0],f),vx=x2-x;
   const z=lerp(a[2],b[2],at),z2=lerp(a[2],b[2],f),low=Math.min(z,z2);
@@ -103,13 +107,14 @@ function makeSurfaceSweeper(stock,config,operations,record){
   // A row that can touch lies in the tool's radial strip. Enclose that
   // strip in the midpoint frame, allowing for the chord and both endpoints.
   const half=Math.abs(a1-a0)*.5,pad=R*half*half/2;
-  const base=(low-pad)*Math.cos(half)-(r+pad)*Math.sin(half);
-  const mid=(base+R)*.5,depth=(R-base)*.5,width=r+pad+R*Math.sin(half);
+  const bound=cone?cone.radiusAtHeight(Math.min(flute,R-low)):r;
+  const base=(low-pad)*Math.cos(half)-(bound+pad)*Math.sin(half);
+  const mid=(base+R)*.5,depth=(R-base)*.5,width=bound+pad+R*Math.sin(half);
   const C=Math.cos((a0+a1)/2),S=Math.sin((a0+a1)/2);
   const hy=Math.abs(C)*width+Math.abs(S)*depth,hz=Math.abs(S)*width+Math.abs(C)*depth;
   const ylo=Math.max(0,Math.ceil((S*mid-hy-cy-eps)/dy)),yhi=Math.min(ny-1,Math.floor((S*mid+hy-cy+eps)/dy));
   const zlo=Math.max(0,Math.ceil((C*mid-hz-cz-eps)/dz)),zhi=Math.min(nz-1,Math.floor((C*mid+hz-cz+eps)/dz));
-  const lower=Math.max(0,Math.ceil((Math.min(x,x2)-r-cx-eps)/dx)),upper=Math.min(nx,Math.floor((Math.max(x,x2)+r-cx+eps)/dx)+1);
+  const lower=Math.max(0,Math.ceil((Math.min(x,x2)-bound-cx-eps)/dx)),upper=Math.min(nx,Math.floor((Math.max(x,x2)+bound-cx+eps)/dx)+1);
   let first=nx,last=-1,left,right,count=0;
   // Project the swept disk onto the row. Its half-width at t is
   // sqrt(r²-(u+t du)²-(v+t dv)²). Extremise x+t vx +/- that width.
@@ -134,6 +139,35 @@ function makeSurfaceSweeper(stock,config,operations,record){
    left=Math.min(left,x+vx*ta-Math.sqrt(Math.max(0,r*r-(u+du*ta)**2-(v+dv*ta)**2)));
    right=Math.max(right,x+vx*tb+Math.sqrt(Math.max(0,r*r-(u+du*tb)**2-(v+dv*tb)**2)));
   }
+  // Above the sphere/cone tangent, the available squared half-width is
+  // Q(t) = (radius + dr*t)^2 - (u + du*t)^2 = A*t^2 + B*t + C.
+  // Check the ends and all stationary points of x + vx*t +/- sqrt(Q).
+  // The swept section is convex, so its projection is a single interval.
+  function conePoint(radius,dr,u,du,t){
+   const w=(radius+dr*t)**2-(u+du*t)**2;
+   if(w< -eps)return;
+   const half=Math.sqrt(Math.max(0,w)),centre=x+vx*t;
+   left=Math.min(left,centre-half);right=Math.max(right,centre+half);
+  }
+  function coneInterval(u,h,du,dv,t0,t1){
+   const radius=cone.tangentRadius+(h-cone.tangentZ)*slope,dr=dv*slope;
+   conePoint(radius,dr,u,du,t0);
+   conePoint(radius,dr,u,du,t1);
+   const A=dr*dr-du*du,B=2*(radius*dr-u*du),D=vx*vx-A;
+   if(D<=0)return;
+   // Q' = +/- |vx| sqrt((B²-4AC)/D). Evaluate the discriminant
+   // as a square and rationalise the root prone to cancellation.
+   const root=2*Math.abs(vx*(radius*du-u*dr))/Math.sqrt(D);
+   const sum=B+(B<0?-root:root);
+   if(!sum)return;
+   const C=radius*radius-u*u;
+   const t=(B*B-4*vx*vx*C)/(2*D*sum);
+   if(t>t0&&t<t1)conePoint(radius,dr,u,du,t);
+   if(A!==0){
+    const other=-sum/(2*A);
+    if(other>t0&&other<t1)conePoint(radius,dr,u,du,other);
+   }
+  }
   for(let k=zlo;k<=zhi;k++){
    const Z=cz+k*dz;
    for(let j=ylo;j<=yhi;j++){
@@ -142,7 +176,7 @@ function makeSurfaceSweeper(stock,config,operations,record){
     const Y=cy+j*dy;
     if(Y*Y+Z*Z>R*R+eps)continue;
     const u=c*Y-s*Z,du=vc*Y-vs*Z;
-    if(Math.min(u,u+du)>r||Math.max(u,u+du)<-r)continue;
+    if(Math.min(u,u+du)>bound||Math.max(u,u+du)<-bound)continue;
     const h=s*Y+c*Z-z,dv=vs*Y+vc*Z-(z2-z),h1=h+dv;
     if(Math.max(h,h1)<0||Math.min(h,h1)>flute)continue;
     left=Infinity;right=-Infinity;
@@ -151,7 +185,11 @@ function makeSurfaceSweeper(stock,config,operations,record){
     // transitions from the lower hemisphere to the cylindrical flank.
     const t0=h>flute?(flute-h)/dv:0,t1=h1>flute?(flute-h)/dv:1;
     if(flat)interval(u,0,du,0,h<0?-h/dv:t0,h1<0?-h/dv:t1);
-    else{
+    else if(cone){
+     const split=cone.tangentZ;
+     if(Math.min(h,h1)<=split)interval(u,h-r,du,dv,h>split?(split-h)/dv:t0,h1>split?(split-h)/dv:t1);
+     if(Math.max(h,h1)>split)coneInterval(u,h,du,dv,h<split?(split-h)/dv:t0,h1<split?(split-h)/dv:t1);
+    }else{
      const v=h-r;
      if(Math.max(h,h1)<=r)interval(u,v,du,dv,t0,t1);
      else if(Math.min(h,h1)>=r)interval(u,0,du,0,t0,t1);
@@ -213,15 +251,11 @@ function finishModel(config,source,engine){
   const x=new Float64Array(bins),a=new Float64Array(bins),occupied=[];
   function envelope(id){
    if(id<0)return;
-   const p=operations[id].result.p,r=p.diameter/2,ball=p.tool==='ball';
+   const p=operations[id].result.p,r=p.diameter/2;
+   const taper=p.tool==='tapered-ball'?engine.cutterProfile(p):null;
    const v=p.tool==='vbit'&&engine?.cutterProfile?.(p);
-   const tip=v?v.radiusAtHeight(0):r;
-   for(const n of occupied){
-    const z=low[n],c=z+r;
-    low[n]=Infinity;
-    if(!ball&&p.tool!=='flat'&&!v)continue;
-    const top=v?Math.min(p.flute,v.coneHeight,R-z):0;
-    const edge=v?v.radiusAtHeight(top):r,slope=top>0?(edge-tip)/top:0;
+   function project(n,z,ball,tip,top,edge){
+    const c=z+r,slope=top>0?(edge-tip)/top:0;
     const span=ball?Math.asin(Math.min(1,r/c)):Math.max(Math.atan2(tip,z),Math.atan2(edge,z+top));
     const lo=Math.ceil((a[n]-span)/da),hi=Math.floor((a[n]+span)/da);
     for(let j=lo;j<=hi;j++){
@@ -239,9 +273,12 @@ function finishModel(config,source,engine){
      for(let i=left;i<=right;i++){
       const d2=(i*dx-q)**2;
       let radial;
-      if(ball)radial=c*cos-Math.sqrt(Math.max(0,w-d2));
+      if(ball){
+       radial=c*cos-Math.sqrt(Math.max(0,w-d2));
+       if(taper&&radial*cos-z>taper.tangentZ+eps)continue;
+      }
       else if(d2<=C)radial=z/cos;
-      else if(v){
+      else if(top>0){
        const gap=d2-C,root=Math.sqrt(Math.max(0,B*B+4*A*gap));
        const h=B<0?(root-B)/(2*A):2*gap/(root+B);
        radial=(z+h)/cos;
@@ -249,6 +286,20 @@ function finishModel(config,source,engine){
       if(radial<heights[row+i])heights[row+i]=radial;
      }
     }
+   }
+   for(const n of occupied){
+    const z=low[n];
+    low[n]=Infinity;
+    if(taper){
+     // Intersect the same lower spherical cap and tangent frustum as the
+     // material sweep. The shallower radial entry wins for each ray.
+     project(n,z,true,r,0,r);
+     const h=Math.min(p.flute,R-z);
+     if(h>taper.tangentZ)project(n,z+taper.tangentZ,false,taper.tangentRadius,h-taper.tangentZ,taper.radiusAtHeight(h));
+    }else if(v){
+     const h=Math.min(p.flute,v.coneHeight,R-z);
+     project(n,z,false,v.radiusAtHeight(0),h,v.radiusAtHeight(h));
+    }else if(p.tool==='ball'||p.tool==='flat')project(n,z,p.tool==='ball',r,0,r);
    }
    occupied.length=0;
   }
@@ -328,7 +379,7 @@ export function createCylindricalSimulation(source,config,options,kit,engine){
   removedByOperation[op]=counts[op]*unit;
   stock.removed=total*unit;
  }
- const surface=sim.rotaryFinish?makeSurfaceSweeper(stock,config,operations,record):null;
+ const surface=sim.rotaryFinish?makeSurfaceSweeper(stock,config,operations,engine,record):null;
  const trace=operations.some(e=>!e.result.p.rotaryFinish)?makeSweeper(stock,config,operations,engine,record):null;
  const signed=(config.reverse?-1:1)*rad;
  const spacing=Math.min(stock.dy,stock.dz)/3;
