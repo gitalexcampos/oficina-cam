@@ -40,8 +40,8 @@ PRIMEIRO TRABALHO
 
 As duas capturas da raiz do repositório usam a interface em inglês. A primeira mostra a faixa selecionada entre dois contornos de uma roseta DXF, os percursos do Entalhe em V e a árvore de operações. A segunda mostra o sulco e o miolo preservado em carvalho simulado.
 
-Percursos    ./screenshot-oficina-cam-workspace.jpg
-Simulação    ./screenshot-oficina-cam-simulation.jpg
+Percursos    ./docs/screenshots/screenshot-oficina-cam-workspace.jpg
+Simulação    ./docs/screenshots/screenshot-oficina-cam-simulation.jpg
 
 IMPORTAR MODELO E ATUALIZAR A PEÇA
 

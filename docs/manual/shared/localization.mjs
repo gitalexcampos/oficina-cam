@@ -1,6 +1,6 @@
-import de from './manual-de.mjs';
-import it from './manual-it.mjs';
-import fr from './manual-fr.mjs';
+import de from '../de/edition.mjs';
+import it from '../it/edition.mjs';
+import fr from '../fr/edition.mjs';
 export const additionalEditions={de,it,fr};
 export const manualLanguages={pt:'Português',en:'English',es:'Español',de:'Deutsch',it:'Italiano',fr:'Français'};
 // Authored manual chrome. Chapter bodies are translated in dedicated modules.

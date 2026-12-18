@@ -22,7 +22,7 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
    await page.goto(file(lang));
    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('a[download]').click()]);
    assert.equal(download.suggestedFilename(),'Rosette.dxf');
-   assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../../manual-examples/Rosette.dxf')));
+   assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf')));
    const ids=await page.locator('#manual-nav [data-chapter]').evaluateAll(links=>links.map(a=>a.dataset.chapter));
    assert.equal(ids.length,35);
    assert.deepEqual(ids.filter(id=>id.startsWith('novidades')),['novidades']);

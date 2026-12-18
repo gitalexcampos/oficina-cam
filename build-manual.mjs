@@ -1,29 +1,29 @@
-import {newsChapters} from './manual-news.mjs';
-import {pictureCaptions,zoomLabels} from './manual-pictures.mjs';
-import {additionalEditions,manualLanguages} from './manual-localization.mjs';
-import {workflowChapters as enWorkflow} from './manual-en-workflow.mjs';
-import {operationChapters as enOperations} from './manual-en-operations.mjs';
-import {toolChapters as enTools} from './manual-en-tools.mjs';
-import {workflowChapters as esWorkflow} from './manual-es-workflow.mjs';
-import {operationChapters as esOperations} from './manual-es-operations.mjs';
-import {toolChapters as esTools} from './manual-es-tools.mjs';
-import {diagramTranslations as enDiagrams} from './manual-en-diagrams.mjs';
-import {diagramTranslations as esDiagrams} from './manual-es-diagrams.mjs';
+import {newsChapters} from './docs/manual/shared/news.mjs';
+import {pictureCaptions,zoomLabels} from './docs/manual/shared/pictures.mjs';
+import {additionalEditions,manualLanguages} from './docs/manual/shared/localization.mjs';
+import {workflowChapters as enWorkflow} from './docs/manual/en/workflow.mjs';
+import {operationChapters as enOperations} from './docs/manual/en/operations.mjs';
+import {toolChapters as enTools} from './docs/manual/en/tools.mjs';
+import {workflowChapters as esWorkflow} from './docs/manual/es/workflow.mjs';
+import {operationChapters as esOperations} from './docs/manual/es/operations.mjs';
+import {toolChapters as esTools} from './docs/manual/es/tools.mjs';
+import {diagramTranslations as enDiagrams} from './docs/manual/en/diagrams.mjs';
+import {diagramTranslations as esDiagrams} from './docs/manual/es/diagrams.mjs';
 import {translateText} from './dist/i18n.js';
-import {localizeManualText,manualLanguageControls,manualLanguageScript} from './manual-localization.mjs';
+import {localizeManualText,manualLanguageControls,manualLanguageScript} from './docs/manual/shared/localization.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {workflowChapters} from './manual-workflow.mjs';
-import {operationChapters} from './manual-operations.mjs';
-import {toolChapters} from './manual-tools.mjs';
-import {manualFigure,manualDiagrams} from './manual-diagrams.mjs';
-import {manualStyles,manualScript} from './manual-ui.mjs';
+import {workflowChapters} from './docs/manual/pt/workflow.mjs';
+import {operationChapters} from './docs/manual/pt/operations.mjs';
+import {toolChapters} from './docs/manual/pt/tools.mjs';
+import {manualFigure,manualDiagrams} from './docs/manual/pt/diagrams.mjs';
+import {manualStyles,manualScript} from './docs/manual/shared/ui.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from './dist/help-content.js';
 import {BRAND_ICON_DATA_URI} from './dist/brand.js';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
-const exampleDXF=fs.readFileSync(path.join(root,'manual-examples','Rosette.dxf')).toString('base64');
+const exampleDXF=fs.readFileSync(path.join(root,'docs/manual/examples','Rosette.dxf')).toString('base64');
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const referenceEntries=(language='pt')=>{
  const seen=new Set();return Object.entries({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}).filter(([,help])=>{const key=help.title+'|'+help.text;if(seen.has(key))return false;seen.add(key);return true;}).map(([key,help])=>[key,{...help,title:translateText(help.title,language),text:translateText(help.text,language)}]).sort((a,b)=>a[1].title.localeCompare(b[1].title,language));
@@ -42,7 +42,7 @@ export function renderManual(language='pt'){
  const expand=html=>html.replaceAll('{{example:rosette}}','data:application/dxf;base64,'+exampleDXF).replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,edition?.diagrams??(language==='en'?enDiagrams:esDiagrams))).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{
   const caption=pictureCaptions[id]?.[language];
   if(!caption)throw Error('Unknown manual screenshot: '+id+' / '+language);
-  const bytes=fs.readFileSync(path.join(root,'manual-screenshots',id+'-'+language+'.jpg'));
+  const bytes=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
   if(bytes[0]!==255||bytes[1]!==216)throw Error('Invalid manual screenshot: '+id);
   return '<figure class="capture"><button type="button" class="enlarge" aria-haspopup="dialog" title="'+escape(zoomLabels[language])+'"><img src="data:image/jpeg;base64,'+bytes.toString('base64')+'" alt="'+escape(caption)+'" loading="lazy"><span aria-hidden="true">⤢</span></button><figcaption>'+escape(caption)+'</figcaption></figure>';
  }).replace(/<table(\s[^>]*)?>[\s\S]*?<\/table>/g,table=>'<div class="table-wrap">'+table+'</div>');

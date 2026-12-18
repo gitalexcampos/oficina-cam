@@ -197,7 +197,7 @@ jobs:
           RELEASE_SHA: ${{ needs.verify.outputs.commit }}
           KEEP_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
         run: |
-          notes="release-notes-$RELEASE_VERSION.md"
+          notes="docs/releases/release-notes-$RELEASE_VERSION.md"
           if [ ! -f "$notes" ]; then
             notes="release-notes.md"
             printf 'Oficina CAM %s for Windows, macOS and Linux.\n' "$RELEASE_VERSION" > "$notes"

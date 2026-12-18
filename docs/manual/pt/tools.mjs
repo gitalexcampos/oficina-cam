@@ -1,4 +1,4 @@
-import {fixtureChapter} from './manual-fixtures.mjs';
+import {fixtureChapter} from '../shared/fixtures.mjs';
 // Manual chapters checked against the editable application modules.
 export const toolChapters = [
 fixtureChapter('pt'),

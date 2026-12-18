@@ -18,7 +18,7 @@ Use **Help → Documentation** for the manual in the current interface language.
 - Check the spindle setup, chuck, jaws, tailstock and holder against their actual dimensions. The simulator can warn about proximity and pause for a possible collision. The supplied machine is an example.
 - New controller profiles include Mach4, FluidNC, DDCS 3.1, DDCS 4.1 and DDCS Expert. Russian is now available in the application.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](release-notes-0.93.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.93.0.md)
 
 ## Four-axis setup
 
@@ -40,11 +40,11 @@ Choose the workbench in the upper-left corner before importing the model. Start 
 
 The DXF defines a closed band with a central opening. V-Carve varies cutting depth across the band. The tree shows the operation, cutter and time estimate.
 
-![English workspace with the selected DXF rosette, V-Carve toolpaths, G54 origin and operation tree](screenshot-oficina-cam-workspace.jpg)
+![English workspace with the selected DXF rosette, V-Carve toolpaths, G54 origin and operation tree](docs/screenshots/screenshot-oficina-cam-workspace.jpg)
 
 The same job after **Inspect finish**. An oak preview shows the groove and the material preserved in the center. Changing the stock appearance leaves the toolpath unchanged.
 
-![Finish inspection of the carved rosette in simulated oak](screenshot-oficina-cam-simulation.jpg)
+![Finish inspection of the carved rosette in simulated oak](docs/screenshots/screenshot-oficina-cam-simulation.jpg)
 
 ## Privacy, local processing and ownership
 
@@ -371,8 +371,8 @@ The suite covers geometry, tool clearance, residual stock, post-processing, simu
 
 - `main` holds source, tests and documentation. The editable browser application is in `dist/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
-- Edit the English chapters in `manual-en-workflow.mjs`, `manual-en-operations.mjs` and `manual-en-tools.mjs`. Portuguese uses the corresponding names without `-en`. Spanish uses `-es`. German, French and Italian use `manual-de.mjs`, `manual-fr.mjs` and `manual-it.mjs`. Keep the chapter IDs and links aligned across editions.
-- `manual-news.mjs` holds the current release highlights. `manual-pictures.mjs` and `manual-screenshots/` supply localized illustrations. See [the capture script](tests/manual-screenshots.cjs) for regenerating the interface photos. Run `node build-manual.mjs portable-output` to check all six manuals.
+- Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. Keep chapter IDs and links aligned across editions.
+- `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `node build-manual.mjs portable-output` to check all six manuals.
 - Interface translations are in `dist/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
 
 When reporting a bug, include the operation, parameters, platform and steps to reproduce it. Only share models and projects you have permission to publish.

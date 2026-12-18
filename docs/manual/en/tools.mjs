@@ -1,4 +1,4 @@
-import {fixtureChapter} from './manual-fixtures.mjs';
+import {fixtureChapter} from '../shared/fixtures.mjs';
 export const toolChapters = [
 fixtureChapter('en'),
 {

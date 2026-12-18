@@ -1,8 +1,8 @@
 // Generate the illustrated manual from an actual portable build, without network access.
 // Set CAM_BROWSER to the Chromium/Edge executable and install playwright-core like the other browser tests.
 // node tests/browser/manual-screenshots.cjs <portable directory> <preview directory> [en pt es de it fr]
-// Review the output before copying the JPEGs to manual-screenshots/. Use the English workspace
-// and simulation photos for screenshot-oficina-cam-{workspace,simulation}.jpg as well.
+// Review the output before copying the JPEGs to docs/manual/screenshots/. Use the English workspace
+// and simulation photos for docs/screenshots/screenshot-oficina-cam-{workspace,simulation}.jpg as well.
 const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
@@ -59,7 +59,7 @@ async function project(id,lang){
   const {readDXF,prepareDXFDrawing,dxfStockModel}=await import('../../dist/dxf.js');
   const flower=id==='vcarve',margin=flower?5:3;
   name=flower?names.flower[index]:'Trace';toolNumber=21;
-  const raw=flower?fs.readFileSync(path.join(__dirname,'../../manual-examples/Rosette.dxf'),'utf8'):fs.readFileSync(fixturePath('trace.dxf'),'utf8');
+  const raw=flower?fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf'),'utf8'):fs.readFileSync(fixturePath('trace.dxf'),'utf8');
   originalModel=dxfStockModel(prepareDXFDrawing(readDXF(raw),{unit:'mm',thickness:flower?12:3,name:name+'.dxf'}));
   Object.assign(setup,{marginX:margin,marginY:margin,top:flower?0:1,originRef:'model',originPoint:flower?4:0});
   p={...p,operation:id,tool:'vbit',vAngle:60,areaMode:'dxf-profile',limitBottomRef:'stock-bottom',step:1,safe:6,flutes:2,

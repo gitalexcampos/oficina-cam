@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {copyCADAssets} from './build-cad.mjs';
-import {manualLanguages} from './manual-localization.mjs';
+import {manualLanguages} from './docs/manual/shared/localization.mjs';
 import {renderManual} from './build-manual.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));

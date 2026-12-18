@@ -1,4 +1,4 @@
-import {additionalEditions} from '../../../manual-localization.mjs';
+import {additionalEditions} from '../../../docs/manual/shared/localization.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,9 +6,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {renderManual} from '../../../build-manual.mjs';
-import {manualDiagrams} from '../../../manual-diagrams.mjs';
-import {diagramTranslations as enDiagrams} from '../../../manual-en-diagrams.mjs';
-import {diagramTranslations as esDiagrams} from '../../../manual-es-diagrams.mjs';
+import {manualDiagrams} from '../../../docs/manual/pt/diagrams.mjs';
+import {diagramTranslations as enDiagrams} from '../../../docs/manual/en/diagrams.mjs';
+import {diagramTranslations as esDiagrams} from '../../../docs/manual/es/diagrams.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../dist/help-content.js';
 import {translateText} from '../../../dist/i18n.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
@@ -53,7 +53,7 @@ const mcpWorkflow={
 };
 const mcpKeyPlaceholder={de:'YOUR_KEY',it:'YOUR_KEY',fr:'YOUR_KEY',pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 
-const example=fs.readFileSync(path.join(root,'manual-examples','Rosette.dxf'));
+const example=fs.readFileSync(path.join(root,'docs/manual/examples','Rosette.dxf'));
 const rosette=readDXF(example.toString('utf8'));
 assert.equal(rosette.unit,'mm');
 assert.deepEqual(rosette.skipped,{});
@@ -75,7 +75,7 @@ for(const language of languages){
  const updates=articles(html).find(([,id])=>id==='modelo')?.[2];
  assert.ok(updates?.includes('id="modelo-cad"'),language+': CAD guidance lives in the import chapter');
  for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief']){
-  const image=fs.readFileSync(path.join(root,'manual-screenshots',id+'-'+language+'.jpg'));
+  const image=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
   assert.ok(html.includes('data:image/jpeg;base64,'+image.toString('base64')),language+': own screenshot '+id);
  }
  for(const id of ['contorno-externo','desbaste-2d','adaptativo-2d','paralelo-3d','furacao']) {

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {workflowChapters as sourceWorkflow} from '../../../manual-workflow.mjs';
-import {operationChapters as sourceOperations} from '../../../manual-operations.mjs';
-import {toolChapters as sourceTools} from '../../../manual-tools.mjs';
-import {workflowChapters} from '../../../manual-es-workflow.mjs';
-import {operationChapters} from '../../../manual-es-operations.mjs';
-import {toolChapters} from '../../../manual-es-tools.mjs';
-import {manualDiagrams} from '../../../manual-diagrams.mjs';
-import {diagramTranslations} from '../../../manual-es-diagrams.mjs';
+import {workflowChapters as sourceWorkflow} from '../../../docs/manual/pt/workflow.mjs';
+import {operationChapters as sourceOperations} from '../../../docs/manual/pt/operations.mjs';
+import {toolChapters as sourceTools} from '../../../docs/manual/pt/tools.mjs';
+import {workflowChapters} from '../../../docs/manual/es/workflow.mjs';
+import {operationChapters} from '../../../docs/manual/es/operations.mjs';
+import {toolChapters} from '../../../docs/manual/es/tools.mjs';
+import {manualDiagrams} from '../../../docs/manual/pt/diagrams.mjs';
+import {diagramTranslations} from '../../../docs/manual/es/diagrams.mjs';
 
 const collect=(html,pattern)=>[...html.matchAll(pattern)].map(match=>match[1]);
 let chapters=0,anchors=0,links=0;

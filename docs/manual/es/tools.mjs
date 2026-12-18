@@ -1,4 +1,4 @@
-import {fixtureChapter} from './manual-fixtures.mjs';
+import {fixtureChapter} from '../shared/fixtures.mjs';
 // Complete Spanish reference chapters; all identifiers retain their source form.
 export const toolChapters = [
 fixtureChapter('es'),
