@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import initializeOCCT from 'occt-import-js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../dist/model-import.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../src/importers/model-import.js';
 import assert from 'node:assert/strict';
-import {generate,gcode,rotateModel,resolveMachiningLimits} from '../../dist/engine.js';
-import {cadFaceSelection} from '../../dist/selection-geometry.js';
-import {zContourHighlight} from '../../dist/z-contour.js';
-import {stepParallelJob} from '../../dist/step-profiles.js';
-import {simulationMotionSegments,simulationTimingSummary,sweptHeight} from '../../dist/simulation.js';
-import {createProgram} from '../../dist/program.js';
-import {defaultMachineProfile} from '../../dist/machine-profile.js';
-import {createSurfaceOracle} from '../../dist/surface-resolution.js';
+import {generate,gcode,rotateModel,resolveMachiningLimits} from '../../src/cam/engine.js';
+import {cadFaceSelection} from '../../src/geometry/selection-geometry.js';
+import {zContourHighlight} from '../../src/cam/3d/z-contour.js';
+import {stepParallelJob} from '../../src/importers/step-profiles.js';
+import {simulationMotionSegments,simulationTimingSummary,sweptHeight} from '../../src/simulation/simulation.js';
+import {createProgram} from '../../src/postprocessors/program.js';
+import {defaultMachineProfile} from '../../src/machines/machine-profile.js';
+import {createSurfaceOracle} from '../../src/cam/3d/surface-resolution.js';
 import {ncMotionRecords} from '../helpers/nc-test-parser.mjs';
 
 const file=process.argv[2],output=process.argv[3];

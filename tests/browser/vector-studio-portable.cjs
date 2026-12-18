@@ -26,14 +26,15 @@ const path=require('node:path'),assert=require('node:assert/strict'),{pathToFile
  try{
   if(process.env.CAM_TEST_MODULES){
    // Emulate static hosting without a server or any outside requests.
-   const root=path.resolve(__dirname,'../../dist');
    const origin='http://127.0.0.1:47191/';
+   const {runtimeNames,runtimeBytes}=await import('../../scripts/build/sources.mjs');
    await page.context().route('**/*',route=>{
     const url=route.request().url();
     if(!url.startsWith(origin))return route.abort();
-    const file=path.resolve(root,url.slice(origin.length).split('?')[0]||'index.html');
-    if(!file.startsWith(root+path.sep)||!require('node:fs').existsSync(file))return route.abort();
-    return route.fulfill({path:file});
+    const file=url.slice(origin.length).split('?')[0]||'index.html';
+    if(!runtimeNames.includes(file))return route.abort();
+    const type={'.js':'text/javascript','.html':'text/html','.css':'text/css'}[path.extname(file)];
+    return route.fulfill({body:runtimeBytes(file),contentType:type});
    });
    await page.goto(origin);
   }else await page.goto(pathToFileURL(path.join(out,'Oficina-CAM.html')).href);

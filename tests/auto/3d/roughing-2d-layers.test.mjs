@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
 
 const params={operation:'contours2d',tool:'flat',diameter:3,flute:12,reach:25,step:1.3,resolution:.45,meshMode:'adaptive',meshTolerance:.05,feed:1100,plunge:250,rpm:15000,safe:6,depth:1.5,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'stock',originPoint:0,originZ:'stock-top',limitTopRef:'stock-top',limitBottomRef:'model-bottom'};
 const model=demoContours2D();

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {readDXF,dxfDimensions,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {generate,rotateModel,resolveMachiningLimits} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {readDXF,dxfDimensions,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {generate,rotateModel,resolveMachiningLimits} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const line=(x,y,u,v)=>[0,'LINE',10,x,20,y,11,u,21,v];
 const poly=(vertices,closed=true)=>[0,'LWPOLYLINE',90,vertices.length,70,Number(closed),...vertices.flatMap(([x,y,b])=>[10,x,20,y,...(b?[42,b]:[])])];
@@ -16,7 +16,7 @@ assert.equal(parsed.unit,'mm');assert.deepEqual(parsed.skipped,{TEXT:1});
 assert.deepEqual(dxfDimensions(parsed,'mm'),[70,40]);
 const model=dxfStockModel(prepareDXFDrawing(parsed,{unit:'mm',thickness:3,name:'square-hole.dxf'}));
 {
- const app=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+ const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
  const handler=app.match(/^async function importVectorFile\(file\)\{[\s\S]*?^\}\r?\nfunction commitVectorDrawing[\s\S]*?^\}/m)[0];
  const openings=[],messages=[],name={value:''};
  const context={

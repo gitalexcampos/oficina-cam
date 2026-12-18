@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {expandModalNC,ncDuration} from '../../helpers/nc-test-parser.mjs';
-import {generate,gcode,gcodeLines,toWork} from '../../../dist/engine.js';
-import {Simulation,simulationMotionSegments} from '../../../dist/simulation.js';
-import {createProgram,programGcodeLines,snapshotOperationResult} from '../../../dist/program.js';
-import {toolpathDisplay} from '../../../dist/path-display.js';
+import {generate,gcode,gcodeLines,toWork} from '../../../src/cam/engine.js';
+import {Simulation,simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcodeLines,snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import {toolpathDisplay} from '../../../src/ui/path-display.js';
 
 // This actual 128 x 112 x 24 mm STL-shaped fixture failed at the old 350k
 // ceiling. The contour planner may solve it with fewer points; preserve

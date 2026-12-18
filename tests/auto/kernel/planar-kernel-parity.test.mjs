@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
-import {createCavityGeometry} from '../../../dist/cavity.js';
-import {buildArea} from '../../../dist/area.js';
-import {adaptive2DMeshDomains} from '../../../dist/adaptive-2d-domains.js';
-import {createPlanarWallClearance} from '../../../dist/planar-wall-clearance.js';
-import {splitPlanarBoundaries} from '../../../dist/planar-kernel.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
+import {createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+import {buildArea} from '../../../src/cam/2d/area.js';
+import {adaptive2DMeshDomains} from '../../../src/cam/adaptive/adaptive-2d-domains.js';
+import {createPlanarWallClearance} from '../../../src/cam/2d/planar-wall-clearance.js';
+import {splitPlanarBoundaries} from '../../../src/geometry/planar-kernel.js';
 
 const Instance=WebAssembly.Instance,prior=process.env.OFICINA_PLANAR_JS,roughing=process.env.OFICINA_ROUGHING_JS;
 const counts={planar_validate:0,planar_inside:0,planar_exposed:0,planar_query:0,planar_select:0,

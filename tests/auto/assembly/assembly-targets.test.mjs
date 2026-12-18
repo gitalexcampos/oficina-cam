@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createAssemblyTargets} from '../../../dist/assembly-targets.js';
-import {assemblyText} from '../../../dist/assembly-i18n.js';
-import {setLanguage,INTERFACE_LANGUAGES} from '../../../dist/i18n.js';
+import {createAssemblyTargets} from '../../../src/assembly/assembly-targets.js';
+import {assemblyText} from '../../../src/assembly/assembly-i18n.js';
+import {setLanguage,INTERFACE_LANGUAGES} from '../../../src/i18n/i18n.js';
 
 // Exercise the same list and canvas handler as the web and desktop panels.
 class Node {

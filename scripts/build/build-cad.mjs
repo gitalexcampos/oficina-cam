@@ -12,7 +12,7 @@ export function copyCADAssets(output) {
 }
 
 export function createPortableCADPayload(){
- const worker=fs.readFileSync(path.join(root,'dist','cad-worker.js'),'utf8')
+ const worker=fs.readFileSync(path.join(root,'src/workers/cad-worker.js'),'utf8')
   .replace("importScripts('occt-import-js.js');",'')
   .replace('await occtimportjs()', "await occtimportjs({wasmBinary:Uint8Array.from(atob(portableCADWasm),c=>c.charCodeAt(0))})");
  const loader=fs.readFileSync(path.join(occtDist,'occt-import-js.js'),'utf8');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {planAdaptive2D} from '../../../dist/adaptive-2d.js';
-import {generate} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {planAdaptive2D} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {generate} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 
 const outerBox=[0,0,25,20],islandBox=[12,7,17,13];
 const rectangle=([x,y,X,Y])=>[[x,y],[X,y],[X,Y],[x,Y]];

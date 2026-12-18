@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from '../../../dist/adaptive-geometry.js';
+import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from '../../../src/cam/adaptive/adaptive-geometry.js';
 
 const p={meshMode:'adaptive',meshTolerance:.1,allowance:.2},near=(actual,expected,tolerance=1e-10)=>assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} != ${expected}`);
 const ramp={size:[10,10,10],triangles:[[0,0,0,10,0,0,0,10,-10]]},rampSource=structuredClone(ramp),rampGeometry=createAdaptiveGeometry(ramp,p),rampLevel=rampGeometry.level(-4.798);

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {generate,gcodeLines,toWork,fromWork,pathDirectLink} from '../../../dist/engine.js';
-import {motionPlan,simulationMotionSegments} from '../../../dist/simulation.js';
-import {validatedParallelLoop} from '../../../dist/parallel-loops.js';
-import {parallelFrame} from '../../../dist/parallel-frame.js';
-import {snapshotOperationResult,createProgram,programGcodeLines} from '../../../dist/program.js';
-import {toolpathDisplay} from '../../../dist/path-display.js';
+import {generate,gcodeLines,toWork,fromWork,pathDirectLink} from '../../../src/cam/engine.js';
+import {motionPlan,simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {validatedParallelLoop} from '../../../src/cam/3d/parallel-loops.js';
+import {parallelFrame} from '../../../src/cam/3d/parallel-frame.js';
+import {snapshotOperationResult,createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {toolpathDisplay} from '../../../src/ui/path-display.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const model={size:[20,12,5],triangles:[[0,0,-5,20,0,-5,20,12,-5],[0,0,-5,20,12,-5,0,12,-5]]};

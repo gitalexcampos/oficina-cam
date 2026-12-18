@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {normalize} from '../../../dist/engine.js';
-import {assemblyCamModel,assemblySceneChanged,assemblyTargetView,assemblyOutline,updateAssemblyParameters} from '../../../dist/assembly-cam.js';
-import {createAssembly,addAssemblyModel,duplicateInstance,rotateInstance,replaceAssemblySource,removeInstance} from '../../../dist/assembly.js';
+import {normalize} from '../../../src/cam/engine.js';
+import {assemblyCamModel,assemblySceneChanged,assemblyTargetView,assemblyOutline,updateAssemblyParameters} from '../../../src/assembly/assembly-cam.js';
+import {createAssembly,addAssemblyModel,duplicateInstance,rotateInstance,replaceAssemblySource,removeInstance} from '../../../src/assembly/assembly.js';
 
 const wedge=h=>normalize([[0,0,h,20,0,h,0,10,h],[0,0,h,0,0,0,20,0,h],[0,0,h,0,10,h,0,0,0],[0,10,h,20,0,h,0,0,0]]);
 const part=wedge(4),a=createAssembly({model:part,name:'A',position:[2,3,1],size:[150,120,20]});

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {normalize,rotateModel,generate,gcodeLines} from '../../../dist/engine.js';
-import {defaultLibraryTools} from '../../../dist/tool-library.js';
-import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from '../../../dist/project.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
-import {dxfPaths,dxfStockModel,prepareDXFDrawing,readDXF} from '../../../dist/dxf.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
+import {normalize,rotateModel,generate,gcodeLines} from '../../../src/cam/engine.js';
+import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {serializeProject,parseProject,PROJECT_FORMAT,PROJECT_VERSION,PROJECT_MAX_BYTES} from '../../../src/projects/project.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
+import {dxfPaths,dxfStockModel,prepareDXFDrawing,readDXF} from '../../../src/importers/dxf.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
 
 const model=normalize([[13.123456789,7.987654321,20,43.987654321,7.987654321,29.123456789,43.987654321,41.234567891,29.123456789],[13.123456789,7.987654321,20,43.987654321,41.234567891,29.123456789,13.123456789,41.234567891,20]]);
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,step:1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'y-',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[]};

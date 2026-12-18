@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {fitSurfaceArcs} from '../../../dist/surface-arcs.js';
+import {fitSurfaceArcs} from '../../../src/cam/3d/surface-arcs.js';
 
 // Concave circular sections require actual swept-cutter certification: an arc
 // passes below its source chords, so the "already above the line" fast path

@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {resolveOrigin} from '../../dist/engine.js';
-import {createProgram} from '../../dist/program.js';
-import {simulationMotionSegments} from '../../dist/simulation.js';
-import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../../dist/path-display.js';
+import {resolveOrigin} from '../../src/cam/engine.js';
+import {createProgram} from '../../src/postprocessors/program.js';
+import {simulationMotionSegments} from '../../src/simulation/simulation.js';
+import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../../src/ui/path-display.js';
 
-const html=fs.readFileSync(process.argv[2]??'../../outputs/Oficina-CAM.html','utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
+const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
 new vm.Script(script);
 const marker='const workerURL=URL.createObjectURL(new Blob([',end=script.indexOf(marker);
 assert.ok(end>0,'portable app must contain its embedded worker');

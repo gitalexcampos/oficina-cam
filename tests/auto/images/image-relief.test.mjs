@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {grayscaleRaster,decodeRasterImage} from '../../../dist/raster-image.js';
-import {reliefSettings,reliefMesh} from '../../../dist/heightmap.js';
-import {modelFileFormat} from '../../../dist/model-import.js';
-import {generate,gcode} from '../../../dist/engine.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {grayscaleRaster,decodeRasterImage} from '../../../src/images/raster-image.js';
+import {reliefSettings,reliefMesh} from '../../../src/images/heightmap.js';
+import {modelFileFormat} from '../../../src/importers/model-import.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 
 for(const name of ['a.png','A.JPG','map.JPEG'])assert.equal(modelFileFormat(name),'image');
 await assert.rejects(decodeRasterImage(new ArrayBuffer(10)),/PNG ou JPEG/);

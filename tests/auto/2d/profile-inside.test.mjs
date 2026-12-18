@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,fromWork,toWork} from '../../../dist/engine.js';
-import {profileSilhouetteLoops} from '../../../dist/profile-2d.js';
-import {motionPlan,sweptHeight} from '../../../dist/simulation.js';
+import {generate,gcode,fromWork,toWork} from '../../../src/cam/engine.js';
+import {profileSilhouetteLoops} from '../../../src/cam/2d/profile-2d.js';
+import {motionPlan,sweptHeight} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const rect=(x,y,w,h)=>[[x,y,0,x+w,y,0,x+w,y+h,0],[x,y,0,x+w,y+h,0,x,y+h,0]];

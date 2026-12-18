@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {detectCavity,createCavityGeometry} from '../../../dist/cavity.js';
-import {generate,toWork,fromWork,gcode} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {detectCavity,createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+import {generate,toWork,fromWork,gcode} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 
 // Independent, watertight terrace solid. Both the pocket floor and channels
 // are modeled surfaces; removing a wall is a separate malformed-STL case.

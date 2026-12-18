@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {createMCPApplication} from '../../../dist/mcp-app.js';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 
 const model={size:[20,20,4],triangles:[[0,0,-4,20,0,0,0,20,0]]};
 const setup={marginX:0,marginY:0,top:0,bottomMargin:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+'};

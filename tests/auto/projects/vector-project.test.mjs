@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {vectorSettings,sameVectorSettings} from '../../../dist/vector-project.js';
-import {dxfStockModel,validateDXFDrawing} from '../../../dist/dxf.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
+import {vectorSettings,sameVectorSettings} from '../../../src/images/vector-project.js';
+import {dxfStockModel,validateDXFDrawing} from '../../../src/importers/dxf.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 
 const original=fs.readFileSync(new URL('../../fixtures/relevo.png',import.meta.url)).toString('base64');
 const name='relevo.png',crop={x:1,y:1,w:79,h:47};

@@ -1,5 +1,5 @@
 // node tests/browser/photo-studio-portable.cjs <portable folder> [photo.jpg]
-// With CAM_TEST_MODULES=1 the browser receives dist/ files via intercepted requests.
+// With CAM_TEST_MODULES=1 the browser receives modular source files via intercepted requests.
 const {chromium}=require('playwright-core');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url');
 (async()=>{
@@ -21,12 +21,14 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
  const modules=!!process.env.CAM_TEST_MODULES;
  try{
   if(modules){
-   const root=path.resolve(__dirname,'../../dist'),origin='http://127.0.0.1:47191/';
+   const origin='http://127.0.0.1:47191/';
+   const {runtimeNames,runtimeBytes}=await import('../../scripts/build/sources.mjs');
    await page.context().route('**/*',route=>{
     const url=route.request().url();if(!url.startsWith(origin))return route.abort();
-    const file=path.resolve(root,url.slice(origin.length).split('?')[0]||'index.html');
-    if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();
-    return route.fulfill({path:file});
+    const file=url.slice(origin.length).split('?')[0]||'index.html';
+    if(!runtimeNames.includes(file))return route.abort();
+    const type={'.js':'text/javascript','.html':'text/html','.css':'text/css'}[path.extname(file)];
+    return route.fulfill({body:runtimeBytes(file),contentType:type});
    });
    await page.goto(origin);
   }else await page.goto(pathToFileURL(path.join(out,'Oficina-CAM.html')).href);

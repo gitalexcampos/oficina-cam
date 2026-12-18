@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {generate,gcode,fromWork} from '../../../dist/engine.js';
-import {Simulation,motionPlan} from '../../../dist/simulation.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {vcarveRegions,vcarvePick} from '../../../dist/vector-vcarve.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan} from '../../../src/simulation/simulation.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {vcarveRegions,vcarvePick} from '../../../src/cam/2d/vector-vcarve.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {translateText} from '../../../dist/i18n.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
 const tool={id:'vtest',name:'V60',toolNumber:21,tool:'vbit',diameter:8,flute:8,tipDiameter:0,vAngle:60,flutes:2,feed:600,plunge:120,rpm:12000,notes:''};
 const setup={top:.3,marginX:0,marginY:0,bottomMargin:0,originRef:'model',originZ:'stock-top',originPoint:4,originAxis:'y+'};

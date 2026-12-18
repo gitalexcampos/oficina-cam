@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {checkCylindricalCollisions} from '../../../dist/rotary-collisions.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {checkCylindricalCollisions} from '../../../src/cam/rotary/rotary-collisions.js';
 
 const helpers={createFixtureCollisionQuery};
 const config={shape:'cylinder',length:100,width:20,height:20,fixtureRadius:0,clearance:5,reverse:false};

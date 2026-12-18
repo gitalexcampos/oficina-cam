@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {detectCavity} from '../../dist/cavity.js';
-import {generate,gcode} from '../../dist/engine.js';
+import {detectCavity} from '../../src/cam/3d/cavity.js';
+import {generate,gcode} from '../../src/cam/engine.js';
 
-const html=fs.readFileSync(process.argv[2]??'../portable-036/Oficina-CAM.html','utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
+const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
 const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
 assert.ok(start>0&&workerEnd>workerStart);
 const portable=new Function(script.slice(0,start)+'return {detectCavity,createCavityGeometry,generate,gcode,snapshotOperationResult};')();
 let selection,result;const target={postMessage(message){if(message.error)throw Error(message.error);if(message.cavity)selection=message.cavity;if(message.result)result=message.result;}};
 new Function('self',JSON.parse(script.slice(workerStart,workerEnd)))(target);
 // Reuse the independently defined analytic models, without executing tests.
-const fixture=fs.readFileSync('cavity-selection.test.mjs','utf8'),setup=fixture.slice(fixture.indexOf('function heightSolid'),fixture.indexOf('const boundsNear'));
+const fixture=fs.readFileSync(new URL('../auto/3d/cavity-selection.test.mjs',import.meta.url),'utf8'),setup=fixture.slice(fixture.indexOf('function heightSolid'),fixture.indexOf('const boundsNear'));
 const {pocket,twoLevelPockets}=new Function(setup+'return {pocket,twoLevelPockets};')();
 const levels=twoLevelPockets();
 for(const seed of [{x:7,y:10},{x:24,y:10},{x:24,y:10,z:-5}]){

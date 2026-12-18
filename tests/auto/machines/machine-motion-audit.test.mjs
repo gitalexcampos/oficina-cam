@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from '../../../dist/machine-motion.js';
-import {motionPlan,Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {machiningTimeSummary,operationTimeEstimate} from '../../../dist/time-estimate.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {resolveOrigin,gcode} from '../../../dist/engine.js';
-import {fitMach3Arcs,validatedPathArcs} from '../../../dist/arc-motion.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from '../../../src/machines/machine-motion.js';
+import {motionPlan,Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {machiningTimeSummary,operationTimeEstimate} from '../../../src/cam/time-estimate.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {resolveOrigin,gcode} from '../../../src/cam/engine.js';
+import {fitMach3Arcs,validatedPathArcs} from '../../../src/cam/arc-motion.js';
 
 const close=(a,b,tolerance=1e-8)=>assert.ok(Math.abs(a-b)<=tolerance*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 const machine={...defaultMachineProfile(),maxFeed:600,rapidFeed:600,acceleration:5,junctionDeviation:.02};

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {orderParallelPaths} from '../../../dist/parallel-order.js';
+import {orderParallelPaths} from '../../../src/cam/3d/parallel-order.js';
 
 function naiveOrder(paths){const unused=new Set(paths.map((_,i)=>i));unused.delete(0);const indices=[0];while(unused.size){const last=paths[indices.at(-1)].at(-1);let chosen=-1,distance=Infinity;for(const i of unused){const d=last.reduce((sum,value,a)=>sum+(value-paths[i][0][a])**2,0);if(d<distance||(d===distance&&i<chosen)){chosen=i;distance=d;}}indices.push(chosen);unused.delete(chosen);}return indices.map(i=>paths[i]);}
 function travel(paths){let distance=0;for(let i=1;i<paths.length;i++)distance+=Math.hypot(...paths[i][0].map((v,k)=>v-paths[i-1].at(-1)[k]));return distance;}

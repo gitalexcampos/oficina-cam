@@ -1,13 +1,14 @@
+import {runtimeSource} from '../../../scripts/build/sources.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {ROTARY_ASSETS} from '../../../dist/rotary-loader.js';
+import {ROTARY_ASSETS} from '../../../src/cam/rotary/rotary-loader.js';
 
 const root=path.resolve(import.meta.dirname,'../../..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-rotary-'));
-const sources=Object.fromEntries(ROTARY_ASSETS.map(file=>[file,fs.readFileSync(path.join(root,'dist',file),'utf8')]));
+const sources=Object.fromEntries(ROTARY_ASSETS.map(file=>[file,runtimeSource(file)]));
 const build=(folder,...args)=>{
  const out=path.join(tmp,folder);
  execFileSync(process.execPath,['scripts/build/portable.mjs',out,'--separate-cad','--separate-opencv',...args],{cwd:root});

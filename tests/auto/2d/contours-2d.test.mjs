@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,toWork,fromWork} from '../../../dist/engine.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {demoFaces} from '../../../dist/area.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {boundedResolution} from '../../../dist/stock.js';
+import {generate,gcode,toWork,fromWork} from '../../../src/cam/engine.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {boundedResolution} from '../../../src/geometry/stock.js';
 const model=demoContours2D(),p={operation:'contours2d',tool:'flat',diameter:4,flute:20,step:.8,resolution:.15,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:3,marginY:3,top:1,direction:'x',areaMode:'silhouette',contourPasses:5,contourHeight:'surface',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+'};
 const r=generate(model,p);assert.equal(r.contours.automaticPasses,true);assert.ok(r.contours.passes>=5);assert.equal(r.contours.coverage.remainingCells,0);assert.ok(r.contours.resolution>=p.resolution);assert.ok(r.paths.length>=5);
 const round=point=>fromWork(toWork(point,r.origin).map(v=>+v.toFixed(3)),r.origin);

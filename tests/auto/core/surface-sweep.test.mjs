@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {cutterProfile} from '../../../dist/cutter.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
 
 // Exercise the actual internal continuous-edge certificate. The independent
 // oracle below samples the two motion parameters directly and computes the
 // cutter's radial surface, without using surfaceSweep/contact from the engine.
-const source=fs.readFileSync('dist/surface-resolution.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const source=fs.readFileSync('src/cam/3d/surface-resolution.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const context={cutterProfile,Math,Number,Infinity};vm.createContext(context);vm.runInContext(source,context);
 const edge=(a,b,c,d,p)=>context.surfaceEdgeViolation(a,b,c,d,p,cutterProfile(p));
 const tools=['flat','ball','tapered-ball'].map(tool=>({tool,diameter:1,flute:20,taperAngle:4.18}));

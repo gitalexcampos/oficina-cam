@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {generate} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 
 // An analytic horizontal floor has no 3D steps exposed by upward passes.
 // Main levels must still remove its full volume and preserve the floor.

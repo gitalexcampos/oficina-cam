@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {analyzeToolReach} from '../../../dist/tool-reach-analysis.js';
+import {analyzeToolReach} from '../../../src/safety/tool-reach-analysis.js';
 
 const rectangle=(x0,y0,x1,y1,z)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];
 // The small floor patches fit the resolution. The rim triangles are larger

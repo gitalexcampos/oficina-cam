@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {applyRotaryRest} from '../../../dist/rotary-rest.js';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {parseSTL} from '../../../dist/engine.js';
+import {applyRotaryRest} from '../../../src/cam/rotary/rotary-rest.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {parseSTL} from '../../../src/cam/engine.js';
 
 const setup={mode:'model',strategy:'longitudinal',diameter:20,length:44,offsetX:0,offsetY:0,offsetZ:0,angle:0,
  clearance:2,reverse:false,step:1,scallop:.03,tolerance:.04,depth:1,prepared:false,stepDown:1.5,allowance:.2};

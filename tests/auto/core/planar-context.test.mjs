@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {normalize,resolveOrigin,fromWork} from '../../../dist/engine.js';
-import {fitMach3Arcs,validatedPathArcs,mach3ArcSamples} from '../../../dist/arc-motion.js';
-import {minimumCutHeight,usesPreviousPlanarHeight,withPreviousPlanarHeight,invalidatePlanarDependencies} from '../../../dist/program.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {normalize,resolveOrigin,fromWork} from '../../../src/cam/engine.js';
+import {fitMach3Arcs,validatedPathArcs,mach3ArcSamples} from '../../../src/cam/arc-motion.js';
+import {minimumCutHeight,usesPreviousPlanarHeight,withPreviousPlanarHeight,invalidatePlanarDependencies} from '../../../src/postprocessors/program.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const base={operation:'contours2d',contourHeight:'previous',tool:'flat',diameter:4,flute:15,flutes:2,step:1,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:10,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,originAxis:'x+',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,areaMode:'stock'};
 const origin=resolveOrigin([40,40,20],base);

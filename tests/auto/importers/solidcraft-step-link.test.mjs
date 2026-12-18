@@ -2,15 +2,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import initOCCT from 'occt-import-js';
-import {rotateModel,parseSTL,generate} from '../../../dist/engine.js';
-import {createSolidCraftController} from '../../../dist/solidcraft-desktop.js';
-import {convertCADMesh,encodeSTEPSource,MODEL_MAX_BYTES} from '../../../dist/model-import.js';
-import {sameSTEPGeometry,stepProfilesForModel,matchSTEPProfile} from '../../../dist/step-profiles.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {selectedCADProfiles,cadProfileParameters} from '../../../dist/profile-2d.js';
-import {exportBinarySTL} from '../../../dist/stl-export.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {rotateModel,parseSTL,generate} from '../../../src/cam/engine.js';
+import {createSolidCraftController} from '../../../src/desktop/solidcraft-desktop.js';
+import {convertCADMesh,encodeSTEPSource,MODEL_MAX_BYTES} from '../../../src/importers/model-import.js';
+import {sameSTEPGeometry,stepProfilesForModel,matchSTEPProfile} from '../../../src/importers/step-profiles.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
+import {exportBinarySTL} from '../../../src/importers/stl-export.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 
 const occt=await initOCCT();
 const file=name=>fs.readFileSync(new URL('../../fixtures/'+name,import.meta.url));
@@ -23,7 +23,7 @@ const options={documentKey:'file-sha256:'+'a'.repeat(64),documentName:'Two bodie
 const bodies=[{id:'feature:1:Plate',name:'Plate'},{id:'feature:4:OtherBody',name:'OtherBody'}];
 let revision=1,documentId='runtime-a',offline=false,plateBytes=base,forceMesh=false,wrongBody=false,requests=[],messages=[];
 let task;
-const source=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const extract=name=>{
  const start=source.search(new RegExp('(?:async )?function '+name+'\\('));
  const end=source.indexOf('\nfunction ',start+1);

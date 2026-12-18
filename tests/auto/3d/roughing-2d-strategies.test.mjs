@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
-import {generate,gcode,validatedHybridStops} from '../../../dist/engine.js';
-import {sweptStock,certifyTransferEngagement} from '../../../dist/adaptive-2d.js';
-import {adaptiveLinkSweepIsClear} from '../../../dist/adaptive-2d-links.js';
-import {createCavityGeometry} from '../../../dist/cavity.js';
-import {motionPlan,simulationTimingSummary} from '../../../dist/simulation.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {generate,gcode,validatedHybridStops} from '../../../src/cam/engine.js';
+import {sweptStock,certifyTransferEngagement} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {adaptiveLinkSweepIsClear} from '../../../src/cam/adaptive/adaptive-2d-links.js';
+import {createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+import {motionPlan,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const {model,p:base}=fixture(true),machine=defaultMachineProfile();

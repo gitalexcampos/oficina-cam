@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../dist/help-content.js';
-import {translateText} from '../../../dist/i18n.js';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../src/ui/help-content.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
 // Exercise the real event handlers with a deterministic clock. The small DOM
 // double only supplies browser primitives; help resolution and timing are real.
@@ -33,7 +33,7 @@ function harness(){
  document.addEventListener('keydown',event=>{if(event.key==='Escape')applicationEscapes++;});
  const context={document,window,Element,CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP,MutationObserver:class{observe(){}}};
  vm.createContext(context);
- const source=fs.readFileSync('dist/help.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+ const source=fs.readFileSync('src/ui/help.js','utf8').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
  vm.runInContext(source+'\ninitContextHelp();',context);
  const popup=document.body.children.find(node=>node.id==='cam-context-help');
  function control(id,tag='input'){const node=new Element(tag);node.id=id;main.append(node);return node;}
@@ -187,7 +187,7 @@ assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');
  assert.match(h.popup.children[1].textContent,/pendente, recalcule-a; sem antecessora/);
  assert.ok(h.popup.children.some(node=>node.dataset.diagram==='flat-finish'),'Previous-height control illustrates coverage and height');
  assert.equal(CAM_HELP.contourPasses,undefined,'Removed pass count must not remain in contextual help or generated field reference');
- const app=fs.readFileSync('dist/index.html','utf8');
+ const app=fs.readFileSync('src/index.html','utf8');
  assert.ok(!/id="contourPasses"/.test(app),'Automatic coverage has no count input');
  const options=app.match(/<select id="contourHeight">([\s\S]*?)<\/select>/)?.[1];
  assert.ok(options);

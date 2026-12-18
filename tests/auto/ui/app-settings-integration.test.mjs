@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {initToolLibrary,TOOL_LIBRARY_KEY,readToolLibrary,defaultLibraryTools} from '../../../dist/tool-library.js';
-import {initPresetLibraryUI} from '../../../dist/preset-library-ui.js';
-import {initMachineLibraryUI} from '../../../dist/machine-library-ui.js';
-import {PRESET_LIBRARY_KEY,defaultPresetForTool,readPresetLibrary} from '../../../dist/preset-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {initAppSettingsUI} from '../../../dist/app-settings-ui.js';
-import {captureAppSettings,serializeAppSettings,importAppSettings,recoverAppSettingsImport,APP_SETTINGS_TRANSACTION_KEY} from '../../../dist/app-settings.js';
+import {initToolLibrary,TOOL_LIBRARY_KEY,readToolLibrary,defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {initPresetLibraryUI} from '../../../src/tools/preset-library-ui.js';
+import {initMachineLibraryUI} from '../../../src/machines/machine-library-ui.js';
+import {PRESET_LIBRARY_KEY,defaultPresetForTool,readPresetLibrary} from '../../../src/tools/preset-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {initAppSettingsUI} from '../../../src/app/app-settings-ui.js';
+import {captureAppSettings,serializeAppSettings,importAppSettings,recoverAppSettingsImport,APP_SETTINGS_TRANSACTION_KEY} from '../../../src/app/app-settings.js';
 
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function memory(){const values=new Map();return {values,getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};}
 function dom(storage){
  const nodes=new Map(),listeners=new Map();let section;

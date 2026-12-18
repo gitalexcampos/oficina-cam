@@ -1,24 +1,24 @@
-import {translateText} from '../../../dist/i18n.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import assert from 'node:assert/strict';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {initStartupUI} from '../../../dist/startup.js';
-import {normalize,rotateModel} from '../../../dist/engine.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {cutterLabel} from '../../../dist/cutter.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
-import {pickLocalFileInput} from '../../../dist/project-files.js';
-import {defaultLibraryTools,validateLibraryTool} from '../../../dist/tool-library.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {writeProjectHandle,createProjectAutosave,projectSuggestedFilename,projectWritePermission} from '../../../dist/project-persistence.js';
+import {initStartupUI} from '../../../src/app/startup.js';
+import {normalize,rotateModel} from '../../../src/cam/engine.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {cutterLabel} from '../../../src/tools/cutter.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
+import {pickLocalFileInput} from '../../../src/projects/project-files.js';
+import {defaultLibraryTools,validateLibraryTool} from '../../../src/tools/tool-library.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {writeProjectHandle,createProjectAutosave,projectSuggestedFilename,projectWritePermission} from '../../../src/projects/project-persistence.js';
 
 // Real startup callbacks, project capture/save/recover/apply functions and
 // portable encoding run together. Only browser DOM and file/storage I/O are
 // doubled; no user file or persistent browser database is touched.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

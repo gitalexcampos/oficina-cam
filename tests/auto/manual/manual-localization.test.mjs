@@ -9,10 +9,10 @@ import {renderManual} from '../../../scripts/build/build-manual.mjs';
 import {manualDiagrams} from '../../../docs/manual/pt/diagrams.mjs';
 import {diagramTranslations as enDiagrams} from '../../../docs/manual/en/diagrams.mjs';
 import {diagramTranslations as esDiagrams} from '../../../docs/manual/es/diagrams.mjs';
-import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../dist/help-content.js';
-import {translateText} from '../../../dist/i18n.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {MCP_TOOLS} from '../../../dist/mcp-schema.js';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../src/ui/help-content.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {MCP_TOOLS} from '../../../src/desktop/mcp-schema.js';
 
 const root=path.resolve(import.meta.dirname,'../../..');
 const languages=['pt','en','es','de','it','fr'];

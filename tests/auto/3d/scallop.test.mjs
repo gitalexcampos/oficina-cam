@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {generate,gcode,resolveOrigin} from '../../../dist/engine.js';
-import {translateText,DEFAULT_LANGUAGE} from '../../../dist/i18n.js';
-import {motionPlan,Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {applyLocalLinks} from '../../../dist/local-links.js';
-import {createFixtureObstacles} from '../../../dist/fixture-obstacles.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {generate,gcode,resolveOrigin} from '../../../src/cam/engine.js';
+import {translateText,DEFAULT_LANGUAGE} from '../../../src/i18n/i18n.js';
+import {motionPlan,Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {createFixtureObstacles} from '../../../src/safety/fixture-obstacles.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 function board(curved=false){
@@ -103,7 +103,7 @@ const state={name:'Crista constante — superfície curva',modelName:'Superfíci
 const saved=serializeProject(state),reopened=parseProject(saved);
 assert.deepEqual(generate(reopened.originalModel,reopened.operations[0].parameters).paths,curved.paths);
 
-const app=fs.readFileSync('dist/app.js','utf8');
+const app=fs.readFileSync('src/app/app.js','utf8');
 const first=app.indexOf('function scallopStatusText('),end=app.indexOf('function renderProgram(',first);
 const status=vm.runInNewContext(app.slice(first,end)+'\nscallopStatusText',{})(curved.scallop);
 assert.equal(DEFAULT_LANGUAGE,'en');

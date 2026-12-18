@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {simulationTimingSummary} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {simulationTimingSummary} from '../../../src/simulation/simulation.js';
 
 const model=demoAdaptive3D();
 const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,step:1,resolution:.35,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcodeLines,toWork,pathDirectLink} from '../../../dist/engine.js';
-import {motionPlan,simulationMotionSegments,createStock,removeSweep} from '../../../dist/simulation.js';
-import {analyzeFixtureCollisions,validateFixtures} from '../../../dist/fixtures.js';
+import {generate,gcodeLines,toWork,pathDirectLink} from '../../../src/cam/engine.js';
+import {motionPlan,simulationMotionSegments,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {analyzeFixtureCollisions,validateFixtures} from '../../../src/safety/fixtures.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const model={size:[32,18,5],triangles:[[0,0,-5,32,0,-5,32,18,-5],[0,0,-5,32,18,-5,0,18,-5]]};

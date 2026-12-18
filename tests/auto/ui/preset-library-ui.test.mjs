@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {initPresetLibraryUI} from '../../../dist/preset-library-ui.js';
-import {PRESET_LIBRARY_KEY,readPresetLibrary,serializePresetLibrary,savePreset} from '../../../dist/preset-library.js';
-import {TOOL_LIBRARY_KEY,defaultLibraryTools,serializeToolLibrary,readToolLibrary,saveLibraryTool} from '../../../dist/tool-library.js';
+import {initPresetLibraryUI} from '../../../src/tools/preset-library-ui.js';
+import {PRESET_LIBRARY_KEY,readPresetLibrary,serializePresetLibrary,savePreset} from '../../../src/tools/preset-library.js';
+import {TOOL_LIBRARY_KEY,defaultLibraryTools,serializeToolLibrary,readToolLibrary,saveLibraryTool} from '../../../src/tools/tool-library.js';
 
 function harness({mounted=false,empty=false,coneNumber=3}={}){
  const nodes=new Map(),applications=[],changes=[],downloads=[],blobs=[],listeners=new Map(),values=new Map();let failWrite=false,busy=false,applyFailure=null;

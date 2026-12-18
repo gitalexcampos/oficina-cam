@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {rasterInkMask,outlineInkMask} from '../../../dist/raster-vector.js';
-import {skeletonizeInk} from '../../../dist/raster-centerline.js';
-import {simplifyPhotoTones,narrowInkPixels} from '../../../dist/raster-simplify.js';
-import {dxfPaths,dxfStockModel,prepareDXFDrawing} from '../../../dist/dxf.js';
-import {generate} from '../../../dist/engine.js';
-import {vcarveRegions} from '../../../dist/vector-vcarve.js';
+import {rasterInkMask,outlineInkMask} from '../../../src/images/raster-vector.js';
+import {skeletonizeInk} from '../../../src/images/raster-centerline.js';
+import {simplifyPhotoTones,narrowInkPixels} from '../../../src/images/raster-simplify.js';
+import {dxfPaths,dxfStockModel,prepareDXFDrawing} from '../../../src/importers/dxf.js';
+import {generate} from '../../../src/cam/engine.js';
+import {vcarveRegions} from '../../../src/cam/2d/vector-vcarve.js';
 
 const width=160,height=92;
 function sample(ink){

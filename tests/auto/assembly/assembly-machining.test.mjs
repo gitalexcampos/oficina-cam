@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {generate,gcode,parseSTL,resolveMachiningLimits,validate} from '../../../dist/engine.js';
-import {demoFaces} from '../../../dist/area.js';
-import {assemblyCamModel} from '../../../dist/assembly-cam.js';
-import {assemblyHeightParameters} from '../../../dist/assembly-machining.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {Simulation,simulationMotionSegments} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {generate,gcode,parseSTL,resolveMachiningLimits,validate} from '../../../src/cam/engine.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {assemblyCamModel} from '../../../src/assembly/assembly-cam.js';
+import {assemblyHeightParameters} from '../../../src/assembly/assembly-machining.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {Simulation,simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:15,reach:40,shankDiameter:4,step:1,resolution:.4,feed:1800,plunge:300,rpm:15000,safe:5,depth:6,allowance:.4,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',adaptiveLoad:1.2,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',meshMode:'adaptive',meshTolerance:.1,pathControl:'continuous'};
 const machine=defaultMachineProfile();

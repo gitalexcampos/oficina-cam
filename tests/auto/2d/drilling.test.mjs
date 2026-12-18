@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {generate,demo,gcode,toWork} from '../../../dist/engine.js';
-import {dxfPaths,dxfStockModel,readDXF,prepareDXFDrawing} from '../../../dist/dxf.js';
-import {drillHoleFromProfile,drillPointLength,pickDrillingProfile} from '../../../dist/drilling.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {defaultLibraryTools,defaultToolForOperation,parseToolLibrary,serializeToolLibrary,validateLibraryTool} from '../../../dist/tool-library.js';
+import {generate,demo,gcode,toWork} from '../../../src/cam/engine.js';
+import {dxfPaths,dxfStockModel,readDXF,prepareDXFDrawing} from '../../../src/importers/dxf.js';
+import {drillHoleFromProfile,drillPointLength,pickDrillingProfile} from '../../../src/cam/2d/drilling.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {defaultLibraryTools,defaultToolForOperation,parseToolLibrary,serializeToolLibrary,validateLibraryTool} from '../../../src/tools/tool-library.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const drawing=readDXF([0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',

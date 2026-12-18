@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import {indexedEnvelope} from '../../../dist/rotary-geometry.js';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import {indexedEnvelope} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 const blank={shape:'box',length:50,width:34,height:24,reverse:false};
 const flat={tool:'flat',diameter:4,flute:45};

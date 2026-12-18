@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from '../../../dist/i18n.js';
-import {operationNames} from '../../../dist/program.js';
-import {INTERFACE_LANGUAGES,selectedOperationsLabel} from '../../../dist/i18n.js';
-import {I18N_UI} from '../../../dist/i18n-ui.js';
-import {I18N_EXTRA} from '../../../dist/i18n-extra.js';
-import {I18N_HELP} from '../../../dist/i18n-help.js';
-import {I18N_GAPS} from '../../../dist/i18n-gaps.js';
-import {I18N_EUROPE} from '../../../dist/i18n-europe.js';
-import {I18N_RU} from '../../../dist/i18n-ru.js';
+import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from '../../../src/i18n/i18n.js';
+import {operationNames} from '../../../src/postprocessors/program.js';
+import {INTERFACE_LANGUAGES,selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {I18N_UI} from '../../../src/i18n/i18n-ui.js';
+import {I18N_EXTRA} from '../../../src/i18n/i18n-extra.js';
+import {I18N_HELP} from '../../../src/i18n/i18n-help.js';
+import {I18N_GAPS} from '../../../src/i18n/i18n-gaps.js';
+import {I18N_EUROPE} from '../../../src/i18n/i18n-europe.js';
+import {I18N_RU} from '../../../src/i18n/i18n-ru.js';
 
 const catalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS};
 assert.deepEqual(new Set(Object.keys(I18N_EUROPE)),new Set(Object.keys(catalog)));

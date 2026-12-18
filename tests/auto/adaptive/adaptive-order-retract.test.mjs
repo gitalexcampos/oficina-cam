@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {visitAdaptiveFronts} from '../../../dist/adaptive-order.js';
-import {generate,gcode,fromWork,pathContinues,validatedPathMicroLifts} from '../../../dist/engine.js';
+import {visitAdaptiveFronts} from '../../../src/cam/adaptive/adaptive-order.js';
+import {generate,gcode,fromWork,pathContinues,validatedPathMicroLifts} from '../../../src/cam/engine.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 const front=(x,n)=>({id:(x?'B':'A')+n,closed:false,points:[[x+n,n],[x+10-n,n]]});
 let position=[0,0],order=[];

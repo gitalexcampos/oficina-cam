@@ -1,14 +1,14 @@
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {operationNames,withPreviousPlanarHeight,prepareMachiningContext} from '../../../dist/program.js';
-import {Z_CONTOUR_PRECLEAR_MESSAGE} from '../../../dist/z-contour.js';
+import {operationNames,withPreviousPlanarHeight,prepareMachiningContext} from '../../../src/postprocessors/program.js';
+import {Z_CONTOUR_PRECLEAR_MESSAGE} from '../../../src/cam/3d/z-contour.js';
 
 // Run the real single-operation and batch worker boundaries with a fake clock.
 // Expensive geometry is covered elsewhere; these tests protect a valid result
 // from being discarded solely because a slower computer needs over two minutes.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
  assert.ok(match,'app function exists: '+name);

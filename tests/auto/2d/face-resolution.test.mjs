@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
-import {clipPathsToSelection,applyFaceResolution} from '../../../dist/face-resolution.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
+import {clipPathsToSelection,applyFaceResolution} from '../../../src/geometry/face-resolution.js';
 
 const rect=(x0,y0,x1,y1,z=-4)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];
 const frame=[...rect(0,0,40,10),...rect(0,20,40,30),...rect(0,10,15,20),...rect(25,10,40,20)];

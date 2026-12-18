@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {adaptive2DMeshDomains} from '../../../dist/adaptive-2d-domains.js';
+import {adaptive2DMeshDomains} from '../../../src/cam/adaptive/adaptive-2d-domains.js';
 
 const rectangle=(x,y,w,h)=>[
  [x,y,0,x+w,y,0,x+w,y+h,0],

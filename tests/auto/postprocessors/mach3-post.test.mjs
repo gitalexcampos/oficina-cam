@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {gcode,gcodeLines,resolveOrigin,toWork} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createProgram,programGcodeLines} from '../../../dist/program.js';
+import {gcode,gcodeLines,resolveOrigin,toWork} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
 import {expandModalNC,ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 // Decode raw NC directly, independently of both the post and the test adapter.

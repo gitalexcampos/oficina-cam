@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../dist/profile-2d.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../dist/engine.js';
-import {suggestDrillingHeights,drillHoleFromProfile,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../dist/drilling.js';
+import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../src/cam/engine.js';
+import {suggestDrillingHeights,drillHoleFromProfile,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
 
 // Run the real editor callbacks with lightweight DOM/rendering doubles. The
 // silhouette and snap coordinates come from the production geometry helper.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)(function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -115,7 +115,7 @@ const previousInvalidations=c.invalidations;$('pick-silhouette').click();assert.
 $('silhouetteSide').value='outside';const outsideFinish=c.captureProjectParameters();c.applyParameterInputs(insideProfile);assert.equal(c.readParameters().silhouetteSide,'inside');c.applyParameterInputs(outsideFinish);assert.equal(c.readParameters().silhouetteSide,'outside');assert.equal(c.readParameters().profileTabs,undefined);
 const drawn=[];c.drawProfileGeometry(point=>point,(...line)=>drawn.push(line));assert.ok(drawn.length>=4,'the whole silhouette is visible for planar finishing');
 c.resetDraft();assert.equal($('silhouetteSide').value,'inside','new planar finish cannot inherit another operation side');
-const html=fs.readFileSync(new URL('../../../dist/index.html',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../../../src/index.html',import.meta.url),'utf8');
 const geometryActions=html.match(/<div class="geometry-selection-actions">([\s\S]*?)<\/div>/)[1];
 assert.deepEqual([...geometryActions.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]),
  ['pick-curved-boundary','pick-cavity','pick-silhouette','pick-dxf-profile','area-clear']);

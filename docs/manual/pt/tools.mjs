@@ -271,8 +271,8 @@ fixtureChapter('pt'),
 cd oficina-cam
 npm ci
 npm start</code></pre>
- <p>Abra <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. O servidor serve a versão modular em <code>dist/</code>. Recarregue o navegador após editar os módulos. Para encerrar o servidor no terminal, use Ctrl+C. Se a porta já estiver ocupada, confira se outra instância está em execução.</p>
- <p>Não abra diretamente o <code>dist/index.html</code> como substituto da versão portátil: os módulos e o Worker foram organizados para a execução pelo servidor local.</p>
+ <p>Abra <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. O servidor serve a versão modular em <code>src/</code>. Recarregue o navegador após editar os módulos. Para encerrar o servidor no terminal, use Ctrl+C. Se a porta já estiver ocupada, confira se outra instância está em execução.</p>
+ <p>Não abra diretamente o <code>src/index.html</code> como substituto da versão portátil: os módulos e o Worker foram organizados para a execução pelo servidor local.</p>
  <h2 id="instalacao-portatil">Gerar o aplicativo para uso offline</h2>
  <pre><code>npm run build</code></pre>
  <p>Para hospedar a web, use toda a pasta site/. Ela inclui seis manuais, workers, Open CASCADE e OpenCV. Copiar apenas site/index.html deixa parte das importações indisponível.</p>
@@ -284,7 +284,7 @@ npm run manual</code></pre>
  <h2 id="instalacao-organizacao">Organização e atualização</h2>
  <table><thead><tr><th>Local</th><th>Conteúdo</th></tr></thead><tbody>
  <tr><td>Branch main</td><td>Fonte modular, testes, documentação, imagens e scripts.</td></tr>
- <tr><td>dist/</td><td>Módulos editáveis da interface, geometria, estratégias, simulação e persistência.</td></tr>
+ <tr><td>src/</td><td>Módulos editáveis da interface, geometria, estratégias, simulação e persistência.</td></tr>
  <tr><td>site/</td><td>Saída gerada do build; não é o local de edição do aplicativo.</td></tr>
  <tr><td>Branch gh-pages</td><td>Arquivos publicados pelo GitHub Pages.</td></tr>
  </tbody></table>

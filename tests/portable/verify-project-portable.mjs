@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject} from '../../dist/project.js';
-import {normalize,rotateModel,generate,gcode} from '../../dist/engine.js';
-import {defaultLibraryTools} from '../../dist/tool-library.js';
-import {createProgram,programGcode,requiresToolChange} from '../../dist/program.js';
-import {motionPlan} from '../../dist/simulation.js';
+import {serializeProject,parseProject} from '../../src/projects/project.js';
+import {normalize,rotateModel,generate,gcode} from '../../src/cam/engine.js';
+import {defaultLibraryTools} from '../../src/tools/tool-library.js';
+import {createProgram,programGcode,requiresToolChange} from '../../src/postprocessors/program.js';
+import {motionPlan} from '../../src/simulation/simulation.js';
 
-const html=fs.readFileSync(process.argv[2]??'site/index.html','utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
+const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
 assert.ok(script,'portable app script exists');new vm.Script(script,{filename:'portable-app.js'});
 const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
 assert.ok(start>0&&workerEnd>workerStart,'embedded calculation worker exists');

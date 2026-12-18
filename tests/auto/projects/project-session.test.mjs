@@ -1,28 +1,28 @@
-import {MODEL_MAX_BYTES,modelFileFormat} from '../../../dist/model-import.js';
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
-import {planarWallWarning} from '../../../dist/planar-wall-warning.js';
-import {translateText,selectedOperationsLabel} from '../../../dist/i18n.js';
-import {flatFinishIcon} from '../../../dist/workspace.js';
+import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
+import {planarWallWarning} from '../../../src/cam/2d/planar-wall-warning.js';
+import {translateText,selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as planarContext from '../../../dist/program.js';
-import * as machiningTime from '../../../dist/time-estimate.js';
-import {normalize,rotateModel,generate,validate,parseSTL} from '../../../dist/engine.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {defaultLibraryTools} from '../../../dist/tool-library.js';
-import {cutterLabel} from '../../../dist/cutter.js';
-import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from '../../../dist/program.js';
-import * as setupHelpers from '../../../dist/setup-update.js';
-import {exportBinarySTL,stlExportFilename} from '../../../dist/stl-export.js';
+import * as planarContext from '../../../src/postprocessors/program.js';
+import * as machiningTime from '../../../src/cam/time-estimate.js';
+import {normalize,rotateModel,generate,validate,parseSTL} from '../../../src/cam/engine.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {cutterLabel} from '../../../src/tools/cutter.js';
+import {createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import * as setupHelpers from '../../../src/projects/setup-update.js';
+import {exportBinarySTL,stlExportFilename} from '../../../src/importers/stl-export.js';
 
 // Execute the actual app functions; a controlled worker boundary lets us
 // deliver stale replies and failures without relying on browser timing.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
  assert.ok(match,'app function exists: '+name);

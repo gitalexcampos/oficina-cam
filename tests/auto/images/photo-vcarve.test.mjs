@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {photoBlock,photoEncode,photoPaths,PHOTO_TOLERANCE} from '../../../dist/photo-vcarve.js';
-import {generate,gcode,fromWork} from '../../../dist/engine.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
+import {photoBlock,photoEncode,photoPaths,PHOTO_TOLERANCE} from '../../../src/images/photo-vcarve.js';
+import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const stock=photoBlock(20,10,4);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {curvedFace} from '../../../dist/curved-faces.js';
-import {faceOutline} from '../../../dist/area.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
+import {curvedFace} from '../../../src/geometry/curved-faces.js';
+import {faceOutline} from '../../../src/cam/2d/area.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
 
 const triangle=(a,b,c)=>[...a,...b,...c];
 const quad=(a,b,c,d)=>[triangle(a,b,c),triangle(a,c,d)];

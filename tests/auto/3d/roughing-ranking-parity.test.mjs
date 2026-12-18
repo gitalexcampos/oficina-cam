@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
-import {traceAdaptive2DWave} from '../../../dist/adaptive-2d-wave.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {traceAdaptive2DWave} from '../../../src/cam/adaptive/adaptive-2d-wave.js';
 
 // Rejecting a complete front exposes the entire ranking, including ties.
 // Opening only the first proposal instead tests lazy batches and memo reuse.

@@ -9,7 +9,7 @@ import {operationChapters as esOperations} from '../../docs/manual/es/operations
 import {toolChapters as esTools} from '../../docs/manual/es/tools.mjs';
 import {diagramTranslations as enDiagrams} from '../../docs/manual/en/diagrams.mjs';
 import {diagramTranslations as esDiagrams} from '../../docs/manual/es/diagrams.mjs';
-import {translateText} from '../../dist/i18n.js';
+import {translateText} from '../../src/i18n/i18n.js';
 import {localizeManualText,manualLanguageControls,manualLanguageScript} from '../../docs/manual/shared/localization.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,8 +19,8 @@ import {operationChapters} from '../../docs/manual/pt/operations.mjs';
 import {toolChapters} from '../../docs/manual/pt/tools.mjs';
 import {manualFigure,manualDiagrams} from '../../docs/manual/pt/diagrams.mjs';
 import {manualStyles,manualScript} from '../../docs/manual/shared/ui.mjs';
-import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../dist/help-content.js';
-import {BRAND_ICON_DATA_URI} from '../../dist/brand.js';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../src/ui/help-content.js';
+import {BRAND_ICON_DATA_URI} from '../../src/app/brand.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const exampleDXF=fs.readFileSync(path.join(root,'docs/manual/examples','Rosette.dxf')).toString('base64');

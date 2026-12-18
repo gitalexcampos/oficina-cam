@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {applyLocalLinks} from '../../../dist/local-links.js';
-import {createParallelLoop,validatedParallelLoop} from '../../../dist/parallel-loops.js';
-import {parallelFrame} from '../../../dist/parallel-frame.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {mach3ArcSamples} from '../../../dist/arc-motion.js';
-import {resolveOrigin} from '../../../dist/engine.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {createParallelLoop,validatedParallelLoop} from '../../../src/cam/3d/parallel-loops.js';
+import {parallelFrame} from '../../../src/cam/3d/parallel-frame.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {mach3ArcSamples} from '../../../src/cam/arc-motion.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
 
 const model={size:[20,12,20],triangles:[[0,0,-20,20,0,-20,20,12,-20],[0,0,-20,20,12,-20,0,12,-20]]};
 const base={operation:'parallel',tool:'ball',diameter:.1,flute:20,reach:40,taperAngle:4.18,step:.5,resolution:.1,feed:1800,plunge:300,rpm:18000,safe:8,depth:2,allowance:0,marginX:0,marginY:0,top:0,direction:'x',parallelAngle:0,areaMode:'stock',meshMode:'adaptive',meshTolerance:.02,originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0,originAxis:'x+'};

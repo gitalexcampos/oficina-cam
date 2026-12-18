@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile,defaultProjectMachine,validateMachineProfile,machineProfileKey} from '../../../dist/machine-profile.js';
-import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,parseMachineLibrary,serializeMachineLibrary,importMachineLibrary} from '../../../dist/machine-library.js';
-import {createDesktopBridge} from '../../../dist/desktop.js';
+import {defaultMachineProfile,defaultProjectMachine,validateMachineProfile,machineProfileKey} from '../../../src/machines/machine-profile.js';
+import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,parseMachineLibrary,serializeMachineLibrary,importMachineLibrary} from '../../../src/machines/machine-library.js';
+import {createDesktopBridge} from '../../../src/desktop/desktop.js';
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value))};};
 const defaults=defaultMachineProfile();assert.deepEqual(defaults,{name:'CNC 3 eixos',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0});
 const profile=validateMachineProfile({name:' Router principal ',maxFeed:6000,axes:{z:{acceleration:80},x:{maxFeed:5000}}});

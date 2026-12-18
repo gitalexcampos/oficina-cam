@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {applyRotaryRest} from '../../../dist/rotary-rest.js';
-import {createCylindricalProgram,rotaryAirLink} from '../../../dist/rotary-trace-plan.js';
-import {createCylindricalSimulation} from '../../../dist/rotary-trace-simulation.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {requiresToolChange} from '../../../dist/program.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import * as guards from '../../../dist/rotary-guards.js';
-import * as collisions from '../../../dist/rotary-collisions.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {applyRotaryRest} from '../../../src/cam/rotary/rotary-rest.js';
+import {createCylindricalProgram,rotaryAirLink} from '../../../src/cam/rotary/rotary-trace-plan.js';
+import {createCylindricalSimulation} from '../../../src/cam/rotary/rotary-trace-simulation.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {requiresToolChange} from '../../../src/postprocessors/program.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import * as guards from '../../../src/cam/rotary/rotary-guards.js';
+import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 
 const kit={...guards,...collisions,sweptRadius,createRotaryVolume};
 const engine={requiresToolChange,createFixtureCollisionQuery};

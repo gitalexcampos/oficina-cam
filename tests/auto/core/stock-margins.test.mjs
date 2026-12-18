@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {generate,normalize,resolveOrigin} from '../../../dist/engine.js';
-import {stockMargins} from '../../../dist/stock.js';
-import {Simulation,createStock} from '../../../dist/simulation.js';
-import {createProgram} from '../../../dist/program.js';
+import {generate,normalize,resolveOrigin} from '../../../src/cam/engine.js';
+import {stockMargins} from '../../../src/geometry/stock.js';
+import {Simulation,createStock} from '../../../src/simulation/simulation.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
 const model=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]),p={operation:'parallel',tool:'flat',diameter:2,flute:20,step:1,resolution:.5,feed:800,plunge:150,rpm:10000,safe:10,depth:1,allowance:0,marginX:5,marginY:2,top:1,direction:'x',originRef:'stock',originZ:'stock-top',faceZ:0,faceExtension:1,facePattern:'zigzag'};
 assert.deepEqual(stockMargins({margin:3}),[3,3]);assert.deepEqual(stockMargins({margin:3,marginX:0}),[0,3]);
 for(let i=0;i<9;i++){const o=resolveOrigin(model.size,{...p,originPoint:i});assert.deepEqual(o.position,[-5+22*(i%3)/2,-2+14*Math.floor(i/3)/2,1]);}

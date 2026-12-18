@@ -1,19 +1,19 @@
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as planarContext from '../../../dist/program.js';
-import {generate,normalize,validate,gcodeLines} from '../../../dist/engine.js';
-import {createProgram,snapshotOperationResult,operationNames,toolSignature} from '../../../dist/program.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
-import {defaultLibraryTools,defaultToolForOperation} from '../../../dist/tool-library.js';
+import * as planarContext from '../../../src/postprocessors/program.js';
+import {generate,normalize,validate,gcodeLines} from '../../../src/cam/engine.js';
+import {createProgram,snapshotOperationResult,operationNames,toolSignature} from '../../../src/postprocessors/program.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
+import {defaultLibraryTools,defaultToolForOperation} from '../../../src/tools/tool-library.js';
 
 // Exercise the application's actual save, modal decision and strategy handlers.
 // The DOM and rendering/scheduling are doubles; geometry validation and saved
 // program metadata validation use the production implementations.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -66,7 +66,7 @@ function harness(){
 // A rejected draft shares DOM controls with the next operation. In particular,
 // Z contour defaults to 0.4 mm, less than the 0.5 mm roughing fine step.
 {
- const {context:c,leave}=harness(),html=fs.readFileSync('dist/index.html','utf8');
+ const {context:c,leave}=harness(),html=fs.readFileSync('src/index.html','utf8');
  for(const match of html.matchAll(/<input id="([^"]+)" type="number"([^>]*)>/g)){
   const [,id,attrs]=match,field=c.$(id);
   field.defaultValue=attrs.match(/\bvalue="([^"]*)"/)?.[1]??'';
@@ -183,7 +183,7 @@ function harness(){
  assert.equal(saved.pathControl,'continuous');assert.equal(saved.meshMode,'adaptive');
  const calculated=generate(model,c.readParameters()),lines=[...gcodeLines(calculated)];
  assert.equal(calculated.mesh.mode,'adaptive');assert.equal(calculated.mesh.tolerance,.035);assert.ok(lines.includes('G54 G64'));assert.ok(!lines.some(line=>/\bG61\b/.test(line))); 
- const html=fs.readFileSync('dist/index.html','utf8');
+ const html=fs.readFileSync('src/index.html','utf8');
  for(const [id,value] of [['pathControl','continuous'],['meshMode','adaptive']]){assert.match(html,new RegExp('<input id="'+id+'" type="hidden" value="'+value+'">'));assert.doesNotMatch(html,new RegExp('<select[^>]*id="'+id+'"'));}
 }
 

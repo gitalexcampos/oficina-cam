@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {adaptiveFrontIsolines,smoothAdaptiveFront,adaptiveClearanceBound} from '../../../dist/adaptive-fronts.js';
+import {adaptiveFrontIsolines,smoothAdaptiveFront,adaptiveClearanceBound} from '../../../src/cam/adaptive/adaptive-fronts.js';
 const plane=Float64Array.from({length:12},(_,i)=>i%4);
 const open=adaptiveFrontIsolines(plane,4,3,2,1.5,10,20);
 assert.equal(open.length,1);assert.equal(open[0].closed,false);

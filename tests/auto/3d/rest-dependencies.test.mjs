@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {prepareMachiningContext,invalidateMachiningDependencies,usesPreviousStock,usesMachiningDependencies} from '../../../dist/program.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {prepareMachiningContext,invalidateMachiningDependencies,usesPreviousStock,usesMachiningDependencies} from '../../../src/postprocessors/program.js';
 
 const p={operation:'adaptive3d',tool:'flat',diameter:2,flute:12,reach:40,top:0,marginX:0,marginY:0,bottomMargin:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+'};
 const size=[20,15,6],origin=resolveOrigin(size,p);

@@ -2,12 +2,12 @@ import {expandModalNC,ncMotionRecords,ncDuration} from '../../helpers/nc-test-pa
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {generate,gcodeLines,gcode,toWork,fromWork,parseSTL} from '../../../dist/engine.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {createProgram,programGcodeLines} from '../../../dist/program.js';
-import {Simulation,createStock,removeSweep,motionPlan} from '../../../dist/simulation.js';
-import {createSurfaceOracle} from '../../../dist/surface-resolution.js';
+import {generate,gcodeLines,gcode,toWork,fromWork,parseSTL} from '../../../src/cam/engine.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {Simulation,createStock,removeSweep,motionPlan} from '../../../src/simulation/simulation.js';
+import {createSurfaceOracle} from '../../../src/cam/3d/surface-resolution.js';
 
 const base={operation:'parallel',tool:'flat',diameter:2,flute:20,step:1.4,resolution:1,feed:900,plunge:180,rpm:12000,safe:10,depth:2,allowance:.1,marginX:0,marginY:0,top:1,direction:'x',areaMode:'stock',originRef:'custom',originX:.1234,originY:-.4321,originZ:'custom',originZValue:.3456,originAxis:'y+'};
 const adaptive={meshMode:'adaptive',meshTolerance:.08};

@@ -7,7 +7,7 @@ const folder=path.resolve(process.argv[3]),html=pathToFileURL(path.resolve(proce
 const file=(name,data)=>fs.writeFileSync(path.join(folder,name),data);
 fs.mkdirSync(folder,{recursive:true});
 (async()=>{
- const {demoFaces}=await import('../../dist/area.js'),{serializeProject}=await import('../../dist/project.js');
+ const {demoFaces}=await import('../../src/cam/2d/area.js'),{serializeProject}=await import('../../src/projects/project.js');
  const face={operation:'face',diameter:6,step:3,resolution:1,feed:800,plunge:150,rpm:10000,safe:6,depth:2,flute:25,
   allowance:0,tool:'flat',direction:'x',faceZ:0,faceExtension:1,facePattern:'zigzag',top:0,marginX:0,marginY:0};
  const ops=[face,{...face,direction:'y'},{...face,diameter:4,step:2}].map((parameters,i)=>({name:'T'+(i<2?1:2)+' / '+parameters.direction,

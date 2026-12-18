@@ -1,9 +1,9 @@
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {generate} from '../../../dist/engine.js';
-import {demoFaces} from '../../../dist/area.js';
-import {createProgram,programGcode,snapshotOperationResult,toolSignature} from '../../../dist/program.js';
-import {Simulation,motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate} from '../../../src/cam/engine.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {createProgram,programGcode,snapshotOperationResult,toolSignature} from '../../../src/postprocessors/program.js';
+import {Simulation,motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
 const model=demoFaces(),p={operation:'face',diameter:6,step:3,resolution:1,feed:800,plunge:150,rpm:10000,safe:10,depth:2,flute:25,allowance:0,margin:1,top:1,tool:'flat',direction:'x',faceZ:0,faceExtension:1,facePattern:'zigzag',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567};
 const entries=[{name:'Face inicial',toolNumber:1,result:generate(model,p)},
  {name:'Desbaste',toolNumber:1,result:generate(model,{...p,operation:'rough',allowance:.5,limitTopRef:'model-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0})},

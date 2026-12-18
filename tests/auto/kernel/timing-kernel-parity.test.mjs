@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {createMachineMotionTiming,timedMachineMotionSegments} from '../../../dist/machine-motion.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createTimingKernel} from '../../../dist/timing-kernel.js';
-import {validateMachineProfile} from '../../../dist/machine-profile.js';
-import {fromWork,toWork} from '../../../dist/engine.js';
+import {createMachineMotionTiming,timedMachineMotionSegments} from '../../../src/machines/machine-motion.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createTimingKernel} from '../../../src/cam/timing-kernel.js';
+import {validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {fromWork,toWork} from '../../../src/cam/engine.js';
 
 const machine=validateMachineProfile({maxFeed:6500,rapidFeed:4200,acceleration:71,junctionDeviation:.025,toolChangeSeconds:7,
  axes:{x:{maxFeed:2300},y:{acceleration:57},z:{maxFeed:600,acceleration:19}}});

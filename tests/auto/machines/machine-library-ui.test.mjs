@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {initMachineLibraryUI} from '../../../dist/machine-library-ui.js';
-import {defaultMachineProfile,defaultProjectMachine} from '../../../dist/machine-profile.js';
-import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary} from '../../../dist/machine-library.js';
+import {initMachineLibraryUI} from '../../../src/machines/machine-library-ui.js';
+import {defaultMachineProfile,defaultProjectMachine} from '../../../src/machines/machine-profile.js';
+import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary} from '../../../src/machines/machine-library.js';
 
 function harness(){
  const nodes=new Map(),data=new Map(),listeners=new Map(),applied=[];let current=defaultProjectMachine(),busy=false;

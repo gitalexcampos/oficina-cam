@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {getDesktop,initializeDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../../../dist/desktop.js';
-import {installDesktopLinks,desktopNotice} from '../../../dist/desktop-ui.js';
-import {setLanguage} from '../../../dist/i18n.js';
-import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../../../dist/project-files.js';
-import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery} from '../../../dist/project-persistence.js';
+import {getDesktop,initializeDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../../../src/desktop/desktop.js';
+import {installDesktopLinks,desktopNotice} from '../../../src/desktop/desktop-ui.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
+import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../../../src/projects/project-files.js';
+import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery} from '../../../src/projects/project-persistence.js';
 
 // Exercise the real native branches without granting Node filesystem access.
 // The backend mock enforces picker grants, just like the Rust command boundary.
@@ -168,8 +168,8 @@ function harness({data={},files={}}={}){
 // Entry point order is crucial: loading the app before restoring native settings
 // would seed default tools over an existing user's library.
 {
- const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8');assert.ok(bootstrap.indexOf('await initializeDesktop()')<bootstrap.indexOf("await import('./app.js')"));assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await desktop.ready()'));
- const app=fs.readFileSync('dist/app.js','utf8');assert.match(app,/if\(!getDesktop\(\)\)window.addEventListener\('beforeunload'/);assert.match(app,/setCloseHandler/);assert.match(app,/toolLibrary.hasUnsavedChanges\(\)/);
+ const bootstrap=fs.readFileSync('src/app/desktop-bootstrap.js','utf8');assert.ok(bootstrap.indexOf('await initializeDesktop()')<bootstrap.indexOf("await import('./app.js')"));assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await desktop.ready()'));
+ const app=fs.readFileSync('src/app/app.js','utf8');assert.match(app,/if\(!getDesktop\(\)\)window.addEventListener\('beforeunload'/);assert.match(app,/setCloseHandler/);assert.match(app,/toolLibrary.hasUnsavedChanges\(\)/);
 }
 
 // The CAD adapter exposes a fixed identity-guarded native command. It accepts no
@@ -186,7 +186,7 @@ function harness({data={},files={}}={}){
  const handlers={getContext(){},applyModel(){},setLink(){}},controller={updateNow(){},show(){}};
  bridge.setSolidCraftHandlers(handlers);assert.equal(bridge.getSolidCraftHandlers(),handlers);bridge.setSolidCraftController(controller);assert.equal(bridge.getSolidCraftController(),controller);bridge.setSolidCraftController(null);assert.equal(bridge.getSolidCraftController(),null);
  fail=true;await assert.rejects(bridge.solidcraftStatus(),{name:'BusyError',message:'CAD em edição.'});
- const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8'),page=fs.readFileSync('dist/index.html','utf8');assert.match(bootstrap,/if\(desktop\)installSolidCraftUI\(desktop\)/);assert.doesNotMatch(page,/solidcraft-desktop\.js/);
+ const bootstrap=fs.readFileSync('src/app/desktop-bootstrap.js','utf8'),page=fs.readFileSync('src/index.html','utf8');assert.match(bootstrap,/if\(desktop\)installSolidCraftUI\(desktop\)/);assert.doesNotMatch(page,/solidcraft-desktop\.js/);
 }
 // The manual is local and closable without reloading or replacing the working
 // project. Internet links leave the WebView through the native command only.

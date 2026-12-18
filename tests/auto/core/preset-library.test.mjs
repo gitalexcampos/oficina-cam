@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {getToolMaterialDefaults,materialPresetChanges} from '../../../dist/material-presets.js';
-import {defaultLibraryTools,defaultDrillingTools} from '../../../dist/tool-library.js';
-import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,presetOperationsForTool,presetOperationSettings,validatePreset,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,defaultPresetForTool,syncToolPresets,presetReferenceCutter,getPresetForTool,presetCompatible,presetProposal} from '../../../dist/preset-library.js';
+import {getToolMaterialDefaults,materialPresetChanges} from '../../../src/tools/material-presets.js';
+import {defaultLibraryTools,defaultDrillingTools} from '../../../src/tools/tool-library.js';
+import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,presetOperationsForTool,presetOperationSettings,validatePreset,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,defaultPresetForTool,syncToolPresets,presetReferenceCutter,getPresetForTool,presetCompatible,presetProposal} from '../../../src/tools/preset-library.js';
 
 function memory(){const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};}
 function freeze(value){if(value&&typeof value==='object'){Object.freeze(value);for(const child of Object.values(value))freeze(child);}return value;}

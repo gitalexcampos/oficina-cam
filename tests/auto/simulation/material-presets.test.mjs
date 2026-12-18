@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {getToolMaterialDefaults,materialPresetChanges,getMaterialPreset} from '../../../dist/material-presets.js';
+import {getToolMaterialDefaults,materialPresetChanges,getMaterialPreset} from '../../../src/tools/material-presets.js';
 
 const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,step:.1,depth:10,adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,meshTolerance:.01,resolution:.5,pathControl:'continuous',allowance:.2,top:0,bottomMargin:0,marginX:0,marginY:0,safe:45,areaMode:'faces',areaFaces:[3,6,7],toolNumber:1,libraryToolId:'flat-4'};
 const materials=['softwood','plywood','hardwood','aluminum'],operations=['face','rough','adaptive3d','contours2d','profile2d','parallel'];

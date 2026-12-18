@@ -1,8 +1,8 @@
+import {runtimeSource} from '../../../scripts/build/sources.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {readFileSync} from 'node:fs';
-import {createRotaryRenderer} from '../../../dist/rotary-renderer.js';
-import * as helpers from '../../../dist/stock-materials.js';
+import {createRotaryRenderer} from '../../../src/cam/rotary/rotary-renderer.js';
+import * as helpers from '../../../src/simulation/stock-materials.js';
 
 // A mock Canvas 2D target exercises the same fallback used on WebGL loss.
 const canvas=()=>({
@@ -56,7 +56,7 @@ if(process.argv.includes('--edge')){
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  try{
   const page=await browser.newPage({offline:true});
-  const files=['rotary-renderer','stock-materials','rotary-volume'].map(name=>readFileSync('dist/'+name+'.js','utf8'));
+  const files=['rotary-renderer','stock-materials','rotary-volume'].map(name=>runtimeSource(name+'.js'));
   const result=await page.evaluate(async sources=>{
    const [{createRotaryRenderer},materials,{createRotaryVolume}]=await Promise.all(sources.map(source=>
     import(URL.createObjectURL(new Blob([source],{type:'text/javascript'})))));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {drawSimulationTool,simulationToolBounds} from '../../../dist/simulation-tool-view.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {projectViewDirection} from '../../../dist/view-cube.js';
+import {drawSimulationTool,simulationToolBounds} from '../../../src/simulation/simulation-tool-view.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {projectViewDirection} from '../../../src/ui/view-cube.js';
 
 const base={tool:'flat',diameter:6,flute:15,reach:37,shankDiameter:8,holderDiameter:32,holderLength:43};
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,actual+' != '+expected);

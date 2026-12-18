@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {normalize,generate} from '../../../dist/engine.js';
-import {serializeProject,parseProject,PROJECT_VERSION} from '../../../dist/project.js';
+import {normalize,generate} from '../../../src/cam/engine.js';
+import {serializeProject,parseProject,PROJECT_VERSION} from '../../../src/projects/project.js';
 
 const model=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const face={operation:'face',tool:'flat',diameter:4,flute:15,step:1.6,resolution:.5,feed:800,plunge:150,rpm:12000,safe:12,depth:1,allowance:.7,marginX:1,marginY:1,top:3,bottomMargin:0,direction:'x',meshMode:'fixed',faceZ:-.5,faceExtension:1,facePattern:'zigzag',originRef:'stock',originPoint:4,originZ:'stock-top',originAxis:'x+',areaMode:'stock'};

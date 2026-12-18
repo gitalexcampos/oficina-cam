@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {normalize,rotateModel,resolveOrigin,toWork} from '../../../dist/engine.js';
-import {indexedDefaults,indexedEnvelope,indexedStockTop,sweptRadius,createIndexedGeometry} from '../../../dist/rotary-geometry.js';
+import {normalize,rotateModel,resolveOrigin,toWork} from '../../../src/cam/engine.js';
+import {indexedDefaults,indexedEnvelope,indexedStockTop,sweptRadius,createIndexedGeometry} from '../../../src/cam/rotary/rotary-geometry.js';
 
 const rad=Math.PI/180,close=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,JSON.stringify({a,b,tol}));
 // An asymmetric solid: the centre of its bounding box is not preserved by rotation.

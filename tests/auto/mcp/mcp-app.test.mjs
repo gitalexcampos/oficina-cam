@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createMCPApplication,describeMCPProject} from '../../../dist/mcp-app.js';
-import {MCP_TOOLS,MCP_STRATEGIES,mcpOperationSchema,validateMCPInput} from '../../../dist/mcp-schema.js';
-import {normalize,parseSTL,rotateModel,generate} from '../../../dist/engine.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {defaultLibraryTools} from '../../../dist/tool-library.js';
-import {defaultPresetForTool,presetProposal} from '../../../dist/preset-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {createMCPApplication,describeMCPProject} from '../../../src/desktop/mcp-app.js';
+import {MCP_TOOLS,MCP_STRATEGIES,mcpOperationSchema,validateMCPInput} from '../../../src/desktop/mcp-schema.js';
+import {normalize,parseSTL,rotateModel,generate} from '../../../src/cam/engine.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {defaultPresetForTool,presetProposal} from '../../../src/tools/preset-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 // The native tools/list catalog and renderer validation must have one contract.
-const catalog=JSON.parse(await readFile(new URL('../../../dist/mcp-tools.json',import.meta.url),'utf8'));
+const catalog=JSON.parse(await readFile(new URL('../../../src/desktop/mcp-tools.json',import.meta.url),'utf8'));
 assert.deepEqual(catalog.tools,MCP_TOOLS);
 assert.equal(new Set(MCP_TOOLS.map(tool=>tool.name)).size,MCP_TOOLS.length);
 for(const tool of MCP_TOOLS){assert.equal(tool.inputSchema.additionalProperties,false);assert.equal(tool.annotations.openWorldHint,false);}

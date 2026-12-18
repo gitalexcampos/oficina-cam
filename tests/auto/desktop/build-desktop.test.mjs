@@ -1,9 +1,10 @@
+import {runtimeBytes} from '../../../scripts/build/sources.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {prepareDesktop} from '../../../scripts/build/build-desktop.mjs';
 
-const root=path.resolve(import.meta.dirname,'../../..'),source=path.join(root,'dist'),output=path.join(root,'desktop-dist');
+const root=path.resolve(import.meta.dirname,'../../..'),source=path.join(root,'src'),output=path.join(root,'desktop-dist');
 const original=fs.readFileSync(path.join(source,'index.html'),'utf8');
 const fixtures=['desktop-private-test.stl','desktop-private-test.tap','desktop-private-test.ofcam','desktop-private-test.json'];
 for(const name of fixtures)assert.equal(fs.existsSync(path.join(source,name)),false);
@@ -17,7 +18,7 @@ try{
  assert.match(html,/<script type="module" src="desktop-bootstrap\.js"><\/script>/);
  assert.doesNotMatch(html,/<script type="module" src="app\.js"><\/script>/);
  for(const name of fixtures)assert.equal(fs.existsSync(path.join(output,name)),false,'Private fixtures must not enter installer: '+name);
- for(const name of ['engine.js','worker.js','roughing-kernel.js','roughing-bytes.js','parallel-kernel.js','parallel-grid.js','simulation.js','program.js','surface-resolution.js','cutter.js','3dconnexion-LICENSE.txt'])assert.deepEqual(fs.readFileSync(path.join(output,name)),fs.readFileSync(path.join(source,name)),'Shared CAM/runtime file changed during packaging: '+name);
+ for(const name of ['engine.js','worker.js','roughing-kernel.js','roughing-bytes.js','parallel-kernel.js','parallel-grid.js','simulation.js','program.js','surface-resolution.js','cutter.js','3dconnexion-LICENSE.txt'])assert.deepEqual(fs.readFileSync(path.join(output,name)),runtimeBytes(name),'Shared CAM/runtime file changed during packaging: '+name);
  for(const name of fs.readdirSync(output).filter(name=>name.endsWith('.js'))){
   const text=fs.readFileSync(path.join(output,name),'utf8');
   for(const match of text.matchAll(/(?:from\s*|import\s*\()(['"])(\.\.?\/[^'"]+)\1/g))assert.ok(fs.existsSync(path.resolve(output,match[2])),'Missing runtime dependency: '+name+' → '+match[2]);

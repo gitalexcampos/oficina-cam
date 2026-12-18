@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {generate,resolveOrigin} from '../../../dist/engine.js';
-import {applyFixtureAvoidance} from '../../../dist/fixture-paths.js';
-import {createFixtureObstacles} from '../../../dist/fixture-obstacles.js';
-import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
+import {generate,resolveOrigin} from '../../../src/cam/engine.js';
+import {applyFixtureAvoidance} from '../../../src/safety/fixture-paths.js';
+import {createFixtureObstacles} from '../../../src/safety/fixture-obstacles.js';
+import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fixtures.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
 
 const p={operation:'face',tool:'flat',diameter:2,flute:5,reach:15,shankDiameter:2,holderDiameter:8,holderLength:10,feed:1200,plunge:300,rpm:15000,safe:4,depth:1,step:1,resolution:.5,top:0,marginX:0,marginY:0,allowance:0,direction:'x',faceZRef:'stock-top',faceExtension:1,facePattern:'zigzag',originRef:'stock',originPoint:4,originZ:'stock-top'};
 const model={size:[20,12,8],triangles:[]};

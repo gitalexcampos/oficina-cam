@@ -2,20 +2,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import initializeOCCT from 'occt-import-js';
-import {gcode,generate,rotateModel,toWork} from '../../../dist/engine.js';
-import {validatedPathArcs} from '../../../dist/arc-motion.js';
-import {detectCavity} from '../../../dist/cavity.js';
-import {curvedFace} from '../../../dist/curved-faces.js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../dist/model-import.js';
-import {matchSTEPProfile,readSTEPProfiles,stepContourFacesForModel,stepContourFaceAt,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,stepProfilesForModel} from '../../../dist/step-profiles.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
-import {resolveProfileGeometry,selectedCADProfiles,cadProfileParameters} from '../../../dist/profile-2d.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {detectedDrillProfile,drillHoleFromProfile,suggestDrillingHeights} from '../../../dist/drilling.js';
-import {adaptive2DSTEPFloor,adaptive2DSTEPFootprint} from '../../../dist/adaptive-2d-cad.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
+import {gcode,generate,rotateModel,toWork} from '../../../src/cam/engine.js';
+import {validatedPathArcs} from '../../../src/cam/arc-motion.js';
+import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {curvedFace} from '../../../src/geometry/curved-faces.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {matchSTEPProfile,readSTEPProfiles,stepContourFacesForModel,stepContourFaceAt,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,stepProfilesForModel} from '../../../src/importers/step-profiles.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
+import {resolveProfileGeometry,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {detectedDrillProfile,drillHoleFromProfile,suggestDrillingHeights} from '../../../src/cam/2d/drilling.js';
+import {adaptive2DSTEPFloor,adaptive2DSTEPFootprint} from '../../../src/cam/adaptive/adaptive-2d-cad.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 import {sweptIndex} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
 
@@ -209,7 +209,7 @@ assert.equal(twoFaces.pathContinuations.filter(continued=>!continued).length,2);
 
 // Run the app's real model-replacement path without starting a desktop window.
 // The three input files are three revisions exported from the same SolidCraft body.
-const app=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const replace=app.slice(app.indexOf('function replaceProjectModel('),app.indexOf('\nfunction ',app.indexOf('function replaceProjectModel(')+1));
 const context={rotateModel,remapProjectRegions,stepProfilesForModel,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,drillHoleFromProfile,detectedDrillProfile,matchSTEPProfile,selectedCADProfiles,cadProfileParameters,model,appliedRotation:[0,0,0],
  originalModel:model,entries:[{id:1,parameters:params,result:{paths:[[[0,0,0]]]}}],operationParameters:entry=>entry.parameters,

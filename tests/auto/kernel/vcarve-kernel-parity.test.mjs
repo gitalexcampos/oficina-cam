@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {generate,gcode} from '../../../dist/engine.js';
-import {vcarveTopology,vcarveRegions,estimateVCarveWork} from '../../../dist/vector-vcarve.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../dist/dxf.js';
-import {simulationTimingSummary} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {vcarveTopology,vcarveRegions,estimateVCarveWork} from '../../../src/cam/2d/vector-vcarve.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
+import {simulationTimingSummary} from '../../../src/simulation/simulation.js';
 
 const keys=['OFICINA_VCARVE_JS','OFICINA_ROUGHING_JS'],original=keys.map(key=>process.env[key]);
 const Instance=WebAssembly.Instance;

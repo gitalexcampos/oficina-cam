@@ -1,12 +1,12 @@
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {normalize,generate,gcode,resolveOrigin,resolveMachiningLimits,rotateModel,toWork,fromWork} from '../../../dist/engine.js';
-import {stockBottom} from '../../../dist/stock.js';
-import {createStock,Simulation,motionPlan,removeSweep} from '../../../dist/simulation.js';
-import {createProgram,snapshotOperationResult} from '../../../dist/program.js';
-import {motionDisplayParts} from '../../../dist/path-display.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
+import {normalize,generate,gcode,resolveOrigin,resolveMachiningLimits,rotateModel,toWork,fromWork} from '../../../src/cam/engine.js';
+import {stockBottom} from '../../../src/geometry/stock.js';
+import {createStock,Simulation,motionPlan,removeSweep} from '../../../src/simulation/simulation.js';
+import {createProgram,snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import {motionDisplayParts} from '../../../src/ui/path-display.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
 
 const near=(a,b,message='')=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} != ${b}`);
 const model=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]),before=structuredClone(model);

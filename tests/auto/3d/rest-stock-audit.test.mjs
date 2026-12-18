@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createRestStock} from '../../../dist/rest-stock.js';
-import {resolveOrigin,generate,gcodeLines} from '../../../dist/engine.js';
-import {applyLocalLinks} from '../../../dist/local-links.js';
+import {createRestStock} from '../../../src/cam/3d/rest-stock.js';
+import {resolveOrigin,generate,gcodeLines} from '../../../src/cam/engine.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
 
 const model={size:[12,12,8],triangles:[[0,0,-8,12,0,-8,12,12,-8],[0,0,-8,12,12,-8,0,12,-8]]};
 const base={operation:'adaptive3d',restMachining:true,tool:'flat',diameter:2,flute:5,reach:40,taperAngle:4.18,step:.5,resolution:.2,feed:1800,plunge:300,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.1,originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0,originAxis:'x+'};

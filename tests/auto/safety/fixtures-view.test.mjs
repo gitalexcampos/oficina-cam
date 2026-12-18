@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {fixturePolygons,pointOnFixturePlane,pickFixture} from '../../../dist/fixtures-view.js';
-import {createFixture} from '../../../dist/fixtures.js';
-import {projectViewDirection} from '../../../dist/view-cube.js';
+import {fixturePolygons,pointOnFixturePlane,pickFixture} from '../../../src/safety/fixtures-view.js';
+import {createFixture} from '../../../src/safety/fixtures.js';
+import {projectViewDirection} from '../../../src/ui/view-cube.js';
 
 const box={...createFixture('box'),x:12,y:-4,z:-8,width:10,depth:6,height:12,rotation:35};
 const cylinder={...createFixture('cylinder'),id:'cylinder',x:40,y:20,z:-5,diameter:8,height:18};

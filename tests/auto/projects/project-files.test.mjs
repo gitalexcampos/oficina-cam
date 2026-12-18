@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../../../dist/project-files.js';
+import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../../../src/projects/project-files.js';
 
 const file={name:'modelo.stl',size:84,arrayBuffer:async()=>new ArrayBuffer(84)};
 const failure=name=>Object.assign(new Error(name),{name});

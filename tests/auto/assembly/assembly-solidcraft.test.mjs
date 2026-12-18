@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {installSolidCraftUI} from '../../../dist/solidcraft-desktop.js';
-import {createAssemblyLinks,linkedSolidCraftSource} from '../../../dist/assembly-solidcraft.js';
+import {installSolidCraftUI} from '../../../src/desktop/solidcraft-desktop.js';
+import {createAssemblyLinks,linkedSolidCraftSource} from '../../../src/assembly/assembly-solidcraft.js';
 
-import {findLinkedSource} from '../../../dist/assembly-links.js';
+import {findLinkedSource} from '../../../src/assembly/assembly-links.js';
 
 // Another adapter can address a shared source by its own object identifiers.
 const provider={read:source=>source?.testCAD,sameBody:(a,b)=>a.file===b.file&&a.object===b.object};

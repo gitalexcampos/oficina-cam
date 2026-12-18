@@ -1,20 +1,20 @@
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as planarContext from '../../../dist/program.js';
-import {normalize,generate,validate} from '../../../dist/engine.js';
-import {getMaterialPreset} from '../../../dist/material-presets.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {defaultLibraryTools,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from '../../../dist/tool-library.js';
-import {savePreset,defaultPresetForTool,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from '../../../dist/preset-library.js';
-import {createProgram,snapshotOperationResult,operationNames} from '../../../dist/program.js';
-import {CAM_HELP} from '../../../dist/help-content.js';
+import * as planarContext from '../../../src/postprocessors/program.js';
+import {normalize,generate,validate} from '../../../src/cam/engine.js';
+import {getMaterialPreset} from '../../../src/tools/material-presets.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {defaultLibraryTools,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from '../../../src/tools/tool-library.js';
+import {savePreset,defaultPresetForTool,readPresetLibrary,getPresetForTool,presetReferenceCutter,presetProposal} from '../../../src/tools/preset-library.js';
+import {createProgram,snapshotOperationResult,operationNames} from '../../../src/postprocessors/program.js';
+import {CAM_HELP} from '../../../src/ui/help-content.js';
 
 // Run the real app callback and operation save lifecycle. Only browser/view
 // effects are doubled; parameter reading, invalidation and persistence are real.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

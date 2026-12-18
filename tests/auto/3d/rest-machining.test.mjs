@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcodeLines,toWork} from '../../../dist/engine.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate,gcodeLines,toWork} from '../../../src/cam/engine.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const base={operation:'adaptive3d',tool:'flat',diameter:6,flute:20,reach:40,step:1,resolution:.25,feed:1000,plunge:300,rpm:15000,safe:8,depth:2,allowance:.2,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',adaptiveLoad:1.5,adaptiveFineStep:0,adaptiveHelixDiameter:2,adaptiveRampAngle:4,meshMode:'adaptive',meshTolerance:.05};

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const model={triangles:[[0,0,-1,10,0,0,0,10,0]],size:[10,10,1]};
 const state={name:'Desbaste do restante',modelName:'Exemplo.stl',originalModel:model,rotation:[0,0,0],setup:{},draft:{parameters:{operation:'adaptive3d',restMachining:true},name:'Rascunho',toolNumber:1,editingId:null,pending:true},operations:[{id:1,name:'Inicial',toolNumber:1,selected:false,parameters:{operation:'adaptive3d'}},{id:2,name:'Restante',toolNumber:2,selected:true,parameters:{operation:'adaptive3d',restMachining:true}},{id:3,name:'Bloco completo',toolNumber:1,parameters:{operation:'adaptive3d',restMachining:false}}],tools:[]};

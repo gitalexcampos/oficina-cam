@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {selectedCavities} from '../../../dist/cavity.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 
 // Exercise the actual event handlers, controlling worker completion order.
 // Browser rendering and geometric containment have separate integration tests.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 const between=(from,to)=>{const start=source.indexOf(from),end=source.indexOf(to,start+from.length);assert.ok(start>=0&&end>start,'handler boundaries exist: '+from);return source.slice(start,end);};
 const invalidate=source.match(/function invalidate\([^\n]*\}/)?.[0];
 assert.ok(invalidate);

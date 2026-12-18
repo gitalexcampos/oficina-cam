@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {expandModalNC,ncDuration} from '../../helpers/nc-test-parser.mjs';
 import fs from 'node:fs';
-import {generate,parseSTL,gcodeLines,toWork,fromWork} from '../../../dist/engine.js';
-import {Simulation,sweptHeight,simulationMotionSegments} from '../../../dist/simulation.js';
+import {generate,parseSTL,gcodeLines,toWork,fromWork} from '../../../src/cam/engine.js';
+import {Simulation,sweptHeight,simulationMotionSegments} from '../../../src/simulation/simulation.js';
 
 // A closed, round pocket whose wall/floor can be checked analytically without
 // consulting the planner's material certificates or engagement estimates.

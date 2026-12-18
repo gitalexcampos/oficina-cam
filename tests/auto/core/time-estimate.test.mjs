@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {operationTimeEstimate,formatMachiningHours,machiningTimeSummary,renderMachiningEstimate} from '../../../dist/time-estimate.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {createProgram} from '../../../dist/program.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {operationTimeEstimate,formatMachiningHours,machiningTimeSummary,renderMachiningEstimate} from '../../../src/cam/time-estimate.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 
 const p={operation:'parallel',tool:'flat',diameter:4,flute:20,reach:40,resolution:1,feed:60,plunge:30,rpm:15000,safe:10,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,originAxis:'x+',originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0};
 const origin=resolveOrigin([80,40,10],p),line={p,origin,modelSize:[80,40,10],paths:[[[0,0,-2],[60,0,-2]]],pathEntryHeights:[-1]};

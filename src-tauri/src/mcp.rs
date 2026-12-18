@@ -106,7 +106,7 @@ fn load_token(root: &Path) -> Result<String, String> {
     }
 }
 fn catalog() -> Vec<Value> {
-    serde_json::from_str::<Value>(include_str!("../../dist/mcp-tools.json"))
+    serde_json::from_str::<Value>(include_str!("../../src/desktop/mcp-tools.json"))
         .expect("MCP catalog must be valid JSON")["tools"].as_array()
         .expect("MCP catalog must contain tools").clone()
 }

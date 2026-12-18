@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {normalize,rotateModel} from '../../../dist/engine.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {createMCPApplication} from '../../../dist/mcp-app.js';
-import {defaultLibraryTools} from '../../../dist/tool-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {invalidateMachiningDependencies} from '../../../dist/program.js';
+import {normalize,rotateModel} from '../../../src/cam/engine.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {invalidateMachiningDependencies} from '../../../src/postprocessors/program.js';
 
 // Extract the actual application transactions. Browser controls are replaced by
 // small stateful ports, not copies of the code under test.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

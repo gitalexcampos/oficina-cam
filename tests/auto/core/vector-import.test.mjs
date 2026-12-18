@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {vectorizeRaster} from '../../../dist/raster-vector.js';
-import {prepareDXFDrawing,dxfPaths,dxfDimensions} from '../../../dist/dxf.js';
-import {vcarveRegions} from '../../../dist/vector-vcarve.js';
-import {svgPathData,svgTransform} from '../../../dist/svg-curves.js';
-import {translateText} from '../../../dist/i18n.js';
+import {vectorizeRaster} from '../../../src/images/raster-vector.js';
+import {prepareDXFDrawing,dxfPaths,dxfDimensions} from '../../../src/importers/dxf.js';
+import {vcarveRegions} from '../../../src/cam/2d/vector-vcarve.js';
+import {svgPathData,svgTransform} from '../../../src/importers/svg-curves.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
 const options={threshold:128,invert:false,minArea:0};
 function pixels(rows){

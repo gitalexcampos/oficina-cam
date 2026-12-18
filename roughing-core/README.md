@@ -114,41 +114,41 @@ allowed once the view has been returned.
 
 Missing Wasm, manual stock objects and the Node setting
 `OFICINA_SIMULATION_JS=1` use the JavaScript implementation. Run
-`node simulation-kernel-parity.test.mjs` to compare both implementations,
+`node tests/auto/kernel/simulation-kernel-parity.test.mjs` to compare both implementations,
 including changes of tool, resolution, rest material and resets.
 
 ## Rebuild
 
-The prebuilt module is checked in as `dist/roughing-bytes.js`. Normal builds
+The prebuilt module is checked in as `src/cam/roughing-bytes.js`. Normal builds
 need no Rust installation for this module. To regenerate it from the repository
 root with Rust 1.94.0 and the wasm32-unknown-unknown standard library installed:
 
 ```sh
 cargo test --manifest-path roughing-core/Cargo.toml --lib --locked --offline
 npm run build:roughing
-node roughing-stock-parity.test.mjs
-node roughing-stock-cache.test.mjs
-node roughing-hybrid-parity.test.mjs
-node roughing-geometry-parity.test.mjs
-node roughing-passage-parity.test.mjs
-node roughing-ranking-parity.test.mjs
-node roughing-history.test.mjs
-node roughing-kernel-parity.test.mjs
-node adaptive-calculation-parity.test.mjs
-node pocket-kernel-parity.test.mjs
-node conventional-kernel-parity.test.mjs
-node z-contour-kernel-parity.test.mjs
-node rest-kernel-parity.test.mjs
-node planar-kernel-parity.test.mjs
-node planar-batch.test.mjs
-node link-kernel-parity.test.mjs
-node fixture-kernel-parity.test.mjs
-node reach-kernel-parity.test.mjs
-node vcarve-kernel-parity.test.mjs
-node image-kernel-parity.test.mjs
-node timing-kernel-parity.test.mjs
-node nc-kernel-parity.test.mjs
-node rest-worker.test.mjs
+node tests/auto/3d/roughing-stock-parity.test.mjs
+node tests/auto/3d/roughing-stock-cache.test.mjs
+node tests/auto/3d/roughing-hybrid-parity.test.mjs
+node tests/auto/geometry/roughing-geometry-parity.test.mjs
+node tests/auto/3d/roughing-passage-parity.test.mjs
+node tests/auto/3d/roughing-ranking-parity.test.mjs
+node tests/auto/3d/roughing-history.test.mjs
+node tests/auto/kernel/roughing-kernel-parity.test.mjs
+node tests/auto/adaptive/adaptive-calculation-parity.test.mjs
+node tests/auto/kernel/pocket-kernel-parity.test.mjs
+node tests/auto/kernel/conventional-kernel-parity.test.mjs
+node tests/auto/kernel/z-contour-kernel-parity.test.mjs
+node tests/auto/kernel/rest-kernel-parity.test.mjs
+node tests/auto/kernel/planar-kernel-parity.test.mjs
+node tests/auto/core/planar-batch.test.mjs
+node tests/auto/kernel/link-kernel-parity.test.mjs
+node tests/auto/kernel/fixture-kernel-parity.test.mjs
+node tests/auto/kernel/reach-kernel-parity.test.mjs
+node tests/auto/kernel/vcarve-kernel-parity.test.mjs
+node tests/auto/kernel/image-kernel-parity.test.mjs
+node tests/auto/kernel/timing-kernel-parity.test.mjs
+node tests/auto/kernel/nc-kernel-parity.test.mjs
+node tests/auto/3d/rest-worker.test.mjs
 ```
 
 The crate has no external dependencies. Commit source and generated payload
@@ -247,7 +247,7 @@ ordering, arc fitting, links and output stay in the existing planner.
 Use `OFICINA_PARALLEL_JS=1` in Node to compare with the reference implementation.
 When Wasm cannot initialize, the same reference is used in the browser.
 Once calculation starts, errors are propagated instead of replacing state.
-Run `node parallel-surface-parity.test.mjs` and `node parallel-grid-parity.test.mjs`
+Run `node tests/auto/3d/parallel-surface-parity.test.mjs` and `node tests/auto/3d/parallel-grid-parity.test.mjs`
 to compare contacts, margins, row certificates, budgets, envelopes and NC output.
 
 ## Multi-model layout
@@ -264,7 +264,7 @@ mesh bounds and visible-depth picking. Small meshes use JavaScript directly.
 The JS adapter limits the number of resident indexes, never serializes
 pointers and falls back to JS if Wasm is unavailable. In Node,
 `OFICINA_ASSEMBLY_JS=1` selects the reference implementation. Run
-`node assembly-kernel.test.mjs --bench` to check parity and time repeated
+`node tests/auto/kernel/assembly-kernel.test.mjs --bench` to check parity and time repeated
 queries with warm indexes, followed by a complete fill of a 150 × 100 mm
 sheet with Ø24 mm rings and a 1 mm margin and gap. The fill includes
 building the indexes from fresh input and verifies identical placement.
@@ -276,8 +276,8 @@ Use a single-operation .ofcam project with an experimental roughing strategy.
 Run the following in separate Node processes (PowerShell 7 or a POSIX shell).
 
 ```sh
-node roughing-kernel-benchmark.mjs --js pocket.ofcam > reference.json
-node roughing-kernel-benchmark.mjs --compare reference.json pocket.ofcam
+node benchmarks/roughing-kernel-benchmark.mjs --js pocket.ofcam > reference.json
+node benchmarks/roughing-kernel-benchmark.mjs --compare reference.json pocket.ofcam
 ```
 
 The runner checks SHA-256 signatures of points, links, stops, feeds, statistics

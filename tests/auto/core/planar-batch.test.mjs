@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createClosedContourGeometry} from '../../../dist/cavity.js';
-import {samplePlanarField,planarOffsets} from '../../../dist/planar-kernel.js';
+import {createClosedContourGeometry} from '../../../src/cam/3d/cavity.js';
+import {samplePlanarField,planarOffsets} from '../../../src/geometry/planar-kernel.js';
 
 const prior=[process.env.OFICINA_PLANAR_JS,process.env.OFICINA_ROUGHING_JS];
 try{

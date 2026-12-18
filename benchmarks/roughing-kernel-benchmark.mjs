@@ -16,8 +16,8 @@ const js=values.js||process.env.OFICINA_ROUGHING_JS==='1';
 if(js)process.env.OFICINA_ROUGHING_JS='1';
 const jsGeometry=js||values['js-geometry']||process.env.OFICINA_GEOMETRY_JS==='1';
 if(jsGeometry)process.env.OFICINA_GEOMETRY_JS='1';
-const {generate,gcode}=await import('../dist/engine.js');
-const {parseProject}=await import('../dist/project.js');
+const {generate,gcode}=await import('../src/cam/engine.js');
+const {parseProject}=await import('../src/projects/project.js');
 const {originalModel,operations,machine,fixtures}=parseProject(read(file));
 assert.equal(operations.length,1,'Use a single-operation project');
 const p=operations[0].parameters;
@@ -26,11 +26,11 @@ const start=performance.now();
 const r=generate(originalModel,p,()=>{},{machine,fixtures});
 const ms=performance.now()-start,peakKiB=process.resourceUsage().maxRSS;
 // Keep the worker's cold-start cost inside the measurement, not the NC export.
-const {sweptStock}=await import('../dist/adaptive-2d.js');
+const {sweptStock}=await import('../src/cam/adaptive/adaptive-2d.js');
 const bounds={min:[0,0],max:[16,9]};
 assert.equal(Boolean(sweptStock(2,{stockBounds:bounds},bounds).kernel),!js,'Unexpected stock engine');
 if(r.adaptive3d){
- const {createAdaptiveGeometry}=await import('../dist/adaptive-geometry.js');
+ const {createAdaptiveGeometry}=await import('../src/cam/adaptive/adaptive-geometry.js');
  assert.equal(Boolean(createAdaptiveGeometry({triangles:[]},p).level(0).kernel),!jsGeometry,'Unexpected geometry engine');
 }
 const stats=r.adaptive2d??r.adaptive3d;

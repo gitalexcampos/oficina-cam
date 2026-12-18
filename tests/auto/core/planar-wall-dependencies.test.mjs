@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {prepareMachiningContext,invalidateMachiningDependencies,usesMachiningDependencies,usesPlanarWallStock,createProgram} from '../../../dist/program.js';
-import {createStock,Simulation} from '../../../dist/simulation.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {prepareMachiningContext,invalidateMachiningDependencies,usesMachiningDependencies,usesPlanarWallStock,createProgram} from '../../../src/postprocessors/program.js';
+import {createStock,Simulation} from '../../../src/simulation/simulation.js';
 
 const size=[4,3,4];
 const base={operation:'rough',tool:'flat',diameter:.4,flute:10,flutes:2,reach:20,resolution:.5,step:.25,feed:1200,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,marginX:0,marginY:0,bottomMargin:0,top:0,direction:'x',originAxis:'x+',originRef:'stock',originPoint:0,originZ:'stock-top'};

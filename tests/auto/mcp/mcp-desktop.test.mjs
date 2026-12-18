@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {createMCPController,installMCPUI,mcpClientConfiguration} from '../../../dist/mcp-desktop.js';
-import {createDesktopBridge} from '../../../dist/desktop.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {createMCPController,installMCPUI,mcpClientConfiguration} from '../../../src/desktop/mcp-desktop.js';
+import {createDesktopBridge} from '../../../src/desktop/desktop.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 setLanguage('en',{persist:false});
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
@@ -117,5 +117,5 @@ assert.throws(()=>mcpClientConfiguration(status({url:'https://evil.invalid/mcp'}
 {
  const h=uiHarness({initial:status({token:'',error:'Credential file could not be read.'})}),ui=await h.install();assert.equal(ui.controller.getState().native.token,'');assert.equal(h.nodes.get('mcp-rotate-token').disabled,false,'a local credential error must remain recoverable');for(const id of ['mcp-copy-config','mcp-copy-token','mcp-show-token'])assert.equal(h.nodes.get(id).disabled,true);assert.equal(await h.nodes.get('mcp-rotate-token').onclick(),true);assert.equal(h.nodes.get('mcp-copy-config').disabled,false);assert.equal(h.nodes.get('mcp-token').type,'password');assert.throws(()=>mcpClientConfiguration(status({token:'',error:'Credential error'})),/not available/);ui.destroy();
 }
-const bootstrap=fs.readFileSync('dist/desktop-bootstrap.js','utf8'),workspace=fs.readFileSync('dist/workspace.js','utf8');assert.match(bootstrap,/if\(desktop\)await installMCPUI\(desktop\)/);assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await installMCPUI(desktop)'));assert.match(workspace,/mcpHost\.id='mcp-settings-host';mcpHost\.hidden=true/);
+const bootstrap=fs.readFileSync('src/app/desktop-bootstrap.js','utf8'),workspace=fs.readFileSync('src/ui/workspace.js','utf8');assert.match(bootstrap,/if\(desktop\)await installMCPUI\(desktop\)/);assert.ok(bootstrap.indexOf("await import('./app.js')")<bootstrap.indexOf('await installMCPUI(desktop)'));assert.match(workspace,/mcpHost\.id='mcp-settings-host';mcpHost\.hidden=true/);
 console.log('PASS: desktop-only MCP settings, persisted opt-in startup ordering, native claim leases, revoked/stale request fencing, exactly-once dispatch, permission context, local-only client config, masked/rotated credentials, copy failures, PT/EN/ES UI and separate native bridge commands.');

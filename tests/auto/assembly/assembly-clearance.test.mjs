@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {normalize,generate,gcode} from '../../../dist/engine.js';
-import {createAssembly,duplicateInstance,assemblyWarnings,instanceFootprint,rotateInstance} from '../../../dist/assembly.js';
-import {assemblyCamModel} from '../../../dist/assembly-cam.js';
-import {createFootprintXY,footprintsConflict,footprintSweepConflict} from '../../../dist/assembly-clearance.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
+import {normalize,generate,gcode} from '../../../src/cam/engine.js';
+import {createAssembly,duplicateInstance,assemblyWarnings,instanceFootprint,rotateInstance} from '../../../src/assembly/assembly.js';
+import {assemblyCamModel} from '../../../src/assembly/assembly-cam.js';
+import {createFootprintXY,footprintsConflict,footprintSweepConflict} from '../../../src/assembly/assembly-clearance.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
 
 const square=(x,y,w,h)=>[x,y,x+w,y,x+w,y+h,x,y,x+w,y+h,x,y+h];
 const shape=(xy,w,h,padding=0)=>createFootprintXY(new Float64Array(xy),[w,h],padding);

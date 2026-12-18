@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createStock,removeSweep,Simulation,motionPlan} from '../../../dist/simulation.js';
-import {gcode} from '../../../dist/engine.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {createStock,removeSweep,Simulation,motionPlan} from '../../../src/simulation/simulation.js';
+import {gcode} from '../../../src/cam/engine.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 const p={operation:'parallel',tool:'ball',diameter:2,step:1,resolution:2,feed:1000,plunge:333,rpm:12000,safe:5,depth:1,flute:4,allowance:0,marginX:0,marginY:0,top:0,direction:'x'};
 const result={modelSize:[12,4,3],p,paths:[[[-2,1,-1],[14,1,-1]],[[14,2,-1],[-2,2,-1]]]};

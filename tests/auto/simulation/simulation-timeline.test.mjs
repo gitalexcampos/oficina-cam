@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initSimulationTimeline} from '../../../dist/simulation-timeline.js';
+import {initSimulationTimeline} from '../../../src/simulation/simulation-timeline.js';
 
 class Target{
  constructor(){this.listeners=new Map();this.style={};this.hidden=false;this.classList={add(){},remove(){}};}

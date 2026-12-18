@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createReliefPreview, renderReliefMap} from '../../../dist/relief-preview.js';
+import {createReliefPreview, renderReliefMap} from '../../../src/images/relief-preview.js';
 
 const dimensions = {widthMM: 12, heightMM: 7, reliefMM: 3, baseMM: 1.5};
 const source = {

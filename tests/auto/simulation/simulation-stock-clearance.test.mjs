@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {simulationStockClearance as inspect} from '../../../dist/simulation-stock-clearance.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
+import {simulationStockClearance as inspect} from '../../../src/safety/simulation-stock-clearance.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
 
 const base={tool:'flat',diameter:2,flute:4,reach:7,shankDiameter:2,holderDiameter:6,holderLength:8};
 const tool=p=>createFixtureCollisionQuery({...base,...p},[]).components;

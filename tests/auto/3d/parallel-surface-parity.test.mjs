@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createSurfaceOracle} from '../../../dist/surface-resolution.js';
-import {parallelFrame} from '../../../dist/parallel-frame.js';
-import {generate,gcode} from '../../../dist/engine.js';
+import {createSurfaceOracle} from '../../../src/cam/3d/surface-resolution.js';
+import {parallelFrame} from '../../../src/cam/3d/parallel-frame.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
 
 // Compare the accelerated oracle to the original fallback in one runtime,
 // including ties, row order, optional optimization budgets and witnesses.

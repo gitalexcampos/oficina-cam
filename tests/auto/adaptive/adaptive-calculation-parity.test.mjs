@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {generate,gcode} from '../../../dist/engine.js';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
 
 // Compare the incremental boundary index to an exhaustive scan. Re-query
 // previously empty tiles after every new segment, including hybrid insets.

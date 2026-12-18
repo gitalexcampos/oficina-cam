@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {readDXF,prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../dist/dxf.js';
-import {generate,gcode,fromWork} from '../../../dist/engine.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
+import {readDXF,prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../src/importers/dxf.js';
+import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {serializeToolLibrary,parseToolLibrary} from '../../../dist/tool-library.js';
-import {createProgram,programGcode,toolSignature} from '../../../dist/program.js';
-import {cutterProfile} from '../../../dist/cutter.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {serializeToolLibrary,parseToolLibrary} from '../../../src/tools/tool-library.js';
+import {createProgram,programGcode,toolSignature} from '../../../src/postprocessors/program.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
 
 const raw=fs.readFileSync(new URL('../../fixtures/trace.dxf',import.meta.url),'utf8');
 const model=dxfStockModel(prepareDXFDrawing(readDXF(raw),{unit:'mm',thickness:3,name:'trace.dxf'}));

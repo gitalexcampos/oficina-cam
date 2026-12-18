@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {analyzeToolReach} from '../../../dist/tool-reach-analysis.js';
-import {createSurfaceOracle} from '../../../dist/surface-resolution.js';
-import {demo} from '../../../dist/engine.js';
+import {analyzeToolReach} from '../../../src/safety/tool-reach-analysis.js';
+import {createSurfaceOracle} from '../../../src/cam/3d/surface-resolution.js';
+import {demo} from '../../../src/cam/engine.js';
 const rectangle=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];
 const wall=(x,y0,y1,z0,z1)=>[[x,y0,z0,x,y1,z0,x,y1,z1],[x,y0,z0,x,y1,z1,x,y0,z1]];
 const flat={tool:'flat',diameter:2,flute:12,reach:20,shankDiameter:2,holderDiameter:10,holderLength:12};

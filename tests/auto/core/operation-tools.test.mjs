@@ -1,27 +1,27 @@
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {planarWallWarning} from '../../../dist/planar-wall-warning.js';
-import {translateText,selectedOperationsLabel} from '../../../dist/i18n.js';
-import {flatFinishIcon} from '../../../dist/workspace.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {planarWallWarning} from '../../../src/cam/2d/planar-wall-warning.js';
+import {translateText,selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as machiningTime from '../../../dist/time-estimate.js';
-import {normalize,rotateModel,generate,validate} from '../../../dist/engine.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {cutterLabel,cutterProfile,validateTaper} from '../../../dist/cutter.js';
-import {syncCuttingParameters} from '../../../dist/feed-per-tooth.js';
-import {savePreset,presetProposal,presetReferenceCutter,serializePresetLibrary,parsePresetLibrary} from '../../../dist/preset-library.js';
-import * as program from '../../../dist/program.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {validateLibraryTool,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from '../../../dist/tool-library.js';
+import * as machiningTime from '../../../src/cam/time-estimate.js';
+import {normalize,rotateModel,generate,validate} from '../../../src/cam/engine.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {cutterLabel,cutterProfile,validateTaper} from '../../../src/tools/cutter.js';
+import {syncCuttingParameters} from '../../../src/tools/feed-per-tooth.js';
+import {savePreset,presetProposal,presetReferenceCutter,serializePresetLibrary,parsePresetLibrary} from '../../../src/tools/preset-library.js';
+import * as program from '../../../src/postprocessors/program.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {validateLibraryTool,serializeToolLibrary,readToolLibrary,TOOL_LIBRARY_KEY} from '../../../src/tools/tool-library.js';
 
 // Exercise the app's actual library application and project/operation lifecycle.
 // Tool parameters are operation snapshots, not references into either library.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -155,7 +155,7 @@ function populate(c){
  for(const key of ['operation','step','depth','safe','allowance','areaMode','limitTopRef','limitBottomRef'])assert.equal(c.readParameters()[key],before[key],key+' stays operation-specific');
  c.operation='face';const untouched=plain(c.readParameters()),entries=plain(c.entries);assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(plain(c.readParameters()),untouched);assert.deepEqual(plain(c.entries),entries);
 }
-assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
+assert.doesNotMatch(fs.readFileSync('src/ui/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
 // The cutter owns its shank and stickout; the machine owns the holder.
 // Applying legacy library records cannot replace the setup holder or create
 // obsolete editable holder fields in the operation snapshot.
@@ -176,7 +176,7 @@ assert.doesNotMatch(fs.readFileSync('dist/workspace.js','utf8'),/Fresas deste pr
  c.applyLibraryTool({...libraryTool,shankDiameter:4,holderDiameter:20});c.applyLibraryTool(libraryTool);
  assert.equal(c.$('shankDiameter').value,'','applying an unmeasured library tool clears prior shank measurements');
  assert.equal(c.selectedMachine.holderDiameter,25,'a cutter substitution cannot change the machine holder');
- const html=fs.readFileSync('dist/index.html','utf8');
+ const html=fs.readFileSync('src/index.html','utf8');
  assert.doesNotMatch(html,/<input[^>]+id="holder(?:Diameter|Length)"/);
 }
 

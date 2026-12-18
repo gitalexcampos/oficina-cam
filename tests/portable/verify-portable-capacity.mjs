@@ -1,18 +1,18 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {parseSTL,generate} from '../../dist/engine.js';
+import {parseSTL,generate} from '../../src/cam/engine.js';
 
 // Optional: STL path, HTML path, then a result/report from a separately
 // validated source run. Reusing that reference avoids calculating it twice.
-const html=fs.readFileSync(process.argv[3]??'../../outputs/Oficina-CAM.html','utf8');
+const html=fs.readFileSync(process.argv[3]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
 const script=html.match(/<script>([\s\S]*)<\/script>/)[1];
 new vm.Script(script);
 const marker='const workerURL=URL.createObjectURL(new Blob([';
 const start=script.indexOf(marker)+marker.length;
 const end=script.indexOf('],{type:"text/javascript"}));',start);
 const worker=JSON.parse(script.slice(start,end));
-const fixture=fs.readFileSync('adaptive-capacity.test.mjs','utf8');
+const fixture=fs.readFileSync(new URL('../auto/adaptive/adaptive-capacity.test.mjs',import.meta.url),'utf8');
 const setup=fixture.slice(fixture.indexOf('function largePyramid'),fixture.indexOf('const before='));
 let {model,p}=new Function(setup+'return {model:largePyramid(),p};')();
 if(process.argv[2]){
@@ -40,7 +40,7 @@ if(p.meshMode==='adaptive')assert.equal(result.adaptive3d.mesh.mode,'adaptive');
 assert.equal(result.adaptive3d.strategy,'contour');
 assert.equal(result.adaptive3d.mainLayers,process.argv[2]?5:3);
 if(process.argv[2])assert.equal(result.adaptive3d.levels.length,46);
-assert.ok(html.includes('OFICINA CAM '+JSON.parse(fs.readFileSync('package.json','utf8')).version.split('.').slice(0,2).join('.')));
+assert.ok(html.includes('OFICINA CAM '+JSON.parse(fs.readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version.split('.').slice(0,2).join('.')));
 assert.ok(script.includes('sim.currentSegment'));
 assert.ok(!script.includes('sim.plan.segments['));
 console.log('PASS: portable HTML syntax and embedded worker calculate all '+expectedPoints+' points / '+result.adaptive3d.levels.length+' scheduled heights.');

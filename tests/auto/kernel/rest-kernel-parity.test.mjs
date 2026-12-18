@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {createRestStock} from '../../../dist/rest-stock.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {createRestStock} from '../../../src/cam/3d/rest-stock.js';
 
 const model={size:[12,12,8]};
 const base={operation:'adaptive3d',tool:'flat',diameter:2,flute:7,feed:1400,plunge:260,safe:5,

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {readDXF,prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../dist/dxf.js';
-import {generate} from '../../../dist/engine.js';
-import {requiresToolChange} from '../../../dist/program.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {createCylindricalProgram,limitRotaryTrace} from '../../../dist/rotary-trace-plan.js';
-import {trimTrace} from '../../../dist/rotary-avoidance.js';
-import {sweptRadius} from '../../../dist/rotary-geometry.js';
-import * as guards from '../../../dist/rotary-guards.js';
-import * as collisions from '../../../dist/rotary-collisions.js';
+import {readDXF,prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../src/importers/dxf.js';
+import {generate} from '../../../src/cam/engine.js';
+import {requiresToolChange} from '../../../src/postprocessors/program.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {createCylindricalProgram,limitRotaryTrace} from '../../../src/cam/rotary/rotary-trace-plan.js';
+import {trimTrace} from '../../../src/cam/rotary/rotary-avoidance.js';
+import {sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import * as guards from '../../../src/cam/rotary/rotary-guards.js';
+import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 
 const engine={requiresToolChange,cutterProfile,createFixtureCollisionQuery};
 const kit={...guards,...collisions,sweptRadius};

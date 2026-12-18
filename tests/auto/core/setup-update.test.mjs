@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {updateSetupParameters,rotateOperationRegions} from '../../../dist/setup-update.js';
-import {rotateModel} from '../../../dist/engine.js';
-import {demoFaces} from '../../../dist/area.js';
-import {detectCavity,createCavityGeometry} from '../../../dist/cavity.js';
+import {updateSetupParameters,rotateOperationRegions} from '../../../src/projects/setup-update.js';
+import {rotateModel} from '../../../src/cam/engine.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {detectCavity,createCavityGeometry} from '../../../src/cam/3d/cavity.js';
 
 const setup={originAxis:'xy',marginX:2,marginY:4,top:3,bottomMargin:1,originRef:'stock',originPoint:8,originZ:'stock',originX:7,originY:9,originZValue:11};
 const parameters={operation:'parallel',feed:1500,safe:15,depth:2,step:.1,tool:'tapered',limitTopRef:'model',limitTop:0,areaMode:'faces',areaFaces:[8,9],toolSnapshot:{diameter:1},...Object.fromEntries(Object.keys(setup).map(key=>[key,'old']))};

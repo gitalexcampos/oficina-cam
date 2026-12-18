@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {certifyTransferEngagement,sweptStock} from '../../../dist/adaptive-2d.js';
-import {adaptiveEnvelopeSpiral} from '../../../dist/adaptive-3d-spiral.js';
-import {createAdaptiveGeometry} from '../../../dist/adaptive-geometry.js';
+import {certifyTransferEngagement,sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {adaptiveEnvelopeSpiral} from '../../../src/cam/adaptive/adaptive-3d-spiral.js';
+import {createAdaptiveGeometry} from '../../../src/cam/adaptive/adaptive-geometry.js';
 
 // Off-center pyramid. Each side expands one millimeter per millimeter of
 // depth, so an unclipped projection would protect too much at the first Z.

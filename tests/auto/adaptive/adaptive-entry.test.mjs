@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
-import {gcodeLines,pathEntryHeight,pathContinues,resolveOrigin,toWork} from '../../../dist/engine.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
-import {createProgram,programGcodeLines} from '../../../dist/program.js';
+import {gcodeLines,pathEntryHeight,pathContinues,resolveOrigin,toWork} from '../../../src/cam/engine.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
 
 const p={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,resolution:.5,feed:1000,plunge:333,rpm:12000,safe:10,depth:5,allowance:0,marginX:0,marginY:0,top:0,direction:'x',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+'};
 const result={p,modelSize:[20,20,10],origin:resolveOrigin([20,20,10],p),paths:[[[2,2,0],[2,2,-4]],[[2,2,-4],[6,2,-4]],[[6,5,-4],[10,5,-4]]],pathFeeds:[333,1000,1000],pathEntryHeights:[.5,-3.5,-3.5],pathContinuations:[false,true,false]};

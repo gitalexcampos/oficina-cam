@@ -3,16 +3,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import initializeOCCT from 'occt-import-js';
-import {generate,gcode,parseSTL,resolveMachiningLimits} from '../../../dist/engine.js';
-import {exportBinarySTL} from '../../../dist/stl-export.js';
-import {detectCavity} from '../../../dist/cavity.js';
-import {zContourHighlight,zContourHighlightView} from '../../../dist/z-contour.js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../dist/model-import.js';
-import {cadFaceIdAt,cadFaceSelection} from '../../../dist/selection-geometry.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {motionPlan,Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
+import {generate,gcode,parseSTL,resolveMachiningLimits} from '../../../src/cam/engine.js';
+import {exportBinarySTL} from '../../../src/importers/stl-export.js';
+import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {zContourHighlight,zContourHighlightView} from '../../../src/cam/3d/z-contour.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {cadFaceIdAt,cadFaceSelection} from '../../../src/geometry/selection-geometry.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {motionPlan,Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 function zContourTestPocket(){
@@ -216,7 +216,7 @@ const sampleProject={...state,name:'Cavidade cônica 60°',modelName:coneSource.
 const savedCone=serializeProject(sampleProject),openedCone=parseProject(savedCone);
 assert.deepEqual(generate(openedCone.originalModel,openedCone.operations[0].parameters).paths,coneResult.paths);
 
-const app=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const first=app.indexOf('function pickMappedCADFace('),last=app.indexOf('function pickParallelCADFace(',first);
 const context=vm.createContext({model:cad,cadSelectedIds:[face.id],cadFaceIdAt,cadFaceSelection,parallelCADSelection:null,
  selectedFaces:new Set(),draftNeedsAreaReview:false,operation:'zContour',invalidate(){},status(){}});

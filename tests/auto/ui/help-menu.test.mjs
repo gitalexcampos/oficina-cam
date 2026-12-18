@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {helpFormURL,initHelpMenu} from '../../../dist/help-menu.js';
-import {translateText} from '../../../dist/i18n.js';
+import {helpFormURL,initHelpMenu} from '../../../src/ui/help-menu.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 class Node {
  constructor(tag,doc){this.tagName=tag;this.doc=doc;this.children=[];this.attrs={};this.events={};this.hidden=false;}
  append(...nodes){for(const node of nodes){node.remove();node.parent=this;this.children.push(node);}}
@@ -42,7 +42,7 @@ for(const desktop of [false,true]){
 }
 assert.throws(()=>helpFormURL('evil','0.87.0'));assert.throws(()=>helpFormURL('problem','bad'));
 const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json')),csp=config.app.security.csp.split(';');assert.equal(csp.filter(x=>x.includes('tally.so')).length,1);assert.ok(csp.find(x=>x.includes('tally.so')).trim().startsWith('frame-src '));
-const app=fs.readFileSync('dist/app.js','utf8');assert.ok(!app.includes("button.id='spacemouse-options'"));assert.ok(app.includes("$('settings-backup').before(panel)"));
+const app=fs.readFileSync('src/app/app.js','utf8');assert.ok(!app.includes("button.id='spacemouse-options'"));assert.ok(app.includes("$('settings-backup').before(panel)"));
 for(const phrase of ['Ajuda','Relatar um problema','Enviar um projeto feito','Mouse espacial','Conectar automaticamente'])for(const lang of ['en','es'])assert.notEqual(translateText(phrase,lang),phrase);
 console.log('PASS: Help keyboard disclosure, existing Documentation node, lazy form lifetime, both metadata/platforms, query isolation, referrer/sandbox/fallback, offline notice, CSP and EN/ES labels.');
 

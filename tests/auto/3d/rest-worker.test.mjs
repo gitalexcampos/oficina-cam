@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {generate,gcode} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {analyzeToolReach} from '../../../dist/tool-reach-analysis.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {analyzeToolReach} from '../../../src/safety/tool-reach-analysis.js';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-rest-worker-'));

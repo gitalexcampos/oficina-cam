@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {sweepAlreadyClear,sweptStock} from '../../../dist/adaptive-2d.js';
-import {adaptiveLinkSweepIsClear,rectangleProof} from '../../../dist/adaptive-2d-links.js';
+import {sweepAlreadyClear,sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {adaptiveLinkSweepIsClear,rectangleProof} from '../../../src/cam/adaptive/adaptive-2d-links.js';
 
 function pair(radius){
  const bounds={min:[-8,-8],max:[18,12]};

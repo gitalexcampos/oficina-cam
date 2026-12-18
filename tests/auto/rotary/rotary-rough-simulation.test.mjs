@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import {indexedFrame} from '../../../dist/rotary-simulation.js';
-import {createCylindricalSimulation,createCylindricalPreview} from '../../../dist/rotary-trace-simulation.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import {indexedFrame} from '../../../src/cam/rotary/rotary-simulation.js';
+import {createCylindricalSimulation,createCylindricalPreview} from '../../../src/cam/rotary/rotary-trace-simulation.js';
 
 const kit={createRotaryVolume,indexedFrame},engine={cutterProfile};
 const config={shape:'cylinder',width:12,height:12,length:24,reverse:false,clearance:3};

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {generate, gcode, fromWork, parseSTL} from '../dist/engine.js';
-import {motionPlan, Simulation} from '../dist/simulation.js';
-import {defaultMachineProfile} from '../dist/machine-profile.js';
-import {createCavityGeometry,detectCavity} from '../dist/cavity.js';
+import {generate, gcode, fromWork, parseSTL} from '../src/cam/engine.js';
+import {motionPlan, Simulation} from '../src/simulation/simulation.js';
+import {defaultMachineProfile} from '../src/machines/machine-profile.js';
+import {createCavityGeometry,detectCavity} from '../src/cam/3d/cavity.js';
 import {fixture, fixedWithSharedEntry, sweptIndex, xy} from '../tests/helpers/adaptive-2d-benchmark-fixtures.mjs';
 import {ncMotionRecords} from '../tests/helpers/nc-test-parser.mjs';
 

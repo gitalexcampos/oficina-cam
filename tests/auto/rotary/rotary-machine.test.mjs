@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile,validateMachineProfile,machineProfileKey} from '../../../dist/machine-profile.js';
-import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary,importMachineLibrary} from '../../../dist/machine-library.js';
-import {initMachineLibraryUI} from '../../../dist/machine-library-ui.js';
-import {captureAppSettings,serializeAppSettings,parseAppSettings} from '../../../dist/app-settings.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {installRotaryMachine} from '../../../dist/rotary-machine.js';
+import {defaultMachineProfile,validateMachineProfile,machineProfileKey} from '../../../src/machines/machine-profile.js';
+import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary,importMachineLibrary} from '../../../src/machines/machine-library.js';
+import {initMachineLibraryUI} from '../../../src/machines/machine-library-ui.js';
+import {captureAppSettings,serializeAppSettings,parseAppSettings} from '../../../src/app/app-settings.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {installRotaryMachine} from '../../../src/cam/rotary/rotary-machine.js';
 
 const axis={maxFeed:720,acceleration:90,minAngle:-180,maxAngle:270,side:'x-',
  chuck:{diameter:80,length:35},

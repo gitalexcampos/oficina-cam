@@ -1,15 +1,15 @@
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {renderPostProcessorUI} from '../../../dist/post-processor-ui.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {renderPostProcessorUI} from '../../../src/postprocessors/post-processor-ui.js';
 
 // Exercise the real app transaction functions with controlled file/autosave
 // boundaries. Geometry algorithms and portable-file validation have their own
 // suites; here they are deliberately cheap so races are reproducible.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const found=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(found,name);
  const start=found.index+(source[found.index]==='\n'?1:0);let end=source.indexOf('\n',start);

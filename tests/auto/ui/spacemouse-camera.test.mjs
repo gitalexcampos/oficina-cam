@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createSpaceMouseCamera,spaceMouseBasis} from '../../../dist/spacemouse-camera.js';
-import {projectViewDirection} from '../../../dist/view-cube.js';
+import {createSpaceMouseCamera,spaceMouseBasis} from '../../../src/ui/spacemouse-camera.js';
+import {projectViewDirection} from '../../../src/ui/view-cube.js';
 
 const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),sub=(a,b)=>a.map((x,i)=>x-b[i]);
 function near(actual,expected,message,tolerance=1e-7){assert.equal(actual.length,expected.length,message);actual.forEach((n,i)=>assert.ok(Number.isFinite(n)&&Math.abs(n-expected[i])<=tolerance,message+' ['+i+']: '+n+' != '+expected[i]));}

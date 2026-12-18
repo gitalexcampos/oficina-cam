@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {translateText} from '../../../dist/i18n.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
-const source=fs.readFileSync('dist/workspace.js','utf8');
+const source=fs.readFileSync('src/ui/workspace.js','utf8');
 function functionSource(name){
  const match=new RegExp('(?:^|\\n) (function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+2;

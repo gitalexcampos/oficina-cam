@@ -1,10 +1,10 @@
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {resolveOrigin,toWork,fromWork,generate,gcode} from '../../../dist/engine.js';
-import {demoFaces} from '../../../dist/area.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {projectViewDirection} from '../../../dist/view-cube.js';
+import {resolveOrigin,toWork,fromWork,generate,gcode} from '../../../src/cam/engine.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {projectViewDirection} from '../../../src/ui/view-cube.js';
 const model=demoFaces(),p={operation:'parallel',diameter:4,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:10,depth:3,flute:25,allowance:.2,margin:1,top:1,tool:'flat',direction:'x',faceZ:0,faceExtension:1,facePattern:'zigzag',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.3456};
 const mappings={'x+':([x,y,z])=>[x,y,z],'y+':([x,y,z])=>[y,-x,z],'x-':([x,y,z])=>[-x,-y,z],'y-':([x,y,z])=>[-y,x,z]};
 function expected(point,origin,axis){return mappings[axis](point.map((v,i)=>v-origin.position[i]));}

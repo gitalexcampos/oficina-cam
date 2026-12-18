@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,fromWork,heightGrid} from '../../../dist/engine.js';
-import {demoContours2D,generateContours2D} from '../../../dist/contours-2d.js';
-import {detectCavity} from '../../../dist/cavity.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,fromWork,heightGrid} from '../../../src/cam/engine.js';
+import {demoContours2D,generateContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncDuration,ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const base={operation:'contours2d',tool:'flat',diameter:4,flute:20,step:.8,resolution:.15,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:3,marginY:3,top:1,direction:'x',areaMode:'silhouette',contourPasses:5,contourHeight:'surface',meshTolerance:.1,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+'};

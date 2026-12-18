@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {crc32,deflateSync} from 'node:zlib';
-import {decodeReliefPNG16,sampleReliefPNG16} from '../../../dist/relief-png.js';
-import {grayPNG16} from '../../../dist/relief-core.js';
+import {decodeReliefPNG16,sampleReliefPNG16} from '../../../src/images/relief-png.js';
+import {grayPNG16} from '../../../src/images/relief-core.js';
 
 function chunk(tag,content){
  const data=Buffer.concat([Buffer.from(tag),content]);

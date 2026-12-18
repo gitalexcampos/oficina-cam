@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile,validateMachineProfile,machineProfileKey,machineHolderKey} from '../../../dist/machine-profile.js';
-import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary,parseMachineLibrary,importMachineLibrary} from '../../../dist/machine-library.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {captureAppSettings,serializeAppSettings,parseAppSettings} from '../../../dist/app-settings.js';
+import {defaultMachineProfile,validateMachineProfile,machineProfileKey,machineHolderKey} from '../../../src/machines/machine-profile.js';
+import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary,parseMachineLibrary,importMachineLibrary} from '../../../src/machines/machine-library.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {captureAppSettings,serializeAppSettings,parseAppSettings} from '../../../src/app/app-settings.js';
 
 const old=defaultMachineProfile();
 assert.equal(Object.hasOwn(old,'holderDiameter'),false,'legacy absent holder remains identifiable for migration');

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
-import {parseSTL} from '../../../dist/engine.js';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {applyRotaryRest} from '../../../dist/rotary-rest.js';
-import {reliefMesh} from '../../../dist/heightmap.js';
+import {parseSTL} from '../../../src/cam/engine.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {applyRotaryRest} from '../../../src/cam/rotary/rotary-rest.js';
+import {reliefMesh} from '../../../src/images/heightmap.js';
 
 // Tapered test piece, with different minimum radii in the two axial bands.
 const n=72,L=24,R=7,tau=Math.PI*2,deg=180/Math.PI,eps=1e-8;

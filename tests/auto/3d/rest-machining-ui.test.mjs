@@ -1,16 +1,16 @@
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
-import {selectedOperationsLabel} from '../../../dist/i18n.js';
-import {defaultMachineProfile,validateMachineProfile,isBuiltInMachineName} from '../../../dist/machine-profile.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {defaultMachineProfile,validateMachineProfile,isBuiltInMachineName} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as program from '../../../dist/program.js';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {selectedCavities} from '../../../dist/cavity.js';
+import * as program from '../../../src/postprocessors/program.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 
 // Exercise actual application handlers and dependency helpers. Geometry is a
 // small deterministic predecessor snapshot; workers and DOM are controlled.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -43,7 +43,7 @@ function harness(){
  const start=source.indexOf("$('generate').onclick=()=>{"),end=source.indexOf('\nfunction exportTarget()',start);assert.ok(start>=0&&end>start);vm.runInContext(source.slice(start,end),c);
  return {c,workers,messages,strategies};
 }
-const html=fs.readFileSync('dist/index.html','utf8');
+const html=fs.readFileSync('src/index.html','utf8');
 const adaptiveFields=html.slice(html.indexOf('<div id="adaptive3d-fields"'),html.indexOf('<div id="face-fields"'));
 assert.match(adaptiveFields,/<input id="restMachining" type="checkbox"> Usar estoque das operações anteriores/);
 assert.doesNotMatch(adaptiveFields.match(/<input id="restMachining"[^>]*>/)[0],/\bchecked\b/);

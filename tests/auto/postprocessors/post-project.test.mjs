@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {serializeProject,parseProject,PROJECT_VERSION} from '../../../dist/project.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {renderPostProcessorUI} from '../../../dist/post-processor-ui.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
+import {serializeProject,parseProject,PROJECT_VERSION} from '../../../src/projects/project.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {renderPostProcessorUI} from '../../../src/postprocessors/post-processor-ui.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 
 const model={size:[4,4,2],triangles:[[0,0,-2,4,0,0,0,4,0]]},parameters={operation:'parallel',tool:'ball',diameter:4,flute:12,feed:1800,plunge:300,rpm:15000,step:.1,meshTolerance:.01};
 const state={name:'Portable post',modelName:'Part.stl',originalModel:model,rotation:[0,0,0],setup:{top:0,marginX:0,marginY:0},draft:{parameters,name:'Finish',toolNumber:2,editingId:null,editingDirty:true,pending:true},operations:[{id:1,name:'Finish',toolNumber:2,parameters,selected:true,needsAreaReview:false}],tools:[]};
@@ -28,7 +28,7 @@ for(const invalid of [null,false,0,{},[],'','Mach3','unknown']){
 
 // Execute the actual app setter/capture/restore and persistence transaction.
 // Geometry and browser storage stay behind controlled boundaries.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){const found=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(found,name);const start=found.index+(source[found.index]==='\n'?1:0);for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){const text=source.slice(start,end);try{new vm.Script(text);return text;}catch{}}throw Error('Cannot isolate '+name);}
 function harness(){
  const nodes=new Map(),events=[],saved=[],paths=[[[0,0,0],[4,0,0]]],result={p:{...parameters},paths},entry={...structuredClone(state.operations[0]),result};

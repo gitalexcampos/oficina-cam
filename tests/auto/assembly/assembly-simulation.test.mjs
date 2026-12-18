@@ -1,13 +1,13 @@
-import {monitorSimulation} from '../../../dist/simulation-safety.js';
+import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {Simulation,createStock} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {assemblySimulationRegion,syncAssemblySimulation} from '../../../dist/assembly-simulation.js';
-import {assemblyText} from '../../../dist/assembly-i18n.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {Simulation,createStock} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {assemblySimulationRegion,syncAssemblySimulation} from '../../../src/assembly/assembly-simulation.js';
+import {assemblyText} from '../../../src/assembly/assembly-i18n.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 const p={operation:'parallel',tool:'flat',diameter:4,step:1,resolution:2,feed:1000,plunge:333,rpm:12000,
  safe:5,depth:1,flute:12,allowance:0,marginX:0,marginY:0,top:0,direction:'x',originRef:'stock',
@@ -95,7 +95,7 @@ for(const language of ['en','pt','es','fr','de','it','ru']){
  assert.notEqual(assemblyText('simRegionHint'),assemblyText('invalid'));
 }
 $('sim-view').value='stock';$('sim-quality').value='detail';
-const app=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const noop=()=>{};
 const c={$,model,Simulation,fixtureManager:null,monitorSimulation,assemblySimulationRegion,selectedMachine:machine,sim:whole,simTarget:whole.plan.duration,
  simFrame:0,simActive:true,simPlaying:false,zoom:2,panX:40,panY:-8,draw:noop,scheduleSimulation:noop,updateSimulationUI:noop,

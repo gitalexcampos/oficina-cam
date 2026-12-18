@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
-import {generate,gcodeLines,toWork,fromWork,validatedPathMicroLifts} from '../../../dist/engine.js';
-import {validatedPathArcs} from '../../../dist/arc-motion.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {snapshotOperationResult} from '../../../dist/program.js';
-import {refineAdaptiveContour} from '../../../dist/adaptive-contour-refinement.js';
-import {smoothAdaptiveFront} from '../../../dist/adaptive-fronts.js';
+import {generate,gcodeLines,toWork,fromWork,validatedPathMicroLifts} from '../../../src/cam/engine.js';
+import {validatedPathArcs} from '../../../src/cam/arc-motion.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import {refineAdaptiveContour} from '../../../src/cam/adaptive/adaptive-contour-refinement.js';
+import {smoothAdaptiveFront} from '../../../src/cam/adaptive/adaptive-fronts.js';
 
 // Shared helpers retain their default budgets for other strategies. The
 // Contornos 3D opt-out must reach beyond an already-used projection budget.

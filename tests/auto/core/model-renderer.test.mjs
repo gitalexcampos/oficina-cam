@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {modelRendererMesh,createModelRenderer,modelReachFlags,reachStatusColor} from '../../../dist/model-renderer.js';
+import {modelRendererMesh,createModelRenderer,modelReachFlags,reachStatusColor} from '../../../src/ui/model-renderer.js';
 
 const model={size:[2,2,1],triangles:[[0,0,0,2,0,0,0,2,0],[2,0,0,2,2,0,0,2,0],[0,0,0,0,0,-1,2,0,0]]};
 const original=structuredClone(model),mesh=modelRendererMesh(model);

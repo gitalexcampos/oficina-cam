@@ -1,17 +1,17 @@
-import {translateText} from '../../../dist/i18n.js';
-import {MODEL_MAX_BYTES,modelFileFormat} from '../../../dist/model-import.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
-import {normalize,parseSTL,rotateModel} from '../../../dist/engine.js';
-import * as persistence from '../../../dist/project-persistence.js';
-import {serializeProject as encodePortableProject,parseProject as decodePortableProject} from '../../../dist/project.js';
+import {normalize,parseSTL,rotateModel} from '../../../src/cam/engine.js';
+import * as persistence from '../../../src/projects/project-persistence.js';
+import {serializeProject as encodePortableProject,parseProject as decodePortableProject} from '../../../src/projects/project.js';
 
 // Execute the app's file/session handlers with controlled I/O. The geometry is
 // synthetic; these regressions never read or write a user's project files.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
  assert.ok(match,'app function exists: '+name);

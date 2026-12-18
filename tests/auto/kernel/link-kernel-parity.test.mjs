@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {createLinkMotion} from '../../../dist/link-kernel.js';
-import {stoppedLinearMotionDuration} from '../../../dist/machine-motion.js';
-import {applyLocalLinks} from '../../../dist/local-links.js';
-import {generate,gcode,toWork,resolveOrigin} from '../../../dist/engine.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {createLinkMotion} from '../../../src/cam/link-kernel.js';
+import {stoppedLinearMotionDuration} from '../../../src/machines/machine-motion.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {generate,gcode,toWork,resolveOrigin} from '../../../src/cam/engine.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
 
 const model={size:[20,20,8],triangles:[[0,0,-8,20,0,-8,20,20,-8],[0,0,-8,20,20,-8,0,20,-8]]};

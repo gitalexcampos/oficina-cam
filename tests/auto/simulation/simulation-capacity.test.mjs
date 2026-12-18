@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {Simulation,motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {createProgram} from '../../../dist/program.js';
+import {Simulation,motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
 
 const p={operation:'parallel',tool:'flat',diameter:2,flute:12,feed:780,plunge:140,rpm:12000,safe:5,resolution:.25,marginX:0,marginY:0,top:0,depth:1,allowance:0,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y-'};
 const first={p,modelSize:[8,6,4],paths:[[[.11111,.22222,-1],[.11112,.22223,-1],[3.44444,.22222,-1],[3.44444,2.22222,-1]],[[6,4,-2],[1,4,-2]]],pathFeeds:[460,620]};

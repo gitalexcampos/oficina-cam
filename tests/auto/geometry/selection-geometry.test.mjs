@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cadFaceIdAt,cadFaceSelection,createCADFaceGeometry,cadFaceOutline,createSelectionGeometry} from '../../../dist/selection-geometry.js';
+import {cadFaceIdAt,cadFaceSelection,createCADFaceGeometry,cadFaceOutline,createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
 
 // Independent polygon/rectangle-union answers. None of these use the CAM
 // raster, projected-union builder, or its own clearance certificates.

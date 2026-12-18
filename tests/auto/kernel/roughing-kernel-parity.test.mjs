@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
-import {generate,gcode,validatedHybridStops} from '../../../dist/engine.js';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
+import {generate,gcode,validatedHybridStops} from '../../../src/cam/engine.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
 
 // Separate processes keep the two engines' modules, caches and startup options independent.
 const reference=process.argv[2]==='--reference';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createFixtureObstacles} from '../../../dist/fixture-obstacles.js';
-import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
+import {createFixtureObstacles} from '../../../src/safety/fixture-obstacles.js';
+import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fixtures.js';
 const base={tool:'flat',diameter:4,flute:8,reach:20,shankDiameter:4,holderDiameter:12,holderLength:10,safe:5};
 const fixture=(extra={})=>validateFixtures([{id:'clamp',name:'Clamp',type:'box',x:0,y:0,z:0,width:2,depth:2,height:6,diameter:2,clearance:.5,...extra}]);
 const query=createFixtureObstacles(fixture(),base);

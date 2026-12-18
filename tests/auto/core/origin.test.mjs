@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
-import {resolveOrigin,generate,gcode,normalize} from '../../../dist/engine.js';
-import {motionPlan,Simulation} from '../../../dist/simulation.js';
+import {resolveOrigin,generate,gcode,normalize} from '../../../src/cam/engine.js';
+import {motionPlan,Simulation} from '../../../src/simulation/simulation.js';
 const p={operation:'parallel',diameter:4,step:1,resolution:.5,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:25,allowance:.2,margin:2,top:1,tool:'ball',direction:'x'},size=[10,20,5];
 assert.deepEqual(resolveOrigin(size,p).position,[0,0,0]);
 for(const ref of ['model','stock'])for(let point=0;point<9;point++)for(const zMode of ['model-top','stock-top','bottom','stock-bottom']){const m=ref==='stock'?2:0,zero=resolveOrigin(size,{...p,bottomMargin:3,originRef:ref,originPoint:point,originZ:zMode});assert.deepEqual(zero.position,[-m+(10+2*m)*(point%3)/2,-m+(20+2*m)*Math.floor(point/3)/2,zMode==='stock-bottom'?-8:zMode==='bottom'?-5:zMode==='stock-top'?1:0]);}

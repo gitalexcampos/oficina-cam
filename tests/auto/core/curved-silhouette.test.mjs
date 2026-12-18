@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {buildArea} from '../../../dist/area.js';
-import {curvedFace} from '../../../dist/curved-faces.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
-import {generate,fromWork,toWork} from '../../../dist/engine.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
+import {buildArea} from '../../../src/cam/2d/area.js';
+import {curvedFace} from '../../../src/geometry/curved-faces.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
+import {generate,fromWork,toWork} from '../../../src/cam/engine.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
 
 const base={operation:'parallel',meshMode:'adaptive',meshTolerance:.05,pathControl:'continuous',tool:'ball',diameter:1,flute:15,step:.4,resolution:4,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'x+',areaMode:'faces',faceSelectionMode:'curved',faceAngle:20};
 const curvedRectangle=(x0,y0,x1,y1,count=1024)=>{

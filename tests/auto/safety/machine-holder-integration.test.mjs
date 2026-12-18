@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {defaultMachineProfile,machineHolderKey} from '../../../dist/machine-profile.js';
-import {withMachineHolder,machineHolderResultMatches,migrateLegacyMachineHolder} from '../../../dist/machine-tool.js';
-import {generate,gcode} from '../../../dist/engine.js';
-import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {defaultMachineProfile,machineHolderKey} from '../../../src/machines/machine-profile.js';
+import {withMachineHolder,machineHolderResultMatches,migrateLegacyMachineHolder} from '../../../src/machines/machine-tool.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fixtures.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const small={...defaultMachineProfile(),holderDiameter:2,holderLength:5},large={...small,holderDiameter:12},unknown={...small,holderDiameter:null,holderLength:null};
 const p={operation:'face',tool:'flat',diameter:2,flute:4,reach:10,shankDiameter:2,holderDiameter:99,holderLength:99,feed:1200,plunge:300,rpm:15000,safe:5,depth:1,step:1,resolution:.5,top:0,marginX:0,marginY:0,allowance:0,direction:'x',faceZRef:'stock-top',faceExtension:1,facePattern:'zigzag',originRef:'stock',originPoint:4,originZ:'stock-top'};

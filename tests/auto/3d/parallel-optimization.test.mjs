@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,toWork,fromWork} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,toWork,fromWork} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncDuration,ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 // A densely faceted cylindrical cap extruded along Y. Its source sections are

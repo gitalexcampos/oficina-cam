@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../dist/tool-library.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../src/tools/tool-library.js';
 
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -31,7 +31,7 @@ function harness(){
  const eventLine=source.split('\n').find(line=>line.startsWith('for(const id of ids)$(id).addEventListener'));c.setupIds=[];c.setupChanged=()=>{};vm.runInContext(eventLine,c);
  return {c,strategies};
 }
-const html=fs.readFileSync('dist/index.html','utf8'),panel=html.slice(html.indexOf('<div id="parallel-smoothing-fields"'),html.indexOf('<div id="contour-fields"'));
+const html=fs.readFileSync('src/index.html','utf8'),panel=html.slice(html.indexOf('<div id="parallel-smoothing-fields"'),html.indexOf('<div id="contour-fields"'));
 assert.match(panel,/<input id="smoothPath" type="checkbox"> Suavizar percurso/);assert.match(panel,/<label id="smoothing-tolerance-field" hidden>/);
 assert.match(panel,/<input id="smoothingTolerance" type="number" value="0.01" min="0" step="any">/);
 {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {initProjectTabsUI} from '../../../dist/project-tabs.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {initProjectTabsUI} from '../../../src/projects/project-tabs.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 function fixture(){
  const all=[];const doc={activeElement:null};
@@ -28,7 +28,7 @@ setLanguage('en',{persist:false});
  setLanguage('pt',{persist:false});assert.equal(f.byId('project-tab-new').attributes['aria-label'],'Novo projeto');
  const closing=f.ui.askClose({name:'Other'});f.ui.destroy();assert.equal(await closing,'cancel');
 }
-const workspace=fs.readFileSync('dist/workspace.js','utf8');
+const workspace=fs.readFileSync('src/ui/workspace.js','utf8');
 const fileRibbon=workspace.slice(workspace.indexOf('const fileCommands'),workspace.indexOf('const importButton'));
 assert.match(fileRibbon,/'project-open'/);
 assert.doesNotMatch(fileRibbon,/'project-new'/,'New remains in the project tabs');

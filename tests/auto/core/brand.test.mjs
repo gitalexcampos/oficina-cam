@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {BRAND_NAME,BRAND_ICON_SVG,BRAND_ICON_DATA_URI,initBrandUI} from '../../../dist/brand.js';
+import {BRAND_NAME,BRAND_ICON_SVG,BRAND_ICON_DATA_URI,initBrandUI} from '../../../src/app/brand.js';
 
 // Verify the asset is genuinely self-contained, including its encoded form.
 assert.equal(decodeURIComponent(BRAND_ICON_DATA_URI.slice(BRAND_ICON_DATA_URI.indexOf(',')+1)),BRAND_ICON_SVG);

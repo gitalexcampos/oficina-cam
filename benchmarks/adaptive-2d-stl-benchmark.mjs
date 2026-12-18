@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import { parseSTL,generate } from '../dist/engine.js';
-import { detectCavity } from '../dist/cavity.js';
-import { defaultMachineProfile } from '../dist/machine-profile.js';
-import { motionPlan } from '../dist/simulation.js';
+import { parseSTL,generate } from '../src/cam/engine.js';
+import { detectCavity } from '../src/cam/3d/cavity.js';
+import { defaultMachineProfile } from '../src/machines/machine-profile.js';
+import { motionPlan } from '../src/simulation/simulation.js';
 import { fixture } from '../tests/helpers/adaptive-2d-benchmark-fixtures.mjs';
 
 const [file,...requested]=process.argv.slice(2);

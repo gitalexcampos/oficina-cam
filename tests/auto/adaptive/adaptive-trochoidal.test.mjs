@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {trochoidalPasses} from '../../../dist/adaptive-trochoidal.js';
-import {generate,validatedHybridStops} from '../../../dist/engine.js';
-import {certifyTransferEngagement,sweptStock,sweepAlreadyClear} from '../../../dist/adaptive-2d.js';
-import {adaptiveLinkSweepIsClear} from '../../../dist/adaptive-2d-links.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {trochoidalPasses} from '../../../src/cam/adaptive/adaptive-trochoidal.js';
+import {generate,validatedHybridStops} from '../../../src/cam/engine.js';
+import {certifyTransferEngagement,sweptStock,sweepAlreadyClear} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {adaptiveLinkSweepIsClear} from '../../../src/cam/adaptive/adaptive-2d-links.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 const params={operation:'adaptive3d',adaptiveEngagement:true,tool:'flat',
  diameter:4,flute:18,step:1,meshMode:'adaptive',meshTolerance:.2,resolution:.3,
  feed:800,plunge:120,rpm:12000,safe:8,depth:2,allowance:.2,marginX:0,marginY:0,

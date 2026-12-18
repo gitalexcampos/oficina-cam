@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {reliefMesh} from '../../../dist/heightmap.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {reliefMesh} from '../../../src/images/heightmap.js';
 
 const rad=Math.PI/180;
 function frustum(length,radius,r2=radius,count=8){

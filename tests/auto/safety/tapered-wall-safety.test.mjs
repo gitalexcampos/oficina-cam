@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createSurfaceOracle} from '../../../dist/surface-resolution.js';
-import {generate,gcode,fromWork} from '../../../dist/engine.js';
+import {createSurfaceOracle} from '../../../src/cam/3d/surface-resolution.js';
+import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
 
 const tool={tool:'tapered-ball',diameter:1,flute:20,reach:40,taperAngle:4.18,allowance:0,operation:'parallel'};
 const angle=4.18*Math.PI/180,tipRadius=.5,joinRadius=tipRadius*Math.cos(angle),joinZ=tipRadius*(1-Math.sin(angle)),coneSlope=Math.tan(angle),radius=joinRadius+(20-joinZ)*coneSlope;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {compactLinearPaths} from '../../../dist/path-compaction.js';
-import {resolveOrigin,gcode,toWork} from '../../../dist/engine.js';
+import {compactLinearPaths} from '../../../src/cam/path-compaction.js';
+import {resolveOrigin,gcode,toWork} from '../../../src/cam/engine.js';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 
 const p={operation:'parallel',safe:10,feed:1200,plunge:300,rpm:10000,diameter:4,flute:20,allowance:0,top:0,originRef:'custom',originX:.1234,originY:.5678,originZ:'custom',originZValue:.4567,originAxis:'y-'};

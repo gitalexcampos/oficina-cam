@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {resolveOrigin,toWork,fromWork,gcode,validatedPathMicroLifts,pathMicroLiftRuns,pathSegmentFeed,motionFeedValue} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {fitMach3Arcs,validatedPathArcs} from '../../../dist/arc-motion.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {motionDisplayParts} from '../../../dist/path-display.js';
+import {resolveOrigin,toWork,fromWork,gcode,validatedPathMicroLifts,pathMicroLiftRuns,pathSegmentFeed,motionFeedValue} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {fitMach3Arcs,validatedPathArcs} from '../../../src/cam/arc-motion.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {motionDisplayParts} from '../../../src/ui/path-display.js';
 
 // Decode the actual modal NC independently, including feeds restored after G0.
 function decode(text,start){

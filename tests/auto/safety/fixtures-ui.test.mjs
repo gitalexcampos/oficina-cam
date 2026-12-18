@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {initFixtureUI} from '../../../dist/fixtures-ui.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {initFixtureUI} from '../../../src/safety/fixtures-ui.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 setLanguage('pt',{persist:false});
 function harness(){

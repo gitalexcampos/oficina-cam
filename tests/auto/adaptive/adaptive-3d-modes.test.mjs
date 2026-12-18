@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {generate,gcode,validate,validatedHybridStops} from '../../../dist/engine.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {generate,gcode,validate,validatedHybridStops} from '../../../src/cam/engine.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {expandModalNC,ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const model=demoAdaptive3D(),machine=defaultMachineProfile();

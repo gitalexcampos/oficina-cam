@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createHybridLinks} from '../../../dist/adaptive-hybrid-links.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {stoppedLinearMotionDuration,trapezoidalMotion} from '../../../dist/machine-motion.js';
+import {createHybridLinks} from '../../../src/cam/adaptive/adaptive-hybrid-links.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {stoppedLinearMotionDuration,trapezoidalMotion} from '../../../src/machines/machine-motion.js';
 
 const z=-2,radius=1.5,origin={position:[0,0,0],axes:[[1,0,0],[0,1,0],[0,0,1]]};
 const p={safe:20,feed:800,plunge:120},machine=defaultMachineProfile();

@@ -4,12 +4,16 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {deserialize,serialize} from 'node:v8';
 
-const moduleAt=(root,name)=>import(pathToFileURL(resolve(root,'dist',name+'.js')).href);
+async function moduleAt(root,name){
+ const catalog=resolve(root,'scripts/build/sources.mjs');
+ const file=existsSync(catalog)?(await import(pathToFileURL(catalog))).sourcePath(name+'.js'):resolve(root,'dist',name+'.js');
+ return import(pathToFileURL(file));
+}
 
 async function prepare(root){
  const {generate,demo}=await moduleAt(root,'engine');

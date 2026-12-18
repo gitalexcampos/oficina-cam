@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {detectCavity,createCavityGeometry} from '../../../dist/cavity.js';
-import {buildArea} from '../../../dist/area.js';
-import {generate,gcode,toWork,fromWork} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
-import {createProgram,snapshotOperationResult,programGcode} from '../../../dist/program.js';
+import {detectCavity,createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+import {buildArea} from '../../../src/cam/2d/area.js';
+import {generate,gcode,toWork,fromWork} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
+import {createProgram,snapshotOperationResult,programGcode} from '../../../src/postprocessors/program.js';
 
 // Analytic fixtures: watertight horizontal terraces joined by vertical walls.
 // An undefined height denotes a through opening, with neither roof nor floor.

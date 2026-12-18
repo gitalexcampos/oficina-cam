@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject,PROJECT_VERSION} from '../../../dist/project.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {saveLibraryMachine,deleteLibraryMachine} from '../../../dist/machine-library.js';
+import {serializeProject,parseProject,PROJECT_VERSION} from '../../../src/projects/project.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {saveLibraryMachine,deleteLibraryMachine} from '../../../src/machines/machine-library.js';
 const model={size:[4,4,2],triangles:[[0,0,-2,4,0,0,0,4,0]]},parameters={operation:'parallel',tool:'ball',diameter:4,flute:12,feed:1800,plunge:300,rpm:15000,step:.1,meshTolerance:.01};
 const state={name:'Projeto portátil',modelName:'Teste.stl',originalModel:model,rotation:[0,0,0],setup:{top:0,marginX:0,marginY:0},draft:{parameters,name:'Acabamento',toolNumber:2,editingId:null,pending:false},operations:[{id:1,name:'Acabamento',toolNumber:2,parameters,selected:true,needsAreaReview:false}],tools:[]};
 const defaults=defaultMachineProfile(),legacyRaw=serializeProject(state),legacy=parseProject(legacyRaw);assert.deepEqual(legacy.machine,defaults);assert.equal(Object.hasOwn(state,'machine'),false,'normalization never mutates a live legacy project');

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {generate,gcode,resolveOrigin,toWork,fromWork} from '../../../dist/engine.js';
-import {motionPlan,simulationMotionSegments,Simulation} from '../../../dist/simulation.js';
-import {createProgram,programGcode,snapshotOperationResult} from '../../../dist/program.js';
-import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../../../dist/path-display.js';
+import {generate,gcode,resolveOrigin,toWork,fromWork} from '../../../src/cam/engine.js';
+import {motionPlan,simulationMotionSegments,Simulation} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode,snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../../../src/ui/path-display.js';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 const xyz=(a,b)=>a.forEach((v,i)=>close(v,b[i]));

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {rotateModel,normalize,generate,gcode,resolveOrigin} from '../../../dist/engine.js';
-import {demoFaces,planarFace,faceOutline} from '../../../dist/area.js';
-import {createProgram} from '../../../dist/program.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {rotateModel,normalize,generate,gcode,resolveOrigin} from '../../../src/cam/engine.js';
+import {demoFaces,planarFace,faceOutline} from '../../../src/cam/2d/area.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 const model=demoFaces(),snapshot=structuredClone(model);
 const x=rotateModel(model,[90,0,0]),y=rotateModel(model,[0,90,0]),z=rotateModel(model,[0,0,90]);
 assert.deepEqual(x.size,[40,12,32]);assert.deepEqual(y.size,[12,32,40]);assert.deepEqual(z.size,[32,40,12]);

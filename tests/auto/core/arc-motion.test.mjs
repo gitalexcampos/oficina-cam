@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {fitMach3Arcs,mach3ArcSamples,validatedPathArcs} from '../../../dist/arc-motion.js';
-import {resolveOrigin,toWork,gcode,pathRetractHeight} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {fitMach3Arcs,mach3ArcSamples,validatedPathArcs} from '../../../src/cam/arc-motion.js';
+import {resolveOrigin,toWork,gcode,pathRetractHeight} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 
 // Independent G17/G90/G91.1 decoder: compare exact circular length and modal

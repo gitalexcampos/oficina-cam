@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createSurfaceOracle} from '../../../dist/surface-resolution.js';
-import {generate,toWork,fromWork} from '../../../dist/engine.js';
+import {createSurfaceOracle} from '../../../src/cam/3d/surface-resolution.js';
+import {generate,toWork,fromWork} from '../../../src/cam/engine.js';
 const p={operation:'parallel',tool:'flat',diameter:4,flute:30,taperAngle:7,step:1.6,resolution:.5,feed:1000,plunge:333,rpm:12000,safe:10,depth:2,allowance:.2,marginX:0,marginY:0,top:1,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.1};
 function plane(gx,gy){const z=(x,y)=>gx*x+gy*y-(gx+gy)*100;return {size:[100,100,(gx+gy)*100],triangles:[[0,0,z(0,0),100,0,z(100,0),100,100,0],[0,0,z(0,0),100,100,0,0,100,z(0,100)]]};}
 function support(tool,g){const r=2;if(tool==='flat')return r*g;if(tool==='ball')return r*(Math.sqrt(1+g*g)-1);const a=7*Math.PI/180,rt=r*Math.cos(a),zt=r*(1-Math.sin(a)),radius=rt+(p.flute-zt)*Math.tan(a);return Math.max(r*(Math.sqrt(1+g*g)-1),g>1/Math.tan(a)?radius*g-p.flute:-Infinity);}

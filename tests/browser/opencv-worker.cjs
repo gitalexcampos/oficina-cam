@@ -1,14 +1,15 @@
 // Verify the modular worker under the same script policy as the desktop app.
 const {chromium}=require('playwright-core'),http=require('node:http'),path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{
- const dist=path.join(__dirname,'../../dist'),paths=['/photo-contrast-worker.js','/vendor/opencv-4.10.0/opencv.js','/photo-local-contrast.js'];
+ const {runtimeBytes}=await import('../../scripts/build/sources.mjs');
+ const paths=['/photo-contrast-worker.js','/vendor/opencv-4.10.0/opencv.js','/photo-local-contrast.js'];
  const csp=JSON.parse(fs.readFileSync(path.join(__dirname,'../../src-tauri/tauri.conf.json'),'utf8')).app.security.csp;
  const srv=http.createServer((req,res)=>{
   res.setHeader('Content-Security-Policy',csp);
   if(req.url==='/favicon.ico'){res.writeHead(204).end();return;}
   if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><title>OpenCV offline test</title>');return;}
   if(!paths.includes(req.url)){res.writeHead(404).end();return;}
-  res.setHeader('Content-Type','application/javascript');fs.createReadStream(path.join(dist,req.url)).pipe(res);
+  res.setHeader('Content-Type','application/javascript');res.end(runtimeBytes(req.url.slice(1)));
  });
  await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));
  let browser;

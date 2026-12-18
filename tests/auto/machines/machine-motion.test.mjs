@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {createMachineMotionTiming,timedMachineMotionSegments,trapezoidalMotion,segmentMotionFraction} from '../../../dist/machine-motion.js';
-import {motionPlan,Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {operationTimeEstimate,machiningTimeSummary} from '../../../dist/time-estimate.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {resolveOrigin,gcode} from '../../../dist/engine.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {createMachineMotionTiming,timedMachineMotionSegments,trapezoidalMotion,segmentMotionFraction} from '../../../src/machines/machine-motion.js';
+import {motionPlan,Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {operationTimeEstimate,machiningTimeSummary} from '../../../src/cam/time-estimate.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {resolveOrigin,gcode} from '../../../src/cam/engine.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 const near=(a,b,e=1e-8)=>assert(Math.abs(a-b)<=e,`${a} ≈ ${b}`),machine={...defaultMachineProfile(),maxFeed:1200,rapidFeed:1200,acceleration:100};
 const factory=segments=>function*(){yield* segments;return {start:segments[0]?.a??[0,0,0]};};
 const line=(a,b,extra={})=>({a,b,kind:'cut',feed:6000,...extra});

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {initMaterialPresets} from '../../../dist/material-presets-ui.js';
+import {initMaterialPresets} from '../../../src/tools/material-presets-ui.js';
 
 // The real UI handlers receive only current-operation access. Saved operations
 // and library data are deliberately separate to detect accidental mutation.
@@ -87,6 +87,6 @@ function harness({getMaterials}={}){
  materials=[{id:'softwood',label:'Madeira da outra fresa'}];h.current.libraryToolId='different-tool';h.ui.refresh();assert.equal(select.value,'');assert.equal(n.get('material-preset-apply').disabled,true);assert.equal(h.applications.length,1);
  materials.push({id:'custom-new',label:'Novo material'});h.ui.choose('custom-new');assert.equal(select.value,'custom-new');assert.equal(n.get('material-preset-apply').disabled,false);
 }
-const html=fs.readFileSync('dist/index.html','utf8');assert.match(html,/<section><h2><b>05<\/b> Ferramenta e corte<\/h2><div id="material-presets"><\/div>/);
-const uiSource=fs.readFileSync('dist/material-presets-ui.js','utf8');assert.match(uiSource,/<h3>Presets para esta operação<\/h3>/);assert.doesNotMatch(uiSource,/Presets desta fresa|material-preset-preview|material-preset-context|material-preset-notes/);
+const html=fs.readFileSync('src/index.html','utf8');assert.match(html,/<section><h2><b>05<\/b> Ferramenta e corte<\/h2><div id="material-presets"><\/div>/);
+const uiSource=fs.readFileSync('src/tools/material-presets-ui.js','utf8');assert.match(uiSource,/<h3>Presets para esta operação<\/h3>/);assert.doesNotMatch(uiSource,/Presets desta fresa|material-preset-preview|material-preset-context|material-preset-notes/);
 console.log('PASS: material preset stored flute count with legacy fallback, preview-only selection, explicit operation-only apply, fresh-context confirmation, blocked/invalid/busy states, inline failures, compact operation controls and reset.');

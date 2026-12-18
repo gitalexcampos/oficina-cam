@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,heightGrid} from '../../../dist/engine.js';
-import {createParallelGrid} from '../../../dist/parallel-grid.js';
-import {cutterProfile} from '../../../dist/cutter.js';
+import {generate,gcode,heightGrid} from '../../../src/cam/engine.js';
+import {createParallelGrid} from '../../../src/cam/3d/parallel-grid.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
 
 const base={operation:'parallel',tool:'ball',diameter:2,flute:12,reach:20,taperAngle:4.18,
  step:.5,resolution:.4,feed:1000,plunge:200,rpm:12000,safe:8,depth:2,allowance:.05,

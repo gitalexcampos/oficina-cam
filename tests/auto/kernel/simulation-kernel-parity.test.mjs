@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 const base={operation:'parallel',tool:'flat',diameter:3,flute:8,step:.6,depth:1.1,resolution:.5,
  top:.5,marginX:.5,marginY:1,bottomMargin:.25,allowance:.12};

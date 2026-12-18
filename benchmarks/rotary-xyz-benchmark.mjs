@@ -31,7 +31,8 @@ assert.equal(hashes.size,1,'3-axis toolpaths changed');
 
 // Surface of a twisted lobe with two closed ends, 31,040 triangles.
 function source(){return `
-import {normalize,rotateModel,generate} from './dist/engine.js';
+import {existsSync} from 'node:fs';
+const {normalize,rotateModel,generate}=await import(existsSync('src/cam/engine.js')?'./src/cam/engine.js':'./dist/engine.js');
 import {createHash} from 'node:crypto';
 const verts=[], n=96, sides=160, L=100, v=(i,j)=>{
  const a=j*2*Math.PI/sides;

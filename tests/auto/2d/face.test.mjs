@@ -1,7 +1,7 @@
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {generate,gcode,resolveFaceTarget} from '../../../dist/engine.js';
-import {Simulation,motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,resolveFaceTarget} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan} from '../../../src/simulation/simulation.js';
 const model={size:[20,12,8],triangles:[]},p={operation:'face',diameter:6,step:3.5,resolution:.4,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:5,allowance:.2,margin:2,top:2.5,tool:'flat',direction:'x',faceZ:-2.5,faceZRef:'stock-top',faceExtension:2,facePattern:'zigzag',originRef:'stock',originPoint:4,originZ:'stock-top'};
 for(const meshMode of ['fixed','adaptive'])for(const direction of ['x','y'])for(const facePattern of ['zigzag','oneway']){
  const r=generate(model,{...p,meshMode,meshTolerance:.1,direction,facePattern}),along=direction==='x'?0:1,cross=1-along;

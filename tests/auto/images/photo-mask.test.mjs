@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {photoMaskLimits} from '../../../dist/photo-mask.js';
-import {photoEncode,photoMachiningPaths} from '../../../dist/photo-vcarve.js';
+import {photoMaskLimits} from '../../../src/images/photo-mask.js';
+import {photoEncode,photoMachiningPaths} from '../../../src/images/photo-vcarve.js';
 
 const tool={tool:'vbit',flute:4,diameter:6,vAngle:60,tipDiameter:.44,depth:.6};
 const slope=Math.tan(tool.vAngle*Math.PI/360);

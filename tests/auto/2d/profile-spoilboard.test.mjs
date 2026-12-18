@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,resolveMachiningLimits} from '../../../dist/engine.js';
-import {Simulation,motionPlan,sweptHeight} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../dist/dxf.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {generate,gcode,resolveMachiningLimits} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan,sweptHeight} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
 const model={size:[40,30,10],triangles:[

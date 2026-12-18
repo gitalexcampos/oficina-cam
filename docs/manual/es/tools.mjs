@@ -265,8 +265,8 @@ html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso
 cd oficina-cam
 npm ci
 npm start</code></pre>
-<p>Abra <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. El servidor proporciona la versión modular en <code>dist/</code>. Recargue el navegador después de editar los módulos. Para detener el servidor en el terminal, utilice Ctrl+C. Si el puerto ya está ocupado, compruebe si se está ejecutando otra instancia.</p>
-<p>No abra directamente <code>dist/index.html</code> como sustituto de la versión portátil: los módulos y el Worker están organizados para ejecutarse mediante el servidor local.</p>
+<p>Abra <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. El servidor proporciona la versión modular en <code>src/</code>. Recargue el navegador después de editar los módulos. Para detener el servidor en el terminal, utilice Ctrl+C. Si el puerto ya está ocupado, compruebe si se está ejecutando otra instancia.</p>
+<p>No abra directamente <code>src/index.html</code> como sustituto de la versión portátil: los módulos y el Worker están organizados para ejecutarse mediante el servidor local.</p>
 <h2 id="instalacao-portatil">Generar la aplicación para usarla sin conexión</h2>
 <pre><code>npm run build</code></pre>
 <p>Para publicar la web, use toda la carpeta site/. Incluye seis manuales, workers, Open CASCADE y OpenCV. Copiar solo site/index.html impide algunas importaciones.</p>
@@ -278,7 +278,7 @@ npm run manual</code></pre>
 <h2 id="instalacao-organizacao">Organización y actualización</h2>
 <table><thead><tr><th>Ubicación</th><th>Contenido</th></tr></thead><tbody>
 <tr><td>Rama main</td><td>Código modular, pruebas, documentación, imágenes y scripts.</td></tr>
-<tr><td>dist/</td><td>Módulos editables de la interfaz, geometría, estrategias, simulación y persistencia.</td></tr>
+<tr><td>src/</td><td>Módulos editables de la interfaz, geometría, estrategias, simulación y persistencia.</td></tr>
 <tr><td>site/</td><td>Salida generada del build; no es el lugar donde se edita la aplicación.</td></tr>
 <tr><td>Rama gh-pages</td><td>Archivos publicados mediante GitHub Pages.</td></tr>
 </tbody></table>

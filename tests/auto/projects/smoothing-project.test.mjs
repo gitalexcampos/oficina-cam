@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const model={triangles:[[0,0,-1,10,0,0,0,10,0]],size:[10,10,1]};
 const state={name:'Suavização opcional',modelName:'Exemplo.stl',originalModel:model,rotation:[0,0,0],setup:{},draft:{parameters:{operation:'parallel',smoothPath:true,smoothingTolerance:null},name:'Rascunho',toolNumber:2,editingId:null,pending:true},operations:[{id:1,name:'Legado',toolNumber:2,parameters:{operation:'parallel'}},{id:2,name:'Suavizado',toolNumber:2,parameters:{operation:'parallel',smoothPath:true,smoothingTolerance:.02}},{id:3,name:'Desligado',toolNumber:2,parameters:{operation:'parallel',smoothPath:false,smoothingTolerance:.03}}],tools:[]};

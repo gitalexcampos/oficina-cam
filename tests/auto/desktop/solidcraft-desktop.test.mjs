@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createSolidCraftController,installSolidCraftUI} from '../../../dist/solidcraft-desktop.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {createSolidCraftController,installSolidCraftUI} from '../../../src/desktop/solidcraft-desktop.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 setLanguage('pt',{persist:false}); // This fixture checks authored Portuguese UI labels.
 

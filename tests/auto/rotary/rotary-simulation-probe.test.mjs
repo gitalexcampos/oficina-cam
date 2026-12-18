@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {createRotarySimulationProbe} from '../../../dist/rotary-collisions.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {createRotarySimulationProbe} from '../../../src/cam/rotary/rotary-collisions.js';
 
 const axis={side:'x-',chuck:{diameter:50,length:20},
  jaws:{count:2,phase:0,depth:8,gripDiameter:20,width:2,height:3},

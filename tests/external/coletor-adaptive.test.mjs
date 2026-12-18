@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {expandModalNC,ncDuration} from '../helpers/nc-test-parser.mjs';
 import fs from 'node:fs';
-import {parseSTL,generate,gcodeLines,toWork,fromWork} from '../../dist/engine.js';
-import {Simulation,sweptHeight,simulationMotionSegments} from '../../dist/simulation.js';
-import {createProgram,programGcodeLines} from '../../dist/program.js';
+import {parseSTL,generate,gcodeLines,toWork,fromWork} from '../../src/cam/engine.js';
+import {Simulation,sweptHeight,simulationMotionSegments} from '../../src/simulation/simulation.js';
+import {createProgram,programGcodeLines} from '../../src/postprocessors/program.js';
 
 // The user's STL is intentionally not bundled with the source archive.
 // Run: node tests/external/coletor-adaptive.test.mjs "path/to/Suporte Coletor 60mm.stl"

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {photoBlock,photoEncode,photoPaths,photoDecode} from '../../../dist/photo-vcarve.js';
-import {photoDepthGrid,photoGrooveGeometry,photoFinishSettings} from '../../../dist/photo-finish.js';
-import {generate,gcode,fromWork} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {photoBlock,photoEncode,photoPaths,photoDecode} from '../../../src/images/photo-vcarve.js';
+import {photoDepthGrid,photoGrooveGeometry,photoFinishSettings} from '../../../src/images/photo-finish.js';
+import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const finish={version:1,mode:'p1',lock:'spacing',reserve:.1,zError:.04,tipError:.02,minDepth:.06,filter:true,protect:true};

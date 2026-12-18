@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {detectCavity,createCavityGeometry,selectedCavities} from '../../../dist/cavity.js';
-import {buildArea} from '../../../dist/area.js';
-import {generate,gcode,toWork,fromWork} from '../../../dist/engine.js';
-import {Simulation,motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {createProgram,snapshotOperationResult,programGcode} from '../../../dist/program.js';
+import {detectCavity,createCavityGeometry,selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {buildArea} from '../../../src/cam/2d/area.js';
+import {generate,gcode,toWork,fromWork} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {createProgram,snapshotOperationResult,programGcode} from '../../../src/postprocessors/program.js';
 
 // Independent analytic solids: flat terraces, rectangular pockets and islands.
 function multiHeightSolid(xs,ys,at,bottom=-11){

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {initStartupUI} from '../../../dist/startup.js';
-import {setLanguage,getLanguage} from '../../../dist/i18n.js';
-import {STARTUP_HIDDEN_KEY} from '../../../dist/ui-preferences.js';
-import {captureAppSettings,serializeAppSettings} from '../../../dist/app-settings.js';
-import {defaultLibraryTools} from '../../../dist/tool-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {defaultPresetForTool} from '../../../dist/preset-library.js';
+import {initStartupUI} from '../../../src/app/startup.js';
+import {setLanguage,getLanguage} from '../../../src/i18n/i18n.js';
+import {STARTUP_HIDDEN_KEY} from '../../../src/ui/ui-preferences.js';
+import {captureAppSettings,serializeAppSettings} from '../../../src/app/app-settings.js';
+import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {defaultPresetForTool} from '../../../src/tools/preset-library.js';
 
 // These UI fixtures assert Portuguese labels and locale formatting explicitly.
 // Fresh-install English and stored language choices are covered by i18n.test.

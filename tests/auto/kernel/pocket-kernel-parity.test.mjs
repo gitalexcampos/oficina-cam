@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {contourIsolines,demoContours2D} from '../../../dist/contours-2d.js';
-import {createPocketKernel} from '../../../dist/pocket-kernel.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {contourIsolines,demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {createPocketKernel} from '../../../src/cam/2d/pocket-kernel.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 
 const model=demoContours2D(),base={operation:'contours2d',tool:'flat',diameter:4,flute:20,reach:40,step:3.2,resolution:.5,
  feed:1800,plunge:300,rpm:15000,safe:10,depth:1.5,allowance:0,marginX:8,marginY:8,top:1,direction:'x',

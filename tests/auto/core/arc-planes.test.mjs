@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {fitMach3Arcs,mach3ArcSamples,validatedPathArcs,mach3ArcPlane} from '../../../dist/arc-motion.js';
-import {resolveOrigin,toWork,fromWork,gcode} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {fitMach3Arcs,mach3ArcSamples,validatedPathArcs,mach3ArcPlane} from '../../../src/cam/arc-motion.js';
+import {resolveOrigin,toWork,fromWork,gcode} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 import {expandModalNC,ncDuration,ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const p={operation:'parallel',tool:'ball',diameter:4,flute:30,resolution:.5,feed:1500,plunge:333,rpm:12000,safe:40,depth:4,allowance:0,marginX:0,marginY:0,top:0,direction:'x',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567};

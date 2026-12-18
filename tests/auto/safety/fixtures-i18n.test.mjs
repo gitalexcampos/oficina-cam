@@ -1,12 +1,12 @@
+import {runtimeSource} from '../../../scripts/build/sources.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import {translateText} from '../../../dist/i18n.js';
-import {I18N_EXTRA} from '../../../dist/i18n-extra.js';
-import {I18N_EUROPE} from '../../../dist/i18n-europe.js';
-import {I18N_RU} from '../../../dist/i18n-ru.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {I18N_EXTRA} from '../../../src/i18n/i18n-extra.js';
+import {I18N_EUROPE} from '../../../src/i18n/i18n-europe.js';
+import {I18N_RU} from '../../../src/i18n/i18n-ru.js';
 const targets=['en','es','de','it','fr','ru'];
-import {applyFixtureAvoidance} from '../../../dist/fixture-paths.js';
-import {assertFixtureClearance} from '../../../dist/fixtures.js';
+import {applyFixtureAvoidance} from '../../../src/safety/fixture-paths.js';
+import {assertFixtureClearance} from '../../../src/safety/fixtures.js';
 
 // Reproduce the actual CAM error, not a translation of only its UI prefix.
 let blocked;
@@ -19,7 +19,7 @@ assert.equal(translateText(blocked,'pt'),blocked);
 // silently regress into partial translations. Parameter names remain intact.
 let audited=0;
 for(const file of ['fixtures.js','fixture-obstacles.js','fixture-paths.js']){
- const source=fs.readFileSync('dist/'+file,'utf8');
+ const source=runtimeSource(file);
  for(const match of source.matchAll(/(?:Error\(|throw Error\()'([^']+)'/g)){
   const phrase=match[1].trim();if(phrase==='Fixador “')continue;
   assert(I18N_EXTRA[phrase],file+': missing authored translation for '+phrase);

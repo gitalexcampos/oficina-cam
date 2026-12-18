@@ -1,25 +1,25 @@
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {planarWallWarning} from '../../../dist/planar-wall-warning.js';
-import {translateText,selectedOperationsLabel} from '../../../dist/i18n.js';
-import {updateSimulationAlert} from '../../../dist/simulation-alerts.js';
-import {monitorSimulation} from '../../../dist/simulation-safety.js';
-import {flatFinishIcon} from '../../../dist/workspace.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {planarWallWarning} from '../../../src/cam/2d/planar-wall-warning.js';
+import {translateText,selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {updateSimulationAlert} from '../../../src/safety/simulation-alerts.js';
+import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
+import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as planarContext from '../../../dist/program.js';
-import * as machiningTime from '../../../dist/time-estimate.js';
-import {generate,normalize} from '../../../dist/engine.js';
-import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,requiresToolChange,toolSignature} from '../../../dist/program.js';
-import {cutterProfile,cutterLabel} from '../../../dist/cutter.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
+import * as planarContext from '../../../src/postprocessors/program.js';
+import * as machiningTime from '../../../src/cam/time-estimate.js';
+import {generate,normalize} from '../../../src/cam/engine.js';
+import {createProgram,programGcodeLines,snapshotOperationResult,operationNames,requiresToolChange,toolSignature} from '../../../src/postprocessors/program.js';
+import {cutterProfile,cutterLabel} from '../../../src/tools/cutter.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 
 // Run the application's actual selection and drawing functions. Only the DOM,
 // Canvas and simulation scheduler are replaced; record which complete result
 // reaches the path renderer rather than asserting implementation text.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
  assert.ok(match,'app function exists: '+name);
@@ -133,7 +133,7 @@ assert.deepEqual(c.entries.map(entry=>entry.selected),[true,false]);
 c.simPlaying=false;c.sim.time=50;c.simTarget=50;assert.deepEqual(h.draw(),[],'paused simulation hides paths by default');
 vm.runInContext(source.split('\n').find(line=>line.startsWith("$('sim-material').onchange=")),c);
 const materialSimulation=c.sim,materialParameters=plain(c.entries.map(entry=>entry.parameters));
-const stockMenu=fs.readFileSync('dist/index.html','utf8').match(/<select id="sim-material">([\s\S]*?)<\/select>/)[1];
+const stockMenu=fs.readFileSync('src/index.html','utf8').match(/<select id="sim-material">([\s\S]*?)<\/select>/)[1];
 const stockOptions=[...stockMenu.matchAll(/<option value="([^"]+)"[^>]*>([^<]+)<\/option>/g)];
 assert.deepEqual(stockOptions.map(option=>option[1]),['default','walnut','oak','pine','ipe','peroba','mdf','plywood','aluminum','graphite','steel']);
 assert.deepEqual(stockOptions.filter(([tag])=>tag.includes('data-wood')).map(option=>option[1]),

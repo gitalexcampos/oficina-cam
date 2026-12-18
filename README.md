@@ -47,7 +47,7 @@
 
 Use Node.js 24. From the repository root, run `npm ci` and `npm start`, then open [localhost:4173](http://127.0.0.1:4173/).
 
-- **Web.** Edit the source in [`dist/`](dist/). Run `npm test` for regressions and `npm run build` to generate the web app and six manuals in `site/`.
+- **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and six manuals in `site/`.
 - **CAM kernel.** The [Rust kernel](roughing-core/README.md) ships as WebAssembly. After changing Rust code, run `npm run build:roughing` before testing the app.
 - **Desktop.** Follow the [Tauri setup](GUIDE.md#build-the-desktop-application), then use `npm run desktop:dev`. The [portable build](GUIDE.md#build-the-portable-app-and-offline-manuals) runs from a local HTML file. Generate the app and offline manuals with `npm run portable` and `npm run manual`.
 - **Contributing.** Include the operation, tool, settings and steps to reproduce a bug. Share only models you have permission to publish. See the [MIT license](LICENSE) and [third-party notices](GUIDE.md#license).

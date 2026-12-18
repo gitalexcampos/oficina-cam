@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {TOOL_LIBRARY_KEY,validateLibraryTool,readToolLibrary,saveLibraryTool,deleteLibraryTool,importToolLibrary,serializeToolLibrary,parseToolLibrary} from '../../../dist/tool-library.js';
-import {syncFeedPerTooth,syncCuttingParameters} from '../../../dist/feed-per-tooth.js';
+import {TOOL_LIBRARY_KEY,validateLibraryTool,readToolLibrary,saveLibraryTool,deleteLibraryTool,importToolLibrary,serializeToolLibrary,parseToolLibrary} from '../../../src/tools/tool-library.js';
+import {syncFeedPerTooth,syncCuttingParameters} from '../../../src/tools/feed-per-tooth.js';
 const memory=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};};
 const storage=memory(),flat={name:' Topo reto Ø6 ',toolNumber:1,tool:'flat',diameter:6,flute:25,feed:800,plunge:150,rpm:12000,notes:'Alumínio — conferir corte'},ball={...flat,name:'Esférica Ø4',toolNumber:2,tool:'ball',diameter:4};
 assert.deepEqual(readToolLibrary(storage),[]);const first=saveLibraryTool(storage,flat),second=saveLibraryTool(storage,ball);assert.equal(first.name,'Topo reto Ø6');assert.notEqual(first.id,second.id);assert.deepEqual(readToolLibrary(storage),[first,second]);

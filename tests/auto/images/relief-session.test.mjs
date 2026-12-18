@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {createReliefSession,reliefDimensions,reliefSource} from '../../../dist/relief-session.js';
-import {decodeReliefPNG16} from '../../../dist/relief-png.js';
-import {generate,parseSTL} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
-import {saveDownload} from '../../../dist/desktop.js';
-import {reliefRecord,reopenRelief,canEditRelief} from '../../../dist/relief-project.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {createReliefSession,reliefDimensions,reliefSource} from '../../../src/images/relief-session.js';
+import {decodeReliefPNG16} from '../../../src/images/relief-png.js';
+import {generate,parseSTL} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
+import {saveDownload} from '../../../src/desktop/desktop.js';
+import {reliefRecord,reopenRelief,canEditRelief} from '../../../src/images/relief-project.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 
 const width=41,height=25,crop={x:0,y:0,w:width,h:height};
 const dimensions=reliefDimensions(20.5,3,2,crop);

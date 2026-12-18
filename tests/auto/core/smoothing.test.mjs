@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,resolveOrigin,resolveMachiningLimits,toWork} from '../../../dist/engine.js';
-import {applyPathSmoothing,simplifyCertifiedPath} from '../../../dist/path-smoothing.js';
-import {validatedPathArcs,fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,resolveOrigin,resolveMachiningLimits,toWork} from '../../../src/cam/engine.js';
+import {applyPathSmoothing,simplifyCertifiedPath} from '../../../src/cam/path-smoothing.js';
+import {validatedPathArcs,fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const base={operation:'parallel',tool:'flat',diameter:1,flute:12,reach:40,step:.5,resolution:.5,feed:1000,plunge:300,rpm:15000,safe:8,depth:2,allowance:0,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.04,smoothPath:true,smoothingTolerance:.01};

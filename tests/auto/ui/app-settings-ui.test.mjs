@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {initAppSettingsUI} from '../../../dist/app-settings-ui.js';
-import {captureAppSettings,serializeAppSettings} from '../../../dist/app-settings.js';
-import {defaultLibraryTools,TOOL_LIBRARY_KEY} from '../../../dist/tool-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {defaultPresetForTool} from '../../../dist/preset-library.js';
-import {LANGUAGE_STORAGE_KEY,translateText} from '../../../dist/i18n.js';
+import {initAppSettingsUI} from '../../../src/app/app-settings-ui.js';
+import {captureAppSettings,serializeAppSettings} from '../../../src/app/app-settings.js';
+import {defaultLibraryTools,TOOL_LIBRARY_KEY} from '../../../src/tools/tool-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {defaultPresetForTool} from '../../../src/tools/preset-library.js';
+import {LANGUAGE_STORAGE_KEY,translateText} from '../../../src/i18n/i18n.js';
 
 function memory(entries=[]){const data=new Map(entries);return {data,getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key)};}
 function documentStub(){return {createElement(){return {nodes:new Map(),set innerHTML(html){this.html=html;for(const [tag,id] of html.matchAll(/<[^>]+id="([^"]+)"[^>]*>/g))this.nodes.set(id,{hidden:/\bhidden\b/.test(tag),disabled:false,value:'',dataset:{},textContent:'',click(){this.clicked=true;}});},get innerHTML(){return this.html;},querySelector(selector){const node=this.nodes.get(selector.slice(1));assert.ok(node,'unknown selector '+selector);return node;}};}};}

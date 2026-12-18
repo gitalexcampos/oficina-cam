@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {exportBinarySTL,stlExportFilename,STL_EXPORT_MAX_TRIANGLES} from '../../../dist/stl-export.js';
-import {parseSTL,normalize,rotateModel} from '../../../dist/engine.js';
+import {exportBinarySTL,stlExportFilename,STL_EXPORT_MAX_TRIANGLES} from '../../../src/importers/stl-export.js';
+import {parseSTL,normalize,rotateModel} from '../../../src/cam/engine.js';
 
 const raw=[
  [12.123456789,27.7,45,32.678912345,27.7,45,12.123456789,53.333333333,45],

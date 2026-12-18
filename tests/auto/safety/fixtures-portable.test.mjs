@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
-import {generate,gcode} from '../../../dist/engine.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
-import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fixtures.js';
 
 const output=process.argv[2]??'portable-output/fixtures-preview';
 const build=spawnSync(process.execPath,['scripts/build/portable.mjs',output],{encoding:'utf8'});

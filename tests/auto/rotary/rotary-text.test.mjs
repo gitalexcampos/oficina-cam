@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {traceLettering} from '../../../dist/rotary-text.js';
-import {dxfBounds,dxfPaths,dxfStockModel,dxfTracePaths,prepareDXFDrawing,validateDXFDrawing} from '../../../dist/dxf.js';
-import {generate} from '../../../dist/engine.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {traceLettering} from '../../../src/cam/rotary/rotary-text.js';
+import {dxfBounds,dxfPaths,dxfStockModel,dxfTracePaths,prepareDXFDrawing,validateDXFDrawing} from '../../../src/importers/dxf.js';
+import {generate} from '../../../src/cam/engine.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 
 const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' ≠ '+b);
 function check(text,height){

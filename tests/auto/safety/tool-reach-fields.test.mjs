@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {defaultLibraryTools,validateLibraryTool,serializeToolLibrary,parseToolLibrary} from '../../../dist/tool-library.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {normalize,generate,gcodeLines} from '../../../dist/engine.js';
+import {defaultLibraryTools,validateLibraryTool,serializeToolLibrary,parseToolLibrary} from '../../../src/tools/tool-library.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {normalize,generate,gcodeLines} from '../../../src/cam/engine.js';
 
 const keys=['shankDiameter','holderDiameter','holderLength'],base=defaultLibraryTools()[0];
 for(const tool of defaultLibraryTools())for(const key of keys)assert.equal(Object.hasOwn(tool,key),false,'default tools must not invent '+key);

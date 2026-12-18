@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {createSolidCraftController} from '../../../dist/solidcraft-desktop.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {createSolidCraftController} from '../../../src/desktop/solidcraft-desktop.js';
 
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

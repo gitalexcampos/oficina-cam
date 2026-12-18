@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initSpaceMouseAutoConnect,SPACEMOUSE_AUTO_KEY} from '../../../dist/spacemouse-auto.js';
+import {initSpaceMouseAutoConnect,SPACEMOUSE_AUTO_KEY} from '../../../src/ui/spacemouse-auto.js';
 const tick=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
 function setup({desktop=true,pref=null,permission='granted',result=true,ready=true}={}){
  let state={connected:false,connecting:false},calls=0,disconnects=0,notices=0;const data=new Map(pref===null?[]:[[SPACEMOUSE_AUTO_KEY,String(pref)]]),events=new Map(),timers=new Map(),changes=new Map();
@@ -36,8 +36,8 @@ console.log('PASS: default/persisted preference, one non-blocking startup, dedup
 // Startup establishes the session and subsequent driver motion updates the view
 // without a manual Connect action. No claim about a physical USB device.
 {
- const {initSpaceMouse}=await import('../../../dist/spacemouse.js');
- const {createSpaceMouseCamera}=await import('../../../dist/spacemouse-camera.js');
+ const {initSpaceMouse}=await import('../../../src/ui/spacemouse.js');
+ const {createSpaceMouseCamera}=await import('../../../src/ui/spacemouse-camera.js');
  const events=()=>({addEventListener(){},removeEventListener(){}});
  let view={yaw:.2,pitch:.8,roll:0,zoom:1,panX:0,panY:0},changes=0,allowed=false,auto=null;
  const instances=[],timers=new Map(),states=[];

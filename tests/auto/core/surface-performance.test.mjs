@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {generate} from '../../../dist/engine.js';
+import {generate} from '../../../src/cam/engine.js';
 
 // A large mesh can describe a simple surface. Work must depend on nearby
 // facets, not on scanning the complete STL again at every finishing pass.

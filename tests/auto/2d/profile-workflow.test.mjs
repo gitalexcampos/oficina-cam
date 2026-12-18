@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,rotateModel,fromWork} from '../../../dist/engine.js';
-import {motionPlan,sweptHeight,Simulation} from '../../../dist/simulation.js';
-import {motionDisplayParts} from '../../../dist/path-display.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {generate,gcode,rotateModel,fromWork} from '../../../src/cam/engine.js';
+import {motionPlan,sweptHeight,Simulation} from '../../../src/simulation/simulation.js';
+import {motionDisplayParts} from '../../../src/ui/path-display.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
 
 const rectangle=(width,height,depth)=>{
  const triangles=[],corners=[[0,0],[width,0],[width,height],[0,height]];

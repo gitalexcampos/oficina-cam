@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {generate,gcode} from '../../../dist/engine.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
 
 // Golden NC produced by the published 0.83 engine, main 12f1bf2252358f16,
 // before optional REST, smoothing and reach-analysis work. No private model.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
-import {createHybridProofs} from '../../../dist/adaptive-hybrid.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {createHybridProofs} from '../../../src/cam/adaptive/adaptive-hybrid.js';
 
 let state=21521;
 const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);

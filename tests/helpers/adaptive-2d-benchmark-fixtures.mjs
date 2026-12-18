@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate} from '../../dist/engine.js';
-import {createCavityGeometry} from '../../dist/cavity.js';
+import {generate} from '../../src/cam/engine.js';
+import {createCavityGeometry} from '../../src/cam/3d/cavity.js';
 const rect=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]],outer=rect(0,0,25,20),floor=-2.2,r=2;
 const xy=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export function fixture(island){

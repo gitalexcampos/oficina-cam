@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {renderManual} from '../../../scripts/build/build-manual.mjs';
-import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../dist/help-content.js';
+import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../src/ui/help-content.js';
 
 const result=renderManual(),html=result.html;
 assert.equal(result.chapters.length,35);
@@ -56,7 +56,7 @@ assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(html),'Manual is a
 const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];assert.ok(script);new vm.Script(script,{filename:'manual-navigation.js'});
 assert.ok(script.includes("target?.closest('.article')"),'Deep section links activate their parent chapter');
 assert.ok(script.includes("normalize('NFD')"),'Search handles accent variants');
-const app=fs.readFileSync('dist/index.html','utf8');
+const app=fs.readFileSync('src/index.html','utf8');
 const link=app.match(/<a\b[^>]*\bid="documentation"[^>]*>/)?.[0];assert.ok(link);
 assert.match(link,/href="https:\/\/gitalexcampos\.github\.io\/oficina-cam\/manual\.html"/);assert.match(link,/target="_blank"/);assert.match(link,/rel="[^\"]*noopener/);
 assert.ok(fs.readFileSync('scripts/build/build-pages.mjs','utf8').includes('scripts/build/build-manual.mjs'),'Pages build includes the manual');

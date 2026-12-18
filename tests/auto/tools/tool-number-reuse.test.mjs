@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,normalize} from '../../../dist/engine.js';
-import {createProgram,programGcode,requiresToolChange} from '../../../dist/program.js';
-import {Simulation,motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate,normalize} from '../../../src/cam/engine.js';
+import {createProgram,programGcode,requiresToolChange} from '../../../src/postprocessors/program.js';
+import {Simulation,motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const model=normalize([[0,0,0,12,0,4,12,8,4],[0,0,0,12,8,4,0,8,0]]);

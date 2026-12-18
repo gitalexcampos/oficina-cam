@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,fromWork,toWork} from '../../../dist/engine.js';
-import {profileSilhouetteLoops} from '../../../dist/profile-2d.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {createAdaptiveGeometry} from '../../../dist/adaptive-geometry.js';
-import {motionPlan,sweptHeight} from '../../../dist/simulation.js';
-import {motionDisplayParts} from '../../../dist/path-display.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {generate,gcode,fromWork,toWork} from '../../../src/cam/engine.js';
+import {profileSilhouetteLoops} from '../../../src/cam/2d/profile-2d.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {createAdaptiveGeometry} from '../../../src/cam/adaptive/adaptive-geometry.js';
+import {motionPlan,sweptHeight} from '../../../src/simulation/simulation.js';
+import {motionDisplayParts} from '../../../src/ui/path-display.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 const rectangle=(width=40,height=30,depth=5)=>({size:[width,height,depth],triangles:[[0,0,0,width,0,0,width,height,0],[0,0,0,width,height,0,0,height,0],[0,0,-depth,width,0,-depth,width,height,-depth],[0,0,-depth,width,height,-depth,0,height,-depth]]});
 const model=rectangle(),base={operation:'profile2d',tool:'flat',diameter:4,flute:15,reach:40,step:1,resolution:.5,meshMode:'adaptive',meshTolerance:.05,feed:1800,plunge:300,rpm:15000,safe:10,depth:2,allowance:0,marginX:10,marginY:10,top:0,bottomMargin:0,direction:'x',areaMode:'silhouette',profilePassMode:'multiple',profileRampAngle:2,profileWidth:0,profileTabs:false,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0};

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {analyzeToolReach} from '../../../dist/tool-reach-analysis.js';
-import {cutterProfile} from '../../../dist/cutter.js';
+import {analyzeToolReach} from '../../../src/safety/tool-reach-analysis.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
 
 const cli=process.argv.slice(2);assert.ok(!cli.length||(cli.length===2&&cli[0]==='--artifacts'&&cli[1]),'usage: node tests/auto/safety/reach-audit.test.mjs [--artifacts <directory>]');
 const artifactDirectory=cli.length?path.resolve(cli[1]):null,auditedCases=[];
@@ -42,7 +42,7 @@ function radiusAtHeight(tool,height){
 // Audit the production support primitive without exposing a new public API.
 // The independent reference samples physical cross sections along tool height,
 // rather than duplicating its stationary-radius formula.
-const reachSource=await readFile(new URL('../../../dist/tool-reach-analysis.js',import.meta.url),'utf8'),supportSource=reachSource.match(/function reachCuttingSupport\(tool,direction\)\{[\s\S]*?\n\}/)?.[0];
+const reachSource=await readFile(new URL('../../../src/safety/tool-reach-analysis.js',import.meta.url),'utf8'),supportSource=reachSource.match(/function reachCuttingSupport\(tool,direction\)\{[\s\S]*?\n\}/)?.[0];
 assert.ok(supportSource,'the exact support used for separating planes is available for audit');
 const support=Function('cutterProfile',supportSource+'\nreturn reachCuttingSupport;')(cutterProfile);
 let supportSamples=0;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 
 const model={triangles:[[0,0,-1,10,0,0,0,10,0]],size:[10,10,1]},angles=[-1e8,-450,-37.5,0,45,90,450,1e8];
 const state={name:'Passadas oblíquas',modelName:'Exemplo.stl',originalModel:model,rotation:[0,0,0],setup:{},draft:{parameters:{operation:'parallel',parallelAngle:null,direction:'y'},name:'Rascunho',toolNumber:2,editingId:null,pending:true},operations:angles.map((parallelAngle,index)=>({id:index+1,name:'Ângulo '+parallelAngle,toolNumber:2,parameters:{operation:'parallel',parallelAngle,direction:'y'}})),tools:[]};

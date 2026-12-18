@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {fitVectorContours,vectorTopology} from '../../../dist/vector-fit.js';
-import {rasterInkMask,outlineInkMask} from '../../../dist/raster-vector.js';
-import {dxfPaths,validateDXFDrawing} from '../../../dist/dxf.js';
-import {vcarveRegions,VCARVE_EDGE_LIMIT} from '../../../dist/vector-vcarve.js';
+import {fitVectorContours,vectorTopology} from '../../../src/images/vector-fit.js';
+import {rasterInkMask,outlineInkMask} from '../../../src/images/raster-vector.js';
+import {dxfPaths,validateDXFDrawing} from '../../../src/importers/dxf.js';
+import {vcarveRegions,VCARVE_EDGE_LIMIT} from '../../../src/cam/2d/vector-vcarve.js';
 
 function image(width,height,ink,pitch=.1,threshold=128){
  const tones=Uint8ClampedArray.from({length:width*height},(_,k)=>255-ink(k%width,Math.floor(k/width)));

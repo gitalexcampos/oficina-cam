@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {normalize,rotateModel} from '../../../dist/engine.js';
-import {createAssembly,instanceGeometry,assemblyWarnings,validateAssembly,addAssemblyModel,replaceAssemblySource,duplicateInstance,patternInstances,rotateInstance,removeInstance} from '../../../dist/assembly.js';
+import {normalize,rotateModel} from '../../../src/cam/engine.js';
+import {createAssembly,instanceGeometry,assemblyWarnings,validateAssembly,addAssemblyModel,replaceAssemblySource,duplicateInstance,patternInstances,rotateInstance,removeInstance} from '../../../src/assembly/assembly.js';
 
 const close=(a,b)=>{assert.equal(a.length,b.length);a.forEach((v,i)=>assert.ok(Math.abs(v-b[i])<1e-9,JSON.stringify({a,b})));};
 const fails=(fn,reason)=>assert.throws(fn,{code:'assembly.'+reason});

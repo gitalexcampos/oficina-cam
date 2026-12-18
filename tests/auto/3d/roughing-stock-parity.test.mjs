@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {certifyTransferEngagement,sweptStock} from '../../../dist/adaptive-2d.js';
-import {trochoidalPasses} from '../../../dist/adaptive-trochoidal.js';
+import {certifyTransferEngagement,sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {trochoidalPasses} from '../../../src/cam/adaptive/adaptive-trochoidal.js';
 
 function pair(radius,bounds){
  const create=()=>sweptStock(radius,{stockBounds:bounds},bounds);

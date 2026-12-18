@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
 const plate=(l,r,z)=>[[l,0,z,r,0,z,r,14,z],[l,0,z,r,14,z,l,14,z]];
 const model={size:[24,14,5],triangles:[...plate(0,8,0),...plate(8,15,-1),...plate(15,24,-5)]};
 const base={operation:'parallel',tool:'flat',diameter:2,flute:12,reach:20,step:1,resolution:.5,meshMode:'adaptive',meshTolerance:.05,feed:1000,plunge:250,rpm:15000,safe:5,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'stock',originPoint:0,originZ:'stock-top',limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0};

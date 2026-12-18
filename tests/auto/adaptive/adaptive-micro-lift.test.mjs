@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,fromWork,toWork} from '../../../dist/engine.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {createStock,removeSweep,motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,fromWork,toWork} from '../../../src/cam/engine.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {createStock,removeSweep,motionPlan} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const rectangle=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];

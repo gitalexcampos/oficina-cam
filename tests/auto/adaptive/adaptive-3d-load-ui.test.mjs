@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {translateText} from '../../../dist/i18n.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
-const source=fs.readFileSync('dist/app.js','utf8');
-const html=fs.readFileSync('dist/index.html','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
+const html=fs.readFileSync('src/index.html','utf8');
 assert.doesNotMatch(html,/id="adaptiveEngagement"/);
 const strategy=html.match(/<select id="adaptiveStrategy">(.*?)<\/select>/)[1];
 assert.deepEqual([...strategy.matchAll(/<option value="([^"]+)"/g)].map(m=>m[1]),['contour','engagement','trochoidal','auto']);

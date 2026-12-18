@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {serializeProject,parseProject,PROJECT_VERSION} from '../../../dist/project.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {serializeProject,parseProject,PROJECT_VERSION} from '../../../src/projects/project.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 
 const model={size:[10,10,4],triangles:[[0,0,-4,10,0,0,0,10,0]]};
 const parameters={operation:'parallel',tool:'ball',diameter:4,flute:12,feed:1800,plunge:300,rpm:15000,step:.1,meshTolerance:.01};

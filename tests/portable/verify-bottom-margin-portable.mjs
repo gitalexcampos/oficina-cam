@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {normalize,generate,gcode,resolveOrigin} from '../../dist/engine.js';
-import {stockBottom} from '../../dist/stock.js';
-import {createStock,Simulation} from '../../dist/simulation.js';
-import {createProgram} from '../../dist/program.js';
+import {normalize,generate,gcode,resolveOrigin} from '../../src/cam/engine.js';
+import {stockBottom} from '../../src/geometry/stock.js';
+import {createStock,Simulation} from '../../src/simulation/simulation.js';
+import {createProgram} from '../../src/postprocessors/program.js';
 
-const html=fs.readFileSync(process.argv[2]??'../../outputs/Oficina-CAM.html','utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
+const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];
 new vm.Script(script);
 const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
 assert.ok(start>0&&workerEnd>workerStart);

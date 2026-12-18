@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,validate,demo} from '../../../dist/engine.js';
-import {getToolReach,validateToolReachParameters,cutterProfile} from '../../../dist/cutter.js';
+import {generate,gcode,validate,demo} from '../../../src/cam/engine.js';
+import {getToolReach,validateToolReachParameters,cutterProfile} from '../../../src/tools/cutter.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {simulationMotionSegments,sweptHeight} from '../../../dist/simulation.js';
+import {simulationMotionSegments,sweptHeight} from '../../../src/simulation/simulation.js';
 import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
-import {translateText} from '../../../dist/i18n.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 
 const rect=(x0,y0,x1,y1,z)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];
 const model={size:[20,16,15.436],triangles:[...rect(0,0,20,16,-15.436),...rect(8,6,12,10,0)]};

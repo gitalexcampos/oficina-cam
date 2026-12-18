@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {initSpaceMouse,SPACEMOUSE_ATTRIBUTION} from '../../../dist/spacemouse.js';
+import {initSpaceMouse,SPACEMOUSE_ATTRIBUTION} from '../../../src/ui/spacemouse.js';
 
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 class Events{
@@ -91,7 +91,7 @@ for(const options of [{throwConnect:true},{zeroConnect:true}]){const h=setup(opt
 // Exercise the actual bundled SDK constructor/transport with browser doubles.
 // No real socket or hardware is used; the request must stay on driver loopback.
 {
- const vendor=fs.readFileSync('dist/3dconnexion.min.js','utf8'),requests=[];
+ const vendor=fs.readFileSync('src/vendor/3dconnexion.min.js','utf8'),requests=[];
  assert.match(vendor,/export\{n as _3Dconnexion\};\s*$/);
  class XHR{open(...args){requests.push(args);}setRequestHeader(){}send(){}}
  const sandbox={console,XMLHttpRequest:XHR,navigator:{userAgent:'Mozilla/5.0 Chrome/131.0'},location:{href:'file:///Oficina-CAM.html'},setTimeout(){return 1;},clearTimeout(){}};sandbox.window=sandbox;vm.createContext(sandbox);
@@ -100,6 +100,6 @@ for(const options of [{throwConnect:true},{zeroConnect:true}]){const h=setup(opt
  assert.deepEqual(sdk.clientFnRead['view.affine'](),identity);assert.equal(sdk.clientFnRead['view.perspective'](),false);assert.deepEqual(sdk.clientFnRead['model.extents'](),[0,0,-10,12,9,0]);
  const camera=identity.slice();camera[13]=22;sdk.clientFnUpdate['view.affine'](camera);assert.equal(h.getCamera()[13],22);
  sdk.connect();assert.equal(requests.length,1);assert.deepEqual(requests[0],['GET','https://127.51.68.120:8181/3dconnexion/nlproxy',true]);h.controller.destroy();
- const license=fs.readFileSync('dist/3dconnexion-LICENSE.txt','utf8');assert.match(license,/Revision: 25262A/);assert.match(license,/Tavendo GmbH/);assert.match(license,/Evan Vosberg/);assert.match(license,/Zenovations/);assert.match(SPACEMOUSE_ATTRIBUTION,/© 3Dconnexion 1992 - 2025/);
+ const license=fs.readFileSync('src/vendor/3dconnexion-LICENSE.txt','utf8');assert.match(license,/Revision: 25262A/);assert.match(license,/Tavendo GmbH/);assert.match(license,/Evan Vosberg/);assert.match(license,/Zenovations/);assert.match(SPACEMOUSE_ATTRIBUTION,/© 3Dconnexion 1992 - 2025/);
 }
 console.log('PASS: SpaceMouse official driver lifecycle, validated camera callbacks, focus/visibility gating, stale-session isolation, local SDK transport and bundled licenses; no hardware claim.');

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {photoEnvelope,paintPhotoMask} from '../../../dist/photo-view.js';
-import {photoGrooveStock} from '../../../dist/photo-wood.js';
-import {removeSweep} from '../../../dist/simulation.js';
-import {photoEncode,photoMachiningPaths} from '../../../dist/photo-vcarve.js';
+import {photoEnvelope,paintPhotoMask} from '../../../src/images/photo-view.js';
+import {photoGrooveStock} from '../../../src/images/photo-wood.js';
+import {removeSweep} from '../../../src/simulation/simulation.js';
+import {photoEncode,photoMachiningPaths} from '../../../src/images/photo-vcarve.js';
 
 const cutter={tool:'vbit',vAngle:90,diameter:6,tipDiameter:0,flute:6};
 function sample(paths,u,v,pitch=1,tool=cutter,scale=100){

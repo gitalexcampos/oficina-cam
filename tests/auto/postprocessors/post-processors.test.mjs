@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {gcode,gcodeLines,resolveOrigin,fromWork} from '../../../dist/engine.js';
-import {createProgram,programGcode,programGcodeLines} from '../../../dist/program.js';
-import {getPostProcessor,postProcessors,postOutputLine,linuxCncBlendTolerance} from '../../../dist/post-processors.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
+import {gcode,gcodeLines,resolveOrigin,fromWork} from '../../../src/cam/engine.js';
+import {createProgram,programGcode,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {getPostProcessor,postProcessors,postOutputLine,linuxCncBlendTolerance} from '../../../src/postprocessors/post-processors.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const p={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,resolution:.5,feed:1500,plunge:500,rpm:12000,safe:10,depth:5,allowance:0,marginX:0,marginY:0,top:0,direction:'x',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+'};

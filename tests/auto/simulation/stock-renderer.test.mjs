@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {stockRendererChunks,createStockRenderer,stockMaterialShade} from '../../../dist/stock-renderer.js';
-import {stockContact,stockSurfaceSample,stockMaterialId} from '../../../dist/stock-materials.js';
+import {stockRendererChunks,createStockRenderer,stockMaterialShade} from '../../../src/simulation/stock-renderer.js';
+import {stockContact,stockSurfaceSample,stockMaterialId} from '../../../src/simulation/stock-materials.js';
 
 const stock=(nx,ny,fn,dx=1,dy=1)=>({nx,ny,dx,dy,x0:-2,y0:3,bottom:-20,top:12,revision:0,heights:Float64Array.from({length:nx*ny},(_,k)=>fn(k%nx,Math.floor(k/nx)))});
 function checkGeometry(s,tileSize=128){

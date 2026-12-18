@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
-import {detectCavity,createCavityGeometry} from '../../../dist/cavity.js';
-import {demoFaces} from '../../../dist/area.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {detectCavity,createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
 
 function pockets({changeRight=false,extraIsland=false,unrelated=false}={}){
  const xs=[0,2,4,6,8,10,12,14,16,18,20],ys=[0,2,4,6,8,10],bottom=unrelated?-11:-10,triangles=[];

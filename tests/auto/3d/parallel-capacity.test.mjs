@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createSurfaceOracle,generateToleranceSurface} from '../../../dist/surface-resolution.js';
+import {createSurfaceOracle,generateToleranceSurface} from '../../../src/cam/3d/surface-resolution.js';
 
 const p={operation:'parallel',tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,step:.1,resolution:.5,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:0,marginX:0,marginY:0,top:0,direction:'x',areaMode:'stock',meshMode:'adaptive',meshTolerance:.01};
 const origin={position:[0,0,0],axes:[[1,0,0],[0,1,0],[0,0,1]],axisX:'x+'};

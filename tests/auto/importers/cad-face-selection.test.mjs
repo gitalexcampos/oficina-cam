@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import initializeOCCT from 'occt-import-js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../dist/model-import.js';
-import {cadFaceIdAt,cadFaceSelection,cadFaceOutline,createCADFaceGeometry,isCADFaceAvailable} from '../../../dist/selection-geometry.js';
-import {generate,gcode,rotateModel} from '../../../dist/engine.js';
-import {stepParallelJob} from '../../../dist/step-profiles.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {cadFaceIdAt,cadFaceSelection,cadFaceOutline,createCADFaceGeometry,isCADFaceAvailable} from '../../../src/geometry/selection-geometry.js';
+import {generate,gcode,rotateModel} from '../../../src/cam/engine.js';
+import {stepParallelJob} from '../../../src/importers/step-profiles.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 
 const occt=await initializeOCCT();
 const readerOptions={linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:CAD_TOLERANCE_MM,angularDeflection:.25};
 const base={tool:'flat',diameter:2,flute:12,reach:70,step:.8,resolution:.32,meshMode:'adaptive',meshTolerance:.12,feed:800,plunge:120,rpm:12000,safe:6,depth:1.1,allowance:.2,marginX:0,marginY:0,top:.6,direction:'x',areaMode:'faces',areaFaces:[],adaptiveLoad:.8,adaptiveFineStep:0,adaptiveHelixDiameter:.7,adaptiveRampAngle:3,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'stock-top',limitBottomOffset:-2.5};
-const text=fs.readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+const text=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const pickingFunctions=text.slice(text.indexOf('function visibleMeshHitAt('),text.indexOf('function parallelCADJob('));
 
 function openSTEP(file){

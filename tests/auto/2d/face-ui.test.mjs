@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {resolveFacePasses,resolveMachiningLimits,resolveOrigin} from '../../../dist/engine.js';
-import {selectedCavities} from '../../../dist/cavity.js';
+import {resolveFacePasses,resolveMachiningLimits,resolveOrigin} from '../../../src/cam/engine.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 
 // Execute the operation editor callbacks; the geometry summary uses the real
 // planner so its pass count, depth and G54 values agree with exported paths.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)(function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

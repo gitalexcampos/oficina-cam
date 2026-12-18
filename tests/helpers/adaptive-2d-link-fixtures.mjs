@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import {exportBinarySTL} from '../../dist/stl-export.js';
-import {parseSTL} from '../../dist/engine.js';
-import {detectCavity} from '../../dist/cavity.js';
+import {exportBinarySTL} from '../../src/importers/stl-export.js';
+import {parseSTL} from '../../src/cam/engine.js';
+import {detectCavity} from '../../src/cam/3d/cavity.js';
 import {fixture} from './adaptive-2d-benchmark-fixtures.mjs';
-import {defaultMachineProfile} from '../../dist/machine-profile.js';
+import {defaultMachineProfile} from '../../src/machines/machine-profile.js';
 
 // A watertight stepped solid, round-tripped through the actual STL importer.
 function pocketSTL(width,height,islands){

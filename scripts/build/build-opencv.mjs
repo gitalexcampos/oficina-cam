@@ -46,4 +46,4 @@ replace('function __emval_get_method_caller(','function __emval_get_property(',f
   if(!ret.isVoid)return ret.toWireType(destructors,result);
  });
 });
-fs.writeFileSync(new URL('../../dist/vendor/opencv-4.10.0/opencv.js',import.meta.url),'// OpenCV 4.10.0, Apache-2.0. Oficina CAM adapted JS bindings for CSP (build-opencv.mjs).\n'+source);
+fs.writeFileSync(new URL('../../src/vendor/opencv-4.10.0/opencv.js',import.meta.url),'// OpenCV 4.10.0, Apache-2.0. Oficina CAM adapted JS bindings for CSP (build-opencv.mjs).\n'+source);

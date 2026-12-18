@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createAssembly,duplicateInstance,rotateInstance} from '../../../dist/assembly.js';
-import {createAssemblyView} from '../../../dist/assembly-view.js';
+import {createAssembly,duplicateInstance,rotateInstance} from '../../../src/assembly/assembly.js';
+import {createAssemblyView} from '../../../src/assembly/assembly-view.js';
 
 const model={size:[20,10,4],triangles:[
  [0,0,0,20,0,0,0,10,0],[0,0,0,0,0,-4,20,0,0],

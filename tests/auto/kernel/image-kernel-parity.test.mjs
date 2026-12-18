@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {grayPNG16,balance,beginStroke,applyBrush,camGrid,binarySTL} from '../../../dist/relief-core.js';
-import {reliefSource} from '../../../dist/relief-session.js';
-import {reliefMesh} from '../../../dist/heightmap.js';
-import {grayscaleRaster} from '../../../dist/raster-image.js';
-import {photoDepthGrid,photoGrooveGeometry} from '../../../dist/photo-finish.js';
-import {photoMaskLimits} from '../../../dist/photo-mask.js';
-import {photoEncode,photoPaths,photoMachiningPaths,photoBlock} from '../../../dist/photo-vcarve.js';
-import {generate,gcode} from '../../../dist/engine.js';
+import {grayPNG16,balance,beginStroke,applyBrush,camGrid,binarySTL} from '../../../src/images/relief-core.js';
+import {reliefSource} from '../../../src/images/relief-session.js';
+import {reliefMesh} from '../../../src/images/heightmap.js';
+import {grayscaleRaster} from '../../../src/images/raster-image.js';
+import {photoDepthGrid,photoGrooveGeometry} from '../../../src/images/photo-finish.js';
+import {photoMaskLimits} from '../../../src/images/photo-mask.js';
+import {photoEncode,photoPaths,photoMachiningPaths,photoBlock} from '../../../src/images/photo-vcarve.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
 
 const Instance=WebAssembly.Instance,prior=process.env.OFICINA_IMAGE_JS,roughing=process.env.OFICINA_ROUGHING_JS;
 const counts={image_photo_depth:0,image_photo_mask:0,image_photo_paths:0,image_balance:0,

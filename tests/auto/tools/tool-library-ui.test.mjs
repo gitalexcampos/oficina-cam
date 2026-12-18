@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../dist/tool-library.js';
-import {syncToolPresets,readPresetLibrary} from '../../../dist/preset-library.js';
+import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
+import {syncToolPresets,readPresetLibrary} from '../../../src/tools/preset-library.js';
 
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
@@ -149,7 +149,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
 // Exercise the callback actually wired by app.js. Refresh stubs deliberately
 // do not synchronize presets, so a missing immediate-save hook cannot pass.
 {
- const source=fs.readFileSync('dist/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\},\s*\r?\n\s*onRefreshed:/)?.[1];
+ const source=fs.readFileSync('src/app/app.js','utf8'),body=source.match(/const toolLibrary=initToolLibrary\(\{[\s\S]*?onChanged:tools=>\{([\s\S]*?)\},\s*\r?\n\s*onRefreshed:/)?.[1];
  assert.ok(body,'application must wire committed tool changes to preset synchronization');
  let managerRefreshes=0,operationRefreshes=0;
  const context={toolReachUI:null,window:{localStorage:null},syncToolPresets,presetLibraryUI:{refresh(){managerRefreshes++;}},materialPresetsUI:{refresh(){operationRefreshes++;}}};

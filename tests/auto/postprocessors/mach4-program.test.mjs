@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {resolveOrigin} from '../../../dist/engine.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {createProgram,programGcodeLines,validateMach4Tools} from '../../../dist/program.js';
+import {resolveOrigin} from '../../../src/cam/engine.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {createProgram,programGcodeLines,validateMach4Tools} from '../../../src/postprocessors/program.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const options={postProcessor:'mach4'},post=getPostProcessor(options.postProcessor);

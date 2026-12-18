@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {motionPlan,sweptHeight,createStock,removeSweep,Simulation} from '../../../dist/simulation.js';
-import {generate,demo} from '../../../dist/engine.js';
+import {motionPlan,sweptHeight,createStock,removeSweep,Simulation} from '../../../src/simulation/simulation.js';
+import {generate,demo} from '../../../src/cam/engine.js';
 const p={operation:'parallel',diameter:4,step:1,resolution:.5,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:25,allowance:.2,margin:1,top:1,tool:'ball',direction:'x'};
 assert.equal(sweptHeight(2,0,[0,0,0],[4,0,0],2,true),0);
 assert.equal(sweptHeight(2,2,[0,0,0],[4,0,0],2,true),2);

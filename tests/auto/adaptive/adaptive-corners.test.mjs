@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {smoothAdaptiveCorners} from '../../../dist/adaptive-corners.js';
-import {resolveOrigin,toWork,fromWork} from '../../../dist/engine.js';
+import {smoothAdaptiveCorners} from '../../../src/cam/adaptive/adaptive-corners.js';
+import {resolveOrigin,toWork,fromWork} from '../../../src/cam/engine.js';
 
 const p={operation:'adaptive3d',tool:'flat',diameter:4,adaptiveLoad:1.6,meshMode:'adaptive',meshTolerance:.1,feed:1800,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'x+'};
 const origin=resolveOrigin([40,40,10],p),rounded=(point,o=origin)=>fromWork(toWork(point,o).map(value=>Number(value.toFixed(3))),o);

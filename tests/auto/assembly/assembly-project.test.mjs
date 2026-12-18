@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {replaceAssemblySource,instanceGeometry} from '../../../dist/assembly.js';
-import {linkedSolidCraftSource} from '../../../dist/assembly-solidcraft.js';
-import {photoBlock} from '../../../dist/photo-vcarve.js';
-import {checkAssemblyBudget,parseProject,serializeProject,PROJECT_VERSION} from '../../../dist/project.js';
+import {replaceAssemblySource,instanceGeometry} from '../../../src/assembly/assembly.js';
+import {linkedSolidCraftSource} from '../../../src/assembly/assembly-solidcraft.js';
+import {photoBlock} from '../../../src/images/photo-vcarve.js';
+import {checkAssemblyBudget,parseProject,serializeProject,PROJECT_VERSION} from '../../../src/projects/project.js';
 
 const originalModel=photoBlock(20,10,4);
 const source={key:'stl-1',name:'original.stl',size:684,lastModified:42};

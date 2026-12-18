@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import initializeOCCT from 'occt-import-js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../dist/model-import.js';
-import {createAssembly,addAssemblyModel,duplicateInstance,replaceAssemblySource,rotateInstance} from '../../../dist/assembly.js';
-import {assemblyCamModel,assemblySceneChanged,updateAssemblyParameters} from '../../../dist/assembly-cam.js';
-import {assemblyCAD} from '../../../dist/assembly-cad.js';
-import {cadFaceIdAt} from '../../../dist/selection-geometry.js';
-import {stepPocketFloorAt} from '../../../dist/step-profiles.js';
-import {drillHoleFromProfile} from '../../../dist/drilling.js';
-import {generate,gcode} from '../../../dist/engine.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {createAssembly,addAssemblyModel,duplicateInstance,replaceAssemblySource,rotateInstance} from '../../../src/assembly/assembly.js';
+import {assemblyCamModel,assemblySceneChanged,updateAssemblyParameters} from '../../../src/assembly/assembly-cam.js';
+import {assemblyCAD} from '../../../src/assembly/assembly-cad.js';
+import {cadFaceIdAt} from '../../../src/geometry/selection-geometry.js';
+import {stepPocketFloorAt} from '../../../src/importers/step-profiles.js';
+import {drillHoleFromProfile} from '../../../src/cam/2d/drilling.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
 
 const occt=await initializeOCCT();
 function part(name,bodyId){

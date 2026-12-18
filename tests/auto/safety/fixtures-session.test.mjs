@@ -1,21 +1,21 @@
-import {machineHolderResultMatches} from '../../../dist/machine-tool.js';
+import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {validateFixtures} from '../../../dist/fixtures.js';
-import {fixtureResultMatches,fixturePlanningWarning} from '../../../dist/fixture-manager.js';
-import {translateText} from '../../../dist/i18n.js';
-import {serializeProject,parseProject} from '../../../dist/project.js';
-import {defaultMachineProfile,validateMachineProfile} from '../../../dist/machine-profile.js';
-import {getPostProcessor} from '../../../dist/post-processors.js';
-import {rotateModel} from '../../../dist/engine.js';
-import {updateSetupParameters} from '../../../dist/setup-update.js';
-import {remapProjectRegions} from '../../../dist/project-regions.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
+import {fixtureResultMatches,fixturePlanningWarning} from '../../../src/safety/fixture-manager.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
+import {rotateModel} from '../../../src/cam/engine.js';
+import {updateSetupParameters} from '../../../src/projects/setup-update.js';
+import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 
 // Run the app's actual lifecycle transactions and click handlers. The small
 // manager port models only owned fixture storage; its geometry/worker/gesture
 // behaviors have separate tests. DOM and downloads stay deterministic here.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);

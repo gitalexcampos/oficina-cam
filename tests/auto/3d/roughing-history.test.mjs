@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {heightGrid} from '../../../dist/engine.js';
-import {createEngagementRoughing} from '../../../dist/adaptive-3d-load.js';
+import {heightGrid} from '../../../src/cam/engine.js';
+import {createEngagementRoughing} from '../../../src/cam/adaptive/adaptive-3d-load.js';
 
 // A fan of wide bottom triangles is common in closed STL models. Only
 // horizontal facets at the exact initial floor can skip cell clipping.

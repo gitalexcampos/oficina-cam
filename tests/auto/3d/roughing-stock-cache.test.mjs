@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
 
 // At r=2 this blank has 256 columns of 0.25 mm tiles. Three different
 // boundary cells 256 rows apart collide even with the original 65,536 slots.

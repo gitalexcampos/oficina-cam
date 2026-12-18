@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import {rotaryDemoModel,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {createCylindricalProgram,limitRotaryTrace} from '../../../dist/rotary-trace-plan.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {requiresToolChange} from '../../../dist/program.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {planRotaryExclusion,rotaryExclusionLabel,trimTrace} from '../../../dist/rotary-avoidance.js';
-import * as guards from '../../../dist/rotary-guards.js';
-import * as collisions from '../../../dist/rotary-collisions.js';
+import {rotaryDemoModel,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {createCylindricalProgram,limitRotaryTrace} from '../../../src/cam/rotary/rotary-trace-plan.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {requiresToolChange} from '../../../src/postprocessors/program.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {planRotaryExclusion,rotaryExclusionLabel,trimTrace} from '../../../src/cam/rotary/rotary-avoidance.js';
+import * as guards from '../../../src/cam/rotary/rotary-guards.js';
+import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 const kit={...guards,...collisions,sweptRadius};
 const engine={createFixtureCollisionQuery,cutterProfile,requiresToolChange};
 const axis={side:'x-',minAngle:-360,maxAngle:360,maxFeed:600,acceleration:90,continuous:true,

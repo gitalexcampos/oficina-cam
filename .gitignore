@@ -1,9 +1,10 @@
-# Generated publication files; dist/ is the editable source.
+# Generated publication files; src/ is the editable source.
 /site/
 /portable-output/
 /node_modules/
 /desktop-dist/
 /src-tauri/target/
+/src-tauri/gen/schemas/
 /release-assets/
 
 # Local editor metadata and private machining fixtures.

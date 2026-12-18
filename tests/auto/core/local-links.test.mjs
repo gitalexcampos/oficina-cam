@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {applyLocalLinks} from '../../../dist/local-links.js';
-import {resolveOrigin,gcodeLines,fromWork,toWork} from '../../../dist/engine.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {createStock,removeSweep,motionPlan} from '../../../dist/simulation.js';
-import {createProgram} from '../../../dist/program.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {resolveOrigin,gcodeLines,fromWork,toWork} from '../../../src/cam/engine.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {createStock,removeSweep,motionPlan} from '../../../src/simulation/simulation.js';
+import {createProgram} from '../../../src/postprocessors/program.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const model={size:[20,20,8],triangles:[[0,0,-8,20,0,-8,20,20,-8],[0,0,-8,20,20,-8,0,20,-8]]};

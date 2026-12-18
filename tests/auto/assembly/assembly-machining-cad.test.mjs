@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import initializeOCCT from 'occt-import-js';
-import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../dist/model-import.js';
-import {stepProfilesForModel,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,stepParallelFacesForModel,stepParallelJob} from '../../../dist/step-profiles.js';
-import {adaptive2DSTEPFootprint} from '../../../dist/adaptive-2d-cad.js';
-import {drillHoleFromProfile} from '../../../dist/drilling.js';
-import {cadFaceSelection} from '../../../dist/selection-geometry.js';
-import {gcode,generate} from '../../../dist/engine.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {stepProfilesForModel,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,stepParallelFacesForModel,stepParallelJob} from '../../../src/importers/step-profiles.js';
+import {adaptive2DSTEPFootprint} from '../../../src/cam/adaptive/adaptive-2d-cad.js';
+import {drillHoleFromProfile} from '../../../src/cam/2d/drilling.js';
+import {cadFaceSelection} from '../../../src/geometry/selection-geometry.js';
+import {gcode,generate} from '../../../src/cam/engine.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
 
 const occt=await initializeOCCT();
 function loadSTEP(name){

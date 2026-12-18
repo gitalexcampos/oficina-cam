@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import fs from 'node:fs';
-import {generate,parseSTL,gcodeLines,toWork,fromWork} from '../../../dist/engine.js';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate,parseSTL,gcodeLines,toWork,fromWork} from '../../../src/cam/engine.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 // Inspect the emitted NC, not the planner's approach certificates. Every rapid
 // is replayed against material removed only by earlier G1 commands. In addition

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {createRotaryHardware} from '../../../dist/rotary-hardware.js';
-import {rotaryFixtureSolids} from '../../../dist/rotary-collisions.js';
-import {indexedFrame} from '../../../dist/rotary-simulation.js';
-import {indexedEnvelope} from '../../../dist/rotary-geometry.js';
-import {cylindricalFrame} from '../../../dist/rotary-trace-simulation.js';
+import {createRotaryHardware} from '../../../src/cam/rotary/rotary-hardware.js';
+import {rotaryFixtureSolids} from '../../../src/cam/rotary/rotary-collisions.js';
+import {indexedFrame} from '../../../src/cam/rotary/rotary-simulation.js';
+import {indexedEnvelope} from '../../../src/cam/rotary/rotary-geometry.js';
+import {cylindricalFrame} from '../../../src/cam/rotary/rotary-trace-simulation.js';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {projectViewDirection} from '../../../dist/view-cube.js';
+import {projectViewDirection} from '../../../src/ui/view-cube.js';
 
 const c={length:80,width:34,height:34,shape:'cylinder'};
 const a={side:'x-',chuck:{diameter:60,length:25},jaws:{count:4,phase:0,depth:9,gripDiameter:34,width:9,height:16},
@@ -92,7 +92,7 @@ assert.deepEqual(a,initial);
 // Exercise the app's real canvas helper at the physical G54 of a rotated
 // workpiece. The per-operation display must use the actual common safe Z.
 {
- const text=readFileSync(new URL('../../../dist/app.js',import.meta.url),'utf8');
+ const text=readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
  const drawCode=text.slice(text.indexOf('function drawLimits('),text.indexOf('function clearSimulation()'));
  for(const mode of ['indexed','indexing','continuous']){
   const ctx=context(),labels=[],backplates=[];

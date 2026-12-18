@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import {applyPathSmoothing,simplifyCertifiedPath} from '../../../dist/path-smoothing.js';
-import {generate,gcodeLines,resolveOrigin,fromWork,toWork} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createRestStock} from '../../../dist/rest-stock.js';
+import {applyPathSmoothing,simplifyCertifiedPath} from '../../../src/cam/path-smoothing.js';
+import {generate,gcodeLines,resolveOrigin,fromWork,toWork} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createRestStock} from '../../../src/cam/3d/rest-stock.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const rectangle=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];

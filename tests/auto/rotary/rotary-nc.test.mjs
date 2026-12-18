@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {generate,rotateModel,gcodeLines,postOperationLines} from '../../../dist/engine.js';
-import {createProgram,requiresToolChange,programGcodeLines} from '../../../dist/program.js';
-import {createMCPApplication} from '../../../dist/mcp-app.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {demoFaces} from '../../../dist/area.js';
-import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryProgram} from '../../../dist/rotary-nc.js';
+import {generate,rotateModel,gcodeLines,postOperationLines} from '../../../src/cam/engine.js';
+import {createProgram,requiresToolChange,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryProgram} from '../../../src/cam/rotary/rotary-nc.js';
 
 const source=demoFaces(),deps={createProgram,requiresToolChange,gcodeLines};
 const box={...indexedDefaults(source),width:38,height:24,length:50,offsetY:1.5,offsetZ:-2,clearance:5,degreesPerMinute:360};

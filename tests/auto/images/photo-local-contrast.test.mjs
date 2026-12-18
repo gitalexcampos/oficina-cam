@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {photoContrastSession,localInkRaster} from '../../../dist/photo-local-contrast.js';
+import {photoContrastSession,localInkRaster} from '../../../src/images/photo-local-contrast.js';
 
 const raster={width:200,height:1,tones:new Uint8Array(200),alpha:new Uint8Array(200).fill(255)};
 const input=new Float32Array(200).fill(6);

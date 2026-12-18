@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {studyCase} from '../../helpers/adaptive-2d-link-fixtures.mjs';
-import {generate,gcode} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {sweptStock} from '../../../dist/adaptive-2d.js';
-import {adaptiveLinkSweepIsClear,optimizeAdaptive2DLinks} from '../../../dist/adaptive-2d-links.js';
+import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {adaptiveLinkSweepIsClear,optimizeAdaptive2DLinks} from '../../../src/cam/adaptive/adaptive-2d-links.js';
 
 const stlFile=process.argv[2];
 const optimizedHashes={

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {gcode,gcodeLines,ncTextChunks,resolveOrigin,fromWork} from '../../../dist/engine.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {gcode,gcodeLines,ncTextChunks,resolveOrigin,fromWork} from '../../../src/cam/engine.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 const prior=process.env.OFICINA_NC_JS,globalPrior=process.env.OFICINA_ROUGHING_JS;
 const Native=WebAssembly.Instance;

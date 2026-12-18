@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {certifyTransferEngagement} from '../../../dist/adaptive-2d.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {generate,gcode} from '../../../dist/engine.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {certifyTransferEngagement} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 
 // A central strip can pass the angular test while removing more than ae.
 const strip={certifies:(x,y,margin)=>Math.abs(y)>0.50+margin};

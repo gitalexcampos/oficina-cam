@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {translateText} from '../../../dist/i18n.js';
-import {operationNames} from '../../../dist/program.js';
-import {rotateModel} from '../../../dist/engine.js';
-import {detectCavity,selectedCavities} from '../../../dist/cavity.js';
-import {demoContours2D} from '../../../dist/contours-2d.js';
-import {rotateOperationRegions} from '../../../dist/setup-update.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {translateText} from '../../../src/i18n/i18n.js';
+import {operationNames} from '../../../src/postprocessors/program.js';
+import {rotateModel} from '../../../src/cam/engine.js';
+import {detectCavity,selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {demoContours2D} from '../../../src/cam/2d/contours-2d.js';
+import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
 
-const source=fs.readFileSync('dist/app.js','utf8');
-const html=fs.readFileSync('dist/index.html','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
+const html=fs.readFileSync('src/index.html','utf8');
 const strategy=html.match(/<select id="roughing2dStrategy">(.*?)<\/select>/)[1];
 assert.match(strategy,/value="contour" selected>Desbaste comum/);
 assert.deepEqual([...strategy.matchAll(/value="(\w+)"/g)].map(m=>m[1]),['contour','engagement','trochoidal','auto']);

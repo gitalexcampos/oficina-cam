@@ -224,7 +224,7 @@ Select the operations in the tree and choose **Simulate**. Simulated removal acc
 - **Stock material** offers Default, Walnut, Oak, Pine, Ipe, Peroba, MDF, Plywood, Aluminum, Graphite and Steel. This changes the preview. To change feeds, use the tool and material presets.
 - **Show toolpaths** reveals the paths during simulation. Red marks entries, green cutting and yellow travel outside stock or rapid movement. Close the simulation to return to the model and selected paths.
 
-Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. In **Application settings → SpaceMouse**, check the connection, connect or disconnect, and set the automatic connection preference. The app uses the **3DconnexionJS** SDK and the local **3DxWare** driver. Use **Connect** manually if your browser requires interaction. [SDK terms](dist/3dconnexion-LICENSE.txt)
+Left-drag rotates, right-drag pans and the wheel zooms. The orientation cube provides standard views. In **Application settings → SpaceMouse**, check the connection, connect or disconnect, and set the automatic connection preference. The app uses the **3DconnexionJS** SDK and the local **3DxWare** driver. Use **Connect** manually if your browser requires interaction. [SDK terms](src/vendor/3dconnexion-LICENSE.txt)
 
 ## Projects, saving and recovery
 
@@ -314,7 +314,7 @@ npm ci
 npm start
 ```
 
-Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `dist/`; reload after editing source. Stop it with Ctrl+C. Use the local server for the modular app so ES modules and Workers load correctly.
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `src/`; reload after editing source. Stop it with Ctrl+C. Use the local server for the modular app so ES modules and Workers load correctly.
 
 ### Build the web app and manuals
 
@@ -369,11 +369,11 @@ The suite covers geometry, tool clearance, residual stock, post-processing, simu
 
 ## Source and contributions
 
-- `main` holds source, tests and documentation. The editable browser application is in `dist/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
+- `main` holds source, tests and documentation. The editable browser application is in `src/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
 - Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. Keep chapter IDs and links aligned across editions.
 - `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all six manuals.
-- Interface translations are in `dist/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
+- Interface translations are in `src/i18n/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
 
 When reporting a bug, include the operation, parameters, platform and steps to reproduce it. Only share models and projects you have permission to publish.
 
@@ -381,6 +381,6 @@ When reporting a bug, include the operation, parameters, platform and steps to r
 
 Original Oficina CAM code and documentation are licensed under the [MIT License](LICENSE), copyright © 2026 Alex Campos.
 
-Third-party components retain their own licenses and notices. Local STEP and IGES import uses occt-import-js and Open CASCADE. The packages include the LGPL 2.1 texts, the OCCT exception and links to the exact corresponding source. See [CAD license and rebuild instructions](licenses/CAD-LICENSE.txt). In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [dist/3dconnexion-LICENSE.txt](dist/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
+Third-party components retain their own licenses and notices. Local STEP and IGES import uses occt-import-js and Open CASCADE. The packages include the LGPL 2.1 texts, the OCCT exception and links to the exact corresponding source. See [CAD license and rebuild instructions](licenses/CAD-LICENSE.txt). In particular, the bundled **3DconnexionJS SDK is not covered by Oficina CAM's MIT license**: its separate terms and the notices for its dependencies are preserved in [src/vendor/3dconnexion-LICENSE.txt](src/vendor/3dconnexion-LICENSE.txt). Desktop packages include the Oficina CAM license and the SDK notices; the portable HTML embeds both.
 
-The local contrast option uses [OpenCV.js 4.10.0](dist/vendor/opencv-4.10.0/LICENSE.txt). The web app loads it on demand. Offline distributions bundle it locally.
+The local contrast option uses [OpenCV.js 4.10.0](src/vendor/opencv-4.10.0/LICENSE.txt). The web app loads it on demand. Offline distributions bundle it locally.

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {createAssembly,duplicateInstance,addAssemblyModel,assemblyWarnings,instanceFootprint} from '../../../dist/assembly.js';
-import {packAssembly,applyPacking} from '../../../dist/assembly-packing.js';
-import {footprintsConflict} from '../../../dist/assembly-clearance.js';
-import {assemblyCamModel,updateAssemblyParameters} from '../../../dist/assembly-cam.js';
-import {validateFixtures} from '../../../dist/fixtures.js';
+import {createAssembly,duplicateInstance,addAssemblyModel,assemblyWarnings,instanceFootprint} from '../../../src/assembly/assembly.js';
+import {packAssembly,applyPacking} from '../../../src/assembly/assembly-packing.js';
+import {footprintsConflict} from '../../../src/assembly/assembly-clearance.js';
+import {assemblyCamModel,updateAssemblyParameters} from '../../../src/assembly/assembly-cam.js';
+import {validateFixtures} from '../../../src/safety/fixtures.js';
 function box(x,y,w,h,d=3){
  const a=[x,y,0],b=[x+w,y,0],c=[x+w,y+h,0],e=[x,y+h,0];
  const low=q=>[q[0],q[1],-d],triangles=[[...a,...b,...c],[...a,...c,...e],[...low(a),...low(c),...low(b)],[...low(a),...low(e),...low(c)]];

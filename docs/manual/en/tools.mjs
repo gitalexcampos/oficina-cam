@@ -270,8 +270,8 @@ fixtureChapter('en'),
 cd oficina-cam
 npm ci
 npm start</code></pre>
-<p>Open <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. The server serves the modular edition in <code>dist/</code>. Reload the browser after editing modules. Stop the server in the terminal with Ctrl+C. If the port is already occupied, check whether another instance is running.</p>
-<p>Do not open <code>dist/index.html</code> directly as a substitute for the portable edition: the modules and Worker are arranged to run through the local server.</p>
+<p>Open <a href="http://127.0.0.1:4173">http://127.0.0.1:4173</a>. The server serves the modular edition in <code>src/</code>. Reload the browser after editing modules. Stop the server in the terminal with Ctrl+C. If the port is already occupied, check whether another instance is running.</p>
+<p>Do not open <code>src/index.html</code> directly as a substitute for the portable edition: the modules and Worker are arranged to run through the local server.</p>
 <h2 id="instalacao-portatil">Building the app for offline use</h2>
 <pre><code>npm run build</code></pre>
 <p>For web hosting, deploy the whole site/ directory. It includes six manuals, workers, Open CASCADE and OpenCV. Copying just site/index.html leaves some import functions unavailable.</p>
@@ -283,7 +283,7 @@ npm run manual</code></pre>
 <h2 id="instalacao-organizacao">Organization and updates</h2>
 <table><thead><tr><th>Location</th><th>Contents</th></tr></thead><tbody>
 <tr><td>main branch</td><td>Modular source, tests, documentation, images and scripts.</td></tr>
-<tr><td>dist/</td><td>Editable interface, geometry, strategy, simulation and persistence modules.</td></tr>
+<tr><td>src/</td><td>Editable interface, geometry, strategy, simulation and persistence modules.</td></tr>
 <tr><td>site/</td><td>Generated build output; not where application source is edited.</td></tr>
 <tr><td>gh-pages branch</td><td>Files published by GitHub Pages.</td></tr>
 </tbody></table>

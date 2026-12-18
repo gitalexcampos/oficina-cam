@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import initializeOCCT from 'occt-import-js';
-import {generate,gcode,parseSTL} from '../../../dist/engine.js';
-import {convertCADMesh} from '../../../dist/model-import.js';
-import {exportBinarySTL} from '../../../dist/stl-export.js';
-import {detectCavity} from '../../../dist/cavity.js';
-import {createZContourSections} from '../../../dist/z-contour-kernel.js';
+import {generate,gcode,parseSTL} from '../../../src/cam/engine.js';
+import {convertCADMesh} from '../../../src/importers/model-import.js';
+import {exportBinarySTL} from '../../../src/importers/stl-export.js';
+import {detectCavity} from '../../../src/cam/3d/cavity.js';
+import {createZContourSections} from '../../../src/cam/3d/z-contour-kernel.js';
 
 const occt=await initializeOCCT();
 const bytes=fs.readFileSync(new URL('../../fixtures/z-contour-cone.step',import.meta.url));

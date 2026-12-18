@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
-import {validateFixtures,analyzeFixtureCollisions} from '../../../dist/fixtures.js';
-import {simulationMotionSegments,createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
+import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fixtures.js';
+import {simulationMotionSegments,createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 const model=demoAdaptive3D(),p={operation:'adaptive3d',tool:'flat',diameter:2,flute:8,reach:20,shankDiameter:2,holderDiameter:8,holderLength:10,step:.5,resolution:.3,feed:1000,plunge:300,rpm:15000,safe:5,depth:2,allowance:.2,marginX:1,marginY:1,top:1,direction:'x',areaMode:'stock',adaptiveLoad:.6,adaptiveFineStep:1,adaptiveHelixDiameter:1,adaptiveRampAngle:3,originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y-'};
 const fixtures=validateFixtures([

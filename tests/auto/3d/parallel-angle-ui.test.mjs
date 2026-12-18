@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../dist/tool-library.js';
-import {CAM_HELP} from '../../../dist/help-content.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../src/tools/tool-library.js';
+import {CAM_HELP} from '../../../src/ui/help-content.js';
 
 // Execute the production form handlers. Only DOM/rendering and invalidation
 // side effects are doubled; no copied migration or parameter-reading logic.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -33,7 +33,7 @@ function harness(extraStrategies=[]){
  vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
  return {c,strategies};
 }
-const html=fs.readFileSync('dist/index.html','utf8'),workspace=fs.readFileSync('dist/workspace.js','utf8');
+const html=fs.readFileSync('src/index.html','utf8'),workspace=fs.readFileSync('src/ui/workspace.js','utf8');
 assert.match(html,/<label id="parallel-angle-field">Ângulo dos passes · °<input id="parallelAngle" type="number" value="0" step="any">/);
 assert.doesNotMatch(html.match(/<input id="parallelAngle"[^>]*>/)[0],/\b(?:min|max)=/,'signed angles and full turns remain editable');
 assert.match(workspace,/\$\('parallelAngle'\)\.closest\('section'\);page\('strategy','Passadas'/);

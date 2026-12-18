@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
-import {createFootprintXY,footprintsConflict,footprintSweepConflict} from '../../../dist/assembly-clearance.js';
-import {assemblyKernelBounds,assemblyKernelConflict,assemblyKernelPick,assemblyKernelSweep} from '../../../dist/assembly-kernel.js';
-import {roughingKernel} from '../../../dist/roughing-kernel.js';
-import {createAssembly} from '../../../dist/assembly.js';
-import {packAssembly} from '../../../dist/assembly-packing.js';
+import {createFootprintXY,footprintsConflict,footprintSweepConflict} from '../../../src/assembly/assembly-clearance.js';
+import {assemblyKernelBounds,assemblyKernelConflict,assemblyKernelPick,assemblyKernelSweep} from '../../../src/assembly/assembly-kernel.js';
+import {roughingKernel} from '../../../src/cam/roughing-kernel.js';
+import {createAssembly} from '../../../src/assembly/assembly.js';
+import {packAssembly} from '../../../src/assembly/assembly-packing.js';
 
 const saved=process.env.OFICINA_ASSEMBLY_JS;
 const mode=rust=>{if(rust)delete process.env.OFICINA_ASSEMBLY_JS;else process.env.OFICINA_ASSEMBLY_JS='1';};
@@ -46,7 +46,7 @@ function paired(){
  return results;
 }
 
-const source=readFileSync(new URL('../../../dist/assembly-view.js',import.meta.url),'utf8');
+const source=readFileSync(new URL('../../../src/assembly/assembly-view.js',import.meta.url),'utf8');
 const jsDepth=Function('"use strict";'+source.slice(source.indexOf('function triangles('),source.indexOf('function pick('))+
  'return (item,scale,x,y)=>{let d=-Infinity;triangles(item,scale,(p,ux,uy,vx,vy,det)=>{d=Math.max(d,depthAt(x,y,p,ux,uy,vx,vy,det))});return d;}')();
 const rows=sample(1024,()=>sample(9,i=>(i%3===2?-1:1)*next()*50));

@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {parseArgs} from 'node:util';
-import {demoAdaptive3D} from '../dist/adaptive-3d.js';
-import {generate, gcodeLines, fromWork} from '../dist/engine.js';
-import {defaultMachineProfile} from '../dist/machine-profile.js';
-import {createStock, motionPlan, removeSweep, simulationTimingSummary, sweptHeight} from '../dist/simulation.js';
-import {parseProject, serializeProject} from '../dist/project.js';
+import {demoAdaptive3D} from '../src/cam/adaptive/adaptive-3d.js';
+import {generate, gcodeLines, fromWork} from '../src/cam/engine.js';
+import {defaultMachineProfile} from '../src/machines/machine-profile.js';
+import {createStock, motionPlan, removeSweep, simulationTimingSummary, sweptHeight} from '../src/simulation/simulation.js';
+import {parseProject, serializeProject} from '../src/projects/project.js';
 import {sweptIndex} from '../tests/helpers/adaptive-2d-benchmark-fixtures.mjs';
 import {ncDuration, ncMotionRecords} from '../tests/helpers/nc-test-parser.mjs';
 

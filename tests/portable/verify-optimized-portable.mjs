@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {generate,gcode,toWork,pathDirectLink} from '../../dist/engine.js';
-import {simulationMotionSegments} from '../../dist/simulation.js';
+import {generate,gcode,toWork,pathDirectLink} from '../../src/cam/engine.js';
+import {simulationMotionSegments} from '../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../helpers/nc-test-parser.mjs';
-import {demoContours2D} from '../../dist/contours-2d.js';
+import {demoContours2D} from '../../src/cam/2d/contours-2d.js';
 
 // Exercise the actual standalone HTML and its embedded worker, rather than
 // rebuilding either one inside this test. Accept a second exported HTML too.
-const html=fs.readFileSync(process.argv[2]??'site/index.html','utf8');
+const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
 const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
 assert.ok(script,'portable app script exists');
 new vm.Script(script,{filename:'portable-optimized-app.js'});

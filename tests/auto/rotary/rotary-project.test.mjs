@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {normalize} from '../../../dist/engine.js';
-import {createAssembly,duplicateInstance} from '../../../dist/assembly.js';
-import {createFixture} from '../../../dist/fixtures.js';
-import {parseProject,serializeProject,PROJECT_VERSION} from '../../../dist/project.js';
+import {normalize} from '../../../src/cam/engine.js';
+import {createAssembly,duplicateInstance} from '../../../src/assembly/assembly.js';
+import {createFixture} from '../../../src/safety/fixtures.js';
+import {parseProject,serializeProject,PROJECT_VERSION} from '../../../src/projects/project.js';
 
 const model=normalize([[0,0,0,35,0,7,35,23,7],[0,0,0,35,23,7,0,23,0]]);
 const rotary={axis:'A',shape:'box',length:48,width:42,height:36,offsetY:2,offsetZ:-1,clearance:6,fixtureRadius:41,degreesPerMinute:4200,reverse:true};

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
-import {generate,gcode,toWork,fromWork,pathSegmentFeed} from '../../../dist/engine.js';
-import {validatedPathArcs} from '../../../dist/arc-motion.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {generate,gcode,toWork,fromWork,pathSegmentFeed} from '../../../src/cam/engine.js';
+import {validatedPathArcs} from '../../../src/cam/arc-motion.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
 // An exact piecewise-planar square mound, independent of the planner's grid.
 // h(x,y) = -min(6, max(0, max(abs(x-16),abs(y-14))-2)).

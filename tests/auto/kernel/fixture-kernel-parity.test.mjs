@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {analyzeFixtureCollisions,assertFixtureClearance,createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {createFixtureObstacles} from '../../../dist/fixture-obstacles.js';
+import {analyzeFixtureCollisions,assertFixtureClearance,createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {createFixtureObstacles} from '../../../src/safety/fixture-obstacles.js';
 
 const flat={tool:'flat',diameter:3,flute:5,reach:10,shankDiameter:2,holderDiameter:12,holderLength:8,safe:8};
 const tools=[flat,{...flat,tool:'ball'},{...flat,tool:'tapered-ball',diameter:1,taperAngle:4.18},

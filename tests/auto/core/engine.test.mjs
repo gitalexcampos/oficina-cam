@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {parseSTL,normalize,heightGrid,generate,gcode,demo,fromWork} from '../../../dist/engine.js';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {parseSTL,normalize,heightGrid,generate,gcode,demo,fromWork} from '../../../src/cam/engine.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 const p={operation:'parallel',diameter:4,step:1,resolution:.5,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:25,allowance:.2,margin:1,top:1,tool:'ball',direction:'x'};
 const ascii='solid a\nfacet normal 0 0 1\nouter loop\nvertex 10 20 30\nvertex 20 20 30\nvertex 10 30 35\nendloop\nendfacet\nendsolid';

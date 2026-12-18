@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {planHybridLevel} from '../../../dist/adaptive-hybrid.js';
-import {certifyTransferEngagement,coverageLedger,sweptStock} from '../../../dist/adaptive-2d.js';
-import {traceAdaptive2DWave} from '../../../dist/adaptive-2d-wave.js';
-import {adaptiveLinkSweepIsClear} from '../../../dist/adaptive-2d-links.js';
-import {generate,gcode,validatedHybridStops} from '../../../dist/engine.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {demoAdaptive3D} from '../../../dist/adaptive-3d.js';
+import {planHybridLevel} from '../../../src/cam/adaptive/adaptive-hybrid.js';
+import {certifyTransferEngagement,coverageLedger,sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {traceAdaptive2DWave} from '../../../src/cam/adaptive/adaptive-2d-wave.js';
+import {adaptiveLinkSweepIsClear} from '../../../src/cam/adaptive/adaptive-2d-links.js';
+import {generate,gcode,validatedHybridStops} from '../../../src/cam/engine.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {demoAdaptive3D} from '../../../src/cam/adaptive/adaptive-3d.js';
 
 const bounds={min:[0,0],max:[24,16]};
 const stock=sweptStock(2,{stockBounds:bounds},bounds);

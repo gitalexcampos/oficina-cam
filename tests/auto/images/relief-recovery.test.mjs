@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {parseSTL,rotateModel} from '../../../dist/engine.js';
-import {binarySTL,camGrid} from '../../../dist/relief-core.js';
-import {reliefMesh} from '../../../dist/heightmap.js';
-import {recoverReliefGrid} from '../../../dist/relief-recovery.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
+import {parseSTL,rotateModel} from '../../../src/cam/engine.js';
+import {binarySTL,camGrid} from '../../../src/images/relief-core.js';
+import {reliefMesh} from '../../../src/images/heightmap.js';
+import {recoverReliefGrid} from '../../../src/images/relief-recovery.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
 
 const source={name:'Relief.stl',size:123,key:'previous-editor',lastModified:0};
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' differs from '+y);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {certifyTransferEngagement,coverageLedger,sweptStock} from '../../../dist/adaptive-2d.js';
-import {traceAdaptive2DWave} from '../../../dist/adaptive-2d-wave.js';
-import {adaptiveLinkSweepIsClear} from '../../../dist/adaptive-2d-links.js';
+import {certifyTransferEngagement,coverageLedger,sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
+import {traceAdaptive2DWave} from '../../../src/cam/adaptive/adaptive-2d-wave.js';
+import {adaptiveLinkSweepIsClear} from '../../../src/cam/adaptive/adaptive-2d-links.js';
 
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const radius=2,radialEngagement=.8,tolerance=.1,z=-1,clearance=2;

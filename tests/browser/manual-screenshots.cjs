@@ -34,7 +34,7 @@ function pocket(){
  return {size:[40,40,10],triangles};
 }
 async function heightmap(){
- const {grayPNG16}=await import('../../dist/relief-core.js');
+ const {grayPNG16}=await import('../../src/images/relief-core.js');
  const n=320,tones=new Float32Array(n*n);
  for(let i=0;i<n*n;i++){
   const x=((i%n)-n/2)/(n/2),y=(Math.floor(i/n)-n/2)/(n/2),r=Math.hypot(x,y),a=Math.atan2(y,x);
@@ -47,8 +47,8 @@ async function heightmap(){
 
 // Generate projects with the public project serializer. The UI recalculates every toolpath.
 async function project(id,lang){
- const {serializeProject}=await import('../../dist/project.js');
- const {translateText}=await import('../../dist/i18n.js');
+ const {serializeProject}=await import('../../src/projects/project.js');
+ const {translateText}=await import('../../src/i18n/i18n.js');
  const index=languages.indexOf(lang),vector=id==='vcarve'||id==='trace';
  let name=names.island[index],toolNumber=1,originalModel;
  const setup={top:0,marginX:0,marginY:0,bottomMargin:0,originRef:'stock',originZ:'stock-top',originPoint:0,originAxis:'x+'};
@@ -56,7 +56,7 @@ async function project(id,lang){
   resolution:.25,meshTolerance:.08,meshMode:'adaptive',pathControl:'continuous',allowance:0,
   limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock'};
  if(vector){
-  const {readDXF,prepareDXFDrawing,dxfStockModel}=await import('../../dist/dxf.js');
+  const {readDXF,prepareDXFDrawing,dxfStockModel}=await import('../../src/importers/dxf.js');
   const flower=id==='vcarve',margin=flower?5:3;
   name=flower?names.flower[index]:'Trace';toolNumber=21;
   const raw=flower?fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf'),'utf8'):fs.readFileSync(fixturePath('trace.dxf'),'utf8');
@@ -71,12 +71,12 @@ async function project(id,lang){
   originalModel=test.model;
   p={...test.p,adaptive2dStrategy:'engagement',adaptive2dMotion:'hybrid',adaptive2dHelixDiameter:2};
  }else if(id==='roughing3d'){
-  const {demoAdaptive3D}=await import('../../dist/adaptive-3d.js');
+  const {demoAdaptive3D}=await import('../../src/cam/adaptive/adaptive-3d.js');
   originalModel=demoAdaptive3D();
   p={...p,operation:'adaptive3d',tool:'flat',diameter:4,step:1,depth:2,adaptiveLoad:.8,adaptiveFineStep:.5,
    adaptiveHelixDiameter:2,adaptiveRampAngle:3,adaptiveEngagement:true,adaptiveStrategy:'auto',adaptiveMotion:'hybrid',allowance:.1};
  }else if(id==='scallop'){
-  const {demo}=await import('../../dist/engine.js');
+  const {demo}=await import('../../src/cam/engine.js');
   name=names.surface[index];originalModel=demo();
   p={...p,diameter:6,flute:26,depth:1,operation:'scallop',zPrecleared:true,zRegion:[[4,4],[68,68]],scallopHeight:.07,zSlopeMin:0,zSlopeMax:45};
  }else{

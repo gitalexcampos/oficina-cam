@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import fs from 'node:fs';
-import {generate,parseSTL,gcode,gcodeLines,toWork,fromWork,heightGrid} from '../../../dist/engine.js';
-import {createStock,removeSweep} from '../../../dist/simulation.js';
+import {generate,parseSTL,gcode,gcodeLines,toWork,fromWork,heightGrid} from '../../../src/cam/engine.js';
+import {createStock,removeSweep} from '../../../src/simulation/simulation.js';
 
 // A small stadium-shaped cavity in a large, otherwise solid plate. Its exact
 // convex polygon is independent of both the planner raster and its BVH oracle.

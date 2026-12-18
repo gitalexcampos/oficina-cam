@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {validateFixtures,createFixture,fixtureMesh,analyzeFixtureCollisions,assertFixtureClearance} from '../../../dist/fixtures.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {resolveOrigin,gcode} from '../../../dist/engine.js';
+import {validateFixtures,createFixture,fixtureMesh,analyzeFixtureCollisions,assertFixtureClearance} from '../../../src/safety/fixtures.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {resolveOrigin,gcode} from '../../../src/cam/engine.js';
 
 const flat={operation:'parallel',tool:'flat',diameter:2,flute:5,reach:15,shankDiameter:2,holderDiameter:10,holderLength:10,feed:1200,plunge:300,rpm:15000,safe:30,depth:2,step:.5,resolution:.5,top:0,marginX:0,marginY:0,allowance:0,direction:'x',originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0};
 const f=(changes={})=>validateFixtures([{id:'clamp-1',name:'Grampo',type:'box',x:0,y:0,z:0,width:2,depth:2,height:2,diameter:2,clearance:0,...changes}])[0];

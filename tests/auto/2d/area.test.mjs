@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {generate,gcode} from '../../../dist/engine.js';
-import {planarFace,buildArea,demoFaces,faceOutline} from '../../../dist/area.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {planarFace,buildArea,demoFaces,faceOutline} from '../../../src/cam/2d/area.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 const rect=(a,b,c,d,z=-2)=>[[a,b,z,c,b,z,c,d,z],[a,b,z,c,d,z,a,d,z]];
 const ring={size:[20,20,4],triangles:[...rect(0,0,20,6),...rect(0,14,20,20),...rect(0,6,6,14),...rect(14,6,20,14)]};
 const p={operation:'parallel',diameter:2,step:.5,resolution:.5,feed:800,plunge:120,rpm:12000,safe:10,depth:1,flute:25,allowance:.2,margin:1,top:1,tool:'flat',direction:'x',areaMode:'silhouette',faceZ:0,faceExtension:1,facePattern:'zigzag',originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567};

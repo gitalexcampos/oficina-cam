@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {generate,gcodeLines,toWork} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcodeLines,toWork} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncDuration,ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 // One part and one predecessor deliberately combine all three conditions:

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {demoFaces} from '../../../dist/area.js';
-import {generate,rotateModel,gcodeLines,resolveMachiningLimits} from '../../../dist/engine.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {createProgram,requiresToolChange} from '../../../dist/program.js';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
-import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryProgram} from '../../../dist/rotary-nc.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {generate,rotateModel,gcodeLines,resolveMachiningLimits} from '../../../src/cam/engine.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {createProgram,requiresToolChange} from '../../../src/postprocessors/program.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryProgram} from '../../../src/cam/rotary/rotary-nc.js';
 
 const source=demoFaces();
 const config={...indexedDefaults(source),length:50,width:40,height:24,offsetY:1.5,offsetZ:-2,clearance:5};

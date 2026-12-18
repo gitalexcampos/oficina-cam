@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createRequire} from 'node:module';
-import {generate,rotateModel} from '../../../dist/engine.js';
-import {motionPlan,createStock,removeSweep} from '../../../dist/simulation.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {CAD_TOLERANCE_MM,convertCADMesh,convertImportedOBJ,encodeSTEPSource,modelFileFormat,restoreSTEPFaceRanges} from '../../../dist/model-import.js';
+import {generate,rotateModel} from '../../../src/cam/engine.js';
+import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {CAD_TOLERANCE_MM,convertCADMesh,convertImportedOBJ,encodeSTEPSource,modelFileFormat,restoreSTEPFaceRanges} from '../../../src/importers/model-import.js';
 
 const require=createRequire(import.meta.url);
 const upstream=path.dirname(path.dirname(require.resolve('occt-import-js')));

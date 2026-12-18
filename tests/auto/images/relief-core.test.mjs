@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {inflateSync, crc32} from 'node:zlib';
-import {parseSTL} from '../../../dist/engine.js';
-import {balance, sample, beginStroke, applyBrush, camGrid, binarySTL, grayPNG16} from '../../../dist/relief-core.js';
+import {parseSTL} from '../../../src/cam/engine.js';
+import {balance, sample, beginStroke, applyBrush, camGrid, binarySTL, grayPNG16} from '../../../src/images/relief-core.js';
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
 const width = 47, height = 19, center = 9 * width + 23;

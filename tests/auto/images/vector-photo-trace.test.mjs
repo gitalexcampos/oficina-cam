@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {photoTrace} from '../../../dist/vector-photo-trace.js';
-import {skeletonizeInk} from '../../../dist/raster-centerline.js';
-import {rasterInkMask} from '../../../dist/raster-vector.js';
-import {prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../dist/dxf.js';
-import {generate} from '../../../dist/engine.js';
+import {photoTrace} from '../../../src/images/vector-photo-trace.js';
+import {skeletonizeInk} from '../../../src/images/raster-centerline.js';
+import {rasterInkMask} from '../../../src/images/raster-vector.js';
+import {prepareDXFDrawing,dxfPaths,dxfStockModel} from '../../../src/importers/dxf.js';
+import {generate} from '../../../src/cam/engine.js';
 
 const w=160,h=92,W=80,H=46;
 function image(tone,opacity=()=>255){

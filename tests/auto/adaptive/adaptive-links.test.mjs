@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {compactAdaptiveAirMoves} from '../../../dist/adaptive-links.js';
+import {compactAdaptiveAirMoves} from '../../../src/cam/adaptive/adaptive-links.js';
 
 const arc=Array.from({length:65},(_,i)=>[4*Math.cos(i*Math.PI/64),4*Math.sin(i*Math.PI/64),-3]);
 const sameDepth=(a,b)=>a[2]===-3&&b[2]===-3;

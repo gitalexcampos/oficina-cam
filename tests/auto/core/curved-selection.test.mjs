@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {curvedFace} from '../../../dist/curved-faces.js';
-import {faceOutline} from '../../../dist/area.js';
-import {selectedCavities} from '../../../dist/cavity.js';
-import {createSelectionGeometry} from '../../../dist/selection-geometry.js';
-import {normalize,generate} from '../../../dist/engine.js';
+import {curvedFace} from '../../../src/geometry/curved-faces.js';
+import {faceOutline} from '../../../src/cam/2d/area.js';
+import {selectedCavities} from '../../../src/cam/3d/cavity.js';
+import {createSelectionGeometry} from '../../../src/geometry/selection-geometry.js';
+import {normalize,generate} from '../../../src/cam/engine.js';
 
 // Run the actual application's picking, selection-mode, input and restore
 // handlers. Only DOM/rendering/scheduling are doubles; facet detection and CAM
 // containment below use the production geometry implementations.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){
  const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);
  const start=match.index+(source[match.index]==='\n'?1:0);
@@ -115,7 +115,7 @@ for(const mode of ['planar','curved']){
  d.$('pick-curved-boundary').click();flat.click(2.3,3.1);assert.deepEqual(flat.selected(),[0,1],'the unified picker also grows a connected planar face');
  flat.click(2.3,3.1);assert.deepEqual(flat.selected(),[],'clicking a selected flat face removes its whole patch');
  d.$('pick-curved-boundary').click();assert.equal(d.$('pick-curved-boundary').textContent,'◒ Limitar por faces');
- const html=fs.readFileSync('dist/index.html','utf8');
+ const html=fs.readFileSync('src/index.html','utf8');
  assert.doesNotMatch(html,/id="pick-boundary"/,'the redundant planar-only control is removed');
  assert.ok(html.includes('>◒ Limitar por faces</button>'));
 }

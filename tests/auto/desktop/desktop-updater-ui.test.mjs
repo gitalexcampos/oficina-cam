@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import {createDesktopUpdaterController,installDesktopUpdaterUI} from '../../../dist/desktop-updater-ui.js';
-import {createDesktopBridge} from '../../../dist/desktop.js';
-import {setLanguage} from '../../../dist/i18n.js';
+import {createDesktopUpdaterController,installDesktopUpdaterUI} from '../../../src/desktop/desktop-updater-ui.js';
+import {createDesktopBridge} from '../../../src/desktop/desktop.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
 
 setLanguage('pt',{persist:false}); // This fixture checks authored Portuguese UI labels.
 

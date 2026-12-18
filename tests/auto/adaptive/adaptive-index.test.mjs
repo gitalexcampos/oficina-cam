@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate} from '../../../dist/engine.js';
-import {Simulation} from '../../../dist/simulation.js';
+import {generate} from '../../../src/cam/engine.js';
+import {Simulation} from '../../../src/simulation/simulation.js';
 
 // Repeated descending levels must preserve stock history and finish in bounded
 // time. Check actual sweeps, not the obsolete adaptive planner's disk index.

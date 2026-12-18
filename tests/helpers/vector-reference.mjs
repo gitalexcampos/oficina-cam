@@ -2,9 +2,9 @@
 // the corresponding approved 160 x 112 mm line-only SVG. No study assets required by the app.
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {preparePhotoInk} from '../../dist/vector-preparation.js';
-import {fitVectorContours} from '../../dist/vector-fit.js';
-import {dxfPaths} from '../../dist/dxf.js';
+import {preparePhotoInk} from '../../src/images/vector-preparation.js';
+import {fitVectorContours} from '../../src/images/vector-fit.js';
+import {dxfPaths} from '../../src/importers/dxf.js';
 
 const tones=new Uint8Array(readFileSync(process.argv[2]));
 const raster={width:384,height:269,tones,alpha:new Uint8Array(tones.length).fill(255)};

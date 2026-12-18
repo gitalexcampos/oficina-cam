@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {APP_SETTINGS_MAX_BYTES,APP_SETTINGS_TRANSACTION_KEY,captureAppSettings,serializeAppSettings,parseAppSettings,appSettingsCounts,appSettingsSnapshot,importAppSettings,recoverAppSettingsImport} from '../../../dist/app-settings.js';
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,defaultLibraryTools,serializeToolLibrary,readToolLibrary,seedDefaultTools,migrateToolCuttingDefaults} from '../../../dist/tool-library.js';
-import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,serializeMachineLibrary,readMachineLibrary,seedDefaultMachines} from '../../../dist/machine-library.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,defaultPresetForTool,serializePresetLibrary,readPresetLibrary,syncToolPresets} from '../../../dist/preset-library.js';
-import {LANGUAGE_STORAGE_KEY} from '../../../dist/i18n.js';
-import {STARTUP_HIDDEN_KEY} from '../../../dist/ui-preferences.js';
+import {APP_SETTINGS_MAX_BYTES,APP_SETTINGS_TRANSACTION_KEY,captureAppSettings,serializeAppSettings,parseAppSettings,appSettingsCounts,appSettingsSnapshot,importAppSettings,recoverAppSettingsImport} from '../../../src/app/app-settings.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_CUTTING_DEFAULTS_KEY,defaultLibraryTools,serializeToolLibrary,readToolLibrary,seedDefaultTools,migrateToolCuttingDefaults} from '../../../src/tools/tool-library.js';
+import {MACHINE_LIBRARY_KEY,MACHINE_DEFAULTS_KEY,serializeMachineLibrary,readMachineLibrary,seedDefaultMachines} from '../../../src/machines/machine-library.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,defaultPresetForTool,serializePresetLibrary,readPresetLibrary,syncToolPresets} from '../../../src/tools/preset-library.js';
+import {LANGUAGE_STORAGE_KEY} from '../../../src/i18n/i18n.js';
+import {STARTUP_HIDDEN_KEY} from '../../../src/ui/ui-preferences.js';
 
 function memory(entries=[]){const data=new Map(entries);return {data,getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key)};}
 for(const savedLanguage of [null,'','xx']){

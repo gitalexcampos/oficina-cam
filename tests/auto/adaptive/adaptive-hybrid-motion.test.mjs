@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {gcode,resolveOrigin} from '../../../dist/engine.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
-import {motionPlan,simulationTimingSummary,Simulation} from '../../../dist/simulation.js';
-import {operationTimeEstimate,machiningTimeSummary} from '../../../dist/time-estimate.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {trapezoidalMotion} from '../../../dist/machine-motion.js';
+import {gcode,resolveOrigin} from '../../../src/cam/engine.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
+import {motionPlan,simulationTimingSummary,Simulation} from '../../../src/simulation/simulation.js';
+import {operationTimeEstimate,machiningTimeSummary} from '../../../src/cam/time-estimate.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {trapezoidalMotion} from '../../../src/machines/machine-motion.js';
 import {ncMotionRecords,ncDuration,expandModalNC} from '../../helpers/nc-test-parser.mjs';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} ≈ ${b}`);

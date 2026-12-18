@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {generate,gcodeLines,toWork,fromWork,resolveOrigin} from '../../../dist/engine.js';
-import {parallelFrame,parallelScanBounds,parallelScanInterval} from '../../../dist/parallel-frame.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate,gcodeLines,toWork,fromWork,resolveOrigin} from '../../../src/cam/engine.js';
+import {parallelFrame,parallelScanBounds,parallelScanInterval} from '../../../src/cam/3d/parallel-frame.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const rectangle=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import {simulationMotionSegments} from '../../../dist/simulation.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
-import {createProgram,requiresToolChange} from '../../../dist/program.js';
-import {generate,rotateModel,gcodeLines} from '../../../dist/engine.js';
-import {demoFaces} from '../../../dist/area.js';
-import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryProgram} from '../../../dist/rotary-nc.js';
-import {rotaryFixtureSolids,rotaryFixtureRadius,checkRotaryCollisions} from '../../../dist/rotary-collisions.js';
+import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
+import {createProgram,requiresToolChange} from '../../../src/postprocessors/program.js';
+import {generate,rotateModel,gcodeLines} from '../../../src/cam/engine.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryProgram} from '../../../src/cam/rotary/rotary-nc.js';
+import {rotaryFixtureSolids,rotaryFixtureRadius,checkRotaryCollisions} from '../../../src/cam/rotary/rotary-collisions.js';
 
 const helpers={simulationMotionSegments,createFixtureCollisionQuery};
 const config={length:100,width:20,height:20,shape:'box',clearance:5,fixtureRadius:0,reverse:false};

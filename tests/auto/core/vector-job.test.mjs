@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {vectorSession} from '../../../dist/vector-session.js';
-import {vectorProcessor,vectorFeasibility} from '../../../dist/vector-job.js';
-import {rasterInkMask,outlineInkMask} from '../../../dist/raster-vector.js';
-import {prepareDXFDrawing,validateDXFDrawing} from '../../../dist/dxf.js';
-import {vcarveRegions,estimateVCarveWork} from '../../../dist/vector-vcarve.js';
+import {vectorSession} from '../../../src/images/vector-session.js';
+import {vectorProcessor,vectorFeasibility} from '../../../src/images/vector-job.js';
+import {rasterInkMask,outlineInkMask} from '../../../src/images/raster-vector.js';
+import {prepareDXFDrawing,validateDXFDrawing} from '../../../src/importers/dxf.js';
+import {vcarveRegions,estimateVCarveWork} from '../../../src/cam/2d/vector-vcarve.js';
 
 const width=168,height=120,tones=Uint8Array.from({length:width*height},(_,i)=>{
  const x=i%width,y=i/width|0;

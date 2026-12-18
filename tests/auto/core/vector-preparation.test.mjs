@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {meanRasterBand, preparePhotoInk, prepareDrawingInk, suggestContour} from '../../../dist/vector-preparation.js';
-import {rasterInkMask, outlineInkMask} from '../../../dist/raster-vector.js';
+import {meanRasterBand, preparePhotoInk, prepareDrawingInk, suggestContour} from '../../../src/images/vector-preparation.js';
+import {rasterInkMask, outlineInkMask} from '../../../src/images/raster-vector.js';
 
 function image(width, height, shade) {
  const tones = Uint8Array.from({length: width * height}, (_, i) => shade(i % width, Math.floor(i / width)));

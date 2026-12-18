@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {demoFaces} from '../../../dist/area.js';
-import {generate,rotateModel,gcodeLines} from '../../../dist/engine.js';
-import {createProgram,requiresToolChange,validateControllerProgram,validateMach4Tools} from '../../../dist/program.js';
-import {getPostProcessor,postRotaryLines} from '../../../dist/post-processors.js';
-import {parseProject,serializeProject} from '../../../dist/project.js';
-import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryProgram} from '../../../dist/rotary-nc.js';
-import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../dist/dxf.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {createCylindricalProgram} from '../../../dist/rotary-trace-plan.js';
-import * as guards from '../../../dist/rotary-guards.js';
-import * as collisions from '../../../dist/rotary-collisions.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {generate,rotateModel,gcodeLines} from '../../../src/cam/engine.js';
+import {createProgram,requiresToolChange,validateControllerProgram,validateMach4Tools} from '../../../src/postprocessors/program.js';
+import {getPostProcessor,postRotaryLines} from '../../../src/postprocessors/post-processors.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryProgram} from '../../../src/cam/rotary/rotary-nc.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {createCylindricalProgram} from '../../../src/cam/rotary/rotary-trace-plan.js';
+import * as guards from '../../../src/cam/rotary/rotary-guards.js';
+import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 
 const engine={createProgram,requiresToolChange,gcodeLines,getPostProcessor,postRotaryLines,
  validateControllerProgram,validateMach4Tools,cutterProfile,createFixtureCollisionQuery};

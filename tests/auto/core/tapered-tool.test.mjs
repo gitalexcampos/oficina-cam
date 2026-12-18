@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {cutterProfile,validateTaper} from '../../../dist/cutter.js';
-import {generate,gcode,normalize} from '../../../dist/engine.js';
-import {sweptTaperHeight,removeSweep,createStock,Simulation} from '../../../dist/simulation.js';
-import {saveLibraryTool,readToolLibrary,serializeToolLibrary,importToolLibrary} from '../../../dist/tool-library.js';
-import {createProgram,programGcode} from '../../../dist/program.js';
+import {cutterProfile,validateTaper} from '../../../src/tools/cutter.js';
+import {generate,gcode,normalize} from '../../../src/cam/engine.js';
+import {sweptTaperHeight,removeSweep,createStock,Simulation} from '../../../src/simulation/simulation.js';
+import {saveLibraryTool,readToolLibrary,serializeToolLibrary,importToolLibrary} from '../../../src/tools/tool-library.js';
+import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 const p={tool:'tapered-ball',diameter:2,taperAngle:12,flute:12,operation:'parallel',step:.7,resolution:.3,feed:800,plunge:150,rpm:12000,safe:10,depth:1,allowance:.1,margin:0,top:1,direction:'x'};
 const profile=cutterProfile(p),near=(a,b,eps=1e-8)=>assert.ok(Math.abs(a-b)<eps,`${a} != ${b}`);
 near(profile.offset(0),0);near(profile.offset(profile.tangentRadius),profile.tangentZ);near(profile.offset(profile.radius),p.flute);

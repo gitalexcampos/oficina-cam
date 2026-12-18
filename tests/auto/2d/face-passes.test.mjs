@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate,gcode,resolveFacePasses,toWork} from '../../../dist/engine.js';
-import {Simulation,motionPlan,sweptHeight} from '../../../dist/simulation.js';
+import {generate,gcode,resolveFacePasses,toWork} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan,sweptHeight} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const rect=(x0,y0,x1,y1,z)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {generate, gcode, fromWork, resolveOrigin} from '../../../dist/engine.js';
-import {motionPlan} from '../../../dist/simulation.js';
+import {generate, gcode, fromWork, resolveOrigin} from '../../../src/cam/engine.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
 const rectangle=(x,y,w,h,z)=>[[x,y,z,x+w,y,z,x+w,y+h,z],[x,y,z,x+w,y+h,z,x,y+h,z]];

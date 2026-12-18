@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {generate,gcodeLines,resolveOrigin} from '../dist/engine.js';
-import {motionPlan,simulationTimingSummary} from '../dist/simulation.js';
-import {defaultMachineProfile} from '../dist/machine-profile.js';
+import {generate,gcodeLines,resolveOrigin} from '../src/cam/engine.js';
+import {motionPlan,simulationTimingSummary} from '../src/simulation/simulation.js';
+import {defaultMachineProfile} from '../src/machines/machine-profile.js';
 
 const machine=defaultMachineProfile();
 const p={operation:'parallel',tool:'ball',diameter:2,flute:12,reach:40,taperAngle:4.18,step:.25,resolution:.3,feed:1800,plunge:300,rpm:18000,safe:3,depth:2,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',parallelAngle:0,areaMode:'stock',meshMode:'adaptive',meshTolerance:.02,originRef:'custom',originX:0,originY:0,originZ:'custom',originZValue:0,originAxis:'x+'};

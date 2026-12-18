@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {rotaryDemoModel,indexedDefaults,createIndexedGeometry} from '../../../dist/rotary-geometry.js';
-import {rotateModel} from '../../../dist/engine.js';
-import {rotarySurfacePaths} from '../../../dist/rotary-surface.js';
-import {applyRotaryRest} from '../../../dist/rotary-rest.js';
+import {rotaryDemoModel,indexedDefaults,createIndexedGeometry} from '../../../src/cam/rotary/rotary-geometry.js';
+import {rotateModel} from '../../../src/cam/engine.js';
+import {rotarySurfacePaths} from '../../../src/cam/rotary/rotary-surface.js';
+import {applyRotaryRest} from '../../../src/cam/rotary/rotary-rest.js';
 
 const model=rotaryDemoModel(),{triangles}=model;
 assert.deepEqual(model.size,[80,36,36]);

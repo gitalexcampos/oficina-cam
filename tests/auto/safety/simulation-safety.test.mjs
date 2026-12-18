@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import {monitorSimulation} from '../../../dist/simulation-safety.js';
-import {simulationAlertStyle} from '../../../dist/simulation-alerts.js';
-import {Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {createFixtureCollisionQuery} from '../../../dist/fixtures.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {createRotarySimulationProbe} from '../../../dist/rotary-collisions.js';
-import {createIndexedSimulation} from '../../../dist/rotary-simulation.js';
-import {createCylindricalSimulation} from '../../../dist/rotary-trace-simulation.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {stoppedLinearMotionDuration} from '../../../dist/machine-motion.js';
-import {requiresToolChange} from '../../../dist/program.js';
+import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
+import {simulationAlertStyle} from '../../../src/safety/simulation-alerts.js';
+import {Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {createRotarySimulationProbe} from '../../../src/cam/rotary/rotary-collisions.js';
+import {createIndexedSimulation} from '../../../src/cam/rotary/rotary-simulation.js';
+import {createCylindricalSimulation} from '../../../src/cam/rotary/rotary-trace-simulation.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {stoppedLinearMotionDuration} from '../../../src/machines/machine-motion.js';
+import {requiresToolChange} from '../../../src/postprocessors/program.js';
 
 const kit={createRotaryVolume,createRotarySimulationProbe};
 const engine={cutterProfile,Simulation,simulationTimingSummary,requiresToolChange,stoppedLinearMotionDuration,createFixtureCollisionQuery};

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {createDesktopBridge} from '../../../dist/desktop.js';
-import {createDesktopUpdaterController} from '../../../dist/desktop-updater-ui.js';
+import {createDesktopBridge} from '../../../src/desktop/desktop.js';
+import {createDesktopUpdaterController} from '../../../src/desktop/desktop-updater-ui.js';
 
 // Execute the callback actually registered by app.js, with its balanced body.
 // The persistence and updater adapters below are the production implementations.
-const source=fs.readFileSync('dist/app.js','utf8');
+const source=fs.readFileSync('src/app/app.js','utf8');
 const registration='getDesktop()?.setUpdateHandler(',registrationStart=source.indexOf(registration);
 assert.ok(registrationStart>=0,'the application must register an update preflight');
 function balancedBody(text,opening){

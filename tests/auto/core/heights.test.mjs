@@ -1,7 +1,7 @@
 import {expandModalNC} from '../../helpers/nc-test-parser.mjs';
 import assert from 'node:assert/strict';
-import {generate,gcode,resolveMachiningLimits} from '../../../dist/engine.js';
-import {Simulation,motionPlan} from '../../../dist/simulation.js';
+import {generate,gcode,resolveMachiningLimits} from '../../../src/cam/engine.js';
+import {Simulation,motionPlan} from '../../../src/simulation/simulation.js';
 
 const rect=(x0,y0,x1,y1,z)=>[[x0,y0,z,x1,y0,z,x1,y1,z],[x0,y0,z,x1,y1,z,x0,y1,z]];
 const plane={size:[12,12,6],triangles:rect(0,0,12,12,-4)};

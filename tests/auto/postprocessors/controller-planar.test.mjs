@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {gcodeLines,fromWork,resolveOrigin} from '../../../dist/engine.js';
-import {createProgram,programGcodeLines} from '../../../dist/program.js';
-import {fitMach3Arcs} from '../../../dist/arc-motion.js';
+import {gcodeLines,fromWork,resolveOrigin} from '../../../src/cam/engine.js';
+import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {getPostProcessor,postOutputLine} from '../../../dist/post-processors.js';
+import {getPostProcessor,postOutputLine} from '../../../src/postprocessors/post-processors.js';
 
 const ids=['mach4','fluidnc','ddcs31','ddcs41','ddcsexpert'];
 const p={operation:'parallel',tool:'flat',diameter:6,flute:30,feed:1450,plunge:456,rpm:14900,safe:24,depth:3,top:0,

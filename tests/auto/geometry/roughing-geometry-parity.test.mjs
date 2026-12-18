@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createAdaptiveGeometry} from '../../../dist/adaptive-geometry.js';
+import {createAdaptiveGeometry} from '../../../src/cam/adaptive/adaptive-geometry.js';
 
 const p={operation:'adaptive3d',adaptiveEngagement:true,meshMode:'adaptive',meshTolerance:.1,allowance:.2};
 function pair(triangles){

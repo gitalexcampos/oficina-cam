@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {generate,gcodeLines,resolveOrigin,pathDirectLink,toWork,fromWork} from '../../../dist/engine.js';
-import {applyLocalLinks} from '../../../dist/local-links.js';
-import {motionPlan} from '../../../dist/simulation.js';
-import {createProgram,programGcodeLines,snapshotOperationResult} from '../../../dist/program.js';
-import {toolpathDisplay} from '../../../dist/path-display.js';
+import {generate,gcodeLines,resolveOrigin,pathDirectLink,toWork,fromWork} from '../../../src/cam/engine.js';
+import {applyLocalLinks} from '../../../src/cam/local-links.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {createProgram,programGcodeLines,snapshotOperationResult} from '../../../src/postprocessors/program.js';
+import {toolpathDisplay} from '../../../src/ui/path-display.js';
 import {ncMotionRecords,ncDuration} from '../../helpers/nc-test-parser.mjs';
 
 const model={size:[30,12,5],triangles:[[0,0,-5,30,0,-5,30,12,-5],[0,0,-5,30,12,-5,0,12,-5]]};

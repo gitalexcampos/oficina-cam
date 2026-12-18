@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {generate,rotateModel,gcodeLines} from '../../../dist/engine.js';
-import {createProgram,requiresToolChange} from '../../../dist/program.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {demoFaces} from '../../../dist/area.js';
-import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../dist/rotary-geometry.js';
-import {createRotaryProgram} from '../../../dist/rotary-nc.js';
-import {Simulation,simulationTimingSummary} from '../../../dist/simulation.js';
-import {stoppedLinearMotionDuration} from '../../../dist/machine-motion.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import {createIndexedSimulation,indexedTimingSummary} from '../../../dist/rotary-simulation.js';
+import {generate,rotateModel,gcodeLines} from '../../../src/cam/engine.js';
+import {createProgram,requiresToolChange} from '../../../src/postprocessors/program.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {demoFaces} from '../../../src/cam/2d/area.js';
+import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
+import {createRotaryProgram} from '../../../src/cam/rotary/rotary-nc.js';
+import {Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
+import {stoppedLinearMotionDuration} from '../../../src/machines/machine-motion.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import {createIndexedSimulation,indexedTimingSummary} from '../../../src/cam/rotary/rotary-simulation.js';
 
 const model=demoFaces(),machine=defaultMachineProfile();
 const engine={createProgram,requiresToolChange,gcodeLines,Simulation,simulationTimingSummary,stoppedLinearMotionDuration};

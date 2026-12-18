@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cutterProfile} from '../../../dist/cutter.js';
-import {createRotaryVolume} from '../../../dist/rotary-volume.js';
-import {indexedFrame} from '../../../dist/rotary-simulation.js';
-import {createCylindricalSimulation,createCylindricalPreview,cylindricalFrame} from '../../../dist/rotary-trace-simulation.js';
-import {createCylindricalProgram} from '../../../dist/rotary-trace-plan.js';
-import {defaultMachineProfile} from '../../../dist/machine-profile.js';
-import {requiresToolChange} from '../../../dist/program.js';
-import * as guards from '../../../dist/rotary-guards.js';
-import * as geometry from '../../../dist/rotary-geometry.js';
-import * as collisions from '../../../dist/rotary-collisions.js';
+import {cutterProfile} from '../../../src/tools/cutter.js';
+import {createRotaryVolume} from '../../../src/cam/rotary/rotary-volume.js';
+import {indexedFrame} from '../../../src/cam/rotary/rotary-simulation.js';
+import {createCylindricalSimulation,createCylindricalPreview,cylindricalFrame} from '../../../src/cam/rotary/rotary-trace-simulation.js';
+import {createCylindricalProgram} from '../../../src/cam/rotary/rotary-trace-plan.js';
+import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
+import {requiresToolChange} from '../../../src/postprocessors/program.js';
+import * as guards from '../../../src/cam/rotary/rotary-guards.js';
+import * as geometry from '../../../src/cam/rotary/rotary-geometry.js';
+import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 
 const config={shape:'cylinder',width:20,height:20,length:40,reverse:false};
 const kit={createRotaryVolume,indexedFrame};
