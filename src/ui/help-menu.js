@@ -1,9 +1,10 @@
 import {getDesktop} from '../desktop/desktop.js';
 import {translateText,subscribeLanguage} from '../i18n/i18n.js';
 
+// The app chrome follows the interface language. Both hosted forms stay in English.
 const helpFormLinks=Object.freeze({
- problem:'https://tally.so/embed/EqXGWL?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1',
- project:'https://tally.so/embed/ArdYLo?alignLeft=1&hideTitle=1&transparentBackground=1&dynamicHeight=1'
+ problem:'https://tally.so/embed/e5Azzk?alignLeft=1&hideTitle=1&dynamicHeight=1&_lang=en',
+ project:'https://tally.so/embed/Qor44G?alignLeft=1&hideTitle=1&dynamicHeight=1&_lang=en'
 });
 export function helpFormURL(kind,version,desktop=false){
  if(!Object.hasOwn(helpFormLinks,kind))throw new TypeError('Unknown help form');

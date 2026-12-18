@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {helpFormURL,initHelpMenu} from '../../../src/ui/help-menu.js';
-import {translateText} from '../../../src/i18n/i18n.js';
+import {INTERFACE_LANGUAGES,getLanguage,setLanguage,translateText} from '../../../src/i18n/i18n.js';
 class Node {
  constructor(tag,doc){this.tagName=tag;this.doc=doc;this.children=[];this.attrs={};this.events={};this.hidden=false;}
  append(...nodes){for(const node of nodes){node.remove();node.parent=this;this.children.push(node);}}
@@ -23,6 +23,19 @@ function harness(desktop=false,canEmbedRemoteForms=true){
  const ui=initHelpMenu({doc,win,desktop:desktop?{getUpdateInfo:async()=>({currentVersion:'0.87.1',canEmbedRemoteForms})}:null}),attached=tag=>nodes.filter(n=>n.tagName===tag&&doc.body.contains(n));
  return {ui,doc,win,nodes,timers,events,attached,documentation};
 }
+const englishForms={problem:'e5Azzk',project:'Qor44G'};
+const initialLanguage=getLanguage();
+for(const language of INTERFACE_LANGUAGES){
+ setLanguage(language,{persist:false});
+ for(const [kind,id] of Object.entries(englishForms)){
+  const url=new URL(helpFormURL(kind,'0.93.0'));
+  assert.equal(url.origin,'https://tally.so');
+  assert.equal(url.pathname,'/embed/'+id);
+  assert.equal(url.searchParams.get('_lang'),'en');
+  assert.notEqual(url.searchParams.get('transparentBackground'),'1');
+ }
+}
+setLanguage(initialLanguage,{persist:false});
 for(const desktop of [false,true]){
  const h=harness(desktop);assert.equal(h.attached('iframe').length,0,'no iframe/network before click');assert.equal(h.documentation.parent.id,'app-help-menu');assert.equal(h.documentation.href,'https://gitalexcampos.github.io/oficina-cam/manual-en.html');
  const toggle=h.doc.getElementById('app-help-button'),menu=h.doc.getElementById('app-help-menu');assert.equal(menu.children.length,3);
@@ -30,6 +43,8 @@ for(const desktop of [false,true]){
  for(const kind of ['problem','project']){
   await h.ui.open(kind);assert.equal(h.attached('iframe').length,1);await h.ui.open(kind);assert.equal(h.attached('iframe').length,1,'no duplicate dialogs');
   const frame=h.attached('iframe')[0],url=new URL(frame.src),fallback=h.attached('a').find(n=>n!==h.documentation);
+  assert.equal(url.pathname,'/embed/'+englishForms[kind]);
+  assert.equal(url.searchParams.get('_lang'),'en');
   const status=h.attached('p').find(node=>node.attrs.role==='status');
   assert.equal(frame.parent.className,'help-form-frame');assert.equal(frame.parent.hidden,false);
   assert.equal(fallback.parent.className,'help-form-actions');

@@ -220,7 +220,7 @@
 .help-form-dialog p{font-size:12px;line-height:1.5;margin:0;color:#c7d5e3}
 .help-form-dialog [role=status]{margin:12px 18px 0;padding:8px 10px;border:1px solid #526d86;border-radius:5px;background:#293b4c}
 .help-form-dialog [role=status]:empty{display:none}
-.help-form-frame{margin:14px 18px;min-height:160px;height:min(580px,64dvh);overflow:hidden;border:1px solid #687f96;border-radius:7px;background:#fff}
+.help-form-frame{margin:14px 18px;min-height:160px;height:min(580px,64dvh);overflow:hidden;border:1px solid #687f96;border-radius:7px;background:inherit}
 .help-form-frame iframe{display:block;width:100%;height:100%;border:0;color-scheme:light}
 .help-form-footer{display:flex;align-items:center;justify-content:space-between;gap:10px 18px;border-top:1px solid #536579;margin-top:12px}
 .help-form-frame:not([hidden])+.help-form-footer{margin-top:0}
