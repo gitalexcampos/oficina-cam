@@ -237,7 +237,7 @@ export const workflowChapters = [
 <tr><td>Bottom margin · mm</td><td>0</td><td>Material below the STL base; does not move the part.</td></tr>
 </tbody></table>
 <p>For a 60 × 40 × 12 mm STL, margins X = 2, Y = 3, top = 1 and bottom = 2 produce <strong>64 × 46 × 15 mm</strong> stock. In the repositioned model coordinate system, that stock spans X−2 to X62, Y−3 to Y43, and Z−14 to Z+1. The dimensions remain visible in the 3D view.</p>
-<p>The bottom margin does not automatically permit cutting below the STL. Strategies retain their depth limits; <a href="#contorno-externo">2D Contour</a> can use this margin for cutting out, while respecting the stock bottom. The <strong>external Face Milling margin</strong> serves another purpose: it extends only that operation's coverage and does not change these dimensions.</p>
+<p>The bottom margin adds material below the model. In 3-axis <a href="#contorno-externo">2D Contour</a>, choose <a href="#contorno-externo-placa">Spoilboard</a> to cut below the stock without changing this margin. The <strong>external Face Milling margin</strong> extends only the area covered by that operation.</p>
 <h2 id="bloco-origem-campos">Origin settings</h2>
 <table><thead><tr><th>Field</th><th>Default / options</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>XY reference</td><td>Stock bounds</td><td>Uses the stock box, STL box or a custom position to choose X0 and Y0.</td></tr>
@@ -346,8 +346,9 @@ export const workflowChapters = [
 <table><thead><tr><th>Field</th><th>Default</th><th>Interpretation</th></tr></thead><tbody>
 <tr><td>Upper limit reference</td><td>Stock top</td><td>Can also use the STL top or bottom, or a custom G54 Z.</td></tr>
 <tr><td>Upper offset · mm</td><td>0</td><td>Added to the reference. Positive raises the line; negative lowers it.</td></tr>
-<tr><td>Lower limit reference</td><td>STL model bottom</td><td>Chooses the reference for the tool tip's maximum depth.</td></tr>
+<tr><td>Bottom limit reference</td><td>STL model bottom</td><td>Sets the maximum tool tip depth. To cut below the stock in 3-axis 2D Contour, choose <a href="#contorno-externo-placa">Spoilboard</a>.</td></tr>
 <tr><td>Lower offset · mm</td><td>0</td><td>Positive raises the bottom; negative cuts deeper, within permitted limits.</td></tr>
+<tr><td>Penetration · mm</td><td>Blank</td><td>Enter a positive distance below the stock bottom. The minimum is 0.001 mm.</td></tr>
 <tr><td>Custom Z (G54)</td><td>An alternative for either reference</td><td>The entered value is the desired Z coordinate relative to work zero, not the distance from the STL top.</td></tr>
 <tr><td>View lines from the side</td><td>Command</td><td>Helps compare the range, part and stock without changing parameters.</td></tr>
 <tr><td>Show Z limits</td><td>Initially checked</td><td>Controls only the visibility of the blue and orange lines.</td></tr>
@@ -366,7 +367,7 @@ export const workflowChapters = [
 <p>In 2D Roughing, <strong>Finishing height → Previous operation</strong> uses the immediate predecessor's lowest actual cutting Z, adds the current stock to leave, and constrains the plane to the current range. Without a predecessor, it reports using the face, opening or STL top; if the predecessor is pending, it requires recalculation. This reference does not measure remaining material or remove model protection.</p>
 <p>In 3D Roughing, the <a href="#adaptativo-3d-ligacoes">0.3 mm micro-lift</a> provides clearance for rapid links proven clear. It is a transfer movement, not another cutting layer or Wall step-up. It does not replace safe Z. Returning to cutting height uses the Plunge feed.</p>
 <h2 id="alturas-faixa">Rules that affect the result</h2>
-<p>Heights are rounded conservatively to the 0.001 mm precision exported to G-code. The lower line normally cannot go below the STL bottom; 2D Contour allows the stock bottom with a bottom margin. Extra Face Milling passes must fit entirely inside the range: an excessive count causes an error instead of silently removing fewer passes.</p>
+<p>The app rounds heights conservatively to the 0.001 mm resolution used in the G-code. In 2D Contour, a negative offset can extend into the bottom margin as far as the stock bottom. Select Spoilboard to go deeper. All extra Face Milling passes must fit within the programmed range.</p>
 <p>Lowering the top limit can assume stock has already been cleared above it. An isolated preview does not generate the missing cut. A sequence normally starts with full stock. If its first operation uses rest machining, check the predicted starting stock. Face milling starts at the original stock top. Use its extra passes to remove more material. <a href="#simulacao">Simulation and finish inspection</a></p>
 <h2 id="alturas-tolerancia">Tolerance and support grid</h2>
 <p><strong>Toolpath tolerance</strong>, in millimeters, controls the target approximation of curves and the surface. Smaller values can generate more points and calculation work. The <strong>Support grid</strong> controls detection of regions, narrow details and some selection boundaries; reduce its spacing when a detail is not being found. Straight sections, such as those in Face Milling, do not need additional points merely because tolerance is reduced.</p>

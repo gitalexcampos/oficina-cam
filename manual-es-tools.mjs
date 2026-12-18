@@ -222,7 +222,8 @@ html:`<p>Lea el mensaje que aparece junto al cálculo o al campo. El primer paso
 <tr><td>«Las pasadas adicionales… sobrepasan el límite inferior»</td><td>En el planeado, multiplique la cantidad adicional por el descenso. Reduzca uno de ellos o corrija el intervalo solo si corresponde al mecanizado previsto.</td></tr>
 <tr><td>El planeado no elimina material</td><td>Con Varias pasadas desactivado, pasa sobre la parte superior nominal. Para eliminar espesor, active la opción y programe pasadas adicionales.</td></tr>
 <tr><td>Márgenes exteriores del planeado no disponibles</td><td>Se aplican a Bloque completo. Silueta, caras y cavidades conservan sus límites seleccionados.</td></tr>
-<tr><td>Puentes sin apoyo o por debajo de la base de la pieza</td><td>En Contorno 2D, compruebe el margen del bloque, la anchura del canal y la posición y altura del puente respecto a la línea inferior y la base del STL.</td></tr>
+<tr><td>Límite inferior por debajo de la base del bloque</td><td>En Contorno 2D de 3 ejes, elija <a href="#contorno-externo-placa">Tablero de sacrificio</a> en Alturas. Introduzca la penetración como valor positivo sin el signo menos.</td></tr>
+<tr><td>Pestañas sin apoyo o por debajo de la pieza</td><td>Compruebe la anchura del canal y el apoyo de las pestañas a ambos lados. Con Tablero de sacrificio, mida su altura desde la base del bloque.</td></tr>
 <tr><td>Error de límite de puntos</td><td>Aísle la región y revise tolerancia y separación. En una imagen compleja, previsualice la reducción de resolución sugerida. Compare huecos, islas y trazos finos antes de confirmar.</td></tr>
 </tbody></table>
 <h2 id="solucao-problemas-ferramentas">Herramientas y ajustes predefinidos</h2>

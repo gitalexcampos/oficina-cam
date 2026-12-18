@@ -234,7 +234,7 @@ html:`
 <tr><td>Margen inferior · mm</td><td>0</td><td>Material por debajo de la base del STL; no desplaza la pieza.</td></tr>
 </tbody></table>
 <p>Para un STL de 60 × 40 × 12 mm, los márgenes X = 2, Y = 3, superior = 1 e inferior = 2 producen un bloque de <strong>64 × 46 × 15 mm</strong>. En el sistema recolocado del modelo, ese bloque va de X−2 a X62, de Y−3 a Y43 y de Z−14 a Z+1. Las dimensiones permanecen visibles en la vista 3D.</p>
-<p>El margen inferior no permite automáticamente cortar por debajo del STL. Las estrategias conservan sus límites de profundidad; <a href="#contorno-externo">Contorno 2D</a> permite utilizar ese margen para el recorte, respetando la base del bloque. El <strong>margen exterior del Planeado</strong> tiene otra finalidad: amplía únicamente la cobertura de esa operación y no modifica estas dimensiones.</p>
+<p>El margen inferior añade material debajo del modelo. En <a href="#contorno-externo">Contorno 2D</a> de 3 ejes, elija <a href="#contorno-externo-placa">Tablero de sacrificio</a> para cortar por debajo del bloque sin cambiar ese margen. El <strong>margen exterior del Planeado</strong> solo amplía la cobertura de esa operación.</p>
 <h2 id="bloco-origem-campos">Configuración del origen</h2>
 <table><thead><tr><th>Campo</th><th>Predeterminado / opciones</th><th>Significado</th></tr></thead><tbody>
 <tr><td>Referencia XY</td><td>Límites del bloque</td><td>Utiliza la caja del bloque, la caja del STL o una posición personalizada para elegir X0 e Y0.</td></tr>
@@ -340,8 +340,9 @@ html:`
 <table><thead><tr><th>Campo</th><th>Predeterminado</th><th>Interpretación</th></tr></thead><tbody>
 <tr><td>Referencia del límite superior</td><td>Parte superior del bloque</td><td>También puede utilizar la parte superior o la base del STL, o una Z personalizada en G54.</td></tr>
 <tr><td>Desplazamiento superior · mm</td><td>0</td><td>Se suma a la referencia. Un valor positivo sube la línea; uno negativo la baja.</td></tr>
-<tr><td>Referencia del límite inferior</td><td>Base del modelo STL</td><td>Elige la referencia de profundidad máxima de la punta.</td></tr>
+<tr><td>Referencia del límite inferior</td><td>Base del modelo STL</td><td>Determina la profundidad máxima de la punta. Para cortar por debajo del bloque en Contorno 2D de 3 ejes, elija <a href="#contorno-externo-placa">Tablero de sacrificio</a>.</td></tr>
 <tr><td>Desplazamiento inferior · mm</td><td>0</td><td>Un valor positivo deja el fondo más alto; uno negativo profundiza, dentro de los límites permitidos.</td></tr>
+<tr><td>Penetración · mm</td><td>En blanco</td><td>Introduzca la distancia positiva por debajo de la base del bloque. El mínimo es 0,001 mm.</td></tr>
 <tr><td>Z personalizada (G54)</td><td>Alternativa en cada referencia</td><td>El valor indicado es la coordenada Z deseada en el cero de trabajo, no la distancia a la parte superior del STL.</td></tr>
 <tr><td>Ver líneas en la vista lateral</td><td>Comando</td><td>Ayuda a comparar intervalo, pieza y bloque sin modificar los parámetros.</td></tr>
 <tr><td>Mostrar límites Z</td><td>Marcado inicialmente</td><td>Controla únicamente la visibilidad de las líneas azul y naranja.</td></tr>
@@ -360,7 +361,7 @@ html:`
 <p>En Desbaste 2D, <strong>Altura del acabado → Operación anterior</strong> utiliza la menor Z de corte efectiva de la predecesora inmediata, suma el sobrematerial actual y limita el plano al intervalo actual. Sin predecesora, informa del uso de la cara, la abertura o la parte superior del STL; si la predecesora está pendiente, exige recalcularla. La referencia no mide el material residual ni elimina la protección del modelo.</p>
 <p>En Desbaste 3D, la <a href="#adaptativo-3d-ligacoes">microelevación de 0,3 mm</a> aporta holgura en las conexiones rápidas que se ha demostrado que están libres. Es un movimiento de desplazamiento, no una capa nueva de corte ni la Subida por las paredes. No sustituye la Z segura. El retorno a la altura de corte utiliza el avance de Penetración.</p>
 <h2 id="alturas-faixa">Reglas que afectan al resultado</h2>
-<p>Las alturas se redondean de forma conservadora a la precisión de 0,001 mm exportada a G-code. Normalmente, la línea inferior no puede sobrepasar la base del STL; Contorno 2D permite la base del bloque con margen inferior. Las pasadas adicionales de Planeado deben caber íntegramente en el intervalo: una cantidad excesiva causa un error en lugar de eliminar menos pasadas de forma silenciosa.</p>
+<p>El programa redondea las alturas de forma conservadora a la resolución de 0,001 mm del código G. En Contorno 2D, un desplazamiento negativo permite aprovechar el margen inferior hasta la base del bloque. Para ir más allá, elija Tablero de sacrificio. Todas las pasadas adicionales de Planeado deben caber en el intervalo programado.</p>
 <p>Bajar el límite superior puede suponer que el material de encima ya se retiró. La vista aislada no crea ese corte. La secuencia suele partir del material completo. Si comienza con mecanizado de restos, compruebe el material inicial previsto. El planeado parte del tope original. Use pasadas adicionales para quitar más material. <a href="#simulacao">Simulación e inspección del acabado</a></p>
 <h2 id="alturas-tolerancia">Tolerancia y malla de apoyo</h2>
 <p>La <strong>Tolerancia de la trayectoria</strong>, en milímetros, controla el objetivo de aproximación de las curvas y la superficie. Los valores menores pueden generar más puntos y trabajo de cálculo. La <strong>Malla de apoyo</strong> controla la búsqueda de regiones, detalles estrechos y algunos límites de selección; reduzca su separación cuando no se encuentre un detalle. Los tramos rectos, como en Planeado, no necesitan puntos adicionales solo porque disminuya la tolerancia.</p>

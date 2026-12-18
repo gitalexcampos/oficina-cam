@@ -156,11 +156,18 @@ export function resolveMachiningLimits(size,p){
  const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
  if(dxf)refs['stock-bottom']=bottomOfStock;
  const value=(prefix,fallback)=>{const ref=p[prefix+'Ref']??fallback,offset=p[prefix+'Offset']??0;if(!Object.hasOwn(refs,ref)||!Number.isFinite(offset)||Math.abs(offset)>100000)throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');return refs[ref]+offset;};
+ // This is a distance into a separate support, never a signed Z offset.
+ // Only a planar profile can opt in. The stock and G54 stay unchanged.
+ const spoilboard=p.limitBottomRef==='spoilboard';
+ if(spoilboard){
+  if(p.operation!=='profile2d'||indexed||p.cylinderTrace||p.rotaryFinish)throw Error('A penetração na placa de sacrifício só está disponível no Contorno 2D em 3 eixos.');
+  if(!Number.isFinite(p.limitBottomOffset)||p.limitBottomOffset<.001)throw Error('Informe uma penetração de pelo menos 0,001 mm na placa de sacrifício.');
+ }
+ const requestedTop=value('limitTop','stock-top'),bottomInput=spoilboard?bottomOfStock-p.limitBottomOffset:value('limitBottom','model-bottom');
  // G54 Z0 is the spindle plane even for an eccentric or asymmetric mesh.
  // A shallower user limit is still binding. Round only after intersection.
- const requestedTop=value('limitTop','stock-top'),bottomInput=value('limitBottom','model-bottom');
  const requestedBottom=indexed?Math.max(oz,bottomInput):bottomInput;
- if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||p.operation!=='drill'&&requestedBottom<(dxf||p.operation==='profile2d'?bottomOfStock:base)-1e-9)throw Error(!dxf&&(p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
+ if(!Number.isFinite(requestedTop)||!Number.isFinite(requestedBottom)||!spoilboard&&p.operation!=='drill'&&requestedBottom<(dxf||p.operation==='profile2d'?bottomOfStock:base)-1e-9)throw Error(!dxf&&(p.bottomMargin??0)>0?'O limite inferior não pode ficar abaixo da base do modelo STL. A margem inferior do bloco não altera o limite de usinagem.':'O limite inferior não pode ficar abaixo da base do bloco.');
  // Facing always starts at the stock top. Do not reinterpret a lower upper limit
  // as already removed stock, and round the plane upward so NC cannot skim
  // below the nominal block just because G54 has a fractional zero.
@@ -176,9 +183,10 @@ export function resolveMachiningLimits(size,p){
  if(p.operation==='drill'&&requestedTop<p.top-1e-9)throw Error('O topo do furo deve ficar no topo do bloco ou acima dele.');
  const top=oz+(p.operation==='drill'?Math.ceil((requestedTop-oz)*1000-1e-8):Math.floor((requestedTop-oz)*1000+1e-8))/1000,bottom=oz+Math.ceil((requestedBottom-oz)*1000-1e-8)/1000,stockTop=Math.min(p.top,top);
  if(top-bottom<.001-1e-9)throw Error('O limite superior deve ficar acima do inferior, com faixa útil de pelo menos 0,001 mm.');
- if(stockTop-bottom<.001-1e-9)throw Error('A faixa de usinagem não contém espessura útil do bloco.');
+ if(stockTop-(spoilboard?bottomOfStock:bottom)<.001-1e-9)throw Error('A faixa de usinagem não contém espessura útil do bloco.');
+ if(spoilboard&&stockTop-bottom>getToolReach(p)+1e-9)throw Error('A penetração na placa de sacrifício ultrapassa o alcance da ferramenta.');
  if(!Number.isFinite(p.safe)||p.safe<=top)throw Error('Z seguro deve ficar acima do limite superior de usinagem.');
- return {enabled:true,top,bottom,stockTop,assumesClearedAbove:stockTop<p.top-1e-9};
+ return {enabled:true,top,bottom,stockTop,assumesClearedAbove:stockTop<p.top-1e-9,...(spoilboard?{spoilboardTop:bottomOfStock}:{})};
 }
 // Keep only the portions of an existing collision-cleared polyline that lie
 // inside the Z band. Never lower an excluded point or join across a gap.

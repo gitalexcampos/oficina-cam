@@ -289,7 +289,23 @@ function updateLimitsPreview(){
  const stockBase=$('limit-bottom-stock');
  if(stockBase)stockBase.hidden=stockBase.disabled=!model.dxf||operation==='drill';
  if((!model.dxf||operation==='drill')&&$('limitBottomRef').value==='stock-bottom')$('limitBottomRef').value='model-bottom';
- for(const which of ['Top','Bottom'])$('limit'+which+'Label').textContent=$('limit'+which+'Ref').value==='custom'?'Altura Z em G54 · mm':'Deslocamento · mm';
+ const option=$('limit-bottom-spoilboard'),ref=$('limitBottomRef'),offset=$('limitBottomOffset');
+ const planarProfile=operation==='profile2d'&&!(typeof rotary!=='undefined'&&rotary)&&
+  (typeof camWorkspace==='undefined'||!camWorkspace||camWorkspace.currentWorkbench()==='xyz');
+ option.disabled=option.hidden=!planarProfile;
+ if(!planarProfile&&ref.value==='spoilboard'){
+  ref.value=model.dxf&&operation!=='drill'?'stock-bottom':'model-bottom';
+  offset.value='0';
+ }
+ const penetrating=ref.value==='spoilboard';
+ $('spoilboard-note').hidden=!penetrating;
+ $('limits-hint').hidden=penetrating;
+ offset.min=penetrating?'0.001':'';
+ offset.step=penetrating?'0.001':'0.1';
+ offset.placeholder=penetrating?'0.2':'';
+ const offsetLabel=ref=>ref==='custom'?'Altura Z em G54 · mm':'Deslocamento · mm';
+ $('limitTopLabel').textContent=offsetLabel($('limitTopRef').value);
+ $('limitBottomLabel').textContent=penetrating?'Penetração · mm':offsetLabel(ref.value);
  const summary=$('limits-summary');$('limits-stock-note').hidden=true;
  try{const p=readParameters(),limits=resolveMachiningLimits(model.size,model.assemblyParts?assemblyHeightParameters(model,p):p),oz=currentOrigin().position[2];summary.classList.remove('invalid');summary.textContent='Superior: G54 Z'+(limits.top-oz).toFixed(3)+' mm\nInferior: G54 Z'+(limits.bottom-oz).toFixed(3)+' mm';if(p.areaMode==='cad-pocket'&&p.cadPocket&&Number.isFinite(p.allowance)){const label=document.createElement('span');label.textContent='Z final do bolsão';summary.append(document.createElement('br'),label,' · G54 Z'+(Math.ceil((cadPocketTarget(p,limits)-oz)*1000-1e-8)/1000).toFixed(3)+' mm');}if(limits.assumesClearedAbove){$('limits-stock-note').hidden=false;$('limits-stock-note').textContent=operation==='face'?'Pressupõe material acima da linha superior já removido. A simulação começa com um topo plano nessa altura.':'Pressupõe excesso acima da linha superior já removido. A simulação preserva as partes altas do modelo com sobremetal.';}}
  catch(error){summary.classList.add('invalid');summary.textContent=error.message;}
@@ -368,6 +384,16 @@ function fixturesChanged(){
  recalculationProgress=null;invalidate({operationChanged:false});
  status('Fixadores alterados. Recalcule as operações para ajustar cortes e ligações.');
 }
+// Never reinterpret a signed offset or a G54 coordinate as a depth into the
+// support. Programmatic restores set both fields without firing input events.
+function changeBottomReference(){
+ if($('limitBottomRef').value==='spoilboard')$('limitBottomOffset').value='';
+ else if(!$('spoilboard-note').hidden)$('limitBottomOffset').value='0';
+}
+$('limitBottomRef').addEventListener('input',changeBottomReference);
+$('limitBottomRef').addEventListener('change',()=>{
+ if($('limitBottomRef').value==='spoilboard')$('spoilboard-note').scrollIntoView({block:'nearest'});
+});
 for(const id of ids)$(id).addEventListener('input',setupIds.includes(id)?setupChanged:invalidate);
 $('feedPerTooth').addEventListener('input',invalidate);
 $('cuttingSpeed').addEventListener('input',invalidate);
@@ -692,7 +718,12 @@ function renderProgram(){const materialPresets=$('material-presets');if(material
   if(indexError)$('code').disabled=$('export').disabled=true;
  }else renderMachiningEstimate($('machining-estimate'),entries,{draftResult:result,editingId,editingDirty,machine:selectedMachine});
 }
-function resetDraft(){if(typeof rotaryUI!=='undefined'){rotaryUI?.resetBatch?.();rotaryUI?.setSides?.();}if(typeof cylTrace!=='undefined')cylTrace?.fill();if(typeof assemblyTargets!=='undefined')assemblyTargets?.reset();roughing2dDraft={};$('roughing2dStrategy').value='contour';$('adaptive2dMotion').value='hybrid';$('adaptive2dHelixDiameter').value='';$('adaptive2dRampAngle').value='4';zRegion=null;zRegionFirst=null;zRegionPicking=false;$('zPrecleared').checked=false;$('zSlopeMin').value='45';$('zSlopeMax').value='90';if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];dxfProfileIds=[];if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if($('contourMultiLayer')){$('contourMultiLayer').checked=false;$('contourDepthMode').value='fixed';$('contourDepth').value='1';}$('optimizeAdaptiveLinks').checked=false;if($('parallelMultiLayer'))$('parallelMultiLayer').checked=false;if($('profileOffsetEnabled')){$('profileOffsetEnabled').checked=false;$('profileOffset').value='2';cadProfileSelections=[];}$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';$('faceMultiPass').checked=false;$('restMachining').checked=false;$('adaptiveStrategy').value='contour';$('adaptiveMotion').value='continuous';$('smoothPath').checked=false;$('smoothing-tolerance-field').hidden=true;for(const [id,value] of Object.entries({parallelAngle:0,smoothingTolerance:.01,contourHeight:typeof rotary!=='undefined'&&rotary?'surface':'previous',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4}))$(id).value=String(value);if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;selectedFaces=new Set();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;$('profileTabs').checked=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('cavity-height-mode').value='auto';$('cavity-height').value='0';$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
+function resetDraft(){
+ if($('limitBottomRef')?.value==='spoilboard'){
+  $('limitBottomRef').value='model-bottom';
+  $('limitBottomOffset').value='0';
+ }
+ if(typeof rotaryUI!=='undefined'){rotaryUI?.resetBatch?.();rotaryUI?.setSides?.();}if(typeof cylTrace!=='undefined')cylTrace?.fill();if(typeof assemblyTargets!=='undefined')assemblyTargets?.reset();roughing2dDraft={};$('roughing2dStrategy').value='contour';$('adaptive2dMotion').value='hybrid';$('adaptive2dHelixDiameter').value='';$('adaptive2dRampAngle').value='4';zRegion=null;zRegionFirst=null;zRegionPicking=false;$('zPrecleared').checked=false;$('zSlopeMin').value='45';$('zSlopeMax').value='90';if(typeof cadSelectedIds!=='undefined')cadSelectedIds=[];if(typeof parallelCADSelection!=='undefined')parallelCADSelection=null;if(typeof cadFaceLoops!=='undefined')cadFaceLoops=[];dxfProfileIds=[];if(typeof drillHoles!=='undefined')drillHoles=[];if(typeof cadPocketSelection!=='undefined')cadPocketSelection=null;if($('contourMultiLayer')){$('contourMultiLayer').checked=false;$('contourDepthMode').value='fixed';$('contourDepth').value='1';}$('optimizeAdaptiveLinks').checked=false;if($('parallelMultiLayer'))$('parallelMultiLayer').checked=false;if($('profileOffsetEnabled')){$('profileOffsetEnabled').checked=false;$('profileOffset').value='2';cadProfileSelections=[];}$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';$('faceMultiPass').checked=false;$('restMachining').checked=false;$('adaptiveStrategy').value='contour';$('adaptiveMotion').value='continuous';$('smoothPath').checked=false;$('smoothing-tolerance-field').hidden=true;for(const [id,value] of Object.entries({parallelAngle:0,smoothingTolerance:.01,contourHeight:typeof rotary!=='undefined'&&rotary?'surface':'previous',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4}))$(id).value=String(value);if(typeof materialPresetsUI!=='undefined')materialPresetsUI?.reset();draftPending=true;draftNeedsAreaReview=false;selectedOperationId=null;editingId=null;editingDirty=false;selectedFaces=new Set();cavitySelections=[];profileTabPoints=[];pickingProfileTabs=false;$('profileTabs').checked=false;pickingArea=false;$('areaMode').value='stock';$('faceSelectionMode').value='curved';$('cavity-height-mode').value='auto';$('cavity-height').value='0';$('operation-name').value='';invalidate();status('Nova operação. Configure, calcule e adicione à sequência.');}
 function startNewOperation(op,resume,surface=false){
  if(typeof rotary!=='undefined'&&rotary&&!rotaryUI.applyStock())return;
  if(['vcarve','trace'].includes(op)&&!model.dxf){status('Importe um desenho vetorial para gravar.');return;}

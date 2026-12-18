@@ -237,7 +237,7 @@ export const workflowChapters = [
 <tr><td>Margem inferior · mm</td><td>0</td><td>Material abaixo da base do STL; não desloca a peça.</td></tr>
 </tbody></table>
 <p>Para um STL de 60 × 40 × 12 mm, margens X = 2, Y = 3, superior = 1 e inferior = 2 produzem um bloco de <strong>64 × 46 × 15 mm</strong>. No sistema reposicionado do modelo, esse bloco vai de X−2 a X62, de Y−3 a Y43 e de Z−14 a Z+1. As dimensões permanecem visíveis na vista 3D.</p>
-<p>A margem inferior não libera automaticamente corte abaixo do STL. As estratégias conservam seus limites de profundidade; o <a href="#contorno-externo">Contorno 2D</a> permite usar essa margem para o recorte, respeitando a base do bloco. A <strong>margem externa do Faceamento</strong> tem outra finalidade: amplia só a cobertura daquela operação e não muda estas dimensões.</p>
+<p>A margem inferior acrescenta material sob o modelo. No <a href="#contorno-externo">Contorno 2D</a> em 3 eixos, use <a href="#contorno-externo-placa">Placa de sacrifício</a> para ultrapassar a base do bloco sem alterar essa margem. A <strong>margem externa do Faceamento</strong> amplia apenas a cobertura da operação.</p>
 <h2 id="bloco-origem-campos">Configuração da origem</h2>
 <table><thead><tr><th>Campo</th><th>Padrão / opções</th><th>Significado</th></tr></thead><tbody>
 <tr><td>Referência XY</td><td>Limites do bloco</td><td>Usa a caixa do bloco, a caixa do STL ou uma posição personalizada para escolher X0 e Y0.</td></tr>
@@ -346,8 +346,9 @@ export const workflowChapters = [
 <table><thead><tr><th>Campo</th><th>Padrão</th><th>Interpretação</th></tr></thead><tbody>
 <tr><td>Referência do limite superior</td><td>Topo do bloco</td><td>Também pode usar topo ou base do STL, ou Z personalizado em G54.</td></tr>
 <tr><td>Deslocamento superior · mm</td><td>0</td><td>Soma à referência. Positivo sobe a linha; negativo desce.</td></tr>
-<tr><td>Referência do limite inferior</td><td>Base do modelo STL</td><td>Escolhe a referência da profundidade máxima da ponta.</td></tr>
+<tr><td>Referência do limite inferior</td><td>Base do modelo STL</td><td>Define a profundidade máxima da ponta. Para cortar abaixo do bloco no Contorno 2D em 3 eixos, escolha <a href="#contorno-externo-placa">Placa de sacrifício</a>.</td></tr>
 <tr><td>Deslocamento inferior · mm</td><td>0</td><td>Positivo deixa o fundo mais alto; negativo aprofunda, dentro dos limites permitidos.</td></tr>
+<tr><td>Penetração · mm</td><td>Em branco</td><td>Informe a distância positiva abaixo da base do bloco. O mínimo é 0,001 mm.</td></tr>
 <tr><td>Z personalizado (G54)</td><td>Alternativa em cada referência</td><td>O valor informado é a coordenada Z desejada no zero de trabalho, não a distância ao topo do STL.</td></tr>
 <tr><td>Ver linhas na vista lateral</td><td>Comando</td><td>Ajuda a comparar faixa, peça e bloco sem alterar os parâmetros.</td></tr>
 <tr><td>Mostrar limites Z</td><td>Marcado inicialmente</td><td>Controla apenas a visibilidade das linhas azul e laranja.</td></tr>
@@ -366,7 +367,7 @@ export const workflowChapters = [
 <p>No Desbaste 2D, <strong>Altura do acabamento → Operação anterior</strong> usa o menor Z de corte efetivo da antecessora imediata, soma o sobremetal atual e enquadra o plano na faixa atual. Sem antecessora, informa o uso da face, abertura ou topo do STL; se a antecessora está pendente, exige seu recálculo. A referência não mede o material residual nem remove a proteção do modelo.</p>
 <p>No Desbaste 3D, a <a href="#adaptativo-3d-ligacoes">microelevação de 0,3 mm</a> dá folga nas ligações rápidas comprovadamente livres. É um movimento de deslocamento, não uma nova camada de corte nem a Subida nas paredes. Ela não substitui o Z seguro. O retorno à altura de corte usa o avanço de Mergulho.</p>
 <h2 id="alturas-faixa">Regras que afetam o resultado</h2>
-<p>As alturas são arredondadas conservadoramente na precisão de 0,001 mm exportada ao G-code. A linha inferior normalmente não pode ultrapassar a base do STL; Contorno 2D permite a base do bloco com margem inferior. As passagens extras de Faceamento precisam caber integralmente na faixa: uma quantidade excessiva causa erro, em vez de remover menos passagens silenciosamente.</p>
+<p>O programa arredonda as alturas de forma conservadora para a precisão de 0,001 mm do G-code. No Contorno 2D, um deslocamento negativo pode usar a margem inferior disponível até a base do bloco. Para avançar além dela, escolha Placa de sacrifício. Todas as passagens extras do Faceamento devem caber na faixa programada.</p>
 <p>Baixar o limite superior pode pressupor que o material acima já foi removido. A prévia isolada não cria esse corte. A sequência costuma começar com o bloco cheio. Se a primeira operação usar material restante, confira o bloco inicial previsto. O Faceamento parte do topo original do bloco. Use as passagens extras para remover mais material. <a href="#simulacao">Simulação e inspeção do acabamento</a></p>
 <h2 id="alturas-tolerancia">Tolerância e malha de apoio</h2>
 <p><strong>Tolerância do percurso</strong>, em milímetros, controla o alvo de aproximação das curvas e da superfície. Valores menores podem gerar mais pontos e trabalho de cálculo. A <strong>Malha de apoio</strong> controla a busca de regiões, detalhes estreitos e alguns limites de seleção; reduza seu espaçamento quando um detalhe não estiver sendo encontrado. Trechos retos, como no Faceamento, não precisam de pontos adicionais só porque a tolerância diminuiu.</p>

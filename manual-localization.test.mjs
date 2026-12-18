@@ -82,6 +82,20 @@ for(const language of languages){
  for(const id of ['contorno-externo','desbaste-2d','adaptativo-2d','paralelo-3d','furacao']) {
   assert.ok(updates.includes(`href="#${id}"`),language+': explains CAD behavior for '+id);
  }
+ const profile=articles(html).find(([,id])=>id==='contorno-externo')[2];
+ const spoilboard=profile.split('id="contorno-externo-placa"')[1]?.split('<h2')[0];
+ assert.ok(spoilboard,language+': through-cut instructions in 2D Contour');
+ for(const key of ['Contorno 2D','Alturas','Referência do limite inferior','Placa de sacrifício','Penetração · mm']){
+  assert.ok(spoilboard.includes(translateText(key,language)),language+': matches the app label for '+key);
+ }
+ const separator=language==='en'?'.':',';
+ for(const value of ['0.001 mm','<strong>0.2</strong>','G54 Z−10.200 mm']){
+  assert.ok(spoilboard.includes(value.replace('.',separator)),language+': spoilboard depth example '+value);
+ }
+ for(const section of ['bloco-origem','alturas','solucao-problemas']){
+  const chapter=articles(html).find(([,id])=>id===section)[2];
+  assert.ok(chapter.includes('href="#contorno-externo-placa"'),language+': through-cut link from '+section);
+ }
  const adaptive=articles(html).find(([,id])=>id==='adaptativo-2d')?.[2];
  assert.ok(adaptive?.includes('adaptativo-2d-entrada'),language+': documents validated entry');
  assert.ok(adaptive.includes('DXF')&&adaptive.includes('STEP')&&adaptive.includes('STL'),language+': documents all supported geometry inputs');
@@ -190,7 +204,7 @@ function runNavigation(language){
   assert.equal(all.find(article=>!article.hidden).id,'solidcraft-desktop',language+': canonical and legacy SolidCraft links open the independent chapter');
   assert.equal(nav.find(link=>link.dataset.chapter==='solidcraft-desktop').attributes.get('aria-current'),'page');
  }
- for(const hash of ['#adaptativo-3d','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
+ for(const hash of ['#adaptativo-3d','#contorno-externo-placa','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
   location.hash=hash;
   for(const target of languages){const picker=nodes.get('manual-language');picker.value=target;picker.listeners.get('change')();assert.equal(location.href,(target==='pt'?'manual.html':'manual-'+target+'.html')+hash,'language switch preserves the original deep-link hash');}
  }

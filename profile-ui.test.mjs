@@ -40,6 +40,34 @@ vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of do
 const bindingStart=source.indexOf("$('pick-silhouette').onclick="),bindingEnd=source.indexOf('function updateAreaUI(){',bindingStart);
 vm.runInContext(source.slice(bindingStart,bindingEnd),c);
 
+// Never turn an existing G54 coordinate into a depth below the stock.
+{
+ const fields=new Map(),get=id=>{if(!fields.has(id))fields.set(id,element());return fields.get(id);};
+ get('limits-summary').classList={add(){},remove(){}};
+ const ref=get('limitBottomRef'),offset=get('limitBottomOffset');
+ const board=get('limit-bottom-spoilboard'),note=get('spoilboard-note');
+ const ui=vm.createContext({$:get,operation:'profile2d',model,resolveMachiningLimits,currentOrigin:()=>({position:[0,0,0]}),
+  readParameters:()=>({...base,safe:5,originRef:'stock',originPoint:0,originZ:'stock-top',limitBottomRef:ref.value,limitBottomOffset:offset.value===''?NaN:Number(offset.value)}),
+  invalidate(){},status(){},camWorkspace:{currentWorkbench:()=>'xyz'}});
+ vm.runInContext(['updateLimitsPreview','changeBottomReference','resetDraft'].map(appFunction).join('\n'),ui);
+ const choose=value=>{ref.value=value;ui.changeBottomReference();ui.updateLimitsPreview();};
+ ref.value='custom';offset.value='4';ui.updateLimitsPreview();
+ assert.ok(note.hidden&&!board.disabled);
+ choose('spoilboard');assert.equal(offset.value,'');assert.ok(!note.hidden&&get('limits-hint').hidden);
+ assert.match(get('limits-summary').textContent,/0,001/);
+ offset.value='0.2';ui.updateLimitsPreview();
+ assert.equal(get('limitBottomLabel').textContent,'Penetração · mm');
+ assert.match(get('limits-summary').textContent,/Z-6\.200/);
+ choose('model-bottom');assert.equal(offset.value,'0');assert.ok(note.hidden);
+ choose('spoilboard');offset.value='0.2';ui.resetDraft();
+ assert.equal(ref.value,'model-bottom');assert.equal(offset.value,'0');
+ for(const [op,bench] of [['profile2d','indexed'],['profile2d','continuous'],['parallel','xyz'],['drill','xyz']]){
+  ui.operation=op;ui.camWorkspace.currentWorkbench=()=>bench;
+  ref.value='spoilboard';offset.value='2';ui.updateLimitsPreview();
+  assert.ok(board.hidden&&board.disabled&&note.hidden);assert.equal(offset.value,'0');
+ }
+}
+
 // A saved operation restores its own guide geometry and tool data. Its array
 // must never alias the editable selection or an unrelated operation snapshot.
 c.profileTabPoints=[[0,10],[40,20]];const saved=c.captureProjectParameters();

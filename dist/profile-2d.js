@@ -73,7 +73,7 @@ export function validateProfile2D(p,limits){
  if(limits){
   const thickness=limits.stockTop-limits.bottom,axial=(p.profilePassMode??'multiple')==='single'?thickness:Math.min(p.depth,thickness);
   if(axial>p.flute+1e-9)throw Error('A profundidade da passagem supera o Corte útil da fresa. Use múltiplas passagens com descida menor ou uma ferramenta adequada.');
-  if(p.profileTabs&&(p.profileTabHeight??1)>=thickness-1e-8)throw Error('A altura da guia deve ser menor que a espessura entre o topo de usinagem e o limite inferior.');
+  if(p.profileTabs&&(p.profileTabHeight??1)>=limits.stockTop-(limits.spoilboardTop??limits.bottom)-1e-8)throw Error('A altura da guia deve ser menor que a espessura entre o topo de usinagem e o limite inferior.');
  }
 }
 
@@ -101,15 +101,17 @@ function profileTabsForLoops(loops,p,reach){
 // the selected side. Its normal points toward that side of the contour.
 // Evaluate the maximum height under the cutter disk. The additional XY guard
 // covers each intervening chord and the exported 0.001 mm coordinate rounding.
-function profileTabFloor(point,tabs,radius,guard,bottom){
- let floor=bottom;
+function profileTabFloor(point,tabs,radius,guard,limits){
+ // A through cut must not reduce the height of a holding tab in the stock.
+ let floor=limits.bottom;
+ const base=limits.spoilboardTop??limits.bottom;
  for(const tab of tabs)for(const piece of tab.pieces){
   const dx=point[0]-piece.point[0],dy=point[1]-piece.point[1],u=dx*piece.tangent[0]+dy*piece.tangent[1],v=dx*piece.normal[0]+dy*piece.normal[1],dv=Math.max(-v,0,v-tab.reach),r=radius+guard;if(dv>r)continue;
   const du=Math.sqrt(Math.max(0,r*r-dv*dv)),low=Math.max(-piece.width/2,u-du),high=Math.min(piece.width/2,u+du);if(low>high)continue;
   // Width follows the source silhouette, including curved walls and corners.
   // For a triangular bridge, maximize the linear roof over the cutter disk.
   const nearPeak=Math.max(low,Math.min(high,-piece.relative)),height=tab.shape==='triangular'?tab.height*Math.max(0,1-Math.abs(piece.relative+nearPeak)/(tab.width/2)):tab.height;
-  floor=Math.max(floor,bottom+height+.002);
+  floor=Math.max(floor,base+height+.002);
  }return floor;
 }
 function profileCompact(row){
@@ -297,7 +299,7 @@ export function generateProfile2D(model,p,{origin,limits},progress){
    });
   for(const {xy,activeTabs,exact,mixedBoundary} of rows){
    const metric=profileMetrics(xy),samples=[];
-   for(let i=1;i<xy.length;i++){const length=profileDistance(xy[i-1],xy[i]),n=Math.max(1,Math.ceil(length/sampleStep));for(let j=0;j<n;j++){const d=metric.distances[i-1]+length*j/n,point=profileAt(metric,d).point;samples.push({distance:d,point,floor:ceilZ(profileTabFloor(point,activeTabs,radius,guard,limits.bottom))});}}
+   for(let i=1;i<xy.length;i++){const length=profileDistance(xy[i-1],xy[i]),n=Math.max(1,Math.ceil(length/sampleStep));for(let j=0;j<n;j++){const d=metric.distances[i-1]+length*j/n,point=profileAt(metric,d).point;samples.push({distance:d,point,floor:ceilZ(profileTabFloor(point,activeTabs,radius,guard,limits))});}}
    if(!samples.length)continue;
    // Rotate the seam to the lowest tab envelope; this avoids starting on the
    // top of a holding bridge whenever an unblocked segment is available.
@@ -331,5 +333,5 @@ export function generateProfile2D(model,p,{origin,limits},progress){
   if(inside)return tab.pieces.some(piece=>legacy?!loops.some(loop=>profileInside(beyond(piece),loop)):!profileInside(beyond(piece),loops[tab.loopIndex]));
   const q=beyond(tab);return q[0]<-mx||q[0]>model.size[0]+mx||q[1]<-my||q[1]>model.size[1]+my;
  }).length;
- return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,p,origin,limits,modelSize:model.size,profile2d:{silhouetteSide:inside?'inside':'outside',silhouettes:loops,...(legacy?{}:{originalContours:target.original,targetContours:loops,targetCircle:target.circle,targetCircles:target.profiles.map(profile=>profile.circle)}),tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&limits.bottom+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:legacySource?.stats??{kind:'closed-profiles',profiles:sources.length}}};
+ return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,p,origin,limits,modelSize:model.size,profile2d:{silhouetteSide:inside?'inside':'outside',silhouettes:loops,...(legacy?{}:{originalContours:target.original,targetContours:loops,targetCircle:target.circle,targetCircles:target.profiles.map(profile=>profile.circle)}),tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&(limits.spoilboardTop??limits.bottom)+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:legacySource?.stats??{kind:'closed-profiles',profiles:sources.length}}};
 }

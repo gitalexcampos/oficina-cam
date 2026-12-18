@@ -227,7 +227,8 @@ fixtureChapter('en'),
 <tr><td>“The extra passes… exceed the lower limit”</td><td>In Face Milling, multiply extra count by stepdown. Reduce either value or correct the range only if it matches the intended machining.</td></tr>
 <tr><td>Face Milling removes no material</td><td>With Multiple passes unchecked, it skims the nominal top. Enable the option and program extra passes to remove thickness.</td></tr>
 <tr><td>External Face Milling margins unavailable</td><td>They apply to Entire stock. Silhouette, faces and cavities retain their selected boundaries.</td></tr>
-<tr><td>Tabs lack support or lie below the part bottom</td><td>In 2D Contour, check stock margin, channel width, tab position and height relative to the lower line and STL bottom.</td></tr>
+<tr><td>Bottom limit below the stock bottom</td><td>In 3-axis 2D Contour, choose <a href="#contorno-externo-placa">Spoilboard</a> under Heights. Enter the penetration as a positive value without a minus sign.</td></tr>
+<tr><td>Tabs lack support or lie below the part</td><td>Check the channel width and tab support on both sides. With Spoilboard selected, measure the tab height from the stock bottom.</td></tr>
 <tr><td>Point-limit error</td><td>Isolate the region and check path tolerance and spacing. For a complex image, preview any proposed resolution reduction. Compare counters, islands and narrow strokes before confirming.</td></tr>
 </tbody></table>
 <h2 id="solucao-problemas-ferramentas">Tools and presets</h2>

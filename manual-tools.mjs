@@ -228,7 +228,8 @@ fixtureChapter('pt'),
  <tr><td>“As passagens extras… ultrapassam o limite inferior”</td><td>No faceamento, multiplique quantidade extra pela descida. Reduza uma delas ou corrija a faixa apenas se corresponder à usinagem pretendida.</td></tr>
  <tr><td>Faceamento não remove material</td><td>Com Múltiplas passagens desmarcado, ele passa no topo nominal. Para remover espessura, ative a opção e programe passagens extras.</td></tr>
  <tr><td>Margens externas do faceamento indisponíveis</td><td>Elas valem para Bloco inteiro. Silhueta, faces e cavidades conservam seus limites selecionados.</td></tr>
- <tr><td>Guias sem apoio ou abaixo da base da peça</td><td>No Contorno 2D, confira margem do bloco, largura do canal, posição e altura da guia em relação à linha inferior e à base do STL.</td></tr>
+ <tr><td>Limite inferior abaixo da base do bloco</td><td>No Contorno 2D em 3 eixos, escolha <a href="#contorno-externo-placa">Placa de sacrifício</a> em Alturas. Digite a penetração como valor positivo, sem o sinal de menos.</td></tr>
+ <tr><td>Guias sem apoio ou abaixo da peça</td><td>Confira a largura do canal e o apoio da guia nos dois lados. Com Placa de sacrifício, meça a altura da guia a partir da base do bloco.</td></tr>
  <tr><td>Erro de limite de pontos</td><td>Isole a região e confira tolerância e espaçamento. Em imagem complexa, visualize a redução de resolução sugerida. Compare vazios, ilhas e traços estreitos antes de confirmar.</td></tr>
  </tbody></table>
  <h2 id="solucao-problemas-ferramentas">Ferramentas e presets</h2>
