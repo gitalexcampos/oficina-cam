@@ -42,8 +42,35 @@ fs.mkdirSync(folder,{recursive:true});
   assert.equal(await select.locator('option').count(),8);
   if(!rotary){
    const languages=['en','es','de','it','fr','ru','pt'];
+   let englishNC;
    for(const lang of languages){
-    await page.evaluate(lang=>setLanguage(lang),lang);
+    await page.locator('#app-language').selectOption(lang);
+    await select.selectOption('mach3');
+    const toggle=page.locator('#post-english');
+    assert.equal(await toggle.isVisible(),lang!=='en');
+    assert.equal(await toggle.isDisabled(),lang==='ru');
+    assert.equal(await toggle.isChecked(),lang==='ru');
+    assert.equal(await page.locator('#post-english-note').isVisible(),lang==='ru');
+    const verifyOutput=async english=>{
+     await page.locator('#code').click();
+     const preview=await page.locator('#modalbody pre').textContent();
+     await page.locator('#close').click();
+     const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
+     const nc=fs.readFileSync(await download.path(),'utf8').replaceAll('\r','');
+     assert.equal(nc,preview,lang+' preview must match the downloaded file');
+     assert.equal(nc.includes('OFICINA CAM - COMPLETE PROGRAM'),english);
+     assert.equal(await page.locator('#app-language').inputValue(),lang);
+     return nc;
+    };
+    const local=await verifyOutput(['en','ru'].includes(lang));
+    if(lang==='en')englishNC=local;
+    else if(lang==='ru')assert.equal(local,englishNC);
+    else{
+     assert.notEqual(local,englishNC);
+     await toggle.check();
+     assert.equal(await verifyOutput(true),englishNC);
+     await toggle.uncheck();
+    }
     for(const id of [...ids,'grbl','linuxcnc']){
      await select.selectOption(id);
      const canPause=!['mach4','grbl','linuxcnc'].includes(id);
@@ -58,6 +85,29 @@ fs.mkdirSync(folder,{recursive:true});
      }
     }
    }
+   // GRBL and LinuxCNC accept only one tool per file. Keep the two T1
+   // operations selected and exercise the real preview and download controls.
+   const last=page.locator('.operation-select').last(),english=page.locator('#post-english');
+   await last.uncheck();
+   for(const id of ['grbl','linuxcnc']){
+    await select.selectOption(id);
+    let original;
+    for(const override of [false,true]){
+     await english.setChecked(override);
+     await page.locator('#code').click();
+     const preview=await page.locator('#modalbody pre').textContent();
+     await page.locator('#close').click();
+     const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#export').click()]);
+     const nc=fs.readFileSync(await download.path(),'utf8').replaceAll('\r','');
+     assert.equal(nc,preview);
+     assert.ok(nc.includes(override?'COMPLETE PROGRAM':'PROGRAMA COMPLETO'));
+     const blocks=nc.split('\n').filter(line=>!line.startsWith('('));
+     if(override)assert.deepEqual(blocks,original);else original=blocks;
+     report.push({project:'XYZ',id,override,blocks:blocks.length});
+    }
+   }
+   await english.uncheck();
+   await last.check();
   }
   const changes=rotary?2:1;
   for(const id of ids){

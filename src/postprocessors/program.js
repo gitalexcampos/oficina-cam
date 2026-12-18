@@ -2,9 +2,11 @@ import {getToolReach} from '../tools/cutter.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
 import {assertThreeAxisExport,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcPlane} from '../cam/arc-motion.js';
-import {getPostProcessor,postComment,manualPauseLines} from './post-processors.js';
+import {getPostProcessor,ncCommentLines,manualPauseLines} from './post-processors.js';
+import {ncDefaultNames,ncTranslator,ncToolName,ncOperationName} from './nc-language.js';
+import {ncProgramMessages} from './nc-program-messages.js';
 
-export const operationNames={scallop:'Crista Constante',zContour:'Contorno 3D em Z',vcarve:'Entalhe em V',photo:'Photo V-Carve',trace:'Gravação em Linha',adaptive2d:'Adaptativo 2D (experimental)',drill:'Furação',adaptive3d:'Desbaste 3D',contours2d:'Desbaste 2D',profile2d:'Contorno 2D',face:'Faceamento',rough:'Desbaste em camadas',parallel:'Paralelo 3D'};
+export const operationNames=ncDefaultNames;
 export function usesPreviousPlanarHeight(p){return p?.operation==='contours2d'&&!p.contourMultiLayer&&!['dxf-profile','cad-pocket'].includes(p.areaMode)&&(p.contourHeight??'previous')==='previous';}
 export function usesPreviousStock(p){return p?.operation==='adaptive3d'&&p.restMachining===true;}
 export function usesPlanarWallStock(p){return p?.operation==='contours2d';}
@@ -181,15 +183,18 @@ export function validateControllerProgram(program,post,manualPause=false){
   if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p))throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
  }
 }
-function* controllerProgramLines(program,post,manual){
- yield postComment('OFICINA CAM - '+post.name+' - PROGRAMA COMPLETO',post);
- yield postComment(program.operations.length+(manual?' OPERACOES / MANUAL M0 - PRESET TO SAME GAUGE LENGTH':' OPERACOES / UMA FRESA POR ARQUIVO'),post);
- yield postComment((post.id==='ddcs31'?'NO TOOL OFFSET':'G49')+' - INICIAR COM A FRESA MONTADA E PONTA ZERADA NO G54',post);
+function* controllerProgramLines(program,post,manual,language){
+ const tr=ncTranslator(language,ncProgramMessages);
+ const comment=text=>ncCommentLines(text,post,language);
+ yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
+ yield* comment(program.operations.length+' '+tr('operations')+' / '+tr(manual?'manual':'single'));
+ yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
  for(const [i,entry] of program.operations.entries()){
-  yield postComment('OPERACAO '+(i+1)+': '+entry.name,post);
-  yield postComment('FERRAMENTA T'+entry.toolNumber+' / '+entry.result.p.tool+' / D'+entry.result.p.diameter.toFixed(3),post);
-  if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber);
-  for(const line of postOperationLines(entry.result,{postProcessor:post.id}))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
+  const p=entry.result.p;
+  yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
+  yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool,language)+' / D'+p.diameter.toFixed(3));
+  if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
+  for(const line of postOperationLines(entry.result,{postProcessor:post.id,language}))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
  yield post.id==='linuxcnc'?'M2':'M30';
 }
@@ -202,42 +207,50 @@ export function* programGcodeLines(program,options={}){
   const emit=post.id==='mach4'?machProgramLines:controllerProgramLines;
   // Two bounded-memory passes catch even a malformed late operation before
   // the download/stream receives its first line. No full NC copy is retained.
-  for(const line of emit(program,post,manual)){/* Preflight. */}
-  yield* emit(program,post,manual);return;
+  for(const line of emit(program,post,manual,options.language)){/* Preflight. */}
+  yield* emit(program,post,manual,options.language);return;
  }
  // T was previously a comment-only label (1..999). A real Mach3 tool-select
  // word is limited to 0..255; keep old projects readable, but reject an invalid
  // export before yielding any NC, including when a later operation is invalid.
  for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
- yield* machProgramLines(program,post);
+ yield* machProgramLines(program,post,false,options.language);
 }
-function* machProgramLines(program,post){
- const mach4=post.id==='mach4';
+function* machProgramLines(program,post,manual,language){
+ const mach4=post.id==='mach4',tr=ncTranslator(language,ncProgramMessages);
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
- yield* [mach4?'(OFICINA CAM - MACH4 - PROGRAMA COMPLETO)':'(OFICINA CAM - PROGRAMA COMPLETO)',`(${program.operations.length} OPERACOES / ${program.toolChanges} TROCAS MANUAIS)`, '(MESMO BLOCO E G54 EM TODA A SEQUENCIA)', '(G49 - ZERAR A PONTA NO MESMO REFERENCIAL APOS CADA TROCA)'];
- if(mach4)yield* ['(MACH4 - CONFERIR MACRO M6 E CONFIGURACAO ANTES DE EXECUTAR)', '(T NA LINHA M6 DEVE SER A FERRAMENTA A INSTALAR)', '(M0 APOS M6 - CONFERIR FRESA E REZERAR A PONTA EM G54 COM G49)'];
- else yield* ['(MACH3: STOP SPINDLE - WAIT FOR CYCLE START)', '(M6: TROCAR FRESA E REZERAR Z ANTES DE CYCLE START)', '(CONFERIR M6START / M6END - NAO IGNORAR TROCA COM T REPETIDO)'];
+ const comment=(key,...params)=>'('+tr(key,...params)+')';
+ yield '(OFICINA CAM - '+(mach4?'MACH4 - ':'')+tr('full')+')';
+ yield '('+program.operations.length+' '+tr('operations')+' / '+program.toolChanges+' '+tr('changes')+')';
+ yield comment('stock');
+ yield comment('reZero');
+ for(const key of mach4?['macro','install','stopAfter']:['spindle','m6','repeat'])yield comment(key);
  for(const [i,entry] of program.operations.entries()){
   const {result:r,toolNumber}=entry,p=r.p;
-  const type=p.tool==='vbit'?'EM V / ANGULO TOTAL '+p.vAngle+' / PONTA D'+p.tipDiameter:
-   p.tool==='tapered-ball'?'CONICA ESFERICA':p.tool==='ball'?'ESFERICA':mach4&&p.tool==='drill'?'BROCA / ANGULO TOTAL '+p.drillAngle:'PLANA';
-  const detail=`FERRAMENTA T${toolNumber} / ${type} / D${p.diameter.toFixed(3)} / CORTE ${p.flute.toFixed(3)}${p.tool==='tapered-ball'?' / ANGULO POR LADO '+p.taperAngle.toFixed(3):''} / LIVRE ${p.reach==null||p.reach===''?'NAO INFORMADO':p.reach.toFixed(3)}`;
-  yield `(OPERACAO ${i+1}: ${clean(entry.name)})`;
-  yield mach4?postComment(detail,post):'('+detail+')';
+  const drill=p.tool==='drill'&&(mach4||language);
+  let type=language?ncToolName(p.tool,language):p.tool==='vbit'?'EM V':p.tool==='tapered-ball'?'CONICA ESFERICA':p.tool==='ball'?'ESFERICA':drill?'BROCA':'PLANA';
+  if(p.tool==='vbit')type+=' / '+tr('angle')+' '+p.vAngle+' / '+tr('tip')+' D'+p.tipDiameter;
+  else if(drill)type+=' / '+tr('angle')+' '+p.drillAngle;
+  const taper=p.tool==='tapered-ball'?' / '+tr('taper')+' '+p.taperAngle.toFixed(3):'';
+  const reach=p.reach==null||p.reach===''?tr('unknown'):p.reach.toFixed(3);
+  const detail=tr('tool')+' T'+toolNumber+' / '+type+' / D'+p.diameter.toFixed(3)+' / '+tr('flute')+' '+p.flute.toFixed(3)+taper+' / '+tr('reach')+' '+reach;
+  yield '('+tr('operation')+' '+(i+1)+': '+clean(ncOperationName(entry,language))+')';
+  if(mach4||language)yield* ncCommentLines(detail,post,language);
+  else yield '('+detail+')';
   if(i&&requiresToolChange(program.operations[i-1],entry)){
-   if(toolNumber===program.operations[i-1].toolNumber)yield `(MESMO NUMERO T${toolNumber} - FRESA DIFERENTE - TROCA OBRIGATORIA)`;
-   yield* [`(TROCAR MANUALMENTE PARA T${toolNumber} - REZERAR Z DA PONTA NO MESMO G54)`, '(MANTER X Y DO G54 E CONFIRMAR Z SEGURO ANTES DE RETOMAR)', `T${toolNumber} M6`];
+   if(toolNumber===program.operations[i-1].toolNumber)yield comment('same',toolNumber);
+   yield* [comment('change',toolNumber),comment('keep'),`T${toolNumber} M6`];
    // A configurable Mach4 M6 macro might not stop, or might enable a
    // length offset. Require confirmation in the actual tip-zero frame.
-   if(mach4)yield* ['G90 G54 G49',`(CONFERIR T${toolNumber} E ZERAR PONTA NO G54 ANTES DE RETOMAR)`,'M0'];
+   if(mach4)yield* ['G90 G54 G49',comment('confirm',toolNumber),'M0'];
   }
   else if(!i){
    // A bare T selects the requested cutter; it does not execute M6Start or
    // synchronize a controller's current-tool register. No extra initial pause.
-   yield* [`(INICIAR COM T${toolNumber} MONTADA E PONTA ZERADA)`, `(CONFERIR FERRAMENTA ATUAL T${toolNumber} NO ${post.name.toUpperCase()} - T APENAS PRESELECIONA)`, `T${toolNumber}`];
+   yield* [comment('first',toolNumber),comment('select',toolNumber,post.name.toUpperCase()),`T${toolNumber}`];
   }
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
-  for(const line of postOperationLines(r,{postProcessor:post.id}))if(line!=='M30')yield line;
+  for(const line of postOperationLines(r,{postProcessor:post.id,language}))if(line!=='M30')yield line;
  }
  yield 'M30';
 }

@@ -29,7 +29,7 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
  async function downloadNC(name){
   const ready=page.waitForEvent('download');await page.evaluate(()=>document.getElementById('export-program').click());
   const file=path.join(out,name);await (await ready).saveAs(file);
-  const expected=await page.evaluate(()=>Array.from(programGcodeLines(createProgram(entries))).join('\n'));
+  const expected=await page.evaluate(()=>Array.from(programGcodeLines(createProgram(entries),{language:'pt'})).join('\n'));
   assert.equal(fs.readFileSync(file,'utf8').replaceAll('\r','').trim(),expected.trim());
  }
  await downloadNC('Entalhe-Mach3.nc');

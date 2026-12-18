@@ -8,7 +8,7 @@ import {modelFileFormat,importCADInWorker,convertCADMesh,convertOBJTriangles,enc
 import {readOBJ} from '../importers/obj-import.js';
 import {chooseOBJUnit} from '../importers/obj-import-ui.js';
 import {getPostProcessor,postRotaryLines} from '../postprocessors/post-processors.js';
-import {renderPostProcessorUI} from '../postprocessors/post-processor-ui.js';
+import {renderPostProcessorUI,renderPostLanguageUI} from '../postprocessors/post-processor-ui.js';
 import {getDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../desktop/desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
@@ -83,7 +83,7 @@ import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {initMachineLibraryUI} from '../machines/machine-library-ui.js';
 import {readMachineLibrary} from '../machines/machine-library.js';
 import {createMCPApplication} from '../desktop/mcp-app.js';
-import {initI18n,translateText,subscribeLanguage,setLanguage,selectedOperationsLabel} from '../i18n/i18n.js';
+import {initI18n,getLanguage,translateText,subscribeLanguage,setLanguage,selectedOperationsLabel} from '../i18n/i18n.js';
 import {createProgram,validateControllerProgram,validateMach4Tools,programGcodeLines,snapshotOperationResult,operationNames,toolSignature,requiresToolChange,usesMachiningDependencies,withPreviousPlanarHeight,prepareMachiningContext,invalidateMachiningDependencies} from '../postprocessors/program.js';
 // Complete any interrupted library transaction before default migrations run.
 try{recoverAppSettingsImport(appStorage());}catch(error){
@@ -518,7 +518,7 @@ function setProjectPostProcessor(id,{dirty=true}={}){
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
 function exportLines(r){
- const options={postProcessor:selectedPostProcessor,manualPause:$('post-manual-pause')?.checked===true};
+ const options={postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true};
  if(r.rotaryNC){
   if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
   return r.rotaryNC.lines(options);
@@ -2539,6 +2539,8 @@ startupUI=initStartupUI({
  onRecover:record=>{projectRecovery=record;return recoverProject();}
 });
 renderPostProcessorUI(document,selectedPostProcessor);
+renderPostLanguageUI(document,getLanguage());
+subscribeLanguage(language=>renderPostLanguageUI(document,language));
 initContextHelp();
 if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
 if(getDesktop()){
@@ -2620,7 +2622,7 @@ function mcpCalculate(operationId){
 }
 function mcpApplicationPorts(){
  return {
-  activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,
+  activeProjectId:()=>activeProjectTabId,state:mcpProjectState,busy:mcpBusy,getLanguage,
   projects:()=>projectTabs.map(tab=>{const s=mcpProjectState(tab.id);return {projectId:s.id,revision:s.revision,name:s.name,active:s.active,operations:s.entries.length,pendingEdits:s.pendingEdits};}),
   libraries:()=>({tools:readToolLibrary(appStorage()),presets:readPresetLibrary(appStorage()),machines:readMachineLibrary(appStorage())}),
   newProject:async(name,isCurrent)=>{const id=activeProjectTabId,revision=projectRevision,guard=()=>isCurrent()&&activeProjectTabId===id&&projectRevision===revision;const ok=await newProjectTab({isCurrent:guard});if(ok&&isCurrent()){$('project-name').value=name;markProjectChanged();}return ok;},

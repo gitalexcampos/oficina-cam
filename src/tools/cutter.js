@@ -1,3 +1,4 @@
+import {ncTranslator} from '../postprocessors/nc-language.js';
 import {drillPointLength} from '../cam/2d/drilling.js';
 
 // Diameter is the spherical tip diameter for tapered-ball tools.
@@ -44,4 +45,14 @@ export function validateTaper(p){
  if(!Number.isFinite(profile.radius)||p.flute<profile.tangentZ||profile.radius>1000)throw Error('Confira diâmetro da ponta, ângulo e corte útil da fresa cônica. O corte útil deve alcançar o cone e o diâmetro máximo deve ser até 2000 mm.');
 }
 export function cutterLabel(p){return p.tool==='vbit'?'Fresa em V':p.tool==='drill'?'Broca':p.tool==='tapered-ball'?'Cônica esférica':p.tool==='ball'?'Esférica':'Plana';}
-export function cutterComment(p){if(p.tool==='vbit')return `(FRESA EM V / ANGULO TOTAL ${p.vAngle} / PONTA D${p.tipDiameter} / D MAX ${p.diameter} / CORTE ${p.flute})`;return p.tool==='tapered-ball'?`(FRESA CONICA ESFERICA / PONTA D${p.diameter.toFixed(3)} / ANGULO POR LADO ${p.taperAngle.toFixed(3)} GRAUS / CORTE ${p.flute.toFixed(3)} / D MAX ${(2*cutterProfile(p).radius).toFixed(3)})`:null;}
+const ncCutterMessages={
+ vbit:['FRESA EM V / ANGULO TOTAL {0} / PONTA D{1} / D MAX {2} / CORTE {3}','V-BIT / INCLUDED ANGLE {0} / TIP D{1} / MAX D {2} / FLUTE {3}','FRESA EN V / ANGULO TOTAL {0} / PUNTA D{1} / D MAX {2} / CORTE {3}','V-FRAESER / SPITZENWINKEL {0} / SPITZE D{1} / MAX D {2} / SCHNEIDE {3}','FRESA A V / ANGOLO TOTALE {0} / PUNTA D{1} / D MAX {2} / TAGLIENTE {3}','FRAISE EN V / ANGLE TOTAL {0} / POINTE D{1} / D MAX {2} / COUPE {3}'],
+ taper:['FRESA CONICA ESFERICA / PONTA D{0} / ANGULO POR LADO {1} GRAUS / CORTE {2} / D MAX {3}','TAPERED BALL END MILL / TIP D{0} / ANGLE PER SIDE {1} DEG / FLUTE {2} / MAX D {3}','FRESA CONICA ESFERICA / PUNTA D{0} / ANGULO POR LADO {1} GRADOS / CORTE {2} / D MAX {3}','KONISCHER KUGELFRAESER / SPITZE D{0} / HALBWINKEL {1} GRAD / SCHNEIDE {2} / MAX D {3}','FRESA CONICA SFERICA / PUNTA D{0} / ANGOLO PER LATO {1} GRADI / TAGLIENTE {2} / D MAX {3}','FRAISE CONIQUE SPHERIQUE / POINTE D{0} / ANGLE PAR COTE {1} DEG / COUPE {2} / D MAX {3}'],
+};
+export function cutterComment(p,language){
+ if(p.tool!=='vbit'&&p.tool!=='tapered-ball')return null;
+ const tr=ncTranslator(language,ncCutterMessages);
+ const text=p.tool==='vbit'?tr('vbit',p.vAngle,p.tipDiameter,p.diameter,p.flute)
+  :tr('taper',p.diameter.toFixed(3),p.taperAngle.toFixed(3),p.flute.toFixed(3),(2*cutterProfile(p).radius).toFixed(3));
+ return '('+text+')';
+}

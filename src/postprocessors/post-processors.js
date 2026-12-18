@@ -1,3 +1,7 @@
+import {ncTranslator,ncOperationName,ncToolName} from './nc-language.js';
+import {ncControllerMessages} from './nc-controller-messages.js';
+import {ncProgramMessages} from './nc-program-messages.js';
+
 // Controller dialect only: never fit, simplify or change the planned motion.
 // GRBL 1.1: github.com/gnea/grbl/blob/master/grbl/gcode.c
 // LinuxCNC: linuxcnc.org/docs/html/gcode/g-code.html and m-code.html
@@ -21,11 +25,48 @@ export function linuxCncBlendTolerance(p){
  // Never round P upward beyond the allowed bound, or output P0 (unbounded).
  return Math.floor(tolerance*1e6+1e-10)/1e6;
 }
-export function postComment(text,post){
- const clean=String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/+-]/g,' ').replace(/\s+/g,' ').trim();
+// Resolve the controller's mode before translating its description. At an
+// index, the XYZ writer uses Mach3 motion even for other target controllers.
+export function ncMotionComment(key,options,p){
+ const post=getPostProcessor(options.indexedPost??options.postProcessor);
+ if(key==='arc2'||key==='arc3'){
+  if(post.ddcs)return '';
+ }else if(post.id==='grbl')key='grbl';
+ else if(post.id==='linuxcnc')key=p.pathControl==='exact'||linuxCncBlendTolerance(p)===0?'linuxExact':'linuxBlend';
+ else if(post.id!=='mach3'&&post.id!=='mach4')return '';
+ const tr=ncTranslator(options.language,ncControllerMessages);
+ return '('+tr(key).replace(/\bMACH3\b/g,post.name.toUpperCase())+')';
+}
+function cleanNCComment(text){
+ return String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/+-]/g,' ').replace(/\s+/g,' ').trim();
+}
+function commentLimit(post){
  // GRBL's default 80-byte line buffer includes its terminating NUL. Keep
  // comments <=79 raw ASCII bytes, even though firmware discards comments.
- return '('+clean.slice(0,post.id==='grbl'?77:post.ddcs||post.id==='fluidnc'?110:230)+')';
+ return post.id==='grbl'?77:post.ddcs||post.id==='fluidnc'?110:230;
+}
+export function postComment(text,post){
+ return '('+cleanNCComment(text).slice(0,commentLimit(post))+')';
+}
+// Wrap only complete comments, never executable blocks. Keep the tail of a
+// safety warning even when the translated text exceeds a controller's buffer.
+export function* ncCommentLines(text,post,language){
+ if(!language){yield postComment(text,post);return;}
+ const limit=commentLimit(post);
+ let rest=cleanNCComment(text);
+ while(rest.length>limit){
+  const space=rest.lastIndexOf(' ',limit),end=space>0?space:limit;
+  yield '('+rest.slice(0,end)+')';
+  rest=rest.slice(end).trimStart();
+ }
+ if(rest)yield '('+rest+')';
+}
+export function* ncHeaderLines(lines,post,language){
+ for(const line of lines){
+  if(!line)continue;
+  if(language&&post.id==='mach3'&&line.startsWith('('))yield* ncCommentLines(line.slice(1,-1),post,language);
+  else yield line;
+ }
 }
 export function postOutputLine(line,post,rotary=false){
  if(line.startsWith('('))return postComment(line.slice(1,-1),post);
@@ -41,8 +82,8 @@ export function postOutputLine(line,post,rotary=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p){
- if(post.adaptMotion){yield* controllerBlocks(lines,post);return;}
+export function* postProcessLines(lines,post,p,language){
+ if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language);return;}
  for(let line of lines){
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
    yield line;yield 'G91.1';if(post.id==='linuxcnc')yield 'G97';continue;
@@ -51,8 +92,8 @@ export function* postProcessLines(lines,post,p){
   if(line==='G54 G64'||line==='G54 G61'){
    if(post.id==='grbl')line='G54';
    else{const tolerance=linuxCncBlendTolerance(p);line=p.pathControl==='exact'||tolerance===0?'G54 G61':`G54 G64 P${tolerance.toFixed(6)} Q0`;}
-  }else if(line==='(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)'||line==='(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'||line==='(LINHAS E ARCOS / G61 - PARADA EXATA)'){
-   line=post.id==='grbl'?'(GRBL: TRANSICOES CONTROLADAS PELO PLANEJADOR DO FIRMWARE)':p.pathControl==='exact'||linuxCncBlendTolerance(p)===0?'(LINUXCNC G61: TRAJETORIA EXATA)':'(LINUXCNC G64: TOLERANCIA ADICIONAL DO CONTROLADOR / Q0)';
+  }else if(line.startsWith('(')){
+   yield* ncCommentLines(line.slice(1,-1),post,language);continue;
   }else if(line==='M30'&&post.id==='linuxcnc')line='M2';
   yield postOutputLine(line,post);
  }
@@ -62,7 +103,9 @@ export function* postProcessLines(lines,post,p){
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary=false){
+function* controllerBlocks(lines,post,rotary,language){
+ const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
+ const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
  const mach4=post.id==='mach4',label=post.name.toUpperCase();
  const sync=post.ddcs?'G4 P1':'G4 P0';
  let inverse=false,exact=false,seenHeader=false;
@@ -70,21 +113,23 @@ function* controllerBlocks(lines,post,rotary=false){
  for(let line of lines){
   if(line.startsWith('(')){
    if(!post.supportsToolChanges&&line.startsWith('(M6 -'))continue;
-   if(!mach4&&/^\((G64:|LINHAS E ARCOS \/ G6[14]|MACH3 HIBRIDO)/.test(line))continue;
-   if(post.ddcs&&/^\(ARCOS /.test(line))continue;
    if(/^\(OFICINA CAM - /.test(line)&&!seenHeader){
     seenHeader=true;
     yield postComment('OFICINA CAM - '+label,post);
     if(rotary){
-     yield '(CHECK ABSOLUTE A IN DEGREES - ROLLOVER OFF - USE PROGRAM FEEDS)';
-     if(post.id==='ddcs31')yield '(G93 REQUIRES DDCS 3.1 FIRMWARE 2019-05-27-111 OR LATER)';
-     if(mach4)yield '(CHECK M6 MACRO - VERIFY TOOL AND G54 AT M0 BEFORE RESUMING)';
+     yield message('absolute');
+     if(post.id==='ddcs31')yield message('firmware');
+     if(mach4)yield message('check');
     }
-    if(post.ddcs)yield '(DDCS - G4 P IN MS - LINEARIZED ARCS - USE PROGRAM FEEDS)';
-    if(!mach4)yield '(TOOL TIP ZERO IN G54 - CHECK CONTROLLER BLENDING)';
+    if(post.ddcs)yield message('ddcs');
+    if(!mach4)yield message('blend');
    }
-   if(post.id==='ddcs31')line=line.replace('G49','NO TOOL OFFSET');
-   yield postComment(line.slice(1,-1).replace(/\bMACH3\b/g,label),post);
+   // OP contains an operator-supplied name, never controller instructions.
+   if(!line.startsWith('(OP ')){
+    if(post.id==='ddcs31')line=line.replace(/\bG49\b/g,noOffset);
+    line=line.replace(/\bMACH3\b/g,label);
+   }
+   yield* ncCommentLines(line.slice(1,-1),post,language);
    continue;
   }
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
@@ -140,15 +185,16 @@ function* controllerBlocks(lines,post,rotary=false){
 
 // Only for preset cutters of identical gauge length. A bare M0 avoids
 // triggering T.nc, an ATC or an offset table. M5 and clearance precede it.
-export function* manualPauseLines(number){
- yield '(MANUAL CHANGE TO T'+number+' - SAME GAUGE LENGTH - KEEP XYZ A AND G54)';
+export function* manualPauseLines(number,language){
+ yield '('+ncTranslator(language,ncProgramMessages)('pause',number)+')';
  yield 'M0';
 }
 
-function* manualRotaryBlocks(lines){
+function* manualRotaryBlocks(lines,language){
+ const tr=ncTranslator(language,ncControllerMessages);
  for(const line of lines){
-  if(line.startsWith('(M6 -'))yield '(MANUAL M0 - PRESET TO SAME GAUGE LENGTH - KEEP XYZ A AND G54)';
-  else if(/^T\d+ M6$/.test(line))yield* manualPauseLines(line.slice(1,-3));
+  if(line.startsWith('(M6 -'))yield '('+tr('m0')+')';
+  else if(/^T\d+ M6$/.test(line))yield* manualPauseLines(line.slice(1,-3),language);
   else if(!/^T\d+$/.test(line))yield line;
  }
 }
@@ -159,10 +205,11 @@ function* manualRotaryBlocks(lines){
 export function* postRotaryLines(emit,post,operations,engine,options={}){
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
- else engine.validateControllerProgram({operations},post,manual);
+ else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);
+ const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName};
  function blocks(){
-  const source=manual?manualRotaryBlocks(emit()):emit();
-  return post.id==='mach3'?source:controllerBlocks(source,post,true);
+  const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
+  return post.id==='mach3'?source:controllerBlocks(source,post,true,language);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();

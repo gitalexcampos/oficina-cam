@@ -31,7 +31,9 @@ import {stockMargins,stockBottom,boundedResolution} from '../geometry/stock.js';
 import {validatedPathArcs,mach3ArcPlane,mach3ArcSamples} from './arc-motion.js';
 import {cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from '../tools/cutter.js';
 import {buildArea,restrictArea} from './2d/area.js';
-import {getPostProcessor,postOutputLine,postProcessLines} from '../postprocessors/post-processors.js';
+import {ncTranslator} from '../postprocessors/nc-language.js';
+import {ncHeaderMessages} from './nc-header-messages.js';
+import {getPostProcessor,postOutputLine,postProcessLines,ncMotionComment,ncHeaderLines} from '../postprocessors/post-processors.js';
 import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from '../safety/fixtures.js';
 import {createFixtureObstacles} from '../safety/fixture-obstacles.js';
 import {applyFixtureAvoidance} from '../safety/fixture-paths.js';
@@ -401,21 +403,134 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
  }
  return runs;
 }
-function* gcodeHeader(result,origin,hybridStops){const {p}=result,[ox,oy,oz]=origin.position,f=n=>n.toFixed(3),ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase(),safe=p.safe-oz;
- const experimentalComments=p.operation==='adaptive2d'?['(EXPERIMENTAL 2D ADAPTIVE CLEARING / VALIDATE IN SIMULATION)',
-  ...(p.adaptive2dStrategy?['(DESBASTE 2D / '+p.adaptive2dStrategy.toUpperCase()+' / AE '+f(p.step)+' MM / '+(p.adaptive2dMotion??'hybrid').toUpperCase()+')']:[]),
-  ...(result.adaptive2d?.remainingBeyondTolerance>0?['(ATENCAO / SOBRAS JUNTO AS PAREDES - CONFERIR SIMULACAO)']:[]),
-  ...(result.adaptive2d?.entryMode==='stock-edge'?['(STOCK-EDGE ENTRY / CHECK EXTERIOR CLEARANCE)']:[])]:[];
- const parallelComments=p.operation==='parallel'?[`(PARALELO 3D / ANGULO DOS PASSES ${f(parallelFrame(p,origin).angle)} GRAUS EM G54)`,...(result.links?.smoothLoops?['(VIRADAS TANGENCIAIS XY CERTIFICADAS / AVANCO DE CORTE)']:[])]:[];
- const limitComments=result.limits?.enabled?[`(LIMITES DE CORTE G54: INFERIOR Z${f(result.limits.bottom-oz)} / SUPERIOR Z${f(result.limits.top-oz)})`,'(LIMITES APLICADOS A PONTA EM CORTE - RETRACOES ACIMA DA FAIXA)',...(result.limits.assumesClearedAbove?[`(ESTOQUE PREPARADO: EXCESSO ACIMA DE G54 Z${f(result.limits.stockTop-oz)} JA REMOVIDO)`,...(p.operation==='face'?[]:['(SALIENCIAS DO STL COM SOBREMETAL PRESERVADAS)'])]:[])]:[];
- const a3=result.adaptive3d,adaptiveComments=a3?[...(a3.trochoidal?[`(EXPERIMENTAL / ${p.adaptiveStrategy==='auto'?'ADAPTATIVO + TROCOIDAL AUTO':'TROCOIDAL'} / ${a3.trochoidal.cycles} CICLOS)`]:[]),`(DESBASTE ADAPTATIVO 3D / PASSO LATERAL XY ${f(p.adaptiveLoad)} MM)`,`(DESCIDA MAXIMA ${f(p.depth)} / SUBIDA NAS PAREDES ${f(p.adaptiveFineStep)} MM - DE BAIXO PARA CIMA)`,`(CAMADAS PRINCIPAIS ${a3.mainLayers} / ALTURAS INTERMEDIARIAS ${a3.fineLayers} / MALHA ${f(a3.resolution)})`,`(VOLUME RESIDUAL ESTIMADO ${a3.residualPercent.toFixed(1)} POR CENTO)`,'(CAVIDADES: ENTRADA HELICOIDAL EM AVANCO DE MERGULHO)',a3.strategy==='engagement'?`(EXPERIMENTAL / LIMITE LATERAL ${f(a3.engagementLimitDegrees)} GRAUS / EXCETO HELICES / VALIDAR NA SIMULACAO)`:'(CONTORNOS EM Z FIXO - SEM CONTROLE DE ENGAJAMENTO CONSTANTE)',(hybridStops?'(MACH3 HIBRIDO / G64 LATERAL / G61 EM ENTRADAS, RETRACOES E PONTOS PROTEGIDOS)':p.pathControl==='exact'?'(LINHAS E ARCOS / G61 - PARADA EXATA)':'(LINHAS E ARCOS / G64 - VELOCIDADE CONTINUA)'),result.restMachining?.enabled?'(RESIDUOS - ESTOQUE PREVISTO DAS OPERACOES ANTERIORES / DEVEM TER SIDO EXECUTADAS)':'(ESTOQUE DESTA OPERACAO - NAO USA REMOCAO DE OPERACOES ANTERIORES)']:[];
- if(a3?.strategy==='engagement'&&a3.unreachableContours)adaptiveComments.push('(ATENCAO / MATERIAL REMANESCENTE EM REGIOES SEM CORTE VERIFICADO)');
- if(a3?.mesh?.mode==='adaptive')adaptiveComments.push(`(REFINAMENTO LOCAL DE CONTORNOS / TOLERANCIA ALVO XY ${f(p.meshTolerance??.1)} MM)`);
- if(a3?.links?.microLifts)adaptiveComments.push('(LIGACOES INTERNAS LIVRES: MICRO-ELEVACAO Z 0.300 MM / RETORNO EM AVANCO DE MERGULHO)');
- if(a3?.corners?.reducedSegments)adaptiveComments.push('(CANTOS: REDUCAO LOCAL DE AVANCO E CONCORDANCIA QUANDO GEOMETRICAMENTE LIVRE)');
- const contourZs=result.contours?.zs??(result.contours?[result.contours.z]:[]),cavities=result.area?.mode==='cavity'?selectedCavities(p):[];
- const cavityComments=cavities.length===1?[`(ABERTURA DA CAVIDADE NO PLANO G54 Z${f(cavities[0].planeZ-oz)} / LIMITE XY COM ILHAS PRESERVADAS)`]:cavities.length?[`(CAVIDADES SELECIONADAS: ${cavities.length} / LIMITE XY COM ILHAS PRESERVADAS)`,...cavities.map((data,index)=>`(ABERTURA ${index+1} NO PLANO G54 Z${f(data.planeZ-oz)})`)]:[];
- yield* ['(OFICINA CAM - PROTOTIPO - VALIDAR ANTES DE USINAR)',...(Number.isFinite(result.contours?.cadPocketFloorZ)?['(FUNDO CAD G54 Z'+f(result.contours.cadPocketFloorZ-oz)+' / ILHAS PRESERVADAS)']:[]),...adaptiveComments,...experimentalComments,...(p.operation==='vcarve'?['(ENTALHE EM V / PROFUNDIDADE MAXIMA '+f(p.depth)+' MM)']:[]),...(p.operation==='trace'?['(GRAVACAO EM LINHA / CENTRO DO TRACO / PROFUNDIDADE '+f(p.depth)+' MM)']:[]),...parallelComments,...(result.profile2d?[`(CONTORNO 2D / ${result.profile2d.layers} ALTURAS / ${result.profile2d.radialPasses} PASSADAS LATERAIS)`,`(ENTRADA SEMPRE EM RAMPA / ANGULO ${f(result.profile2d.rampAngle)} GRAUS)`,`(GUIAS: ${result.profile2d.tabs} / LARGURA ${f(p.profileTabWidth??4)} / ALTURA ${f(p.profileTabHeight??1)})`]:[]),...(result.mesh?.mode==='adaptive'?[`(RESOLUCAO POR TOLERANCIA / ALVO ${f(result.mesh.tolerance)} MM / ${ascii(result.mesh.method)})`]:[]),...(result.contours?[(result.contours.layers?'(DESBASTE 2D / '+result.contours.layers.length+' CAMADAS / Z FINAL G54 '+f(result.contours.z-oz)+')':contourZs.length>1?`(ACABAMENTO PLANO / ALTURAS G54 ${contourZs.map(z=>'Z'+f(z-oz)).join(' / ')} / PASSADAS XY ${result.contours.passes})`:`(ACABAMENTO PLANO / Z FIXO G54 ${f(result.contours.z-oz)} / PASSADAS XY ${result.contours.passes})`),(result.mesh?.mode==='adaptive'?`(MALHA DE APOIO ${f(result.contours.resolution)} / REFINAMENTO POR TOLERANCIA ${f(result.mesh.tolerance)} MM)`:`(MALHA XY ${f(result.contours.resolution)} / MARGEM CONSERVADORA ${f(result.contours.approximationMargin)})`),(result.contours.layers?'(DESBASTE 2D: PASSADAS EM PROFUNDIDADE / ENTRADAS VERTICAIS)':'(ACABAMENTO: REGIAO PREVIAMENTE DESBASTADA / ENTRADAS VERTICAIS)'),...(result.contours.wallClearance?.adjusted?['(AFASTAMENTO DAS PAREDES - MATERIAL ACIMA DO CORTE UTIL PRESERVADO)',`(HASTE D${f(result.contours.wallClearance.shankDiameter)} / ESTOQUE PREVISTO / MALHA ${f(result.contours.wallClearance.resolution)} MM)`]:[])]:[]),...(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'?[`(LADO DA SILHUETA: ${(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'))==='outside'?'EXTERNO':'INTERNO'})`]:[]),...(cutterComment(p)?[cutterComment(p)]:[]),'(MM / G54 / ZERO SELECIONADO PELO USUARIO)',...(result.orientation?[`(ORIENTACAO DA PECA XYZ GRAUS: ${result.orientation.map(f).join(' / ')} - MONTAGEM FISICA)`,'(ROTA O STL NA PREPARACAO - SEM EIXOS ROTATIVOS NO PROGRAMA)']:[]),...limitComments,...(result.area?[`(AREA XY: ${result.area.mode==='cavity'?'CAVIDADE':result.area.mode==='silhouette'?'SILHUETA':'FACES SELECIONADAS'} - FRESA CONTIDA / ${result.area.method==='exact-selection-boundary'?'LIMITE GEOMETRICO':('MALHA '+f(result.area.h)+' MM')})`,...cavityComments,a3?'(ENTRADAS HELICOIDAIS E RETOMADAS EM AREA LIBERADA)':'(ENTRADAS VERTICAIS DENTRO DA AREA - VALIDAR PREPARACAO DO ESTOQUE)']:[]),...(p.operation==='face'?[`(FACEAMENTO - PLANO FINAL G54 Z${f(result.face.target-oz)})`,...(result.face.extraPasses?[`(TOPO DO BLOCO + ${result.face.extraPasses} PASSAGENS EXTRAS / DESCIDA ${f(result.face.stepdown)} MM)`,`(REMOCAO TOTAL ${f(result.face.removed)} MM / MARGEM EXTERNA XY ${f(result.face.marginX)} / ${f(result.face.marginY)} MM)`]:['(PASSAGEM NO TOPO DO BLOCO - SEM DESCIDA OU SOBREMETAL)'])]:[]),`(ZERO XY: ${ascii(origin.xyLabel)} / Z: ${ascii(origin.zLabel)})`,`(ZERO NO MODELO REPOSICIONADO: X${f(ox)} Y${f(oy)} Z${f(oz)})`,'(CONFIGURAR G54 NA MAQUINA NESTE PONTO - SEM G92 OU G10)','(PONTA DA FERRAMENTA ZERADA MANUALMENTE - G49)',(result.fixtureReport?'(FIXADORES: CONSULTE O RELATORIO E OS COMPONENTES NAO VERIFICADOS)':'(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'),'G21 G17 G90 G94 G40 G49 G80',...(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)?['G91.1',(result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'))?'(ARCOS G17/G18/G19 - I/J/K INCREMENTAIS - HELICES EM SEGMENTOS)':'(ARCOS XY G2/G3 - I/J INCREMENTAIS - HELICES EM SEGMENTOS)')]:[]),...(origin.axisLabel?['(EIXOS G54: '+ascii(origin.axisLabel)+')','(MONTAR A PECA ALINHADA AOS EIXOS DA MAQUINA - SEM G68)']:[]),(p.pathControl==='exact'?'G54 G61':'G54 G64'),...(p.pathControl==='exact'&&!hybridStops?[]:['(G64: ARREDONDAMENTO CONTROLADO PELAS CONFIGURACOES CV DO MACH3)']),`G0 Z${f(safe)}`,`S${Math.round(p.rpm)} M3`,'G4 P3'];
+function* gcodeHeader(result,origin,hybridStops,options){
+ const {p,adaptive3d:a3,contours,limits,area,face}=result,[ox,oy,oz]=origin.position;
+ const f=n=>n.toFixed(3),safe=p.safe-oz,{language,indexed}=options;
+ const ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase();
+ const tr=ncTranslator(language,ncHeaderMessages);
+ const comment=(key,...args)=>'('+tr(key,...args)+')';
+ yield comment('prototype');
+ if(Number.isFinite(contours?.cadPocketFloorZ))yield comment('cadFloor',f(contours.cadPocketFloorZ-oz));
+ if(a3){
+  if(a3.trochoidal){
+   const auto=p.adaptiveStrategy==='auto';
+   const strategy=language?tr(auto?'auto':'trochoidal'):auto?'ADAPTATIVO + TROCOIDAL AUTO':'TROCOIDAL';
+   yield comment('cycles',strategy,a3.trochoidal.cycles);
+  }
+  yield comment('adaptive3d',f(p.adaptiveLoad));
+  yield comment('steps',f(p.depth),f(p.adaptiveFineStep));
+  yield comment('layers',a3.mainLayers,a3.fineLayers,f(a3.resolution));
+  yield comment('residual',a3.residualPercent.toFixed(1));
+  yield comment('helix');
+  yield a3.strategy==='engagement'?comment('sideLimit',f(a3.engagementLimitDegrees)):comment('constantZ');
+  yield ncMotionComment(hybridStops?'hybrid':p.pathControl==='exact'?'exact':'continuous',options,p);
+  yield comment(result.restMachining?.enabled?'rest':'independent');
+  if(a3.strategy==='engagement'&&a3.unreachableContours)yield comment('unverified');
+  if(a3.mesh?.mode==='adaptive')yield comment('refine',f(p.meshTolerance??.1));
+  if(a3.links?.microLifts)yield comment('microLift');
+  if(a3.corners?.reducedSegments)yield comment('corners');
+ }
+ if(p.operation==='adaptive2d'){
+  yield comment('adaptive2d');
+  if(p.adaptive2dStrategy)yield comment('strategy2d',tr(p.adaptive2dStrategy),f(p.step),tr(p.adaptive2dMotion??'hybrid'));
+  if(result.adaptive2d?.remainingBeyondTolerance>0)yield comment('walls');
+  if(result.adaptive2d?.entryMode==='stock-edge')yield comment('stockEdge');
+ }
+ if(p.operation==='vcarve')yield comment('vcarve',f(p.depth));
+ if(p.operation==='trace')yield comment('trace',f(p.depth));
+ if(p.operation==='parallel'){
+  yield comment('parallel',f(parallelFrame(p,origin).angle));
+  if(result.links?.smoothLoops)yield comment('loops');
+ }
+ if(result.profile2d){
+  const profile=result.profile2d;
+  yield comment('profile',profile.layers,profile.radialPasses);
+  yield comment('ramp',f(profile.rampAngle));
+  yield comment('tabs',profile.tabs,f(p.profileTabWidth??4),f(p.profileTabHeight??1));
+ }
+ if(result.mesh?.mode==='adaptive'){
+  const {method,tolerance}=result.mesh;
+  yield comment('resolution',f(tolerance),Object.hasOwn(ncHeaderMessages,method)?tr(method):ascii(method));
+ }
+ if(contours){
+  const {layers,z,passes,resolution,wallClearance}=contours,zs=contours.zs??[z];
+  if(layers)yield comment('rough2d',layers.length,f(z-oz));
+  else if(zs.length>1)yield comment('planarMulti',zs.map(value=>'Z'+f(value-oz)).join(' / '),passes);
+  else yield comment('planarSingle',f(z-oz),passes);
+  yield result.mesh?.mode==='adaptive'?comment('support',f(resolution),f(result.mesh.tolerance)):comment('meshMargin',f(resolution),f(contours.approximationMargin));
+  yield comment(layers?'roughEntry':'finishEntry');
+  if(wallClearance?.adjusted){
+   yield comment('wallClearance');
+   yield comment('shank',f(wallClearance.shankDiameter),f(wallClearance.resolution));
+  }
+ }
+ if(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'){
+  yield comment(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'));
+ }
+ const tool=cutterComment(p,language);
+ if(tool)yield tool;
+ if(!indexed)yield comment('userZero');
+ if(result.orientation){
+  yield comment('orientation',result.orientation.map(f).join(' / '));
+  yield comment('setupRotation');
+ }
+ if(limits?.enabled){
+  yield comment('limits',f(limits.bottom-oz),f(limits.top-oz));
+  yield comment('limitsTip');
+  if(limits.assumesClearedAbove){
+   yield comment('cleared',f(limits.stockTop-oz));
+   if(p.operation!=='face')yield comment('protrusions');
+  }
+ }
+ if(area){
+  const kind=area.mode==='cavity'?'cavity':area.mode==='silhouette'?'silhouette':'faces';
+  yield comment('area',tr(kind),area.method==='exact-selection-boundary'?tr('geomLimit'):tr('grid',f(area.h)));
+  const cavities=area.mode==='cavity'?selectedCavities(p):[];
+  if(cavities.length===1)yield comment('opening',f(cavities[0].planeZ-oz));
+  else if(cavities.length){
+   yield comment('pockets',cavities.length);
+   for(const [i,data] of cavities.entries())yield comment('pocketZ',i+1,f(data.planeZ-oz));
+  }
+  yield comment(a3?'areaHelix':'areaVertical');
+ }
+ if(p.operation==='face'){
+  yield comment('face',f(face.target-oz));
+  if(face.extraPasses){
+   yield comment('extraPasses',face.extraPasses,f(face.stepdown));
+   yield comment('removed',f(face.removed),f(face.marginX),f(face.marginY));
+  }else yield comment('stockPass');
+ }
+ // Indexing keeps a single physical pivot for the whole program. Deciding
+ // this here avoids searching localized operator instructions for keywords.
+ if(!indexed){
+  const point=p.originPoint??0,positionNames=['minimum','center','maximum'];
+  const xy=()=>p.originRef==='custom'?tr('customXY'):tr(p.originRef??'model')+' / X '+tr(positionNames[point%3])+' / Y '+tr(positionNames[Math.floor(point/3)]);
+  const zKey=p.originZ==='bottom'&&p.bottomMargin>0?'modelBottom':p.originZ??'model-top';
+  yield comment('zero',language?xy():ascii(origin.xyLabel),language?tr(zKey):ascii(origin.zLabel));
+  yield comment('position',f(ox),f(oy),f(oz));
+  yield comment('setZero');
+ }
+ yield comment('tipZero');
+ if(result.fixtureReport)yield comment('fixtures');
+ else if(indexed&&(options.indexedFixtureComment===''||/^\([^()\r\n]+\)$/.test(options.indexedFixtureComment))){
+  if(options.indexedFixtureComment)yield options.indexedFixtureComment;
+ }else yield comment('noFixtures');
+ yield 'G21 G17 G90 G94 G40 G49 G80';
+ if(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)){
+  yield 'G91.1';
+  const multiPlane=result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'));
+  yield ncMotionComment(multiPlane?'arc3':'arc2',options,p);
+ }
+ if(origin.axisLabel){
+  const [,v]=workAxes(origin),axisY=(v[0]?'X':'Y')+(v[0]+v[1]>0?'+':'-');
+  yield comment('axes',language?tr('axisDirections',(origin.axisX??'x+').toUpperCase(),axisY):ascii(origin.axisLabel));
+  yield comment('align');
+ }
+ yield p.pathControl==='exact'?'G54 G61':'G54 G64';
+ if(p.pathControl!=='exact'||hybridStops)yield ncMotionComment('cv',options,p);
+ yield 'G0 Z'+f(safe);
+ yield 'S'+Math.round(p.rpm)+' M3';
+ yield 'G4 P3';
 }
 
 // Reference writer used when WebAssembly is unavailable. Share path traversal
@@ -564,7 +679,7 @@ export function* postOperationLines(result,options={}){
  const linearArcs=post.ddcs||options.linearArcs===true;
  const native=createNcKernel(post,origin,result.p.safe);
  function* source(){
-  yield* gcodeHeader(result,origin,stops);
+  yield* ncHeaderLines(gcodeHeader(result,origin,stops,options),post,options.language);
   if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),linearArcs);
  }
  function* checkedSource(){
@@ -576,9 +691,9 @@ export function* postOperationLines(result,options={}){
  if(!native)lines=compactMach3Motion(lines);
  if(native&&post.adaptMotion){
   function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,linearArcs);}
-  yield* postProcessLines(combined(),post,result.p);return;
+  yield* postProcessLines(combined(),post,result.p,options.language);return;
  }
- if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p);
+ if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p,options.language);
  if(native)yield* ncMotionLines(result,origin,stops,native,linearArcs);
 }
 export function* gcodeLines(result,options={}){

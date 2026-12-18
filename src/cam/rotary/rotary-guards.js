@@ -167,6 +167,15 @@ export function rotaryGrip(config,a,t){
  return gap?t('gap'):'';
 }
 
+// Keep this warning with the NC even after it leaves the screen on which
+// the operator acknowledged the limits. Resolve its language on export.
+const ncWarnings={
+ example:['ATENCAO - DIMENSOES DE EXEMPLO - {0}','WARNING - EXAMPLE DIMENSIONS - {0}','AVISO - DIMENSIONES DE EJEMPLO - {0}','WARNUNG - BEISPIELMASSE - {0}','ATTENZIONE - DIMENSIONI DI ESEMPIO - {0}','ATTENTION - DIMENSIONS INDICATIVES - {0}'],
+ missing:['ATENCAO - {0}','WARNING - {0}','AVISO - {0}','WARNUNG - {0}','ATTENZIONE - {0}','ATTENTION - {0}'],
+ chuck:['PLACA E CASTANHAS NAO VERIFICADAS','CHUCK AND JAWS NOT CHECKED','PLATO Y MORDAZAS SIN VERIFICAR','SPANNFUTTER UND BACKEN NICHT GEPRUEFT','MANDRINO E GRIFFE NON VERIFICATI','MANDRIN ET MORS NON VERIFIES'],
+ jaws:['CASTANHAS DA PLACA NAO VERIFICADAS','CHUCK JAWS NOT CHECKED','MORDAZAS DEL PLATO SIN VERIFICAR','SPANNBACKEN NICHT GEPRUEFT','GRIFFE DEL MANDRINO NON VERIFICATE','MORS DU MANDRIN NON VERIFIES'],
+ actual:['MONTAGEM REAL NAO VERIFICADA','ACTUAL SETUP NOT VERIFIED','MONTAJE REAL SIN VERIFICAR','REALE AUFSPANNUNG NICHT GEPRUEFT','MONTAGGIO REALE NON VERIFICATO','MONTAGE REEL NON VERIFIE']
+};
 export function guardRotarySetup(config,machine,kit,t){
  const a=machine?.rotaryA?.exampleHardware?kit.rotaryStockAxis(machine.rotaryA,config):machine?.rotaryA,fixtureRadius=Math.max(config.fixtureRadius,kit.rotaryFixtureRadius(a));
  const clearance=a?.safetyMargin===undefined?config.clearance:kit.rotaryWorkholdingClearance(a,config.clearance);
@@ -174,12 +183,14 @@ export function guardRotarySetup(config,machine,kit,t){
  const sweepRadius=kit.sweptRadius(effective);
  const degreesPerMinute=Math.min(config.degreesPerMinute,a?.maxFeed??Infinity);
  const hardware=!!(a?.chuck||a?.tailstock);
- // Keep this warning with the file even after it leaves the screen on which
- // the operator acknowledged the geometry limits. NC comments are ASCII.
- const missing=!a?.chuck?'CHUCK AND JAWS NOT CHECKED':!a.jaws?'CHUCK JAWS NOT CHECKED':'';
+ const missing=!a?.chuck?'chuck':!a.jaws?'jaws':'';
  const example=a?.exampleHardware===true;
- const outputWarning=example?'(WARNING - EXAMPLE DIMENSIONS - '+(missing||'ACTUAL SETUP NOT VERIFIED')+')':
-  missing?'(WARNING - '+missing+')':'';
+ function warningFor({ncTranslator,language}={}){
+  if(!example&&!missing)return '';
+  const tr=ncTranslator?.(language||'en',ncWarnings)??((key,detail)=>ncWarnings[key][1].replace('{0}',detail));
+  return '('+tr(example?'example':'missing',tr(missing||'actual'))+')';
+ }
+ const outputWarning=warningFor();
  const gap=rotaryGrip(config,a,t);
  const parts=['chuck','jaws','tip','tailstock'].filter(k=>a?.[k]||k==='tip'&&a?.tailstock).map(k=>
   k==='jaws'&&example?t(k)+' Ø'+Number(a.jaws.gripDiameter.toFixed(3))+' mm':t(k));
@@ -187,7 +198,7 @@ export function guardRotarySetup(config,machine,kit,t){
   a&&'A '+a.minAngle+'° … '+a.maxAngle+'°',degreesPerMinute<config.degreesPerMinute&&t('limited')+' · '+degreesPerMinute+' °/min',
   hardware&&a.safetyMargin>0&&t('safetyMargin')+' '+a.safetyMargin+' mm',
   gap,t(example?'exampleNotice':hardware?'hardware':'manual')].filter(Boolean).join(' · ');
- return {hardware,effective,note,outputWarning,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
+ return {hardware,effective,note,outputWarning,warningFor,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
   angle(value){checkAxisTravel(a,value,t);},
   verify(sequence,engine){
    if(!hardware)return;

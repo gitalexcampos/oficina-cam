@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {normalize,rotateModel} from '../../../src/cam/engine.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {getLanguage} from '../../../src/i18n/i18n.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {invalidateMachiningDependencies} from '../../../src/postprocessors/program.js';
@@ -35,7 +36,7 @@ function harness(){
   editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,rotationPending:false,pickingArea:false,pickingZero:false,pickingProfileTabs:false,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],selectedOperationId:null,result:null,
   simulationPanelOpen:false,simActive:false,simPlaying:false,sim:null,simulationOutlines:new WeakMap(),recalculationProgress:null,rotationIds:['rotate-x','rotate-y','rotate-z'],
   toolLibrary:{hasUnsavedChanges:()=>false},presetLibraryUI:{hasUnsavedChanges:()=>false},settingsBackupUI:{hasPendingImport:()=>false},toolReachUI:{isBusy:()=>false,cancel(){events.push(['cancel-reach']);}},startupUI:{isOpen:()=>false},machineLibraryUI:{resetToProject(){events.push(['machine-ui']);}},
-  readToolLibrary:()=>tools,readPresetLibrary:()=>[],readMachineLibrary:()=>[{...machine,id:'machine-1'}],appStorage:()=>null,
+  getLanguage,readToolLibrary:()=>tools,readPresetLibrary:()=>[],readMachineLibrary:()=>[{...machine,id:'machine-1'}],appStorage:()=>null,
   getDesktop:()=>({getSolidCraftController:()=>({isBusy:()=>false,restoreBinding:value=>events.push(['binding',value])})}),
   captureSharedSetup:()=>({...setup}),operationParameters:entry=>structuredClone(entry.parameters),
   applyParameterInputs:p=>{c.operation=p.operation;for(const[key,value]of Object.entries(p))$(key).value=String(value??'');},

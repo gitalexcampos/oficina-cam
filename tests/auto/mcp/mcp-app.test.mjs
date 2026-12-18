@@ -210,6 +210,12 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  const exported=success(await h.call('export_gcode',{projectId:'p1'},readContext)),gcode=await readAll(h,exported.artifactId,200);
  assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.postProcessorId,'mach3');assert.ok(exported.name.endsWith('.tap'));assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
  assert.equal(gcode,programGcode(createProgram([h.current().entries[1]])),'legacy default output remains identical to the manual Mach3 export');
+ for(const language of ['fr','ru']){
+  h.ports.getLanguage=()=>language;
+  const localized=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+  const expected=programGcode(createProgram([h.current().entries[1]]),{language:language==='ru'?'en':language});
+  assert.equal(await readAll(h,localized.artifactId,500),expected);
+ }
  assert.equal(success(await h.call('get_project',{projectId:'p1'},readContext)).postProcessor,'mach3','older projects without a selection default to Mach3');
  const both=success(await h.call('export_gcode',{projectId:'p1',operationIds:[2,1]},readContext));assert.deepEqual(both.operationIds,[1,2],'explicit export IDs still follow tree execution order');
  h.current().pendingEdits=true;error(await h.call('export_gcode',{projectId:'p1'},readContext),'APP_BUSY');h.current().pendingEdits=false;

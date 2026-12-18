@@ -39,6 +39,10 @@
 <label class="face-pass-toggle"><input id="post-manual-pause" type="checkbox" autocomplete="off" aria-describedby="post-manual-pause-note" disabled><span>Troca manual com M0 (experimental)</span></label>
 <p class="hint" id="post-manual-pause-note"></p>
 </div>
+<div id="post-english-field" hidden>
+<label class="face-pass-toggle" title="Usar inglês na prévia e no arquivo G-code sem alterar o idioma do aplicativo."><input id="post-english" type="checkbox" autocomplete="off"><span>Comentários em inglês</span></label>
+<p class="hint" id="post-english-note" hidden>Para manter a compatibilidade com os controladores, os comentários em russo são substituídos pelo inglês.</p>
+</div>
 <button id="export" disabled>↓ Exportar G-code</button><button id="code" class="textbutton" disabled>Ver código gerado</button></div></div></article></main>
 <span id="machining-estimate" class="machining-estimate" role="status" aria-live="polite" hidden></span>
 <dialog id="operation-confirm" aria-labelledby="operation-confirm-title" aria-describedby="operation-confirm-message"><h2 id="operation-confirm-title">Adicionar esta operação ao projeto?</h2><p id="operation-confirm-message"></p><div class="operation-confirm-actions"><button id="operation-confirm-cancel" autofocus>Continuar editando</button><button id="operation-confirm-discard">Não adicionar</button><button id="operation-confirm-save">Adicionar operação</button></div></dialog>

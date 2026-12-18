@@ -1,5 +1,8 @@
 // Supplemental interface messages and validation fragments. Machine commands and user names stay untouched.
 export const I18N_GAPS = {
+ "Comentários em inglês":{"en":"Comments in English","es":"Comentarios en inglés"},
+ "Usar inglês na prévia e no arquivo G-code sem alterar o idioma do aplicativo.":{"en":"Use English in the G-code preview and file without changing the app language.","es":"Usar inglés en la vista previa y en el archivo de código G sin cambiar el idioma de la aplicación."},
+ "Para manter a compatibilidade com os controladores, os comentários em russo são substituídos pelo inglês.":{"en":"For controller compatibility, comments are written in English when the interface is in Russian.","es":"Para mantener la compatibilidad con los controladores, los comentarios se escriben en inglés cuando la interfaz está en ruso."},
  "Pós-processador inválido. Selecione um perfil da lista.":{"en":"Invalid post processor. Select a profile from the list.","es":"Posprocesador no válido. Seleccione un perfil de la lista."},
  "Pós-processador alterado. Tente exportar novamente.":{"en":"Post processor changed. Export again.","es":"El posprocesador cambió. Vuelva a exportar."},
  "Mach4: use números de ferramenta de 1 a 255.":{"en":"Mach4: use tool numbers 1 through 255.","es":"Mach4: use números de herramienta del 1 al 255."},

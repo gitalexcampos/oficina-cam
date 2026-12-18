@@ -13,6 +13,17 @@ export const postProcessorNotes=Object.freeze({
  linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0. Avanços em mm/min, centros de arco incrementais e G49. Monte a fresa e zere a ponta no G54 antes de iniciar. A simulação não reproduz a suavização do controlador.'
 });
 
+// This is a temporary choice for preview/download, independent of the
+// project's post, saved UI language and manual tool-change settings.
+export function renderPostLanguageUI(document,language){
+ const toggle=document.getElementById('post-english');
+ const fallback=language==='ru';
+ document.getElementById('post-english-field').hidden=language==='en';
+ toggle.checked=fallback;
+ toggle.disabled=fallback;
+ document.getElementById('post-english-note').hidden=!fallback;
+}
+
 export function renderPostProcessorUI(document,id){
  const post=getPostProcessor(id),set=(key,text)=>{const node=document.getElementById(key);if(node)node.textContent=text;};
  const selector=document.getElementById('post-processor');

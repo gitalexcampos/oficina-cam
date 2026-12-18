@@ -58,7 +58,8 @@ const program=runtimeSource('program.js').replace(/^import[^\n]*\n/gm,'').replac
 const restStockModule=runtimeSource('rest-stock.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const toolReachAnalysis=runtimeSource('tool-reach-analysis.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const toolReachUI=runtimeSource('tool-reach-ui.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const').replaceAll("new Worker('./worker.js',{type:'module'})",'new Worker(workerURL)');
-const postProcessorsModule=runtimeSource('post-processors.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
+const ncModules=['nc-language.js','nc-program-messages.js','nc-controller-messages.js','nc-header-messages.js'].map(name=>scopedModule(name)).join('\n');
+const postProcessorsModule=ncModules+'\n'+runtimeSource('post-processors.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const postProcessorUI=runtimeSource('post-processor-ui.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const modelDimensions=scopedModule('model-dimensions.js');
 const dxfModule=scopedModule('dxf.js');

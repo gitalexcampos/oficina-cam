@@ -1,5 +1,8 @@
 // Russian UI strings, keyed by the same authored phrases as the other catalogs.
 export const I18N_RU = {
+ "Comentários em inglês": "Комментарии на английском",
+ "Usar inglês na prévia e no arquivo G-code sem alterar o idioma do aplicativo.": "Использовать английский язык в окне предпросмотра и в файле G-кода, не меняя язык приложения.",
+ "Para manter a compatibilidade com os controladores, os comentários em russo são substituídos pelo inglês.": "Для совместимости с контроллерами при русском интерфейсе комментарии выводятся на английском языке.",
  "Pós-processador inválido. Selecione um perfil da lista.": "Недопустимый постпроцессор. Выберите профиль из списка.",
  "Pós-processador alterado. Tente exportar novamente.": "Постпроцессор изменён. Повторите экспорт.",
  "Mach4: use números de ferramenta de 1 a 255.": "Mach4: используйте номера инструментов от 1 до 255.",
