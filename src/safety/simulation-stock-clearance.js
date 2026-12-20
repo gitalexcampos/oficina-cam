@@ -1,5 +1,8 @@
+import {componentRadiusBetween,roundoverContact} from './fixtures.js';
+
 // Inspect simulation samples, never the original blank or the target model.
-// A column is solid up to its CURRENT height. Rotary cells are material points
+// Columns extend to their CURRENT height minus any hidden form-cutter
+// cavities. Rotary cells are material points
 // in the spindle frame, transformed to the tool frame for each swept interval.
 // No copy of the height field or occupancy grid is needed.
 const stockEps=1e-7;
@@ -16,19 +19,24 @@ export function simulationStockClearance(stock,components,a,b,margin=1,options={
  const top=volume?(!turn&&field?field.top:origin[2]+radius):stock.maxInitialHeight??stock.top;
  const lowZ=Math.min(a[2],b[2]);
  const cutter=components[0].name==='cutter'?components[0]:null;
- // A rapid withdrawal in a cleared bore cannot introduce a new contact.
- // While feeding, contact with the cutting edges is expected.
- if(lowZ+(rapid&&!lift?0:cutter?.high??0)>top+margin)return null;
+ // A barrel can strike material above its equator even on a vertical
+ // withdrawal. A cleared mouth is not implied by its starting position.
+ // Entry and exit of a trapped head are clearance moves even when
+ // programmed at feed. A lower bearing starts below the cutting edge.
+ const skipLift=lift&&cutter?.peakHeight===undefined&&!cutter?.lateral;
+ const checkHead=!skipLift&&(rapid||cutter?.lateral&&a[2]!==b[2]);
+ const firstHeight=checkHead||cutter?.lateral?0:(cutter?.high??0);
+ if(lowZ+firstHeight>top+margin)return null;
  let hit=null;
  for(const part of components){
   const cutting=part.name==='cutter';
-  if(cutting&&(!rapid||lift))continue;
+  if(cutting&&!checkHead)continue;
   const pad=cutting?0:margin;
   if(lowZ+part.low>top+pad)continue;
   const ox=volume?origin[0]:0;
   if(Math.max(a[0],b[0])+part.radius+pad<stock.x0+ox||
      Math.min(a[0],b[0])-part.radius-pad>stock.x0+ox+stock.nx*stock.dx)continue;
-  const priorCut=!rapid&&!cutting?cutter:null;
+  const priorCut=!rapid&&!cutting&&!cutter?.lateral?cutter:null;
   if(volume){
    // Bound the chord error by a small fraction of one voxel. The chord is
    // only a broad phase: confirm penetration against the actual rotation.
@@ -75,7 +83,25 @@ function stockContact(part,pad,priorCut,best,u,v,h,bottom,du,dv,dh,arc=null){
  }
  if(from<=to){
   let contact=from;
-  if(arc||(part.name==='cutter'&&part.radiusAt(0)!==r)){
+  if(part.lateral&&!arc){
+   // Search the complete radius envelope over the uncut part of this
+   // column. A wide internal shoulder can catch a roof during withdrawal
+   // even if both ends of the Z move and the neck clear the stock.
+   const radiusBound=(l,r)=>part.maxBetween(
+    Math.max(low,bottom+Math.min(l*dh,r*dh)+stockEps),
+    Math.min(high,h+Math.max(l*dh,r*dh)-stockEps))-stockEps;
+   contact=roundoverContact(from,to,(l,r)=>{
+    const t=Math.max(l,Math.min(r,nearest));
+    return Math.hypot(u+t*du,v+t*dv);
+   },t=>radiusBound(t,t),radiusBound);
+  }else if((part.roundover||part.form)&&dh&&speed2&&!arc){
+   // Stock samples are points in XY. The axial overlap interval is
+   // already clipped, so it suffices to bound the radial separation.
+   contact=roundoverContact(from,to,(l,r)=>{
+    const t=Math.max(l,Math.min(r,nearest));
+    return Math.hypot(u+t*du,v+t*dv);
+   },t=>part.radiusAt(Math.min(high,Math.max(low,h+t*dh-(part.form?stockEps:0))))-stockEps);
+  }else if(arc||(part.name==='cutter'&&part.radiusAt(0)!==r)){
    // The true profile may be spherical, pointed or tapered. The outer
    // cylinder is not evidence of a collision. Refine only candidate hits.
    const separation=t=>{
@@ -85,7 +111,11 @@ function stockContact(part,pad,priorCut,best,u,v,h,bottom,du,dv,dh,arc=null){
      y=c*arc.y-s*arc.z-arc.ty-t*arc.vy;
      z=s*arc.y+c*arc.z-arc.tz-t*arc.vz;
     }
-    const radial=part.radiusAt(Math.min(high,Math.max(low,z)));
+    // A height sample is a whole column. In particular, a barrel may
+    // hit below its upper surface with its widest cutting section.
+    // A horizontal shoulder exactly touching a freshly machined ledge
+    // is not penetrating it. Check the radius just inside the material.
+    const radial=part.peakHeight!==undefined?componentRadiusBetween(part,arc?z:bottom+t*dh,z):part.radiusAt(Math.min(high,Math.max(low,z-(part.form?stockEps:0))));
     return Math.max(low-z,(arc?z:bottom+t*dh)-high,Math.hypot(u+t*du,y)-radial);
    };
    if(separation(from)>-stockEps*.99){
@@ -171,7 +201,15 @@ function stockHeightInterval(stock,a,b,part,pad,priorCut,best){
   for(let i=left;i<=right;i++){
    const z=heights[j*nx+i];
    if(z<low||z<=bottom+stockEps)continue;
-   best=stockContact(part,pad,priorCut,best,cx+i*dx-a[0],v,z-a[2],bottom-a[2],du,dv,dh);
+   let floor=bottom;
+   const holes=stock.formVoids?.get(j*nx+i);
+   // Test each surviving solid slab. A hidden void is not a free path
+   // through the material above it or below it.
+   if(holes)for(let k=0;k<holes.length;k+=2){
+    if(holes[k]>floor+stockEps)best=stockContact(part,pad,priorCut,best,cx+i*dx-a[0],v,holes[k]-a[2],floor-a[2],du,dv,dh);
+    floor=holes[k+1];
+   }
+   best=stockContact(part,pad,priorCut,best,cx+i*dx-a[0],v,z-a[2],floor-a[2],du,dv,dh);
    if(best?.collision?best.fraction===0:best&&best.gap<=minGap)return best;
   }
  }

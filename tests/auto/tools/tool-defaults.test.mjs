@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,TOOL_VBIT_DEFAULTS_KEY,defaultVBits,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from '../../../src/tools/tool-library.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,TOOL_VBIT_DEFAULTS_KEY,TOOL_UNDERCUT_DEFAULTS_KEY,TOOL_SPECIAL_MILLS_KEY,TOOL_ROUNDOVER_DEFAULTS_KEY,TOOL_BARREL_DEFAULTS_KEY,defaultBarrelTools,defaultRoundoverTools,defaultSpecialMills,defaultUndercutTools,defaultVBits,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from '../../../src/tools/tool-library.js';
 import {validateTaper,cutterProfile} from '../../../src/tools/cutter.js';
 
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
 const fresh=memory();assert.deepEqual(readToolLibrary(fresh),[]);
 const presets=seedDefaultTools(fresh);
-assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20],['drill',5,52],['drill',3,33],['drill',6,57],['drill',8,75],['vbit',3.175,2.663],['vbit',3.175,5.738],['vbit',3.175,1.537]]);
-assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7,8,9,10]);
-assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2,1,1,1]);
+assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20],['drill',5,52],['drill',3,33],['drill',6,57],['drill',8,75],['vbit',3.175,2.663],['vbit',3.175,5.738],['vbit',3.175,1.537],['dovetail',12.7,12.7],['t-slot',14.2875,3.175],['keyhole',9.5,4.5],['bull',6,18],['tapered-flat',1.524,7.9248],['face-mill',38.1,1],['roundover',6.35,6.35],['barrel',10,21]]);
+assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]);
+assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2,1,1,1,2,2,2,3,3,4,2,4]);
 assert.deepEqual(presets.slice(0,3).map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
 const cone=presets[2];assert.equal(cone.taperAngle,4.18);validateTaper(cone);
 assert.match(cone.notes,/4,18/);
@@ -20,14 +20,14 @@ assert.equal(readToolLibrary(fresh).find(t=>t.id===changed.id).flute,14);
 
 const existing=memory(),old=saveLibraryTool(existing,{...presets[0],name:'Fresa já cadastrada',diameter:6,toolNumber:1});
 const merged=seedDefaultTools(existing);assert.deepEqual(merged.find(t=>t.id===old.id),old);
-assert.equal(new Set(merged.map(t=>t.toolNumber)).size,11);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
+assert.equal(new Set(merged.map(t=>t.toolNumber)).size,19);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
 const equivalent=memory(),matching=saveLibraryTool(equivalent,{...presets[0],name:'Reta do usuário',toolNumber:27});
-assert.equal(seedDefaultTools(equivalent).length,10);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
+assert.equal(seedDefaultTools(equivalent).length,18);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
 
 const retry=memory();let failMarker=true;
 const interrupted={getItem:retry.getItem,setItem:(key,value)=>{if(key===TOOL_DEFAULTS_KEY&&failMarker)throw Error('Marker quota');retry.setItem(key,value);}};
-assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,10);
-failMarker=false;assert.equal(seedDefaultTools(interrupted).length,10,'retry after a marker failure must not duplicate tools');
+assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,18);
+failMarker=false;assert.equal(seedDefaultTools(interrupted).length,18,'retry after a marker failure must not duplicate tools');
 const denied=memory();assert.throws(()=>seedDefaultTools({getItem:denied.getItem,setItem:()=>{throw Error('Quota');}}),/Quota/);
 assert.equal(denied.getItem(TOOL_LIBRARY_KEY),null);assert.equal(denied.getItem(TOOL_DEFAULTS_KEY),null);
 const corrupt=memory();corrupt.setItem(TOOL_LIBRARY_KEY,'invalid');assert.throws(()=>seedDefaultTools(corrupt),/JSON/);
@@ -118,7 +118,7 @@ console.log('PASS: requested cutting-default migration, preserved identities and
 }
 {
  const bits=defaultVBits();
- assert.deepEqual(presets.slice(7),bits);
+ assert.deepEqual(presets.filter(t=>t.tool==='vbit'),bits);
  for(const b of bits){
   const {coneHeight}=cutterProfile(b);
   assert.equal(b.tipDiameter,.1);assert.equal(b.shankDiameter,3.175);
@@ -128,17 +128,17 @@ console.log('PASS: requested cutting-default migration, preserved identities and
  for(const operation of ['photo','trace','vcarve'])assert.deepEqual(defaultToolForOperation(presets,operation),bits[0]);
  const data=memory();
  seedDefaultTools(data);
- assert.deepEqual(migrateToolCuttingDefaults(data).slice(7),bits,'old defaults must not rewrite the V-bit rates');
+ assert.deepEqual(migrateToolCuttingDefaults(data).filter(t=>t.tool==='vbit'),bits,'old defaults must not rewrite the V-bit rates');
  const edited=saveLibraryTool(data,{...bits[0],feed:377},bits[0]);
  deleteLibraryTool(data,bits[1]);
- assert.deepEqual(seedDefaultTools(data).slice(7),[edited,bits[2]]);
+ assert.deepEqual(seedDefaultTools(data).filter(t=>t.tool==='vbit'),[edited,bits[2]]);
  assert.equal(data.getItem(TOOL_VBIT_DEFAULTS_KEY),'1');
  const upgrade=memory(),custom={...bits[0],id:'custom-v',name:'Minha V',tipDiameter:.2,feed:371};
  const old=[...presets.slice(0,7),custom,{...bits[1],id:'other-30',toolNumber:23,name:'V medida',feed:381}];
  upgrade.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(old));
  const migrated=seedDefaultTools(upgrade);
  assert.deepEqual(migrated.slice(0,old.length),old);
- assert.deepEqual(migrated.slice(old.length),[{...bits[0],toolNumber:11},bits[2]]);
+ assert.deepEqual(migrated.slice(old.length),[{...bits[0],toolNumber:19},bits[2],...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools()]);
  assert.equal(defaultToolForOperation(migrated,'photo').id,custom.id);
  assert.deepEqual(migrateToolCuttingDefaults(upgrade).slice(7),migrated.slice(7));
  const full=memory();
@@ -146,5 +146,117 @@ console.log('PASS: requested cutting-default migration, preserved identities and
  full.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(existing));
  assert.deepEqual(seedDefaultTools(full),existing);
 }
+{
+ const [barrel]=defaultBarrelTools();
+ assert.deepEqual(presets.slice(17),[barrel]);
+ assert.deepEqual(migrateToolCuttingDefaults(fresh).at(-1),barrel);
+ const storage=memory();
+ seedDefaultTools(storage);
+ const previous=[...presets.slice(0,17),{...presets[0],id:'mine',name:'T18',toolNumber:18}];
+ storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+ storage.setItem(TOOL_BARREL_DEFAULTS_KEY,'0');
+ const migrated=seedDefaultTools(storage);
+ assert.deepEqual(migrated,[...previous,{...barrel,toolNumber:19}]);
+ assert.equal(storage.getItem(TOOL_BARREL_DEFAULTS_KEY),'1');
+ const edited=saveLibraryTool(storage,{...migrated.at(-1),barrelRadius:55},migrated.at(-1));
+ assert.deepEqual(seedDefaultTools(storage),[...previous,edited]);
+ deleteLibraryTool(storage,edited);
+ assert.deepEqual(seedDefaultTools(storage),previous);
+ for(const change of [{},{barrelRadius:52},{tipDiameter:5}]){
+  const similar=memory(),mine={...barrel,id:'user-barrel',name:'A',toolNumber:40,feed:745,...change};
+  similar.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([mine]));
+  assert.deepEqual(seedDefaultTools(similar).filter(t=>t.tool==='barrel'),Object.keys(change).length?[mine,barrel]:[mine]);
+ }
+}
+{
+ const [round]=defaultRoundoverTools();
+ assert.deepEqual(presets.slice(16,17),[round]);
+ assert.equal(cutterProfile(round).flatRadius,0);
+ assert.equal(round.shankDiameter,6.35);
+ assert.equal(round.cornerRadius,3.175);
+ assert.equal(round.rpm,18000);
+ assert.equal(migrateToolCuttingDefaults(fresh).find(t=>t.id===round.id).feed,round.feed);
+ const upgrade=memory();
+ seedDefaultTools(upgrade);
+ const previous=presets.slice(0,16).concat({...presets[0],id:'my-tool',toolNumber:17,feed:930});
+ upgrade.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+ upgrade.setItem(TOOL_ROUNDOVER_DEFAULTS_KEY,'0');
+ const next=seedDefaultTools(upgrade);
+ assert.deepEqual(next,[...previous,{...round,toolNumber:18}]);
+ assert.equal(upgrade.getItem(TOOL_ROUNDOVER_DEFAULTS_KEY),'1');
+ const edited=saveLibraryTool(upgrade,{...next.at(-1),cornerRadius:3},next.at(-1));
+ assert.deepEqual(seedDefaultTools(upgrade),[...previous,edited]);
+ deleteLibraryTool(upgrade,edited);
+ assert.deepEqual(seedDefaultTools(upgrade),previous);
+ for(const r of [3.175,3]){
+  const storage=memory(),mine={...round,id:'mine',cornerRadius:r,toolNumber:73,feed:400};
+  storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([mine]));
+  assert.deepEqual(seedDefaultTools(storage).filter(t=>t.tool==='roundover'),r===3.175?[mine]:[mine,round]);
+ }
+}
+{
+ const refs=defaultSpecialMills();
+ assert.deepEqual(presets.slice(13,16),refs);
+ assert.equal(cutterProfile(refs[0]).flatRadius,2.5);
+ assert.equal(refs[1].taperAngle,3);
+ assert.equal(refs[2].leadAngle,90);
+ assert.deepEqual(migrateToolCuttingDefaults(fresh).filter(t=>refs.some(r=>r.id===t.id)),refs);
+ const upgrade=memory();
+ seedDefaultTools(upgrade);
+ const previous=[...presets.slice(0,13),...refs.map((t,i)=>({...presets[0],id:'custom-'+i,toolNumber:t.toolNumber,feed:738+i}))];
+ upgrade.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+ upgrade.setItem(TOOL_SPECIAL_MILLS_KEY,'0');
+ const next=seedDefaultTools(upgrade);
+ assert.deepEqual(next,[...previous,...refs.map((t,i)=>({...t,toolNumber:17+i}))]);
+ assert.equal(upgrade.getItem(TOOL_SPECIAL_MILLS_KEY),'1');
+ const edited=saveLibraryTool(upgrade,{...next[16],feed:900},next[16]);
+ deleteLibraryTool(upgrade,next[17]);
+ assert.deepEqual(seedDefaultTools(upgrade),[...previous,edited,next[18]]);
+ const similar=memory(),custom=refs.map((t,i)=>({...t,id:'local-'+i,toolNumber:31+i,feed:328+i}));
+ custom[1].taperAngle=4;custom[2].bodyDiameter=36;
+ similar.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(custom));
+ const added=seedDefaultTools(similar);
+ assert.deepEqual(added.slice(0,3),custom);
+ assert.deepEqual(added.filter(t=>refs.some(r=>r.id===t.id)),refs.slice(1));
+ for(const op of ['profile2d','face','contours2d','adaptive3d'])assert.equal(defaultToolForOperation(next,op).toolNumber,1);
+}
+{
+ const refs=defaultUndercutTools();
+ assert.deepEqual(presets.slice(10,13),refs);
+ const [tail,slot,keyhole]=refs;
+ assert.equal(tail.dovetailAngle,14);
+ assert.equal(slot.neckCutting,false);
+ assert.equal(keyhole.neckCutting,false);
+ assert.equal(keyhole.keyholePlunge,false);
+ for(const tool of refs){
+  assert.equal(cutterProfile(tool).radius,tool.diameter/2);
+  assert.equal(tool.shankDiameter,6.35);
+ }
+ // Existing users may have all three numbers taken. Neither their IDs
+ // nor their machining parameters may be replaced by the new examples.
+ const upgrade=memory();
+ seedDefaultTools(upgrade);
+ const mine=refs.map((t,i)=>({...presets[0],id:'user-'+i,name:'Fresa '+i,toolNumber:t.toolNumber,feed:524+i}));
+ const previous=[...presets.slice(0,10),...mine];
+ upgrade.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+ upgrade.setItem(TOOL_UNDERCUT_DEFAULTS_KEY,'0');
+ const added=seedDefaultTools(upgrade);
+ assert.deepEqual(added.slice(0,13),previous);
+ assert.deepEqual(added.slice(13),refs.map((t,i)=>({...t,toolNumber:14+i})));
+ assert.equal(upgrade.getItem(TOOL_UNDERCUT_DEFAULTS_KEY),'1');
+ const changed=saveLibraryTool(upgrade,{...added[13],feed:555},added[13]);
+ deleteLibraryTool(upgrade,added[14]);
+ assert.deepEqual(seedDefaultTools(upgrade),[...previous,changed,added[15]]);
+ const similar=memory();
+ const previouslySaved=[{...tail,id:'mine-tail',feed:444,name:'Minha fresa'},
+  {...slot,id:'mine-slot',neckDiameter:7},{...keyhole,id:'mine-hanger',neckCutting:true,keyholePlunge:true}];
+ similar.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previouslySaved));
+ const list=seedDefaultTools(similar);
+ assert.deepEqual(list.slice(0,3),previouslySaved);
+ assert.ok(!list.some(t=>t.id===tail.id),'do not duplicate equivalent geometry');
+ for(const t of [slot,keyhole])assert.ok(list.some(v=>v.id===t.id),'distinct neck geometry or permissions are not equivalent');
+ assert.deepEqual(defaultToolForOperation(presets,'profile2d'),presets[0]);
+}
+console.log('PASS: three woodworking reference profiles, conservative permissions, migration and tool number conflicts.');
 console.log('PASS: reference V-bits, geometry, precedence, conflict resolution, capacity and persistent edits.');
 console.log('PASS: Ø5 wood drill seeded on upgrade, preserved tools, occupied T4, deletion and equivalent geometry.');

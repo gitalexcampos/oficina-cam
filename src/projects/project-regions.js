@@ -78,6 +78,10 @@ function projectRegionsCavities(nextModel,selections){
 
 export function remapProjectRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';let keptCount=0,lostCount=0;
+ if(mode==='model-lines'){
+  lostCount=copy.profileLines?.length??0;copy.profileLines=[];
+  return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
+ }
  // Clear inactive selections too: they refer to the old triangulation and must
  // not reappear later merely by switching the region mode.
  copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];

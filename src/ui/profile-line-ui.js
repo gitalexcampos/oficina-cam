@@ -1,0 +1,88 @@
+import {formLateralShift} from '../cam/2d/form-lateral.js';
+import {isLateralForm} from '../tools/cutter.js';
+import {drawHangerEntry} from './slot-tool-ui.js';
+import {drawingContourLines,lineDisplacement} from '../cam/2d/profile-lines.js';
+import {modelContourLines,pickModelContourLine,resolveModelContourLine} from '../cam/2d/model-lines.js';
+
+const prompt='Clique em uma linha reta visível. As setas indicam o sentido de referência para o lado de corte.';
+const stale='A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.';
+const $=id=>document.getElementById(id);
+
+export function profileLineSources(view,options,lines){
+ if(!lines?.length)throw Error('Selecione uma ou mais linhas retas no modelo.');
+ const seen=new Map(view.dxf?drawingContourLines(view.dxf).map(l=>[l.id,l]):[]);
+ return lines.map(line=>{
+  const match=view.dxf?seen.get(line.id):resolveModelContourLine(view,line,options);
+  if(!match||!['a','b'].every(k=>line[k].every((v,i)=>v===match[k][i])))throw Error(stale);
+  return match;
+ });
+}
+
+export function selectContourLine(view,options,project,x,y,selected){
+ const lines=view.dxf?drawingContourLines(view.dxf):modelContourLines(view,options);
+ const found=pickModelContourLine(view,project,x,y,{...options,lines,tolerance:10});
+ if(!found)throw Error('Nenhuma linha reta visível foi identificada com segurança. Aproxime a vista e clique longe dos vértices.');
+ return selected.some(l=>l.id===found.id)?selected.filter(l=>l.id!==found.id):[...selected,found];
+}
+
+export function readLineParameters(p,lines){
+ p.profileLines=structuredClone(lines);p.profileLineSide=p.slotMode==='hanger'?'center':$('profileLineSide').value;
+ p.profileTabs=false;p.profileTabPoints=[];p.profileWidth=0;p.areaFaces=[];
+ if(p.profileLineSide==='center'){p.allowance=0;delete p.profileOffsetEnabled;delete p.profileOffset;}
+ if(['dovetail','t-slot','keyhole'].includes(p.tool)||p.tool==='form'&&isLateralForm(p))p.profilePassMode='single';
+}
+
+export function syncProfileLineUI(available,active,required,picking,selected){
+ const button=$('pick-model-lines'),hanger=active&&$('tool')?.value==='keyhole'&&$('slotMode')?.value==='hanger';
+ const center=hanger||$('profileLineSide').value==='center';
+ $('profileLineSide').disabled=!!hanger;
+ if(hanger)$('profileLineSide').value='center';
+ button.hidden=!available;button.setAttribute('aria-pressed',String(picking));
+ button.textContent=picking?'Concluir linhas':'Selecionar linhas';
+ $('profile-line-controls').hidden=!active;
+ const lateral=required&&$('tool')?.value==='form';
+ const centerOption=$('profileLineSide').querySelector?.('[value=center]');
+ if(centerOption)centerOption.textContent=lateral&&$('tool').formProfile?.bearing?'Centro / rolamento automático':'Centro da fresa';
+ $('profile-line-hint').textContent=lateral?'Use uma reta aberta com acesso lateral. A fresa só sobe fora do bloco.':$('tool')?.value==='form'?'A compensação lateral usa o ponto do perfil. A profundidade é medida na ponta.':$('tool')?.value==='roundover'?'Aproximação em rampa pelo próprio traço. Use apenas uma fresa de ponta cortante sem rolamento.':hanger?'Selecione uma linha interna. A fresa retorna ao furo de entrada antes de subir.':required?'Para esta fresa no Contorno 2D, selecione linhas retas com entrada lateral e defina a profundidade em Alturas.':'Na linha, a compensação lateral usa o raio máximo da fresa. A profundidade é definida em Alturas.';
+ for(const id of ['profileTabs','profileWidth'])$(id).closest('label').hidden=active||['form','roundover'].includes($('tool')?.value);
+ $('profileOffsetEnabled').closest('label').hidden=active&&center;
+ $('profile-fields').hidden=required||$('profile-geometry').hidden;
+ if(required)for(const id of ['pick-silhouette','pick-dxf-profile','pick-cavity','pick-curved-boundary','profile-area-mode'])$(id).hidden=true;
+ $('profile-silhouette-status').hidden=active;
+ if(required)$('depthlabel').style.display='none';
+ if(!active){if(available)$('allowance-field').hidden=false;return;}
+ $('allowance-field').hidden=center;
+ $('profile-silhouette-status').hidden=$('profile-tab-fields').hidden=$('silhouette-side-field').hidden=$('step-field').hidden=true;
+ $('profile-offset-field').hidden=center||!$('profileOffsetEnabled').checked;
+ $('area-clear').disabled=!selected.length;
+ const label=document.createElement('span');label.textContent='Linhas selecionadas';
+ $('area-summary').hidden=false;
+ $('area-summary').replaceChildren(label,' · '+selected.length);
+ $('area-message').textContent=hanger?'A fresa entra pelo círculo, segue a seta e volta ao mesmo furo antes de subir.':prompt;
+}
+
+export function drawContourLines(ctx,view,options,project,line,picking,selected,p,bottom){
+ const lines=view.dxf?drawingContourLines(view.dxf):modelContourLines(view,options);
+ const lateral=p.tool==='form'&&isLateralForm(p);
+ if(picking||view.dxf)for(const edge of lines)line(edge.a,edge.b,'#79b9e6',1.5);
+ ctx.save();
+ for(const edge of selected){
+  const {a,b}=edge;
+  line(a,b,'#ff86cf',3);
+  if(p.slotMode==='hanger'){
+   const ring=(loop,z,color,width)=>{for(let i=1;i<loop.length;i++)line([...loop[i-1],z],[...loop[i],z],color,width);};
+   if(p.diameter>0)drawHangerEntry(ctx,project,ring,[a.slice(0,2),b.slice(0,2)],p,a[2]);
+   continue;
+  }
+  const A=project(a),B=project(b);
+  ctx.save();ctx.translate((A[0]+B[0])/2,(A[1]+B[1])/2);
+  ctx.rotate(Math.atan2(B[1]-A[1],B[0]-A[0]));
+  ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-6);ctx.lineTo(-6,6);ctx.closePath();
+  ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+  try{
+   const [dx,dy]=lateral?formLateralShift([a,b],view.size,p):lineDisplacement(edge,p,bottom);
+   if(dx||dy)line([a[0]+dx,a[1]+dy,a[2]],[b[0]+dx,b[1]+dy,b[2]],'#ffcf60',2);
+  }catch{/* Invalid offsets are reported by the planner. */}
+ }
+ ctx.restore();
+}

@@ -1,4 +1,4 @@
-import {validateTaper,validateToolReachParameters} from './cutter.js';
+import {validateTaper,validateToolReachParameters,isUndercutTool,isSpecialMill} from './cutter.js';
 import {validateDrillGeometry} from '../cam/2d/drilling.js';
 import {defaultDrillingTools} from './tool-library.js';
 import {getToolMaterialDefaults,materialPresetChanges} from './material-presets.js';
@@ -177,7 +177,7 @@ export function syncToolPresets(storage,tools){
  if(!Array.isArray(migrated)||migrated.some(id=>typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(id)))throw Error('Controle de atualização dos presets T3 inválido.');
  const migratedIds=new Set(migrated);let migrationChanged=false;
  for(const tool of tools){
-  if(tool.tool==='vbit')continue; // Trace uses the feeds saved with the cutter.
+  if(tool.tool==='vbit'||isUndercutTool(tool)||isSpecialMill(tool))continue; // These profiles use the cutter's own feeds.
   const migrateT3=tool.tool!=='drill'&&tool.toolNumber===3;
   const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),reference=presetReferenceCutter(tool);if(ids.has(toolId))throw Error('Identificador de ferramenta repetido.');ids.add(toolId);
   for(const material of Object.keys(tool.tool==='drill'?drillingPresetMaterials:presetLibraryMaterials)){

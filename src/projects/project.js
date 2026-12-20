@@ -8,8 +8,12 @@ import {validateVectorEditor} from '../images/vector-project.js';
 import {DRILL_MAX_HOLES} from '../cam/2d/drilling.js';
 import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from '../importers/dxf.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
+import {normalizeFormProfile} from '../tools/form-profile.js';
 import {validateLibraryTool} from '../tools/tool-library.js';
-import {validateTaper,validateToolReachParameters} from '../tools/cutter.js';
+import {validateDovetailTrace} from '../cam/2d/dovetail-trace.js';
+import {validateFormLateral} from '../cam/2d/form-lateral.js';
+import {formSequenceError,isFormFinish,wantsFormRough,validateFormFinish} from '../cam/3d/form-program.js';
+import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,validateTaper,validateToolReachParameters} from '../tools/cutter.js';
 import {validateMachineProfile} from '../machines/machine-profile.js';
 import {migrateLegacyMachineHolder} from '../machines/machine-tool.js';
 import {validateFixtures} from '../safety/fixtures.js';
@@ -40,6 +44,10 @@ const projectRotaryRegionsVersion=31;
 // Older readers ignored operator-defined stock reserves. Fail closed there
 // rather than recomputing a wider toolpath on project open.
 const projectRotarySidesVersion=32;
+// A build that only knows the female slot must never cut that slot in
+// place of a tenon. Preserve the inner drawing, model and strategy versions.
+const projectJointVersion=33;
+const usesJointVersion=item=>item?.parameters?.jointType==='male'||item?.parameters?.areaMode==='model-lines';
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
  throw Error(({
@@ -166,8 +174,8 @@ function projectWorkbench(input,rotary,assembly,operations){
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
 const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
-const projectNumericParameters=['scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','adaptive2dHelixDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
-const projectParameterEnums={drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['scallop','zContour','vcarve','photo','trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill','vbit'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom','spoilboard'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
+const projectNumericParameters=['formRoughStepdown','formRoughAllowance','formFinishNumber','barrelRadius','cornerRadius','leadAngle','bodyDiameter','bodyLength','slotWidth','jointClearance','jointBand','jointStepover','jointStepdown','jointFinishNumber','dovetailAngle','neckDiameter','neckLength','scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','adaptive2dHelixDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectParameterEnums={slotMode:['side','hanger'],jointType:['male','female'],jointRoughing:['full','limited','none'],profileLineSide:['center','left','right'],drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['scallop','zContour','vcarve','photo','trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill','vbit','dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom','spoilboard'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket','model-lines'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
 function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -258,6 +266,32 @@ function projectCavity(input,budget,cadScope){
  let min=[Infinity,Infinity],max=[-Infinity,-Infinity];for(const p of loops[0])for(let a=0;a<2;a++){min[a]=Math.min(min[a],p[a]);max[a]=Math.max(max[a],p[a]);}
  return {planeZ,seed,loops,bounds:{min,max},...(input.clippedToModelBounds===undefined?{}:{clippedToModelBounds:projectBool(input.clippedToModelBounds,'Limite de cavidade aberta')})};
 }
+function projectToolSnapshot(item){
+ const tool=validateLibraryTool(item);
+ if(item.id===undefined)return tool;
+ const id=projectText(item.id,'Identificador da ferramenta',80);
+ if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');
+ return {id,...tool};
+}
+
+function projectLineSelection(input,budget){
+ const stale='A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.';
+ if(input.operation!=='profile2d'||budget.rotary||budget.scope)throw Error(stale);
+ const lines=input.profileLines===undefined?[]:input.profileLines;
+ if(!Array.isArray(lines)||lines.length>2000)throw Error(stale);
+ budget.points+=lines.length*2;
+ if(budget.points>1000000)throw Error('Projeto com seleções muito grandes.');
+ const seen=new Set();
+ return lines.map(line=>{
+  if(typeof line?.id!=='string'||!/^(dxf|step|mesh)-(0|[1-9]\d{0,19})$/.test(line.id)||seen.has(line.id))throw Error(stale);
+  if(budget.lineSource&&!line.id.startsWith(budget.lineSource+'-'))throw Error(stale);
+  seen.add(line.id);
+  const a=projectVector(line.a,3,'Ponto CAD'),b=projectVector(line.b,3,'Ponto CAD');
+  if(Math.abs(a[2]-b[2])>1e-7||Math.hypot(a[0]-b[0],a[1]-b[1])<.001)throw Error(stale);
+  return {id:line.id,a,b};
+ });
+}
+
 function projectParameters(input,triangleCount,budget,{setup=false,draft=false}={}){
  projectObject(input,setup?'Configuração':'Parâmetros');const out=setup?{}:{pathControl:'continuous',meshMode:'adaptive'};
  if(Object.hasOwn(input,'rotaryFinish')){
@@ -336,6 +370,31 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
  if(out.limitBottomRef==='spoilboard'&&(out.operation!=='profile2d'||budget.rotary))throw Error('A penetração na placa de sacrifício só está disponível no Contorno 2D em 3 eixos.');
+ if(isSlotTool(out)){
+  for(const k of ['neckCutting','keyholePlunge','slotPrepared','slotReverse'])
+   if(Object.hasOwn(input,k))out[k]=projectBool(input[k],k);
+ }
+ if(out.tool==='form'&&(!draft||input.formProfile!=null))out.formProfile=normalizeFormProfile(input.formProfile);
+ if(!draft&&isSpecialMill(out)){
+  validateTaper(out);
+  if(out.tool==='form'&&isLateralForm(out))validateFormLateral(out);
+  if(!isMillCompatible(out,out.operation))throw Error('Ferramenta incompatível com esta operação ou montagem.');
+ }
+ if(isUndercutTool(out)){
+  validateDovetailTrace(out);
+  if(!draft)validateTaper(out);
+ }
+ if(out.jointType!==undefined&&!isUndercutTool(out))throw Error('Escolha Macho ou Fêmea para a fresa rabo de andorinha.');
+ if(out.jointType==='male'&&!out.jointRoughing&&!draft)throw Error('Escolha desbaste completo, limitado ou nenhum para o macho.');
+ const roughJoint=out.jointType==='male'&&['full','limited'].includes(out.jointRoughing);
+ if(!draft&&(roughJoint||out.jointFinishNumber!==undefined))projectInteger(out.jointFinishNumber,'Número da ferramenta',1,999);
+ if(input.jointRoughTool!=null||roughJoint&&!draft){
+  if(!roughJoint||input.jointRoughTool?.tool!=='flat')throw Error('Escolha uma fresa de topo reto com alcance suficiente e número T diferente para o desbaste do macho.');
+  out.jointRoughTool=projectToolSnapshot(input.jointRoughTool);
+  if(!draft&&out.jointRoughTool.toolNumber===out.jointFinishNumber)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
+ }else if(roughJoint&&input.jointRoughTool===null)out.jointRoughTool=null;
+ if(out.areaMode==='model-lines')out.profileLines=projectLineSelection(input,budget);
+ else if(input.profileLines!==undefined)throw Error('A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.');
  if((out.operation==='drill')!==(out.tool==='drill'))throw Error('Furação exige uma broca.');
  if(out.operation==='drill'){
   if(out.areaMode!=='stock'||!['simple','peck'].includes(out.drillCycle)||!Array.isArray(input.drillHoles)||input.drillHoles.length>DRILL_MAX_HOLES)throw Error('Seleção de furação inválida.');
@@ -444,6 +503,13 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   }
   if(input.zPrecleared!==undefined)out.zPrecleared=projectBool(input.zPrecleared,'Desbaste prévio');
  }
+ if(out.operation==='parallel'&&['barrel','form'].includes(out.tool)&&input.zPrecleared!==undefined)out.zPrecleared=projectBool(input.zPrecleared,'Desbaste prévio');
+ if(wantsFormRough(input)){
+  if(!isFormFinish(out))throw formSequenceError();
+  out.formRoughTool=input.formRoughTool==null?null:projectToolSnapshot(input.formRoughTool);
+  out.zPrecleared=false;
+ }
+ if(!draft&&isFormFinish(out))validateFormFinish(out);
  if(input.cadParallelFaces!==undefined){
   const ids=input.cadParallelFaces;
   if(out.operation!=='parallel'||out.areaMode!=='faces'||out.areaFaces?.length||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>!validFace(id,true)))throw Error('Seleção de faces CAD inválida.');
@@ -549,7 +615,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
  const rotary=input.rotary==null?null:projectRotary(input,originalModel,source);
  const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing):null;
  const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
- const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary};
+ const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary,lineSource:originalModel.dxf?'dxf':source?.step?'step':'mesh'};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
  const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
@@ -559,8 +625,13 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
  // selection is absent; malformed explicit values must not enable machining.
  const ids=new Set(),operations=input.operations.map(item=>{projectObject(item,'Operação cadastrada');const id=projectInteger(item.id,'Identificador de operação',1,Number.MAX_SAFE_INTEGER);if(ids.has(id))throw Error('Identificador de operação repetido.');ids.add(id);return {id,name:projectText(item.name,'Nome da operação',80),toolNumber:projectInteger(item.toolNumber,'Número da ferramenta',1,999),parameters:projectParameters(item.parameters??item.result?.p,triangleCount,budget),needsAreaReview:projectBool(item.needsAreaReview??false,'Revisão da área'),selected:item.selected===undefined?true:projectBool(item.selected,'Seleção da operação')};});
  if(draft.editingId!==null&&!ids.has(draft.editingId))throw Error('A operação em edição não existe no projeto.');
+ for(const {parameters:p,toolNumber} of operations){
+  if(wantsFormRough(p)&&p.formFinishNumber!==toolNumber)throw formSequenceError();
+  if(p.jointType==='male'&&p.jointFinishNumber!==undefined&&p.jointFinishNumber!==toolNumber)
+   throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
+ }
  if(!Array.isArray(input.tools)||input.tools.length>projectMaxTools)throw Error('Ferramentas do projeto inválidas.');
- const tools=input.tools.map(item=>{const tool=validateLibraryTool(item);if(item.id!==undefined){const id=projectText(item.id,'Identificador da ferramenta',80);if(!/^[a-zA-Z0-9_-]+$/.test(id))throw Error('Identificador da ferramenta inválido.');return {id,...tool};}return tool;});
+ const tools=input.tools.map(projectToolSnapshot);
  // Drafts may be mid-selection. Preserve those and operations awaiting
  // review, but never let a ready operation refer to a different part.
  if(scope)for(const {parameters:p,needsAreaReview} of operations){
@@ -708,7 +779,7 @@ export function serializeProject(input){
  const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel,layoutVersion,true)),{originalModel,assembly,...metadata}=state;
  const operations=[state.draft,...state.operations];
  const layered=operations.some(({parameters})=>parameters.contourMultiLayer||projectPocketOperations.has(parameters.operation)&&parameters.areaMode==='dxf-profile');
- const hasTrace=operations.some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit');
+ const hasTrace=operations.some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit'||isUndercutTool(tool));
  const hasPhoto=operations.some(item=>item.parameters.operation==='photo');
  const hasVCarve=operations.some(item=>item.parameters.operation==='vcarve');
  const version=operations.some(item=>item.parameters.photo?.finish)?projectPhotoFinishVersion:state.source?.vectorEditor?projectVectorEditorVersion:state.source?.reliefEditor?projectEditorVersion:drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
@@ -723,6 +794,10 @@ export function serializeProject(input){
   protection.rotaryVersion=protection.version;
   protection.version=projectRotarySidesVersion;
  }
+ if(operations.some(usesJointVersion)){
+  protection.operationVersion=protection.version??fileVersion.version;
+  protection.version=projectJointVersion;
+ }
  const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
@@ -730,6 +805,11 @@ export function parseProject(raw){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ const wrappedJoint=data.version===projectJointVersion;
+ if(wrappedJoint!==!!(usesJointVersion(data.draft)||Array.isArray(data.operations)&&data.operations.some(usesJointVersion))||
+    wrappedJoint&&(!Number.isInteger(data.operationVersion)||data.operationVersion<PROJECT_VERSION||data.operationVersion>=projectJointVersion)||
+    !wrappedJoint&&Object.hasOwn(data,'operationVersion'))throw Error('Formato ou versão de projeto não reconhecido.');
+ if(wrappedJoint){data.version=data.operationVersion;delete data.operationVersion;}
  const protectedEnds=data.version===projectRotarySidesVersion;
  const declaresSides=e=>Object.hasOwn(e?.parameters??{},'rotarySides');
  if(protectedEnds!==!!(declaresSides(data.draft)||Array.isArray(data.operations)&&data.operations.some(declaresSides)))invalidRotaryProject();
@@ -808,6 +888,7 @@ export function parseProject(raw){
     }
     continue;
    }
+   if(parameters.operation==='profile2d'&&parameters.areaMode==='model-lines')continue;
    if(!projectDXFProfileOperations.has(parameters.operation)||parameters.areaMode!=='dxf-profile'||(parameters.dxfProfileIds??[]).some(id=>!(parameters.operation==='trace'?traceIds:closed).has(id)))throw Error('Seleção DXF inválida.');
   }
   return state;

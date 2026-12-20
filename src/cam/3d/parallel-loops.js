@@ -7,7 +7,7 @@ function loopWork(point,origin){const d=point.map((v,i)=>v-origin.position[i]);r
 function loopModel(point,origin){const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
 function loopRound(point,origin){return loopModel(loopWork(point,origin).map(v=>+v.toFixed(3)),origin);}
 function loopSame(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===3&&b.length===3&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<1e-8);}
-function loopStamp(result,origin){const p=result.p;return JSON.stringify([p.operation,p.tool,p.diameter,p.flute,p.taperAngle,p.allowance,p.step,p.parallelAngle,p.direction,p.areaMode,p.resolution,p.meshTolerance,p.top,stockMargins(p),result.modelSize,result.limits,origin.position,origin.axes,origin.axisX]);}
+function loopStamp(result,origin){const p=result.p;return JSON.stringify([p.operation,p.tool,p.diameter,p.flute,p.taperAngle,...(p.tool==='bull'?[p.cornerRadius]:p.tool==='barrel'?[p.cornerRadius,p.barrelRadius,p.tipDiameter]:[]),p.allowance,p.step,p.parallelAngle,p.direction,p.areaMode,p.resolution,p.meshTolerance,p.top,stockMargins(p),result.modelSize,result.limits,origin.position,origin.axes,origin.axisX]);}
 function loopHash(points,arcs){let hash=2166136261;const value=JSON.stringify([points,arcs]);for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return hash>>>0;}
 function loopTouchesBox(a,b,minX,minY,maxX,maxY){let lo=0,hi=1;for(let axis=0;axis<2;axis++){const low=axis?minY:minX,high=axis?maxY:maxX,d=b[axis]-a[axis];if(Math.abs(d)<1e-14){if(a[axis]<low||a[axis]>high)return false;continue;}const u=(low-a[axis])/d,v=(high-a[axis])/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(hi<lo)return false;}return true;}
 
@@ -49,7 +49,9 @@ function loopKnownArc(points,start,end,p,origin){
 // certify(a,b,sagitta) must prove the continuous full-cutter sweep. For an arc
 // it certifies an expanded cutter along each chord, covering its whole bulge.
 export function createParallelLoop(result,index,certify){
- const {p,origin}=result;if(p.operation!=='parallel'||index<1||typeof certify!=='function'||!(p.step>0))return null;
+ // A custom meridian cannot be inflated by changing diameter and flute.
+ // There is no swept turn certificate for the prior stock in this case.
+ const {p,origin}=result;if(p.operation!=='parallel'||p.tool==='form'||index<1||typeof certify!=='function'||!(p.step>0))return null;
  const anchor=loopAnchor(result,index,origin);if(!anchor?.incoming||!anchor.outgoing)return null;
  const frame=parallelFrame(p,origin),a=frame.toScan(anchor.from),b=frame.toScan(anchor.to),sign=Math.sign(anchor.incoming[0]*frame.along[0]+anchor.incoming[1]*frame.along[1]),dot=(u,v)=>u[0]*v[0]+u[1]*v[1];
  if(!sign||dot(anchor.incoming,frame.along)*sign<.999||dot(anchor.outgoing,frame.along)*sign>-.999)return null;
@@ -81,7 +83,7 @@ export function createParallelLoop(result,index,certify){
 // origins, selections or malformed arcs invalidate the WHOLE link. The caller
 // retains its independently certified straight link or normal retract.
 export function validatedParallelLoop(result,index,origin=result?.origin){
- const source=result?.pathSmoothLinks?.[index];if(!source||source.version!==1||result.p?.operation!=='parallel'||!origin||index<1)return null;
+ const source=result?.pathSmoothLinks?.[index];if(!source||source.version!==1||result.p?.operation!=='parallel'||result.p.tool==='form'||!origin||index<1)return null;
  if(!Array.isArray(source.points)||source.points.length<5||source.points.length>260||!Array.isArray(source.arcs)||source.arcs.length>source.points.length||source.stamp!==loopStamp(result,origin))return null;
  if(source.points.some(point=>!Array.isArray(point)||point.length!==3||!point.every(Number.isFinite)))return null;
  const anchor=loopAnchor(result,index,origin);if(!anchor||!loopSame(anchor.from,source.from)||!loopSame(anchor.to,source.to)||!loopSame(source.points[0],anchor.from)||!loopSame(source.points.at(-1),anchor.to)||JSON.stringify(anchor.incoming)!==JSON.stringify(source.incoming)||JSON.stringify(anchor.outgoing)!==JSON.stringify(source.outgoing))return null;

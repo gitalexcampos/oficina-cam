@@ -20,7 +20,7 @@ function localProjection(x,y,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy,
 // rapids, including a tapered tool's wider cutting section.
 export function applyLocalLinks(model,result,progress=()=>{},surfaceOracle=null,fixtureObstacles=null){
  const {p,paths,origin}=result;
- if(p.operation==='adaptive3d'||!paths?.length||!origin)return result;
+ if(p.operation==='adaptive3d'||p.tool==='form'&&p.operation==='parallel'||!paths?.length||!origin)return result;
  // Facing can intentionally cover stock that is wider than the setup. Its
  // extra strip is real uncut stock for clearance certificates, not empty air.
  const profile=cutterProfile(p),radius=profile.radius,[stockX,stockY]=stockMargins(p),expandedFace=p.operation==='face'&&(p.areaMode??'stock')==='stock',mx=stockX+(expandedFace?p.faceMarginX??0:0),my=stockY+(expandedFace?p.faceMarginY??0:0),width=model.size[0]+2*mx,height=model.size[1]+2*my;

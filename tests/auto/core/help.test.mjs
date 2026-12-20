@@ -170,6 +170,33 @@ for(const [id,pattern] of [['roughing2dStrategy',/Desbaste comum.*Adaptativo.*Tr
 }
 assert.equal(CAM_COMMAND_HELP.contours2d.title,'Desbaste 2D');
 assert.equal(CAM_COMMAND_HELP.profile2d.title,'Contorno 2D');
+assert.match(CAM_COMMAND_HELP.profile2d.text,/borda superior.*sem guias nem largura extra/);
+assert.match(CAM_COMMAND_HELP.trace.text,/vetorial.*sem rolamento.*rampa.*sulco.*raio/);
+assert.match(CAM_HELP.tool.text,/Arredondar bordas.*ponta cortante sem rolamento/i);
+for(const item of [CAM_COMMAND_HELP.profile2d,CAM_COMMAND_HELP.trace,CAM_HELP.tool]){
+ for(const lang of ['en','es','de','it','fr','ru']){
+  assert.notEqual(translateText(item.text,lang),item.text);
+  assert.doesNotMatch(translateText(item.text,lang),/arredondar|arredondamento|sem rolamento/i);
+ }
+}
+for(const [id,diagram,scope] of [
+ ['face','face',/Múltiplas passagens.*pastilhas.*bloco inteiro.*por fora/],
+ ['profile2d','profile',/perfil fechado.*rampa.*profundidades.*guias/],
+ ['contours2d','flat-finish',/três estratégias experimentais.*topo reto sem raio/]
+]){
+ const h=harness(),button=h.control('','button');button.dataset.camHelp=id;
+ h.emit('pointerover',button);h.tick(1500);
+ const text=h.popup.children[1].textContent;
+ assert.match(text,/XYZ.*raio de canto.*cônica de topo reto/);
+ assert.match(text,scope);
+ assert.ok(h.popup.children.some(node=>node.dataset.diagram===diagram));
+ for(const lang of ['en','es','de','it','fr','ru']){
+  assert.match(translateText(text,lang),/XYZ/);
+  assert.doesNotMatch(translateText(text,lang),/topo reto|de canto/);
+ }
+}
+assert.match(CAM_HELP.tool.text,/XYZ.*raio de canto.*cônica de topo reto.*pastilhas.*bloco inteiro/);
+assert.match(CAM_HELP.diameter.text,/diâmetro externo.*ponta plana ou esférica.*pastilhas.*base.*Vc/);
 {
  const h=harness(),field=h.control('','button');field.dataset.camHelp='adaptive3d';
  h.emit('pointerover',field);h.tick(1500);

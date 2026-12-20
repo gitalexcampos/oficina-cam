@@ -1,3 +1,4 @@
+import {isSpecialMill,cutterProfile} from '../tools/cutter.js';
 import {createSelectionGeometry} from './selection-geometry.js';
 import {selectedCavities} from '../cam/3d/cavity.js';
 
@@ -44,7 +45,7 @@ export function clipPathsToSelection(paths,selection,radius){
 
 export function applyFaceResolution(model,p,result){
  const selected=(p.areaMode??'stock')!=='stock',geometry=selected?createSelectionGeometry(model,p):null;
- if(geometry){result.paths=clipPathsToSelection(result.paths,geometry,p.diameter/2+.004);const cavities=p.areaMode==='cavity'?selectedCavities(p):null;result.area={mode:p.areaMode,h:0,selected:cavities?.length??geometry.stats?.sourceTriangles??p.areaFaces?.length??0,method:'exact-selection-boundary',...(cavities?{planeZ:cavities[0].planeZ,planeZs:cavities.map(data=>data.planeZ),islands:cavities.reduce((sum,data)=>sum+data.loops.length-1,0)}:{})};result.face.cutPasses=result.paths.reduce((sum,row)=>sum+row.length-1,0);}
+ if(geometry){result.paths=clipPathsToSelection(result.paths,geometry,(isSpecialMill(p)?cutterProfile(p).radius:p.diameter/2)+.004);const cavities=p.areaMode==='cavity'?selectedCavities(p):null;result.area={mode:p.areaMode,h:0,selected:cavities?.length??geometry.stats?.sourceTriangles??p.areaFaces?.length??0,method:'exact-selection-boundary',...(cavities?{planeZ:cavities[0].planeZ,planeZs:cavities.map(data=>data.planeZ),islands:cavities.reduce((sum,data)=>sum+data.loops.length-1,0)}:{})};result.face.cutPasses=result.paths.reduce((sum,row)=>sum+row.length-1,0);}
  result.mesh={mode:'adaptive',tolerance:p.meshTolerance??.1,method:'exact-straight-facing',exactStraightPaths:true,selectedBoundaries:selected,points:result.paths.reduce((sum,row)=>sum+row.length,0),...(geometry?{selection:{...geometry.stats}}:{}),limitations:[]};
  return result;
 }

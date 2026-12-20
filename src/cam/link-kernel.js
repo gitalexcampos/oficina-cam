@@ -1,3 +1,4 @@
+import {isSpecialMill} from '../tools/cutter.js';
 import {roughingKernel} from './roughing-kernel.js';
 import {cutterKernelParameters} from '../simulation/simulation-kernel.js';
 
@@ -6,7 +7,7 @@ function disabled(){return typeof process!=='undefined'&&process.env?.OFICINA_LI
 // Local replay belongs to one operation. It deliberately does not borrow
 // the simulation height field, whose center samples cannot certify a rapid.
 export function createLinkKernel(p,profile,frame,limits,{nx,ny,x0,y0,h,initialTop,maxWork,roundGuard,clearance,oz,shank,holder,reach}){
- if(disabled())return null;
+ if(disabled()||isSpecialMill(p))return null;
  const k=roughingKernel();
  if(!k?.link_init||!k.link_cut||!k.link_plan||!k.link_stats)return null;
  const ptr=k.link_init(nx,ny,x0,y0,h,initialTop,maxWork,roundGuard,clearance,p.safe,oz,

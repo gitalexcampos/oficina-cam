@@ -4,6 +4,7 @@ import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
 import {projectViewDirection} from '../../../src/ui/view-cube.js';
 
 const base={tool:'flat',diameter:6,flute:15,reach:37,shankDiameter:8,holderDiameter:32,holderLength:43};
+const dovetail={...base,tool:'dovetail',diameter:12,flute:7,dovetailAngle:14,neckDiameter:6,neckLength:5};
 const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,actual+' != '+expected);
 function display(p,options={},pitch=0,roll=0){
  const coats=[],tip=[11,-19,7],project=point=>{
@@ -28,6 +29,7 @@ function display(p,options={},pitch=0,roll=0){
 for(const p of [base,{...base,tool:'ball'},{...base,tool:'tapered-ball',taperAngle:8},
  {...base,tool:'drill',drillAngle:118},{...base,tool:'drill',drillAngle:180},
  {...base,tool:'vbit',vAngle:60,tipDiameter:0},{...base,tool:'vbit',vAngle:15,tipDiameter:.7},
+ dovetail,{...dovetail,neckLength:0},{...dovetail,neckDiameter:5},{...dovetail,dovetailAngle:20},
  {...base,reach:15},{...base,reach:null},{...base,shankDiameter:null},{...base,holderLength:null}]){
  const {components}=createFixtureCollisionQuery(p,[]);
  const {coats}=display(p);
