@@ -1,3 +1,4 @@
+import {drillCuttingProfile} from '../../tools/drill-profile.js';
 // The factory jaws move with the blank. Never infer the opening of a
 // measured chuck. Non-square blanks can have a gap, reported by rotaryGrip.
 export function rotaryStockAxis(axis,stock){
@@ -83,10 +84,11 @@ function prepareSolid(f){
 // on the tip or the shoulder. The shaft and holder are separate cylinders.
 function prepareTool(p,c){
  const r=p.diameter/2,tool=c.name==='cutter'?p.tool:'flat';
- let shoulder;
+ let shoulder,stations;
  if(tool==='vbit')shoulder=(p.diameter-p.tipDiameter)/2/Math.tan(p.vAngle*Math.PI/360);
  if(tool==='drill'){
-  shoulder=p.drillAngle===180?0:r/Math.tan(p.drillAngle*Math.PI/360);
+  stations=drillCuttingProfile(p).sectionHeights;
+  shoulder=stations.at(-1);
   if(!(shoulder<=c.high+1e-9))throw Error();
  }
  if(tool==='ball'||tool==='tapered-ball')shoulder=tool==='ball'?r:r*(1-Math.sin(p.taperAngle*Math.PI/180));
@@ -95,7 +97,10 @@ function prepareTool(p,c){
   let h=c.high;
   if(z<0){
    if(tool==='flat')h=c.low;
-   else if(tool==='ball'||tool==='tapered-ball'){
+   else if(stations){
+    // The support of a compound drill lies on one of its section rims.
+    for(const t of stations)if(k*(c.radiusAt(t)-c.radiusAt(h))+z*(t-h)>0)h=t;
+   }else if(tool==='ball'||tool==='tapered-ball'){
     const cap=r*(1+z/Math.hypot(k,z));
     if(cap<=shoulder)h=Math.max(0,cap);
     else if(tool==='ball')h=shoulder;

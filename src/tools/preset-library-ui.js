@@ -1,6 +1,7 @@
 import {getDesktop,appStorage,saveDownload} from '../desktop/desktop.js';
-import {PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
+import {rateOnlyPresetTool,PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
 import {TOOL_LIBRARY_KEY,readToolLibrary,isBuiltInToolName} from './tool-library.js';
+import {tapFeed} from './tap-tool.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 
 const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
@@ -15,20 +16,28 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??appStorage(),readTools=()=>getTools?getTools():readToolLibrary(store());
  let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label,authored=false){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;if(authored)element.setAttribute('data-i18n-authored','');return element;}
+ const ratesOnly=()=>rateOnlyPresetTool(draft?.referenceCutter.tool);
  const isDrill=()=>draft?.referenceCutter.tool==='drill';
- const rateFields=()=>isDrill()?['feed','rpm']:presetLibraryUIRates;
- const profileFields=()=>isDrill()?['feed','rpm','drillPeck']:presetLibraryUIFields;
+ const isTap=()=>draft?.referenceCutter.tool==='tap';
+ const rateFields=()=>isTap()?['rpm']:isDrill()?['feed','rpm']:presetLibraryUIRates;
+ const canPeck=()=>isDrill()&&(draft.referenceCutter.drillKind??'twist')==='twist';
+ const profileFields=()=>isTap()?['rpm']:ratesOnly()?presetLibraryUIRates:isDrill()?canPeck()?['feed','rpm','drillPeck']:['feed','rpm']:presetLibraryUIFields;
  function message(text,kind='info'){find('message').textContent=text;find('message').dataset.kind=kind;find('message').hidden=!text;}
  function action(fn){const failed=error=>{if(error.name!=='AbortError')message('Não foi possível concluir: '+error.message,'error');return null;};try{const value=fn();return value?.catch?value.catch(failed):value;}catch(error){return failed(error);}}
  function toolLabel(tool){return 'T'+tool.toolNumber+' · '+tool.name;}
  function linkedTool(){return tools.find(tool=>tool.id===(draft?.toolId??find('tool').value));}
- function currentOperation(){try{const value=getCurrent()?.operation;return Object.hasOwn(PRESET_OPERATION_NAMES,value)?value:'face';}catch{return 'face';}}
+ function currentOperation(){try{const parameters=getCurrent(),value=parameters?.operation;if(value==='screwSeat')return parameters.tool==='vbit'?'chamfer':'contours2d';if(value==='bore')return 'contours2d';return Object.hasOwn(PRESET_OPERATION_NAMES,value)?value:'face';}catch{return 'face';}}
  function latestSelected(){
   const record=readPresetLibrary(store()).find(item=>item.id===original?.id);if(!record)throw Error('Este preset não está mais na biblioteca. Selecione o material novamente.');
   if(JSON.stringify(record)!==JSON.stringify(original))throw Error('O preset mudou em outra aba. Selecione o material novamente.');return record;
  }
  function syncCutting(changed=null){
   const tool=linkedTool()??draft?.referenceCutter,fields={feed:find('feed'),rpm:find('rpm'),tooth:find('feedPerTooth'),vc:find('cuttingSpeed'),diameter:{value:tool?.diameter??''},flutes:{value:tool?.flutes??2}};
+  if(isTap()){
+   try{fields.feed.value=String(tapFeed({rpm:Number(fields.rpm.value),threadPitch:tool.threadPitch}));}
+   catch{fields.feed.value='';}
+   syncCuttingParameters(fields);return;
+  }
   // A manual preset may have its feed entered before its first RPM. Until
   // there is a valid tooth value, initialize from that feed instead of erasing
   // it. Once the tooth value exists, RPM/Vc edits preserve it as usual.
@@ -40,8 +49,12 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   const drill=isDrill(),operations=presetOperationsForTool(draft?.referenceCutter.tool);
   if(!operations.includes(selectedOperation))selectedOperation=operations[0];
   const select=find('operation');select.replaceChildren(...operations.map(id=>{const item=option(id,PRESET_OPERATION_NAMES[id]);item.hidden=id==='rough';return item;}));select.value=selectedOperation;
+  const tap=isTap();
+  find('feed').readOnly=find('cuttingSpeed').readOnly=tap;
+  find('feedPerTooth').parentElement.hidden=find('feedPerTooth').disabled=tap;
+  find('rpm').min=tap?'1':'0.001';find('rpm').step=tap?'1':'any';
   for(const key of ['stepPercent','depthPercent','plunge','drillPeck']){
-   const field=find(key);field.parentElement.hidden=key==='drillPeck'?!drill:drill;field.required=key!=='drillPeck'&&!drill;
+   const field=find(key);field.parentElement.hidden=key==='drillPeck'?!canPeck():tap||drill||ratesOnly()&&key!=='plunge';field.required=key!=='drillPeck'&&!field.parentElement.hidden;
   }
   for(const key of profileFields())find(key).value=String(draft?.operations[selectedOperation]?.[key]??'');
   syncCutting();
@@ -69,7 +82,9 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  function fill(record=null,{fresh=false,operation=currentOperation()}={}){
   original=record&&!fresh?structuredClone(record):null;draft=record?structuredClone(record):null;
   const tool=linkedTool();
-  if(draft&&tool&&(tool.tool==='drill')!==isDrill()){
+  if(draft&&tool&&(presetOperationsForTool(tool.tool)[0]!==presetOperationsForTool(draft.referenceCutter.tool)[0]||
+   (tool.tool==='tap'&&JSON.stringify(presetReferenceCutter(tool))!==JSON.stringify(draft.referenceCutter))||
+   (tool.drillKind??'twist')!==(draft.referenceCutter.drillKind??'twist'))){
    const base=defaultPresetForTool(tool,'softwood');
    draft={...base,...Object.fromEntries(['id','toolId','material','name','notes'].map(key=>[key,draft[key]]))};
   }
@@ -87,7 +102,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   find('list').value=original?.toolId===selected?original.id:'';updateButtons();
  }
  function refresh({sync=true,reset=false}={}){return action(()=>{
-  const selected=find('tool').value;tools=readTools();records=sync?syncToolPresets(store(),tools):readPresetLibrary(store());if(reset&&!dirty)fill(records.find(record=>record.id===original?.id)??null,{operation:selectedOperation});find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool),isBuiltInToolName(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
+  const selected=find('tool').value;tools=readTools().filter(tool=>tool.tool!=='drill'||tool.drillKind!=='boring');records=sync?syncToolPresets(store(),tools):readPresetLibrary(store());if(reset&&!dirty)fill(records.find(record=>record.id===original?.id)??null,{operation:selectedOperation});find('tool').replaceChildren(option('','Selecione a ferramenta'),...tools.map(tool=>option(tool.id,toolLabel(tool),isBuiltInToolName(tool))));find('tool').value=tools.some(tool=>tool.id===selected)?selected:'';renderMaterials();return records;
  });}
  function changed(){refresh();onChanged(structuredClone(records));}
  function confirm(text,resume,{accept='Descartar e continuar',cancel='Continuar editando'}={}){pending=resume;find('confirm-text').textContent=text;find('confirm-yes').textContent=accept;find('confirm-no').textContent=cancel;find('confirm').hidden=false;updateButtons();}
@@ -117,8 +132,8 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   const tool=readTools().find(item=>item.id===find('tool').value);if(!tool)throw Error('Selecione uma ferramenta.');
   const operations=presetOperationsForTool(tool.tool),current=currentOperation(),operation=operations.includes(current)?current:operations[0];
   const source=original?latestSelected():null,drill=tool.tool==='drill';
-  const reference=source?.operations[operation]?presetOperationSettings(source,operation):drill?{feed:tool.feed,rpm:tool.rpm,drillPeck:null}:tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
-  const seed={...reference};for(const key of drill?['feed','rpm']:presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
+  const reference=tool.tool==='tap'?{rpm:null}:source?.operations[operation]?presetOperationSettings(source,operation):drill?{feed:tool.feed,rpm:tool.rpm,drillPeck:null}:rateOnlyPresetTool(tool.tool)?{feed:tool.feed,rpm:tool.rpm,plunge:tool.plunge}:tool.toolNumber===3?presetOperationSettings(defaultPresetForTool(tool,'softwood'),operation):{stepPercent:25,depthPercent:150,feed:tool.feed,plunge:tool.plunge,rpm:tool.rpm};
+  const seed={...reference};for(const key of tool.tool==='tap'?[]:drill?['feed','rpm']:presetLibraryUIRates)if(!Number.isFinite(seed[key])||seed[key]<=0)seed[key]=tool[key];
   const material='custom-'+crypto.randomUUID(),record={toolId:tool.id,name:'',material,...seed,referenceCutter:presetReferenceCutter(tool),notes:'',needsReview:false,reviewReason:'',operations:Object.fromEntries(operations.map(id=>[id,{...seed}]))};
   fill(record,{fresh:true,operation});renderMaterials();message('');find('name').focus?.();
  }));
@@ -128,7 +143,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   const input={...structuredClone(draft),referenceCutter:presetReferenceCutter(tool)};
   // The baseline stays unchanged for complete records. Initially empty records
   // use the first profile as their baseline when first saved.
-  if(!original||isDrill()||rateFields().some(key=>input[key]===null))Object.assign(input,draft.operations[seedOperation??selectedOperation]);
+  if(!original||isDrill()||ratesOnly()||rateFields().some(key=>input[key]===null))Object.assign(input,draft.operations[seedOperation??selectedOperation]);
   const saved=savePreset(store(),input,original?.id);fill(saved,{operation:selectedOperation});changed();message('Preset salvo.','success');
  });};
  find('reload').onclick=()=>{if(draft)guard(()=>{if(original)select(original.id,{operation:selectedOperation});else{fill();renderMaterials();message('');}});};
@@ -136,7 +151,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   if(!draft||!Object.hasOwn(presetLibraryUIMaterials,draft.material))throw Error('Material sem referência padrão.');
   const tool=readTools().find(item=>item.id===draft.toolId);if(!tool)throw Error('A fresa deste preset não está mais cadastrada.');const defaults=defaultPresetForTool(tool,draft.material),profile=presetOperationSettings(defaults,selectedOperation);
   seedTargets.delete(selectedOperation);if(selectedOperation===seedOperation)seedOperation=null;
-  for(const key of rateFields())find(key).value=profile[key]==null?'':String(profile[key]);if(isDrill()&&defaults.needsReview){draft.needsReview=true;draft.reviewReason=defaults.reviewReason;}syncCutting();captureProfile();dirty=true;updateButtons();message(defaults.needsReview?'Preencha as velocidades desta operação.':'');
+  for(const key of rateFields())find(key).value=profile[key]==null?'':String(profile[key]);if((isDrill()||isTap())&&defaults.needsReview){draft.needsReview=true;draft.reviewReason=defaults.reviewReason;}syncCutting();captureProfile();dirty=true;updateButtons();message(defaults.needsReview?'Preencha as velocidades desta operação.':'');
  });
  find('use').onclick=()=>action(()=>{
   if(isBusy()||importing)throw Error('Aguarde o cálculo terminar.');if(dirty||pending)throw Error('Salve antes de aplicar.');

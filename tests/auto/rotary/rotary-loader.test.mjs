@@ -20,7 +20,14 @@ try{
  assert.doesNotMatch(web,/<script[^>]*id="portable-rotary"|__ROTARY_REVISION__/);
  assert.match(web,/const revision='[0-9a-f]{16}'/);
  for(const [file,source] of Object.entries(sources)){
-  assert.equal(fs.readFileSync(path.join(tmp,'web',file),'utf8'),source);
+  const emitted=fs.readFileSync(path.join(tmp,'web',file),'utf8');
+  if(file==='rotary-collisions.js'){
+   assert.ok(emitted.endsWith(source.slice(source.indexOf('\n'))));
+   assert.doesNotMatch(emitted,/^import /m);
+   const loaded=await import('data:text/javascript;base64,'+Buffer.from(emitted).toString('base64'));
+   assert.equal(typeof loaded.rotaryStockAxis,'function');
+   sources[file]=emitted;
+  }else assert.equal(emitted,source);
   assert(!web.includes(source.trim()),file+' is not in the web entry');
   assert(!web.includes(JSON.stringify(source).slice(1,-1)),file+' is not in workerCore');
  }

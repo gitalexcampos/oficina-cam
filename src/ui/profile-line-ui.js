@@ -79,6 +79,7 @@ export function drawContourLines(ctx,view,options,project,line,picking,selected,
   ctx.rotate(Math.atan2(B[1]-A[1],B[0]-A[0]));
   ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-6);ctx.lineTo(-6,6);ctx.closePath();
   ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+  if(p.operation==='chamfer')continue; // The planner uses the contact radius, not the overall diameter.
   try{
    const [dx,dy]=lateral?formLateralShift([a,b],view.size,p):lineDisplacement(edge,p,bottom);
    if(dx||dy)line([a[0]+dx,a[1]+dy,a[2]],[b[0]+dx,b[1]+dy,b[2]],'#ffcf60',2);

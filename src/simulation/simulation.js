@@ -1,8 +1,10 @@
+import {tapFeed} from '../tools/tap-tool.js';
 import {bindSimulationStock,simulationSweep} from './simulation-kernel.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
 import {cutterProfile,isSlotTool,isSpecialMill} from '../tools/cutter.js';
 import {assertDovetailMotion,resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue,validatedHybridStops,hybridRowStops} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcSamples,mach3ArcPlane} from '../cam/arc-motion.js';
+import {helixPostEnabled} from '../cam/helix.js';
 import {requiresToolChange} from '../postprocessors/program.js';
 import {assertFormSequence,assertFormStage} from '../cam/3d/form-program.js';
 import {assertJointSequence} from '../cam/2d/dovetail-trace.js';
@@ -29,7 +31,7 @@ export function* simulationMotionSegments(result,rapidFeed=3000){
 const simulationMachineCache=new WeakMap();
 function simulationMachineTiming(result,input){
  if(!result.operations)assertFormStage(result);
- const machine=validateMachineProfile(input),key=machineProfileKey(machine);let cache=simulationMachineCache.get(result);if(!cache){cache=new Map();simulationMachineCache.set(result,cache);}
+ const machine=validateMachineProfile(input),key=machineProfileKey(machine)+'|'+(result.motionPost??'mach3');let cache=simulationMachineCache.get(result);if(!cache){cache=new Map();simulationMachineCache.set(result,cache);}
  if(cache.has(key))return cache.get(key);
  const planner=createTimingKernel(machine);
  const factory=()=>result.operations?simulationProgramSegments(result,machine.rapidFeed,machine,planner):simulationOperationSegments(result,machine.rapidFeed,machine,true,planner);
@@ -38,7 +40,24 @@ function simulationMachineTiming(result,input){
  if(cache.size>=2)cache.delete(cache.keys().next().value);cache.set(key,entry);return entry;
 }
 function simulationLineGeometry(a,b,origin,commandId,exactStop,knownLength){const delta=b.map((x,i)=>x-a[i]),length=knownLength??Math.hypot(...delta),axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]],tangent=axes.map(axis=>axis.reduce((s,x,i)=>s+x*delta[i],0)/(length||1));return {length,tangentStart:tangent,tangentEnd:tangent,commandId,exactStop};}
-function simulationArcGeometry(arc,index,count,commandId,exactStop){const basis=mach3ArcPlane(arc),[u,v]=basis.axes,angle=Math.atan2(arc.startPoint[v]-arc.center[1],arc.startPoint[u]-arc.center[0]),sign=arc.clockwise?-1:1,tangent=at=>{const theta=angle+sign*arc.sweep*at/count,out=[0,0,0];out[u]=-sign*Math.sin(theta);out[v]=sign*Math.cos(theta);return out;};return {length:arc.radius*arc.sweep/count,tangentStart:tangent(index-1),tangentEnd:tangent(index),radius:arc.radius,arcAxes:basis.axes,commandId,exactStop};}
+function simulationArcLength(arc){
+ const planar=arc.radius*arc.sweep;
+ return arc.kind==='helix'?Math.hypot(planar,arc.endPoint[2]-arc.startPoint[2]):planar;
+}
+function simulationArcGeometry(arc,index,count,commandId,exactStop){
+ const basis=mach3ArcPlane(arc),[u,v]=basis.axes,angle=Math.atan2(arc.startPoint[v]-arc.center[1],arc.startPoint[u]-arc.center[0]),sign=arc.clockwise?-1:1;
+ const length=simulationArcLength(arc),rise=arc.kind==='helix'?arc.endPoint[2]-arc.startPoint[2]:0;
+ const scale=rise?arc.radius*arc.sweep/length:1;
+ const tangent=at=>{
+  const theta=angle+sign*arc.sweep*at/count,out=[0,0,0];
+  out[u]=-sign*Math.sin(theta)*scale;out[v]=sign*Math.cos(theta)*scale;
+  if(rise)out[2]=rise/length;
+  return out;
+ };
+ // Include Z in the per-axis safety caps used by both timing backends.
+ return {length:length/count,tangentStart:tangent(index-1),tangentEnd:tangent(index),
+  radius:arc.radius,arcAxes:rise?[0,1,2]:basis.axes,commandId,exactStop};
+}
 function simulationStartPoint(result){
  const {paths,p}=result;if(!paths.length||!paths[0].length)throw Error('Percurso vazio.');
  const origin=result.origin??resolveOrigin(result.modelSize,p),first=paths[0][0];
@@ -53,6 +72,9 @@ function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell
  const round=planner?planner.rounder(origin,reference):reference;
  const start=simulationStartPoint(result);let pos=start.slice(),time=0,pathIndex=0,commandIndex=0;
  const hybridStops=machine?validatedHybridStops(result):null;
+ // A rigid tap is a feed-per-revolution move in both directions. Its
+ // nominal time excludes spindle reversal and index acquisition latency.
+ const synchronizedFeed=p.operation==='tap'?tapFeed(p):null;
  const add=(to,kind,feed,arcLength,geometry)=>{to=arcLength===undefined?round(to):to;const length=arcLength??Math.hypot(...to.map((v,i)=>v-pos[i]));let segment=null;if(length>1e-9){const duration=length/feed*60;segment={a:pos.slice(),b:to,kind,feed,pathIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=geometry??simulationLineGeometry(pos,to,origin,commandIndex++,p.pathControl==='exact',length);time+=duration;}pos=to;return segment;};
  if(machine&&includeDwell){yield {a:pos.slice(),b:pos.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:0,start:time,end:time+3};time+=3;}
  function* microLiftSegments(link){let segment=add([pos[0],pos[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};for(const point of link.points){segment=add([point[0],point[1],link.z],'rapid',rapidFeed);if(segment)yield {...segment,microLift:true};}segment=add(link.to,'plunge',motionFeedValue(p.plunge));if(segment)yield {...segment,microLift:true,pointIndex:link.end};}
@@ -71,11 +93,12 @@ function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell
    segment=add(row[0],'plunge',motionFeedValue(p.plunge));if(segment)yield segment;
   }
   const stops=hybridRowStops(result,hybridStops,pathIndex,origin);
-  const arcs=new Map(validatedPathArcs(result,pathIndex,origin).map(arc=>[arc.start,arc]));
+  const arcs=new Map(validatedPathArcs(result,pathIndex,origin)
+   .filter(arc=>arc.kind!=='helix'||helixPostEnabled(result.motionPost)).map(arc=>[arc.start,arc]));
   for(let index=firstPoint;index<row.length;index++){
    const lift=microLifts.get(index-1);if(lift){yield* microLiftSegments(lift);index=lift.end;continue;}
-   const arc=arcs.get(index-1),feed=pathSegmentFeed(result,pathIndex,index,arc?.end??index);
-   if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=arc.radius*arc.sweep/(points.length-1),command='arc-'+commandIndex++;for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length,machine?simulationArcGeometry(arc,i,points.length-1,command,p.pathControl==='exact'):null);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
+   const arc=arcs.get(index-1),feed=synchronizedFeed??pathSegmentFeed(result,pathIndex,index,arc?.end??index);
+   if(arc){const points=Array.from(mach3ArcSamples(arc,origin)),length=simulationArcLength(arc)/(points.length-1),command='arc-'+commandIndex++;for(let i=1;i<points.length;i++){segment=add(points[i],'cut',feed,length,machine?simulationArcGeometry(arc,i,points.length-1,command,p.pathControl==='exact'):null);if(segment)yield {...segment,pointIndex:arc.end,arc:true};}index=arc.end;}
    else{
     segment=add(row[index],'cut',feed);
     if(!segment)continue;
@@ -83,8 +106,19 @@ function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell
      segment.motionGeometry.exactStop=stops.has(index);
      segment.motionGeometry.destinationOnly=true;
     }
+    if(synchronizedFeed!==null){
+     segment.synchronized=true;
+     segment.threadPitch=p.threadPitch;
+     segment.tapReturn=segment.b[2]>segment.a[2];
+     if(segment.motionGeometry)segment.motionGeometry.exactStop=true;
+    }
     yield {...segment,pointIndex:index};
    }
+  }
+  if(p.operation==='drill'&&p.drillCycle==='dwell'){
+   const seconds=result.drilling.dwellSeconds;
+   yield {a:pos.slice(),b:pos.slice(),kind:'dwell',pauseReason:'drill',pauseSeconds:seconds,feed:0,pathIndex,start:time,end:time+seconds};
+   time+=seconds;
   }
  }
  const segment=add([pos[0],pos[1],p.safe],'rapid',rapidFeed);if(segment)yield segment;
@@ -99,7 +133,8 @@ function* simulationProgramSegments(result,rapidFeed,machine=null,planner=null){
   boundaries.push({operationIndex,time,toolNumber:entry.toolNumber,toolChange:requiresToolChange(result.operations[operationIndex-1],entry)});
   if(machine){const point=(pos??opStart).slice(),toolChange=requiresToolChange(result.operations[operationIndex-1],entry);if(toolChange&&machine.toolChangeSeconds>0){yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'tool-change',pauseSeconds:machine.toolChangeSeconds,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+machine.toolChangeSeconds};time+=machine.toolChangeSeconds;}yield {a:point,b:point.slice(),kind:'dwell',pauseReason:'spindle',pauseSeconds:3,feed:0,pathIndex:pathOffset,operationIndex,start:time,end:time+3};time+=3;}
   if(pos){const duration=Math.hypot(...opStart.map((v,i)=>v-pos[i]))/rapidFeed*60;if(duration>1e-9){const segment={a:pos,b:opStart.slice(),kind:'rapid',feed:rapidFeed,pathIndex:pathOffset,operationIndex,start:time,end:time+duration};if(machine)segment.motionGeometry=simulationLineGeometry(pos,opStart,entry.result.origin??resolveOrigin(entry.result.modelSize,entry.result.p),'connector',entry.result.p.pathControl==='exact');yield segment;time+=duration;}}
-  const offset=time,cursor=simulationOperationSegments(entry.result,rapidFeed,machine,false,planner);let item=cursor.next();pos=opStart;
+  const operation=result.motionPost?{...entry.result,motionPost:result.motionPost}:entry.result;
+  const offset=time,cursor=simulationOperationSegments(operation,rapidFeed,machine,false,planner);let item=cursor.next();pos=opStart;
   while(!item.done){const s=item.value;yield {...s,operationIndex,localPathIndex:s.pathIndex,pathIndex:s.pathIndex+pathOffset,start:s.start+offset,end:s.end+offset};pos=s.b;item=cursor.next();}
   time+=item.value.duration;pathOffset+=entry.result.paths.length;
  }
@@ -222,7 +257,7 @@ export function sweptTaperHeight(x,y,a,b,profile){
  const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy,r=profile.radius;
  // A single height cannot certify a clearance or an open column below
  // a surviving lip. Lateral forms use interval subtraction in removeSweep.
- if(profile.lateral)return Infinity;
+ if(profile.lateral||profile.threadMill)return Infinity;
  if(q<1e-18){const d=Math.hypot(vx,vy);return d>r?Infinity:Math.min(a[2],b[2])+profile.offset(d);}
  const t0=(vx*ux+vy*uy)/q,perp=profile.roundover||profile.form||profile.barrel?(vx*uy-vy*ux)**2/q:Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
  if(R<0)return Infinity;
@@ -242,7 +277,7 @@ function stockSampling(result,options,width,depth){
  if(!['standard','detail','finish'].includes(quality))throw Error('Qualidade de simulação inválida.');
  const stages=result.operations?.map(entry=>entry.result)??[result];
  const barrelBands=stages.some(({p})=>p.tool==='barrel');
- const undercut=barrelBands||stages.some(({p})=>p.tool==='dovetail'||isSlotTool(p)||p.tool==='form'&&cutterProfile(p).lateral);
+ const undercut=barrelBands||stages.some(({p})=>p.tool==='threadMill'||p.tool==='dovetail'||isSlotTool(p)||p.tool==='form'&&cutterProfile(p).lateral);
  const maxAxisSamples=(undercut?{standard:400,detail:640,finish:900}:{standard:100,detail:400,finish:900})[quality];
  const extent=Math.max(width,depth);let requestedSpacing=result.p.resolution;
  if(quality!=='standard'){
@@ -268,7 +303,7 @@ function stockSampling(result,options,width,depth){
   for(const {p,paths} of stages){
    const barrel=p.tool==='barrel'?cutterProfile(p):null;
    const lip=p.tool==='dovetail'?Math.min(p.flute,p.top-paths[0][0][2])*Math.tan(p.dovetailAngle*Math.PI/180):
-    isSlotTool(p)?(p.diameter-p.neckDiameter)/2:barrel?barrel.radius-barrel.radiusAtHeight(barrel.height):0;
+    isSlotTool(p)||p.tool==='threadMill'?(p.diameter-p.neckDiameter)/2:barrel?barrel.radius-barrel.radiusAtHeight(barrel.height):0;
    if(lip>0)requestedSpacing=Math.min(requestedSpacing,lip/({standard:5,detail:9,finish:14}[quality]));
   }
  }
@@ -297,6 +332,32 @@ function seedSlotPreparation(stock,stage){
   const pilot={tool:'flat',diameter:p.slotWidth};
   for(const row of paths)for(let i=1;i<row.length;i++)removeSweep(stock,row[i-1],row[i],pilot);
  }
+}
+// Standalone hole milling starts with the blank the operator confirmed.
+// Do not create a pilot retrospectively after any other operation. For an
+// external thread only the confirmed annulus is empty, not the entire block.
+function seedHolePreparation(stock,stage){
+ const {p,limits}=stage;
+ const preparedDrill=p.operation==='tap'||p.operation==='drill'&&['ream','countersink'].includes(p.drillCycle);
+ if(!preparedDrill&&!['bore','thread','screwSeat'].includes(p.operation)||!p.blankConfirmed||!(p.pilotDiameter>0))return;
+ const {nx,ny,dx,dy,x0,y0,heights}=stock,external=p.operation==='thread'&&p.threadSide==='external';
+ const pilot=p.pilotDiameter/2,radius=pilot+(external?p.holeClearance:0);
+ const bottom=Math.max(stock.bottom,preparedDrill?p.top-p.drillPilotDepth:p.operation==='screwSeat'?p.top-p.seatPilotDepth:limits.bottom-(p.operation==='thread'&&!external?p.holeClearance:0));
+ const holes=p.drillHoles;
+ const protectedBoss=external&&holes.length>1?new Uint8Array(heights.length):null;
+ function visit(hole,r,mark){
+  const [x,y]=hole.xy;
+  const i0=Math.max(0,Math.ceil((x-r-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((x+r-x0)/dx-.5));
+  const j0=Math.max(0,Math.ceil((y-r-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((y+r-y0)/dy-.5));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const index=j*nx+i,d2=(x0+(i+.5)*dx-x)**2+(y0+(j+.5)*dy-y)**2;
+   if(d2>r*r)continue;
+   if(mark)protectedBoss[index]=1;
+   else if(!external||d2>pilot*pilot&&!protectedBoss?.[index])heights[index]=Math.min(heights[index],bottom);
+  }
+ }
+ if(protectedBoss)for(const hole of holes)visit(hole,pilot,true);
+ for(const hole of holes)visit(hole,radius,false);
 }
 export function createStock(result,options={}){
  const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p);
@@ -346,7 +407,11 @@ export function createStock(result,options={}){
    heights[j*nx+i]=Math.max(stockBottom(result.modelSize,p),Math.min(top,Number.isFinite(height)?height:top));
   }
  }
- if(!restSeed)seedSlotPreparation({nx,ny,dx,dy,x0,y0,top,heights,bottom:stockBottom(result.modelSize,p),removed:0},result.operations?.[0]?.result??result);
+ if(!restSeed){
+  const seed={nx,ny,dx,dy,x0,y0,top,heights,bottom:stockBottom(result.modelSize,p),removed:0},stage=result.operations?.[0]?.result??result;
+  seedSlotPreparation(seed,stage);
+  seedHolePreparation(seed,stage);
+ }
  let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
  return bindSimulationStock({...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,initialHeights:heights,maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})});
 }
@@ -393,7 +458,40 @@ function removeColumnBand(stock,index,lo,hi){
  stock.removed+=depth*stock.dx*stock.dy;
  return true;
 }
+// The thread teeth are sharp, symmetric V sections. For each sampled XY
+// column, intersect the chord with the cutting disk and solve the extrema of
+// Z(t) ± slope * (radius - max(root, distance(t))). The extrema can occur on
+// different sides of the closest approach. This handles both helix directions
+// and leaves the valleys between successive teeth as solid material.
+function threadSweep(stock,a,b,p,profile,ux,uy,length2){
+ const {radius,cutLow,firstTooth,count,spacing}=profile,root=p.neckDiameter/2;
+ const slope=Math.tan(p.threadAngle*Math.PI/360),length=Math.sqrt(length2);
+ const rate=(b[2]-a[2])/length,denom=slope*slope-rate*rate,low=Math.min(a[2],b[2])+cutLow;
+ return (index,x,y)=>{
+  if(stock.heights[index]<=low)return false;
+  const vx=x-a[0],vy=y-a[1],projection=(vx*ux+vy*uy)/length;
+  const perp2=(vx*uy-vy*ux)**2/length2;
+  if(perp2>=radius*radius)return false;
+  const half=Math.sqrt(radius*radius-perp2),s0=Math.max(-half,-projection),s1=Math.min(half,length-projection);
+  if(s0>=s1)return false;
+  const stationary=denom>0?Math.abs(rate)*Math.sqrt(perp2/denom):half;
+  const distance=Math.max(stationary,Math.sqrt(Math.max(0,root*root-perp2)))*Math.sign(rate);
+  const minS=Math.max(s0,Math.min(s1,-distance)),maxS=Math.max(s0,Math.min(s1,distance));
+  const z=a[2]+firstTooth+projection*rate;
+  const lo=z+minS*rate-slope*(radius-Math.max(root,Math.sqrt(perp2+minS*minS)));
+  const hi=z+maxS*rate+slope*(radius-Math.max(root,Math.sqrt(perp2+maxS*maxS)));
+  let changed=false;
+  for(let tooth=0;tooth<count;tooth++){
+   const h=tooth*spacing;
+   if(removeColumnBand(stock,index,lo+h,hi+h))changed=true;
+  }
+  return changed;
+ };
+}
 export function removeSweep(stock,a,b,p){
+ // Thread flanks and material displacement cannot be represented by one
+ // surface height. Keep the confirmed pilot, never mill the major diameter.
+ if(p.tool==='tap')return;
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
  // For a hanging slot the wide head enters once at the actual plunge point.
  // Do not infer that point from the drawing: the user can reverse the path.
@@ -403,6 +501,7 @@ export function removeSweep(stock,a,b,p){
  if((dovetail||slot)&&!plunge&&(Math.abs(a[2]-b[2])>1e-8||a[2]>=stock.top))return;
  // A lateral tool never cuts while lowering, lifting, or stationary.
  const ux=b[0]-a[0],uy=b[1]-a[1],length2=ux*ux+uy*uy;
+ if(profile.threadMill&&(!length2||Math.min(a[2],b[2])+profile.cutLow>=(stock.maxInitialHeight??stock.top)))return;
  if(profile.lateral&&(a[2]!==b[2]||!length2||a[2]+profile.cutLow>=(stock.maxInitialHeight??stock.top)))return;
  const special=isSpecialMill(p);
  let boundsRadius=r;
@@ -416,15 +515,17 @@ export function removeSweep(stock,a,b,p){
  const region=stock.region;
  if(region&&(Math.max(a[0],b[0])+boundsRadius<x0||Math.min(a[0],b[0])-boundsRadius>region.x1||
   Math.max(a[1],b[1])+boundsRadius<y0||Math.min(a[1],b[1])-boundsRadius>region.y1))return;
- if(!dovetail&&!slot&&!special&&!stock.formVoids?.size&&simulationSweep(stock,a,b,p,profile,boundsRadius))return;
+ if(!dovetail&&!slot&&!special&&!profile.threadMill&&!stock.formVoids?.size&&simulationSweep(stock,a,b,p,profile,boundsRadius))return;
  const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;
+ const thread=profile.threadMill?threadSweep(stock,a,b,p,profile,ux,uy,length2):null;
  const useProfile=special||p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit';
  const equator=profile.barrel?Math.min(a[2],b[2])+profile.peakHeight:Infinity;
  const ceiling=profile.barrel&&equator<(stock.maxInitialHeight??stock.top??Infinity)?barrelCeiling(profile,a,b):null;
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
   const index=j*nx+i,x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
+  if(thread){if(thread(index,x,y))changed=true;continue;}
   if(profile.lateral||dovetail||slot&&!plunge){
    // At fixed Z every horizontal cutter section sweeps a capsule.
    // The closest point on its centreline determines all cut intervals,

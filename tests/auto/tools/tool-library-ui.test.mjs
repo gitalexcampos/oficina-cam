@@ -4,12 +4,12 @@ import vm from 'node:vm';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
 import {I18N_DOVETAIL} from '../../../src/i18n/dovetail.js';
 import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
-import {syncToolPresets,readPresetLibrary} from '../../../src/tools/preset-library.js';
+import {syncToolPresets,readPresetLibrary,presetProposal,serializePresetLibrary,parsePresetLibrary} from '../../../src/tools/preset-library.js';
 
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
-function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,allowDovetail,allowSpecialMill}={}){
+function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,getDrillKind,allowDovetail,allowSpecialMill}={}){
  const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
@@ -27,7 +27,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getOperation,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const ui=initToolLibrary({getOperation,getDrillKind,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
  return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
@@ -158,7 +158,15 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  context.appStorage=()=>context.window.localStorage;
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
- const initialPresets=readPresetLibrary(h.storage);assert.equal(initialPresets.length,29);assert.equal(initialPresets.filter(record=>record.referenceCutter.tool==='drill'&&!record.needsReview).length,24);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
+ const initialPresets=readPresetLibrary(h.storage);assert.equal(initialPresets.length,71);
+ const taps=initialPresets.filter(record=>record.referenceCutter.tool==='tap');
+ assert.equal(taps.length,12);
+ assert.ok(taps.every(record=>record.needsReview&&record.operations.tap.rpm===null));
+ const chamfers=initialPresets.filter(record=>record.operations.chamfer);
+ assert.equal(chamfers.length,20);assert.ok(chamfers.every(record=>record.needsReview));
+ const threading=initialPresets.filter(record=>record.referenceCutter.tool==='threadMill');
+ assert.equal(threading.length,10);assert.ok(threading.every(record=>record.needsReview));
+ assert.equal(initialPresets.filter(record=>record.referenceCutter.tool==='drill'&&!record.needsReview).length,24);assert.equal(managerRefreshes,1);assert.equal(operationRefreshes,1);
  n.get('library-name').value='Nova ferramenta com presets';n.get('library-form').onsubmit({preventDefault(){}});
  const created=readToolLibrary(h.storage).find(tool=>tool.name==='Nova ferramenta com presets');assert.ok(created);
  let linked=readPresetLibrary(h.storage).filter(record=>record.toolId===created.id);
@@ -377,3 +385,157 @@ for(const [kind,geometry,readout] of [
  assert.match(input('taper-summary').textContent,/simulação/);
 }
 console.log('PASS: special milling profiles, manual registration, dimensions, preview, filtered picker and setup restrictions.');
+
+{
+ let operation='thread';
+ const h=harness({getOperation:()=>operation});
+ const input=key=>h.nodes.get('library-'+key),form=input('form'),lines=[];
+ input('v-profile').getContext=()=>({clearRect(){lines.length=0;},beginPath(){},lineTo(x,y){lines.push([x,y]);},closePath(){},fill(){},stroke(){}});
+ for(const key of ['diameter','flute','threadAngle','threadTeeth','threadPitchMin','threadPitchMax','neckDiameter','neckLength','shankDiameter','reach']){
+  Object.defineProperty(input(key),'valueAsNumber',{get(){return this.value===''?NaN:Number(this.value);}});
+ }
+ input('tool').value='threadMill';input('tool').onchange();
+ for(const key of ['threadAngle','threadTeeth','threadPitchMin','threadPitchMax','neckDiameter','neckLength','shankDiameter','reach']){
+  assert.equal(input(key).disabled,false);
+  assert.equal(input(key).required,true);
+  assert.ok(Number(input(key).value)>0);
+ }
+ assert.ok(lines.length>=10&&lines.flat().every(Number.isFinite));
+ input('name').value='M8 TEST';input('toolNumber').value='42';input('threadTeeth').value='3';
+ form.oninput({target:input('threadTeeth')});
+ form.onsubmit({preventDefault(){}});
+ assert.equal(readToolLibrary(h.storage).filter(t=>t.tool==='threadMill').length,2);
+ assert.ok(!readToolLibrary(h.storage).some(t=>t.toolNumber===42));
+ input('threadPitchMin').value='1.25';input('flute').value='3.7';
+ form.oninput({target:input('flute')});form.onsubmit({preventDefault(){}});
+ const tool=readToolLibrary(h.storage).find(t=>t.tool==='threadMill'&&t.toolNumber===42);
+ assert.equal(tool.threadTeeth,3);
+ const listed=()=>{h.ui.refreshPicker();return h.nodes.get('operation-library-select').children.some(o=>o.value===tool.id);};
+ assert.ok(listed());h.choose(tool.id);h.nodes.get('operation-library-use').click();
+ assert.deepEqual(h.applications[0],tool);
+ for(operation of ['bore','trace','profile2d','drill','face','parallel','scallop'])assert.equal(listed(),false);
+ input('new').click();assert.equal(input('threadTeeth').disabled,true);
+ input('list').value=tool.id;input('list').onchange();
+ assert.equal(input('threadTeeth').value,'3');
+}
+console.log('PASS: thread mill preview, invalid pitch, persistence and dedicated operation picker.');
+{
+ let mounted=true,operation='chamfer';
+ const h=harness({getOperation:()=>operation,allowSpecialMill:()=>mounted});
+ const picker=h.nodes.get('operation-library-select'),use=h.nodes.get('operation-library-use');
+ function visible(){
+  h.ui.refreshPicker();return readToolLibrary(h.storage).filter(tool=>picker.children.some(o=>o.value===tool.id));
+ }
+ const vbits=visible().filter(t=>t.tool==='vbit');
+ assert.equal(vbits.length,3);
+ assert.deepEqual(visible().map(t=>t.tool),['vbit','vbit','vbit','tapered-flat']);
+ const tapered=visible().at(-1);
+ h.choose(tapered.id);use.click();assert.deepEqual(h.applications[0],tapered);
+ mounted=false;assert.deepEqual(visible(),vbits);
+ h.choose(vbits[2].id);use.click();assert.deepEqual(h.applications[1],vbits[2]);
+ operation='thread';assert.ok(visible().every(t=>t.tool==='threadMill'));
+}
+console.log('PASS: chamfer library selection, V-bits, mounted tapered flat and operation isolation.');
+
+{
+ let kind='center';
+ const h=harness({getOperation:()=> 'drill',getDrillKind:()=>kind});
+ const field=id=>h.nodes.get('library-'+id),visible=()=>{
+  h.ui.refreshPicker();
+  return readToolLibrary(h.storage).filter(tool=>h.nodes.get('operation-library-select').children.some(o=>o.value===tool.id));
+ };
+ const legacy=readToolLibrary(h.storage).filter(tool=>tool.tool==='drill'),saved=[];
+ assert.ok(legacy.length>0&&legacy.every(tool=>!Object.hasOwn(tool,'drillKind')));
+ for(kind of ['center','reamer','countersink','boring']){
+  assert.deepEqual(visible(),[]);
+  if(kind==='boring')assert.throws(()=>h.ui.getDefaultForOperation('drill',kind),/Mandrilamento/);
+  else {
+   const example=h.ui.getDefaultForOperation('drill',kind);
+   assert.equal(example.drillKind,kind);assert.equal(example.feed,undefined);assert.equal(example.rpm,undefined);
+   assert.equal(example.id,undefined);assert.ok(!readToolLibrary(h.storage).some(t=>t.toolNumber===example.toolNumber));
+  }
+  field('new').click();field('name').value='T '+kind;field('tool').value='drill';field('tool').onchange();
+  assert.equal(field('drill-kind-field').hidden,false);
+  field('drillKind').value=kind;field('drillKind').onchange();
+  assert.equal(field('feed').value,'');assert.equal(field('rpm').value,'');
+  assert.equal(field('drill-pilot-length-field').hidden,kind!=='center');
+  assert.equal(field('drill-pilot-angle-field').hidden,kind!=='center');
+  assert.equal(field('drill-angle-field').hidden,kind==='boring');
+  assert.equal(field('boring-hint').hidden,kind!=='boring');
+  assert.equal(field('feedPerTooth').required,false,'an optional drill feed cannot require a derived chip load');
+  if(kind==='boring')for(const [id,v] of Object.entries({diameter:16,flutes:1,flute:20}))field(id).value=String(v);
+  const submit=()=>field('form').onsubmit({preventDefault(){}});
+  if(kind==='center'){
+   field('drillPilotLength').value='0.01';submit();assert.equal(field('message').dataset.kind,'error');
+   field('drillPilotLength').value='2.5';field('drillTipDiameter').value='0';
+   field('form').oninput({target:field('drillTipDiameter')});assert.equal(field('drillPilotLength').disabled,true);
+   field('drillTipDiameter').value='2';field('form').oninput({target:field('drillTipDiameter')});
+  }
+  submit();
+  const tool=readToolLibrary(h.storage).find(t=>t.drillKind===kind);
+  assert.ok(tool,field('message').textContent);saved.push(tool);
+  assert.equal(tool.feed,undefined);assert.equal(tool.rpm,undefined);
+  if(kind==='boring'){
+   assert.equal(field('use').disabled,true);assert.equal(tool.drillAngle,undefined);assert.deepEqual(visible(),[]);
+  }else{
+   assert.deepEqual(visible(),[tool]);assert.deepEqual(h.ui.getDefaultForOperation('drill',kind),tool);
+   h.choose(tool.id);h.nodes.get('operation-library-use').click();assert.deepEqual(h.applications.at(-1),tool);
+  }
+ }
+ kind='twist';assert.deepEqual(visible(),legacy);
+ const tools=readToolLibrary(h.storage),records=syncToolPresets(h.storage,tools);
+ const backup=parsePresetLibrary(serializePresetLibrary(records));
+ assert.deepEqual(backup,records);
+ for(const tool of saved){
+  const profiles=backup.filter(p=>p.toolId===tool.id);
+  assert.equal(profiles.length,tool.drillKind==='boring'?0:6);
+  for(const p of profiles){
+   assert.ok(p.needsReview&&p.feed===null&&p.rpm===null);
+   assert.equal(p.referenceCutter.drillKind,tool.drillKind);
+  }
+ }
+ const center=saved[0],centerPreset=backup.find(p=>p.toolId===center.id);
+ Object.assign(centerPreset,{feed:100,rpm:3000,needsReview:false});Object.assign(centerPreset.operations.drill,{feed:100,rpm:3000});
+ const params={...center,operation:'drill',drillCycle:'center'};
+ assert.deepEqual(presetProposal(centerPreset,params,{tools}).changes,{feed:100,rpm:3000});
+ assert.ok(presetProposal(centerPreset,{...params,drillPilotLength:2.6},{tools}).blocked);
+ const twistPreset=backup.find(p=>p.toolId===legacy[0].id);
+ assert.equal(presetProposal(twistPreset,{...legacy[0],operation:'drill',drillCycle:'chipBreak'},{tools}).changes.drillPeck,twistPreset.operations.drill.drillPeck);
+}
+console.log('PASS: drill subtype registration, geometry, legacy filtering, unregistered examples and backup/preset isolation.');
+
+{
+ let operation='tap';
+ const h=harness({getOperation:()=>operation}),f=key=>h.nodes.get('library-'+key);
+ const visible=()=>{
+  h.ui.refreshPicker();
+  return readToolLibrary(h.storage).filter(tool=>h.nodes.get('operation-library-select').children.some(o=>o.value===tool.id));
+ };
+ const references=visible();
+ assert.deepEqual(references.map(t=>[t.tapKind,t.pilotDiameter]),[['cut',5],['form',5.55]]);
+ for(const ref of references){
+  h.choose(ref.id);h.nodes.get('operation-library-use').click();assert.deepEqual(h.applications.at(-1),ref);
+ }
+ const example=h.ui.getDefaultForOperation('tap');
+ assert.deepEqual(example,references[0]);assert.equal(example.rpm,undefined);assert.equal(example.threadPitch,1);
+ f('new').click();f('tool').value='tap';f('tool').onchange();
+ assert.equal(f('feed').readOnly,true);assert.equal(f('feedPerTooth').disabled,true);
+ assert.equal(f('plunge').disabled,true);assert.equal(f('rpm').value,'');
+ for(const key of ['threadPitch','tapLeadLength','pilotDiameter','threadHand','tapKind','reach','shankDiameter'])assert.equal(f(key).required,true,key);
+ f('rpm').value='350';f('threadPitch').value='0.75';f('form').oninput({target:f('threadPitch')});
+ assert.equal(f('feed').value,'262.5');
+ f('flutes').value='4';f('form').oninput({target:f('flutes')});assert.equal(f('feed').value,'262.5');
+ f('tapKind').value='form';f('tapKind').onchange();
+ for(const key of ['pilotDiameter','tapLeadLength','rpm','feed'])assert.equal(f(key).value,'');
+ f('name').value='TEST';f('threadHand').value='left';f('pilotDiameter').value='5.7';f('tapLeadLength').value='2';
+ f('form').onsubmit({preventDefault(){}});
+ const saved=visible().find(t=>t.name==='TEST');assert.ok(saved,f('message').textContent);
+ assert.equal(saved.threadHand,'left');assert.equal(saved.tapKind,'form');assert.equal(saved.rpm,undefined);
+ h.choose(saved.id);h.nodes.get('operation-library-use').click();assert.deepEqual(h.applications.at(-1),saved);
+ assert.deepEqual(h.ui.getDefaultForOperation('tap'),saved);
+ for(operation of ['drill','thread','bore','chamfer','screwSeat','face','parallel','trace','profile2d','adaptive3d']){
+  assert.equal(visible().some(t=>t.tool==='tap'),false,operation);
+ }
+ f('new').click();assert.equal(f('feed').readOnly,false);assert.equal(f('feedPerTooth').disabled,false);
+}
+console.log('PASS: tap library examples, exact pitch feed, pilot reset, tool selection and isolation.');

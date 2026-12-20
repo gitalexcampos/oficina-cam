@@ -5,8 +5,8 @@ import {cutterProfile,isUndercutTool,isSpecialMill} from '../tools/cutter.js';
 
 // Use exactly the mounting distances and component envelopes that are checked
 // for collisions. The mesh of the workpiece never limits the visible stickout.
-const shapeKeys=['tool','diameter','flute','taperAngle','cornerRadius','barrelRadius','leadAngle','bodyDiameter','bodyLength','vAngle','tipDiameter','drillAngle',
- 'reach','shankDiameter','holderDiameter','holderLength','dovetailAngle','neckDiameter','neckLength','neckCutting'];
+const shapeKeys=['tool','diameter','flute','taperAngle','cornerRadius','barrelRadius','leadAngle','bodyDiameter','bodyLength','vAngle','tipDiameter','drillAngle','drillKind','drillTipDiameter','drillPilotLength','drillPilotAngle',
+ 'reach','shankDiameter','holderDiameter','holderLength','dovetailAngle','neckDiameter','neckLength','neckCutting','threadAngle','threadTeeth','threadPitchMin','threadPitchMax'];
 let lastShape;
 function toolShape(p){
  const points=p.tool==='form'?JSON.stringify(p.formProfile):null;
@@ -22,12 +22,11 @@ function toolShape(p){
    if(profile.form)return {name:c.name,radius:c.radius,rings:profile.sections.map(([z,r])=>({z:z+profile.cutLow,r})),
     lateral:profile.lateral,flared:profile.lateral?null:profile};
    if(profile.roundover)flared=profile;
-   if(isSpecialMill(p))heights.push(...profile.sectionHeights);
+   if(isSpecialMill(p)||profile.threadMill||p.tool==='drill')heights.push(...profile.sectionHeights);
    else if(p.tool==='ball'||p.tool==='tapered-ball'){
     const r=p.diameter/2,angle=Math.PI/2-(p.tool==='ball'?0:p.taperAngle*Math.PI/180);
     for(let i=1;i<=16;i++)heights.push(r*(1-Math.cos(angle*i/16)));
    }else if(p.tool==='vbit')heights.push(profile.coneHeight);
-   else if(p.tool==='drill')heights.push(profile.offset(c.radius));
   }
   const rings=heights.filter(z=>z===c.low||z<c.high-1e-9).concat(c.high)
    .filter((z,i,array)=>!i||z>array[i-1]).map(z=>({z,r:c.radiusAt(z)}));

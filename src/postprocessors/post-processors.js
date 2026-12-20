@@ -1,4 +1,5 @@
 import {isLateralForm} from '../tools/cutter.js';
+import {helixPostEnabled} from '../cam/helix.js';
 import {ncTranslator,ncOperationName,ncToolName} from './nc-language.js';
 import {ncControllerMessages} from './nc-controller-messages.js';
 import {ncProgramMessages} from './nc-program-messages.js';
@@ -39,7 +40,7 @@ export function* coolantLines(lines,mode){
  for(const line of lines){
   if(on&&line==='M5'){yield 'M9';on=false;}
   yield line;
-  if(/^S\d+ M3$/.test(line)){yield start;on=true;}
+  if(/^S\d+ M[34]$/.test(line)){yield start;on=true;}
  }
 }
 export function linuxCncBlendTolerance(p){
@@ -53,8 +54,9 @@ export function linuxCncBlendTolerance(p){
 export function ncMotionComment(key,options,p){
  const post=getPostProcessor(options.indexedPost??options.postProcessor);
  if(key==='arc2'||key==='arc3'){
-  if(post.ddcs)return '';
-  if(post.id==='estlcam')key='arc2';
+  if(p.operation==='bore'||p.operation==='thread'||p.operation==='screwSeat')key=helixPostEnabled(post.id)&&!options.linearArcs?'helicalXY':'linearXYZ';
+  else if(post.ddcs)return '';
+  else if(post.id==='estlcam')key='arc2';
  }else if(post.id==='grbl')key='grbl';
  else if(post.id==='linuxcnc')key=p.pathControl==='exact'||linuxCncBlendTolerance(p)===0?'linuxExact':'linuxBlend';
  else if(post.id!=='mach3'&&post.id!=='mach4')return '';
@@ -290,7 +292,10 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
   if(post.ddcs){
    if(/^G1[89]\b/.test(line)||/^G[23] /.test(line)&&!(ddcsArcs&&radiusBlock(line)))invalid();
    if(line==='G4 P3')line='G4 P3000';
-   else if(/^G4 /.test(line))invalid();
+   // Explicit drill dwells are already in milliseconds, even G04 P3.
+   else if(/^G0?4(?!\d)/.test(line)){
+    if(!/^G04 P[1-9]\d{0,4}$/.test(line)||Number(line.slice(5))>60000)invalid();
+   }
   }
   if(linux&&line==='M30')line='M2';
   yield postOutputLine(line,post,rotary,ddcsArcs);

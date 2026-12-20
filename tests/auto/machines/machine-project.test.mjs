@@ -17,4 +17,12 @@ for(const invalid of [null,false,[],{...configured,maxFeed:0},{...configured,acc
  assert.throws(()=>serializeProject({...state,machine:invalid}));const damaged=JSON.parse(encoded);damaged.machine=invalid;assert.throws(()=>parseProject(JSON.stringify(damaged)),'malformed machine configuration cannot silently become the default');
 }
 const external={...configured,nativePath:'C:\\private\\machine.json',handle:{name:'do not save'},controllerPassword:'not a profile field'},safe=serializeProject({...state,machine:external});assert.equal(safe.includes('private'),false);assert.equal(safe.includes('controllerPassword'),false);assert.deepEqual(parseProject(safe).machine,validateMachineProfile(configured),'only validated machine fields are portable');
+{
+ const tapping={controller:'linuxcnc',synchronized:true,positionFeedback:true,reversible:true,minRPM:100,maxRPM:600,overrun:.8};
+ const data=serializeProject({...state,machine:{...configured,tapping}}),restored=parseProject(data);
+ assert.deepEqual(restored.machine.tapping,tapping);assert.equal(serializeProject(restored),data);
+ const damaged=JSON.parse(data);delete damaged.machine.tapping.overrun;
+ assert.throws(()=>parseProject(JSON.stringify(damaged)),/G33\.1/);
+ assert.equal(legacy.machine.tapping,undefined);
+}
 console.log('PASS: portable machine snapshot, legacy defaults, strict explicit validation, independent nested state and no geometry/selection/tool invalidation from machine or library edits.');

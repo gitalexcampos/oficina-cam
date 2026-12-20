@@ -1,3 +1,4 @@
+import {hasSpecialDrillProfile} from '../tools/drill-profile.js';
 import {roughingKernel} from '../cam/roughing-kernel.js';
 
 // One private instance per live stock. Nothing is serialized into the project
@@ -28,7 +29,7 @@ export function bindSimulationStock(stock){
 }
 
 export function cutterKernelParameters(p,profile){
- const kind=tools.indexOf(p.tool);
+ const kind=hasSpecialDrillProfile(p)?-1:tools.indexOf(p.tool);
  const tip=kind===4?p.tipDiameter/2:p.diameter/2;
  const slope=kind===4?Math.tan(p.vAngle*Math.PI/360):kind===2?Math.tan(p.taperAngle*Math.PI/180):0;
  return [kind,profile.radius,tip,profile.tangentRadius??0,profile.tangentZ??0,slope,kind===3?profile.offset(profile.radius):0];

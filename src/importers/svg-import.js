@@ -1,4 +1,4 @@
-import {svgPathData,svgTokens,svgMatrix,svgTransform} from './svg-curves.js';
+import {svgCircleData,svgPathData,svgTokens,svgMatrix,svgTransform} from './svg-curves.js';
 
 import {dxfBounds} from './dxf.js';
 
@@ -62,10 +62,15 @@ export function readSVG(text,scale=1){
   if(tag==='g'||tag==='svg'&&node===root){for(const child of node.children)walk(child,mat,style,level+1);return;}
   if(style.visibility==='hidden'||style.visibility==='collapse')return;
   const n=k=>length(attr(k)),ellipse=(cx,cy,rx,ry)=>'M '+(cx+rx)+' '+cy+' A '+[rx,ry,0,0,1,cx-rx,cy,rx,ry,0,0,1,cx+rx,cy].join(' ')+' Z';
-  let data;
+  let data,circle;
   if(tag==='path')data=attr('d')??'';
   else if(tag==='line')data='M '+n('x1')+' '+n('y1')+' L '+n('x2')+' '+n('y2');
-  else if(tag==='circle'||tag==='ellipse'){const rx=n(tag==='circle'?'r':'rx'),ry=n(tag==='circle'?'r':'ry');if(rx===0||ry===0)return;data=ellipse(n('cx'),n('cy'),rx,ry);}
+  else if(tag==='circle'||tag==='ellipse'){
+   const rx=n(tag==='circle'?'r':'rx'),ry=n(tag==='circle'?'r':'ry');if(rx===0||ry===0)return;
+   const cx=n('cx'),cy=n('cy');
+   if(tag==='circle')circle=svgCircleData(cx,cy,rx,mat);
+   if(!circle)data=ellipse(cx,cy,rx,ry);
+  }
   else if(tag==='polyline'||tag==='polygon'){const pts=svgTokens(attr('points')??'');if(pts.length%2)throw Error('Coordenadas ou caminho SVG inválidos.');if(pts.length<4)return;data='M '+pts.join(' ')+(tag==='polygon'?' Z':'');}
   else if(tag==='rect'){
    const x=n('x'),y=n('y'),w=n('width'),h=n('height');if(w<=0||h<=0)return;
@@ -78,7 +83,7 @@ export function readSVG(text,scale=1){
   const rule=fill==='none'||clearFill||zeroOpacity(style['fill-opacity'])?'none':style['fill-rule']??'nonzero';
   if(!['none','nonzero','evenodd'].includes(rule))throw Error('Regra de preenchimento SVG inválida.');
   const group=groups++;
-  for(const path of svgPathData(data,mat)){
+  for(const path of circle?[circle]:svgPathData(data,mat,undefined,tag!=='circle')){
    const first=segments.length;
    if(first+path.edges.length>40000)throw Error('O vetor excede o limite de segmentos.');
    for(const edge of path.edges)segments.push(edge);

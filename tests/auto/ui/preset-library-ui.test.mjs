@@ -219,3 +219,64 @@ console.log('PASS: tool-linked preset editor, five materials per cutter, isolate
  h.choose(h.tools[0].id);assert.equal(h.node('stepPercent').parentElement.hidden,false);assert.equal(h.node('stepPercent').required,true);assert.equal(h.node('drillPeck').parentElement.hidden,true);
 }
 console.log('PASS: drilling preset form, material selection, custom material, and explicit apply for both cycles.');
+
+{
+ const h=harness(),v=saveLibraryTool(h.storage,{name:'Chanfrar',toolNumber:8,tool:'vbit',diameter:6,tipDiameter:.2,vAngle:90,flute:3,feed:600,plunge:120,rpm:12000});
+ Object.assign(h.current,v,{operation:'chamfer',libraryToolId:v.id,reach:null,chamferWidth:.7});
+ h.ui.openForCurrent(v.id);
+ const original=h.choose(v.id,'softwood');
+ assert.deepEqual(h.node('operation').children.map(option=>option.value),['chamfer']);
+ for(const key of ['stepPercent','depthPercent','drillPeck'])assert.equal(h.node(key).parentElement.hidden,true);
+ assert.equal(h.node('plunge').parentElement.hidden,false);
+ assert.equal(h.node('use').disabled,true);
+ h.edit('feed',590);h.edit('plunge',90);h.submit();
+ assert.deepEqual(savedRecord(h,original.id).operations.chamfer,{feed:590,rpm:12000,plunge:90});
+ h.node('use').click();assert.deepEqual(h.applications.at(-1).change,{feed:590,rpm:12000,plunge:90});
+ assert.equal(h.current.chamferWidth,.7);
+ h.node('new').click();h.edit('name','Material para chanfro');h.edit('feed',450);h.submit();
+ assert.equal(h.records.find(record=>record.name==='Material para chanfro').operations.chamfer.feed,450);
+ h.choose(h.tools[0].id);assert.equal(h.node('stepPercent').parentElement.hidden,false);
+}
+console.log('PASS: chamfer cutter material presets require review and never replace geometry.');
+
+{
+ const h=harness(),drill=saveLibraryTool(h.storage,{name:'Helicoidal',toolNumber:20,tool:'drill',diameter:6,drillAngle:118,flute:20});
+ Object.assign(h.current,drill,{operation:'drill',libraryToolId:drill.id,drillCycle:'peck',reach:null});
+ h.ui.openForCurrent(drill.id);
+ const initial=h.choose(drill.id,'softwood');
+ h.edit('rpm',2400);h.edit('feed',300);h.edit('drillPeck',2);h.submit();
+ const reamer=saveLibraryTool(h.storage,{...drill,drillKind:'reamer',name:'Alargador',drillAngle:90,drillTipDiameter:5.6},drill);
+ const boring=saveLibraryTool(h.storage,{name:'Mandrilar',toolNumber:21,tool:'drill',drillKind:'boring',diameter:15,flute:18,flutes:1});
+ Object.assign(h.current,reamer,{drillCycle:'ream'});
+ h.ui.openForCurrent(reamer.id);
+ assert.equal(h.node('tool').children.some(item=>item.value===boring.id),false);
+ const changed=h.choose(reamer.id,'softwood');
+ assert.equal(changed.id,initial.id);assert.equal(changed.needsReview,true);
+ assert.equal(h.node('feed').value,'');assert.equal(h.node('rpm').value,'');
+ assert.equal(h.node('drillPeck').parentElement.hidden,true);assert.equal(h.node('use').disabled,true);
+ h.edit('feed',125);h.edit('rpm',1800);h.submit();
+ assert.deepEqual(savedRecord(h,initial.id).operations.drill,{feed:125,rpm:1800,drillPeck:null});
+ h.node('use').click();assert.deepEqual(h.applications.at(-1).change,{feed:125,rpm:1800});
+ assert.equal(h.current.drillCycle,'ream');
+}
+console.log('PASS: drill subtype changes require new rates, hide peck and exclude boring tools.');
+
+{
+ const h=harness();
+ const tap=saveLibraryTool(h.storage,{name:'M6 test',toolNumber:32,tool:'tap',tapKind:'cut',threadHand:'right',threadPitch:.75,
+  pilotDiameter:5.25,tapLeadLength:2,diameter:6,flute:12,reach:25,shankDiameter:6,flutes:3,rpm:500});
+ Object.assign(h.current,tap,{operation:'tap',libraryToolId:tap.id});
+ h.ui.openForCurrent(tap.id);
+ const original=h.choose(tap.id,'steel');
+ assert.equal(h.node('feed').readOnly,true);assert.equal(h.node('rpm').value,'');
+ for(const key of ['stepPercent','depthPercent','plunge','feedPerTooth','drillPeck'])assert.equal(h.node(key).parentElement.hidden,true,key);
+ h.edit('rpm',350);assert.equal(h.node('feed').value,'262.5');h.submit();
+ const record=savedRecord(h,original.id);
+ assert.deepEqual(record.operations,{tap:{rpm:350}});assert.equal(record.needsReview,false);
+ h.node('use').click();assert.deepEqual(h.applications.at(-1).change,{rpm:350});
+ h.node('new').click();assert.equal(h.node('rpm').value,'');
+ h.edit('name','Tap test material');h.edit('rpm',300);h.submit();
+ assert.deepEqual(h.records.find(p=>p.name==='Tap test material').operations.tap,{rpm:300});
+ h.choose(h.tools[0].id);assert.equal(h.node('feed').readOnly,false);assert.equal(h.node('feedPerTooth').parentElement.hidden,false);
+}
+console.log('PASS: tap presets keep only reviewed RPM and show synchronized feed.');

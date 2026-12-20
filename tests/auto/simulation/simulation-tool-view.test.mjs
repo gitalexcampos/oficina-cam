@@ -28,6 +28,9 @@ function display(p,options={},pitch=0,roll=0){
 
 for(const p of [base,{...base,tool:'ball'},{...base,tool:'tapered-ball',taperAngle:8},
  {...base,tool:'drill',drillAngle:118},{...base,tool:'drill',drillAngle:180},
+ {...base,tool:'drill',drillAngle:90,drillKind:'center',drillTipDiameter:2,drillPilotLength:3,drillPilotAngle:118},
+ {...base,tool:'drill',drillAngle:90,drillKind:'countersink',drillTipDiameter:2},
+ {...base,tool:'drill',drillAngle:90,drillKind:'reamer',drillTipDiameter:5.5},
  {...base,tool:'vbit',vAngle:60,tipDiameter:0},{...base,tool:'vbit',vAngle:15,tipDiameter:.7},
  dovetail,{...dovetail,neckLength:0},{...dovetail,neckDiameter:5},{...dovetail,dovetailAngle:20},
  {...base,reach:15},{...base,reach:null},{...base,shankDiameter:null},{...base,holderLength:null}]){

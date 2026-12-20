@@ -1,3 +1,6 @@
+import {validateTapGeometry} from '../tools/tap-tool.js';
+import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
+import {validateThreadSelection} from '../cam/2d/thread-standards.js';
 import {shareConfigurationModel,configurationCADSources} from './configuration-model.js';
 import {compressProjectText,decompressProjectText,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
 import {validateAdaptive3DMotion,validatePlanarStrategy} from '../cam/adaptive/adaptive-3d-motion.js';
@@ -7,7 +10,7 @@ import {photoFinishSettings} from '../images/photo-finish.js';
 import {reliefSettings} from '../images/heightmap.js';
 import {validateReliefEditor} from '../images/relief-project.js';
 import {validateVectorEditor} from '../images/vector-project.js';
-import {DRILL_MAX_HOLES} from '../cam/2d/drilling.js';
+import {DRILL_MAX_HOLES,drillKindForCycle,needsDrillPilot} from '../cam/2d/drilling.js';
 import {dxfStockModel,validateDXFDrawing,dxfPaths,dxfTracePaths} from '../importers/dxf.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
 import {normalizeFormProfile} from '../tools/form-profile.js';
@@ -175,9 +178,9 @@ function projectWorkbench(input,rotary,assembly,operations){
 }
 const projectMaxTriangles=250000,projectMaxOperations=20,projectMaxTools=500;
 const projectPocketOperations=new Set(['contours2d','adaptive2d']);
-const projectDXFProfileOperations=new Set(['vcarve','trace','profile2d',...projectPocketOperations]);
-const projectNumericParameters=['formRoughStepdown','formRoughAllowance','formFinishNumber','barrelRadius','cornerRadius','leadAngle','bodyDiameter','bodyLength','slotWidth','jointClearance','jointBand','jointStepover','jointStepdown','jointFinishNumber','dovetailAngle','neckDiameter','neckLength','scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','adaptive2dHelixDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
-const projectParameterEnums={slotMode:['side','hanger'],jointType:['male','female'],jointRoughing:['full','limited','none'],profileLineSide:['center','left','right'],drillCycle:['simple','peck'],silhouetteSide:['inside','outside'],operation:['scallop','zContour','vcarve','photo','trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['flat','ball','tapered-ball','drill','vbit','dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom','spoilboard'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket','model-lines'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
+const projectDXFProfileOperations=new Set(['vcarve','trace','chamfer','profile2d',...projectPocketOperations]);
+const projectNumericParameters=['seatDiameter','seatDepth','seatAngle','seatPilotDepth','seatTipOffset','chamferWidth','chamferDepth','chamferTipOffset','chamferPasses','boreDiameter','pilotDiameter','finishPasses','axialAllowance','radialCorrection','tapLeadLength','threadPitch','threadDiameter','threadMinorDiameter','threadStarts','threadPasses','threadAngle','threadTeeth','threadPitchMin','threadPitchMax','holeClearance','formRoughStepdown','formRoughAllowance','formFinishNumber','barrelRadius','cornerRadius','leadAngle','bodyDiameter','bodyLength','slotWidth','jointClearance','jointBand','jointStepover','jointStepdown','jointFinishNumber','dovetailAngle','neckDiameter','neckLength','scallopHeight','zSlopeMin','zSlopeMax','vAngle','tipDiameter','drillAngle','drillPeck','drillRetract','drillChipLift','drillDwell','drillTipDiameter','drillPilotAngle','drillPilotLength','drillPilotDepth','contourDepth','profileOffset','smoothingTolerance','parallelAngle','profileWidth','profileRampAngle','profileTabWidth','profileTabHeight','profileTabSpacing','profileTabCount','meshTolerance','adaptiveLoad','adaptiveFineStep','adaptiveHelixDiameter','adaptiveRampAngle','adaptive2dRampAngle','adaptive2dHelixDiameter','taperAngle','diameter','step','resolution','feed','plunge','rpm','safe','depth','flute','reach','shankDiameter','holderDiameter','holderLength','allowance','margin','marginX','marginY','top','bottomMargin','originPoint','originX','originY','originZValue','faceZ','faceExtension','faceMarginX','faceMarginY','faceExtraPasses','limitTopOffset','limitBottomOffset','cavityHeight','faceAngle'];
+const projectParameterEnums={seatType:['countersink','counterbore','spotface'],chamferMode:['sharp','existing'],chamferDimension:['width','depth'],millDirection:['climb','conventional'],boreMode:['helical','circular'],threadStandard:['iso','fine','unc','unf','custom'],tapKind:['cut','form'],threadHand:['right','left'],threadSide:['internal','external'],slotMode:['side','hanger'],jointType:['male','female'],jointRoughing:['full','limited','none'],profileLineSide:['center','left','right'],drillCycle:['simple','peck','chipBreak','dwell','center','ream','countersink'],drillKind:['twist','center','countersink','reamer'],drillDwellUnit:['seconds','milliseconds'],silhouetteSide:['inside','outside'],operation:['chamfer','scallop','zContour','vcarve','photo','trace','parallel','rough','face','contours2d','profile2d','adaptive3d','adaptive2d','drill','bore','thread','screwSeat','tap'],profilePassMode:['single','multiple'],profileTabShape:['rectangular','triangular'],profileTabPosition:['distance','count','manual'],pathControl:['continuous','exact'],meshMode:['fixed','adaptive'],contourHeight:['previous','surface','lower'],contourDepthMode:['fixed','model'],originAxis:['x+','x-','y+','y-'],tool:['tap','threadMill','flat','ball','tapered-ball','drill','vbit','dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'],direction:['x','y'],originRef:['model','stock','custom'],originZ:['model-top','stock-top','bottom','stock-bottom','custom'],faceZRef:['stock-top'],facePattern:['zigzag','oneway'],limitTopRef:['stock-top','model-top','model-bottom','custom'],limitBottomRef:['stock-top','model-top','model-bottom','stock-bottom','custom','spoilboard'],areaMode:['stock','silhouette','faces','cavity','cad-profile','dxf-profile','cad-pocket','model-lines'],cavityHeightMode:['auto','manual'],faceSelectionMode:['planar','curved']};
 const projectSetupKeys=['originAxis','margin','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 
 function projectObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
@@ -279,7 +282,7 @@ function projectToolSnapshot(item){
 
 function projectLineSelection(input,budget){
  const stale='A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.';
- if(input.operation!=='profile2d'||budget.rotary||budget.scope)throw Error(stale);
+ if(!['profile2d','chamfer'].includes(input.operation)||budget.rotary||budget.scope)throw Error(stale);
  const lines=input.profileLines===undefined?[]:input.profileLines;
  if(!Array.isArray(lines)||lines.length>2000)throw Error(stale);
  budget.points+=lines.length*2;
@@ -399,8 +402,28 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(out.areaMode==='model-lines')out.profileLines=projectLineSelection(input,budget);
  else if(input.profileLines!==undefined)throw Error('A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.');
  if((out.operation==='drill')!==(out.tool==='drill'))throw Error('Furação exige uma broca.');
- if(out.operation==='drill'){
-  if(out.areaMode!=='stock'||!['simple','peck'].includes(out.drillCycle)||!Array.isArray(input.drillHoles)||input.drillHoles.length>DRILL_MAX_HOLES)throw Error('Seleção de furação inválida.');
+ if((out.operation==='thread')!==(out.tool==='threadMill')||out.operation==='bore'&&out.tool!=='flat')throw Error('Ferramenta incompatível com a operação.');
+ if((out.operation==='tap')!==(out.tool==='tap')||out.operation==='tap'&&budget.rotary)throw Error('Use um macho em uma montagem de três eixos.');
+ if(out.operation==='tap'&&!draft)validateTapGeometry(out);
+ if(out.operation==='screwSeat'){
+  out.seatSize=projectEnum(input.seatSize,['custom',...SCREW_SIZES],'Parafuso');
+  if(budget.rotary||!draft&&(!out.seatType||!isMillCompatible(out,out.operation)))throw Error('Ferramenta incompatível com esta operação ou montagem.');
+ }
+ if(out.operation==='chamfer'){
+  out.blankConfirmed=projectBool(input.blankConfirmed??false,'Preparação');
+  if(budget.rotary||!draft&&!isMillCompatible(out,out.operation))throw Error('Ferramenta incompatível com esta operação ou montagem.');
+ }
+ if(out.operation==='thread'){
+  if(input.threadSize!==undefined)out.threadSize=projectText(input.threadSize,'Rosca',48,true);
+  if(!draft)validateThreadSelection(out);
+ }
+ if(['drill','bore','thread','screwSeat','tap'].includes(out.operation)){
+  if(out.operation==='drill'&&!draft){
+   if((out.drillKind??'twist')!==drillKindForCycle(out.drillCycle))throw Error('Escolha uma ferramenta compatível com o ciclo de furação.');
+   if(budget.rotary&&!['simple','peck'].includes(out.drillCycle))throw Error('Este ciclo de furação exige uma montagem de 3 eixos.');
+  }
+  if(out.operation!=='drill'||needsDrillPilot(out))out.blankConfirmed=projectBool(input.blankConfirmed??false,'Preparação');
+  if(out.areaMode!=='stock'||out.operation==='drill'&&!projectParameterEnums.drillCycle.includes(out.drillCycle)||!Array.isArray(input.drillHoles)||input.drillHoles.length>DRILL_MAX_HOLES)throw Error('Seleção de furação inválida.');
   out.drillHoles=input.drillHoles.map(hole=>{
    projectObject(hole,'Centro de furação');
    const kind=projectEnum(hole.kind,['manual','step','dxf'],'Origem do centro'),xy=projectCADXY(hole.xy,'Centro de furação',kind==='step'?scope:null);
@@ -460,7 +483,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
    out.cadPocket={...geometry,matchKey:matchKey(floor.matchKey,'Identificação do fundo CAD')};
   }
  }
- if(out.areaMode==='cad-profile'&&out.operation!=='profile2d')throw Error('O perfil CAD é exclusivo do Contorno 2D.');
+ if(out.areaMode==='cad-profile'&&!['profile2d','chamfer'].includes(out.operation))throw Error('O perfil CAD é exclusivo do Contorno 2D.');
  const readCADProfile=value=>{
   if(out.areaMode!=='cad-profile')throw Error('Perfil CAD sem modo de seleção correspondente.');
   const profile=projectObject(value,'Perfil CAD');
@@ -483,7 +506,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  }else if(input.cadProfile!==undefined)out.cadProfile=readCADProfile(input.cadProfile);
  if(input.dxfProfileIds!==undefined){
   if(!projectDXFProfileOperations.has(out.operation)||out.areaMode!=='dxf-profile'||!Array.isArray(input.dxfProfileIds)||input.dxfProfileIds.length>40000)throw Error('Seleção DXF inválida.');
-  out.dxfProfileIds=input.dxfProfileIds.map(id=>out.operation==='trace'&&typeof id==='string'&&/^s(?:0|[1-9]\d{0,4})$/.test(id)&&Number(id.slice(1))<40000?id:projectInteger(id,'Perfil DXF',0,39999));
+  out.dxfProfileIds=input.dxfProfileIds.map(id=>['trace','chamfer'].includes(out.operation)&&typeof id==='string'&&/^s(?:0|[1-9]\d{0,4})$/.test(id)&&Number(id.slice(1))<40000?id:projectInteger(id,'Perfil DXF',0,39999));
   if(new Set(out.dxfProfileIds).size!==out.dxfProfileIds.length)throw Error('Seleção DXF repetida.');
  }
  if(Object.hasOwn(input,'profileTabs'))out.profileTabs=projectBool(input.profileTabs,'Guias do contorno externo');
@@ -667,7 +690,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,packing=
  }
  const axis=rotary&&input.machine?.rotaryA;
  if(axis&&selectedCAD.some(p=>p.rotaryAngle<axis.minAngle||p.rotaryAngle>axis.maxAngle))invalidRotaryProject();
- if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo'].includes(p.operation)||
+ if(rotary&&selectedCAD.some(p=>p.restMachining||['trace','vcarve','photo','chamfer'].includes(p.operation)||
   p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
   p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous'))
   invalidRotaryProject();
@@ -1126,7 +1149,7 @@ function projectFileData(input,packing=false){
  const hasTrace=operations.some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit'||isUndercutTool(tool));
  const hasPhoto=operations.some(item=>item.parameters.operation==='photo');
  const hasVCarve=operations.some(item=>item.parameters.operation==='vcarve');
- const version=operations.some(item=>item.parameters.photo?.finish)?projectPhotoFinishVersion:state.source?.vectorEditor?projectVectorEditorVersion:state.source?.reliefEditor?projectEditorVersion:drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>item.parameters.operation==='drill')||state.tools.some(tool=>tool.tool==='drill')?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
+ const version=operations.some(item=>item.parameters.photo?.finish)?projectPhotoFinishVersion:state.source?.vectorEditor?projectVectorEditorVersion:state.source?.reliefEditor?projectEditorVersion:drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>['drill','bore','thread','screwSeat','tap'].includes(item.parameters.operation))||state.tools.some(tool=>['drill','threadMill','tap'].includes(tool.tool))?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  // An older reader must never silently regenerate a different cutting strategy.
  const planar=operations.some(item=>item.parameters.adaptive2dStrategy);
  const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
@@ -1225,14 +1248,14 @@ function projectReadData(data,drawingModel){
   if(data.model!==null||data.source&&!editableVector||data.rotation?.some(value=>value!==0))throw Error('Projeto DXF inválido.');
   const model=drawingModel??dxfStockModel(validateDXFDrawing(data.drawing)),state=projectState(data,model);
   if((editableVector||data.version===projectVectorVersion)!==!!model.dxf.vectorPaths)throw Error('Formato vetorial do projeto inválido.');
-  const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...state.operations].some(item=>item.parameters.operation==='trace')?dxfTracePaths(model.dxf).byId:null;
+  const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...state.operations].some(item=>['trace','chamfer'].includes(item.parameters.operation))?dxfTracePaths(model.dxf).byId:null;
   const closed=new Map(drawingPaths.filter(path=>path.kind==='closed').map(path=>[path.id,path]));
   for(const {parameters} of [state.draft,...state.operations]){
    if(parameters.operation==='vcarve'){
     if(![projectVCarveVersion,projectVectorVersion,projectVectorEditorVersion].includes(data.version)||parameters.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
     if(parameters.dxfProfileIds?.length)vcarveRegions(model.dxf,parameters.dxfProfileIds);
    }
-   if(parameters.operation==='drill'){
+   if(['drill','bore','thread','screwSeat','tap'].includes(parameters.operation)){
     for(const hole of parameters.drillHoles){
      if(hole.kind==='manual')continue;
      const profile=closed.get(hole.profileId),circle=profile?.circle??profile?.drillCircle;
@@ -1241,7 +1264,7 @@ function projectReadData(data,drawingModel){
     continue;
    }
    if(parameters.operation==='profile2d'&&parameters.areaMode==='model-lines')continue;
-   if(!projectDXFProfileOperations.has(parameters.operation)||parameters.areaMode!=='dxf-profile'||(parameters.dxfProfileIds??[]).some(id=>!(parameters.operation==='trace'?traceIds:closed).has(id)))throw Error('Seleção DXF inválida.');
+   if(!projectDXFProfileOperations.has(parameters.operation)||parameters.areaMode!=='dxf-profile'||(parameters.dxfProfileIds??[]).some(id=>!(['trace','chamfer'].includes(parameters.operation)?traceIds:closed).has(id)))throw Error('Seleção DXF inválida.');
   }
   return state;
  }

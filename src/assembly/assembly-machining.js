@@ -1,3 +1,4 @@
+import {tapClearanceEnvelope} from '../cam/2d/tapping.js';
 import {selectedCavities} from '../cam/3d/cavity.js';
 import {analyzeFixtureCollisions,assertFixtureClearance,createFixtureCollisionQuery,FIXTURE_LIMIT} from '../safety/fixtures.js';
 import {createFootprintXY,footprintsConflict,footprintSweepConflict} from './assembly-clearance.js';
@@ -17,6 +18,7 @@ const inside=(part,xy,extra=epsilon)=>Array.isArray(xy)&&[0,1].every(i=>
 // The composite mesh's size is the whole blank. Only machining references
 // to the model follow the selected parts. G54, explicit stock references
 // and user-supplied offsets keep their original meanings.
+import {mergeChamferResults} from '../cam/2d/chamfer.js';
 const heightKeys=['limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset'];
 export function assemblyHeightParameters(model,p){
  if(!model?.assemblyParts||!p?.assemblyIds?.length||p.operation==='face')return p;
@@ -141,14 +143,14 @@ function featureOwners(model,p,parts,context,geometry){
   for(const loop of floor.loops)onPart(part,loop,floor.planeZ);
   if(floor.seed)onPart(part,[floor.seed],floor.planeZ);
  }
- if(op==='drill'){
+ if(['drill','bore','thread','screwSeat','tap'].includes(op)){
   for(const hole of p.drillHoles??[]){
    if(hole.kind==='manual')mark(geometry.at([hole.xy],parts));
    else if(hole.kind==='step')onPart(owner(hole.matchKey),[hole.xy],hole.z);
    else fail('wrongArea');
   }
  }else if(mode==='cad-profile'){
-  if(op!=='profile2d'||p.cadProfile&&p.cadProfiles)fail('unsupportedArea');
+  if(!['profile2d','chamfer'].includes(op)||p.cadProfile&&p.cadProfiles)fail('unsupportedArea');
   for(const profile of selectedCADProfiles(p)){
    const part=owner(profile?.matchKey);
    if(profile.circle){
@@ -203,9 +205,9 @@ function featureOwners(model,p,parts,context,geometry){
 function assemblyRegion(p,parts,others){
  const op=p.operation,mode=p.areaMode??'stock';
  if(op==='face')return {...p,areaMode:'stock',areaFaces:[],areaCavities:[]};
- if(mode==='cad-profile'||mode==='cad-pocket'||op==='drill'||op==='zContour'||mode==='cavity'||mode==='faces'||
+ if(mode==='cad-profile'||mode==='cad-pocket'||['drill','bore','thread','screwSeat','tap'].includes(op)||op==='zContour'||mode==='cavity'||mode==='faces'||
     p.zRegion&&op==='scallop')return p;
- if(op==='profile2d')return {...p,areaMode:'silhouette'};
+ if(['profile2d','chamfer'].includes(op))return {...p,areaMode:'silhouette'};
  // The "outside" pocket planners clear the *entire* remaining stock. They
  // must not interpret a subset as permission to machine the other parts.
  if(['contours2d','adaptive2d'].includes(op)&&mode==='silhouette'&&p.silhouetteSide==='outside'){
@@ -299,6 +301,7 @@ function profiles(stock,settings,parts,all,progress,jobContext,generate,geometry
   verifyOtherParts(child,all.filter(item=>item!==part),stock.size,geometry);
   return child;
  });
+ if(settings.operation==='chamfer')return mergeChamferResults(children,settings,jobContext?.fixtures);
  const result={...children[0]},info={...result.profile2d};
  if(manual)result.p={...result.p,profileTabPoints:settings.profileTabPoints};
  if(children.length===1)return result;
@@ -349,7 +352,7 @@ export function generateAssemblyMachining(model,p,progress,jobContext,generate){
      !(scoped.areaMode==='silhouette'&&scoped.silhouetteSide==='outside')&&!Array.isArray(cad.obstacleTriangles))
    fail('cadUnavailable');
  }
- const profile=p.operation==='profile2d';
+ const profile=['profile2d','chamfer'].includes(p.operation);
  if(scoped!==settings&&p.operation==='contours2d'&&others.length)
   stock.triangles=parts.flatMap(({start,count})=>stock.triangles.slice(start,start+count));
  const result=profile?profiles(stock,scoped,parts,assemblyParts,progress,jobContext,generate,geometry):generate(stock,scoped,progress,jobContext);
@@ -370,8 +373,9 @@ export function generateAssemblyMachining(model,p,progress,jobContext,generate){
  }
  // Drilling is validated a second time at export, without the mesh. Keep
  // its compact bounds so that preflight resolves the very same references.
- if(p.operation==='drill')result.assemblyDrillParts=selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}));
+ if(['drill','bore','thread','screwSeat','tap'].includes(p.operation))result.assemblyDrillParts=selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}));
+ if(p.operation==='chamfer')result.chamferParts=selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}));
  result.p.assemblyIds=p.operation==='face'?parts.map(part=>part.id):assemblyIds.slice();
- verifyOtherParts(result,others,model.size,geometry);
+ verifyOtherParts(tapClearanceEnvelope(result),others,model.size,geometry);
  return result;
 }

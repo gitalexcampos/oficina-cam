@@ -33,11 +33,26 @@ export function svgTransform(text){
 }
 const midpoint=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
 const same=(a,b)=>a[0]===b[0]&&a[1]===b[1];
+// A native SVG circle already specifies the centre. Reconstructing it from
+// the endpoints of two diameters can split their centres by more than the
+// DXF join tolerance. Keep the two edge identities for Trace and preserve
+// the original direction under reflections. A shear or a nonuniform scale
+// must fall back to the ordinary ellipse approximation.
+export function svgCircleData(cx,cy,radius,matrix){
+ if(!(radius>0))throw invalid();
+ const [a,b,c,d,e,f]=matrix,sx=Math.hypot(a,b),sy=Math.hypot(c,d);
+ const epsilon=64*Number.EPSILON;
+ if(Math.abs(sx-sy)>epsilon*Math.max(sx,sy)||Math.abs(a*c+b*d)>epsilon*sx*sy)return null;
+ const center=[a*cx+c*cy+e,b*cx+d*cy+f];
+ const left=[center[0]-a*radius,center[1]-b*radius],right=[center[0]+a*radius,center[1]+b*radius];
+ const r=sx*radius,t=Math.atan2(b,a),s=Math.sign(a*d-b*c)*Math.PI;
+ return {closed:true,edges:[{a:right,b:left,c:center,r,t,s},{a:left,b:right,c:center,r,t:t+s,s}]};
+}
 function chordDistance(p,a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],n=dx*dx+dy*dy,t=n?Math.min(1,Math.max(0,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/n)):0;
  return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);
 }
-export function svgPathData(data,matrix,tolerance=.002){
+export function svgPathData(data,matrix,tolerance=.002,allowCircularArcs=true){
  const tokens=svgTokens(data,true),paths=[];let edges=[],i=0,cmd='',last='',p=[0,0],start=null,control=null,count=0,approximated=false;
  const [a,b,c,d,e,f]=matrix,transform=([x,y])=>[a*x+c*y+e,b*x+d*y+f];
  function add(edge){if(++count>40000)throw Error('O vetor excede o limite de segmentos.');edges.push(edge);}
@@ -63,7 +78,7 @@ export function svgPathData(data,matrix,tolerance=.002){
   let s=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);if(sweep&&s<0)s+=2*Math.PI;if(!sweep&&s>0)s-=2*Math.PI;
   const U=[rx*(a*co+c*si),rx*(b*co+d*si)],V=[ry*(-a*si+c*co),ry*(-b*si+d*co)],ru=Math.hypot(...U),rv=Math.hypot(...V);
   const A=transform(p),B=transform(end);
-  if(Math.abs(ru-rv)<1e-9&&Math.abs(U[0]*V[0]+U[1]*V[1])<1e-10*ru*rv&&ru>0){
+  if(allowCircularArcs&&Math.abs(ru-rv)<1e-9&&Math.abs(U[0]*V[0]+U[1]*V[1])<1e-10*ru*rv&&ru>0){
    add({a:A,b:B,c:center,r:ru,t:Math.atan2(A[1]-center[1],A[0]-center[0]),s:s*Math.sign(a*d-b*c)});return;
   }
   approximated=true;const bound=ru+rv,steps=Math.max(1,Math.ceil(Math.abs(s)/Math.min(Math.PI/2,4*Math.asin(Math.sqrt(Math.min(1,tolerance/(2*bound)))))));

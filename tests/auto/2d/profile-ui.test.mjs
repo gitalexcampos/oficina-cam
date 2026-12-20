@@ -4,7 +4,8 @@ import vm from 'node:vm';
 import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../src/cam/engine.js';
-import {suggestDrillingHeights,drillHoleFromProfile,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
+import {drillCuttingProfile} from '../../../src/tools/drill-profile.js';
+import {drillKindForCycle,needsDrillPilot,validateDrillGeometry,suggestDrillingHeights,drillHoleFromProfile,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
 
 // Run the real editor callbacks with lightweight DOM/rendering doubles. The
 // silhouette and snap coordinates come from the production geometry helper.
@@ -18,7 +19,7 @@ function appFunction(name){
  throw Error('Cannot isolate '+name);
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
-function element(){return {value:'0',checked:false,disabled:false,hidden:false,textContent:'',style:{},dataset:{},children:[],attributes:{},options:[],classList:{toggle(){}},setAttribute(name,value){this.attributes[name]=value;},replaceChildren(){this.children=[];},append(...items){this.children.push(...items);},click(){if(!this.disabled)this.onclick?.();}};}
+function element(){return {value:'0',addEventListener(){},get valueAsNumber(){return Number(this.value);},checked:false,disabled:false,hidden:false,textContent:'',style:{},dataset:{},children:[],attributes:{},options:[],classList:{toggle(){}},setAttribute(name,value){this.attributes[name]=value;},replaceChildren(){this.children=[];},append(...items){this.children.push(...items);},click(){if(!this.disabled)this.onclick?.();}};}
 const nodes=new Map(),messages=[],listeners=new Map();
 const $=id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);};
 const strategies=['parallel','rough','face','contours2d','adaptive2d','adaptive3d','profile2d'].map(op=>({...element(),dataset:{op}}));
@@ -192,6 +193,9 @@ c.cadFaceLoops=[];
 // Drill editing uses the same canvas and project editor, with its own selection.
 const drillOptions=['flat','ball','tapered-ball','drill'].map(value=>({value}));
 $('tool').options=drillOptions;c.document.body={dataset:{}};c.drillHoles=[];
+c.document.getElementById=$;
+Object.assign(c,{drillKindForCycle,needsDrillPilot,drillCuttingProfile,validateDrillGeometry,currentLimits:()=>null});
+vm.runInContext(fs.readFileSync('src/ui/drill-cycles-ui.js','utf8').replace(/^import .*$/gm,'').replace(/^export /gm,''),c);
 Object.assign(c,{fromWork,toWork,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES,
  currentOrigin:()=>resolveOrigin(model.size,{top:0,originRef:'custom',originX:5,originY:7,originAxis:'y+'})});
 vm.runInContext(['updateDrillingUI','addDrillHole','pickDrillAt','initDrillingControls'].map(appFunction).join('\n'),c);

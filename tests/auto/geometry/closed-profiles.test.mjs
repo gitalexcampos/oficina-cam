@@ -398,7 +398,7 @@ const faceCode=faceBindings.map(name=>{
 }).join('\n');
 const messages=[];
 const faceUI={
- ...context,stepContourFacesForModel,stepContourFaceAt,originalModel:model,model,projectSource:source,
+ ...context,operation:'profile2d',stepContourFacesForModel,stepContourFaceAt,originalModel:model,model,projectSource:source,
  cadFaceLoops:[],cadProfileSelections:[],pickingArea:true,pitch:Math.PI/2,
  $:()=>({dataset:{}}),
  faceProjection:([x,y,z])=>[12*x,12*y,z],status:(message,kind)=>messages.push({message,kind})

@@ -1,6 +1,8 @@
+import {validateTapGeometry} from './tap-tool.js';
 import {ncTranslator,ncToolName} from '../postprocessors/nc-language.js';
-import {drillPointLength} from '../cam/2d/drilling.js';
-import {formMillProfile,normalizeFormProfile,formContactProfile} from './form-profile.js';
+import {threadMillSections,validateThreadMill} from './thread-mill.js';
+import {drillCuttingProfile,drillKindLabel} from './drill-profile.js';
+import {formMillProfile,normalizeFormProfile,formContactProfile,formChamferFlank} from './form-profile.js';
 
 // Diameter is the spherical tip diameter for tapered-ball tools.
 // taperAngle is the angle of one side relative to the tool's Z axis.
@@ -127,8 +129,21 @@ export function isSpecialMill(p){
 
 // Other tool families keep their own compatibility rules.
 export function isMillCompatible(tool,operation){
+ const kind=typeof tool==='string'?tool:tool?.tool;
+ if(operation==='tap'||kind==='tap')return operation==='tap'&&kind==='tap';
+ if(operation==='thread'||kind==='threadMill')return operation==='thread'&&kind==='threadMill';
+ if(operation==='screwSeat')return tool?.seatType?kind===(tool.seatType==='countersink'?'vbit':'flat'):kind==='vbit'||kind==='flat';
+ if(operation==='bore')return kind==='flat';
+ if(operation==='chamfer'){
+  if(!['vbit','tapered-flat','form'].includes(kind))return false;
+  if(typeof tool==='string')return true;
+  try{
+   validateTaper(tool);validateToolReachParameters(tool);
+   if(kind==='form')formChamferFlank(cutterProfile(tool));
+   return true;
+  }catch{return false;}
+ }
  if(!isSpecialMill(tool))return true;
- const kind=typeof tool==='string'?tool:tool.tool;
  if(kind==='barrel')return operation==='parallel'||operation==='zContour';
  if(kind==='form'&&(operation==='parallel'||operation==='zContour')){
   if(typeof tool==='string')return true;
@@ -319,6 +334,12 @@ export function specialMillSections(p){
  return sections.filter(([z,r],i)=>!i||z!==sections[i-1][0]||r!==sections[i-1][1]);
 }
 export function cutterProfile(p){
+ if(p.tool==='tap'){
+  validateTapGeometry(p);
+  // Conservative, full nominal diameter even across the chamfer.
+  return revolutionProfile([[0,p.diameter/2],[p.flute,p.diameter/2]]);
+ }
+ if(p.tool==='threadMill')return {...revolutionProfile(threadMillSections(p)),threadMill:true,...validateThreadMill(p)};
  if(isSpecialMill(p))return specialMillProfile(p);
  if(isSlotTool(p))return revolutionProfile(slotSections(p));
  const r=p.diameter/2;
@@ -333,10 +354,7 @@ export function cutterProfile(p){
   const sectionHeights=coneHeight<p.flute?[0,coneHeight,p.flute]:[0,p.flute];
   return {radius:radiusAtHeight(p.flute),coneHeight,sectionHeights,radiusAtHeight,offset:d=>Math.max(0,(d-tip)/slope)};
  }
- if(p.tool==='drill'){
-  const length=drillPointLength(p.diameter,p.drillAngle);
-  return {radius:r,offset:d=>d/r*length,radiusAtHeight:z=>length>0?Math.max(0,Math.min(r,z/length*r)):r};
- }
+ if(p.tool==='drill')return drillCuttingProfile(p);
  if(p.tool!=='tapered-ball')return {radius:r,offset:d=>p.tool==='ball'?r-Math.sqrt(Math.max(0,r*r-d*d)):0};
  const a=p.taperAngle*Math.PI/180,tangentRadius=r*Math.cos(a),tangentZ=r*(1-Math.sin(a)),slope=Math.tan(a);
  const radius=tangentRadius+(p.flute-tangentZ)*slope;
@@ -345,6 +363,8 @@ export function cutterProfile(p){
   radiusAtHeight:z=>z<=tangentZ?Math.sqrt(Math.max(0,2*r*z-z*z)):tangentRadius+(z-tangentZ)*slope};
 }
 export function validateTaper(p){
+ if(p.tool==='tap')return validateTapGeometry(p);
+ if(p.tool==='threadMill')return validateThreadMill(p);
  if(isSpecialMill(p))return validateSpecialMill(p);
  if(isSlotTool(p))return validateSlotTool(p);
  if(p.tool==='dovetail')return validateDovetail(p);
@@ -387,7 +407,7 @@ export function formProfileFromTool(p){
   return normalizeFormProfile({points,reference:'tip'});
  }catch{return null;}
 }
-export function cutterLabel(p){return p.tool==='form'?'Perfil personalizado':p.tool==='barrel'?'Fresa barril':p.tool==='roundover'?'Arredondamento de bordas':p.tool==='bull'?'Topo com raio de canto':p.tool==='tapered-flat'?'Cônica de topo reto':p.tool==='face-mill'?'Faceamento com pastilhas':p.tool==='t-slot'?'Canal T':p.tool==='keyhole'?'Keyhole':p.tool==='dovetail'?'Rabo de andorinha':p.tool==='vbit'?'Fresa em V':p.tool==='drill'?'Broca':p.tool==='tapered-ball'?'Cônica esférica':p.tool==='ball'?'Esférica':'Plana';}
+export function cutterLabel(p){return p.tool==='tap'?(p.tapKind==='form'?'Macho de conformação':'Macho de corte'):p.tool==='threadMill'?'Fresa de rosca':p.tool==='form'?'Perfil personalizado':p.tool==='barrel'?'Fresa barril':p.tool==='roundover'?'Arredondamento de bordas':p.tool==='bull'?'Topo com raio de canto':p.tool==='tapered-flat'?'Cônica de topo reto':p.tool==='face-mill'?'Faceamento com pastilhas':p.tool==='t-slot'?'Canal T':p.tool==='keyhole'?'Keyhole':p.tool==='dovetail'?'Rabo de andorinha':p.tool==='vbit'?'Fresa em V':p.tool==='drill'?drillKindLabel(p):p.tool==='tapered-ball'?'Cônica esférica':p.tool==='ball'?'Esférica':'Plana';}
 const ncCutterMessages={
  upper:['ROLAMENTO SUPERIOR','UPPER BEARING','RODAMIENTO SUPERIOR','KUGELLAGER OBEN','CUSCINETTO SUPERIORE','ROULEMENT SUPERIEUR'],
  lower:['ROLAMENTO INFERIOR','LOWER BEARING','RODAMIENTO INFERIOR','KUGELLAGER UNTEN','CUSCINETTO INFERIORE','ROULEMENT INFERIEUR'],
@@ -398,6 +418,8 @@ const ncCutterMessages={
  taper:['FRESA CONICA ESFERICA / PONTA D{0} / ANGULO POR LADO {1} GRAUS / CORTE {2} / D MAX {3}','TAPERED BALL END MILL / TIP D{0} / ANGLE PER SIDE {1} DEG / FLUTE {2} / MAX D {3}','FRESA CONICA ESFERICA / PUNTA D{0} / ANGULO POR LADO {1} GRADOS / CORTE {2} / D MAX {3}','KONISCHER KUGELFRAESER / SPITZE D{0} / HALBWINKEL {1} GRAD / SCHNEIDE {2} / MAX D {3}','FRESA CONICA SFERICA / PUNTA D{0} / ANGOLO PER LATO {1} GRADI / TAGLIENTE {2} / D MAX {3}','FRAISE CONIQUE SPHERIQUE / POINTE D{0} / ANGLE PAR COTE {1} DEG / COUPE {2} / D MAX {3}'],
 };
 export function cutterComment(p,language){
+ if(p.tool==='tap')return '('+ncToolName(p.tool,language??'pt')+' D'+p.diameter+' / P'+p.threadPitch+' / '+(p.threadHand==='left'?'LH':'RH')+')';
+ if(p.tool==='threadMill')return '('+ncToolName(p.tool,language??'pt')+' D'+p.diameter+' / '+p.threadAngle+' DEG / N'+p.threadTeeth+' / P'+p.threadPitchMin+'-'+p.threadPitchMax+')';
  if(isSpecialMill(p)){
   const name=ncToolName(p.tool,language??'pt'),diameter=' D'+p.diameter;
   if(p.tool==='form'){

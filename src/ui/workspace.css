@@ -248,7 +248,25 @@
 body:not([data-drilling=true]) #drill-safe-label{display:none}
 body[data-drilling=true] #drill-heights>label{grid-column:1/-1}
 body[data-drilling=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field,#resolution-field,#plunge-label,#milling-safe-label){display:none}
-#drill-geometry .field-grid{margin:10px 0}
+#drill-geometry .field-grid,#drill-controls .field-grid{margin:10px 0;align-items:end}
+#drill-controls .check{display:flex;align-items:flex-start;gap:8px;line-height:1.35}
+#drill-controls .check input{flex:none;width:auto}
+#drill-controls .hint{margin:8px 0}
+#drill-controls select{max-width:100%}
+body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field,#resolution-field,#plunge-label,#direction-field,#step-field,label:has(> #feedPerTooth),label:has(> #cuttingSpeed)){display:none}
+#tap-tool-fields,#tap-controls .field-grid{grid-column:1/-1;align-items:end;margin:9px 0}
+#tap-tool-fields label,#tap-controls label{min-width:0;line-height:1.35}
+#tap-controls .check{display:flex;align-items:flex-start;gap:8px;margin-top:9px}
+#tap-controls .check input{flex:none;width:auto}
+#tap-controls .origin-summary{display:grid;gap:4px}
+#tap-controls .origin-summary div{display:flex;justify-content:space-between;gap:8px}
+#tap-controls .hint,#tap-retract-field{margin:9px 0}
+.cad-app #screw-seat-controls .field-grid{align-items:end;gap:9px 10px}
+#screw-seat-controls .field-grid label{min-width:0;line-height:1.35}
+#seat-standard,#seat-pilot-fields,#screw-seat-controls .hint,#seat-example{margin:8px 0}
+#seat-section{display:block;width:100%;max-width:360px;margin:6px auto;background:#202934;border-radius:6px}
+#seat-validation{color:#ffcc82}
+#screw-seat-controls:not([hidden])+#hole-milling-controls #millDirection-field{grid-column:1/-1}
 #drill-hole-list{margin-top:12px}
 #step-drill-detection,#step-drill-heights{margin-top:12px}
 #step-drill-detection summary{cursor:pointer}

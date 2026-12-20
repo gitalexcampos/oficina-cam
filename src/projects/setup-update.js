@@ -77,7 +77,8 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
    return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
   }
  }
- if(copy.operation==='drill'){
+ if(['drill','bore','thread','screwSeat','tap'].includes(copy.operation)){
+  if(copy.blankConfirmed)copy.blankConfirmed=false;
   const holes=copy.drillHoles??[];
   const transform=holes.length?setupRotationTransform(previousModel,nextModel):null;
   copy.drillHoles=transform?.preservesUp?holes.map(hole=>{
@@ -105,7 +106,7 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
   if(copy.profileTabPoints)copy.profileTabPoints=copy.profileTabPoints.map(place);
   return {parameters:copy,needsAreaReview:false,keptCount:profiles.length,lostCount:0};
  }
- if(copy.operation==='profile2d'&&mode==='silhouette'){
+ if(['profile2d','chamfer'].includes(copy.operation)&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
   if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
   const transform=setupRotationTransform(previousModel,nextModel);

@@ -95,14 +95,42 @@ For imported vectors, use **Trace** for open strokes or closed paths at a chosen
 | **Face Milling** | Plane the stock top, extend passes beyond X/Y edges where clear and add depth passes when needed. |
 | **2D Roughing** | Clear a bounded region at a selected height or in layers. Review the reference height, islands and stock allowance. |
 | **2D Contour** | Follow silhouettes or selected closed profiles. Choose the side, depths, ramp entry and holding tabs. |
+| **2D Chamfer** | Open the arrow next to 2D Contour. Pick the free side of a prepared horizontal edge. Enter width or depth and verify the resulting tip position. |
 | **3D Roughing** | Clear stock by levels, with intermediate passes along walls. Use previous operations to target remaining stock where supported. |
 | **3D Parallel** | Sweep across a surface at a chosen G54 angle. Use one finishing stage or multiple layers with a maximum stepdown. |
 | **Z-Level 3D Contour** (experimental) | Finish steep walls at successive Z levels in a selected, pre-roughed region. |
 | **Scallop** (experimental) | Finish a pre-roughed surface with a ball end mill and a target cusp height. Review the coverage report. |
-| **Drilling** | Use common hole-top and tip depths with simple or full-retract peck drilling. Select compatible STEP holes, circular profiles or XY centers. |
+| **Bore milling** | Open the arrow next to Drilling. Use a ramp-capable flat end mill to open solid stock or enlarge a verified pilot in helical or circular layers. |
+| **Thread milling (experimental)** | Use a single- or multi-form thread mill, never a tap. Check the inner pilot or external boss, thread pitch, starts, hand, tip limit and actual usable length. |
+| **Tapping** | Cut or form a single-start internal thread in verified pilot holes on a synchronized LinuxCNC machine. |
+| **Screw seats** | Under Drilling, choose a countersink for a flat head, a counterbore for a socket head or a shallow spotface for a washer. Verify the prepared pilot before cutting. |
+| **Drilling** | Select compatible STEP holes, circular profiles or XY centers with a common top and tip depth. Choose simple, deep, chip-breaking, dwell, center drilling, countersinking or reaming. |
 | **V-Carve** | Fit the V profile inside a closed region, varying depth with available width. |
 | **Trace** | Follow an open chain, individual segment or closed path on the centerline. Separate strokes use safe transfers. |
 | **Photo V-Carve** | Engrave parallel lines at depths derived from the image. Create this operation in the image dialog. |
+
+### Chamfer a bore or outside edge
+
+1. Open **2D Contour → 2D Chamfer**. Choose a V-bit or chamfer mill, a tapered flat end mill, or a custom straight conical profile without undercuts, neck or bearings. Confirm the actual angle and tip diameter. Chamfer presets require review and apply only feed, plunge and spindle speed.
+2. In **Geometry**, select horizontal edges at one height. Use STEP profiles, including linked SolidCraft bodies with STEP data, circles, model lines, unbranched DXF/SVG chains or verified planar mesh boundaries. Choose Inside for a prepared bore, Outside for an external edge, or Left/Right relative to the arrow on an open line.
+3. Select **Sharp edge** to cut a new bevel. For **Existing chamfer**, pick the upper rim and enter the existing size with the matching cutter angle. Pick width or depth, then adjust radial stock to leave, pass count and direction.
+4. Check **Heights**. A 90° included angle and 0.50 mm width give 0.50 mm depth at zero allowance. A 0.20 mm tip offset puts the tip 0.70 mm below the edge. Confirm that the bore or outside space is clear. A vector drawing alone cannot verify clearance in Z. Simulate the ramp and all passes before exporting.
+
+### Machine a seat over a prepared hole
+
+1. Open **Drilling → Screw seats**. Select circles or enter XY centers for identical pilot holes starting at the stock top.
+2. Choose a metric reference for a countersunk head (ISO 10642), socket head cap screw (ISO 4762) or washer (ISO 7089), or enter custom dimensions. Compare the proposed seat with the actual hardware.
+3. For a countersink, match the V-bit’s included angle to the head. A 90° cone from Ø6 to Ø10 mm is 2 mm deep. Check the additional tip travel in the profile. For a counterbore or spotface, use a flat end mill smaller than the pilot and set the diameter and depth.
+4. The suggested pilot is a medium clearance hole. Check thread-specific drill sizes when threading. Spotface diameter (washer diameter plus 1 mm) and depth (0.2 mm) are editable starting points.
+5. Confirm the actual pilot diameter and clear depth from the stock top. Simulate the approach, the cut and each transfer to check clearance at the bottom and around fixtures.
+
+### Tap a prepared hole with LinuxCNC
+
+1. In **Setup → Machine**, enable synchronized tapping only on a machine verified for [LinuxCNC G33.1](https://linuxcnc.org/docs/stable/html/gcode/g-code.html#gcode:g33.1). Check spindle position and index feedback, the at-speed signal and reversal in both directions. Save the tested RPM range and the largest axial overtravel measured at either reversal for the pitches and speeds in use. The feature is off by default.
+2. Open **Drilling → Tapping**. Select a cutting or forming tap for a single-start internal thread. Check the hand, pitch, lead length and the manufacturer's pilot size for that tap and material. Feed in mm/min is pitch in mm per revolution times RPM. Check the Z-axis limit.
+3. Select the hole centers and confirm the actual pilot diameter and usable cylindrical depth from the stock top. Exclude the drill point cone. Set the opening, the start height above it and the tip's reversal Z. For example, a 2 mm lead on a tap programmed 8 mm below the opening leaves about 6 mm of full thread before reversal.
+4. Keep free space beyond both reversals. Pilot depth must exceed the programmed tip depth from the stock top plus the measured overtravel. Check the return against safe Z and fixtures. LinuxCNC synchronizes Z to spindle position on the way in and out. The post emits one native cycle per hole. Other posts are blocked for this operation.
+5. Simulation shows the pilot and nominal axial travel. Check actual tool reach, clamping and bottom clearance separately. Thread form, material displacement, spindle dynamics and actual synchronization are outside the simulation.
 
 ### Roughing choices
 
@@ -171,7 +199,7 @@ The initial library contains five tool geometries. Review the saved tool and mea
 | Ball end mill | Diameter of the ball. The initial T2 is Ø4 mm. Use a ball end mill for Scallop and Z-Level 3D Contour. |
 | Tapered ball end mill | Tip diameter and taper angle **per side** relative to Z. A 0.5 mm tip radius means a 1 mm diameter. |
 | V-bit | **Included angle**, tip diameter (zero for a sharp point), maximum cutting diameter and usable flute length. Check both the length and the depth at which the cone reaches maximum diameter. |
-| Drill | Diameter, included point angle and useful cutting length. The final depth is measured at the tip. |
+| Drill | Choose a twist drill, center drill, countersink or reamer. Enter diameter, included point angle and usable cutting length. For a center drill with a pilot, include the pilot diameter, length to the tip and point angle. Boring tools are for registration only. |
 
 The starter set includes 30°, 60° and 90° V-bits and Ø3, Ø5, Ø6 and Ø8 mm drills. For tool reach and collision checks, enter the shank diameter, stickout and machine holder dimensions. The project keeps a copy of each operation’s cutter data.
 
@@ -181,7 +209,19 @@ In tool and preset editors, changing feed per tooth updates feed and vice versa.
 
 Presets are indexed by tool, material and operation. Milling profiles include stepover, stepdown and cutting data where applicable. Select a matching profile and use **Apply to this operation**. Saving a library preset alone leaves the project unchanged. Treat defaults as examples and verify them against the actual tool, stock and machine.
 
+Bore and thread milling use analytic STEP, DXF and SVG circles or manual XY centers. Check selections made with **Select same diameter**. A final bore diameter of zero follows each circle. For manual centers enter a positive diameter. A pilot diameter of zero opens solid stock on a ramp. Confirm the tool manufacturer's ramp capability. After a pilot operation, allow room below the thread mill tip. Usable thread length excludes the first tooth offset and radial lead-out. Metric and inch tables provide reference sizes, not fit certification. The simulation represents symmetric V teeth on a stock grid. On a standalone cut it starts from the preparation you confirm. Review the complete sequence as well as each operation.
+
 Drilling presets provide feed, RPM and an optional maximum peck depth. **Heights** shows the calculated drill point length and uses the final depth measured at the tip. One operation shares a drill, hole top and tip depth across selected centers. Full-retract peck drilling returns above the opening between pecks and moves between centers at safe Z. Simulation and Mach3, GRBL and LinuxCNC exports use the same explicit G0/G1 moves.
+
+In **Drilling → Passes**, choose the cycle and match the tool. Indexed setups support simple and full-retract deep drilling. These additional cycles use three axes.
+
+- **Chip breaking** uses a twist drill. Between pecks the drill retracts at feed by at least 0.001 mm and less than the peck depth, then feeds down to the next depth.
+- **Bottom dwell** pauses the twist drill once per hole at the final tip depth. Set 0.001 to 60 seconds in steps of 0.001 s. For Mach3, select milliseconds if **General Config → G04 Dwell in ms** is checked and seconds otherwise. Other supported posts convert the time automatically. Estlcam cannot export this cycle.
+- **Center drilling** uses a center drill with an optional pilot. Set the pilot diameter to zero for a plain cone.
+- **Countersinking** uses a countersink. Make sure its cone reaches the pilot rim without exceeding the cutting length. To size the seat by screw head, use **Screw seats**.
+- **Reaming** feeds a reamer beyond the lead taper until the full diameter enters the stock and retracts at feed above the hole.
+
+Center drilling, countersinking and reaming use one descent per hole. For countersinking and reaming, confirm the actual pilot diameter and clear depth from the stock top at every center. The pilot diameter must exceed the tip diameter and stay below the cutter diameter. The pilot must reach at least 0.001 mm beyond the final tip position. This is a geometric check only. Verify physical clearance below the tip and around the clamps separately.
 
 ### Machine library and time estimates
 

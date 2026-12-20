@@ -25,6 +25,33 @@ const {chromium}=require('playwright-core'),path=require('node:path'),fs=require
   let blocked=0;for(const s of ['<script/>','<foreignObject/>','<path onclick="x" d="M0 0L1 1"/>','<style>path{fill:red}</style>','<defs><style>path{fill:none}</style></defs>','<defs><g onload="run()"/></defs>'])try{read(s);}catch{blocked++;}
   return [vcarveRegions(none,[0])[0].holes.length,vcarveRegions(even,[0])[0].holes.length,dxfPaths(shapes).map(p=>p.kind),report.length,blocked];
  });assert.deepEqual(checks,[0,1,['closed','closed','closed'],3,6]);
+ const holes=await page.evaluate(()=>{
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="60mm" height="40mm" viewBox="0 0 60 40">'+
+   '<rect width="60" height="40"/><circle cx="20" cy="10" r="3.4"/>'+
+   '<g transform="translate(44 24) rotate(35) scale(-2 2)"><circle r="1.7"/></g>'+
+   '<circle transform="translate(40 8) scale(1.25 1)" r="3.4"/><circle transform="translate(25 22) skewX(25)" r="3.4"/>'+
+   '<circle transform="translate(9 8) scale(1.0000000001 1)" r="3.4"/></svg>';
+  const drawing=dxfStockModel(prepareDXFDrawing(readSVG(svg),{unit:'mm',thickness:12,name:'holes.svg'}));
+  const paths=dxfPaths(drawing.dxf),circles=paths.filter(x=>x.circle);
+  const drillHoles=circles.map(path=>drillHoleFromProfile('dxf',path));
+  const bore={operation:'bore',tool:'flat',drillHoles,areaMode:'stock',boreMode:'helical',boreDiameter:0,pilotDiameter:0,
+   diameter:4,flute:12,reach:16,depth:1,step:1,allowance:0,axialAllowance:0,meshTolerance:.01,millDirection:'climb',
+   radialCorrection:0,finishPasses:0,safe:5,top:0,feed:800,plunge:300,rpm:10000,resolution:.5,limitBottomRef:'custom',limitBottomOffset:-8};
+  const thread={...bore,...threadToolDefaults,operation:'thread',threadSide:'internal',threadHand:'right',threadStarts:1,threadPasses:2,
+   threadDiameter:8,threadPitch:1.25,pilotDiameter:6.8,blankConfirmed:true,holeClearance:.5,threadStandard:'iso',threadSize:'M8x1.25'};
+  const operations=[bore,thread].map((parameters,i)=>({id:i+1,name:parameters.operation,toolNumber:i+1,parameters}));
+  const state={name:'SVG holes',modelName:'holes.svg',originalModel:drawing,rotation:[0,0,0],setup:{},draft:{parameters:bore,toolNumber:1},operations,tools:[]};
+  const reopened=parseProject(serializeProject(state));
+  const motion=reopened.operations.map(({parameters},i)=>{
+   const result=generate(reopened.originalModel,parameters);
+   if(gcode(result)!==gcode(generate(drawing,operations[i].parameters)))throw Error('SVG toolpath changed on reopen');
+   return result.holeMilling.holes;
+  });
+  const fixed=v=>Number(v.toFixed(8));
+  return [reopened.originalModel.dxf.sourceFormat,paths.map(p=>!!p.circle),drillHoles.map(h=>[h.profileId,...h.xy.map(fixed),fixed(h.radius)]),motion];
+ });
+ assert.deepEqual(holes,['svg',[false,true,true,false,false,false],[[4,20,30,3.4],[6,44,16,3.4]],[2,2]]);
+ console.log('PASS SVG hole milling and thread milling: exact transformed circles, ellipse rejection and identical NC after save/reopen.');
  await select('Tracos-abertos.svg');await $('svg-length').fill('72');await $('svg-confirm').check();await $('svg-accept').click();
  await page.waitForFunction(()=>model.dxf?.name==='Tracos-abertos.svg');
  assert.deepEqual(await page.evaluate(()=>dxfPaths(model.dxf).map(p=>p.kind)),['open','open','open']);

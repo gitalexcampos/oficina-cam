@@ -1,11 +1,23 @@
 import {appStorage,getDesktop,saveDownload} from '../desktop/desktop.js';
-import {defaultMachineProfile,validateMachineProfile,machineHolderKey,isBuiltInMachineName} from './machine-profile.js';
+import {defaultMachineProfile,validateMachineProfile,machineHolderKey,tappingMachineKey,isBuiltInMachineName} from './machine-profile.js';
 import {MACHINE_LIBRARY_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,serializeMachineLibrary,importMachineLibrary} from './machine-library.js';
 
 export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy=()=>false,storage=appStorage,loadRotary,getLanguage}){
  const root=document.createElement('section');root.className='machine-library';
  const numberField=(key,label,min,max,required=true)=>'<label>'+label+'<input id="machine-'+key+'" type="number" min="'+min+'" max="'+max+'" step="any"'+(required?' required':'')+'></label>';
- root.innerHTML='<h2>Máquina</h2><p id="machine-current" class="hint" data-i18n-prefix="No projeto:"></p><label>Escolher da biblioteca<select id="machine-list"></select></label><div class="machine-actions"><button id="machine-new" type="button">+ Nova máquina</button><button id="machine-project" type="button">Dados do projeto</button></div><form id="machine-form"><label>Nome<input id="machine-name" maxlength="80" required></label><div class="field-grid">'+numberField('maxFeed','Velocidade máxima · mm/min',.001,1000000)+numberField('acceleration','Aceleração · mm/s²',.001,100000)+'</div><h3>Porta-ferramenta</h3><div class="field-grid">'+numberField('holderDiameter','Ø porta-ferramenta · mm',.001,2000,false)+numberField('holderLength','Comprimento do porta-ferramenta · mm',.001,2000,false)+'</div><p class="hint">Em branco: geometria desconhecida.</p><label data-i18n-skip style="display:flex;align-items:center;gap:7px"><input id="machine-rotary" type="checkbox" style="width:auto;margin:0"><span id="machine-rotary-label"></span></label><fieldset id="machine-rotary-fields" hidden disabled data-i18n-skip></fieldset><details class="machine-advanced"><summary>Parâmetros avançados</summary><div class="field-grid">'+numberField('rapidFeed','Avanço rápido · mm/min',.001,1000000)+numberField('junctionDeviation','Desvio nos cantos · mm',0,100)+numberField('toolChangeSeconds','Troca manual estimada · s',0,86400)+'</div><p class="hint">O desvio serve à estimativa. Não configura o G64/CV do Mach3. Troca em 0 s não acrescenta tempo manual.</p><h3>Limites por eixo</h3><p class="hint">Em branco: herda o valor geral.</p><div class="machine-axes">'+['x','y','z'].map(axis=>'<fieldset><legend>'+axis.toUpperCase()+'</legend><label>Velocidade · mm/min<input id="machine-'+axis+'-maxFeed" type="number" min="0.001" max="1000000" step="any" placeholder="Geral"></label><label>Aceleração · mm/s²<input id="machine-'+axis+'-acceleration" type="number" min="0.001" max="100000" step="any" placeholder="Geral"></label></fieldset>').join('')+'</div></details><div class="machine-actions"><button id="machine-apply" type="submit">Aplicar ao projeto</button><button id="machine-save" type="button">Salvar na biblioteca</button><button id="machine-delete" type="button">Excluir</button></div></form><div id="machine-delete-confirm" class="machine-delete-confirm" hidden><p id="machine-delete-text"></p><button id="machine-delete-yes" type="button">Excluir da biblioteca</button><button id="machine-delete-no" type="button">Cancelar</button></div><p id="machine-message" role="status" aria-live="polite"></p><div class="machine-actions"><button id="machine-export" type="button">Exportar biblioteca</button><label class="machine-import">Importar biblioteca<input id="machine-import" type="file" accept=".json,application/json"></label></div><p class="hint">O projeto guarda uma cópia da máquina. Alterar a biblioteca não modifica outros projetos nem o G-code.</p>';
+ const tappingCheck=(key,label)=>'<label style="display:flex;align-items:start;gap:7px"><input id="machine-tapping-'+key+'" type="checkbox" style="width:auto;margin:2px 0 0"><span>'+label+'</span></label>';
+ const tappingFields=`
+ <label style="display:flex;align-items:center;gap:7px"><input id="machine-tapping" type="checkbox" style="width:auto;margin:0"><span>Rosqueamento sincronizado com macho</span></label>
+ <fieldset id="machine-tapping-fields" class="machine-advanced" hidden disabled>
+  <label>Controladora de rosqueamento<select id="machine-tapping-controller"><option value="linuxcnc">LinuxCNC · G33.1</option></select></label>
+  ${tappingCheck('synchronized','G33.1 sincronizado e sinal de rotação atingida verificados')}
+  ${tappingCheck('positionFeedback','Realimentação de posição e pulso de índice do spindle verificados')}
+  ${tappingCheck('reversible','Inversão do spindle verificada nos dois sentidos')}
+  <div class="field-grid">${numberField('tapping-minRPM','RPM mínima do macho',1,1000000)}${numberField('tapping-maxRPM','RPM máxima do macho',1,1000000)}</div>
+  ${numberField('tapping-overrun','Sobrecurso de inversão · mm',.001,10000)}
+  <p class="hint">Informe o maior deslocamento extra em Z nas duas inversões. Confirme esse limite para o passo e a rotação utilizados.</p>
+ </fieldset>`;
+ root.innerHTML='<h2>Máquina</h2><p id="machine-current" class="hint" data-i18n-prefix="No projeto:"></p><label>Escolher da biblioteca<select id="machine-list"></select></label><div class="machine-actions"><button id="machine-new" type="button">+ Nova máquina</button><button id="machine-project" type="button">Dados do projeto</button></div><form id="machine-form"><label>Nome<input id="machine-name" maxlength="80" required></label><div class="field-grid">'+numberField('maxFeed','Velocidade máxima · mm/min',.001,1000000)+numberField('acceleration','Aceleração · mm/s²',.001,100000)+'</div><h3>Porta-ferramenta</h3><div class="field-grid">'+numberField('holderDiameter','Ø porta-ferramenta · mm',.001,2000,false)+numberField('holderLength','Comprimento do porta-ferramenta · mm',.001,2000,false)+'</div><p class="hint">Em branco: geometria desconhecida.</p><label data-i18n-skip style="display:flex;align-items:center;gap:7px"><input id="machine-rotary" type="checkbox" style="width:auto;margin:0"><span id="machine-rotary-label"></span></label><fieldset id="machine-rotary-fields" hidden disabled data-i18n-skip></fieldset>'+tappingFields+'<details class="machine-advanced"><summary>Parâmetros avançados</summary><div class="field-grid">'+numberField('rapidFeed','Avanço rápido · mm/min',.001,1000000)+numberField('junctionDeviation','Desvio nos cantos · mm',0,100)+numberField('toolChangeSeconds','Troca manual estimada · s',0,86400)+'</div><p class="hint">O desvio serve à estimativa. Não configura o G64/CV do Mach3. Troca em 0 s não acrescenta tempo manual.</p><h3>Limites por eixo</h3><p class="hint">Em branco: herda o valor geral.</p><div class="machine-axes">'+['x','y','z'].map(axis=>'<fieldset><legend>'+axis.toUpperCase()+'</legend><label>Velocidade · mm/min<input id="machine-'+axis+'-maxFeed" type="number" min="0.001" max="1000000" step="any" placeholder="Geral"></label><label>Aceleração · mm/s²<input id="machine-'+axis+'-acceleration" type="number" min="0.001" max="100000" step="any" placeholder="Geral"></label></fieldset>').join('')+'</div></details><div class="machine-actions"><button id="machine-apply" type="submit">Aplicar ao projeto</button><button id="machine-save" type="button">Salvar na biblioteca</button><button id="machine-delete" type="button">Excluir</button></div></form><div id="machine-delete-confirm" class="machine-delete-confirm" hidden><p id="machine-delete-text"></p><button id="machine-delete-yes" type="button">Excluir da biblioteca</button><button id="machine-delete-no" type="button">Cancelar</button></div><p id="machine-message" role="status" aria-live="polite"></p><div class="machine-actions"><button id="machine-export" type="button">Exportar biblioteca</button><label class="machine-import">Importar biblioteca<input id="machine-import" type="file" accept=".json,application/json"></label></div><p class="hint">O projeto guarda uma cópia da máquina. Alterar a biblioteca não modifica outros projetos nem o G-code.</p>';
  const find=id=>root.querySelector('#machine-'+id),fields=['name','maxFeed','acceleration','rapidFeed','junctionDeviation','toolChangeSeconds','holderDiameter','holderLength'];let records=[],original=null;
  const store=()=>typeof storage==='function'?storage():storage;
  const message=(text,error=false)=>{find('message').textContent=text;find('message').dataset.kind=error?'error':'info';};
@@ -14,6 +26,26 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  function currentLabel(){const machine=getCurrent(),label=find('current');if(isBuiltInMachineName(machine))delete label.dataset.i18nPrefix;else label.dataset.i18nPrefix='No projeto:';label.textContent='No projeto: '+machine.name;}
  function render(){find('list').replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Configuração do projeto / nova máquina';find('list').append(placeholder);for(const record of records){const option=document.createElement('option');option.value=record.id;option.textContent=record.name;if(isBuiltInMachineName(record))option.setAttribute('data-i18n-authored','');find('list').append(option);}find('list').value=records.some(value=>value.id===original?.id)?original.id:'';find('delete').disabled=!original;currentLabel();}
  function refresh(){records=readMachineLibrary(store());render();}
+ const tapping=find('tapping'),tapPanel=find('tapping-fields');
+ const tapChecks=['synchronized','positionFeedback','reversible'],tapLimits=['minRPM','maxRPM','overrun'];
+ function showTapping(){
+  tapPanel.hidden=tapPanel.disabled=!tapping.checked;
+  if(!tapping.checked)for(const key of tapChecks)find('tapping-'+key).checked=false;
+ }
+ tapping.onchange=showTapping;
+ function fillTapping(t){
+  tapping.checked=!!t;
+  find('tapping-controller').value=t?.controller??'linuxcnc';
+  for(const key of tapChecks)find('tapping-'+key).checked=t?.[key]===true;
+  for(const key of tapLimits)find('tapping-'+key).value=t?.[key]??'';
+  showTapping();
+ }
+ function readTapping(){
+  const value={controller:find('tapping-controller').value};
+  for(const key of tapChecks)value[key]=find('tapping-'+key).checked;
+  for(const key of tapLimits)value[key]=Number(find('tapping-'+key).value);
+  return value;
+ }
  // Load the hardware editor only on explicit selection or with a saved A profile.
  const axis=find('rotary'),panel=find('rotary-fields');
  let editor,draftA,observer,loading=false;
@@ -43,6 +75,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  language();
  function fill(value,record=null){
   cancelObservation();
+  fillTapping(value.tapping);
   draftA=value.rotaryA;axis.checked=!!draftA;
   // Restoring XYZ with an A-capable machine does not open the hardware
   // editor. Keep its validated snapshot until the user visits the form.
@@ -59,6 +92,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    if(!editor&&!observer)throw Error(loading?'…':unavailable());
    input.rotaryA=editor?editor.read():draftA;
   }
+  if(tapping.checked)input.tapping=readTapping();
   return validateMachineProfile(input);
  }
  find('list').onchange=()=>{const record=records.find(value=>value.id===find('list').value);if(record){fill(record,record);message('Confira os dados e aplique ao projeto.');}else resetToProject();};
@@ -66,8 +100,9 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('project').onclick=()=>action(()=>{refresh();resetToProject();});
  find('form').oninput=()=>{find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
  find('form').onsubmit=event=>{event.preventDefault();void action(async()=>{if(isBusy())throw Error('Aguarde a operação de arquivo em andamento.');const value=readForm(),holderChanged=machineHolderKey(value)!==machineHolderKey(getCurrent());const changedA=JSON.stringify(value.rotaryA)!==JSON.stringify(getCurrent().rotaryA);
+  const changedTapping=tappingMachineKey(value)!==tappingMachineKey(getCurrent());
   await onApply(structuredClone(value));currentLabel();
-  message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
+  message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
  find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+original.name+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
  find('delete-no').onclick=()=>find('delete-confirm').hidden=true;

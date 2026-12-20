@@ -1,4 +1,4 @@
-import {programGcodeLines,requiresToolChange,validateControllerProgram} from './program.js';
+import {programDwellUnit,programGcodeLines,requiresToolChange,validateControllerProgram} from './program.js';
 import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processors.js';
 import {ncTranslator} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
@@ -162,6 +162,7 @@ export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
  checkPostOptions(post,options,jobs?.length===1);
  setupCheck(jobs,post,manual,options.language,options.controllerTools===true);
+ if(post.id==='mach3')options={...options,setupDrillDwellUnit:programDwellUnit(jobs.flatMap(j=>j.program.operations))};
  // Estlcam uses the operator's current zero. Keep the setup's WCS label
  // in comments, without adding a frame change, a setup pause or M30.
  if(post.singleSetup){
