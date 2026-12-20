@@ -1,3 +1,74 @@
+const {drillPointLength,drillKindLabel,hasSpecialDrillProfile,validateDrillGeometry,drillCuttingProfile}=(()=>{
+// All axial measurements start at the lowest physical point of the drill.
+// A combined center drill's pilot projection includes its own conical point.
+function drillPointLength(diameter,angle){
+ if(!Number.isFinite(diameter)||diameter<=0)throw Error('Informe o diâmetro da broca.');
+ if(!Number.isFinite(angle)||angle<.1||angle>180)throw Error('Ângulo total da ponta da broca inválido (0,1° a 180°).');
+ return angle===180?0:diameter/2/Math.tan(angle*Math.PI/360);
+}
+
+function drillKindLabel(p){
+ switch(p.drillKind){
+  case 'center':return 'Broca de centro';
+  case 'countersink':return 'Escareador';
+  case 'reamer':return 'Alargador';
+  case 'boring':return 'Ferramenta de mandrilar';
+  default:return 'Broca';
+ }
+}
+
+// Only a conventional drill can use the single-cone Wasm representation.
+function hasSpecialDrillProfile(p){
+ return p?.tool==='drill'&&(p.drillKind??'twist')!=='twist';
+}
+
+function drillDimensions(p){
+ const kind=p.drillKind??'twist',diameter=p.diameter;
+ if(!['twist','center','countersink','reamer','boring'].includes(kind))throw Error('Tipo de ferramenta de furação inválido.');
+ if(!Number.isFinite(diameter)||diameter<=0)throw Error('Informe o diâmetro da broca.');
+ if(kind==='boring')return {pointLength:0};
+ const tip=kind==='twist'?0:p.drillTipDiameter??0;
+ if(!Number.isFinite(tip)||tip<0||tip>=diameter||(kind==='reamer'&&tip===0))throw Error('Informe o diâmetro de entrada ou piloto, menor que o diâmetro da ferramenta.');
+ const cone=drillPointLength(diameter-tip,p.drillAngle);
+ let pilot=0,pilotPoint=0;
+ if(kind==='center'&&tip>0){
+  pilot=p.drillPilotLength;
+  const angle=p.drillPilotAngle;
+  if(!Number.isFinite(pilot)||pilot<=0||!Number.isFinite(angle)||angle<.1||angle>180||pilot+1e-9<drillPointLength(tip,angle))throw Error('Confira o comprimento e o ângulo da ponta piloto da broca de centro.');
+  pilotPoint=Math.min(pilot,drillPointLength(tip,angle));
+ }
+ return {pointLength:pilot+cone,pilot,pilotPoint,tipRadius:tip/2};
+}
+
+function validateDrillGeometry(p){
+ const {pointLength}=drillDimensions(p);
+ if(!Number.isFinite(pointLength)||!Number.isFinite(p.flute)||p.flute<=0||pointLength>p.flute+1e-9)throw Error('A ponta da broca deve caber no comprimento útil.');
+ return pointLength;
+}
+
+function drillCuttingProfile(p){
+ if(p.drillKind==='boring')throw Error('O mandrilamento ainda não está disponível.');
+ const {pointLength,pilot,pilotPoint,tipRadius}=drillDimensions(p),radius=p.diameter/2;
+ // Match the conventional drill arithmetic in the accelerated geometry
+ // kernels, including the order of floating-point operations at contact.
+ if(!tipRadius)return {radius,offset:d=>d/radius*pointLength,
+  radiusAtHeight:z=>pointLength>0?Math.max(0,Math.min(radius,z/pointLength*radius)):radius,
+  sectionHeights:[0,pointLength],pointLength,pilot};
+ // The smallest Z swept at a given radius is the lower edge of the pilot,
+ // even where its cylinder and the main cone share the same radius.
+ const offset=d=>d<=tipRadius?(pilotPoint?d/tipRadius*pilotPoint:0):
+  pilot+(d-tipRadius)/(radius-tipRadius)*(pointLength-pilot);
+ function radiusAtHeight(z){
+  if(z<pilot)return pilotPoint?Math.min(1,Math.max(0,z/pilotPoint))*tipRadius:tipRadius;
+  if(z>=pointLength||pointLength===pilot)return radius;
+  return tipRadius+(radius-tipRadius)*Math.max(0,z-pilot)/(pointLength-pilot);
+ }
+ const sectionHeights=pilot?[0,pilotPoint,pilot,pointLength]:[0,pointLength];
+ return {radius,offset,radiusAtHeight,sectionHeights,pointLength,pilot};
+}
+
+return {drillPointLength,drillKindLabel,hasSpecialDrillProfile,validateDrillGeometry,drillCuttingProfile};
+})();
 // The factory jaws move with the blank. Never infer the opening of a
 // measured chuck. Non-square blanks can have a gap, reported by rotaryGrip.
 export function rotaryStockAxis(axis,stock){
@@ -83,10 +154,11 @@ function prepareSolid(f){
 // on the tip or the shoulder. The shaft and holder are separate cylinders.
 function prepareTool(p,c){
  const r=p.diameter/2,tool=c.name==='cutter'?p.tool:'flat';
- let shoulder;
+ let shoulder,stations;
  if(tool==='vbit')shoulder=(p.diameter-p.tipDiameter)/2/Math.tan(p.vAngle*Math.PI/360);
  if(tool==='drill'){
-  shoulder=p.drillAngle===180?0:r/Math.tan(p.drillAngle*Math.PI/360);
+  stations=drillCuttingProfile(p).sectionHeights;
+  shoulder=stations.at(-1);
   if(!(shoulder<=c.high+1e-9))throw Error();
  }
  if(tool==='ball'||tool==='tapered-ball')shoulder=tool==='ball'?r:r*(1-Math.sin(p.taperAngle*Math.PI/180));
@@ -95,7 +167,10 @@ function prepareTool(p,c){
   let h=c.high;
   if(z<0){
    if(tool==='flat')h=c.low;
-   else if(tool==='ball'||tool==='tapered-ball'){
+   else if(stations){
+    // The support of a compound drill lies on one of its section rims.
+    for(const t of stations)if(k*(c.radiusAt(t)-c.radiusAt(h))+z*(t-h)>0)h=t;
+   }else if(tool==='ball'||tool==='tapered-ball'){
     const cap=r*(1+z/Math.hypot(k,z));
     if(cap<=shoulder)h=Math.max(0,cap);
     else if(tool==='ball')h=shoulder;

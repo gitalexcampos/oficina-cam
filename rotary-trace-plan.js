@@ -302,6 +302,8 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
      !same(c,setup,finish?finishSetupKeys:stockKeys)||e.needsAreaReview||
      e.parameters&&(e.parameters.operation!==operation||e.parameters[other]!=null||
       !same(c,e.parameters[key],finish?finishKeys:[...stockKeys,'offsetX','angle'])))fail('mixed');
+  if(post?.id==='masso'&&(!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>100))
+   throw Error('MASSO G3: use T1 a T100 para o spindle principal.');
   if(!Number.isInteger(e.toolNumber)||e.toolNumber<1||e.toolNumber>(post?.manualPause?999:255))fail('tool');
   if(![p.safe,p.top].every(Number.isFinite)||p.safe<=p.top||p.safe>1e6||
      (!finish&&![c.offsetX,c.angle].every(Number.isFinite))||
@@ -484,8 +486,10 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   yield 'G94';yield 'M5';yield 'M30';
  }
  function lines(options={}){
+  if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
   if(!post&&options.manualPause!==true&&!options.language)return emit();
-  return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,options);
+  return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,
+   post?.id==='masso'?{...options,massoMotion:{safeZ}}:options);
  }
- return {...plan,postProcessor,lines};
+ return {...plan,postProcessor,rate:Number(rate),rotaryWarning:guard.outputWarning,lines};
 }

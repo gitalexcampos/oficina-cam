@@ -59,7 +59,7 @@ function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
- const postProcessor=post?.id==='linuxcnc'?'linuxcnc':'mach3';
+ const postProcessor=['linuxcnc','masso'].includes(post?.id)?post.id:'mach3';
  for(const line of gcodeLines(r,{postProcessor,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
   if(line===(postProcessor==='linuxcnc'?'M2':'M30'))continue;
   if(line.startsWith('(')){
@@ -121,6 +121,8 @@ export function createRotaryProgram(entries,options,engine){
  for(const entry of entries){
   guard?.angle(entry?.angle);
   if(!validPose(entry,length,radius))fail('invalid');
+  if(post?.id==='masso'&&(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>100))
+   throw Error('MASSO G3: use T1 a T100 para o spindle principal.');
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>(post?.manualPause?999:255))fail('tools');
   lift=Math.max(lift,entry.result.p.safe-entry.result.origin.position[2]);
  }
@@ -207,7 +209,10 @@ export function createRotaryProgram(entries,options,engine){
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs);
+    const cut=indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs);
+    // The MASSO planner consumes an already-certified XYZ section separately
+    // from the G94 A index. Don't process its dwell units or IJK modes twice.
+    if(post?.id==='masso')yield {cut};else yield* cut;
     prior=entry;
    }
   }
@@ -216,11 +221,15 @@ export function createRotaryProgram(entries,options,engine){
  // Preflight the entire program, including late operations, before
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
  function* lines(options={}){
-  if(post||options.manualPause===true||options.language){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex});return;}
+  if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
+  if(post||options.manualPause===true||options.language){
+   const massoMotion=post?.id==='masso'?{safeZ,rate,angles:groups.map(g=>g.angle)}:undefined;
+   yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex,massoMotion});return;
+  }
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
- const seq={groups,toolChanges,indexSeconds,safeZ,lines,postProcessor};
+ const seq={groups,toolChanges,indexSeconds,safeZ,rate,rotaryWarning:guard?.outputWarning,lines,postProcessor};
  if(ddcsIndex)seq.ddcsIndex=ddcsIndex;
  guard?.verify(seq,engine);
  return seq;
