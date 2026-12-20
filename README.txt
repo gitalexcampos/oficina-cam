@@ -1,4 +1,4 @@
-OFICINA CAM 0.94.0
+OFICINA CAM 0.95.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.94.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0
+Arquivos da versão 0.95.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,12 +19,12 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.94.0
+NOVIDADES DA VERSÃO 0.95.0
 
-- Os oito pós-processadores geram os comentários do G-code no idioma da interface. Marque Comentários em inglês para mudar a prévia e o arquivo. Em russo, os comentários sempre saem em inglês.
-- Acabamento rotativo contínuo e Relevo cilíndrico aceitam fresas cônicas esféricas como a T3. Confira a ponta, o ângulo por lado, o comprimento útil e a folga do porta-ferramentas.
-- Em Contorno 2D de três eixos, escolha Placa de sacrifício na aba Alturas e informe a penetração positiva. A margem inferior do bloco permanece igual.
-- Os formulários de ajuda e de envio de projetos abrem em inglês. O arquivo CONTRIBUTING.md explica como localizar os arquivos do app e executar os testes.
+- Guarde até 32 configurações em um arquivo .ofcam. Duplique uma configuração com ou sem operações, importe de outro projeto e escolha quais origens CAD compartilhar.
+- Em configurações compatíveis, reaproveite o estoque anterior e exporte em conjunto. Confira cada origem e o espaço para reposicionamento antes de retomar após a pausa.
+- A biblioteca inclui fresas para encaixes, arredondamento de bordas, acabamento com barril e perfis personalizados. Na vista lateral, confira a remoção sob a borda dos canais.
+- O Estlcam recebe programas XYZ com uma ferramenta por arquivo. DDCS 4.1 e Expert aceitam indexação 3+1. LinuxCNC e FluidNC têm novas opções de origem, troca de ferramenta e refrigeração.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 

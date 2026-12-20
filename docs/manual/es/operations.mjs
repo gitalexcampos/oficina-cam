@@ -266,8 +266,9 @@ html:`
  summary:"Acaba paredes inclinadas por niveles Z con una fresa esférica. Comprueba la holgura de entrada y los tramos interrumpidos.",
  html:`
 <h2 id="contorno-3d-z-selecao">Geometría</h2>
-<ol><li>Use un modelo 3D y una fresa esférica. Seleccione una cavidad o caras STEP compatibles. Si la abertura llega al borde, elija <strong>Delimitar región XY</strong> y pulse en dos esquinas opuestas. Compruebe las superficies resaltadas y los límites de inclinación y altura.</li><li>Simule primero el desbaste. Marque <strong>Región previamente desbastada para acabado</strong> solo tras comprobar el espacio de entrada. Esta confirmación presupone que el material ya se retiró. No ejecuta el desbaste.</li></ol>
+<ol><li>Use un modelo 3D y una fresa esférica, de barril o de perfil personalizado compatible. Seleccione una cavidad o caras STEP compatibles. Si la abertura llega al borde, elija <strong>Delimitar región XY</strong> y pulse en dos esquinas opuestas. Compruebe las superficies resaltadas y los límites de inclinación y altura.</li><li>Simule primero el desbaste. Marque <strong>Región previamente desbastada para acabado</strong> solo tras comprobar el espacio de entrada. Esta confirmación presupone que el material ya se retiró. No ejecuta el desbaste.</li></ol>
 {{screenshot:z-contour}}
+<p>Para el acabado con una fresa de barril o de perfil convexo personalizado, comprueba la geometría y el alcance en <a href="#ferramentas-especiais">Fresas especiales y perfiles personalizados</a>.</p>
 <h2 id="contorno-3d-z-passadas">Pasadas</h2>
 <p>0° es horizontal y 90° vertical. Elija un intervalo entre 1° y 90°. De 45° a 90° se aíslan las paredes inclinadas. Use <strong>Paso vertical máximo · mm</strong> de al menos 0,001 mm y <strong>Tolerancia de trayectoria · mm</strong> de 0,01 a 1 mm. Defina un intervalo positivo en Z y compruebe el sobrematerial.</p>
 <p>Una pared de 4 mm con paso de 0,4 mm da diez intervalos nominales. El cálculo puede dividir u omitir tramos para proteger superficies cercanas. Revise cadenas abiertas, retracciones y franjas sin cortar. Un paso menor no alcanza una zona oculta para la fresa vertical. En pendientes suaves compare con <a href="#crista-constante">Cresta constante</a>.</p>`
@@ -311,6 +312,10 @@ html:`
 
 {{screenshot:trace}}
 
+<h2 id="gravacao-linha-canais">Ranuras y ensambles en tres ejes</h2>
+<p>Para cola de milano, ranura en T o Keyhole lateral, selecciona un trazo recto abierto que alcance el borde real del bloque. En Contorno 2D selecciona líneas del modelo. Verifica la holgura del cuello. La cabeza debe salir de la ranura antes de subir en Z.</p>
+<p>En Grabado en línea, elige Ranura hembra para el canal. Para Espiga macho, selecciona una línea central en X o Y de borde a borde. Ajusta la holgura por lado. El desbaste completo limpia ambos lados, el limitado despeja una franja a cada lado y Ninguno presupone que los dos hombros ya están preparados. Para desbastar usa una fresa plana con otro número T.</p>
+<p>En el modo de colgar con Keyhole, la fresa vuelve a la abertura de entrada antes de subir. Úsalo solo si el fabricante permite la penetración axial y el corte en el cuello.</p>
 <h2 id="gravacao-linha-profundidade">Profundidad y enlaces</h2>
 <p>Elija una fresa en V u otra compatible. En <strong>Pasadas</strong>, una profundidad positiva de 0,5 mm sitúa la punta 0,5 mm por debajo de la cara superior. Con G54 Z0 en esa cara, el corte queda en Z−0,5. Compruebe los límites en <strong>Alturas</strong>, la longitud de corte y el diámetro útil de la V. En la <a href="#simulacao">simulación</a>, una línea abierta debe terminar en su último punto. Revise la retirada a Z segura entre trazos separados y la holgura sobre las fijaciones.</p>
 `

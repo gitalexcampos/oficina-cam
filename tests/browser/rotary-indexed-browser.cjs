@@ -104,11 +104,11 @@ function cube(){
   const nc=await readNC();assert.deepEqual(nc.match(/^G1 A[^\n]+/gm),['G1 A0.000 F360.000','G1 A90.000 F360.000','G1 A180.000 F360.000','G1 A270.000 F360.000']);
   await page.locator('.ribbon [data-panel="output"]').first().click();
   assert(await $('post-processor').isEnabled());
-  for(const post of ['mach4','ddcs31','ddcs41','ddcsexpert','fluidnc','mach3']){
+  for(const post of ['mach4','ddcs31','ddcs41','ddcsexpert','fluidnc','linuxcnc','mach3']){
    await $('post-processor').selectOption(post);
    assert.equal(await page.evaluate(()=>exportTarget().rotaryNC.postProcessor),post);
   }
-  assert(await $('post-processor').evaluate(node=>Array.from(node.options).every(opt=>opt.disabled===['grbl','linuxcnc'].includes(opt.value))));
+  assert(await $('post-processor').evaluate(node=>Array.from(node.options).every(opt=>opt.disabled===['grbl','estlcam'].includes(opt.value))));
   assert.equal((await readNC())===nc,true,'switching the post changed Mach3 output');
   // The legacy A machine has no measured chuck/jaws. Each access to NC
   // on this offline sample must request its own explicit acknowledgement.

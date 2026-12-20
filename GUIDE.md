@@ -1,8 +1,8 @@
-# Oficina CAM 0.94.0 project guide
+# Oficina CAM 0.95.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.94.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.95.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0)
 
 ## Illustrated manuals
 
@@ -10,14 +10,14 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.94.0
+## What’s new in 0.95.0
 
-- G-code comments follow the interface language across all eight post-processors. Choose **Comments in English** to use English in both the preview and the file. Russian always uses English comments.
-- **Continuous rotary finishing** and **Cylindrical relief** accept tapered ball end mills, including T3. Check tip diameter, angle per side, cutting length and holder clearance.
-- In three-axis **2D Contour → Heights**, choose **Spoilboard** and enter a positive penetration to cut through the stock while keeping the bottom margin unchanged.
-- Support and project submission forms open in English. The [contributor guide](CONTRIBUTING.md) explains the new source and test layout.
+- Keep up to 32 setups in one `.ofcam` file. Duplicate with or without operations, import setups from another project and choose which CAD sources to share.
+- Reuse previous stock and combine compatible setups in one program. Verify work offsets and the path between setups before resuming at each stop.
+- Use specialty cutters for joints, edge rounding and barrel finishing, or define a custom tool profile. Inspect material removed beneath a surviving lip in the side view.
+- Estlcam supports XYZ jobs with one tool per file. DDCS 4.1 and Expert support 3+1 indexing. LinuxCNC and FluidNC add work offset, tool change and coolant options.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.94.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.95.0.md)
 
 ## Four-axis setup
 

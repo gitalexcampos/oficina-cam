@@ -269,8 +269,9 @@ export const operationChapters = [
  summary:"Finish steep walls at successive Z levels with a ball end mill. Check the entry clearance and any gaps in the contours.",
  html:`
 <h2 id="contorno-3d-z-selecao">Geometry</h2>
-<ol><li>Use a 3D model and a ball end mill. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
+<ol><li>Use a 3D model and a ball end mill, barrel mill or compatible custom form cutter. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
 {{screenshot:z-contour}}
+<p>For finishing with a barrel mill or a convex custom cutter, check geometry and reach under <a href="#ferramentas-especiais">Specialty cutters and custom profiles</a>.</p>
 <h2 id="contorno-3d-z-passadas">Passes</h2>
 <p>0° is horizontal and 90° vertical. Choose a range within 1°–90°. A 45°–90° band isolates steep walls. Set <strong>Maximum stepdown · mm</strong> to at least 0.001 mm and <strong>Toolpath tolerance · mm</strong> from 0.01 to 1 mm. Set a positive Z range and check the finish allowance.</p>
 <p>A 4 mm wall at a 0.4 mm step gives ten nominal intervals. The planner may split or omit sections to protect nearby surfaces. Inspect open chains, retracts and uncut bands. A smaller step cannot reach an undercut hidden from the vertical tool. For gentler slopes, compare <a href="#crista-constante">Scallop</a>.</p>`
@@ -314,6 +315,10 @@ export const operationChapters = [
 
 {{screenshot:trace}}
 
+<h2 id="gravacao-linha-canais">Three-axis slots and joints</h2>
+<p>For a dovetail, T-slot or side-entry keyhole cutter, select a straight open trace reaching the actual stock edge. In 2D Contour, select model lines. Verify neck clearance. The head must leave the slot before Z rises.</p>
+<p>In Trace, choose Female groove for the slot. For Male tenon, select one X or Y centerline from edge to edge. Set the clearance per side. Full roughing clears both sides, limited roughing clears a band on each side and None assumes both shoulders have been prepared. Choose a flat end mill with a different T number for roughing.</p>
+<p>In keyhole hanger mode, the cutter returns to the entry opening before retracting. Use this mode only if the manufacturer permits axial plunging and cutting with the neck.</p>
 <h2 id="gravacao-linha-profundidade">Depth and links</h2>
 <p>Choose a V-bit or another compatible cutter. In <strong>Passes</strong>, a positive depth of 0.5 mm puts the tip 0.5 mm below the stock top. With G54 Z0 at that top the cut is at Z−0.5. Check the depth against <strong>Heights</strong>, the cutting length and the usable V diameter. In <a href="#simulacao">simulation</a>, an open line must end at its last point. Check retraction to safe Z between separate strokes and clearance above fixtures.</p>
 `

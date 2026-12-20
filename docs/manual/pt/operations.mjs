@@ -267,8 +267,9 @@ export const operationChapters = [
  summary:"Acabe paredes íngremes em níveis sucessivos de Z com uma fresa esférica. Confira a folga de entrada e os trechos interrompidos.",
  html:`
 <h2 id="contorno-3d-z-selecao">Geometria</h2>
-<ol><li>Use um modelo 3D e uma fresa esférica. Selecione uma cavidade ou faces STEP compatíveis. Para uma abertura que alcance a borda, escolha <strong>Delimitar região XY</strong> e clique em dois cantos opostos. Confira as superfícies destacadas com os limites de inclinação e altura.</li><li>Simule primeiro o desbaste. Marque <strong>Região já desbastada para acabamento</strong> apenas após conferir a folga da entrada. Essa confirmação pressupõe que o material já foi retirado. Ela não executa o desbaste.</li></ol>
+<ol><li>Use um modelo 3D e uma fresa esférica, barril ou de perfil personalizado compatível. Selecione uma cavidade ou faces STEP compatíveis. Para uma abertura que alcance a borda, escolha <strong>Delimitar região XY</strong> e clique em dois cantos opostos. Confira as superfícies destacadas com os limites de inclinação e altura.</li><li>Simule primeiro o desbaste. Marque <strong>Região já desbastada para acabamento</strong> apenas após conferir a folga da entrada. Essa confirmação pressupõe que o material já foi retirado. Ela não executa o desbaste.</li></ol>
 {{screenshot:z-contour}}
+<p>Para acabamento com fresa barril ou perfil personalizado convexo, confira a geometria e o alcance em <a href="#ferramentas-especiais">Fresas especiais e perfis personalizados</a>.</p>
 <h2 id="contorno-3d-z-passadas">Passadas</h2>
 <p>0° é horizontal e 90° é vertical. Selecione uma faixa entre 1° e 90°. De 45° a 90° você isola as paredes íngremes. Use <strong>Passo vertical máximo · mm</strong> de pelo menos 0,001 mm e <strong>Tolerância do percurso · mm</strong> de 0,01 a 1 mm. Defina um intervalo positivo em Z e confira o sobremetal.</p>
 <p>Uma parede de 4 mm com passo de 0,4 mm dá dez intervalos nominais. O cálculo pode dividir ou omitir trechos para proteger superfícies próximas. Confira as cadeias abertas, as retrações e as faixas sem corte. Um passo menor não alcança um rebaixo oculto da ferramenta vertical. Para inclinações suaves, compare com <a href="#crista-constante">Crista Constante</a>.</p>`
@@ -312,6 +313,10 @@ export const operationChapters = [
 
 {{screenshot:trace}}
 
+<h2 id="gravacao-linha-canais">Canais e encaixes de três eixos</h2>
+<p>Para rabo de andorinha, Canal T ou Keyhole lateral, selecione um traço reto aberto até a borda real do bloco. No Contorno 2D, selecione linhas do modelo. Verifique a abertura para o pescoço. A cabeça deve sair do canal antes de subir em Z.</p>
+<p>Na Gravação em Linha, use Fêmea para o canal. Para Macho, selecione uma linha central em X ou Y de borda a borda. Ajuste a folga por lado. O desbaste completo limpa os dois lados, o limitado usa uma faixa por lado e Nenhum pressupõe os ombros já preparados. Para desbastar, escolha uma fresa reta com outro número T.</p>
+<p>No modo de pendurar com Keyhole, a fresa retorna à abertura de entrada antes de subir. Só use uma ferramenta cujo fabricante autorize mergulho axial e corte no pescoço.</p>
 <h2 id="gravacao-linha-profundidade">Profundidade e ligações</h2>
 <p>Escolha uma fresa em V ou outra fresa compatível. Em <strong>Passadas</strong>, a profundidade positiva de 0,5 mm põe a ponta 0,5 mm abaixo do topo do bloco. Com G54 Z0 nesse topo, o corte fica em Z−0,5. Confira os limites em <strong>Alturas</strong>, o corte útil e o diâmetro útil do V. Na <a href="#simulacao">simulação</a>, uma linha aberta deve terminar no último ponto. Confira a retração até o Z seguro entre traços separados e a folga sobre os fixadores.</p>
 `
