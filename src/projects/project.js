@@ -1,3 +1,5 @@
+import {shareConfigurationModel,configurationCADSources} from './configuration-model.js';
+import {compressProjectText,decompressProjectText,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
 import {validateAdaptive3DMotion,validatePlanarStrategy} from '../cam/adaptive/adaptive-3d-motion.js';
 import {vcarveRegions} from '../cam/2d/vector-vcarve.js';
 import {validatePhoto} from '../images/photo-vcarve.js';
@@ -238,6 +240,7 @@ function projectEncodeModel(model){
  return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:btoa(chunks.join('')),...projectCADFaceMetadata(model,count)};
 }
 function projectDecodeModel(input){
+ if(projectMeshReaders.has(input))return projectReadSharedMesh(input);
  projectObject(input,'Modelo incorporado');if(input.encoding!=='triangles-f64le-base64')throw Error('Codificação do modelo não reconhecida.');
  const count=projectInteger(input.triangleCount,'Quantidade de triângulos',1,projectMaxTriangles),expected=count*72,encodedLength=4*Math.ceil(expected/3);
  if(typeof input.data!=='string'||input.data.length!==encodedLength||!/^[A-Za-z0-9+/]*={0,2}$/.test(input.data))throw Error('Dados do modelo incorporado inválidos.');
@@ -602,7 +605,7 @@ function projectAssemblyScope(assembly){
  }
  return {parts,size:assembly.size,triangleCount,partAt};
 }
-function projectState(input,originalModel,layoutVersion=0,writing=false){
+function projectState(input,originalModel,layoutVersion=0,writing=false,packing=false){
  projectObject(input,'Projeto');
  // Keep the photo separate from the drawing sent to the CAM workers.
  let source;
@@ -613,7 +616,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false){
  }else source=projectSourceMetadata(input.source);
  projectCheckCADSource(originalModel,source);
  const rotary=input.rotary==null?null:projectRotary(input,originalModel,source);
- const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing):null;
+ const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing,packing):null;
  const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
  const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary,lineSource:originalModel.dxf?'dxf':source?.step?'step':'mesh'};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
@@ -724,7 +727,7 @@ export function checkAssemblyBudget(a){
 
 // The first source is the project's existing model, including its CAD/relief
 // metadata. Instances refer to sources by ID and never carry their own mesh.
-function projectAssembly(input,state,writing){
+function projectAssembly(input,state,writing,packing){
  const invalid=()=>{throw Error('Montagem do projeto inválida.');};
  if(!input||!Array.isArray(input.sources)||!input.sources.length||input.sources.length>256||
     !Array.isArray(input.instances)||!input.instances.length||input.instances.length>256||
@@ -753,7 +756,7 @@ function projectAssembly(input,state,writing){
    return {id,name,model:state.originalModel,source:state.source};
   }
   if(model?.dxf||source?.vectorEditor!==undefined)invalid();
-  const geometry=writing?projectEncodeModel(model):projectDecodeModel(model);
+  const geometry=writing?(packing?projectMeshAsset(model):projectEncodeModel(model)):projectDecodeModel(model);
   const metadata=projectSourceMetadata(source);
   projectCheckCADSource(geometry,metadata);
   return {id,name,model:geometry,source:metadata};
@@ -769,14 +772,346 @@ function projectAssembly(input,state,writing){
  return writing?assembly:validateAssembly(assembly);
 }
 
+// A multiple-configuration file wraps complete, independently versioned jobs.
+// Older readers must refuse it instead of saving just the active configuration.
+const projectConfigurationsVersion=34,projectPackedVersion=35,projectLinkedVersion=36,projectMachiningVersion=37;
+const projectDeferredStates=new WeakMap();
+export function loadConfigurationState(state){
+ const deferred=projectDeferredStates.get(state);
+ return deferred?deferred.load():state;
+}
+export function isDeferredConfiguration(state){return projectDeferredStates.has(state);}
+export const PROJECT_MAX_CONFIGURATIONS=32;
+
+// Old readers must never interpret a G55…G59 job as G54 or lose stock history.
+function projectMachiningFields({workOffset,stockFrom}){
+ return {...(workOffset&&workOffset!=='G54'?{workOffset}:{}),...(stockFrom?{stockFrom}:{})};
+}
+function projectCheckMachining(entries){
+ const previous=new Set();
+ let used=false;
+ for(const row of entries){
+  const {workOffset,stockFrom}=row;
+  if(workOffset!==undefined&&(typeof workOffset!=='string'||!/^G5[4-9]$/.test(workOffset))||
+     stockFrom!==undefined&&!previous.has(stockFrom))throw invalidConfigurationAsset();
+  if(!row.state.rotary&&row.state.workbench!=='continuous')previous.add(row.id);
+  if(workOffset!==undefined&&workOffset!=='G54'||stockFrom!==undefined){
+   if(!previous.has(row.id))throw invalidConfigurationAsset();
+   used=true;
+  }
+ }
+ return used;
+}
+function projectConfigurationList(input){
+ const {activeConfigurationId,configurations}=input;
+ const invalid=()=>Error('Configurações do projeto inválidas. Confira os nomes, os identificadores e a configuração ativa.');
+ if(!Array.isArray(configurations)||!configurations.length)throw invalid();
+ if(configurations.length>PROJECT_MAX_CONFIGURATIONS)throw Error('O projeto aceita até 32 configurações.');
+ const ids=new Set();
+ for(const entry of configurations){
+  const {id,name,state}=entry??{};
+  if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)||ids.has(id.toLowerCase())||
+     typeof name!=='string'||!name.trim()||name.length>120||/[\u0000-\u001f\u007f]/.test(name)||
+     !state||typeof state!=='object'||Array.isArray(state)||state.configurations!==undefined||state.activeConfigurationId!==undefined||
+     state.configurationAssets!==undefined||state.version>=projectConfigurationsVersion)throw invalid();
+  ids.add(id.toLowerCase());
+ }
+ if(!configurations.some(entry=>entry.id===activeConfigurationId))throw invalid();
+ return configurations;
+}
+
+function invalidConfigurationAsset(){
+ return Error('Geometria compartilhada inválida no projeto.');
+}
+
+// Share only immutable file payloads. Transforms, CAD links, placement,
+// fixture data, operation IDs and edit state remain local to each setup.
+function projectConfigurationAssets(state,visit){
+ function geometry(part){
+  if(!part||typeof part!=='object')throw invalidConfigurationAsset();
+  if(part.model!==null)part.model=visit('model',part.model);
+  if(part.source)for(const key of ['step','reliefEditor','vectorEditor']){
+   if(Object.hasOwn(part.source,key))part.source[key]=visit(key,part.source[key]);
+  }
+ }
+ if((state.model===null)!==Object.hasOwn(state,'drawing'))throw invalidConfigurationAsset();
+ if(state.model===null)state.drawing=visit('drawing',state.drawing);
+ geometry(state);
+ if(state.assembly){
+  const {sources}=state.assembly;
+  if(!Array.isArray(sources)||sources.length>256)throw invalidConfigurationAsset();
+  // The assembly's first source already points at the main geometry.
+  for(let i=1;i<sources.length;i++)geometry(sources[i]);
+ }
+}
+
+// Independent blocks let autosave reuse an unopened model without inflating
+// it. Small or incompressible payloads retain the v34 representation.
+const projectPackThreshold=4096;
+const projectAssetInfo=new WeakMap(),projectMeshFiles=new WeakMap(),projectMeshReaders=new WeakMap();
+const projectSharedDrawings=new WeakMap(),projectSharedSteps=new WeakMap();
+const projectByteLength=text=>new TextEncoder().encode(text).byteLength;
+const projectMemoryError=()=>Error('As configurações excedem o limite de memória do projeto. Divida o trabalho em arquivos menores.');
+const projectPackedError=()=>Error('Dados compactados do projeto inválidos.');
+function projectCompressedBlock(text){
+ if(text.length<projectPackThreshold)return null;
+ const packed=compressProjectText(text);
+ return packed.data.length+160<packed.bytes?packed:null;
+}
+function projectPackedChecksum({codec,bytes,crc32,data}){
+ return projectTextChecksum(codec+'|'+bytes+'|'+crc32+'|'+data);
+}
+function projectPackAsset(kind,value){
+ const text=JSON.stringify(value);
+ if(text.length>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
+ const packed=projectCompressedBlock(text);
+ const asset=packed?{kind,packed,checksum:projectPackedChecksum(packed)}:{kind,value};
+ projectAssetInfo.set(asset,{bytes:packed?.bytes??projectByteLength(text)});
+ return asset;
+}
+function projectInspectAsset(asset,allowPacked){
+ if(!asset||typeof asset!=='object'||Array.isArray(asset))throw invalidConfigurationAsset();
+ let bytes;
+ if(Object.hasOwn(asset,'packed')){
+  const p=asset.packed;
+  if(!allowPacked||Object.keys(asset).length!==3||Object.hasOwn(asset,'value')||!p||Object.keys(p).length!==4||p.codec!==PROJECT_COMPRESSION_CODEC||
+    !Number.isSafeInteger(p.bytes)||p.bytes<1||p.bytes>PROJECT_MAX_BYTES||
+    !Number.isInteger(p.crc32)||p.crc32<0||p.crc32>0xffffffff||typeof p.data!=='string'||!p.data.length||
+    p.data.length>=p.bytes||projectPackedChecksum(p)!==asset.checksum)throw projectPackedError();
+  bytes=p.bytes;
+ }else{
+  if(Object.keys(asset).length!==2||!asset.value||Array.isArray(asset.value)||typeof asset.value!=='object')throw invalidConfigurationAsset();
+  bytes=projectByteLength(JSON.stringify(asset.value));
+ }
+ projectAssetInfo.set(asset,{bytes,legacy:!allowPacked});
+}
+function projectUpgradeAsset(asset){
+ const info=projectAssetInfo.get(asset);
+ if(!info.legacy||info.bytes<projectPackThreshold)return asset;
+ // A previously saved v34 job can migrate even if it has never been
+ // activated. Convert its encoded payload, not the full live CAM model.
+ return info.upgrade??=projectPackAsset(asset.kind,asset.value);
+}
+function projectAssetValue(asset){
+ if(!asset.packed)return asset.value;
+ try{return JSON.parse(decompressProjectText(asset.packed,PROJECT_MAX_BYTES));}
+ catch{throw projectPackedError();}
+}
+
+// Cache by immutable coordinate table, never by filename, dimensions, a
+// checksum alone or the mutable object which also holds the placement.
+function projectRememberMesh(model,asset){
+ const {triangles,size,cadFaceRanges:faces,cadTessellationToleranceMM:tolerance}=model;
+ if(!Object.isFrozen(triangles)||faces&&!Object.isFrozen(faces))return;
+ if(!triangles.every(t=>Object.isFrozen(t))||faces&&!faces.every(f=>Object.isFrozen(f)))return;
+ projectMeshFiles.set(triangles,{size:size.slice(),faces,tolerance,asset});
+}
+function projectMeshAsset(model){
+ if(!model)throw invalidConfigurationAsset();
+ const cached=projectMeshFiles.get(model.triangles);
+ if(cached&&cached.faces===model.cadFaceRanges&&cached.tolerance===model.cadTessellationToleranceMM&&
+    Array.isArray(model.size)&&model.size.length===3&&cached.size.every((n,i)=>n===model.size[i]))return cached.asset;
+ const asset=projectPackAsset('model',projectEncodeModel(model));
+ projectRememberMesh(model,asset);
+ return asset;
+}
+function projectReadSharedMesh(asset){
+ let shared=projectMeshReaders.get(asset);
+ if(!shared){
+  shared=shareConfigurationModel(projectDecodeModel(projectAssetValue(asset)));
+  projectRememberMesh(shared,asset);
+  projectMeshReaders.set(asset,shared);
+ }
+ return shareConfigurationModel(shared);
+}
+
+// Copy only the containers holding references. Reading a job unwraps version
+// tags and replaces indices; the lazy original must survive a cancelled load.
+function projectRefCopy(state,name){
+ const part=row=>({...row,...(row.source?{source:{...row.source}}:{})});
+ const data={...part(state),name};
+ if(data.assembly)data.assembly={...data.assembly,sources:data.assembly.sources.map(part)};
+ return data;
+}
+function projectAssetBudget(){
+ let expanded=0;
+ const counted=new Set();
+ return (metadata,refs)=>{
+  let job=metadata;
+  expanded+=metadata;
+  for(const asset of refs){
+   const bytes=projectAssetInfo.get(asset).bytes;
+   job+=bytes;
+   // Each compressed mesh is decoded only once, including eager reads.
+   // Other assets can be expanded per use, so charge each reference.
+   if(asset.kind==='model'&&asset.packed){
+    if(counted.has(asset))continue;
+    counted.add(asset);
+   }
+   expanded+=bytes;
+  }
+  if(job>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
+  if(expanded>2*PROJECT_MAX_BYTES)throw projectMemoryError();
+ };
+}
+// Compare the deduplicated asset indices, not file names or triangle counts.
+// Reject split revisions even for inactive jobs, without unpacking large CAD
+// bodies. An explicit group is the only authority to fan out an update.
+function projectCADGroups(){
+ const groups=new Map();
+ function read(links,data){
+  if(links===undefined)return {};
+  if(!Array.isArray(links)||!links.length||links.length>256)throw invalidConfigurationAsset();
+  const parts=new Map(configurationCADSources(data).map(p=>[p.source.key,p]));
+  const used=new Set();
+  const cadLinks=links.map(row=>{
+   const {key,group}=row??{},part=parts.get(key);
+   if(!part||typeof key!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(key)||typeof group!=='string'||
+      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(group)||used.has(group))throw invalidConfigurationAsset();
+   parts.delete(key);used.add(group);
+   const {source,model}=part;
+   const identity=JSON.stringify([model,key,source.format,source.step,source.fingerprint,source.solidcraft,source.name,source.size]);
+   const prior=groups.get(group);
+   if(prior&&prior.identity!==identity)throw invalidConfigurationAsset();
+   groups.set(group,{identity,count:(prior?.count??0)+1});
+   return {key,group};
+  });
+  return {cadLinks};
+ }
+ function check(){
+  for(const entry of groups.values())if(entry.count<2)throw invalidConfigurationAsset();
+  return groups.size>0;
+ }
+ return {read,check};
+}
+function projectWriteConfigurations(input){
+ const entries=projectConfigurationList(input),name=projectText(input.name??'Projeto CAM','Nome do projeto',120);
+ const assets=[],index=new Map(),seen=new Map(),charge=projectAssetBudget();
+ const groups=projectCADGroups();
+ let compact=false,stored=0;
+ const configurations=entries.map(({id,name:label,state,cadLinks,...fields})=>{
+  const pending=projectDeferredStates.get(state);
+  if(!pending&&!state.originalModel)throw invalidConfigurationAsset();
+  const data=pending?projectRefCopy(pending.data,name):projectFileData({...state,name},true);
+  const refs=[];
+  projectConfigurationAssets(data,(kind,value)=>{
+   const asset=pending||kind==='model'?projectUpgradeAsset(value):projectPackAsset(kind,value);
+   let ref=seen.get(asset);
+   if(ref===undefined){
+    // Compare exact payloads; distinct geometries with a CRC collision
+    // must never be combined. Reindex after removals and reordering.
+    const key=asset.packed?kind+'|'+asset.packed.bytes+'|'+asset.packed.data:JSON.stringify(asset);
+    ref=index.get(key);
+    if(ref===undefined){
+     ref=assets.length;index.set(key,ref);assets.push(asset);
+     compact||=!!asset.packed;
+     stored+=asset.packed?.data.length??projectAssetInfo.get(asset).bytes;
+    }
+    seen.set(asset,ref);
+   }
+   refs.push(assets[ref]);
+   return ref;
+  });
+  const text=JSON.stringify(data),packedState=projectCompressedBlock(text);
+  const bytes=packedState?.bytes??projectByteLength(text);
+  charge(bytes,refs);
+  stored+=packedState?.data.length??bytes;
+  if(stored>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
+  compact||=!!packedState;
+  return {id,name:label.trim(),...projectMachiningFields(fields),...groups.read(cadLinks,data),state:packedState?{packedState}:data};
+ });
+ const linked=groups.check();
+ projectCheckMachining(entries);
+ return {format:PROJECT_FORMAT,version:configurations.some(c=>c.workOffset||c.stockFrom)?projectMachiningVersion:linked?projectLinkedVersion:compact?projectPackedVersion:projectConfigurationsVersion,name,
+  activeConfigurationId:input.activeConfigurationId,configurations,configurationAssets:assets};
+}
+function projectHydrateConfiguration(data,shared){
+ const job=projectRefCopy(data,data.name);
+ let drawingModel;
+ projectConfigurationAssets(job,(kind,asset)=>{
+  if(shared&&kind==='drawing'){
+   let original=projectSharedDrawings.get(asset);
+   if(!original){
+    original=shareConfigurationModel(dxfStockModel(validateDXFDrawing(projectAssetValue(asset))));
+    projectSharedDrawings.set(asset,original);
+   }
+   drawingModel=shareConfigurationModel(original);
+   return drawingModel.dxf;
+  }
+  if(shared&&kind==='step'){
+   // The source string is immutable. projectSourceMetadata validates it
+   // against each part and allocates an independent placement vector.
+   if(!projectSharedSteps.has(asset))projectSharedSteps.set(asset,projectAssetValue(asset));
+   return projectSharedSteps.get(asset);
+  }
+  if(kind==='model'&&(shared||asset.packed)){
+   // projectDecodeModel accepts only internal references marked by this
+   // reader. A JSON object alone cannot bypass its geometry checks.
+   projectMeshReaders.set(asset,projectMeshReaders.get(asset)??null);
+   return asset;
+  }
+  return projectAssetValue(asset);
+ });
+ return projectReadData(job,drawingModel);
+}
+function projectDeferredConfiguration(data){
+ if(!Array.isArray(data.operations)||data.operations.length>projectMaxOperations||!data.draft)throw invalidConfigurationAsset();
+ // Only this summary is needed by the tree and unsaved-work guard. The raw
+ // job is private and may be consumed only by the normal validated reader.
+ const {pending,editingDirty,rotationPending}=data.draft;
+ const state={...(data.rotary?{rotary:true}:{}),...(data.workbench?{workbench:data.workbench}:{}),canLinkCAD:configurationCADSources(data).length>0,draft:{pending,editingDirty,rotationPending},operations:data.operations.map(()=>({}))};
+ projectDeferredStates.set(state,{data,load:()=>projectHydrateConfiguration(data,true)});
+ return state;
+}
+function projectReadConfigurations(input,lazy){
+ const {activeConfigurationId,configurationAssets:assets}=input;
+ const machining=input.version===projectMachiningVersion,linked=input.version===projectLinkedVersion,packed=machining||linked||input.version===projectPackedVersion,groups=projectCADGroups();
+ const entries=projectConfigurationList(input),name=projectText(input.name??'Projeto CAM','Nome do projeto',120);
+ if(!Array.isArray(assets)||!assets.length||assets.length>entries.length*512)throw invalidConfigurationAsset();
+ for(const asset of assets)projectInspectAsset(asset,packed);
+ const used=new Set(),charge=projectAssetBudget();
+ let metadataRemaining=2*PROJECT_MAX_BYTES;
+ const jobs=entries.map(({id,name:label,state,cadLinks,...fields})=>{
+  let bytes;
+  if(Object.hasOwn(state,'packedState')){
+   if(!packed||Object.keys(state).length!==1)throw projectPackedError();
+   const block=state.packedState;
+   try{state=JSON.parse(decompressProjectText(block,Math.min(metadataRemaining,PROJECT_MAX_BYTES)));}catch{throw projectPackedError();}
+   bytes=block.bytes;
+  }else bytes=projectByteLength(JSON.stringify(state));
+  metadataRemaining-=bytes;
+  if(!state||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
+     state.version<1||state.version>=projectConfigurationsVersion)throw invalidConfigurationAsset();
+  const refs=[],links=groups.read(cadLinks,state);
+  projectConfigurationAssets(state,(kind,ref)=>{
+   if(!Number.isInteger(ref)||ref<0||ref>=assets.length||assets[ref].kind!==kind)throw invalidConfigurationAsset();
+   used.add(ref);refs.push(assets[ref]);
+   return assets[ref];
+  });
+  charge(bytes,refs);
+  return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...links,data:{...state,name}};
+ });
+ const hasLinks=groups.check();
+ if(used.size!==assets.length||!machining&&hasLinks!==linked||
+    projectCheckMachining(jobs.map(({data,...row})=>({...row,state:data})))!==machining)throw invalidConfigurationAsset();
+ const configurations=jobs.map(({data,workOffset,stockFrom,...entry})=>({...entry,...projectMachiningFields({workOffset,stockFrom}),state:lazy&&entry.id!==activeConfigurationId?
+  projectDeferredConfiguration(data):projectHydrateConfiguration(data,lazy)}));
+ const active=configurations.find(entry=>entry.id===activeConfigurationId);
+ return {...active.state,name,activeConfigurationId,configurations};
+}
+
+function projectHasConfigurations(input){
+ return input.configurations!==undefined||input.activeConfigurationId!==undefined||input.configurationAssets!==undefined;
+}
+
 // Projects deliberately contain editable parameters, not cached toolpaths. Every
 // operation must be recalculated after opening, using the embedded geometry.
-export function serializeProject(input){
+function projectFileData(input,packing=false){
  const drawing=input.originalModel.dxf&&validateDXFDrawing(input.originalModel.dxf);
  const targeted=input.assembly&&[input.draft,...(Array.isArray(input.operations)?input.operations:[])].some(
   item=>Object.hasOwn(item?.parameters??item?.result?.p??{},'assemblyIds'));
  const layoutVersion=input.assembly==null?0:targeted?projectAssemblyMachiningVersion:projectAssemblyVersion;
- const encoded=drawing?null:projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel,layoutVersion,true)),{originalModel,assembly,...metadata}=state;
+ const encoded=drawing?null:packing?projectMeshAsset(input.originalModel):projectEncodeModel(input.originalModel),state=projectFaceReferences(projectState(input,input.originalModel,layoutVersion,true,packing)),{originalModel,assembly,...metadata}=state;
  const operations=[state.draft,...state.operations];
  const layered=operations.some(({parameters})=>parameters.contourMultiLayer||projectPocketOperations.has(parameters.operation)&&parameters.areaMode==='dxf-profile');
  const hasTrace=operations.some(item=>item.parameters.operation==='trace')||state.tools.some(tool=>tool.tool==='vbit'||isUndercutTool(tool));
@@ -798,13 +1133,21 @@ export function serializeProject(input){
   protection.operationVersion=protection.version??fileVersion.version;
   protection.version=projectJointVersion;
  }
- const raw=JSON.stringify({format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})});
+ return {format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})};
+}
+export function serializeProject(input){
+ const raw=JSON.stringify(projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input));
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
-export function parseProject(raw){
+export function parseProject(raw,{lazyConfigurations=false}={}){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return projectReadConfigurations(data,lazyConfigurations);
+ if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
+ return projectReadData(data);
+}
+function projectReadData(data,drawingModel){
  const wrappedJoint=data.version===projectJointVersion;
  if(wrappedJoint!==!!(usesJointVersion(data.draft)||Array.isArray(data.operations)&&data.operations.some(usesJointVersion))||
     wrappedJoint&&(!Number.isInteger(data.operationVersion)||data.operationVersion<PROJECT_VERSION||data.operationVersion>=projectJointVersion)||
@@ -871,7 +1214,7 @@ export function parseProject(raw){
  if(data.version===projectFixturesVersion&&(!Array.isArray(data.fixtures)||!data.fixtures.length))throw Error('Projeto com fixadores inválido: os volumes de fixação são obrigatórios nesta versão.');
  if(editableVector||data.version===projectDXFVersion||[projectLayeredPocketVersion,projectDrillingVersion,projectTraceVersion,projectVCarveVersion,projectVectorVersion].includes(data.version)&&data.drawing){
   if(data.model!==null||data.source&&!editableVector||data.rotation?.some(value=>value!==0))throw Error('Projeto DXF inválido.');
-  const model=dxfStockModel(validateDXFDrawing(data.drawing)),state=projectState(data,model);
+  const model=drawingModel??dxfStockModel(validateDXFDrawing(data.drawing)),state=projectState(data,model);
   if((editableVector||data.version===projectVectorVersion)!==!!model.dxf.vectorPaths)throw Error('Formato vetorial do projeto inválido.');
   const drawingPaths=dxfPaths(model.dxf),traceIds=[state.draft,...state.operations].some(item=>item.parameters.operation==='trace')?dxfTracePaths(model.dxf).byId:null;
   const closed=new Map(drawingPaths.filter(path=>path.kind==='closed').map(path=>[path.id,path]));

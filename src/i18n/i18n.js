@@ -57,10 +57,7 @@ export function translateText(value,target=getLanguage()){
  if(entry?.[target])return source.slice(0,source.indexOf(trimmed))+entry[target]+source.slice(source.indexOf(trimmed)+trimmed.length);
  // Only authored phrases are substituted. Numbers, file names and unmatched
  // captured values remain byte-for-byte unchanged; no machine translation runs.
- const protectedRanges=[];for(const match of source.matchAll(/(?:STL salvo:|STEP salvo:|Download do STL solicitado:|G-code salvo:)\s*([^\n]*?\.(?:stl|step|stp|ste|igs|iges|obj|dxf|tap|ofcam|nc|json))(?=[.\s]|$)/giu)){const start=match.index+match[0].indexOf(match[1]);protectedRanges.push([start,start+match[1].length]);}for(const match of source.matchAll(/“[^”]*”|"[^"\n]*"|(?:[A-Za-z]:[\\/]|\\\\)[^\n]*|[^\s<>"“”]*\.(?:stl|step|stp|ste|igs|iges|obj|dxf|tap|ofcam|nc|json)\b/giu)){
-  const quoted=match[0].startsWith('“')||match[0].startsWith('"');
-  protectedRanges.push([match.index+Number(quoted),match.index+match[0].length-Number(quoted)]);
- }
+ const protectedRanges=i18nProtectedRanges(source);
  return source.replace(i18nFragmentPattern,(match,offset)=>{
   if(protectedRanges.some(([start,end])=>offset<end&&offset+match.length>start))return match;
   // Coordinate labels and tool numbers are immediately followed by their numeric value.
@@ -70,6 +67,36 @@ export function translateText(value,target=getLanguage()){
  });
 }
 export const t=translateText;
+function i18nProtectedRanges(source){
+ const protectedRanges=[];
+ for(const match of source.matchAll(/(?:STL salvo:|STEP salvo:|Download do STL solicitado:|G-code salvo:)\s*([^\n]*?\.(?:stl|step|stp|ste|igs|iges|obj|dxf|tap|ofcam|nc|json))(?=[.\s]|$)/giu)){
+  const start=match.index+match[0].indexOf(match[1]);protectedRanges.push([start,start+match[1].length]);
+ }
+ for(const match of source.matchAll(/“[^”]*”|"[^"\n]*"|(?:[A-Za-z]:[\\/]|\\\\)[^\n]*|[^\s<>"“”]*\.(?:stl|step|stp|ste|igs|iges|obj|dxf|tap|ofcam|nc|json)\b/giu)){
+  const quoted=match[0].startsWith('“')||match[0].startsWith('"');
+  protectedRanges.push([match.index+Number(quoted),match.index+match[0].length-Number(quoted)]);
+ }
+ return protectedRanges;
+}
+// The original G54 strings remain the catalogue keys. Resolve the current
+// setup's work offset only in the view, after translation, never in NC data.
+let i18nDisplayWorkOffset='G54';
+export function setDisplayWorkOffset(code){
+ const next=typeof code==='string'&&/^G5[4-9]$/.test(code)?code:'G54';
+ if(next===i18nDisplayWorkOffset)return;
+ i18nDisplayWorkOffset=next;
+ for(const root of i18nRoots)translateDOM(root);
+}
+function i18nDisplayText(source){
+ const output=translateText(source);
+ if(i18nDisplayWorkOffset==='G54'||!source.includes('G54'))return output;
+ const protectedRanges=i18nProtectedRanges(source),token=/\bG54\b(?!\.\d)/g;
+ // Each translation retains the same number of coordinate codes. Test
+ // protection against the original text so translated file prefixes still work.
+ const replace=Array.from(source.matchAll(token),({index})=>!protectedRanges.some(([start,end])=>index>=start&&index<end));
+ let i=0;
+ return output.replace(token,match=>replace[i++]?i18nDisplayWorkOffset:match);
+}
 export function subscribeLanguage(callback){i18nSubscribers.add(callback);return()=>i18nSubscribers.delete(callback);}
 export function setLanguage(next,{persist=true}={}){
  if(!i18nLanguages.has(next))throw Error('Unsupported interface language.');i18nLoaded=true;const changed=i18nLanguage!==next;i18nLanguage=next;
@@ -89,15 +116,15 @@ function i18nProtectedText(node){
  return false;
 }
 function i18nTranslateNode(node){
- if(node.nodeType!==3||i18nProtectedText(node))return;const value=node.nodeValue??'',old=i18nTextSources.get(node),source=old&&value===old.output?old.source:value,output=translateText(source);
- const prefix=node.parentElement?.getAttribute?.('data-i18n-prefix'),translated=prefix&&source.startsWith(prefix)?translateText(prefix)+source.slice(prefix.length):output;
+ if(node.nodeType!==3||i18nProtectedText(node))return;const value=node.nodeValue??'',old=i18nTextSources.get(node),source=old&&value===old.output?old.source:value;
+ const prefix=node.parentElement?.getAttribute?.('data-i18n-prefix'),translated=prefix&&source.startsWith(prefix)?i18nDisplayText(prefix)+source.slice(prefix.length):i18nDisplayText(source);
  i18nTextSources.set(node,{source,output:translated});if(value!==translated)node.nodeValue=translated;
 }
 const i18nTranslatedAttributes=['title','aria-label','aria-description','placeholder','data-tooltip'];
 function i18nTranslateAttributes(node){
  if(node.nodeType!==1||(i18nProtectedIds.has(node.id)&&!['input','textarea'].includes(node.tagName?.toLowerCase()))||(node.tagName?.toLowerCase()==='option'&&i18nProtectedText(node))||node.closest?.('[data-i18n-skip],pre,code,script,style'))return;
  let records=i18nAttributeSources.get(node);if(!records){records=new Map();i18nAttributeSources.set(node,records);}
- for(const name of i18nTranslatedAttributes){if(!node.hasAttribute(name)){records.delete(name);continue;}const value=node.getAttribute(name),old=records.get(name),source=old&&value===old.output?old.source:value,action=!node.hasAttribute('data-i18n-authored')&&(node.classList?.contains('operation-node')||node.closest?.('.program-row'))&&/^(Editar|Selecionar|Subir|Descer|Remover) (.+)$/s.exec(source),output=action?translateText(action[1])+' '+action[2]:translateText(source);records.set(name,{source,output});if(value!==output)node.setAttribute(name,output);}
+ for(const name of i18nTranslatedAttributes){if(!node.hasAttribute(name)){records.delete(name);continue;}const value=node.getAttribute(name),old=records.get(name),source=old&&value===old.output?old.source:value,action=!node.hasAttribute('data-i18n-authored')&&(node.classList?.contains('operation-node')||node.closest?.('.program-row'))&&/^(Editar|Selecionar|Subir|Descer|Remover) (.+)$/s.exec(source),output=action?translateText(action[1])+' '+action[2]:i18nDisplayText(source);records.set(name,{source,output});if(value!==output)node.setAttribute(name,output);}
 }
 export function translateDOM(root=globalThis.document){
  if(!root)return;i18nTranslateNode(root);i18nTranslateAttributes(root);const doc=root.ownerDocument??root;

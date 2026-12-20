@@ -1,5 +1,6 @@
 import {MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
+import {setupOffsetLines} from '../postprocessors/setup-program.js';
 import {createProgram,programGcodeLines,operationNames,invalidateMachiningDependencies} from '../postprocessors/program.js';
 import {validateOperationParameters} from '../projects/project.js';
 import {defaultToolForOperation} from '../tools/tool-library.js';
@@ -20,7 +21,7 @@ function publicParameters(parameters){const {areaFaces,areaCavity,areaCavities,p
 function output(value){return {content:[{type:'text',text:JSON.stringify(value)}],structuredContent:value};}
 function safeFilename(name,extension){return (String(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/[.\s]+$/,'').slice(0,100)||'oficina-cam')+extension;}
 function publicOperation(entry){return {id:entry.id,name:entry.name,toolNumber:entry.toolNumber,selected:entry.selected!==false,parameters:publicParameters(entry.parameters??entry.result?.p??{}),calculated:!!entry.result?.paths?.length&&!entry.needsAreaReview,needsAreaReview:!!entry.needsAreaReview,staleReason:entry.staleReason??null,passes:entry.result?.paths?.length??0};}
-export function describeMCPProject(s){return {projectId:s.id,revision:s.revision,active:s.active,name:s.name,postProcessor:getPostProcessor(s.postProcessor??'mach3').id,model:{name:s.modelName,size:s.model.size,triangleCount:s.model.triangles.length,source:s.source?.solidcraft||s.source?.solidcraftOrigin?'solidcraft':s.source?'stl':'example'},setup:structuredClone(s.setup),rotation:s.rotation.slice(),fixtures:validateFixtures(s.fixtures),machine:structuredClone(s.machine),operations:s.entries.map(publicOperation),pendingEdits:!!s.pendingEdits,simulation:s.simulation??null};}
+export function describeMCPProject(s){return {projectId:s.id,revision:s.revision,active:s.active,name:s.name,workOffset:s.workOffset??'G54',postProcessor:getPostProcessor(s.postProcessor??'mach3').id,model:{name:s.modelName,size:s.model.size,triangleCount:s.model.triangles.length,source:s.source?.solidcraft||s.source?.solidcraftOrigin?'solidcraft':s.source?'stl':'example'},setup:structuredClone(s.setup),rotation:s.rotation.slice(),fixtures:validateFixtures(s.fixtures),machine:structuredClone(s.machine),operations:s.entries.map(publicOperation),pendingEdits:!!s.pendingEdits,simulation:s.simulation??null};}
 
 // UI integration is a narrow adapter. Geometry/planning/export still use the
 // exact same validators and post-processor as manual programming.
@@ -104,7 +105,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
    const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
    if(fixtureCheck)assertFixtureClearance(fixtureCheck);
-   let length=0;for(const line of programGcodeLines(program,{postProcessor:post.id,language:ports.getLanguage?.()})){length+=line.length+1;mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');lines.push(line);}
+   let length=0;for(const line of setupOffsetLines(programGcodeLines(program,{postProcessor:post.id,language:ports.getLanguage?.()}),s.workOffset,ports.getLanguage?.())){length+=line.length+1;mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');lines.push(line);}
    ensure(context);return {...artifact(s,safeFilename(s.name,'.'+post.extension),'text/plain',lines.join('\n')),postProcessor:post.name,postProcessorId:post.id,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
   }
   if(name==='capture_view'){const s=checkTarget(args,{revision:false});const png=ports.captureView();mcpAssert(png.startsWith('data:image/png;base64,')&&png.length<3.5*1024*1024,'PREVIEW_UNAVAILABLE','The viewport image is unavailable or too large.');return {content:[{type:'image',mimeType:'image/png',data:png.slice(png.indexOf(',')+1)}],structuredContent:{projectId:s.id,revision:s.revision,softwareOnly:true}};}

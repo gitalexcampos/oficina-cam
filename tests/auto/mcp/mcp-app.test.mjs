@@ -242,6 +242,12 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
   assert.equal(text,programGcode(createProgram(h.state(projectId).entries),{postProcessor:id}));
   const described=success(await h.call('get_project',{projectId},readContext));assert.equal(described.postProcessor,h.state(projectId).postProcessor);assert.equal(described.active,projectId==='p1');
  }
+ h.state('p2').workOffset='G58';
+ const second=success(await h.call('export_gcode',{projectId:'p2'},readContext));
+ const nc=await readAll(h,second.artifactId,500);
+ assert.match(nc,/\bG58\b/);assert.doesNotMatch(nc,/\bG54\b/);
+ assert.equal(success(await h.call('get_project',{projectId:'p2'},readContext)).workOffset,'G58');
+ delete h.state('p2').workOffset;
  for(const postProcessor of ['unknown','Mach3',null,5])error(await h.call('export_gcode',{projectId:'p2',postProcessor},readContext),'INVALID_ARGUMENT');
  assert.deepEqual([...h.states],before);assert.deepEqual(h.calls,beforeCalls);assert.equal(h.current().id,'p1');
 }

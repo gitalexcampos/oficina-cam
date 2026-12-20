@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {initI18n,getLanguage,setLanguage,subscribeLanguage,translateText,translateDOM,LANGUAGE_STORAGE_KEY,DEFAULT_LANGUAGE} from '../../../src/i18n/i18n.js';
 import {operationNames} from '../../../src/postprocessors/program.js';
-import {INTERFACE_LANGUAGES,selectedOperationsLabel} from '../../../src/i18n/i18n.js';
+import {INTERFACE_LANGUAGES,selectedOperationsLabel,setDisplayWorkOffset} from '../../../src/i18n/i18n.js';
 import {I18N_UI} from '../../../src/i18n/i18n-ui.js';
 import {I18N_EXTRA} from '../../../src/i18n/i18n-extra.js';
 import {I18N_HELP} from '../../../src/i18n/i18n-help.js';
@@ -121,3 +121,37 @@ for(const saved of [undefined,'xx','',null]){
 }
 setLanguage('es',{persist:false});const blocked=initI18n({root:null,storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});assert.equal(getLanguage(),'en','unavailable storage uses English instead of a previous context language');assert.doesNotThrow(()=>setLanguage('en'));blocked();setLanguage('pt');
 console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');
+
+{
+ const view=harness();
+ const origin=view.add('button','Origem G54'),limits=view.add('p','Superior: G54 Z1.230\nInferior: G54 Z-2.500');
+ origin.e.setAttribute('title','Ponto zero · G54');
+ const file=view.add('span','G54 peça.step','filename'),skipped=view.add('div','G54');
+ skipped.e.setAttribute('data-i18n-skip','');
+ const pre=view.add('pre','G54 G64\nG0 X1'),inline=view.add('code','G54 G0 X1');
+ const action=view.add('button','');action.e.className='operation-node';action.e.setAttribute('aria-label','Editar Teste G54');
+ const machine=view.add('p','No projeto: CNC G54');machine.e.setAttribute('data-i18n-prefix','No projeto:');
+ const saved=view.add('p','STEP salvo: G54 Madeira.step');
+ const mixed=view.add('p','“Base G54” · G54 Z0 · G54.nc · G540 · G54.1');
+ const stop=initI18n({root:view.doc,storage:view.storage});
+ setDisplayWorkOffset('G55');
+ const late=view.add('button','Zero G54');view.observers[0].callback([{type:'childList',addedNodes:[late.e]}]);
+ assert.equal(late.t.nodeValue,translateText('Zero G54','en').replace('G54','G55'));
+ for(const lang of INTERFACE_LANGUAGES){
+  setLanguage(lang,{persist:false});
+  for(const code of ['G55','G59','G54','G57']){
+   setDisplayWorkOffset(code);
+   assert.equal(origin.t.nodeValue,translateText('Origem G54',lang).replace('G54',code));
+   assert.equal(origin.e.getAttribute('title'),translateText('Ponto zero · G54',lang).replace('G54',code));
+   assert.equal(limits.t.nodeValue,translateText('Superior: G54 Z1.230\nInferior: G54 Z-2.500',lang).replaceAll('G54',code));
+   assert.equal(pre.t.nodeValue,'G54 G64\nG0 X1');assert.equal(inline.t.nodeValue,'G54 G0 X1');
+   assert.equal(file.t.nodeValue,'G54 peça.step');assert.equal(skipped.t.nodeValue,'G54');
+   assert.ok(action.e.getAttribute('aria-label').endsWith(' Teste G54'));
+   assert.ok(machine.t.nodeValue.endsWith(' CNC G54'));assert.ok(saved.t.nodeValue.endsWith('G54 Madeira.step'));
+   assert.equal(mixed.t.nodeValue,'“Base G54” · '+code+' Z0 · G54.nc · G540 · G54.1');
+   assert.ok(translateText('Origem G54',lang).includes('G54'));
+  }
+ }
+ setDisplayWorkOffset('G54 G0 X10');assert.ok(origin.t.nodeValue.includes('G54'));stop();
+ console.log('PASS: Setup offset updates across languages, preserving protected names and NC text.');
+}

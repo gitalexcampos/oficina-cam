@@ -36,7 +36,7 @@ export function prepareMachiningContext(p,entries,operationId=null){
 // planes an arc can reach lower than either endpoint, so include its extremum.
 export function minimumCutHeight(result){
  if(!result?.paths?.length)return null;
- const origin=result.origin??resolveOrigin(result.modelSize,result.p);let lowest=Infinity;
+ const origin=result.sourceSetupOrigin??result.origin??resolveOrigin(result.modelSize,result.p);let lowest=Infinity;
  const take=point=>{lowest=Math.min(lowest,Number(toWork(point,origin)[2].toFixed(3)));};
  for(let index=0;index<result.paths.length;index++){
   const row=result.paths[index],arcs=new Map(validatedPathArcs(result,index,origin).map(arc=>[arc.start,arc]));
@@ -140,6 +140,9 @@ export function createProgram(entries){
  // A partially selected sequence must not silently acquire missing machining
  // halfway through playback/export: include those entries or start at REST.
  const executed=new Set(first.restStock?stockDependency(first)?.sourceOperationIds??[]:[]);
+ // External operations precede this entire setup. Never authorize a missing
+ // local operation through the external namespace.
+ for(const id of first.setupStockIds??[])if(typeof id==='string'&&id.startsWith('setup/'))executed.add(id);
  for(const entry of entries){
   const ids=stockDependency(entry.result)?.sourceOperationIds??[];
   const missing=ids.find(id=>!executed.has(id));

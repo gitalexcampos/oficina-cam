@@ -1,3 +1,4 @@
+import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -60,7 +61,7 @@ function harness(){
   cancelProgramRecalculation(){events.push(['cancel-run',c.recalculationRun]);},
  };
  $('project-name').value='Active project';$('filename').textContent='original.stl';
- vm.createContext(c);vm.runInContext([...names,'currentModelName'].map(appFunction).join('\n'),c);
+ c.remapConfigurationRegions=remapConfigurationRegions;vm.createContext(c);vm.runInContext([...names,'currentModelName'].map(appFunction).join('\n'),c);
  return {c,$,events,tools,saved,setup,ports:c.mcpApplicationPorts()};
 }
 const count=(h,name)=>h.events.filter(event=>event[0]===name).length;
