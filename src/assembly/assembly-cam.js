@@ -98,7 +98,7 @@ export function updateAssemblyParameters(p,layout,{legacy=false}={}){
  if(face||!['silhouette','stock',undefined].includes(p.areaMode)||p.zRegion||p.drillHoles?.length||p.profileTabPoints?.length){
   review||=!face;
   for(const k of ['cadPocket','cadFaces','cadParallelFaces','cadProfiles','cadProfile','areaCavity','areaCavities','zRegion','dxfProfileIds'])delete param[k];
-  param.areaMode=p.operation==='profile2d'?'silhouette':'stock';
+  param.areaMode=['profile2d','chamfer'].includes(p.operation)?'silhouette':'stock';
   param.areaFaces=[];
   if(p.drillHoles)param.drillHoles=[];
   if(p.profileTabPoints)param.profileTabPoints=[];

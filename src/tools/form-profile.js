@@ -191,6 +191,27 @@ export function formMillProfile(input){
   ...mount,undercut,lateral,referenceRadius,referenceHeight,radiusAtHeight,offset,maxRadiusBetween,minRadiusBetween,axialIntervalsAtRadius};
 }
 
+// Chamfer compensation assumes one straight flank from the physical tip.
+// Inspect the exact meridian, not its display tessellation. A split straight
+// line, a flat at Z0 or a cylindrical land above the flank are equivalent.
+export function formChamferFlank(profile){
+ const invalid=()=>Error('O Chanfro 2D exige um flanco cônico reto, sem reentrância, pescoço ou rolamento.');
+ if(profile.lateral)throw invalid();
+ const {flatRadius:tipRadius,radius,segments}=profile;
+ let height=0,slope=0;
+ for(const {a,b,center} of segments){
+  if(center)throw invalid();
+  if(b.z===0)continue;
+  if(a.r===radius&&b.r===radius)continue;
+  if(b.r<=a.r||b.z<=a.z)throw invalid();
+  if(!slope)slope=(b.r-a.r)/(b.z-a.z);
+  if(Math.abs(b.r-tipRadius-b.z*slope)>1e-8)throw invalid();
+  height=b.z;
+ }
+ if(!(height>0&&slope>0&&Number.isFinite(slope)))throw invalid();
+ return {tipRadius,radius,slope,height,angle:Math.atan(slope)*360/Math.PI};
+}
+
 // A 3-axis contact needs a convex lower meridian. A non-decreasing radius
 // alone is insufficient: a decreasing tangent angle would invalidate the
 // continuous sweep proof. Work on the exact lines/arcs, never display rings.

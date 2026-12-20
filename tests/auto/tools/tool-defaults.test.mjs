@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,TOOL_VBIT_DEFAULTS_KEY,TOOL_UNDERCUT_DEFAULTS_KEY,TOOL_SPECIAL_MILLS_KEY,TOOL_ROUNDOVER_DEFAULTS_KEY,TOOL_BARREL_DEFAULTS_KEY,defaultBarrelTools,defaultRoundoverTools,defaultSpecialMills,defaultUndercutTools,defaultVBits,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from '../../../src/tools/tool-library.js';
+import {TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,TOOL_DRILL_DEFAULT_KEY,TOOL_CUTTING_DEFAULTS_KEY,TOOL_VBIT_DEFAULTS_KEY,TOOL_UNDERCUT_DEFAULTS_KEY,TOOL_SPECIAL_MILLS_KEY,TOOL_ROUNDOVER_DEFAULTS_KEY,TOOL_BARREL_DEFAULTS_KEY,TOOL_THREAD_DEFAULTS_KEY,TOOL_TAP_DEFAULTS_KEY,defaultTaps,defaultThreadMills,defaultBarrelTools,defaultRoundoverTools,defaultSpecialMills,defaultUndercutTools,defaultVBits,defaultLibraryTools,seedDefaultTools,migrateToolCuttingDefaults,defaultToolForOperation,readToolLibrary,saveLibraryTool,deleteLibraryTool,validateLibraryTool,serializeToolLibrary,importToolLibrary} from '../../../src/tools/tool-library.js';
 import {validateTaper,cutterProfile} from '../../../src/tools/cutter.js';
 
 const memory=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
 const fresh=memory();assert.deepEqual(readToolLibrary(fresh),[]);
 const presets=seedDefaultTools(fresh);
-assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20],['drill',5,52],['drill',3,33],['drill',6,57],['drill',8,75],['vbit',3.175,2.663],['vbit',3.175,5.738],['vbit',3.175,1.537],['dovetail',12.7,12.7],['t-slot',14.2875,3.175],['keyhole',9.5,4.5],['bull',6,18],['tapered-flat',1.524,7.9248],['face-mill',38.1,1],['roundover',6.35,6.35],['barrel',10,21]]);
-assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18]);
-assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2,1,1,1,2,2,2,3,3,4,2,4]);
+assert.deepEqual(presets.map(t=>[t.tool,t.diameter,t.flute]),[['flat',4,15],['ball',4,12],['tapered-ball',1,20],['drill',5,52],['drill',3,33],['drill',6,57],['drill',8,75],['vbit',3.175,2.663],['vbit',3.175,5.738],['vbit',3.175,1.537],['dovetail',12.7,12.7],['t-slot',14.2875,3.175],['keyhole',9.5,4.5],['bull',6,18],['tapered-flat',1.524,7.9248],['face-mill',38.1,1],['roundover',6.35,6.35],['barrel',10,21],['threadMill',4.5,1.2],['threadMill',5.95,3.75],['tap',6,12],['tap',6,12]]);
+assert.deepEqual(presets.map(t=>t.toolNumber),[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]);
+assert.deepEqual(presets.map(t=>t.flutes),[2,2,2,2,2,2,2,1,1,1,2,2,2,3,3,4,2,4,4,3,3,3]);
 assert.deepEqual(presets.slice(0,3).map(t=>[t.feed,t.plunge,t.reach,t.rpm]),[[1800,300,40,15000],[1800,300,40,15000],[1800,300,40,18000]]);
 const cone=presets[2];assert.equal(cone.taperAngle,4.18);validateTaper(cone);
 assert.match(cone.notes,/4,18/);
@@ -20,14 +20,14 @@ assert.equal(readToolLibrary(fresh).find(t=>t.id===changed.id).flute,14);
 
 const existing=memory(),old=saveLibraryTool(existing,{...presets[0],name:'Fresa já cadastrada',diameter:6,toolNumber:1});
 const merged=seedDefaultTools(existing);assert.deepEqual(merged.find(t=>t.id===old.id),old);
-assert.equal(new Set(merged.map(t=>t.toolNumber)).size,19);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
+assert.equal(new Set(merged.map(t=>t.toolNumber)).size,23);assert.equal(merged.find(t=>t.id===presets[0].id).toolNumber,2);
 const equivalent=memory(),matching=saveLibraryTool(equivalent,{...presets[0],name:'Reta do usuário',toolNumber:27});
-assert.equal(seedDefaultTools(equivalent).length,18);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
+assert.equal(seedDefaultTools(equivalent).length,22);assert.deepEqual(readToolLibrary(equivalent).find(t=>t.id===matching.id),matching);
 
 const retry=memory();let failMarker=true;
 const interrupted={getItem:retry.getItem,setItem:(key,value)=>{if(key===TOOL_DEFAULTS_KEY&&failMarker)throw Error('Marker quota');retry.setItem(key,value);}};
-assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,18);
-failMarker=false;assert.equal(seedDefaultTools(interrupted).length,18,'retry after a marker failure must not duplicate tools');
+assert.throws(()=>seedDefaultTools(interrupted),/Marker quota/);assert.equal(readToolLibrary(retry).length,22);
+failMarker=false;assert.equal(seedDefaultTools(interrupted).length,22,'retry after a marker failure must not duplicate tools');
 const denied=memory();assert.throws(()=>seedDefaultTools({getItem:denied.getItem,setItem:()=>{throw Error('Quota');}}),/Quota/);
 assert.equal(denied.getItem(TOOL_LIBRARY_KEY),null);assert.equal(denied.getItem(TOOL_DEFAULTS_KEY),null);
 const corrupt=memory();corrupt.setItem(TOOL_LIBRARY_KEY,'invalid');assert.throws(()=>seedDefaultTools(corrupt),/JSON/);
@@ -138,7 +138,7 @@ console.log('PASS: requested cutting-default migration, preserved identities and
  upgrade.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(old));
  const migrated=seedDefaultTools(upgrade);
  assert.deepEqual(migrated.slice(0,old.length),old);
- assert.deepEqual(migrated.slice(old.length),[{...bits[0],toolNumber:19},bits[2],...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools()]);
+ assert.deepEqual(migrated.slice(old.length),[{...bits[0],toolNumber:24},bits[2],...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools(),...defaultThreadMills(),...defaultTaps()]);
  assert.equal(defaultToolForOperation(migrated,'photo').id,custom.id);
  assert.deepEqual(migrateToolCuttingDefaults(upgrade).slice(7),migrated.slice(7));
  const full=memory();
@@ -147,9 +147,57 @@ console.log('PASS: requested cutting-default migration, preserved identities and
  assert.deepEqual(seedDefaultTools(full),existing);
 }
 {
+ const [single,multi]=defaultThreadMills();
+ assert.deepEqual(presets.slice(18,20),[single,multi]);
+ assert.deepEqual(defaultToolForOperation(presets,'thread'),single);
+ assert.deepEqual(migrateToolCuttingDefaults(fresh).filter(t=>t.tool==='threadMill'),[single,multi]);
+ assert.deepEqual([single,multi].map(t=>[t.threadTeeth,t.flutes,t.threadAngle,t.threadPitchMin,t.threadPitchMax,t.flute+t.neckLength,t.shankDiameter]),
+  [[1,4,60,1,1.25,19,6],[3,3,60,1.25,1.25,25,6]]);
+ for(const occupied of [1,2]){
+  const data=memory();seedDefaultTools(data);
+  const previous=[...presets.slice(0,18),...Array.from({length:occupied},(_,i)=>({...presets[0],id:'user-'+i,toolNumber:19+i}))];
+  data.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+  data.setItem(TOOL_THREAD_DEFAULTS_KEY,'0');
+  const migrated=seedDefaultTools(data);
+  assert.deepEqual(migrated,[...previous,{...single,toolNumber:21},{...multi,toolNumber:occupied===1?20:22}]);
+  assert.equal(data.getItem(TOOL_THREAD_DEFAULTS_KEY),'1');
+  const edited=saveLibraryTool(data,{...migrated.at(-2),name:'Minha M6',feed:157},migrated.at(-2));
+  deleteLibraryTool(data,migrated.at(-1));
+  assert.deepEqual(seedDefaultTools(data),[...previous,edited]);
+ }
+ const matched=memory(),mine={...single,id:'custom-60',name:'P1',toolNumber:75,feed:123,reach:22};
+ matched.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([mine]));
+ assert.deepEqual(seedDefaultTools(matched).filter(t=>t.tool==='threadMill'),[mine,multi]);
+}
+{
+ const [cut,form]=defaultTaps();
+ assert.deepEqual(presets.slice(20),[cut,form]);
+ assert.deepEqual(defaultToolForOperation(presets,'tap'),cut);
+ assert.deepEqual([cut,form].map(t=>[t.tapKind,t.threadHand,t.threadPitch,t.pilotDiameter,t.shankDiameter,t.tapLeadLength,t.reach]),
+  [['cut','right',1,5,6,2.5,25],['form','right',1,5.55,6.48,2.5,25]]);
+ for(const tool of [cut,form])for(const key of ['rpm','feed','plunge'])assert.equal(tool[key],undefined);
+ for(const occupied of [1,2]){
+  const data=memory();seedDefaultTools(data);
+  const previous=[...presets.slice(0,20),...Array.from({length:occupied},(_,i)=>({...presets[0],id:'existing-'+i,toolNumber:21+i}))];
+  data.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary(previous));
+  data.setItem(TOOL_TAP_DEFAULTS_KEY,'0');
+  const migrated=seedDefaultTools(data);
+  assert.deepEqual(migrated,[...previous,{...cut,toolNumber:23},{...form,toolNumber:occupied===1?22:24}]);
+  assert.equal(data.getItem(TOOL_TAP_DEFAULTS_KEY),'1');
+  const changed=saveLibraryTool(data,{...migrated.at(-1),name:'M6 personalizado',pilotDiameter:5.54},migrated.at(-1));
+  deleteLibraryTool(data,migrated.at(-2));
+  assert.deepEqual(seedDefaultTools(data),[...previous,changed]);
+ }
+ for(const change of [{},{tapKind:'form'},{threadHand:'left'},{threadPitch:.75},{pilotDiameter:5.1},{tapLeadLength:3},{shankDiameter:7}]){
+  const data=memory(),mine={...cut,id:'user-tap',toolNumber:57,name:'M6',...change};
+  data.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([mine]));
+  assert.deepEqual(seedDefaultTools(data).filter(t=>t.tool==='tap'),Object.keys(change).length?[mine,cut,form]:[mine,form]);
+ }
+}
+{
  const [barrel]=defaultBarrelTools();
- assert.deepEqual(presets.slice(17),[barrel]);
- assert.deepEqual(migrateToolCuttingDefaults(fresh).at(-1),barrel);
+ assert.deepEqual(presets.slice(17,18),[barrel]);
+ assert.deepEqual(migrateToolCuttingDefaults(fresh).find(t=>t.id===barrel.id),barrel);
  const storage=memory();
  seedDefaultTools(storage);
  const previous=[...presets.slice(0,17),{...presets[0],id:'mine',name:'T18',toolNumber:18}];

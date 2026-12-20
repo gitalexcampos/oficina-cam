@@ -23,8 +23,11 @@ export function simulationStockClearance(stock,components,a,b,margin=1,options={
  // withdrawal. A cleared mouth is not implied by its starting position.
  // Entry and exit of a trapped head are clearance moves even when
  // programmed at feed. A lower bearing starts below the cutting edge.
- const skipLift=lift&&cutter?.peakHeight===undefined&&!cutter?.lateral;
- const checkHead=!skipLift&&(rapid||cutter?.lateral&&a[2]!==b[2]);
+ // A thread mill cuts on a helix. A purely axial move still needs the
+ // full opening, even at feed, and cannot excavate a missing pilot.
+ const threadAxial=cutter?.threadMill&&a[0]===b[0]&&a[1]===b[1]&&a[2]!==b[2];
+ const skipLift=lift&&cutter?.peakHeight===undefined&&!cutter?.lateral&&!threadAxial;
+ const checkHead=!skipLift&&(rapid||threadAxial||cutter?.lateral&&a[2]!==b[2]);
  const firstHeight=checkHead||cutter?.lateral?0:(cutter?.high??0);
  if(lowZ+firstHeight>top+margin)return null;
  let hit=null;
@@ -36,7 +39,8 @@ export function simulationStockClearance(stock,components,a,b,margin=1,options={
   const ox=volume?origin[0]:0;
   if(Math.max(a[0],b[0])+part.radius+pad<stock.x0+ox||
      Math.min(a[0],b[0])-part.radius-pad>stock.x0+ox+stock.nx*stock.dx)continue;
-  const priorCut=!rapid&&!cutting&&!cutter?.lateral?cutter:null;
+  // A tapping stroke does not clear the nominal diameter for the shank.
+  const priorCut=!rapid&&!cutting&&!cutter?.lateral&&!cutter?.threadMill&&!cutter?.tap?cutter:null;
   if(volume){
    // Bound the chord error by a small fraction of one voxel. The chord is
    // only a broad phase: confirm penetration against the actual rotation.
@@ -83,7 +87,7 @@ function stockContact(part,pad,priorCut,best,u,v,h,bottom,du,dv,dh,arc=null){
  }
  if(from<=to){
   let contact=from;
-  if(part.lateral&&!arc){
+  if((part.lateral||part.threadMill)&&!arc){
    // Search the complete radius envelope over the uncut part of this
    // column. A wide internal shoulder can catch a roof during withdrawal
    // even if both ends of the Z move and the neck clear the stock.

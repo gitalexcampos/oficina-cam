@@ -28,7 +28,7 @@ const machineProfile=runtimeSource('machine-profile.js').replace(/^import[^\n]*\
 const machineMotion=runtimeSource('machine-motion.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function*','function*').replaceAll('export function','function').replaceAll('export const','const');
 const machineLibrary=['machine-library.js','machine-library-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const stock=runtimeSource('stock.js').replaceAll('export function','function');
-const cutter=scopedModule('form-profile.js')+'\n'+runtimeSource('cutter.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
+const cutter=scopedModule('tap-tool.js')+'\n'+scopedModule('chamfer-tool.js')+'\n'+scopedModule('thread-mill.js')+'\n'+scopedModule('form-profile.js')+'\n'+runtimeSource('cutter.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const curvedFaces=runtimeSource('curved-faces.js').replaceAll('export function','function');
 const area=runtimeSource('area.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const contours=runtimeSource('contours-2d.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
@@ -37,7 +37,7 @@ const profile2d=runtimeSource('profile-2d.js').replace(/^import[^\n]*\n/gm,'').r
 const adaptiveLinks=runtimeSource('adaptive-links.js').replaceAll('export function','function');
 const adaptiveCorners=runtimeSource('adaptive-corners.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const adaptiveOrder=runtimeSource('adaptive-order.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
-const arcMotion=runtimeSource('arc-motion.js').replaceAll('export function','function');
+const arcMotion=scopedModule('helix.js')+'\n'+scopedModule('arc-motion.js');
 const adaptiveFronts=runtimeSource('adaptive-fronts.js').replaceAll('export function','function');
 const adaptiveGeometry=scopedModule('adaptive-geometry.js');
 const adaptiveRefinement=runtimeSource('adaptive-contour-refinement.js').replaceAll('export function','function');
@@ -63,7 +63,7 @@ const postProcessorsModule=ncModules+'\n'+runtimeSource('post-processors.js').re
 const postProcessorUI=runtimeSource('post-processor-ui.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const modelDimensions=scopedModule('model-dimensions.js');
 const dxfModule=scopedModule('dxf.js');
-const drillingModule=scopedModule('drilling.js');
+const drillingModule=['drill-profile.js','drill-dwell.js','drilling.js','tapping.js','thread-standards.js','hole-milling.js','screw-standards.js','screw-seat.js','chamfer-geometry.js','chamfer.js'].map(name=>scopedModule(name,[['{drillPointLength,validateDrillGeometry};','']])).join('\n');
 const roughingModules=scopedModule('roughing-bytes.js')+'\n'+scopedModule('roughing-kernel.js')+'\n'+scopedModule('assembly-kernel.js')+'\n'+scopedModule('nc-kernel.js')+'\n'+scopedModule('timing-kernel.js')+'\n'+scopedModule('vcarve-kernel.js')+'\n'+scopedModule('image-kernel.js')+'\n'+scopedModule('simulation-kernel.js')+'\n'+scopedModule('fixture-kernel.js')+'\n'+scopedModule('link-kernel.js')+'\n'+scopedModule('rest-kernel.js')+'\n'+scopedModule('conventional-kernel.js')+'\n'+scopedModule('pocket-kernel.js')+'\n'+scopedModule('z-contour-kernel.js')+'\n'+scopedModule('parallel-kernel.js')+'\n'+scopedModule('reach-kernel.js')+'\n'+scopedModule('planar-kernel.js')+'\n'+scopedModule('parallel-grid.js');
 const engine=roughingModules+'\n'+scopedModule('scallop.js')+'\n'+scopedModule('z-contour.js')+'\n'+scopedModule('vector-vcarve.js')+'\n'+scopedModule('photo-mask.js')+'\n'+scopedModule('photo-finish.js')+'\n'+scopedModule('photo-vcarve.js')+'\n'+scopedModule('adaptive-2d-domains.js')+'\n'+scopedModule('adaptive-2d-entry.js')+'\n'+scopedModule('adaptive-2d-floor.js')+'\n'+scopedModule('adaptive-2d-wave.js')+'\n'+scopedModule('adaptive-2d-front.js')+'\n'+scopedModule('adaptive-2d-open.js')+'\n'+scopedModule('adaptive-2d.js')+'\n'+scopedModule('adaptive-2d-links.js')+'\n'+scopedModule('cad-surface-contact.js')+'\n'+drillingModule+'\n'+scopedModule('slot-tools.js')+'\n'+scopedModule('dovetail-male.js')+'\n'+scopedModule('profile-lines.js')+'\n'+scopedModule('dovetail-trace.js')+'\n'+scopedModule('form-lateral.js')+'\n'+scopedModule('form-prerough.js')+'\n'+scopedModule('form-program.js')+'\n'+modelDimensions+'\n'+dxfModule+'\n'+machineToolModule+'\n'+fixturesModule+'\n'+fixtureObstaclesModule+'\n'+fixturePathsModule+'\n'+toolReachAnalysis+'\n'+restStockModule+'\n'+planarWallModule+'\n'+parallelFrameModule+'\n'+parallelLoops+'\n'+arcMotion+'\n'+cavity+'\n'+surfaceArcs+'\n'+parallelOrder+'\n'+surfaceResolution+'\n'+selectionGeometry+'\n'+faceResolution+'\n'+adaptiveGeometry+'\n'+adaptiveRefinement+'\n'+adaptiveFronts+'\n'+adaptiveLinks+'\n'+adaptiveOrder+'\n'+contours+'\n'+profile2d+'\n'+stock+'\n'+adaptive3d+'\n'+cutter+'\n'+pathCompaction+'\n'+pathSmoothing+'\n'+localLinks+'\n'+area+'\n'+scopedModule('assembly-clearance.js')+'\n'+scopedModule('assembly-machining.js')+'\n'+runtimeSource('engine.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const workerCore=postProcessorsModule+'\n'+machineProfile+'\n'+machineMotion+'\n'+program+'\n'+simulation+'\n'+adaptiveCorners+'\n'+engine;
@@ -73,6 +73,11 @@ let app=runtimeSource('app.js').replace(/^import[^\n]*\n/gm,'').replaceAll("new 
 // Keep the optional implementation out of both the web entry and workerCore.
 // For file://, inert JSON can be decoded into local module URLs on demand.
 const rotaryFiles=Object.fromEntries(ROTARY_ASSETS.map(name=>[name,runtimeSource(name)]));
+// Rotary files run as independent blob modules in the portable HTML. A
+// relative import cannot resolve against a blob URL. Bundle the drill
+// profile in this lazy module for both portable and split Pages builds.
+rotaryFiles['rotary-collisions.js']=rotaryFiles['rotary-collisions.js'].replace(
+ /^import \{drillCuttingProfile\} from ['"]\.\/drill-profile\.js['"];?/m,()=>scopedModule('drill-profile.js'));
 const rotaryJSON=JSON.stringify(rotaryFiles).replaceAll('<','\\u003c');
 const rotaryRevision=createHash('sha256').update(rotaryJSON).digest('hex').slice(0,16);
 const splitRotary=process.argv.includes('--separate-rotary');
@@ -83,12 +88,12 @@ const timeEstimate=runtimeSource('time-estimate.js').replace(/^import[^\n]*\n/gm
 const pathDisplay=runtimeSource('path-display.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const workspace=runtimeSource('workspace.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const feedPerToothModule=runtimeSource('feed-per-tooth.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
-const library=['form-dxf.js','form-assembly.js','form-preview.js','form-3d-ui.js','form-editor.js'].map(name=>scopedModule(name)).join('\n')+'\n'+runtimeSource('tool-library.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
+const library=['drill-cycles-ui.js','tapping-ui.js','thread-tool.js','hole-milling-ui.js','screw-seat-ui.js','chamfer-ui.js','form-dxf.js','form-assembly.js','form-preview.js','form-3d-ui.js','form-editor.js'].map(name=>scopedModule(name)).join('\n')+'\n'+runtimeSource('tool-library.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const');
 const appSettingsModules=['app-settings.js','app-settings-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const stockRenderer=[scopedModule('stock-materials.js'),...['stock-renderer.js','model-renderer.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function'))].join('\n');
 const viewCube=runtimeSource('view-cube.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const projectModules=['project.js','project-files.js','project-persistence.js','project-regions.js','setup-update.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
-const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n-gaps.js','i18n-europe.js','i18n-ru.js','dovetail.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
+const i18nModules=['i18n-ui.js','i18n-extra.js','i18n-help.js','i18n-gaps.js','i18n-europe.js','i18n-ru.js','dovetail.js','holes-ui.js','holes-errors.js','chamfer-i18n.js','screw-seat-i18n.js','drilling-cycles-i18n.js','tapping-i18n.js','i18n.js','ui-preferences.js','language-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const contextualHelp=['help-content.js','help.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const materialPresets=['material-presets.js','preset-library.js','material-presets-ui.js','preset-library-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');
 const brand=runtimeSource('brand.js').replaceAll('export function','function').replaceAll('export const','const');
@@ -101,7 +106,7 @@ const vectorCore=['raster-vector.js','raster-simplify.js','raster-centerline.js'
 // Pass the bytes from the page when constructing the Blob, without another
 // copy of the payload in the portable HTML.
 const vectorSessionModule=scopedModule('vector-session.js',[['new Blob([embedded.textContent]', 'new Blob(["const roughingBase64="+JSON.stringify(roughingBase64)+";\\n",embedded.textContent]']]);
-const vectorWorker=[dxfModule,scopedModule('form-profile.js'),scopedModule('cutter.js'),scopedModule('roughing-kernel.js'),scopedModule('vcarve-kernel.js'),scopedModule('vector-vcarve.js'),vectorCore,scopedModule('vector-fit.js'),scopedModule('vector-photo-trace.js'),scopedModule('vector-job.js'),runtimeSource('vector-worker.js').replace(/^import[^\n]*\n/gm,'')].join('\n');
+const vectorWorker=[dxfModule,scopedModule('drill-profile.js'),scopedModule('thread-mill.js'),scopedModule('form-profile.js'),scopedModule('tap-tool.js'),scopedModule('cutter.js'),scopedModule('roughing-kernel.js'),scopedModule('vcarve-kernel.js'),scopedModule('vector-vcarve.js'),vectorCore,scopedModule('vector-fit.js'),scopedModule('vector-photo-trace.js'),scopedModule('vector-job.js'),runtimeSource('vector-worker.js').replace(/^import[^\n]*\n/gm,'')].join('\n');
 const vectorAsset='<script type="text/plain" id="vector-worker-source">'+vectorWorker.replace(/<\/script/gi,'<\\/script')+'</script>';
 const modelImportModules=vectorCore+'\n'+vectorSessionModule+'\n'+scopedModule('vector-project.js')+'\n'+scopedModule('vector-controls.js')+'\n'+scopedModule('vector-canvas.js')+'\n'+scopedModule('photo-local-contrast.js')+'\n'+scopedModule('raster-vector-ui.js')+'\n'+scopedModule('raster-image.js')+'\n'+scopedModule('heightmap.js')+'\n'+scopedModule('image-preview.js')+'\n'+scopedModule('relief-core.js')+'\n'+scopedModule('relief-recovery.js')+'\n'+scopedModule('relief-project.js')+'\n'+scopedModule('relief-png.js')+'\n'+scopedModule('relief-preview.js')+'\n'+scopedModule('relief-session.js')+'\n'+scopedModule('relief-editor.js')+'\n'+scopedModule('photo-wood.js')+'\n'+scopedModule('photo-view.js')+'\n'+scopedModule('photo-studio.js')+'\n'+scopedModule('heightmap-ui.js')+'\n'+scopedModule('obj-import.js')+'\n'+scopedModule('model-import.js')+'\n'+scopedModule('obj-import-ui.js');
 const stepProfileModule=scopedModule('step-profiles.js');

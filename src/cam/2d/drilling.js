@@ -1,15 +1,53 @@
-export const DRILL_MAX_HOLES=1000;
+import {drillPointLength,validateDrillGeometry,drillCuttingProfile} from '../../tools/drill-profile.js';
+export {drillPointLength,validateDrillGeometry};
 
-export function drillPointLength(diameter,angle){
- if(!Number.isFinite(diameter)||diameter<=0)throw Error('Informe o diâmetro da broca.');
- if(!Number.isFinite(angle)||angle<.1||angle>180)throw Error('Ângulo total da ponta da broca inválido (0,1° a 180°).');
- return angle===180?0:diameter/2/Math.tan(angle*Math.PI/360);
+export const DRILL_MAX_HOLES=1000;
+export const DRILL_CYCLES=['simple','peck','chipBreak','dwell','center','countersink','ream'];
+export function drillKindForCycle(cycle){
+ return cycle==='ream'?'reamer':['center','countersink'].includes(cycle)?cycle:'twist';
+}
+export function needsDrillPilot(p){
+ return p.operation==='drill'&&['countersink','ream'].includes(p.drillCycle);
 }
 
-export function validateDrillGeometry(p){
- const point=drillPointLength(p.diameter,p.drillAngle);
- if(!Number.isFinite(point)||point>p.flute+1e-9)throw Error('A ponta da broca deve caber no comprimento útil.');
- return point;
+export function drillPauseMilliseconds(seconds){
+ const ms=Number.isFinite(seconds)?Math.round(seconds*1000):NaN;
+ if(!Number.isInteger(ms)||ms<1||ms>60000||Math.abs(seconds*1000-ms)>1e-8)
+  throw Error('Pausa no fundo inválida. Informe de 0,001 a 60 segundos, em milésimos de segundo.');
+ return ms;
+}
+
+function checkDrillCycle(p,step,pointLength,materialDepth){
+ const cycle=p.drillCycle;
+ if(!DRILL_CYCLES.includes(cycle))throw Error('Ciclo de furação inválido.');
+ if((p.drillKind??'twist')!==drillKindForCycle(cycle))throw Error('Escolha uma ferramenta compatível com o ciclo de furação.');
+ if(cycle==='dwell'){
+  drillPauseMilliseconds(p.drillDwell);
+  if(p.drillDwellUnit!=null&&!['seconds','milliseconds'].includes(p.drillDwellUnit))
+   throw Error('Confirme se o Mach3 usa segundos ou milissegundos para G4.');
+ }
+ if(cycle==='chipBreak'){
+  const lift=Math.round(p.drillChipLift*1000);
+  if(!Number.isFinite(p.drillChipLift)||Math.abs(lift-p.drillChipLift*1000)>1e-8||lift<1||lift>=step)
+   throw Error('A retração curta deve ser menor que o passo e ter pelo menos 0,001 mm, em milésimos.');
+  return lift;
+ }
+ if(cycle==='center'||needsDrillPilot(p)){
+  if(p.drillAngle>=180||!(materialDepth>0))throw Error('Confira o ângulo da ferramenta e a profundidade dentro do bloco.');
+  if(cycle!=='ream'&&materialDepth>pointLength+1e-8)throw Error('A profundidade de entrada ultrapassa o cone de corte da ferramenta.');
+  if(needsDrillPilot(p)){
+   if(p.blankConfirmed!==true)throw Error('Confirme o pré-furo em todos os centros antes de calcular.');
+   if(!Number.isFinite(p.pilotDiameter)||!Number.isFinite(p.drillTipDiameter)||p.pilotDiameter<=p.drillTipDiameter||p.pilotDiameter>=p.diameter)
+    throw Error('O diâmetro do pré-furo deve ficar entre o da ponta e o da ferramenta.');
+   if(!Number.isFinite(p.drillPilotDepth)||p.drillPilotDepth<materialDepth+.001-1e-8)
+    throw Error('O pré-furo deve ser mais profundo que o destino da ponta.');
+   if(cycle==='ream'&&materialDepth<=pointLength+1e-8)
+    throw Error('A entrada do alargador ainda não atingiu o diâmetro de corte.');
+   if(cycle==='countersink'&&2*drillCuttingProfile(p).radiusAtHeight(materialDepth)<=p.pilotDiameter+1e-8)
+    throw Error('O escareador ainda não toca a borda do pré-furo.');
+  }
+ }
+ return 0;
 }
 
 export function validateDrilling(model,p,{origin,limits,bounds}){
@@ -17,45 +55,70 @@ export function validateDrilling(model,p,{origin,limits,bounds}){
  if((p.areaMode??'stock')!=='stock')throw Error('Seleção de furação inválida.');
  if(![p.diameter,p.flute,p.feed,p.rpm,p.safe,p.resolution].every(value=>Number.isFinite(value)&&value>0&&value<=1000000)||p.diameter>2000||p.flute>2000||p.rpm<1)throw Error('Informe diâmetro, corte útil, avanço e RPM válidos para a broca.');
  const pointLength=validateDrillGeometry(p);
- if(!['simple','peck'].includes(p.drillCycle))throw Error('Ciclo de furação inválido.');
  if(!Number.isFinite(p.drillRetract)||p.drillRetract<.001)throw Error('Informe uma retração acima do furo de pelo menos 0,001 mm.');
  const oz=origin.position[2],height=z=>Math.round((z-oz)*1000),top=height(limits.top),bottom=height(limits.bottom),depth=top-bottom;
  if(limits.assumesClearedAbove)throw Error('O topo do furo deve ficar no topo do bloco ou acima dele.');
  if(depth/1000>p.flute+1e-9)throw Error('A profundidade da ponta excede o comprimento útil da broca.');
  const retract=Math.ceil((limits.top+p.drillRetract-oz)*1000-1e-8);
  if(retract<=top||oz+retract/1000<=p.top||height(p.safe)<retract)throw Error('O Z seguro deve alcançar a retração, acima da abertura do furo e do bloco.');
- const step=p.drillCycle==='simple'?depth:Math.floor(p.drillPeck*1000+1e-8);
+ const step=['peck','chipBreak'].includes(p.drillCycle)?Math.floor(p.drillPeck*1000+1e-8):depth;
  if(!Number.isSafeInteger(step)||step<1)throw Error('Informe um passo de furação positivo de pelo menos 0,001 mm.');
+ const materialDepth=p.top-(oz+bottom/1000);
+ const lift=checkDrillCycle(p,step,pointLength,materialDepth);
+ const opening=drillKindForCycle(p.drillCycle)==='twist'?0:drillCuttingProfile(p).radiusAtHeight(materialDepth);
+ validateHoleCenters(model,p,{origin,bounds},opening);
+ if(Math.ceil(depth/step)*p.drillHoles.length>100000)throw Error('A furação excede 100 mil descidas.');
+ return {pointLength,top,bottom,retract,step,lift};
+}
+
+export function validateHoleCenters(model,p,{origin,bounds},opening){
  const holes=p.drillHoles;
  if(!Array.isArray(holes)||!holes.length||holes.length>DRILL_MAX_HOLES)throw Error('Selecione de 1 a 1000 centros para furar.');
- if(Math.ceil(depth/step)*holes.length>100000)throw Error('A furação excede 100 mil descidas.');
  const [minX,minY,maxX,maxY]=bounds,seen=new Set();
- for(const hole of holes){
+ for(const [index,hole] of holes.entries()){
   const xy=hole?.xy;
   if(!Array.isArray(xy)||xy.length!==2||!xy.every(Number.isFinite)||xy[0]<minX||xy[0]>maxX||xy[1]<minY||xy[1]>maxY)throw Error('O centro do furo precisa estar dentro do bloco.');
   if(!['manual','step','dxf'].includes(hole.kind)||hole.kind==='dxf'&&!model.dxf||hole.kind==='step'&&model.dxf)throw Error('Origem do centro do furo inválida.');
+  if(opening>0){
+   if(Math.min(xy[0]-minX,xy[1]-minY,maxX-xy[0],maxY-xy[1])<opening+.001)
+    throw Error('A entrada da ferramenta ultrapassa a borda do bloco.');
+   for(let i=0;i<index;i++)if(Math.hypot(xy[0]-holes[i].xy[0],xy[1]-holes[i].xy[1])<2*opening+.002)
+    throw Error('Os furos se sobrepõem. Confira os centros e o diâmetro de entrada.');
+  }
   const key=xy.map((value,axis)=>Number((value-origin.position[axis]).toFixed(3))).join(',');
   if(seen.has(key))throw Error('Há centros de furação repetidos.');
   seen.add(key);
  }
- return {pointLength,top,bottom,retract,step};
 }
 
 export function generateDrilling(model,p,context){
- const {origin,limits}=context,{pointLength,top,bottom,retract,step}=validateDrilling(model,p,context);
+ const {origin,limits}=context,{pointLength,top,bottom,retract,step,lift}=validateDrilling(model,p,context);
  const z=height=>origin.position[2]+height/1000,retractZ=z(retract);
  const paths=[],pathEntryHeights=[],pathRetractHeights=[];
+ let plunges=0;
  for(const hole of p.drillHoles){
   let first=true;
   for(let depth=top;depth>bottom;){
    depth=Math.max(bottom,depth-step);
-   paths.push([[...hole.xy,retractZ],[...hole.xy,z(depth)]]);
-   pathEntryHeights.push(retractZ);
-   pathRetractHeights.push(first?p.safe:retractZ);
+   // Short chip breaks stay in one feed row. A new row would insert
+   // an automatic rapid back to the opening before the next peck.
+   if(first||!lift){
+    paths.push([[...hole.xy,retractZ]]);
+    pathEntryHeights.push(retractZ);
+    pathRetractHeights.push(first?p.safe:retractZ);
+   }
+   const row=paths.at(-1);
+   row.push([...hole.xy,z(depth)]);
+   plunges++;
+   if(lift&&depth>bottom)row.push([...hole.xy,z(depth+lift)]);
+   if(p.drillCycle==='ream')row.push([...hole.xy,retractZ]);
    first=false;
   }
  }
- return {paths,pathEntryHeights,pathRetractHeights,p:{...p,plunge:p.feed,allowance:0},origin,limits,modelSize:model.size,drilling:{pointLength,holes:p.drillHoles.length,plunges:paths.length}};
+ const drilling={pointLength,holes:p.drillHoles.length,plunges};
+ if(!['simple','peck'].includes(p.drillCycle))drilling.cycle=p.drillCycle;
+ if(p.drillCycle==='dwell')Object.assign(drilling,{dwellSeconds:p.drillDwell,dwellUnit:p.drillDwellUnit});
+ return {paths,pathEntryHeights,pathRetractHeights,p:{...p,plunge:p.feed,allowance:0},origin,limits,modelSize:model.size,drilling};
 }
 
 export function drillHoleFromProfile(kind,profile){

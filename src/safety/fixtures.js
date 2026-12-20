@@ -1,3 +1,4 @@
+import {hasSpecialDrillProfile} from '../tools/drill-profile.js';
 // Fixture geometry is independent of the machinable STL and is stored in the
 // model/setup frame: x/y are the centre, z is the bottom, rotation is about +Z.
 // This module does not reroute CAM paths. It checks the final rounded motion
@@ -67,13 +68,14 @@ function rectangleSegmentDistance(a,b,w,d){
  return distance;
 }
 export function componentGeometry(p){
- if(!p||(!isUndercutTool(p)&&!isSpecialMill(p)&&!['flat','ball','tapered-ball','drill','vbit'].includes(p.tool))||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
+ if(!p||(!isUndercutTool(p)&&!isSpecialMill(p)&&!['flat','ball','tapered-ball','drill','vbit','threadMill','tap'].includes(p.tool))||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
  validateTaper(p);validateToolReachParameters(p);
  if(p.tool==='ball'&&p.flute<p.diameter/2)throw Error('Verificação de fixadores: corte útil menor que o raio da ponta.');
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(p[key]!==undefined&&p[key]!==null&&p[key]!==''&&!positive(p[key]))throw Error('Verificação de fixadores: dimensão inválida da montagem ('+key+').');
  const profile=cutterProfile(p),r=p.diameter/2,components=[{name:'cutter',low:0,high:p.flute,radius:profile.radius,radiusAt:p.tool==='flat'?()=>r:p.tool==='ball'?z=>z>=r?r:Math.sqrt(Math.max(0,2*r*z-z*z)):profile.radiusAtHeight}],missing=[];
+ if(p.tool==='tap')components[0].tap=true;
  if(profile.roundover)components[0].roundover=true;
- if(profile.form)components[0].form=true;
+ if(profile.form||profile.pilot)components[0].form=true;
  if(profile.barrel)components[0].peakHeight=profile.peakHeight;
  const mounted=positive(p.reach),reach=mounted?p.reach:p.flute;
  if(!mounted)missing.push('reach');
@@ -94,6 +96,14 @@ export function componentGeometry(p){
   const shoulder=p.flute+p.bodyLength,body=p.bodyDiameter/2,shank=p.shankDiameter/2;
   components.push({name:'body',low:p.flute,high:shoulder,radius:body,radiusAt:()=>body});
   if(reach>shoulder)components.push({name:'shank',low:shoulder,high:reach,radius:shank,radiusAt:()=>shank});
+ }else if(profile.threadMill){
+  // A collision can occur on any tooth in the middle of a sloping move.
+  // Reuse the interval bound of the non-monotone form-tool solver.
+  Object.assign(components[0],{threadMill:true,form:true,maxBetween:profile.maxRadiusBetween});
+  const shoulder=p.flute+p.neckLength;
+  for(const [name,low,high,radius] of [['neck',p.flute,shoulder,p.neckDiameter/2],['shank',shoulder,reach,p.shankDiameter/2]]){
+   if(high>low)components.push({name,low,high,radius,radiusAt:()=>radius});
+  }
  }else if(isUndercutTool(p)){
   // Check each shoulder at both ends of its cylinder, including a wide head
   // under a thin neck. Only the dovetail has a continuously decreasing radius.
@@ -198,7 +208,7 @@ export function prepareFixtureQuery(p,input,padding=0){
  if(!Number.isFinite(padding)||padding<0)throw Error('Folga de cálculo inválida.');
  const fixtures=validateFixtures(input).map(f=>({...f,cos:Math.cos(f.rotation*Math.PI/180),sin:Math.sin(f.rotation*Math.PI/180)})),geometry=componentGeometry(p);
  // The Wasm ABI assumes a widening head and at most two mounted cylinders.
- const kernel=isUndercutTool(p)||isSpecialMill(p)?null:createFixtureKernel(fixtures);
+ const kernel=hasSpecialDrillProfile(p)||p.tool==='tap'||p.tool==='threadMill'||isUndercutTool(p)||isSpecialMill(p)?null:createFixtureKernel(fixtures);
  if(kernel)kernel.tool(p,geometry.components);
  else for(const f of fixtures)f.clearance+=padding;
  const query={...geometry,segmentClear(a,b,extra=0,kind='cut'){
@@ -220,7 +230,7 @@ export function analyzeFixtureCollisions(result,input,options={}){
   if(!tools.has(index)){
    const entry=result.operations?.[index],p=entry?.result?.p??result.p;if(result.operations&&!entry)throw Error('Verificação de fixadores: operação do movimento inválida.');
    const geometry=componentGeometry(p);
-   if(kernel&&!isUndercutTool(p)&&!isSpecialMill(p))geometry.handle=kernel.tool(p,geometry.components);
+   if(kernel&&!hasSpecialDrillProfile(p)&&p.tool!=='tap'&&p.tool!=='threadMill'&&!isUndercutTool(p)&&!isSpecialMill(p))geometry.handle=kernel.tool(p,geometry.components);
    tools.set(index,geometry);
    report.checkedComponents.push({operationIndex:index,components:geometry.components.map(c=>c.name)});
    for(const component of geometry.missing)report.missingComponents.push({operationIndex:index,component});

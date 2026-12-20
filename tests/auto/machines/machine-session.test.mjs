@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {defaultMachineProfile,validateMachineProfile,machineHolderKey} from '../../../src/machines/machine-profile.js';
+import {defaultMachineProfile,validateMachineProfile,machineHolderKey,tappingMachineKey} from '../../../src/machines/machine-profile.js';
 import {updateSetupParameters} from '../../../src/projects/setup-update.js';
 import {generate,normalize,gcode} from '../../../src/cam/engine.js';
 import {Simulation} from '../../../src/simulation/simulation.js';
@@ -10,7 +10,7 @@ import {operationTimeEstimate} from '../../../src/cam/time-estimate.js';
 const source=fs.readFileSync('src/app/app.js','utf8');
 function appFunction(name){const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);assert.ok(match,name);const start=match.index+(source[match.index]==='\n'?1:0);for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){const text=source.slice(start,end);try{new vm.Script(text);return text;}catch{}}throw Error('Cannot isolate '+name);}
 const nodes=new Map(),constructed=[],events=[],path={p:{feed:1800,tool:'flat',diameter:4,flute:10,safe:5},paths:[[[0,0,0],[10,0,0]]]},entry={id:1,result:path,parameters:{...path.p},selected:true},draft={parameters:{operation:'parallel',feed:1800},name:'Acabamento'};
-const c={fixtureManager:null,monitorSimulation,selectedPostProcessor:'mach3',selectedMachine:defaultMachineProfile(),validateMachineProfile,machineHolderKey,updateSetupParameters,structuredClone,entries:[entry],result:path,sim:null,simActive:false,simulationPanelOpen:false,simTarget:0,simPlaying:false,
+const c={operation:'parallel',worker:null,recalculationRun:null,updateDrillingUI:()=>events.push('drilling'),fixtureManager:null,monitorSimulation,selectedPostProcessor:'mach3',selectedMachine:defaultMachineProfile(),validateMachineProfile,machineHolderKey,tappingMachineKey,updateSetupParameters,structuredClone,entries:[entry],result:path,sim:null,simActive:false,simulationPanelOpen:false,simTarget:0,simPlaying:false,
  $(id){if(!nodes.has(id))nodes.set(id,{value:'0',textContent:'',checked:false,disabled:false,dataset:{}});return nodes.get(id);},
  Simulation:class{constructor(result,options){if(result.fail)throw Error('Plano inválido');this.result=result;this.options=options;this.time=0;this.plan={duration:50};constructed.push(this);}},
  clearSimulation(){events.push('clear');c.sim=null;c.simPlaying=false;c.simTarget=0;},describeSimulation(){events.push('describe');},updateSimulationUI(){},markProjectChanged(){events.push('dirty');},renderProgram(){events.push('render');},draw(){events.push('draw');},invalidate(){if(!c.allowGeometryChange)throw Error('Timing-only machine changes must not invalidate toolpaths');events.push('invalidate');c.result=null;c.clearSimulation();c.markProjectChanged();},
@@ -26,7 +26,8 @@ assert.deepEqual(plain({entries:c.entries,draft,result:c.result}),original,'chan
 const saved=c.captureProjectState();assert.deepEqual(plain(saved.machine),{...c.selectedMachine,holderDiameter:null,holderLength:null});saved.machine.axes.z.maxFeed=999;assert.equal(c.selectedMachine.axes.z.maxFeed,900,'autosave gets an independent machine snapshot');assert.equal(saved.machine.holderDiameter,null,'a new unknown machine snapshot cannot reacquire legacy tool-local holder geometry after opening');
 events.length=0;const before=c.selectedMachine,simulation=c.sim;assert.throws(()=>c.applyProjectMachine({...defaultMachineProfile(),acceleration:0}),/Aceleração/);assert.equal(c.selectedMachine,before);assert.equal(c.sim,simulation);assert.deepEqual(events,[]);
 c.sim.result={fail:true};assert.throws(()=>c.applyProjectMachine(defaultMachineProfile()),/Plano inválido/);assert.equal(c.selectedMachine,before);assert.equal(c.sim,simulation,'failed timing cannot replace a valid current snapshot');c.sim=null;c.applyProjectMachine(defaultMachineProfile());assert.equal(c.sim,null,'machine editing does not create a simulation without a preview');
-assert.match(appFunction('renderProgram'),/machiningTimeSummary\(entries,\{machine:selectedMachine\}\)/);assert.match(appFunction('renderProgram'),/machineTiming\.perOperation/);assert.match(appFunction('renderProgram'),/renderMachiningEstimate\([^\n]+machine:selectedMachine/);assert.match(appFunction('rebuildSimulationQuality'),/machine:selectedMachine/);
+assert.match(appFunction('renderProgram'),/const motionPost=typeof selectedPostProcessor==='undefined'\?'mach3':selectedPostProcessor/);
+assert.match(appFunction('renderProgram'),/machiningTimeSummary\(entries,\{machine:selectedMachine,motionPost\}\)/);assert.match(appFunction('renderProgram'),/machineTiming\.perOperation/);assert.match(appFunction('renderProgram'),/renderMachiningEstimate\([^\n]+machine:selectedMachine,motionPost/);assert.match(appFunction('rebuildSimulationQuality'),/machine:selectedMachine/);
 assert.match(appFunction('updateSimulationUI'),/dwell:'Pausa programada'/);assert.match(appFunction('describeSimulation'),/limites e aceleração da máquina/);assert.doesNotMatch(appFunction('describeSimulation'),/Tempo ideal/);
 {
  const model=normalize([[0,0,0,8,0,0,8,6,-2],[0,0,0,8,6,-2,0,6,-2]]),p={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:2,flute:10,reach:20,step:1,resolution:.5,feed:1800,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,areaMode:'stock',areaFaces:[]};
@@ -46,5 +47,27 @@ assert.match(appFunction('updateSimulationUI'),/dwell:'Pausa programada'/);asser
  assert.deepEqual(plain({machine:c.selectedMachine,entries:c.entries,result:c.result,sim:c.sim}),before);assert.deepEqual(events,[],'invalid holder edits are atomic');
  c.entries=[{...entry,result:path}];c.result=path;events.length=0;c.applyProjectMachine({...holder,name:'Renamed',maxFeed:2000});assert.equal(c.result,path);assert.equal(c.entries[0].result,path);assert(!events.includes('invalidate'),'same holder with new speed/name retains geometry');
  events.length=0;c.applyProjectMachine({...holder,holderDiameter:null,holderLength:null});assert.equal(c.entries[0].result,null);assert.equal(c.result,null);assert.equal(c.selectedMachine.holderDiameter,null,'clearing holder geometry also invalidates paths rather than silently trusting old checks');
+}
+{
+ const tapping={controller:'linuxcnc',synchronized:true,positionFeedback:true,reversible:true,minRPM:100,maxRPM:600,overrun:.8};
+ const machine={...defaultMachineProfile(),tapping};
+ const tapped={...path,p:{...path.p,operation:'tap',tool:'tap',blankConfirmed:true},tapping:{machine}};
+ const tapEntry={id:2,parameters:tapped.p,result:tapped,selected:false};
+ c.selectedMachine=machine;c.operation='tap';c.$('tapConfirmed').checked=true;
+ c.entries=[entry,tapEntry];c.result=tapped;c.sim=null;
+ c.applyProjectMachine({...machine,rapidFeed:2700});
+ assert.equal(c.entries[1].result,tapped);assert.equal(c.$('tapConfirmed').checked,true);
+ const changed={...machine,tapping:{...tapping,overrun:1}};
+ c.worker={};assert.throws(()=>c.applyProjectMachine(changed),/Aguarde/);c.worker=null;
+ assert.equal(c.result,tapped);assert.equal(c.selectedMachine.tapping.overrun,.8);
+ c.sim={result:tapped,time:2};events.length=0;c.applyProjectMachine(changed);
+ assert.equal(c.result,null);assert.equal(c.sim,null);assert.equal(c.$('tapConfirmed').checked,false);
+ assert.equal(c.entries[1].result,null);assert.equal(c.entries[1].parameters.blankConfirmed,false);assert.match(c.entries[1].staleReason,/macho/);
+ assert.equal(c.entries[0],entry,'machine tapping edits keep unrelated milling operations');
+ assert.equal(tapEntry.parameters.blankConfirmed,true,'previous snapshot remains immutable');
+ assert.ok(events.includes('dirty'));assert.ok(events.includes('drilling'));
+ c.entries=[entry,tapEntry];c.operation='parallel';c.result=path;
+ c.applyProjectMachine(defaultMachineProfile());
+ assert.equal(c.entries[1].result,null);assert.equal(c.result,path,'disabling synchronized tapping preserves a milling preview');
 }
 console.log('PASS: timing-only machine application preserves CAM; holder geometry invalidates all paths, reach and stock dependencies; snapshots and validation/timing failures are atomic.');

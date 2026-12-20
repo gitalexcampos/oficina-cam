@@ -11,6 +11,9 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  icons.profile='M4 9c0-3 24-3 24 0s-24 3-24 0 M4 16c0-3 24-3 24 0s-24 3-24 0 M4 23c0-3 24-3 24 0s-24 3-24 0 M8 24.7v5h5v-4.5 M19 25.2v4.5h5v-5';
  icons.adaptive2d='M3 5h26v24H3z M17 17c0-2-4-2-4 1s6 5 8 1-1-8-5-8-8 4-8 8 4 7 8 7 10-4 10-10-5-8-10-8';
  icons.vcarve='M5 19h5l6 10 6-10h5 M12 3h8v8l-4 7-4-7z M16 19v4';
+ icons.tap='M12 2h8v11l2 2v11l-4 4h-4l-4-4V15l2-2z M10 18l12-3m-12 7l12-3m-12 7l12-3m-10 6l9-2 M16 3v8';
+ icons.screwSeat='M2 9h7l4 7v12H2z M30 9h-7l-4 7v12h11z M16 3v5m0 3v3m0 3v3m0 3v5 M10 4h12';
+ icons.chamfer='M3 28V15h12l6 6v7H3 M16 3h12v5l-6 6-6-6z M13 12l11 11';
  icons.trace='M13 2h6v9l-3 5-3-5z M4 26c5 0 5-7 10-7s5 7 10 7h4 M4 30h24';
  icons.zContour='M16 4a12 4 0 1 1 0 8a12 4 0 1 1 0-8z M16 14a8 3 0 1 1 0 6a8 3 0 1 1 0-6z M16 23a4 2 0 1 1 0 4a4 2 0 1 1 0-4z';
  icons.open='M3 10h10l3 4h13l-4 15H3z M3 22V6h11l4 4h9v4';icons.save='M5 3h20l4 4v24H3V3z M9 3v9h14V3 M8 31V19h16v12 M19 5v5';
@@ -132,7 +135,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  const strategy=$('parallelAngle').closest('section');page('strategy','Passadas',strategy);page('tool','Ferramenta',$('tool').closest('section'));page('area','Geometria',$('area-fields'));page('heights','Alturas',$('limits-section'));
  pages.heights.node.prepend($('operation-clearance'));
  const strategyPicker=strategy.querySelector('.operation-picker'),strategyName=make('p','operation-strategy-name');strategyName.id='operation-strategy-name';strategyName.hidden=true;strategyName.setAttribute('aria-label','Estratégia da operação');strategyPicker.after(strategyName);
- const operationTools=q('.operation-library'),operationPresets=$('material-presets');strategyName.after(...[operationTools,operationPresets].filter(Boolean));
+ const operationTools=q('.operation-library'),operationPresets=$('material-presets');strategyName.after(...[$('drill-controls'),operationTools,operationPresets].filter(Boolean));
  const toolWarning=make('p','tool-number-warning');toolWarning.id='tool-number-warning';toolWarning.hidden=true;toolWarning.setAttribute('role','status');toolWarning.setAttribute('aria-live','polite');pages.tool.node.querySelector('h2').after(toolWarning);
  const draft=q('.draft-fields'),save=$('save-operation').parentElement,resultbar=q('.resultbar');
  const operationFooter=make('div','operation-footer');save.prepend($('generate'));save.append($('cancel-calc'),$('discard-edit'));operationFooter.append(draft,save,$('calculation-status'),resultbar,$('planar-wall-warning'),$('limits-result'),$('fixture-planning-warning'),$('contour-result'),$('adaptive3d-result'),$('mesh-result'));inspector.append(operationFooter);operationFooter.hidden=true;
@@ -347,7 +350,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  }
  // Indexed cuts use the same solid strategies at a fixed A angle.
  const indexedOperations=new Set(['face','contours2d','profile2d','adaptive3d','parallel','zContour','scallop','drill']);
- const planarOperations=new Set([...indexedOperations,'trace','vcarve']);
+ const planarOperations=new Set([...indexedOperations,'trace','vcarve','bore','thread','chamfer','screwSeat','tap']);
  function available(op){
   const mode=currentWorkbench();
   return mode!=='continuous'&&(mode==='indexed'?indexedOperations:planarOperations).has(op)&&supportsOperation(op);
@@ -381,7 +384,23 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
   if(traceOnly&&traceCommand.parentElement!==ops)ops.insertBefore(traceCommand,engraving);
   if(!traceOnly&&traceCommand.parentElement===ops)engravingMenu.append(traceCommand);
  });
- for(const [op,label,image] of [['profile2d','Contorno 2D','profile'],['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop'],['drill','Furação','tool']])strategyButton(ops,op,label,image);
+ ribbonGrouping(ops,'contours','Agrupamento de contornos',
+  (parent,closeGrouping)=>strategyButton(parent,'profile2d','Contorno 2D','profile',closeGrouping),
+  (menu,choose)=>[strategyButton(menu,'chamfer','Chanfro 2D','chamfer',choose)]);
+ const contourGroup=$('ribbon-contours-menu').parentElement;
+ strategySync.push(()=>{
+  contourGroup.hidden=!available('profile2d')&&!available('chamfer');
+  contourGroup.querySelector('.ribbon-split-toggle').hidden=!available('chamfer');
+ });
+ for(const [op,label,image] of [['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop']])strategyButton(ops,op,label,image);
+ ribbonGrouping(ops,'holes','Agrupamento de furação',
+  (parent,closeGrouping)=>strategyButton(parent,'drill','Furação','tool',closeGrouping),
+  (menu,choose)=>[strategyButton(menu,'bore','Fresamento de furos','profile',choose),strategyButton(menu,'screwSeat','Alojamentos de parafusos','screwSeat',choose),strategyButton(menu,'thread','Rosqueamento com fresa','tool',choose),strategyButton(menu,'tap','Rosqueamento com macho','tap',choose)]);
+ const holeMenu=$('ribbon-holes-menu'),holeGroup=holeMenu.parentElement;
+ strategySync.push(()=>{
+  holeGroup.hidden=!['drill','bore','thread','screwSeat','tap'].some(available);
+  holeGroup.querySelector('.ribbon-split-toggle').hidden=!available('bore')&&!available('thread')&&!available('screwSeat')&&!available('tap');
+ });
  for(const [mode,{icon:image}] of rotaryCommands){
   const button=command(ops,'',image,()=>{
    if(!rotaryActionAllowed(mode))return;

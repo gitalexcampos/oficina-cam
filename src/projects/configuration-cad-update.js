@@ -40,7 +40,7 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
    const lostCount=parameters.cadParallelFaces.length-kept.length;
    return {...region,parameters:updated,needsAreaReview:lostCount>0,keptCount:kept.length,lostCount};
   }
-  if(parameters.operation==='drill'){
+  if(['drill','bore','thread','screwSeat','tap'].includes(parameters.operation)){
    const holes=parameters.drillHoles??[];
    if(holes.some(hole=>hole.kind==='step')&&!profiles){
     try{profiles=source?.step?stepProfilesForModel(source,m,rotated):[];}catch{profiles=[];}
@@ -62,7 +62,7 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
     }
    }
    const lostCount=holes.length-kept.length;
-   return {...region,parameters:{...region.parameters,drillHoles:kept},needsAreaReview:lostCount>0||drillingDepthChanged,lostCount,keptCount:kept.length};
+   return {...region,parameters:{...region.parameters,drillHoles:kept,...(parameters.blankConfirmed?{blankConfirmed:false}:{})},needsAreaReview:lostCount>0||drillingDepthChanged,lostCount,keptCount:kept.length};
   }
   if(parameters.areaMode==='cad-pocket'){
    const updated={...region.parameters};delete updated.cadPocket;

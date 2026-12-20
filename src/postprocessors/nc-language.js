@@ -17,6 +17,8 @@ export function ncTranslator(language,catalog){
 }
 
 const ncTools={
+ tap:['MACHO DE ROSCAR','TAP','MACHO DE ROSCAR','GEWINDEBOHRER','MASCHIO','TARAUD'],
+ threadMill:['FRESA DE ROSCA','THREAD MILL','FRESA DE ROSCAR','GEWINDEFRAESER','FRESA PER FILETTARE','FRAISE A FILETER'],
  flat:['PLANA','FLAT END MILL','FRESA PLANA','SCHAFTFRAESER','FRESA PIANA','FRAISE PLATE'],
  ball:['ESFERICA','BALL END MILL','FRESA ESFERICA','KUGELFRAESER','FRESA SFERICA','FRAISE SPHERIQUE'],
  'tapered-ball':['CONICA ESFERICA','TAPERED BALL END MILL','CONICA ESFERICA','KONISCHER KUGELFRAESER','CONICA SFERICA','FRAISE CONIQUE SPHERIQUE'],
@@ -29,6 +31,9 @@ const ncTools={
  't-slot':['CANAL T','T-SLOT','RANURA EN T','T-NUT','CAVA A T','RAINURE EN T'],keyhole:Array(6).fill('KEYHOLE'),
  dovetail:['RABO DE ANDORINHA','DOVETAIL','COLA DE MILANO','SCHWALBENSCHWANZ','CODA DI RONDINE','QUEUE D ARONDE'],
  vbit:['EM V','V-BIT','FRESA EN V','V-FRAESER','FRESA A V','FRAISE EN V'],
+ center:['BROCA DE CENTRO','CENTER DRILL','BROCA DE CENTRAR','ZENTRIERBOHRER','PUNTA DA CENTRO','FORET A CENTRER'],
+ countersink:['ESCAREADOR','COUNTERSINK','AVELLANADOR','KEGELSENKER','SVASATORE','FRAISE A FRAISURER'],
+ reamer:['ALARGADOR','REAMER','ESCARIADOR','REIBAHLE','ALESATORE','ALESOIR'],
  drill:['BROCA','DRILL','BROCA','BOHRER','PUNTA','FORET']
 };
 export function ncToolName(type,language){
@@ -39,6 +44,11 @@ export function ncToolName(type,language){
 // Only the exact generated name for this operation may change. Project names
 // are stored in Portuguese for XYZ, and in the creation language for rotary.
 const ncOperations={
+ screwSeat:['Alojamentos de parafusos','Screw seats','Alojamientos de tornillos','Schraubensitze','Sedi per viti','Logements de vis'],
+ bore:['Fresamento de furos','Bore milling','Fresado de agujeros','Bohrfraesen','Fresatura di fori','Fraisage de trous'],
+ chamfer:['Chanfro 2D','2D Chamfer','Chaflán 2D','2D-Fase','Smusso 2D','Chanfrein 2D'],
+ tap:['Rosqueamento com macho','Rigid tapping','Roscado con macho','Gewindebohren','Maschiatura','Taraudage'],
+ thread:['Rosqueamento com fresa','Thread milling','Fresado de roscas','Gewindefraesen','Fresatura di filetti','Fraisage de filets'],
  scallop:['Crista Constante','Scallop','Cresta constante','Konstante Rautiefe','Cresta costante','Crête constante'],
  zContour:['Contorno 3D em Z','Z-Level 3D Contour','Contorno 3D por niveles Z','3D-Z-Ebenenkontur','Contorno 3D a livelli Z','Contour 3D par niveaux Z'],
  vcarve:['Entalhe em V','V-Carve','Tallado en V','V-Gravur','Incisione a V','Gravure en V'],

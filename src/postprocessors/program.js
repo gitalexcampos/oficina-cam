@@ -1,3 +1,7 @@
+import {machineHolderResultMatches} from '../machines/machine-tool.js';
+import {tappingMachineKey} from '../machines/machine-profile.js';
+import {assertTapPost} from '../cam/2d/tapping.js';
+import {needsDrillPilot} from '../cam/2d/drilling.js';
 import {assertFormSequence,formSequenceError} from '../cam/3d/form-program.js';
 import {assertJointSequence} from '../cam/2d/dovetail-trace.js';
 import {cutterProfile,getToolReach,isLateralForm} from '../tools/cutter.js';
@@ -106,8 +110,10 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
 // Generated rows/points are immutable after the worker returns. Keep editable
 // metadata independent without duplicating the full toolpath on save or edit.
 export function snapshotOperationResult(result){const {paths,...metadata}=result;return {...structuredClone(metadata),paths:paths.slice()};}
-export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='form'?[JSON.stringify(p.formProfile.points.map(({r,z,bulge})=>[r,z,bulge??0])),p.shankDiameter,
-  p.formProfile.neck?.diameter,p.formProfile.neck?.height,p.formProfile.bearing?.position,p.formProfile.bearing?.diameter,p.formProfile.bearing?.height]:p.tool==='barrel'?[p.cornerRadius,p.barrelRadius,p.tipDiameter,p.shankDiameter]:['bull','roundover'].includes(p.tool)?[p.cornerRadius,p.shankDiameter]:p.tool==='tapered-flat'?[p.taperAngle,p.shankDiameter]:p.tool==='face-mill'?[p.leadAngle,p.bodyDiameter,p.bodyLength,p.shankDiameter]:['t-slot','keyhole'].includes(p.tool)?[p.neckDiameter,p.neckLength,p.shankDiameter,!!p.neckCutting,!!p.keyholePlunge]:p.tool==='dovetail'?[p.dovetailAngle,p.neckDiameter,p.neckLength,p.shankDiameter]:p.tool==='vbit'?[p.vAngle,p.tipDiameter]:p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle]:[])].join(':');}
+export function toolSignature(p){return [p.tool,p.diameter,p.flute,getToolReach(p),p.flutes??2,...(p.tool==='tap'?[p.tapKind,p.threadPitch,p.threadHand,p.tapLeadLength,p.shankDiameter]:p.tool==='threadMill'?
+  [p.neckDiameter,p.neckLength,p.shankDiameter,p.threadAngle,p.threadTeeth,p.threadPitchMin,p.threadPitchMax]:
+  p.tool==='form'?[JSON.stringify(p.formProfile.points.map(({r,z,bulge})=>[r,z,bulge??0])),p.shankDiameter,
+  p.formProfile.neck?.diameter,p.formProfile.neck?.height,p.formProfile.bearing?.position,p.formProfile.bearing?.diameter,p.formProfile.bearing?.height]:p.tool==='barrel'?[p.cornerRadius,p.barrelRadius,p.tipDiameter,p.shankDiameter]:['bull','roundover'].includes(p.tool)?[p.cornerRadius,p.shankDiameter]:p.tool==='tapered-flat'?[p.taperAngle,p.shankDiameter]:p.tool==='face-mill'?[p.leadAngle,p.bodyDiameter,p.bodyLength,p.shankDiameter]:['t-slot','keyhole'].includes(p.tool)?[p.neckDiameter,p.neckLength,p.shankDiameter,!!p.neckCutting,!!p.keyholePlunge]:p.tool==='dovetail'?[p.dovetailAngle,p.neckDiameter,p.neckLength,p.shankDiameter]:p.tool==='vbit'?[p.vAngle,p.tipDiameter]:p.tool==='tapered-ball'?[p.taperAngle]:p.tool==='drill'?[p.drillAngle,...(p.drillKind&&p.drillKind!=='twist'?[p.drillKind,p.drillTipDiameter,p.drillPilotAngle,p.drillPilotLength,p.shankDiameter]:[])]:[])].join(':');}
 // T numbers are labels in operation-local snapshots, not unique tool records.
 // A different physical cutter still requires a manual change when T is reused.
 export function requiresToolChange(previousEntry,nextEntry){return !!previousEntry&&!!nextEntry&&(previousEntry.toolNumber!==nextEntry.toolNumber||toolSignature(previousEntry.result?.p??previousEntry.parameters)!==toolSignature(nextEntry.result?.p??nextEntry.parameters));}
@@ -167,6 +173,13 @@ export function createProgram(entries){
  // One shared clearance keeps every inter-operation XY move above all setups.
  const safe=Math.max(...entries.map(e=>e.result.p.safe));
  const operations=entries.map((e,i)=>({...e,name:(e.name||operationNames[e.result.p.operation]||'Operação').slice(0,80),result:{...e.result,p:{...e.result.p,flutes:e.result.p.flutes??2,safe}},index:i}));
+ // These cycles have one independent row per center. Raise the authored
+ // clearance together with the shared program plane, without mutating the job.
+ for(const entry of operations)if(entry.result.drilling?.cycle){
+  const result=entry.result;
+  if(result.pathRetractHeights?.every(z=>z===entries[entry.index].result.p.safe))
+   result.pathRetractHeights=result.pathRetractHeights.map(()=>safe);
+ }
  const paths=operations.flatMap(e=>e.result.paths),p={...first.p,flutes:first.p.flutes??2,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
  return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
 }
@@ -190,11 +203,18 @@ export function validateMach4Tools(entries){
 export function validateControllerProgram(program,post,manualPause=false,controllerTools=false){
  checkPostOptions(post,{manualPause,controllerTools},true);
  const manual=post.manualPause&&manualPause===true,tools=new Map();
+ let tapKey=null;
  if(!program?.operations?.length)throw Error('Adicione pelo menos uma operação calculada.');
  if(post.id==='mach4')validateMach4Tools(program.operations);
  const first=program.operations[0];
  for(const entry of program.operations){
   if(!entry.result?.paths?.length)throw Error('Há uma operação sem percurso. Calcule e atualize a operação.');
+  if(entry.result.p.operation==='tap'||entry.result.p.tool==='tap'||entry.result.tapping){
+   assertTapPost(post.id);
+   const key=entry.result.tapping?.key;
+   if(!key||tapKey!==null&&tapKey!==key)throw Error('A máquina mudou. Recalcule o rosqueamento com macho.');
+   tapKey=key;
+  }
   if(post.id==='mach4')continue;
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
   if(manual||controllerTools===true){
@@ -245,7 +265,7 @@ function* controllerProgramLines(program,post,manual,language,ddcsArcs,managed){
  for(const [i,entry] of program.operations.entries()){
   const p=entry.result.p;
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
-  yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool,language)+' / D'+p.diameter.toFixed(3));
+  yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist'?p.drillKind:p.tool,language)+' / D'+p.diameter.toFixed(3));
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
   const lines=postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs,controllerTools:managed},true);
   const blocks=managed?toolTableLines(lines,post,entry.toolNumber,!i||requiresToolChange(program.operations[i-1],entry)):lines;
@@ -253,12 +273,59 @@ function* controllerProgramLines(program,post,manual,language,ddcsArcs,managed){
  }
  if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
 }
+// A confirmation can describe a previously prepared blank. It must never
+// override a conflicting pilot explicitly programmed in this same setup.
+// Compare centers on the NC output grid, including a translated work zero.
+function assertPilotSequence(program){
+ if(!program.operations.some(e=>e.result?.p?.pilotDiameter>0&&(needsDrillPilot(e.result.p)||['bore','thread','screwSeat','tap'].includes(e.result.p.operation))))return;
+ const prepared=new Map();
+ for(const {result} of program.operations){
+  const {p,limits,modelSize}=result;
+  if(!['drill','bore','thread','screwSeat','tap'].includes(p.operation))continue;
+  const origin=result.origin??program.origin,stockFloor=stockBottom(modelSize,p);
+  for(const hole of p.drillHoles){
+   const key=toWork([...hole.xy,0],origin).slice(0,2).map(v=>Number(v.toFixed(3))).join('/');
+   const earlier=prepared.get(key)??[];
+   // A second pass would require phase matching that is not certified
+   // across operation boundaries, even for the same nominal tap.
+   if(p.operation==='tap'&&earlier.some(cut=>cut.tapped))throw Error('Há centros de furação repetidos.');
+   if(p.pilotDiameter>0&&earlier.length&&(needsDrillPilot(p)||['bore','thread','screwSeat','tap'].includes(p.operation))&&!(p.operation==='thread'&&p.threadSide==='external')){
+    const required=Math.max(stockFloor,p.operation==='tap'||needsDrillPilot(p)?p.top-p.drillPilotDepth:p.operation==='screwSeat'?p.top-p.seatPilotDepth:limits.bottom+(p.operation==='bore'?p.axialAllowance:-p.holeClearance));
+    const matching=earlier.some(cut=>Math.abs(cut.diameter-p.pilotDiameter)<.0005&&cut.bottom<=required+1e-8);
+    if(!matching||earlier.some(cut=>cut.diameter>p.pilotDiameter+.0005))
+     throw Error('O pré-furo programado não corresponde ao diâmetro ou à profundidade exigidos. Revise a sequência.');
+   }
+   if(p.operation==='drill'&&!['center','countersink'].includes(p.drillCycle)){
+    earlier.push({diameter:p.diameter,bottom:limits.bottom+result.drilling.pointLength});
+   }else if(p.operation==='bore'){
+    const diameter=(p.boreDiameter||hole.radius*2)+2*(p.radialCorrection-p.allowance);
+    const bottom=origin.position[2]+Math.ceil((limits.bottom+p.axialAllowance-origin.position[2])*1000-1e-8)/1000;
+    earlier.push({diameter,bottom});
+   }
+   if(p.operation==='tap')earlier.push({tapped:true,diameter:p.diameter,bottom:limits.bottom});
+   prepared.set(key,earlier);
+  }
+ }
+}
+export function programDwellUnit(operations){
+ const units=new Set(operations.filter(e=>e.result?.p?.operation==='drill'&&e.result.p.drillCycle==='dwell').map(e=>e.result.p.drillDwellUnit));
+ if(units.size>1)throw Error('Use a mesma unidade de pausa do Mach3 em todas as operações.');
+ return units.values().next().value;
+}
+
 export function* programGcodeLines(program,options={}){
+ assertPilotSequence(program);
  assertThreeAxisExport(program);
  assertJointSequence(program.operations);
  assertFormSequence(program.operations);
  for(const {result} of program.operations)if(result?.dovetailTrace||result?.formLateral||isLateralForm(result?.p)||['dovetail','t-slot','keyhole'].includes(result?.p?.tool))assertDovetailMotion(result);
  const post=getPostProcessor(options.postProcessor);
+ const taps=program.operations.filter(({result})=>result.p.operation==='tap'||result.p.tool==='tap'||result.tapping);
+ if(taps.length){
+  assertTapPost(post.id);
+  const expected=options.machine===undefined?taps[0].result.tapping?.key:tappingMachineKey(options.machine);
+  if(!expected||taps.some(({result})=>result.tapping?.key!==expected||options.machine!==undefined&&!machineHolderResultMatches(result,options.machine)))throw Error('A máquina mudou. Recalcule o rosqueamento com macho.');
+ }
  checkPostOptions(post,options,true);
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id!=='mach3'||manual){
@@ -275,9 +342,10 @@ export function* programGcodeLines(program,options={}){
  // word is limited to 0..255; keep old projects readable, but reject an invalid
  // export before yielding any NC, including when a later operation is invalid.
  for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
- yield* machProgramLines(program,post,false,options.language);
+ yield* machProgramLines(program,post,false,options.language,options.setupDrillDwellUnit);
 }
-function* machProgramLines(program,post,manual,language){
+function* machProgramLines(program,post,manual,language,setupUnit){
+ const drillDwellUnit=post.id==='mach3'?(programDwellUnit(program.operations)??setupUnit):undefined;
  const mach4=post.id==='mach4',tr=ncTranslator(language,ncProgramMessages);
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
  const comment=(key,...params)=>'('+tr(key,...params)+')';
@@ -289,12 +357,14 @@ function* machProgramLines(program,post,manual,language){
  for(const [i,entry] of program.operations.entries()){
   const {result:r,toolNumber}=entry,p=r.p;
   const drill=p.tool==='drill'&&(mach4||language);
-  let type=language||['bull','tapered-flat','face-mill','roundover','barrel','form'].includes(p.tool)?ncToolName(p.tool,language||'pt'):p.tool==='t-slot'?'CANAL T':p.tool==='keyhole'?'KEYHOLE':p.tool==='dovetail'?'RABO DE ANDORINHA':p.tool==='vbit'?'EM V':p.tool==='tapered-ball'?'CONICA ESFERICA':p.tool==='ball'?'ESFERICA':drill?'BROCA':'PLANA';
+  let type=language||['bull','tapered-flat','face-mill','roundover','barrel','form','threadMill'].includes(p.tool)?ncToolName(p.tool,language||'pt'):p.tool==='t-slot'?'CANAL T':p.tool==='keyhole'?'KEYHOLE':p.tool==='dovetail'?'RABO DE ANDORINHA':p.tool==='vbit'?'EM V':p.tool==='tapered-ball'?'CONICA ESFERICA':p.tool==='ball'?'ESFERICA':drill?'BROCA':'PLANA';
   if(p.tool==='vbit')type+=' / '+tr('angle')+' '+p.vAngle+' / '+tr('tip')+' D'+p.tipDiameter;
   else if(p.tool==='barrel')type+=' / R1 '+p.cornerRadius+' / R2 '+p.barrelRadius+' / D0 '+p.tipDiameter;
   else if(['bull','roundover'].includes(p.tool))type+=' / R'+p.cornerRadius;
   else if(p.tool==='face-mill')type+=' / '+tr('angle')+' '+p.leadAngle;
   else if(p.tool==='dovetail')type+=' / '+tr('taper')+' '+p.dovetailAngle;
+  else if(p.tool==='threadMill')type+=' / '+tr('angle')+' '+p.threadAngle;
+  else if(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist')type=ncToolName(p.drillKind,language||'pt')+' / '+tr('angle')+' '+p.drillAngle;
   else if(drill)type+=' / '+tr('angle')+' '+p.drillAngle;
   const taper=['tapered-ball','tapered-flat'].includes(p.tool)?' / '+tr('taper')+' '+p.taperAngle.toFixed(3):'';
   const reach=p.reach==null||p.reach===''?tr('unknown'):p.reach.toFixed(3);
@@ -315,7 +385,7 @@ function* machProgramLines(program,post,manual,language){
    yield* [comment('first',toolNumber),comment('select',toolNumber,post.name.toUpperCase()),`T${toolNumber}`];
   }
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
-  for(const line of postOperationLines(r,{postProcessor:post.id,language},true))if(line!=='M30')yield line;
+  for(const line of postOperationLines(r,{postProcessor:post.id,language,drillDwellUnit},true))if(line!=='M30')yield line;
  }
  yield 'M30';
 }

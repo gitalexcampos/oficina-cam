@@ -74,6 +74,43 @@ function machineRotaryAxis(a){
  }
  return out;
 }
+// Rigid tapping is opt-in per machine. These declarations are never inferred
+// from the selected post, a library preset, or the presence of a fourth axis.
+function machineTappingProfile(tapping){
+ const allowed=['controller','synchronized','positionFeedback','reversible','minRPM','maxRPM','overrun'];
+ if(!tapping||typeof tapping!=='object'||![Object.prototype,null].includes(Object.getPrototypeOf(tapping))||
+    Object.keys(tapping).some(key=>!allowed.includes(key))||
+    !allowed.every(key=>Object.hasOwn(tapping,key))||tapping.controller!=='linuxcnc'||
+    tapping.synchronized!==true||tapping.positionFeedback!==true||tapping.reversible!==true)
+  throw Error('Confirme o G33.1, a rotação atingida, a posição, o índice e a inversão do spindle.');
+ const {controller,synchronized,positionFeedback,reversible,minRPM,maxRPM,overrun}=tapping;
+ if(!Number.isInteger(minRPM)||!Number.isInteger(maxRPM)||minRPM<1||maxRPM>1000000||minRPM>maxRPM)
+  throw Error('Confira a faixa de RPM para rosqueamento com macho. Use valores inteiros positivos.');
+ if(!Number.isFinite(overrun)||overrun<.001||overrun>10000)
+  throw Error('Informe o sobrecurso de inversão verificado, de 0,001 a 10000 mm.');
+ return {controller,synchronized,positionFeedback,reversible,minRPM,maxRPM,overrun};
+}
+
+export function validateTappingMachine(machine,p){
+ if(!machine?.tapping||!Number.isFinite(machine.maxFeed))
+  throw Error('Habilite o rosqueamento sincronizado com macho em Configuração → Máquina.');
+ const m=validateMachineProfile(machine),t=m.tapping;
+ if(!Number.isInteger(p?.rpm)||p.rpm<t.minRPM||p.rpm>t.maxRPM)
+  throw Error('A rotação do macho deve ser inteira e ficar na faixa verificada da máquina.');
+ const feed=p.rpm*p.threadPitch;
+ if(!Number.isFinite(p.threadPitch)||!(feed>0)||feed>Math.min(m.maxFeed,m.axes?.z?.maxFeed??Infinity))
+  throw Error('O avanço sincronizado pelo passo e pela rotação excede o limite da máquina ou do eixo Z.');
+ return t;
+}
+
+// Include machine identity as well as verified reversal and physical limits.
+// Switching between registrations must not transfer a tap authorization.
+export function tappingMachineKey(machine){
+ if(!machine?.tapping)return '';
+ const m=validateMachineProfile(machine);
+ return JSON.stringify([m.id??null,m.name,m.tapping,m.maxFeed,m.acceleration,m.axes?.z?.maxFeed??m.maxFeed,m.axes?.z?.acceleration??m.acceleration]);
+}
+
 export function validateMachineProfile(input={}){
  machineObject(input,'Cadastro de máquina');const defaults=defaultMachineProfile(),name=input.name===undefined?defaults.name:input.name;
  if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\u0000-\u001f]/.test(name))throw Error('Nome da máquina: informe até 80 caracteres.');
@@ -93,6 +130,7 @@ export function validateMachineProfile(input={}){
   if(Object.keys(axes).length)out.axes=axes;
  }
  if(input.rotaryA!==undefined)out.rotaryA=machineRotaryAxis(input.rotaryA);
+ if(input.tapping!==undefined)out.tapping=machineTappingProfile(input.tapping);
  return out;
 }
 export function machineProfileKey(profile){

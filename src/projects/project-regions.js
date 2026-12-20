@@ -114,7 +114,7 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
   copy.profileTabPoints=[];
   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount};
  }
- if(copy.operation==='profile2d'&&mode==='silhouette'){
+ if(['profile2d','chamfer'].includes(copy.operation)&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
   if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
   // A manual bridge is attached to an exterior contour, not an arbitrary XY

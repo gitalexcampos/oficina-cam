@@ -92,7 +92,7 @@ export function createAssemblyTargets({getAssembly,getOperation,onChange,onPicki
   const layout=getAssembly(),whole=facing();
   const stock=doc.getElementById('areaMode')?.querySelector?.('option[value="stock"]');
   if(stock){
-   if(layout&&!whole&&getOperation()!=='drill'){
+   if(layout&&!whole&&!['drill','bore','thread','screwSeat','tap'].includes(getOperation())){
     stock.setAttribute('data-i18n-skip','');
     stock.textContent=t('stockParts').replace(/\.$/,'');
    }else if(stock.hasAttribute('data-i18n-skip')){
@@ -123,7 +123,7 @@ export function createAssemblyTargets({getAssembly,getOperation,onChange,onPicki
     }
    }
   }
-  const useBounds=doc.getElementById('areaMode')?.value==='stock'&&getOperation()!=='drill';
+  const useBounds=doc.getElementById('areaMode')?.value==='stock'&&!['drill','bore','thread','screwSeat','tap'].includes(getOperation());
   const key=whole?'wholeStock':choosing?'pickPartHint':!ids.length?'pickParts':useBounds?'stockParts':null;
   const hasCAD=!whole&&layout.sources?.some(s=>s.source?.step&&parts.some(p=>p.sourceId===s.id&&ids.includes(p.id)));
   hint.hidden=!key&&!hasCAD;

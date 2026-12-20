@@ -9,14 +9,14 @@ function atSharedHeight(entry,safe){
 // Worker results are immutable. Reuse their estimates while the tree is
 // rendered, without retaining another array of toolpath segments.
 const machiningTimeCache=new WeakMap();
-export function operationTimeEstimate(result,safe=result?.p?.safe,rapidFeed=3000){
+export function operationTimeEstimate(result,safe=result?.p?.safe,rapidFeed=3000,motionPost=result?.motionPost){
  const machine=rapidFeed&&typeof rapidFeed==='object'?rapidFeed:null;
  if(!result?.paths?.length||!Number.isFinite(safe)||!machine&&(!Number.isFinite(rapidFeed)||rapidFeed<=0))return null;
  let cached=machiningTimeCache.get(result);if(!cached){cached=new Map();machiningTimeCache.set(result,cached);}
- let key;try{key=safe+':'+(machine?machineProfileKey(machine):rapidFeed);}catch{return null;}if(cached.has(key))return cached.get(key);
+ let key;try{key=safe+':'+(machine?machineProfileKey(machine):rapidFeed)+':'+(motionPost??'mach3');}catch{return null;}if(cached.has(key))return cached.get(key);
  let estimate=null;
  try{
-  const target=safe===result.p.safe?result:{...result,p:{...result.p,safe},
+  const target=safe===result.p.safe&&motionPost===result.motionPost?result:{...result,motionPost,p:{...result.p,safe},
    ...(result.jointProgram||result.formProgram?{operations:result.operations.map(e=>atSharedHeight(e,safe))}:{})};
   if(machine){const summary=simulationTimingSummary(target,machine);if(Number.isFinite(summary.duration)&&summary.duration>=0)estimate={duration:summary.duration,start:summary.start.slice(),end:summary.end.slice(),timingModel:summary.timingModel};}
   else {const cursor=simulationMotionSegments(target,rapidFeed);
@@ -33,15 +33,15 @@ export function formatMachiningHours(seconds){
  return hours+' h '+String(minutes).padStart(2,'0')+' min '+String(rest).padStart(2,'0')+' s';
 }
 let machiningMachineSummaryCache=null;
-function machineSequenceSummary(entries,machine,safe){
- const key=machineProfileKey(machine)+':'+safe,signature=entries.map(entry=>[entry.id,entry.result,!!entry.needsAreaReview,entry.toolNumber??1]);
+function machineSequenceSummary(entries,machine,safe,motionPost){
+ const key=machineProfileKey(machine)+':'+safe+':'+(motionPost??''),signature=entries.map(entry=>[entry.id,entry.result,!!entry.needsAreaReview,entry.toolNumber??1,entry.result?.motionPost]);
  const saved=machiningMachineSummaryCache;if(saved?.key===key&&saved.signature.length===signature.length&&signature.every((row,i)=>row.every((value,j)=>value===saved.signature[i][j])))return saved.value;
  const perOperation=entries.map(entry=>({id:entry.id,duration:null}));let duration=0,computed=0,group=[];
  const flush=()=>{if(!group.length)return;try{
   // A two-tool Trace still owns one row and one time estimate in the tree.
   const stages=group.map(({entry})=>entry.result.jointProgram||entry.result.formProgram?entry.result.operations:[entry]);
   const operations=stages.flat().map(entry=>atSharedHeight(entry,safe));
-  const summary=simulationTimingSummary({operations},machine);
+  const summary=simulationTimingSummary({operations,motionPost},machine);
   let cursor=0;
   for(let i=0;i<group.length;i++){
    let seconds=0;
@@ -52,18 +52,18 @@ function machineSequenceSummary(entries,machine,safe){
  entries.forEach((entry,index)=>{if(!entry.needsAreaReview&&entry.result?.paths?.length)group.push({entry,index});else flush();});flush();
  const value={duration,computed,perOperation};machiningMachineSummaryCache={key,signature,value};return value;
 }
-export function machiningTimeSummary(entries,{draftResult=null,editingId=null,editingDirty=false,rapidFeed=3000,machine=null}={}){
+export function machiningTimeSummary(entries,{draftResult=null,editingId=null,editingDirty=false,rapidFeed=3000,machine=null,motionPost}={}){
  const ready=entries.filter(entry=>!entry.needsAreaReview&&entry.result?.paths?.length),safe=ready.length?Math.max(...ready.map(entry=>entry.result.p.safe)):0;
- if(machine){const summary=machineSequenceSummary(entries,machine,safe),draft=(editingId===null||editingDirty)?operationTimeEstimate(draftResult,undefined,machine):null;return {...summary,pending:entries.length-summary.computed,count:entries.length,draft,draftIsEdit:editingId!==null&&editingDirty,timingModel:'acceleration-lookahead'};}
+ if(machine){const summary=machineSequenceSummary(entries,machine,safe,motionPost),draft=(editingId===null||editingDirty)?operationTimeEstimate(draftResult,undefined,machine,motionPost):null;return {...summary,pending:entries.length-summary.computed,count:entries.length,draft,draftIsEdit:editingId!==null&&editingDirty,timingModel:'acceleration-lookahead'};}
  let duration=0,computed=0,previous=null;
  for(const entry of entries){
-  const estimate=!entry.needsAreaReview?operationTimeEstimate(entry.result,safe,rapidFeed):null;
+  const estimate=!entry.needsAreaReview?operationTimeEstimate(entry.result,safe,rapidFeed,motionPost):null;
   if(!estimate){previous=null;continue;}
   // Same clearance and connecting rapid as the combined program/simulation.
   if(previous)duration+=Math.hypot(...estimate.start.map((value,index)=>value-previous.end[index]))/rapidFeed*60;
   duration+=estimate.duration;computed++;previous=estimate;
  }
- const draft=(editingId===null||editingDirty)?operationTimeEstimate(draftResult,undefined,rapidFeed):null;
+ const draft=(editingId===null||editingDirty)?operationTimeEstimate(draftResult,undefined,rapidFeed,motionPost):null;
  return {duration,computed,pending:entries.length-computed,count:entries.length,draft,draftIsEdit:editingId!==null&&editingDirty};
 }
 export function renderMachiningEstimate(node,entries,options={}){

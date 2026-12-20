@@ -94,7 +94,10 @@ test('library save, edit, migration and backup retain custom geometry, feeds and
  assert.deepEqual(importToolLibrary(copy,backup),{added:0,skipped:3});
  assert.deepEqual(readToolLibrary(copy),saved);
  syncToolPresets(copy,saved);
- assert.deepEqual(readPresetLibrary(copy),[]);
+ const presets=readPresetLibrary(copy);
+ assert.equal(presets.length,5);
+ assert.ok(presets.every(p=>p.toolId===saved.find(t=>t.tool==='tapered-flat').id&&p.needsReview));
+ for(const p of presets)assert.deepEqual(Object.keys(p.operations),['chamfer']);
  for(const op of ['face','parallel','contours2d']){
   const fallback=defaultToolForOperation(saved,op);
   assert.equal(isSpecialMill(fallback),false);

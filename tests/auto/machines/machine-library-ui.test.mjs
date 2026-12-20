@@ -56,4 +56,24 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  h.ui.resetToProject();assert.equal(h.field('holderDiameter').value,'');assert.equal(h.field('holderLength').value,'');
  h.field('maxFeed').value='2400';h.apply();await tick();assert.match(h.field('message').textContent,/percursos e G-code preservados/,'motion-only apply still reports preserved geometry');
 }
+{
+ const h=harness(),panel=h.field('tapping-fields'),enabled=h.field('tapping');
+ assert.equal(enabled.checked,false);assert.ok(panel.hidden&&panel.disabled);
+ enabled.checked=true;enabled.onchange();assert.ok(!panel.hidden&&!panel.disabled);
+ for(const key of ['minRPM','maxRPM','overrun'])assert.equal(h.field('tapping-'+key).value,'');
+ const tapping={controller:'linuxcnc',synchronized:true,positionFeedback:true,reversible:true,minRPM:100,maxRPM:500,overrun:.8};
+ for(const key of ['minRPM','maxRPM','overrun'])h.field('tapping-'+key).value=tapping[key];
+ for(const key of ['synchronized','positionFeedback','reversible']){
+  h.apply();await tick();assert.equal(h.current.tapping,undefined);assert.match(h.field('message').textContent,/G33\.1/);
+  h.field('tapping-'+key).checked=true;
+ }
+ h.apply();await tick();assert.deepEqual(h.current.tapping,tapping);assert.match(h.field('message').textContent,/macho/);
+ assert.equal(readMachineLibrary(h.storage)[0].tapping,undefined);
+ await h.field('save').click();assert.deepEqual(readMachineLibrary(h.storage)[0].tapping,tapping);
+ enabled.checked=false;enabled.onchange();assert.ok(panel.hidden&&panel.disabled);
+ h.apply();await tick();assert.equal(h.current.tapping,undefined);assert.equal(h.field('tapping-synchronized').checked,false);
+ h.field('list').value='default-machine-xyza';h.field('list').onchange();
+ assert.equal(enabled.checked,true);assert.equal(h.field('tapping-overrun').value,'0.8');assert.equal(h.field('tapping-reversible').checked,true);
+ await h.field('new').click();assert.equal(enabled.checked,false);assert.equal(h.field('tapping-overrun').value,'');
+}
 console.log('PASS: machine library CRUD, holder measurements, independent project snapshots, defaults, inherited axis limits, inline errors and concurrent edits.');

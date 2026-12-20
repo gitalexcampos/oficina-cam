@@ -1,4 +1,4 @@
-import {validateMachineProfile,machineHolderKey} from './machine-profile.js';
+import {validateMachineProfile,machineHolderKey,tappingMachineKey} from './machine-profile.js';
 
 // Holder dimensions belong to the mounted machine; stickout/shank and cutting
 // geometry remain operation-local tool data. Unknown machine geometry must
@@ -10,6 +10,7 @@ export function withMachineHolder(tool,machine){
 export function machineHolderResultMatches(result,machine){
  if(!result)return false;
  if(result.operations)return result.operations.every(entry=>machineHolderResultMatches(entry.result,machine));
+ if(result.p?.operation==='tap'&&(!result.tapping?.key||result.tapping.key!==tappingMachineKey(machine)))return false;
  const expected=machineHolderKey(machine);
  if(result.machineHolderFingerprint!==undefined)return result.machineHolderFingerprint===expected;
  return machineHolderKey({holderDiameter:result.p?.holderDiameter??null,holderLength:result.p?.holderLength??null})===expected;

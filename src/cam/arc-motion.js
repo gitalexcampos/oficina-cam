@@ -1,3 +1,5 @@
+import {validateHelixRow} from './helix.js';
+
 // Planar arcs use the same rounded G54 points as G1.
 // A monotone angular projection pairs every point of each replaced chord with
 // its arc: the radial extrema below bound the deviation in both directions.
@@ -52,7 +54,10 @@ export function* mach3ArcSamples(arc,origin,maxSagitta=.001){
  yield arcModel(arc.startPoint,origin);
  for(let i=1;i<=count;i++){
   const theta=angle+(arc.clockwise?-1:1)*arc.sweep*i/count;
-  const point=i===count?arc.endPoint:arc.startPoint.slice();if(i!==count){point[u]=arc.center[0]+arc.radius*Math.cos(theta);point[v]=arc.center[1]+arc.radius*Math.sin(theta);}
+  const point=i===count?arc.endPoint:arc.startPoint.slice();if(i!==count){
+   point[u]=arc.center[0]+arc.radius*Math.cos(theta);point[v]=arc.center[1]+arc.radius*Math.sin(theta);
+   if(arc.kind==='helix')point[2]+=(arc.endPoint[2]-arc.startPoint[2])*i/count;
+  }
   yield arcModel(point,origin);
  }
 }
@@ -96,6 +101,8 @@ export function stepCircleArcs(row,origin,center){
  return arcs;
 }
 export function validatedPathArcs(result,index,origin){
+ if(result.p?.operation==='screwSeat'&&result.pathArcs?.[index]?.length===0)return [];
+ if(['bore','thread','screwSeat'].includes(result.p?.operation))return validateHelixRow(result,index,origin,arcWork,arcRound);
  const row=result.paths[index],source=result.pathArcs?.[index];if(!Array.isArray(source)||!row)return [];
  const microSource=result.pathMicroLifts?.[index],blockedEnds=Array.isArray(microSource)?microSource.filter(link=>Number.isInteger(link?.end)&&link.end>0&&link.end<row.length).map(link=>link.end).sort((a,b)=>a-b):[];
  const accepted=[];let previous=-1;
