@@ -3,7 +3,7 @@
 // This module does not reroute CAM paths. It checks the final rounded motion
 // stream supplied by simulationMotionSegments, including its arc subdivisions.
 import {createFixtureKernel} from './fixture-kernel.js';
-import {cutterProfile,validateTaper,validateToolReachParameters} from '../tools/cutter.js';
+import {cutterProfile,isUndercutTool,isSpecialMill,validateTaper,validateToolReachParameters} from '../tools/cutter.js';
 
 export const FIXTURE_LIMIT=64;
 const finite=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=max;
@@ -67,17 +67,76 @@ function rectangleSegmentDistance(a,b,w,d){
  return distance;
 }
 export function componentGeometry(p){
- if(!p||!['flat','ball','tapered-ball','drill','vbit'].includes(p.tool)||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
+ if(!p||(!isUndercutTool(p)&&!isSpecialMill(p)&&!['flat','ball','tapered-ball','drill','vbit'].includes(p.tool))||!positive(p.diameter)||!positive(p.flute))throw Error('Verificação de fixadores: geometria cortante da ferramenta inválida.');
  validateTaper(p);validateToolReachParameters(p);
  if(p.tool==='ball'&&p.flute<p.diameter/2)throw Error('Verificação de fixadores: corte útil menor que o raio da ponta.');
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(p[key]!==undefined&&p[key]!==null&&p[key]!==''&&!positive(p[key]))throw Error('Verificação de fixadores: dimensão inválida da montagem ('+key+').');
  const profile=cutterProfile(p),r=p.diameter/2,components=[{name:'cutter',low:0,high:p.flute,radius:profile.radius,radiusAt:p.tool==='flat'?()=>r:p.tool==='ball'?z=>z>=r?r:Math.sqrt(Math.max(0,2*r*z-z*z)):profile.radiusAtHeight}],missing=[];
+ if(profile.roundover)components[0].roundover=true;
+ if(profile.form)components[0].form=true;
+ if(profile.barrel)components[0].peakHeight=profile.peakHeight;
  const mounted=positive(p.reach),reach=mounted?p.reach:p.flute;
  if(!mounted)missing.push('reach');
- if(reach>p.flute+epsilon){if(positive(p.shankDiameter))components.push({name:'shank',low:p.flute,high:reach,radius:p.shankDiameter/2,radiusAt:()=>p.shankDiameter/2});else missing.push('shank');}
+ if(profile.lateral){
+  const {cutLow,cutHigh,bearing,neck}=profile;
+  Object.assign(components[0],{low:cutLow,high:cutHigh,lateral:true,
+   radiusAt:z=>profile.radiusAtHeight(z-cutLow),
+   maxBetween:(lo,hi)=>profile.maxRadiusBetween(lo-cutLow,hi-cutLow)});
+  const cylinder=(name,part,z)=>{
+   const radius=part.diameter/2;
+   components.push({name,low:z,high:z+part.height,radius,radiusAt:()=>radius});
+  };
+  if(bearing)cylinder('bearing',bearing,bearing.position==='lower'?0:cutHigh);
+  if(neck)cylinder('neck',neck,profile.assemblyHeight-neck.height);
+  if(reach>profile.assemblyHeight)cylinder('shank',{height:reach-profile.assemblyHeight,diameter:p.shankDiameter},profile.assemblyHeight);
+ }else if(p.tool==='face-mill'){
+  // Distinguish the wide non-cutting body from the exposed shank.
+  const shoulder=p.flute+p.bodyLength,body=p.bodyDiameter/2,shank=p.shankDiameter/2;
+  components.push({name:'body',low:p.flute,high:shoulder,radius:body,radiusAt:()=>body});
+  if(reach>shoulder)components.push({name:'shank',low:shoulder,high:reach,radius:shank,radiusAt:()=>shank});
+ }else if(isUndercutTool(p)){
+  // Check each shoulder at both ends of its cylinder, including a wide head
+  // under a thin neck. Only the dovetail has a continuously decreasing radius.
+  if(p.tool==='dovetail')components[0].decreasing=true;
+  else components[0].radiusAt=()=>r;
+  const cuttingNeck=p.tool!=='dovetail'&&p.neckCutting===true;
+  const shoulder=p.flute+p.neckLength,neck=p.neckDiameter/2,shank=p.shankDiameter/2;
+  if(p.neckLength>0)components.push({name:cuttingNeck?'cutter':'shank',neck:true,low:p.flute,high:shoulder,radius:neck,radiusAt:()=>neck});
+  components.push({name:'shank',low:shoulder,high:reach,radius:shank,radiusAt:()=>shank});
+ }
+ else if(reach>p.flute+epsilon){if(positive(p.shankDiameter))components.push({name:'shank',low:p.flute,high:reach,radius:p.shankDiameter/2,radiusAt:()=>p.shankDiameter/2});else missing.push('shank');}
  else if(!mounted)missing.push('shank');
  if(mounted&&positive(p.holderDiameter)&&positive(p.holderLength))components.push({name:'holder',low:reach,high:reach+p.holderLength,radius:p.holderDiameter/2,radiusAt:()=>p.holderDiameter/2});else missing.push('holder');
  return {components,missing};
+}
+// Caller checks axial overlap first. Clamp tiny round-off at contacts to
+// the end face of the component, never to empty space beyond the shoulder.
+export function componentRadiusBetween(c,low,high){
+ // Reentrant profiles can reach their widest point strictly inside a
+ // fixture's axial interval, including a zero-height flange at either end.
+ if(c.maxBetween)return c.maxBetween(Math.max(c.low,low-epsilon),Math.min(c.high,high+epsilon));
+ // A barrel is widest inside its cutting length. The maximum in the
+ // overlap is on that station or whichever end is closest to it.
+ // A translated fixture face can round infinitesimally below a radial
+ // step. Include the upper rim when checking nominal contact.
+ const z=c.peakHeight!==undefined?Math.max(low,Math.min(high,c.peakHeight)):c.decreasing?low:c.form?high+epsilon:high;
+ return c.radiusAt(Math.max(c.low,Math.min(c.high,z)));
+}
+// A roundover or a monotone form mill can have disjoint contact
+// intervals on a ramp, even for one cylinder. The endpoint bound also
+// works across a radial step as the larger radius is taken at that Z.
+// Exclude an interval only when its whole XY projection clears the widest
+// cross section attained there. Precision/work limits fail closed.
+export function roundoverContact(lo,hi,spanDistance,radius,bound=null){
+ let budget=1024;
+ function first(l,h){
+  const r=radius(l);
+  if(spanDistance(l,h)>(bound?bound(l,h):Math.max(r,radius(h))))return Infinity;
+  if(spanDistance(l,l)<=r||h-l<1e-12||--budget<=0)return l;
+  const mid=(l+h)/2,t=first(l,mid);
+  return Number.isFinite(t)?t:first(mid,h);
+ }
+ return first(lo,hi);
 }
 function fixtureLocal(point,f){const dx=point[0]-f.x,dy=point[1]-f.y;return [f.cos*dx+f.sin*dy,-f.sin*dx+f.cos*dy,point[2]];}
 function segmentCollision(segment,f,component){
@@ -94,7 +153,7 @@ function segmentCollision(segment,f,component){
   const xy=[];for(const x of [segment.a[0],segment.b[0]])for(const y of [segment.a[1],segment.b[1]])xy.push(fixtureLocal([x,y,0],f));
   const xmin=Math.min(...xy.map(p=>p[0])),xmax=Math.max(...xy.map(p=>p[0])),ymin=Math.min(...xy.map(p=>p[1])),ymax=Math.max(...xy.map(p=>p[1]));
   const distance=f.type==='box'?Math.hypot(Math.max(0,xmin-f.width/2,-f.width/2-xmax),Math.max(0,ymin-f.depth/2,-f.depth/2-ymax)):Math.max(0,Math.hypot(Math.max(0,xmin,-xmax),Math.max(0,ymin,-ymax))-f.diameter/2);
-  const radius=component.radiusAt(Math.max(component.low,Math.min(component.high,high-zmin))),gap=distance-radius-margin;
+  const radius=componentRadiusBetween(component,low-zmax,high-zmin),gap=distance-radius-margin;
   if(gap>epsilon)return null;
   return {point:[Math.max(Math.min(segment.a[0],segment.b[0]),Math.min(Math.max(segment.a[0],segment.b[0]),f.x)),Math.max(Math.min(segment.a[1],segment.b[1]),Math.min(Math.max(segment.a[1],segment.b[1]),f.y)),zmin],fraction:null,clearanceGap:gap,conservative:true,rapidEnvelope:true,arcEnvelope:false};
  }
@@ -105,15 +164,28 @@ function segmentCollision(segment,f,component){
  const at=t=>a.map((v,i)=>v+(b[i]-v)*t),distance=p=>f.type==='box'?rectDistance(p,f.width/2,f.depth/2):Math.max(0,Math.hypot(p[0],p[1])-f.diameter/2);
  const spanDistance=(p,q)=>f.type==='box'?rectangleSegmentDistance(p,q,f.width/2,f.depth/2):Math.max(0,pointSegmentDistance(0,0,p,q)-f.diameter/2);
  if(spanDistance(at(lo),at(hi))>component.radius+margin+epsilon)return null;
- const radius=t=>component.radiusAt(Math.max(component.low,Math.min(component.high,high-a[2]-dz*t))),gap=t=>distance(at(t))-radius(t)-margin;
- // Distance to a convex footprint minus a concave, nondecreasing cutter
- // radius is convex on this clipped time interval (flat, spherical, conical).
+ const radius=t=>componentRadiusBetween(component,low-a[2]-dz*t,high-a[2]-dz*t),gap=t=>distance(at(t))-radius(t)-margin;
+ if((component.roundover||component.form)&&dz!==0){
+  const bound=component.maxBetween?(l,h)=>componentRadiusBetween(component,
+   low-a[2]-Math.max(dz*l,dz*h),high-a[2]-Math.min(dz*l,dz*h))+margin+epsilon:null;
+  const t=roundoverContact(lo,hi,(l,h)=>spanDistance(at(l),at(h)),u=>radius(u)+margin+epsilon,bound);
+  if(!Number.isFinite(t))return null;
+  const g=gap(t);
+  return {point:segment.a.map((v,i)=>v+(segment.b[i]-v)*t),fraction:t,clearanceGap:g,conservative:g>epsilon,arcEnvelope:!!segment.arc};
+ }
+ // For a concave radius the maximum over a translating Z interval is
+ // concave too, including the plateau while it spans the barrel equator.
+ // The distance minus this maximum is convex on the clipped interval.
  // Find its minimum without fixed-length sampling, retaining a conservative
  // interval lower bound to cover numerical uncertainty and exact tangencies.
  let left=lo,right=hi;
  for(let i=0;i<64&&right-left>1e-14;i++){const x=left+(right-left)/3,y=right-(right-left)/3;if(gap(x)<=gap(y))right=y;else left=x;}
  const candidates=[lo,hi,(left+right)/2];let t=candidates.reduce((best,next)=>gap(next)<gap(best)?next:best,lo),g=gap(t);
- if(g>epsilon){const lower=spanDistance(at(left),at(right))-Math.max(radius(left),radius(right))-margin;if(lower>epsilon)return null;}
+ if(g>epsilon){
+  const za=a[2]+dz*left,zb=a[2]+dz*right;
+  const upper=componentRadiusBetween(component,low-Math.max(za,zb),high-Math.min(za,zb));
+  if(spanDistance(at(left),at(right))-upper-margin>epsilon)return null;
+ }
  return {point:segment.a.map((v,i)=>v+(segment.b[i]-v)*t),fraction:t,clearanceGap:g,conservative:g>epsilon,arcEnvelope:!!segment.arc};
 }
 
@@ -125,7 +197,8 @@ export function createFixtureCollisionQuery(p,input,padding=0){
 export function prepareFixtureQuery(p,input,padding=0){
  if(!Number.isFinite(padding)||padding<0)throw Error('Folga de cálculo inválida.');
  const fixtures=validateFixtures(input).map(f=>({...f,cos:Math.cos(f.rotation*Math.PI/180),sin:Math.sin(f.rotation*Math.PI/180)})),geometry=componentGeometry(p);
- const kernel=createFixtureKernel(fixtures);
+ // The Wasm ABI assumes a widening head and at most two mounted cylinders.
+ const kernel=isUndercutTool(p)||isSpecialMill(p)?null:createFixtureKernel(fixtures);
  if(kernel)kernel.tool(p,geometry.components);
  else for(const f of fixtures)f.clearance+=padding;
  const query={...geometry,segmentClear(a,b,extra=0,kind='cut'){
@@ -147,7 +220,7 @@ export function analyzeFixtureCollisions(result,input,options={}){
   if(!tools.has(index)){
    const entry=result.operations?.[index],p=entry?.result?.p??result.p;if(result.operations&&!entry)throw Error('Verificação de fixadores: operação do movimento inválida.');
    const geometry=componentGeometry(p);
-   if(kernel)geometry.handle=kernel.tool(p,geometry.components);
+   if(kernel&&!isUndercutTool(p)&&!isSpecialMill(p))geometry.handle=kernel.tool(p,geometry.components);
    tools.set(index,geometry);
    report.checkedComponents.push({operationIndex:index,components:geometry.components.map(c=>c.name)});
    for(const component of geometry.missing)report.missingComponents.push({operationIndex:index,component});
@@ -162,7 +235,7 @@ export function analyzeFixtureCollisions(result,input,options={}){
   if(!['rapid','cut','plunge','dwell','stationary'].includes(segment.kind))throw Error('Verificação de fixadores: tipo de movimento inválido.');
   const operationIndex=segment.operationIndex??0;if(!Number.isInteger(operationIndex)||operationIndex<0||!result.operations&&operationIndex!==0)throw Error('Verificação de fixadores: índice de operação inválido.');
   const {components,handle}=tool(operationIndex);report.checkedSegments++;
-  if(kernel){
+  if(kernel&&handle!==undefined){
    const hits=kernel.report(segment,handle);
    if(hits)for(const {f,index,hit} of hits)record(segment,operationIndex,f,components[index],hit);
    return;
@@ -190,7 +263,7 @@ export function analyzeFixtureCollisions(result,input,options={}){
 
 export function assertFixtureClearance(report){
  if(!report||!['clear','collision','incomplete'].includes(report.status)||!Array.isArray(report.collisions))throw Error('Verificação de fixadores ausente ou inválida.');
- if(report.collisions.length){const hit=report.collisions[0],component={cutter:'fresa',shank:'haste',holder:'porta-ferramenta'}[hit.component]??'ferramenta',error=Error('Fixador “'+hit.fixtureName+'”: interferência com '+component+' ou com a folga de segurança. Revise a posição do fixador e o percurso.');error.code='FIXTURE_COLLISION';error.fixtureReport=report;throw error;}
+ if(report.collisions.length){const hit=report.collisions[0],component={cutter:'fresa',bearing:'rolamento',neck:'pescoço',body:'corpo da fresa',shank:'haste',holder:'porta-ferramenta'}[hit.component]??'ferramenta',error=Error('Fixador “'+hit.fixtureName+'”: interferência com '+component+' ou com a folga de segurança. Revise a posição do fixador e o percurso.');error.code='FIXTURE_COLLISION';error.fixtureReport=report;throw error;}
  return report;
 }
 

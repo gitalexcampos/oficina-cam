@@ -5,7 +5,7 @@
 // nonzero derivative reaches an endpoint/edge; a zero derivative is a plateau
 // that also reaches one. Thus the continuous sweep cannot miss a narrow peak.
 import {createParallelSurface} from './parallel-kernel.js';
-import {cutterProfile} from '../../tools/cutter.js';
+import {cutterProfile,validateForm3D} from '../../tools/cutter.js';
 import {createCADRadialOracle} from './cad-surface-contact.js';
 import {stockMargins} from '../../geometry/stock.js';
 import {restrictArea} from '../2d/area.js';
@@ -15,7 +15,23 @@ import {parallelFrame,parallelScanBounds,parallelScanInterval} from './parallel-
 
 function surfacePointSegment(point,a,b){const x=b[0]-a[0],y=b[1]-a[1],q=x*x+y*y,t=q?Math.max(0,Math.min(1,((point[0]-a[0])*x+(point[1]-a[1])*y)/q)):0;return {distance:Math.hypot(point[0]-a[0]-t*x,point[1]-a[1]-t*y),t};}
 function surfaceBoxGap(a,b){return Math.hypot(Math.max(a.minX-b.maxX,b.minX-a.maxX,0),Math.max(a.minY-b.maxY,b.minY-a.maxY,0));}
-function surfaceToolSupport(p,profile,gx,gy){const norm=Math.hypot(gx,gy);if(!norm)return {dx:0,dy:0,height:0,offset:0};let radius=profile.radius;if(p.tool!=='flat'){radius=(p.diameter/2)*norm/Math.sqrt(1+norm*norm);if(p.tool==='tapered-ball'&&radius>profile.tangentRadius)radius=profile.radius;}const dx=gx/norm*radius,dy=gy/norm*radius,offset=profile.offset(radius);return {dx,dy,height:norm*radius-offset,offset};}
+function surfaceToolSupport(p,profile,gx,gy){
+ const norm=Math.hypot(gx,gy);
+ if(!norm)return {dx:0,dy:0,height:0,offset:0};
+ let radius=profile.radius;
+ // The supporting contact on a toroidal end is the flat core plus a
+ // translated circular quadrant. A frustum supports a plane on one of its
+ // two rims, depending on whether the wall is steeper than the flank.
+ if(p.tool==='barrel'||p.tool==='form')radius=profile.supportRadius(norm);
+ else if(p.tool==='bull')radius=profile.flatRadius+p.cornerRadius*norm/Math.hypot(1,norm);
+ else if(p.tool==='tapered-flat')radius=norm*profile.slope<=1?profile.flatRadius:profile.radius;
+ else if(p.tool!=='flat'){
+  radius=(p.diameter/2)*norm/Math.sqrt(1+norm*norm);
+  if(p.tool==='tapered-ball'&&radius>profile.tangentRadius)radius=profile.radius;
+ }
+ const dx=gx/norm*radius,dy=gy/norm*radius,offset=profile.offset(radius);
+ return {dx,dy,height:norm*radius-offset,offset};
+}
 function surfaceFacet(triangle,p,profile){const vertices=[triangle.slice(0,3),triangle.slice(3,6),triangle.slice(6,9)],a=vertices[0],b=vertices[1],c=vertices[2],ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;let plane=null;
  if(Math.abs(det)>1e-18){const gx=((b[2]-a[2])*vy-(c[2]-a[2])*uy)/det,gy=(ux*(c[2]-a[2])-vx*(b[2]-a[2]))/det,roundoff=64*Number.EPSILON*Math.max(1,...vertices.flatMap(v=>v.slice(0,2).map(Math.abs)))*(1+Math.abs(gx)+Math.abs(gy));plane={gx,gy,c:a[2]-gx*a[0]-gy*a[1],roundoff,support:surfaceToolSupport(p,profile,gx,gy)};}
  return {vertices,det,plane,minX:Math.min(a[0],b[0],c[0]),maxX:Math.max(a[0],b[0],c[0]),minY:Math.min(a[1],b[1],c[1]),maxY:Math.max(a[1],b[1],c[1]),maxZ:Math.max(a[2],b[2],c[2])};}
@@ -23,18 +39,50 @@ function surfaceInside(facet,x,y){const sign=Math.sign(facet.det);for(let i=0;i<
 function surfaceIndex(facets){if(!facets.length)return null;const node={minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity,maxZ:-Infinity};for(const f of facets){node.minX=Math.min(node.minX,f.minX);node.minY=Math.min(node.minY,f.minY);node.maxX=Math.max(node.maxX,f.maxX);node.maxY=Math.max(node.maxY,f.maxY);node.maxZ=Math.max(node.maxZ,f.maxZ);}if(facets.length<=8){node.facets=facets;return node;}const axis=node.maxX-node.minX>=node.maxY-node.minY?'X':'Y';facets.sort((a,b)=>a['min'+axis]+a['max'+axis]-b['min'+axis]-b['max'+axis]);const half=Math.floor(facets.length/2);node.left=surfaceIndex(facets.slice(0,half));node.right=surfaceIndex(facets.slice(half));return node;}
 
 // Minimum convex cutter surface swept over a line, and its minimizing t.
-// Taper candidates are the spherical stationary point, the conical stationary
-// point, their join, and the footprint endpoints; no inner numerical search.
+// Taper candidates are the spherical or flat tip, the conical stationary
+// point, their join, and the footprint endpoints.
 function surfaceSweep(x,y,a,b,p,profile){const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy,R=profile.radius;
  if(q<1e-24){const distance=Math.hypot(vx,vy);return distance>R+1e-9?{height:Infinity,t:0}:{height:Math.min(a[2],b[2])+profile.offset(Math.min(R,distance)),t:a[2]<=b[2]?0:1};}
  const center=(vx*ux+vy*uy)/q,cross=vx*uy-vy*ux,perp=cross*cross/q,remaining=(R+1e-9)*(R+1e-9)-perp;if(remaining<0)return {height:Infinity,t:0};const span=Math.sqrt(remaining/q),lo=Math.max(0,center-span),hi=Math.min(1,center+span);if(lo>hi)return {height:Infinity,t:0};
  const candidates=[lo,hi],tip=p.diameter/2,at=t=>a[2]+dz*t+profile.offset(Math.min(R,Math.sqrt(Math.max(0,perp+q*(t-center)**2))));
  if(p.tool==='flat'){const t=dz===0?Math.max(lo,Math.min(hi,center)):dz>0?lo:hi;return {height:a[2]+dz*t,t};}
- const sphere=tip*tip-perp;if(sphere>=0){const t=Math.max(lo,Math.min(hi,center-dz*Math.sqrt(sphere)/(Math.sqrt(q)*Math.sqrt(q+dz*dz))));if(p.tool==='ball'||perp+q*(t-center)**2<=profile.tangentRadius**2+1e-12)candidates.push(t);}
- if(p.tool==='tapered-ball'){
+ if(p.tool==='bull'||p.tool==='barrel'||p.tool==='form'){
+  const nearest=Math.max(lo,Math.min(hi,center));
+  if(!dz)return {height:at(nearest),t:nearest};
+  // Minimize z(t) + cornerOffset(distance(t)). The only possible interior
+  // minimum is on the downhill side of the closest point. On this interval
+  // the derivative of the convex corner increases monotonically. Compare its
+  // square to dz² to avoid divisions at the core and vertical outer wall.
+  let inner=nearest,outer=dz>0?lo:hi;
+  const corner2=p.cornerRadius*p.cornerRadius,flat=profile.flatRadius,barrel=p.tool==='barrel';
+  for(let i=0;i<50&&Math.abs(dz*(outer-inner))>1e-10;i++){
+   const mid=(inner+outer)/2,radial=q*(mid-center),r2=perp+radial*(mid-center);
+   // The two circular arcs meet tangentially. The derivative stays
+   // monotonic through their junction up to the widest radial section.
+   // Above the equator the back of the barrel never lowers a 3-axis contact.
+   const r=Math.sqrt(r2),flank=barrel&&r>profile.joinRadius;
+   if(p.tool==='form'){
+    // On each convex arc/line, dZ/dr is monotone, with upward jumps at
+    // corners. The same bracket also encloses minima right on those joins.
+    if(profile.contactSlope(r)*Math.abs(radial)<=Math.abs(dz)*r)inner=mid;
+    else outer=mid;
+    continue;
+   }
+   const u=flank?p.barrelRadius-(R-r):Math.max(0,r-flat),u2=u*u;
+   const vertical2=flank?(R-r)*(2*p.barrelRadius-(R-r)):corner2-u2;
+   if(u2*radial*radial<=dz*dz*r2*vertical2)inner=mid;
+   else outer=mid;
+  }
+  // The lower Z and the smaller radial offset bound the whole bracket.
+  // Use that lower bound for clearance, even at a tangency.
+  return {height:at(inner)+dz*(outer-inner),t:inner};
+ }
+ const sphere=tip*tip-perp;if(p.tool!=='tapered-flat'&&sphere>=0){const t=Math.max(lo,Math.min(hi,center-dz*Math.sqrt(sphere)/(Math.sqrt(q)*Math.sqrt(q+dz*dz))));if(p.tool==='ball'||perp+q*(t-center)**2<=profile.tangentRadius**2+1e-12)candidates.push(t);}
+ if(p.tool==='tapered-ball'||p.tool==='tapered-flat'){
+  const transition=p.tool==='tapered-flat'?profile.flatRadius:profile.tangentRadius;
   const k=1/Math.tan(p.taperAngle*Math.PI/180),den=k*k*q-dz*dz;
-  if(den>0){const t=Math.max(lo,Math.min(hi,center-dz*Math.sqrt(perp)/(Math.sqrt(q)*Math.sqrt(den))));if(perp+q*(t-center)**2>=profile.tangentRadius**2-1e-12)candidates.push(t);}
-  if(profile.tangentRadius**2>=perp){const join=Math.sqrt((profile.tangentRadius**2-perp)/q);for(const t of [center-join,center+join])if(t>=lo&&t<=hi)candidates.push(t);}
+  if(den>0){const t=Math.max(lo,Math.min(hi,center-dz*Math.sqrt(perp)/(Math.sqrt(q)*Math.sqrt(den))));if(perp+q*(t-center)**2>=transition**2-1e-12)candidates.push(t);}
+  if(transition**2>=perp){const join=Math.sqrt((transition**2-perp)/q);for(const t of [center-join,center+join])if(t>=lo&&t<=hi)candidates.push(t);}
  }
  let height=Infinity,t=lo;for(const candidate of candidates){const h=at(candidate);if(h<height){height=h;t=candidate;}}return {height,t};
 }
@@ -60,15 +108,18 @@ function surfaceEdgeViolationNumeric(a,b,c,d,p,profile){const overlap=surfaceCap
  for(let n=0;n<64&&hi-lo>4e-16;n++){if(fl<fh){lo=l;l=h;fl=fh;h=lo+k*(hi-lo);fh=at(h);}else{hi=h;h=l;fh=fl;l=hi-k*(hi-lo);fl=at(l);}best=Math.max(best,fl,fh);}
  // The bracket encloses the concave maximum. Its source-height variation and
  // the sqrt modulus at footprint tangencies bound the finite search residual.
- const delta=Math.hypot(b[0]-a[0],b[1]-a[1])*(hi-lo),pathLength=Math.hypot(d[0]-c[0],d[1]-c[1]),slope=pathLength?Math.abs(d[2]-c[2])/pathLength:0,cone=p.tool==='tapered-ball'?1/Math.tan(p.taperAngle*Math.PI/180):0;
- const residual=Math.abs(b[2]-a[2])*(hi-lo)+(1+slope)*Math.sqrt(8*profile.radius*delta)+cone*delta+1e-8;
+ const delta=Math.hypot(b[0]-a[0],b[1]-a[1])*(hi-lo),pathLength=Math.hypot(d[0]-c[0],d[1]-c[1]),slope=pathLength?Math.abs(d[2]-c[2])/pathLength:0,cone=p.tool==='tapered-ball'||p.tool==='tapered-flat'?1/Math.tan(p.taperAngle*Math.PI/180):0;
+ // Near a vertical tangent, the axial variation depends on the radius
+ // of the side arc, which can greatly exceed the cutter's footprint.
+ const arcRadius=p.tool==='barrel'?p.barrelRadius:profile.maxArcRadius??profile.radius;
+ const residual=Math.abs(b[2]-a[2])*(hi-lo)+(1+slope)*Math.sqrt(8*arcRadius*delta)+(profile.maxLineSlope??cone)*delta+1e-8;
  return best+residual;
 }
 
 // Maximize edgeZ(u) - pathZ(t) - cutterOffset(edgeXY(u)-pathXY(t)).
 // This concave function on the parameter square reaches its maximum on one
 // of the four sides, or at the cutter support point of its interior plane.
-// Every side already has an analytic solution in surfaceSweep. Parallel XY
+// Every side already has a bounded solution in surfaceSweep. Parallel XY
 // directions have a null direction reaching a side without reducing height.
 // The numeric certificate remains a fallback for ill-conditioned directions.
 function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
@@ -89,9 +140,9 @@ function surfaceEdgeViolation(a,b,c,d,p,profile,boundariesCovered=false){
  return best+1e-7;
 }
 
-export function createSurfaceOracle(model,p,progress=()=>{},cad){
+export function createSurfaceOracle(model,p,progress=()=>{},cad,shell=0){
  progress({message:'Preparando os contatos da fresa com '+model.triangles.length.toLocaleString('pt-BR')+' triângulos…'});
- const profile=cutterProfile(p);
+ const profile=p.tool==='form'?validateForm3D(p,shell):cutterProfile(p);
  const organize=()=>progress({message:'Organizando a busca espacial na superfície do STL…'});
  const kernel=createParallelSurface(model,p,profile,cad,organize);
  let tree;
@@ -276,8 +327,11 @@ export function generateToleranceSurface(model,p,{origin,limits,grid,area,clipLi
  const parallelOrder=p.operation==='parallel'&&!layeredParallel?orderParallelPaths(paths):null;if(parallelOrder)paths=parallelOrder.paths;
  for(const row of paths)for(let i=1;i<row.length;i++){const length=Math.hypot(...row[i].map((v,k)=>v-row[i-1][k]));if(length>0){metadata.minSegmentLength=Math.min(metadata.minSegmentLength,length);metadata.maxSegmentLength=Math.max(metadata.maxSegmentLength,length);}}
  if(!Number.isFinite(metadata.minSegmentLength))metadata.minSegmentLength=0;metadata.geometry={...oracle.stats};
- if(p.operation==='parallel')modelOracle.beginArcOptimization();
- const optimized=p.operation==='parallel'&&!layeredParallel?fitSurfaceArcs(paths,p,origin,modelOracle,limits,progress):null;
+ // The pre-cleared region for a custom profile is certified only on the
+ // final G1 points. Refitting an arc would sweep a different footprint.
+ const allowArcs=p.operation==='parallel'&&p.tool!=='form'&&!layeredParallel;
+ if(allowArcs)modelOracle.beginArcOptimization();
+ const optimized=allowArcs?fitSurfaceArcs(paths,p,origin,modelOracle,limits,progress):null;
  modelOracle.endArcOptimization();
  if(optimized)metadata.arcOptimization={...optimized.stats,linearTolerance:tolerance};
  return {paths,p,modelSize:model.size,origin,limits,area,stockEnvelope:limits.assumesClearedAbove?grid:undefined,mesh:metadata,...(layeredParallel?{parallelLayers}:{}),...(optimized?{pathArcs:optimized.pathArcs}:{}),...(parallelOrder?{parallelOptimization:parallelOrder.stats}:{})};

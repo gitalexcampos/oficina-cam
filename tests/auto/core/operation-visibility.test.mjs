@@ -1,3 +1,4 @@
+import {syncDovetailSection} from '../../../src/simulation/simulation-tool-view.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import {planarWallWarning} from '../../../src/cam/2d/planar-wall-warning.js';
@@ -41,7 +42,7 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const first=generate(model,base),second=generate(model,{...base,direction:'y',step:2.5});
 function harness(names){
  const nodes=new Map(),rendered=[],messages=[],prepared=[],scene={model:0,stock:0,clears:0};
- const context={fixtureManager:null,updateSimulationAlert,monitorSimulation,
+ const context={syncDovetailSection,fixtureManager:null,updateSimulationAlert,monitorSimulation,
   projectSource:null,projectFileHandle:null,projectAutosaveEnabled:false,
   model,entries:[{id:1,name:'Passadas X',toolNumber:1,selected:true,parameters:structuredClone(first.p),result:first},{id:2,name:'Passadas Y',toolNumber:1,selected:true,parameters:structuredClone(second.p),result:second}],
   result:second,editingId:null,editingDirty:false,selectedOperationId:2,previewOperationId:null,simulationPanelOpen:false,simulationViewBefore:null,nextOperationId:3,

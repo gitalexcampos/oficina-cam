@@ -1,3 +1,5 @@
+import {cutterProfile,isLateralForm,planarCutRadius} from '../../tools/cutter.js';
+import {validateProfileLines} from './profile-lines.js';
 import {samplePlanarField,planarOffsets} from '../../geometry/planar-kernel.js';
 import {createSelectionGeometry} from '../../geometry/selection-geometry.js';
 import {createAdaptiveGeometry} from '../adaptive/adaptive-geometry.js';
@@ -52,7 +54,24 @@ export function cadProfileParameters(profiles){
 
 export function validateProfile2D(p,limits){
  if(p.operation!=='profile2d')return;
- if(p.tool!=='flat')throw Error('Contorno 2D exige fresa de topo reto.');
+ if(p.tool==='form'&&!isLateralForm(p)){
+  const depth=limits&&p.top-limits.bottom;
+  if(p.profileTabs||p.profileWidth||p.limitBottomRef==='spoilboard'||
+     limits&&(Math.abs(limits.top-p.top)>.001||depth<.001-1e-9||depth>p.flute+1e-9))
+   throw Error('O perfil personalizado exige o topo do bloco, profundidade dentro do corte útil e nenhuma guia, largura adicional ou penetração na placa de sacrifício.');
+  // XY compensation never silently moves the tip deeper. A selected
+  // station above the stock would give the wrong moulding at this depth.
+  if(limits&&(p.areaMode!=='model-lines'||(p.profileLineSide??'center')!=='center')&&depth+1e-9<cutterProfile(p).referenceHeight)
+   throw Error('A profundidade não alcança o ponto de compensação do perfil personalizado. Aumente a profundidade ou escolha outro ponto.');
+ }
+ if(p.tool==='roundover'){
+  if(p.profileTabs||p.profileWidth||p.limitBottomRef==='spoilboard')
+   throw Error('O arredondamento de bordas não permite guias, largura adicional ou penetração na placa de sacrifício.');
+  if(limits&&(Math.abs(limits.top-p.top)>.001||p.top-limits.bottom<.001-1e-9||p.top-limits.bottom>p.cornerRadius+1e-9))
+   throw Error('Para arredondar a borda, use o topo do bloco como limite superior e uma profundidade maior que zero e até o raio da fresa.');
+ }
+ if(p.areaMode==='model-lines')return validateProfileLines(p,limits);
+ if(!['flat','bull','tapered-flat','roundover','form'].includes(p.tool))throw Error('Fresa incompatível. Use uma fresa de topo reto ou outro perfil compatível com esta operação.');
  if(!['silhouette','faces','cavity','cad-profile','dxf-profile'].includes(p.areaMode??'silhouette'))throw Error('Selecione um contorno fechado no Contorno 2D.');
  if(p.areaMode==='cad-profile'&&!selectedCADProfiles(p).length)throw Error('Em Geometria, selecione uma face e escolha o perfil CAD na lista ou na linha azul.');
  if(p.profileOffsetEnabled!==undefined&&typeof p.profileOffsetEnabled!=='boolean')throw Error('Ativação do offset inválida.');
@@ -261,14 +280,36 @@ function verifyProfileClearance(row,neighbors,radius){
  }
 }
 
+// For a form cutter the reference follows the selected edge, but another edge
+// must stay outside the complete head. Use the appropriate side of the
+// neighboring loop so that nested profiles are handled as well.
+function checkShapedToolNeighbors(row,profiles,index,radius,batch){
+ for(const [i,other] of profiles.entries()){
+  if(i===index)continue;
+  const outside=!profileInside(row[0],other.loop),key=outside?'outerCheck':'innerCheck';
+  const geometry=other[key]??=profileContourQuery(other.loop,outside,batch);
+  for(let j=1;j<row.length;j++)if(geometry.segmentClearance(row[j-1],row[j])<radius+.003)
+   throw Error('Há outra borda selecionada dentro do alcance da fresa. Confira a distância entre os perfis.');
+ }
+}
+
 export function generateProfile2D(model,p,{origin,limits},progress){
  validateProfile2D(p,limits);
  const target=resolveProfileGeometry(model,p),loops=target.loops,inside=p.silhouetteSide==='inside';
- const legacy=(p.areaMode??'silhouette')==='silhouette'&&!p.profileOffsetEnabled;
+ const shaped=p.tool==='roundover'||p.tool==='form';
+ const fitError=p.tool==='form'?'O perfil personalizado não cabe nesta região. Confira as medidas da fresa e do contorno.':'O arredondamento não cabe nesta região. Confira as medidas da fresa e do contorno.';
+ if(shaped&&p.areaMode==='cad-profile'&&target.profiles.some(face=>!Number.isFinite(face.z)||Math.abs(face.z-p.top)>.001))
+  throw Error(p.tool==='form'?'Selecione arestas horizontais no topo do bloco para usar o perfil personalizado.':'Para arredondar, selecione arestas horizontais no topo do bloco.');
+ const legacy=!shaped&&(p.areaMode??'silhouette')==='silhouette'&&!p.profileOffsetEnabled;
  const legacySource=legacy?(inside?profileInteriorGeometry(model,loops):createAdaptiveGeometry(model,{...p,allowance:0})):null;
  const legacyGeometry=legacy&&!inside?legacySource.level(-model.size[2]-.01):legacySource;
  const batch={},sources=legacy?[]:target.profiles.map(profile=>({...profile,geometry:!profile.circle||(!inside&&loops.length>1)?profileContourQuery(profile.loop,!inside,batch):null}));
- const radius=p.diameter/2,width=p.profileWidth??0,tolerance=p.meshTolerance??.1;
+ // The deepest pass sets the lateral envelope for the complete ramp and tabs.
+ const radius=planarCutRadius(p,limits.bottom),width=p.profileWidth??0,tolerance=p.meshTolerance??.1;
+ // A shallow pass only reaches part of the concave profile. Reject a
+ // compensation that puts the complete cutting section off the edge.
+ if(p.tool==='roundover'&&radius+p.allowance+(p.profileOffsetEnabled?p.profileOffset:0)>=cutterProfile(p).radiusAtHeight(p.top-limits.bottom))
+  throw Error(fitError);
  const radialCount=width>0?Math.ceil(width/p.step)+1:1,offsets=Array.from({length:radialCount},(_,i)=>width>0?Math.max(0,width-i*p.step):0),levels=[];
  const thickness=limits.stockTop-limits.bottom,count=(p.profilePassMode??'multiple')==='single'?1:Math.ceil(thickness/p.depth);
  if(radialCount*count*(legacy?1:loops.length)>100000)throw Error('A combinação de passagens laterais e alturas é muito grande. Revise largura, passo lateral e descida máxima.');
@@ -276,7 +317,7 @@ export function generateProfile2D(model,p,{origin,limits},progress){
  const tabs=profileTabsForLoops(loops,p,radius*2+p.allowance+width+.02),tabsByLoop=loops.map(()=>[]);
  for(const tab of tabs)tabsByLoop[tab.loopIndex].push(tab);
  const paths=[],pathFeeds=[],pathRampEnds=[],pathContinuations=[],pathEntryHeights=[],pathRetractHeights=[],pathArcs=[],stats=profileRefinementStats();
- const oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000,slope=Math.tan((p.profileRampAngle??2)*Math.PI/180),entryTop=ceilZ(limits.stockTop+.002),sampleStep=Math.min(.25,radius/4,p.profileTabs?(p.profileTabWidth??4)/8:Infinity),guard=sampleStep+.004;
+ const oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000,slope=Math.tan((p.profileRampAngle??2)*Math.PI/180),entryTop=ceilZ(limits.stockTop+.002),sampleStep=Math.min(.25,shaped?p.diameter/8:radius/4,p.profileTabs?(p.profileTabWidth??4)/8:Infinity),guard=sampleStep+.004;
  const append=(row,ramp,continuation,arcs=[])=>{if(!arcs.length)row=profileCompact(row);if(row.length<2)return;paths.push(row);pathFeeds.push(ramp?p.plunge:p.feed);pathRampEnds.push(ramp?row.length-1:0);pathContinuations.push(continuation);pathEntryHeights.push(continuation?p.safe:entryTop);pathRetractHeights.push(p.safe);pathArcs.push(arcs);};
  let cutLoops=0;
  for(let pass=0;pass<offsets.length;pass++){
@@ -284,21 +325,26 @@ export function generateProfile2D(model,p,{origin,limits},progress){
   const compensation=radius+p.allowance+offsets[pass];
   const rows=legacy
    ?profileSafeContours(model,p,legacyGeometry,compensation,progress,stats).map(xy=>({xy,activeTabs:tabs}))
-   :sources.map(({circle,geometry},index)=>{
-    const centerline=circle?{center:circle.center,radius:circle.radius+(inside?-1:1)*(compensation+.004)}:null;
+   :sources.map(({circle,geometry,loop},index)=>{
+    // A reference on the tool axis follows the actual selected edge.
+    const onEdge=shaped&&compensation===0;
+    if(shaped&&inside&&circle&&circle.radius<=compensation+.004)throw Error(fitError);
+    const centerline=circle?{center:circle.center,radius:onEdge?circle.radius:circle.radius+(inside?-1:1)*(compensation+.004)}:null;
     let exact=null;
     if(centerline&&p.areaMode==='cad-profile'&&!p.profileTabs&&(inside||sources.length===1)){
      const center=centerline.center.map((value,axis)=>origin.position[axis]+Math.round((value-origin.position[axis])*1000)/1000);
      const r=Math.round(centerline.radius*1000)/1000;
      if(r>=.05&&profileDistance(center,centerline.center)+Math.abs(r-centerline.radius)<=tolerance)exact={center,radius:r};
     }
-    const xy=circle?profileCirclePoints(exact??centerline,!!exact)
+    const xy=circle?profileCirclePoints(exact??centerline,!!exact):onEdge?loop
      :profileSafeContours(model,p,geometry,compensation,progress,stats,{bounds:geometry.bounds,single:true})[0];
-    if(!inside&&sources.length>1)verifyProfileClearance(xy,sources.filter((_,i)=>i!==index),radius);
-    return {xy,activeTabs:tabsByLoop[index],exact,mixedBoundary:p.areaMode==='cad-profile'&&!p.profileTabs&&!circle&&(inside||sources.length===1)?geometry:null};
+    if(shaped&&sources.length>1)checkShapedToolNeighbors(xy,sources,index,p.diameter/2,batch);
+    else if(!inside&&sources.length>1)verifyProfileClearance(xy,sources.filter((_,i)=>i!==index),radius);
+    return {xy,activeTabs:tabsByLoop[index],exact,mixedBoundary:!onEdge&&p.areaMode==='cad-profile'&&!p.profileTabs&&!circle&&(inside||sources.length===1)?geometry:null};
    });
   for(const {xy,activeTabs,exact,mixedBoundary} of rows){
    const metric=profileMetrics(xy),samples=[];
+   if(shaped&&(!(metric.length>=.001)||metric.length/sampleStep+xy.length>1500000))throw Error(fitError);
    for(let i=1;i<xy.length;i++){const length=profileDistance(xy[i-1],xy[i]),n=Math.max(1,Math.ceil(length/sampleStep));for(let j=0;j<n;j++){const d=metric.distances[i-1]+length*j/n,point=profileAt(metric,d).point;samples.push({distance:d,point,floor:ceilZ(profileTabFloor(point,activeTabs,radius,guard,limits))});}}
    if(!samples.length)continue;
    // Rotate the seam to the lowest tab envelope; this avoids starting on the
@@ -313,6 +359,7 @@ export function generateProfile2D(model,p,{origin,limits},progress){
     const depth=ceilZ(levels[layer]),floorAt=sample=>Math.max(depth,sample.floor),startHeight=Math.max(previousDepth,rotated[0].floor),drop=Math.max(0,startHeight-depth),turns=Math.max(1,Math.ceil(drop/(metric.length*slope))),ramp=[];
     // Integral revolutions end at the same seam and therefore connect to the
     // final constant-depth contour without any extra crossing or retraction.
+    if(shaped&&turns*rotated.length>1500000)throw Error('O traço é curto demais para uma entrada em rampa segura.');
     const rampLength=turns*metric.length,effectiveSlope=drop/rampLength;
     for(let turn=0;turn<turns;turn++)for(let i=turn?1:0;i<rotated.length;i++){const sample=rotated[i],distance=turn*metric.length+sample.distance;ramp.push([...sample.point,Math.max(floorAt(sample),startHeight-distance*effectiveSlope)]);}
     append(ramp,true,layer>0);

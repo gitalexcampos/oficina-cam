@@ -1,6 +1,11 @@
 import {simulationMotionSegments,simulationTimingSummary} from '../simulation/simulation.js';
 import {machineProfileKey} from '../machines/machine-profile.js';
 
+function atSharedHeight(entry,safe){
+ const result=entry.result;
+ return {...entry,toolNumber:entry.toolNumber??1,result:result.p.safe===safe?result:{...result,p:{...result.p,safe}}};
+}
+
 // Worker results are immutable. Reuse their estimates while the tree is
 // rendered, without retaining another array of toolpath segments.
 const machiningTimeCache=new WeakMap();
@@ -11,7 +16,8 @@ export function operationTimeEstimate(result,safe=result?.p?.safe,rapidFeed=3000
  let key;try{key=safe+':'+(machine?machineProfileKey(machine):rapidFeed);}catch{return null;}if(cached.has(key))return cached.get(key);
  let estimate=null;
  try{
-  const target=safe===result.p.safe?result:{...result,p:{...result.p,safe}};
+  const target=safe===result.p.safe?result:{...result,p:{...result.p,safe},
+   ...(result.jointProgram||result.formProgram?{operations:result.operations.map(e=>atSharedHeight(e,safe))}:{})};
   if(machine){const summary=simulationTimingSummary(target,machine);if(Number.isFinite(summary.duration)&&summary.duration>=0)estimate={duration:summary.duration,start:summary.start.slice(),end:summary.end.slice(),timingModel:summary.timingModel};}
   else {const cursor=simulationMotionSegments(target,rapidFeed);
   let item=cursor.next(),end=null;
@@ -32,9 +38,16 @@ function machineSequenceSummary(entries,machine,safe){
  const saved=machiningMachineSummaryCache;if(saved?.key===key&&saved.signature.length===signature.length&&signature.every((row,i)=>row.every((value,j)=>value===saved.signature[i][j])))return saved.value;
  const perOperation=entries.map(entry=>({id:entry.id,duration:null}));let duration=0,computed=0,group=[];
  const flush=()=>{if(!group.length)return;try{
-  const operations=group.map(({entry})=>({...entry,toolNumber:entry.toolNumber??1,result:entry.result.p.safe===safe?entry.result:{...entry.result,p:{...entry.result.p,safe}}}));
+  // A two-tool Trace still owns one row and one time estimate in the tree.
+  const stages=group.map(({entry})=>entry.result.jointProgram||entry.result.formProgram?entry.result.operations:[entry]);
+  const operations=stages.flat().map(entry=>atSharedHeight(entry,safe));
   const summary=simulationTimingSummary({operations},machine);
-  for(let i=0;i<group.length;i++){const seconds=summary.operationDurations[i]??0;perOperation[group[i].index].duration=seconds;computed++;duration+=seconds;}
+  let cursor=0;
+  for(let i=0;i<group.length;i++){
+   let seconds=0;
+   for(const stage of stages[i])seconds+=summary.operationDurations[cursor++]??0;
+   perOperation[group[i].index].duration=seconds;computed++;duration+=seconds;
+  }
  }catch{/* Keep stale/invalid groups pending instead of displaying a false time. */}group=[];};
  entries.forEach((entry,index)=>{if(!entry.needsAreaReview&&entry.result?.paths?.length)group.push({entry,index});else flush();});flush();
  const value={duration,computed,perOperation};machiningMachineSummaryCache={key,signature,value};return value;

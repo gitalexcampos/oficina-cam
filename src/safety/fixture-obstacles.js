@@ -1,4 +1,4 @@
-import {validateFixtures,prepareFixtureQuery} from './fixtures.js';
+import {validateFixtures,prepareFixtureQuery,componentRadiusBetween} from './fixtures.js';
 
 // The planning envelope includes vertical access to the safe plane. A cut may
 // be geometrically clear at its final Z but inaccessible under a clamp/holder.
@@ -26,7 +26,7 @@ export function createFixtureObstacles(input,p){
   const high=f.z+f.height+f.clearance+guard+extra,low=f.z-f.clearance-guard-extra;let radius=-Infinity;
   for(const c of query.components){
    if(z+c.low>high||requiredSafeZ+c.high<low)continue;
-   radius=Math.max(radius,c.radiusAt(Math.max(c.low,Math.min(c.high,high-z))));
+   radius=Math.max(radius,componentRadiusBetween(c,low-requiredSafeZ,high-z));
   }
   return radius;
  }

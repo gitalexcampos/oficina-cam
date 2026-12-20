@@ -12,6 +12,10 @@ import {createCavityGeometry,selectedCavities} from './3d/cavity.js';
 import {planVectorCarve,vcarveRegions} from './2d/vector-vcarve.js';
 import {photoMachiningPaths} from '../images/photo-vcarve.js';
 import {dxfTracePaths} from '../importers/dxf.js';
+import {createProgram,programGcodeLines} from '../postprocessors/program.js';
+import {verifiedProfileLines,flatLinePasses,roundoverLinePasses} from './2d/profile-lines.js';
+import {planFormLateral,assertFormLateral,validateFormLateral} from './2d/form-lateral.js';
+import {jointRoughParameters,dovetailChannel,planDovetailTrace,validateDovetailTrace,assertDovetailTrace} from './2d/dovetail-trace.js';
 import {generateDrilling,validateDrilling} from './2d/drilling.js';
 import {generateContours2D,buildOutsideContourArea,cadPocketParameters,cadPocketTarget,dxfPocketParameters,generateLayeredContours2D} from './2d/contours-2d.js';
 import {generateProfile2D,validateProfile2D} from './2d/profile-2d.js';
@@ -29,7 +33,9 @@ import {createParallelGrid} from './3d/parallel-grid.js';
 import {validatedParallelLoop} from './3d/parallel-loops.js';
 import {stockMargins,stockBottom,boundedResolution} from '../geometry/stock.js';
 import {validatedPathArcs,mach3ArcPlane,mach3ArcSamples} from './arc-motion.js';
-import {cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from '../tools/cutter.js';
+import {isFormFinish,wantsFormRough,validateFormFinish,assertFormStage,formSequenceError} from './3d/form-program.js';
+import {planFormPrerough,formPreroughParameters} from './3d/form-prerough.js';
+import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from '../tools/cutter.js';
 import {buildArea,restrictArea} from './2d/area.js';
 import {ncTranslator} from '../postprocessors/nc-language.js';
 import {ncHeaderMessages} from './nc-header-messages.js';
@@ -42,7 +48,7 @@ import {defaultMachineProfile,machineHolderKey,validateMachineProfile} from '../
 import {stoppedLinearMotionDuration,trapezoidalMotion} from '../machines/machine-motion.js';
 import {withMachineHolder,machineHolderResultMatches} from '../machines/machine-tool.js';
 import {generateScallop,validateScallop} from './3d/scallop.js';
-import {generateZContour,validateZContour} from './3d/z-contour.js';
+import {generateZContour,validateZContour,Z_CONTOUR_PRECLEAR_MESSAGE} from './3d/z-contour.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from '../geometry/model-dimensions.js';
 export function parseSTL(buffer){
  const v=new DataView(buffer), out=[]; let n=buffer.byteLength>=84?v.getUint32(80,true):0;
@@ -107,9 +113,23 @@ function drillingContext(model,p){
  return {origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),bounds:[-mx,-my,width+mx,length+my]};
 }
 export function validate(p,m){
+ validateFormFinish(p,m);
  if(m?.assemblyParts)p=assemblyHeightParameters(m,p);
  validateAdaptive3DMotion(p);
  validatePlanarStrategy(p);
+ if(isSpecialMill(p)){
+  validateTaper(p);
+  if(!isMillCompatible(p,p.operation)||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||p.adaptiveEngagement||p.adaptive2dStrategy)
+   throw Error('Ferramenta incompatível com esta operação ou montagem.');
+  if(p.tool==='face-mill'&&(p.areaMode??'stock')!=='stock')
+   throw Error('Use o bloco inteiro para facear com pastilhas. A entrada deve ocorrer fora do material.');
+  if(p.tool==='barrel'&&p.parallelMultiLayer)throw Error('Use a fresa barril em uma única camada de acabamento, com a região já desbastada.');
+  if(p.tool==='roundover'&&p.operation==='trace'&&!(p.depth>=.001&&p.depth<=p.cornerRadius+1e-9))
+   throw Error('A profundidade do traço deve ser maior que zero e não ultrapassar o raio de arredondamento.');
+  const base=2*cutterProfile(p).flatRadius;
+  const width=['face','rough','contours2d'].includes(p.operation)||p.operation==='profile2d'&&p.profileWidth>0?p.step:0;
+  if(p.tool!=='roundover'&&p.tool!=='form'&&width>base+1e-9)throw Error('O passo lateral ou a hélice excede o diâmetro plano da base da fresa.');
+ }
  if(p.adaptive2dStrategy){
   if(!Number.isFinite(p.step)||p.step<p.diameter*.011||p.step>p.diameter/2)throw Error('No Desbaste 2D experimental, use carga radial entre 1,1% e 50% do diâmetro da fresa.');
   if(p.adaptive2dHelixDiameter!==undefined&&(!Number.isFinite(p.adaptive2dHelixDiameter)||p.adaptive2dHelixDiameter<=0||p.adaptive2dHelixDiameter>p.diameter*.8))throw Error('Diâmetro da hélice: maior que zero e até 80% do diâmetro da fresa.');
@@ -118,6 +138,8 @@ export function validate(p,m){
  if(p.cadFaces!==undefined&&(!['adaptive3d','parallel','zContour','scallop'].includes(p.operation)||p.areaMode!=='faces'||p.areaFaces?.length||p.cadParallelFaces!==undefined||!Array.isArray(p.cadFaces)))
   throw Error('Seleção de faces CAD inválida.');
  if(p.operation==='adaptive2d'&&(p.tool!=='flat'||p.depth<.001||p.depth>p.flute||p.shankDiameter>p.diameter))throw Error('Adaptativo 2D experimental exige fresa reta sem haste maior e camada dentro do corte útil.');if(p.tool==='drill'&&p.operation!=='drill')throw Error('Brocas só podem ser usadas em operações de furação.');
+ if(isUndercutTool(p))validateDovetailTrace(p);
+ if(isLateralForm(p))validateFormLateral(p,m);
  if(p.tool==='vbit'&&!['vcarve','photo','trace'].includes(p.operation))throw Error('Use a fresa em V na Gravação em Linha.');
  if(p.operation==='vcarve'){
   if(!m.dxf||p.areaMode!=='dxf-profile'||p.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
@@ -128,12 +150,12 @@ export function validate(p,m){
  if(![p.top,...stockMargins(p),p.bottomMargin??0].every(v=>Number.isFinite(v)&&v>=0&&v<=10000))throw Error('Margens e topo do bloco inválidos.');
  validateToolReachParameters(p);
  validateDrilling(m,p,drillingContext(m,p));return;
- }if(m.dxf&&(!['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(p.operation)||p.areaMode!=='dxf-profile'))throw Error('Use Contorno 2D, Desbaste 2D ou Adaptativo 2D com um perfil fechado do DXF.');if(p.flutes!==undefined&&(!Number.isInteger(p.flutes)||p.flutes<1||p.flutes>12))throw Error('Número de cortes: inteiro de 1 a 12.');if(!['continuous','exact'].includes(p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');if(!['stock','silhouette','faces','cavity',...(['vcarve','trace'].includes(p.operation)?['dxf-profile']:p.operation==='profile2d'?['cad-profile','dxf-profile']:['contours2d','adaptive2d'].includes(p.operation)?['dxf-profile','cad-pocket']:[])].includes(p.areaMode??'stock'))throw Error('Área de usinagem inválida.');if(p.areaMode==='cavity'){const cavities=selectedCavities(p);if(!cavities.length||cavities.some(data=>!data||!Array.isArray(data.loops)||!data.loops.length))throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');}if(['contours2d','profile2d','adaptive2d'].includes(p.operation)&&p.silhouetteSide!==undefined&&!['inside','outside'].includes(p.silhouetteSide))throw Error('Escolha o lado interno ou externo da silhueta.');validateAdaptiveGeometryOptions(p);validateTaper(p);validateToolReachParameters(p);const [mx,my]=stockMargins(p),bottomMargin=p.bottomMargin??0,allowance=p.operation==='face'?0:p.allowance;for(const k of ['diameter',...(['vcarve','photo','trace','adaptive3d','zContour','scallop'].includes(p.operation)||p.operation==='profile2d'&&!(p.profileWidth>0)?[]:['step']),'resolution','feed','plunge','rpm','safe',...(p.operation==='face'||p.operation==='scallop'||p.operation==='profile2d'&&p.profilePassMode==='single'?[]:['depth']),'flute'])if(!Number.isFinite(p[k])||p[k]<=0||p[k]>1000000)throw Error('Parâmetros devem ser números positivos até 1000000.');if(!Number.isFinite(allowance)||allowance<0||![mx,my,bottomMargin].every(v=>Number.isFinite(v)&&v>=0)||!Number.isFinite(p.top)||p.top<0||Math.max(allowance,mx,my,bottomMargin,p.top)>10000)throw Error('Margem, topo e sobremetal devem estar entre 0 e 10000 mm.');if(!['vcarve','photo','trace','adaptive3d','zContour','scallop'].includes(p.operation)&&p.step>p.diameter*.8)throw Error('Passo lateral máximo: 80% do diâmetro.');if(p.parallelMultiLayer!==undefined&&typeof p.parallelMultiLayer!=='boolean')throw Error('Ativação de múltiplas camadas inválida.');if(p.parallelMultiLayer&&p.operation!=='parallel')throw Error('Múltiplas camadas estão disponíveis no Paralelo 3D.');if(p.operation==='parallel'&&p.parallelMultiLayer&&p.depth<.001)throw Error('A descida por camada deve ser de pelo menos 0,001 mm.');if((p.operation==='rough'||p.operation==='parallel'&&p.parallelMultiLayer)&&p.depth>p.flute+1e-9)throw Error('A descida máxima por camada não pode superar o Corte útil da fresa.');const limits=resolveMachiningLimits(m.size,p);if(p.operation==='face')resolveFacePasses(m.size,p,limits);if(['contours2d','adaptive2d'].includes(p.operation)){
+ }if(m.dxf&&(!['vcarve','trace','profile2d','contours2d','adaptive2d'].includes(p.operation)||p.areaMode!=='dxf-profile'&&!(p.operation==='profile2d'&&p.areaMode==='model-lines')))throw Error('Use Contorno 2D, Desbaste 2D ou Adaptativo 2D com um perfil fechado do DXF.');if(p.flutes!==undefined&&(!Number.isInteger(p.flutes)||p.flutes<1||p.flutes>12))throw Error('Número de cortes: inteiro de 1 a 12.');if(!['continuous','exact'].includes(p.pathControl??'continuous'))throw Error('Modo de movimento Mach3 inválido.');if(!['stock','silhouette','faces','cavity',...(['vcarve','trace'].includes(p.operation)?['dxf-profile']:p.operation==='profile2d'?['cad-profile','dxf-profile','model-lines']:['contours2d','adaptive2d'].includes(p.operation)?['dxf-profile','cad-pocket']:[])].includes(p.areaMode??'stock'))throw Error('Área de usinagem inválida.');if(p.areaMode==='cavity'){const cavities=selectedCavities(p);if(!cavities.length||cavities.some(data=>!data||!Array.isArray(data.loops)||!data.loops.length))throw Error('Selecione a abertura de uma ou mais cavidades antes de calcular.');}if(['contours2d','profile2d','adaptive2d'].includes(p.operation)&&p.silhouetteSide!==undefined&&!['inside','outside'].includes(p.silhouetteSide))throw Error('Escolha o lado interno ou externo da silhueta.');validateAdaptiveGeometryOptions(p);validateTaper(p);validateToolReachParameters(p);const [mx,my]=stockMargins(p),bottomMargin=p.bottomMargin??0,allowance=p.operation==='face'?0:p.allowance;for(const k of ['diameter',...(['vcarve','photo','trace','adaptive3d','zContour','scallop'].includes(p.operation)||p.operation==='profile2d'&&!(p.profileWidth>0)?[]:['step']),'resolution','feed','plunge','rpm','safe',...(p.operation==='face'||p.operation==='scallop'||p.operation==='profile2d'&&p.profilePassMode==='single'?[]:['depth']),'flute'])if(!Number.isFinite(p[k])||p[k]<=0||p[k]>1000000)throw Error('Parâmetros devem ser números positivos até 1000000.');if(!Number.isFinite(allowance)||allowance<0||![mx,my,bottomMargin].every(v=>Number.isFinite(v)&&v>=0)||!Number.isFinite(p.top)||p.top<0||Math.max(allowance,mx,my,bottomMargin,p.top)>10000)throw Error('Margem, topo e sobremetal devem estar entre 0 e 10000 mm.');if(!['vcarve','photo','trace','adaptive3d','zContour','scallop'].includes(p.operation)&&p.step>p.diameter*.8)throw Error('Passo lateral máximo: 80% do diâmetro.');if(p.parallelMultiLayer!==undefined&&typeof p.parallelMultiLayer!=='boolean')throw Error('Ativação de múltiplas camadas inválida.');if(p.parallelMultiLayer&&p.operation!=='parallel')throw Error('Múltiplas camadas estão disponíveis no Paralelo 3D.');if(p.operation==='parallel'&&p.parallelMultiLayer&&p.depth<.001)throw Error('A descida por camada deve ser de pelo menos 0,001 mm.');if((p.operation==='rough'||p.operation==='parallel'&&p.parallelMultiLayer)&&p.depth>p.flute+1e-9)throw Error('A descida máxima por camada não pode superar o Corte útil da fresa.');const limits=resolveMachiningLimits(m.size,p);if(p.operation==='face')resolveFacePasses(m.size,p,limits);if(['contours2d','adaptive2d'].includes(p.operation)){
  if(p.areaMode==='cad-pocket')cadPocketParameters(m,p);
  if(p.contourMultiLayer!==undefined&&typeof p.contourMultiLayer!=='boolean')throw Error('Ativação de múltiplas passadas inválida.');
  if(p.contourMultiLayer&&(p.depth<.001||p.depth>p.flute+1e-9))throw Error('O passo vertical deve ter pelo menos 0,001 mm e respeitar o Corte útil.');
  if(m.dxf&&p.contourDepthMode==='fixed'&&(!Number.isFinite(p.contourDepth)||p.contourDepth<.001))throw Error('Informe uma profundidade fixa de pelo menos 0,001 mm.');
- }if(p.safe<=Math.max(p.top,allowance+.002))throw Error('Z seguro deve ficar acima do bloco e do sobremetal.');if(!['vcarve','photo','trace','parallel','rough','face','contours2d','adaptive3d','adaptive2d','profile2d','zContour','scallop'].includes(p.operation)||!['ball','flat','tapered-ball','vbit'].includes(p.tool)||!['x','y'].includes(p.direction))throw Error('Operação inválida.');if(p.operation==='parallel')parallelFrame(p,resolveOrigin(m.size,p));validateAdaptive3D(p);validateProfile2D(p,limits);validateZContour(m,p,limits);validateScallop(p,m);}
+ }if(p.safe<=Math.max(p.top,allowance+.002))throw Error('Z seguro deve ficar acima do bloco e do sobremetal.');if(!['vcarve','photo','trace','parallel','rough','face','contours2d','adaptive3d','adaptive2d','profile2d','zContour','scallop'].includes(p.operation)||!['ball','flat','tapered-ball','vbit','dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'].includes(p.tool)||!['x','y'].includes(p.direction))throw Error('Operação inválida.');if(p.operation==='parallel')parallelFrame(p,resolveOrigin(m.size,p));validateAdaptive3D(p);validateProfile2D(p,limits);validateZContour(m,p,limits);validateScallop(p,m);}
 export function workAxes(origin){return origin.axes??[[1,0,0],[0,1,0],[0,0,1]];}
 export function toWork(point,origin){const delta=point.map((v,i)=>v-origin.position[i]);return workAxes(origin).map(axis=>axis.reduce((s,v,i)=>s+v*delta[i],0));}
 export function fromWork(point,origin){const axes=workAxes(origin);return origin.position.map((v,i)=>v+point.reduce((s,n,j)=>s+n*axes[j][i],0));}
@@ -154,7 +176,7 @@ export function resolveMachiningLimits(size,p){
  const indexed=p.rotaryAngle!==undefined;
  const enabled=indexed||['limitTopRef','limitBottomRef','limitTopOffset','limitBottomOffset'].some(k=>p[k]!==undefined),base=-size[2];
  if(!enabled)return {enabled:false,top:p.operation==='face'?resolveFaceTarget(size,p):p.top,bottom:base,stockTop:p.top,assumesClearedAbove:false};
- const dxf=p.areaMode==='dxf-profile',bottomOfStock=stockBottom(size,p);
+ const dxf=['dxf-profile','model-lines'].includes(p.areaMode),bottomOfStock=stockBottom(size,p);
  const oz=resolveOrigin(size,p).position[2],refs={'stock-top':p.top,'model-top':0,'model-bottom':base,custom:oz};
  if(dxf)refs['stock-bottom']=bottomOfStock;
  const value=(prefix,fallback)=>{const ref=p[prefix+'Ref']??fallback,offset=p[prefix+'Offset']??0;if(!Object.hasOwn(refs,ref)||!Number.isFinite(offset)||Math.abs(offset)>100000)throw Error('Referências e deslocamentos dos limites de usinagem inválidos.');return refs[ref]+offset;};
@@ -235,10 +257,10 @@ export function resolveFacePasses(size,p,limits=resolveMachiningLimits(size,p)){
 export function generateFace(model,p){
  p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
  validate(p,model);const origin=resolveOrigin(model.size,p),alongX=(p.direction==='x')!==['y+','y-'].includes(origin.axisX),limits=resolveMachiningLimits(model.size,p),[w,d]=model.size,passes=resolveFacePasses(model.size,p,limits),{target,layers,levels}=passes,extension=p.faceExtension,pattern=p.facePattern??'zigzag';
- if(p.tool!=='flat')throw Error('Faceamento exige fresa de topo reto ou ferramenta de facear com fundo plano.');
+ if(p.tool!=='flat'&&!isSpecialMill(p))throw Error('Faceamento exige fresa de topo reto ou ferramenta de facear com fundo plano.');
  if(!Number.isFinite(extension)||extension<0||extension>10000||!['zigzag','oneway'].includes(pattern))throw Error('Confira a extensão e o padrão do faceamento.');
  if(p.safe<=passes.top)throw Error('Z seguro deve ficar acima do plano do faceamento sobre o bloco.');
- const [stockX,stockY]=stockMargins(p),mx=stockX+passes.marginX,my=stockY+passes.marginY,ma=alongX?mx:my,mc=alongX?my:mx,along=alongX?w:d,across=alongX?d:w,rows=Math.max(1,Math.ceil((across+2*mc)/p.step)),r=p.diameter/2,extra=r+extension+.002,lo=-ma-extra,hi=along+ma+extra;
+ const [stockX,stockY]=stockMargins(p),mx=stockX+passes.marginX,my=stockY+passes.marginY,ma=alongX?mx:my,mc=alongX?my:mx,along=alongX?w:d,across=alongX?d:w,rows=Math.max(1,Math.ceil((across+2*mc)/p.step)),r=isSpecialMill(p)?Math.max(cutterProfile(p).radius,(p.bodyDiameter??0)/2):p.diameter/2,extra=r+extension+.002,lo=-ma-extra,hi=along+ma+extra;
  if(!Number.isFinite(rows)||2*(rows+1)*layers>350000)throw Error('Faceamento excede 350 mil pontos. Aumente o passo lateral ou reduza a região e as passagens extras.');
  const paths=[],coord=(a,b,h)=>alongX?[a,b,h]:[b,a,h];
  for(const h of levels){let pass=[];for(let row=0;row<=rows;row++){const cross=-mc+(across+2*mc)*row/rows,reverse=pattern==='zigzag'&&row%2===1,a=coord(reverse?hi:lo,cross,h),b=coord(reverse?lo:hi,cross,h);if(pattern==='oneway')paths.push([a,b]);else pass.push(a,b);}if(pass.length)paths.push(pass);}
@@ -288,7 +310,7 @@ export function pathDirectLink(result,index){
  if(!link||!a||!b||![link.from,link.to].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)))return false;
  const origin=result.origin??resolveOrigin(result.modelSize,result.p),round=point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin),aa=round(a),bb=round(b);
  if(!aa.every((v,i)=>Math.abs(v-link.from[i])<1e-9)||!bb.every((v,i)=>Math.abs(v-link.to[i])<1e-9))return false;
- if(result.p.operation==='contours2d')return link.kind==='planar-contour'&&result.p.tool==='flat'&&link.diameter===result.p.diameter&&link.allowance===result.p.allowance&&Math.abs(aa[2]-bb[2])<1e-9&&(!result.limits?.enabled||(aa[2]>=result.limits.bottom-1e-9&&aa[2]<=result.limits.top+1e-9));
+ if(result.p.operation==='contours2d')return link.kind==='planar-contour'&&['flat','bull','tapered-flat'].includes(result.p.tool)&&link.diameter===result.p.diameter&&link.allowance===result.p.allowance&&Math.abs(aa[2]-bb[2])<1e-9&&(!result.limits?.enabled||(aa[2]>=result.limits.bottom-1e-9&&aa[2]<=result.limits.top+1e-9));
  let frame;try{frame=parallelFrame(result.p,origin);}catch{return false;}const delta=[bb[0]-aa[0],bb[1]-aa[1]],across=Math.abs(delta[0]*frame.cross[0]+delta[1]*frame.cross[1]),along=Math.abs(delta[0]*frame.along[0]+delta[1]*frame.along[1]);
  if(!Number.isFinite(result.p.step)||across<.0005||across>result.p.step+.002||along>result.p.step*2+.002||Math.hypot(bb[0]-aa[0],bb[1]-aa[1])>result.p.step*2+.004)return false;
  return !result.limits?.enabled||(Math.min(aa[2],bb[2])>=result.limits.bottom-1e-9&&Math.max(aa[2],bb[2])<=result.limits.top+1e-9);
@@ -653,9 +675,24 @@ export function assertThreeAxisExport(result){
  if(result?.p?.rotaryAngle!==undefined||result?.operations?.some(e=>e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined))
   throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
 }
+export function assertDovetailMotion(result){
+ const form=isLateralForm(result.p)||!!result.formLateral;
+ if(!form&&!isUndercutTool(result.p)&&!result.dovetailTrace)return;
+ const {modelSize,p,origin}=result;
+ validate(p,{size:modelSize,dxf:p.operation==='trace'});
+ const expected=resolveOrigin(modelSize,p);
+ if(!origin||JSON.stringify([origin.position,origin.axes])!==JSON.stringify([expected.position,expected.axes]))
+  throw Error('Saída lateral da fresa não comprovada. Recalcule o percurso antes de exportar.');
+ const limits=resolveMachiningLimits(modelSize,p);
+ const prove=form?assertFormLateral:assertDovetailTrace;
+ prove(result,p.operation==='trace'?traceCutHeight(p,origin):limits.bottom,limits,point=>fromWork(toWork(point,origin).map(v=>Number(v.toFixed(3))),origin));
+}
+
 // Shared low-level iterator for program preflight/streaming. Public exports
 // preflight every operation before yielding any part of a new-controller file.
-export function* postOperationLines(result,options={}){
+export function* postOperationLines(result,options={},inProgram=false){
+ assertFormStage(result,inProgram);
+ if(result.jointProgram)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  assertThreeAxisExport(result);
  const post=getPostProcessor(options.postProcessor);
  if(result.p.tool==='drill'||result.p.operation==='drill')validate(result.p,{size:result.modelSize,assemblyParts:result.assemblyDrillParts,dxf:Array.isArray(result.p.drillHoles)&&result.p.drillHoles.some(hole=>hole.kind==='dxf')});
@@ -675,6 +712,7 @@ export function* postOperationLines(result,options={}){
   if(!Array.isArray(row)||!row.length)invalid();
   for(const point of row)if(!vector(point))invalid();
  }
+ assertDovetailMotion(result);
  const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
  const linearArcs=post.ddcs||options.linearArcs===true;
  const native=createNcKernel(post,origin,result.p.safe);
@@ -689,7 +727,7 @@ export function* postOperationLines(result,options={}){
  // termination. New controllers also adapt the native motion stream.
  let lines=post.id==='mach3'?source():checkedSource();
  if(!native)lines=compactMach3Motion(lines);
- if(native&&post.adaptMotion){
+ if(native&&(post.adaptMotion||post.id==='grbl'&&(isUndercutTool(result.p)||isLateralForm(result.p)))){
   function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,linearArcs);}
   yield* postProcessLines(combined(),post,result.p,options.language);return;
  }
@@ -697,6 +735,9 @@ export function* postOperationLines(result,options={}){
  if(native)yield* ncMotionLines(result,origin,stops,native,linearArcs);
 }
 export function* gcodeLines(result,options={}){
+ if(result.jointProgram||result.formProgram){yield* programGcodeLines(result,options);return;}
+ if(result.jointStage||result.p.jointType==='male'&&result.p.jointRoughing!=='none')
+  throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  const post=getPostProcessor(options.postProcessor);
  if(post.id!=='mach3')for(const line of postOperationLines(result,options)){/* Validate before streaming. */}
  yield* postOperationLines(result,options);
@@ -988,6 +1029,34 @@ function generateVectorCarve(model,p){
  const result=planVectorCarve(model.dxf,p,maxDepth,round);
  return {...result,p,modelSize:model.size,origin,limits:{...limits,stockTop:p.top,assumesClearedAbove:false}};
 }
+function traceCutHeight(p,origin){
+ const zero=origin.position[2];
+ return zero+Math.ceil((p.top-p.depth-zero)*1000-1e-8)/1000;
+}
+function generateLineContour(model,p,job){
+ const origin=resolveOrigin(model.size,p),limits=resolveMachiningLimits(model.size,p);
+ const lines=verifiedProfileLines(model,p,job,limits.bottom),base={origin,limits,modelSize:model.size};
+ if((p.tool==='roundover'||p.tool==='form')&&!model.dxf&&p.profileLines.some(line=>Math.abs(line.a[2]-p.top)>.001))
+  throw Error(p.tool==='form'?'Selecione arestas horizontais no topo do bloco para usar o perfil personalizado.':'Para arredondar, selecione arestas horizontais no topo do bloco.');
+ limits.stockTop=p.top;limits.assumesClearedAbove=false;
+ if(isLateralForm(p))return {...base,...planFormLateral(lines,model.size,p,limits.bottom)};
+ if(isUndercutTool(p))return {...base,...planDovetailTrace(lines,model.size,p,limits.bottom)};
+ const {levels,...moves}=flatLinePasses(lines,p,origin,limits);
+ return {...base,...moves,p,profileLines:{count:lines.length,levels}};
+}
+
+function generateJoint(model,p,channels,z,origin,limits){
+ const {roughPaths,...plan}=planDovetailTrace(channels,model.size,p,z);
+ const base={origin,limits,modelSize:model.size},finish={...base,...plan};
+ if(!roughPaths?.length)return finish;
+ const roughP=jointRoughParameters(plan.p);
+ validate(roughP,model);
+ const rough={...base,paths:roughPaths,p:roughP,jointStage:'rough'};
+ finish.jointStage='finish';
+ const program=createProgram([{toolNumber:p.jointRoughTool.toolNumber,result:rough},{toolNumber:p.jointFinishNumber,result:finish}]);
+ return {...program,jointProgram:true,p:plan.p,limits};
+}
+
 function generateTrace(model,p){
  const ids=p.dxfProfileIds;
  if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length)throw Error('Selecione um ou mais traços DXF distintos.');
@@ -995,17 +1064,21 @@ function generateTrace(model,p){
  // A Trace always starts with the physical stock. The height band constrains
  // the tip without pre-removing stock above its upper limit in simulation.
  limits.stockTop=p.top;limits.assumesClearedAbove=false;
- const workZero=origin.position[2],z=workZero+Math.ceil((p.top-p.depth-workZero)*1000-1e-8)/1000;
+ const workZero=origin.position[2],z=traceCutHeight(p,origin);
  if(workZero+Number((p.safe-workZero).toFixed(3))<=p.top)throw Error('O Z seguro arredondado deve ficar acima do bloco.');
  if(p.depth<.001||z<limits.bottom-1e-9||z>limits.top+1e-9||z>=p.top)throw Error('A profundidade do traço deve caber nos limites da peça e da usinagem.');
- if(p.depth>p.flute+1e-9)throw Error('A profundidade do traço excede o corte útil.');
+ if(!isSlotTool(p)&&!isLateralForm(p)&&p.depth>p.flute+1e-9)throw Error('A profundidade do traço excede o corte útil.');
  if(p.tool==='vbit'&&p.depth>cutterProfile(p).coneHeight+1e-9)throw Error('A profundidade excede o diâmetro máximo da parte em V.');
- const {byId}=dxfTracePaths(model.dxf),selected=new Set(ids),paths=[];
+ const {byId}=dxfTracePaths(model.dxf),selected=new Set(ids),paths=[],channels=[];
  for(const id of ids){
   const path=byId.get(id);
   if(!path||selected.has(path.parentId)||path.kind==='branched')throw Error('Selecione traços abertos ou fechados sem ramificações.');
-  for(const chain of path.chains)paths.push(chain.map(([x,y])=>[x,y,z]));
+  if(isUndercutTool(p)||isLateralForm(p))channels.push(dovetailChannel(model.dxf,path));
+  else for(const chain of path.chains)paths.push(chain.map(([x,y])=>[x,y,z]));
  }
+ if(isLateralForm(p))return {origin,limits,modelSize:model.size,...planFormLateral(channels,model.size,p,z)};
+ if(channels.length)return generateJoint(model,p,channels,z,origin,limits);
+ if(p.tool==='roundover'||p.tool==='form')return {...roundoverLinePasses(paths,p,origin,[z]),p,origin,limits,modelSize:model.size};
  return {paths,p,origin,limits,modelSize:model.size};
 }
 // Workholding at the ends of an indexed part is stock, even if no jaw
@@ -1033,6 +1106,7 @@ function indexedEndObstacles(model,p,obstacles,range){
  };
 }
 export function generate(model,p,progress,jobContext={}){
+ if(isFormFinish(p)||wantsFormRough(p))validateFormFinish(p,model);
  if(p?.rotaryFinish)throw Error('X/Z/A · Mach3 · G93');
  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p?.assemblyIds!==undefined)
   return generateAssemblyMachining(model,p,progress,jobContext,generate);
@@ -1042,6 +1116,10 @@ export function generate(model,p,progress,jobContext={}){
  if(p.restMachining&&p.operation!=='adaptive3d')throw Error('Usinagem de resíduos está disponível no Desbaste 3D.');
  if(p.operation==='face')p={...p,faceZRef:'stock-top',faceZ:0,allowance:0};
  validate(p,model);
+ const autoForm=isFormFinish(p)&&wantsFormRough(p);
+ if(autoForm)p={...p,zPrecleared:true};
+ else if(isFormFinish(p))assertFormStage({p});
+ if(p.tool==='barrel'&&p.zPrecleared!==true)throw Error(Z_CONTOUR_PRECLEAR_MESSAGE);
  if(machine!==undefined&&(p.restMachining||p.operation==='contours2d'))for(const entry of jobContext?.previousOperations??[])if(!machineHolderResultMatches(entry.result,machine))throw Error('Porta-ferramenta da máquina alterado: recalcule primeiro a operação “'+(entry.name??entry.id??'anterior')+'”.');
  const fixtures=validateFixtures(jobContext?.fixtures??[]),physical=fixtures.length?createFixtureObstacles(fixtures,p):null,originalSafeZ=p.safe;
  const indexed=p.rotaryAngle!==undefined;
@@ -1051,14 +1129,14 @@ export function generate(model,p,progress,jobContext={}){
  }
  const fixtureObstacles=indexed?indexedEndObstacles(model,p,physical,jobContext.rotaryRange):physical;
  if(physical){
-  p={...p,safe:fixtureObstacles.requiredSafeZ};
+  p={...p,safe:autoForm?Math.max(fixtureObstacles.requiredSafeZ,createFixtureObstacles(fixtures,formPreroughParameters(p)).requiredSafeZ):fixtureObstacles.requiredSafeZ};
   const fingerprint=JSON.stringify(fixtures);
   if(p.restMachining||p.operation==='contours2d')for(const entry of jobContext?.previousOperations??[])if(entry.result?.fixtureFingerprint!==fingerprint||entry.result?.fixtureAvoidance?.version!==1)throw Error('Fixadores alterados: recalcule primeiro a operação “'+(entry.name??entry.id??'anterior')+'” para atualizar o estoque.');
   progress?.({message:'Preparando áreas proibidas e altura de passagem dos fixadores…'});
  }
  progress?.({message:p.operation==='scallop'?'Preparando a região e procurando o contato da fresa esférica…':model.dxf?'Preparando os perfis vetoriais do DXF…':p.areaMode==='faces'?'Projetando a silhueta XY das faces selecionadas…':'Preparando a área e a malha de apoio do STL…'});
  const zContour=p.operation==='zContour',scallop=p.operation==='scallop';
- const drilling=p.operation==='drill',profile=p.operation==='profile2d',contours=p.operation==='contours2d',adaptive=p.operation==='adaptive3d',surfaceTolerance=p.operation==='parallel'&&(p.parallelMultiLayer===true||!!jobContext?.parallelCAD)||p.meshMode==='adaptive'&&['parallel','rough'].includes(p.operation),faceTolerance=p.meshMode==='adaptive'&&p.operation==='face',planned=contours||adaptive||surfaceTolerance;
+ const drilling=p.operation==='drill',profile=p.operation==='profile2d',contours=p.operation==='contours2d',adaptive=p.operation==='adaptive3d',surfaceTolerance=p.operation==='parallel'&&(p.tool==='form'||p.tool==='barrel'||p.parallelMultiLayer===true||!!jobContext?.parallelCAD)||p.meshMode==='adaptive'&&['parallel','rough'].includes(p.operation),faceTolerance=(p.meshMode==='adaptive'||isSpecialMill(p))&&p.operation==='face',planned=contours||adaptive||surfaceTolerance;
  const h=planned?boundedResolution(model.size,p,adaptive?Math.min(p.resolution,p.adaptiveLoad/3,p.diameter/16):p.resolution,adaptive||surfaceTolerance?65000:155000):p.resolution;
  if(adaptive&&p.restMachining&&h>Math.min(p.resolution,p.adaptiveLoad/3,p.diameter/16)+1e-9)throw Error('O modelo excede a grade detalhada necessária para os resíduos desta fresa. Use um STL de uma região menor ou uma ferramenta maior; a resolução do estoque não será engrossada automaticamente.');
  const parallelCAD=p.operation==='parallel'?jobContext?.parallelCAD:undefined;
@@ -1078,20 +1156,20 @@ export function generate(model,p,progress,jobContext={}){
  const context=planned?{area,selection:outsideSelection?.selection,origin:planningOrigin,limits:planningLimits,grid:surfaceGrid?.grid??heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits,progress,...(fixtureObstacles?{fixtureObstacles}:{}),...(contours||adaptive&&p.restMachining?{previousOperations:jobContext?.previousOperations}:{})}:null;
  if(surfaceTolerance&&p.operation==='parallel')context.oracle=createSurfaceOracle(model,p,progress,parallelCAD);
  if(adaptive&&p.adaptiveEngagement)context.linkTiming=adaptive2DLinkTiming(context.origin,machine??defaultMachineProfile(),motionFeedValue(p.feed),p.safe);
- const result=scallop?generateScallop(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):zContour?generateZContour(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):p.operation==='vcarve'?generateVectorCarve(model,p):p.operation==='photo'?generatePhoto(model,p):p.operation==='trace'?generateTrace(model,p):p.operation==='adaptive2d'?generateExperimentalAdaptive2D(model,p,jobContext,progress):drilling?generateDrilling(model,p,drillingContext(model,p)):profile?generateProfile2D(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):adaptive?generateAdaptive3D(model,p,context,progress):contours?(p.contourMultiLayer||model.dxf?generateLayeredContours2D(model,p,context,planningParameters):generateContours2D(model,planningParameters,cadPocket?{...context,cutZ:cadPocketTarget(p,context.limits)}:context)):surfaceTolerance?generateToleranceSurface(model,p,context,progress):faceTolerance?applyFaceResolution(model,p,generateFace(model,p)):generateUnrestricted(model,p);
+ let result=scallop?generateScallop(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):zContour?generateZContour(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):p.operation==='vcarve'?generateVectorCarve(model,p):p.operation==='photo'?generatePhoto(model,p):p.operation==='trace'?generateTrace(model,p):p.operation==='adaptive2d'?generateExperimentalAdaptive2D(model,p,jobContext,progress):drilling?generateDrilling(model,p,drillingContext(model,p)):profile&&p.areaMode==='model-lines'?generateLineContour(model,p,jobContext):profile?generateProfile2D(model,p,{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p)},progress):adaptive?generateAdaptive3D(model,p,context,progress):contours?(p.contourMultiLayer||model.dxf?generateLayeredContours2D(model,p,context,planningParameters):generateContours2D(model,planningParameters,cadPocket?{...context,cutZ:cadPocketTarget(p,context.limits)}:context)):surfaceTolerance?generateToleranceSurface(model,p,context,progress):faceTolerance?applyFaceResolution(model,p,generateFace(model,p)):generateUnrestricted(model,p);
  if(cadPocket){
   result.p=p;result.contours.cadPocketFloorZ=p.cadPocket.planeZ;
  }
  if(area&&!planned){result.paths=restrictArea(result.paths,area);result.area=area;if(result.face)result.face.cutPasses=result.paths.length;}
  if(p.operation==='parallel'&&!surfaceTolerance){const ordered=orderParallelPaths(result.paths);result.paths=ordered.paths;result.parallelOptimization=ordered.stats;}
- if(!zContour&&!scallop&&!drilling&&!adaptive&&!profile&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation)){compactLinearPaths(result);if(p.smoothPath)applyPathSmoothing(model,result,progress,context?.oracle);if(!result.contours?.wallClearance?.active&&!result.parallelLayers)applyLocalLinks(model,result,progress,context?.oracle);}
+ if(!zContour&&!scallop&&!drilling&&!adaptive&&!profile&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation)){compactLinearPaths(result);if(p.smoothPath)applyPathSmoothing(model,result,progress,context?.oracle);if(!isSpecialMill(p)&&!result.contours?.wallClearance?.active&&!result.parallelLayers)applyLocalLinks(model,result,progress,context?.oracle);}
  if(scallop&&jobContext?.scallopLocalLinks!==false&&result.paths.length>1){
   const linked=applyLocalLinks(model,{...result},progress,null,fixtureObstacles);
   const profile=machine??defaultMachineProfile();
   if((linked.links?.localEntries||linked.links?.localRetracts)&&simulationTimingSummary(linked,profile).duration<simulationTimingSummary({...result},profile).duration)
    Object.assign(result,{pathEntryHeights:linked.pathEntryHeights,pathRetractHeights:linked.pathRetractHeights,links:linked.links});
  }
- if(fixtureObstacles&&(indexed||jobContext.rotaryRetry||!zContour&&!scallop)&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress);
+ if(fixtureObstacles&&p.tool!=='barrel'&&p.tool!=='roundover'&&p.tool!=='form'&&p.tool!=='face-mill'&&p.areaMode!=='model-lines'&&(indexed||jobContext.rotaryRetry||!zContour&&!scallop)&&!adaptive&&!drilling&&!['vcarve','photo','trace','adaptive2d'].includes(p.operation))applyFixtureAvoidance(model,result,fixtureObstacles,progress);
  result.orientation=model.orientation?.slice()??[0,0,0];
  const oz=result.origin.position[2],roundedZ=v=>Number((v-oz).toFixed(3))+oz;let lowest=Infinity;for(const row of result.paths)for(const point of row)lowest=Math.min(lowest,roundedZ(point[2]));
  // A lower machining top assumes cleared stock, but preserves taller model
@@ -1099,6 +1177,12 @@ export function generate(model,p,progress,jobContext={}){
  // collisions against the shaft, holder or machine fixture geometry.
  const ceiling=result.limits.assumesClearedAbove?Math.max(result.limits.stockTop,p.allowance??0):result.limits.stockTop;
  assertToolReach(p,Math.max(0,ceiling-lowest));
+ if(result.formLateral)assertDovetailMotion(result);
+ if(isFormFinish(p)&&Math.max(ceiling,p.top)-lowest>=p.flute-1e-8)
+  throw Error('A profundidade exige mais comprimento de corte para este perfil de fresa.');
+ if(isSpecialMill(p)&&!isLateralForm(p)&&p.operation!=='face'&&Math.max(ceiling,p.top)-lowest>p.flute+.0005
+    &&(p.tool==='barrel'||p.tool==='form'||p.tool==='tapered-flat'||!(p.shankDiameter>0&&p.shankDiameter<=p.diameter)))
+  throw Error('A profundidade exige mais comprimento de corte para este perfil de fresa.');
  if(indexed){
   // Never split a peck, adaptive entry or ramp at the end planes. Other
   // operations have already rebuilt their links against the restricted area.
@@ -1110,6 +1194,14 @@ export function generate(model,p,progress,jobContext={}){
     throw Error('O percurso ultrapassa um limite lateral do eixo A. Confira a região e a fresa.');
   }
  }
+ if(autoForm){
+  const finish={...result,p:{...result.p,zPrecleared:false},formStage:'finish'};
+  const rough={...planFormPrerough(model,finish,progress??undefined),formStage:'rough',orientation:finish.orientation};
+  validate(rough.p,model);
+  const program=createProgram([{toolNumber:p.formRoughTool.toolNumber,name:'Pré-desbaste com perfil personalizado',result:rough},
+   {toolNumber:p.formFinishNumber,result:finish}]);
+  result={...result,...program,p:finish.p,limits:finish.limits,formProgram:true,formPrerough:rough.formPrerough};
+ }
  if(physical){
   result.fixtureAvoidance={...result.fixtureAvoidance,enabled:true,version:1,fixtureCount:fixtures.length,originalSafeZ,safeZ:result.p.safe,raisedSafeZ:result.p.safe>originalSafeZ+.0001};
   result.fixtureFingerprint=JSON.stringify(fixtures);
@@ -1118,6 +1210,10 @@ export function generate(model,p,progress,jobContext={}){
   assertFixtureClearance(result.fixtureReport);
  }
  if(machine!==undefined)result.machineHolderFingerprint=machineHolderKey(machine);
+ if(result.jointProgram||result.formProgram)for(const stage of result.operations){
+  for(const key of ['orientation','fixtureFingerprint','fixtureReport','fixtureAvoidance','machineHolderFingerprint'])
+   if(result[key]!==undefined)stage.result[key]=result[key];
+ }
  if(p.operation==='adaptive2d'&&!p.adaptive2dStrategy&&p.optimizeAdaptiveLinks===true&&machine!==undefined){
   return optimizeAdaptive2DLinks(result,model,validateMachineProfile(machine),fixtures).result;
  }

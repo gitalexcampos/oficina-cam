@@ -1,3 +1,4 @@
+import {isLateralForm} from '../tools/cutter.js';
 import {ncTranslator,ncOperationName,ncToolName} from './nc-language.js';
 import {ncControllerMessages} from './nc-controller-messages.js';
 import {ncProgramMessages} from './nc-program-messages.js';
@@ -84,6 +85,7 @@ export function postOutputLine(line,post,rotary=false){
 // add synchronization blocks around protected arrivals.
 export function* postProcessLines(lines,post,p,language){
  if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language);return;}
+ const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
    yield line;yield 'G91.1';if(post.id==='linuxcnc')yield 'G97';continue;
@@ -96,6 +98,9 @@ export function* postProcessLines(lines,post,p,language){
    yield* ncCommentLines(line.slice(1,-1),post,language);continue;
   }else if(line==='M30'&&post.id==='linuxcnc')line='M2';
   yield postOutputLine(line,post);
+  // GRBL has no G61. Drain its planner before the next axis change so Z
+  // cannot begin to retract while the dovetail head is leaving a slot.
+  if(flushAfterMotion&&/^(?:G[01]\s*)?[XYZ]/.test(line))yield 'G4 P0.01';
  }
 }
 

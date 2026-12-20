@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
+import {I18N_DOVETAIL} from '../../../src/i18n/dovetail.js';
 import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
 import {syncToolPresets,readPresetLibrary} from '../../../src/tools/preset-library.js';
 
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
-function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed}={}){
+function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,allowDovetail,allowSpecialMill}={}){
  const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
@@ -25,7 +27,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const ui=initToolLibrary({getOperation,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
  return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
@@ -221,3 +223,157 @@ console.log('PASS: library tooth-feed editing, coupled RPM/edge changes, invalid
  h.first.tool='tapered-ball';h.first.diameter=1;h.first.taperAngle=4.18;h.first.flute=20;n.get('library-from-operation').click();approx(vc.value,12*Math.PI,'tapered tool uses its configured tip diameter');
 }
 console.log('PASS: library Vc editing, inverse RPM/feed updates, diameter reference, invalid-input recovery and derived-only persistence.');
+
+{
+ let operation='trace',xyz=true;
+ const h=harness({getOperation:()=>operation,allowDovetail:()=>xyz,onCommitted:syncToolPresetsForTest});
+ function syncToolPresetsForTest(tools,storage){syncToolPresets(storage,tools);}
+ const n=h.nodes,input=key=>n.get('library-'+key),canvas=input('v-profile'),form=input('form'),lines=[];
+ canvas.getContext=()=>({clearRect(){lines.length=0;},beginPath(){},lineTo(x,y){lines.push([x,y]);},closePath(){},stroke(){},fill(){}});
+ for(const key of ['diameter','flute','dovetailAngle','neckDiameter','neckLength','shankDiameter','reach']){
+  Object.defineProperty(input(key),'valueAsNumber',{get(){return this.value===''?NaN:Number(this.value);}});
+ }
+ input('tool').value='dovetail';input('tool').onchange();
+ for(const key of ['reach','shankDiameter','neckDiameter','neckLength','dovetailAngle'])assert.equal(input(key).required,true);
+ for(const key of ['feed','plunge','rpm','diameter'])assert.equal(input(key).value,'','no inherited setup for '+key);
+ const cutter={name:'Test dovetail',toolNumber:75,diameter:12,flute:6,dovetailAngle:14,neckDiameter:6,neckLength:0,shankDiameter:8,reach:25,flutes:2,rpm:13000,feed:500,plunge:120};
+ for(const [key,value] of Object.entries(cutter))if(key!=='rpm')input(key).value=String(value);
+ form.oninput({target:input('feed')});
+ input('rpm').value=String(cutter.rpm);form.oninput({target:input('rpm')});
+ assert.equal(input('feed').value,String(cutter.feed));assert.ok(Number(input('feedPerTooth').value)>0);
+ form.oninput();
+ assert.equal(canvas.hidden,false);assert.ok(lines.length>=8);
+ assert.ok(lines[0][0]<lines[1][0],'shank end of the cutting head is narrower than the tip');
+ form.onsubmit({preventDefault(){}});
+ assert.equal(input('message').dataset.kind,'success');
+ const saved=readToolLibrary(h.storage).find(t=>t.name===cutter.name);
+ assert.equal(saved.tool,'dovetail');
+ for(const key of Object.keys(cutter))assert.equal(saved[key],cutter[key]);
+ assert.equal(readPresetLibrary(h.storage).some(record=>record.toolId===saved.id),false);
+ const listed=()=>{h.ui.refreshPicker();return n.get('operation-library-select').children.some(o=>o.value===saved.id);};
+ assert.ok(listed());h.choose(saved.id);n.get('operation-library-use').click();
+ assert.deepEqual(h.applications[0],saved);
+ xyz=false;assert.equal(listed(),false,'rotary trace');
+ operation='profile2d';assert.equal(listed(),false,'rotary 2D Contour');
+ xyz=true;assert.ok(listed(),'3-axis 2D Contour lines');
+ for(operation of ['vcarve','parallel','drill','face','scallop','contours2d','adaptive2d'])assert.equal(listed(),false,operation);
+ input('neckDiameter').value='11';form.oninput();form.onsubmit({preventDefault(){}});
+ assert.equal(input('message').dataset.kind,'error');
+ assert.deepEqual(readToolLibrary(h.storage).find(t=>t.id===saved.id),saved);
+ input('new').click();assert.equal(input('neckLength').disabled,true);
+ assert.equal(input('reach').required,false);
+}
+console.log('PASS: dovetail profile, explicit measurements, saved geometry, Trace and 2D Contour picker and preset exclusion.');
+
+for(const type of ['t-slot','keyhole']){
+ let operation='trace',xyz=true;
+ const h=harness({getOperation:()=>operation,allowDovetail:()=>xyz});
+ const input=key=>h.nodes.get('library-'+key),form=input('form'),lines=[];
+ input('v-profile').getContext=()=>({clearRect(){lines.length=0;},beginPath(){},lineTo(x,y){lines.push([x,y]);},closePath(){},stroke(){},fill(){}});
+ for(const key of ['diameter','flute','dovetailAngle','neckDiameter','neckLength','shankDiameter','reach']){
+  Object.defineProperty(input(key),'valueAsNumber',{get(){return this.value===''?NaN:Number(this.value);}});
+ }
+ input('tool').value=type;input('tool').onchange();
+ for(const key of ['diameter','flute','reach','shankDiameter','neckDiameter','neckLength','rpm','feed','plunge','flutes'])assert.equal(input(key).value,'');
+ assert.ok(input('dovetailAngle').disabled);
+ assert.equal(input('neckCutting').checked,false);assert.equal(input('keyholePlunge').disabled,true);
+ assert.equal(input('keyholePlunge-field').hidden,type!=='keyhole');
+ const fields={name:'Test '+type,toolNumber:85,diameter:12,flute:3,neckDiameter:4,neckLength:7,shankDiameter:8,reach:20,flutes:2,rpm:9000,feed:500,plunge:100};
+ for(const [key,value] of Object.entries(fields))input(key).value=String(value);
+ input('neckCutting').checked=true;form.oninput();
+ assert.equal(input('keyholePlunge').disabled,type!=='keyhole');
+ if(type==='keyhole')input('keyholePlunge').checked=true;
+ assert.equal(lines.length,12);assert.equal(lines[0][0],lines[1][0]);assert.ok(lines[1][0]<lines[2][0]);
+ form.onsubmit({preventDefault(){}});
+ const saved=readToolLibrary(h.storage).find(t=>t.tool===type&&t.name===fields.name);
+ assert.equal(saved.neckCutting,true);assert.equal(saved.keyholePlunge,type==='keyhole'?true:undefined);
+ const listed=()=>{h.ui.refreshPicker();return h.nodes.get('operation-library-select').children.some(o=>o.value===saved.id);};
+ assert.ok(listed());h.choose(saved.id);h.nodes.get('operation-library-use').click();assert.deepEqual(h.applications[0],saved);
+ operation='profile2d';assert.ok(listed());xyz=false;assert.equal(listed(),false);
+ xyz=true;for(operation of ['drill','parallel','vcarve','contours2d','face','scallop','adaptive2d'])assert.equal(listed(),false);
+ input('new').click();assert.equal(input('neckCutting').checked,false);assert.equal(input('keyholePlunge').checked,false);
+ input('list').value=saved.id;input('list').onchange();
+ assert.equal(input('neckCutting').checked,true);assert.equal(input('keyholePlunge').checked,type==='keyhole');
+ input('neckCutting').checked=false;form.oninput();
+ assert.equal(input('keyholePlunge').checked,false);assert.equal(input('keyholePlunge').disabled,true);
+ input('tool').value=type==='keyhole'?'t-slot':'keyhole';input('tool').onchange();
+ assert.equal(input('neckDiameter').value,'');assert.equal(input('flute').value,'');
+}
+console.log('PASS: T-slot and Keyhole shape, cutting permissions, operation filtering and library edits.');
+
+for(const [pt,translations] of Object.entries(I18N_DOVETAIL)){
+ for(const lang of INTERFACE_LANGUAGES){
+  const expected=lang==='pt'?pt:translations[lang];
+  assert.ok(expected?.trim(),lang+' missing for '+pt);
+  assert.equal(translateText(pt,lang),expected);
+  assert.ok(translateText('Não foi possível calcular: '+pt,lang).endsWith(expected));
+ }
+}
+console.log('PASS: dovetail labels and diagnostics in all interface languages.');
+
+for(const [kind,geometry,readout] of [
+ ['bull',{cornerRadius:1},'10.000'],
+ ['roundover',{cornerRadius:3},'6.000'],
+ ['barrel',{cornerRadius:2,barrelRadius:30,tipDiameter:4},'12.392'],
+ ['tapered-flat',{taperAngle:45},'18.000'],
+ ['face-mill',{leadAngle:45,bodyDiameter:14,bodyLength:7},'18.000'],
+]){
+ let operation='face',allowed=true;
+ const h=harness({getOperation:()=>operation,allowSpecialMill:()=>allowed});
+ const input=key=>h.nodes.get('library-'+key),form=input('form'),lines=[];
+ input('v-profile').getContext=()=>({clearRect(){lines.length=0;},beginPath(){},lineTo(x,y){lines.push([x,y]);},closePath(){},stroke(){},fill(){}});
+ input('tool').value=kind;input('tool').onchange();
+ for(const key of ['diameter','flute','feed','rpm','flutes',...Object.keys(geometry)])
+  assert.equal(input(key).value,'','no inherited geometry or feeds for '+kind);
+ for(const key of ['cornerRadius','barrelRadius','tipDiameter','taperAngle','bodyDiameter','bodyLength','leadAngle']){
+  const shown=Object.hasOwn(geometry,key);
+  assert.equal(input(key).required,shown);assert.equal(input(key).disabled,!shown);
+ }
+ for(const key of ['reach','shankDiameter'])assert.equal(input(key).required,kind==='face-mill');
+ const fields={name:'Test '+kind,toolNumber:78,diameter:12,flute:kind==='barrel'?18:3,shankDiameter:8,reach:20,...geometry,flutes:3,feed:450,plunge:100,rpm:9000};
+ for(const [key,value] of Object.entries(fields)){
+  input(key).value=String(value);
+  form.oninput({target:input(key)});
+ }
+ assert.equal(input('v-profile').hidden,false);
+ assert.equal(input('special-readout').hidden,false);
+ assert.equal(input('special-value').textContent,readout);
+ assert.ok(lines.length>=8&&lines.flat().every(Number.isFinite));
+ assert.equal(Number(input('feedPerTooth').value).toFixed(3),'0.017');
+ form.onsubmit({preventDefault(){}});
+ assert.equal(input('message').dataset.kind,'success',input('message').textContent);
+ const sameKind=readToolLibrary(h.storage).filter(t=>t.tool===kind);
+ assert.equal(sameKind.length,2,'the manual tool coexists with its reference');
+ const saved=sameKind.find(t=>t.toolNumber===fields.toolNumber);
+ for(const [key,value] of Object.entries(fields))assert.equal(saved[key],value);
+ const listed=()=>{h.ui.refreshPicker();return h.nodes.get('operation-library-select').children.some(o=>o.value===saved.id);};
+ if(kind==='barrel'){
+  assert.equal(input('barrel-hint').hidden,false);
+  assert.equal(input('tip-label').textContent,'Diâmetro plano da ponta · mm');
+  assert.equal(input('special-diameter-label').textContent,'Altura do diâmetro máximo · mm');
+  for(const op of ['profile2d','trace','face','contours2d','adaptive3d','scallop']){operation=op;assert.equal(listed(),false);}
+  for(const op of ['parallel','zContour']){operation=op;assert.ok(listed());}
+ }
+ if(kind==='roundover'){
+  assert.equal(input('roundover-hint').hidden,false);
+  assert.equal(input('cornerRadius-label').textContent,'Raio de arredondamento · mm');
+  assert.equal(input('special-diameter-label').textContent,'Diâmetro da ponta · mm');
+  assert.equal(listed(),false);
+  for(const op of ['profile2d','trace']){operation=op;assert.ok(listed());}
+ }
+ assert.ok(listed());h.choose(saved.id);h.nodes.get('operation-library-use').click();assert.deepEqual(h.applications,[saved]);
+ allowed=false;assert.equal(listed(),false);
+ input('use').click();assert.equal(input('message').dataset.kind,'error');assert.deepEqual(h.applications,[saved]);
+ allowed=true;operation='adaptive2d';assert.equal(listed(),false);
+ operation='parallel';assert.equal(listed(),kind!=='face-mill'&&kind!=='roundover');
+ input('new').click();
+ assert.ok(input('special-readout').hidden&&input('v-profile').hidden);
+ input('list').value=saved.id;input('list').onchange();
+ for(const [key,value] of Object.entries(geometry))assert.equal(input(key).value,String(value));
+ assert.equal(input('special-value').textContent,readout);
+ input('list').value=sameKind.find(t=>t.id!==saved.id).id;input('list').onchange();
+ assert.equal(input('special-readout').hidden,false);
+ assert.equal(input('taper-summary').hidden,false);
+ assert.match(input('taper-summary').textContent,/simulação/);
+}
+console.log('PASS: special milling profiles, manual registration, dimensions, preview, filtered picker and setup restrictions.');

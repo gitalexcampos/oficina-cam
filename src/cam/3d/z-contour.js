@@ -1,7 +1,7 @@
 import {createCavityGeometry,selectedCavities} from './cavity.js';
 import {cadFaceSelection,isCADFaceAvailable} from '../../geometry/selection-geometry.js';
 import {createSurfaceOracle} from './surface-resolution.js';
-import {getToolReach} from '../../tools/cutter.js';
+import {cutterProfile,getToolReach,validateForm3D} from '../../tools/cutter.js';
 import {createZContourSections} from './z-contour-kernel.js';
 
 const edgeEpsilon=1e-7;
@@ -17,7 +17,8 @@ function facetNormal([a,b,c]){
 
 export function validateZContour(model,p,limits){
  if(p.operation!=='zContour')return;
- if(model.dxf||p.tool!=='ball')throw Error('O Contorno 3D em Z experimental exige um modelo 3D e uma fresa esférica.');
+ if(model.dxf||!['ball','barrel','form'].includes(p.tool))throw Error('O Contorno 3D em Z experimental exige um modelo 3D e uma fresa esférica, barril ou de perfil compatível.');
+ if(p.tool==='form')validateForm3D(p);
  if(!Number.isFinite(p.depth)||p.depth<.001||!Number.isFinite(p.meshTolerance)||p.meshTolerance<.01||p.meshTolerance>1)
   throw Error('Contorno 3D em Z: use passo vertical de pelo menos 0,001 mm e tolerância de 0,01 a 1 mm.');
  const [min,max]=[p.zSlopeMin??45,p.zSlopeMax??90];
@@ -70,10 +71,18 @@ function zContourClip(vertices,axis,value,sign){
  return polygon;
 }
 
-export function zContourFacets(model,p,limits,{preview=false}={}){
+// On a vertical wall the lowest possible contact at maximum diameter can
+// lie well above or below a ball's equator. The 2D registration point does
+// not enter the support calculation or the range of eligible contact Zs.
+function finishingProfile(p){
+ if(p.tool==='form')return validateForm3D(p);
+ return p.tool==='barrel'?cutterProfile(p):null;
+}
+
+export function zContourFacets(model,p,limits,{preview=false,profile=finishingProfile(p)}={}){
  const {areas,ids}=zContourArea(model,p),facets=[];
  const scallop=p.operation==='scallop';
- const r=p.diameter/2,minimum=p.zSlopeMin??(scallop?0:45),maximum=p.zSlopeMax??(scallop?45:90);
+ const r=profile?.peakHeight??p.diameter/2,minimum=p.zSlopeMin??(scallop?0:45),maximum=p.zSlopeMax??(scallop?45:90);
  const indices=ids??model.triangles.keys(),floor=limits.bottom,ceiling=limits.top;
  for(const index of indices){
   const source=model.triangles[index],a=source.slice(0,3),b=source.slice(3,6),c=source.slice(6,9);
@@ -114,7 +123,7 @@ export function zContourFacets(model,p,limits,{preview=false}={}){
 }
 
 export function zContourHighlight(model,p,limits){
- const key=JSON.stringify([p.operation,p.areaMode,p.zRegion,p.cadFaces,p.areaFaces,selectedCavities(p),p.diameter,p.zSlopeMin,p.zSlopeMax,limits.top,limits.bottom]);
+ const key=JSON.stringify([p.operation,p.areaMode,p.zRegion,p.cadFaces,p.areaFaces,selectedCavities(p),p.tool,p.diameter,p.tipDiameter,p.cornerRadius,p.barrelRadius,p.flute,p.formProfile,p.shankDiameter,p.reach,p.zSlopeMin,p.zSlopeMax,limits.top,limits.bottom]);
  const previous=cache.get(model);
  if(previous?.key===key)return previous.indices;
  const {facets}=zContourFacets(model,p,limits,{preview:!!p.zRegion});
@@ -160,7 +169,17 @@ function zContourSlice(vertices,z){
  points.sort((a,b)=>a[axis]-b[axis]);return [points[0],points.at(-1)];
 }
 
-function cadContourPatches(model,facets,radius,offset){
+// For a convex form the supporting ring can be on any arc or straight flank.
+// A vertical wall meets the widest ring. Shift the tip down by the actual
+// contact height and add stock allowance along the surface normal.
+function profileShift(profile,normal,clearance){
+ const xy=Math.hypot(normal[0],normal[1]);
+ if(xy<1e-12)return [0,0,clearance];
+ const r=profile.supportRadius(normal[2]>1e-12?xy/normal[2]:Infinity);
+ const k=r/xy+clearance;
+ return [normal[0]*k,normal[1]*k,clearance*normal[2]-profile.offset(r)];
+}
+function cadContourPatches(model,facets,radius,offset,profile){
  if(!model.cadFaceRanges?.length)return {patches:[],remaining:facets,undercuts:0};
  const eligible=new Map(facets.map(facet=>[facet.index,facet]));
  const patches=[];let undercuts=0;
@@ -193,7 +212,8 @@ function cadContourPatches(model,facets,radius,offset){
     const n=normals.get(key(contact)),size=n&&Math.hypot(...n);
     if(!size)return null;
     const normal=n.map(v=>v/size);
-    return {contact,normal,center:contact.map((v,i)=>v+offset*normal[i]-(i===2?radius:0))};
+    const shift=profile&&profileShift(profile,normal,offset-radius);
+    return {contact,normal,center:contact.map((v,i)=>v+(shift?shift[i]:offset*normal[i]-(i===2?radius:0)))};
    });
    if(vertices.some(vertex=>!vertex))continue;
    eligible.delete(facet.index);
@@ -297,7 +317,8 @@ function commonEdge(vertices,point){
 
 export function generateZContour(model,p,{origin,limits},progress=()=>{}){
  if(!p.zPrecleared)throw Error(Z_CONTOUR_PRECLEAR_MESSAGE);
- const {areas,facets}=zContourFacets(model,p,limits);
+ const profile=finishingProfile(p);
+ const {areas,facets}=zContourFacets(model,p,limits,{profile});
  if(!facets.length)throw Error('A região selecionada não contém paredes no intervalo de inclinação e alturas.');
  const radius=p.diameter/2,cadError=model.cadTessellationToleranceMM??0;
  const safety=.008+2*cadError;
@@ -306,20 +327,27 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
  // The continuous offset no longer needs the full per-facet margin at its
  // vertices. The inflated cutter used below still verifies every full span.
  const cadOffset=radius+p.allowance+Math.min(safety,cadError+.018);
- const {patches,remaining,undercuts}=cadContourPatches(model,facets,radius,cadOffset);
+ const {patches,remaining,undercuts}=cadContourPatches(model,facets,radius,cadOffset,profile);
  if(!patches.length&&!remaining.length&&undercuts)
   throw Error('A seleção contém paredes reentrantes inacessíveis com a fresa vertical em 3 eixos.');
- // Inflate the spherical/cylindrical envelope without moving the ball center.
- // This preserves the allowance against neighboring walls as well as the cut face.
+ // Inflate the complete meridian, including its transitions. Custom forms
+ // use the oracle's normal shell rather than changing a nominal diameter.
  const shell=p.allowance+cadError;
- const toolOracle=createSurfaceOracle(model,{...p,diameter:p.diameter+2*shell,allowance:0},progress);
+ // Expanding both tangent radii and keeping the flat tip diameter fixed
+ // preserves the arc centers in world space when the tip drops by shell.
+ const envelope={...p,allowance:0};
+ if(p.tool!=='form')envelope.diameter+=2*shell;
+ if(p.tool==='barrel'){
+  envelope.cornerRadius+=shell;envelope.barrelRadius+=shell;envelope.flute+=shell;
+ }
+ const toolOracle=createSurfaceOracle(model,envelope,progress,null,p.tool==='form'?shell:0);
  const assembly=finishingAssembly(model,p,cadError);
  const [ox,oy,oz]=origin.position;
  const snap=(point,z)=>[Number((point[0]-ox).toFixed(3))+ox,Number((point[1]-oy).toFixed(3))+oy,z];
  const top=Math.floor((limits.top-oz)*1000+1e-8),bottom=Math.ceil((limits.bottom-oz)*1000-1e-8);
  const step=Math.floor(p.depth*1000+1e-8),paths=[],layers=[];
  if((top-bottom)/step>4000)throw Error('Contorno 3D em Z: reduza a faixa ou aumente o passo vertical.');
- const sections=createZContourSections(patches,remaining,radius,offset);
+ const sections=profile?null:createZContourSections(patches,remaining,radius,offset);
  let rejected=0,examined=0;
  const clear=(a,b)=>{
   if(areas.some(area=>area.segmentClearance(a,b)<(area.rectangle?radius:0)+edgeEpsilon))return false;
@@ -328,7 +356,7 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
  };
  for(let plane=top;;plane=Math.max(bottom,plane-step)){
   const z=oz+plane/1000,edges=[],ends=[],segments=sections?sections(z):[
-   ...cadContourSections(patches,z),...zContourLevelSegments(remaining,z,radius,offset)
+   ...cadContourSections(patches,z),...zContourLevelSegments(remaining,z,radius,offset,profile)
   ];
   const uncovered=new Map();let discarded=0;
   const visit=(a,b,c,d,depth,from,to)=>{
@@ -361,6 +389,8 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
   }
   if(plane===bottom)break;
  }
+ if(!paths.length&&p.tool==='form')throw Error('O perfil personalizado não alcança a parede nessa faixa de alturas. Confira a altura do diâmetro máximo, a inclinação e a folga até o fundo.');
+ if(!paths.length&&p.tool==='barrel')throw Error('A fresa barril não alcança a parede nessa faixa de alturas. Confira a altura do diâmetro máximo, a inclinação e a folga até o fundo.');
  if(!paths.length)throw Error('Nenhum contorno pôde ser certificado. Confira a fresa, a seleção e as alturas.');
  // A vertical entry at a certified XY is clear at every higher tip position.
  // Transfers are made at the setup's safe height; fixture sweeps are checked
@@ -377,14 +407,15 @@ export function finishingAssembly(model,p,cadError){
  return assembly;
 }
 
-function zContourLevelSegments(facets,z,radius,offset){
+function zContourLevelSegments(facets,z,radius,offset,profile){
  const rows=[];
  for(const {index,normal,vertices} of facets){
-  const vertical=Math.abs(normal[2])<1e-10,contactZ=z+radius-offset*normal[2];
+  const shift=profile&&profileShift(profile,normal,offset-radius);
+  const vertical=Math.abs(normal[2])<1e-10,contactZ=shift?z-shift[2]:z+radius-offset*normal[2];
   const slice=zContourSlice(vertices,contactZ);
   if(!slice)continue;
   for(const sign of vertical?[1,-1]:[1]){
-   rows.push({facet:index,vertices,side:sign,contacts:slice,centers:slice.map(point=>[point[0]+sign*normal[0]*offset,point[1]+sign*normal[1]*offset,z])});
+   rows.push({facet:index,vertices,side:sign,contacts:slice,centers:slice.map(point=>[point[0]+sign*(shift?shift[0]:normal[0]*offset),point[1]+sign*(shift?shift[1]:normal[1]*offset),z])});
   }
  }
  return rows;

@@ -35,7 +35,8 @@ function reachNearby(tree,x,y,radius,low,visit){
 // therefore safe analytically and need not meet the coarser enclosure test.
 function reachCoplanar(f,plane){return f.vertices.every(v=>{const side=reachDot(reachSub(v,plane.point),plane.normal);return plane.normal[2]>1e-10?side<=1e-9:Math.abs(side)<=1e-9;});}
 function reachToolProblem(tool){
- if(!['flat','ball','tapered-ball'].includes(tool.tool)||!reachPositive(tool.diameter)||!reachPositive(tool.flute))return 'Informe tipo, diâmetro e corte útil reais da ferramenta.';
+ if(tool.tool==='form')return 'Análise de alcance indisponível para fresas de perfil personalizado. Confira a montagem na simulação.';
+ if(!['flat','ball','tapered-ball','bull','tapered-flat','barrel'].includes(tool.tool)||!reachPositive(tool.diameter)||!reachPositive(tool.flute))return 'Informe tipo, diâmetro e corte útil reais da ferramenta.';
  if(tool.tool==='ball'&&tool.flute<tool.diameter/2)return 'O corte útil informado não alcança a esfera da ferramenta.';
  try{validateTaper(tool);}catch(error){return error.message;}
  if(tool.reach!==undefined&&tool.reach!==null&&tool.reach!==''&&(!reachPositive(tool.reach)||tool.reach<tool.flute))return 'O comprimento livre deve ser real e não menor que o corte útil.';
@@ -56,14 +57,21 @@ function reachComponentReport(tool){return {
 // considered because STL winding is not a reliable inside/outside oracle.
 function reachContactDomains(tool,normal){
  const R=tool.diameter/2,profile=cutterProfile(tool),nxy=Math.hypot(normal[0],normal[1]);
- if(tool.tool==='flat'&&nxy<1e-10)return [{kind:'disk',bounds:[[-R,R],[-R,R]],pose:v=>[v[0],v[1],0],radius:R}];
+ const floorRadius=tool.tool==='flat'?R:profile.flatRadius;
+ if(floorRadius>0&&nxy<1e-10)return [{kind:'disk',bounds:[[-floorRadius,floorRadius],[-floorRadius,floorRadius]],pose:v=>[v[0],v[1],0],radius:floorRadius}];
  const normals=normal[2]<1e-10?[normal,reachScale(normal,-1)]:[normal],domains=[];
  for(const n of normals){const xy=Math.hypot(n[0],n[1]),dir=xy?[n[0]/xy,n[1]/xy]:[0,0];let radius=R,offset=0;
   if(tool.tool==='ball'){radius=R*xy;offset=R*(1-n[2]);}
-  if(tool.tool==='tapered-ball'){
+  if(tool.tool==='barrel'){
+   radius=n[2]<=1e-10?R:profile.supportRadius(xy/n[2]);
+   offset=profile.offset(radius);
+  }
+  if(tool.tool==='bull'){radius=profile.flatRadius+tool.cornerRadius*xy;offset=tool.cornerRadius*(1-n[2]);}
+  if(tool.tool==='tapered-ball'||tool.tool==='tapered-flat'){
+   const flat=tool.tool==='tapered-flat',start=flat?R:profile.tangentRadius;
    const sin=Math.sin(tool.taperAngle*Math.PI/180);
-   if(Math.abs(n[2]-sin)<1e-9){domains.push({kind:'line',bounds:[[profile.tangentRadius,profile.radius]],pose:v=>[dir[0]*v[0],dir[1]*v[0],-profile.offset(v[0])]});continue;}
-   radius=n[2]>sin?R*xy:profile.radius;offset=profile.offset(radius);
+   if(Math.abs(n[2]-sin)<1e-9){domains.push({kind:'line',bounds:[[start,profile.radius]],pose:v=>[dir[0]*v[0],dir[1]*v[0],-profile.offset(v[0])]});continue;}
+   radius=n[2]>sin?(flat?R:R*xy):profile.radius;offset=profile.offset(radius);
   }
   domains.push({kind:'point',bounds:[],pose:()=>[dir[0]*radius,dir[1]*radius,-offset]});
  }
@@ -82,6 +90,12 @@ function reachCuttingSupport(tool,direction){
  const radial=Math.hypot(direction[0],direction[1]),z=direction[2],R=tool.diameter/2,profile=cutterProfile(tool);
  if(tool.tool==='flat')return R*radial+Math.max(0,z*tool.flute);
  if(z>=0)return profile.radius*radial+z*tool.flute;
+ if(tool.tool==='barrel'){
+  const contact=profile.supportRadius(radial/-z);
+  return radial*contact+z*profile.offset(contact);
+ }
+ if(tool.tool==='bull')return profile.flatRadius*radial+tool.cornerRadius*(Math.hypot(radial,z)+z);
+ if(tool.tool==='tapered-flat')return Math.max(R*radial,profile.radius*radial+z*tool.flute);
  const radius=Math.min(tool.tool==='tapered-ball'?profile.tangentRadius:R,R*radial/Math.hypot(radial,z));
  return Math.max(radial*radius+z*profile.offset(radius),radial*profile.radius+z*tool.flute);
 }
@@ -124,6 +138,17 @@ export function analyzeToolReach(model,tool,options={},progress=()=>{}){
  const shiftedCutter=(pose,delta,inflate,plane,patch)=>{
   const sign=inflate?1:-1,r=tool.diameter/2+sign*delta,flute=tool.flute+sign*2*delta;if(r<=1e-10||flute<=1e-10)return inflate?null:false;
   const p={...tool,diameter:2*r,flute};if(p.tool==='ball'&&flute<r)return false;
+  if(p.tool==='barrel'){
+   // Expanding both tangent arcs by the same delta leaves their centres
+   // fixed in world space after shifting the tip. The vertical approach
+   // sweeps everything above the equator, so the upper arc is irrelevant
+   // to this query. Never extrapolate beyond either arc's valid domain.
+   p.cornerRadius+=sign*delta;p.barrelRadius+=sign*delta;
+   if(p.cornerRadius<=1e-10||p.barrelRadius>2000)return inflate?null:false;
+   p.flute=cutterProfile(tool).peakHeight+sign*delta+1e-7;
+   try{cutterProfile(p);}catch{return inflate?null:false;}
+  }
+  if(p.tool==='bull'&&(r<=p.cornerRadius||flute<p.cornerRadius))return false;
   if(p.tool==='tapered-ball'&&flute<r*(1-Math.sin(p.taperAngle*Math.PI/180)))return false;
   return query(p,[pose[0],pose[1],pose[2]-sign*delta],plane,inflate?patch:null);
  };

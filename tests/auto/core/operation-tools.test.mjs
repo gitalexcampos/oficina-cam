@@ -11,7 +11,7 @@ import vm from 'node:vm';
 import * as machiningTime from '../../../src/cam/time-estimate.js';
 import {normalize,rotateModel,generate,validate} from '../../../src/cam/engine.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
-import {cutterLabel,cutterProfile,validateTaper} from '../../../src/tools/cutter.js';
+import {isSpecialMill,isMillCompatible,cutterLabel,cutterProfile,validateTaper,validateDovetail,isSlotTool,isUndercutTool,validateSlotTool} from '../../../src/tools/cutter.js';
 import {syncCuttingParameters} from '../../../src/tools/feed-per-tooth.js';
 import {savePreset,presetProposal,presetReferenceCutter,serializePresetLibrary,parsePresetLibrary} from '../../../src/tools/preset-library.js';
 import * as program from '../../../src/postprocessors/program.js';
@@ -47,7 +47,7 @@ function element(){return {
 function harness(){
  const nodes=new Map(),messages=[],calls=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary([libraryTool])]]);
  const storage={getItem:key=>stored.get(key)??null,setItem(key,value){stored.set(key,value);}};
- const c={fixtureManager:null,validateFixtures,entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:3,result:null,worker:null,cavityWorker:null,
+ const c={slotToolUI:null,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,validateDovetail,validateSlotTool,fixtureManager:null,validateFixtures,entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:3,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),projectDefaultView:structuredClone(view),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simulationPanelOpen:false,
@@ -71,7 +71,7 @@ function harness(){
  c.$('operation-library-select').options=[{value:''},...readToolLibrary(storage).map(tool=>({value:tool.id}))];
  for(const [key,id] of Object.entries({simulationQuality:'sim-quality',simulationView:'sim-view',simulationSpeed:'sim-speed',lighting:'sim-lighting',lightAngle:'sim-light-angle',contrast:'sim-contrast'}))c.$(id).value=view[key];
  Object.assign(c,{machineHolderResultMatches,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI(){}});vm.createContext(c);vm.runInContext(appFunction('setProjectPostProcessor'),c);
- const names=['rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
+ const names=['allowsSpecialMill','rotationInputs','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','projectToolKey','collectProjectTools','captureProjectState','applyLibraryTool','updateToolNumberWarning','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','saveOperation','resetDraft','exportTarget','projectMessage','updateProjectUI','updateRecalculationProgress','applyProjectState','updateModelLabels'];
  vm.runInContext([...names,'currentModelName','setModelNameLabels','updateToolUI','applyMaterialPreset'].map(appFunction).join('\n'),c);
  const inputHandlers=source.split('\n').filter(line=>line.startsWith('for(const id of ids)')||line.startsWith("$('feedPerTooth').addEventListener")||line.startsWith("$('cuttingSpeed').addEventListener"));assert.equal(inputHandlers.length,3);vm.runInContext(inputHandlers.join('\n'),c);c.updateToolUI();
  const toolNumberHandler=source.split('\n').find(line=>line.startsWith("for(const id of ['operation-name','tool-number'])"));assert.ok(toolNumberHandler);vm.runInContext(toolNumberHandler,c);
@@ -156,6 +156,48 @@ function populate(c){
  c.operation='face';const untouched=plain(c.readParameters()),entries=plain(c.entries);assert.throws(()=>c.applyLibraryTool(libraryTool),/topo reto/);assert.deepEqual(plain(c.readParameters()),untouched);assert.deepEqual(plain(c.entries),entries);
 }
 assert.doesNotMatch(fs.readFileSync('src/ui/workspace.js','utf8'),/Fresas deste projeto|id="project-tool-(?:select|use|summary)"/,'obsolete project tool picker is removed from the workspace');
+// New profiles must work through the real operation form. Switching back
+// must remove measurements belonging to the previous cutter from the snapshot.
+{
+ const h=harness(),c=h.c;populate(c);c.editOperation(1);
+ c.document.body={classList:{contains:()=>false}};
+ const bull={...libraryTool,tool:'bull',diameter:6,cornerRadius:.75};
+ const taper={...libraryTool,tool:'tapered-flat',diameter:3,taperAngle:6};
+ const face={...libraryTool,tool:'face-mill',diameter:32,flutes:4,flute:2,bodyDiameter:35,bodyLength:14,leadAngle:45,reach:28,shankDiameter:12};
+ const barrel={...libraryTool,tool:'barrel',diameter:10,tipDiameter:4,barrelRadius:50,cornerRadius:2,flute:21,flutes:4,shankDiameter:10};
+ c.$('parallelMultiLayer').checked=true;
+ c.$('zPrecleared').checked=true;
+ c.applyLibraryTool(barrel);
+ for(const key of ['barrelRadius','cornerRadius','tipDiameter','diameter'])assert.equal(c.readParameters()[key],barrel[key]);
+ assert.equal(c.$('parallelMultiLayer').checked,false);
+ assert.equal(c.$('parallel-multilayer-field').hidden,true);
+ assert.equal(c.$('zPrecleared').checked,false);
+ assert.equal(c.$('barrel-peak').textContent,'11.747');
+ c.applyLibraryTool(bull);
+ assert.equal('barrelRadius' in c.readParameters(),false);
+ assert.equal(c.$('parallel-multilayer-field').hidden,false);
+ assert.equal(c.readParameters().cornerRadius,.75);
+ assert.equal(c.$('cornerRadius-field').hidden,false);
+ assert.equal(c.$('bodyLength-field').hidden,true);
+ c.applyLibraryTool(taper);
+ assert.equal(c.readParameters().taperAngle,6);
+ assert.equal('cornerRadius' in c.readParameters(),false);
+ assert.equal(c.$('taper-field').hidden,false);
+ const before=plain(c.readParameters());
+ assert.throws(()=>c.applyLibraryTool(face),/incompatível/);
+ assert.deepEqual(plain(c.readParameters()),before);
+ c.operation='face';c.applyLibraryTool(face);
+ for(const key of ['bodyDiameter','bodyLength','leadAngle','flutes'])assert.equal(c.readParameters()[key],face[key]);
+ assert.equal(c.$('flutes-label').textContent,'Número de pastilhas');
+ assert.equal(c.$('bodyLength-field').hidden,false);
+ c.operation='adaptive3d';c.$('adaptiveStrategy').value='auto';
+ assert.throws(()=>c.applyLibraryTool(bull),/incompatível/);
+ c.$('adaptiveStrategy').value='contour';c.applyLibraryTool(bull);
+ assert.equal('bodyLength' in c.readParameters(),false);
+ assert.equal(c.$('flutes-label').textContent,'Número de cortes');
+ c.camWorkspace.currentWorkbench=()=>'continuous';
+ assert.throws(()=>c.applyLibraryTool(taper),/incompatível/);
+}
 // The cutter owns its shank and stickout; the machine owns the holder.
 // Applying legacy library records cannot replace the setup holder or create
 // obsolete editable holder fields in the operation snapshot.

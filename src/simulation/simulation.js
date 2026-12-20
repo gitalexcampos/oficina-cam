@@ -1,9 +1,11 @@
 import {bindSimulationStock,simulationSweep} from './simulation-kernel.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
-import {cutterProfile} from '../tools/cutter.js';
-import {resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue,validatedHybridStops,hybridRowStops} from '../cam/engine.js';
+import {cutterProfile,isSlotTool,isSpecialMill} from '../tools/cutter.js';
+import {assertDovetailMotion,resolveOrigin,toWork,fromWork,pathEntryHeight,pathContinues,pathRetractHeight,pathDirectLink,pathSegmentFeed,pathMicroLiftRuns,motionFeedValue,validatedHybridStops,hybridRowStops} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcSamples,mach3ArcPlane} from '../cam/arc-motion.js';
 import {requiresToolChange} from '../postprocessors/program.js';
+import {assertFormSequence,assertFormStage} from '../cam/3d/form-program.js';
+import {assertJointSequence} from '../cam/2d/dovetail-trace.js';
 import {validatedParallelLoop} from '../cam/3d/parallel-loops.js';
 import {createTimingKernel} from '../cam/timing-kernel.js';
 import {createMachineMotionTiming,timedMachineMotionSegments,segmentMotionFraction} from '../machines/machine-motion.js';
@@ -18,12 +20,15 @@ export function motionPlan(result, rapidFeed=3000){
 // One segment at a time: neither playback nor a program needs a second copy of
 // every toolpath point. motionPlan keeps its eager inspection API for callers.
 export function* simulationMotionSegments(result,rapidFeed=3000){
+ if(!result.operations)assertFormStage(result);
+ if(result.jointStage||result.jointProgram&&!result.operations)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  if(rapidFeed&&typeof rapidFeed==='object'){const {factory,timing}=simulationMachineTiming(result,rapidFeed);return yield* timedMachineMotionSegments(factory,timing);}
  if(!Number.isFinite(rapidFeed)||rapidFeed<=0)throw Error('Avanço rápido inválido.');
  return yield* (result.operations?simulationProgramSegments(result,rapidFeed):simulationOperationSegments(result,rapidFeed));
 }
 const simulationMachineCache=new WeakMap();
 function simulationMachineTiming(result,input){
+ if(!result.operations)assertFormStage(result);
  const machine=validateMachineProfile(input),key=machineProfileKey(machine);let cache=simulationMachineCache.get(result);if(!cache){cache=new Map();simulationMachineCache.set(result,cache);}
  if(cache.has(key))return cache.get(key);
  const planner=createTimingKernel(machine);
@@ -40,6 +45,9 @@ function simulationStartPoint(result){
  return fromWork(toWork([first[0],first[1],p.safe],origin).map(n=>Number(n.toFixed(3))),origin);
 }
 function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell=true,planner=null){
+ // A tool trapped under an overhang is invisible to a height-only monitor.
+ // Require the same lateral entry/exit proof as the NC writer.
+ assertDovetailMotion(result);
  const {paths,p}=result,origin=result.origin??resolveOrigin(result.modelSize,p);
  const reference=point=>fromWork(toWork(point,origin).map(n=>Number(n.toFixed(3))),origin);
  const round=planner?planner.rounder(origin,reference):reference;
@@ -83,6 +91,8 @@ function* simulationOperationSegments(result,rapidFeed,machine=null,includeDwell
  return {duration:time,start,rapidFeed};
 }
 function* simulationProgramSegments(result,rapidFeed,machine=null,planner=null){
+ assertJointSequence(result.operations);
+ assertFormSequence(result.operations);
  const boundaries=[];let time=0,pos=null,start=null,pathOffset=0;
  for(let operationIndex=0;operationIndex<result.operations.length;operationIndex++){
   const entry=result.operations[operationIndex],opStart=simulationStartPoint(entry.result);if(!start)start=opStart.slice();
@@ -114,15 +124,113 @@ export function sweptHeight(x,y,a,b,r,ball){
  let t=ball?t0-dz*Math.sqrt(R)/(Math.sqrt(q)*Math.sqrt(q+dz*dz)):(dz>=0?lo:hi);t=Math.max(lo,Math.min(hi,t));
  return a[2]+dz*t+(ball?r-Math.sqrt(Math.max(0,R-q*(t-t0)**2)):0);
 }
-// Convex profile along a segment: minimize over its intersection with the cutter disk.
+// A concave roundover can leave a lower mark near the tip than at either
+// end of a ramp. Minimize height in the axial section at a normal distance
+// b from the path. Here d is the radial distance and x=M-d, M the outer
+// radius. For offset=sqrt(R²-x²) the second derivative along the path has
+// the sign of b²(R²M-x³)-R²d³, decreasing with d. Only the center interval
+// can have an interior minimum. The two outer intervals are concave.
+function roundoverRampHeight(profile,lo,hi,t0,q,b2,aZ,dz,at){
+ const M=profile.radius,R=profile.cornerRadius,base=profile.flatRadius;
+ let best=Math.min(at(lo),at(hi));
+ if(b2<=base*base){
+  // The path crosses the flat or the cusp. Its endpoints at the arc
+  // junctions have zero offset; include both without subtractive error.
+  const span=Math.sqrt((base*base-b2)/q);
+  for(const t of [t0-span,t0+span])if(t>=lo&&t<=hi)best=Math.min(best,aZ+dz*t);
+  return best;
+ }
+ const b=Math.sqrt(b2),R2=R*R;
+ let l=b,h=M;
+ for(let i=0;i<40;i++){
+  const d=(l+h)/2;
+  if(b2*(R2*M-(M-d)**3)>R2*d**3)l=d;else h=d;
+ }
+ const span=Math.sqrt(Math.max(0,(h*h-b2)/q));
+ l=Math.max(lo,t0-span);h=Math.min(hi,t0+span);
+ if(l>h)return best;
+ for(let i=0;i<42;i++){
+  const t=(l+h)/2,d=Math.sqrt(b2+q*(t-t0)**2),x=M-d;
+  // Multiply through by the positive denominators, including at a
+  // near-cusp where directly evaluating the derivative loses precision.
+  if(dz*d*Math.sqrt(Math.max(0,R2-x*x))+x*q*(t-t0)>0)h=t;else l=t;
+ }
+ return Math.min(best,at((l+h)/2));
+}
+// In a plane through the stock sample, let x be distance along the
+// descending direction from the closest point of the infinite tool path.
+// The lower surface is Z0 - slope*x + offset(hypot(x,perpendicular)).
+// For x<=0 it decreases. Beyond that point every form segment needs
+// its own minimum. A single ternary search misses shoulders and cusps.
+function formRampHeight(profile,lo,hi,t0,q,b2,aZ,dz,at){
+ const length=Math.sqrt(q),sign=dz<0?1:-1,slope=Math.abs(dz)/length;
+ const x0=Math.max(0,(sign>0?lo-t0:t0-hi)*length),x1=(sign>0?hi-t0:t0-lo)*length;
+ let best=Math.min(at(lo),at(hi));
+ if(x1<=0)return best;
+ const tipZ=x=>aZ+dz*(t0+sign*x/length);
+ const minR=Math.sqrt(x0*x0+b2),maxR=Math.sqrt(x1*x1+b2);
+ const along=r=>Math.sqrt(Math.max(0,r*r-b2));
+ if(t0>=lo&&t0<=hi)best=Math.min(best,at(t0));
+ if(profile.flatRadius>=minR)best=Math.min(best,tipZ(Math.min(x1,along(profile.flatRadius))));
+ for(const {a,b,center,radius} of profile.segments){
+  if(a.r>maxR)break;
+  if(b.r<minR)continue;
+  const l=Math.max(x0,along(a.r)),h=Math.min(x1,along(b.r));
+  // Use the exact vertices, including both sides of a vertical step.
+  if(a.r>=minR)best=Math.min(best,tipZ(l)+a.z);
+  if(b.r<=maxR)best=Math.min(best,tipZ(h)+b.z);
+  if(h<=l||b.r===a.r)continue;
+  if(!center){
+   const rise=(b.z-a.z)/(b.r-a.r);
+   if(rise>slope){
+    const x=slope*Math.sqrt(b2/((rise-slope)*(rise+slope)));
+    if(l<x&&x<h)best=Math.min(best,tipZ(x)+a.z+rise*(Math.sqrt(b2+x*x)-a.r));
+   }
+   continue;
+  }
+  const concave=a.bulge<0,R2=radius*radius;
+  let left=l,right=h;
+  // For a concave arc the second derivative has the sign of
+  // b²[R²*C-(C-d)³]-R²*d³ (C=center radius, d=radial distance).
+  // This decreases with d>=sqrt(b²). Only the positive side can
+  // contain an interior minimum. A convex arc has no such split.
+  if(concave){
+   const convexAt=x=>{
+    const d=Math.sqrt(b2+x*x);
+    return b2*(R2*center.r-(center.r-d)**3)>R2*d**3;
+   };
+   if(!convexAt(l))continue;
+   if(!convexAt(h)){
+    let u=l;
+    for(let i=0;i<44;i++){
+     const x=(u+right)/2;
+     if(convexAt(x))u=x;else right=x;
+    }
+   }
+  }
+  for(let i=0;i<44;i++){
+   const x=(left+right)/2,d=Math.sqrt(b2+x*x),v=Math.abs(center.r-d);
+   if(v*x>slope*d*Math.sqrt(Math.max(0,(radius-v)*(radius+v))))right=x;else left=x;
+  }
+  const x=(left+right)/2;
+  best=Math.min(best,tipZ(x)+profile.offset(Math.min(b.r,Math.sqrt(b2+x*x))));
+ }
+ return best;
+}
+// Minimize over the intersection of the trajectory and the cutter disk.
 export function sweptTaperHeight(x,y,a,b,profile){
  const ux=b[0]-a[0],uy=b[1]-a[1],dz=b[2]-a[2],vx=x-a[0],vy=y-a[1],q=ux*ux+uy*uy,r=profile.radius;
+ // A single height cannot certify a clearance or an open column below
+ // a surviving lip. Lateral forms use interval subtraction in removeSweep.
+ if(profile.lateral)return Infinity;
  if(q<1e-18){const d=Math.hypot(vx,vy);return d>r?Infinity:Math.min(a[2],b[2])+profile.offset(d);}
- const t0=(vx*ux+vy*uy)/q,perp=Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
+ const t0=(vx*ux+vy*uy)/q,perp=profile.roundover||profile.form?(vx*uy-vy*ux)**2/q:Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
  if(R<0)return Infinity;
  const span=Math.sqrt(R/q);let lo=Math.max(0,t0-span),hi=Math.min(1,t0+span);if(lo>hi)return Infinity;
  const at=t=>a[2]+dz*t+profile.offset(Math.hypot(vx-ux*t,vy-uy*t));
  if(dz===0)return at(Math.max(lo,Math.min(hi,t0)));
+ if(profile.roundover)return roundoverRampHeight(profile,lo,hi,t0,q,perp,a[2],dz,at);
+ if(profile.form)return formRampHeight(profile,lo,hi,t0,q,perp,a[2],dz,at);
  let best=Math.min(at(lo),at(hi));
  // Golden-section search; no sampling gaps on short or steep XYZ segments.
  const k=(Math.sqrt(5)-1)/2;let l=hi-k*(hi-lo),h=lo+k*(hi-lo),fl=at(l),fh=at(h);
@@ -135,12 +243,17 @@ function stockSampling(result,options,width,depth){
  const maxAxisSamples={standard:100,detail:400,finish:900}[quality];
  const extent=Math.max(width,depth);let requestedSpacing=result.p.resolution;
  if(quality!=='standard'){
-  const parameters=result.operations?.map(entry=>entry.result.p)??[result.p],diameterDivisor=quality==='finish'?24:12,stepDivisor=quality==='finish'?8:4;
+  const stages=result.operations?.map(entry=>entry.result)??[result],diameterDivisor=quality==='finish'?24:12,stepDivisor=quality==='finish'?8:4;
   requestedSpacing=extent/(maxAxisSamples/2);
-  for(const p of parameters){
+  for(const stage of stages){
+   const p=stage.p;
    // For a tapered ball cutter, diameter describes its spherical tip. That
    // fine feature, rather than the much wider shank, sets the sampling target.
-   const width=p.tool==='vbit'?2*cutterProfile(p).radiusAtHeight(p.depth):p.diameter;
+   const sectionDepth=p.tool==='dovetail'?p.top-stage.paths[0][0][2]:p.depth;
+   const form=p.tool==='form'?cutterProfile(p):null;
+   const width=form?2*form.radiusAtHeight((sectionDepth??form.cutHigh)-form.cutLow):
+    p.tool==='bull'||p.tool==='roundover'||p.tool==='barrel'?2*p.cornerRadius:isSlotTool(p)?p.neckDiameter:
+    p.tool==='vbit'||p.tool==='dovetail'?2*cutterProfile(p).radiusAtHeight(sectionDepth):p.diameter;
    if(Number.isFinite(width)&&width>0)requestedSpacing=Math.min(requestedSpacing,width/diameterDivisor);
    if(p.operation==='parallel'&&Number.isFinite(p.step)&&p.step>0)requestedSpacing=Math.min(requestedSpacing,p.step/stepDivisor);
   }
@@ -150,6 +263,28 @@ function stockSampling(result,options,width,depth){
  const h=Math.max(requestedSpacing,extent/maxAxisSamples),count=length=>Math.max(1,quality==='standard'?Math.ceil(length/h):Math.min(maxAxisSamples,Math.ceil(length/h))),nx=count(width),ny=count(depth);
  const effectiveSpacing=Math.max(width/nx,depth/ny);
  return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny};
+}
+// Start a standalone undercut with the preparation the user confirmed. It
+// is part of the initial stock, so it is not counted as removal by a smooth
+// neck. Never clear material retrospectively for a later operation.
+function seedSlotPreparation(stock,stage){
+ const {p,paths,dovetailTrace}=stage;
+ if(!isSlotTool(p)||!p.slotPrepared||!dovetailTrace||!paths?.length)return;
+ if(p.jointType==='male'){
+  if(p.jointRoughing!=='none')return;
+  const {height,topWidth,offset}=dovetailTrace.section;
+  const [[a,b]]=dovetailTrace.channels,cross=Math.abs(a[1]-b[1])<1e-8?1:0;
+  // Only the swept shoulder bands are known to be open. Leave the central
+  // tongue and material beyond the head's reach intact.
+  const {nx,ny,dx,dy,x0,y0,heights}=stock;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+   const d=Math.abs((cross?y0+(j+.5)*dy:x0+(i+.5)*dx)-a[cross]);
+   if(d>topWidth/2&&d<=offset+p.diameter/2)heights[j*nx+i]=Math.min(heights[j*nx+i],p.top-height+p.flute);
+  }
+ }else if(!p.neckCutting&&p.slotWidth>0){
+  const pilot={tool:'flat',diameter:p.slotWidth};
+  for(const row of paths)for(let i=1;i<row.length;i++)removeSweep(stock,row[i-1],row[i],pilot);
+ }
 }
 export function createStock(result,options={}){
  const [w,d,z]=result.modelSize,{p}=result,[mx,my]=stockMargins(p);
@@ -199,32 +334,135 @@ export function createStock(result,options={}){
    heights[j*nx+i]=Math.max(stockBottom(result.modelSize,p),Math.min(top,Number.isFinite(height)?height:top));
   }
  }
+ if(!restSeed)seedSlotPreparation({nx,ny,dx,dy,x0,y0,top,heights,bottom:stockBottom(result.modelSize,p),removed:0},result.operations?.[0]?.result??result);
  let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
  return bindSimulationStock({...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,initialHeights:heights,maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})});
 }
+// A barrel sweep is convex, but does not always break through the top
+// of a column. Only lower the height field if the same sweep reaches its
+// existing surface. Retain any uncut roof rather than inventing clearance.
+function barrelOpensColumn(profile,x,y,top,a,b){
+ const h=top-a[2],dh=a[2]-b[2],u=x-a[0],v=y-a[1],du=a[0]-b[0],dv=a[1]-b[1];
+ if(Math.max(h,h+dh)<=profile.peakHeight)return true;
+ if(!dh)return h<=profile.height&&sweptHeight(x,y,a,b,profile.radiusAtHeight(h),false)!==Infinity;
+ const t0=-h/dh,t1=(profile.height-h)/dh;
+ let lo=Math.max(0,Math.min(t0,t1)),hi=Math.min(1,Math.max(t0,t1));
+ if(lo>hi)return false;
+ const gap=t=>Math.hypot(u+t*du,v+t*dv)-profile.radiusAtHeight(h+t*dh);
+ if(gap(lo)<=0||gap(hi)<=0)return true;
+ // Distance to the axis minus the concave two-arc radius is convex.
+ // A true sample is required, not a bound on a potential contact.
+ for(let i=0;i<40;i++){
+  const a=(2*lo+hi)/3,b=(lo+2*hi)/3,ga=gap(a),gb=gap(b);
+  if(ga<=0||gb<=0)return true;
+  if(ga<gb)hi=b;else lo=a;
+ }
+ return false;
+}
+// Subtract a single axial band from one sampled column. Only trapped
+// cavities need extra storage. Opening one from above exposes its floor,
+// but never counts the already empty span a second time.
+function removeColumnBand(stock,index,lo,hi){
+ const top=stock.heights[index];
+ lo=Math.max(stock.bottom,lo);hi=Math.min(hi,top);
+ if(!(hi>lo))return false;
+ const holes=stock.formVoids?.get(index);
+ let depth=hi-lo,start=0,end=0;
+ if(holes){
+  while(start<holes.length&&holes[start+1]<lo)start+=2;
+  end=start;
+  while(end<holes.length&&holes[end]<=hi){
+   depth-=Math.min(holes[end+1],hi)-Math.max(holes[end],lo);
+   lo=Math.min(lo,holes[end]);hi=Math.max(hi,holes[end+1]);end+=2;
+  }
+ }
+ if(depth<=0)return false;
+ if(hi>=top){
+  stock.heights[index]=lo;
+  if(holes&&end>start){
+   holes.splice(start,end-start);
+   if(!holes.length)stock.formVoids.delete(index);
+  }
+ }else if(holes)holes.splice(start,end-start,lo,hi);
+ else (stock.formVoids??=new Map()).set(index,[lo,hi]);
+ stock.removed+=depth*stock.dx*stock.dy;
+ return true;
+}
 export function removeSweep(stock,a,b,p){
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
+ // A height field represents only material connected to the top opening.
+ // For a hanging slot the wide head enters once at the actual plunge point.
+ // Do not infer that point from the drawing: the user can reverse the path.
+ const dovetail=p.tool==='dovetail',slot=isSlotTool(p);
+ const plunge=slot&&p.tool==='keyhole'&&p.slotMode==='hanger'&&p.keyholePlunge&&
+  b[2]<a[2]&&Math.hypot(a[0]-b[0],a[1]-b[1])<1e-8;
+ if((dovetail||slot)&&!plunge&&(Math.abs(a[2]-b[2])>1e-8||a[2]>=stock.top))return;
+ // A lateral tool never cuts while lowering, lifting, or stationary.
+ const ux=b[0]-a[0],uy=b[1]-a[1],length2=ux*ux+uy*uy;
+ if(profile.lateral&&(a[2]!==b[2]||!length2||a[2]+profile.cutLow>=(stock.maxInitialHeight??stock.top)))return;
+ const special=isSpecialMill(p);
  let boundsRadius=r;
- if(p.tool==='tapered-ball'||p.tool==='vbit'){
+ if(special||p.tool==='tapered-ball'||p.tool==='vbit'){
   let highest=stock.maxInitialHeight;if(!Number.isFinite(highest)){highest=-Infinity;for(const height of stock.initialHeights??heights)highest=Math.max(highest,height);}
   const axialHeight=highest-Math.min(a[2],b[2]);if(axialHeight<=0)return;
   // Material only decreases. The upper cone, above every initial stock point,
   // cannot remove anything. Restrict candidates, retain the exact full profile.
-  boundsRadius=Math.min(r,profile.radiusAtHeight(axialHeight)+1e-7);
+  boundsRadius=profile.lateral||profile.barrel&&axialHeight>=profile.peakHeight?r:Math.min(r,profile.radiusAtHeight(axialHeight)+1e-7);
  }
  const region=stock.region;
  if(region&&(Math.max(a[0],b[0])+boundsRadius<x0||Math.min(a[0],b[0])-boundsRadius>region.x1||
   Math.max(a[1],b[1])+boundsRadius<y0||Math.min(a[1],b[1])-boundsRadius>region.y1))return;
- if(simulationSweep(stock,a,b,p,profile,boundsRadius))return;
+ if(!dovetail&&!slot&&!special&&!stock.formVoids?.size&&simulationSweep(stock,a,b,p,profile,boundsRadius))return;
  const i0=Math.max(0,Math.ceil((Math.min(a[0],b[0])-boundsRadius-x0)/dx-.5)),i1=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+boundsRadius-x0)/dx-.5));
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;
- for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const index=j*nx+i,cut=(p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit')?sweptTaperHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,profile):sweptHeight(x0+(i+.5)*dx,y0+(j+.5)*dy,a,b,r,p.tool==='ball'),next=Math.max(stock.bottom,Math.min(heights[index],cut));if(next<heights[index])changed=true;stock.removed+=(heights[index]-next)*dx*dy;heights[index]=next;}
+ const useProfile=special||p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit';
+ const mouth=dovetail?profile.radiusAtHeight(Math.min(p.flute,stock.top-a[2])):r;
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+  const index=j*nx+i,x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
+  if(profile.lateral){
+   // At fixed Z every horizontal cutter section sweeps a capsule.
+   // The closest point on its centreline determines all cut intervals,
+   // even for multiple lobes. The bearing and neck are never included.
+   const vx=x-a[0],vy=y-a[1],t=Math.max(0,Math.min(1,(vx*ux+vy*uy)/length2));
+   const distance=Math.hypot(vx-t*ux,vy-t*uy),z=a[2]+profile.cutLow;
+   if(distance<=r)for(const [low,high] of profile.axialIntervalsAtRadius(distance)){
+    if(removeColumnBand(stock,index,z+low,z+high))changed=true;
+   }
+   continue;
+  }
+  let radius=mouth;
+  if(dovetail){
+   // After a preceding operation, use the local surface, not the original
+   // top. The whole column down to the tip is exposed only inside this disk.
+   const depth=heights[index]-a[2];
+   if(depth<=0||depth>p.flute+1e-8)continue;
+   if(heights[index]!==stock.top)radius=profile.radiusAtHeight(Math.min(p.flute,depth));
+  }else if(slot&&!plunge){
+   const depth=heights[index]-a[2];
+   if(depth<=0)continue;
+   // Below an intact lip, only a cutting neck can expose a new column.
+   // Already open stock (e.g. a shoulder) can meet the whole flat head.
+   if(depth>p.flute+1e-8){
+    if(!p.neckCutting)continue;
+    radius=p.neckDiameter/2;
+   }
+  }
+  const cut=useProfile?sweptTaperHeight(x,y,a,b,profile):sweptHeight(x,y,a,b,radius,p.tool==='ball');
+  if(profile.barrel&&cut<heights[index]&&!barrelOpensColumn(profile,x,y,heights[index],a,b))continue;
+  const next=Math.max(stock.bottom,Math.min(heights[index],cut));
+  if(stock.formVoids?.has(index)){
+   if(removeColumnBand(stock,index,next,heights[index]))changed=true;
+   continue;
+  }
+  if(next<heights[index])changed=true;
+  stock.removed+=(heights[index]-next)*dx*dy;heights[index]=next;
+ }
  if(changed)stock.revision=(stock.revision??0)+1;
 }
 export class Simulation {
  constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);this.reset();}
- reset(){this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
+ reset(){this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.formVoids?.clear();this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
  get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
  get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
  advance(target,maxSegments=300,budgetMs=12){

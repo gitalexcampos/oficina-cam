@@ -62,6 +62,12 @@ function setupRotationCavity(selection,transform){
 // detected again on the new mesh, including its islands, before authorizing it.
 export function rotateOperationRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
+ // Rotating a line may reverse the reference arrow and therefore its cut
+ // side. Require re-selection instead of guessing the new orientation.
+ if(mode==='model-lines'){
+  const count=copy.profileLines?.length??0;copy.profileLines=[];
+  return {parameters:copy,needsAreaReview:count>0,keptCount:0,lostCount:count};
+ }
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
  let keptCount=0,lostCount=0;
  if(['zContour','scallop'].includes(copy.operation)){

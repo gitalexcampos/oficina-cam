@@ -1,3 +1,4 @@
+import {cutterProfile,planarCutRadius} from '../../tools/cutter.js';
 import {createPocketKernel} from './pocket-kernel.js';
 import {createSelectionGeometry} from '../../geometry/selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from '../adaptive/adaptive-geometry.js';
@@ -15,7 +16,7 @@ function contourLinks(paths,p,origin,boundaryAt){
  for(let i=1;i<paths.length;i++){
   const from=contourRounded(paths[i-1].at(-1),origin),to=contourRounded(paths[i][0],origin);
   if(Math.abs(from[2]-to[2])>1e-9)continue;
-  if(boundaryAt(from[2]).segmentClearance(from,to)<p.diameter/2+p.allowance+.002)continue;
+  if(boundaryAt(from[2]).segmentClearance(from,to)<planarCutRadius(p,from[2])+p.allowance+.002)continue;
   links[i]={kind:'planar-contour',from,to,diameter:p.diameter,allowance:p.allowance};count++;distance+=Math.hypot(to[0]-from[0],to[1]-from[1]);
  }
  return {links,count,distance};
@@ -25,14 +26,16 @@ function contourLinks(paths,p,origin,boundaryAt){
 // the certificate includes G54 rounding and the sagitta of exported arcs.
 // This closes the central strips/cores left when an offset branch collapses.
 function contourResidual(paths,pathArcs,area,p,origin,z,boundary,pocket){
- const radius=p.diameter/2,h=Math.min(area.h,radius/3),x0=area.x0??0,y0=area.y0??0,nx=Math.ceil(area.nx*area.h/h),ny=Math.ceil(area.ny*area.h/h),diagonal=h*Math.SQRT2/2;
+ // Only the flat footprint clears the floor, even when the shoulder is wider.
+ const radius=planarCutRadius(p,z),foot=p.tool==='bull'?cutterProfile(p).flatRadius:p.diameter/2;
+ const h=Math.min(area.h,foot/3),x0=area.x0??0,y0=area.y0??0,nx=Math.ceil(area.nx*area.h/h),ny=Math.ceil(area.ny*area.h/h),diagonal=h*Math.SQRT2/2;
  if(nx*ny>1500000)throw Error('A verificação de cobertura excede 1,5 milhão de células. Reduza a região ou use uma fresa maior.');
  const coverage=pocket?.coverage(area,nx,ny,x0,y0,h,z,origin,contourRounded);
  const selected=(x,y)=>area.rawMask[Math.min(area.ny-1,Math.floor((y+.5)*h/area.h))*area.nx+Math.min(area.nx-1,Math.floor((x+.5)*h/area.h))];
  const pointAt=coverage?.point??((x,y)=>contourRounded([x0+(x+.5)*h,y0+(y+.5)*h,z],origin));
  const covered=coverage?.cells??new Uint8Array(nx*ny),result={paths,pathArcs,p,origin},rows=[];let checked=0,remaining=0;
  const paint=(a,b,sagitta=0)=>{
-  const r=radius-diagonal-.004-sagitta;if(r<=0)return;
+  const r=foot-diagonal-.004-sagitta;if(r<=0)return;
   if(coverage)return coverage.paint(a,b,r);
   const loX=Math.max(0,Math.ceil((Math.min(a[0],b[0])-r-x0)/h-.5)),hiX=Math.min(nx-1,Math.floor((Math.max(a[0],b[0])+r-x0)/h-.5)),loY=Math.max(0,Math.ceil((Math.min(a[1],b[1])-r-y0)/h-.5)),hiY=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+r-y0)/h-.5)),dx=b[0]-a[0],dy=b[1]-a[1],q=dx*dx+dy*dy;
   for(let y=loY;y<=hiY;y++)for(let x=loX;x<=hiX;x++){
@@ -77,7 +80,7 @@ function contourInsertResidual(paths,pathArcs,passIndices,rows,p,origin,boundary
   let owner=null,best=Infinity;
   const test=(group,ax,ay,bx,by,z)=>{
    const dx=bx-ax,dy=by-ay,q=dx*dx+dy*dy,t=q?Math.max(0,Math.min(1,((row[0][0]-ax)*dx+(row[0][1]-ay)*dy)/q)):0,point=contourRounded([ax+t*dx,ay+t*dy,z],origin),distance=Math.hypot(point[0]-row[0][0],point[1]-row[0][1]);
-   if(distance<best&&boundary.segmentClearance(row[0],point)>=p.diameter/2+p.allowance+.003){best=distance;owner=group;}
+   if(distance<best&&boundary.segmentClearance(row[0],point)>=planarCutRadius(p,row[0][2])+p.allowance+.003){best=distance;owner=group;}
    return best;
   };
   if(search)search(row[0],test);
@@ -141,7 +144,7 @@ export function contourIsolines(field,nx,ny,h,level){
 // polygon chains. No synthetic geometry is sent back to the UI or saved.
 export function buildOutsideContourArea(model,p){
  const [mx,my]=stockMargins(p),[w,d]=model.size,h=p.resolution,x0=-mx,y0=-my,width=w+2*mx,height=d+2*my;
- const pad=Math.max(1,p.diameter),sx=mx+pad,sy=my+pad,W=width+2*pad,H=height+2*pad;
+ const pad=Math.max(1,2*planarCutRadius(p)),sx=mx+pad,sy=my+pad,W=width+2*pad,H=height+2*pad;
  const outer=[[0,0],[W,0],[W,H],[0,H]],holes=profileSilhouetteLoops(model,p).map(loop=>loop.slice(0,-1).map(([x,y])=>[x+sx,y+sy]));
  const chain=createCavityGeometry({size:[W,H,model.size[2]],triangles:model.triangles},{areaMode:'cavity',areaCavities:[{planeZ:0,seed:[pad/4,pad/4],bounds:{min:[0,0],max:[W,H]},loops:[outer,...holes]}]});
  const rectangle=(x,y)=>{
@@ -157,7 +160,7 @@ export function buildOutsideContourArea(model,p){
 }
 export function generateContours2D(model,p,{area,grid,origin,limits,selection,startPosition=null,previousOperations=[],progress=()=>{},onContourProgress=null,wallClearance=null,cutZ=null,allowEmpty=false}){
  validateAdaptiveGeometryOptions(p);
- if(p.tool!=='flat')throw Error('Desbaste 2D usa fresa de topo reto.');
+ if(!['flat','bull','tapered-flat'].includes(p.tool))throw Error('Fresa incompatível. Use uma fresa de topo reto ou outro perfil compatível com esta operação.');
  if(!area)throw Error('Selecione uma face, uma cavidade ou a silhueta para gerar Desbaste 2D.');
  if(!Number.isFinite(p.step)||p.step<=0||p.step>p.diameter*.8)throw Error('Passo lateral deve ser positivo e no máximo 80% do diâmetro.');
  const report=onContourProgress??(fraction=>progress({message:'Calculando as camadas do Desbaste 2D…',fraction}));
@@ -223,6 +226,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   if(z>inwardTop&&z-inwardTop<=.001+1e-8)z=inwardTop;
  }
  if(z<limits.bottom-1e-8||z>limits.top+1e-8)throw Error('A altura do acabamento com sobremetal está fora das linhas superior e inferior. Ajuste as alturas.');
+ const cutRadius=planarCutRadius(p,z);
  const adaptive=p.meshMode==='adaptive',outside=p.areaMode==='silhouette'&&p.silhouetteSide==='outside',wallLevel=wallGuard.level(z),exact=adaptive||outside||!!wallLevel,tolerance=p.meshTolerance??.1;
  const selected=selection??createSelectionGeometry(model,p),protectedGeometry=!outside?createAdaptiveGeometry(model,p):null;
  // The equal-height face itself is allowed at this constant tip Z. The
@@ -233,7 +237,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  const h=area.h,nx=area.nx+2,ny=area.ny+2,mask=new Uint8Array(nx*ny);
  for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(model.dxf||outside||grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8)){
   if(wallLevel){
-   const px=(area.x0??0)+(x+.5)*h,py=(area.y0??0)+(y+.5)*h,required=p.diameter/2+p.allowance+.003;
+   const px=(area.x0??0)+(x+.5)*h,py=(area.y0??0)+(y+.5)*h,required=cutRadius+p.allowance+.003;
    if(modelBoundary.query(px,py).distance>=required&&wallLevel.query(px,py).distance<required)wallLevel.recordExcluded(h*h);
    if(!wallLevel.allowsMask(px,py))continue;
   }
@@ -248,7 +252,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  }
  // Distance samples can overestimate distance between grid nodes. Two cell
  // diagonals conservatively cover interpolation, cell size and NC rounding.
- const extra=Math.SQRT2*h+.003,start=p.diameter/2+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
+ const extra=Math.SQRT2*h+.003,start=cutRadius+p.allowance+extra,paths=[],groups=[];let actualPasses=0;
  const passCount=Math.ceil((maximum-start)/p.step);
  for(let pass=0;start+pass*p.step<maximum;pass++){
   if(pass%Math.max(1,Math.ceil(passCount/50))===0)report(.2+.5*pass/passCount);
@@ -259,8 +263,8 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
   for(const loop of loops){
    let xy=loop,refined=null;
    if(exact){
-    refined=refineAdaptiveContour({points:loop,closed:true},boundary,p.diameter/2+p.allowance+tolerance*.5+.004+pass*p.step,tolerance,Math.max(4*h,2*tolerance),meshStats);
-    const clear=row=>{for(let i=1;i<row.length;i++)if(boundary.segmentClearance(row[i-1],row[i])<p.diameter/2+p.allowance+.003)return false;return true;};
+    refined=refineAdaptiveContour({points:loop,closed:true},boundary,cutRadius+p.allowance+tolerance*.5+.004+pass*p.step,tolerance,Math.max(4*h,2*tolerance),meshStats);
+    const clear=row=>{for(let i=1;i<row.length;i++)if(boundary.segmentClearance(row[i-1],row[i])<cutRadius+p.allowance+.003)return false;return true;};
     if(refined&&refined.length>3&&clear(refined)){xy=refined;meshStats.emittedRefinedContours++;}
     else{meshStats.emittedFallbackContours++;if(!clear(loop))throw Error('Não foi possível certificar um contorno na área selecionada. Reduza a malha de apoio ou selecione outra região.');}
    }
@@ -276,7 +280,7 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  const pathArcs=paths.map(row=>{
   if(!arcEnabled)return [];
   try{return fitMach3Arcs(row,origin,adaptive?tolerance:.08,({points,sagitta})=>{
-   for(let i=1;i<points.length;i++)if(boundary.segmentClearance(points[i-1],points[i])<p.diameter/2+p.allowance+.003+sagitta)return false;return true;
+   for(let i=1;i<points.length;i++)if(boundary.segmentClearance(points[i-1],points[i])<cutRadius+p.allowance+.003+sagitta)return false;return true;
   });}
   catch{arcEnabled=false;return [];}
  });

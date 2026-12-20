@@ -63,7 +63,7 @@ function stepFaceKey(type,regions){
 export function readSTEPProfiles(text,translationMM,original,oriented,options){
  return profilesFromRecords(stepRecords(text),translationMM,original,oriented,options);
 }
-function profilesFromRecords(records,translationMM,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
+function profilesFromRecords(records,translationMM,original,oriented,{detectLines=false,detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(detectAdaptiveFaces)detectParallelFaces=true;
  const scale=millimeterFactor(records);
  const transform=setupRotationTransform(original,oriented);
@@ -113,6 +113,7 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectHole
   let curve=records.get(support);
   if(['SURFACE_CURVE','SEAM_CURVE'].includes(curve?.type))curve=records.get(curve.params[1]);
   if(curve?.type==='LINE')return {curveId,start,end,points:[map(a),map(b)],identity:'L:'+quantized(a)+':'+quantized(b),kind:'line'};
+  if(detectLines)return null; // Never offer a chord sampled from a circular or spline edge.
   if(curve?.type!=='CIRCLE')throw Error('O perfil contém uma curva diferente de linha ou arco circular.');
   const {center,normal,u,v}=axes(curve.params[1]),radius=Number(curve.params[2])*scale;
   if(!(radius>0&&radius<=10000))throw Error('Raio STEP inválido.');
@@ -133,6 +134,25 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectHole
   return {curveId,start,end,points,circle,full,sweep:span,identity,arcIdentity:'A:'+quantized([...center,radius])+':'+quantized(mid),kind:'arc'};
  }
 
+ if(detectLines){
+  // Only topological edges of real faces. Do not expose construction lines,
+  // loose EDGE_CURVEs or unrelated geometry stored in the STEP document.
+  const ids=new Set(),lines=[];
+  for(const {type,params} of records.values())if(type==='ADVANCED_FACE'){
+   for(const id of params[1]?.match(/#\d+/g)??[]){
+    const bound=records.get(id);
+    if(!['FACE_BOUND','FACE_OUTER_BOUND'].includes(bound?.type))continue;
+    try{for(const item of loopEdges(bound.params[1]))ids.add(item.id);}catch{/* Malformed loop. */}
+   }
+  }
+  for(const id of ids)try{
+   const item=edge(id,false);
+   if(!item||item.start===item.end)continue;
+   const [a,b]=item.points;
+   if(Math.abs(a[2]-b[2])<1e-7)lines.push({id:'step-'+id.slice(1),a,b});
+  }catch{/* Unsupported edge. */}
+  return lines;
+ }
  const loopRoles=new Map();
  for(const {type,params} of records.values())if(type==='ADVANCED_FACE'&&records.get(params[2])?.type==='PLANE'){
   for(const id of params[1]?.match(/#\d+/g)??[]){
@@ -458,6 +478,10 @@ function stepDataForModel(source,original,oriented,{detectHoles=false,detectPock
  const profiles=profilesFromRecords(recordsForStep(source.step),source.step.translationMM,original,oriented,{detectHoles,detectPocketFloors,detectContourFaces,detectParallelFaces,detectAdaptiveFaces});
  cache.set(oriented,{source:source.step,profiles});
  return profiles;
+}
+export function stepLinesForModel(source,original,oriented){
+ if(!source?.step)return [];
+ return profilesFromRecords(recordsForStep(source.step),source.step.translationMM,original,oriented,{detectLines:true});
 }
 export function stepHolesForModel(source,original,oriented){
  return stepDataForModel(source,original,oriented,{detectHoles:true});

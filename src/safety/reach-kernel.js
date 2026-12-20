@@ -9,6 +9,7 @@ export function createReachKernel(facets,tool){
  const k=roughingKernel();
  if(!k?.reach_init)return null;
  const n=facets.length,kind=['flat','ball','tapered-ball'].indexOf(tool.tool);
+ if(kind<0)return null;
  const slope=kind===2?Math.tan(tool.taperAngle*Math.PI/180):0,profile=cutterProfile(tool);
  const input=k.reach_init(n,kind,profile.radius,tool.diameter/2,profile.tangentRadius??0,profile.tangentZ??0,slope,tool.flute);
  if(!input)return null;

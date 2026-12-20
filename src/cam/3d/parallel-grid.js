@@ -6,6 +6,10 @@ export function createParallelGrid(model,p,h,limits,profile){
  const reference=p.operation==='parallel'?'OFICINA_PARALLEL_JS':p.operation==='contours2d'?'OFICINA_POCKET_JS':
   p.operation==='rough'||p.operation==='adaptive3d'&&!p.adaptiveEngagement?'OFICINA_CONVENTIONAL_JS':null;
  if(!reference||(typeof process!=='undefined'&&process.env?.[reference]==='1'))return null;
+ // The raster itself is tool-independent, but native contact supports
+ // only these three profiles. Never reinterpret a new cutter as a ball.
+ const kind=['flat','ball','tapered-ball'].indexOf(p.tool);
+ if(profile&&kind<0)return null;
  const k=roughingKernel();
  if(!k?.parallel_grid_init)return null;
  const [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);
@@ -28,7 +32,6 @@ export function createParallelGrid(model,p,h,limits,profile){
  // transfer, and retaining the Wasm heap here would expose unrelated bytes.
  const grid=envelope?{cells:new Float64Array(k.memory.buffer,k.parallel_grid_cells(),nx*ny).slice(),nx,ny,h,z}:{h};
  if(!profile)return {grid};
- const kind=p.tool==='flat'?0:p.tool==='ball'?1:2;
  k.parallel_grid_tool(kind,profile.radius,p.diameter/2,profile.tangentRadius??0,profile.tangentZ??0,
   kind===2?Math.tan(p.taperAngle*Math.PI/180):0,Math.min(h,p.step),p.allowance);
  return {grid,height(x,y){

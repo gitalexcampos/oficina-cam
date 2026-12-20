@@ -69,10 +69,12 @@ assert.ok(interrupted.getItem(APP_SETTINGS_TRANSACTION_KEY));assert.throws(()=>r
 offline=false;assert.equal(recoverAppSettingsImport(unavailable),true);assert.equal(recoverAppSettingsImport(unavailable),false);
 assert.deepEqual(Object.fromEntries(interrupted.data),Object.fromEntries(base.data),'startup recovery completes an interrupted rollback');
 // Pending transactions from before the V-bit seed flag must still roll back.
-const legacyBefore=JSON.parse(appSettingsSnapshot(base)).slice(0,-1);
-const legacy=memory([[APP_SETTINGS_TRANSACTION_KEY,JSON.stringify({version:1,before:legacyBefore})]]);
-assert.equal(recoverAppSettingsImport(legacy),true);
-assert.deepEqual(JSON.parse(appSettingsSnapshot(legacy)).slice(0,-1),legacyBefore);
+for(const [version,count] of [[1,11],[2,12]]){
+ const before=JSON.parse(appSettingsSnapshot(base)).slice(0,count);
+ const legacy=memory([[APP_SETTINGS_TRANSACTION_KEY,JSON.stringify({version,before})]]);
+ assert.equal(recoverAppSettingsImport(legacy),true);
+ assert.deepEqual(JSON.parse(appSettingsSnapshot(legacy)).slice(0,count),before);
+}
 for(const journal of ['invalid',JSON.stringify({version:1,before:[['unrelated','erase this']]})]){const corrupt=memory([['unrelated','keep'],[APP_SETTINGS_TRANSACTION_KEY,journal]]),before=Array.from(corrupt.data);assert.throws(()=>recoverAppSettingsImport(corrupt),error=>error.settingsRecoveryPending===true&&/inválido/.test(error.message));assert.deepEqual(Array.from(corrupt.data),before);}
 assert.throws(()=>recoverAppSettingsImport({getItem(){throw Error('Storage blocked');}}),error=>!error.settingsRecoveryPending&&/blocked/.test(error.message),'unavailable storage is distinct from a known interrupted transaction');
 const broken=memory([[TOOL_LIBRARY_KEY,'broken']]);assert.throws(()=>captureAppSettings(broken),/JSON/);assert.equal(broken.getItem(TOOL_LIBRARY_KEY),'broken');
