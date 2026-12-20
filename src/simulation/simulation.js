@@ -240,10 +240,12 @@ export function sweptTaperHeight(x,y,a,b,profile){
 function stockSampling(result,options,width,depth){
  const quality=options.quality??'standard';
  if(!['standard','detail','finish'].includes(quality))throw Error('Qualidade de simulação inválida.');
- const maxAxisSamples={standard:100,detail:400,finish:900}[quality];
+ const stages=result.operations?.map(entry=>entry.result)??[result];
+ const undercut=stages.some(({p})=>p.tool==='dovetail'||isSlotTool(p)||p.tool==='form'&&cutterProfile(p).lateral);
+ const maxAxisSamples=(undercut?{standard:400,detail:640,finish:900}:{standard:100,detail:400,finish:900})[quality];
  const extent=Math.max(width,depth);let requestedSpacing=result.p.resolution;
  if(quality!=='standard'){
-  const stages=result.operations?.map(entry=>entry.result)??[result],diameterDivisor=quality==='finish'?24:12,stepDivisor=quality==='finish'?8:4;
+  const diameterDivisor=quality==='finish'?24:12,stepDivisor=quality==='finish'?8:4;
   requestedSpacing=extent/(maxAxisSamples/2);
   for(const stage of stages){
    const p=stage.p;
@@ -258,11 +260,19 @@ function stockSampling(result,options,width,depth){
    if(p.operation==='parallel'&&Number.isFinite(p.step)&&p.step>0)requestedSpacing=Math.min(requestedSpacing,p.step/stepDivisor);
   }
  }
- // Keep the legacy default exactly; quality changes only the preview samples,
- // never the machining resolution, toolpath, cutter profile or exported NC.
+ // Resolve the lip, which may be much narrower than the cutter diameter.
+ // The finer grid is confined to simulations containing undercuts.
+ if(undercut){
+  requestedSpacing=Math.min(requestedSpacing,extent/(maxAxisSamples/2));
+  for(const {p,paths} of stages){
+   const lip=p.tool==='dovetail'?Math.min(p.flute,p.top-paths[0][0][2])*Math.tan(p.dovetailAngle*Math.PI/180):
+    isSlotTool(p)?(p.diameter-p.neckDiameter)/2:0;
+   if(lip>0)requestedSpacing=Math.min(requestedSpacing,lip/({standard:5,detail:9,finish:14}[quality]));
+  }
+ }
  const h=Math.max(requestedSpacing,extent/maxAxisSamples),count=length=>Math.max(1,quality==='standard'?Math.ceil(length/h):Math.min(maxAxisSamples,Math.ceil(length/h))),nx=count(width),ny=count(depth);
  const effectiveSpacing=Math.max(width/nx,depth/ny);
- return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny};
+ return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny,...(undercut?{undercut:true}:{})};
 }
 // Start a standalone undercut with the preparation the user confirmed. It
 // is part of the initial stock, so it is not counted as removal by a smooth
@@ -376,7 +386,12 @@ function removeColumnBand(stock,index,lo,hi){
    lo=Math.min(lo,holes[end]);hi=Math.max(hi,holes[end+1]);end+=2;
   }
  }
- if(depth<=0)return false;
+ if(depth<=1e-10)return false;
+ // A subsurface change can leave the height snapshot identical. Keep a
+ // per-cell revision for the renderer only when such changes actually occur.
+ if(holes||hi<top){
+  (stock.voidChanges??=new Float64Array(stock.heights.length))[index]=(stock.revision??0)+1;
+ }
  if(hi>=top){
   stock.heights[index]=lo;
   if(holes&&end>start){
@@ -390,7 +405,6 @@ function removeColumnBand(stock,index,lo,hi){
 }
 export function removeSweep(stock,a,b,p){
  const {nx,ny,dx,dy,x0,y0,heights}=stock,profile=cutterProfile(p),r=profile.radius;
- // A height field represents only material connected to the top opening.
  // For a hanging slot the wide head enters once at the actual plunge point.
  // Do not infer that point from the drawing: the user can reverse the path.
  const dovetail=p.tool==='dovetail',slot=isSlotTool(p);
@@ -417,38 +431,22 @@ export function removeSweep(stock,a,b,p){
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;
  const useProfile=special||p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit';
- const mouth=dovetail?profile.radiusAtHeight(Math.min(p.flute,stock.top-a[2])):r;
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
   const index=j*nx+i,x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
-  if(profile.lateral){
+  if(profile.lateral||dovetail||slot&&!plunge){
    // At fixed Z every horizontal cutter section sweeps a capsule.
    // The closest point on its centreline determines all cut intervals,
    // even for multiple lobes. The bearing and neck are never included.
+   if(!length2)continue;
    const vx=x-a[0],vy=y-a[1],t=Math.max(0,Math.min(1,(vx*ux+vy*uy)/length2));
-   const distance=Math.hypot(vx-t*ux,vy-t*uy),z=a[2]+profile.cutLow;
+   const distance=Math.hypot(vx-t*ux,vy-t*uy),z=a[2]+(profile.lateral?profile.cutLow:0);
    if(distance<=r)for(const [low,high] of profile.axialIntervalsAtRadius(distance)){
-    if(removeColumnBand(stock,index,z+low,z+high))changed=true;
+    const end=slot&&!p.neckCutting?Math.min(high,p.flute):high;
+    if(removeColumnBand(stock,index,z+low,z+end))changed=true;
    }
    continue;
   }
-  let radius=mouth;
-  if(dovetail){
-   // After a preceding operation, use the local surface, not the original
-   // top. The whole column down to the tip is exposed only inside this disk.
-   const depth=heights[index]-a[2];
-   if(depth<=0||depth>p.flute+1e-8)continue;
-   if(heights[index]!==stock.top)radius=profile.radiusAtHeight(Math.min(p.flute,depth));
-  }else if(slot&&!plunge){
-   const depth=heights[index]-a[2];
-   if(depth<=0)continue;
-   // Below an intact lip, only a cutting neck can expose a new column.
-   // Already open stock (e.g. a shoulder) can meet the whole flat head.
-   if(depth>p.flute+1e-8){
-    if(!p.neckCutting)continue;
-    radius=p.neckDiameter/2;
-   }
-  }
-  const cut=useProfile?sweptTaperHeight(x,y,a,b,profile):sweptHeight(x,y,a,b,radius,p.tool==='ball');
+  const cut=useProfile?sweptTaperHeight(x,y,a,b,profile):sweptHeight(x,y,a,b,r,p.tool==='ball');
   if(profile.barrel&&cut<heights[index]&&!barrelOpensColumn(profile,x,y,heights[index],a,b))continue;
   const next=Math.max(stock.bottom,Math.min(heights[index],cut));
   if(stock.formVoids?.has(index)){
@@ -462,7 +460,7 @@ export function removeSweep(stock,a,b,p){
 }
 export class Simulation {
  constructor(result,options={}){this.result=result;this.timingProfile=options.machine?validateMachineProfile(options.machine):3000;this.options={...options,...(options.machine?{machine:this.timingProfile}:{})};this.plan=simulationPlanSummary(result,this.timingProfile);this.stock=createStock(result,this.options);this.reset();}
- reset(){this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.formVoids?.clear();this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
+ reset(){this.safety?.reset();this.stock.heights.set(this.stock.initialHeights);this.stock.formVoids?.clear();this.stock.removed=0;this.stock.revision=(this.stock.revision??0)+1;this.stock.voidChanges?.fill(this.stock.revision);this.time=0;this.index=0;this.position=this.plan.start.slice();this.kind='ready';this.pathIndex=0;this.operationIndex=0;this.cursor=simulationMotionSegments(this.result,this.timingProfile);this.segment=null;this.lastSegment=null;}
  get currentSegment(){if(!this.segment&&this.index<this.plan.segmentCount)this.segment=this.cursor.next().value;return this.segment??this.lastSegment;}
  get currentParameters(){return this.result.operations?.[this.operationIndex].result.p??this.result.p;}
  advance(target,maxSegments=300,budgetMs=12){

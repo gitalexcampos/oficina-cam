@@ -161,8 +161,8 @@ export function drawSimulationTool(ctx,project,position,p,{transparent=false,lev
  return finishes[warning?level:neutral?'unknown':'cutter'][1];
 }
 
-// The stock renderer stores one height per XY sample. Show the nominal
-// cross section separately, using the actual programmed Z after NC rounding.
+// Keep the nominal section independent of the 3D stock sampling grid.
+// Use the actual programmed Z after NC rounding.
 export function dovetailSection(result){
  if(result.p.jointType==='male'){
   const {height,topWidth,rootWidth,capHeight}=result.dovetailTrace.section;
@@ -227,7 +227,7 @@ export function syncDovetailSection(doc,sim){
     (!cached.lateral||cached.pathIndex===pathIndex))return;
  const view={result,index:operationIndex,lang,pathIndex};
  sectionViews.set(canvas,view);
- // Keep the volume warning visible during later operations of a program.
+ // Keep the last relevant section visible during later operations.
  let op=result;
  if(result.operations){
   op=null;
@@ -246,7 +246,7 @@ export function syncDovetailSection(doc,sim){
  const title=panel.querySelector?.('strong'),note=panel.querySelector?.('.sim-note'),ctx=canvas.getContext('2d');
  if(op.formLateral){
   if(title)title.textContent='Seção nominal do perfil';
-  if(note)note.textContent='A vista superior preserva o teto do canal. O volume inclui os rebaixos internos. Rolamento e pescoço não removem material.';
+  if(note)note.textContent='O volume estimado inclui os rebaixos internos. O rolamento e o pescoço não removem material.';
   view.lateral=true;
   let local=pathIndex;
   if(result.operations)for(const entry of result.operations){
@@ -262,12 +262,12 @@ export function syncDovetailSection(doc,sim){
   (male?'Seção nominal do macho em T':hanger?'Seção nominal do rasgo Keyhole':'Seção nominal do canal em T'):
   (male?'Seção nominal do macho':'Seção nominal do canal');
  if(note)note.textContent=male?
-  (stepped&&op.p.jointRoughing==='none'?'A prévia pressupõe ombros já abertos. Os rebaixos sob o topo aparecem nesta seção e ficam fora do volume simulado.':
-   stepped?'A vista 3D mostra o topo do macho. Os rebaixos sob o topo aparecem nesta seção e ficam fora do volume simulado.':
-   'A vista 3D mostra o topo do macho. As laterais inclinadas sob o topo aparecem nesta seção e ficam fora do volume simulado.'):
-  hanger?'A prévia mostra a entrada circular e a abertura estreita. O rebaixo oculto aparece nesta seção e fica fora do volume simulado.':
-  stepped&&!op.p.neckCutting?'A prévia inclui o pré-rasgo informado. O rebaixo oculto aparece nesta seção e fica fora do volume simulado.':
-  'A vista 3D e o volume mostram apenas a abertura visível. O rebaixo aparece nesta seção.';
+  (stepped&&op.p.jointRoughing==='none'?'A prévia pressupõe ombros já abertos. O volume estimado inclui os rebaixos sob a cabeça do macho em T.':
+   stepped?'Gire a peça para ver os rebaixos sob a cabeça do macho em T. Eles entram no volume estimado.':
+   'Gire a peça para ver as laterais inclinadas do macho. O volume estimado inclui os rebaixos.'):
+  hanger?'A vista superior mostra a entrada circular e a abertura estreita. O volume estimado inclui o rebaixo interno.':
+  stepped&&!op.p.neckCutting?'A prévia pressupõe o pré-rasgo informado. O volume estimado inclui o rebaixo feito pela cabeça da fresa.':
+  'Gire a peça para ver o rebaixo pela lateral. O volume estimado inclui o corte sob a borda.';
  const top=male?section.topWidth:section.mouth,base=male?section.rootWidth:section.base,depth=section.depth;
  const scale=Math.min(342/Math.max(top,base),94/depth),x=256,y=90-depth*scale/2,b=180-y;
  const halfTop=top*scale/2,halfBase=base*scale/2;

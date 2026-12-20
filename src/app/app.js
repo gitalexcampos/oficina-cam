@@ -81,7 +81,7 @@ import {createFixtureManager} from '../safety/fixture-manager.js';
 import {validateFixtures,createFixtureCollisionQuery} from '../safety/fixtures.js';
 import {operationTimeEstimate,machiningTimeSummary,formatMachiningHours,renderMachiningEstimate} from '../cam/time-estimate.js';
 import {PATH_COLORS,motionDisplayParts,toolpathDisplay} from '../ui/path-display.js';
-import {createStockRenderer,stockMaterialShade} from '../simulation/stock-renderer.js';
+import {createStockRenderer,stockMaterialShade,drawUndercutCanvas} from '../simulation/stock-renderer.js';
 import {initSimulationTimeline} from '../simulation/simulation-timeline.js';
 import {createAssembly,addAssemblyModel,replaceAssemblySource,duplicateInstance,validateAssembly} from '../assembly/assembly.js';
 import {createAssemblyLinks,linkedSolidCraftSource} from '../assembly/assembly-solidcraft.js';
@@ -2340,6 +2340,7 @@ function drawStock(project){
  const visual={...stockAppearance(),preview:simPlaying||Math.abs(simTarget-sim.time)>1e-7};
  const s=sim.stock,rendered=stockRenderer.draw(ctx,s,project,W,H,visual);
  updateSimulationDetail(!rendered);if(rendered)return;
+ if(s.undercut||s.formVoids?.size){drawUndercutCanvas(ctx,s,project,W,H,visual);return;}
  // Bounded compatibility preview. Sample actual heights; never blur away ridges.
  const {nx,ny,dx,dy,x0,y0,heights,bottom}=s,step=Math.max(1,Math.ceil(Math.max(nx,ny)/120)),polys=[];
  const v=(i,j)=>[x0+i*dx,y0+j*dy,heights[Math.min(ny-1,j)*nx+Math.min(nx-1,i)]];

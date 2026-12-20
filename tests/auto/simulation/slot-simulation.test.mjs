@@ -80,7 +80,7 @@ for(const reverse of [false,true]){
   assert.deepEqual(dovetailSection(result),{depth:8,mouth:4,base:10,capHeight:5});
   const view=sectionDisplay(result);
   assert.match(view.title,/Keyhole/);
-  assert.match(view.note,/entrada circular/);
+  assert.match(view.note,/entrada circular.*volume estimado inclui o rebaixo/);
   assert.deepEqual(view.text,['4 mm','10 mm','8 mm']);
  });
 }
@@ -94,10 +94,13 @@ test('a smooth neck needs a pre-slot and cannot cut the top on its own',()=>{
  assert.equal(at(stock,24,21),0);
  assert.equal(simulationStockClearance(stock,componentGeometry(p).components,...row,0),null);
  removeSweep(stock,...row,p);
- assert.equal(stock.removed,0);
+ // The smooth neck leaves the mouth untouched, but both shoulders lose
+ // the head thickness. Material missing from the pilot isn't counted twice.
+ assert.ok(Math.abs(stock.removed-48*(p.diameter-p.slotWidth)*p.flute)<=48*p.flute*2*stock.dy);
+ assert.deepEqual(stock.formVoids.get(Math.floor(21/stock.dy)*stock.nx+Math.floor(24/stock.dx)),[-8,-5]);
  assert.deepEqual(stock.heights,stock.initialHeights);
  assert.equal(dovetailSection(result).mouth,5);
- assert.match(sectionDisplay(result).note,/pré-rasgo/);
+ assert.match(sectionDisplay(result).note,/pré-rasgo.*volume estimado inclui o rebaixo/);
  const untouched=createStock({...result,p:{...p,slotPrepared:false}},{quality:'detail'});
  removeSweep(untouched,...row,p);
  assert.equal(at(untouched,24,18),0);
@@ -122,5 +125,6 @@ test('several levels under the male cap preserve its width, prepared shoulders a
  assert.deepEqual(dovetailSection(result),{depth:8,topWidth:10,rootWidth:5,capHeight:3});
  const view=sectionDisplay(result);
  assert.match(view.title,/macho em T/);
+ assert.match(view.note,/ombros já abertos.*volume estimado inclui os rebaixos/);
  assert.deepEqual(view.text,['10 mm','5 mm','8 mm']);
 });

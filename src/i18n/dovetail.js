@@ -355,13 +355,13 @@ export const I18N_DOVETAIL={
   "fr": "Section nominale du profil",
   "ru": "Номинальное сечение профиля"
  },
- "A vista superior preserva o teto do canal. O volume inclui os rebaixos internos. Rolamento e pescoço não removem material.": {
-  "en": "The top view preserves the slot roof. The volume includes internal recesses. The bearing and neck do not remove material.",
-  "es": "La vista superior conserva el techo de la ranura. El volumen incluye los rebajes internos. El rodamiento y el cuello no eliminan material.",
-  "de": "Die Draufsicht erhält die Nutdecke. Das Volumen enthält die inneren Aussparungen. Anlauflager und Hals tragen kein Material ab.",
-  "it": "La vista dall’alto conserva il tetto della scanalatura. Il volume include gli incavi interni. Il cuscinetto e il collo non asportano materiale.",
-  "fr": "La vue de dessus conserve le plafond de la rainure. Le volume inclut les évidements internes. Le roulement et le col n’enlèvent pas de matière.",
-  "ru": "На виде сверху сохраняется свод паза. Объём учитывает внутренние выемки. Подшипник и шейка не снимают материал."
+ "O volume estimado inclui os rebaixos internos. O rolamento e o pescoço não removem material.": {
+  "en": "The estimated volume includes internal undercuts. The bearing and neck do not remove material.",
+  "es": "El volumen estimado incluye los rebajes internos. El rodamiento y el cuello no eliminan material.",
+  "de": "Das geschätzte Volumen umfasst innere Hinterschnitte. Anlauflager und Hals tragen kein Material ab.",
+  "it": "Il volume stimato include i sottosquadri interni. Il cuscinetto e il collo non asportano materiale.",
+  "fr": "Le volume estimé inclut les contre-dépouilles internes. Le roulement et le col n’enlèvent pas de matière.",
+  "ru": "Расчётный объём учитывает внутренние поднутрения. Подшипник и шейка не снимают материал."
  },
  "Desenhe a aresta de corte em R e Z. Configure o pescoço e o rolamento em Montagem.": {
   "en": "Draw the cutting edge in R and Z. Set up the neck and bearing under Assembly.",
@@ -1611,13 +1611,13 @@ export const I18N_DOVETAIL={
   "fr": "Section nominale de la rainure",
   "ru": "Номинальное сечение паза"
  },
- "A vista 3D e o volume mostram apenas a abertura visível. O rebaixo aparece nesta seção.": {
-  "en": "The 3D view and volume only account for the visible opening. This section shows the undercut.",
-  "es": "La vista 3D y el volumen solo reflejan la abertura visible. Esta sección muestra el rebaje interior.",
-  "de": "3D-Ansicht und Volumen berücksichtigen nur die sichtbare Öffnung. Dieser Querschnitt zeigt den Hinterschnitt.",
-  "it": "La vista 3D e il volume considerano solo l’apertura visibile. Questa sezione mostra il sottosquadro.",
-  "fr": "La vue 3D et le volume ne tiennent compte que de l’ouverture visible. Cette section montre la contre-dépouille.",
-  "ru": "Вид 3D и объём учитывают только видимую часть паза. На сечении показано поднутрение."
+ "Gire a peça para ver o rebaixo pela lateral. O volume estimado inclui o corte sob a borda.": {
+  "en": "Rotate the part to see the undercut from the side. The estimated volume includes the cut beneath the lip.",
+  "es": "Gire la pieza para ver el rebaje de lado. El volumen estimado incluye el corte bajo el borde.",
+  "de": "Drehen Sie das Werkstück, um den Hinterschnitt von der Seite zu sehen. Das geschätzte Volumen umfasst den Abtrag unter der Kante.",
+  "it": "Ruotare il pezzo per vedere il sottosquadro di lato. Il volume stimato include il taglio sotto il bordo.",
+  "fr": "Faites pivoter la pièce pour voir la contre-dépouille de côté. Le volume estimé inclut la coupe sous le rebord.",
+  "ru": "Поверните деталь, чтобы увидеть поднутрение сбоку. Расчётный объём учитывает съём под кромкой."
  },
  "Perfil de revolução inválido.": {
   "en": "Invalid profile of revolution.",
@@ -2099,13 +2099,13 @@ export const I18N_DOVETAIL={
   "fr": "Section nominale du tenon",
   "ru": "Номинальное сечение шипа"
  },
- "A vista 3D mostra o topo do macho. As laterais inclinadas sob o topo aparecem nesta seção e ficam fora do volume simulado.": {
-  "en": "The 3D view shows the top of the tenon. This section shows the sloping sides underneath, which are excluded from the simulated volume.",
-  "es": "La vista 3D muestra la parte superior de la espiga. Los lados inclinados inferiores aparecen en esta sección y quedan fuera del volumen simulado.",
-  "de": "Die 3D-Ansicht zeigt die Oberseite des Zapfens. Die schrägen Flanken darunter sind in diesem Schnitt sichtbar und im simulierten Volumen nicht enthalten.",
-  "it": "La vista 3D mostra la parte superiore del maschio. I fianchi inclinati sottostanti sono visibili in questa sezione e restano esclusi dal volume simulato.",
-  "fr": "La vue 3D montre le sommet du tenon. Les flancs inclinés situés dessous apparaissent dans cette section et sont exclus du volume simulé.",
-  "ru": "В 3D-виде показан верх шипа. Наклонные боковые поверхности под ним видны на этом сечении и не учитываются в моделируемом объёме."
+ "Gire a peça para ver as laterais inclinadas do macho. O volume estimado inclui os rebaixos.": {
+  "en": "Rotate the part to see the sloping sides of the tenon. The estimated volume includes the undercuts.",
+  "es": "Gire la pieza para ver los lados inclinados de la espiga. El volumen estimado incluye los rebajes.",
+  "de": "Drehen Sie das Werkstück, um die schrägen Flanken des Zapfens zu sehen. Das geschätzte Volumen umfasst die Hinterschnitte.",
+  "it": "Ruotare il pezzo per vedere i fianchi inclinati del maschio. Il volume stimato include i sottosquadri.",
+  "fr": "Faites pivoter la pièce pour voir les flancs inclinés du tenon. Le volume estimé inclut les contre-dépouilles.",
+  "ru": "Поверните деталь, чтобы увидеть наклонные грани шипа. Расчётный объём учитывает поднутрения."
  },
  "Use a fresa rabo de andorinha na Gravação em Linha de 3 eixos ou em linhas retas no Contorno 2D.": {
   "en": "Use a dovetail cutter for 3-axis Trace or straight lines in 2D Contour.",
@@ -2475,37 +2475,37 @@ export const I18N_DOVETAIL={
   "fr": "Section nominale de la rainure en trou de serrure",
   "ru": "Номинальное сечение навесного паза"
  },
- "A vista 3D mostra o topo do macho. Os rebaixos sob o topo aparecem nesta seção e ficam fora do volume simulado.": {
-  "en": "The 3D view shows the top of the tenon. The undercuts below it appear in this cross-section and are excluded from the simulated volume.",
-  "es": "La vista 3D muestra la parte superior de la espiga. Los rebajes inferiores aparecen en esta sección y quedan fuera del volumen simulado.",
-  "de": "Die 3D-Ansicht zeigt die Oberseite des Zapfens. Die Hinterschnitte darunter sind in diesem Querschnitt dargestellt und im simulierten Volumen nicht enthalten.",
-  "it": "La vista 3D mostra la parte superiore del maschio. I sottosquadri sottostanti sono visibili in questa sezione e sono esclusi dal volume simulato.",
-  "fr": "La vue 3D montre le dessus du tenon. Les contre-dépouilles situées en dessous apparaissent sur cette coupe et sont exclues du volume simulé.",
-  "ru": "В 3D показан верх шипа. Поднутрения под ним видны на этом сечении и не учитываются в объёме симуляции."
+ "Gire a peça para ver os rebaixos sob a cabeça do macho em T. Eles entram no volume estimado.": {
+  "en": "Rotate the part to see the undercuts beneath the T-shaped head. They count toward the estimated volume.",
+  "es": "Gire la pieza para ver los rebajes bajo la cabeza de la espiga en T. Se incluyen en el volumen estimado.",
+  "de": "Drehen Sie das Werkstück, um die Hinterschnitte unter dem T-Kopf zu sehen. Sie zählen zum geschätzten Volumen.",
+  "it": "Ruotare il pezzo per vedere i sottosquadri sotto la testa del maschio a T. Sono inclusi nel volume stimato.",
+  "fr": "Faites pivoter la pièce pour voir les contre-dépouilles sous la tête du tenon en T. Elles sont incluses dans le volume estimé.",
+  "ru": "Поверните деталь, чтобы увидеть поднутрения под головкой Т-образного шипа. Они входят в расчётный объём."
  },
- "A prévia mostra a entrada circular e a abertura estreita. O rebaixo oculto aparece nesta seção e fica fora do volume simulado.": {
-  "en": "The preview shows the round entry hole and narrow opening. The hidden undercut appears in this cross-section and is excluded from the simulated volume.",
-  "es": "La vista previa muestra el orificio circular de entrada y la abertura estrecha. El rebaje oculto aparece en esta sección y queda fuera del volumen simulado.",
-  "de": "Die Vorschau zeigt das runde Eintrittsloch und die schmale Öffnung. Der verdeckte Hinterschnitt ist in diesem Querschnitt dargestellt und im simulierten Volumen nicht enthalten.",
-  "it": "L’anteprima mostra il foro di ingresso circolare e l’apertura stretta. Il sottosquadro nascosto è visibile in questa sezione ed è escluso dal volume simulato.",
-  "fr": "L’aperçu montre le trou d’entrée circulaire et l’ouverture étroite. La contre-dépouille cachée apparaît sur cette coupe et est exclue du volume simulé.",
-  "ru": "В предпросмотре видны круглое входное отверстие и узкая прорезь. Скрытое поднутрение показано на этом сечении и не учитывается в объёме симуляции."
+ "A vista superior mostra a entrada circular e a abertura estreita. O volume estimado inclui o rebaixo interno.": {
+  "en": "The top view shows the round entry hole and narrow opening. The estimated volume includes the internal undercut.",
+  "es": "La vista superior muestra el orificio circular de entrada y la abertura estrecha. El volumen estimado incluye el rebaje interno.",
+  "de": "Die Draufsicht zeigt die runde Eintrittsbohrung und die schmale Öffnung. Das geschätzte Volumen umfasst den inneren Hinterschnitt.",
+  "it": "La vista dall’alto mostra il foro circolare di ingresso e l’apertura stretta. Il volume stimato include il sottosquadro interno.",
+  "fr": "La vue de dessus montre le trou d’entrée circulaire et l’ouverture étroite. Le volume estimé inclut la contre-dépouille interne.",
+  "ru": "Сверху видны круглое входное отверстие и узкая прорезь. Расчётный объём учитывает внутреннее поднутрение."
  },
- "A prévia inclui o pré-rasgo informado. O rebaixo oculto aparece nesta seção e fica fora do volume simulado.": {
-  "en": "The preview includes the specified pilot slot. The hidden undercut appears in this cross-section and is excluded from the simulated volume.",
-  "es": "La vista previa incluye la ranura previa indicada. El rebaje oculto aparece en esta sección y queda fuera del volumen simulado.",
-  "de": "Die Vorschau enthält die angegebene Vornut. Der verdeckte Hinterschnitt ist in diesem Querschnitt dargestellt und im simulierten Volumen nicht enthalten.",
-  "it": "L’anteprima include la scanalatura preliminare indicata. Il sottosquadro nascosto è visibile in questa sezione ed è escluso dal volume simulato.",
-  "fr": "L’aperçu inclut la rainure préparatoire indiquée. La contre-dépouille cachée apparaît sur cette coupe et est exclue du volume simulé.",
-  "ru": "В предпросмотре учтён заданный предварительный паз. Скрытое поднутрение показано на этом сечении и не учитывается в объёме симуляции."
+ "A prévia pressupõe o pré-rasgo informado. O volume estimado inclui o rebaixo feito pela cabeça da fresa.": {
+  "en": "The preview assumes the specified pilot slot is already open. The estimated volume includes the undercut made by the cutter head.",
+  "es": "La vista previa supone que la ranura previa indicada ya está abierta. El volumen estimado incluye el rebaje hecho por la cabeza de la fresa.",
+  "de": "Die Vorschau setzt die angegebene Vornut voraus. Das geschätzte Volumen umfasst den vom Fräskopf erzeugten Hinterschnitt.",
+  "it": "L’anteprima presuppone che la scanalatura preliminare indicata sia già aperta. Il volume stimato include il sottosquadro prodotto dalla testa della fresa.",
+  "fr": "L’aperçu suppose que la rainure préparatoire indiquée est déjà ouverte. Le volume estimé inclut la contre-dépouille usinée par la tête de la fraise.",
+  "ru": "В предпросмотре заданный предварительный паз уже открыт. Расчётный объём учитывает поднутрение, выполненное головкой фрезы."
  },
- "A prévia pressupõe ombros já abertos. Os rebaixos sob o topo aparecem nesta seção e ficam fora do volume simulado.": {
-  "en": "The preview assumes the shoulders have already been cleared. The undercuts below the top appear in this cross-section and are excluded from the simulated volume.",
-  "es": "La vista previa supone que los hombros ya están despejados. Los rebajes bajo la cabeza de la espiga aparecen en esta sección y quedan fuera del volumen simulado.",
-  "de": "Die Vorschau setzt bereits freigefräste Schultern voraus. Die Hinterschnitte unter dem Zapfenkopf sind in diesem Querschnitt dargestellt und im simulierten Volumen nicht enthalten.",
-  "it": "L’anteprima presuppone che gli spallamenti siano già stati liberati. I sottosquadri sotto la testa del maschio sono visibili in questa sezione e sono esclusi dal volume simulato.",
-  "fr": "L’aperçu suppose que les épaulements sont déjà dégagés. Les contre-dépouilles sous la tête du tenon apparaissent sur cette coupe et sont exclues du volume simulé.",
-  "ru": "В предпросмотре предполагается, что заплечики уже обработаны. Поднутрения под головкой шипа показаны на этом сечении и не учитываются в объёме симуляции."
+ "A prévia pressupõe ombros já abertos. O volume estimado inclui os rebaixos sob a cabeça do macho em T.": {
+  "en": "The preview assumes the shoulders are already clear. The estimated volume includes the undercuts beneath the T-shaped head.",
+  "es": "La vista previa supone que los hombros ya están despejados. El volumen estimado incluye los rebajes bajo la cabeza de la espiga en T.",
+  "de": "Die Vorschau setzt bereits freigefräste Schultern voraus. Das geschätzte Volumen umfasst die Hinterschnitte unter dem T-Kopf.",
+  "it": "L’anteprima presuppone che gli spallamenti siano già liberi. Il volume stimato include i sottosquadri sotto la testa del maschio a T.",
+  "fr": "L’aperçu suppose que les épaulements sont déjà dégagés. Le volume estimé inclut les contre-dépouilles sous la tête du tenon en T.",
+  "ru": "В предпросмотре заплечики уже обработаны. Расчётный объём учитывает поднутрения под головкой Т-образного шипа."
  },
  "Troque a fresa reta pela fresa de acabamento e confira o zero Z.": {
   "en": "Switch from the flat end mill to the finishing cutter and verify Z zero.",

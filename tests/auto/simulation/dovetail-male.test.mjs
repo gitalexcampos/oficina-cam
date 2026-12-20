@@ -16,8 +16,7 @@ const program=mode=>{
  return {p:params,modelSize,operations:[{result:rough},{result:finish}]};
 };
 
-// Verify the height field preserves the wide top, independent of the
-// narrower root that exists only in the cross section.
+// Verify the height field preserves the wide top above the narrower root.
 for(const mode of ['full','limited']){
  const result=program(mode),stock=createStock(result,{quality:'detail'});
  for(const {result:stage} of result.operations){
@@ -52,13 +51,14 @@ result.operations.unshift({result:socket});
 const sim={result,operationIndex:0};
 syncDovetailSection(doc,sim);
 assert.equal(title.textContent,'Seção nominal do canal');
+assert.match(note.textContent,/volume estimado inclui o corte sob a borda/);
 assert.equal(panel.hidden,false);
 assert.equal(fills[0],'#162632');
 sim.operationIndex=1;syncDovetailSection(doc,sim);
 assert.equal(panel.hidden,true); // Previous socket is not a male roughing section.
 sim.operationIndex=2;syncDovetailSection(doc,sim);
 assert.equal(panel.hidden,false);assert.equal(title.textContent,'Seção nominal do macho');
-assert.match(note.textContent,/fora do volume/);
+assert.match(note.textContent,/laterais inclinadas.*volume estimado inclui os rebaixos/);
 assert.equal(fills[0],'#9c784b');
 assert.deepEqual(labels,['11,9 mm','8,908 mm','6 mm']);
 const [,leftFoot,leftTop,rightTop,rightFoot]=strokes[0];
