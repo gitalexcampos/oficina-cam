@@ -20,11 +20,11 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
    page.setDefaultTimeout(6500);
    page.on('pageerror',e=>failures.push(e.message));
    await page.goto(file(lang));
-   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('a[download]').click()]);
+   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('a[download="Rosette.dxf"]').click()]);
    assert.equal(download.suggestedFilename(),'Rosette.dxf');
    assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf')));
    const ids=await page.locator('#manual-nav [data-chapter]').evaluateAll(links=>links.map(a=>a.dataset.chapter));
-   assert.equal(ids.length,39);
+   assert.equal(ids.length,43);
    assert.deepEqual(ids.filter(id=>id.startsWith('novidades')),['novidades']);
    for(const width of [1440,390]){
     await page.setViewportSize({width,height:width===390?844:960});

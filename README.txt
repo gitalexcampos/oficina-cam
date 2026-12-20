@@ -1,4 +1,4 @@
-OFICINA CAM 0.95.0
+OFICINA CAM 0.96.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.95.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0
+Arquivos da versão 0.96.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,12 +19,12 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.95.0
+NOVIDADES DA VERSÃO 0.96.0
 
-- Guarde até 32 configurações em um arquivo .ofcam. Duplique uma configuração com ou sem operações, importe de outro projeto e escolha quais origens CAD compartilhar.
-- Em configurações compatíveis, reaproveite o estoque anterior e exporte em conjunto. Confira cada origem e o espaço para reposicionamento antes de retomar após a pausa.
-- A biblioteca inclui fresas para encaixes, arredondamento de bordas, acabamento com barril e perfis personalizados. Na vista lateral, confira a remoção sob a borda dos canais.
-- O Estlcam recebe programas XYZ com uma ferramenta por arquivo. DDCS 4.1 e Expert aceitam indexação 3+1. LinuxCNC e FluidNC têm novas opções de origem, troca de ferramenta e refrigeração.
+- Crie e teste pós-processadores personalizados offline. Comece com os exemplos FANUC e SINUMERIK ou crie um cadastro do zero. Salve a revisão no projeto e compartilhe arquivos .ofpost.
+- Exporte operações compatíveis para o MASSO G3. No Estlcam, confira a saída lateral da fresa rabo de andorinha e confirme que ela está livre antes da subida.
+- No Desbaste 2D, termine cada cavidade antes de avançar para a próxima ou percorra todas por camada.
+- Prepare furos e assentos para parafusos, frese roscas e use rosqueamento rígido nas máquinas compatíveis. Confira a ferramenta, o sincronismo do spindle e os limites do pós.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 

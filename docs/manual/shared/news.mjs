@@ -2,86 +2,80 @@
 export const newsChapters={
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.95.0 · Multiple setups, specialty cutters and post-processor updates.",
- html:`<h2 id="novidades-calculo">From project to machining</h2>
-<p>Store <a href="#projetos-montagens">up to 32 setups</a> in one file. Duplicate with or without operations, share CAD updates when needed and reuse stock between compatible setups.</p>
-<p>See <a href="#ferramentas-especiais">specialty cutters</a> for joints, edge rounding and finishing. Inspect a side view to see the lip over a slot and the curved cut left by a barrel mill.</p>
-<h2 id="novidades-simulacao">Simulation and output</h2>
-<p>Use <a href="#gcode-estlcam">Estlcam</a> for XYZ jobs with one tool per file. Review the new work offset, tool change and coolant options for LinuxCNC and FluidNC.</p>
-<p>On DDCS 4.1 and DDCS Expert, check the A axis and G54 Z0 before using 3+1 indexing. XY arcs with R are optional and experimental.</p>
-<p><a href="#quatro-eixos">Four-axis setup</a> · <a href="#zeramento-a">Set G54 and A0</a> · <a href="#rotativo">Rotary operations</a></p>
-<p><a href="#simulacao">Simulation and finish inspection</a> · <a href="#fixadores">Workholding fixtures</a> · <a href="#maquinas">Machines and machining time</a> · <a href="#gcode">Export and post-processors</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Hole and thread milling, pocket order and custom post-processors.",
+ html:`<h2 id="novidades-calculo">Holes, threads and pockets</h2>
+<p>Open <a href="#furacao">Drilling</a> to mill a hole with a helix or in circular layers. For experimental thread milling, check the pitch and clearance inside the pilot hole or around the boss.</p>
+<p>Choose a <a href="#furacao-ciclos">drilling cycle</a> or machine a <a href="#furacao-alojamentos">screw seat</a>. <a href="#furacao-macho">Rigid tapping</a> requires LinuxCNC and verified spindle synchronization.</p>
+<p>In <a href="#desbaste-2d-ordem">2D Roughing</a>, finish one pocket before moving to the next or cut all pockets at each depth.</p>
+<h2 id="novidades-simulacao">Post-processors and NC preview</h2>
+<p>Use the <a href="#pos-processadores">editor</a> to create and share .ofpost profiles. Follow the <a href="#pos-fanuc">FANUC example</a> and check the NC preview before a dry run.</p>
+<p>Review <a href="#gcode-masso">MASSO G3</a> drilling cycles and the <a href="#gcode-estlcam">Estlcam</a> pause before retracting a dovetail cutter. Compare <a href="#pos-operacoes">supported operations</a> on DDCS Expert and FluidNC. Before 3+1 indexing, <a href="#zeramento-a">check G54 Z0 and A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.96.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.95.0 · Várias configurações, fresas especiais e melhorias nos pós-processadores.",
- html:`<h2 id="novidades-calculo">Do projeto à usinagem</h2>
-<p>Guarde <a href="#projetos-montagens">até 32 configurações</a> em um arquivo. Duplique com ou sem operações, compartilhe o CAD quando necessário e aproveite o estoque anterior em montagens compatíveis.</p>
-<p>Consulte as <a href="#ferramentas-especiais">fresas especiais</a> para encaixes, arredondamentos e acabamento. Confira de lado o material preservado acima do canal e o corte curvo da fresa barril.</p>
-<h2 id="novidades-simulacao">Simulação e saída</h2>
-<p>O <a href="#gcode-estlcam">Estlcam</a> recebe programas XYZ de uma ferramenta por arquivo. No LinuxCNC e no FluidNC, confira as novas opções de origem, troca de ferramenta e refrigeração.</p>
-<p>No DDCS 4.1 e no DDCS Expert, confira o eixo A e o G54 Z0 antes de usar a indexação 3+1. Os arcos XY com R são opcionais e experimentais.</p>
-<p><a href="#quatro-eixos">Configuração de quatro eixos</a> · <a href="#zeramento-a">Zeramento do G54 e do eixo A</a> · <a href="#rotativo">Operações rotativas</a></p>
-<p><a href="#simulacao">Simulação e inspeção do acabamento</a> · <a href="#fixadores">Suportes de fixação da peça</a> · <a href="#maquinas">Máquinas e tempo de usinagem</a> · <a href="#gcode">Exportação e pós-processadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Fresamento de furos e roscas, ordem das cavidades e pós-processadores personalizados.",
+ html:`<h2 id="novidades-calculo">Furos, roscas e cavidades</h2>
+<p>Abra <a href="#furacao">Furação</a> para fresar um furo em hélice ou em camadas circulares. No rosqueamento com fresa, ainda experimental, confira o passo e a folga no pré-furo ou ao redor do ressalto.</p>
+<p>Escolha um <a href="#furacao-ciclos">ciclo de furação</a> ou usine um <a href="#furacao-alojamentos">alojamento de parafuso</a>. O <a href="#furacao-macho">rosqueamento rígido com macho</a> exige LinuxCNC e sincronismo verificado do spindle.</p>
+<p>No <a href="#desbaste-2d-ordem">Desbaste 2D</a>, conclua uma cavidade antes de passar à próxima ou usine todas a cada camada.</p>
+<h2 id="novidades-simulacao">Pós-processadores e prévia do código NC</h2>
+<p>Use o <a href="#pos-processadores">editor</a> para criar e compartilhar perfis .ofpost. Siga o <a href="#pos-fanuc">exemplo FANUC</a> e confira a prévia do código NC antes do teste em vazio.</p>
+<p>Consulte os ciclos de furação do <a href="#gcode-masso">MASSO G3</a> e a pausa do <a href="#gcode-estlcam">Estlcam</a> antes de retrair a fresa rabo de andorinha. Compare as <a href="#pos-operacoes">operações aceitas</a> pelo DDCS Expert e pelo FluidNC. Antes de indexar em 3+1, <a href="#zeramento-a">confira G54 Z0 e A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.96.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.95.0 · Varias configuraciones, fresas especiales y mejoras en los posprocesadores.",
- html:`<h2 id="novidades-calculo">Del proyecto al mecanizado</h2>
-<p>Guarda <a href="#projetos-montagens">hasta 32 configuraciones</a> en un archivo. Duplica con o sin operaciones, comparte los cambios de CAD cuando lo necesites y reutiliza el material de configuraciones compatibles.</p>
-<p>Consulta las <a href="#ferramentas-especiais">fresas especiales</a> para ensambles, redondeos y acabado. En la vista lateral se aprecia el material conservado sobre la ranura y el corte curvo de la fresa de barril.</p>
-<h2 id="novidades-simulacao">Simulación y salida</h2>
-<p>Usa <a href="#gcode-estlcam">Estlcam</a> para trabajos XYZ con una herramienta por archivo. Revisa las nuevas opciones de origen, cambio de herramienta y refrigeración en LinuxCNC y FluidNC.</p>
-<p>En DDCS 4.1 y DDCS Expert, comprueba el eje A y G54 Z0 antes de indexar en 3+1. Los arcos XY con R son opcionales y experimentales.</p>
-<p><a href="#quatro-eixos">Configuración de cuatro ejes</a> · <a href="#zeramento-a">Ajuste de G54 y A0</a> · <a href="#rotativo">Operaciones rotativas</a></p>
-<p><a href="#simulacao">Simulación e inspección del acabado</a> · <a href="#fixadores">Soportes de fijación de la pieza</a> · <a href="#maquinas">Máquinas y tiempo de mecanizado</a> · <a href="#gcode">Exportación y posprocesadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Fresado de agujeros y roscas, orden de las cavidades y posprocesadores personalizados.",
+ html:`<h2 id="novidades-calculo">Agujeros, roscas y cavidades</h2>
+<p>Abre <a href="#furacao">Taladrado</a> para fresar un agujero en hélice o en capas circulares. En el fresado de roscas, aún experimental, comprueba el paso y la holgura en el agujero previo o alrededor del resalte.</p>
+<p>Elige un <a href="#furacao-ciclos">ciclo de taladrado</a> o mecaniza un <a href="#furacao-alojamentos">alojamiento para tornillo</a>. El <a href="#furacao-macho">roscado rígido con macho</a> requiere LinuxCNC y la sincronización verificada del husillo.</p>
+<p>En <a href="#desbaste-2d-ordem">Desbaste 2D</a>, termina una cavidad antes de pasar a la siguiente o mecaniza todas en cada capa.</p>
+<h2 id="novidades-simulacao">Posprocesadores y vista previa del código NC</h2>
+<p>Usa el <a href="#pos-processadores">editor</a> para crear y compartir perfiles .ofpost. Sigue el <a href="#pos-fanuc">ejemplo de FANUC</a> y revisa la vista previa del código NC antes de la prueba en vacío.</p>
+<p>Consulta los ciclos de taladrado de <a href="#gcode-masso">MASSO G3</a> y la pausa de <a href="#gcode-estlcam">Estlcam</a> antes de retirar la fresa de cola de milano. Compara las <a href="#pos-operacoes">operaciones admitidas</a> por DDCS Expert y FluidNC. Antes de indexar en 3+1, <a href="#zeramento-a">comprueba G54 Z0 y A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.96.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.95.0 · Plusieurs montages, fraises spéciales et améliorations des postprocesseurs.",
- html:`<h2 id="novidades-calculo">Du projet à l’usinage</h2>
-<p>Enregistrez <a href="#projetos-montagens">jusqu’à 32 montages</a> dans un fichier. Dupliquez-les avec ou sans opérations, partagez les mises à jour de la CAO au besoin et réutilisez le brut entre montages compatibles.</p>
-<p>Consultez les <a href="#ferramentas-especiais">fraises spéciales</a> pour les assemblages, les arrondis et la finition. La vue latérale montre la matière conservée au-dessus de la rainure et la coupe courbe de la fraise tonneau.</p>
-<h2 id="novidades-simulacao">Simulation et sortie</h2>
-<p>Utilisez <a href="#gcode-estlcam">Estlcam</a> pour les usinages XYZ à un seul outil par fichier. Vérifiez les nouvelles options d’origine, de changement d’outil et d’arrosage pour LinuxCNC et FluidNC.</p>
-<p>Sur DDCS 4.1 et DDCS Expert, vérifiez l’axe A et G54 Z0 avant l’indexation 3+1. Les arcs XY avec R sont facultatifs et expérimentaux.</p>
-<p><a href="#quatro-eixos">Configuration des quatre axes</a> · <a href="#zeramento-a">Réglage de G54 et de A0</a> · <a href="#rotativo">Opérations rotatives</a></p>
-<p><a href="#simulacao">Simulation et contrôle de la finition</a> · <a href="#fixadores">Dispositifs de bridage</a> · <a href="#maquinas">Machines et temps d’usinage</a> · <a href="#gcode">Exportation et postprocesseurs</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Fraisage de trous et de filets, ordre des poches et postprocesseurs personnalisés.",
+ html:`<h2 id="novidades-calculo">Trous, filetages et poches</h2>
+<p>Ouvrez <a href="#furacao">Perçage</a> pour fraiser un trou en hélice ou par passes circulaires. Pour le fraisage de filets, encore expérimental, vérifiez le pas et le dégagement dans l’avant-trou ou autour du bossage.</p>
+<p>Choisissez un <a href="#furacao-ciclos">cycle de perçage</a> ou usinez un <a href="#furacao-alojamentos">logement de vis</a>. Le <a href="#furacao-macho">taraudage rigide</a> exige LinuxCNC et une synchronisation vérifiée de la broche.</p>
+<p>Dans <a href="#desbaste-2d-ordem">Ébauche 2D</a>, terminez une poche avant de passer à la suivante ou usinez toutes les poches à chaque profondeur.</p>
+<h2 id="novidades-simulacao">Postprocesseurs et aperçu du code CN</h2>
+<p>Utilisez l’<a href="#pos-processadores">éditeur</a> pour créer et partager des profils .ofpost. Suivez l’<a href="#pos-fanuc">exemple FANUC</a> et vérifiez l’aperçu du code CN avant un essai à vide.</p>
+<p>Consultez les cycles de perçage de <a href="#gcode-masso">MASSO G3</a> et la pause d’<a href="#gcode-estlcam">Estlcam</a> avant le retrait de la fraise à queue d’aronde. Comparez les <a href="#pos-operacoes">opérations prises en charge</a> par DDCS Expert et FluidNC. Avant l’indexation 3+1, <a href="#zeramento-a">vérifiez G54 Z0 et A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.96.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.95.0 · Mehrere Aufspannungen, Spezialfräser und aktualisierte Postprozessoren.",
- html:`<h2 id="novidades-calculo">Vom Projekt zur Bearbeitung</h2>
-<p>Speichern Sie <a href="#projetos-montagens">bis zu 32 Aufspannungen</a> in einer Datei. Duplizieren Sie diese mit oder ohne Operationen, teilen Sie bei Bedarf CAD-Änderungen und übernehmen Sie das Restmaterial aus kompatiblen Aufspannungen.</p>
-<p>Unter <a href="#ferramentas-especiais">Spezialfräser</a> finden Sie Werkzeuge für Verbindungen, Kanten und Schlichtarbeiten. Die Seitenansicht zeigt das verbleibende Material über der Nut und den gekrümmten Schnitt eines Tonnenfräsers.</p>
-<h2 id="novidades-simulacao">Simulation und Ausgabe</h2>
-<p><a href="#gcode-estlcam">Estlcam</a> erhält XYZ-Programme mit einem Werkzeug pro Datei. Prüfen Sie für LinuxCNC und FluidNC die neuen Optionen für Nullpunktverschiebung, Werkzeugwechsel und Kühlmittel.</p>
-<p>Prüfen Sie bei DDCS 4.1 und DDCS Expert vor der 3+1-Indexierung die A-Achse und G54 Z0. XY-Bögen mit R sind optional und experimentell.</p>
-<p><a href="#quatro-eixos">Vier Achsen einrichten</a> · <a href="#zeramento-a">G54 und A0 einrichten</a> · <a href="#rotativo">Rotationsbearbeitung</a></p>
-<p><a href="#simulacao">Simulation und Oberflächenkontrolle</a> · <a href="#fixadores">Spannmittel</a> · <a href="#maquinas">Maschinen und Bearbeitungszeit</a> · <a href="#gcode">Export und Postprozessoren</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Bohrungs- und Gewindefräsen, Taschenreihenfolge und eigene Postprozessoren.",
+ html:`<h2 id="novidades-calculo">Bohrungen, Gewinde und Taschen</h2>
+<p>Unter <a href="#furacao">Bohren</a> können Sie Bohrungen schraubenförmig oder in kreisförmigen Zustellungen fräsen. Prüfen Sie beim experimentellen Gewindefräsen die Steigung und den Freiraum in der Vorbohrung oder um den Zapfen.</p>
+<p>Wählen Sie einen <a href="#furacao-ciclos">Bohrzyklus</a> oder fertigen Sie eine <a href="#furacao-alojamentos">Schraubensenkung</a>. <a href="#furacao-macho">Synchrones Gewindebohren</a> setzt LinuxCNC und eine geprüfte Spindelsynchronisation voraus.</p>
+<p>Beim <a href="#desbaste-2d-ordem">2D-Schruppen</a> können Sie jede Tasche vollständig ausräumen oder alle Taschen auf jeder Tiefenstufe bearbeiten.</p>
+<h2 id="novidades-simulacao">Postprozessoren und NC-Vorschau</h2>
+<p>Im <a href="#pos-processadores">Editor</a> können Sie eigene .ofpost-Profile erstellen und weitergeben. Folgen Sie dem <a href="#pos-fanuc">FANUC-Beispiel</a> und prüfen Sie die NC-Vorschau vor dem Probelauf ohne Werkstück.</p>
+<p>Lesen Sie die Hinweise zu den Bohrzyklen von <a href="#gcode-masso">MASSO G3</a> und zum Halt in <a href="#gcode-estlcam">Estlcam</a> vor dem Rückzug des Schwalbenschwanzfräsers. Vergleichen Sie die <a href="#pos-operacoes">unterstützten Operationen</a> für DDCS Expert und FluidNC. Prüfen Sie vor der 3+1-Indexierung <a href="#zeramento-a">G54 Z0 und A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.96.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.95.0 · Più piazzamenti, frese speciali e aggiornamenti dei postprocessor.",
- html:`<h2 id="novidades-calculo">Dal progetto alla lavorazione</h2>
-<p>Salva <a href="#projetos-montagens">fino a 32 piazzamenti</a> in un file. Duplicali con o senza operazioni, condividi gli aggiornamenti CAD quando serve e riutilizza il grezzo tra piazzamenti compatibili.</p>
-<p>Consulta le <a href="#ferramentas-especiais">frese speciali</a> per incastri, arrotondamenti e finitura. La vista laterale mostra il materiale rimasto sopra la cava e il taglio curvo della fresa a barile.</p>
-<h2 id="novidades-simulacao">Simulazione e uscita</h2>
-<p>Usa <a href="#gcode-estlcam">Estlcam</a> per lavorazioni XYZ con un utensile per file. Controlla le nuove opzioni per origine, cambio utensile e refrigerante in LinuxCNC e FluidNC.</p>
-<p>Su DDCS 4.1 e DDCS Expert verifica l’asse A e G54 Z0 prima dell’indicizzazione 3+1. Gli archi XY con R sono opzionali e sperimentali.</p>
-<p><a href="#quatro-eixos">Configurazione a quattro assi</a> · <a href="#zeramento-a">Azzeramento di G54 e A0</a> · <a href="#rotativo">Operazioni rotative</a></p>
-<p><a href="#simulacao">Simulazione e controllo della finitura</a> · <a href="#fixadores">Dispositivi di fissaggio</a> · <a href="#maquinas">Macchine e tempi di lavorazione</a> · <a href="#gcode">Esportazione e post-processori</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.95.0 ↗</a></p>
+ summary:"Oficina CAM 0.96.0 · Fresatura di fori e filetti, ordine delle tasche e postprocessor personalizzati.",
+ html:`<h2 id="novidades-calculo">Fori, filetti e tasche</h2>
+<p>Apri <a href="#furacao">Foratura</a> per fresare un foro a elica o con passate circolari. Per la fresatura di filetti, ancora sperimentale, controlla il passo e lo spazio libero nel preforo o attorno al risalto.</p>
+<p>Scegli un <a href="#furacao-ciclos">ciclo di foratura</a> o lavora una <a href="#furacao-alojamentos">sede per vite</a>. La <a href="#furacao-macho">maschiatura rigida</a> richiede LinuxCNC e la sincronizzazione verificata del mandrino.</p>
+<p>In <a href="#desbaste-2d-ordem">Sgrossatura 2D</a>, completa una tasca prima di passare alla successiva oppure lavora tutte le tasche a ogni livello.</p>
+<h2 id="novidades-simulacao">Postprocessor e anteprima del codice NC</h2>
+<p>Usa l’<a href="#pos-processadores">editor</a> per creare e condividere profili .ofpost. Segui l’<a href="#pos-fanuc">esempio FANUC</a> e controlla l’anteprima del codice NC prima della prova a vuoto.</p>
+<p>Consulta i cicli di foratura di <a href="#gcode-masso">MASSO G3</a> e la pausa di <a href="#gcode-estlcam">Estlcam</a> prima della retrazione della fresa a coda di rondine. Confronta le <a href="#pos-operacoes">operazioni supportate</a> da DDCS Expert e FluidNC. Prima dell’indicizzazione 3+1, <a href="#zeramento-a">verifica G54 Z0 e A0</a>.</p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.96.0 ↗</a></p>
 `
 }
 };

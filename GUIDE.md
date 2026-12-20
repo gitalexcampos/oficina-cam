@@ -1,8 +1,8 @@
-# Oficina CAM 0.95.0 project guide
+# Oficina CAM 0.96.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.95.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.96.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0)
 
 ## Illustrated manuals
 
@@ -10,14 +10,14 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.95.0
+## What’s new in 0.96.0
 
-- Keep up to 32 setups in one `.ofcam` file. Duplicate with or without operations, import setups from another project and choose which CAD sources to share.
-- Reuse previous stock and combine compatible setups in one program. Verify work offsets and the path between setups before resuming at each stop.
-- Use specialty cutters for joints, edge rounding and barrel finishing, or define a custom tool profile. Inspect material removed beneath a surviving lip in the side view.
-- Estlcam supports XYZ jobs with one tool per file. DDCS 4.1 and Expert support 3+1 indexing. LinuxCNC and FluidNC add work offset, tool change and coolant options.
+- Create and test custom post-processors offline. Start from the FANUC or SINUMERIK example, or build a controller profile from scratch. Save a revision in the project and exchange profiles as `.ofpost` files.
+- Export compatible jobs for MASSO G3. Use the Estlcam dovetail workflow only after checking the lateral exit and confirming that the tool is clear.
+- Finish each pocket before moving to the next in 2D Roughing, or work by depth across pockets.
+- Prepare holes and screw seats, mill threads or use rigid tapping on supported machines. Check tool dimensions, spindle synchronization and post compatibility.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.95.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.96.0.md)
 
 ## Four-axis setup
 
