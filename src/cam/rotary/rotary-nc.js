@@ -54,16 +54,16 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment){
+function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
- for(const line of gcodeLines(r,{postProcessor:'mach3',linearArcs:post?.ddcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
+ for(const line of gcodeLines(r,{postProcessor:'mach3',linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
   if(line==='M30')continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
-  }else if(!/^(?:[GMTFSXYZIJKPQ][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
+  }else if((line.includes('R')&&!ddcsArcs)||!/^(?:[GMTFSXYZIJKPQR][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
   yield line;
  }
 }
@@ -127,6 +127,14 @@ export function createRotaryProgram(entries,options,engine){
  // angular feed up beyond the requested limit.
  const safeZ=Math.ceil((lift-1e-9)*1000)/1000,rate=Math.floor(degreesPerMinute*1000)/1000;
  if(!Number.isFinite(safeZ)||safeZ>1000000)fail('setup');
+ // The fourth motor is always the physical axis around X. The DDCS channel
+ // name is only an output convention, independent of the chuck side and of
+ // the direction already used for the poses, swept volume and simulation.
+ const ddcs=post?.ddcsIndexed;
+ const setup=guard?.axis?.ddcsIndex??{letter:'A',stopMs:0,settleMs:1};
+ if(ddcs&&(startAngle!==0||!['A','B'].includes(setup.letter)||
+    !Number.isInteger(setup.stopMs)||setup.stopMs<0||setup.stopMs>60000||
+    !Number.isInteger(setup.settleMs)||setup.settleMs<1||setup.settleMs>60000))fail('setup');
  const groups=[];
  let indexSeconds=0,toolChanges=0,previous=startAngle;
  for(let i=0;i<entries.length;){
@@ -156,10 +164,20 @@ export function createRotaryProgram(entries,options,engine){
   groups.push({angle,program,indexSeconds:seconds,...(acceleration?{rampSeconds:Math.min(seconds/2,speed/acceleration)}:{})});
   toolChanges+=program.toolChanges;indexSeconds+=seconds;previous=angle;
  }
+ const ddcsIndex=ddcs?Object.freeze({postProcessor,letter:setup.letter,stopMs:setup.stopMs,settleMs:setup.settleMs,
+  rate,safeZ,angles:Object.freeze(groups.map(g=>g.angle)),reverse:options.reverse===true}):undefined;
  function* emit(context={}){
   const {ncTranslator,ncOperationName,ncToolName,language}=context;
   const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
-  const comment=(...args)=>'('+tr(...args)+')';
+  const comment=(key,...args)=>{
+   const text=tr(key,...args);
+   // Only the generated label can be remapped. Never rewrite operator names.
+   if(ddcsIndex?.letter==='B'){
+    if(key==='frame')return '('+text.replace(' - A ',' - B ')+')';
+    if(key==='index'||key==='op')return '('+text.replace(' / A',' / B')+')';
+   }
+   return '('+text+')';
+  };
   yield* [comment('title'),comment('frame'),comment('start'),comment('change'),comment('drive'),
    comment('clearance',format(safeZ),format(sweepRadius),format(liftClearance)),comment('travel')];
   if(guard?.outputWarning)yield guard.warningFor?.(context)??guard.outputWarning;
@@ -188,7 +206,7 @@ export function createRotaryProgram(entries,options,engine){
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail,post,language,fixture);
+    yield* indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs);
     prior=entry;
    }
   }
@@ -197,11 +215,12 @@ export function createRotaryProgram(entries,options,engine){
  // Preflight the entire program, including late operations, before
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
  function* lines(options={}){
-  if(post||options.manualPause===true||options.language){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,options);return;}
+  if(post||options.manualPause===true||options.language){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex});return;}
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
  const seq={groups,toolChanges,indexSeconds,safeZ,lines,postProcessor};
+ if(ddcsIndex)seq.ddcsIndex=ddcsIndex;
  guard?.verify(seq,engine);
  return seq;
 }

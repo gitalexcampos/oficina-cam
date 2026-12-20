@@ -75,6 +75,14 @@ fs.mkdirSync(folder,{recursive:true});
      await select.selectOption(id);
      const canPause=!['mach4','grbl','linuxcnc','estlcam'].includes(id);
      assert.equal(await pause.isVisible(),canPause);
+     const arcs=page.locator('#post-ddcs-arcs'),canUseR=['ddcs41','ddcsexpert'].includes(id);
+     assert.equal(await arcs.isVisible(),canUseR);
+     assert.equal(await arcs.isDisabled(),!canUseR);
+     assert.equal(await arcs.isChecked(),false);
+     if(canUseR){
+      assert.equal((await page.locator('#post-ddcs-arcs-note').textContent()).includes('Somente arcos'),lang==='pt');
+      await arcs.check();
+     }
      if(id==='estlcam'){
       assert.equal(await select.inputValue(),id);
       assert.equal(await page.locator('#post-processor-modes').textContent(),'XYZ · G0 · G1 · G2 · G3');

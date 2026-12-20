@@ -654,6 +654,6 @@ export function mountRotary(kit,host){
  language();
  return {readSides,setSides,validateSides,refreshSides,configure,create,bind,fit,canOrient,reorient,exampleTool,stockAxis:kit.rotaryStockAxis,multi,calculateBatch,resetBatch,stopBatch,batchRows,applyStock,stockAccess:()=>{if(session&&!stockEdited)updateAccess();},demo:kit.rotaryDemoModel,refresh,language,program,simulated,render,detail,describe,progress,frame,
   hardware,changeMachine,resetCheck,verifyResult,protect,exclusionText,highlight,clearFrame:()=>renderer?.clear(),draw,tr,
-  outputWarning,confirmOutput:preview=>kit.confirmRotaryOutput(host.state().machine,preview,tr),
+  outputWarning,confirmOutput:(preview,seq)=>kit.confirmRotaryOutput(host.state().machine,preview,tr,document,seq?.ddcsIndex),
   ensureApplied(){if(get('angle').valueAsNumber!==session.view.angle)refError('pending');}};
 }

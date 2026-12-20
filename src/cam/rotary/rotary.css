@@ -90,7 +90,12 @@ body.has-rotary #panel-stock .hint,body.has-rotary #panel-stock #stock-summary{d
 #rotary-output-confirm p{margin:12px 0}
 #rotary-output-missing,#rotary-output-warning{border-left:3px solid #f5b85c;color:#ffdc97;background:#f7bb5812;padding:9px 12px;font-size:13px;line-height:1.45}
 #rotary-output-confirm label{display:flex;align-items:flex-start;gap:9px;color:inherit;font-size:13px;cursor:pointer;margin:18px 0}
-#rotary-output-ack{width:16px;height:16px;flex:none;accent-color:#ffcb72;margin:2px 0 0}
+#rotary-output-ack,#rotary-output-ddcs-ack{width:16px;height:16px;flex:none;accent-color:#ffcb72;margin:2px 0 0}
+#rotary-output-confirm[data-ddcs]{width:min(580px,94vw);font-size:13px}
+#rotary-output-confirm[data-ddcs] :is(p,h2,label){margin:0 0 10px}
+#rotary-output-confirm[data-ddcs] #rotary-output-title{border-top:1px solid #46596f;padding-top:10px;font-size:16px}
+#rotary-output-ddcs-data{background:#15374d;color:#b9e2ff;padding:8px 10px;border-left:3px solid #68baf0;font-variant-numeric:tabular-nums}
+#rotary-output-ddcs-params{color:#ffdc97;font-size:12px}
 #rotary-output-confirm>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:9px}
 #rotary-output-confirm button{padding:8px 11px;white-space:normal;width:auto;min-height:34px;border-radius:5px;line-height:1.4}
 #rotary-output-review{background:#245a81;border:1px solid #5ea0d3;color:#fff}

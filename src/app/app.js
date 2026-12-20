@@ -616,7 +616,7 @@ function setProjectPostProcessor(id,{dirty=true}={}){
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
 function exportLines(r){
- const options={postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true};
+ const options={postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true,ddcsArcs:$('post-ddcs-arcs')?.checked===true};
  if(r.rotaryNC){
   if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
   return r.rotaryNC.lines(options);
@@ -629,7 +629,7 @@ function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(
 // Simulation builds the same verified geometry but needs no export consent.
 async function checkedOutputTarget(preview){
  const r=exportTarget();
- const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,selectedPostProcessor,$('post-manual-pause')?.checked]);
+ const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,selectedPostProcessor,$('post-manual-pause')?.checked,$('post-ddcs-arcs')?.checked]);
  const key=identity();
  if(typeof verifyCurrentStock==='function')verifyCurrentStock(r);
  await fixtureManager?.assertExport(r);
@@ -637,7 +637,7 @@ async function checkedOutputTarget(preview){
   if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
   return r;
  }
- const decision=await rotaryUI.confirmOutput(preview);
+ const decision=await rotaryUI.confirmOutput(preview,r.rotaryNC);
  if(decision==='cancel')return;
  if(key!==identity())throw Error(rotaryUI.tr('outputChanged'));
  if(decision==='review')camWorkspace.open('setup','machine',{force:true});
@@ -2984,7 +2984,7 @@ async function outputSetups(ids,preview){
   const live={document:captureProjectState(true),entries};
   const jobs=setupOutputJobs(book,live,ids,selectedPostProcessor,selectedMachine);
   const post=getPostProcessor(selectedPostProcessor);
-  const options={postProcessor:post.id,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true};
+  const options={postProcessor:post.id,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true,ddcsArcs:$('post-ddcs-arcs')?.checked===true};
   const chunks=ncTextChunks(setupProgramLines(jobs,options));
   if(preview){
    const title=document.createElement('h2'),pre=document.createElement('pre');

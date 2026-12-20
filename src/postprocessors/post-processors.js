@@ -13,8 +13,8 @@ export const postProcessors=Object.freeze([
  Object.freeze({id:'mach4',adaptMotion:true,name:'Mach4',extension:'tap',supportsToolChanges:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'fluidnc',adaptMotion:true,name:'FluidNC',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'ddcs31',adaptMotion:true,name:'DDCS 3.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true,ddcs:true}),
- Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
- Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
+ Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
+ Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
  Object.freeze({id:'estlcam',adaptMotion:true,name:'Estlcam',extension:'nc',supportsToolChanges:false,singleSetup:true}),
 ]);
 export function getPostProcessor(id='mach3'){
@@ -71,9 +71,14 @@ export function* ncHeaderLines(lines,post,language){
   else yield line;
  }
 }
-export function postOutputLine(line,post,rotary=false){
+function radiusBlock(line){
+ const words=/^G[23] X-?\d+\.\d{3} Y-?\d+\.\d{3} Z-?\d+\.\d{3} R(\d+\.\d{6})(?: F(\d+\.\d{3}))?$/.exec(line);
+ return !!words&&Number(words[1])>0&&(words[2]===undefined||Number(words[2])>0);
+}
+export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
  if(line.startsWith('('))return postComment(line.slice(1,-1),post);
- if((line.includes('A')&&!(rotary&&post.indexed))||!/^(?:[GMTFSXYZAIJKPQ][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
+ if((line.includes('A')&&!(rotary&&post.indexed))||(line.includes('R')&&!(ddcsArcs&&post.ddcsIndexed&&radiusBlock(line)))||
+    !/^(?:[GMTFSXYZAIJKPQR][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
  if(post.id==='grbl'&&line.length>79){
   // Whitespace is not significant in RS274. Preserve all numeric digits and
   // keep the whole motion on one block; never split axes or truncate a word.
@@ -85,9 +90,9 @@ export function postOutputLine(line,post,rotary=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p,language){
+export function* postProcessLines(lines,post,p,language,ddcsArcs=false){
  if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language);return;}
- if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language);return;}
+ if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
@@ -146,13 +151,20 @@ function* estlcamBlocks(lines,post,p,language){
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary,language){
+function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
  const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
  const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
  const mach4=post.id==='mach4',label=post.name.toUpperCase();
  const sync=post.ddcs?'G4 P1':'G4 P0';
  let inverse=false,exact=false,seenHeader=false;
  const invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const indexed=rotary&&post.ddcsIndexed;
+ let position=0,indexState='idle';
+ if(indexed&&(!ddcsIndex||ddcsIndex.postProcessor!==post.id||!['A','B'].includes(ddcsIndex.letter)||
+    !Array.isArray(ddcsIndex.angles)||!ddcsIndex.angles.length||!(ddcsIndex.safeZ>0)||!Number.isFinite(ddcsIndex.safeZ)||
+    !Number.isFinite(ddcsIndex.rate)||ddcsIndex.rate<1||ddcsIndex.rate>360000||
+    !Number.isInteger(ddcsIndex.stopMs)||ddcsIndex.stopMs<0||ddcsIndex.stopMs>60000||
+    !Number.isInteger(ddcsIndex.settleMs)||ddcsIndex.settleMs<1||ddcsIndex.settleMs>60000))invalid();
  for(let line of lines){
   if(line.startsWith('(')){
    if(!post.supportsToolChanges&&line.startsWith('(M6 -'))continue;
@@ -160,11 +172,14 @@ function* controllerBlocks(lines,post,rotary,language){
     seenHeader=true;
     yield postComment('OFICINA CAM - '+label,post);
     if(rotary){
-     yield message('absolute');
+     if(indexed){
+      yield* ncCommentLines(tr('ddcsIndex',ddcsIndex.letter,ddcsIndex.rate,ddcsIndex.stopMs,ddcsIndex.settleMs),post,language);
+      yield* ncCommentLines(tr(post.id==='ddcs41'?'ddcs41Index':'expertIndex'),post,language);
+     }else yield message('absolute');
      if(post.id==='ddcs31')yield message('firmware');
      if(mach4)yield message('check');
     }
-    if(post.ddcs)yield message('ddcs');
+    if(post.ddcs)yield message(ddcsArcs?'ddcsRadius':'ddcs');
     if(!mach4)yield message('blend');
    }
    // OP contains an operator-supplied name, never controller instructions.
@@ -174,6 +189,30 @@ function* controllerBlocks(lines,post,rotary,language){
    }
    yield* ncCommentLines(line.slice(1,-1),post,language);
    continue;
+  }
+  // Recognize the complete stopped index sequence, never substitute A in
+  // arbitrary geometry, comments or a coordinated move. The generated
+  // source always contains a plain G1 A... F...; emit the wire name here.
+  if(indexed){
+   if(indexState==='lift'){
+    if(line!=='G0 Z'+ddcsIndex.safeZ.toFixed(3))invalid();
+    yield line;yield sync;indexState='turn';continue;
+   }
+   if(indexState==='turn'){
+    const angle=ddcsIndex.angles[position++];
+    if(!Number.isFinite(angle)||Math.abs(angle)>360||
+       line!=='G1 A'+angle.toFixed(3)+' F'+ddcsIndex.rate.toFixed(3))invalid();
+    yield 'G1 '+ddcsIndex.letter+line.slice(4);
+    yield 'G4 P'+ddcsIndex.settleMs;
+    indexState='idle';continue;
+   }
+   if(/[AB]/.test(line))invalid();
+   if(indexState==='armed'&&line==='M5'){
+    yield 'M5';
+    if(ddcsIndex.stopMs)yield 'G4 P'+ddcsIndex.stopMs;
+    indexState='lift';continue;
+   }
+   indexState=line==='G54 G61'?'armed':'idle';
   }
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
    if(inverse)invalid();
@@ -213,17 +252,17 @@ function* controllerBlocks(lines,post,rotary,language){
    continue;
   }
   if(post.ddcs){
-   if(/^(?:G[23] |G1[89]\b)/.test(line))invalid();
+   if(/^G1[89]\b/.test(line)||/^G[23] /.test(line)&&!(ddcsArcs&&radiusBlock(line)))invalid();
    if(line==='G4 P3')line='G4 P3000';
    else if(/^G4 /.test(line))invalid();
   }
-  yield postOutputLine(line,post,rotary);
+  yield postOutputLine(line,post,rotary,ddcsArcs);
   // Neither DDCS nor FluidNC guarantees Mach-style G61. Drain the planner
   // at protected arrivals, including rotary segments timed from rest.
   // Dwell is non-interpolated. Every G93 move still carries its own F.
   if(!mach4&&(exact||/^G0 /.test(line))&&/^(?:G[0123] |[XYZA])/.test(line))yield sync;
  }
- if(inverse)invalid();
+ if(inverse||indexed&&(indexState!=='idle'||position!==ddcsIndex.angles.length))invalid();
 }
 
 // Only for preset cutters of identical gauge length. A bare M0 avoids
@@ -250,10 +289,10 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
  else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);
- const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName};
+ const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
   const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
-  return post.id==='mach3'?source:controllerBlocks(source,post,true,language);
+  return post.id==='mach3'?source:controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();

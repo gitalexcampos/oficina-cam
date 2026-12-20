@@ -44,6 +44,9 @@ export function renderPostProcessorUI(document,id){
  const single=document.getElementById('post-tool-change-note');if(single)single.hidden=post.supportsToolChanges||canPause;
  const pauseGroup=document.getElementById('post-manual-pause-field');if(pauseGroup)pauseGroup.hidden=!canPause;
  // Do not carry the opt-in across controller changes or project restores.
+ const arcs=document.getElementById('post-ddcs-arcs'),arcsGroup=document.getElementById('post-ddcs-arcs-field');
+ if(arcsGroup)arcsGroup.hidden=!post.ddcsIndexed;
+ if(arcs){arcs.checked=false;arcs.disabled=!post.ddcsIndexed;}
  const pause=document.getElementById('post-manual-pause');
  if(pause){
   pause.checked=false;pause.disabled=!canPause;

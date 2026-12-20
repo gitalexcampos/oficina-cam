@@ -57,7 +57,17 @@ export const rotaryChapters=[
 <p>Para repetir uma operação existente, deixe somente ela marcada e use <strong>Repetir em A</strong>. Quatro posições com incremento de 90° já incluem a original. Recalcule as cópias. O programa aceita até 20 operações. Para o cálculo em lote use bloco, silhueta sem abas ou furos manuais. Selecione faces, cavidades e outras regiões locais separadamente em cada posição.</p>
 <h2 id="indexado-limites">Verifique a sustentação da peça e o giro</h2>
 <p>A profundidade para em G54 Z0 ou acima dele, inclusive na furação. A penetração na placa de sacrifício fica indisponível. Programe o lado oposto para alcançá-lo. O modo 3+1 não usa a altura da operação anterior nem o redesbaste por material restante. A simulação acumula a remoção entre as posições selecionadas, embora cada percurso seja calculado com o eixo parado.</p>
-<p>Use <strong>Simular selecionadas</strong>. Confira no grupo de corte a retração, o giro e a próxima entrada. Operações consecutivas no mesmo ângulo compartilham a posição. Revise os ângulos absolutos na ordem da árvore e o Z seguro comum. Confira o material perto das castanhas, do contraponto e do centro. Resolva os alertas de colisão antes de exportar.</p>`
+<p>Use <strong>Simular selecionadas</strong>. Confira no grupo de corte a retração, o giro e a próxima entrada. Operações consecutivas no mesmo ângulo compartilham a posição. Revise os ângulos absolutos na ordem da árvore e o Z seguro comum. Confira o material perto das castanhas, do contraponto e do centro. Resolva os alertas de colisão antes de exportar.</p>
+<h2 id="indexado-ddcs">DDCS 4.1 e Expert · preparação para o giro indexado</h2>
+<p>Em <strong>Máquina → Quarto eixo A paralelo a X → DDCS 4.1 / Expert · 3+1</strong>, escolha a letra A ou B usada pelo controlador. A letra só muda o endereço no arquivo. O eixo físico continua paralelo a X e o Oficina CAM usa A na geometria. Esses dois pós permitem girar entre os cortes e mantêm o eixo parado durante o corte XYZ. Entre indexações, os cortes XYZ admitem a opção <a href="#gcode-ddcs-r">Arcos XY com R</a>. O corte simultâneo com G93 está indisponível nesses perfis.</p>
+<p>Antes de confirmar a configuração para a prévia ou a exportação, confira a máquina real e a versão do firmware.</p>
+<ul><li>Verifique se o eixo é independente, em graus, sem vínculo com outro motor ou com o spindle. Confira o zero físico de trabalho a 0° e o sentido de giro em relação à prévia. Use ângulos absolutos acumulados, sem retorno cíclico a zero.</li>
+<li>Confirme que um giro isolado com G1 usa o avanço F do programa em °/min. Confira os limites de velocidade, o G0 interpolado e a ausência de retorno automático ao terminar com M30.</li></ul>
+<table><thead><tr><th>DDCS</th><th>Confira no controlador</th></tr></thead><tbody>
+<tr><td>4.1</td><td>Mapeamento #033–035, modo cíclico #036 desativado e letra #039. Confira o canal do servospindle em #188–189. Verifique #101 em G-code, a proteção #117 e #120 em interpolação.</td></tr>
+<tr><td>Expert</td><td>Confira a letra #443 e o tipo rotativo #449 do quarto eixo, a calibração #9 e o mapeamento #488–492, se disponível. Verifique o spindle em #79–80, #60 em G Code, Ignore F desativado, #72 em interpolação, o limite #222 e #230 em No Action.</td></tr>
+</tbody></table>
+<aside class="warning">A espera extra após M5 e antes do giro começa em 0 ms. A estabilização após o giro começa em 1 ms. Ajuste cada espera até 60 000 ms conforme a montagem. Os tempos não detectam a parada do spindle nem o travamento do eixo. Verifique a parada, a fixação e a folga real antes de usinar.</aside>`
 },
 {
  id:'rotativo',title:'Operações com giro contínuo',

@@ -568,10 +568,10 @@ function ncReferenceWriter(origin,safe){
    const [x,y,z]=toWork(point,origin);
    lines.push((drill?'G1':'G1 X'+f(x)+' Y'+f(y))+' Z'+f(z)+' F'+feed(v));
   },
-  arc(arc,plane,v){
+  arc(arc,plane,v,rWord){
    if(active!==plane.code){lines.push(plane.code);active=plane.code;}
    const [x,y,z]=arc.endPoint;
-   const offsets=arc.center.map((value,k)=>plane.offsets[k]+(value-arc.startPoint[plane.axes[k]]).toFixed(6));
+   const offsets=rWord?['R'+rWord]:arc.center.map((value,k)=>plane.offsets[k]+(value-arc.startPoint[plane.axes[k]]).toFixed(6));
    lines.push((arc.clockwise?'G2':'G3')+' X'+f(x)+' Y'+f(y)+' Z'+f(z)+' '+offsets.join(' ')+' F'+feed(v));
   },
   exact:value=>lines.push(value?'G61':'G64'),
@@ -581,6 +581,19 @@ function ncReferenceWriter(origin,safe){
  };
 }
 
+// A positive R encodes only the minor arc. Recover its centre from the
+// actual NC words and reject ill-conditioned or geometrically different
+// results. Never fit new arcs to unverified portions of the toolpath.
+function ddcsArcRadius(arc){
+ const [x,y,z]=arc.startPoint,[u,v,w]=arc.endPoint;
+ if(z!==w||!(arc.sweep>0&&arc.sweep<Math.PI-1e-6))return null;
+ const dx=u-x,dy=v-y,chord=Math.hypot(dx,dy),word=arc.radius.toFixed(6),r=Number(word);
+ if(!(chord>=.002&&r>chord/2))return null;
+ const h=(arc.clockwise?-1:1)*Math.sqrt((r-chord/2)*(r+chord/2))/chord;
+ const cx=(x+u)/2-dy*h,cy=(y+v)/2+dx*h;
+ const error=Math.hypot(cx-arc.center[0],cy-arc.center[1])+Math.abs(r-arc.radius);
+ return error<=.000002&&arc.maxDeviation+error<=arc.tolerance?word:null;
+}
 function* ncMotionLines(result,origin,hybridStops,writer,arcMode){
  // DDCS revisions do not share an unambiguous IJK mode. Estlcam accepts
  // only partial XY arcs. Sample unsupported planes before modal compaction,
@@ -590,6 +603,10 @@ function* ncMotionLines(result,origin,hybridStops,writer,arcMode){
   if(arcMode==='all'||arcMode==='xy'&&plane.code==='G17'&&
      (arc.startPoint[0]!==arc.endPoint[0]||arc.startPoint[1]!==arc.endPoint[1])){
    writer.arc(arc,plane,feed);return;
+  }
+  if(arcMode==='radius'&&plane.code==='G17'){
+   const word=ddcsArcRadius(arc);
+   if(word){writer.arc(arc,plane,feed,word);return;}
   }
   let start=true;
   for(const point of mach3ArcSamples(arc,origin,.001)){
@@ -658,7 +675,7 @@ function* compactMach3Motion(lines){
   const command=line.match(/^(G0|G1|G2|G3)\s/);
   if(!command){if(line==='G61'||line==='G64')motion=null;yield line;continue;}
   const mode=command[1],next=position.slice(),words=[];let nextFeed=feed,hasAxis=false;
-  for(const match of line.matchAll(/([XYZFIJK])(-?\d+(?:\.\d+)?)/g)){
+  for(const match of line.matchAll(/([XYZFIJKR])(-?\d+(?:\.\d+)?)/g)){
    const letter=match[1],value=Number(match[2]);
    if(letter==='F')nextFeed=value;else{if('XYZ'.includes(letter)){next['XYZ'.indexOf(letter)]=value;hasAxis=true;}words.push(letter+match[2]);}
   }
@@ -719,14 +736,17 @@ export function* postOperationLines(result,options={},inProgram=false){
  }
  assertDovetailMotion(result);
  const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
- const arcMode=post.ddcs||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
- const native=createNcKernel(post,origin,result.p.safe);
+ const radius=options.ddcsArcs===true&&options.linearArcs!==true&&
+  (post.ddcsIndexed||post.id==='mach3'&&options.indexed===true&&getPostProcessor(options.indexedPost).ddcsIndexed);
+ const arcMode=radius?'radius':post.ddcs||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
+ // The native writer has no positive-radius dialect.
+ const native=radius?null:createNcKernel(post,origin,result.p.safe);
  function* source(){
   yield* ncHeaderLines(gcodeHeader(result,origin,stops,options),post,options.language);
   if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),arcMode);
  }
  function* checkedSource(){
-  for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post);yield line;}
+  for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post,false,radius);yield line;}
  }
  // The three original native dialects already include motion and
  // termination. New controllers also adapt the native motion stream.
@@ -736,7 +756,7 @@ export function* postOperationLines(result,options={},inProgram=false){
   function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,arcMode);}
   yield* postProcessLines(combined(),post,result.p,options.language);return;
  }
- if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p,options.language);
+ if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p,options.language,radius);
  if(native)yield* ncMotionLines(result,origin,stops,native,arcMode);
 }
 export function* gcodeLines(result,options={}){

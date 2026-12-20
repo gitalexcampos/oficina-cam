@@ -210,7 +210,7 @@ export function validateControllerProgram(program,post,manualPause=false){
   }
  }
 }
-function* controllerProgramLines(program,post,manual,language){
+function* controllerProgramLines(program,post,manual,language,ddcsArcs){
  const tr=ncTranslator(language,ncProgramMessages);
  const comment=text=>ncCommentLines(text,post,language);
  yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
@@ -221,7 +221,7 @@ function* controllerProgramLines(program,post,manual,language){
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
   yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool,language)+' / D'+p.diameter.toFixed(3));
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
-  for(const line of postOperationLines(entry.result,{postProcessor:post.id,language},true))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
+  for(const line of postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs},true))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
  if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
 }
@@ -237,8 +237,8 @@ export function* programGcodeLines(program,options={}){
   const emit=post.id==='mach4'?machProgramLines:controllerProgramLines;
   // Two bounded-memory passes catch even a malformed late operation before
   // the download/stream receives its first line. No full NC copy is retained.
-  for(const line of emit(program,post,manual,options.language)){/* Preflight. */}
-  yield* emit(program,post,manual,options.language);return;
+  for(const line of emit(program,post,manual,options.language,options.ddcsArcs)){/* Preflight. */}
+  yield* emit(program,post,manual,options.language,options.ddcsArcs);return;
  }
  // T was previously a comment-only label (1..999). A real Mach3 tool-select
  // word is limited to 0..255; keep old projects readable, but reject an invalid

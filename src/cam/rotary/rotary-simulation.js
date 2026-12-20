@@ -66,6 +66,10 @@ function indexedCutHistory(field,stock){
 }
 function makePlan(seq,machine,engine,perOperation){
  let time=0,previous=null,angle=0,end=null,count=0;
+ // DDCS separates the safe-Z rapid and the turn with G4 P1. The optional
+ // spindle stop and settling waits are stationary, not angular travel.
+ const beforeIndex=seq.ddcsIndex?(seq.ddcsIndex.stopMs+1)/1000:0;
+ const afterIndex=seq.ddcsIndex?seq.ddcsIndex.settleMs/1000:0;
  const groups=seq.groups.map(({angle:to,indexSeconds,program,rampSeconds=0})=>{
   const origin=program.origin.position;
   // A sidebar summary only needs numbers. Use a short-lived cache key so the
@@ -76,15 +80,15 @@ function makePlan(seq,machine,engine,perOperation){
   // Each Mach3 batch ends at the common lift. The next starts there too.
   // Tool changes precede indexing. The spindle dwell precedes the XY rapid.
   const change=engine.requiresToolChange(previous,first)?machine.toolChangeSeconds:0;
-  const turnStart=time+change,turnEnd=turnStart+indexSeconds;
+  const turnStart=time+change+beforeIndex,turnEnd=turnStart+indexSeconds;
   const transfer=engine.stoppedLinearMotionDuration(before,start,'rapid',machine.rapidFeed,machine);
-  const travelStart=turnEnd+3,travelEnd=travelStart+transfer;
+  const ready=turnEnd+afterIndex,travelStart=ready+3,travelEnd=travelStart+transfer;
   if(perOperation)program.operations.forEach((op,i)=>perOperation.push({
-   id:op.id,duration:(timing.operationDurations[i]??0)+(i===0?change+indexSeconds+transfer:0)
+   id:op.id,duration:(timing.operationDurations[i]??0)+(i===0?change+beforeIndex+indexSeconds+afterIndex+transfer:0)
   }));
   const g={program,origin,from:angle,angle:to,rampSeconds,start:time,turnStart,turnEnd,travelStart,travelEnd,
-   before,at:start,offset:turnEnd+transfer,cutDuration:timing.duration,
-   end:turnEnd+transfer+timing.duration,firstOperation:count};
+   before,at:start,offset:ready+transfer,cutDuration:timing.duration,
+   end:ready+transfer+timing.duration,firstOperation:count};
   time=g.end;count+=program.operations.length;
   end=subtract(timing.end,origin);previous=program.operations.at(-1);angle=to;
   return g;

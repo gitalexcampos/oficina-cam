@@ -1,6 +1,17 @@
 // This module is part of the optional A-axis bundle. A machine registration
 // only describes hardware. Indexed machining is enabled in the stock setup.
 const words={
+ ddcsLetter:['Letra no programa CNC','NC axis letter','Letra en el programa CNC','Achsbuchstabe im NC-Programm','Lettera asse nel programma CNC','Lettre de l’axe dans le programme CN','Буква оси в УП'],
+ stopMs:['Espera após M5 antes do giro','Wait after M5 before turning','Espera tras M5 antes del giro','Wartezeit nach M5 vor der Drehung','Attesa dopo M5 prima della rotazione','Attente après M5 avant rotation','Пауза после M5 до поворота'],
+ settleMs:['Espera após o giro','Wait after indexing','Espera tras el giro','Wartezeit nach der Drehung','Attesa dopo la rotazione','Attente après rotation','Пауза после поворота'],
+ ddcsHint:[
+  'Escolha a letra configurada no DDCS para o eixo físico paralelo a X. As esperas são temporizadas e não detectam a parada do spindle nem do eixo.',
+  'Use the DDCS letter for the physical axis parallel to X. Timed waits cannot detect whether the spindle or axis has stopped.',
+  'Elija la letra del DDCS para el eje físico paralelo a X. Las esperas son temporizadas y no detectan la parada del husillo ni del eje.',
+  'Wählen Sie den im DDCS eingestellten Buchstaben für die Drehachse parallel zu X. Die Wartezeiten erkennen keinen Stillstand von Spindel oder Achse.',
+  'Scegli la lettera configurata nel DDCS per l’asse fisico parallelo a X. Le pause a tempo non rilevano l’arresto del mandrino o dell’asse.',
+  'Choisissez la lettre configurée dans le DDCS pour l’axe physique parallèle à X. Les temporisations ne détectent pas l’arrêt de la broche ou de l’axe.',
+  'Выберите букву, заданную в DDCS для физической оси, параллельной X. Паузы по таймеру не контролируют остановку шпинделя или оси.'],
  demo:["Medidas de exemplo. A abertura das castanhas acompanha o bruto. Confira placa, castanhas, contraponto, porta-ferramenta e limites de A na sua máquina.","Example dimensions. The jaws open to fit the stock. Check your chuck, jaws, tailstock, tool holder and A travel.","Medidas de ejemplo. La apertura de las garras sigue el bruto. Comprueba plato, garras, contrapunto, portaherramientas y límites de A.","Beispielmaße. Die Backenöffnung folgt dem Rohteil. Futter, Backen, Reitstock, Werkzeughalter und A-Verfahrweg prüfen.","Misure di esempio. Le griffe si aprono in base al grezzo. Verifica mandrino, griffe, contropunta, portautensile e corsa A.","Dimensions d’exemple. Les mors s’ouvrent selon le brut. Vérifiez le mandrin, les mors, la contre-pointe, le porte-outil et la course A.","Пример размеров. Раскрытие кулачков зависит от заготовки. Проверьте патрон, кулачки, заднюю бабку, держатель и пределы A."],
  measured:["Conferi as medidas reais e vou definir a abertura de aperto","I checked the actual dimensions and will set the jaw opening","He comprobado las medidas reales y definiré la apertura de las garras","Ich habe die Maße geprüft und lege die Backenöffnung fest","Ho verificato le misure reali e imposterò l’apertura delle griffe","J’ai vérifié les dimensions réelles et je vais régler l’ouverture des mors","Я проверил размеры и задам раскрытие кулачков"],
  safetyMargin:['Margem de segurança','Safety margin','Margen de seguridad','Sicherheitsabstand','Margine di sicurezza','Marge de sécurité','Запас безопасности'],
@@ -88,6 +99,12 @@ export function installRotaryMachine(panel,getLanguage){
  const id=(part,key)=>part==='axis'?key:part+'-'+key;
  const caption=k=>'<span data-am="'+k+'"></span>';
  const hint=k=>'<p class="hint" data-am="'+k+'"></p>';
+ const waits=[['stopMs',0],['settleMs',1]];
+ const ddcs='<details id="machine-a-ddcsIndex"><summary>DDCS 4.1 / Expert · 3+1</summary>'+
+  '<label class="hardware-side">'+caption('ddcsLetter')+'<select id="machine-a-ddcs-letter"><option>A</option><option>B</option></select></label>'+
+  '<div class="hardware-grid">'+waits.map(([key,min])=>'<label><span>'+caption(key)+' · ms</span>'+
+   '<input type="number" id="machine-a-ddcs-'+key+'" min="'+min+'" max="60000" step="1" required></label>').join('')+'</div>'+
+  hint('ddcsHint')+'</details>';
  const grid=part=>'<div class="hardware-grid">'+fields[part].map(([key,unit='mm',min=.001,max=10000])=>
   '<label><span>'+caption(key)+(unit?' · '+unit:'')+'</span><input type="number" id="machine-a-'+id(part,key)+
   '" min="'+min+'" max="'+max+'" step="'+(key==='count'?'1':'any')+'" required></label>').join('')+'</div>';
@@ -96,7 +113,7 @@ export function installRotaryMachine(panel,getLanguage){
  panel.innerHTML='<legend data-am="limits"></legend>'+grid('axis')+
   '<label class="hardware-switch"><input type="checkbox" id="machine-a-continuous">'+caption('continuous')+'</label>'+hint('rotations')+
   '<label class="hardware-side">'+caption('side')+'<select id="machine-a-side"><option value="x-">X−</option><option value="x+">X+</option></select></label>'+
-  '<div id="machine-a-example" hidden>'+hint('demo')+'<label class="hardware-switch"><input type="checkbox" id="machine-a-measured">'+caption('measured')+'</label></div>'+
+  ddcs+'<div id="machine-a-example" hidden>'+hint('demo')+'<label class="hardware-switch"><input type="checkbox" id="machine-a-measured">'+caption('measured')+'</label></div>'+
   hint('placement')+part('chuck')+part('jaws','grip')+part('tailstock','cone')+hint('verify')+
   '<fieldset id="machine-a-protection"><div class="hardware-grid"><label><span>'+caption('safetyMargin')+' · mm</span>'+
   '<input type="number" min="0" max="1000" step="any" required id="machine-a-safetyMargin"></label>'+
@@ -133,6 +150,8 @@ export function installRotaryMachine(panel,getLanguage){
   node('autoAvoid').checked=value?.autoAvoid??!mounted;
   node('side').value=value?.side??'x-';
   node('continuous').checked=value?.continuous===true;
+  node('ddcs-letter').value=value?.ddcsIndex?.letter??'A';
+  for(const [key,min] of waits)node('ddcs-'+key).value=value?.ddcsIndex?.[key]??min;
   for(const [part,entries] of Object.entries(fields)){
    const source=part==='axis'?value:value?.[part];
    if(part!=='axis')node(part).checked=!!source;
@@ -144,6 +163,17 @@ export function installRotaryMachine(panel,getLanguage){
   const out={side:node('side').value};
   if(prior?.exampleHardware&&!node('measured').checked)out.exampleHardware=true;
   if(node('continuous').checked)out.continuous=true;
+  const index={letter:node('ddcs-letter').value};
+  for(const [key,min] of waits){
+   const field=node('ddcs-'+key),v=field.valueAsNumber;
+   if(!Number.isInteger(v)||v<min||v>60000){
+    node('ddcsIndex').open=true;
+    field.focus();
+    throw Error(tr(key)+' · '+tr('invalid')+' ('+min+' … 60000 ms).');
+   }
+   index[key]=v;
+  }
+  if(prior?.ddcsIndex||index.letter!=='A'||index.stopMs!==0||index.settleMs!==1)out.ddcsIndex=index;
   const margin=node('safetyMargin'),avoid=node('autoAvoid').checked;
   if(!node('protection').disabled){
    const v=margin.valueAsNumber;
