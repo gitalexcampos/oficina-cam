@@ -108,7 +108,11 @@ export function assemblyCAD(layout,model){
    if(!isCADFaceAvailable(model,key))reject();
   }
   for(const key of p.cadParallelFaces??[])owner(key,p.assemblyIds);
-  if(p.cadPocket)checkedFloor(p);
+  if(p.cadPockets!==undefined){
+   if(p.operation!=='contours2d'||p.areaMode!=='cad-pocket'||!Array.isArray(p.cadPockets)||!p.cadPockets.length||
+      p.cadPockets.length>1000||p.cadPocket&&p.cadPockets[0]?.matchKey!==p.cadPocket.matchKey)reject();
+   for(const floor of p.cadPockets)checkedFloor({...p,cadPocket:floor});
+  }else if(p.cadPocket)checkedFloor(p);
   const selections=[...selectedCADProfiles(p),...(p.drillHoles??[]).filter(h=>h.kind==='step')];
   const indexes=new Map();
   for(const item of selections){

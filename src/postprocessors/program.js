@@ -1,3 +1,4 @@
+import {customProgramLines} from './custom-program.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {tappingMachineKey} from '../machines/machine-profile.js';
 import {assertTapPost} from '../cam/2d/tapping.js';
@@ -173,12 +174,17 @@ export function createProgram(entries){
  // One shared clearance keeps every inter-operation XY move above all setups.
  const safe=Math.max(...entries.map(e=>e.result.p.safe));
  const operations=entries.map((e,i)=>({...e,name:(e.name||operationNames[e.result.p.operation]||'Operação').slice(0,80),result:{...e.result,p:{...e.result.p,flutes:e.result.p.flutes??2,safe}},index:i}));
- // These cycles have one independent row per center. Raise the authored
- // clearance together with the shared program plane, without mutating the job.
- for(const entry of operations)if(entry.result.drilling?.cycle){
-  const result=entry.result;
-  if(result.pathRetractHeights?.every(z=>z===entries[entry.index].result.p.safe))
-   result.pathRetractHeights=result.pathRetractHeights.map(()=>safe);
+ // The motion writer already travels between holes at the joint safe Z.
+ // Keep the authored retracts in sync for replay, without raising the R
+ // plane of a peck in the same hole (even when R was the old safe Z).
+ for(const entry of operations)if(entry.result.drilling){
+  const r=entry.result,prior=entries[entry.index].result.p.safe;
+  if(prior===safe||!Array.isArray(r.pathRetractHeights))continue;
+  r.pathRetractHeights=r.pathRetractHeights.map((z,i)=>{
+   const a=r.paths[i-1]?.[0],b=r.paths[i]?.[0];
+   const repeat=r.p.drillCycle==='peck'&&a&&b&&a[0]===b[0]&&a[1]===b[1];
+   return !repeat&&z===prior?safe:z;
+  });
  }
  const paths=operations.flatMap(e=>e.result.paths),p={...first.p,flutes:first.p.flutes??2,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
  return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
@@ -217,12 +223,14 @@ export function validateControllerProgram(program,post,manualPause=false,control
   }
   if(post.id==='mach4')continue;
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
+  if(post.id==='masso'&&entry.toolNumber>100)throw Error('MASSO G3: use T1 a T100 para o spindle principal.');
   if(manual||controllerTools===true){
    const signature=controllerToolSignature(entry.result.p);
    if(tools.has(entry.toolNumber)&&tools.get(entry.toolNumber)!==signature)throw Error('Use um número de ferramenta diferente para cada geometria de fresa.');
    tools.set(entry.toolNumber,signature);continue;
   }
   if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p)){
+   if(post.id==='masso')throw Error('MASSO G3: exporte uma ferramenta por arquivo ou, em operações XYZ, configure a troca Tn M6 no controlador e ative a opção na exportação.');
    if(post.id==='estlcam')throw Error('Estlcam: exporte uma ferramenta por arquivo. Selecione operações com a mesma ferramenta e zere a ponta no controlador.');
    throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
   }
@@ -255,20 +263,64 @@ function* toolTableLines(lines,post,number,change){
  }
  if(!ready)invalid();
 }
-function* controllerProgramLines(program,post,manual,language,ddcsArcs,managed){
+// MASSO's configured M6 handles both manual changes and ATCs, including
+// Auto Tool Zero or the measured F4 offsets. Never cancel them with G49.
+// https://docs.masso.com.au/supported-m-codes/m06-tool-change
+const massoToolMessages={
+ tools:['T M6 - TROCADOR MANUAL OU AUTOMATICO DO MASSO - CONFERIR AUTO TOOL ZERO OU MEDIDAS F4','T M6 - MASSO MANUAL OR AUTOMATIC TOOL CHANGER - VERIFY AUTO TOOL ZERO OR F4 OFFSETS','T M6 - CAMBIADOR MANUAL O AUTOMATICO DE MASSO - COMPROBAR AUTO TOOL ZERO O AJUSTES F4','T M6 - MANUELLER ODER AUTOMATISCHER MASSO-WECHSLER - AUTO TOOL ZERO ODER F4-KORREKTUREN PRUEFEN','T M6 - CAMBIO MANUALE O AUTOMATICO MASSO - VERIFICARE AUTO TOOL ZERO O OFFSET F4','T M6 - CHANGEUR MANUEL OU AUTOMATIQUE MASSO - VERIFIER AUTO TOOL ZERO OU CORRECTIONS F4']
+};
+export function massoToolChange(number,offset='G54'){
+ if(!Number.isInteger(number)||number<1||number>100)throw Error('MASSO G3: use T1 a T100 para o spindle principal.');
+ if(typeof offset!=='string'||!/^G5[4-9]$/.test(offset))throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');
+ return ['G21','G17','G90','G94','G40','G80',offset,'M5','T'+number+' M6','M5'];
+}
+function* massoToolLines(lines,entry,change){
+ const {result,toolNumber}=entry,{p}=result;
+ const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const oz=(result.origin??resolveOrigin(result.modelSize,p)).position[2],safe=(p.safe-oz).toFixed(3);
+ if(!(Number(safe)+oz>(p.top??0)))invalid();
+ const retract='G0 Z'+safe;
+ let init=false,ready=false,started=false,retracted=false,stopped=false,ended=false;
+ for(const line of lines){
+  if(line.startsWith('(')){yield line;continue;}
+  if(ended)invalid();
+  if(!init){
+   if(line!=='G21')invalid();
+   // Start clear of stock. Do not issue a Z move with an unknown previous
+   // tool. The full modal setup and the new tool's Z move follow M6.
+   if(change)yield* massoToolChange(toolNumber);
+   init=true;
+  }
+  if(line==='G54')ready=true;
+  if(/^(?:G[0123] |G9[89] |G8[123] |S\d)/.test(line)){
+   if(!ready||stopped||!started&&line!==retract)invalid();
+   started=true;retracted=line===retract;
+  }
+  if(line==='M5'){
+   if(!retracted)invalid();
+   stopped=true;
+  }
+  if(line==='M30')ended=true;
+  yield line;
+ }
+ if(!started||!retracted||!stopped||!ended)invalid();
+}
+function* controllerProgramLines(program,post,manual,language,ddcsArcs,managed,massoCycles){
  const tr=ncTranslator(language,ncProgramMessages);
  const comment=text=>ncCommentLines(text,post,language);
  yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
- yield* comment(program.operations.length+' '+tr('operations')+' / '+tr(managed?(post.id==='linuxcnc'?'tableTools':'macroTools'):manual?'manual':'single'));
+ const toolMode=managed&&post.id==='masso'?ncTranslator(language,massoToolMessages)('tools'):tr(managed?(post.id==='linuxcnc'?'tableTools':'macroTools'):manual?'manual':'single');
+ yield* comment(program.operations.length+' '+tr('operations')+' / '+toolMode);
  if(managed)yield* comment(tr('changeClear'));
- else if(post.id!=='estlcam')yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
+ else if(post.id!=='estlcam'&&post.id!=='masso')yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
  for(const [i,entry] of program.operations.entries()){
   const p=entry.result.p;
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
   yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist'?p.drillKind:p.tool,language)+' / D'+p.diameter.toFixed(3));
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
-  const lines=postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs,controllerTools:managed},true);
-  const blocks=managed?toolTableLines(lines,post,entry.toolNumber,!i||requiresToolChange(program.operations[i-1],entry)):lines;
+  const lines=postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs,controllerTools:managed,massoCycles},true);
+  const change=managed&&(!i||requiresToolChange(program.operations[i-1],entry));
+  const blocks=!managed?lines:post.id==='masso'?massoToolLines(lines,entry,change):toolTableLines(lines,post,entry.toolNumber,change);
   for(const line of blocks)if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
  if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
@@ -313,13 +365,17 @@ export function programDwellUnit(operations){
  return units.values().next().value;
 }
 
-export function* programGcodeLines(program,options={}){
+export function assertProgramMotion(program){
  assertPilotSequence(program);
  assertThreeAxisExport(program);
  assertJointSequence(program.operations);
  assertFormSequence(program.operations);
  for(const {result} of program.operations)if(result?.dovetailTrace||result?.formLateral||isLateralForm(result?.p)||['dovetail','t-slot','keyhole'].includes(result?.p?.tool))assertDovetailMotion(result);
+}
+export function* programGcodeLines(program,options={}){
  const post=getPostProcessor(options.postProcessor);
+ if(post.custom){yield* customProgramLines([{program,workOffset:options.workOffset??'G54'}],post.profile);return;}
+ assertProgramMotion(program);
  const taps=program.operations.filter(({result})=>result.p.operation==='tap'||result.p.tool==='tap'||result.tapping);
  if(taps.length){
   assertTapPost(post.id);
@@ -332,7 +388,7 @@ export function* programGcodeLines(program,options={}){
   const managed=options.controllerTools===true;
   validateControllerProgram(program,post,manual,managed);
   const writer=post.id==='mach4'?machProgramLines:controllerProgramLines;
-  const emit=()=>coolantLines(writer(program,post,manual,options.language,options.ddcsArcs,managed),options.coolant);
+  const emit=()=>coolantLines(writer(program,post,manual,options.language,options.ddcsArcs,managed,options.massoCycles===true),options.coolant);
   // Two bounded-memory passes catch even a malformed late operation before
   // the download/stream receives its first line. No full NC copy is retained.
   for(const line of emit()){/* Preflight. */}

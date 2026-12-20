@@ -100,6 +100,11 @@ test('Lateral form · G54 rounding, exact stops or synchronization, no Z change 
   const plan=motionPlan(result),program=createProgram([{name:'Lateral',result,toolNumber:34}]);
   for(const {id:postProcessor} of postProcessors){
    const opts={postProcessor,language:'en'};
+   if(postProcessor==='masso'){
+    assert.throws(()=>gcode(result,opts),/MASSO G3.*parada exata/);
+    assert.throws(()=>programGcode(program,opts),/MASSO G3.*parada exata/);
+    continue;
+   }
    if(postProcessor==='estlcam'){
     assert.throws(()=>gcode(result,opts),/Estlcam/);
     assert.throws(()=>programGcode(program,opts),/Estlcam/);

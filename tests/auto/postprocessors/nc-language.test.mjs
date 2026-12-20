@@ -115,19 +115,22 @@ const continuous=[3,4].map(toolNumber=>({name:custom,toolNumber,result:{
 
 for(const post of postProcessors){
  check(post,'single',options=>gcodeLines(result,options));
- if(post.id==='estlcam')assert.throws(()=>gcodeLines(hybrid,{postProcessor:post.id}).next(),/Estlcam/);
+ if(post.id==='masso')assert.throws(()=>gcodeLines(hybrid,{postProcessor:post.id}).next(),/MASSO G3/);
+ else if(post.id==='estlcam')assert.throws(()=>gcodeLines(hybrid,{postProcessor:post.id}).next(),/Estlcam/);
  else check(post,'hybrid',options=>gcodeLines(hybrid,options));
  const program=check(post,'combined',options=>programGcodeLines(post.supportsToolChanges?multi:same,options));
  assert.doesNotMatch(program.get('en'),/PARALELO 3D|FRESA CONICA|FERRAMENTA T/i,post.id+' translates generated names and tool details');
  if(post.manualPause)check(post,'combined',options=>programGcodeLines(multi,options),true);
  if(post.indexed){
-  const plan=createRotaryProgram(indexed,{...config,sweepRadius:sweptRadius(config),postProcessor:post.id},engine);
-  check(post,'indexed',plan.lines,!post.supportsToolChanges);
+  const rows=post.id==='masso'?indexed.map(row=>({...row,toolNumber:1})):indexed;
+  const plan=createRotaryProgram(rows,{...config,sweepRadius:sweptRadius(config),postProcessor:post.id},engine);
+  check(post,'indexed',plan.lines,!post.supportsToolChanges&&post.manualPause===true);
   if(post.id==='mach3')check(post,'indexed',plan.lines,true);
  }
  if(post.inverseTime){
-  const plan=createCylindricalProgram(continuous,machine,kit,engine,'pt',post.id);
-  check(post,'continuous',plan.lines,!post.supportsToolChanges);
+  const rows=post.id==='masso'?continuous.slice(0,1):continuous;
+  const plan=createCylindricalProgram(rows,machine,kit,engine,'pt',post.id);
+  check(post,'continuous',plan.lines,!post.supportsToolChanges&&post.manualPause===true);
   if(post.id==='mach3')check(post,'continuous',plan.lines,true);
  }
 }

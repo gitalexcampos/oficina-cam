@@ -1,10 +1,13 @@
-import {programDwellUnit,programGcodeLines,requiresToolChange,validateControllerProgram} from './program.js';
+import {customProgramLines} from './custom-program.js';
+import {programDwellUnit,programGcodeLines,requiresToolChange,validateControllerProgram,massoToolChange} from './program.js';
 import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processors.js';
 import {ncTranslator} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
 // Match the other ASCII NC catalogs (English NC comments for a Russian UI).
 const setupNcMessages={
+ massoChange:['T{0} M6 - CONFERIR FOLGA DA TROCA E DA MEDICAO ANTES DE RETOMAR','T{0} M6 - CHECK TOOL CHANGER AND SETTER CLEARANCE BEFORE RESUMING','T{0} M6 - COMPROBAR ESPACIO PARA CAMBIO Y MEDICION ANTES DE REANUDAR','T{0} M6 - FREIRAUM FUER WECHSLER UND MESSTASTER VOR FORTSETZUNG PRUEFEN','T{0} M6 - VERIFICARE SPAZIO PER CAMBIO E MISURA PRIMA DI RIPRENDERE','T{0} M6 - VERIFIER LE DEGAGEMENT POUR LE CHANGEMENT ET LA MESURE AVANT REPRISE'],
+ massoCheck:['CONFERIR T{0} E COMPENSACAO DE COMPRIMENTO EM {1} ANTES DE RETOMAR','VERIFY T{0} AND TOOL LENGTH IN {1} BEFORE RESUMING','COMPROBAR T{0} Y COMPENSACION DE LONGITUD EN {1} ANTES DE REANUDAR','T{0} UND LAENGENKORREKTUR IN {1} VOR FORTSETZUNG PRUEFEN','VERIFICARE T{0} E OFFSET LUNGHEZZA IN {1} PRIMA DI RIPRENDERE','VERIFIER T{0} ET CORRECTION DE LONGUEUR EN {1} AVANT REPRISE'],
  setup:['CONFIGURACAO','SETUP','CONFIGURACION','AUFSPANNUNG','PIAZZAMENTO','MONTAGE'],
  stop:['M5 / M0 ENTRE CONFIGURACOES - CONFERIR OS ZEROS NA MAQUINA','M5 / M0 BETWEEN SETUPS - CHECK WORK OFFSETS ON THE MACHINE','M5 / M0 ENTRE CONFIGURACIONES - VERIFICAR LOS CEROS EN LA MAQUINA','M5 / M0 ZWISCHEN AUFSPANNUNGEN - NULLPUNKTE AN DER MASCHINE PRUEFEN','M5 / M0 TRA PIAZZAMENTI - VERIFICARE GLI ZERI IN MACCHINA','M5 / M0 ENTRE MONTAGES - VERIFIER LES ORIGINES SUR LA MACHINE'],
  position:['CONFERIR CAMINHO XY LIVRE - REPOSICIONAR APENAS SE SEGURO E PERMITIDO','CHECK THE XY ROUTE IS CLEAR - REPOSITION ONLY IF SAFE AND PERMITTED','COMPROBAR EL PASO LIBRE EN XY - REPOSICIONAR SOLO SI ES SEGURO Y SE PERMITE','FREIEN XY-FAHRWEG PRUEFEN - NUR WENN SICHER UND ERLAUBT POSITIONIEREN','VERIFICARE LA VIA XY LIBERA - RIPOSIZIONARE SOLO SE SICURO E CONSENTITO','VERIFIER LE TRAJET XY LIBRE - REPOSITIONNER SEULEMENT SI SUR ET AUTORISE'],
@@ -33,6 +36,7 @@ function checkOffset(offset,language,postProcessor){
 // Apply the WCS after dialect conversion, which recognizes literal G54 blocks.
 // Operation names may wrap onto further comment lines on short-buffer posts.
 export function* setupOffsetLines(lines,workOffset='G54',language,postProcessor){
+ if(typeof postProcessor==='string'&&postProcessor.startsWith('custom-'))throw Error('OFPOST · set workOffset before rendering');
  checkOffset(workOffset,language,postProcessor);
  if(workOffset==='G54'){yield* lines;return;}
  const operationLabel=new RegExp('^\\((?:'+ncProgramMessages.operation.join('|')+') \\d+[: )]');
@@ -72,18 +76,26 @@ function setupCheck(jobs,post,manual,language,managed){
   }
  }
  // A boundary does not override the controller's tool-change restrictions.
- if(post.id!=='mach3'||manual)validateControllerProgram({operations},post,manual,managed);
+ if(!post.custom&&(post.id!=='mach3'||manual))validateControllerProgram({operations},post,manual,managed);
 }
 
 function* setupChange(previous,first,wcs,safe,post,manual,language){
  const text=ncTranslator(language,setupNcMessages),tr=ncTranslator(language,ncProgramMessages);
  const note=message=>ncCommentLines(message,post,language||'pt');
- const n=first.toolNumber,select='G90 '+wcs+(post.id==='ddcs31'?'':' G49');
+ const n=first.toolNumber,select='G90 '+wcs+(post.id==='ddcs31'||post.id==='masso'?'':' G49');
  // The old setup has already retracted and emitted M5. Do not add a G53
  // move, an XY transfer or a Z move based on the other fixture's clearance.
  yield select;
  if(requiresToolChange(previous,first)){
-  if(manual)yield* note(tr('manual')+' / T'+n);
+  if(post.id==='masso'){
+   // Preflight has authorized M6 across this boundary. Verify the changer
+   // route before starting it and the new length before any axis command.
+   yield* note(text('massoChange',n));
+   yield* note(text('separate'));
+   yield 'M0';
+   yield* massoToolChange(n,wcs);
+   yield select;
+  }else if(manual)yield* note(tr('manual')+' / T'+n);
   else{
    if(n===previous.toolNumber)yield* note(tr('same',n));
    yield* note(tr('change',n).replace(/\bG54\b/g,wcs));
@@ -98,7 +110,7 @@ function* setupChange(previous,first,wcs,safe,post,manual,language){
    yield select;
   }
  }
- yield* note(tr('confirm',n).replace(/\bG54\b/g,wcs));
+ yield* note(post.id==='masso'?text('massoCheck',n,wcs):tr('confirm',n).replace(/\bG54\b/g,wcs));
  yield* note(text('position'));
  yield* note(text('safe',wcs,safe));
  yield* note(text('separate'));
@@ -126,7 +138,12 @@ function* setupSections(jobs,options,post,manual){
    omit.add('('+tr('select',n,post.name.toUpperCase())+')');
    omit.add('T'+n);
   }
+  // For a managed MASSO file the boundary handles the incoming tool
+  // exactly once (or keeps the same tool). Consume only its verified
+  // standalone preamble, never an internal change or a motion.
+  const initial=previous&&post.id==='masso'&&options.controllerTools===true?massoToolChange(n):[];
   function* section(){
+   let prefix=0;
    let header=true,ended=false,stopped=false,lastMotion='',started=false;
    for(const line of programGcodeLines(program,options)){
     if(header&&line.startsWith('(OFICINA CAM - ')){header=false;continue;}
@@ -134,6 +151,10 @@ function* setupSections(jobs,options,post,manual){
     if(ended)throw setupError('safe',language);
     if(line===end){ended=true;continue;}
     if(!line.startsWith('(')){
+     if(prefix<initial.length){
+      if(line!==initial[prefix++])throw setupError('safe',language);
+      continue;
+     }
      stopped=line==='M5';
      if(/^(?:G[0123] |[XYZ])/.test(line)){
       if(!started&&line!=='G0 Z'+safe)throw setupError('safe',language);
@@ -142,7 +163,7 @@ function* setupSections(jobs,options,post,manual){
     }
     yield line;
    }
-   if(!ended||!stopped||lastMotion!=='G0 Z'+safe)throw setupError('safe',language);
+   if(prefix!==initial.length||!ended||!stopped||lastMotion!=='G0 Z'+safe)throw setupError('safe',language);
   }
   // Put the incoming cutter's dimensions before any required operator action.
   let pending=!!previous;
@@ -160,8 +181,9 @@ function* setupSections(jobs,options,post,manual){
 
 export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
- checkPostOptions(post,options,jobs?.length===1);
+ checkPostOptions(post,options,post.id==='masso'||jobs?.length===1);
  setupCheck(jobs,post,manual,options.language,options.controllerTools===true);
+ if(post.custom){yield* customProgramLines(jobs,post.profile);return;}
  if(post.id==='mach3')options={...options,setupDrillDwellUnit:programDwellUnit(jobs.flatMap(j=>j.program.operations))};
  // Estlcam uses the operator's current zero. Keep the setup's WCS label
  // in comments, without adding a frame change, a setup pause or M30.

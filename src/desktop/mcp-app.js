@@ -105,9 +105,9 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
    const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
    if(fixtureCheck)assertFixtureClearance(fixtureCheck);
-   const language=ports.getLanguage?.(),source=programGcodeLines(program,{postProcessor:post.id,language});
+   const language=ports.getLanguage?.(),source=programGcodeLines(program,{postProcessor:post.id,language,workOffset:s.workOffset??'G54'});
    let length=0;
-   for(const line of setupOffsetLines(source,s.workOffset,language,post.id)){
+   for(const line of post.custom?source:setupOffsetLines(source,s.workOffset,language,post.id)){
     length+=line.length+1;
     mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
     lines.push(line);

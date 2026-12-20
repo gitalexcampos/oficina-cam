@@ -41,10 +41,26 @@ for(const originAxis of ['x+','x-','y+','y-']){
  const program=createProgram([{result:r,toolNumber:42,name:'Trace'}]);
  for(const {id:postProcessor} of postProcessors){
   const opts={postProcessor,language:'en'};
-  if(postProcessor==='estlcam'){
-   assert.throws(()=>gcode(r,opts),/Estlcam/);
-   assert.throws(()=>programGcode(program,opts),/Estlcam/);
+  if(postProcessor==='masso'){
+   assert.throws(()=>gcode(r,opts),/MASSO G3.*parada exata/);
+   assert.throws(()=>programGcode(program,opts),/MASSO G3.*parada exata/);
    continue;
+  }
+  if(postProcessor==='estlcam'){
+   for(const text of [gcode(r,opts),programGcode(program,opts)]){
+    const blocks=text.split('\n').filter(s=>!s.startsWith('('));
+    assert.equal(blocks.filter(b=>b==='M00').length,r.paths.length);
+    assert.doesNotMatch(text,/^G(?:4|61|64)\b/m);
+    for(const [i,b] of blocks.entries())if(b==='M00'){
+     assert.match(blocks[i-1],/^G1 X.* Y.* Z/);
+     assert.match(blocks[i+1],/^G0 Z/);
+    }
+   }
+   for(const change of [row=>row.pop(),row=>row.at(-1)[0]=0,row=>row[1][2]+=.01]){
+    const damaged=structuredClone(r);
+    change(damaged.paths[1]);
+    assert.throws(()=>gcode(damaged,opts));
+   }
   }
   const code=gcode(r,opts);
   assert.match(code,/DOVETAIL/);

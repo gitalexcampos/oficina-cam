@@ -1,0 +1,277 @@
+import {plannedMotionEvents,toWork,motionFeedValue} from '../cam/engine.js';
+import {mach3ArcPlane,mach3ArcSamples} from '../cam/arc-motion.js';
+
+// The existing planner certifies links, fixture clearance, and form-tool exits
+// on a three-decimal work grid. More printed places must not move those points.
+const round=(n,d=3)=>Number(n.toFixed(d));
+const grid=point=>point.map(n=>round(n));
+const planeName={G17:'xy',G18:'xz',G19:'yz'};
+const identity={position:[0,0,0]};
+const checkedFeed=v=>{
+ if(!Number.isFinite(v)||v<=0||v>1e6)throw Error('Avanço inválido. Recalcule a operação.');
+ return motionFeedValue(v);
+};
+const positive=v=>Number.isFinite(v)&&v>0;
+function invalid(){throw Error('Percurso inválido. Confira a altura de segurança, as coordenadas e os avanços.');}
+function arcError(){throw Error('Arco incompatível com o pós-processador. Confira o plano, a precisão e a conversão em retas.');}
+function rotaryError(){throw Error('Verifique a indexação, a parada exata, o avanço inverso e a precisão do eixo rotativo.');}
+
+// Never use signed major-radius arcs, whose convention varies by controller.
+// Recover the centre a controller would infer from the *printed* positive
+// radius and endpoints. A near-diameter chord can be badly conditioned.
+function radiusWord(arc,plane){
+ const [u,v]=plane.axes,[x,y]=[arc.startPoint[u],arc.startPoint[v]];
+ const dx=arc.endPoint[u]-x,dy=arc.endPoint[v]-y,chord=Math.hypot(dx,dy);
+ const radius=round(arc.radius,6);
+ if(!(chord>=.002&&radius>=chord/2&&arc.sweep<=Math.PI+1e-10))return null;
+ const h=(arc.clockwise?-1:1)*Math.sqrt((radius-chord/2)*(radius+chord/2))/chord;
+ const error=Math.hypot(x+dx/2-dy*h-arc.center[0],y+dy/2+dx*h-arc.center[1])+Math.abs(radius-arc.radius);
+ return error<=.000002&&arc.maxDeviation+error<=arc.tolerance+1e-10?radius:null;
+}
+
+// Split only if intermediate coordinates survive NC quantisation on the
+// original certified circle. Bound the radius, angular sweep and axial error
+// at both ends. Phase and axial offset interpolate linearly throughout a span.
+function arcPieces(arc,profile){
+ const plane=mach3ArcPlane(arc),name=planeName[plane.code];
+ if(!profile.arcs||!profile[name]||arc.kind==='helix'&&!profile.helical)return null;
+ const [u,v]=plane.axes,w=plane.normal,mode=profile.arcMode,limit=profile.maxSweep*Math.PI/180;
+ if(!positive(limit)||limit>2*Math.PI)arcError();
+ const full=arc.sweep>=2*Math.PI-1e-10;
+ const step=Math.min(limit,mode==='radius'||full&&!profile.fullCircles?Math.PI:2*Math.PI);
+ const n=Math.max(1,Math.ceil(arc.sweep/step-1e-10));
+ if(n>720)return null;
+ const [cx,cy]=arc.center,start=arc.startPoint,end=arc.endPoint;
+ const phase=p=>Math.atan2(p[v]-cy,p[u]-cx),initial=phase(start),sense=arc.clockwise?-1:1;
+ const pieces=[];
+ let a=start,prior=0;
+ for(let m=1;m<=n;m++){
+  const target=arc.sweep*m/n,q=initial+sense*target;
+  const b=m===n?end:start.slice();
+  if(m<n){
+   b[u]=round(cx+arc.radius*Math.cos(q),profile.decimals);
+   b[v]=round(cy+arc.radius*Math.sin(q),profile.decimals);
+   b[w]=round(start[w]+(end[w]-start[w])*m/n,profile.decimals);
+  }
+  const phaseError=Math.atan2(Math.sin(phase(b)-q),Math.cos(phase(b)-q));
+  const actual=target+phaseError*sense,sweep=actual-prior;
+  if(sweep>step+1e-9||sweep<1e-8)return null;
+  const radius=Math.hypot(b[u]-cx,b[v]-cy);
+  if(Math.abs(radius-arc.radius)>.000002)return null;
+  if(m<n){
+   const drift=Math.abs(radius-arc.radius)+Math.abs(phaseError)*arc.radius+Math.abs(b[w]-(start[w]+(end[w]-start[w])*m/n));
+   if(drift>.000002||arc.maxDeviation+drift>arc.tolerance+1e-10)return null;
+  }
+  const part={type:arc.clockwise?'cw':'ccw',plane:name,...(arc.kind==='helix'?{helical:true}:{}),x:b[0],y:b[1],z:b[2]};
+  if(mode==='radius'){
+   part.radius=radiusWord({...arc,startPoint:a,endPoint:b,sweep},plane);
+   if(part.radius===null)return null;
+  }else{
+   if(!['absolute','incremental'].includes(mode))arcError();
+   for(const [i,key] of plane.offsets.entries())part[key.toLowerCase()]=round(arc.center[i]-(mode==='absolute'?0:a[plane.axes[i]]),6);
+  }
+  pieces.push(part);
+  prior=actual;a=b;
+ }
+ return pieces;
+}
+
+// A STEP circle is certified by the CAM as four quadrants. It may be
+// represented as a single IJK turn only if every quadrant survived, no
+// exact stop or feed transition is crossed and the endpoint closes exactly.
+function combineQuarterArcs(arcs){
+ const combined=[];
+ for(let i=0;i<arcs.length;i++){
+  const start=arcs[i],pieces=arcs.slice(i,i+4);
+  if(pieces.length===4&&pieces.every((arc,j)=>arc.kind==='step-circle'&&arc.clockwise===start.clockwise&&
+    arc.center.every((v,k)=>v===start.center[k])&&Math.abs(arc.radius-start.radius)<1e-9&&
+    (!j||arc.start===pieces[j-1].end)&&Math.abs(arc.sweep-Math.PI/2)<1e-9)&&
+    start.startPoint.every((v,k)=>v===pieces[3].endPoint[k])){
+   combined.push({...start,end:pieces[3].end,endPoint:pieces[3].endPoint,sweep:Math.PI*2,
+    maxDeviation:Math.max(...pieces.map(a=>a.maxDeviation))});
+   i+=3;
+  }else combined.push(start);
+ }
+ return combined;
+}
+
+function eventWriter(result,origin,profile){
+ const oz=origin.position[2],safe=round(result.p.safe-oz);
+ if(!(safe+oz>(result.p.top??0))||result.p.safe+1e-9<(result.fixtureAvoidance?.safeZ??-Infinity))invalid();
+ let pending=[],last=[null,null,null];
+ function move(event){
+  const next=[event.x??last[0],event.y??last[1],event.z??last[2]];
+  if(next.some(v=>v!==null&&(!Number.isFinite(v)||Math.abs(v)>1e7)))invalid();
+  if(event.type!=='retract'&&event.type!=='rapid'&&next.every((v,k)=>v===last[k]))return;
+  last=next;pending.push(event);
+ }
+ return {
+  planArcs:profile.fullCircles&&profile.arcs&&profile.xy&&profile.maxSweep===360&&profile.arcMode!=='radius'&&
+    result.p.pathControl!=='exact'&&profile.continuous?combineQuarterArcs:null,
+  rapidZ(z,approach){move({type:approach?'rapid':'retract',z:round(z-oz)});},
+  rapidXY(point){const [x,y]=grid(toWork(point,origin));move({type:'rapid',x,y});},
+  plunge(z,feed){move({type:'linear',z:round(z-oz),feed:checkedFeed(feed)});},
+  line(point,v,drill,ramp){
+   const [x,y,z]=grid(toWork(point,origin)),feed=checkedFeed(v);
+   if(drill&&(x!==last[0]||y!==last[1]))invalid();
+   move(drill?{type:'linear',z,feed}:{type:ramp?'ramp':'linear',x,y,z,feed});
+  },
+  // Unsupported helices must use their authored, separately checked G1 row.
+  // The CAM also checks this variant against registered fixtures.
+  keepHelix(arc){
+   if(arcPieces(arc,profile))return true;
+   if(!profile.linearize)arcError();
+   return false;
+  },
+  *arcEvents(arc,plane,v){
+   if(arc.startPoint.some((n,i)=>n!==last[i]))arcError();
+   const feed=checkedFeed(v),pieces=arcPieces(arc,profile);
+   if(pieces){
+    for(const piece of pieces)yield {...piece,feed};
+    last=arc.endPoint;return;
+   }
+   if(!profile.linearize||arc.kind==='helix')arcError();
+   // The working points of the certified arc are already in the setup frame.
+   // Match the fixture checker's sampling, tightening only for a small CAM
+   // tolerance. Reserve a separate budget for XYZ grid rounding.
+   const tolerance=result.p.meshTolerance??.1;
+   const sag=Math.min(.001,tolerance-arc.maxDeviation-Math.sqrt(3)*.0005);
+   if(!positive(sag))arcError();
+   let count=0;
+   for(const point of mach3ArcSamples(arc,identity,sag)){
+    if(++count>2000000)arcError();
+    const next=grid(point);
+    if(next.every((n,i)=>n===last[i]))continue;
+    last=next;
+    yield {type:'linear',x:next[0],y:next[1],z:next[2],feed};
+   }
+  },
+  exact(on){pending.push({type:on?'exactOn':'exactOff'});},
+  finish(){move({type:'retract',z:safe});},
+  ready:()=>pending.length>=512,
+  flush(){const batch=pending;pending=[];return batch;}
+ };
+}
+
+const rotaryBatches=new WeakSet();
+function rotaryProfile(profile,wrapped){
+ if(!profile.exact||profile.angleDecimals<(wrapped?5:3)||profile.feedDecimals<3||
+    (wrapped?!profile.simultaneous||!profile.inverseTime:!profile.indexed))rotaryError();
+}
+function attachRotary(entry,data){
+ if(!entry?.result?.p||entry.needsAreaReview)rotaryError();
+ const customRotary=Object.freeze(data);
+ rotaryBatches.add(customRotary);
+ const p={...entry.result.p};
+ if(data.moves)p.pathControl='exact';
+ return {...entry,result:{...entry.result,p,customRotary}};
+}
+// Accept the native, machine-checked operation groups or frozen XA/XZA moves
+// from the rotary planners. A saved parameter named customRotary cannot grant
+// raw XYZ access to cylindrical or indexed paths.
+export function customRotaryEntries(seq,profile){
+ const {safeZ,rate,cylindrical}=seq;
+ const warning=seq.rotaryWarning?.replace(/[^A-Za-z0-9 .-]/g,'').trim();
+ rotaryProfile(profile,cylindrical);
+ if(!positive(safeZ)||!positive(rate)||rate>360000)rotaryError();
+ if(!cylindrical){
+  if(!seq.groups?.length)rotaryError();
+  return seq.groups.flatMap(({angle,program},g)=>{
+   if(!Number.isFinite(angle)||Math.abs(angle)>360||!program.operations?.length)rotaryError();
+   return program.operations.map((entry,i)=>{
+    const {p,origin}=entry.result;
+    if(angle!==p.rotaryAngle||round(p.safe-origin.position[2])!==safeZ)rotaryError();
+    return attachRotary(entry,{safeZ,...(!i?{index:angle,rate}:{}),...(!i&&!g&&warning?{warning}:{})});
+   });
+  });
+ }
+ if(!seq.operations?.length||!seq.moves?.length)rotaryError();
+ const rows=seq.operations.map(()=>[]);
+ let previous=0;
+ for(const m of seq.moves){
+  const i=m.operationIndex;
+  if(!Number.isInteger(i)||i<previous||i>=rows.length)rotaryError();
+  rows[i].push(m);previous=i;
+ }
+ return seq.operations.map((entry,i)=>{
+  if(!rows[i].length||!(entry.result.p.cylinderTrace||entry.result.p.rotaryFinish))rotaryError();
+  return attachRotary(entry,{moves:rows[i],safeZ,...(!i?{rate,warning}:{})});
+ });
+}
+
+function* cylindricalEvents(data,finish){
+ const {safeZ,rate,moves}=data;
+ let inverse=false,cut=false;
+ yield {type:'retract',z:safeZ};
+ if(rate){
+  yield {type:'rapid',x:0,y:0};
+  yield {type:'index',a:0,feed:rate};
+ }
+ let last=rate?[0,0,safeZ,0]:moves[0].a;
+ for(const m of moves){
+  const [x,y,z,a]=m.b;
+  if(![x,y,z,a].every(Number.isFinite)||y!==0||z<=0||z>safeZ||
+    !m.a.every((n,i)=>n===last[i])||m.kind!=='dwell'&&!positive(m.feed))rotaryError();
+  const [px,,pz,pa]=last;last=m.b;
+  if(m.kind==='dwell'){
+   if(z!==safeZ||px!==x||pa!==a||pz!==z)rotaryError();
+   continue; // Spindle wait and tool-change time belong to the program layer.
+  }
+  if(m.kind==='cut'){
+   if(z===safeZ||pz===safeZ||!finish&&pz!==z)rotaryError();
+   if(!inverse){yield {type:'inverseOn'};inverse=true;}
+   yield {type:'linear',x,...(finish?{z}:{}),a,feed:m.feed};cut=true;
+   continue;
+  }
+  if(inverse){yield {type:'inverseOff'};inverse=false;}
+  if(m.kind==='rapid'){
+   if(z!==safeZ||pa!==a||pz!==safeZ&&x!==px)rotaryError();
+   yield pz!==safeZ?{type:'retract',z}:{type:'rapid',x};
+  }else if(m.kind==='index'){
+   if(z!==safeZ||pz!==safeZ||px!==x)rotaryError();
+   yield {type:'index',a,feed:m.feed};
+  }else if(m.kind==='plunge'){
+   if(pz!==safeZ||px!==x||pa!==a||z>=safeZ)rotaryError();
+   yield {type:'linear',z,feed:m.feed};
+  }else rotaryError();
+ }
+ if(!cut||inverse||last[2]!==safeZ)rotaryError();
+}
+
+export function* customMotion(result,profile,options={}){
+ if(!(profile.decimals>=3)||!Number.isInteger(profile.decimals)||profile.decimals>9)invalid();
+ const data=result.customRotary;
+ if(result.p.pathControl==='exact'&&!profile.exact)throw Error('O percurso exige parada exata.');
+ if(data){
+  if(!rotaryBatches.has(data))rotaryError();
+  rotaryProfile(profile,!!data.moves);
+  if(data.moves){yield* cylindricalEvents(data,!!result.p.rotaryFinish);return;}
+  if(data.index!==undefined){
+   yield {type:'exactOn'};
+   yield {type:'retract',z:data.safeZ};
+   yield {type:'index',a:data.index,feed:data.rate};
+   if(result.p.pathControl!=='exact')yield {type:'exactOff'};
+  }
+  const {rotaryAngle,...p}=result.p;
+  result={...result,p};
+ }
+ yield* plannedMotionEvents(result,origin=>eventWriter(result,origin,profile),options.inProgram===true);
+}
+
+// Small deterministic air-cut examples for the library. Actual job output
+// always goes through the rotary planners and their machine/fixture guards.
+export function customRotarySample(kind){
+ const p={operation:'parallel',tool:'flat',diameter:4,safe:16,top:10,feed:600,plunge:150,rpm:10000,flute:15,step:1,pathControl:'exact'};
+ const entry={id:1,name:'Rotary',toolNumber:1,result:{p,origin:{position:[0,0,0]},modelSize:[40,20,20],paths:[[[-5,0,9],[5,0,9]]]}};
+ if(kind==='indexed'){
+  p.rotaryAngle=90;
+  return {safeZ:16,rate:300,groups:[{angle:90,program:{operations:[entry]}}]};
+ }
+ if(kind!=='simultaneous')rotaryError();
+ p.operation='trace';p.cylinderTrace={diameter:20,length:40,clearance:6};
+ const points=[[0,0,16,0],[-5,0,16,0],[-5,0,16,20],[-5,0,9,20],[5,0,9,65],[5,0,16,65]];
+ const moves=['rapid','index','plunge','cut','rapid'].map((kind,i)=>({
+  kind,a:points[i],b:points[i+1],feed:[1000,300,150,12.345678,1000][i],operationIndex:0
+ }));
+ return {cylindrical:true,safeZ:16,rate:300,operations:[entry],moves};
+}

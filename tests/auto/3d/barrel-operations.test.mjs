@@ -80,7 +80,9 @@ test('Barrel · original geometry, mounting and pre-clear confirmation survive .
   const {segments}=motionPlan(result);
   for(const post of postProcessors){
    const program=gcode(result,{postProcessor:post.id,language:'en'});
-   const {moves}=ncMotionRecords(program.split('\n'));
+   const lines=program.split('\n');
+   if(post.id==='masso')lines.unshift('G91.1'); // implicit controller mode for the test parser
+   const {moves}=ncMotionRecords(lines);
    assert.match(program,/BARREL/);
    assert.equal(moves.length,segments.length);
    for(const [i,[,x,y,z]] of moves.entries()){

@@ -104,15 +104,27 @@ function buildCavityArea(model,p,rawOnly){
  const geometry=createCavityGeometry(model,p),h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h),limit=rawOnly?170000:80000;
  if(!Number.isFinite(h)||h<.02||nx*ny>limit)throw Error('Silhueta da cavidade excede a malha de '+limit.toLocaleString('pt-BR')+' células. Aumente a resolução (mínimo 0,02 mm).');
  const rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny),diagonal=h*Math.SQRT2/2,radius=cutterProfile(p).radius+.003;
- const field=samplePlanarField(geometry,2,nx,ny,h);
  // A signed-distance disk enclosing the complete cell certifies its area,
  // even across concave walls or islands smaller than one support cell.
  // The safe mask also contains the full cutter and the NC rounding margin.
- for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-  const k=y*nx+x,distance=field?field[k]:geometry.query((x+.5)*h,(y+.5)*h).distance;
-  if(distance>=diagonal+1e-9)rawMask[k]=1;
-  if(!rawOnly&&distance>=diagonal+radius)mask[k]=1;
+ function sample(region,x0,y0,width,height){
+  // The native center-grid mode assumes the model origin. For a cropped
+  // grid use point sampling starting at its first cell center instead.
+  const field=x0||y0?samplePlanarField(region,0,width,height,h,(x0+.5)*h,(y0+.5)*h):samplePlanarField(region,2,width,height,h);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const k=(y0+y)*nx+x0+x,distance=field?field[y*width+x]:region.query((x0+x+.5)*h,(y0+y+.5)*h).distance;
+   if(distance>=diagonal+1e-9)rawMask[k]=1;
+   if(!rawOnly&&distance>=diagonal+radius)mask[k]=1;
+  }
  }
+ // Testing the maximum signed distance against a positive threshold is
+ // equivalent to OR-ing the individual tests. Skip the gaps between pockets.
+ if(rawOnly&&p.operation==='contours2d'&&p.contourOrder==='cavity'&&geometry.visitRegions){
+  geometry.visitRegions((region,{min,max})=>{
+   const left=Math.floor(min[0]/h),bottom=Math.floor(min[1]/h);
+   sample(region,left,bottom,Math.ceil(max[0]/h)-left,Math.ceil(max[1]/h)-bottom);
+  });
+ }else sample(geometry,0,0,nx,ny);
  if(!mask.some(Boolean))throw Error(rawOnly?'A silhueta da cavidade não contém células completas nesta resolução. Reduza a malha de apoio ou selecione outra cavidade.':'A fresa não cabe na cavidade nesta resolução. Use uma fresa menor ou uma malha mais fina.');
  const cavities=selectedCavities(p);
  return {mode:'cavity',h,nx,ny,mask,rawMask,selected:cavities.length,planeZ:cavities[0].planeZ,planeZs:cavities.map(data=>data.planeZ),islands:cavities.reduce((sum,data)=>sum+data.loops.length-1,0)};

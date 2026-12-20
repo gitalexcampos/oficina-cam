@@ -3,7 +3,7 @@ import {createPocketKernel} from './pocket-kernel.js';
 import {createSelectionGeometry} from '../../geometry/selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from '../adaptive/adaptive-geometry.js';
 import {refineAdaptiveContour} from '../adaptive/adaptive-contour-refinement.js';
-import {selectedCavities,createCavityGeometry} from '../3d/cavity.js';
+import {selectedCavities,createCavityGeometry,cavityOpeningGroups} from '../3d/cavity.js';
 import {profileSilhouetteLoops,resolveProfileGeometry,closedProfileSeed} from './profile-2d.js';
 import {stockMargins} from '../../geometry/stock.js';
 import {buildArea} from './area.js';
@@ -235,7 +235,8 @@ export function generateContours2D(model,p,{area,grid,origin,limits,selection,st
  const modelBoundary=outside?selected:{query(x,y){const a=selected.query(x,y),b=protectedLevel.query(x,y);return a.distance<=b.distance?a:b;},segmentClearance(a,b){return Math.min(selected.segmentClearance(a,b),protectedLevel.segmentClearance(a,b));}},boundary=wallGuard.wrap(modelBoundary,z);
  const meshStats={projectedPoints:0,subdivisions:0,simplifiedPoints:0,refinedContours:0,unrefinedContours:0,emittedRefinedContours:0,emittedFallbackContours:0,minSegmentLength:Infinity,maxSegmentLength:0,testedChordError:0};
  const h=area.h,nx=area.nx+2,ny=area.ny+2,mask=new Uint8Array(nx*ny);
- for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(model.dxf||outside||grid.cells[y*grid.nx+x]+p.allowance<=z+1e-8)){
+ const gridOffset=(area.gridY??0)*grid.nx+(area.gridX??0);
+ for(let y=0;y<area.ny;y++)for(let x=0;x<area.nx;x++)if(area.rawMask[y*area.nx+x]&&(model.dxf||outside||grid.cells[gridOffset+y*grid.nx+x]+p.allowance<=z+1e-8)){
   if(wallLevel){
    const px=(area.x0??0)+(x+.5)*h,py=(area.y0??0)+(y+.5)*h,required=cutRadius+p.allowance+.003;
    if(modelBoundary.query(px,py).distance>=required&&wallLevel.query(px,py).distance<required)wallLevel.recordExcluded(h*h);
@@ -306,17 +307,19 @@ export function dxfPocketParameters(model,p){
 }
 
 export function cadPocketParameters(model,p){
- const floor=p.cadPocket;
- if(!floor||!Number.isFinite(floor.planeZ)||floor.planeZ>=0||!Array.isArray(floor.loops)||!floor.loops.length||!floor.matchKey||model.dxf)throw Error('Selecione um fundo plano do STEP antes de calcular.');
- return {...p,areaMode:'cavity',areaCavities:[floor]};
+ const floors=p.operation==='contours2d'&&p.cadPockets!==undefined?p.cadPockets:[p.cadPocket];
+ if(model.dxf||!Array.isArray(floors)||!floors.length||floors.length>1000||
+    floors.some(floor=>!floor||!Number.isFinite(floor.planeZ)||floor.planeZ>=0||!Array.isArray(floor.loops)||!floor.loops.length||!floor.matchKey)||
+    new Set(floors.map(floor=>floor.matchKey)).size!==floors.length||
+    (p.cadPocket&&floors[0].matchKey!==p.cadPocket.matchKey))throw Error('Selecione um fundo plano do STEP antes de calcular.');
+ return {...p,areaMode:'cavity',areaCavities:floors};
 }
 
 export function cadPocketTarget(p,limits){
  return Math.max(limits.bottom,p.cadPocket.planeZ+p.allowance);
 }
 
-export function generateLayeredContours2D(model,p,context,planningParameters=p){
- const {limits,origin,progress=()=>{}}=context,oz=origin.position[2];
+function contourDepthPlan(model,p,limits,oz){
  const start=Math.ceil((limits.stockTop-oz)*1000-1e-8);
  const requested=model.dxf&&p.contourDepthMode==='fixed'?limits.stockTop-p.contourDepth:limits.bottom;
  if(!Number.isFinite(requested)||requested<limits.bottom-1e-8)throw Error('A profundidade fixa excede o limite inferior de usinagem.');
@@ -327,6 +330,117 @@ export function generateLayeredContours2D(model,p,context,planningParameters=p){
  if(!p.contourMultiLayer&&start-target>step)throw Error('A profundidade excede o Corte útil. Ative Múltiplas passadas ou ajuste a profundidade.');
  const count=Math.ceil((start-target)/step);
  if(!Number.isSafeInteger(count)||count>2000)throw Error('Quantidade de passadas verticais fora do intervalo permitido.');
+ return {start,target,step,count};
+}
+
+// Keep the global stock grid and G54 origin. Restrict the expensive distance
+// field and coverage audit to the selected component, not the empty space
+// between pockets. A mask from the union alone cannot protect nested islands.
+function contourPocketWindow(model,parameters,area){
+ const {h}=area,selection=createCavityGeometry(model,parameters);
+ const bounds=parameters.areaCavities.map(c=>c.bounds);
+ const gridX=Math.floor(Math.min(...bounds.map(b=>b.min[0]))/h);
+ const gridY=Math.floor(Math.min(...bounds.map(b=>b.min[1]))/h);
+ const nx=Math.min(area.nx,Math.ceil(Math.max(...bounds.map(b=>b.max[0]))/h))-gridX;
+ const ny=Math.min(area.ny,Math.ceil(Math.max(...bounds.map(b=>b.max[1]))/h))-gridY;
+ const rawMask=new Uint8Array(nx*ny),diagonal=h*Math.SQRT2/2;
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+  if(area.rawMask[(gridY+y)*area.nx+gridX+x]&&selection.query((gridX+x+.5)*h,(gridY+y+.5)*h).distance>=diagonal+1e-9)rawMask[y*nx+x]=1;
+ }
+ return {selection,area:{mode:'cavity',h,gridX,gridY,x0:gridX*h,y0:gridY*h,nx,ny,rawMask,mask:rawMask}};
+}
+
+// Only the scheduler is new. Every pocket uses the same boundary, stock,
+// wall, arc and residual checks as a single-pocket operation. Only earlier
+// layers of this pocket count towards its shank clearance, never a neighbor.
+function distinctPocketContours(model,p,context,planningParameters,groups){
+ const {limits,origin,progress=()=>{}}=context,oz=origin.position[2],cad=p.areaMode==='cad-pocket';
+ const byPocket=p.contourOrder==='cavity';
+ const pending=groups.map(indices=>{
+  const areaCavities=indices.map(i=>planningParameters.areaCavities[i]);
+  const local=cad?{...p,cadPocket:areaCavities[0]}:p;
+  const plan=contourDepthPlan(model,local,limits,oz);
+  const params={...planningParameters,areaCavity:undefined,areaCavities};
+  return {...plan,params,index:indices[0]+1,indices,done:0,loops:0,previousOperations:[...(context.previousOperations??[])]};
+ });
+ const total=pending.reduce((count,job)=>count+job.count,0);
+ const nextZ=job=>oz+Math.max(job.target,job.start-(job.done+1)*job.step)/1000;
+ const paths=[],pathArcs=[],pathDirectLinks=[],passIndices=[],residualPathIndices=[],sequence=[],depths=new Map(),cavities=[];
+ let first=null,current=null,completed=0,passes=0,offsetPasses=0,wall=null,coverage=null;
+ let directLinks=0,directDistance=0,rapidXYBefore=0;
+ while(pending.length){
+  const position=paths.at(-1)?.at(-1);
+  if(!current||!byPocket){
+   // Preserve the first pick. At each transfer choose the nearest eligible
+   // opening; in layer mode finish all higher levels before a deeper one.
+   let best=Infinity,highest=-Infinity;
+   for(const job of pending){
+    const z=byPocket?0:nextZ(job);
+    if(z<highest)continue;
+    let distance=0;
+    if(position){
+     distance=Infinity;
+     for(const {bounds:{min,max}} of job.params.areaCavities){
+      const dx=Math.max(min[0]-position[0],0,position[0]-max[0]),dy=Math.max(min[1]-position[1],0,position[1]-max[1]);
+      distance=Math.min(distance,dx*dx+dy*dy);
+     }
+    }
+    if(z>highest||distance<best){current=job;best=distance;highest=z;}
+   }
+  }
+  const job=current,z=nextZ(job);
+  const onContourProgress=part=>progress({message:'Desbaste 2D: camada '+(completed+1)+'/'+total+'…',fraction:(completed+part)/total});
+  onContourProgress(0);
+  job.window??=contourPocketWindow(model,job.params,context.area);
+  let pass;
+  try{
+   pass=generateContours2D(model,job.params,{...context,...job.window,cutZ:z,startPosition:position,
+    previousOperations:job.previousOperations,onContourProgress,allowEmpty:!model.dxf&&job.done>0});
+   if(!pass&&cad)throw Error('A fresa não alcançou o fundo CAD nas alturas programadas. Confira a ferramenta e a abertura do bolsão.');
+  }catch(error){throw Error('Cavidade '+job.index+': '+error.message);}
+  if(pass){
+   first??=pass;
+   const info=pass.contours,offset=paths.length;
+   // A new batch starts with no in-cut link. The ordinary clearance solver
+   // and fixture checks apply to the resulting retract/rapid/entry.
+   for(let i=0;i<pass.paths.length;i++){
+    paths.push(pass.paths[i]);pathArcs.push(pass.pathArcs[i]);passIndices.push(info.passIndices[i]);
+    pathDirectLinks.push(i===0?null:pass.pathDirectLinks[i]);
+   }
+   for(const i of info.residualPathIndices)residualPathIndices.push(offset+i);
+   sequence.push({index:job.index,z,firstPath:offset,paths:pass.paths.length});
+   depths.set(z,(depths.get(z)??0)+pass.paths.length);
+   passes=Math.max(passes,info.passes);offsetPasses=Math.max(offsetPasses,info.offsetPasses);
+   directLinks+=info.optimization.directLinks;directDistance+=info.optimization.directDistance;
+   rapidXYBefore+=info.optimization.rapidXYBefore;
+   if(!wall||info.wallClearance.adjusted||(!wall.active&&info.wallClearance.active))wall=info.wallClearance;
+   if(!coverage)coverage={...info.coverage};
+   else for(const key of ['cells','checkedCells','residualPaths','remainingCells'])coverage[key]+=info.coverage[key];
+   job.loops+=pass.paths.length;job.done++;completed++;job.z=z;
+   if(job.done<job.count){
+    job.previousOperations.push({name:'Camada '+job.done,result:{...pass,p,orientation:model.orientation??[0,0,0]}});
+    continue;
+   }
+  }
+  completed+=job.count-job.done;
+  cavities.push({index:job.index,indices:job.indices.map(i=>i+1),z:job.z,loops:job.loops,layers:job.done});
+  pending.splice(pending.indexOf(job),1);current=null;
+ }
+ const zs=[...depths.keys()].sort((a,b)=>b-a),layers=zs.map(z=>({z,paths:depths.get(z)}));
+ const optimization={orderedContours:paths.length,arcs:pathArcs.reduce((n,row)=>n+row.length,0),rapidXYBefore,
+  rapidXYAfter:Math.max(0,contourTravel(paths)-directDistance),directLinks,directDistance};
+ return {...first,p,area:context.area,paths,pathArcs,pathDirectLinks,contours:{...first.contours,z:zs.at(-1),zs,layers,
+  targetZ:zs.at(-1),cavities,sequence,loops:paths.length,passes,offsetPasses,passIndices,residualPathIndices,wallClearance:wall,coverage,optimization}};
+}
+
+export function generateLayeredContours2D(model,p,context,planningParameters=p){
+ const {limits,origin,progress=()=>{}}=context,oz=origin.position[2];
+ const cavities=planningParameters.areaMode==='cavity'?selectedCavities(planningParameters):[];
+ if(cavities.length>1&&(p.contourOrder==='cavity'||p.areaMode==='cad-pocket')){
+  const groups=p.areaMode==='cad-pocket'?cavities.map((_,i)=>[i]):cavityOpeningGroups(cavities);
+  if(groups.length>1)return distinctPocketContours(model,p,context,planningParameters,groups);
+ }
+ const {start,target,step,count}=contourDepthPlan(model,p,limits,oz);
  const layers=[],paths=[],pathArcs=[],pathDirectLinks=[],passIndices=[],residualPathIndices=[],previousOperations=[...(context.previousOperations??[])];
  let first=null,last=null,wallAdjusted=false;
  for(let index=1;index<=count;index++){

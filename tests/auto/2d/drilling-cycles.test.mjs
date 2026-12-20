@@ -83,9 +83,9 @@ test('one bottom dwell per hole at final Z, distinct from spindle startup and sy
   assert.ok(Math.abs(motion.duration-motionPlan(plan('simple')).duration-.25)<1e-8);
   for(const {id:postProcessor,ddcs} of postProcessors){
    if(postProcessor==='estlcam')continue;
-   const ms=postProcessor==='mach3'&&unit==='milliseconds',expected=ddcs?'G04 P125':ms?'G4 P125':'G4 P0.125';
+   const ms=postProcessor==='mach3'&&unit==='milliseconds',expected=ddcs||postProcessor==='masso'?'G04 P125':ms?'G4 P125':'G4 P0.125';
    const lines=[...expandModalNC(gcode(result,{postProcessor}).split('\n'))];
-   assert.ok(lines.includes(ddcs||ms?'G4 P3000':'G4 P3'));
+   assert.ok(lines.includes(ddcs||postProcessor==='masso'||ms?'G4 P3000':'G4 P3'));
    const positions=[];
    for(const line of lines){
     if(/^G[01] /.test(line))positions.push(line);

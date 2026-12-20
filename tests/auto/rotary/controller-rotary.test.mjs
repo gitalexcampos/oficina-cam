@@ -206,4 +206,62 @@ for(const postProcessor of [...indexedOnly,'grbl','estlcam']){
  const file={...JSON.parse(serializeProject(wrapped)),postProcessor};
  assert.throws(()=>parseProject(JSON.stringify(file)),postProcessor);
 }
+// MASSO uses the ordinary XYZ post at each index plus its own G94/G93
+// transitions. Recheck the complete programmed motion and modal boundaries.
+function massoNC(plan){
+ const nc=commands(plan);
+ assert.ok(nc.includes('G4 P3000'));
+ assert(!nc.some(l=>/\b(?:T\d+|M0?6|G49|G61|G64|G91\.1)\b/.test(l)));
+ assert(!nc.some(l=>/^G4 P(?:0|3)$/.test(l)));
+ assert.equal(nc.at(-1),'M30');
+ for(const [i,line] of nc.entries())if(/^G1 A/.test(line)){
+  assert.equal(nc[i-1],'G4 P1');
+  assert.equal(nc[i+1],'G4 P1');
+ }
+ const wet=[...plan.lines({coolant:'flood'})].filter(l=>!l.startsWith('('));
+ assert.deepEqual(wet.filter(l=>l!=='M8'&&l!=='M9'),nc);
+ for(const [i,l] of wet.entries()){
+  if(l==='M8')assert.match(wet[i-1],/ M3$/);
+  if(l==='M9')assert.equal(wet[i+1],'M5');
+ }
+ assert.ok(wet.includes('M8')&&wet.includes('M9'));
+ assert.throws(()=>plan.lines({controllerTools:true}).next());
+ return nc;
+}
+for(const [build,job] of [[buildIndex,indexed],[buildTrace,wrapped]]){
+ const state={...job,postProcessor:'masso'},plan=build(state),nc=massoNC(plan);
+ const original=commands(build(job));
+ const positions=rows=>motion(rows).map(l=>l.replace(/^G1(?=[XYZ])/,''));
+ assert.deepEqual(positions(nc),positions(original));
+ assert.deepEqual(commands(build(reopen(state))),nc);
+ const mixed=structuredClone(state);
+ mixed.operations.push({...mixed.operations.at(-1),id:8,toolNumber:10});
+ assert.throws(()=>build(mixed).lines().next(),/ferramenta|tool/i);
+ assert.throws(()=>build(mixed).lines({manualPause:true}).next(),/ferramenta|tool|pausa/i);
+ const bad=structuredClone(state);
+ bad.operations.at(-1).toolNumber=101;
+ assert.throws(()=>build(bad).lines().next(),/T1 a T100/);
+ if(build===buildIndex){
+  assert.equal(nc.includes('G93'),false);
+  for(const [i,line] of nc.entries())if(/^G1 A/.test(line)){
+   assert.equal(nc[i-2],'G0 Z'+plan.safeZ.toFixed(3));
+   assert.equal(nc[i-3],'M5');
+  }
+  const exact=structuredClone(state);
+  exact.operations.at(-1).parameters.pathControl='exact';
+  assert.throws(()=>build(exact).lines().next(),/MASSO G3.*parada exata/);
+ }else{
+  let n=0,inverse=false;
+  for(const l of nc){
+   if(l==='G93'){inverse=true;continue;}
+   if(l==='G94'){inverse=false;continue;}
+   if(inverse){
+    assert.match(l,/^G1 X.* A.* F[\d.]+$/);
+    assert.equal(Number(l.split(' F')[1]),cuts[n++].feed);
+   }
+  }
+  assert.equal(inverse,false);
+  assert.equal(n,cuts.length);
+ }
+}
 console.log('PASS: rotary controller dialects, indexed clearance, inverse-time feeds, project round trips and tool preflight.');

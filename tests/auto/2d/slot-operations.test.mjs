@@ -46,6 +46,7 @@ function compare(p,name){
    if(!post.manualPause)continue;
    options.manualPause=true;
   }
+  if(post.id==='masso'){assert.throws(()=>gcode(after,options),/MASSO G3.*parada exata/);continue;}
   if(post.id==='estlcam'){
    assert.throws(()=>gcode(after,options),/Estlcam/);
    continue;

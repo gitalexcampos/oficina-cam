@@ -161,7 +161,10 @@ function featureOwners(model,p,parts,context,geometry){
   }
  }else if(mode==='cad-pocket'){
   if(!['contours2d','adaptive2d'].includes(op))fail('unsupportedArea');
-  checkFloor(p.cadPocket);
+  if(p.cadPockets!==undefined){
+   if(op!=='contours2d'||!Array.isArray(p.cadPockets)||!p.cadPockets.length||p.cadPockets.length>1000)fail('wrongArea');
+   for(const floor of p.cadPockets)checkFloor(floor);
+  }else checkFloor(p.cadPocket);
   if(op==='adaptive2d'){
    const cad=context?.adaptiveCAD;
    if(cad?.floor?.matchKey!==p.cadPocket.matchKey||!Array.isArray(cad.obstacleTriangles)||

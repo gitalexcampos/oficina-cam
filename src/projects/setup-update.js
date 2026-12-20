@@ -89,10 +89,14 @@ export function rotateOperationRegions(previousModel,nextModel,parameters){
   return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
  }
  if(mode==='cad-pocket'){
-  const transform=copy.cadPocket?setupRotationTransform(previousModel,nextModel):null;
-  const floor=transform?.preservesUp?setupRotationCavity(copy.cadPocket,transform):null;
-  if(floor)copy.cadPocket=floor;else delete copy.cadPocket;
-  return {parameters:copy,needsAreaReview:!!parameters.cadPocket&&!floor,keptCount:floor?1:0,lostCount:parameters.cadPocket&&!floor?1:0};
+  const floors=copy.cadPockets??(copy.cadPocket?[copy.cadPocket]:[]);
+  const transform=floors.length?setupRotationTransform(previousModel,nextModel):null;
+  const kept=transform?.preservesUp?floors.map(f=>setupRotationCavity(f,transform)).filter(Boolean):[];
+  delete copy.cadPocket;delete copy.cadPockets;
+  if(kept.length)copy.cadPocket=kept[0];
+  if(kept.length>1)copy.cadPockets=kept;
+  const lostCount=floors.length-kept.length;
+  return {parameters:copy,needsAreaReview:lostCount>0,keptCount:kept.length,lostCount};
  }
  if(mode==='cad-profile'){
   const transform=setupRotationTransform(previousModel,nextModel),profiles=selectedCADProfiles(copy);

@@ -1,5 +1,13 @@
 // Match each caption to the example visible in the localized capture.
 export const pictureCaptions={
+  fanuc:{
+   pt:'Prévia da troca no FANUC. A ferramenta T1 recua, o spindle para e G49 cancela o corretor anterior. Confira T2 M06 e a retomada com H2 em Z seguro.',
+   en:'FANUC tool change preview. T1 retracts, the spindle stops and G49 cancels the previous offset. Check T2 M06 and the restart with H2 at safe Z.',
+   es:'Vista previa del cambio en FANUC. T1 se retira, el husillo se detiene y G49 cancela el corrector anterior. Compruebe T2 M06 y la reanudación con H2 en Z segura.',
+   de:'Werkzeugwechsel in der FANUC-Vorschau. T1 zieht sich zurück, die Spindel stoppt und G49 hebt die alte Korrektur auf. Prüfen Sie T2 M06 und den Neustart mit H2 bei sicherem Z.',
+   it:'Anteprima del cambio FANUC. T1 si ritrae, il mandrino si ferma e G49 annulla il correttore precedente. Controlla T2 M06 e la ripresa con H2 alla Z di sicurezza.',
+   fr:'Aperçu du changement sur FANUC. T1 se retire, la broche s’arrête et G49 annule le correcteur précédent. Vérifiez T2 M06 et la reprise avec H2 à la cote Z de sécurité.'
+  },
   "rotary-setup": {
     "en": "Indexed setup for the sample handle. Check the stock length and the position of the A axis in Y and Z.",
     "pt": "Bloco do cabo de exemplo no modo indexado. Confira o comprimento e a posição do eixo A em Y e Z.",

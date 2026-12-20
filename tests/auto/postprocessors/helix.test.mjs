@@ -17,9 +17,11 @@ const bore={operation:'bore',tool:'flat',drillHoles:[{kind:'manual',xy:[15,15]}]
 const thread={...bore,...threadToolDefaults,operation:'thread',threadSide:'internal',threadHand:'right',threadStarts:1,
  threadPasses:3,threadDiameter:8,threadPitch:1.25,pilotDiameter:6.8,blankConfirmed:true,holeClearance:.5,threadStandard:'custom'};
 
+// MASSO always treats arc centres as incremental. Set this on the test decoder only.
+const decode=(id,lines)=>id==='masso'?['G91.1',...lines]:lines;
 const machine=defaultMachineProfile();
-const nativePosts=['mach3','grbl','mach4','linuxcnc','fluidnc'];
-assert.equal(postProcessors.length,9);
+const nativePosts=['mach3','grbl','mach4','linuxcnc','fluidnc','masso'];
+assert.equal(postProcessors.length,10);
 for(const params of [bore,{...thread,millDirection:'conventional'}]){
  const result=generate(demo(),params);
  const entries=[{id:1,toolNumber:4,result}],program=createProgram(entries);
@@ -36,8 +38,8 @@ for(const params of [bore,{...thread,millDirection:'conventional'}]){
   assert.equal(lines.some(line=>/^G[23] /.test(line)),native,id);
   assert.doesNotMatch(nc,/\bG(?:33|76|84)\b/);
   if(native)assert.doesNotMatch(nc,/SEGMENTED HELICES/);
-  const motion=motionPlan({...result,motionPost:id}),record=ncMotionRecords(lines);
-  assert.ok(Math.abs(motion.duration-ncDuration(lines))<1e-8,id+' analytic XYZ length');
+  const motion=motionPlan({...result,motionPost:id}),record=ncMotionRecords(decode(id,lines));
+  assert.ok(Math.abs(motion.duration-ncDuration(decode(id,lines)))<1e-8,id+' analytic XYZ length');
   assert.equal(record.moves.length,motion.segments.length,id);
   for(const [i,[mode,x,y,z,feed]] of record.moves.entries()){
    const segment=motion.segments[i],pt=toWork(segment.b,result.origin);
@@ -46,7 +48,7 @@ for(const params of [bore,{...thread,millDirection:'conventional'}]){
    assert.ok(Math.hypot(x-pt[0],y-pt[1],z-pt[2])<1e-8,id+' segment '+i);
   }
   const combined=[...programGcodeLines(program,options)];
-  assert.deepEqual(ncMotionRecords(combined),record);
+  assert.deepEqual(ncMotionRecords(decode(id,combined)),record);
   assert.equal(motion.segments.some(s=>s.arc&&Math.abs(s.b[2]-s.a[2])>1e-6),native);
   durations[id]=operationTimeEstimate(result,undefined,machine,id).duration;
   assert.ok(durations[id]>motion.duration+2.99);
@@ -93,7 +95,7 @@ for(const depth of [7,8,10])for(const millDirection of ['climb','conventional'])
  const r=generate(demo(),{...thread,threadPasses:1,finishPasses:0,millDirection,limitBottomOffset:-depth});
  const a=r.pathArcs[0][0],start=toWork(r.paths[0][a.start],r.origin).map(x=>Number(x.toFixed(3)));
  for(const {id} of postProcessors){
-  const {moves}=ncMotionRecords(programGcodeLines(createProgram([{id:1,toolNumber:19,result:r}]),{postProcessor:id}));
+  const {moves}=ncMotionRecords(decode(id,programGcodeLines(createProgram([{id:1,toolNumber:19,result:r}]),{postProcessor:id})));
   const turns=moves.filter(([kind,x,y])=>kind==='G1'&&Math.hypot(start[0]-x,start[1]-y)<1e-8);
   assert.ok(turns.length>3,id);
   for(let i=1;i<turns.length;i++)assert.ok(Math.abs(Math.abs(turns[i][3]-turns[i-1][3])-1.25)<1e-9,id+' pitch '+depth);

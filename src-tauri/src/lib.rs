@@ -64,6 +64,7 @@ fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'stat
         "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG"], &["png"]),
         "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM"], &["ofcam", "json"]),
         "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ"], &["tap", "nc", "ngc", "gcode"]),
+        "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор"], &["ofpost"]),
         "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов"], &["json"]),
         "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки"], &["json"]),
         "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
@@ -100,8 +101,16 @@ async fn pick_open(kind: String, language: Option<String>, state: State<'_, Nati
 #[tauri::command]
 async fn pick_save(kind: String, suggested_name: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
     let (label, extensions) = file_kind(&kind, language.as_deref())?;
-    let selected = rfd::AsyncFileDialog::new().set_title(file_title(language.as_deref(), label, true))
-        .add_filter(label, extensions).set_file_name(suggested_filename(&suggested_name)).save_file().await;
+    let name = suggested_filename(&suggested_name);
+    let dialog = rfd::AsyncFileDialog::new().set_title(file_title(language.as_deref(), label, true));
+    // Keep a custom NC dialect's extension (e.g. .mpf) in the save dialog.
+    let dialog = match name.rsplit_once('.') {
+        Some((_, ext)) if kind == "gcode" && (1..=8).contains(&ext.len())
+            && ext.bytes().all(|b| b.is_ascii_alphanumeric()) && !extensions.contains(&ext) =>
+            dialog.add_filter(label, &[ext]),
+        _ => dialog.add_filter(label, extensions),
+    };
+    let selected = dialog.set_file_name(name).save_file().await;
     match selected {
         Some(file) => {
             let path = state.storage.grant_selected(file.path(), true)?;
@@ -343,7 +352,7 @@ mod tests {
         assert_eq!(suggested_filename("C:\\Users\\modelo.stl"), "modelo.stl");
         assert!(file_kind("arbitrary", None).is_err());
         assert_eq!(file_kind("model", None).unwrap().1, &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]);
-        for kind in ["model", "step", "stl", "png", "project", "gcode", "tools", "presets", "export"] {
+        for kind in ["model", "step", "stl", "png", "project", "gcode", "ofpost", "tools", "presets", "export"] {
             assert!(file_kind(kind, None).is_ok());
         }
         assert_eq!(file_kind("project", None).unwrap().0, "Oficina CAM project");
