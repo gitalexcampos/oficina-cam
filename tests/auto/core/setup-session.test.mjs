@@ -1,3 +1,4 @@
+import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -67,7 +68,7 @@ function harness(){
  for(const key of ['shankDiameter'])c.$(key).value=''; // Optional assembly geometry starts unknown.
  for(const id of c.rotationIds)c.$(id).value=0;
  c.$('operation-name').value='Acabamento';c.$('tool-number').value=2;c.$('cavity-height-mode').value='auto';c.$('cavity-height').value=0;
- Object.assign(c,{machineHolderResultMatches,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
+ Object.assign(c,{machineHolderResultMatches,remapConfigurationRegions,planarWallWarning,translateText,selectedOperationsLabel,flatFinishIcon,defaultMachineProfile,validateMachineProfile,selectedMachine:defaultMachineProfile(),machineLibraryUI:null});vm.createContext(c);
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
  vm.runInContext([...names,'currentModelName','setModelNameLabels','stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').filter(line=>line.startsWith('const zeroPointNames=')||line.startsWith('const zeroHandleButtons=')||line.startsWith("$('pick-zero').onclick=")||line.startsWith("$('pick-zero-from-panel').onclick=")).join('\n'),c);

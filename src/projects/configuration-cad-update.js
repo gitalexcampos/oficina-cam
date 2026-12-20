@@ -1,0 +1,134 @@
+import {profileLineSources} from '../ui/profile-line-ui.js';
+import {stepParallelFacesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepHolesForModel,stepProfilesForModel,matchSTEPProfile} from '../importers/step-profiles.js';
+import {drillHoleFromProfile,detectedDrillProfile} from '../cam/2d/drilling.js';
+import {selectedCADProfiles,cadProfileParameters} from '../cam/2d/profile-2d.js';
+import {remapProjectRegions} from './project-regions.js';
+import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
+import {rotateModel} from '../cam/engine.js';
+import {assemblyWarnings,replaceAssemblySource} from '../assembly/assembly.js';
+import {updateAssemblyParameters} from '../assembly/assembly-cam.js';
+import {checkAssemblyBudget} from './project.js';
+
+// The active workspace and a linked, inactive setup must apply the exact
+// same topology checks in their own coordinate systems. Cache STEP lookups
+// only for this one replacement and orientation.
+export function remapConfigurationRegions(previousModel,previousOriginal,previousSource,rotated,m,source){
+ let profiles,previousDrilling,nextDrilling,pocketFloors,parallelFaces;
+ function remap(parameters){
+  const region=remapProjectRegions(previousModel,rotated,parameters);
+  if(Object.hasOwn(region.parameters,'zPrecleared'))region.parameters.zPrecleared=false;
+  if(parameters.areaMode==='model-lines'){
+   const before=parameters.profileLines??[];
+   try{
+    const retained=profileLineSources(rotated,{source,original:m},before);
+    return {...region,parameters:{...region.parameters,profileLines:retained},needsAreaReview:false,keptCount:retained.length,lostCount:0};
+   }catch{return region;}
+  }
+  if(parameters.cadFaces?.length){
+   const kept=source?.step?parameters.cadFaces.filter(id=>isCADFaceAvailable(rotated,id)):[],lostCount=parameters.cadFaces.length-kept.length;
+   const updated={...region.parameters,cadFaces:kept};
+   return {...region,parameters:updated,needsAreaReview:lostCount>0||(['zContour','scallop'].includes(parameters.operation)&&!!(parameters.zRegion||parameters.areaCavities?.length)),keptCount:kept.length,lostCount};
+  }
+  if(parameters.cadParallelFaces?.length){
+   if(!parallelFaces){
+    try{parallelFaces=source?.step?stepParallelFacesForModel(source,m,rotated):[];}catch{parallelFaces=[];}
+   }
+   const updated={...region.parameters},kept=parameters.cadParallelFaces.filter(id=>{
+    const matches=parallelFaces.filter(face=>face.id===id);return matches.length===1&&!!matches[0].outline;
+   });
+   if(source?.step)updated.cadParallelFaces=kept;else delete updated.cadParallelFaces;
+   const lostCount=parameters.cadParallelFaces.length-kept.length;
+   return {...region,parameters:updated,needsAreaReview:lostCount>0,keptCount:kept.length,lostCount};
+  }
+  if(parameters.operation==='drill'){
+   const holes=parameters.drillHoles??[];
+   if(holes.some(hole=>hole.kind==='step')&&!profiles){
+    try{profiles=source?.step?stepProfilesForModel(source,m,rotated):[];}catch{profiles=[];}
+   }
+   const kept=[];let drillingDepthChanged=false;
+   if(profiles?.length&&!previousDrilling){
+    try{previousDrilling=stepHolesForModel(previousSource,previousOriginal,previousModel);}catch{previousDrilling=[];}
+    try{nextDrilling=stepHolesForModel(source,m,rotated);}catch{nextDrilling=[];}
+   }
+   for(const hole of holes){
+    if(hole.kind==='manual'){kept.push(structuredClone(hole));continue;}
+    if(hole.kind!=='step')continue;
+    const match=matchSTEPProfile({matchKey:hole.matchKey,z:hole.z,circle:{center:hole.xy,radius:hole.radius}},profiles??[]);
+    if(!match?.circle||kept.some(other=>Math.hypot(other.xy[0]-match.circle.center[0],other.xy[1]-match.circle.center[1])<.0005))continue;
+    const updatedHole=drillHoleFromProfile('step',match);kept.push(updatedHole);
+    if(previousDrilling?.length){
+     const old=detectedDrillProfile(hole,previousDrilling)?.drilling,next=detectedDrillProfile(updatedHole,nextDrilling)?.drilling;
+     if(old?.type&&(!next?.type||old.type!==next.type||Math.abs(old.entryZ-next.entryZ)>1e-5||Math.abs(old.bottomZ-next.bottomZ)>1e-5||Math.abs(hole.radius-updatedHole.radius)>1e-5))drillingDepthChanged=true;
+    }
+   }
+   const lostCount=holes.length-kept.length;
+   return {...region,parameters:{...region.parameters,drillHoles:kept},needsAreaReview:lostCount>0||drillingDepthChanged,lostCount,keptCount:kept.length};
+  }
+  if(parameters.areaMode==='cad-pocket'){
+   const updated={...region.parameters};delete updated.cadPocket;
+   if(parameters.cadPocket&&source?.step){
+    if(!pocketFloors){try{pocketFloors=stepPocketFloorsForModel(source,m,rotated);}catch{pocketFloors=[];}}
+    const matches=pocketFloors.filter(floor=>floor.matchKey===parameters.cadPocket.matchKey);
+    if(matches.length===1){
+     const selected=stepPocketFloorAt(matches,rotated,parameters.cadPocket.seed);
+     if(selected)updated.cadPocket=selected;
+    }
+   }
+   if(!source?.step)updated.areaMode='faces';
+   return {...region,parameters:updated,needsAreaReview:!!parameters.cadPocket&&!updated.cadPocket};
+  }
+  if(parameters.areaMode!=='cad-profile'||!source?.step)return region;
+  const previous=selectedCADProfiles(parameters);
+  if(!previous.length)return region;
+  if(!profiles){try{profiles=stepProfilesForModel(source,m,rotated);}catch{profiles=[];}}
+  const matches=previous.map(profile=>matchSTEPProfile(profile,profiles));
+  const counts=new Map();
+  for(const match of matches)if(match)counts.set(match,(counts.get(match)??0)+1);
+  const kept=matches.filter(match=>counts.get(match)===1);
+  const manual=parameters.profileTabs&&parameters.profileTabPosition==='manual',lostCount=previous.length-kept.length+(manual?1:0);
+  return {...region,parameters:{...region.parameters,...cadProfileParameters(kept)},needsAreaReview:lostCount>0,lostCount,keptCount:kept.length};
+ }
+ return remap;
+}
+
+// Retain only editable inputs. An old result is never safe after any change
+// to a neighbouring instance, even for operations on a different part.
+function updatedInput(entry,remap){
+ const {result,staleReason,...input}=entry;
+ const region=remap(entry.parameters??result?.p);
+ return {...input,parameters:region.parameters,needsAreaReview:!!entry.needsAreaReview||region.needsAreaReview};
+}
+
+function refreshedAssembly(state,sourceId,model,source){
+ const layout=state.assembly;
+ const assembly=replaceAssemblySource(layout,sourceId??layout.sources[0].id,{model,source});
+ checkAssemblyBudget(assembly);
+ const counts=new Map(assembly.sources.map(part=>[part.id,part.model.triangles.length]));
+ if(assembly.instances.reduce((n,part)=>n+counts.get(part.sourceId),0)>1000000)
+  throw Object.assign(Error('assembly.capacity'),{code:'assembly.capacity'});
+ const issues=assemblyWarnings(assembly);
+ if(issues.outside.length||issues.overlaps.length)
+  throw Object.assign(Error('assembly.invalidLayout'),{code:'assembly.invalidLayout'});
+ const root=assembly.sources[0],legacy=!Array.isArray(state.draft.parameters.assemblyIds);
+ function remap(parameters){
+  const {param,review}=updateAssemblyParameters(parameters,assembly,{legacy});
+  // Older layouts do the margin / fixture migration on first activation.
+  if(legacy)delete param.assemblyIds;
+  if(Object.hasOwn(param,'zPrecleared'))param.zPrecleared=false;
+  return {parameters:param,needsAreaReview:review};
+ }
+ return {...state,originalModel:root.model,modelName:root.name,source:root.source,assembly,
+  draft:updatedInput(state.draft,remap),operations:state.operations.map(e=>updatedInput(e,remap))};
+}
+
+// No live CAD controller, file handle, simulation cache or operation result is
+// carried over. The caller validates the entire package before committing it.
+export function updateConfigurationCAD(state,sourceId,model,source){
+ if(state.rotary||state.workbench==='continuous')throw Error('Projeto 3+1 inválido ou incompatível.');
+ if(state.assembly)return refreshedAssembly(state,sourceId,model,source);
+ if(sourceId!=null)throw Error('Montagem do projeto inválida.');
+ const oriented=m=>state.rotation.every(a=>a%360===0)?{...m,orientation:[0,0,0]}:rotateModel(m,state.rotation);
+ const remap=remapConfigurationRegions(oriented(state.originalModel),state.originalModel,state.source,oriented(model),model,source);
+ return {...state,originalModel:model,modelName:source.name,source,
+  draft:updatedInput(state.draft,remap),operations:state.operations.map(e=>updatedInput(e,remap))};
+}

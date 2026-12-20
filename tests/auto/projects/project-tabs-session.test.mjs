@@ -1,3 +1,5 @@
+import {invalidateStockSessions,configurationWorkMessage} from '../../../src/projects/configuration-work.js';
+import * as configurationApi from '../../../src/projects/project-configurations.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
@@ -176,5 +178,51 @@ const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringif
  c.projectRecovery={name:'Old project'};await c.refreshProjectRecoveries();assert.equal(select.value,'legacy');
  c.projectRecovery=null;select.value='slot-b';await c.refreshProjectRecoveries();assert.equal(select.value,'','a new project prompts for a backup instead of pretending one is selected');assert.equal(select.options[0].disabled,true);
  c.projectRecovery={slotId:'removed',name:'Unavailable'};await c.refreshProjectRecoveries();assert.equal(select.value,'','a missing backup does not select an unrelated record');
+}
+// Configurations live inside one tab. Exercise the real navigation/rollback
+// transaction separately from geometry validation and storage encoding.
+{
+ const h=harness(),c=h.ctx,tab=c.activeProjectTab(),path=working(h);
+ const capture=c.captureProjectState;
+ Object.assign(c,configurationApi,{invalidateStockSessions,configurationWorkMessage,getLanguage:()=>"en",assemblyLinks:null,configurationTree:null,
+  serializeProject:JSON.stringify,hasCylinderTrace:()=>false,hasRotaryFinish:()=>false,status(){},
+  captureProjectState(single){
+   const input={...capture(),rotation:[0,0,0]};
+   return single?input:c.configurationDocument(c.activeProjectTab().configurationBook,input);
+  }
+ });
+ vm.runInContext(['setupFailure','runConfigurationAction','markProjectChanged'].map(appFunction).join('\n'),c);
+ tab.configurationBook=c.createConfigurationBook();
+ const initial=tab.configurationBook.activeId;
+ c.projectAutosaveEnabled=true;c.projectFileHandle={name:'one.ofcam'};
+ c.worker={};
+ assert.equal(await c.runConfigurationAction('duplicate',initial,'B'),false);
+ c.worker=null;
+ assert.equal(await c.runConfigurationAction('duplicate',initial,'B'),true);
+ assert.equal(c.projectTabs.length,1);assert.equal(c.entries[0].result,null);
+ const second=tab.configurationBook.activeId;
+ assert.notEqual(second,initial);assert.ok(h.events.includes('autosave-pending'));
+ c.entries[0].parameters.feed=211;c.setProjectPostProcessor('grbl');
+ c.projectFileHandle={name:'renamed.ofcam'};h.$('project-name').value='renamed';
+ const revision=c.projectRevision;
+ assert.equal(await c.runConfigurationAction('activate',initial),true);
+ assert.equal(c.result,path);assert.equal(c.entries[0].parameters.feed,900);
+ assert.ok(c.projectRevision>revision);assert.equal(c.projectFileHandle.name,'renamed.ofcam');
+ assert.equal(h.$('project-name').value,'renamed');
+ const doc=c.captureProjectState();
+ assert.equal(doc.configurations[1].state.operations[0].parameters.feed,211);
+ assert.equal(doc.configurations[1].state.postProcessor,'grbl');
+ assert.equal(doc.postProcessor,'mach3');
+ const apply=c.applyProjectState;
+ c.applyProjectState=(...args)=>{c.applyProjectState=apply;throw Error('setup render failed');};
+ await assert.rejects(c.runConfigurationAction('activate',second),/setup render failed/);
+ assert.equal(c.projectTabsBusy,false);assert.equal(tab.configurationBook.activeId,initial);assert.equal(c.result,path);
+ assert.equal(await c.runConfigurationAction('delete',initial),true);
+ assert.equal(tab.configurationBook.activeId,second);
+ assert.equal(c.entries[0].parameters.feed,211);
+ assert.equal(await c.newProjectTab(),true);
+ assert.equal(c.activeProjectTab().configurationBook.items.length,1);
+ assert.equal(await c.activateProjectTab(tab.id),true);
+ assert.equal(tab.configurationBook.activeId,second);
 }
 console.log('PASS: real app project tabs retain live paths, drafts, tools, model, view, paused stock simulation, reach map, CAD binding and file destinations; New/Open isolation, duplicate files, canceled/invalid opens, dirty close/save failure, last-tab reset, recovery selection and asynchronous save guards.');

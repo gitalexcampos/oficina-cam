@@ -76,7 +76,7 @@ export function createRestStock(model,p,previousOperations,grid,progress=()=>{})
     stats.removedVolume+=(heights[k]-floor)*width*height;heights[k]=floor;stats.loweredCells++;
    }
   };
-  for(const segment of simulationMotionSegments(result)){
+  for(const segment of simulationMotionSegments(result.sourceSetupOrigin?{...result,origin:result.sourceSetupOrigin}:result)){
    stats.segments++;
    if(![segment.a,segment.b].every(point=>Array.isArray(point)&&point.length===3&&point.every(Number.isFinite)))throw Error('Percurso anterior contém coordenadas inválidas. Recalcule essa operação.');
    if(segment.kind==='rapid')continue;stats.cutSegments++;

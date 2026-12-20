@@ -1,5 +1,12 @@
 // Russian UI strings, keyed by the same authored phrases as the other catalogs.
 export const I18N_RU = {
+ "Dados compactados do projeto inválidos.":"Недопустимые сжатые данные проекта.",
+ "Vínculo CAD incompatível. Torne a configuração independente antes de trocar a origem.":"Несовместимая связь с САПР. Сделайте установ независимым перед сменой источника.",
+ "Configurações do projeto inválidas. Confira os nomes, os identificadores e a configuração ativa.":"Недопустимые установы проекта. Проверьте имена, идентификаторы и активный установ.",
+ "O projeto aceita até 32 configurações.":"Проект может содержать до 32 установов.",
+ "Geometria compartilhada inválida no projeto.":"В проекте обнаружена недопустимая общая геометрия.",
+ "As configurações excedem o limite de memória do projeto. Divida o trabalho em arquivos menores.":"Превышен лимит памяти для установов проекта. Разделите работу на файлы меньшего размера.",
+ "O projeto mudou durante a troca de configuração. Tente novamente.":"Проект изменился при переключении установа. Повторите попытку.",
  "Comentários em inglês": "Комментарии на английском",
  "Usar inglês na prévia e no arquivo G-code sem alterar o idioma do aplicativo.": "Использовать английский язык в окне предпросмотра и в файле G-кода, не меняя язык приложения.",
  "Para manter a compatibilidade com os controladores, os comentários em russo são substituídos pelo inglês.": "Для совместимости с контроллерами при русском интерфейсе комментарии выводятся на английском языке.",
@@ -2932,7 +2939,7 @@ export const I18N_RU = {
  "Descartar edição da operação": "Отменить правки операции",
  "Abandona as alterações ainda não salvas e limpa as faces e cavidades do rascunho. A versão já registrada na sequência e suas seleções são mantidas; clique em Editar para restaurá-las.": "Сбрасывает несохранённые изменения и выделения граней и карманов в черновике. Операция в списке и её выделения сохраняются. Нажмите «Изменить», чтобы восстановить их.",
  "Simular operações selecionadas": "Симуляция выбранных операций",
- "Simula a remoção acumulada somente das operações marcadas, na ordem da árvore, começando pelo bloco completo. As operações selecionadas precisam ter percursos calculados com o modelo atual. As desmarcadas são ignoradas.": "Моделирует суммарный съём материала из целой заготовки для отмеченных операций в порядке дерева. Нужны траектории, рассчитанные для текущей модели. Неотмеченные операции пропускаются.",
+ "Simula a remoção acumulada somente das operações marcadas, na ordem da árvore, a partir do estoque inicial previsto. As operações selecionadas precisam ter percursos calculados com o modelo atual. As desmarcadas são ignoradas.": "Моделирует суммарный съём материала с учётом расчётного исходного состояния заготовки для отмеченных операций в порядке дерева. Нужны траектории, рассчитанные для текущей модели. Неотмеченные операции пропускаются.",
  "Exportar operações selecionadas": "Экспорт выбранных операций",
  "Remove todas as operações da sequência. Salve um projeto antes se quiser recuperar esse trabalho depois. Para alterar apenas a montagem, use Configuração; não é necessário remover as operações.": "Удаляет все операции из списка. Сначала сохраните проект, если он понадобится позже. Для изменения только установки откройте настройки, не удаляя операции.",
  "Visualização da simulação": "Вид симуляции",

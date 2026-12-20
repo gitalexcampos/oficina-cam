@@ -1,3 +1,4 @@
+import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -211,7 +212,7 @@ assert.equal(twoFaces.pathContinuations.filter(continued=>!continued).length,2);
 // The three input files are three revisions exported from the same SolidCraft body.
 const app=fs.readFileSync(new URL('../../../src/app/app.js',import.meta.url),'utf8');
 const replace=app.slice(app.indexOf('function replaceProjectModel('),app.indexOf('\nfunction ',app.indexOf('function replaceProjectModel(')+1));
-const context={rotateModel,remapProjectRegions,stepProfilesForModel,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,drillHoleFromProfile,detectedDrillProfile,matchSTEPProfile,selectedCADProfiles,cadProfileParameters,model,appliedRotation:[0,0,0],
+const context={rotateModel,remapProjectRegions,remapConfigurationRegions,stepProfilesForModel,stepHolesForModel,stepPocketFloorAt,stepPocketFloorsForModel,drillHoleFromProfile,detectedDrillProfile,matchSTEPProfile,selectedCADProfiles,cadProfileParameters,model,appliedRotation:[0,0,0],
  originalModel:model,entries:[{id:1,parameters:params,result:{paths:[[[0,0,0]]]}}],operationParameters:entry=>entry.parameters,
  captureProjectDraft:()=>({parameters:params}),selectedFaces:new Set(),cavitySelections:[],linkedSTLHandle:null,projectSource:source,editingId:null,
  draftNeedsAreaReview:false,result:null,projectRestoring:false,$:()=>({}),WeakMap};

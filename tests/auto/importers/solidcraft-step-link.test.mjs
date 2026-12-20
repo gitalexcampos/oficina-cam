@@ -1,3 +1,6 @@
+import {createConfigurationBook,changeConfiguration,configurationDocument} from '../../../src/projects/project-configurations.js';
+import {propagateConfigurationCAD,dropConfigurationSources} from '../../../src/projects/configuration-cad.js';
+import {remapConfigurationRegions,updateConfigurationCAD} from '../../../src/projects/configuration-cad-update.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -31,7 +34,7 @@ const extract=name=>{
 };
 // Exercise the real app update and replacement path through the existing
 // controller. The bridge mock exposes two different fixture bodies.
-const c={rotateModel,parseSTL,convertCADMesh,encodeSTEPSource,MODEL_MAX_BYTES,stepProfilesForModel,matchSTEPProfile,sameSTEPGeometry,remapProjectRegions,selectedCADProfiles,cadProfileParameters,
+const c={rotateModel,parseSTL,remapConfigurationRegions,convertCADMesh,encodeSTEPSource,MODEL_MAX_BYTES,stepProfilesForModel,matchSTEPProfile,sameSTEPGeometry,remapProjectRegions,selectedCADProfiles,cadProfileParameters,
  projectSource:null,entries:[],version:1,projectSessionVersion:1,projectIOVersion:0,projectIOBusy:false,originalModel:null,model:null,appliedRotation:[0,0,0],
  draftNeedsAreaReview:false,result:null,selectedFaces:new Set(),cavitySelections:[],linkedSTLHandle:null,editingId:null,projectRestoring:false,
  atob,structuredClone,crypto,camWorkspace:{open(){}},$:()=>({}),
@@ -66,15 +69,41 @@ c.appliedRotation=[0,0,90];c.model=rotateModel(c.originalModel,c.appliedRotation
 const params={operation:'parallel',tool:'ball',diameter:4,step:1,resolution:.4,feed:1000,plunge:300,flute:12,safe:5,depth:1,rpm:15000,top:0,marginX:2,marginY:3,allowance:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,limitTopRef:'stock-top',limitBottomRef:'model-top',limitBottomOffset:-1};
 const result=generate(c.model,params),originalModel=c.originalModel,prev=c.projectSource.step;
 c.entries=[{id:1,name:'Finishing',toolNumber:1,parameters:params,result}];
+// Share the same body with an inactive setup in a different orientation.
+// Exercise both the native adapter's automatic callback and the real workspace
+// preflight before any peer can see the replacement.
+const doc=()=>({name:'Linked plate',modelName:c.projectSource.name,originalModel:c.originalModel,
+ rotation:c.appliedRotation,setup:{marginX:2,marginY:3},draft:{parameters:params,toolNumber:1},
+ operations:c.entries.map(({result,...entry})=>entry),source:c.projectSource,tools:[]});
+const first=createConfigurationBook();
+const {next:book}=changeConfiguration(first,{id:first.activeId,name:'Back',action:'duplicateLinked'},
+ {document:{...doc(),rotation:[0,0,0],setup:{marginX:4}},entries:c.entries,solidCraftBinding:controller.captureBinding()},null,'Front');
+const tab={configurationBook:book};
+const front=()=>tab.configurationBook.items[0];
+// The VM's plain objects have another realm's prototypes. Validate native
+// data with the same realm as the project reader.
+const serializeSnapshot=value=>serializeProject(structuredClone(value));
+Object.assign(c,{activeProjectTab:()=>tab,captureProjectState:doc,configurationDocument,serializeProject:serializeSnapshot,
+ updateConfigurationCAD,propagateConfigurationCAD,dropConfigurationSources,translateText:t=>t});
+vm.runInContext(extract('stageConfigurationSources')+'\n'+extract('shareModelRevision'),c);
 plateBytes=renamed;revision++;
-assert.equal(await controller.updateNow(),true);
+assert.equal(await controller.updateNow(),true,controller.getState().error);
 assert.strictEqual(c.originalModel,originalModel);
 assert.strictEqual(c.entries[0].result,result);
 assert.equal(c.projectSource.step.data,binary(renamed));
 assert.equal(sameSTEPGeometry(prev,c.projectSource.step),true);
 assert.equal(controller.getState().mode,'unchanged');
 
+assert.equal(front().session.entries[0].result,result);
+assert.equal(front().state.source.step.data,binary(renamed));
+const prior=tab.configurationBook;
 controller.start();plateBytes=edited;revision++;
+c.serializeProject=()=>{throw Error('size limit');};
+assert.equal(await controller.updateNow(),false);
+assert.equal(tab.configurationBook,prior);
+assert.equal(c.entries[0].result,result);
+assert.equal(c.projectSource.step.data,binary(renamed));
+c.serializeProject=serializeSnapshot;
 await task();
 assert.equal(c.entries[0].result,null);
 assert.equal(c.entries[0].parameters.feed,1000);
@@ -83,6 +112,12 @@ assert.equal(c.projectSource.step.data,binary(edited));
 assert.equal(sameSTEPGeometry(prev,c.projectSource.step),false);
 assert.equal(requests.at(-1).bodyId,bodies[0].id);
 
+assert.equal(front().session,undefined);
+assert.equal(front().state.source.step.data,binary(edited));
+assert.deepEqual(front().state.rotation,[0,0,0]);
+assert.equal(front().state.setup.marginX,4);
+const savedBook=parseProject(serializeSnapshot(configurationDocument(tab.configurationBook,doc())),{lazyConfigurations:true});
+tab.configurationBook=createConfigurationBook(savedBook);
 const saved=serializeProject({name:'Linked plate',originalModel:c.originalModel,rotation:c.appliedRotation,setup:{marginX:2,marginY:3},draft:{parameters:params,toolNumber:1},operations:structuredClone(c.entries),source:structuredClone(c.projectSource),tools:[]});
 const reopened=parseProject(saved);
 controller.destroy();offline=true;documentId='runtime-reopened';
@@ -101,6 +136,10 @@ assert.equal(requests.at(-1).meshOnly,true);
 assert.equal(requests.at(-1).bodyId,bodies[0].id);
 assert.equal(requests.at(-1).revision,revision);
 assert.ok(!c.projectSource.step);assert.equal(c.projectSource.name,'Plate.stl');
+assert.equal(front().state.source.step,undefined);
+assert.equal(front().state.source.solidcraft.documentId,documentId);
+assert.equal(front().state.source.solidcraft.bodyId,bodies[0].id);
+assert.equal(parseProject(serializeSnapshot(configurationDocument(tab.configurationBook,doc()))).configurations.length,2);
 assert.match(messages.at(-1),/Somente malha STL/);
 wrongBody=true;forceMesh=true;revision++;
 assert.equal(await controller.updateNow(),false);

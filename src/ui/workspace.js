@@ -140,7 +140,13 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  const notice=q('.notice');pages.output.node.append(notice);
  const statusbar=make('footer','app-status','<progress id="calculation-progress" max="1" aria-labelledby="calculation-status" hidden></progress>');
  statusbar.append($('status'),$('machining-estimate'));document.body.append(statusbar);
- const tree=make('aside','project-tree',`<div class="tree-heading"><strong>NAVEGADOR</strong><span>mm</span></div><div class="tree-scroll"><details open class="tree-root"><summary>▣ &nbsp; <span id="tree-project-name">Projeto CAM</span></summary><ul><li><span class="tree-static">▧ &nbsp; Unidades: mm · <span id="tree-post-processor" data-i18n-skip>Mach3</span></span></li><li><details open><summary id="tree-models-heading">◈ &nbsp; Modelos</summary><button id="tree-model" class="tree-link"></button></details></li><li><details open><summary>▣ &nbsp; Configuração 1</summary><button id="tree-setup" class="tree-link">▧ &nbsp; Bloco e orientação</button><button id="tree-origin" class="tree-link">⊙ &nbsp; Origem G54</button><details open id="operations-folder"><summary>≋ &nbsp; Operações <span id="tree-count">0</span></summary><div id="tree-operations"></div></details></details></li></ul></details></div><div class="tree-footer"><p>Use Salvar projeto na barra superior para continuar depois ou em outro computador.</p></div>`);
+ const tree=make('aside','project-tree',`<div class="tree-heading"><strong>NAVEGADOR</strong><span>mm</span></div><div class="tree-scroll"><details open class="tree-root"><summary>▣ &nbsp; <span id="tree-project-name">Projeto CAM</span></summary>
+  <ul><li id="configuration-tree"><div id="configuration-list"><div id="configuration-content">
+  <span class="tree-static">▧ &nbsp; Unidades: mm · <span id="tree-post-processor" data-i18n-skip>Mach3</span></span>
+  <details open><summary id="tree-models-heading">◈ &nbsp; Modelos</summary><button id="tree-model" class="tree-link"></button></details>
+  <button id="tree-setup" class="tree-link">▧ &nbsp; Bloco e orientação</button><button id="tree-origin" class="tree-link">⊙ &nbsp; Origem G54</button>
+  <details open id="operations-folder"><summary>≋ &nbsp; Operações <span id="tree-count">0</span></summary><div id="tree-operations"></div></details>
+  </div></div></li></ul></details></div><div class="tree-footer"><p>Use Salvar projeto na barra superior para continuar depois ou em outro computador.</p></div>`);
  if(fixtures){const item=make('button','tree-link','▣  Fixadores');item.id='tree-fixtures';item.type='button';item.onclick=()=>open('setup','fixtures');tree.querySelector('#tree-origin').after(item);}
  main.prepend(tree);tree.querySelector('#tree-operations').append($('program-empty'),$('program-list'));
  const recalc=make('div','tree-recalculation');recalc.id='tree-recalculation';recalc.append($('program-recalculate'));

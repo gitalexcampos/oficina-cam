@@ -1,6 +1,13 @@
 // Complete authored UI phrases found by the independent interface coverage audit.
 // User names, file paths and numerical values are handled by the i18n runtime.
 export const I18N_EXTRA = {
+ "Dados compactados do projeto inválidos.":{"en":"Invalid compressed project data.","es":"Datos comprimidos del proyecto no válidos."},
+ "Vínculo CAD incompatível. Torne a configuração independente antes de trocar a origem.":{"en":"Incompatible CAD link. Make this setup independent before changing the source.","es":"Vínculo CAD incompatible. Haz que la configuración sea independiente antes de cambiar el origen."},
+ "Configurações do projeto inválidas. Confira os nomes, os identificadores e a configuração ativa.":{"en":"Invalid project setups. Check the names, IDs and active setup.","es":"Configuraciones del proyecto no válidas. Comprueba los nombres, los identificadores y la configuración activa."},
+ "O projeto aceita até 32 configurações.":{"en":"A project can have up to 32 setups.","es":"El proyecto admite hasta 32 configuraciones."},
+ "Geometria compartilhada inválida no projeto.":{"en":"Invalid shared geometry in the project.","es":"Geometría compartida no válida en el proyecto."},
+ "As configurações excedem o limite de memória do projeto. Divida o trabalho em arquivos menores.":{"en":"The setups exceed the project memory limit. Split the work into smaller files.","es":"Las configuraciones superan el límite de memoria del proyecto. Divide el trabajo en archivos más pequeños."},
+ "O projeto mudou durante a troca de configuração. Tente novamente.":{"en":"The project changed while switching setups. Please try again.","es":"El proyecto cambió durante el cambio de configuración. Inténtalo de nuevo."},
  "Sobras além da tolerância para preservar a carga":{"en":"Stock left beyond tolerance to limit engagement","es":"Material restante fuera de tolerancia para limitar la carga"},
  "mm² por camada. Confira a simulação.":{"en":"mm² per layer. Check the simulation.","es":"mm² por capa. Compruebe la simulación."},
  "O automático escolheu o adaptativo.":{"en":"Automatic mode chose adaptive clearing.","es":"El modo automático eligió el desbaste adaptativo."},

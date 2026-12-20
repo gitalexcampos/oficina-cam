@@ -1,3 +1,4 @@
+import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
@@ -175,7 +176,7 @@ editor.pickFaceAt(0,0);assert.equal(editor.parallelCADSelection.length,0,'clicki
 editor.visibleMeshHitAt=()=>null;editor.pickFaceAt(0,0);assert.equal(feedback.at(-1).kind,'error');
 assert.equal(editor.selectedFaces.size,0,'an invalid STEP click never selects mesh facets');
 const start=shell.indexOf('function replaceProjectModel('),end=shell.indexOf('\nfunction ',start+1);
-const refreshed={...editor,rotateModel,remapProjectRegions,appliedRotation:[0,0,0],entries:[{id:1,parameters:selected,result:moved}],
+const refreshed={...editor,rotateModel,remapConfigurationRegions,remapProjectRegions,appliedRotation:[0,0,0],entries:[{id:1,parameters:selected,result:moved}],
  operationParameters:entry=>entry.parameters,captureProjectDraft:()=>({parameters:selected}),cavitySelections:[],linkedSTLHandle:null,editingId:null,projectRestoring:false,$:()=>({})};
 for(const name of ['setZeroPicking','applyParameterInputs','clearSimulation','updateModelLabels','updateMeshUI','updateToolUI','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','renderProgram','draw','markProjectChanged'])refreshed[name]=()=>{};
 vm.createContext(refreshed);vm.runInContext(shell.slice(start,end),refreshed);
