@@ -32,6 +32,36 @@ const floorFeed=v=>Math.floor(v*1000)/1000;
 const up=v=>Math.ceil(v*1000-1e-8)/1000;
 const positive=v=>Number.isFinite(v)&&v>0;
 const text=v=>String(v??'').normalize('NFD').replace(/[^A-Za-z0-9 ._+-]/g,' ').replace(/ +/g,' ').slice(0,44);
+// Kept in the standalone rotary asset, including the portable build.
+// PT / EN / ES / DE / IT / FR. Legacy NC uses the English column here.
+const ncMessages={
+ roughTitle:['OFICINA CAM - DESBASTE ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3','OFICINA CAM - DESBASTE ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLES ROTATIONSSCHRUPPEN - MACH3','OFICINA CAM - SGROSSATURA ROTATIVA SPERIMENTALE - MACH3','OFICINA CAM - EBAUCHE ROTATIVE EXPERIMENTALE - MACH3'],
+ finishTitle:['OFICINA CAM - ACABAMENTO ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3','OFICINA CAM - ACABADO ROTATIVO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLES ROTATIONSSCHLICHTEN - MACH3','OFICINA CAM - FINITURA ROTATIVA SPERIMENTALE - MACH3','OFICINA CAM - FINITION ROTATIVE EXPERIMENTALE - MACH3'],
+ traceTitle:['OFICINA CAM - GRAVACAO CILINDRICA EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3','OFICINA CAM - GRABADO CILINDRICO EXPERIMENTAL - MACH3','OFICINA CAM - EXPERIMENTELLE ZYLINDERGRAVUR - MACH3','OFICINA CAM - INCISIONE CILINDRICA SPERIMENTALE - MACH3','OFICINA CAM - GRAVURE CYLINDRIQUE EXPERIMENTALE - MACH3'],
+ stock:['BLOCO CILINDRICO - VERIFICAR ALCANCE DA FRESA E PROFUNDIDADE POR PASSE','CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH','BRUTO CILINDRICO - VERIFICAR ALCANCE DE LA FRESA Y PROFUNDIDAD POR PASADA','ZYLINDRISCHES ROHTEIL - WERKZEUGREICHWEITE UND ZUSTELLTIEFE PRUEFEN','GREZZO CILINDRICO - VERIFICARE SPORGENZA UTENSILE E PROFONDITA DI PASSATA','BRUT CYLINDRIQUE - VERIFIER PORTEE DE LA FRAISE ET PROFONDEUR DE PASSE'],
+ tapered:['SOMENTE ACABAMENTO - BLOCO JA DESBASTADO - VERIFICAR CONICIDADE E DIAMETRO DA PONTA','FINISH ONLY - PRE-ROUGHED STOCK - CHECK TAPER AND TIP DIAMETER','SOLO ACABADO - BRUTO YA DESBASTADO - VERIFICAR CONICIDAD Y DIAMETRO DE LA PUNTA','NUR SCHLICHTEN - VORGESCHRUPPTES ROHTEIL - KONUS UND SPITZENDURCHMESSER PRUEFEN','SOLO FINITURA - GREZZO GIA SGROSSATO - VERIFICARE CONICITA E DIAMETRO PUNTA','FINITION SEULE - BRUT DEJA EBAUCHE - VERIFIER CONICITE ET DIAMETRE DE POINTE'],
+ ball:['SOMENTE ACABAMENTO - EXIGE BLOCO JA DESBASTADO E FRESA ESFERICA','FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL','SOLO ACABADO - REQUIERE BRUTO YA DESBASTADO Y FRESA ESFERICA','NUR SCHLICHTEN - VORGESCHRUPPTES ROHTEIL UND KUGELFRAESER ERFORDERLICH','SOLO FINITURA - RICHIEDE GREZZO GIA SGROSSATO E FRESA SFERICA','FINITION SEULE - BRUT DEJA EBAUCHE ET FRAISE SPHERIQUE REQUIS'],
+ continuous:['A ABSOLUTO SEM RETORNO A ZERO - VERIFICAR CURSO ILIMITADO E FOLGA DOS CABOS','ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE','A ABSOLUTO SIN REINICIO - CONFIRMAR RECORRIDO ILIMITADO Y HOLGURA DE CABLES','A ABSOLUT OHNE RUECKSETZUNG - UNBEGRENZTEN DREHWEG UND KABELFREIHEIT PRUEFEN','A ASSOLUTO SENZA AZZERAMENTO - VERIFICARE CORSA ILLIMITATA E SPAZIO PER I CAVI','A ABSOLU SANS REMISE A ZERO - VERIFIER COURSE ILLIMITEE ET DEGAGEMENT DES CABLES'],
+ frame:['A EM TORNO DE X / G54 NO CENTRO DO CILINDRO / INICIO A0 / ROLLOVER DESATIVADO','A ABOUT X / G54 AT CYLINDER CENTRE / A0 START / ROLLOVER OFF','A ALREDEDOR DE X / G54 EN EL CENTRO DEL CILINDRO / INICIO A0 / ROLLOVER DESACTIVADO','A UM X / G54 IN ZYLINDERMITTE / START A0 / ROLLOVER AUS','A ATTORNO A X / G54 AL CENTRO DEL CILINDRO / INIZIO A0 / ROLLOVER DISATTIVATO','A AUTOUR DE X / G54 AU CENTRE DU CYLINDRE / DEPART A0 / ROLLOVER DESACTIVE'],
+ inverse:['CONFIRMAR TEMPO INVERSO G93 E ACIONAMENTO ROTATIVO CONTINUO ANTES DE USAR','CONFIRM G93 INVERSE TIME AND CONTINUOUS ROTARY DRIVE BEFORE USE','CONFIRMAR TIEMPO INVERSO G93 Y ACCIONAMIENTO ROTATIVO CONTINUO ANTES DEL USO','VOR EINSATZ G93 INVERSE ZEIT UND KONTINUIERLICHEN DREHANTRIEB PRUEFEN','PRIMA DI USARE VERIFICARE TEMPO INVERSO G93 E AZIONAMENTO ROTATIVO CONTINUO','AVANT USAGE VERIFIER TEMPS INVERSE G93 ET ENTRAINEMENT ROTATIF CONTINU'],
+ start:['PRIMEIRA FERRAMENTA MONTADA / PONTA ZERADA G49 / INICIAR FORA DO BLOCO / VERIFICAR CURSO Z','FIRST TOOL MOUNTED / G49 TOOL TIP ZERO / START CLEAR / CHECK Z TRAVEL','PRIMERA HERRAMIENTA MONTADA / PUNTA A CERO G49 / INICIAR FUERA DEL BRUTO / VERIFICAR RECORRIDO Z','ERSTES WERKZEUG MONTIERT / G49 SPITZE GENULLT / FREI STARTEN / Z-VERFAHRWEG PRUEFEN','PRIMO UTENSILE MONTATO / G49 PUNTA AZZERATA / AVVIO IN ZONA LIBERA / VERIFICARE CORSA Z','PREMIER OUTIL MONTE / G49 POINTE A ZERO / DEMARRER HORS MATIERE / VERIFIER COURSE Z'],
+ change:['M6 - REZERAR A PONTA NO MESMO G54 E VOLTAR AO MESMO XYZ A ANTES DE RETOMAR','M6 - REZERO TIP IN SAME G54 AND RETURN TO SAME XYZ A BEFORE RESUMING','M6 - PONER LA PUNTA A CERO EN EL MISMO G54 Y VOLVER AL MISMO XYZ A ANTES DE REANUDAR','M6 - VOR DEM FORTSETZEN SPITZE IM SELBEN G54 NULLEN UND ZU GLEICHEM XYZ A ZURUECKKEHREN','M6 - RIAZZERARE LA PUNTA NELLO STESSO G54 E TORNARE ALLO STESSO XYZ A PRIMA DI RIPRENDERE','M6 - REFAIRE LE ZERO DE POINTE EN G54 ET REVENIR AU MEME XYZ A AVANT REPRISE'],
+ dimensions:['D{0} / COMPRIMENTO {1} / Z SEGURO {2}','D{0} / LENGTH {1} / SAFE Z{2}','D{0} / LONGITUD {1} / Z SEGURO {2}','D{0} / LAENGE {1} / SICHERES Z{2}','D{0} / LUNGHEZZA {1} / Z SICURA {2}','D{0} / LONGUEUR {1} / Z DE SECURITE {2}'],
+ hardware:['SOMENTE FIXACAO CADASTRADA VERIFICADA - CONFERIR MONTAGEM REAL','ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP','SOLO SE VERIFICO LA SUJECION REGISTRADA - COMPROBAR MONTAJE REAL','NUR ERFASSTE SPANNMITTEL GEPRUEFT - REALE AUFSPANNUNG PRUEFEN','VERIFICATO SOLO IL FISSAGGIO REGISTRATO - CONTROLLARE IL MONTAGGIO REALE','SEUL LE BRIDAGE ENREGISTRE A ETE VERIFIE - CONTROLER LE MONTAGE REEL'],
+ noHardware:['SEM GEOMETRIA DA FIXACAO - VERIFICAR FOLGAS','NO WORKHOLDING GEOMETRY - VERIFY CLEARANCES','SIN GEOMETRIA DE SUJECION - COMPROBAR HOLGURAS','KEINE SPANNMITTELGEOMETRIE - ABSTAENDE PRUEFEN','GEOMETRIA DEL FISSAGGIO ASSENTE - CONTROLLARE LE DISTANZE','GEOMETRIE DE BRIDAGE ABSENTE - VERIFIER LES DEGAGEMENTS'],
+ tool:['FERRAMENTA T{0} / {1} / D{2}','TOOL T{0} / {1} / D{2}','HERRAMIENTA T{0} / {1} / D{2}','WERKZEUG T{0} / {1} / D{2}','UTENSILE T{0} / {1} / D{2}','OUTIL T{0} / {1} / D{2}'],
+ exclusion:['EXCLUSAO POR FIXACAO - CONFERIR MATERIAL RESTANTE','WORKHOLDING EXCLUSION - CHECK REMAINING STOCK','EXCLUSION POR SUJECION - COMPROBAR MATERIAL RESTANTE','SPANNBEREICH AUSGESPART - RESTMATERIAL PRUEFEN','ZONA DI FISSAGGIO ESCLUSA - VERIFICARE IL MATERIALE RESIDUO','ZONE DE BRIDAGE EXCLUE - VERIFIER LA MATIERE RESTANTE'],
+ same:['MESMO NUMERO T - FRESA DIFERENTE - TROCA OBRIGATORIA','SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED','MISMO NUMERO T - FRESA DIFERENTE - CAMBIO OBLIGATORIO','GLEICHE T-NUMMER - ANDERER FRAESER - WERKZEUGWECHSEL ERFORDERLICH','STESSO NUMERO T - FRESA DIVERSA - CAMBIO OBBLIGATORIO','MEME NUMERO T - FRAISE DIFFERENTE - CHANGEMENT OBLIGATOIRE'],
+ rough:['DESBASTE / PASSO RADIAL {0} / SOBREMETAL {1}','ROUGH / RADIAL STEP {0} / ALLOWANCE {1}','DESBASTE / PASO RADIAL {0} / SOBREMATERIAL {1}','SCHRUPPEN / RADIALE ZUSTELLUNG {0} / AUFMASS {1}','SGROSSATURA / PASSO RADIALE {0} / SOVRAMETALLO {1}','EBAUCHE / PAS RADIAL {0} / SUREPAISSEUR {1}'],
+ rest:['MATERIAL RESTANTE','REST','MATERIAL RESTANTE','RESTMATERIAL','RESIDUO','MATIERE RESTANTE'],
+ finish:['ACABAMENTO / MATERIAL VERIFICADO ATE {0} MM','FINISH / VERIFIED STOCK UP TO {0} MM','ACABADO / MATERIAL VERIFICADO HASTA {0} MM','SCHLICHTEN / GEPRUEFTES RESTMATERIAL BIS {0} MM','FINITURA / MATERIALE VERIFICATO FINO A {0} MM','FINITION / MATIERE VERIFIEE JUSQU A {0} MM'],
+ regions:['REGIOES EM G54 X E A FISICO ANTES DA INVERSAO DO ACIONAMENTO','REGIONS IN G54 X AND PHYSICAL A BEFORE DRIVE REVERSAL','REGIONES EN G54 X Y A FISICO ANTES DE INVERTIR EL ACCIONAMIENTO','BEREICHE IN G54 X UND PHYSISCHEM A VOR ANTRIEBSUMKEHR','REGIONI IN G54 X E A FISICO PRIMA DI INVERTIRE AZIONAMENTO','ZONES EN G54 X ET A PHYSIQUE AVANT INVERSION DU MOTEUR'],
+ region:['REGIAO {0} / X {1} A {2} / PECA A {3} +{4} GRAUS','REGION {0} / X {1} TO {2} / PART A {3} +{4} DEG','REGION {0} / X {1} A {2} / PIEZA A {3} +{4} GRADOS','BEREICH {0} / X {1} BIS {2} / TEIL A {3} +{4} GRAD','REGIONE {0} / X {1} A {2} / PEZZO A {3} +{4} GRADI','ZONE {0} / X {1} A {2} / PIECE A {3} +{4} DEGRES'],
+ taper:['PONTA D{0} / GRAUS POR LADO {1} / CORTE {2} / D MAX {3}','TIP D{0} / DEG PER SIDE {1} / FLUTE {2} / MAX D{3}','PUNTA D{0} / GRADOS POR LADO {1} / FILO {2} / D MAX {3}','SPITZE D{0} / GRAD PRO SEITE {1} / SCHNEIDENLAENGE {2} / MAX D{3}','PUNTA D{0} / GRADI PER LATO {1} / TAGLIENTE {2} / D MAX {3}','POINTE D{0} / DEGRES PAR COTE {1} / LONGUEUR DE COUPE {2} / D MAX {3}'],
+ reserves:['RESERVAS DO BLOCO EM X MM / ESQUERDA {0} / DIREITA {1}','X STOCK RESERVES MM / LEFT {0} / RIGHT {1}','RESERVAS DEL BRUTO EN X MM / IZQUIERDA {0} / DERECHA {1}','ROHTEILRESERVEN X MM / LINKS {0} / RECHTS {1}','RISERVE GREZZO IN X MM / SINISTRA {0} / DESTRA {1}','RESERVES DU BRUT EN X MM / GAUCHE {0} / DROITE {1}'],
+ prep:['PREPARACAO DO BLOCO / {0} PASSES / PASSO MAX {1} MM','STOCK PREP / {0} PASSES / MAX STEP {1} MM','PREPARACION DEL BRUTO / {0} PASADAS / PASO MAX {1} MM','ROHTEILVORBEREITUNG / {0} BAHNEN / MAX ZUSTELLUNG {1} MM','PREPARAZIONE GREZZO / {0} PASSATE / PASSO MAX {1} MM','PREPARATION DU BRUT / {0} PASSES / PAS MAX {1} MM'],
+ trimmed:['SEM APOIO RADIAL / CENTROS OMITIDOS X {0} A {1}','NO RADIAL SUPPORT / CENTRES OMITTED X {0} TO {1}','SIN APOYO RADIAL / CENTROS OMITIDOS X {0} A {1}','KEINE RADIALE ABSTUETZUNG / MITTELPUNKTE AUSGELASSEN X {0} BIS {1}','SENZA SUPPORTO RADIALE / CENTRI OMESSI X DA {0} A {1}','SANS APPUI RADIAL / CENTRES OMIS X DE {0} A {1}']
+};
 const stockKeys=['diameter','length','clearance','reverse'];
 const finishSetupKeys=[...stockKeys,'mode','offsetX','offsetY','offsetZ','angle','depth'];
 const finishKeys=[...finishSetupKeys,'strategy','step','scallop','tolerance','prepared','roughing','stepDown','allowance','useRest','restLimit','prepasses'];
@@ -325,17 +355,21 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    duration=end;pos=b;
   };
   const change=operationIndex>0&&engine.requiresToolChange(operations[operationIndex-1],e);
-  const stage=!finish?'':c.roughing?'(ROUGH / RADIAL STEP '+mm(c.stepDown)+' / ALLOWANCE '+mm(c.allowance)+(c.useRest?' / REST':'')+')':
-   c.useRest?'(FINISH / VERIFIED STOCK UP TO '+mm(e.result.surfaceStats.restMaxMM)+' MM)':'';
+  // Snapshot values, not translated strings. The same plan can be previewed
+  // and exported after the interface language changes.
+  const stage=!finish?null:c.roughing?['rough',mm(c.stepDown),mm(c.allowance)]:
+   c.useRest?['finish',mm(e.result.surfaceStats.restMaxMM)]:null;
   const regions=finish&&c.regions;
   const windows=regions?regions.map(({x0,x1,a0,span},i)=>
-   '(REGION '+(i+1)+' / X '+mm(x0)+' TO '+mm(x1)+' / PART A '+deg(a0)+' +'+deg(span)+' DEG)'):[];
+   ['region',i+1,mm(x0),mm(x1),deg(a0),deg(span)]):[];
   const notes=[],report=e.result.surfaceStats;
-  if(finish&&p.tool==='tapered-ball')notes.push('(TIP D'+mm(p.diameter)+' / DEG PER SIDE '+mm(p.taperAngle)+' / FLUTE '+mm(p.flute)+' / MAX D'+mm(2*halfGroove)+')');
-  if(range)notes.push('(X STOCK RESERVES MM / LEFT '+mm(p.rotarySides.left)+' / RIGHT '+mm(p.rotarySides.right)+')');
-  if(report?.prepasses)notes.push('(STOCK PREP / '+report.prepasses+' PASSES / MAX STEP '+mm(report.prepassStep)+' MM)');
-  for(const [lo,hi] of report?.trimmedEnds??[])notes.push('(NO RADIAL SUPPORT / CENTRES OMITTED X '+mm(lo)+' TO '+mm(hi)+')');
-  headers.push({stage,windows,notes,change,excluded:!!e.result.rotaryExclusion,tool:e.toolNumber,rpm:Math.round(p.rpm),name:text(e.name),cutter:text(p.tool),diameter:mm(p.diameter)});
+  if(finish&&p.tool==='tapered-ball')notes.push(['taper',mm(p.diameter),mm(p.taperAngle),mm(p.flute),mm(2*halfGroove)]);
+  if(range)notes.push(['reserves',mm(p.rotarySides.left),mm(p.rotarySides.right)]);
+  if(report?.prepasses)notes.push(['prep',report.prepasses,mm(report.prepassStep)]);
+  for(const [lo,hi] of report?.trimmedEnds??[])notes.push(['trimmed',mm(lo),mm(hi)]);
+  const parameters={operation,cylinderTrace:!finish,rotaryFinish:finish?{mode:c.mode,roughing:c.roughing,useRest:c.useRest}:undefined};
+  headers.push({stage,windows,notes,change,excluded:!!e.result.rotaryExclusion,tool:e.toolNumber,rpm:Math.round(p.rpm),
+   name:String(e.name??''),parameters,cutter:text(p.tool),diameter:mm(p.diameter)});
   if(change){
    toolChanges++;
    if(machine.toolChangeSeconds)add('dwell',pos[0],safeZ,pos[3],machine.toolChangeSeconds);
@@ -401,37 +435,35 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  const rate=mm(floorFeed(axis.maxFeed));
  // Do not expose a partial program before checking even the final move.
  // Metadata and frozen moves are snapshots, independent of later UI edits.
- function* emit(){
-  yield* [fromStock?'(OFICINA CAM - EXPERIMENTAL ROTARY ROUGHING - MACH3)':finish?'(OFICINA CAM - EXPERIMENTAL ROTARY FINISHING - MACH3)':'(OFICINA CAM - EXPERIMENTAL CYLINDRICAL TRACE - MACH3)',
-   ...(finish?[fromStock?'(CYLINDRICAL STOCK - CHECK CUTTER REACH AND STEP DEPTH)':
-    headers.some(op=>op.cutter==='tapered-ball')?'(FINISH ONLY - PRE-ROUGHED STOCK - CHECK TAPER AND TIP DIAMETER)':
-    '(FINISH ONLY - REQUIRES PRE-ROUGHED STOCK AND BALL END MILL)',
-    ...(continuous?['(ABSOLUTE UNWRAPPED A - CONFIRM UNLIMITED TRAVEL AND CABLE CLEARANCE)']:[])]:[]),
-   '(A ABOUT X / G54 AT CYLINDER CENTRE / A0 START / ROLLOVER OFF)',
-   '(CONFIRM G93 INVERSE TIME AND CONTINUOUS ROTARY DRIVE BEFORE USE)',
-   '(FIRST TOOL MOUNTED / G49 TOOL TIP ZERO / START CLEAR / CHECK Z TRAVEL)',
-   '(M6 - REZERO TIP IN SAME G54 AND RETURN TO SAME XYZ A BEFORE RESUMING)',
-   '(D'+mm(diameter)+' / LENGTH '+mm(length)+' / SAFE Z'+mm(safeZ)+')',
-   ...(guard.axis?.exampleHardware?[]:[guard.hardware?'(ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)':'(NO WORKHOLDING GEOMETRY - VERIFY CLEARANCES)']),
-   ...(guard.outputWarning?[guard.outputWarning]:[]),
+ function* emit(context={}){
+  const {ncTranslator,ncOperationName,ncToolName,language}=context;
+  const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
+  const comment=(...args)=>'('+tr(...args)+')';
+  yield* [comment(fromStock?'roughTitle':finish?'finishTitle':'traceTitle'),
+   ...(finish?[comment(fromStock?'stock':headers.some(op=>op.cutter==='tapered-ball')?'tapered':'ball'),
+    ...(continuous?[comment('continuous')]:[])]:[]),
+   comment('frame'),comment('inverse'),comment('start'),comment('change'),comment('dimensions',mm(diameter),mm(length),mm(safeZ)),
+   ...(guard.axis?.exampleHardware?[]:[comment(guard.hardware?'hardware':'noHardware')]),
+   ...(guard.outputWarning?[guard.warningFor?.(context)??guard.outputWarning]:[]),
    'G21 G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+mm(safeZ),'G0 X0.000 Y0.000','G1 A0.00000 F'+rate];
   let prior=-1,inverse=false;
   for(const m of moves){
    if(m.operationIndex!==prior){
     const op=headers[m.operationIndex];
     if(prior>=0)yield 'M5';
-    yield '(OP '+(m.operationIndex+1)+' / '+op.name+')';
-    yield '(TOOL T'+op.tool+' / '+op.cutter+' / D'+op.diameter+')';
-    if(op.excluded)yield '(WORKHOLDING EXCLUSION - CHECK REMAINING STOCK)';
-    yield* op.notes;
-    if(op.stage)yield op.stage;
+    const name=language?ncOperationName(op,language).normalize('NFD').replace(/[\u0300-\u036f]/g,''):op.name;
+    yield '(OP '+(m.operationIndex+1)+' / '+text(name)+')';
+    yield comment('tool',op.tool,language?ncToolName(op.cutter,language):op.cutter,op.diameter);
+    if(op.excluded)yield comment('exclusion');
+    for(const note of op.notes)yield comment(...note);
+    if(op.stage)yield '('+tr(...op.stage)+(op.stage[0]==='rough'&&op.parameters.rotaryFinish.useRest?' / '+tr('rest'):'')+')';
     if(op.windows.length){
-     yield '(REGIONS IN G54 X AND PHYSICAL A BEFORE DRIVE REVERSAL)';
-     yield* op.windows;
+     yield comment('regions');
+     for(const window of op.windows)yield comment(...window);
     }
     if(prior<0)yield 'T'+op.tool;
     if(op.change){
-     if(op.tool===headers[prior].tool)yield '(SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED)';
+     if(op.tool===headers[prior].tool)yield comment('same');
      yield 'T'+op.tool+' M6';
      yield 'G21 G17 G90 G94 G40 G49 G80';yield 'G54 G61';yield 'G0 Z'+mm(safeZ);
     }
@@ -452,7 +484,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   yield 'G94';yield 'M5';yield 'M30';
  }
  function lines(options={}){
-  if(!post&&options.manualPause!==true)return emit();
+  if(!post&&options.manualPause!==true&&!options.language)return emit();
   return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,options);
  }
  return {...plan,postProcessor,lines};

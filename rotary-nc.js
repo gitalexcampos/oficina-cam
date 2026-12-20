@@ -9,6 +9,25 @@ const messages={
 };
 const format=v=>v.toFixed(3);
 const ascii=v=>String(v).normalize('NFD').replace(/[^a-zA-Z0-9 ._\/+-]/g,' ').replace(/\s+/g,' ').slice(0,80);
+// Standalone lazy asset. The post supplies its translator when exporting.
+// PT / EN / ES / DE / IT / FR. Legacy exports use the English column here.
+const ncMessages={
+ title:['OFICINA CAM - MACH3 - 3+1 INDEXADO EXPERIMENTAL','OFICINA CAM - MACH3 - EXPERIMENTAL 3+1 INDEXED','OFICINA CAM - MACH3 - 3+1 INDEXADO EXPERIMENTAL','OFICINA CAM - MACH3 - 3+1 INDEXIERT EXPERIMENTELL','OFICINA CAM - MACH3 - 3+1 INDICIZZATO SPERIMENTALE','OFICINA CAM - MACH3 - 3+1 INDEXE EXPERIMENTAL'],
+ frame:['G54 XYZ NO CENTRO DO BLOCO - A EM TORNO DE X - GRAUS ABSOLUTOS - DESATIVAR ROLLOVER','G54 XYZ AT STOCK CENTER - A ABOUT X - ABSOLUTE DEGREES - DISABLE ROLLOVER','G54 XYZ EN EL CENTRO DEL BRUTO - A ALREDEDOR DE X - GRADOS ABSOLUTOS - DESACTIVAR ROLLOVER','G54 XYZ IN ROHTEILMITTE - A UM X - ABSOLUTE GRADANGABEN - ROLLOVER AUS','G54 XYZ AL CENTRO DEL GREZZO - A ATTORNO A X - GRADI ASSOLUTI - DISATTIVARE ROLLOVER','G54 XYZ AU CENTRE DU BRUT - A AUTOUR DE X - DEGRES ABSOLUS - DESACTIVER ROLLOVER'],
+ start:['INICIAR FORA DO BLOCO COM A PRIMEIRA FERRAMENTA MONTADA E A PONTA ZERADA - G49','START CLEAR WITH FIRST TOOL MOUNTED AND TOOL TIP ZEROED - G49','INICIAR FUERA DEL BRUTO CON LA PRIMERA HERRAMIENTA MONTADA Y LA PUNTA A CERO - G49','FREI STARTEN MIT ERSTEM WERKZEUG UND GENULLTER SPITZE - G49','AVVIARE IN ZONA LIBERA CON IL PRIMO UTENSILE MONTATO E LA PUNTA AZZERATA - G49','DEMARRER HORS MATIERE AVEC LE PREMIER OUTIL MONTE ET LA POINTE A ZERO - G49'],
+ change:['M6 - PARAR E ZERAR A PONTA NO MESMO G54 ANTES DE RETOMAR','M6 - STOP AND TOUCH OFF TOOL TIP IN SAME G54 BEFORE RESUMING','M6 - PARAR Y PONER LA PUNTA A CERO EN EL MISMO G54 ANTES DE REANUDAR','M6 - ANHALTEN UND SPITZE VOR DEM FORTSETZEN IM SELBEN G54 NULLEN','M6 - FERMARE E AZZERARE LA PUNTA NELLO STESSO G54 PRIMA DI RIPRENDERE','M6 - ARRETER ET FAIRE LE ZERO DE LA POINTE DANS LE MEME G54 AVANT REPRISE'],
+ drive:['VERIFICAR ACIONAMENTO ROTATIVO E FIXACAO - SEM MACROS DE FIXACAO','VERIFY ROTARY DRIVE AND CLAMPING - NO CLAMP MACROS ISSUED','VERIFICAR ACCIONAMIENTO ROTATIVO Y SUJECION - SIN MACROS DE SUJECION','DREHANTRIEB UND SPANNUNG PRUEFEN - KEINE SPANNMAKROS','VERIFICARE AZIONAMENTO ROTATIVO E SERRAGGIO - NESSUNA MACRO DI SERRAGGIO','VERIFIER ENTRAINEMENT ROTATIF ET SERRAGE - SANS MACROS DE SERRAGE'],
+ clearance:['Z SEGURO {0} G54 / RAIO DE GIRO R{1} / FOLGA {2} MM','SAFE Z{0} G54 / SWEEP R{1} / CLEARANCE {2} MM','Z SEGURO {0} G54 / RADIO DE GIRO R{1} / HOLGURA {2} MM','SICHERES Z{0} G54 / SCHWENKRADIUS R{1} / ABSTAND {2} MM','Z SICURA {0} G54 / RAGGIO DI ROTAZIONE R{1} / DISTANZA {2} MM','Z DE SECURITE {0} G54 / RAYON DE ROTATION R{1} / DEGAGEMENT {2} MM'],
+ travel:['MANTER G54 FIXO - INICIAR ACIMA DO BLOCO E CONFERIR O CURSO Z DA MAQUINA','KEEP G54 FIXED - START ABOVE STOCK AND CONFIRM MACHINE Z TRAVEL','MANTENER G54 FIJO - INICIAR SOBRE EL BRUTO Y COMPROBAR EL RECORRIDO Z','G54 UNVERAENDERT LASSEN - UEBER ROHTEIL STARTEN UND Z-VERFAHRWEG PRUEFEN','MANTENERE G54 FISSO - INIZIARE SOPRA IL GREZZO E VERIFICARE LA CORSA Z','GARDER G54 FIXE - DEMARRER AU-DESSUS DU BRUT ET VERIFIER LA COURSE Z'],
+ hardware:['3+1 - SOMENTE FIXACAO CADASTRADA VERIFICADA - CONFERIR MONTAGEM REAL','3+1 - ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP','3+1 - SOLO SE VERIFICO LA SUJECION REGISTRADA - COMPROBAR MONTAJE REAL','3+1 - NUR ERFASSTE SPANNMITTEL GEPRUEFT - REALE AUFSPANNUNG PRUEFEN','3+1 - VERIFICATO SOLO IL FISSAGGIO REGISTRATO - CONTROLLARE IL MONTAGGIO REALE','3+1 - SEUL LE BRIDAGE ENREGISTRE A ETE VERIFIE - CONTROLER LE MONTAGE REEL'],
+ op:['OP {0} / A{1} GRAUS / {2}','OP {0} / A{1} DEG / {2}','OP {0} / A{1} GRADOS / {2}','OP {0} / A{1} GRAD / {2}','OP {0} / A{1} GRADI / {2}','OP {0} / A{1} DEGRES / {2}'],
+ tool:['FERRAMENTA T{0} / {1} / D{2} MM','TOOL T{0} / {1} / D{2} MM','HERRAMIENTA T{0} / {1} / D{2} MM','WERKZEUG T{0} / {1} / D{2} MM','UTENSILE T{0} / {1} / D{2} MM','OUTIL T{0} / {1} / D{2} MM'],
+ reserves:['RESERVAS X ESQ {0} DIR {1} MM / G54 Z MIN 0','X RESERVES L {0} R {1} MM / G54 Z MIN 0','RESERVAS X IZQ {0} DER {1} MM / G54 Z MIN 0','X-RESERVEN LINKS {0} RECHTS {1} MM / G54 Z MIN 0','RISERVE X SX {0} DX {1} MM / G54 Z MIN 0','RESERVES X GAUCHE {0} DROITE {1} MM / G54 Z MIN 0'],
+ exclusion:['EXCLUSAO POR FIXACAO - CONFERIR MATERIAL RESTANTE','WORKHOLDING EXCLUSION - CHECK REMAINING STOCK','EXCLUSION POR SUJECION - COMPROBAR MATERIAL RESTANTE','SPANNBEREICH AUSGESPART - RESTMATERIAL PRUEFEN','ZONA DI FISSAGGIO ESCLUSA - VERIFICARE IL MATERIALE RESIDUO','ZONE DE BRIDAGE EXCLUE - VERIFIER LA MATIERE RESTANTE'],
+ skipped:['FUROS OMITIDOS {0}','SKIPPED HOLES {0}','TALADROS OMITIDOS {0}','AUSGELASSENE BOHRUNGEN {0}','FORI SALTATI {0}','PERCAGES OMIS {0}'],
+ same:['MESMO NUMERO T - FRESA DIFERENTE - TROCA OBRIGATORIA','SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED','MISMO NUMERO T - FRESA DIFERENTE - CAMBIO OBLIGATORIO','GLEICHE T-NUMMER - ANDERER FRAESER - WERKZEUGWECHSEL ERFORDERLICH','STESSO NUMERO T - FRESA DIVERSA - CAMBIO OBBLIGATORIO','MEME NUMERO T - FRAISE DIFFERENTE - CHANGEMENT OBLIGATOIRE'],
+ index:['INDEXACAO {0}/{1} / A{2} GRAUS','INDEX {0}/{1} / A{2} DEG','INDEXACION {0}/{1} / A{2} GRADOS','INDEXIERUNG {0}/{1} / A{2} GRAD','INDICIZZAZIONE {0}/{1} / A{2} GRADI','INDEXATION {0}/{1} / A{2} DEGRES']
+};
 const validAngle=a=>Number.isFinite(a)&&Math.abs(a)<=360&&Math.round(a*1000)/1000===a;
 const positive=v=>Number.isFinite(v)&&v>0&&v<=10000;
 function validPose(entry,length,radius){
@@ -35,22 +54,17 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,guard,linearArcs){
+function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
- for(const line of gcodeLines(r,{postProcessor:'mach3',linearArcs})){
-  if(line==='M30')continue;
+ const postProcessor=post?.id==='linuxcnc'?'linuxcnc':'mach3';
+ for(const line of gcodeLines(r,{postProcessor,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
+  if(line===(postProcessor==='linuxcnc'?'M2':'M30'))continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
-   if(guard?.hardware&&line==='(SEM VERIFICACAO DE FIXACOES OU PORTA-FERRAMENTA)'){
-    // The header already flags an illustrative machine as unverified.
-    if(!guard.axis?.exampleHardware)yield '(3+1 - ONLY REGISTERED WORKHOLDING CHECKED - VERIFY ACTUAL SETUP)';
-    continue;
-   }
-   if(/^\((?:MM \/ G54|ZERO |CONFIGURAR G54)/.test(line))continue;
-  }else if(!/^(?:[GMTFSXYZIJKPQ][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
+  }else if((line.includes('R')&&!ddcsArcs)||!/^(?:[GMTFSXYZIJKPQR][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');
   yield line;
  }
 }
@@ -114,6 +128,14 @@ export function createRotaryProgram(entries,options,engine){
  // angular feed up beyond the requested limit.
  const safeZ=Math.ceil((lift-1e-9)*1000)/1000,rate=Math.floor(degreesPerMinute*1000)/1000;
  if(!Number.isFinite(safeZ)||safeZ>1000000)fail('setup');
+ // The fourth motor is always the physical axis around X. The DDCS channel
+ // name is only an output convention, independent of the chuck side and of
+ // the direction already used for the poses, swept volume and simulation.
+ const ddcs=post?.ddcsIndexed;
+ const setup=guard?.axis?.ddcsIndex??{letter:'A',stopMs:0,settleMs:1};
+ if(ddcs&&(startAngle!==0||!['A','B'].includes(setup.letter)||
+    !Number.isInteger(setup.stopMs)||setup.stopMs<0||setup.stopMs>60000||
+    !Number.isInteger(setup.settleMs)||setup.settleMs<1||setup.settleMs>60000))fail('setup');
  const groups=[];
  let indexSeconds=0,toolChanges=0,previous=startAngle;
  for(let i=0;i<entries.length;){
@@ -143,39 +165,49 @@ export function createRotaryProgram(entries,options,engine){
   groups.push({angle,program,indexSeconds:seconds,...(acceleration?{rampSeconds:Math.min(seconds/2,speed/acceleration)}:{})});
   toolChanges+=program.toolChanges;indexSeconds+=seconds;previous=angle;
  }
- function* emit(){
-  yield* ['(OFICINA CAM - MACH3 - EXPERIMENTAL 3+1 INDEXED)',
-   '(G54 XYZ AT STOCK CENTER - A ABOUT X - ABSOLUTE DEGREES - DISABLE ROLLOVER)',
-   '(START CLEAR WITH FIRST TOOL MOUNTED AND TOOL TIP ZEROED - G49)',
-   '(M6 - STOP AND TOUCH OFF TOOL TIP IN SAME G54 BEFORE RESUMING)',
-   '(VERIFY ROTARY DRIVE AND CLAMPING - NO CLAMP MACROS ISSUED)',
-   '(SAFE Z'+format(safeZ)+' G54 / SWEEP R'+format(sweepRadius)+' / CLEARANCE '+format(liftClearance)+' MM)',
-   '(KEEP G54 FIXED - START ABOVE STOCK AND CONFIRM MACHINE Z TRAVEL)'];
-  if(guard?.outputWarning)yield guard.outputWarning;
+ const ddcsIndex=ddcs?Object.freeze({postProcessor,letter:setup.letter,stopMs:setup.stopMs,settleMs:setup.settleMs,
+  rate,safeZ,angles:Object.freeze(groups.map(g=>g.angle)),reverse:options.reverse===true}):undefined;
+ function* emit(context={}){
+  const {ncTranslator,ncOperationName,ncToolName,language}=context;
+  const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
+  const comment=(key,...args)=>{
+   const text=tr(key,...args);
+   // Only the generated label can be remapped. Never rewrite operator names.
+   if(ddcsIndex?.letter==='B'){
+    if(key==='frame')return '('+text.replace(' - A ',' - B ')+')';
+    if(key==='index'||key==='op')return '('+text.replace(' / A',' / B')+')';
+   }
+   return '('+text+')';
+  };
+  yield* [comment('title'),comment('frame'),comment('start'),comment('change'),comment('drive'),
+   comment('clearance',format(safeZ),format(sweepRadius),format(liftClearance)),comment('travel')];
+  if(guard?.outputWarning)yield guard.warningFor?.(context)??guard.outputWarning;
+  // An illustrative machine already carries the header warning.
+  const fixture=guard?.hardware?(guard.axis?.exampleHardware?'':comment('hardware')):undefined;
   let prior=null,number=0;
   for(const [index,{program,angle}] of groups.entries()){
    for(const [i,entry] of program.operations.entries()){
     const r=entry.result,tool=entry.toolNumber;
-    yield '(OP '+(++number)+' / A'+format(angle)+' DEG / '+ascii(entry.name)+')';
-    yield '(TOOL T'+tool+' / '+ascii(r.p.tool)+' / D'+format(r.p.diameter)+' MM)';
-    yield '(X RESERVES L '+format(r.p.rotarySides.left)+' R '+format(r.p.rotarySides.right)+' MM / G54 Z MIN 0)';
-    if(r.rotaryExclusion)yield '(WORKHOLDING EXCLUSION - CHECK REMAINING STOCK'+(r.rotaryExclusion.holes?' / SKIPPED HOLES '+r.rotaryExclusion.holes.length:'')+')';
+    yield comment('op',++number,format(angle),ascii(language?ncOperationName(entry,language).normalize('NFD').replace(/[\u0300-\u036f]/g,''):entry.name));
+    yield comment('tool',tool,ascii(language?ncToolName(r.p.tool,language):r.p.tool),format(r.p.diameter));
+    yield comment('reserves',format(r.p.rotarySides.left),format(r.p.rotarySides.right));
+    if(r.rotaryExclusion)yield '('+tr('exclusion')+(r.rotaryExclusion.holes?' / '+tr('skipped',r.rotaryExclusion.holes.length):'')+')';
     if(!prior)yield 'T'+tool;
     else if(requiresToolChange(prior,entry)){
-     if(tool===prior.toolNumber)yield '(SAME T NUMBER - DIFFERENT CUTTER - TOOL CHANGE REQUIRED)';
+     if(tool===prior.toolNumber)yield comment('same');
      yield 'T'+tool+' M6';
     }
     if(!i){
      // Mach3Mill 10.1: G94 F is deg/min for a pure rotary move. The
      // ordinary XYZ preamble restores G61/G64 and the first cut states F.
-     yield '(INDEX '+(index+1)+'/'+groups.length+' / A'+format(angle)+' DEG)';
+     yield comment('index',index+1,groups.length,format(angle));
      yield 'G21 G17 G90 G94 G40 G49 G80';
      yield 'G54 G61';
      yield 'M5';
      yield 'G0 Z'+format(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    yield* indexedCut(r,gcodeLines,fail,guard,post?.ddcs);
+    yield* indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs);
     prior=entry;
    }
   }
@@ -184,11 +216,12 @@ export function createRotaryProgram(entries,options,engine){
  // Preflight the entire program, including late operations, before
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
  function* lines(options={}){
-  if(post||options.manualPause===true){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,options);return;}
+  if(post||options.manualPause===true||options.language){yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex});return;}
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
  const seq={groups,toolChanges,indexSeconds,safeZ,lines,postProcessor};
+ if(ddcsIndex)seq.ddcsIndex=ddcsIndex;
  guard?.verify(seq,engine);
  return seq;
 }
