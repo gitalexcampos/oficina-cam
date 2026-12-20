@@ -213,6 +213,12 @@ function barrelProfile(p){
    const s=Math.max(0,r-d);
    return peakHeight-Math.sqrt(s*(2*B-s));
   },
+  // Upper intersection of the same flank circle, truncated at the
+  // flutes. The shank above this plane is never part of the cut.
+  upperOffset(d){
+   const s=Math.max(0,r-d);
+   return Math.min(height,peakHeight+Math.sqrt(s*(2*B-s)));
+  },
   supportRadius(norm){
    // A supporting normal on either circular arc is parallel to (norm,-1).
    if(norm<=0)return t;

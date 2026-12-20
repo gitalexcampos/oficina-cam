@@ -39,19 +39,25 @@ function stockUndercutTile(stock,vertex,triangle,wallSegment){
   const holes=formVoids.get(k),bands=[],x=k%nx;
   for(let n=0;n<holes.length;n+=2){
    const floor=holes[n],z=holes[n+1],limit=holes[n+2]??heights[k];
-   // A dovetail has a planar sloping ceiling along a straight pass.
-   // Estimate its tangent only from the same band, never across a step
-   // to the top of the stock or into a separate undercut.
+   // A dovetail shares a floor. A horizontal barrel flank instead has
+   // two curved faces symmetric about the same equator. Interpolate those
+   // together only for one unclipped band, never across a solid web.
+   let mirror=false;
    const neighbor=index=>{
     const adjacent=formVoids.get(index);
+    if(stock.barrelBands&&holes.length===2&&adjacent?.length===2&&floor>bottom&&adjacent[0]>bottom&&
+       adjacent[0]!==floor&&Math.abs(adjacent[0]+adjacent[1]-floor-z)<1e-8){
+     mirror=true;return adjacent[1];
+    }
     if(adjacent)for(let j=0;j<adjacent.length;j+=2)if(adjacent[j]===floor)return adjacent[j+1];
    };
    const slope=(a,b)=>a===undefined?(b??z)-z:b===undefined?z-a:(b-a)/2;
    const gx=slope(x?neighbor(k-1):undefined,x+1<nx?neighbor(k+1):undefined);
    const gy=slope(neighbor(k-nx),neighbor(k+nx));
-   const cap=value=>Math.min(limit,Math.max(floor,value));
+   const span=mirror?Math.min((z-floor)/2,limit-z,floor-bottom):0;
+   const cap=value=>mirror?Math.min(z+span,Math.max(z-span,value)):Math.min(limit,Math.max(floor,value));
    const roof=[cap(z-(gx+gy)/2),cap(z+(gx-gy)/2),cap(z+(gx+gy)/2),cap(z+(gy-gx)/2)];
-   bands.push({floor,roof});
+   bands.push({floor,roof,base:mirror?roof.map(h=>floor+z-h):null});
   }
   cache.set(k,bands);return bands;
  }
@@ -63,14 +69,14 @@ function stockUndercutTile(stock,vertex,triangle,wallSegment){
  }
  function surfaces(i,j,k){
   const x=x0+i*dx,y=y0+j*dy;
-  for(const {floor,roof} of column(k)){
-   if(floor>bottom)quad(x,y,dx,dy,[floor,floor,floor,floor],false);
+  for(const {floor,roof,base} of column(k)){
+   if(floor>bottom)quad(x,y,dx,dy,base??[floor,floor,floor,floor],false);
    quad(x,y,dx,dy,roof,true);
   }
  }
  function limits(k,side,a,b){
   const [u,v]=edgeCorners[side],levels=[bottom,bottom];
-  for(const {floor,roof} of column(k))levels.push(floor,floor,roof[u],roof[v]);
+  for(const {floor,roof,base} of column(k))levels.push(base?.[u]??floor,base?.[v]??floor,roof[u],roof[v]);
   levels.push(a,b,Infinity,Infinity);return levels;
  }
  function edge(k,q,side,a,b,c,d,ax,ay){

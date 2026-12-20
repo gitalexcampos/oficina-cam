@@ -224,7 +224,7 @@ export function sweptTaperHeight(x,y,a,b,profile){
  // a surviving lip. Lateral forms use interval subtraction in removeSweep.
  if(profile.lateral)return Infinity;
  if(q<1e-18){const d=Math.hypot(vx,vy);return d>r?Infinity:Math.min(a[2],b[2])+profile.offset(d);}
- const t0=(vx*ux+vy*uy)/q,perp=profile.roundover||profile.form?(vx*uy-vy*ux)**2/q:Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
+ const t0=(vx*ux+vy*uy)/q,perp=profile.roundover||profile.form||profile.barrel?(vx*uy-vy*ux)**2/q:Math.max(0,vx*vx+vy*vy-t0*t0*q),R=r*r-perp;
  if(R<0)return Infinity;
  const span=Math.sqrt(R/q);let lo=Math.max(0,t0-span),hi=Math.min(1,t0+span);if(lo>hi)return Infinity;
  const at=t=>a[2]+dz*t+profile.offset(Math.hypot(vx-ux*t,vy-uy*t));
@@ -241,7 +241,8 @@ function stockSampling(result,options,width,depth){
  const quality=options.quality??'standard';
  if(!['standard','detail','finish'].includes(quality))throw Error('Qualidade de simulação inválida.');
  const stages=result.operations?.map(entry=>entry.result)??[result];
- const undercut=stages.some(({p})=>p.tool==='dovetail'||isSlotTool(p)||p.tool==='form'&&cutterProfile(p).lateral);
+ const barrelBands=stages.some(({p})=>p.tool==='barrel');
+ const undercut=barrelBands||stages.some(({p})=>p.tool==='dovetail'||isSlotTool(p)||p.tool==='form'&&cutterProfile(p).lateral);
  const maxAxisSamples=(undercut?{standard:400,detail:640,finish:900}:{standard:100,detail:400,finish:900})[quality];
  const extent=Math.max(width,depth);let requestedSpacing=result.p.resolution;
  if(quality!=='standard'){
@@ -265,14 +266,15 @@ function stockSampling(result,options,width,depth){
  if(undercut){
   requestedSpacing=Math.min(requestedSpacing,extent/(maxAxisSamples/2));
   for(const {p,paths} of stages){
+   const barrel=p.tool==='barrel'?cutterProfile(p):null;
    const lip=p.tool==='dovetail'?Math.min(p.flute,p.top-paths[0][0][2])*Math.tan(p.dovetailAngle*Math.PI/180):
-    isSlotTool(p)?(p.diameter-p.neckDiameter)/2:0;
+    isSlotTool(p)?(p.diameter-p.neckDiameter)/2:barrel?barrel.radius-barrel.radiusAtHeight(barrel.height):0;
    if(lip>0)requestedSpacing=Math.min(requestedSpacing,lip/({standard:5,detail:9,finish:14}[quality]));
   }
  }
  const h=Math.max(requestedSpacing,extent/maxAxisSamples),count=length=>Math.max(1,quality==='standard'?Math.ceil(length/h):Math.min(maxAxisSamples,Math.ceil(length/h))),nx=count(width),ny=count(depth);
  const effectiveSpacing=Math.max(width/nx,depth/ny);
- return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny,...(undercut?{undercut:true}:{})};
+ return {quality,requestedSpacing,effectiveSpacing,samplingLimited:effectiveSpacing>requestedSpacing*(1+1e-9),sampleCount:nx*ny,maxAxisSamples,nx,ny,...(undercut?{undercut:true}:{}),...(barrelBands?{barrelBands:true}:{})};
 }
 // Start a standalone undercut with the preparation the user confirmed. It
 // is part of the initial stock, so it is not counted as removal by a smooth
@@ -348,26 +350,14 @@ export function createStock(result,options={}){
  let maxInitialHeight=-Infinity;for(const height of heights)maxInitialHeight=Math.max(maxInitialHeight,height);
  return bindSimulationStock({...sampling,dx,dy,x0,y0,bottom:stockBottom(result.modelSize,p),top,initialHeights:heights,maxInitialHeight,removed:0,revision:0,...(restSeed?{initialState:'previous-operations',sourceResolution:restSeed.h}: {})});
 }
-// A barrel sweep is convex, but does not always break through the top
-// of a column. Only lower the height field if the same sweep reaches its
-// existing surface. Retain any uncut roof rather than inventing clearance.
-function barrelOpensColumn(profile,x,y,top,a,b){
- const h=top-a[2],dh=a[2]-b[2],u=x-a[0],v=y-a[1],du=a[0]-b[0],dv=a[1]-b[1];
- if(Math.max(h,h+dh)<=profile.peakHeight)return true;
- if(!dh)return h<=profile.height&&sweptHeight(x,y,a,b,profile.radiusAtHeight(h),false)!==Infinity;
- const t0=-h/dh,t1=(profile.height-h)/dh;
- let lo=Math.max(0,Math.min(t0,t1)),hi=Math.min(1,Math.max(t0,t1));
- if(lo>hi)return false;
- const gap=t=>Math.hypot(u+t*du,v+t*dv)-profile.radiusAtHeight(h+t*dh);
- if(gap(lo)<=0||gap(hi)<=0)return true;
- // Distance to the axis minus the concave two-arc radius is convex.
- // A true sample is required, not a bound on a potential contact.
- for(let i=0;i<40;i++){
-  const a=(2*lo+hi)/3,b=(lo+2*hi)/3,ga=gap(a),gb=gap(b);
-  if(ga<=0||gb<=0)return true;
-  if(ga<gb)hi=b;else lo=a;
- }
- return false;
+// The barrel and its linear sweep are convex. Each XY sample thus cuts
+// one continuous band. On a ramp its highest and lowest contacts may occur
+// at different instants. Reflect Z to minimize the upper envelope with
+// the same bounded solver as the lower one, without sampling the ramp.
+function barrelCeiling(profile,a,b){
+ const start=[a[0],a[1],-a[2]],end=[b[0],b[1],-b[2]];
+ const reflected={barrel:true,radius:profile.radius,offset:d=>-profile.upperOffset(d)};
+ return (x,y)=>-sweptTaperHeight(x,y,start,end,reflected);
 }
 // Subtract a single axial band from one sampled column. Only trapped
 // cavities need extra storage. Opening one from above exposes its floor,
@@ -431,6 +421,8 @@ export function removeSweep(stock,a,b,p){
  const j0=Math.max(0,Math.ceil((Math.min(a[1],b[1])-boundsRadius-y0)/dy-.5)),j1=Math.min(ny-1,Math.floor((Math.max(a[1],b[1])+boundsRadius-y0)/dy-.5));
  let changed=false;
  const useProfile=special||p.tool==='tapered-ball'||p.tool==='drill'||p.tool==='vbit';
+ const equator=profile.barrel?Math.min(a[2],b[2])+profile.peakHeight:Infinity;
+ const ceiling=profile.barrel&&equator<(stock.maxInitialHeight??stock.top??Infinity)?barrelCeiling(profile,a,b):null;
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
   const index=j*nx+i,x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
   if(profile.lateral||dovetail||slot&&!plunge){
@@ -447,7 +439,12 @@ export function removeSweep(stock,a,b,p){
    continue;
   }
   const cut=useProfile?sweptTaperHeight(x,y,a,b,profile):sweptHeight(x,y,a,b,r,p.tool==='ball');
-  if(profile.barrel&&cut<heights[index]&&!barrelOpensColumn(profile,x,y,heights[index],a,b))continue;
+  // If the entire equator stays above this sample's surface, any cut
+  // already reaches the surface. Only deeper passes need both bounds.
+  if(ceiling&&equator<heights[index]){
+   if(cut<heights[index]&&removeColumnBand(stock,index,cut,ceiling(x,y)))changed=true;
+   continue;
+  }
   const next=Math.max(stock.bottom,Math.min(heights[index],cut));
   if(stock.formVoids?.has(index)){
    if(removeColumnBand(stock,index,next,heights[index]))changed=true;
