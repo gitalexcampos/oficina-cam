@@ -57,7 +57,17 @@ export const rotaryChapters=[
 <p>For an existing operation, check only that entry and use <strong>Repeat on A</strong>. Four positions with a 90° increment include the original. Recalculate the copies. The program holds up to 20 operations. For batches use stock, silhouettes without tabs or manual holes. Select individual faces, pockets and other local regions separately at each angle.</p>
 <h2 id="indexado-limites">Inspect support and indexing</h2>
 <p>The depth limit stops at G54 Z0 or higher, including drilling. Spoilboard penetration is unavailable. Program the opposite side to reach it. Previous-operation height and rest machining are unavailable in 3+1. The simulation accumulates removal across the selected positions even though the individual toolpaths are calculated for fixed views.</p>
-<p>Run <strong>Simulate selected</strong>. Use the cutting group to review the retract, rotation and next entry. Consecutive operations at the same angle share that position. Check the absolute angles in tree order and the common safe Z. Inspect stock left near the jaws, tailstock and centre. Resolve every collision alert before export.</p>`
+<p>Run <strong>Simulate selected</strong>. Use the cutting group to review the retract, rotation and next entry. Consecutive operations at the same angle share that position. Check the absolute angles in tree order and the common safe Z. Inspect stock left near the jaws, tailstock and centre. Resolve every collision alert before export.</p>
+<h2 id="indexado-ddcs">DDCS 4.1 and Expert · preparing for indexed rotation</h2>
+<p>In <strong>Machine → Fourth axis A parallel to X → DDCS 4.1 / Expert · 3+1</strong>, select the controller’s A or B letter. This changes only the address in the file. The physical axis stays parallel to X and Oficina CAM uses A for geometry. These two posts index between cuts and hold the rotary axis still during XYZ cutting. XYZ cuts between index moves can use <a href="#gcode-ddcs-r">XY arcs with R</a>. Simultaneous G93 cutting is unavailable with these profiles.</p>
+<p>Before confirming the settings for preview or export, check the actual machine and firmware version.</p>
+<ul><li>Verify that the rotary axis is independent, configured in degrees and assigned to neither a slave drive nor the spindle. Check the physical 0° work reference and compare the direction with the preview. Use cumulative absolute angles with rollover disabled.</li>
+<li>Check that an isolated G1 rotation obeys the programmed F in °/min. Verify speed limits, interpolated G0 moves and no automatic return at M30.</li></ul>
+<table><thead><tr><th>DDCS</th><th>Check on the controller</th></tr></thead><tbody>
+<tr><td>4.1</td><td>Check axis mapping #033–035, cyclic encoding #036 off and axis letter #039. Check the servo spindle channel in #188–189. Verify #101 uses G-code, speed protection #117 and interpolation in #120.</td></tr>
+<tr><td>Expert</td><td>Check fourth-axis letter #443, rotary type #449, calibration #9 and mapping #488–492 where available. Check spindle settings #79–80, #60 set to G Code, Ignore F off, interpolation in #72, speed limit #222 and No Action in #230.</td></tr>
+</tbody></table>
+<aside class="warning">The extra delay after M5 and before indexing defaults to 0 ms. Settling after indexing defaults to 1 ms. Set each delay up to 60,000 ms to suit the hardware. Timers cannot detect spindle standstill or axis locking. Verify the stop, clamping and actual clearance before machining.</aside>`
 },
 {
  id:'rotativo',title:'Continuous rotary operations',

@@ -9,8 +9,9 @@ export const postProcessorNotes=Object.freeze({
  ddcs31:'G93 simultâneo exige firmware 2019-05-27-111 ou mais recente. A suavização depende do firmware. Zere a ponta no G54 sem compensação ativa.',
  ddcs41:indexedDdcsNote,
  ddcsexpert:indexedDdcsNote,
+ estlcam:'XYZ absoluto. Exporte uma configuração e uma ferramenta por arquivo. No Estlcam, confira mm e mm/min, ajuste o zero manualmente e configure a espera para o spindle atingir a rotação de corte.',
  grbl:'GRBL 1.1 · avanços em mm/min, centros de arco incrementais. Sem M6 e sem G64. Monte a fresa e zere a ponta no G54 antes de iniciar.',
- linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0. Avanços em mm/min, centros de arco incrementais e G49. Monte a fresa e zere a ponta no G54 antes de iniciar. A simulação não reproduz a suavização do controlador.'
+ linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0 em XYZ contínuo. A simulação não reproduz a suavização. Sem M6, zere a ponta com G49. Para 3+1 ou G93 simultâneo, use A em graus, WRAPPED_ROTARY=0 e eixo sem trava de indexação.'
 });
 
 // This is a temporary choice for preview/download, independent of the
@@ -34,7 +35,7 @@ export function renderPostProcessorUI(document,id){
   selector.value=post.id;
  }
  set('post-processor-title',post.name+' · .'+post.extension);
- set('post-processor-modes',post.ddcs&&!post.inverseTime?'G21 · G90 · G54':'G21 · G90 · G94 · G54');
+ set('post-processor-modes',post.id==='estlcam'?'XYZ · G0 · G1 · G2 · G3':post.ddcs&&!post.inverseTime?'G21 · G90 · G54':'G21 · G90 · G94 · G54');
  set('post-processor-note',postProcessorNotes[post.id]);
  set('view-post-processor',post.name);set('tree-post-processor',post.name);
  const manual=document.getElementById('mach3-tool-change-note');if(manual)manual.hidden=post.id!=='mach3';
@@ -43,9 +44,33 @@ export function renderPostProcessorUI(document,id){
  const single=document.getElementById('post-tool-change-note');if(single)single.hidden=post.supportsToolChanges||canPause;
  const pauseGroup=document.getElementById('post-manual-pause-field');if(pauseGroup)pauseGroup.hidden=!canPause;
  // Do not carry the opt-in across controller changes or project restores.
- const pause=document.getElementById('post-manual-pause');
+ const arcs=document.getElementById('post-ddcs-arcs'),arcsGroup=document.getElementById('post-ddcs-arcs-field');
+ if(arcsGroup)arcsGroup.hidden=!post.ddcsIndexed;
+ if(arcs){arcs.checked=false;arcs.disabled=!post.ddcsIndexed;}
+ const coolant=document.getElementById('post-coolant'),coolantGroup=document.getElementById('post-coolant-field');
+ if(coolantGroup)coolantGroup.hidden=!post.coolant;
+ if(coolant){coolant.value='off';coolant.disabled=!post.coolant;}
+ const pause=document.getElementById('post-manual-pause'),managed=document.getElementById('post-controller-tools');
+ const managedGroup=document.getElementById('post-controller-tools-field'),managedNote=document.getElementById('post-controller-tools-note');
+ if(managedGroup)managedGroup.hidden=!post.controllerTools;
+ if(managedNote){
+  managedNote.hidden=true;
+  managedNote.textContent=post.id==='linuxcnc'
+   ?'Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.'
+   :'Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.';
+ }
+ if(managed){
+  managed.checked=false;managed.disabled=!post.controllerTools;
+  managed.onchange=()=>{
+   if(managed.checked&&pause)pause.checked=false;
+   if(managedNote)managedNote.hidden=!managed.checked;
+  };
+ }
  if(pause){
   pause.checked=false;pause.disabled=!canPause;
-  pause.onchange=()=>{if(manual)manual.hidden=post.id!=='mach3'||pause.checked;};
+  pause.onchange=()=>{
+   if(manual)manual.hidden=post.id!=='mach3'||pause.checked;
+   if(pause.checked&&managed){managed.checked=false;if(managedNote)managedNote.hidden=true;}
+  };
  }
 }

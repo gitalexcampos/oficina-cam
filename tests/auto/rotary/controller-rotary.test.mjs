@@ -18,19 +18,31 @@ import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 const engine={createProgram,requiresToolChange,gcodeLines,getPostProcessor,postRotaryLines,
  validateControllerProgram,validateMach4Tools,cutterProfile,createFixtureCollisionQuery};
 const kit={...guards,...collisions,sweptRadius};
-const simultaneous=['mach4','fluidnc','ddcs31'];
+const simultaneous=['mach4','fluidnc','ddcs31','linuxcnc'];
 const indexedOnly=['ddcs41','ddcsexpert'];
 const commands=plan=>[...plan.lines()].filter(line=>!line.startsWith('('));
 // Compare every rapid, feed block and modal axis word, not only the last position.
 const motion=lines=>lines.filter(line=>/^(?:G0?[01]\b|[XYZA])/.test(line)).map(line=>line.replace(/\s/g,''));
 function checkDialect(nc,postProcessor,operations){
  const ddcs=postProcessor.startsWith('ddcs');
- assert.equal(nc.filter(l=>/^M30$/.test(l)).length,1);
- assert.equal(nc.at(-1),'M30');
+ const linux=postProcessor==='linuxcnc';
+ assert.equal(nc.filter(l=>/^(?:M2|M30)$/.test(l)).length,1);
+ assert.equal(nc.at(-1),linux?'M2':'M30');
  const waits=nc.filter(l=>/^G0?4 P/.test(l));
  assert.equal(waits.filter(l=>l===(ddcs?'G4 P3000':'G4 P3')).length,operations,postProcessor);
  assert(!waits.includes(ddcs?'G4 P3':'G4 P3000'));
- if(postProcessor!=='mach4'){
+ if(linux){
+  assert(!nc.some(l=>/\b(?:T\d+|M0?6)\b/.test(l)));
+  assert(!waits.some(l=>/^G4 P0(?:\.0+)?$/.test(l)));
+  let exact=false;
+  for(const [i,line] of nc.entries()){
+   if(/\bG6[14]\b/.test(line))exact=/\bG61\.1\b/.test(line);
+   if(/^G1 A/.test(line)||line==='G93'){
+    assert(exact,'LinuxCNC must be in exact-stop mode before '+line);
+    for(const word of ['G97','G91.1','G54'])assert(nc.slice(0,i).some(l=>l.split(' ').includes(word)),word);
+   }
+  }
+ }else if(postProcessor!=='mach4'){
   assert(!nc.some(l=>/\b(?:T\d+|M0?6|G61|G64)\b/.test(l)),postProcessor);
   // These dialects use a planner barrier at an index instead of Mach G61.
   for(const [i,line] of nc.entries())if(/^G1 A/.test(line)){
@@ -64,14 +76,40 @@ function buildIndex(state){
  return createRotaryProgram(entries,{...rotary,sweepRadius:sweptRadius(rotary),postProcessor},engine);
 }
 const reference=buildIndex(indexed),baseline=motion(commands(reference));
+const estlcamIndex={...indexed,postProcessor:'estlcam'};
+assert.throws(()=>buildIndex(estlcamIndex));
+assert.throws(()=>serializeProject(estlcamIndex));
 assert.deepEqual(baseline.filter(l=>l.includes('A')),['G1A90.000F360.000','G1A-90.000F360.000']);
+function checkAuxiliary(plan,nc,postProcessor){
+ if(!['linuxcnc','fluidnc'].includes(postProcessor))return;
+ assert.throws(()=>plan.lines({controllerTools:true}).next(),/M6.*XYZ/);
+ const wet=[...plan.lines({coolant:'mist'})].filter(l=>!l.startsWith('('));
+ assert.deepEqual(wet.filter(l=>l!=='M7'&&l!=='M9'),nc);
+ assert.ok(wet.includes('M7'));
+ for(const [i,l] of wet.entries()){
+  if(l==='M7')assert.match(wet[i-1],/ M3$/);
+  if(l==='M9')assert.equal(wet[i+1],'M5');
+ }
+ assert.equal(wet.filter(l=>l==='M7').length,wet.filter(l=>l==='M9').length);
+}
 for(const postProcessor of [...simultaneous,...indexedOnly]){
  const state={...indexed,postProcessor},plan=buildIndex(state),nc=commands(plan);
+ checkAuxiliary(plan,nc,postProcessor);
  checkDialect(nc,postProcessor,2);
  assert.equal(plan.safeZ,reference.safeZ);
  assert.equal(plan.indexSeconds,reference.indexSeconds);
  assert.deepEqual(motion(nc),baseline,postProcessor);
  assert(!nc.some(l=>/\bG93\b/.test(l)));
+ if(postProcessor==='linuxcnc'){
+  const tight=structuredClone(state);
+  tight.operations[0].parameters.meshTolerance=.004;
+  tight.operations[1].parameters.meshTolerance=.05;
+  const bounded=commands(buildIndex(tight));
+  checkDialect(bounded,postProcessor,2);
+  const blends=bounded.filter(l=>/\bG64\b/.test(l));
+  assert.deepEqual(blends.map(l=>Number(l.match(/\bG64 P([\d.]+) Q0$/)?.[1])),[.004,.01]);
+  assert.deepEqual(motion(bounded),baseline);
+ }
  assert.deepEqual(commands(buildIndex(reopen(state))),nc);
  // The second tool is in another angular group. Preflight must inspect all groups
  // before returning even a comment, without preventing calculation or simulation.
@@ -128,6 +166,7 @@ const cuts=trace.moves.filter(m=>m.kind==='cut');
 assert(cuts.some(m=>m.a[0]!==m.b[0]&&m.a[3]!==m.b[3]));
 for(const postProcessor of simultaneous){
  const state={...wrapped,postProcessor},plan=buildTrace(state),nc=commands(plan);
+ checkAuxiliary(plan,nc,postProcessor);
  checkDialect(nc,postProcessor,1);
  assert.deepEqual(plan.moves,trace.moves);
  assert.deepEqual(motion(nc),original,postProcessor);
@@ -154,13 +193,13 @@ for(const postProcessor of simultaneous){
   const at=combined.indexOf('M0');assert(at>0);
   assert.equal(combined[at-1],'M5');
   assert.equal(combined.slice(0,at).filter(l=>/^G9[34]$/.test(l)).at(-1),'G94');
-  assert.equal(combined.filter(l=>l==='M30').length,1);
+  checkDialect(combined,postProcessor,2);
   assert.equal(combined.filter(l=>l==='M0').length,1);
   assert.equal(combined.filter(l=>/^G1 X.* A/.test(l)).length,2*cuts.length);
-  for(const [i,l] of combined.entries())if(/^G1 X.* A/.test(l))assert.match(combined[i+1],/^G4 P[01]$/);
+  if(postProcessor!=='linuxcnc')for(const [i,l] of combined.entries())if(/^G1 X.* A/.test(l))assert.match(combined[i+1],/^G4 P[01]$/);
  }
 }
-for(const postProcessor of [...indexedOnly,'grbl','linuxcnc']){
+for(const postProcessor of [...indexedOnly,'grbl','estlcam']){
  const state={...wrapped,postProcessor};
  assert.throws(()=>buildTrace(state).lines().next(),postProcessor);
  assert.throws(()=>serializeProject(state),postProcessor);

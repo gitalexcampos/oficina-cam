@@ -249,7 +249,7 @@ export const operationChapters = [
 <p>For a STEP model, open <strong>Detect STEP holes</strong> in Geometry. The original cylindrical walls and edges identify the center, diameter and entrance. A verified exit or flat floor also provides the hole type and depth. Select the holes and use <strong>Review suggested heights</strong> to confirm the final tip Z in G54. Apply the suggestion in separate operations for holes with different sizes or levels. Check the setup and clearance for through holes.</p>
 <p>In Heights, set the hole top, final Z measured to the drill tip, the retract above the opening, and safe travel Z. The hole top must be at or above the stock top. For full-diameter through holes, account for the displayed point length and plan physical clearance and backing geometry. The operation follows the programmed final Z without adding automatic breakthrough.</p>
 <p>In Passes, choose <strong>Simple drilling</strong> for one feed descent or <strong>Deep drilling</strong> for full retracts with a maximum peck depth. A 10 mm hole with a 4 mm peck descends 4, 8 and 10 mm from the top. The tool returns to safe Z before traveling in XY between holes.</p>
-<p>All eight XYZ posts use explicit G0/G1 moves for drilling. In <a href="#indexado">3+1</a>, the drill tip must stay at or above G54 Z0. Check for skipped holes near the jaws. Simulation uses the same moves, with the conical tip represented on the sampled stock surface. Small holes may require higher preview quality. Simulation does not verify chip evacuation.</p>
+<p>All nine XYZ posts use explicit G0/G1 moves for drilling. In <a href="#indexado">3+1</a>, the drill tip must stay at or above G54 Z0. Check for skipped holes near the jaws. Simulation uses the same moves, with the conical tip represented on the sampled stock surface. Small holes may require higher preview quality. Simulation does not verify chip evacuation.</p>
 <h2 id="furacao-ponta">Check tip depth and travel</h2><p>On a Ø6 mm drill with a 118° included angle, the tip projects about 1.80 mm below the full diameter. At 10 mm tip depth, the cylindrical wall reaches about 8.20 mm. Verify the required depth against the flute length and check backing clearance before changing final Z.</p><p>Keep 1–1000 distinct centers inside the stock. Points that coincide at 0.001 mm output precision count as duplicates. Group holes with the same tool and heights. Check that safe Z clears the programmed retract plane and all <a href="#fixadores">fixtures</a>.</p>`},
 {
  id:"adaptativo-2d",title:"Experimental 2D roughing strategies",group:"Operations",
@@ -269,8 +269,9 @@ export const operationChapters = [
  summary:"Finish steep walls at successive Z levels with a ball end mill. Check the entry clearance and any gaps in the contours.",
  html:`
 <h2 id="contorno-3d-z-selecao">Geometry</h2>
-<ol><li>Use a 3D model and a ball end mill. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
+<ol><li>Use a 3D model and a ball end mill, barrel mill or compatible custom form cutter. Select a cavity or compatible STEP faces. For an opening that reaches the edge, choose <strong>Bound XY region</strong> and click two opposite corners. Check the highlighted surfaces against the slope and height limits.</li><li>Simulate roughing first. Select <strong>Region already roughed for finishing</strong> only after checking entry clearance. This confirmation assumes material has already been removed. It does not run a roughing pass.</li></ol>
 {{screenshot:z-contour}}
+<p>For finishing with a barrel mill or a convex custom cutter, check geometry and reach under <a href="#ferramentas-especiais">Specialty cutters and custom profiles</a>.</p>
 <h2 id="contorno-3d-z-passadas">Passes</h2>
 <p>0° is horizontal and 90° vertical. Choose a range within 1°–90°. A 45°–90° band isolates steep walls. Set <strong>Maximum stepdown · mm</strong> to at least 0.001 mm and <strong>Toolpath tolerance · mm</strong> from 0.01 to 1 mm. Set a positive Z range and check the finish allowance.</p>
 <p>A 4 mm wall at a 0.4 mm step gives ten nominal intervals. The planner may split or omit sections to protect nearby surfaces. Inspect open chains, retracts and uncut bands. A smaller step cannot reach an undercut hidden from the vertical tool. For gentler slopes, compare <a href="#crista-constante">Scallop</a>.</p>`
@@ -314,6 +315,10 @@ export const operationChapters = [
 
 {{screenshot:trace}}
 
+<h2 id="gravacao-linha-canais">Three-axis slots and joints</h2>
+<p>For a dovetail, T-slot or side-entry keyhole cutter, select a straight open trace reaching the actual stock edge. In 2D Contour, select model lines. Verify neck clearance. The head must leave the slot before Z rises.</p>
+<p>In Trace, choose Female groove for the slot. For Male tenon, select one X or Y centerline from edge to edge. Set the clearance per side. Full roughing clears both sides, limited roughing clears a band on each side and None assumes both shoulders have been prepared. Choose a flat end mill with a different T number for roughing.</p>
+<p>In keyhole hanger mode, the cutter returns to the entry opening before retracting. Use this mode only if the manufacturer permits axial plunging and cutting with the neck.</p>
 <h2 id="gravacao-linha-profundidade">Depth and links</h2>
 <p>Choose a V-bit or another compatible cutter. In <strong>Passes</strong>, a positive depth of 0.5 mm puts the tip 0.5 mm below the stock top. With G54 Z0 at that top the cut is at Z−0.5. Check the depth against <strong>Heights</strong>, the cutting length and the usable V diameter. In <a href="#simulacao">simulation</a>, an open line must end at its last point. Check retraction to safe Z between separate strokes and clearance above fixtures.</p>
 `

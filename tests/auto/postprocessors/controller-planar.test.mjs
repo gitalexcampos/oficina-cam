@@ -31,7 +31,11 @@ assert.equal(m0.filter(l=>l==='M0').length,2);
 assert(!m0.some(l=>/^T|\bM6\b/.test(l)));
 const code=m0.filter(l=>!l.startsWith('('));
 for(const [i,l] of code.entries())if(l==='M0')assert.deepEqual(code.slice(i-2,i),['G0 Z23.875','M5']);
-for(const postProcessor of ['linuxcnc','grbl'])assert.throws(()=>programGcodeLines(program,{postProcessor,manualPause:true}).next(),/uma ferramenta/);
+assert.throws(()=>programGcodeLines(program,{postProcessor:'grbl',manualPause:true}).next(),/uma ferramenta/);
+const linuxManual=[...programGcodeLines(program,{postProcessor:'linuxcnc',manualPause:true})];
+assert.deepEqual(moves(linuxManual),moves(m0));
+assert.equal(linuxManual.filter(l=>l==='M0').length,2);
+assert(!linuxManual.some(l=>/^T|\bM6\b/.test(l)));
 for(const postProcessor of ids){
  const opts={postProcessor},post=getPostProcessor(postProcessor);
  assert.throws(()=>postOutputLine('G1 A90 F60',post));

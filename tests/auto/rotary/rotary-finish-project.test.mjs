@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {serializeProject,parseProject,hasRotaryFinish,PROJECT_VERSION} from '../../../src/projects/project.js';
 import {defaultMachineProfile,validateMachineProfile} from '../../../src/machines/machine-profile.js';
 import {assertThreeAxisExport,gcodeLines,postOperationLines} from '../../../src/cam/engine.js';
-import {programGcodeLines,requiresToolChange,invalidateMachiningDependencies} from '../../../src/postprocessors/program.js';
+import {programGcodeLines,requiresToolChange,invalidateMachiningDependencies,validateControllerProgram} from '../../../src/postprocessors/program.js';
+import {getPostProcessor,postRotaryLines} from '../../../src/postprocessors/post-processors.js';
 import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
 import {reliefMesh} from '../../../src/images/heightmap.js';
 import {createReliefSession,reliefDimensions} from '../../../src/images/relief-session.js';
@@ -13,7 +14,8 @@ import {sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
 import * as guards from '../../../src/cam/rotary/rotary-guards.js';
 import * as collisions from '../../../src/cam/rotary/rotary-collisions.js';
 
-const kit={...guards,...collisions,sweptRadius},engine={requiresToolChange,createFixtureCollisionQuery};
+const kit={...guards,...collisions,sweptRadius},engine={requiresToolChange,createFixtureCollisionQuery,
+ getPostProcessor,postRotaryLines,validateControllerProgram};
 const axis={side:'x-',minAngle:-180,maxAngle:180,maxFeed:650,acceleration:90,continuous:true};
 const machine={...defaultMachineProfile(),name:'A continuous',rotaryA:axis};
 const settings={widthMM:6,baseMM:4,reliefMM:1,samples:65,invert:false};
@@ -43,7 +45,7 @@ function calculate(state){
   const {paths,stats}=rotarySurfacePaths(model,p);
   return {...e,result:{p,modelSize:model.size,paths,surfaceStats:stats}};
  });
- const plan=createCylindricalProgram(entries,state.machine,kit,engine);
+ const plan=createCylindricalProgram(entries,state.machine,kit,engine,'en',state.postProcessor);
  return {entries,nc:[...plan.lines()],duration:plan.duration};
 }
 function corrupt(file,mutate){
@@ -71,6 +73,44 @@ for(const mode of ['model','relief']){
  assert.deepEqual(after.entries.map(e=>e.result.paths),before.entries.map(e=>e.result.paths));
  assert.deepEqual(after.nc,before.nc);assert.equal(after.duration,before.duration);
  assert(after.nc.includes('G93'));
+ // The dedicated X/Z/A writer supports LinuxCNC. Legacy XYZ entry points
+ // below must still reject the same operations, including a late one.
+ const linuxRaw=serializeProject({...doc,postProcessor:'linuxcnc'});
+ const linuxDoc=parseProject(linuxRaw);
+ assert.equal(linuxDoc.postProcessor,'linuxcnc');
+ assert.equal(serializeProject(linuxDoc),linuxRaw);
+ const linux=calculate(linuxDoc),blocks=linux.nc.filter(l=>!l.startsWith('('));
+ assert.equal(linux.duration,after.duration);
+ const motion=lines=>lines.filter(l=>/^G[01] /.test(l));
+ assert.deepEqual(motion(blocks),motion(after.nc));
+ for(const word of ['G97','G91.1','G54','G61.1']){
+  const index=blocks.findIndex(l=>l.split(' ').includes(word));
+  assert(index>=0&&index<blocks.findIndex(l=>/^G[01] /.test(l)),word);
+ }
+ assert.equal(blocks.at(-1),'M2');
+ assert(!blocks.some(l=>/^T|^(?:G4 P0(?:\.0+)?|M30|M6)$|\bG64\b/.test(l)));
+ let inverse=false,count=0;
+ for(const line of blocks){
+  if(line==='G93'){assert(!inverse);inverse=true;continue;}
+  if(line==='G94'){inverse=false;continue;}
+  if(inverse){
+   const cut=line.match(/^G1 X-?[\d.]+ Z-?[\d.]+ A-?[\d.]+ F([\d.]+)$/);
+   assert(Number(cut?.[1])>0,line);count++;
+  }else if(line.startsWith('G1 ')){
+   assert(!line.includes(' X'),line);
+   assert(Number(line.match(/\bF([\d.]+)$/)?.[1])>0,line);
+  }
+ }
+ assert(count>0&&!inverse);
+ const mixed=linux.entries.map((entry,i)=>({...entry,toolNumber:2+i}));
+ const sequence=createCylindricalProgram(mixed,machine,kit,engine,'en','linuxcnc');
+ assert.throws(()=>sequence.lines().next(),/ferramenta|tool/i);
+ const manual=[...sequence.lines({manualPause:true})].filter(l=>!l.startsWith('('));
+ assert.equal(manual.filter(l=>l==='M0').length,1);
+ assert.equal(manual[manual.indexOf('M0')-1],'M5');
+ assert(!manual.some(l=>/^T|\bM0?6\b|^G4 P0(?:\.0+)?$/.test(l)));
+ assert.equal(manual.at(-1),'M2');
+ assert.deepEqual(motion(manual).filter(l=>l.startsWith('G1 ')),motion(blocks).filter(l=>l.startsWith('G1 ')));
  const edit=structuredClone(opened);
  edit.operations[1].parameters.rotaryFinish.strategy='circular';
  edit.operations[1].parameters.rotaryFinish.step=.9;
@@ -100,7 +140,7 @@ for(const mode of ['model','relief']){
   corrupt(file,d=>{const f=d.operations[1].parameters.rotaryFinish;f[field]=field==='reverse'?!f[field]:f[field]+1;});
  }
  for(const patch of [{version:file.modelVersion},{version:28},{modelVersion:29},{modelVersion:1},{modelVersion:24},
-  {assembly:{}},{rotary:{}},{drawing:{}},{fixtures:[{}]},{postProcessor:'grbl'},{postProcessor:'linuxcnc'}])
+  {assembly:{}},{rotary:{}},{drawing:{}},{fixtures:[{}]},{postProcessor:'grbl'},{postProcessor:'ddcs41'}])
   corrupt(file,d=>Object.assign(d,patch));
  for(const patch of [{tool:'flat'},{operation:'rough'},{areaMode:'faces'},{areaFaces:[0]},{rotaryAngle:0},
   {cylinderTrace:setup},{assemblyIds:['1']},{restMachining:true}])

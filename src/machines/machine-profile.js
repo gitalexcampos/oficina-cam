@@ -39,13 +39,21 @@ function machineRotaryAxis(a){
   if(!Number.isFinite(v)||v<lo||v>hi)invalid();
   return v;
  }
- record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','safetyMargin','autoAvoid','exampleHardware','chuck','jaws','tailstock']);
+ record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','safetyMargin','autoAvoid','exampleHardware','chuck','jaws','tailstock','ddcsIndex']);
  if(!['x-','x+'].includes(a.side))invalid();
  const out={maxFeed:range(a.maxFeed,1,360000),acceleration:range(a.acceleration,.001,100000),
   minAngle:range(a.minAngle,-360,0),maxAngle:range(a.maxAngle,0,360),side:a.side};
  if(out.minAngle===out.maxAngle)invalid();
  if(a.continuous!==undefined&&typeof a.continuous!=='boolean')invalid();
  if(a.continuous===true)out.continuous=true;
+ // The DDCS address is only an output alias for the existing axis about X.
+ // Keep legacy snapshots unchanged unless an override was actually saved.
+ if(Object.hasOwn(a,'ddcsIndex')){
+  record(a.ddcsIndex,['letter','settleMs','stopMs']);
+  const {letter,settleMs,stopMs}=a.ddcsIndex;
+  if(!['A','B'].includes(letter)||!Number.isInteger(settleMs)||!Number.isInteger(stopMs))invalid();
+  out.ddcsIndex={letter,settleMs:range(settleMs,1,60000),stopMs:range(stopMs,0,60000)};
+ }
  // Older setups had collision blocking only. Preserve that choice and the
  // old machine snapshot until the user explicitly edits these settings.
  if(Object.hasOwn(a,'safetyMargin'))out.safetyMargin=range(a.safetyMargin,0,1000);

@@ -4,7 +4,7 @@ import {cutterProfile,getToolReach,isLateralForm} from '../tools/cutter.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
 import {assertDovetailMotion,assertThreeAxisExport,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcPlane} from '../cam/arc-motion.js';
-import {getPostProcessor,ncCommentLines,manualPauseLines} from './post-processors.js';
+import {getPostProcessor,ncCommentLines,manualPauseLines,checkPostOptions,coolantLines} from './post-processors.js';
 import {ncDefaultNames,ncTranslator,ncToolName,ncOperationName} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
@@ -170,10 +170,7 @@ export function createProgram(entries){
  const paths=operations.flatMap(e=>e.result.paths),p={...first.p,flutes:first.p.flutes??2,safe,resolution:Math.min(...entries.map(e=>e.result.p.resolution))};
  return {operations,paths,p,origin,modelSize:first.modelSize,limits:{enabled:false,stockTop:p.top,top:p.top,bottom:stockBottom(first.modelSize,p),assumesClearedAbove:false},toolChanges:operations.slice(1).filter((e,i)=>requiresToolChange(operations[i],e)).length};
 }
-// New dialects retain the existing tip-zero/G49 convention. LinuxCNC's
-// ordinary manual M6 cannot promise manual touch-off while in Auto mode;
-// table-based G43 would require a separate explicit, configured workflow.
-// Refuse a multi-tool file instead of pretending an M0/M6 makes it safe.
+// A tool number must denote a single assembly, including its non-cutting parts.
 function controllerToolSignature(p){return [toolSignature(p),p.shankDiameter??'',p.holderDiameter??'',p.holderLength??''].join(':');}
 // Keep the same conservative tool range across the Mach4 XYZ and rotary
 // exports. A tool number must identify one physical assembly throughout the
@@ -190,7 +187,8 @@ export function validateMach4Tools(entries){
   tools.set(n,signature);
  }
 }
-export function validateControllerProgram(program,post,manualPause=false){
+export function validateControllerProgram(program,post,manualPause=false,controllerTools=false){
+ checkPostOptions(post,{manualPause,controllerTools},true);
  const manual=post.manualPause&&manualPause===true,tools=new Map();
  if(!program?.operations?.length)throw Error('Adicione pelo menos uma operação calculada.');
  if(post.id==='mach4')validateMach4Tools(program.operations);
@@ -199,28 +197,61 @@ export function validateControllerProgram(program,post,manualPause=false){
   if(!entry.result?.paths?.length)throw Error('Há uma operação sem percurso. Calcule e atualize a operação.');
   if(post.id==='mach4')continue;
   if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>999)throw Error('Número da ferramenta deve ser inteiro de 1 a 999.');
-  if(manual){
+  if(manual||controllerTools===true){
    const signature=controllerToolSignature(entry.result.p);
    if(tools.has(entry.toolNumber)&&tools.get(entry.toolNumber)!==signature)throw Error('Use um número de ferramenta diferente para cada geometria de fresa.');
    tools.set(entry.toolNumber,signature);continue;
   }
-  if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p))throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
+  if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p)){
+   if(post.id==='estlcam')throw Error('Estlcam: exporte uma ferramenta por arquivo. Selecione operações com a mesma ferramenta e zere a ponta no controlador.');
+   throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
+  }
  }
 }
-function* controllerProgramLines(program,post,manual,language){
+// No automatic tool motion is inferred here. M6 runs the operator's
+// configured sequence. Start clear, repeat the modal setup after it, and
+// take the first Z move with the NEW length. FluidNC can already have a
+// measured offset even when M6 is a no-op for the current tool.
+function* toolTableLines(lines,post,number,change){
+ const modes='G21 G17 G90 G94 G40 G80';
+ let initialized=false,ready=false;
+ const invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ for(const line of lines){
+  if(line.startsWith('(')){yield line;continue;}
+  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+   if(initialized)invalid();
+   initialized=true;
+   if(change)yield* ['M5',modes,'G54','T'+number+' M6','M5'];
+   yield modes;
+  }else{
+   if(!initialized||/\bG49\b/.test(line)||!ready&&!/^(?:G91\.1|G97|G54(?: .*)?)$/.test(line))invalid();
+   yield line;
+   if(/^G54(?: |$)/.test(line)){
+    if(ready)invalid();
+    if(change&&post.id==='linuxcnc')yield 'G43 H'+number;
+    ready=true;
+   }
+  }
+ }
+ if(!ready)invalid();
+}
+function* controllerProgramLines(program,post,manual,language,ddcsArcs,managed){
  const tr=ncTranslator(language,ncProgramMessages);
  const comment=text=>ncCommentLines(text,post,language);
  yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
- yield* comment(program.operations.length+' '+tr('operations')+' / '+tr(manual?'manual':'single'));
- yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
+ yield* comment(program.operations.length+' '+tr('operations')+' / '+tr(managed?(post.id==='linuxcnc'?'tableTools':'macroTools'):manual?'manual':'single'));
+ if(managed)yield* comment(tr('changeClear'));
+ else if(post.id!=='estlcam')yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
  for(const [i,entry] of program.operations.entries()){
   const p=entry.result.p;
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
   yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool,language)+' / D'+p.diameter.toFixed(3));
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
-  for(const line of postOperationLines(entry.result,{postProcessor:post.id,language},true))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
+  const lines=postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs,controllerTools:managed},true);
+  const blocks=managed?toolTableLines(lines,post,entry.toolNumber,!i||requiresToolChange(program.operations[i-1],entry)):lines;
+  for(const line of blocks)if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
- yield post.id==='linuxcnc'?'M2':'M30';
+ if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
 }
 export function* programGcodeLines(program,options={}){
  assertThreeAxisExport(program);
@@ -228,14 +259,17 @@ export function* programGcodeLines(program,options={}){
  assertFormSequence(program.operations);
  for(const {result} of program.operations)if(result?.dovetailTrace||result?.formLateral||isLateralForm(result?.p)||['dovetail','t-slot','keyhole'].includes(result?.p?.tool))assertDovetailMotion(result);
  const post=getPostProcessor(options.postProcessor);
+ checkPostOptions(post,options,true);
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id!=='mach3'||manual){
-  validateControllerProgram(program,post,manual);
-  const emit=post.id==='mach4'?machProgramLines:controllerProgramLines;
+  const managed=options.controllerTools===true;
+  validateControllerProgram(program,post,manual,managed);
+  const writer=post.id==='mach4'?machProgramLines:controllerProgramLines;
+  const emit=()=>coolantLines(writer(program,post,manual,options.language,options.ddcsArcs,managed),options.coolant);
   // Two bounded-memory passes catch even a malformed late operation before
   // the download/stream receives its first line. No full NC copy is retained.
-  for(const line of emit(program,post,manual,options.language)){/* Preflight. */}
-  yield* emit(program,post,manual,options.language);return;
+  for(const line of emit()){/* Preflight. */}
+  yield* emit();return;
  }
  // T was previously a comment-only label (1..999). A real Mach3 tool-select
  // word is limited to 0..255; keep old projects readable, but reject an invalid

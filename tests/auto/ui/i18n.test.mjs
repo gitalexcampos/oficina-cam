@@ -133,13 +133,15 @@ console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU preferences, inva
  const machine=view.add('p','No projeto: CNC G54');machine.e.setAttribute('data-i18n-prefix','No projeto:');
  const saved=view.add('p','STEP salvo: G54 Madeira.step');
  const mixed=view.add('p','“Base G54” · G54 Z0 · G54.nc · G540 · G54.1');
+ const rangeMessage='Esta origem exige LinuxCNC ou FluidNC compatível. Escolha uma origem de G54 a G59 para os demais pós-processadores.';
+ const range=view.add('p',rangeMessage);
  const stop=initI18n({root:view.doc,storage:view.storage});
  setDisplayWorkOffset('G55');
  const late=view.add('button','Zero G54');view.observers[0].callback([{type:'childList',addedNodes:[late.e]}]);
  assert.equal(late.t.nodeValue,translateText('Zero G54','en').replace('G54','G55'));
  for(const lang of INTERFACE_LANGUAGES){
   setLanguage(lang,{persist:false});
-  for(const code of ['G55','G59','G54','G57']){
+  for(const code of ['G55','G59.1','G59.2','G59.3','G59','G54','G57']){
    setDisplayWorkOffset(code);
    assert.equal(origin.t.nodeValue,translateText('Origem G54',lang).replace('G54',code));
    assert.equal(origin.e.getAttribute('title'),translateText('Ponto zero · G54',lang).replace('G54',code));
@@ -149,9 +151,13 @@ console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU preferences, inva
    assert.ok(action.e.getAttribute('aria-label').endsWith(' Teste G54'));
    assert.ok(machine.t.nodeValue.endsWith(' CNC G54'));assert.ok(saved.t.nodeValue.endsWith('G54 Madeira.step'));
    assert.equal(mixed.t.nodeValue,'“Base G54” · '+code+' Z0 · G54.nc · G540 · G54.1');
+   assert.equal(range.t.nodeValue,translateText(rangeMessage,lang));
    assert.ok(translateText('Origem G54',lang).includes('G54'));
   }
  }
- setDisplayWorkOffset('G54 G0 X10');assert.ok(origin.t.nodeValue.includes('G54'));stop();
+ for(const bad of ['G54 G0 X10','G54.1','G59.0','G59.4']){
+  setDisplayWorkOffset('G59.3');setDisplayWorkOffset(bad);assert.ok(origin.t.nodeValue.includes('G54'));
+ }
+ stop();
  console.log('PASS: Setup offset updates across languages, preserving protected names and NC text.');
 }

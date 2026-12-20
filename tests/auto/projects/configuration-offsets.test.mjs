@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {photoBlock} from '../../../src/images/photo-vcarve.js';
-import {isDeferredConfiguration,loadConfigurationState,parseProject,serializeProject} from '../../../src/projects/project.js';
+import {isDeferredConfiguration,loadConfigurationState,parseProject,serializeProject,setupWorkOffsets} from '../../../src/projects/project.js';
 import {readConfigurationImport,importConfigurationItems} from '../../../src/projects/configuration-import.js';
 import {changeConfiguration,configurationDocument,configurationRows,createConfigurationBook} from '../../../src/projects/project-configurations.js';
 import {updatedSetupBook} from '../../../src/projects/configuration-work.js';
@@ -92,10 +92,36 @@ test('Setup offsets · v37 keeps CAD peers, packed geometry, origins and stock l
  assert.deepEqual(switched.configurations.map(r=>r.state.setup.originPoint),[1,2,3]);
 });
 
+test('Extended XYZ origins survive switching posts, import and lazy reopen without changing the zero',()=>{
+ const basic=['G54','G55','G56','G57','G58','G59'],extended=['G59.1','G59.2','G59.3'];
+ for(const post of ['mach3','mach4','estlcam','grbl','ddcs31','ddcs41','ddcsexpert'])assert.deepEqual(setupWorkOffsets(post),basic);
+ for(const post of ['linuxcnc','fluidnc']){
+  assert.deepEqual(setupWorkOffsets(post),[...basic,...extended]);
+  const rows=extended.map((workOffset,i)=>{
+   const data=row(i+1);data.state.postProcessor=post;
+   return {...data,workOffset};
+  });
+  const raw=save(rows),opened=lazy(raw),book=createConfigurationBook(opened);
+  assert.equal(JSON.parse(raw).version,37);
+  assert.deepEqual(book.items.map(item=>item.workOffset),extended);
+  assert.deepEqual(readConfigurationImport(raw,'Setup 1').items.map(item=>item.workOffset),extended);
+  assert.equal(serializeProject(opened),raw);
+  const settings={workOffset:'G59.3',stockFrom:null};
+  assert.equal(updatedSetupBook(book,settings,'Setup 1',post).items[0].workOffset,'G59.3');
+  assert.throws(()=>updatedSetupBook(book,settings,'Setup 1','grbl'),{code:'incompatibleOffset'});
+  const kept=updatedSetupBook(book,{...settings,workOffset:'G59.1'},'Setup 1','grbl');
+  const swapped=configurationDocument(kept,{...opened.configurations[0].state,postProcessor:'grbl'});
+  const reopened=parseProject(serializeProject(swapped));
+  assert.equal(reopened.postProcessor,'grbl');
+  assert.deepEqual(reopened.configurations.map(item=>item.workOffset),extended);
+  assert.equal(updatedSetupBook(kept,{...settings,workOffset:'G59'},'Setup 1','grbl').items[0].workOffset,'G59');
+ }
+});
+
 test('Setup offsets · malformed WCS, stale or forward stock references and version downgrades fail closed',()=>{
  const rows=sequence(),file=JSON.parse(save(rows));
  for(const [index,field,value] of [
-  ...['G53','G60','g54','G54.1','G55\nG0 X2',55,null,{},['G55']].map(value=>[1,'workOffset',value]),
+  ...['G53','G60','g54','G54.1','G59.0','G59.4','G59.01','G59.1.2','G59.1\n','G55\nG0 X2',55,null,{},['G55']].map(value=>[1,'workOffset',value]),
   [0,'stockFrom',uid(1)],[1,'stockFrom',uid(2)],[1,'stockFrom',uid(3)],[2,'stockFrom',uid(9)],
   [1,'stockFrom',null],[1,'stockFrom',1],[1,'stockFrom','']
  ]){
@@ -116,7 +142,7 @@ test('Setup offsets · a rotary setup may coexist but cannot supply stock, inher
  const raw=save(rows),opened=lazy(raw),book=createConfigurationBook(opened);
  assert.deepEqual(configurationRows(book,[],'Setup 1',opened).map(r=>r.rotary),[false,true,false]);
  assert.equal(serializeProject(opened),raw);
- for(const [index,fields] of [[1,{workOffset:'G56'}],[1,{stockFrom:uid(1)}],[2,{stockFrom:uid(2)}]]){
+ for(const [index,fields] of [[1,{workOffset:'G56'}],[1,{workOffset:'G59.2'}],[1,{stockFrom:uid(1)}],[2,{stockFrom:uid(2)}]]){
   const input=structuredClone(rows),file=JSON.parse(raw);
   Object.assign(input[index],fields);Object.assign(file.configurations[index],fields);
   assert.throws(()=>save(input));assert.throws(()=>lazy(JSON.stringify(file)));

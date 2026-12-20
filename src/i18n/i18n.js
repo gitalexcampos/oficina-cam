@@ -82,7 +82,7 @@ function i18nProtectedRanges(source){
 // setup's work offset only in the view, after translation, never in NC data.
 let i18nDisplayWorkOffset='G54';
 export function setDisplayWorkOffset(code){
- const next=typeof code==='string'&&/^G5[4-9]$/.test(code)?code:'G54';
+ const next=typeof code==='string'&&/^G5(?:[4-9]|9\.[1-3])$/.test(code)?code:'G54';
  if(next===i18nDisplayWorkOffset)return;
  i18nDisplayWorkOffset=next;
  for(const root of i18nRoots)translateDOM(root);
@@ -93,7 +93,8 @@ function i18nDisplayText(source){
  const protectedRanges=i18nProtectedRanges(source),token=/\bG54\b(?!\.\d)/g;
  // Each translation retains the same number of coordinate codes. Test
  // protection against the original text so translated file prefixes still work.
- const replace=Array.from(source.matchAll(token),({index})=>!protectedRanges.some(([start,end])=>index>=start&&index<end));
+ // A literal supported range in an export warning is not the active setup.
+ const replace=Array.from(source.matchAll(token),({index})=>!source.startsWith('G54 a G59',index)&&!protectedRanges.some(([start,end])=>index>=start&&index<end));
  let i=0;
  return output.replace(token,match=>replace[i++]?i18nDisplayWorkOffset:match);
 }

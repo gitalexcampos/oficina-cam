@@ -1,6 +1,35 @@
 // Only loaded with the optional indexed A modules. Gear and angles live in
 // the machine snapshot. Stock size, manual sweep and clearance live in setup.
 const words={
+ ddcsTitle:['Conferir indexação','Check indexing','Comprobar indexación','Indexierung prüfen','Verifica indicizzazione','Vérifier l’indexation','Проверка индексации'],
+ ddcsRange:['Faixa desde 0°','Range from 0°','Rango desde 0°','Bereich ab 0°','Intervallo da 0°','Plage depuis 0°','Диапазон от 0°'],
+ ddcsSafe:['Z seguro','Safe Z','Z segura','Sicheres Z','Z sicura','Z de sécurité','Безопасная Z'],
+ ddcsWait:[
+  'Espera após M5 e após o giro, sem sensor de parada.',
+  'Waits after M5 and indexing. No stop sensor feedback.',
+  'Esperas tras M5 y tras el giro, sin detección de parada.',
+  'Wartezeiten nach M5 und Drehung ohne Stillstandsrückmeldung.',
+  'Attese dopo M5 e dopo la rotazione, senza rilevamento di arresto.',
+  'Attentes après M5 et après rotation, sans détection de l’arrêt.',
+  'Выдержки после M5 и поворота без контроля полной остановки.'],
+ ddcsSettings:[
+  'Confira no controlador se o eixo independente paralelo a X gira em graus, sem retorno cíclico, e se o giro isolado usa o F do programa em °/min. Confira o G0 interpolado, o Z de partida e retomada e a ausência de retorno automático após M30.',
+  'Check that the independent axis parallel to X rotates in degrees without rollover and that a rotary-only move uses program F in °/min. Verify interpolated G0, start and resume Z, and no automatic return after M30.',
+  'Compruebe que el eje independiente paralelo a X gire en grados sin reinicio cíclico y que el giro aislado use F del programa en °/min. Verifique G0 interpolado, Z al iniciar y reanudar y que no haya retorno automático tras M30.',
+  'Prüfen Sie, ob die unabhängige Drehachse parallel zu X in Grad ohne zyklischen Umbruch läuft und bei reiner Drehung den Programmvorschub F in °/min nutzt. G0-Interpolation und Z bei Start und Wiederanlauf prüfen. Keine automatische Rückfahrt nach M30.',
+  'Verifica che l’asse indipendente parallelo a X ruoti in gradi senza azzeramento ciclico e che la sola rotazione usi F del programma in °/min. Controlla G0 interpolato, Z all’avvio e alla ripresa e l’assenza di ritorno automatico dopo M30.',
+  'Vérifiez que l’axe indépendant parallèle à X tourne en degrés sans remise à zéro cyclique et que la rotation seule utilise le F du programme en °/min. Contrôlez G0 interpolé, Z au démarrage et à la reprise et l’absence de retour automatique après M30.',
+  'Убедитесь, что независимая ось параллельно X вращается в градусах без циклического сброса и при отдельном повороте использует F из программы в °/мин. Проверьте интерполяцию G0, Z при запуске и возобновлении и отсутствие автовозврата после M30.'],
+ ddcsAck:[
+  'Conferi os ajustes do DDCS, o zero, o sentido físico do giro, os limites e as esperas.',
+  'I checked the DDCS settings, zero, physical rotation direction, travel limits and waits.',
+  'He verificado los ajustes del DDCS, el cero, el sentido físico de giro, los límites y las esperas.',
+  'Ich habe DDCS-Einstellungen, Nullpunkt, tatsächliche Drehrichtung, Verfahrgrenzen und Wartezeiten geprüft.',
+  'Ho verificato le impostazioni DDCS, lo zero, il verso fisico di rotazione, i limiti e le attese.',
+  'J’ai vérifié les réglages DDCS, le zéro, le sens réel de rotation, les limites et les temporisations.',
+  'Я проверил настройки DDCS, ноль, физическое направление поворота, пределы перемещения и выдержки.'],
+ ddcsPreview:['Ver código','Preview code','Ver código','Code anzeigen','Anteprima codice','Voir le code','Просмотреть код'],
+ ddcsDownload:['Exportar','Export','Exportar','Exportieren','Esporta','Exporter','Экспортировать'],
  exampleTitle:['Montagem de exemplo','Example setup','Montaje de ejemplo','Beispielaufspannung','Montaggio di esempio','Montage d’exemple','Пример установки'],
  exampleNotice:[
   'As medidas são de exemplo. A montagem real não foi verificada.',
@@ -98,36 +127,65 @@ export function rotaryOutputReview(machine,t){
  };
 }
 
+// Review the values actually emitted by rotary-nc. DDCS channel B is
+// still the physical rotation about X. No controller settings are read.
+function describeDDCS(index,t,node){
+ const {postProcessor,letter,angles,reverse,rate,safeZ,stopMs,settleMs}=index;
+ const expert=postProcessor==='ddcsexpert';
+ node('ddcs-title').textContent=(expert?'DDCS Expert':'DDCS 4.1')+' · 3+1 · '+t('ddcsTitle');
+ node('ddcs-data').textContent=[
+  letter+' ∥ X',t('ddcsRange')+'  '+Math.min(0,...angles)+'° … '+Math.max(0,...angles)+'°',
+  '+'+letter+' (+Y → '+(reverse?'−':'+')+'Z)','F'+rate+' °/min',t('ddcsSafe')+' '+safeZ+' mm'
+ ].join(' · ');
+ node('ddcs-wait').textContent='M5 '+stopMs+' ms · '+letter+' '+settleMs+' ms — '+t('ddcsWait');
+ node('ddcs-settings').textContent=t('ddcsSettings');
+ node('ddcs-params').textContent=expert?
+  '#443='+letter+' · #449=Rotation · #9 · #488–492 · #79–80 · #60=G Code · Ignore F=No · #72=Interpolation · #222 · #90 / #69 · #230=No Action':
+  '#033–035 · #036=0 · #039='+(letter==='B'?1:0)+' · #188–189 · #101=0 · #117 · #120=1 · #900–902';
+ node('ddcs-ack-text').textContent=t('ddcsAck');
+}
+
 // Created anew on each request, never retained as project/session consent.
-export async function confirmRotaryOutput(machine,preview,t,doc=document){
+export async function confirmRotaryOutput(machine,preview,t,doc=document,ddcs=null){
  const {blocked,warning}=rotaryOutputReview(machine,t);
  if(blocked)throw Error(t('unknown')+' · '+t('holder'));
- if(!warning)return 'proceed';
+ if(!warning&&!ddcs)return 'proceed';
  if(doc.getElementById('rotary-output-confirm'))return 'cancel';
  const dialog=doc.createElement('dialog');
  dialog.id='rotary-output-confirm';
  dialog.dataset.i18nSkip='';
- dialog.setAttribute('aria-labelledby','rotary-output-title');
- dialog.setAttribute('aria-describedby','rotary-output-missing rotary-output-risk');
- dialog.innerHTML='<h2 id="rotary-output-title"></h2><p id="rotary-output-missing"></p><p id="rotary-output-risk"></p>'+
-  '<label><input type="checkbox" id="rotary-output-ack" autocomplete="off"><span></span></label>'+
+ if(ddcs)dialog.dataset.ddcs='';
+ dialog.setAttribute('aria-labelledby',ddcs?'rotary-output-ddcs-title':'rotary-output-title');
+ dialog.setAttribute('aria-describedby',[ddcs&&'rotary-output-ddcs-data rotary-output-ddcs-settings',
+  warning&&'rotary-output-missing rotary-output-risk'].filter(Boolean).join(' '));
+ dialog.innerHTML=(ddcs?'<h2 id="rotary-output-ddcs-title"></h2><p id="rotary-output-ddcs-data"></p>'+
+  '<p id="rotary-output-ddcs-wait"></p><p id="rotary-output-ddcs-settings"></p><p id="rotary-output-ddcs-params"></p>'+
+  '<label><input type="checkbox" id="rotary-output-ddcs-ack" autocomplete="off"><span id="rotary-output-ddcs-ack-text"></span></label>':'')+
+  (warning?'<h2 id="rotary-output-title"></h2><p id="rotary-output-missing"></p><p id="rotary-output-risk"></p>'+
+  '<label><input type="checkbox" id="rotary-output-ack" autocomplete="off"><span id="rotary-output-ack-text"></span></label>':'')+
   '<div><button type="button" id="rotary-output-cancel" autofocus></button>'+
   '<button type="button" id="rotary-output-review"></button><button type="button" id="rotary-output-proceed" disabled></button></div>';
  const node=id=>dialog.querySelector('#rotary-output-'+id);
- const example=machine?.rotaryA?.exampleHardware===true;
- node('title').textContent=t(example?'exampleTitle':'outputTitle');
- node('missing').textContent=warning;
- node('risk').textContent=t(example?'exampleRisk':'outputRisk');
- dialog.querySelector('label span').textContent=t(example?'exampleAck':'outputAck');
- const ack=node('ack'),proceed=node('proceed');
- ack.checked=false;
- ack.onchange=()=>{proceed.disabled=!ack.checked;};
- proceed.textContent=t(preview?'outputPreview':'outputDownload');
+ if(ddcs)describeDDCS(ddcs,t,node);
+ if(warning){
+  const example=machine?.rotaryA?.exampleHardware===true;
+  node('title').textContent=t(example?'exampleTitle':'outputTitle');
+  node('missing').textContent=warning;
+  node('risk').textContent=t(example?'exampleRisk':'outputRisk');
+  node('ack-text').textContent=t(example?'exampleAck':'outputAck');
+ }
+ const checks=[node('ack'),node('ddcs-ack')].filter(Boolean),proceed=node('proceed');
+ const confirmed=()=>checks.every(box=>box.checked);
+ for(const box of checks){
+  box.checked=false;
+  box.onchange=()=>{proceed.disabled=!confirmed();};
+ }
+ proceed.textContent=t(warning?(preview?'outputPreview':'outputDownload'):(preview?'ddcsPreview':'ddcsDownload'));
  let decision='cancel';
  for(const id of ['cancel','review','proceed']){
   if(id!=='proceed')node(id).textContent=t(id==='cancel'?'outputCancel':'outputReview');
   node(id).onclick=()=>{
-   if(id==='proceed'&&(!ack.checked||proceed.disabled))return;
+   if(id==='proceed'&&(!confirmed()||proceed.disabled))return;
    decision=id;dialog.close();
   };
  }

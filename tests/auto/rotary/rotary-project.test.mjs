@@ -121,7 +121,7 @@ for(const patch of [
 ])corrupt(data=>Object.assign(data.rotary,patch));
 for(const patch of [
  {assembly:{}},{modelVersion:25},{modelVersion:26},{modelVersion:undefined},{version:2},
- {rotary:null},{rotary:undefined},{postProcessor:'linuxcnc'},{postProcessor:'grbl'},{postProcessor:undefined},
+ {rotary:null},{rotary:undefined},{postProcessor:'estlcam'},{postProcessor:'grbl'},{postProcessor:undefined},
  {fixtures:[createFixture('box')]},{drawing:{}}
 ])corrupt(data=>Object.assign(data,patch));
 corrupt(data=>data.operations[1].parameters.assemblyIds=['i1'],/montagem/);

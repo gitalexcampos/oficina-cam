@@ -40,7 +40,13 @@ for(const originAxis of ['x+','x-','y+','y-']){
  const plan=motionPlan(r);
  const program=createProgram([{result:r,toolNumber:42,name:'Trace'}]);
  for(const {id:postProcessor} of postProcessors){
-  const opts={postProcessor,language:'en'},code=gcode(r,opts);
+  const opts={postProcessor,language:'en'};
+  if(postProcessor==='estlcam'){
+   assert.throws(()=>gcode(r,opts),/Estlcam/);
+   assert.throws(()=>programGcode(program,opts),/Estlcam/);
+   continue;
+  }
+  const code=gcode(r,opts);
   assert.match(code,/DOVETAIL/);
   if(['mach3','mach4','linuxcnc'].includes(postProcessor))assert.match(code,/G54 G61/);
   if(postProcessor==='grbl'){

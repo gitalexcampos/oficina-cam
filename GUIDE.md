@@ -1,8 +1,8 @@
-# Oficina CAM 0.94.0 project guide
+# Oficina CAM 0.95.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.94.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.95.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0)
 
 ## Illustrated manuals
 
@@ -10,14 +10,14 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.94.0
+## What’s new in 0.95.0
 
-- G-code comments follow the interface language across all eight post-processors. Choose **Comments in English** to use English in both the preview and the file. Russian always uses English comments.
-- **Continuous rotary finishing** and **Cylindrical relief** accept tapered ball end mills, including T3. Check tip diameter, angle per side, cutting length and holder clearance.
-- In three-axis **2D Contour → Heights**, choose **Spoilboard** and enter a positive penetration to cut through the stock while keeping the bottom margin unchanged.
-- Support and project submission forms open in English. The [contributor guide](CONTRIBUTING.md) explains the new source and test layout.
+- Keep up to 32 setups in one `.ofcam` file. Duplicate with or without operations, import setups from another project and choose which CAD sources to share.
+- Reuse previous stock and combine compatible setups in one program. Verify work offsets and the path between setups before resuming at each stop.
+- Use specialty cutters for joints, edge rounding and barrel finishing, or define a custom tool profile. Inspect material removed beneath a surviving lip in the side view.
+- Estlcam supports XYZ jobs with one tool per file. DDCS 4.1 and Expert support 3+1 indexing. LinuxCNC and FluidNC add work offset, tool change and coolant options.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.94.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.95.0.md)
 
 ## Four-axis setup
 
@@ -197,21 +197,30 @@ This is a kinematic approximation, not an exact emulator of Mach3 CV, LookAhead,
 
 | Controller profile | XYZ | Indexed 3+1 | Continuous rotation (G93) |
 | --- | --- | --- | --- |
-| Mach3, Mach4, FluidNC, DDCS 3.1 | Yes | Yes | Yes |
+| Mach3, Mach4, LinuxCNC, FluidNC, DDCS 3.1 | Yes | Yes | Yes |
 | DDCS 4.1, DDCS Expert | Yes | Yes | No |
-| GRBL 1.1, LinuxCNC | Yes | No | No |
+| GRBL 1.1, Estlcam | Yes | No | No |
 
-This table describes the posts in Oficina CAM 0.94.0. Check the supported commands and settings on your own controller.
+The table describes the app’s export profiles. Check the supported commands and settings on your own controller.
 
 Keep up to 20 saved operations in the project tree. Use the arrows to order them and the checkboxes to choose what to simulate or export. When leaving an unfinished edit, save it to the sequence, discard it or return to the editor.
 
 **Recalculate operations** appears when saved paths are pending. A progress panel reports results by operation. Use the context menu to recalculate one operation. Recheck the model, selections, tool and stock assumptions if a calculation fails.
 
-Open **Post process** to choose a controller. Mach3 is the default for new projects. Mach4, GRBL 1.1, LinuxCNC, FluidNC and DDCS 3.1, 4.1 and Expert are also available. The selection is stored per project. Mach3 and Mach4 export **.tap**, LinuxCNC exports **.ngc** and the other posts export **.nc**. Checked operations retain tree order. Review the NC preview and the controller’s support for the selected motions. Continuous four-axis cutting requires inverse-time feed (G93).
+Open **Post process** to choose a controller. The selection is stored per project. Mach3 is the default for new projects. Mach3 and Mach4 export **.tap**, LinuxCNC exports **.ngc** and the other posts export **.nc**. Checked operations retain tree order. Review the NC preview and check that your controller supports the selected motions.
 
 The **Mach3** post uses the planned motion mode, including G61/G64 transitions for eligible hybrid paths. It supports manual tool changes using **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://app.oficinacam.com/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
 
-**GRBL 1.1 and LinuxCNC currently require one physical cutter and the same T number per file.** Multiple same-tool operations can share a file; a change in tool number or geometry blocks export. Export consecutive groups in machining order, complete a program, then change the cutter and set the new tip Z in the same G54 before running the next file. Both posts use **G49**, without tool-table length compensation or **M6**. GRBL emits no **G64/G61** and leaves trajectory planning to its firmware. LinuxCNC uses **G64 P… Q0**, with P bounded by the smaller of 0.01 mm and positive operation tolerance, rounded down; exact-mode paths or tolerances below 0.000001 mm use **G61**. LinuxCNC also declares **G97** for spindle RPM and ends with **M2**. Controller blending adds to CAM approximation and is not reproduced in simulation. See the [post-processor guide](https://app.oficinacam.com/manual-en.html#gcode-pos-processador), [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md) and [LinuxCNC path-control documentation](https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64). Software tests do not replace validation on the target machine.
+**GRBL 1.1 and Estlcam** require one physical cutter and T number per file. Export consecutive groups in order and set the new tip Z in the same reference between files. GRBL leaves trajectory planning to its firmware. See the [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md).
+
+**LinuxCNC and FluidNC** default to one tool per file with no coolant commands. Review the following settings before exporting.
+
+- **Work offsets.** XYZ programs support G54 through G59 and G59.1, G59.2 and G59.3. Set the selected offsets on the machine. Rotary programs retain G54. Check the installed FluidNC firmware against the [v4.1.1 parser](https://github.com/bdring/FluidNC/blob/v4.1.1/FluidNC/src/GCode.cpp#L584-L623).
+- **Manual change.** M0 is only for tools preset to the same gauge length. LinuxCNC stays in Auto mode during the pause. Do not count on jogging or touching off mid-program.
+- **Controller change.** Enable Tn M6 only for XYZ operations already added to a single setup without rotary motion. Give each cutter a unique T. On LinuxCNC, verify the tool table and [change routine](https://linuxcnc.org/docs/html/gcode/m-code.html#mcode:m6). G43 Hn applies the length offset after M6. On FluidNC, verify that your macro or automatic tool changer preserves or sets the correct offset and returns safely. G49 would cancel that offset. [FluidNC can continue without a pause](https://github.com/bdring/FluidNC/blob/v4.1.1/FluidNC/src/GCode.cpp#L1668-L1693) if no changer is configured or the requested tool is already active.
+- **Coolant.** With configured outputs, use M7 for mist or M8 for flood. M9 switches the coolant off before stopping.
+- **Rotary.** Check A in degrees, unrestricted by automatic rollover, and the full accumulated angle range. For LinuxCNC, use a free angular axis with WRAPPED_ROTARY = 0 and no locking indexer. Indexing and simultaneous G93 interpolation use G61.1 exact stops. Each G93 feed block in Trace and surface machining includes F.
+- **Path control.** Continuous LinuxCNC XYZ uses [G64 P… Q0](https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64). P is capped at 0.01 mm or the smaller positive operation tolerance, rounded down to six decimals. Exact XYZ paths and tolerances below 0.000001 mm use G61. Simulation does not reproduce controller blending. FluidNC uses G4 P0 to synchronize protected stops. Its post uses explicit G0/G1 drilling moves and does not rely on G64, G81 or G83.
 
 Each calculated operation and the footer display hours, minutes and seconds. The footer includes all saved operations, even unchecked ones; simulation and export use the selected subset. Pending paths produce a subtotal. Unsaved draft estimates appear separately.
 

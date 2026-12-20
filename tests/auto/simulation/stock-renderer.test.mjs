@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {stockRendererChunks,createStockRenderer,stockMaterialShade} from '../../../src/simulation/stock-renderer.js';
 import {stockContact,stockSurfaceSample,stockMaterialId} from '../../../src/simulation/stock-materials.js';
+import {removeSweep} from '../../../src/simulation/simulation.js';
 
 const stock=(nx,ny,fn,dx=1,dy=1)=>({nx,ny,dx,dy,x0:-2,y0:3,bottom:-20,top:12,revision:0,heights:Float64Array.from({length:nx*ny},(_,k)=>fn(k%nx,Math.floor(k/nx)))});
 function checkGeometry(s,tileSize=128){
@@ -46,6 +47,26 @@ function fakeContext(){
  const canvas={width:0,height:0,getContext:()=>gl,addEventListener:(name,fn)=>listeners[name]=fn};return {canvas,gl,buffers,listeners,uniforms,textures,updates,get uploads(){return uploads;}};
 }
 const gpu=fakeContext(),renderer=createStockRenderer({canvas:gpu.canvas}),ctx={canvas:{width:1600,height:1000},drawImage(){}},project=([x,y,z])=>[400+3*x+2*y,300+y-2*z,x-y+z],s=stock(260,40,(i,j)=>.01*Math.sin(i/3)+.01*Math.cos(j/4));
+{
+ // A head entering from outside removes only a hidden strip. The top of
+ // every column stays exactly the same and must not mask this tile change.
+ const blank=stock(260,40,()=>0,.1,.1),suspect=blank.heights.slice();
+ Object.assign(blank,{removed:0,top:0,undercut:true});
+ const gpu=fakeContext(),renderer=createStockRenderer({canvas:gpu.canvas});
+ assert.ok(renderer.draw(ctx,blank,project,800,500));
+ const before=renderer.getStats();
+ removeSweep(blank,[.5,-1.5,-4],[4,-1.5,-4],{tool:'dovetail',diameter:10,dovetailAngle:14,
+  neckDiameter:5,neckLength:3,flute:6,reach:23,shankDiameter:8});
+ assert.deepEqual(blank.heights,suspect);
+ assert.ok(blank.formVoids.size>0);
+ assert.ok(renderer.draw(ctx,blank,project,800,500));
+ const after=renderer.getStats();
+ assert.equal(after.tileBuilds,before.tileBuilds+1);
+ assert.ok(after.triangles>before.triangles);
+ assert.ok(renderer.draw(ctx,blank,project,800,500));
+ assert.equal(renderer.getStats().tileBuilds,after.tileBuilds);
+ renderer.dispose();
+}
 assert.equal(renderer.draw(ctx,s,project,800,500),true);const first=renderer.getStats(),uploads=gpu.uploads;assert.equal(first.lastDirtyTiles,3);assert.equal(gpu.canvas.width,1600);assert.equal(gpu.canvas.height,1000);
 assert.equal(renderer.draw(ctx,s,p=>{const q=project(p);q[0]+=20;return q;},800,500,{lightAngle:1.2,lighting:'raking'}),true);assert.equal(gpu.uploads,uploads,'camera/light changes must not rebuild geometry');
 const beforeMaterials=s.heights.slice(),beforeMaterialGeometry=[...gpu.buffers].map(b=>b.data.slice()),materialBuilds=renderer.getStats().tileBuilds;

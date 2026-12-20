@@ -2,80 +2,86 @@
 export const newsChapters={
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.94.0 · G-code in your language, rotary cutters and through cuts.",
- html:`<h2 id="novidades-calculo">Tool choice and cut depth</h2><p>For <strong>continuous rotary finishing</strong> and <strong>cylindrical relief</strong>, you can now use a tapered ball end mill such as T3. Check the tip diameter, taper per side and flute length. Inspect the shank and holder in simulation.</p>
-<p>In three-axis <a href="#contorno-externo">2D Contour</a>, open Heights and choose Spoilboard as the bottom reference. Enter a positive penetration, such as 0.2 mm, to cut that far below the stock. The bottom margin stays unchanged. The option does not apply to indexed 3+1 cuts, which stop at or above G54 Z0.</p>
-
-<h2 id="novidades-simulacao">Preview and export</h2><p>All eight post-processors, including DDCS Expert and FluidNC, translate generated G-code comments into the interface language. Select <strong>Comments in English</strong> to use English in the preview and file. The Russian interface always exports English comments. Machine commands and coordinates stay unchanged.</p>
-<p>The help and project submission forms now open in English in every language.</p>
+ summary:"Oficina CAM 0.95.0 · Multiple setups, specialty cutters and nine post-processors.",
+ html:`<h2 id="novidades-calculo">From project to machining</h2>
+<p>Store <a href="#projetos-montagens">up to 32 setups</a> in one file. Duplicate with or without operations, share CAD updates when needed and reuse stock between compatible setups.</p>
+<p>See <a href="#ferramentas-especiais">specialty cutters</a> for joints, edge rounding and finishing. Inspect a side view to see the lip over a slot and the curved cut left by a barrel mill.</p>
+<h2 id="novidades-simulacao">Simulation and output</h2>
+<p>Use <a href="#gcode-estlcam">Estlcam</a> for XYZ jobs with one tool per file. Review the new work offset, tool change and coolant options for LinuxCNC and FluidNC.</p>
+<p>On DDCS 4.1 and DDCS Expert, check the A axis and G54 Z0 before using 3+1 indexing. XY arcs with R are optional and experimental.</p>
 <p><a href="#quatro-eixos">Four-axis setup</a> · <a href="#zeramento-a">Set G54 and A0</a> · <a href="#rotativo">Rotary operations</a></p>
 <p><a href="#simulacao">Simulation and finish inspection</a> · <a href="#fixadores">Workholding fixtures</a> · <a href="#maquinas">Machines and machining time</a> · <a href="#gcode">Export and post-processors</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.95.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.94.0 · Comentários do G-code, fresas para o rotativo e corte passante.",
- html:`<h2 id="novidades-calculo">Escolha da fresa e profundidade</h2><p>O <strong>Acabamento rotativo contínuo</strong> e o <strong>Relevo cilíndrico</strong> agora aceitam fresas cônicas esféricas como a T3. Confira o diâmetro da ponta, o ângulo por lado e o comprimento útil. Observe a haste e o porta-ferramentas na simulação.</p>
-<p>Em <a href="#contorno-externo">Contorno 2D</a> de três eixos, abra Alturas e escolha Placa de sacrifício como referência inferior. Informe uma penetração positiva, por exemplo 0,2 mm, para cortar essa distância abaixo do bloco. A margem inferior permanece igual. A opção não se aplica ao modo indexado 3+1, que limita o corte a G54 Z0 ou acima.</p>
-
-<h2 id="novidades-simulacao">Prévia e exportação</h2><p>Os oito pós-processadores, incluindo DDCS Expert e FluidNC, geram os comentários do G-code no idioma da interface. Marque <strong>Comentários em inglês</strong> para usar inglês na prévia e no arquivo. A interface em russo sempre gera comentários em inglês. Os comandos e as coordenadas permanecem iguais.</p>
-<p>Os formulários de ajuda e envio de projetos agora abrem em inglês em todos os idiomas.</p>
+ summary:"Oficina CAM 0.95.0 · Várias configurações, fresas especiais e nove pós-processadores.",
+ html:`<h2 id="novidades-calculo">Do projeto à usinagem</h2>
+<p>Guarde <a href="#projetos-montagens">até 32 configurações</a> em um arquivo. Duplique com ou sem operações, compartilhe o CAD quando necessário e aproveite o estoque anterior em montagens compatíveis.</p>
+<p>Consulte as <a href="#ferramentas-especiais">fresas especiais</a> para encaixes, arredondamentos e acabamento. Confira de lado o material preservado acima do canal e o corte curvo da fresa barril.</p>
+<h2 id="novidades-simulacao">Simulação e saída</h2>
+<p>O <a href="#gcode-estlcam">Estlcam</a> recebe programas XYZ de uma ferramenta por arquivo. No LinuxCNC e no FluidNC, confira as novas opções de origem, troca de ferramenta e refrigeração.</p>
+<p>No DDCS 4.1 e no DDCS Expert, confira o eixo A e o G54 Z0 antes de usar a indexação 3+1. Os arcos XY com R são opcionais e experimentais.</p>
 <p><a href="#quatro-eixos">Configuração de quatro eixos</a> · <a href="#zeramento-a">Zeramento do G54 e do eixo A</a> · <a href="#rotativo">Operações rotativas</a></p>
 <p><a href="#simulacao">Simulação e inspeção do acabamento</a> · <a href="#fixadores">Suportes de fixação da peça</a> · <a href="#maquinas">Máquinas e tempo de usinagem</a> · <a href="#gcode">Exportação e pós-processadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.95.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.94.0 · Comentarios del código G, fresas rotativas y cortes pasantes.",
- html:`<h2 id="novidades-calculo">Elección de la fresa y profundidad</h2><p>El <strong>acabado rotativo continuo</strong> y el <strong>relieve cilíndrico</strong> ahora admiten fresas cónicas de punta esférica como la T3. Compruebe el diámetro de la punta, el ángulo por lado y la longitud de corte. Revise el mango y el portaherramientas en la simulación.</p>
-<p>En <a href="#contorno-externo">Contorno 2D</a> de tres ejes, abra Alturas y elija la placa de sacrificio como referencia inferior. Indique una penetración positiva, por ejemplo 0,2 mm, para cortar esa distancia por debajo del bruto. El margen inferior no cambia. El modo indexado 3+1 mantiene el límite en G54 Z0 o por encima.</p>
-
-<h2 id="novidades-simulacao">Vista previa y exportación</h2><p>Los ocho postprocesadores, incluidos DDCS Expert y FluidNC, generan comentarios de código G en el idioma de la interfaz. Active <strong>Comentarios en inglés</strong> para usar inglés en la vista previa y en el archivo. La interfaz rusa siempre usa inglés para los comentarios. Los comandos y las coordenadas se mantienen.</p>
-<p>Los formularios de ayuda y envío de proyectos se abren en inglés en todos los idiomas.</p>
+ summary:"Oficina CAM 0.95.0 · Varias configuraciones, fresas especiales y nueve posprocesadores.",
+ html:`<h2 id="novidades-calculo">Del proyecto al mecanizado</h2>
+<p>Guarda <a href="#projetos-montagens">hasta 32 configuraciones</a> en un archivo. Duplica con o sin operaciones, comparte los cambios de CAD cuando lo necesites y reutiliza el material de configuraciones compatibles.</p>
+<p>Consulta las <a href="#ferramentas-especiais">fresas especiales</a> para ensambles, redondeos y acabado. En la vista lateral se aprecia el material conservado sobre la ranura y el corte curvo de la fresa de barril.</p>
+<h2 id="novidades-simulacao">Simulación y salida</h2>
+<p>Usa <a href="#gcode-estlcam">Estlcam</a> para trabajos XYZ con una herramienta por archivo. Revisa las nuevas opciones de origen, cambio de herramienta y refrigeración en LinuxCNC y FluidNC.</p>
+<p>En DDCS 4.1 y DDCS Expert, comprueba el eje A y G54 Z0 antes de indexar en 3+1. Los arcos XY con R son opcionales y experimentales.</p>
 <p><a href="#quatro-eixos">Configuración de cuatro ejes</a> · <a href="#zeramento-a">Ajuste de G54 y A0</a> · <a href="#rotativo">Operaciones rotativas</a></p>
 <p><a href="#simulacao">Simulación e inspección del acabado</a> · <a href="#fixadores">Soportes de fijación de la pieza</a> · <a href="#maquinas">Máquinas y tiempo de mecanizado</a> · <a href="#gcode">Exportación y posprocesadores</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.95.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.94.0 · Commentaires du code G, fraises coniques et découpe traversante.",
- html:`<h2 id="novidades-calculo">Choix de la fraise et profondeur</h2><p>La <strong>finition rotative continue</strong> et le <strong>relief cylindrique</strong> acceptent désormais les fraises coniques à bout sphérique comme la T3. Vérifiez le diamètre de la pointe, le demi-angle et la longueur de coupe. Contrôlez la queue et le porte-outil en simulation.</p>
-<p>Dans <a href="#contorno-externo">Contour 2D</a> à trois axes, ouvrez Hauteurs et choisissez le plateau martyr comme référence inférieure. Saisissez une pénétration positive, par exemple 0,2 mm, pour descendre de cette valeur sous le brut. La marge inférieure reste inchangée. En mode indexé 3+1, la coupe s’arrête toujours à G54 Z0 ou au-dessus.</p>
-
-<h2 id="novidades-simulacao">Aperçu et exportation</h2><p>Les huit post-processeurs, dont DDCS Expert et FluidNC, génèrent les commentaires du code G dans la langue de l’interface. Cochez <strong>Commentaires en anglais</strong> pour les afficher en anglais dans l’aperçu et le fichier. Avec l’interface russe, les commentaires sont toujours en anglais. Les commandes et les coordonnées restent identiques.</p>
-<p>Les formulaires d’aide et d’envoi de projets s’ouvrent en anglais dans toutes les langues.</p>
+ summary:"Oficina CAM 0.95.0 · Plusieurs montages, fraises spéciales et neuf postprocesseurs.",
+ html:`<h2 id="novidades-calculo">Du projet à l’usinage</h2>
+<p>Enregistrez <a href="#projetos-montagens">jusqu’à 32 montages</a> dans un fichier. Dupliquez-les avec ou sans opérations, partagez les mises à jour de la CAO au besoin et réutilisez le brut entre montages compatibles.</p>
+<p>Consultez les <a href="#ferramentas-especiais">fraises spéciales</a> pour les assemblages, les arrondis et la finition. La vue latérale montre la matière conservée au-dessus de la rainure et la coupe courbe de la fraise tonneau.</p>
+<h2 id="novidades-simulacao">Simulation et sortie</h2>
+<p>Utilisez <a href="#gcode-estlcam">Estlcam</a> pour les usinages XYZ à un seul outil par fichier. Vérifiez les nouvelles options d’origine, de changement d’outil et d’arrosage pour LinuxCNC et FluidNC.</p>
+<p>Sur DDCS 4.1 et DDCS Expert, vérifiez l’axe A et G54 Z0 avant l’indexation 3+1. Les arcs XY avec R sont facultatifs et expérimentaux.</p>
 <p><a href="#quatro-eixos">Configuration des quatre axes</a> · <a href="#zeramento-a">Réglage de G54 et de A0</a> · <a href="#rotativo">Opérations rotatives</a></p>
 <p><a href="#simulacao">Simulation et contrôle de la finition</a> · <a href="#fixadores">Dispositifs de bridage</a> · <a href="#maquinas">Machines et temps d’usinage</a> · <a href="#gcode">Exportation et postprocesseurs</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.95.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.94.0 · G-Code-Kommentare, konische Kugelfräser und Durchfräsen.",
- html:`<h2 id="novidades-calculo">Werkzeugwahl und Schnitttiefe</h2><p>Beim <strong>kontinuierlichen Rotationsschlichten</strong> und beim <strong>Zylinderrelief</strong> können Sie jetzt konische Kugelfräser wie T3 einsetzen. Prüfen Sie Spitzendurchmesser, Winkel je Seite und Schneidenlänge. Achten Sie in der Simulation auf Schaft und Halter.</p>
-<p>Wählen Sie bei der dreiachsigen <a href="#contorno-externo">2D-Kontur</a> unter Höhen die Opferplatte als unteren Bezug. Eine positive Eintauchtiefe von beispielsweise 0,2 mm führt den Schnitt so weit unter die Rohteilunterseite. Die untere Zugabe bleibt gleich. Im indexierten Betrieb 3+1 endet der Schnitt weiterhin bei G54 Z0 oder darüber.</p>
-
-<h2 id="novidades-simulacao">Vorschau und Export</h2><p>Alle acht Postprozessoren, darunter DDCS Expert und FluidNC, erzeugen G-Code-Kommentare in der Sprache der Oberfläche. Aktivieren Sie <strong>Kommentare auf Englisch</strong> für englische Kommentare in Vorschau und Datei. Die russische Oberfläche gibt Kommentare immer auf Englisch aus. Befehle und Koordinaten bleiben unverändert.</p>
-<p>Die Formulare für Hilfe und Projektübermittlung öffnen sich in allen Sprachen auf Englisch.</p>
+ summary:"Oficina CAM 0.95.0 · Mehrere Aufspannungen, Spezialfräser und neun Postprozessoren.",
+ html:`<h2 id="novidades-calculo">Vom Projekt zur Bearbeitung</h2>
+<p>Speichern Sie <a href="#projetos-montagens">bis zu 32 Aufspannungen</a> in einer Datei. Duplizieren Sie diese mit oder ohne Operationen, teilen Sie bei Bedarf CAD-Änderungen und übernehmen Sie das Restmaterial aus kompatiblen Aufspannungen.</p>
+<p>Unter <a href="#ferramentas-especiais">Spezialfräser</a> finden Sie Werkzeuge für Verbindungen, Kanten und Schlichtarbeiten. Die Seitenansicht zeigt das verbleibende Material über der Nut und den gekrümmten Schnitt eines Tonnenfräsers.</p>
+<h2 id="novidades-simulacao">Simulation und Ausgabe</h2>
+<p><a href="#gcode-estlcam">Estlcam</a> erhält XYZ-Programme mit einem Werkzeug pro Datei. Prüfen Sie für LinuxCNC und FluidNC die neuen Optionen für Nullpunktverschiebung, Werkzeugwechsel und Kühlmittel.</p>
+<p>Prüfen Sie bei DDCS 4.1 und DDCS Expert vor der 3+1-Indexierung die A-Achse und G54 Z0. XY-Bögen mit R sind optional und experimentell.</p>
 <p><a href="#quatro-eixos">Vier Achsen einrichten</a> · <a href="#zeramento-a">G54 und A0 einrichten</a> · <a href="#rotativo">Rotationsbearbeitung</a></p>
 <p><a href="#simulacao">Simulation und Oberflächenkontrolle</a> · <a href="#fixadores">Spannmittel</a> · <a href="#maquinas">Maschinen und Bearbeitungszeit</a> · <a href="#gcode">Export und Postprozessoren</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.95.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.94.0 · Commenti del codice G, frese coniche e tagli passanti.",
- html:`<h2 id="novidades-calculo">Scelta della fresa e profondità</h2><p>La <strong>finitura rotativa continua</strong> e il <strong>rilievo cilindrico</strong> ora accettano frese coniche a punta sferica come la T3. Verifica il diametro della punta, l’angolo per lato e la lunghezza di taglio. Controlla il gambo e il portautensile nella simulazione.</p>
-<p>In <a href="#contorno-externo">Contorno 2D</a> a tre assi, apri Altezze e scegli il piano sacrificale come riferimento inferiore. Inserisci una penetrazione positiva, per esempio 0,2 mm, per scendere di tale distanza sotto il grezzo. Il margine inferiore rimane invariato. In modalità indicizzata 3+1 il taglio si arresta sempre a G54 Z0 o più in alto.</p>
-
-<h2 id="novidades-simulacao">Anteprima ed esportazione</h2><p>Tutti gli otto postprocessor, compresi DDCS Expert e FluidNC, generano i commenti del codice G nella lingua dell’interfaccia. Seleziona <strong>Commenti in inglese</strong> per usare l’inglese nell’anteprima e nel file. Con l’interfaccia russa i commenti sono sempre in inglese. I comandi e le coordinate restano invariati.</p>
-<p>I moduli di assistenza e invio progetti si aprono in inglese in tutte le lingue.</p>
+ summary:"Oficina CAM 0.95.0 · Più piazzamenti, frese speciali e nove postprocessor.",
+ html:`<h2 id="novidades-calculo">Dal progetto alla lavorazione</h2>
+<p>Salva <a href="#projetos-montagens">fino a 32 piazzamenti</a> in un file. Duplicali con o senza operazioni, condividi gli aggiornamenti CAD quando serve e riutilizza il grezzo tra piazzamenti compatibili.</p>
+<p>Consulta le <a href="#ferramentas-especiais">frese speciali</a> per incastri, arrotondamenti e finitura. La vista laterale mostra il materiale rimasto sopra la cava e il taglio curvo della fresa a barile.</p>
+<h2 id="novidades-simulacao">Simulazione e uscita</h2>
+<p>Usa <a href="#gcode-estlcam">Estlcam</a> per lavorazioni XYZ con un utensile per file. Controlla le nuove opzioni per origine, cambio utensile e refrigerante in LinuxCNC e FluidNC.</p>
+<p>Su DDCS 4.1 e DDCS Expert verifica l’asse A e G54 Z0 prima dell’indicizzazione 3+1. Gli archi XY con R sono opzionali e sperimentali.</p>
 <p><a href="#quatro-eixos">Configurazione a quattro assi</a> · <a href="#zeramento-a">Azzeramento di G54 e A0</a> · <a href="#rotativo">Operazioni rotative</a></p>
 <p><a href="#simulacao">Simulazione e controllo della finitura</a> · <a href="#fixadores">Dispositivi di fissaggio</a> · <a href="#maquinas">Macchine e tempi di lavorazione</a> · <a href="#gcode">Esportazione e post-processori</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.94.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.95.0 ↗</a></p>
 `
 }
 };

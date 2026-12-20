@@ -46,6 +46,10 @@ function compare(p,name){
    if(!post.manualPause)continue;
    options.manualPause=true;
   }
+  if(post.id==='estlcam'){
+   assert.throws(()=>gcode(after,options),/Estlcam/);
+   continue;
+  }
   const nc=gcode(after,options),{moves}=ncMotionRecords(nc.split('\n'));
   assert.equal(moves.length,segments.length,post.id);
   for(const [i,[mode,x,y,z,feed]] of moves.entries()){

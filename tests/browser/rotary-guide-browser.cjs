@@ -233,7 +233,8 @@ fs.mkdirSync(dir,{recursive:true});
   await $('file').setInputFiles(path.join(__dirname,'../fixtures','rotary-trace','Arcos-e-Diagonais.dxf'));
   await click('dxf-accept');await page.waitForFunction(()=>!!originalModel.dxf&&!projectIOBusy);
   await visible('panel-stock');
-  await checkMenu(labels[0],['trace']);await checkActions(false);
+  // The open DXF has straight segments eligible for 2D Contour's line mode.
+  await checkMenu(labels[0],['trace','profile2d']);await checkActions(false);
   assert(!await page.locator('[aria-controls="ribbon-engraving-menu"]').isVisible());
   const openDrawing=await page.evaluate(()=>activeProjectTabId);
   await page.evaluate(async()=>await newProjectTab());
@@ -245,7 +246,7 @@ fs.mkdirSync(dir,{recursive:true});
   await checkMenu(labels[0],['contours2d','vcarve','trace','profile2d']);
   await page.mouse.move(10,10);
   await page.evaluate(async id=>await activateProjectTab(id),openDrawing);
-  await checkMenu(labels[0],['trace']);
+  await checkMenu(labels[0],['trace','profile2d']);
   await page.locator('#workbench-operations > [data-cam-help="trace"]').click();
   assert.equal((await state()).operation,'trace');
   assert.deepEqual(errors,[]);

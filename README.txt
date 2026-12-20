@@ -1,4 +1,4 @@
-OFICINA CAM 0.94.0
+OFICINA CAM 0.95.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.94.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.94.0
+Arquivos da versão 0.95.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.95.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,12 +19,12 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.94.0
+NOVIDADES DA VERSÃO 0.95.0
 
-- Os oito pós-processadores geram os comentários do G-code no idioma da interface. Marque Comentários em inglês para mudar a prévia e o arquivo. Em russo, os comentários sempre saem em inglês.
-- Acabamento rotativo contínuo e Relevo cilíndrico aceitam fresas cônicas esféricas como a T3. Confira a ponta, o ângulo por lado, o comprimento útil e a folga do porta-ferramentas.
-- Em Contorno 2D de três eixos, escolha Placa de sacrifício na aba Alturas e informe a penetração positiva. A margem inferior do bloco permanece igual.
-- Os formulários de ajuda e de envio de projetos abrem em inglês. O arquivo CONTRIBUTING.md explica como localizar os arquivos do app e executar os testes.
+- Guarde até 32 configurações em um arquivo .ofcam. Duplique uma configuração com ou sem operações, importe de outro projeto e escolha quais origens CAD compartilhar.
+- Em configurações compatíveis, reaproveite o estoque anterior e exporte em conjunto. Confira cada origem e o espaço para reposicionamento antes de retomar após a pausa.
+- A biblioteca inclui fresas para encaixes, arredondamento de bordas, acabamento com barril e perfis personalizados. Na vista lateral, confira a remoção sob a borda dos canais.
+- O Estlcam recebe programas XYZ com uma ferramenta por arquivo. DDCS 4.1 e Expert aceitam indexação 3+1. LinuxCNC e FluidNC têm novas opções de origem, troca de ferramenta e refrigeração.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 
@@ -163,11 +163,14 @@ PÓS-PROCESSAR E CONFERIR O G-CODE
 
 O programa admite até 20 operações. Use as setas da árvore para reordenar. O tempo no rodapé inclui as operações salvas, mesmo desmarcadas. Com cálculos pendentes, o total é parcial. A simulação e a exportação usam as operações marcadas na ordem da árvore.
 
-Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1 e DDCS Expert. A saída usa milímetros e G54. O giro contínuo exige suporte ao avanço por tempo inverso (G93). Confira a compatibilidade do controlador com cada movimento.
+Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert e Estlcam. A saída usa milímetros. Confira o zero da peça e a compatibilidade de cada movimento.
 
 - Mach3 (.tap) é a seleção inicial. A primeira ferramenta deve estar montada e zerada corretamente. A seleção T inicial não solicita M6. Para trocar, confira a retração, a parada do spindle e o comando Tn M6. Verifique a configuração de troca, os macros M6 e o plugin da controladora. Preserve XY e restabeleça a referência Z da ponta no mesmo G54. Confira os modos G61 e G64 no arquivo.
-- GRBL 1.1 (.nc) e LinuxCNC (.ngc) exigem a mesma ferramenta física e o mesmo número T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas. Não há M6 nesses dois pós-processadores.
-- GRBL usa o planejamento do firmware. LinuxCNC pode usar G64 com tolerância P e Q0 ou G61, conforme os parâmetros do percurso. A tolerância do CAM e o arredondamento do controlador são ajustes distintos.
+- GRBL 1.1 e Estlcam (.nc) exigem a mesma ferramenta física e o mesmo T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas.
+- LinuxCNC (.ngc) e FluidNC (.nc) usam por padrão uma ferramenta por arquivo, sem comandos de refrigeração. No XYZ, aceitam G54 a G59 e G59.1, G59.2 e G59.3. Confira o firmware do FluidNC. A referência consultada foi a versão 4.1.1.
+- Use M0 apenas com ferramentas pré-ajustadas ao mesmo comprimento. Como alternativa, habilite Tn M6 apenas para operações XYZ já adicionadas em uma única configuração sem rotativo. No LinuxCNC, confira a tabela de ferramentas e a compensação G43 Hn após M6. No FluidNC, exija uma macro ou trocador configurado que preserve ou ajuste o comprimento e retorne em segurança. Sem configuração ou com a ferramenta já ativa, M6 pode prosseguir sem pausa.
+- Com saídas de refrigeração configuradas, M7 usa névoa e M8 usa fluido. M9 desliga a refrigeração antes da parada.
+- Nos dois perfis o rotativo mantém G54. Confira o giro livre e o curso angular de A. No LinuxCNC, use WRAPPED_ROTARY = 0 e eixo sem trava de indexação. Na indexação 3+1 e na interpolação simultânea G93, o LinuxCNC usa G61.1. No XYZ contínuo, usa G64 P… Q0 com tolerância limitada. O FluidNC sincroniza as paradas protegidas com G4 P0.
 
 A simulação representa a remoção por cima da peça. Rebaixos inacessíveis em três eixos podem exigir outra montagem. Revise fixação, comprimento livre, limites da máquina, entradas, retrações, zero e G-code. Verificações de software não garantem o comportamento da CNC física.
 

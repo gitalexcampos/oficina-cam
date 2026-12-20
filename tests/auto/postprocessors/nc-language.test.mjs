@@ -115,7 +115,8 @@ const continuous=[3,4].map(toolNumber=>({name:custom,toolNumber,result:{
 
 for(const post of postProcessors){
  check(post,'single',options=>gcodeLines(result,options));
- check(post,'hybrid',options=>gcodeLines(hybrid,options));
+ if(post.id==='estlcam')assert.throws(()=>gcodeLines(hybrid,{postProcessor:post.id}).next(),/Estlcam/);
+ else check(post,'hybrid',options=>gcodeLines(hybrid,options));
  const program=check(post,'combined',options=>programGcodeLines(post.supportsToolChanges?multi:same,options));
  assert.doesNotMatch(program.get('en'),/PARALELO 3D|FRESA CONICA|FERRAMENTA T/i,post.id+' translates generated names and tool details');
  if(post.manualPause)check(post,'combined',options=>programGcodeLines(multi,options),true);

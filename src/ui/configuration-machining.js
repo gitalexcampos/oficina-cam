@@ -1,3 +1,6 @@
+import {setupWorkOffsets} from '../projects/project.js';
+import {configurationWorkMessage} from '../projects/configuration-work.js';
+
 const labels={
  pt:{
   rest:'O estoque inicia a simulação. Para cortar apenas as sobras, marque “Usar estoque das operações anteriores” no Desbaste 3D.',
@@ -82,10 +85,10 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
  const panel=make('div','machining'),origin=doc.querySelector('.origin-section');
  panel.setAttribute('data-i18n-skip','');
  const offset=field('work-offset'),stock=field('stock-from');
- const stockHint=make('p','stock-hint'),error=note('machining-error');
- for(let i=54;i<=59;i++)offset.input.append(option('G'+i,'G'+i));
+ const stockHint=make('p','stock-hint'),error=note('machining-error'),offsetWarning=note('offset-warning');
+ offset.input.setAttribute('aria-describedby',offsetWarning.id);
  stock.input.setAttribute('aria-describedby',stockHint.id);
- panel.append(stockHint,error);
+ panel.append(offsetWarning,stockHint,error);
  const headingOrigin=origin.querySelector('h2');
  if(headingOrigin)headingOrigin.after(panel);else origin.prepend(panel);
 
@@ -103,10 +106,12 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
  doc.querySelector('.export-panel').append(group);
 
  const rows=new Map();
- let state={items:[]},sending=false,sourceList='',text=labels.en;
+ let state={items:[]},sending=false,sourceList='',offsetList='',text=labels.en;
  const chosen=()=>state.items.filter(item=>rows.get(item.id)?.box.checked);
  const offsetOf=item=>item.workOffset??'G54';
- const selectable=item=>!item.rotary&&item.ready&&item.count>0;
+ const compatible=item=>setupWorkOffsets(state.postProcessor).includes(offsetOf(item));
+ const offsetMessage=()=>configurationWorkMessage({code:'incompatibleOffset'},getLanguage());
+ const selectable=item=>!item.rotary&&item.ready&&item.count>0&&compatible(item);
  function updateButtons(){
   const selected=chosen();
   count.textContent=String(selected.length);
@@ -133,7 +138,7 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
    if(row.hidden)box.checked=false;
    name.textContent=item.name;name.title=item.name;code.textContent=offsetOf(item);
    row.dataset.ready=String(!!selectable(item));
-   status.textContent=!item.count?text.empty:item.ready?text.ready:text.pending;
+   status.textContent=!compatible(item)?offsetMessage():!item.count?text.empty:item.ready?text.ready:text.pending;
    // Do not silently drop an already checked setup if its paths go stale.
    box.disabled=!!(sending||state.busy||!box.checked&&!selectable(item));
   }
@@ -160,7 +165,22 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
   stockNotice.hidden=panel.hidden||!setup?.stockFrom;
   if(panel.hidden)return;
   offset.title.textContent=text.offset;stock.title.textContent=text.stock;
-  offset.input.value=offsetOf(setup);
+  const codes=setupWorkOffsets(state.postProcessor),current=offsetOf(setup);
+  const unsupported=!codes.includes(current);
+  // Preserve an incompatible WCS across a post change. Never let the select
+  // implicitly fall back to its first item (G54) on the next stock edit.
+  const offsets=codes.join(',')+(unsupported?','+current:'');
+  if(offsetList!==offsets){
+   const choices=codes.map(code=>option(code,code));
+   if(unsupported){
+    const previous=option(current,current);
+    previous.disabled=true;choices.push(previous);
+   }
+   offset.input.replaceChildren(...choices);offsetList=offsets;
+  }
+  offset.input.value=current;
+  offsetWarning.hidden=!unsupported;
+  offsetWarning.textContent=unsupported?current+' · '+offsetMessage():'';
   const choices=state.items.slice(0,index).filter(i=>!i.rotary).map(i=>[i.id,i.name+' · '+offsetOf(i)]);
   const missing=!!setup.stockFrom&&!choices.some(([id])=>id===setup.stockFrom);
   if(missing)choices.push([setup.stockFrom,text.unavailable]);
@@ -184,7 +204,7 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
   if(next.activeId!==state.activeId||next.projectId!==state.projectId||text!==language)error.hidden=feedback.hidden=true;
   state=next;text=language;
   showOrigin();showOffsets();
-  group.hidden=panel.hidden||state.items.filter(i=>!i.rotary).length<2;
+  group.hidden=panel.hidden||state.singleSetup===true||state.items.filter(i=>!i.rotary).length<2;
   title.textContent=text.title;hint.textContent=text.hint;warning.textContent=text.warning;
   list.setAttribute('aria-label',text.title);
   preview.textContent=text.preview;save.textContent=text.export;

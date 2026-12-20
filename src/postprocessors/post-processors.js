@@ -9,17 +9,38 @@ import {ncProgramMessages} from './nc-program-messages.js';
 export const postProcessors=Object.freeze([
  Object.freeze({id:'mach3',name:'Mach3',manualPause:true,extension:'tap',supportsToolChanges:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'grbl',name:'GRBL 1.1',extension:'nc',supportsToolChanges:false}),
- Object.freeze({id:'linuxcnc',name:'LinuxCNC',extension:'ngc',supportsToolChanges:false}),
+ Object.freeze({id:'linuxcnc',name:'LinuxCNC',extension:'ngc',supportsToolChanges:false,manualPause:true,controllerTools:true,coolant:true,extendedOffsets:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'mach4',adaptMotion:true,name:'Mach4',extension:'tap',supportsToolChanges:true,indexed:true,inverseTime:true}),
- Object.freeze({id:'fluidnc',adaptMotion:true,name:'FluidNC',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true}),
+ Object.freeze({id:'fluidnc',adaptMotion:true,name:'FluidNC',extension:'nc',supportsToolChanges:false,manualPause:true,controllerTools:true,coolant:true,extendedOffsets:true,indexed:true,inverseTime:true}),
  Object.freeze({id:'ddcs31',adaptMotion:true,name:'DDCS 3.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true,ddcs:true}),
- Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
- Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
+ Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
+ Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
+ Object.freeze({id:'estlcam',adaptMotion:true,name:'Estlcam',extension:'nc',supportsToolChanges:false,singleSetup:true}),
 ]);
 export function getPostProcessor(id='mach3'){
  const post=postProcessors.find(item=>item.id===id);
  if(!post)throw Error('Pós-processador inválido. Selecione um perfil da lista.');
  return post;
+}
+// An ATC is an explicit property of this export, never inferred from a
+// tool number, a project file or the presence of more than one cutter.
+export function checkPostOptions(post,options,xyzProgram=false){
+ if(options.controllerTools===true&&(!xyzProgram||!post.controllerTools||options.manualPause===true))
+  throw Error('M6 exige operações adicionadas à sequência em uma única configuração XYZ e não pode ser combinado com a troca manual M0.');
+ if(options.coolant!=null&&options.coolant!=='off'&&(!post.coolant||!['mist','flood'].includes(options.coolant)))
+  throw Error('Refrigeração inválida para este pós-processador.');
+}
+// Wrap the final stream, including native motion, so no coolant is left
+// running at tool changes, setup pauses or a stopped rotary index.
+export function* coolantLines(lines,mode){
+ if(!mode||mode==='off'){yield* lines;return;}
+ const start=mode==='mist'?'M7':'M8';
+ let on=false;
+ for(const line of lines){
+  if(on&&line==='M5'){yield 'M9';on=false;}
+  yield line;
+  if(/^S\d+ M3$/.test(line)){yield start;on=true;}
+ }
 }
 export function linuxCncBlendTolerance(p){
  const tolerance=typeof p.meshTolerance==='number'&&Number.isFinite(p.meshTolerance)&&p.meshTolerance>0?Math.min(.01,p.meshTolerance):.01;
@@ -27,11 +48,13 @@ export function linuxCncBlendTolerance(p){
  return Math.floor(tolerance*1e6+1e-10)/1e6;
 }
 // Resolve the controller's mode before translating its description. At an
-// index, the XYZ writer uses Mach3 motion even for other target controllers.
+// index, most profiles use the Mach3 writer. LinuxCNC also needs the
+// operation's blend tolerance, so it uses its own XYZ writer.
 export function ncMotionComment(key,options,p){
  const post=getPostProcessor(options.indexedPost??options.postProcessor);
  if(key==='arc2'||key==='arc3'){
   if(post.ddcs)return '';
+  if(post.id==='estlcam')key='arc2';
  }else if(post.id==='grbl')key='grbl';
  else if(post.id==='linuxcnc')key=p.pathControl==='exact'||linuxCncBlendTolerance(p)===0?'linuxExact':'linuxBlend';
  else if(post.id!=='mach3'&&post.id!=='mach4')return '';
@@ -69,9 +92,14 @@ export function* ncHeaderLines(lines,post,language){
   else yield line;
  }
 }
-export function postOutputLine(line,post,rotary=false){
+function radiusBlock(line){
+ const words=/^G[23] X-?\d+\.\d{3} Y-?\d+\.\d{3} Z-?\d+\.\d{3} R(\d+\.\d{6})(?: F(\d+\.\d{3}))?$/.exec(line);
+ return !!words&&Number(words[1])>0&&(words[2]===undefined||Number(words[2])>0);
+}
+export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
  if(line.startsWith('('))return postComment(line.slice(1,-1),post);
- if((line.includes('A')&&!(rotary&&post.indexed))||!/^(?:[GMTFSXYZAIJKPQ][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
+ if((line.includes('A')&&!(rotary&&post.indexed))||(line.includes('R')&&!(ddcsArcs&&post.ddcsIndexed&&radiusBlock(line)))||
+    !/^(?:[GMTFSXYZAIJKPQR][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
  if(post.id==='grbl'&&line.length>79){
   // Whitespace is not significant in RS274. Preserve all numeric digits and
   // keep the whole motion on one block; never split axes or truncate a word.
@@ -83,8 +111,9 @@ export function postOutputLine(line,post,rotary=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p,language){
- if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language);return;}
+export function* postProcessLines(lines,post,p,language,ddcsArcs=false){
+ if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language);return;}
+ if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
@@ -104,17 +133,59 @@ export function* postProcessLines(lines,post,p,language){
  }
 }
 
+// https://www.estlcam.de/steuerung_cnc_programme_en.php
+// Estlcam silently ignores unknown words and needs an explicit G on every
+// motion. Both XYZ writers omit *only* repeated G1 commands. Admit just the
+// known framing and vocabulary of those writers, never arbitrary NC input.
+function* estlcamBlocks(lines,post,p,language){
+ const invalid=()=>{throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const exact=()=>{throw Error('Estlcam: este percurso exige parada exata. Escolha um pós-processador compatível.');};
+ if(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool))exact();
+ const tr=ncTranslator(language,ncControllerMessages);
+ yield* ncCommentLines(tr('estlcam'),post,language);
+ let linear=false,hasFeed=false;
+ for(let line of lines){
+  if(line.startsWith('(')){yield* ncCommentLines(line.slice(1,-1),post,language);continue;}
+  // Absolute XYZ, incremental IJ, current work zero. Spindle start delay
+  // must be configured in Estlcam. M5 and EOF terminate a standalone file.
+  if(line==='G21 G17 G90 G94 G40 G49 G80'||line==='G91.1'||line==='G54 G64'||line==='G4 P3'||line==='M30')continue;
+  if(line==='G54 G61'||line==='G61')exact();
+  if(/^S[1-9]\d* M3$/.test(line)||line==='M5'){yield line;linear=false;hasFeed=false;continue;}
+  if(line.startsWith('X')||line.startsWith('Z')){
+   if(!linear)invalid();
+   line='G1 '+line;
+  }
+  if(!/^G[01] (?:Z-?\d+\.\d+|X-?\d+\.\d+ Y-?\d+\.\d+(?: Z-?\d+\.\d+)?)(?: F\d+\.\d+)?$/.test(line)&&
+     !/^G[23] X-?\d+\.\d+ Y-?\d+\.\d+ Z-?\d+\.\d+ I-?\d+\.\d+ J-?\d+\.\d+(?: F\d+\.\d+)?$/.test(line))invalid();
+  linear=line.startsWith('G1 ');
+  const feed=line.indexOf(' F');
+  if(feed!==-1){
+   if(line.startsWith('G0 ')||!(Number(line.slice(feed+2))>0))invalid();
+   hasFeed=true;
+  }
+  if(!hasFeed&&!line.startsWith('G0 '))invalid();
+  yield line;
+ }
+}
+
 // Keep the program frame, XYZ/A moves and tool feeds separate from the
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary,language){
+function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
  const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
  const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
- const mach4=post.id==='mach4',label=post.name.toUpperCase();
+ const mach4=post.id==='mach4',linux=post.id==='linuxcnc',label=post.name.toUpperCase();
  const sync=post.ddcs?'G4 P1':'G4 P0';
- let inverse=false,exact=false,seenHeader=false;
+ let inverse=false,exact=false,seenHeader=false,needFeed=false;
  const invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const indexed=rotary&&post.ddcsIndexed;
+ let position=0,indexState='idle';
+ if(indexed&&(!ddcsIndex||ddcsIndex.postProcessor!==post.id||!['A','B'].includes(ddcsIndex.letter)||
+    !Array.isArray(ddcsIndex.angles)||!ddcsIndex.angles.length||!(ddcsIndex.safeZ>0)||!Number.isFinite(ddcsIndex.safeZ)||
+    !Number.isFinite(ddcsIndex.rate)||ddcsIndex.rate<1||ddcsIndex.rate>360000||
+    !Number.isInteger(ddcsIndex.stopMs)||ddcsIndex.stopMs<0||ddcsIndex.stopMs>60000||
+    !Number.isInteger(ddcsIndex.settleMs)||ddcsIndex.settleMs<1||ddcsIndex.settleMs>60000))invalid();
  for(let line of lines){
   if(line.startsWith('(')){
    if(!post.supportsToolChanges&&line.startsWith('(M6 -'))continue;
@@ -122,12 +193,15 @@ function* controllerBlocks(lines,post,rotary,language){
     seenHeader=true;
     yield postComment('OFICINA CAM - '+label,post);
     if(rotary){
-     yield message('absolute');
+     if(indexed){
+      yield* ncCommentLines(tr('ddcsIndex',ddcsIndex.letter,ddcsIndex.rate,ddcsIndex.stopMs,ddcsIndex.settleMs),post,language);
+      yield* ncCommentLines(tr(post.id==='ddcs41'?'ddcs41Index':'expertIndex'),post,language);
+     }else yield message('absolute');
      if(post.id==='ddcs31')yield message('firmware');
      if(mach4)yield message('check');
     }
-    if(post.ddcs)yield message('ddcs');
-    if(!mach4)yield message('blend');
+    if(post.ddcs)yield message(ddcsArcs?'ddcsRadius':'ddcs');
+    if(!mach4&&!linux)yield message('blend');
    }
    // OP contains an operator-supplied name, never controller instructions.
    if(!line.startsWith('(OP ')){
@@ -136,6 +210,30 @@ function* controllerBlocks(lines,post,rotary,language){
    }
    yield* ncCommentLines(line.slice(1,-1),post,language);
    continue;
+  }
+  // Recognize the complete stopped index sequence, never substitute A in
+  // arbitrary geometry, comments or a coordinated move. The generated
+  // source always contains a plain G1 A... F...; emit the wire name here.
+  if(indexed){
+   if(indexState==='lift'){
+    if(line!=='G0 Z'+ddcsIndex.safeZ.toFixed(3))invalid();
+    yield line;yield sync;indexState='turn';continue;
+   }
+   if(indexState==='turn'){
+    const angle=ddcsIndex.angles[position++];
+    if(!Number.isFinite(angle)||Math.abs(angle)>360||
+       line!=='G1 A'+angle.toFixed(3)+' F'+ddcsIndex.rate.toFixed(3))invalid();
+    yield 'G1 '+ddcsIndex.letter+line.slice(4);
+    yield 'G4 P'+ddcsIndex.settleMs;
+    indexState='idle';continue;
+   }
+   if(/[AB]/.test(line))invalid();
+   if(indexState==='armed'&&line==='M5'){
+    yield 'M5';
+    if(ddcsIndex.stopMs)yield 'G4 P'+ddcsIndex.stopMs;
+    indexState='lift';continue;
+   }
+   indexState=line==='G54 G61'?'armed':'idle';
   }
   if(line==='G21 G17 G90 G94 G40 G49 G80'){
    if(inverse)invalid();
@@ -147,23 +245,38 @@ function* controllerBlocks(lines,post,rotary,language){
     if(post.id!=='ddcs31')yield 'G49';
    }else{
     yield line;yield 'G91.1';
-    if(mach4)yield 'G97';
+    if(mach4||linux)yield 'G97';
    }
    continue;
   }
-  if(line==='G91.1')continue;
+  if(line==='G91.1'||linux&&line==='G97')continue;
+  // The indexed XYZ stream already contains a bounded per-operation P.
+  // Indexing and coordinated G93 moves start and stop at the planned points.
+  if(linux&&line.startsWith('G54 G64 ')){
+   const match=/^G54 G64 P(0\.\d{6}) Q0$/.exec(line);
+   if(!match||!(+match[1]>0&&+match[1]<=.01))invalid();
+   yield line;continue;
+  }
   if(line==='G54 G61'||line==='G54 G64'||line==='G61'||line==='G64'){
    exact=line.endsWith('G61');
    if(mach4)yield line;
-   else if(line.startsWith('G54 '))yield 'G54';
+   else if(linux){
+    if(!exact)invalid();
+    yield line.startsWith('G54 ')?'G54 G61.1':'G61.1';
+   }else if(line.startsWith('G54 '))yield 'G54';
    continue;
   }
   if(line==='G93'||line==='G94'){
    if(!rotary||!post.inverseTime)invalid();
+   if(inverse&&line==='G94')needFeed=true;
    inverse=line==='G93';yield line;
    continue;
   }
   if(inverse&&(!/^G1 /.test(line)||!/\bF\d+(?:\.\d+)?$/.test(line)||!(Number(line.split(' F').at(-1))>0)))invalid();
+  if(!inverse&&needFeed&&/^(?:G[123] |[XYZA])/.test(line)){
+   if(!/ F\d+(?:\.\d+)?$/.test(line)||!(Number(line.split(' F').at(-1))>0))invalid();
+   needFeed=false;
+  }
   if(/^T/.test(line)){
    if(!rotary||!/^T\d+( M6)?$/.test(line))invalid();
    if(!post.supportsToolChanges){
@@ -175,17 +288,18 @@ function* controllerBlocks(lines,post,rotary,language){
    continue;
   }
   if(post.ddcs){
-   if(/^(?:G[23] |G1[89]\b)/.test(line))invalid();
+   if(/^G1[89]\b/.test(line)||/^G[23] /.test(line)&&!(ddcsArcs&&radiusBlock(line)))invalid();
    if(line==='G4 P3')line='G4 P3000';
    else if(/^G4 /.test(line))invalid();
   }
-  yield postOutputLine(line,post,rotary);
+  if(linux&&line==='M30')line='M2';
+  yield postOutputLine(line,post,rotary,ddcsArcs);
   // Neither DDCS nor FluidNC guarantees Mach-style G61. Drain the planner
   // at protected arrivals, including rotary segments timed from rest.
   // Dwell is non-interpolated. Every G93 move still carries its own F.
-  if(!mach4&&(exact||/^G0 /.test(line))&&/^(?:G[0123] |[XYZA])/.test(line))yield sync;
+  if(!mach4&&!linux&&(exact||/^G0 /.test(line))&&/^(?:G[0123] |[XYZA])/.test(line))yield sync;
  }
- if(inverse)invalid();
+ if(inverse||indexed&&(indexState!=='idle'||position!==ddcsIndex.angles.length))invalid();
 }
 
 // Only for preset cutters of identical gauge length. A bare M0 avoids
@@ -208,13 +322,15 @@ function* manualRotaryBlocks(lines,language){
 // Multi-tool simulation remains available even for a single-tool post.
 // Validate every selected operation and every block before emitting a byte.
 export function* postRotaryLines(emit,post,operations,engine,options={}){
+ if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
+ checkPostOptions(post,options);
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
  else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);
- const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName};
+ const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
   const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
-  return post.id==='mach3'?source:controllerBlocks(source,post,true,language);
+  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs),options.coolant);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();
