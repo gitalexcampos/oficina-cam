@@ -39,7 +39,7 @@ import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,c
 import {buildArea,restrictArea} from './2d/area.js';
 import {ncTranslator} from '../postprocessors/nc-language.js';
 import {ncHeaderMessages} from './nc-header-messages.js';
-import {getPostProcessor,postOutputLine,postProcessLines,ncMotionComment,ncHeaderLines} from '../postprocessors/post-processors.js';
+import {getPostProcessor,postOutputLine,postProcessLines,ncMotionComment,ncHeaderLines,checkPostOptions,coolantLines} from '../postprocessors/post-processors.js';
 import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from '../safety/fixtures.js';
 import {createFixtureObstacles} from '../safety/fixture-obstacles.js';
 import {applyFixtureAvoidance} from '../safety/fixture-paths.js';
@@ -532,7 +532,7 @@ function* gcodeHeader(result,origin,hybridStops,options){
   yield comment('position',f(ox),f(oy),f(oz));
   if(options.postProcessor!=='estlcam')yield comment('setZero');
  }
- if(options.postProcessor!=='estlcam')yield comment('tipZero');
+ if(options.postProcessor!=='estlcam'&&!options.controllerTools)yield comment('tipZero');
  if(result.fixtureReport)yield comment('fixtures');
  else if(indexed&&(options.indexedFixtureComment===''||/^\([^()\r\n]+\)$/.test(options.indexedFixtureComment))){
   if(options.indexedFixtureComment)yield options.indexedFixtureComment;
@@ -764,8 +764,10 @@ export function* gcodeLines(result,options={}){
  if(result.jointStage||result.p.jointType==='male'&&result.p.jointRoughing!=='none')
   throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  const post=getPostProcessor(options.postProcessor);
- if(post.id!=='mach3')for(const line of postOperationLines(result,options)){/* Validate before streaming. */}
- yield* postOperationLines(result,options);
+ checkPostOptions(post,options);
+ const emit=()=>coolantLines(postOperationLines(result,options),options.coolant);
+ if(post.id!=='mach3')for(const line of emit()){/* Validate before streaming. */}
+ yield* emit();
 }
 // Bounded chunks avoid retaining an object/string per NC command during export.
 export function* ncTextChunks(lines,chunkSize=65536){

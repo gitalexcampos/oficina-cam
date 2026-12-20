@@ -616,20 +616,25 @@ function setProjectPostProcessor(id,{dirty=true}={}){
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
 function exportLines(r){
- const options={postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true,ddcsArcs:$('post-ddcs-arcs')?.checked===true};
+ const options=postExportOptions();
  if(r.rotaryNC){
   if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
   return r.rotaryNC.lines(options);
  }
  const lines=r.operations?programGcodeLines(r,options):gcodeLines(r,options);
- return typeof setupOffsetLines==='function'?setupOffsetLines(lines,activeWorkOffset(),options.language):lines;
+ return typeof setupOffsetLines==='function'?setupOffsetLines(lines,activeWorkOffset(),options.language,options.postProcessor):lines;
+}
+function postExportOptions(){
+ return {postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),
+  manualPause:$('post-manual-pause')?.checked===true,controllerTools:$('post-controller-tools')?.checked===true,
+  coolant:$('post-coolant')?.value??'off',ddcsArcs:$('post-ddcs-arcs')?.checked===true};
 }
 function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
 // Both preview (including copyable code) and download go through this gate.
 // Simulation builds the same verified geometry but needs no export consent.
 async function checkedOutputTarget(preview){
  const r=exportTarget();
- const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,selectedPostProcessor,$('post-manual-pause')?.checked,$('post-ddcs-arcs')?.checked]);
+ const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,selectedPostProcessor,$('post-manual-pause')?.checked,$('post-controller-tools')?.checked,$('post-coolant')?.value,$('post-ddcs-arcs')?.checked]);
  const key=identity();
  if(typeof verifyCurrentStock==='function')verifyCurrentStock(r);
  await fixtureManager?.assertExport(r);
@@ -2966,7 +2971,7 @@ function editSetupMachining(settings){
  if(!book||projectRestoring||projectTabsBusy||projectTabNavigationBusy()||rotary||camWorkspace.currentWorkbench()!=='xyz')return false;
  const changed=(activeConfiguration().stockFrom??null)!==settings.stockFrom;
  try{
-  const next=updatedSetupBook(book,settings,translateText('Configuração 1'));
+  const next=updatedSetupBook(book,settings,translateText('Configuração 1'),selectedPostProcessor);
   if(changed&&settings.stockFrom)setupHistory(next,{document:captureProjectState(true),entries});
   tab.configurationBook=next;
  }catch(error){throw setupFailure(error);}
@@ -2985,7 +2990,7 @@ async function outputSetups(ids,preview){
   const live={document:captureProjectState(true),entries};
   const jobs=setupOutputJobs(book,live,ids,selectedPostProcessor,selectedMachine);
   const post=getPostProcessor(selectedPostProcessor);
-  const options={postProcessor:post.id,language:$('post-english').checked?'en':getLanguage(),manualPause:$('post-manual-pause')?.checked===true,ddcsArcs:$('post-ddcs-arcs')?.checked===true};
+  const options=postExportOptions();
   const chunks=ncTextChunks(setupProgramLines(jobs,options));
   if(preview){
    const title=document.createElement('h2'),pre=document.createElement('pre');
@@ -3016,11 +3021,14 @@ function syncConfigurationTree(){
  });
  const state={items,activeId:book.activeId,projectId:activeProjectTabId,busy:projectTabsBusy||projectTabNavigationBusy()};
  configurationTree.render({...state,busy:projectTabsBusy});
- configurationMachining?.render({...state,singleSetup:getPostProcessor(selectedPostProcessor).singleSetup===true});
+ configurationMachining?.render({...state,postProcessor:selectedPostProcessor,singleSetup:getPostProcessor(selectedPostProcessor).singleSetup===true});
  const active=items.find(item=>item.id===book.activeId),code=active.rotary?'G54':active.workOffset;
  setDisplayWorkOffset(code);
  const modes=$('post-processor-modes');
- if(modes&&/\bG5[4-9]\b/.test(modes.textContent)&&!modes.textContent.includes(code))modes.textContent=modes.textContent.replace(/\bG5[4-9]\b/g,code);
+ if(modes){
+  const label=modes.textContent.replace(/\bG5(?:[4-8]|9(?:\.[123])?)\b(?!\.\d)/g,code);
+  if(modes.textContent!==label)modes.textContent=label;
+ }
 }
 
 async function readSetupFile(file){

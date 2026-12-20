@@ -59,8 +59,9 @@ function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
- for(const line of gcodeLines(r,{postProcessor:'mach3',linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
-  if(line==='M30')continue;
+ const postProcessor=post?.id==='linuxcnc'?'linuxcnc':'mach3';
+ for(const line of gcodeLines(r,{postProcessor,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
+  if(line===(postProcessor==='linuxcnc'?'M2':'M30'))continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
   }else if((line.includes('R')&&!ddcsArcs)||!/^(?:[GMTFSXYZIJKPQR][-+]?\d+(?:\.\d+)? *)+$/.test(line))fail('invalid');

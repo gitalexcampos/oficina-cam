@@ -1,5 +1,5 @@
 import {programGcodeLines,requiresToolChange,validateControllerProgram} from './program.js';
-import {getPostProcessor,ncCommentLines} from './post-processors.js';
+import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processors.js';
 import {ncTranslator} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
@@ -22,14 +22,18 @@ const setupErrors={
 function setupError(key,language='pt'){
  return Error(setupErrors[key][['pt','en','es','de','it','fr','ru'].indexOf(language)]??setupErrors[key][1]);
 }
-function checkOffset(offset,language){
+function checkOffset(offset,language,postProcessor){
+ if(typeof offset==='string'&&/^G59\.[123]$/.test(offset)){
+  if(!getPostProcessor(postProcessor).extendedOffsets)throw Error('Esta origem exige LinuxCNC ou FluidNC compatível. Escolha uma origem de G54 a G59 para os demais pós-processadores.');
+  return offset;
+ }
  if(typeof offset!=='string'||!/^G5[4-9]$/.test(offset))throw setupError('offset',language);
  return offset;
 }
 // Apply the WCS after dialect conversion, which recognizes literal G54 blocks.
 // Operation names may wrap onto further comment lines on short-buffer posts.
-export function* setupOffsetLines(lines,workOffset='G54',language){
- checkOffset(workOffset,language);
+export function* setupOffsetLines(lines,workOffset='G54',language,postProcessor){
+ checkOffset(workOffset,language,postProcessor);
  if(workOffset==='G54'){yield* lines;return;}
  const operationLabel=new RegExp('^\\((?:'+ncProgramMessages.operation.join('|')+') \\d+[: )]');
  const toolLabel=new RegExp('^\\((?:'+ncProgramMessages.tool.join('|')+') T\\d+\\b');
@@ -44,7 +48,7 @@ export function* setupOffsetLines(lines,workOffset='G54',language){
  }
 }
 
-function setupCheck(jobs,post,manual,language){
+function setupCheck(jobs,post,manual,language,managed){
  if(!Array.isArray(jobs)||!jobs.length)throw setupError('program',language);
  if(post.singleSetup&&jobs.length>1)throw Error('Estlcam: exporte uma configuração por arquivo e ajuste o zero manualmente no controlador.');
  const operations=[];
@@ -52,7 +56,7 @@ function setupCheck(jobs,post,manual,language){
  for(const job of jobs){
   const entries=job?.program?.operations;
   if(!Array.isArray(entries)||!entries.length)throw setupError('program',language);
-  checkOffset(job.workOffset,language);
+  checkOffset(job.workOffset,language,post.id);
   if(job.postProcessor!=null&&job.postProcessor!==post.id)throw setupError('post',language);
   // Apply createProgram's expanded operation and point budgets to one file.
   if(operations.length+entries.length>20)throw setupError('limit',language);
@@ -68,7 +72,7 @@ function setupCheck(jobs,post,manual,language){
   }
  }
  // A boundary does not override the controller's tool-change restrictions.
- if(post.id!=='mach3'||manual)validateControllerProgram({operations},post,manual);
+ if(post.id!=='mach3'||manual)validateControllerProgram({operations},post,manual,managed);
 }
 
 function* setupChange(previous,first,wcs,safe,post,manual,language){
@@ -142,7 +146,7 @@ function* setupSections(jobs,options,post,manual){
   }
   // Put the incoming cutter's dimensions before any required operator action.
   let pending=!!previous;
-  for(const line of setupOffsetLines(section(),wcs,language)){
+  for(const line of setupOffsetLines(section(),wcs,language,post.id)){
    if(pending&&!line.startsWith('(')){
     yield* setupChange(previous,first,wcs,safe,post,manual,language);
     pending=false;
@@ -156,7 +160,8 @@ function* setupSections(jobs,options,post,manual){
 
 export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
- setupCheck(jobs,post,manual,options.language);
+ checkPostOptions(post,options,jobs?.length===1);
+ setupCheck(jobs,post,manual,options.language,options.controllerTools===true);
  // Estlcam uses the operator's current zero. Keep the setup's WCS label
  // in comments, without adding a frame change, a setup pause or M30.
  if(post.singleSetup){

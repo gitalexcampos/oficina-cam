@@ -11,7 +11,7 @@ export const postProcessorNotes=Object.freeze({
  ddcsexpert:indexedDdcsNote,
  estlcam:'XYZ absoluto. Exporte uma configuração e uma ferramenta por arquivo. No Estlcam, confira mm e mm/min, ajuste o zero manualmente e configure a espera para o spindle atingir a rotação de corte.',
  grbl:'GRBL 1.1 · avanços em mm/min, centros de arco incrementais. Sem M6 e sem G64. Monte a fresa e zere a ponta no G54 antes de iniciar.',
- linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0. Avanços em mm/min, centros de arco incrementais e G49. Monte a fresa e zere a ponta no G54 antes de iniciar. A simulação não reproduz a suavização do controlador.'
+ linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0 em XYZ contínuo. A simulação não reproduz a suavização. Sem M6, zere a ponta com G49. Para 3+1 ou G93 simultâneo, use A em graus, WRAPPED_ROTARY=0 e eixo sem trava de indexação.'
 });
 
 // This is a temporary choice for preview/download, independent of the
@@ -47,9 +47,30 @@ export function renderPostProcessorUI(document,id){
  const arcs=document.getElementById('post-ddcs-arcs'),arcsGroup=document.getElementById('post-ddcs-arcs-field');
  if(arcsGroup)arcsGroup.hidden=!post.ddcsIndexed;
  if(arcs){arcs.checked=false;arcs.disabled=!post.ddcsIndexed;}
- const pause=document.getElementById('post-manual-pause');
+ const coolant=document.getElementById('post-coolant'),coolantGroup=document.getElementById('post-coolant-field');
+ if(coolantGroup)coolantGroup.hidden=!post.coolant;
+ if(coolant){coolant.value='off';coolant.disabled=!post.coolant;}
+ const pause=document.getElementById('post-manual-pause'),managed=document.getElementById('post-controller-tools');
+ const managedGroup=document.getElementById('post-controller-tools-field'),managedNote=document.getElementById('post-controller-tools-note');
+ if(managedGroup)managedGroup.hidden=!post.controllerTools;
+ if(managedNote){
+  managedNote.hidden=true;
+  managedNote.textContent=post.id==='linuxcnc'
+   ?'Somente operações adicionadas com T válido em uma configuração XYZ. Confira os comprimentos na tabela G43 Hn e o retorno seguro após M6.'
+   :'Somente operações adicionadas com T válido em uma configuração XYZ. Sem macro ou ATC configurado, M6 pode continuar sem pausa. Confira o comprimento, as compensações mantidas pelo controlador e o retorno seguro.';
+ }
+ if(managed){
+  managed.checked=false;managed.disabled=!post.controllerTools;
+  managed.onchange=()=>{
+   if(managed.checked&&pause)pause.checked=false;
+   if(managedNote)managedNote.hidden=!managed.checked;
+  };
+ }
  if(pause){
   pause.checked=false;pause.disabled=!canPause;
-  pause.onchange=()=>{if(manual)manual.hidden=post.id!=='mach3'||pause.checked;};
+  pause.onchange=()=>{
+   if(manual)manual.hidden=post.id!=='mach3'||pause.checked;
+   if(pause.checked&&managed){managed.checked=false;if(managedNote)managedNote.hidden=true;}
+  };
  }
 }

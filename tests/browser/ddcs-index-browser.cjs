@@ -110,10 +110,39 @@ function blank(){
    assert.equal(downloads.length,before+1);
    console.log('PASS',post,'offline B 0/90/180/270, Escape, cancel, fresh DDCS + mount checks, identical preview/download, no G93.');
   }
+  // A DDCS machine/saved project may have a B wire name. LinuxCNC uses A
+  // exclusively and must not inherit the DDCS dwell units or letter.
+  await $('post-processor').selectOption('linuxcnc');
+  await $('post-coolant').selectOption('mist');
+  const confirmLinux=async id=>{
+   await click(id);await gate.waitFor({state:'visible'});
+   assert.ok(await ddcs.isHidden());await mount.check();assert.ok(await proceed.isEnabled());
+   await click('rotary-output-proceed');await gate.waitFor({state:'detached'});
+  };
+  await confirmLinux('code');await preview.waitFor();
+  const indexedText=await preview.textContent();
+  assert.deepEqual(indexedText.match(/^G1 A[^\n]+/gm),[0,90,180,270].map(a=>'G1 A'+a.toFixed(3)+' F360.000'));
+  assert.equal(indexedText.match(/^G54 G61\.1$/gm).length,4);
+  assert.equal(indexedText.match(/^M7$/gm).length,4);
+  assert.equal(indexedText.match(/^M9$/gm).length,4);
+  assert.doesNotMatch(indexedText,/^(?:G1 B|G4 P(?:1450|525)|G93|M30)/m);
+  assert.match(indexedText,/M2$/);
+  await page.evaluate(()=>document.getElementById('modal').close());
+  const downloaded=page.waitForEvent('download');
+  await confirmLinux('export');
+  const linuxFile=await downloaded;
+  assert.ok(linuxFile.suggestedFilename().endsWith('.ngc'));
+  assert.equal(fs.readFileSync(await linuxFile.path(),'utf8'),indexedText);
+  console.log('PASS LinuxCNC offline A 0/90/180/270, exact stops, M7/M9, preview/download and no DDCS settings.');
   assert.deepEqual(errors,[]);
   if(process.argv[3])fs.writeFileSync(path.resolve(process.argv[3]),saved);
  }catch(error){
   console.error('Status:',await $('status').textContent().catch(()=>''),'Dialog:',await gate.allTextContents(),errors);
   throw error;
- }finally{await browser.close();}
+ }finally{
+  // Discard this temporary project without asking about unsaved controller
+  // changes when shutting down the offline test browser.
+  await page.close({runBeforeUnload:false}).catch(()=>{});
+  await browser.close();
+ }
 })().catch(e=>{console.error(e);process.exitCode=1;});

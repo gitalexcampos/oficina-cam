@@ -5,8 +5,16 @@ import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {machineHolderKey,machineProfileKey} from '../machines/machine-profile.js';
 import {simulationMotionSegments} from '../simulation/simulation.js';
 import {previousSetupOperations} from './configuration-stock.js';
+import {isProjectWorkOffset,setupWorkOffsets} from './project.js';
 
 const messages={
+ incompatibleOffset:['O pós selecionado não aceita esta origem. Troque a origem ou o pós antes de exportar.',
+ 'This post does not support the work offset. Change the offset or post before exporting.',
+ 'Este posprocesador no admite este origen. Cambie el origen o el posprocesador antes de exportar.',
+ 'Dieser Postprozessor unterstützt diesen Nullpunkt nicht. Vor dem Export Nullpunkt oder Postprozessor wechseln.',
+ 'Il post-processore non supporta questa origine. Cambia origine o post-processore prima di esportare.',
+ 'Ce post-processeur ne prend pas en charge cette origine. Changez d’origine ou de post-processeur avant l’exportation.',
+ 'Постпроцессор не поддерживает эту рабочую систему координат. Перед экспортом смените её или постпроцессор.'],
  stockOrder:['Mantenha a configuração de origem do estoque antes das dependentes. Inclua a origem na importação ou desligue o vínculo antes de mover ou excluir.',
  'Keep the stock source before its dependents. Include the source when importing or disconnect it before moving or deleting.',
  'Mantenga el origen del material antes de sus dependientes. Inclúyalo en la importación o desvincúlelo antes de moverlo o eliminarlo.',
@@ -44,8 +52,10 @@ export function checkSetupOrder(items){
   prior.add(row.id);
  }
 }
-export function updatedSetupBook(book,{workOffset,stockFrom},defaultName){
- if(typeof workOffset!=='string'||!/^G5[4-9]$/.test(workOffset))fail('sameMachine');
+export function updatedSetupBook(book,{workOffset,stockFrom},defaultName,postProcessor){
+ const active=book.items.find(row=>row.id===book.activeId);
+ if(!active||!isProjectWorkOffset(workOffset))fail('sameMachine');
+ if(!setupWorkOffsets(postProcessor).includes(workOffset)&&active.workOffset!==workOffset)fail('incompatibleOffset',active);
  const next={...book,items:book.items.map(row=>{
   if(row.id!==book.activeId)return row;
   const item={...row,name:row.name??defaultName};
@@ -145,6 +155,7 @@ export function setupOutputJobs(book,live,ids,postProcessor,machine){
   if(!selection.has(item.id))continue;
   const row=setupData(book,item,live),{document,entries}=row;
   if(document.postProcessor!==postProcessor||machineIdentity(document.machine)!==identity)fail('sameMachine',row);
+  if(!setupWorkOffsets(postProcessor).includes(row.workOffset??'G54'))fail('incompatibleOffset',row);
   const chosen=entries?.filter(entry=>entry.selected!==false);
   if(!chosen?.length||document.draft?.editingDirty)fail('stockRecalculate',row);
   if(row.stockFrom&&!included.has(row.stockFrom))fail('stockMissing',row);

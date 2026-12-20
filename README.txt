@@ -163,11 +163,14 @@ PÓS-PROCESSAR E CONFERIR O G-CODE
 
 O programa admite até 20 operações. Use as setas da árvore para reordenar. O tempo no rodapé inclui as operações salvas, mesmo desmarcadas. Com cálculos pendentes, o total é parcial. A simulação e a exportação usam as operações marcadas na ordem da árvore.
 
-Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1 e DDCS Expert. A saída usa milímetros e G54. O giro contínuo exige suporte ao avanço por tempo inverso (G93). Confira a compatibilidade do controlador com cada movimento.
+Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert e Estlcam. A saída usa milímetros. Confira o zero da peça e a compatibilidade de cada movimento.
 
 - Mach3 (.tap) é a seleção inicial. A primeira ferramenta deve estar montada e zerada corretamente. A seleção T inicial não solicita M6. Para trocar, confira a retração, a parada do spindle e o comando Tn M6. Verifique a configuração de troca, os macros M6 e o plugin da controladora. Preserve XY e restabeleça a referência Z da ponta no mesmo G54. Confira os modos G61 e G64 no arquivo.
-- GRBL 1.1 (.nc) e LinuxCNC (.ngc) exigem a mesma ferramenta física e o mesmo número T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas. Não há M6 nesses dois pós-processadores.
-- GRBL usa o planejamento do firmware. LinuxCNC pode usar G64 com tolerância P e Q0 ou G61, conforme os parâmetros do percurso. A tolerância do CAM e o arredondamento do controlador são ajustes distintos.
+- GRBL 1.1 e Estlcam (.nc) exigem a mesma ferramenta física e o mesmo T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas.
+- LinuxCNC (.ngc) e FluidNC (.nc) usam por padrão uma ferramenta por arquivo, sem comandos de refrigeração. No XYZ, aceitam G54 a G59 e G59.1, G59.2 e G59.3. Confira o firmware do FluidNC. A referência consultada foi a versão 4.1.1.
+- Use M0 apenas com ferramentas pré-ajustadas ao mesmo comprimento. Como alternativa, habilite Tn M6 apenas para operações XYZ já adicionadas em uma única configuração sem rotativo. No LinuxCNC, confira a tabela de ferramentas e a compensação G43 Hn após M6. No FluidNC, exija uma macro ou trocador configurado que preserve ou ajuste o comprimento e retorne em segurança. Sem configuração ou com a ferramenta já ativa, M6 pode prosseguir sem pausa.
+- Com saídas de refrigeração configuradas, M7 usa névoa e M8 usa fluido. M9 desliga a refrigeração antes da parada.
+- Nos dois perfis o rotativo mantém G54. Confira o giro livre e o curso angular de A. No LinuxCNC, use WRAPPED_ROTARY = 0 e eixo sem trava de indexação. Na indexação 3+1 e na interpolação simultânea G93, o LinuxCNC usa G61.1. No XYZ contínuo, usa G64 P… Q0 com tolerância limitada. O FluidNC sincroniza as paradas protegidas com G4 P0.
 
 A simulação representa a remoção por cima da peça. Rebaixos inacessíveis em três eixos podem exigir outra montagem. Revise fixação, comprimento livre, limites da máquina, entradas, retrações, zero e G-code. Verificações de software não garantem o comportamento da CNC física.
 

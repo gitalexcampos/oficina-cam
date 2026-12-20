@@ -39,6 +39,13 @@
 <label class="face-pass-toggle"><input id="post-manual-pause" type="checkbox" autocomplete="off" aria-describedby="post-manual-pause-note" disabled><span>Troca manual com M0 (experimental)</span></label>
 <p class="hint" id="post-manual-pause-note"></p>
 </div>
+<div id="post-controller-tools-field" hidden>
+<label class="face-pass-toggle"><input id="post-controller-tools" type="checkbox" autocomplete="off" aria-describedby="post-controller-tools-note" disabled><span>Troca pelo controlador com Tn M6 (experimental)</span></label>
+<p class="hint" id="post-controller-tools-note" hidden></p>
+</div>
+<div id="post-coolant-field" hidden>
+<label for="post-coolant">Refrigeração<select id="post-coolant" autocomplete="off" disabled><option value="off">Não comandar</option><option value="mist">Névoa (M7)</option><option value="flood">Fluido (M8)</option></select></label>
+</div>
 <div id="post-ddcs-arcs-field" hidden>
 <label class="face-pass-toggle"><input id="post-ddcs-arcs" type="checkbox" autocomplete="off" aria-describedby="post-ddcs-arcs-note" disabled><span>Arcos XY com R (experimental)</span></label>
 <p class="hint" id="post-ddcs-arcs-note">Somente arcos verificados em Z constante. Os demais seguem em segmentos. Confira G2/G3 com raio positivo no controlador.</p>

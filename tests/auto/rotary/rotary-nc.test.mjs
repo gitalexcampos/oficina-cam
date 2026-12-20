@@ -101,7 +101,7 @@ const tooFast=build([entries[0]],box,{degreesPerMinute:300.00099});
 assert([...tooFast.lines()].includes('G1 A0.000 F300.000'));
 
 // Deliberately malformed post inputs must fail before any line is returned.
-for(const bad of [{postProcessor:'linuxcnc'},{postProcessor:'grbl'},{sweepRadius:10},{sweepRadius:NaN},
+for(const bad of [{postProcessor:'estlcam'},{postProcessor:'grbl'},{sweepRadius:10},{sweepRadius:NaN},
  {fixtureRadius:45},{degreesPerMinute:0},{degreesPerMinute:360001},{degreesPerMinute:Infinity},
  {shape:'cylinder'},{axis:'B'},{length:20},{startAngle:NaN},{clearance:0},{width:-4},{acceleration:0}]){
  assert.throws(()=>build(entries,box,bad));

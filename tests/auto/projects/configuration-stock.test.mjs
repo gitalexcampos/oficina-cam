@@ -138,6 +138,26 @@ test('combined output uses tree order, the correct active and inactive WCS and e
  assert.throws(()=>setupOutputJobs(book,b,['B','B'],'mach3',b.document.machine),{code:'sameMachine'});
 });
 
+test('extended XYZ offsets require a compatible controller on every selected setup',()=>{
+ for(const post of ['linuxcnc','fluidnc','mach3','grbl']){
+  const {book,a,b,from,to}=paired();
+  from.workOffset='G59.1';to.workOffset='G59.3';
+  a.document.postProcessor=b.document.postProcessor=post;
+  const output=()=>setupOutputJobs(book,b,['A','B'],post,b.document.machine);
+  if(post==='linuxcnc'||post==='fluidnc'){
+   const jobs=output();
+   assert.deepEqual(jobs.map(j=>j.workOffset),['G59.1','G59.3']);
+   const blocks=[...setupProgramLines(jobs,{postProcessor:post})].filter(l=>!l.startsWith('('));
+   for(const wcs of ['G59.1','G59.3'])assert(blocks.some(line=>line.split(' ').includes(wcs)),wcs);
+   assert(!blocks.some(line=>line.split(' ').includes('G54')));
+  }else{
+   assert.throws(output,{code:'incompatibleOffset',setupName:'First'});
+   from.workOffset='G56';
+   assert.throws(output,{code:'incompatibleOffset',setupName:'Second'});
+  }
+ }
+});
+
 test('joint export refuses stale setups, omitted stock sources, mismatched posts and machines, and unchecked paths',()=>{
  for(const [change,code] of [
   [s=>{s.a.entries[0].result=null;},'stockRecalculate'],

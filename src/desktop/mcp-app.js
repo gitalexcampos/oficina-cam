@@ -105,7 +105,13 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
    const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
    if(fixtureCheck)assertFixtureClearance(fixtureCheck);
-   let length=0;for(const line of setupOffsetLines(programGcodeLines(program,{postProcessor:post.id,language:ports.getLanguage?.()}),s.workOffset,ports.getLanguage?.())){length+=line.length+1;mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');lines.push(line);}
+   const language=ports.getLanguage?.(),source=programGcodeLines(program,{postProcessor:post.id,language});
+   let length=0;
+   for(const line of setupOffsetLines(source,s.workOffset,language,post.id)){
+    length+=line.length+1;
+    mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
+    lines.push(line);
+   }
    ensure(context);return {...artifact(s,safeFilename(s.name,'.'+post.extension),'text/plain',lines.join('\n')),postProcessor:post.name,postProcessorId:post.id,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
   }
   if(name==='capture_view'){const s=checkTarget(args,{revision:false});const png=ports.captureView();mcpAssert(png.startsWith('data:image/png;base64,')&&png.length<3.5*1024*1024,'PREVIEW_UNAVAILABLE','The viewport image is unavailable or too large.');return {content:[{type:'image',mimeType:'image/png',data:png.slice(png.indexOf(',')+1)}],structuredContent:{projectId:s.id,revision:s.revision,softwareOnly:true}};}

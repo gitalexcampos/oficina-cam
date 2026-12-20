@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {resolveOrigin} from '../../../src/cam/engine.js';
+import {resolveOrigin,gcodeLines} from '../../../src/cam/engine.js';
 import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
 import {postProcessors} from '../../../src/postprocessors/post-processors.js';
 import {setupOffsetLines,setupProgramLines} from '../../../src/postprocessors/setup-program.js';
@@ -31,6 +31,66 @@ test('G54 is byte-stable, other work offsets preserve operator names, wrapped co
  assert.deepEqual([...setupOffsetLines(['(OP 1 / A0 DEG / G54 part)','G54 G64'],'G59')],['(OP 1 / A0 DEG / G54 part)','G59 G64']);
 });
 
+for(const postProcessor of ['linuxcnc','fluidnc']){
+ const linux=postProcessor==='linuxcnc',options={postProcessor,language:'en'};
+ test(postProcessor+' | M6 uses a verified tool identity, restores modes and keeps all planned motion',()=>{
+  const entries=[entry(1),entry(1,{rpm:9000}),entry(8,{diameter:3}),entry(1)],program=createProgram(entries);
+  const before=structuredClone(program);
+  const managed={...options,controllerTools:true,coolant:'flood'};
+  const manual=commands([...programGcodeLines(program,{...options,manualPause:true})]);
+  const lines=[...programGcodeLines(program,managed)],nc=commands(lines);
+  const path=lines=>motion(lines).filter(l=>l!=='M5');
+  assert.deepEqual(path(nc),path(manual));
+  assert.deepEqual(nc.filter(l=>/^T/.test(l)),['T1 M6','T8 M6','T1 M6']);
+  assert.deepEqual(nc.filter(l=>/^G43/.test(l)),linux?['G43 H1','G43 H8','G43 H1']:[]);
+  assert.ok(!lines.some(l=>/\b(?:G49|M0)\b/.test(l)));
+  assert.deepEqual(nc.filter(l=>/^M[789]$/.test(l)),Array(4).fill(['M8','M9']).flat());
+  for(const [i,l] of nc.entries()){
+   if(l==='M8')assert.match(nc[i-1],/ M3$/);
+   if(l==='M9')assert.deepEqual(nc.slice(i-(linux?1:2),i+2),['G0 Z5.500',...(linux?[]:['G4 P0']),'M9','M5']);
+   if(!l.startsWith('T'))continue;
+   assert.deepEqual(nc.slice(i-3,i),['M5','G21 G17 G90 G94 G40 G80','G54']);
+   const resume=nc.slice(i+1,nc.indexOf('G0 Z5.500',i+1));
+   assert.deepEqual(resume,['M5','G21 G17 G90 G94 G40 G80','G91.1',...(linux?['G97','G54 G64 P0.010000 Q0','G43 H'+l.slice(1,-3)]:['G54'])]);
+  }
+  assert.deepEqual(program,before);
+  const setup=[{program,workOffset:'G59.2'}];
+  const joint=commands([...setupProgramLines(setup,managed)]);
+  assert.deepEqual(joint,nc.map(l=>l.replace('G54','G59.2')));
+  assert.throws(()=>programGcodeLines(program,options).next(),/uma ferramenta/);
+  assert.throws(()=>programGcodeLines(program,{...managed,manualPause:true}).next(),/M6.*M0/);
+  assert.throws(()=>gcodeLines(entries[0].result,managed).next(),/M6.*XYZ/);
+  assert.throws(()=>setupProgramLines([...setup,job('G55')],managed).next(),/M6.*XYZ/);
+  for(const params of [{diameter:2},{holderDiameter:18,holderLength:19},{shankDiameter:4.1}]){
+   const bad=createProgram([...entries,entry(1,params)]);
+   assert.throws(()=>programGcodeLines(bad,managed).next(),/número de ferramenta diferente/);
+  }
+ });
+ test(postProcessor+' | coolant is opt-in and independent of tool selection, setups and feeds',()=>{
+  const result=entry().result,base=[...gcodeLines(result,options)];
+  assert.deepEqual([...gcodeLines(result,{...options,coolant:'off'})],base);
+  for(const [coolant,word] of [['mist','M7'],['flood','M8']]){
+   const code=commands([...gcodeLines(result,{...options,coolant})]);
+   assert.deepEqual(code.filter(l=>l!==word&&l!=='M9'),commands(base));
+   assert.equal(code[code.indexOf(word)-1],'S12000 M3');
+   assert.equal(code[code.indexOf('M9')+1],'M5');
+   const jobs=['G59.1','G59.2','G59.3'].map(offset=>job(offset));
+   const combined=commands([...setupProgramLines(jobs,{...options,coolant})]);
+   assert.deepEqual(combined.filter(l=>/^M[0789]$/.test(l)),[word,'M9','M0',word,'M9','M0',word,'M9']);
+   assert.ok(!combined.some(l=>/\bG54\b/.test(l)));
+   for(const {workOffset} of jobs)assert.ok(combined.some(l=>l.split(' ').includes(workOffset)));
+  }
+  assert.throws(()=>gcodeLines(result,{...options,coolant:'M8\nG0 Z0'}).next(),/Refrigeração/);
+ });
+}
+test('Unsupported profiles cannot inherit controller options or extended offsets',()=>{
+ for(const {id:postProcessor} of postProcessors.filter(p=>!p.controllerTools)){
+  const {program}=job('G54');
+  assert.throws(()=>programGcodeLines(program,{postProcessor,controllerTools:true}).next(),/M6/);
+  assert.throws(()=>programGcodeLines(program,{postProcessor,coolant:'mist'}).next(),/Refrigeração/);
+  assert.throws(()=>setupOffsetLines(['G54'],'G59.3','en',postProcessor).next(),/G54.*G59/);
+ }
+});
 test('Estlcam uses one manual zero, even if two setups repeat the same offset',()=>{
  const options={postProcessor:'estlcam',language:'en'};
  for(const offset of ['G54','G59']){

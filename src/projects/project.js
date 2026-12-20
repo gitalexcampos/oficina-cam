@@ -783,7 +783,15 @@ export function loadConfigurationState(state){
 export function isDeferredConfiguration(state){return projectDeferredStates.has(state);}
 export const PROJECT_MAX_CONFIGURATIONS=32;
 
-// Old readers must never interpret a G55…G59 job as G54 or lose stock history.
+// Storage accepts the full set even after the user switches posts. Selecting a
+// new offset and writing NC must separately respect the active controller.
+const projectBaseOffsets=Object.freeze(['G54','G55','G56','G57','G58','G59']);
+const projectAllOffsets=Object.freeze([...projectBaseOffsets,'G59.1','G59.2','G59.3']);
+export function isProjectWorkOffset(value){return projectAllOffsets.includes(value);}
+export function setupWorkOffsets(postProcessor){
+ return getPostProcessor(postProcessor).extendedOffsets===true?projectAllOffsets:projectBaseOffsets;
+}
+// Old readers must never interpret a G55…G59.3 job as G54 or lose stock history.
 function projectMachiningFields({workOffset,stockFrom}){
  return {...(workOffset&&workOffset!=='G54'?{workOffset}:{}),...(stockFrom?{stockFrom}:{})};
 }
@@ -792,9 +800,10 @@ function projectCheckMachining(entries){
  let used=false;
  for(const row of entries){
   const {workOffset,stockFrom}=row;
-  if(workOffset!==undefined&&(typeof workOffset!=='string'||!/^G5[4-9]$/.test(workOffset))||
+  if(workOffset!==undefined&&!isProjectWorkOffset(workOffset)||
      stockFrom!==undefined&&!previous.has(stockFrom))throw invalidConfigurationAsset();
-  if(!row.state.rotary&&row.state.workbench!=='continuous')previous.add(row.id);
+  const state=projectDeferredStates.get(row.state)?.data??row.state;
+  if(!state.rotary&&state.workbench!=='continuous'&&!hasRotaryFinish(state)&&!hasCylinderTrace(state))previous.add(row.id);
   if(workOffset!==undefined&&workOffset!=='G54'||stockFrom!==undefined){
    if(!previous.has(row.id))throw invalidConfigurationAsset();
    used=true;
