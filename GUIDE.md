@@ -145,6 +145,10 @@ Open **2D Roughing** or **3D Roughing**, then choose **Passes → Roughing strat
 
 For experimental strategies, **Mach3 motion** offers **Hybrid**, **G61** and **G64**. Hybrid can use continuous motion on verified sections and exact stops at critical points. G61 favors exact stops and may take longer. G64 favors speed and may round transitions according to the machine’s settings. The load target is geometric. Acceleration, runout, cutter deflection and machine blending can affect real engagement.
 
+**Machining several pockets in standard 2D Roughing.** In **Geometry**, select separate cavities, closed DXF profiles or planar CAD pocket floors. Enable **Multiple passes** and set the depth and maximum stepdown. Under **Passes → Machining order**, new operations default to **By pocket**. The cutter completes all depths in one pocket before moving to the next. For two pockets 500 mm apart, this avoids crossing the gap at every level.
+
+Select **By depth** to machine all pockets at the current Z before going deeper. Existing operations without a saved order keep this behavior. Simulate the transfers and check fixture clearance.
+
 In standard 2D Roughing, **Previous operation** takes its height from the preceding operation, including an unchecked one. A single low point does not establish that the entire area is clear. For layered clearing, review the bottom reference and maximum depth per layer. In standard 3D Roughing, verified clear rapid links can share a 0.3 mm lift and return at plunge feed. Local corner feeds can vary from 60% to 100% of the programmed feed.
 
 **Use stock from previous operations** reconstructs material from previous toolpaths and cutter geometry, including unchecked predecessors. Only use that result if those cuts will have been made. Missing or modified paths can invalidate dependent operations. The residual-stock map is a sampled prediction of stock accessible from above.
@@ -237,7 +241,7 @@ This is a kinematic approximation, not an exact emulator of Mach3 CV, LookAhead,
 
 | Controller profile | XYZ | Indexed 3+1 | Continuous rotation (G93) |
 | --- | --- | --- | --- |
-| Mach3, Mach4, LinuxCNC, FluidNC, DDCS 3.1 | Yes | Yes | Yes |
+| Mach3, Mach4, LinuxCNC, FluidNC, DDCS 3.1, MASSO G3 | Yes | Yes | Yes |
 | DDCS 4.1, DDCS Expert | Yes | Yes | No |
 | GRBL 1.1, Estlcam | Yes | No | No |
 
@@ -252,6 +256,14 @@ Open **Post process** to choose a controller. The selection is stored per projec
 The **Mach3** post uses the planned motion mode, including G61/G64 transitions for eligible hybrid paths. It supports manual tool changes using **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://app.oficinacam.com/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
 
 **GRBL 1.1 and Estlcam** require one physical cutter and T number per file. Export consecutive groups in order and set the new tip Z in the same reference between files. GRBL leaves trajectory planning to its firmware. See the [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md).
+
+**Estlcam.** Export one setup per file. For a **dovetail cutter**, use a straight line in **Trace** or **2D Contour** with a verified lateral exit. In a blind slot the tool returns along the slot at cutting depth. Estlcam pauses with `M00` in air before each Z retract. Confirm the entire cutter head is clear of the stock and fixtures, then resume manually. Never lift Z while the head is trapped. This exception excludes T-slot cutters, keyhole cutters and custom side-cutting profiles.
+
+**MASSO G3.** Use a single tool by default. Check T1–T100, length, clearance and work offset before starting. The .nc program uses mm, incremental IJK and dwell in milliseconds. M7/M8 are optional and M9 shuts coolant off.
+
+- **Tool changes.** Enable controller changes for added XYZ operations only. The post stops the spindle with M5 before [Tn M6](https://docs.masso.com.au/supported-m-codes/m06-tool-change). Select manual change or an ATC in F1 → Tool Changer. Check the loaded tool, [Auto Tool Zero or F4 offsets](https://docs.masso.com.au/wiring-and-setup/tool-changers/mill-tool-changers/manual-tool-changer), and start clear of the stock. Check the next origin, tool and transfer at each M0 between G54–G59 setups. The machine controls changer and setter movements.
+- **Drilling.** Optional G81/G82 applies to verified simple and bottom-dwell XYZ holes. G98 returns to the initial safe height and G80 cancels the cycle for each hole. Peck and special cycles retain explicit motion to preserve the planned approach, depths and re-entry.
+- **Rotary.** Use one tool per file in G54. Set A parallel to X and check direction, accumulated angular travel and safe Z. The post indexes with G94 in degrees per minute. Cylindrical Trace and continuous finishing use [G93 with F per cutting block](https://docs.masso.com.au/supported-g-codes/g93-inverse-time-mode). The simulator does not model controller blending, the brief 1 ms synchronization waits or hardware tool changes. Rigid tapping and paths requiring exact stops remain blocked. Verify on the configured controller with an unloaded dry run.
 
 **LinuxCNC and FluidNC** default to one tool per file with no coolant commands. Review the following settings before exporting.
 

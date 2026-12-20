@@ -65,17 +65,22 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
    return {...region,parameters:{...region.parameters,drillHoles:kept,...(parameters.blankConfirmed?{blankConfirmed:false}:{})},needsAreaReview:lostCount>0||drillingDepthChanged,lostCount,keptCount:kept.length};
   }
   if(parameters.areaMode==='cad-pocket'){
-   const updated={...region.parameters};delete updated.cadPocket;
-   if(parameters.cadPocket&&source?.step){
+   const updated={...region.parameters};delete updated.cadPocket;delete updated.cadPockets;
+   const floors=parameters.cadPockets??(parameters.cadPocket?[parameters.cadPocket]:[]),kept=[];
+   if(floors.length&&source?.step){
     if(!pocketFloors){try{pocketFloors=stepPocketFloorsForModel(source,m,rotated);}catch{pocketFloors=[];}}
-    const matches=pocketFloors.filter(floor=>floor.matchKey===parameters.cadPocket.matchKey);
-    if(matches.length===1){
-     const selected=stepPocketFloorAt(matches,rotated,parameters.cadPocket.seed);
-     if(selected)updated.cadPocket=selected;
+    for(const floor of floors){
+     const matches=pocketFloors.filter(item=>item.matchKey===floor.matchKey);
+     if(matches.length!==1)continue;
+     const selected=stepPocketFloorAt(matches,rotated,floor.seed);
+     if(selected)kept.push(selected);
     }
    }
    if(!source?.step)updated.areaMode='faces';
-   return {...region,parameters:updated,needsAreaReview:!!parameters.cadPocket&&!updated.cadPocket};
+   if(kept.length)updated.cadPocket=kept[0];
+   if(kept.length>1)updated.cadPockets=kept;
+   const lostCount=floors.length-kept.length;
+   return {...region,parameters:updated,needsAreaReview:lostCount>0,lostCount,keptCount:kept.length};
   }
   if(parameters.areaMode!=='cad-profile'||!source?.step)return region;
   const previous=selectedCADProfiles(parameters);

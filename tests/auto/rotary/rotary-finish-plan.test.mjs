@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {requiresToolChange} from '../../../src/postprocessors/program.js';
+import {requiresToolChange,validateControllerProgram} from '../../../src/postprocessors/program.js';
+import {getPostProcessor,postRotaryLines} from '../../../src/postprocessors/post-processors.js';
 import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
@@ -90,6 +91,21 @@ assert(both.moves.some(m=>m.kind==='dwell'&&m.end-m.start===25));
 replay(both,machine);
 const helix=op([Array.from({length:81},(_,i)=>[-22+.5*i,45*i,16+Math.sin(i/4)])],{strategy:'spiral'});
 const spiral=build([helix],continuous);replay(spiral,continuous);
+// Index, feed, reversal, axial/rotary acceleration, tip depth, full turns
+// and every G93 duration must survive MASSO export. No dwell may break a cut.
+for(const [entry,profile] of [[op(),machine],[helix,continuous],[op(paths,{reverse:true}),machine]]){
+ const plan=createCylindricalProgram([entry],profile,kit,{...engine,getPostProcessor,postRotaryLines,validateControllerProgram},'en','masso');
+ replay(plan,profile);
+ const nc=[...plan.lines()];
+ assert.ok(nc.includes('G4 P3000'));
+ let inverse=false;
+ for(const l of nc){
+  if(l==='G93'){inverse=true;continue;}
+  if(l==='G94')inverse=false;
+  if(inverse)assert.match(l,/^G1 X.* Z.* A.* F[\d.]+$/);
+ }
+ if(entry===helix)assert.ok(nc.some(line=>line.includes(' A3600.00000 ')));
+}
 assert.equal(cuts(spiral).at(-1).b[3],3600);
 assert.equal(spiral.moves.filter(m=>m.kind==='rapid').length,2);
 assert(cuts(spiral).every(m=>m.b[3]>m.a[3]&&m.b[0]>m.a[0]));

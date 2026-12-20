@@ -19,6 +19,35 @@ const desktopDownload={
  es:{label:'Descargar versión de escritorio',page:'es.html'}
 };
 
+const ebookText={
+ en:['E-book','A Beginner’s Guide to CNC and CAM'],
+ pt:['E-book','Guia de CNC e CAM para iniciantes'],
+ es:['Libro digital','Guía de CNC y CAM para principiantes'],
+ de:['E-Book','Einsteigerleitfaden für CNC und CAM'],
+ it:['E-book','Guida al CNC e al CAM per principianti'],
+ fr:['Livre numérique','Guide du CNC et de la FAO pour débutants'],
+ ru:['Электронная книга','Руководство по ЧПУ и CAM для начинающих']
+};
+
+// Web, portable and desktop share one ordinary HTTPS link. On desktop the
+// existing external-link handler opens the system browser on activation.
+export function installEbookLink(versionButton,doc=globalThis.document){
+ if(!versionButton)return null;
+ const link=doc.createElement('a'),label=doc.createElement('span');
+ link.id='ebook-link';link.target='_blank';link.rel='noopener noreferrer';
+ link.setAttribute('data-i18n-skip','');
+ link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V5a2 2 0 0 1 2-2h12v14H7a2 2 0 0 0 0 4h12M18 17v4"/><path d="M10 3v8l2.5-2 2.5 2V3"/></svg>';
+ link.append(label);
+ function render(){
+  const language=getLanguage(),[name,title]=ebookText[language]??ebookText.en;
+  label.textContent=name;link.title=name+' · '+title;link.setAttribute('aria-label',link.title);
+  link.href=language==='pt'?'https://www.oficinacam.com/ebook-pt.html':'https://www.oficinacam.com/ebook.html';
+ }
+ render();versionButton.after(link);
+ const unsubscribe=subscribeLanguage(render);
+ return {link,destroy(){unsubscribe();link.remove();}};
+}
+
 // Informational only: the browser never checks releases or starts an installer.
 export function initWebVersionUI(after,doc=globalThis.document){
  const version=doc.querySelector('meta[name="application-version"]')?.content;
@@ -28,6 +57,7 @@ export function initWebVersionUI(after,doc=globalThis.document){
  download.id='web-desktop-download';download.target='_blank';download.rel='noopener noreferrer';download.setAttribute('data-i18n-skip','');
  doc.getElementById('header-credit').prepend(download);
  button.id='web-version';button.type='button';button.textContent='v'+version;button.setAttribute('data-i18n-skip','');after.after(button);
+ const ebook=installEbookLink(button,doc);
  dialog.id='web-version-dialog';dialog.className='desktop-update-dialog';dialog.setAttribute('data-i18n-skip','');dialog.setAttribute('aria-labelledby','web-version-title');heading.id='web-version-title';actions.className='desktop-update-actions';close.type='button';actions.append(close);dialog.append(heading,message,actions);doc.body.append(dialog);
  const render=()=>{
   const language=getLanguage(),text=webVersionText[language]??webVersionText.en,installer=desktopDownload[language]??desktopDownload.en;
@@ -36,5 +66,5 @@ export function initWebVersionUI(after,doc=globalThis.document){
  };
  button.onclick=()=>{if(!dialog.open){dialog.showModal();close.focus();}};close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>button.focus());
  render();const unsubscribe=subscribeLanguage(render);
- return {button,dialog,destroy(){unsubscribe();download.remove();button.remove();dialog.remove();}};
+ return {button,dialog,destroy(){unsubscribe();ebook.destroy();download.remove();button.remove();dialog.remove();}};
 }

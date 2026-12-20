@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {resolveOrigin,gcodeLines} from '../../../src/cam/engine.js';
 import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
-import {postProcessors} from '../../../src/postprocessors/post-processors.js';
+import {postProcessors,getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import {setupOffsetLines,setupProgramLines} from '../../../src/postprocessors/setup-program.js';
 
 const p={operation:'parallel',tool:'flat',diameter:4,flute:20,resolution:.5,feed:1500,plunge:500,rpm:12000,safe:6,depth:5,allowance:0,marginX:0,marginY:0,top:0,direction:'x',originRef:'custom',originX:1,originY:2,originZ:'custom',originZValue:.5};
@@ -87,7 +87,7 @@ test('Unsupported profiles cannot inherit controller options or extended offsets
  for(const {id:postProcessor} of postProcessors.filter(p=>!p.controllerTools)){
   const {program}=job('G54');
   assert.throws(()=>programGcodeLines(program,{postProcessor,controllerTools:true}).next(),/M6/);
-  assert.throws(()=>programGcodeLines(program,{postProcessor,coolant:'mist'}).next(),/Refrigeração/);
+  if(!getPostProcessor(postProcessor).coolant)assert.throws(()=>programGcodeLines(program,{postProcessor,coolant:'mist'}).next(),/Refrigeração/);
   assert.throws(()=>setupOffsetLines(['G54'],'G59.3','en',postProcessor).next(),/G54.*G59/);
  }
 });
@@ -123,7 +123,7 @@ for(const {id:postProcessor,ddcs} of postProcessors.filter(post=>post.id!=='estl
  for(const [i,stop] of changes.entries()){
   const next=jobs[i+1],offset=next.workOffset;
   const before=code.slice(0,stop),after=code.slice(stop+1);
-  assert.equal(before.at(-1),'G90 '+offset+(postProcessor==='ddcs31'?'':' G49'));
+  assert.equal(before.at(-1),'G90 '+offset+(['ddcs31','masso'].includes(postProcessor)?'':' G49'));
   assert.equal(before.at(-2),'M5');
   assert.equal(before.findLast(s=>/^G0 /.test(s)),'G0 Z'+(5.5-2*i).toFixed(3));
   const safe=(5.5-2*(i+1)).toFixed(3);

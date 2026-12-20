@@ -67,9 +67,11 @@ function compareMotion(result){
    if(!post.manualPause)continue;
    options.manualPause=true;
   }
+  if(post.id==='masso'){assert.throws(()=>gcode(result,options),/MASSO G3.*parada exata/);continue;}
   if(post.id==='estlcam'){
-   assert.throws(()=>gcode(result,options),/Estlcam/);
-   continue;
+   const code=gcode(result,options);
+   assert.equal(code.match(/^M00$/gm)?.length,result.paths.length);
+   assert.doesNotMatch(code,/^G61/m);
   }
   const {moves}=ncMotionRecords(gcode(result,options).split('\n'));
   assert.equal(moves.length,segments.length,post.id);

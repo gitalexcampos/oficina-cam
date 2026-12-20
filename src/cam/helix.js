@@ -6,7 +6,7 @@ const helixInvalid=()=>Error('Hélice inválida. Confira o raio, o passo e a tol
 const helixStale=()=>Error('Percurso helicoidal alterado. Recalcule a operação.');
 
 export function helixPostEnabled(post='mach3'){
- return ['mach3','linuxcnc','grbl','mach4','fluidnc'].includes(post);
+ return ['mach3','linuxcnc','grbl','mach4','fluidnc','masso'].includes(post);
 }
 function helixAt(spec,t){
  const angle=spec.startAngle+(spec.clockwise?-1:1)*spec.sweep*t;

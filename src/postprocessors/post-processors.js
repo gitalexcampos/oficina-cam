@@ -1,3 +1,4 @@
+import {getProfile} from './custom-profiles.js';
 import {isLateralForm} from '../tools/cutter.js';
 import {helixPostEnabled} from '../cam/helix.js';
 import {ncTranslator,ncOperationName,ncToolName} from './nc-language.js';
@@ -17,8 +18,15 @@ export const postProcessors=Object.freeze([
  Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
  Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true,ddcsIndexed:true}),
  Object.freeze({id:'estlcam',adaptMotion:true,name:'Estlcam',extension:'nc',supportsToolChanges:false,singleSetup:true}),
+ Object.freeze({id:'masso',adaptMotion:true,name:'MASSO G3',extension:'nc',supportsToolChanges:false,controllerTools:true,coolant:true,indexed:true,inverseTime:true}),
 ]);
 export function getPostProcessor(id='mach3'){
+ if(typeof id==='string'&&id.startsWith('custom-')){
+  const profile=getProfile(id);
+  return Object.freeze({id,profile,custom:true,name:profile.name,extension:profile.extension,
+   supportsToolChanges:profile.toolMode!=='single',indexed:profile.indexed,inverseTime:profile.simultaneous&&profile.inverseTime,
+   extendedOffsets:profile.offsets.includes('G59.'),singleSetup:!profile.templates.setupChange});
+ }
  const post=postProcessors.find(item=>item.id===id);
  if(!post)throw Error('Pós-processador inválido. Selecione um perfil da lista.');
  return post;
@@ -26,6 +34,8 @@ export function getPostProcessor(id='mach3'){
 // An ATC is an explicit property of this export, never inferred from a
 // tool number, a project file or the presence of more than one cutter.
 export function checkPostOptions(post,options,xyzProgram=false){
+ if(post.id==='masso'&&(options.manualPause===true||options.controllerTools===true&&!xyzProgram))
+  throw Error('MASSO G3: use Tn M6 apenas em operações XYZ adicionadas à sequência, sem pausa manual M0.');
  if(options.controllerTools===true&&(!xyzProgram||!post.controllerTools||options.manualPause===true))
   throw Error('M6 exige operações adicionadas à sequência em uma única configuração XYZ e não pode ser combinado com a troca manual M0.');
  if(options.coolant!=null&&options.coolant!=='off'&&(!post.coolant||!['mist','flood'].includes(options.coolant)))
@@ -113,8 +123,9 @@ export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p,language,ddcsArcs=false){
- if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language);return;}
+export function* postProcessLines(lines,post,p,language,ddcsArcs=false,dovetailProof=null){
+ if(post.id==='masso'){yield* massoBlocks(lines,post,p,language);return;}
+ if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language,dovetailProof);return;}
  if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
@@ -139,10 +150,44 @@ export function* postProcessLines(lines,post,p,language,ddcsArcs=false){
 // Estlcam silently ignores unknown words and needs an explicit G on every
 // motion. Both XYZ writers omit *only* repeated G1 commands. Admit just the
 // known framing and vocabulary of those writers, never arbitrary NC input.
-function* estlcamBlocks(lines,post,p,language){
+// Estlcam ignores G61 and G4. An unconditional program pause at the
+// proven exit keeps the following rapid Z in a separate operator action.
+// Do not infer clearance from a nominal diameter or just the last XY.
+function estlcamDovetailGuard(proof,invalid){
+ let row=0,index=0,positioned=false,atSafeZ=false;
+ return {
+  motion(line){
+   const path=proof.paths[row],words=Object.fromEntries([...line.matchAll(/([XYZ])(-?[\d.]+)/g)].map(m=>[m[1],Number(m[2])]));
+   const {X,Y,Z}=words;
+   if(line.startsWith('G0 Z')){
+    if(Z!==proof.safeZ||positioned)invalid();
+    atSafeZ=true;
+    if(!index)return false;
+    if(!path||index!==path.length||index<2||Z<=proof.work(path.at(-1))[2])invalid();
+    row++;index=0;return true;
+   }
+   if(!path||index>=path.length)invalid();
+   const [x,y,z]=proof.work(path[index]);
+   if(line.startsWith('G0 X')){
+    if(!atSafeZ||positioned||index||X!==x||Y!==y||Z!==undefined)invalid();
+    positioned=true;return false;
+   }
+   if(!line.startsWith('G1 ')||Z!==z)invalid();
+   if(!index){
+    if(!positioned||X!==undefined||Y!==undefined||z>=proof.safeZ)invalid();
+    positioned=false;atSafeZ=false;
+   }else if(X!==x||Y!==y||z!==proof.work(path[0])[2])invalid();
+   index++;return false;
+  },
+  finish(){if(positioned||index||!row||row!==proof.paths.length)invalid();}
+ };
+}
+function* estlcamBlocks(lines,post,p,language,dovetailProof){
  const invalid=()=>{throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const exact=()=>{throw Error('Estlcam: este percurso exige parada exata. Escolha um pós-processador compatível.');};
- if(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool))exact();
+ const guard=p.tool==='dovetail'&&['trace','profile2d'].includes(p.operation)&&p.pathControl==='exact'&&dovetailProof
+  ?estlcamDovetailGuard(dovetailProof,invalid):null;
+ if(!guard&&(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool)))exact();
  const tr=ncTranslator(language,ncControllerMessages);
  yield* ncCommentLines(tr('estlcam'),post,language);
  let linear=false,hasFeed=false;
@@ -151,6 +196,7 @@ function* estlcamBlocks(lines,post,p,language){
   // Absolute XYZ, incremental IJ, current work zero. Spindle start delay
   // must be configured in Estlcam. M5 and EOF terminate a standalone file.
   if(line==='G21 G17 G90 G94 G40 G49 G80'||line==='G91.1'||line==='G54 G64'||line==='G4 P3'||line==='M30')continue;
+  if(guard&&line==='G54 G61')continue;
   if(line==='G54 G61'||line==='G61')exact();
   if(/^S[1-9]\d* M3$/.test(line)||line==='M5'){yield line;linear=false;hasFeed=false;continue;}
   if(line.startsWith('X')||line.startsWith('Z')){
@@ -166,7 +212,54 @@ function* estlcamBlocks(lines,post,p,language){
    hasFeed=true;
   }
   if(!hasFeed&&!line.startsWith('G0 '))invalid();
+  if(guard?.motion(line)){
+   yield* ncCommentLines(tr('estlExit'),post,language);
+   yield 'M00';
+  }
   yield line;
+ }
+ guard?.finish();
+}
+
+// MASSO skips a whole line on unsupported words. Admit only the generated
+// XYZ vocabulary. IJK is always incremental and G04 uses milliseconds.
+// docs.masso.com.au/supported-g-codes (G02, G03, G04, Invalid Gcode).
+function* massoBlocks(lines,post,p,language){
+ const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const exact=()=>{throw Error('MASSO G3: este percurso exige parada exata. Escolha um pós-processador compatível.');};
+ if(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool))exact();
+ yield* ncCommentLines(ncTranslator(language,ncControllerMessages)('masso'),post,language);
+ let plane='G17',linear=false,hasFeed=false;
+ for(let line of lines){
+  if(line.startsWith('(')){yield* ncCommentLines(line.slice(1,-1),post,language);continue;}
+  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+   yield* ['G21','G17','G90','G94','G40','G80'];continue;
+  }
+  if(line==='G91.1')continue;
+  if(line==='G54 G64'){yield 'G54';continue;}
+  if(line==='G54 G61'||line==='G61')exact();
+  if(line==='G4 P3'){yield 'G4 P3000';continue;}
+  if(/^G04 P[1-9]\d{0,4}$/.test(line)&&Number(line.slice(5))<=60000){yield line;continue;}
+  if(/^G1[789]$/.test(line)){plane=line;linear=false;yield line;continue;}
+  if(/^S[1-9]\d* M3$/.test(line)||line==='M5'||line==='M30'){
+   linear=hasFeed=false;yield line;continue;
+  }
+  if(line.startsWith('X')||line.startsWith('Z')){
+   if(!linear)invalid();
+   line='G1 '+line;
+  }
+  if(/^G[23] /.test(line)){
+   const arc=/^G[23] X-?\d+\.\d+ Y-?\d+\.\d+ Z-?\d+\.\d+ ([IJK])(-?\d+\.\d+) ([IJK])(-?\d+\.\d+)(?: F\d+\.\d+)?$/.exec(line);
+   if(!arc||arc[1]+arc[3]!==({G17:'IJ',G18:'KI',G19:'JK'})[plane]||!(Math.hypot(+arc[2],+arc[4])>0))invalid();
+  }else if(!/^G[01] (?:Z-?\d+\.\d+|X-?\d+\.\d+ Y-?\d+\.\d+(?: Z-?\d+\.\d+)?)(?: F\d+\.\d+)?$/.test(line))invalid();
+  const rapid=line.startsWith('G0 '),f=line.indexOf(' F');
+  linear=line.startsWith('G1 ');
+  if(f!==-1){
+   if(rapid||!(Number(line.slice(f+2))>0))invalid();
+   hasFeed=true;
+  }
+  if(!rapid&&!hasFeed)invalid();
+  yield postOutputLine(line,post);
  }
 }
 
@@ -323,6 +416,108 @@ function* manualRotaryBlocks(lines,language){
  }
 }
 
+// MASSO rotary axes use absolute degrees. In G93, every interpolated
+// block must carry its own inverse minutes (docs.masso.com.au/supported-
+// g-codes/g93-inverse-time-mode). G04 is in milliseconds. Separate index,
+// approach and withdrawal events, never insert pauses along a G93 pass.
+// This is not a general substitute for G61 on undercut/exact-stop paths.
+function* massoRotaryBlocks(lines,post,language,proof,operations){
+ const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ if(!proof||!Number.isFinite(proof.safeZ)||proof.safeZ<=0||!operations?.length)invalid();
+ const {angles,rate,safeZ}=proof,indexed=!!angles;
+ const tr=ncTranslator(language,ncControllerMessages),lift='G0 Z'+safeZ.toFixed(3);
+ const barrier='G4 P1';
+ let inverse=false,started=false,stopped=false,atClearance=false,ended=false;
+ let section=0,index=0,segments=0,armed=false,setup=false;
+ yield* ncCommentLines(tr('absolute'),post,language);
+ yield* ncCommentLines(tr('blend'),post,language);
+ for(const line of lines){
+  if(ended)invalid();
+  // Indexed cutting uses the full MASSO XYZ post, including arc, helix,
+  // drill and exact-stop validation. The emitter separates it from A moves.
+  if(typeof line!=='string'){
+   if(!indexed||!line?.cut||!index||!atClearance||!stopped||armed||setup||
+      operations[section++]?.result?.p?.rotaryAngle!==angles[index-1])invalid();
+   let last='',beforeStop='';
+   for(const block of line.cut){
+    if(!block.startsWith('(')){
+     if(block.includes('A')||/^T|^M0?6$|^G93$|^M30$/.test(block))invalid();
+     beforeStop=last;last=block;
+    }
+    yield block;
+   }
+   if(last!=='M5'||beforeStop!==lift)invalid();
+   continue;
+  }
+  if(line.startsWith('(')){
+   if(line.startsWith('(M6 -'))continue;
+   const text=line.startsWith('(OP ')?line:line.replace(/\bMACH3\b/g,'MASSO G3').replace(/\bG49\b/g,'');
+   yield* ncCommentLines(text.slice(1,-1),post,language);
+   continue;
+  }
+  if(/^T\d+$/.test(line)){
+   if(line!=='T'+operations[0].toolNumber||started)invalid();
+   started=true;continue; // active tool, no M6 in rotary mode
+  }
+  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+   if(inverse||setup||armed||index&&!stopped)invalid();
+   setup=true;yield* ['G21','G17','G90','G94','G40','G80'];continue;
+  }
+  if(line==='G54 G61'){
+   if(!setup)invalid();
+   setup=false;armed=true;yield 'G54';continue;
+  }
+  if(setup)invalid();
+  if(line==='M5'){
+   if(inverse||!armed&&!atClearance)invalid();
+   stopped=true;yield line;continue;
+  }
+  if(line==='M30'){
+   if(!started||inverse||armed||!stopped||!atClearance||!index||
+     (indexed?index!==angles.length||section!==operations.length:!segments))invalid();
+   ended=true;yield line;continue;
+  }
+  if(line===lift){
+   if(inverse||armed&&!stopped||indexed&&!armed)invalid();
+   atClearance=true;yield line;yield barrier;continue;
+  }
+  if(/^G1 A-?\d+\.\d+ F\d+\.\d+$/.test(line)){
+   if(inverse||!atClearance||armed&&!stopped||!armed&&indexed||!(Number(line.split(' F')[1])>0))invalid();
+   if(indexed&&(index>=angles.length||line!=='G1 A'+angles[index].toFixed(3)+' F'+rate.toFixed(3)))invalid();
+   if(!indexed&&!index&&!line.startsWith('G1 A0.00000 '))invalid();
+   index++;armed=false;yield postOutputLine(line,post,true);yield barrier;continue;
+  }
+  if(indexed)invalid();
+  if(/^G0 X-?\d+\.\d{3}(?: Y0\.000)?$/.test(line)){
+   if(inverse||!atClearance)invalid();
+   yield postOutputLine(line,post,true);yield barrier;continue;
+  }
+  if(armed)invalid();
+  if(line==='G93'){
+   if(inverse||atClearance||stopped)invalid();
+   inverse=true;yield line;continue;
+  }
+  if(line==='G94'){
+   yield line;if(inverse)yield barrier;
+   inverse=false;continue;
+  }
+  if(inverse){
+   if(!/^G1 X-?\d+\.\d{3}(?: Z\d+\.\d{3})? A-?\d+\.\d{5} F\d+\.\d{6}$/.test(line)||
+      !(Number(line.split(' F')[1])>0))invalid();
+   segments++;yield postOutputLine(line,post,true);continue;
+  }
+  if(/^S[1-9]\d* M3$/.test(line)&&atClearance){stopped=false;yield line;continue;}
+  if(line==='G4 P3'&&!stopped){yield 'G4 P3000';continue;}
+  if(/^G1 Z\d+\.\d{3} F\d+\.\d{3}$/.test(line)&&atClearance&&!stopped){
+   const [z,f]=line.slice(4).split(' F').map(Number);
+   if(!(z>0&&z<safeZ&&f>0))invalid();
+   atClearance=false;yield postOutputLine(line,post,true);yield barrier;continue;
+  }
+  invalid();
+ }
+ if(!ended)invalid();
+}
+
 // The lazy rotary planners own motion, clearance and collision checks.
 // Multi-tool simulation remains available even for a single-tool post.
 // Validate every selected operation and every block before emitting a byte.
@@ -335,6 +530,7 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
  const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
   const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
+  if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations),options.coolant);
   return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs),options.coolant);
  }
  for(const line of blocks()){/* preflight */}

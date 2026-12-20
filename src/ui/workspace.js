@@ -12,6 +12,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  icons.adaptive2d='M3 5h26v24H3z M17 17c0-2-4-2-4 1s6 5 8 1-1-8-5-8-8 4-8 8 4 7 8 7 10-4 10-10-5-8-10-8';
  icons.vcarve='M5 19h5l6 10 6-10h5 M12 3h8v8l-4 7-4-7z M16 19v4';
  icons.tap='M12 2h8v11l2 2v11l-4 4h-4l-4-4V15l2-2z M10 18l12-3m-12 7l12-3m-12 7l12-3m-10 6l9-2 M16 3v8';
+ icons.bore='M7 2h8v19H7z M7 10h8 M7 16l7-6 M9 21l6-5 M4.5 17.8C-2 21 5 25 16 25s14-2.4 14-5-5-4.7-12-5 M2 20v6c0 7 28 7 28 0v-6 M19 5q7 0 8 7 M22 10l5 2 2-5';
  icons.screwSeat='M2 9h7l4 7v12H2z M30 9h-7l-4 7v12h11z M16 3v5m0 3v3m0 3v3m0 3v5 M10 4h12';
  icons.chamfer='M3 28V15h12l6 6v7H3 M16 3h12v5l-6 6-6-6z M13 12l11 11';
  icons.trace='M13 2h6v9l-3 5-3-5z M4 26c5 0 5-7 10-7s5 7 10 7h4 M4 30h24';
@@ -395,7 +396,7 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  for(const [op,label,image] of [['adaptive3d','Desbaste 3D','adaptive3d'],['parallel','Paralelo 3D','parallel'],['zContour','Contorno 3D em Z','zContour'],['scallop','Crista Constante','scallop']])strategyButton(ops,op,label,image);
  ribbonGrouping(ops,'holes','Agrupamento de furação',
   (parent,closeGrouping)=>strategyButton(parent,'drill','Furação','tool',closeGrouping),
-  (menu,choose)=>[strategyButton(menu,'bore','Fresamento de furos','profile',choose),strategyButton(menu,'screwSeat','Alojamentos de parafusos','screwSeat',choose),strategyButton(menu,'thread','Rosqueamento com fresa','tool',choose),strategyButton(menu,'tap','Rosqueamento com macho','tap',choose)]);
+  (menu,choose)=>[strategyButton(menu,'bore','Fresamento de furos','bore',choose),strategyButton(menu,'screwSeat','Alojamentos de parafusos','screwSeat',choose),strategyButton(menu,'thread','Rosqueamento com fresa','tool',choose),strategyButton(menu,'tap','Rosqueamento com macho','tap',choose)]);
  const holeMenu=$('ribbon-holes-menu'),holeGroup=holeMenu.parentElement;
  strategySync.push(()=>{
   holeGroup.hidden=!['drill','bore','thread','screwSeat','tap'].some(available);

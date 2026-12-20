@@ -122,6 +122,42 @@ export function selectedCavities(p){
  if(p?.areaCavities!==undefined){if(!Array.isArray(p.areaCavities))throw Error('Lista de cavidades inválida. Selecione novamente.');return p.areaCavities;}
  return p?.areaCavity?[p.areaCavity]:[];
 }
+// Partition already validated openings, retaining the union of duplicate,
+// touching or overlapping selections. A pocket inside another's island is
+// independent even though their XY bounding boxes overlap.
+export function cavityOpeningGroups(cavities){
+ const parent=cavities.map((_,i)=>i),state={work:0};
+ function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;}
+ const regions=cavities.map(({loops,bounds:{min,max}})=>({loops,minX:min[0],maxX:max[0],minY:min[1],maxY:max[1]}));
+ function overlaps(a,b){
+  if(!cavityBoxesMeet(a,b))return false;
+  a.tree??=cavityIndex(cavitySegments(a.loops));
+  b.tree??=cavityIndex(cavitySegments(b.loops));
+  const stack=[[a.tree,b.tree]];
+  while(stack.length){
+   const [first,second]=stack.pop();cavityTick(state);
+   if(!cavityBoxesMeet(first,second))continue;
+   if(!first.items)stack.push([first.left,second],[first.right,second]);
+   else if(!second.items)stack.push([first,second.left],[first,second.right]);
+   else for(const s of first.items)for(const t of second.items){
+    if(cavityBoxesMeet(s,t)&&cavitySegmentDistance(s.a,s.b,t.a,t.b)===0)return true;
+   }
+  }
+  const inside=(region,point)=>region.loops.reduce((value,loop)=>value!==cavityInLoop(loop,...point),false);
+  return inside(a,b.loops[0][0])||inside(b,a.loops[0][0]);
+ }
+ for(let i=0;i<regions.length;i++)for(let j=0;j<i;j++){
+  const a=root(i),b=root(j);
+  if(a!==b&&overlaps(regions[i],regions[j]))parent[a]=b;
+ }
+ const groups=new Map();
+ for(let i=0;i<regions.length;i++){
+  const id=root(i);
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(i);
+ }
+ return [...groups.values()];
+}
 export function createCavityGeometry(model,p,{checkSeed=true}={}){
  const selections=selectedCavities(p);
  if(!selections.length)throw Error('Selecione uma ou mais cavidades antes de calcular.');
@@ -137,7 +173,12 @@ export function createCavityGeometry(model,p,{checkSeed=true}={}){
  // Certify an entire segment against one selected region. This may keep
  // an extra retract in overlapping regions, but never bridges a gap.
  const segmentClearance=(a,b)=>{stats.segmentQueries++;let best=-1;for(const region of regions)best=Math.max(best,region.segmentClearance(a,b));checkBudget();return best;};
- return {mode:'cavity',planeZ:selections[0].planeZ,planeZs:selections.map(data=>data.planeZ),boundarySegments,query,segmentClearance,stats};
+ // Iterate the certified components for sparse masks without losing their
+ // shared work limit. Do not expose this iterator on single-region geometry.
+ function visitRegions(visit){
+  for(let i=0;i<regions.length;i++){visit(regions[i],selections[i].bounds);checkBudget();}
+ }
+ return {mode:'cavity',planeZ:selections[0].planeZ,planeZs:selections.map(data=>data.planeZ),boundarySegments,query,segmentClearance,stats,visitRegions};
 }
 function createSingleCavityGeometry(model,p,{outside=false,checkSeed=true,batch=null}={}){
  const size=cavityModelSize(model),data=p?.areaCavity;if(!data||!Array.isArray(data.loops)||!data.loops.length)throw Error('Selecione uma cavidade antes de calcular.');

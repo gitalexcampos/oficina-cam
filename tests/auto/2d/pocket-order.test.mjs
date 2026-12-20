@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import initializeOCCT from 'occt-import-js';
+import {convertCADMesh,encodeSTEPSource,CAD_TOLERANCE_MM} from '../../../src/importers/model-import.js';
+import {createAssembly,duplicateInstance} from '../../../src/assembly/assembly.js';
+import {assemblyCamModel,updateAssemblyParameters} from '../../../src/assembly/assembly-cam.js';
+import {assemblyCAD} from '../../../src/assembly/assembly-cad.js';
+import {stepPocketFloorAt} from '../../../src/importers/step-profiles.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
+import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
+import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
+import {detectCavity,cavityOpeningGroups,createCavityGeometry} from '../../../src/cam/3d/cavity.js';
+
+const base={operation:'contours2d',tool:'flat',diameter:4,flute:12,reach:25,step:1.3,resolution:.45,
+ meshMode:'adaptive',meshTolerance:.05,feed:1100,plunge:250,rpm:15000,safe:6,depth:1.5,allowance:0,
+ marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'stock',originPoint:0,
+ originZ:'stock-top',limitTopRef:'stock-top',limitBottomRef:'model-bottom',contourMultiLayer:true};
+const encoded=result=>ncMotionRecords(gcode(result).split(/\r?\n/));
+function extractTransfers(result){
+ const {start,moves}=encoded(result),travel=[];
+ let from=start;
+ for(const [mode,...to] of moves){
+  if(Math.abs(to[0]-from[0])>400){
+   assert.equal(mode,'G0');
+   assert.ok(from[2]>0&&to[2]===from[2]);
+   travel.push(Math.hypot(to[0]-from[0],to[1]-from[1]));
+  }
+  from=to;
+ }
+ const rapids=motionPlan(result).segments.filter(({a,b})=>Math.abs(a[0]-b[0])>400);
+ assert.equal(rapids.length,travel.length);
+ for(const {a,b,kind} of rapids)assert.ok(kind==='rapid'&&a[2]>0&&a[2]===b[2]);
+ return travel;
+}
+function checkTravel(model,p){
+ const legacy=generate(model,p),layer=generate(model,{...p,contourOrder:'layer'}),cavity=generate(model,{...p,contourOrder:'cavity'});
+ assert.deepEqual(encoded(layer),encoded(legacy));
+ const before=extractTransfers(layer),after=extractTransfers(cavity);
+ assert.equal(before.length,4);assert.equal(after.length,1);
+ assert.ok(before.reduce((a,b)=>a+b,0)>1900&&after[0]<510);
+ assert.deepEqual(cavity.contours.zs,[-1.5,-3,-4.5,-6]);
+ assert.equal(cavity.contours.coverage.remainingCells,0);
+ assert.equal(cavity.contours.passIndices.length,cavity.paths.length);
+ assert.equal(cavity.pathArcs.length,cavity.paths.length);
+ assert.equal(cavity.pathDirectLinks.length,cavity.paths.length);
+ assert.deepEqual(cavity.contours.sequence.map(s=>s.index),[1,1,1,1,2,2,2,2]);
+ for(const {index,z,firstPath,paths} of cavity.contours.sequence){
+  assert.equal(cavity.pathDirectLinks[firstPath],null);
+  for(const row of cavity.paths.slice(firstPath,firstPath+paths))
+   for(const point of row)assert.ok(point[2]===z&&(point[0]<250)===(index===1));
+ }
+ return cavity;
+}
+test('DXF: the old order is unchanged while two pockets 500 mm apart need only one transfer by cavity',()=>{
+ const raw=[0,'SECTION',2,'ENTITIES',0,'CIRCLE',10,15,20,15,40,10,0,'CIRCLE',10,515,20,15,40,10,0,'ENDSEC',0,'EOF',''].join('\n');
+ const drawing=dxfStockModel(prepareDXFDrawing(readDXF(raw),{unit:'mm',thickness:6,name:'pockets.dxf'}));
+ const ids=dxfPaths(drawing.dxf).map(p=>p.id);
+ const p={...base,areaMode:'dxf-profile',dxfProfileIds:ids,contourDepthMode:'fixed',contourDepth:6};
+ const result=checkTravel(drawing,p);
+ assert.ok(result.pathArcs.some(arcs=>arcs.length));
+ for(const [kind,x,y,z] of encoded(result).moves)
+  if(kind==='G1'&&z<0)assert.ok(Math.hypot(x-(x<250?10:510),y-10)<8.001);
+ const fixtures=[{id:'clamp',name:'Clamp',type:'cylinder',x:260,y:10,z:-6,height:10,diameter:8,clearance:.5}];
+ const clamped=generate(drawing,{...p,contourOrder:'cavity',shankDiameter:4,holderDiameter:12,holderLength:20},()=>{},{fixtures});
+ assert.equal(clamped.fixtureReport.status,'clear');
+ const transfers=motionPlan(clamped).segments.filter(({a,b})=>Math.abs(a[0]-b[0])>400);
+ assert.equal(transfers.length,1);
+ assert.equal(transfers[0].b[2],base.safe);
+ assert.throws(()=>generate(drawing,{...p,contourOrder:'other'}),/Ordem/);
+});
+
+// A solid mesh with two 20 mm pockets. The support grid of the second
+// pocket must be addressed in the original stock frame, not at x=0.
+function meshPlate(){
+ const triangles=[];
+ const quad=(a,b,c,d)=>triangles.push([...a,...b,...c],[...a,...c,...d]);
+ function rectangle(x0,y0,x1,y1,z){
+  const corners=[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]];
+  quad(...corners);return corners;
+ }
+ function walls(points,z){
+  for(let i=0;i<4;i++){
+   const a=points[i],b=points[(i+1)%4];
+   quad(a,b,[b[0],b[1],z],[a[0],a[1],z]);
+  }
+ }
+ const xs=[0,5,25,505,525,530],ys=[0,5,25,30];
+ for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
+  const pocket=j===2&&(i===2||i===4);
+  const points=rectangle(xs[i-1],ys[j-1],xs[i],ys[j],pocket?-6:0);
+  if(pocket)walls(points,0);
+ }
+ walls(rectangle(0,0,530,30,-8),0);
+ return {size:[530,30,8],triangles};
+}
+test('Mesh: preserve exact cavities, floor heights and retract at each batch boundary',()=>{
+ const model=meshPlate();
+ const areaCavities=[15,515].map(x=>detectCavity(model,{x,y:15}));
+ const p={...base,areaMode:'cavity',areaCavities};
+ const result=checkTravel(model,p);
+ const geometry=createCavityGeometry(model,p);
+ for(const row of result.paths)for(const [x,y] of row)assert.ok(geometry.query(x,y).distance>=2);
+ const duplicate=generate(model,{...p,areaCavities:[...areaCavities,areaCavities[0]],contourOrder:'cavity'});
+ assert.deepEqual(encoded(duplicate),encoded(result));
+ const one={...p,areaCavities:areaCavities.slice(0,1)};
+ assert.deepEqual(encoded(generate(model,one)),encoded(generate(model,{...one,contourOrder:'cavity'})));
+});
+
+test('Connected pockets stay together across a narrow neck, islands and disjoint outlines are independent',()=>{
+ const rect=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+ const region=(points,...holes)=>{
+  const axes=[0,1].map(i=>points.map(p=>p[i]));
+  return {loops:[points,...holes],bounds:{min:axes.map(a=>Math.min(...a)),max:axes.map(a=>Math.max(...a))}};
+ };
+ const left=region(rect(0,0,10,10)),right=region(rect(20,0,10,10)),neck=region(rect(9,4,12,2));
+ const annulus=region(rect(50,0,25,25),rect(55,5,15,15)),child=region(rect(58,8,9,9));
+ const triangle=region([[90,0],[110,0],[90,20]]),other=region([[110,20],[92,20],[110,2]]);
+ assert.deepEqual(cavityOpeningGroups([left,right,neck,annulus,child,triangle,other]),[[0,1,2],[3],[4],[5],[6]]);
+ const model=meshPlate(),opening={...region([[5,5],[14,5],[14,14],[16,14],[16,5],[25,5],[25,25],[16,25],[16,16],[14,16],[14,25],[5,25]]),
+  seed:[9,10],planeZ:0};
+ const areaCavities=[opening,detectCavity(model,{x:515,y:15})];
+ const result=generate(model,{...base,areaMode:'cavity',areaCavities,contourOrder:'cavity'});
+ const geometry=createCavityGeometry(model,{areaCavities});
+ const {moves,start}=encoded(result);
+ let from=start;
+ const sides=new Set();
+ for(const [kind,...to] of moves){
+  if(kind==='G1'&&from[2]<0&&to[2]<0){
+   assert.ok(geometry.segmentClearance(from,to)>1.999,'no feed move crosses the 2 mm neck with a 4 mm mill');
+   if(to[0]<30)sides.add(to[0]<15);
+  }
+  from=to;
+ }
+ assert.equal(sides.size,2);
+ assert.equal(extractTransfers(result).length,1);
+});
+
+test('Two STEP instances retain their own original floors and islands, in either machining order',async()=>{
+ const occt=await initializeOCCT();
+ const bytes=Uint8Array.from(readFileSync(new URL('../../fixtures/adaptive-rounded-island.step',import.meta.url)));
+ const raw=occt.ReadStepFile(bytes,{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:CAD_TOLERANCE_MM,angularDeflection:.25});
+ const {model,translationMM}=convertCADMesh(raw,{cadTessellationToleranceMM:CAD_TOLERANCE_MM});
+ const source={name:'example.step',format:'step',size:bytes.length,key:'test',lastModified:0,step:encodeSTEPSource(bytes.buffer,translationMM)};
+ const [w,d,h]=model.size;
+ const layout=duplicateInstance(createAssembly({model,source,size:[2*w+20,d+8,h+2],position:[4,4,2]}),'i1');
+ layout.instances[1].position=[w+15,4,0];
+ const scene=assemblyCamModel(layout),ids=['i1','i2'],cad=assemblyCAD(layout,scene),catalog=cad.pocketFloors(ids);
+ const floors=[[10,10],[80,10]].map(xy=>stepPocketFloorAt(catalog,scene,xy));
+ assert.deepEqual(floors.map(f=>[f.planeZ,f.loops.length]),[[-10,2],[-12,2]]);
+ const p={...base,assemblyIds:ids,areaMode:'cad-pocket',cadPocket:floors[0],cadPockets:floors,allowance:.4,depth:4,meshTolerance:.1};
+ cad.validate(p);
+ for(const contourOrder of ['cavity','layer']){
+  const data={...p,contourOrder},result=generate(scene,data);
+  const entry={name:'Bolsões',toolNumber:1,parameters:data};
+  const project={name:'Bolsões STEP',modelName:source.name,originalModel:model,source,assembly:layout,
+   setup:{originRef:'stock'},tools:[],draft:entry,operations:[{id:1,...entry}]};
+  const reopened=parseProject(serializeProject(project));
+  for(const item of [reopened.draft,reopened.operations[0]]){
+   assert.equal(item.parameters.contourOrder,contourOrder);
+   assert.deepEqual(item.parameters.cadPockets.map(f=>f.matchKey),floors.map(f=>f.matchKey));
+   const m=assemblyCamModel(reopened.assembly);
+   assemblyCAD(reopened.assembly,m).validate(item.parameters);
+   assert.deepEqual(encoded(generate(m,item.parameters)),encoded(result));
+  }
+  assert.deepEqual(result.p.cadPockets,floors);
+  assert.deepEqual(result.p.cadPocket,floors[0]);
+  assert.deepEqual(result.contours.cadPocketFloorZs,[-10,-12]);
+  assert.deepEqual(result.contours.sequence.map(s=>s.index),contourOrder==='cavity'?[1,1,1,2,2,2]:[1,2,2,1,1,2]);
+  assert.equal(result.contours.coverage.remainingCells,0);
+  for(const {index,z,firstPath,paths} of result.contours.sequence){
+   assert.ok(z>=floors[index-1].planeZ+.4-1e-8);
+   assert.equal(result.pathDirectLinks[firstPath],null);
+   for(const row of result.paths.slice(firstPath,firstPath+paths))for(const [x,y] of row){
+    const dx=x-(index===1?34:105);
+    assert.ok(Math.hypot(dx,y-27)>=16.39,'protect the 14 mm island, radius and allowance');
+   }
+  }
+  const moves=encoded(result).moves;
+  for(const [mode,x,y,z] of moves)if(mode==='G1'&&z<0){
+   const first=x<70;
+   assert.ok(z>=(first?-9.6:-11.6)-.00001);
+   assert.ok(Math.hypot(x-(first?34:105),y-27)>16.38);
+  }
+ }
+ const singlePass=generate(scene,{...p,contourMultiLayer:false,contourOrder:'cavity'});
+ assert.deepEqual(singlePass.contours.sequence.map(s=>s.z),[-9.6,-11.6]);
+ const damaged=structuredClone(p);damaged.cadPockets[1].loops[1][0][0]+=.1;
+ assert.throws(()=>cad.validate(damaged),/assembly.cadUnavailable/);
+ const changed=updateAssemblyParameters(p,layout);
+ assert.ok(changed.review&&!changed.param.cadPocket&&!changed.param.cadPockets);
+ assert.throws(()=>generate(scene,{...p,assemblyIds:['i1']}),/assembly.wrongArea/);
+ assert.throws(()=>generate(scene,{...p,cadPockets:[floors[0],floors[0]]}),/STEP/);
+});

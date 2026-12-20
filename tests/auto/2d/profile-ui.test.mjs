@@ -251,7 +251,24 @@ c.visibleMeshHitAt=(x,y)=>({point:[5,5,-2],vertices:x===30?[[0,0,0],[0,0,-2],[0,
 vm.runInContext(['pickCADPocketAt','clearAreaSelection'].map(appFunction).join('\n'),c);
 c.applyParameterInputs({...base,operation:'contours2d',areaMode:'cad-pocket'});c.pickingArea=true;
 assert.equal($('contour-height-field').hidden,true);
-c.pickCADPocketAt(50,50);assert.equal(c.pickingArea,false);assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+c.pickCADPocketAt(50,50);assert.equal(c.pickingArea,true);assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+assert.equal(c.readParameters().contourOrder,'layer','saved 2D roughing without an order retains its per-layer behavior');
+$('contourOrder').value='cavity';
+const secondFloor={...floor,matchKey:'pocket2'};
+c.stepPocketFloorsForModel=()=>[secondFloor];
+c.pickCADPocketAt(50,50);c.updateAreaUI();
+assert.deepEqual(plain(c.readParameters().cadPockets),[floor,secondFloor]);
+const multipleFloors=plain(c.readParameters());
+c.pickCADPocketAt(50,50);
+assert.equal(c.readParameters().cadPockets,undefined);
+assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+c.applyParameterInputs(multipleFloors);c.updateAreaUI();
+assert.equal(c.readParameters().contourOrder,'cavity');
+assert.deepEqual(plain(c.readParameters().cadPockets),[floor,secondFloor]);
+$('cavity-list').children[1].children[1].click();
+assert.equal(c.readParameters().cadPockets,undefined);
+assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+c.stepPocketFloorsForModel=()=>[floor];
 c.updateAreaUI();assert.equal($('area-clear').disabled,false);
 c.clearAreaSelection();assert.equal(c.readParameters().cadPocket,undefined);
 c.projectSource=null;c.applyParameterInputs({...base,operation:'contours2d',areaMode:'silhouette'});c.updateAreaUI();
@@ -291,12 +308,18 @@ for(const operation of ['contours2d','adaptive2d']){
  assert.deepEqual([c.yaw,c.pitch,c.roll],[.2,.8,-.1],operation+' keeps the current camera');
  assert.equal($('pick-curved-boundary').attributes['aria-pressed'],'true');
  assert.equal($('pick-cavity').attributes['aria-pressed'],'false');
- assert.equal($('area-message').textContent,'Clique no fundo plano visível do bolsão.');
+ assert.equal($('area-message').textContent,operation==='contours2d'?'Clique nos fundos planos para adicionar ou remover bolsões. Conclua a seleção quando terminar.':'Clique no fundo plano visível do bolsão.');
  c.pickCADPocketAt(30,30);
  assert.equal(c.pickingArea,true,'a wall click is not accepted as a floor in an angled view');
  assert.equal(c.readParameters().cadPocket,undefined);
  c.pickCADPocketAt(50,50);
  assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+ if(operation==='contours2d'){
+  assert.equal(c.pickingArea,true);
+  $('pick-curved-boundary').click();
+  assert.deepEqual(plain(c.readParameters().cadPocket),floor);
+ }
+ assert.equal(c.pickingArea,false);
 }
 c.adaptive2DSTEPFootprint=()=>({boundarySegments:[[[1,1],[2,2]]]});
 $('pick-silhouette').click();

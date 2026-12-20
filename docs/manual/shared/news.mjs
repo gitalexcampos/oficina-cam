@@ -2,7 +2,7 @@
 export const newsChapters={
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.95.0 · Multiple setups, specialty cutters and nine post-processors.",
+ summary:"Oficina CAM 0.95.0 · Multiple setups, specialty cutters and post-processor updates.",
  html:`<h2 id="novidades-calculo">From project to machining</h2>
 <p>Store <a href="#projetos-montagens">up to 32 setups</a> in one file. Duplicate with or without operations, share CAD updates when needed and reuse stock between compatible setups.</p>
 <p>See <a href="#ferramentas-especiais">specialty cutters</a> for joints, edge rounding and finishing. Inspect a side view to see the lip over a slot and the curved cut left by a barrel mill.</p>
@@ -16,7 +16,7 @@ export const newsChapters={
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.95.0 · Várias configurações, fresas especiais e nove pós-processadores.",
+ summary:"Oficina CAM 0.95.0 · Várias configurações, fresas especiais e melhorias nos pós-processadores.",
  html:`<h2 id="novidades-calculo">Do projeto à usinagem</h2>
 <p>Guarde <a href="#projetos-montagens">até 32 configurações</a> em um arquivo. Duplique com ou sem operações, compartilhe o CAD quando necessário e aproveite o estoque anterior em montagens compatíveis.</p>
 <p>Consulte as <a href="#ferramentas-especiais">fresas especiais</a> para encaixes, arredondamentos e acabamento. Confira de lado o material preservado acima do canal e o corte curvo da fresa barril.</p>
@@ -30,7 +30,7 @@ export const newsChapters={
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.95.0 · Varias configuraciones, fresas especiales y nueve posprocesadores.",
+ summary:"Oficina CAM 0.95.0 · Varias configuraciones, fresas especiales y mejoras en los posprocesadores.",
  html:`<h2 id="novidades-calculo">Del proyecto al mecanizado</h2>
 <p>Guarda <a href="#projetos-montagens">hasta 32 configuraciones</a> en un archivo. Duplica con o sin operaciones, comparte los cambios de CAD cuando lo necesites y reutiliza el material de configuraciones compatibles.</p>
 <p>Consulta las <a href="#ferramentas-especiais">fresas especiales</a> para ensambles, redondeos y acabado. En la vista lateral se aprecia el material conservado sobre la ranura y el corte curvo de la fresa de barril.</p>
@@ -44,7 +44,7 @@ export const newsChapters={
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.95.0 · Plusieurs montages, fraises spéciales et neuf postprocesseurs.",
+ summary:"Oficina CAM 0.95.0 · Plusieurs montages, fraises spéciales et améliorations des postprocesseurs.",
  html:`<h2 id="novidades-calculo">Du projet à l’usinage</h2>
 <p>Enregistrez <a href="#projetos-montagens">jusqu’à 32 montages</a> dans un fichier. Dupliquez-les avec ou sans opérations, partagez les mises à jour de la CAO au besoin et réutilisez le brut entre montages compatibles.</p>
 <p>Consultez les <a href="#ferramentas-especiais">fraises spéciales</a> pour les assemblages, les arrondis et la finition. La vue latérale montre la matière conservée au-dessus de la rainure et la coupe courbe de la fraise tonneau.</p>
@@ -58,7 +58,7 @@ export const newsChapters={
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.95.0 · Mehrere Aufspannungen, Spezialfräser und neun Postprozessoren.",
+ summary:"Oficina CAM 0.95.0 · Mehrere Aufspannungen, Spezialfräser und aktualisierte Postprozessoren.",
  html:`<h2 id="novidades-calculo">Vom Projekt zur Bearbeitung</h2>
 <p>Speichern Sie <a href="#projetos-montagens">bis zu 32 Aufspannungen</a> in einer Datei. Duplizieren Sie diese mit oder ohne Operationen, teilen Sie bei Bedarf CAD-Änderungen und übernehmen Sie das Restmaterial aus kompatiblen Aufspannungen.</p>
 <p>Unter <a href="#ferramentas-especiais">Spezialfräser</a> finden Sie Werkzeuge für Verbindungen, Kanten und Schlichtarbeiten. Die Seitenansicht zeigt das verbleibende Material über der Nut und den gekrümmten Schnitt eines Tonnenfräsers.</p>
@@ -72,7 +72,7 @@ export const newsChapters={
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.95.0 · Più piazzamenti, frese speciali e nove postprocessor.",
+ summary:"Oficina CAM 0.95.0 · Più piazzamenti, frese speciali e aggiornamenti dei postprocessor.",
  html:`<h2 id="novidades-calculo">Dal progetto alla lavorazione</h2>
 <p>Salva <a href="#projetos-montagens">fino a 32 piazzamenti</a> in un file. Duplicali con o senza operazioni, condividi gli aggiornamenti CAD quando serve e riutilizza il grezzo tra piazzamenti compatibili.</p>
 <p>Consulta le <a href="#ferramentas-especiais">frese speciali</a> per incastri, arrotondamenti e finitura. La vista laterale mostra il materiale rimasto sopra la cava e il taglio curvo della fresa a barile.</p>

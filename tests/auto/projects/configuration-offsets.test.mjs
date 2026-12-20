@@ -94,7 +94,7 @@ test('Setup offsets · v37 keeps CAD peers, packed geometry, origins and stock l
 
 test('Extended XYZ origins survive switching posts, import and lazy reopen without changing the zero',()=>{
  const basic=['G54','G55','G56','G57','G58','G59'],extended=['G59.1','G59.2','G59.3'];
- for(const post of ['mach3','mach4','estlcam','grbl','ddcs31','ddcs41','ddcsexpert'])assert.deepEqual(setupWorkOffsets(post),basic);
+ for(const post of ['mach3','mach4','estlcam','grbl','ddcs31','ddcs41','ddcsexpert','masso'])assert.deepEqual(setupWorkOffsets(post),basic);
  for(const post of ['linuxcnc','fluidnc']){
   assert.deepEqual(setupWorkOffsets(post),[...basic,...extended]);
   const rows=extended.map((workOffset,i)=>{
