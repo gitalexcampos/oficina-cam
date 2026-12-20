@@ -40,7 +40,7 @@ const result=generate(opened.originalModel,p),motion=motionPlan(result);
 assert.deepEqual(result.paths.map(row=>row.at(-1)[2]),[-4,-8,-10,-4,-8,-10,-4,-8,-10]);
 assert.deepEqual(result.pathRetractHeights,[10,2,2,10,2,2,10,2,2]);
 const expected=motion.segments.map(segment=>[segment.kind==='rapid'?'G0':'G1',...toWork(segment.b,result.origin),segment.feed]);
-for(const postProcessor of ['mach3','grbl','linuxcnc']){
+for(const postProcessor of ['mach3','grbl','linuxcnc','estlcam']){
  const nc=gcode(result,{postProcessor});
  assert.doesNotMatch(nc,/\bG8[13]\b/);
  const {moves}=ncMotionRecords(nc.split('\n'));
@@ -68,4 +68,4 @@ assert.throws(()=>generate(demo(),{...p,operation:'parallel'}),/Brocas só podem
 assert.throws(()=>gcode({...result,p:{...result.p,operation:'parallel'}}),/Brocas só podem/);
 assert.throws(()=>generate(model,{...p,areaMode:'faces'}),/Seleção de furação inválida/);
 assert.throws(()=>generate(model,p,undefined,{fixtures:[{id:'clamp',name:'Clamp',type:'box',x:10,y:10,z:0,width:4,depth:4,height:4}]}),/fixador|colis/i);
-console.log('PASS: three DXF holes, exact peck depths, local and safe retractions, three posts, simulation, OFCAM, tool-library compatibility and invalid parameters.');
+console.log('PASS: three DXF holes, exact peck depths, local and safe retractions, four posts, simulation, OFCAM, tool-library compatibility and invalid parameters.');

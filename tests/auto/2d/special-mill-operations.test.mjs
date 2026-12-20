@@ -41,7 +41,10 @@ function roundTrip(model,parameters,tool,demo=false){
  const {segments}=motionPlan(after);
  for(const post of postProcessors){
   const nc=gcode(after,{postProcessor:post.id,language:'en'});
-  const {moves}=ncMotionRecords(nc.split('\n'));
+  const lines=nc.split('\n');
+  // Estlcam always interprets IJ relative to the start of the XY arc.
+  if(post.id==='estlcam')lines.unshift('G91.1');
+  const {moves}=ncMotionRecords(lines);
   assert.equal(moves.length,segments.length,post.id);
   for(const [i,[,x,y,z]] of moves.entries()){
    const dest=fromWork([x,y,z],after.origin);

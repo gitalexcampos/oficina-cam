@@ -204,7 +204,10 @@ export function validateControllerProgram(program,post,manualPause=false){
    if(tools.has(entry.toolNumber)&&tools.get(entry.toolNumber)!==signature)throw Error('Use um número de ferramenta diferente para cada geometria de fresa.');
    tools.set(entry.toolNumber,signature);continue;
   }
-  if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p))throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
+  if(entry.toolNumber!==first.toolNumber||controllerToolSignature(entry.result.p)!==controllerToolSignature(first.result.p)){
+   if(post.id==='estlcam')throw Error('Estlcam: exporte uma ferramenta por arquivo. Selecione operações com a mesma ferramenta e zere a ponta no controlador.');
+   throw Error(post.name+': exporte uma ferramenta por arquivo. Selecione apenas operações com o mesmo número e a mesma geometria de fresa; zere a ponta no G54 antes de iniciar cada arquivo.');
+  }
  }
 }
 function* controllerProgramLines(program,post,manual,language){
@@ -212,7 +215,7 @@ function* controllerProgramLines(program,post,manual,language){
  const comment=text=>ncCommentLines(text,post,language);
  yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
  yield* comment(program.operations.length+' '+tr('operations')+' / '+tr(manual?'manual':'single'));
- yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
+ if(post.id!=='estlcam')yield* comment((post.id==='ddcs31'?tr('noOffset'):'G49')+' - '+tr('start'));
  for(const [i,entry] of program.operations.entries()){
   const p=entry.result.p;
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
@@ -220,7 +223,7 @@ function* controllerProgramLines(program,post,manual,language){
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
   for(const line of postOperationLines(entry.result,{postProcessor:post.id,language},true))if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
- yield post.id==='linuxcnc'?'M2':'M30';
+ if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
 }
 export function* programGcodeLines(program,options={}){
  assertThreeAxisExport(program);

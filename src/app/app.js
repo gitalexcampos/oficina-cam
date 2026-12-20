@@ -3015,7 +3015,7 @@ function syncConfigurationTree(){
  });
  const state={items,activeId:book.activeId,projectId:activeProjectTabId,busy:projectTabsBusy||projectTabNavigationBusy()};
  configurationTree.render({...state,busy:projectTabsBusy});
- configurationMachining?.render(state);
+ configurationMachining?.render({...state,singleSetup:getPostProcessor(selectedPostProcessor).singleSetup===true});
  const active=items.find(item=>item.id===book.activeId),code=active.rotary?'G54':active.workOffset;
  setDisplayWorkOffset(code);
  const modes=$('post-processor-modes');

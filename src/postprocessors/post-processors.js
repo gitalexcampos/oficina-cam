@@ -15,6 +15,7 @@ export const postProcessors=Object.freeze([
  Object.freeze({id:'ddcs31',adaptMotion:true,name:'DDCS 3.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,inverseTime:true,ddcs:true}),
  Object.freeze({id:'ddcs41',adaptMotion:true,name:'DDCS 4.1',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
  Object.freeze({id:'ddcsexpert',adaptMotion:true,name:'DDCS Expert',extension:'nc',supportsToolChanges:false,manualPause:true,indexed:true,ddcs:true}),
+ Object.freeze({id:'estlcam',adaptMotion:true,name:'Estlcam',extension:'nc',supportsToolChanges:false,singleSetup:true}),
 ]);
 export function getPostProcessor(id='mach3'){
  const post=postProcessors.find(item=>item.id===id);
@@ -32,6 +33,7 @@ export function ncMotionComment(key,options,p){
  const post=getPostProcessor(options.indexedPost??options.postProcessor);
  if(key==='arc2'||key==='arc3'){
   if(post.ddcs)return '';
+  if(post.id==='estlcam')key='arc2';
  }else if(post.id==='grbl')key='grbl';
  else if(post.id==='linuxcnc')key=p.pathControl==='exact'||linuxCncBlendTolerance(p)===0?'linuxExact':'linuxBlend';
  else if(post.id!=='mach3'&&post.id!=='mach4')return '';
@@ -84,6 +86,7 @@ export function postOutputLine(line,post,rotary=false){
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
 export function* postProcessLines(lines,post,p,language){
+ if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language);return;}
  if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
@@ -101,6 +104,41 @@ export function* postProcessLines(lines,post,p,language){
   // GRBL has no G61. Drain its planner before the next axis change so Z
   // cannot begin to retract while the dovetail head is leaving a slot.
   if(flushAfterMotion&&/^(?:G[01]\s*)?[XYZ]/.test(line))yield 'G4 P0.01';
+ }
+}
+
+// https://www.estlcam.de/steuerung_cnc_programme_en.php
+// Estlcam silently ignores unknown words and needs an explicit G on every
+// motion. Both XYZ writers omit *only* repeated G1 commands. Admit just the
+// known framing and vocabulary of those writers, never arbitrary NC input.
+function* estlcamBlocks(lines,post,p,language){
+ const invalid=()=>{throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
+ const exact=()=>{throw Error('Estlcam: este percurso exige parada exata. Escolha um pós-processador compatível.');};
+ if(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool))exact();
+ const tr=ncTranslator(language,ncControllerMessages);
+ yield* ncCommentLines(tr('estlcam'),post,language);
+ let linear=false,hasFeed=false;
+ for(let line of lines){
+  if(line.startsWith('(')){yield* ncCommentLines(line.slice(1,-1),post,language);continue;}
+  // Absolute XYZ, incremental IJ, current work zero. Spindle start delay
+  // must be configured in Estlcam. M5 and EOF terminate a standalone file.
+  if(line==='G21 G17 G90 G94 G40 G49 G80'||line==='G91.1'||line==='G54 G64'||line==='G4 P3'||line==='M30')continue;
+  if(line==='G54 G61'||line==='G61')exact();
+  if(/^S[1-9]\d* M3$/.test(line)||line==='M5'){yield line;linear=false;hasFeed=false;continue;}
+  if(line.startsWith('X')||line.startsWith('Z')){
+   if(!linear)invalid();
+   line='G1 '+line;
+  }
+  if(!/^G[01] (?:Z-?\d+\.\d+|X-?\d+\.\d+ Y-?\d+\.\d+(?: Z-?\d+\.\d+)?)(?: F\d+\.\d+)?$/.test(line)&&
+     !/^G[23] X-?\d+\.\d+ Y-?\d+\.\d+ Z-?\d+\.\d+ I-?\d+\.\d+ J-?\d+\.\d+(?: F\d+\.\d+)?$/.test(line))invalid();
+  linear=line.startsWith('G1 ');
+  const feed=line.indexOf(' F');
+  if(feed!==-1){
+   if(line.startsWith('G0 ')||!(Number(line.slice(feed+2))>0))invalid();
+   hasFeed=true;
+  }
+  if(!hasFeed&&!line.startsWith('G0 '))invalid();
+  yield line;
  }
 }
 
@@ -208,6 +246,7 @@ function* manualRotaryBlocks(lines,language){
 // Multi-tool simulation remains available even for a single-tool post.
 // Validate every selected operation and every block before emitting a byte.
 export function* postRotaryLines(emit,post,operations,engine,options={}){
+ if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
  else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);

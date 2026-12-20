@@ -39,7 +39,7 @@ fs.mkdirSync(folder,{recursive:true});
  async function test(page,rotary=false){
   const select=page.locator('#post-processor'),pause=page.locator('#post-manual-pause');
   const ids=rotary?['mach3','mach4','fluidnc','ddcs31']:['mach3','mach4','fluidnc','ddcs31','ddcs41','ddcsexpert'];
-  assert.equal(await select.locator('option').count(),8);
+  assert.equal(await select.locator('option').count(),9);
   if(!rotary){
    const languages=['en','es','de','it','fr','ru','pt'];
    let englishNC;
@@ -71,10 +71,17 @@ fs.mkdirSync(folder,{recursive:true});
      assert.equal(await verifyOutput(true),englishNC);
      await toggle.uncheck();
     }
-    for(const id of [...ids,'grbl','linuxcnc']){
+    for(const id of [...ids,'grbl','linuxcnc','estlcam']){
      await select.selectOption(id);
-     const canPause=!['mach4','grbl','linuxcnc'].includes(id);
+     const canPause=!['mach4','grbl','linuxcnc','estlcam'].includes(id);
      assert.equal(await pause.isVisible(),canPause);
+     if(id==='estlcam'){
+      assert.equal(await select.inputValue(),id);
+      assert.equal(await page.locator('#post-processor-modes').textContent(),'XYZ · G0 · G1 · G2 · G3');
+      const note=await page.locator('#post-processor-note').textContent();
+      assert.ok(note.includes('Estlcam')&&(lang==='pt'||!note.includes('ajuste o zero')),lang+' '+note);
+      assert.ok(await page.evaluate(()=>{try{exportLines(exportTarget()).next();return false;}catch(e){return /Estlcam: exporte uma ferramenta/.test(e.message)}}));
+     }
      if(canPause){
       const note=page.locator('#post-manual-pause-note');
       await page.waitForFunction(lang=>{
@@ -85,11 +92,11 @@ fs.mkdirSync(folder,{recursive:true});
      }
     }
    }
-   // GRBL and LinuxCNC accept only one tool per file. Keep the two T1
+   // These controllers accept only one tool per file. Keep the two T1
    // operations selected and exercise the real preview and download controls.
    const last=page.locator('.operation-select').last(),english=page.locator('#post-english');
    await last.uncheck();
-   for(const id of ['grbl','linuxcnc']){
+   for(const id of ['grbl','linuxcnc','estlcam']){
     await select.selectOption(id);
     let original;
     for(const override of [false,true]){
@@ -102,6 +109,11 @@ fs.mkdirSync(folder,{recursive:true});
      assert.equal(nc,preview);
      assert.ok(nc.includes(override?'COMPLETE PROGRAM':'PROGRAMA COMPLETO'));
      const blocks=nc.split('\n').filter(line=>!line.startsWith('('));
+     if(id==='estlcam'){
+      assert.ok(download.suggestedFilename().endsWith('-estlcam.nc'));
+      assert.equal(blocks.filter(Boolean).at(-1),'M5');
+      assert.ok(blocks.filter(Boolean).every(line=>/^(?:G[0-3] |S\d+ M3$|M5$)/.test(line)));
+     }
      if(override)assert.deepEqual(blocks,original);else original=blocks;
      report.push({project:'XYZ',id,override,blocks:blocks.length});
     }
@@ -138,7 +150,7 @@ fs.mkdirSync(folder,{recursive:true});
    if(id==='mach3')await page.screenshot({path:path.join(folder,rotary?'rotary.png':'mach3.png')});
   }
   if(rotary){
-   for(const id of ['ddcs41','ddcsexpert','linuxcnc','grbl']){
+   for(const id of ['ddcs41','ddcsexpert','linuxcnc','grbl','estlcam']){
     await select.selectOption(id);assert.equal(await select.inputValue(),'ddcs31');
    }
   }
@@ -154,11 +166,31 @@ fs.mkdirSync(folder,{recursive:true});
  }
  try{
   const page=await blank();await load(page,sample);await test(page);await page.close();
+  // A saved Estlcam project must restore its profile and keep the validated
+  // XY turns of a 3D finish when the portable app downloads it offline.
+  const parameters={...face,operation:'parallel',tool:'ball',diameter:4,step:.45,flute:16,reach:22,meshTolerance:.04};
+  const finish={parameters,name:'Paralelo 3D - exemplo XYZ',toolNumber:2};
+  const example=serializeProject({name:'Estlcam XYZ - exemplo para simulacao',modelName:'Superficie de exemplo',
+   originalModel:demoFaces(),operations:[{...finish,id:1,selected:true}],setup:{top:0},tools:[],
+   rotation:[0,0,0],draft:finish,postProcessor:'estlcam'});
+  file('Exemplo-Estlcam-XYZ.ofcam',example);
+  const xyz=await blank();await load(xyz,example);
+  assert.equal(await xyz.locator('#post-processor').inputValue(),'estlcam');
+  await xyz.locator('#code').click();
+  const view=await xyz.locator('#modalbody pre').textContent();
+  await xyz.locator('#close').click();
+  const [download]=await Promise.all([xyz.waitForEvent('download'),xyz.locator('#export').click()]);
+  const nc=fs.readFileSync(await download.path(),'utf8').replaceAll('\r','');
+  assert.equal(nc,view);
+  assert.match(nc,/^G[23] X.* I.* J/m);
+  assert.match(nc.trimEnd(),/G0 Z6\.000\nM5$/);
+  report.push({project:'XYZ finish',id:'estlcam',arcs:nc.match(/^G[23] /gm).length});
+  await xyz.close();
   if(process.argv[4]){
    const rotary=await blank();await load(rotary,fs.readFileSync(process.argv[4],'utf8'));await test(rotary,true);await rotary.close();
   }
   assert.deepEqual(errors,[]);
   file('checks.json',JSON.stringify(report,null,2));
-  console.log('PASS: '+report.length+' offline multi-operation downloads, tool changes, preview parity, saved profiles and new-project defaults.');
+  console.log('PASS: '+report.length+' offline downloads, tool changes, preview parity, saved profiles and new-project defaults.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e.stack?.slice(0,750));process.exitCode=1});

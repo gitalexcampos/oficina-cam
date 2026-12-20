@@ -9,6 +9,7 @@ export const postProcessorNotes=Object.freeze({
  ddcs31:'G93 simultâneo exige firmware 2019-05-27-111 ou mais recente. A suavização depende do firmware. Zere a ponta no G54 sem compensação ativa.',
  ddcs41:indexedDdcsNote,
  ddcsexpert:indexedDdcsNote,
+ estlcam:'XYZ absoluto. Exporte uma configuração e uma ferramenta por arquivo. No Estlcam, confira mm e mm/min, ajuste o zero manualmente e configure a espera para o spindle atingir a rotação de corte.',
  grbl:'GRBL 1.1 · avanços em mm/min, centros de arco incrementais. Sem M6 e sem G64. Monte a fresa e zere a ponta no G54 antes de iniciar.',
  linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0. Avanços em mm/min, centros de arco incrementais e G49. Monte a fresa e zere a ponta no G54 antes de iniciar. A simulação não reproduz a suavização do controlador.'
 });
@@ -34,7 +35,7 @@ export function renderPostProcessorUI(document,id){
   selector.value=post.id;
  }
  set('post-processor-title',post.name+' · .'+post.extension);
- set('post-processor-modes',post.ddcs&&!post.inverseTime?'G21 · G90 · G54':'G21 · G90 · G94 · G54');
+ set('post-processor-modes',post.id==='estlcam'?'XYZ · G0 · G1 · G2 · G3':post.ddcs&&!post.inverseTime?'G21 · G90 · G54':'G21 · G90 · G94 · G54');
  set('post-processor-note',postProcessorNotes[post.id]);
  set('view-post-processor',post.name);set('tree-post-processor',post.name);
  const manual=document.getElementById('mach3-tool-change-note');if(manual)manual.hidden=post.id!=='mach3';

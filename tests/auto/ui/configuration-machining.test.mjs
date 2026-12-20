@@ -100,6 +100,12 @@ test('Combined export is optional, preserves checked rows across refreshes and f
  assert.match(id('output-warning').textContent,/M0/);
  assert.equal(save.disabled,true);
  check('b');assert.equal(save.disabled,true);check('a');
+ render({...initial,singleSetup:true});
+ assert.equal(id('combined').hidden,true);
+ assert.equal(preview.disabled,true);assert.equal(save.disabled,true);
+ render(initial);
+ assert.equal(id('combined').hidden,false);
+ assert.ok(row('a').firstElementChild.checked&&row('b').firstElementChild.checked);
  const first=row('a');render();
  assert.equal(row('a'),first);assert.equal(row('a').children[1].textContent,'<Base>');
  assert.equal(preview.disabled,false);

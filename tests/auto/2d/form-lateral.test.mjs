@@ -99,7 +99,13 @@ test('Lateral form · G54 rounding, exact stops or synchronization, no Z change 
   const result=generate(model,{...p,originAxis,originRef:'custom',originX:7.1234,originY:3.4321,originZ:'custom',originZValue:-3.6789});
   const plan=motionPlan(result),program=createProgram([{name:'Lateral',result,toolNumber:34}]);
   for(const {id:postProcessor} of postProcessors){
-   const opts={postProcessor,language:'en'},code=gcode(result,opts),lines=code.split('\n');
+   const opts={postProcessor,language:'en'};
+   if(postProcessor==='estlcam'){
+    assert.throws(()=>gcode(result,opts),/Estlcam/);
+    assert.throws(()=>programGcode(program,opts),/Estlcam/);
+    continue;
+   }
+   const code=gcode(result,opts),lines=code.split('\n');
    if(['mach3','mach4','linuxcnc'].includes(postProcessor))assert.match(code,/G54 G61/);
    if(postProcessor==='grbl')for(const [i,line] of lines.entries())if(/^(?:G[01]\s*)?[XYZ]/.test(line))assert.equal(lines[i+1],'G4 P0.01');
    const {start,moves}=ncMotionRecords(lines);

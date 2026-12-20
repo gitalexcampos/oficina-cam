@@ -530,9 +530,9 @@ function* gcodeHeader(result,origin,hybridStops,options){
   const zKey=p.originZ==='bottom'&&p.bottomMargin>0?'modelBottom':p.originZ??'model-top';
   yield comment('zero',language?xy():ascii(origin.xyLabel),language?tr(zKey):ascii(origin.zLabel));
   yield comment('position',f(ox),f(oy),f(oz));
-  yield comment('setZero');
+  if(options.postProcessor!=='estlcam')yield comment('setZero');
  }
- yield comment('tipZero');
+ if(options.postProcessor!=='estlcam')yield comment('tipZero');
  if(result.fixtureReport)yield comment('fixtures');
  else if(indexed&&(options.indexedFixtureComment===''||/^\([^()\r\n]+\)$/.test(options.indexedFixtureComment))){
   if(options.indexedFixtureComment)yield options.indexedFixtureComment;
@@ -581,11 +581,16 @@ function ncReferenceWriter(origin,safe){
  };
 }
 
-function* ncMotionLines(result,origin,hybridStops,writer,linearArcs){
- // DDCS revisions do not share an unambiguous IJK mode. Reuse the swept
- // arc samples from fixture validation, including the exact G54 endpoint.
+function* ncMotionLines(result,origin,hybridStops,writer,arcMode){
+ // DDCS revisions do not share an unambiguous IJK mode. Estlcam accepts
+ // only partial XY arcs. Sample unsupported planes before modal compaction,
+ // using the same sweep and endpoint as fixture validation.
  function* writeArc(arc,feed){
-  if(!linearArcs){writer.arc(arc,mach3ArcPlane(arc),feed);return;}
+  const plane=mach3ArcPlane(arc);
+  if(arcMode==='all'||arcMode==='xy'&&plane.code==='G17'&&
+     (arc.startPoint[0]!==arc.endPoint[0]||arc.startPoint[1]!==arc.endPoint[1])){
+   writer.arc(arc,plane,feed);return;
+  }
   let start=true;
   for(const point of mach3ArcSamples(arc,origin,.001)){
    if(start){start=false;continue;}
@@ -714,11 +719,11 @@ export function* postOperationLines(result,options={},inProgram=false){
  }
  assertDovetailMotion(result);
  const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
- const linearArcs=post.ddcs||options.linearArcs===true;
+ const arcMode=post.ddcs||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
  const native=createNcKernel(post,origin,result.p.safe);
  function* source(){
   yield* ncHeaderLines(gcodeHeader(result,origin,stops,options),post,options.language);
-  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),linearArcs);
+  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),arcMode);
  }
  function* checkedSource(){
   for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post);yield line;}
@@ -728,11 +733,11 @@ export function* postOperationLines(result,options={},inProgram=false){
  let lines=post.id==='mach3'?source():checkedSource();
  if(!native)lines=compactMach3Motion(lines);
  if(native&&(post.adaptMotion||post.id==='grbl'&&(isUndercutTool(result.p)||isLateralForm(result.p)))){
-  function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,linearArcs);}
+  function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,arcMode);}
   yield* postProcessLines(combined(),post,result.p,options.language);return;
  }
  if(post.id==='mach3')yield* lines;else yield* postProcessLines(lines,post,result.p,options.language);
- if(native)yield* ncMotionLines(result,origin,stops,native,linearArcs);
+ if(native)yield* ncMotionLines(result,origin,stops,native,arcMode);
 }
 export function* gcodeLines(result,options={}){
  if(result.jointProgram||result.formProgram){yield* programGcodeLines(result,options);return;}

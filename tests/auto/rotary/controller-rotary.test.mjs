@@ -64,6 +64,9 @@ function buildIndex(state){
  return createRotaryProgram(entries,{...rotary,sweepRadius:sweptRadius(rotary),postProcessor},engine);
 }
 const reference=buildIndex(indexed),baseline=motion(commands(reference));
+const estlcamIndex={...indexed,postProcessor:'estlcam'};
+assert.throws(()=>buildIndex(estlcamIndex));
+assert.throws(()=>serializeProject(estlcamIndex));
 assert.deepEqual(baseline.filter(l=>l.includes('A')),['G1A90.000F360.000','G1A-90.000F360.000']);
 for(const postProcessor of [...simultaneous,...indexedOnly]){
  const state={...indexed,postProcessor},plan=buildIndex(state),nc=commands(plan);
@@ -160,7 +163,7 @@ for(const postProcessor of simultaneous){
   for(const [i,l] of combined.entries())if(/^G1 X.* A/.test(l))assert.match(combined[i+1],/^G4 P[01]$/);
  }
 }
-for(const postProcessor of [...indexedOnly,'grbl','linuxcnc']){
+for(const postProcessor of [...indexedOnly,'grbl','linuxcnc','estlcam']){
  const state={...wrapped,postProcessor};
  assert.throws(()=>buildTrace(state).lines().next(),postProcessor);
  assert.throws(()=>serializeProject(state),postProcessor);

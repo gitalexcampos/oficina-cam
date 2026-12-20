@@ -46,6 +46,7 @@ export function* setupOffsetLines(lines,workOffset='G54',language){
 
 function setupCheck(jobs,post,manual,language){
  if(!Array.isArray(jobs)||!jobs.length)throw setupError('program',language);
+ if(post.singleSetup&&jobs.length>1)throw Error('Estlcam: exporte uma configuração por arquivo e ajuste o zero manualmente no controlador.');
  const operations=[];
  let points=0;
  for(const job of jobs){
@@ -156,6 +157,12 @@ function* setupSections(jobs,options,post,manual){
 export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
  setupCheck(jobs,post,manual,options.language);
+ // Estlcam uses the operator's current zero. Keep the setup's WCS label
+ // in comments, without adding a frame change, a setup pause or M30.
+ if(post.singleSetup){
+  yield* setupOffsetLines(programGcodeLines(jobs[0].program,options),jobs[0].workOffset,options.language);
+  return;
+ }
  // Preflight to the last retract even for a truncated preview, without
  // buffering millions of points or emitting a partially validated file.
  for(const line of setupSections(jobs,options,post,manual)){/* Preflight. */}

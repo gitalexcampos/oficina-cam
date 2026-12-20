@@ -31,7 +31,17 @@ test('G54 is byte-stable, other work offsets preserve operator names, wrapped co
  assert.deepEqual([...setupOffsetLines(['(OP 1 / A0 DEG / G54 part)','G54 G64'],'G59')],['(OP 1 / A0 DEG / G54 part)','G59 G64']);
 });
 
-for(const {id:postProcessor,ddcs} of postProcessors)test(postProcessor+' G54 through G59 keep local coordinates, offsets, stops and clearance',()=>{
+test('Estlcam uses one manual zero, even if two setups repeat the same offset',()=>{
+ const options={postProcessor:'estlcam',language:'en'};
+ for(const offset of ['G54','G59']){
+  const lines=[...setupProgramLines([job(offset)],options)];
+  assert.ok(lines.some(line=>line.startsWith('(')&&line.includes(offset)));
+  assert.ok(!commands(lines).some(line=>/\bG5[4-9]\b/.test(line)));
+  assert.equal(commands(lines).at(-1),'M5');
+  assert.throws(()=>setupProgramLines([job('G54'),job(offset)],options).next(),/Estlcam/);
+ }
+});
+for(const {id:postProcessor,ddcs} of postProcessors.filter(post=>post.id!=='estlcam'))test(postProcessor+' G54 through G59 keep local coordinates, offsets, stops and clearance',()=>{
  const options={postProcessor,language:'en'};
  const jobs=Array.from({length:6},(_,i)=>job('G'+(54+i),1,{safe:6+i,originX:i+1,originZValue:3*i+.5}));
  const snapshot=structuredClone(jobs);

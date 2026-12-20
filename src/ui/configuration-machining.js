@@ -184,7 +184,7 @@ export function initConfigurationMachining({doc=document,getLanguage,onChange,on
   if(next.activeId!==state.activeId||next.projectId!==state.projectId||text!==language)error.hidden=feedback.hidden=true;
   state=next;text=language;
   showOrigin();showOffsets();
-  group.hidden=panel.hidden||state.items.filter(i=>!i.rotary).length<2;
+  group.hidden=panel.hidden||state.singleSetup===true||state.items.filter(i=>!i.rotary).length<2;
   title.textContent=text.title;hint.textContent=text.hint;warning.textContent=text.warning;
   list.setAttribute('aria-label',text.title);
   preview.textContent=text.preview;save.textContent=text.export;
