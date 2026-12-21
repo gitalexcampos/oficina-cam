@@ -1299,7 +1299,7 @@ function updateProfileUI(){
  const chamfer=operation==='chamfer',active=operation==='profile2d',enabled=$('profileTabs').checked,position=$('profileTabPosition').value,inside=$('silhouetteSide').value==='inside';
  const roughing=operation==='contours2d',pocket=roughing||operation==='adaptive2d',vectorPocket=pocket&&!!model.dxf,multiple=roughing&&!!$('contourMultiLayer')?.checked,cadPocket=pocket&&$('areaMode').value==='cad-pocket';
  if($('contour-depth-fields')){
-  if($('contour-order-field'))$('contour-order-field').hidden=!roughing||!['cavity','cad-pocket','dxf-profile'].includes($('areaMode').value);
+  if($('contour-order-field'))$('contour-order-field').hidden=!roughing;
   $('contour-depth-fields').hidden=!vectorPocket;
   $('contour-depth-fixed').hidden=!vectorPocket||$('contourDepthMode').value!=='fixed';
   $('contour-height-field').hidden=$('contour-previous-note').hidden=vectorPocket||multiple||cadPocket;

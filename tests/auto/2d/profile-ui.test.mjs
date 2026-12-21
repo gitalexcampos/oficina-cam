@@ -111,11 +111,26 @@ assert.equal($('silhouette-side-field').hidden,true);assert.equal($('pick-silhou
 c.applyParameterInputs(base);assert.equal($('silhouetteSide').value,'outside');assert.equal(c.readParameters().silhouetteSide,'outside');c.updateProfileUI();assert.equal($('silhouette-side-field').hidden,false);
 $('silhouetteSide').value='inside';const insideProfile=c.captureProjectParameters();assert.equal(insideProfile.silhouetteSide,'inside');c.resetDraft();assert.equal($('silhouetteSide').value,'outside');c.applyParameterInputs(insideProfile);assert.equal(c.readParameters().silhouetteSide,'inside');c.updateProfileUI();assert.match($('profile-silhouette-status').textContent,/lado interno/);
 c.applyParameterInputs({...base,operation:'contours2d',areaMode:'faces',areaFaces:[0]});c.updateProfileUI();assert.equal($('silhouetteSide').value,'inside');assert.equal($('silhouette-side-field').hidden,true);assert.equal($('pick-silhouette').hidden,false);
+assert.equal($('contour-order-field').hidden,false,'mesh face selections can contain several pockets');
+assert.equal($('contourOrder').value,'layer','older operations keep their original order');
+$('contourOrder').value='cavity';$('contourMultiLayer').checked=true;
+const byPocketFaces=c.captureProjectParameters();
+c.resetDraft();c.applyParameterInputs(byPocketFaces);c.updateProfileUI();
+assert.equal(c.readParameters().contourOrder,'cavity');
+assert.equal(c.readParameters().contourMultiLayer,true);
 c.selectedFaces=new Set([0]);c.cavitySelections=[{seed:[1,1]}];c.pickingArea=true;c.pickingProfileTabs=true;
 const previousInvalidations=c.invalidations;$('pick-silhouette').click();assert.equal(c.invalidations,previousInvalidations+1);assert.equal($('areaMode').value,'silhouette');assert.equal(c.selectedFaces.size,0);assert.equal(c.cavitySelections.length,0);assert.equal(c.pickingArea,false);assert.equal(c.pickingProfileTabs,false);assert.equal($('silhouette-side-field').hidden,false);assert.equal(c.readParameters().silhouetteSide,'inside');
 $('silhouetteSide').value='outside';const outsideFinish=c.captureProjectParameters();c.applyParameterInputs(insideProfile);assert.equal(c.readParameters().silhouetteSide,'inside');c.applyParameterInputs(outsideFinish);assert.equal(c.readParameters().silhouetteSide,'outside');assert.equal(c.readParameters().profileTabs,undefined);
 const drawn=[];c.drawProfileGeometry(point=>point,(...line)=>drawn.push(line));assert.ok(drawn.length>=4,'the whole silhouette is visible for planar finishing');
+assert.equal($('contour-order-field').hidden,false,'outside silhouette');
+$('contourOrder').value='layer';
 c.resetDraft();assert.equal($('silhouetteSide').value,'inside','new planar finish cannot inherit another operation side');
+assert.equal($('contourOrder').value,'cavity','new 2D roughing resets to by pocket');
+for(const mode of ['faces','silhouette','cavity']){
+ $('areaMode').value=mode;c.updateProfileUI();
+ assert.equal($('contour-order-field').hidden,false,mode);
+ assert.equal(c.readParameters().contourOrder,'cavity',mode);
+}
 const html=fs.readFileSync(new URL('../../../src/index.html',import.meta.url),'utf8');
 const geometryActions=html.match(/<div class="geometry-selection-actions">([\s\S]*?)<\/div>/)[1];
 assert.deepEqual([...geometryActions.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]),
@@ -129,6 +144,7 @@ c.updateAreaUI();assert.equal($('area-summary').hidden,true);assert.equal($('are
 c.operation='contours2d';c.updateAreaUI();assert.equal($('area-summary').hidden,false);assert.match($('area-summary').textContent,/Contorno da seleção/);
 for(const {dataset:{op}} of strategies){
  c.operation=op;c.projectSource={step:{}};c.updateProfileUI();
+ assert.equal($('contour-order-field').hidden,op!=='contours2d',op);
  assert.equal($('pick-silhouette').hidden,false,op);
  assert.equal($('pick-curved-boundary').hidden,false,op);
  assert.equal($('pick-cavity').hidden,false,op);
@@ -149,8 +165,12 @@ c.operation='profile2d';c.model={...model,dxf:{}};
 c.updateProfileUI();assert.equal($('areaMode').value,'dxf-profile');
 for(const id of ['pick-curved-boundary','pick-cavity','pick-silhouette'])assert.equal($(id).hidden,true,id);
 assert.equal($('pick-dxf-profile').hidden,false);
+c.applyParameterInputs({...base,operation:'contours2d',areaMode:'dxf-profile',dxfProfileIds:['closed-circle'],contourOrder:'cavity'});
+c.updateProfileUI();assert.equal($('contour-order-field').hidden,false);
 c.applyParameterInputs({...base,operation:'adaptive2d',areaMode:'dxf-profile',dxfProfileIds:['closed-circle'],contourDepthMode:'fixed',contourDepth:2.5});
 c.updateProfileUI();
+assert.equal($('contour-order-field').hidden,true);
+assert.equal(c.readParameters().contourOrder,undefined);
 assert.equal($('pick-dxf-profile').hidden,false);
 assert.equal($('contour-depth-fields').hidden,false);
 assert.equal($('contour-depth-fixed').hidden,false);
@@ -250,6 +270,7 @@ Object.assign(c,{stepPocketFloorsForModel:()=>[floor],stepPocketFloorAt:(floors,
 c.visibleMeshHitAt=(x,y)=>({point:[5,5,-2],vertices:x===30?[[0,0,0],[0,0,-2],[0,1,-2]]:[[0,0,-2],[1,0,-2],[0,1,-2]]});
 vm.runInContext(['pickCADPocketAt','clearAreaSelection'].map(appFunction).join('\n'),c);
 c.applyParameterInputs({...base,operation:'contours2d',areaMode:'cad-pocket'});c.pickingArea=true;
+assert.equal($('contour-order-field').hidden,false);
 assert.equal($('contour-height-field').hidden,true);
 c.pickCADPocketAt(50,50);assert.equal(c.pickingArea,true);assert.deepEqual(plain(c.readParameters().cadPocket),floor);
 assert.equal(c.readParameters().contourOrder,'layer','saved 2D roughing without an order retains its per-layer behavior');
