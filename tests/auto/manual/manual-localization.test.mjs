@@ -117,6 +117,18 @@ for(const language of languages){
  assert.ok(adaptive.includes('DXF')&&adaptive.includes('STEP')&&adaptive.includes('STL'),language+': documents all supported geometry inputs');
  assert.deepEqual(chapters.map(chapter=>chapter.id),built.pt.chapters.map(chapter=>chapter.id));
  assert.deepEqual(anchors(html),anchors(built.pt.html),language+': all chapter, field and SVG deep links remain compatible');
+ const chapters096=new Map(articles(html).map(([,id,content])=>[id,content]));
+ for(const [id,checks] of Object.entries({
+  ferramentas:['T19','T20','T21','T22','href="#furacao-rosca"','href="#furacao-macho"'],
+  presets:['href="#furacao"','href="#contorno-externo-chanfro"'],
+  'desbaste-2d':['id="desbaste-2d-ordem"','STEP','DXF','SVG'],
+  simulacao:['id="simulacao-furos"','MASSO G3','G2/G3','Estlcam','G1'],
+  gcode:['id="gcode-masso"','G81/G82','G98','G80'],
+  glossario:['<td>.ofpost</td>','href="#pos-processadores"'],
+  furacao:['id="furacao-ciclos"','id="furacao-fresamento"','id="furacao-rosca"','id="furacao-macho"','T19','T20','T21','T22']
+ })){
+  for(const value of checks)assert.ok(chapters096.get(id)?.includes(value),language+' 0.96 '+id+' missing '+value);
+ }
  assert.equal(fields,built.pt.fields);assert.ok(fields>=180);
  assert.deepEqual(diagrams,built.pt.diagrams);assert.equal(diagrams.length,12);
  const model=articles(html).find(([,id])=>id==='modelo')?.[2];assert.ok(model);
@@ -220,7 +232,7 @@ function runNavigation(language){
   assert.equal(all.find(article=>!article.hidden).id,'solidcraft-desktop',language+': canonical and legacy SolidCraft links open the independent chapter');
   assert.equal(nav.find(link=>link.dataset.chapter==='solidcraft-desktop').attributes.get('aria-current'),'page');
  }
- for(const hash of ['#adaptativo-3d','#contorno-externo-placa','#furacao-fresamento','#furacao-rosca','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
+ for(const hash of ['#adaptativo-3d','#contorno-externo-placa','#furacao-fresamento','#furacao-rosca','#furacao-macho','#simulacao-furos','#gcode-masso','#desbaste-2d-ordem','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
   location.hash=hash;
   for(const target of languages){const picker=nodes.get('manual-language');picker.value=target;picker.listeners.get('change')();assert.equal(location.href,(target==='pt'?'manual.html':'manual-'+target+'.html')+hash,'language switch preserves the original deep-link hash');}
  }

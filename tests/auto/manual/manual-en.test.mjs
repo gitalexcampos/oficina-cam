@@ -15,7 +15,13 @@ for(const [source,translated] of [[sourceWorkflow,workflowChapters],[sourceOpera
   const a=source[i],b=translated[i];for(const key of ['title','group','summary','html'])assert.equal(typeof b[key],'string');
   assert.ok(b.title&&b.group&&b.summary&&b.html);assert.notEqual(b.summary,a.summary,'each chapter has a translated summary');
   assert.deepEqual(collect(b.html,/(<\/?[a-z][a-z0-9]*)\b[^>]*>/gi),collect(a.html,/(<\/?[a-z][a-z0-9]*)\b[^>]*>/gi),a.id+': preserve every paragraph, heading, list item and table cell rather than summarizing');
-  for(const [label,pattern] of [['anchor',/\bid="([^"]+)"/g],['link',/\bhref="([^"]+)"/g],['illustration',/\{\{((?:diagram|screenshot):[^}]+)\}\}/g]])assert.deepEqual(collect(b.html,pattern),collect(a.html,pattern),a.id+': '+label+' references must remain exact');
+  let expectedHtml=a.html;
+  if(a.id==='interface'){
+   const portugueseBook='href="https://www.oficinacam.com/ebook-pt.html"';
+   assert.ok(a.html.includes(portugueseBook),'Portuguese toolbar links to the Portuguese e-book');
+   expectedHtml=a.html.replace(portugueseBook,'href="https://www.oficinacam.com/ebook.html"');
+  }
+  for(const [label,pattern] of [['anchor',/\bid="([^"]+)"/g],['link',/\bhref="([^"]+)"/g],['illustration',/\{\{((?:diagram|screenshot):[^}]+)\}\}/g]])assert.deepEqual(collect(b.html,pattern),collect(expectedHtml,pattern),a.id+': '+label+' references must remain exact');
   assert.ok(b.html.length>a.html.length*.65,a.id+': translated chapter must remain complete');assert.doesNotMatch(b.html,/<script\b|\bonclick=/i);
   chapters++;anchors+=collect(b.html,/\bid="([^"]+)"/g).length;links+=collect(b.html,/\bhref="([^"]+)"/g).length;
  }
