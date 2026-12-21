@@ -61,7 +61,7 @@ function fixtureClipRow(row,obstacles,stats){
  flush();return pieces;
 }
 
-export function applyFixtureAvoidance(model,result,obstacles,progress=()=>{}){
+export function applyFixtureAvoidance(model,result,obstacles,progress=()=>{},finishing=null){
  if(!obstacles||!result.paths?.length||result.p.operation==='adaptive3d')return result;
  const original=result.paths,originalEntries=result.pathEntryHeights,profile=result.p.operation==='profile2d',rough=result.p.operation==='rough';
  const stats={enabled:true,method:'certified-fixture-exclusion',inputPaths:original.length,outputPaths:0,splitPaths:0,skippedPaths:0,skippedGroups:0,omittedLength:0,testedSegments:0,raisedSafeZ:Math.max(0,obstacles.requiredSafeZ-result.p.safe),safeZ:obstacles.requiredSafeZ,fullRetracts:0,limitations:[]};
@@ -118,7 +118,20 @@ export function applyFixtureAvoidance(model,result,obstacles,progress=()=>{}){
   // Rebuild certificates from the *retained* rows. Reusing the old local
   // links would incorrectly treat material omitted near a clamp as removed;
   // discarding every link would lift on every unobstructed raster reversal.
-  applyLocalLinks(model,result,progress,null,obstacles);
+  const boundaries=new Set();
+  if(finishing&&result.parallelLayers){
+   // A clamp can split or remove a row. Preserve its original depth group
+   // instead of indexing the retained rows using the pre-clip counts.
+   let cursor=0,limit=0;
+   result.parallelLayers=result.parallelLayers.map(layer=>{
+    const start=cursor;
+    limit+=layer.passes;
+    while(cursor<sources.length&&sources[cursor]<limit)cursor++;
+    if(start&&cursor>start)boundaries.add(start);
+    return {...layer,passes:cursor-start};
+   }).filter(layer=>layer.passes);
+  }
+  applyLocalLinks(model,result,progress,finishing?.oracle,obstacles,boundaries);
   stats.fullRetracts=result.links.fullRetracts;stats.localRetracts=result.links.localRetracts;stats.directLinks=result.links.directLinks;stats.smoothLoops=result.links.smoothLoops;stats.fixtureRetracts=result.links.fixtureRetracts;stats.replannedLinks=true;
  }
  if(result.contours){

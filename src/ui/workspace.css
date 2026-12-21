@@ -123,6 +123,8 @@
 .cad-app #roughing2d-strategy-field:not([hidden])~:is(.field-grid,#mesh-resolution-fields,#adaptive2d-fields) label>input:not([type=checkbox]){margin:5px 0 0;min-width:0;height:33px}
 .cad-app #adaptive2d-fields>.field-grid{margin-top:10px}
 .cad-app :is(#adaptive2d-motion-field,#adaptive2d-fields,#contour-fields) .hint{margin:8px 0 0;line-height:1.5}
+.cad-app #scallop-height-field .face-pass-toggle{margin:12px 0 4px}
+.cad-app #scallop-refine-hint{margin:0 0 12px 20px;line-height:1.5}
 .cad-app #roughing2d-strategy-field:not([hidden])~.field-grid:has(~ #contour-fields:not([hidden]) #contourMultiLayer:not(:checked)) #resolution-field{grid-column:1/-1}
 .cad-app #contour-fields:not([hidden]){display:flex;flex-direction:column;gap:10px;margin-top:12px}
 .cad-app #contour-fields>label:first-of-type{display:flex;gap:7px;align-items:center}
@@ -397,4 +399,42 @@ body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field
 #configuration-export-all{background:#87cbfa;border-color:#88cbfa;color:#10283b;font-weight:600}
 #configuration-export-all:enabled:hover{background:#b2dfff}
 #configuration-combined #configuration-output-error{color:#ffb9a7}
+/* Entry and exit share the geometry pane's two-column form. */
+.inspector-tabs:has(#tab-linking) button{min-width:0;white-space:normal;overflow-wrap:anywhere;padding:10px 3px;line-height:1.2}
+.cad-app:has(#lead-options .lead-buttons [aria-pressed=true]) .viewport :is(.workspace-dimensions,.legend){visibility:hidden}
+.cad-app:has(#lead-options .lead-buttons [aria-pressed=true]) #view{cursor:crosshair}
+#lead-options .lead-check{display:flex;align-items:center;gap:7px;font-size:12px;line-height:1.35}
+#lead-options .lead-check input{margin:0}
+#lead-options #lead-finish-links .hint{margin:4px 0 9px 20px}
+#lead-options #lead-finish-links .lead-check:has(:disabled){color:#aab6c3}
+#lead-options #lead-finish-report dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;border-top:1px solid #566574;padding-top:8px;margin:8px 0 0;font-size:11px;line-height:1.35}
+#lead-options #lead-finish-report dd{margin:0;text-align:right;color:#a7ddff;font-weight:600;font-variant-numeric:tabular-nums}
+#lead-options #lead-finish-report .hint{margin:6px 0 0}
+#lead-options .hint,#lead-warning{font-size:11px;line-height:1.45;margin:9px 0}
+#lead-options fieldset{border:1px solid #566574;border-radius:6px;padding:10px;margin:12px 0;min-width:0;background:#2d3541}
+#lead-options legend{color:#d6eeff;font-weight:600;font-size:12px;padding:0 5px}
+#lead-options .field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:9px}
+#lead-options .field-grid[hidden]{display:none}
+#lead-options .field-grid+.field-grid{margin-top:8px}
+#lead-options .field-grid label{min-width:0;line-height:1.3}
+#lead-options .field-grid :is(input,select){width:100%;min-width:0;height:33px;margin:4px 0 0;padding:5px}
+#lead-options .lead-side{grid-column:1/-1}
+#lead-options .lead-buttons button{font-size:11px;padding:7px 4px;height:100%}
+#lead-options #lead-entry-pick{border-color:#55c798}
+#lead-options #lead-exit-pick{border-color:#f0a760}
+#lead-options .lead-buttons [aria-pressed=true]{background:#97d6ff;color:#162532}
+#lead-options .lead-position-count{margin-left:6px;padding:1px 6px;border-radius:9px;font-size:11px;color:#1e2b34}
+#lead-entry-count,#lead-options #lead-entry-list b{background:#78ddb0}
+#lead-exit-count,#lead-options #lead-exit-list b{background:#ffbc7d}
+#lead-options .lead-position-list{position:relative;margin:8px 0;max-height:113px;overflow:auto}
+#lead-options .lead-position-row{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:4px;margin:2px 0}
+#lead-options .lead-position-row button{padding:4px;font-size:11px;min-width:0}
+#lead-options .lead-position-row [data-select]{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;white-space:pre-wrap;text-align:left;overflow-wrap:anywhere}
+#lead-options .lead-position-row [aria-pressed=true]{border-color:#95c8ed;background:#324e66;color:white}
+#lead-options .lead-position-row b{display:inline-block;min-width:22px;line-height:17px;border-radius:4px;text-align:center;color:#1e2b34}
+#lead-options .lead-position-row [data-remove]{font-size:16px;line-height:1}
+#lead-options .lead-position-add{font-size:11px;padding:5px 8px;margin-top:7px}
+#lead-options #lead-finish-review{padding:8px;border-left:3px solid #ff7a88;background:#502f39;color:#ffdae0}
+#lead-options :is(#lead-entry-list,#lead-exit-list) b[data-review]{background:#ff9ba6}
+#lead-options #lead-access,#lead-warning{padding:8px;border-left:3px solid #f7be63;background:#483c30;color:#ffe2ad}
 #configuration-combined [hidden],#configuration-combined[hidden],#configuration-machining [hidden],#configuration-machining[hidden]{display:none!important}

@@ -1,3 +1,5 @@
+import {isFinishingLeadOperation,leadErrors,leadGeometryKey,leadPositionRefs,normalizeLeads,validateFinishingLeadOptions,validateSpatialLeadOptions} from '../cam/leads/options.js';
+import {revokeFinishingClearance,usesFinishingLinkOptimization} from './project-regions.js';
 import {validateTapGeometry} from '../tools/tap-tool.js';
 import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
 import {validateThreadSelection} from '../cam/2d/thread-standards.js';
@@ -53,6 +55,44 @@ const projectRotarySidesVersion=32;
 // A build that only knows the female slot must never cut that slot in
 // place of a tenon. Preserve the inner drawing, model and strategy versions.
 const projectJointVersion=33;
+// v34–37 are configuration containers. Guard each setup separately so an
+// older reader cannot drop a required exit and regenerate a different cut.
+// A v38 reader only understands one point per role. It must not silently
+// discard the remaining required points and generate an automatic approach.
+// v40 also protects the adaptive helix approach and cleared exit. It can
+// coexist with v38 single picks and v39 multi-pocket picks in the same job.
+// v41 guards 3D roughing leads independently of the strategy (including
+// ordinary roughing, which otherwise needs no strategy wrapper).
+// v42 also protects the surface-following policy and finishing preferences.
+// A v42 reader would ignore the transfer and fragment policies, producing
+// a different sequence on recalculation. Only opt-in setups require v43.
+// v44 uses the same setup envelope. A v43 offline build would otherwise
+// accept a job with optimized links and silently drop its extra Scallop cuts.
+// Leave all other setups on their original format.
+const projectLeadVersion=38,projectMultiLeadVersion=39,projectAdaptiveLeadVersion=40,projectRoughing3DLeadVersion=41,projectFinishingLeadVersion=42;
+const projectFinishingLinksVersion=43,projectScallopRefineVersion=44;
+const hasLeadVersion=version=>[projectLeadVersion,projectMultiLeadVersion,projectAdaptiveLeadVersion,projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion].includes(version);
+const projectInputs=item=>item?.parameters??item?.result?.p;
+const usesLeads=item=>projectInputs(item)?.leads?.enabled===true;
+function usesMultiLeads(item){
+ const leads=projectInputs(item)?.leads;
+ return !!(leads?.enabled&&(leads.entry?.additional?.length||leads.exit?.additional?.length));
+}
+function projectLeadWrapper({draft,operations}){
+ const has=test=>test(draft)||Array.isArray(operations)&&operations.some(test);
+ if(has(item=>projectInputs(item)?.scallopRefine===true))return projectScallopRefineVersion;
+ if(has(item=>usesFinishingLinkOptimization(projectInputs(item))))return projectFinishingLinksVersion;
+ if(has(item=>usesLeads(item)&&isFinishingLeadOperation(projectInputs(item).operation)))return projectFinishingLeadVersion;
+ if(has(item=>usesLeads(item)&&projectInputs(item).operation==='adaptive3d'))return projectRoughing3DLeadVersion;
+ if(has(item=>usesLeads(item)&&projectInputs(item).operation==='adaptive2d'))return projectAdaptiveLeadVersion;
+ if(has(usesMultiLeads))return projectMultiLeadVersion;
+ if(has(usesLeads))return projectLeadVersion;
+}
+function projectStrategyWrapper(items){
+ if(items.some(item=>projectInputs(item)?.adaptive2dStrategy))return projectPlanarStrategyVersion;
+ if(items.some(item=>projectInputs(item)?.adaptiveEngagement))
+  return items.some(item=>projectInputs(item)?.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
+}
 const usesJointVersion=item=>item?.parameters?.jointType==='male'||item?.parameters?.areaMode==='model-lines';
 function invalidWrappedTrace(){
  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
@@ -283,7 +323,7 @@ function projectToolSnapshot(item){
 
 function projectLineSelection(input,budget){
  const stale='A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.';
- if(!['profile2d','chamfer'].includes(input.operation)||budget.rotary||budget.scope)throw Error(stale);
+ if(!['profile2d','chamfer','trace'].includes(input.operation)||budget.rotary||budget.scope||input.operation==='trace'&&budget.lineSource==='dxf')throw Error(stale);
  const lines=input.profileLines===undefined?[]:input.profileLines;
  if(!Array.isArray(lines)||lines.length>2000)throw Error(stale);
  budget.points+=lines.length*2;
@@ -376,6 +416,16 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  // an old exact/fixed choice must not restore an option hidden from its editor.
  out.pathControl='continuous';out.meshMode='adaptive';
  projectEnum(out.operation,projectParameterEnums.operation,'Operação');
+ if(input.leads!==undefined){
+  const leads=normalizeLeads(input.leads,out.operation);
+  if(leads){
+   const supported=isFinishingLeadOperation(out.operation)?!budget.rotary&&!budget.scope&&!input.rotaryFinish&&budget.lineSource!=='dxf':
+    out.operation==='adaptive2d'?input.adaptive2dStrategy!==undefined&&!input.rotaryFinish:
+    ['profile2d','trace','contours2d','adaptive3d'].includes(out.operation);
+   if(!supported||input.cylinderTrace||input.rotaryAngle!==undefined||input.assemblyIds)throw Error(leadErrors.unsupported);
+   out.leads=leads;
+  }
+ }
  if(out.limitBottomRef==='spoilboard'&&(out.operation!=='profile2d'||budget.rotary))throw Error('A penetração na placa de sacrifício só está disponível no Contorno 2D em 3 eixos.');
  if(isSlotTool(out)){
   for(const k of ['neckCutting','keyholePlunge','slotPrepared','slotReverse'])
@@ -438,7 +488,9 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
 
  for(const key of ['shankDiameter','holderDiameter','holderLength'])if(out[key]!==undefined&&out[key]!==null&&(!(out[key]>0)||out[key]>2000))throw Error('Geometria da montagem: '+key+' deve ser maior que zero e até 2000 mm, ou ficar em branco.');
  if(Object.hasOwn(input,'optimizeAdaptiveLinks')&&out.operation==='adaptive2d')out.optimizeAdaptiveLinks=projectBool(input.optimizeAdaptiveLinks,'Otimizar ligações');
- if(out.contourOrder!==undefined&&out.operation!=='contours2d')throw Error('Ordem de usinagem inválida.');
+ // Omitted order retains the historical layer-by-layer traversal. Only
+ // new operations receive the editor's default, never a restored project.
+ if(out.contourOrder!==undefined&&!['contours2d','adaptive3d'].includes(out.operation))throw Error('Ordem de usinagem inválida.');
  if(Object.hasOwn(input,'contourMultiLayer')){out.contourMultiLayer=projectBool(input.contourMultiLayer,'Múltiplas passadas');if(out.contourMultiLayer&&out.operation!=='contours2d')throw Error('Múltiplas passadas estão disponíveis no Desbaste 2D.');}
  if(Object.hasOwn(input,'adaptive2dCircular')){
   out.adaptive2dCircular=projectBool(input.adaptive2dCircular,'Modo de passadas circulares');
@@ -535,6 +587,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(!['adaptive3d','parallel','zContour','scallop'].includes(out.operation)||out.areaMode!=='faces'||out.areaFaces?.length||input.cadParallelFaces!==undefined||!Array.isArray(ids)||ids.length>2000||new Set(ids).size!==ids.length||ids.some(id=>!validFace(id,false)))throw Error('Seleção de faces CAD inválida.');
   out.cadFaces=ids.slice();
  }
+ if(Object.hasOwn(input,'scallopRefine')){
+  if(out.operation!=='scallop'||typeof input.scallopRefine!=='boolean')
+   throw Error('Reforço de cobertura inválido para esta operação.');
+  if(input.scallopRefine)out.scallopRefine=true;
+ }
  if(['zContour','scallop'].includes(out.operation)){
   if(input.zRegion!==undefined){
    if(!Array.isArray(input.zRegion)||input.zRegion.length!==2)throw Error('Região XY inválida.');
@@ -557,6 +614,8 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}
  // Accept the older single-cavity shape when saving an existing in-memory operation.
  if(!out.areaCavities&&input.areaCavity!==undefined)out.areaCavities=[projectCavity(input.areaCavity,budget)];
+ if(out.operation==='adaptive3d'&&out.leads)validateSpatialLeadOptions(out);
+ if(isFinishingLeadOperation(out.operation)&&out.leads)validateFinishingLeadOptions(out);
 
  return out;
 }
@@ -682,7 +741,25 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,packing=
   if(!selected.size||p.areaFaces?.some(index=>!selected.has(scope.partAt(index))))
    throw Error('Seleção de peças da montagem inválida.');
  }
- const selectedCAD=[draft,...operations].map(item=>item.parameters);
+ const selectedCAD=[draft,...operations].map(item=>{
+  const p=item.parameters;
+  if(p.leads&&isFinishingLeadOperation(p.operation)){
+   // Keep incomplete drafts editable but never rebind a stale point to
+   // another surface just because it has the same model coordinates.
+   const refs=leadPositionRefs(p.leads);
+   if(refs.length){
+    const key=leadGeometryKey(p);
+    for(const ref of refs)if(ref.id!==key){
+     ref.id='review';
+     item.needsAreaReview=true;
+    }
+   }
+  }
+  if(item.needsAreaReview&&isFinishingLeadOperation(p.operation))revokeFinishingClearance(p);
+  return p;
+ });
+ // Layout-only assemblies do not carry the assemblyIds of a machining job.
+ if(assembly&&selectedCAD.some(p=>p.leads&&(p.operation==='adaptive3d'||isFinishingLeadOperation(p.operation))))throw Error(leadErrors.unsupported);
  if(selectedCAD.some(p=>p.rotaryFinish)){
   if(originalModel.dxf||rotary||assembly||input.fixtures?.length||!input.postProcessor||!getPostProcessor(input.postProcessor).inverseTime||selectedCAD.some(p=>p.cylinderTrace))invalidRotaryFinish();
   const image=!!(source?.format==='image'||source?.reliefEditor);
@@ -863,7 +940,7 @@ function projectConfigurationList(input){
   if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)||ids.has(id.toLowerCase())||
      typeof name!=='string'||!name.trim()||name.length>120||/[\u0000-\u001f\u007f]/.test(name)||
      !state||typeof state!=='object'||Array.isArray(state)||state.configurations!==undefined||state.activeConfigurationId!==undefined||
-     state.configurationAssets!==undefined||state.version>=projectConfigurationsVersion)throw invalid();
+     state.configurationAssets!==undefined||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalid();
   ids.add(id.toLowerCase());
  }
  if(!configurations.some(entry=>entry.id===activeConfigurationId))throw invalid();
@@ -1131,7 +1208,7 @@ function projectReadConfigurations(input,lazy){
   }else bytes=projectByteLength(JSON.stringify(state));
   metadataRemaining-=bytes;
   if(!state||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
-     state.version<1||state.version>=projectConfigurationsVersion)throw invalidConfigurationAsset();
+     state.version<1||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalidConfigurationAsset();
   const refs=[],links=groups.read(cadLinks,state);
   projectConfigurationAssets(state,(kind,ref)=>{
    if(!Number.isInteger(ref)||ref<0||ref>=assets.length||assets[ref].kind!==kind)throw invalidConfigurationAsset();
@@ -1169,10 +1246,8 @@ function projectFileData(input,packing=false){
  const hasVCarve=operations.some(item=>item.parameters.operation==='vcarve');
  const version=operations.some(item=>item.parameters.photo?.finish)?projectPhotoFinishVersion:state.source?.vectorEditor?projectVectorEditorVersion:state.source?.reliefEditor?projectEditorVersion:drawing?.vectorPaths?projectVectorVersion:hasVCarve?projectVCarveVersion:hasPhoto?projectPhotoVersion:state.source?.format==='image'?projectImageVersion:operations.some(item=>item.parameters.operation==='scallop')?projectScallopVersion:operations.some(item=>item.parameters.operation==='zContour')?projectZContourVersion:hasTrace?projectTraceVersion:operations.some(item=>item.parameters.cadFaces?.length)?projectCADFaceVersion:operations.some(item=>item.parameters.areaMode==='cad-pocket')?projectCADPocketVersion:operations.some(item=>['drill','bore','thread','screwSeat','tap'].includes(item.parameters.operation))||state.tools.some(tool=>['drill','threadMill','tap'].includes(tool.tool))?projectDrillingVersion:layered?projectLayeredPocketVersion:drawing?projectDXFVersion:operations.some(item=>item.parameters.operation==='profile2d'&&(item.parameters.profileOffsetEnabled||item.parameters.profileOffset!==undefined||['faces','cavity','cad-profile'].includes(item.parameters.areaMode)))?projectClosedProfileVersion:state.source?.step?projectSTEPVersion:state.fixtures.length?projectFixturesVersion:PROJECT_VERSION;
  // An older reader must never silently regenerate a different cutting strategy.
- const planar=operations.some(item=>item.parameters.adaptive2dStrategy);
- const controlledVersion=planar?projectPlanarStrategyVersion:operations.some(item=>item.parameters.adaptiveStrategy)?projectTrochoidalVersion:projectEngagementVersion;
- const fileVersion=planar||operations.some(item=>item.parameters.adaptiveEngagement)
-  ?{version:controlledVersion,baseVersion:version}:{version};
+ const controlledVersion=projectStrategyWrapper(operations);
+ const fileVersion=controlledVersion?{version:controlledVersion,baseVersion:version}:{version};
  const protection=hasRotaryFinish(state)?{version:hasRotaryRegions(state)?projectRotaryRegionsVersion:hasRotaryStock(state)?projectRotaryStockVersion:projectRotaryFinishVersion,modelVersion:fileVersion.version}:hasCylinderTrace(state)?{version:projectCylinderTraceVersion,modelVersion:fileVersion.version}:assembly?{version:layoutVersion,modelVersion:fileVersion.version,assembly}
   :state.rotary?{version:state.machine.rotaryA?projectRotaryMachineVersion:projectRotaryVersion,modelVersion:fileVersion.version}:{};
  if(operations.some(e=>e.parameters.rotarySides)){
@@ -1182,6 +1257,11 @@ function projectFileData(input,packing=false){
  if(operations.some(usesJointVersion)){
   protection.operationVersion=protection.version??fileVersion.version;
   protection.version=projectJointVersion;
+ }
+ const leadVersion=projectLeadWrapper(state);
+ if(leadVersion){
+  protection.leadBaseVersion=protection.version??fileVersion.version;
+  protection.version=leadVersion;
  }
  return {format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})};
 }
@@ -1198,6 +1278,11 @@ export function parseProject(raw,{lazyConfigurations=false}={}){
  return projectReadData(data);
 }
 function projectReadData(data,drawingModel){
+ const wrappedLeads=hasLeadVersion(data.version),leadVersion=projectLeadWrapper(data);
+ if((wrappedLeads?data.version:undefined)!==leadVersion||
+    wrappedLeads&&(!Number.isInteger(data.leadBaseVersion)||data.leadBaseVersion<PROJECT_VERSION||data.leadBaseVersion>projectJointVersion)||
+    !wrappedLeads&&Object.hasOwn(data,'leadBaseVersion'))throw Error('Formato ou versão de projeto não reconhecido.');
+ if(wrappedLeads){data.version=data.leadBaseVersion;delete data.leadBaseVersion;}
  const wrappedJoint=data.version===projectJointVersion;
  if(wrappedJoint!==!!(usesJointVersion(data.draft)||Array.isArray(data.operations)&&data.operations.some(usesJointVersion))||
     wrappedJoint&&(!Number.isInteger(data.operationVersion)||data.operationVersion<PROJECT_VERSION||data.operationVersion>=projectJointVersion)||
@@ -1240,7 +1325,16 @@ function projectReadData(data,drawingModel){
   if(!data.assembly||data.drawing!==undefined||!Number.isInteger(data.modelVersion)||data.modelVersion<PROJECT_VERSION||data.modelVersion>=projectAssemblyVersion)throw Error('Montagem do projeto inválida.');
   data.version=data.modelVersion;
  }else if(Object.hasOwn(data,'assembly')||Object.hasOwn(data,'modelVersion'))throw Error('Montagem do projeto inválida.');
- const hasFinish=[data.draft,...(Array.isArray(data.operations)?data.operations:[])].some(e=>e?.parameters?.operation==='photo'&&e.parameters.photo?.finish!==undefined);
+ // Check after unwrapping any other operations and setup containers.
+ if(leadVersion===projectAdaptiveLeadVersion&&(data.version!==projectPlanarStrategyVersion||!Object.hasOwn(data,'baseVersion')))
+  throw Error('Formato ou versão de projeto não reconhecido.');
+ const items=[data.draft,...(Array.isArray(data.operations)?data.operations:[])];
+ if([projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion].includes(leadVersion)){
+  const strategy=projectStrategyWrapper(items);
+  if(strategy?data.version!==strategy||!Object.hasOwn(data,'baseVersion'):Object.hasOwn(data,'baseVersion'))
+   throw Error('Formato ou versão de projeto não reconhecido.');
+ }
+ const hasFinish=items.some(e=>e?.parameters?.operation==='photo'&&e.parameters.photo?.finish!==undefined);
  // Local editor previews used 18–20 before those IDs were assigned to
  // roughing strategies. Only strategy wrappers carry a baseVersion.
  if([projectEngagementVersion,projectTrochoidalVersion,projectPlanarStrategyVersion].includes(data.version)){

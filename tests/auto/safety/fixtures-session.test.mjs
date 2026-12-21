@@ -46,7 +46,7 @@ function harness(){
  const none=()=>{};
  Object.assign(c,{$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,Blob,
   machineHolderResultMatches,validateFixtures,validateMachineProfile:value=>validateMachineProfile(structuredClone(value)),defaultMachineProfile,getPostProcessor,rotateModel,updateSetupParameters,remapProjectRegions,
-  roughing2dDraft:{},model:geometry(10),originalModel:geometry(10),appliedRotation:[0,0,0],parameters:{...parameters},entries:[],result:null,selectedOperationId:null,nextOperationId:1,
+  roughing2dDraft:{},roughing3dDraft:{},model:geometry(10),originalModel:geometry(10),appliedRotation:[0,0,0],parameters:{...parameters},entries:[],result:null,selectedOperationId:null,nextOperationId:1,
   selectedMachine:defaultMachineProfile(),selectedPostProcessor:'mach3',projectSource:null,linkedSTLHandle:null,projectFileHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,projectSessionVersion:0,projectRevision:0,projectAutosaveEnabled:false,projectRecovery:null,projectSaveMessage:'',
   editingId:null,editingDirty:false,draftPending:false,draftNeedsAreaReview:false,rotationPending:false,version:0,selectedFaces:new Set(),cavitySelections:[],profileTabPoints:[],pickingProfileTabs:false,pickingArea:false,
   yaw:-.65,pitch:.8,roll:0,zoom:1,panX:0,panY:0,drag:null,pointerStart:null,faceProjection:null,outlineModel:null,outlineKey:'',draftOutline:null,

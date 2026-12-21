@@ -1,5 +1,6 @@
 import {validateForm3D} from '../../tools/cutter.js';
 import {planFormPrerough,validateFormPrerough} from './form-prerough.js';
+import {assertLeadMotion} from '../leads/lead-motion.js';
 
 export function isFormFinish(p){
  return p?.tool==='form'&&(p.operation==='parallel'||p.operation==='zContour');
@@ -21,11 +22,17 @@ export function validateFormFinish(p,model){
   throw Error('O acabamento 3D com perfil exige um modelo único, três eixos e uma só camada, sem suavização.');
  if(wantsFormRough(p))validateFormPrerough(p);
 }
+function unexpectedMotion(result){
+ const certified=result.finishingLeads&&isFormFinish(result.p)&&result.p.leads?.enabled&&result.leadSignature;
+ if(certified)assertLeadMotion(result);
+ const allowed=certified?['pathFeeds','pathRampEnds','pathContinuations','pathEntryHeights','pathRetractHeights']:[];
+ return Object.keys(result).some(k=>k.startsWith('path')&&k!=='paths'&&!allowed.includes(k)&&result[k]!=null);
+}
 export function assertFormStage(result,inProgram=false){
  const {p}=result;
  if(result.formProgram||!inProgram&&(result.formStage||wantsFormRough(p)))throw formSequenceError();
  if(isFormFinish(p)){
-  if(Object.keys(result).some(k=>k.startsWith('path')&&k!=='paths'&&result[k]!=null))throw formSequenceError();
+  if(unexpectedMotion(result))throw formSequenceError();
   validateFormFinish(p);
   if(!wantsFormRough(p)&&p.zPrecleared!==true)
    throw Error('Confirme o desbaste prévio da região ou ative o pré-desbaste automático.');
@@ -53,7 +60,7 @@ export function assertFormSequence(entries){
   const prev=entries[i-1],rough=prev?.result;
   if(!isFormFinish(p)||stage.formStage!=='finish'||rough?.formStage!=='rough'||
      toolNumber!==p.formFinishNumber||prev.toolNumber!==p.formRoughTool?.toolNumber||
-     [rough,stage].some(r=>r.operations||r.jointStage||Object.keys(r).some(k=>k.startsWith('path')&&k!=='paths'&&r[k]!=null)))
+     [rough,stage].some(r=>r.operations||r.jointStage||unexpectedMotion(r)))
    throw formSequenceError();
   validateFormFinish(p);
   const expected=planFormPrerough({size:stage.modelSize},stage);

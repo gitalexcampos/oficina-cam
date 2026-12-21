@@ -15,6 +15,7 @@ import {translateText} from '../../../src/i18n/i18n.js';
 import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
 import {MCP_TOOLS} from '../../../src/desktop/mcp-schema.js';
+import {linkingCaptions} from '../../../docs/manual/shared/linking-copy.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..');
 const languages=['pt','en','es','de','it','fr'];
@@ -177,7 +178,23 @@ for(const language of languages){
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
- assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,20,'all screenshots work offline');
+ assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,31,'all screenshots work offline');
+ const linkingPages=new Map(articles(html).map(([,id,body])=>[id,body]));
+ assert.match(linkingPages.get('interface'),/href="#operacoes-ligacoes"/);
+ const linkingGuide=linkingPages.get('operacoes');
+ for(const operation of ['gravacao-linha','contorno-externo','desbaste-2d','adaptativo-2d','adaptativo-3d','paralelo-3d','contorno-3d-z','crista-constante']){
+  const section=operation+'-entrada-saida',body=linkingPages.get(operation);
+  assert.ok(linkingGuide.includes('href="#'+section+'"')&&body.includes('id="'+section+'"'),language+' linking '+operation);
+  assert.ok(body.includes('href="#operacoes-ligacoes"')&&body.includes(translateText('Personalizar entrada e saída',language)));
+ }
+ for(const [id,captions] of Object.entries(linkingCaptions)){
+  const bytes=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
+  assert.ok(html.includes(bytes.toString('base64')+'" alt="'+escape(captions[language])+'"'),language+' linking image '+id);
+ }
+ for(const label of ['Otimizar transferências','Unir trechos próximos','Raio horizontal · mm','Raio vertical · mm'])assert.ok(linkingGuide.includes(translateText(label,language)));
+ assert.ok(linkingPages.get('crista-constante').includes(translateText('Reforçar cobertura',language)));
+ assert.ok(linkingPages.get('paralelo-3d').includes('103 → 8'));
+ assert.ok(linkingPages.get('crista-constante').includes('03:16 → 04:28'));
  assert.doesNotMatch(html,/\{\{(?:diagram|screenshot):/);
  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+rel="stylesheet"/,'manual remains standalone');
  for(const [,source] of html.matchAll(/<img[^>]*\bsrc="([^"]+)"/g))assert.ok(source.startsWith('data:'));

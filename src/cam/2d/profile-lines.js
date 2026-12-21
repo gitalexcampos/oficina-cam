@@ -31,14 +31,19 @@ export function lineDisplacement({a,b},p,bottom){
  return [-dy*d,dx*d];
 }
 
-export function validateProfileLines(p,limits){
- const lines=p.profileLines,lateral=isLateralForm(p),sideEntry=lateral||isUndercutTool(p);
+export function validateLineSelection(p){
+ const lines=p.profileLines;
  if(!lines?.length)throw Error('Selecione uma ou mais linhas retas no modelo.');
  if(!Array.isArray(lines)||lines.length>2000||new Set(lines.map(l=>l?.id)).size!==lines.length)throw Error(stale);
  for(const l of lines){
   if(typeof l?.id!=='string'||![l.a,l.b].every(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite))||Math.abs(l.a[2]-l.b[2])>1e-7)throw Error(stale);
   lineDisplacement(l,p);
  }
+}
+
+export function validateProfileLines(p,limits){
+ validateLineSelection(p);
+ const lateral=isLateralForm(p),sideEntry=lateral||isUndercutTool(p);
  if(!['flat','bull','tapered-flat','roundover','form','dovetail','t-slot','keyhole'].includes(p.tool)||p.profileTabs||p.profileWidth||p.assemblyIds||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||
     !['single','multiple'].includes(p.profilePassMode??'multiple')||sideEntry&&p.profilePassMode!=='single')throw Error(optionsError);
  if(!sideEntry&&!((p.profileRampAngle??2)>=.1&&(p.profileRampAngle??2)<=10))throw Error(optionsError);

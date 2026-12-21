@@ -94,9 +94,14 @@ function harness(){
  assert.doesNotThrow(()=>validate(c.readParameters(),model));
  c.startNewOperation('scallop',()=>{});c.$('operation-confirm-discard').click();
  assert.equal(c.$('scallopHeight').value,'0.05');
+ assert.equal(c.$('scallopRefine').checked,false);
+ assert.ok(!Object.hasOwn(c.readParameters(),'scallopRefine'));
+ c.$('scallopRefine').checked=true;
+ assert.equal(c.readParameters().scallopRefine,true);
  assert.equal(c.$('meshTolerance').value,'0.15');
  leave();c.$('operation-confirm-discard').click();
  c.startNewOperation('parallel',()=>{});
+ assert.ok(!Object.hasOwn(c.readParameters(),'scallopRefine'));
  assert.equal(c.readParameters().meshTolerance,.1);
  assert.equal(c.readParameters().depth,1);
  assert.equal(c.entries.length,0);
@@ -104,15 +109,18 @@ function harness(){
 }
 {
  const {context:c}=harness();
- c.applyParameterInputs({...base,operation:'scallop',scallopHeight:.037,zPrecleared:true,zSlopeMin:3,zSlopeMax:48,zRegion:[[1,1],[9,8]]});
+ c.applyParameterInputs({...base,operation:'scallop',scallopHeight:.037,scallopRefine:true,zPrecleared:true,zSlopeMin:3,zSlopeMax:48,zRegion:[[1,1],[9,8]]});
  c.result=null;
  assert.equal(c.saveOperation({allowPending:true}),true);
  c.editOperation(1);
  assert.equal(Number(c.$('scallopHeight').value),.037);
+ assert.equal(c.$('scallopRefine').checked,true);
+ c.$('scallopRefine').checked=false;
  assert.equal(c.$('zPrecleared').checked,true);
  c.$('scallopHeight').value='.062';c.invalidate();
  assert.equal(c.saveOperation({allowPending:true}),true);
  assert.equal(c.entries[0].parameters.scallopHeight,.062);
+ assert.ok(!Object.hasOwn(c.entries[0].parameters,'scallopRefine'));
  assert.equal(c.entries[0].parameters.zSlopeMax,48);
  assert.deepEqual(plain(c.entries[0].parameters.zRegion),[[1,1],[9,8]]);
 }

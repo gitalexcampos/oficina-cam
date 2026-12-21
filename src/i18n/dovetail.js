@@ -2115,6 +2115,14 @@ export const I18N_DOVETAIL={
   "fr": "Utilisez la fraise à queue d’aronde en gravure sur ligne 3 axes ou sur des lignes droites dans Contour 2D.",
   "ru": "Используйте фрезу «ласточкин хвост» для 3-осевой гравировки по линии или для прямых линий в операции «2D-контур»."
  },
+ "Selecione arestas retas horizontais. O traço usa a projeção em XY e a profundidade a partir do topo do bloco.": {
+  "en": "Select straight horizontal edges. Trace uses their XY projection and measures depth from the stock top.",
+  "es": "Seleccione aristas rectas horizontales. El grabado sigue su proyección en XY y mide la profundidad desde la parte superior del bloque.",
+  "de": "Wählen Sie gerade, waagerechte Kanten. Die Gravur folgt der XY-Projektion. Die Tiefe wird ab der Rohteiloberseite gemessen.",
+  "it": "Seleziona spigoli rettilinei orizzontali. L’incisione segue la proiezione XY e misura la profondità dalla sommità del grezzo.",
+  "fr": "Sélectionnez des arêtes rectilignes horizontales. La gravure suit leur projection XY. La profondeur est mesurée depuis le dessus du brut.",
+  "ru": "Выберите прямые горизонтальные кромки. Гравировка следует их проекции в XY. Глубина отсчитывается от верха заготовки."
+ },
  "Selecione uma ou mais linhas retas no modelo.": {
   "en": "Select one or more straight lines on the model.",
   "es": "Seleccione una o varias líneas rectas en el modelo.",

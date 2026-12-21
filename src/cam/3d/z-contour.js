@@ -315,7 +315,7 @@ function commonEdge(vertices,point){
  return null;
 }
 
-export function generateZContour(model,p,{origin,limits},progress=()=>{}){
+export function generateZContour(model,p,{origin,limits,leadProof},progress=()=>{}){
  if(!p.zPrecleared)throw Error(Z_CONTOUR_PRECLEAR_MESSAGE);
  const profile=finishingProfile(p);
  const {areas,facets}=zContourFacets(model,p,limits,{profile});
@@ -354,16 +354,33 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
   if(toolOracle.violation([a[0],a[1],a[2]-shell],[b[0],b[1],b[2]-shell],true)>0)return false;
   return assembly.every(({height,oracle})=>oracle.violation([a[0],a[1],a[2]+height],[b[0],b[1],b[2]+height],true)<=0);
  };
+ if(leadProof)leadProof.clear=clear;
+ // Keep provenance only while planning. A close pair of endpoints can be
+ // on opposite lips of an excluded face or on two unrelated walls.
+ const endsOfCuts=leadProof?.fragments?new WeakMap():null;
+ if(endsOfCuts)leadProof.adjacent=(a,b)=>{
+  const u=endsOfCuts.get(a),v=endsOfCuts.get(b);
+  if(!u||!v||a[2]!==b[2]||u.side!==v.side)return false;
+  if(u.facet===v.facet)return true;
+  const common=u.vertices.filter(c=>v.vertices.some(d=>c.every((x,i)=>Math.abs(x-d[i])<1e-7)));
+  return common.length===2;
+ };
  for(let plane=top;;plane=Math.max(bottom,plane-step)){
   const z=oz+plane/1000,edges=[],ends=[],segments=sections?sections(z):[
    ...cadContourSections(patches,z),...zContourLevelSegments(remaining,z,radius,offset,profile)
   ];
-  const uncovered=new Map();let discarded=0;
+  const uncovered=new Map();let discarded=0,witness;
   const visit=(a,b,c,d,depth,from,to)=>{
    if(++examined>600000)throw Error('Contorno 3D em Z: a região excedeu o limite de verificação. Divida a seleção ou aumente o passo.');
    if(distance(a,b)<.001)return;
    const contained=areas.every(area=>area.segmentClearance(mix(c,a,.002),mix(d,b,.002))>=0);
-   if(contained&&clear(a,b)){edges.push([a,b]);if(from)ends.push({...from,point:a});if(to)ends.push({...to,point:b});return;}
+   if(contained&&clear(a,b)){
+    edges.push([a,b]);
+    if(endsOfCuts){endsOfCuts.set(a,witness);endsOfCuts.set(b,witness);}
+    if(from)ends.push({...from,point:a});
+    if(to)ends.push({...to,point:b});
+    return;
+   }
    const middle=snap(mix(a,b,.5),z);
    if(depth<14&&distance(a,b)>Math.max(.018,p.meshTolerance/2)&&
     (clear(a,a)||clear(b,b)||clear(middle,middle))){
@@ -372,6 +389,7 @@ export function generateZContour(model,p,{origin,limits},progress=()=>{}){
    }else discarded++;
   };
   for(const {centers:[a,b],contacts:[c,d],facet,vertices,side} of segments){
+   if(endsOfCuts)witness={facet,side,vertices};
    const before=discarded;
    visit(snap(a,z),snap(b,z),c,d,0,{facet,side,vertices,contact:c},{facet,side,vertices,contact:d});
    // The unused normal of a vertical facet is not missing coverage if its

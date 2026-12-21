@@ -4,7 +4,7 @@ import {translateText} from '../i18n/i18n.js';
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.fourAxis='M8 9h16c6 0 6 15 0 15H8c-6 0-6-15 0-15 M8 9c6 0 6 15 0 15 M1 16.5h4m3 0h4m3 0h4m3 0h4m3 0h2 M17 4c8 2 9 24 0 26m0-5v5l5 1';
@@ -134,12 +134,13 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  page('library','Fresas',library.element);if(presetLibrary)page('presetlibrary','Presets',presetLibrary.element);
  page('orientation','Orientação',q('.rotation-panel'));page('origin','Zero G54',q('.origin-section'));page('stock','Bloco',$('marginX').closest('section'));if(machineLibrary)page('machine','Máquina',machineLibrary.element);if(fixtures)page('fixtures','Fixadores',fixtures.element);
  const strategy=$('parallelAngle').closest('section');page('strategy','Passadas',strategy);page('tool','Ferramenta',$('tool').closest('section'));page('area','Geometria',$('area-fields'));page('heights','Alturas',$('limits-section'));
+ if(leadUI)page('linking','Ligações',leadUI.element);
  pages.heights.node.prepend($('operation-clearance'));
  const strategyPicker=strategy.querySelector('.operation-picker'),strategyName=make('p','operation-strategy-name');strategyName.id='operation-strategy-name';strategyName.hidden=true;strategyName.setAttribute('aria-label','Estratégia da operação');strategyPicker.after(strategyName);
  const operationTools=q('.operation-library'),operationPresets=$('material-presets');strategyName.after(...[$('drill-controls'),operationTools,operationPresets].filter(Boolean));
  const toolWarning=make('p','tool-number-warning');toolWarning.id='tool-number-warning';toolWarning.hidden=true;toolWarning.setAttribute('role','status');toolWarning.setAttribute('aria-live','polite');pages.tool.node.querySelector('h2').after(toolWarning);
  const draft=q('.draft-fields'),save=$('save-operation').parentElement,resultbar=q('.resultbar');
- const operationFooter=make('div','operation-footer');save.prepend($('generate'));save.append($('cancel-calc'),$('discard-edit'));operationFooter.append(draft,save,$('calculation-status'),resultbar,$('planar-wall-warning'),$('limits-result'),$('fixture-planning-warning'),$('contour-result'),$('adaptive3d-result'),$('mesh-result'));inspector.append(operationFooter);operationFooter.hidden=true;
+ const operationFooter=make('div','operation-footer');save.prepend($('generate'));save.append($('cancel-calc'),$('discard-edit'));operationFooter.append(draft,save,$('calculation-status'),resultbar,$('planar-wall-warning'),$('limits-result'),$('fixture-planning-warning'),$('contour-result'),$('adaptive3d-result'),$('mesh-result'));if(typeof leadUI!=='undefined'&&leadUI)operationFooter.append(leadUI.warning);inspector.append(operationFooter);operationFooter.hidden=true;
  const exportPanel=q('.export-panel');page('output','G-code',exportPanel);
  const notice=q('.notice');pages.output.node.append(notice);
  const statusbar=make('footer','app-status','<progress id="calculation-progress" max="1" aria-labelledby="calculation-status" hidden></progress>');
@@ -234,7 +235,19 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  // tabs remain ordinary editing; the separate preset editor guards its draft.
  function canLeave(next,options,resume){if(options.force||active===null||active===next)return true;if(active==='library'&&presetLibrary?.hasUnsavedChanges?.())selectTab('presetlibrary',{force:true});const allowed=beforePanelChange(next,{current:active,reason:options.reason??(next===null?'close':'switch'),resume})!==false;if(!allowed&&active==='library')showPresetReview();return allowed;}
  function close(options={}){if(!canLeave(null,options,()=>close({...options,force:true})))return false;pauseSimulation();inspector.hidden=true;main.classList.remove('inspector-open');active=null;libraryReturnContext=false;libraryReturn.hidden=true;for(const b of ribbon.querySelectorAll('[data-panel][aria-expanded]'))b.setAttribute('aria-expanded','false');$('app-settings-button')?.setAttribute('aria-expanded','false');returnFocus?.focus({preventScroll:true});onPanelChange(null);return true;}
+ function operationPages(){
+  return ['strategy','tool','area','heights',...(leadUI?.available()?['linking']:[])];
+ }
+ function syncLinkingTab(){
+  if(active!=='operation'||!leadUI||!!$('tab-linking')===leadUI.available())return;
+  const current=sets.operation.pages.find(id=>!pages[id].node.hidden);
+  open('operation',current==='linking'?'strategy':current,{force:true});
+ }
  function open(which,tab,options={}){
+  if(which==='operation'&&pages.linking){
+   sets.operation.pages=operationPages();
+   if(tab==='linking'&&!sets.operation.pages.includes(tab))tab='strategy';
+  }
   if(which==='setup'&&!tab&&ribbon.dataset.workbench!=='xyz')tab='stock';
   if(typeof isAssembly==='function'&&isAssembly()){
    if(which==='model'||which==='setup'&&(!tab||tab==='orientation')){which='setup';tab='stock';}
@@ -439,6 +452,6 @@ export function initWorkspace({getModelActions=()=>[],isAssembly=()=>false,libra
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
  const getViewState=()=>({workbench:currentWorkbench(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();setWorkbench(state?.workbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
+ const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
 }

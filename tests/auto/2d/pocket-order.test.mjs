@@ -18,9 +18,9 @@ const base={operation:'contours2d',tool:'flat',diameter:4,flute:12,reach:25,step
  meshMode:'adaptive',meshTolerance:.05,feed:1100,plunge:250,rpm:15000,safe:6,depth:1.5,allowance:0,
  marginX:0,marginY:0,top:0,bottomMargin:0,direction:'x',originRef:'stock',originPoint:0,
  originZ:'stock-top',limitTopRef:'stock-top',limitBottomRef:'model-bottom',contourMultiLayer:true};
-const encoded=result=>ncMotionRecords(gcode(result).split(/\r?\n/));
-function extractTransfers(result){
- const {start,moves}=encoded(result),travel=[];
+const encoded=(result,options)=>ncMotionRecords(gcode(result,options).split(/\r?\n/));
+function extractTransfers(result,nc=encoded(result)){
+ const {start,moves}=nc,travel=[];
  let from=start;
  for(const [mode,...to] of moves){
   if(Math.abs(to[0]-from[0])>400){
@@ -74,7 +74,7 @@ test('DXF: the old order is unchanged while two pockets 500 mm apart need only o
 
 // A solid mesh with two 20 mm pockets. The support grid of the second
 // pocket must be addressed in the original stock frame, not at x=0.
-function meshPlate(){
+function meshPlate(left=6,right=left,pitch=500){
  const triangles=[];
  const quad=(a,b,c,d)=>triangles.push([...a,...b,...c],[...a,...c,...d]);
  function rectangle(x0,y0,x1,y1,z){
@@ -87,15 +87,142 @@ function meshPlate(){
    quad(a,b,[b[0],b[1],z],[a[0],a[1],z]);
   }
  }
- const xs=[0,5,25,505,525,530],ys=[0,5,25,30];
+ const width=pitch+30,xs=[0,5,25,pitch+5,pitch+25,width],ys=[0,5,25,30];
  for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
   const pocket=j===2&&(i===2||i===4);
-  const points=rectangle(xs[i-1],ys[j-1],xs[i],ys[j],pocket?-6:0);
+  const points=rectangle(xs[i-1],ys[j-1],xs[i],ys[j],pocket?-(i===2?left:right):0);
   if(pocket)walls(points,0);
  }
- walls(rectangle(0,0,530,30,-8),0);
- return {size:[530,30,8],triangles};
+ const thickness=Math.max(left,right)+2;
+ walls(rectangle(0,0,width,30,-thickness),0);
+ return {size:[width,30,thickness],triangles};
 }
+
+// Issue #8: the projected silhouette is one rectangle, but its cuttable
+// region at Z -4 consists of two openings. Check the posted motion too.
+for(const areaMode of ['faces','silhouette']){
+ test(`STL ${areaMode}: 4 mm stepdowns finish each pocket before the 500 mm transfer in Estlcam`,()=>{
+  const model=meshPlate(12);
+  const areaFaces=model.triangles.flatMap((t,i)=>t[2]===-12&&t[5]===-12&&t[8]===-12?[i]:[]);
+  const p={...base,depth:4,flute:16,areaMode,...(areaMode==='faces'?{areaFaces}:{silhouetteSide:'inside'})};
+  const post={postProcessor:'estlcam'};
+  const legacy=generate(model,p),layer=generate(model,{...p,contourOrder:'layer'});
+  const oldNC=encoded(layer,post);
+  assert.deepEqual(oldNC,encoded(legacy,post));
+  assert.equal(extractTransfers(layer,oldNC).length,3);
+  const result=generate(model,{...p,contourOrder:'cavity'}),nc=encoded(result,post);
+  assert.equal(extractTransfers(result,nc).length,1);
+  assert.equal(result.contours.coverage.remainingCells,0);
+  const batches=[];
+  for(const [kind,x,y,z] of nc.moves){
+   if(kind!=='G1'||z>=0)continue;
+   const center=x<250?15:515;
+   assert.ok(Math.abs(x-center)<=8&&Math.abs(y-15)<=8,'tool stays inside its 20 mm pocket');
+   if(batches.at(-1)?.center!==center||batches.at(-1).z!==z)batches.push({center,z});
+  }
+  assert.equal(batches.length,6);
+  for(const center of [15,515])
+   assert.deepEqual(batches.filter(b=>b.center===center).map(b=>b.z),[-4,-8,-12]);
+  const entry={name:'Desbaste 2D',toolNumber:1,parameters:{...p,contourOrder:'cavity'}};
+  const reopened=parseProject(serializeProject({name:'Two pockets',originalModel:model,rotation:[0,0,0],
+   setup:{},tools:[],draft:entry,operations:[{id:1,...entry}]}));
+  const saved=reopened.operations[0].parameters;
+  assert.equal(saved.contourOrder,'cavity');
+  assert.equal(saved.areaMode,areaMode);
+  assert.deepEqual(encoded(generate(reopened.originalModel,saved),post),nc);
+ });
+}
+
+test('STL silhouette: a shallower pocket stops at its own floor without truncating the deeper one',()=>{
+ const model=meshPlate(8,12);
+ const p={...base,depth:4,flute:16,areaMode:'silhouette',silhouetteSide:'inside',contourOrder:'cavity'};
+ const result=generate(model,p);
+ assert.equal(extractTransfers(result).length,1);
+ for(const [left,expected] of [[true,[-4,-8]],[false,[-4,-8,-12]]]){
+  const levels=result.paths.filter(row=>(row[0][0]<250)===left).map(row=>row[0][2]);
+  assert.deepEqual([...new Set(levels)],expected);
+ }
+});
+
+test('STL silhouette: clear the common top before the two independent pockets appear',()=>{
+ const model=meshPlate(12,12,52);
+ const p={...base,top:4,depth:4,flute:20,areaMode:'silhouette',silhouetteSide:'inside',contourOrder:'cavity'};
+ const result=generate(model,p);
+ const split=result.paths.findIndex(row=>row[0][2]<0);
+ assert.ok(split>0);
+ assert.ok(result.paths.slice(0,split).some(row=>row.some(([x])=>x<25)&&row.some(([x])=>x>57)));
+ const pockets=result.paths.slice(split);
+ assert.ok(pockets.every(row=>row[0][2]<0),'never return to the shared top after descending');
+ const sides=pockets.map(row=>row[0][0]<41);
+ assert.equal(sides.filter((s,i)=>i&&s!==sides[i-1]).length,1);
+ for(const side of [true,false]){
+  const levels=pockets.filter((_,i)=>sides[i]===side).map(row=>row[0][2]);
+  assert.deepEqual([...new Set(levels)],[-4,-8,-12]);
+ }
+});
+test('Outside silhouette: keep both strips separate with negative stock coordinates and a rotated work origin',()=>{
+ const model={size:[32,20,9],triangles:[[0,0,0,32,0,0,32,20,0],[0,0,0,32,20,0,0,20,0]]};
+ const p={...base,marginX:10,marginY:0,depth:4,areaMode:'silhouette',silhouetteSide:'outside',allowance:.3,
+  originAxis:'y-',originRef:'custom',originX:7.25,originY:3.5};
+ for(const contourOrder of ['cavity','layer']){
+  const result=generate(model,{...p,contourOrder});
+  const sides=result.paths.map(row=>row[0][0]<0);
+  assert.equal(sides.filter((side,i)=>i&&side!==sides[i-1]).length,contourOrder==='cavity'?1:3);
+  for(const side of [true,false]){
+   const paths=result.paths.filter((_,i)=>sides[i]===side);
+   assert.deepEqual([...new Set(paths.map(row=>row[0][2]))],[-4,-8,-8.7]);
+   assert.ok(paths.every(row=>row.every(([x,y])=>y>=2&&y<=18&&(side?x>=-8&&x<=-2.3:x>=34.3&&x<=40))));
+  }
+  assert.equal(result.contours.coverage.remainingCells,0);
+  assert.equal(result.pathDirectLinks.length,result.paths.length);
+  assert.ok(encoded(result,{postProcessor:'estlcam'}).moves.length>0);
+ }
+});
+
+test('Projected pockets replay their own stock for short flutes and do not descend through a finished floor',()=>{
+ const model=meshPlate(8,12,52);
+ const p={...base,areaMode:'silhouette',depth:4,flute:6,shankDiameter:5,contourOrder:'cavity'};
+ const result=generate(model,p);
+ assert.ok(result.contours.wallClearance.active);
+ assert.equal(result.contours.targetZ,-14);
+ assert.deepEqual(result.contours.sequence.map(({index,z})=>[index,z]),[[1,-4],[1,-8],[2,-4],[2,-8],[2,-12]]);
+ for(const {firstPath,paths,index,z} of result.contours.sequence){
+  assert.equal(result.pathDirectLinks[firstPath],null);
+  const center=index===1?15:67,r=z<-6?2.5:2;
+  for(const row of result.paths.slice(firstPath,firstPath+paths))
+   for(const [x,y] of row)assert.ok(Math.max(Math.abs(x-center),Math.abs(y-15))<=10-r);
+ }
+ assert.equal(result.contours.coverage.remainingCells,0);
+ assert.ok(gcode(result,{postProcessor:'estlcam'}).length);
+});
+
+test('Roughing links: mesh faces, silhouette, and cavities preserve per-pocket Z order and short-flute clearance',()=>{
+ const model=meshPlate(8,12,52);
+ const areaFaces=model.triangles.flatMap((t,i)=>[-8,-12].includes(t[2])&&t[2]===t[5]&&t[2]===t[8]?[i]:[]);
+ const areaCavities=[15,67].map(x=>detectCavity(model,{x,y:15}));
+ for(const selection of [{areaMode:'faces',areaFaces},{areaMode:'silhouette'},{areaMode:'cavity',areaCavities}]){
+  const p={...base,...selection,depth:4,flute:6,shankDiameter:5,contourOrder:'cavity'};
+  const leads={enabled:true,entry:{mode:'required',kind:'point',x:67,y:15},exit:{mode:'required',kind:'point',x:15,y:14}};
+  const r=generate(model,{...p,leads});
+  assert.equal(r.contours.wallClearance.active,true);
+  assert.equal(r.contours.coverage.remainingCells,0);
+  assert.deepEqual(r.contours.sequence.map(s=>[s.index,s.z]),[[1,-4],[1,-8],[2,-4],[2,-8],[2,-12]]);
+  for(const {index,z,firstPath,paths} of r.contours.sequence){
+   if(index===1)assert.deepEqual(r.paths[firstPath+paths-1].at(-1),[15,14,z]);
+   else assert.deepEqual(r.paths[firstPath][0],[67,15,z]);
+  }
+  assert.ok(encoded(r,{postProcessor:'estlcam'}).moves.some(([kind,x,y])=>kind==='G0'&&x===67&&y===15));
+ }
+});
+
+test('Roughing links: the selected position follows the second pocket after a common top splits',()=>{
+ const model=meshPlate(12,12,52);
+ const p={...base,top:4,depth:4,flute:20,areaMode:'silhouette',silhouetteSide:'inside',contourOrder:'cavity'};
+ const r=generate(model,{...p,leads:{enabled:true,entry:{mode:'required',kind:'point',x:67,y:15}}});
+ assert.deepEqual(r.leadMarkers.filter(m=>m.requested).map(m=>m.actual),[[67,15,0],[67,15,-4],[67,15,-8],[67,15,-12]]);
+ assert.equal(r.contours.coverage.remainingCells,0);
+});
+
 test('Mesh: preserve exact cavities, floor heights and retract at each batch boundary',()=>{
  const model=meshPlate();
  const areaCavities=[15,515].map(x=>detectCavity(model,{x,y:15}));

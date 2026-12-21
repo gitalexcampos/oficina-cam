@@ -1,4 +1,5 @@
 import {stockBottom,stockMargins} from '../../geometry/stock.js';
+import {lateralLeads} from '../leads/lateral.js';
 import {validateSlotSetup} from './slot-tools.js';
 import {cutterProfile,getToolReach,isSlotTool,isUndercutTool} from '../../tools/cutter.js';
 
@@ -111,5 +112,5 @@ export function planDovetailMale(channels,size,p,z){
  }
  paths.push(frame.pass(-1,offset,head.radius,z),frame.pass(1,offset,head.radius,z,true));
  const roughPaths=p.jointRoughing==='none'?[]:roughPasses(frame,section,p,z,head.radius);
- return {paths,roughPaths,section,axis:frame.axis,center:frame.center};
+ return {...lateralLeads(channels,paths,p),roughPaths,section,axis:frame.axis,center:frame.center};
 }

@@ -3,6 +3,7 @@ import {stepParallelFacesForModel,stepPocketFloorsForModel,stepPocketFloorAt,ste
 import {drillHoleFromProfile,detectedDrillProfile} from '../cam/2d/drilling.js';
 import {selectedCADProfiles,cadProfileParameters} from '../cam/2d/profile-2d.js';
 import {remapProjectRegions} from './project-regions.js';
+import {leadPositionRefs} from '../cam/leads/options.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {rotateModel} from '../cam/engine.js';
 import {assemblyWarnings,replaceAssemblySource} from '../assembly/assembly.js';
@@ -17,6 +18,9 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
  function remap(parameters){
   const region=remapProjectRegions(previousModel,rotated,parameters);
   if(Object.hasOwn(region.parameters,'zPrecleared'))region.parameters.zPrecleared=false;
+  // STEP face matching replaces the mesh review flag. Preserve any pending
+  // lead review independently, even if the face itself is still available.
+  const reviewLeads=region.parameters.leads?.enabled&&leadPositionRefs(region.parameters.leads).some(ref=>ref.id==='review');
   if(parameters.areaMode==='model-lines'){
    const before=parameters.profileLines??[];
    try{
@@ -27,7 +31,7 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
   if(parameters.cadFaces?.length){
    const kept=source?.step?parameters.cadFaces.filter(id=>isCADFaceAvailable(rotated,id)):[],lostCount=parameters.cadFaces.length-kept.length;
    const updated={...region.parameters,cadFaces:kept};
-   return {...region,parameters:updated,needsAreaReview:lostCount>0||(['zContour','scallop'].includes(parameters.operation)&&!!(parameters.zRegion||parameters.areaCavities?.length)),keptCount:kept.length,lostCount};
+   return {...region,parameters:updated,needsAreaReview:lostCount>0||!!reviewLeads||(['zContour','scallop'].includes(parameters.operation)&&!!(parameters.zRegion||parameters.areaCavities?.length)),keptCount:kept.length,lostCount};
   }
   if(parameters.cadParallelFaces?.length){
    if(!parallelFaces){
@@ -38,7 +42,7 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
    });
    if(source?.step)updated.cadParallelFaces=kept;else delete updated.cadParallelFaces;
    const lostCount=parameters.cadParallelFaces.length-kept.length;
-   return {...region,parameters:updated,needsAreaReview:lostCount>0,keptCount:kept.length,lostCount};
+   return {...region,parameters:updated,needsAreaReview:lostCount>0||!!reviewLeads,keptCount:kept.length,lostCount};
   }
   if(['drill','bore','thread','screwSeat','tap'].includes(parameters.operation)){
    const holes=parameters.drillHoles??[];

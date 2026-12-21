@@ -377,10 +377,20 @@ export function createEngagementRoughing({model,p,top,origin,bounds,grid,append,
   }
   for(const component of components){
    if(component.external||coverage.complete())continue;
-   const center=component.seed.slice(0,2).map(snap),orbit=p.adaptiveHelixDiameter/2;
+   let center=component.seed.slice(0,2).map(snap);
+   const orbit=p.adaptiveHelixDiameter/2;
    if(kind==='fine'&&certifiedAir(stock,center,center))continue;
    if(room(...center)<clearance+orbit+.002)continue;
-   const entry=helix(center,orbit,upperZ,z,Math.tan(Math.PI*p.adaptiveRampAngle/180),tolerance,snap,safe);
+   const pilot=point=>helix(point,orbit,upperZ,z,Math.tan(Math.PI*p.adaptiveRampAngle/180),tolerance,snap,safe);
+   let entry;
+   if(component.leadSeed){
+    const candidate=component.leadSeed.map(snap);
+    if(room(...candidate)>=clearance+orbit+.002&&!(kind==='fine'&&certifiedAir(stock,candidate,candidate))){
+     entry=pilot(candidate);
+     if(entry)center=candidate;
+    }
+   }
+   entry??=pilot(center);
    if(!entry)continue;
    const {path,ring}=entry,anchors=[];
    for(let i=0;i<ring.length;i++){

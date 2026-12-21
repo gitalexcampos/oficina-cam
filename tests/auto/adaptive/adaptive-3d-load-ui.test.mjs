@@ -34,7 +34,7 @@ const editor=vm.createContext({
  projectDefaultParameters:{adaptiveEngagement:true,adaptiveStrategy:'trochoidal'},selectedFaces:new Set(),selectedCavities:()=>[],
  invalidate(){editor.updateMeshUI();},structuredClone,status(){}
 });
-for(const name of ['readParameters','applyParameterInputs','updateMeshUI','resetDraft','adaptiveStrategyName','adaptiveEngagementStatus']){
+for(const name of ['readParameters','applyParameterInputs','updateMeshUI','resetDraft','changeRoughing3dStrategy','adaptiveStrategyName','adaptiveEngagementStatus']){
  const start=source.indexOf('function '+name+'(');
  assert.ok(start>=0,name);
  for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
@@ -62,6 +62,7 @@ assert.equal(field('adaptive-load-caption').textContent,'Carga radial · mm');
 assert.equal(field('adaptiveLoad').max,'2');
 assert.equal(field('adaptive-engagement-hint').hidden,false);
 const saved=structuredClone(editor.readParameters());
+assert.equal(saved.contourOrder,'layer','legacy roughing keeps its previous machining order');
 assert.equal(saved.adaptiveEngagement,true);
 assert.equal(saved.adaptiveStrategy,undefined);
 assert.equal(saved.adaptiveLoad,.8);
@@ -175,8 +176,10 @@ opened.operations=[];
 assert.equal(JSON.parse(serializeProject(opened)).version,2);
 opened.draft.parameters={...saved,adaptiveLoad:null};
 assert.equal(parseProject(serializeProject(opened)).draft.parameters.adaptiveEngagement,true);
+// Isolate the invalid engagement mode when changing operations. Parallel has no pocket order.
 for(const bad of [{operation:'parallel'},{restMachining:true},{adaptiveEngagement:'true'}]){
  opened.draft.parameters={...saved,...bad};
+ if(bad.operation==='parallel')delete opened.draft.parameters.contourOrder;
  assert.throws(()=>serializeProject(opened),/Adaptativo 3D/);
 }
 const report=editor.adaptiveEngagementStatus({p:saved,adaptive3d:{mainLayers:2,fineLayers:3,

@@ -2,6 +2,7 @@ import {stockBottom,stockMargins} from '../../geometry/stock.js';
 import {cutterProfile,isLateralForm} from '../../tools/cutter.js';
 import {lateralChannelPath} from './dovetail-trace.js';
 import {lineDisplacement} from './profile-lines.js';
+import {lateralLeads} from '../leads/lateral.js';
 
 const invalid='Use uma linha reta aberta com entrada pela borda do bloco e uma única passagem em Z.';
 const unsafe='Saída lateral da fresa não comprovada. Recalcule o percurso antes de exportar.';
@@ -14,7 +15,7 @@ const boundsFor=(size,p)=>stockMargins(p).map((m,i)=>[-m,size[i]+m]);
 
 export function validateFormLateral(p,model){
  const contour=p.operation==='profile2d'&&p.areaMode==='model-lines'&&p.profilePassMode==='single';
- const trace=p.operation==='trace'&&p.areaMode==='dxf-profile';
+ const trace=p.operation==='trace'&&['dxf-profile','model-lines'].includes(p.areaMode);
  if(!isLateralForm(p)||!(trace||contour)||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||
     p.jointType!==undefined||p.slotMode!==undefined||p.assemblyIds!==undefined||model?.assemblyParts||
     contour&&(p.profileWidth||p.profileTabs||p.limitBottomRef==='spoilboard'))throw Error(invalid);
@@ -122,7 +123,7 @@ const envelopeRadius=(p,profile)=>Math.max(profile.assemblyRadius,p.shankDiamete
 // mutable operation parameters. A program may only raise the shared safe Z.
 function proofInputs(size,p){
  return JSON.stringify([size,stockMargins(p),p.top,p.bottomMargin??0,p.formProfile,p.reach,p.shankDiameter,
-  p.holderDiameter,p.holderLength,p.operation,p.operation==='trace'?p.dxfProfileIds:p.profileLines]);
+  p.holderDiameter,p.holderLength,p.operation,p.areaMode==='model-lines'?p.profileLines:p.dxfProfileIds]);
 }
 
 export function planFormLateral(channels,size,p,z){
@@ -140,23 +141,23 @@ export function planFormLateral(channels,size,p,z){
   provePass(row,edge,bounds,envelope,section);
   return row;
  });
- return {paths,formLateral:{channels,shifts,proof:proofInputs(size,p),minSafe:p.safe},p:{...p,pathControl:'exact'}};
+ return {...lateralLeads(channels,paths,p),formLateral:{channels,shifts,proof:proofInputs(size,p),minSafe:p.safe},p:{...p,pathControl:'exact'}};
 }
 
 // Replay the proof in work coordinates at NC precision. Never accept
 // alternate link, ramp, continuity, arc or per-segment motion metadata.
 export function assertFormLateral(result,z,limits,round){
  const {p,paths,modelSize,formLateral}=result,channels=formLateral?.channels;
- const contour=p.operation==='profile2d',ids=contour?p.profileLines:p.dxfProfileIds;
+ const lines=p.areaMode==='model-lines',ids=lines?p.profileLines:p.dxfProfileIds;
  if(!isLateralForm(p)||result.dovetailTrace||p.pathControl!=='exact'||!Array.isArray(channels)||!channels.length||
     !Array.isArray(ids)||ids.length!==channels.length||!Array.isArray(paths)||paths.length!==channels.length||
     formLateral.proof!==proofInputs(modelSize,p)||!(p.safe>=formLateral.minSafe)||
     result.limits?.assumesClearedAbove!==false||result.limits.stockTop!==p.top||
     Object.keys(result).some(k=>k.startsWith('path')&&k!=='paths'&&result[k]!=null)||
     !(z>=limits.bottom-1e-9&&z<=limits.top+1e-9&&z<p.top&&round([0,0,p.safe])[2]>p.top))throw Error(unsafe);
- if(contour&&channels.some(([a,b],i)=>[a,b].some((q,j)=>q.some((v,k)=>ids[i][j?'b':'a'][k]!==v))))throw Error(unsafe);
+ if(lines&&channels.some(([a,b],i)=>[a,b].some((q,j)=>q.some((v,k)=>ids[i][j?'b':'a'][k]!==v))))throw Error(unsafe);
  const plan=planFormLateral(channels,modelSize,p,z);
- if(JSON.stringify(plan.formLateral.shifts)!==JSON.stringify(formLateral.shifts))throw Error(unsafe);
+ if(plan.lateralLeadProof!==result.lateralLeadProof||JSON.stringify(plan.formLateral.shifts)!==JSON.stringify(formLateral.shifts))throw Error(unsafe);
  const profile=cutterProfile(p),bounds=boundsFor(modelSize,p),envelope=envelopeRadius(p,profile);
  const section=sectionAt(modelSize,p,profile,round([0,0,z])[2]);
  for(const [i,row] of paths.entries()){

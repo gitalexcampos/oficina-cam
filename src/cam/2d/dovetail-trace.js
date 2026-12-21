@@ -1,4 +1,5 @@
 import {lineDisplacement} from './profile-lines.js';
+import {lateralLeads} from '../leads/lateral.js';
 import {planDovetailMale} from './dovetail-male.js';
 import {stockMargins} from '../../geometry/stock.js';
 import {hangerPaths,validateSlotMode,validateSlotSetup} from './slot-tools.js';
@@ -16,7 +17,7 @@ export function validateDovetailTrace(p){
  if(p.jointType!==undefined&&(!['male','female'].includes(p.jointType)||contour))throw Error(isSlotTool(p)?'Escolha Macho ou Fêmea para o encaixe.':'Escolha Macho ou Fêmea para a fresa rabo de andorinha.');
  if(isSlotTool(p))validateSlotMode(p);
  else if(p.slotMode!==undefined)throw Error('Configuração de canal ou encaixe incompatível com a ferramenta.');
- if(!isUndercutTool(p)||!contour&&(p.operation!=='trace'||p.areaMode!=='dxf-profile')||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||p.assemblyIds!==undefined)
+ if(!isUndercutTool(p)||!contour&&(p.operation!=='trace'||!['dxf-profile','model-lines'].includes(p.areaMode))||p.rotaryAngle!==undefined||p.cylinderTrace||p.rotaryFinish||p.assemblyIds!==undefined)
   throw Error(isSlotTool(p)?'Escolha uma linha reta de 3 eixos na Gravação em Linha ou no Contorno 2D.':'Use a fresa rabo de andorinha na Gravação em Linha de 3 eixos ou em linhas retas no Contorno 2D.');
 }
 
@@ -73,6 +74,7 @@ export function lateralChannelPath([a,b],bounds,radius,z,shift=[0,0],blindRadius
 // fixtures and the machine's holder are always shared with the finish stage.
 export function jointRoughParameters(p){
  const tool=p.jointRoughTool,rough={...p,tool:'flat',depth:p.jointStepdown,step:p.jointStepover};
+ delete rough.leads;
  for(const key of Object.keys(rough))if(key.startsWith('joint')||key.startsWith('slot')||['neckCutting','keyholePlunge','neckDiameter','neckLength','dovetailAngle'].includes(key))delete rough[key];
  for(const key of ['diameter','flute','flutes','shankDiameter','reach','rpm','feed','plunge','toolNumber','name','id']){
   if(tool[key]!=null)rough[key]=tool[key];else delete rough[key];
@@ -112,34 +114,32 @@ export function planDovetailTrace(channels,size,p,z){
  const shoulderTouches=depth>=shoulder-epsilon&&p.shankDiameter>2*head.radiusAtHeight(p.flute);
  if(isSlotTool(p)){
   validateSlotSetup(p,size,z);
-  if(p.slotMode==='hanger')return {paths:hangerPaths(channels,bounds,p,z),dovetailTrace:{channels},p:{...p,pathControl:'exact'}};
+  if(p.slotMode==='hanger')return {...lateralLeads(channels,hangerPaths(channels,bounds,p,z),p),dovetailTrace:{channels},p:{...p,pathControl:'exact'}};
  }else if(!Number.isFinite(depth)||depth<=0||depth>p.flute+epsilon||depth>=p.reach-epsilon||shoulderTouches)
   throw Error('A haste ou o porta-ferramenta pode tocar o bloco. Reduza a profundidade ou confira a montagem.');
  if(p.jointType==='male'){
-  const {paths,roughPaths,section}=planDovetailMale(channels,size,p,z);
-  return {paths,roughPaths,dovetailTrace:{channels,section},p:{...p,pathControl:'exact'}};
+  const {paths,roughPaths,section,leadMarkers,lateralLeadProof}=planDovetailMale(channels,size,p,z);
+  return {paths,roughPaths,...(leadMarkers?{leadMarkers,lateralLeadProof}:{}),dovetailTrace:{channels,section},p:{...p,pathControl:'exact'}};
  }
  const paths=channels.map((channel,index)=>lateralChannelPath(channel,bounds,head.radius,z,
   p.operation==='profile2d'?lineDisplacement(p.profileLines[index],p):undefined));
- return {paths,dovetailTrace:{channels},p:{...p,pathControl:'exact'}};
+ return {...lateralLeads(channels,paths,p),dovetailTrace:{channels},p:{...p,pathControl:'exact'}};
 }
 
 // Independent of cached previews. Reconstruct the permitted moves before
 // streaming NC, including the actual quantized work coordinates.
 export function assertDovetailTrace(result,z,limits,round){
  const {p,paths,modelSize,dovetailTrace}=result,channels=dovetailTrace?.channels;
- const contour=p.operation==='profile2d',male=p.jointType==='male';
+ const contour=p.operation==='profile2d',male=p.jointType==='male',lines=p.areaMode==='model-lines';
  if(!isUndercutTool(p)||p.pathControl!=='exact'||!Array.isArray(channels)||!channels.length||!Array.isArray(paths)||
-    !paths.length||channels.length!==(contour?p.profileLines:p.dxfProfileIds)?.length||
+    !paths.length||channels.length!==(lines?p.profileLines:p.dxfProfileIds)?.length||
     Object.keys(result).some(k=>k.startsWith('path')&&k!=='paths'&&result[k]!=null))
   throw Error(unsafe);
- if(contour){
-  z=limits.bottom;
-  if(channels.some(([a,b],i)=>[a,b].some((q,j)=>q.some((v,k)=>p.profileLines[i][j?'b':'a'][k]!==v))))throw Error(unsafe);
- }
+ if(contour)z=limits.bottom;
+ if(lines&&channels.some(([a,b],i)=>[a,b].some((q,j)=>q.some((v,k)=>p.profileLines[i][j?'b':'a'][k]!==v))))throw Error(unsafe);
  if(!((contour||p.depth>=.001&&(isSlotTool(p)||p.depth<=p.flute))&&z>=limits.bottom-1e-9&&z<=limits.top+1e-9&&z<p.top&&round([0,0,p.safe])[2]>p.top))throw Error(unsafe);
  const plan=planDovetailTrace(channels,modelSize,p,z),expected=plan.paths;
- if(paths.length!==expected.length)throw Error(unsafe);
+ if(paths.length!==expected.length||plan.lateralLeadProof!==result.lateralLeadProof)throw Error(unsafe);
  if(isSlotTool(p))validateSlotSetup(p,modelSize,round([0,0,z])[2]);
  if(male&&JSON.stringify(plan.dovetailTrace.section)!==JSON.stringify(dovetailTrace.section))throw Error(unsafe);
  const [mx,my]=stockMargins(p);
