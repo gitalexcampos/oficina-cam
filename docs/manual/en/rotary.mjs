@@ -10,6 +10,8 @@ export const rotaryChapters=[
 <tr><td><a href="#rotativo">4-axis rotary</a></td><td>X and A, with Z following the surface when required. Y stays on the centreline during cutting.</td><td>Wrap lettering, carve a height map or rough and finish a handle.</td></tr>
 </tbody></table>
 <p>The ribbon follows the input. A vector drawing in rotary mode shows Cylindrical Trace. A height map opens Cylindrical relief. A 3D model offers roughing and finishing. Use three axes for a layout with several models.</p>
+<p>The new <a href="#furacao-fresamento">Bore milling</a>, Screw seats, Thread milling, Tapping and <a href="#contorno-externo-chanfro">2D Chamfer</a> commands require an XYZ setup. Indexed machining still offers Drilling. Choosing a controller with four-axis support does not add XYZ-only operations to the rotary ribbon.</p>
+<p>For <a href="#gcode-masso">MASSO G3</a>, use G54 and a single tool from T1 to T100 per rotary file. Check the safe retract before each indexed move. Simultaneous cuts require G93 and a feed on every interpolated block. The controller tool change and G81/G82 options apply only to XYZ.</p>
 <h2 id="quatro-maquina">Check the machine and workholding</h2>
 <ol><li>In <a href="#maquinas">Machines</a>, check that the profile has A parallel to X. The supplied machine uses example dimensions. Check the angular travel, maximum feed and acceleration. Enable continuous turns only on a machine that supports them.</li>
 <li>Match the chuck side, diameter and length to the setup. Measure the jaw opening, count, width, radial height, axial overlap and first jaw angle at A0. Check the tailstock body and cone. Choosing the chuck side does not reverse X.</li>

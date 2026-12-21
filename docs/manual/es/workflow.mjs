@@ -4,7 +4,7 @@ export const workflowChapters = [
  id:"inicio",title:"Primeros pasos",group:"Empiece aquí",
  summary:"De una pieza, dibujo o imagen a una trayectoria revisada y un proyecto guardado.",
  html:`
-<p>Oficina CAM calcula las trayectorias localmente a partir de modelos STL, STEP, IGES y OBJ, dibujos DXF y SVG e imágenes PNG y JPEG. Compruebe el bloque, las herramientas y la eliminación de material simulada antes de exportar con uno de los <a href="#gcode-pos-processador">diez postprocesadores</a>.</p>
+<p>Oficina CAM calcula las trayectorias localmente a partir de modelos STL, STEP, IGES y OBJ, dibujos DXF y SVG e imágenes PNG y JPEG. Compruebe el bloque, las herramientas y la eliminación de material simulada. En Posprocesar, elija uno de los <a href="#gcode-pos-processador">diez postprocesadores nativos</a> o un <a href="#pos-processadores">postprocesador personalizado</a>. El archivo <code>.ofpost</code> guarda el perfil del controlador. Exporte por separado el programa NC para la máquina.</p>
 <p><strong>Antes de importar</strong>, use el selector de la esquina superior izquierda. Elija <strong>3 ejes</strong> para mecanizar en XYZ, incluso <a href="#bloco-multimodelo">varias piezas en un mismo bloque</a>. Para una pieza montada en el eje A paralelo a X, consulte <a href="#quatro-eixos">Cuatro ejes</a> y <a href="#zeramento-a">Ajuste del cero de pieza</a>. Use <a href="#indexado">3+1 indexado</a> para cortar en ángulos fijos o <a href="#rotativo">rotación continua</a> para girar la pieza durante el corte. Ambos modos son experimentales. Para cambiar de modo después de importar, abra otro proyecto.</p>
 <p>La interfaz ofrece inglés, portugués, español, alemán, italiano, francés y ruso. Una instalación nueva usa inglés de forma predeterminada y conserva la preferencia que guarde. Elija el idioma al iniciar, junto a <strong>Ayuda</strong> o en <strong>Configuración de la aplicación</strong>. Hay seis ediciones del manual. La interfaz en ruso abre el manual en inglés. Para entrar directamente en la aplicación, marque «No mostrar esta ventana en los próximos inicios». Para recuperar la ventana inicial, pulse el engranaje y active <strong>Mostrar ventana inicial al abrir</strong>.</p>
 {{screenshot:workspace}}
@@ -41,7 +41,12 @@ export const workflowChapters = [
 <tr><td>Tallar letras y logos cerrados a profundidad variable</td><td><a href="#entalhe-v">Tallado en V</a></td></tr>
 <tr><td>Grabar una foto con surcos paralelos</td><td><a href="#photo-vcarve">Photo V-Carve</a></td></tr>
 <tr><td>Crear un relieve con un mapa de altura o extraer vectores</td><td><a href="#preparacao-imagens">Importación y preparación de imágenes</a></td></tr>
-<tr><td>Taladrar posiciones XY a una profundidad común</td><td><a href="#furacao">Taladrado</a></td></tr>
+<tr><td>Taladrar varios centros a una misma profundidad o elegir un ciclo de taladrado</td><td><a href="#furacao">Taladrado</a></td></tr>
+<tr><td>Abrir o ampliar un agujero circular con una fresa de extremo</td><td><a href="#furacao-fresamento">Fresado de agujeros</a></td></tr>
+<tr><td>Avellanar o cajear el alojamiento de la cabeza de un tornillo</td><td><a href="#furacao-alojamentos">Alojamientos de tornillos</a></td></tr>
+<tr><td>Fresar una rosca interior o exterior (experimental)</td><td><a href="#furacao-rosca">Fresado de roscas</a></td></tr>
+<tr><td>Roscar un agujero previo con el husillo sincronizado (LinuxCNC G33.1)</td><td><a href="#furacao-macho">Roscado con macho</a></td></tr>
+<tr><td>Achaflanar una arista horizontal con una anchura definida</td><td><a href="#contorno-externo-chanfro">Chaflán 2D</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Tres archivos, tres finalidades</h2>
 <p><strong>El modelo o dibujo</strong> aporta la geometría de la pieza. <strong>OFCAM</strong> es el proyecto editable, con la geometría incorporada y la programación. <strong>G-code (.tap, .nc o .ngc)</strong> es el programa de movimientos para la CNC; no sustituye al proyecto. Las bibliotecas personales de <a href="#ferramentas">fresas</a> y <a href="#presets">ajustes predefinidos</a> tienen sus propias copias de seguridad JSON.</p>
@@ -93,6 +98,7 @@ html:`
 id:'projetos',title:'Proyectos, guardado y recuperación',group:'Proyecto y preparación',summary:'Qué guarda OFCAM, cómo llevar el trabajo a otro PC y cómo funciona la protección automática.',
 html:`
 <p>El archivo <code>.ofcam</code> reúne los datos editables del trabajo y la geometría incorporada. Para continuar en otro ordenador basta con llevar ese archivo; el archivo de origen solo vuelve a ser necesario si quiere comprobar una actualización externa del modelo.</p>
+<p>Si el sistema asocia <code>.ofcam</code> con la aplicación instalada, haga doble clic en el archivo para abrirlo. En caso contrario, use Abrir proyecto en Oficina CAM. Abra solo proyectos de confianza y revise el postprocesador antes de exportar.</p>
 <h2 id="projetos-abas">Varios proyectos en pestañas</h2>
 <p>Pulse <strong>+ · Nuevo proyecto</strong> junto a las pestañas o <strong>Abrir proyecto</strong> en la barra. El trabajo de la pestaña actual sigue abierto. Pulse el título de una pestaña para volver a su modelo, montaje, operaciones, borrador, trayectorias, destino del archivo y estado de guardado automático. El cambio de pestaña conserva las trayectorias válidas. Las bibliotecas de herramientas, preajustes y máquinas son compartidas.</p>
 <p>La <strong>×</strong> de una pestaña cierra solo ese proyecto. Si hay cambios sin guardar, elija <strong>Guardar</strong>, <strong>Descartar</strong> o <strong>Cancelar</strong>. Cancelar o fallar el guardado mantiene abierta la pestaña. Termine o cancele un cálculo o una operación de archivo antes de cambiar de proyecto.</p>
@@ -100,11 +106,13 @@ html:`
 <h2 id="projetos-montagens">Configuraciones independientes en un archivo</h2>
 <p>En el árbol, elige <strong>Configuraciones → Nueva configuración</strong>. Cada una guarda sus modelos, bloque, origen, fijaciones y operaciones. Actívala para editarla. El guardado manual y el automático incluyen todas las configuraciones en un solo <code>.ofcam</code>, hasta 32 por proyecto. Una pestaña nueva inicia otro proyecto.</p>
 <p>Duplica con o sin operaciones. Con <strong>Duplicar con CAD compartido</strong>, los cambios de CAD actualizan los modelos vinculados. La posición, el bloque y los parámetros siguen siendo independientes. Revisa las selecciones y recalcula las trayectorias afectadas. Usa <strong>Hacer independiente</strong> para dejar de compartir los cambios.</p>
+<p>Una copia normal conserva el modelo incorporado y empieza con la actualización automática de SolidCraft en pausa. Comparta el CAD para que un cambio del diseño afecte a varias configuraciones. Compruebe el origen y el material inicial de cada copia antes de mecanizarla.</p>
 <p>Al importar de otro proyecto, selecciona juntas las configuraciones que deban conservar sus vínculos CAD entre sí. Las actualizaciones automáticas de SolidCraft quedan en pausa en las copias importadas.</p>
 <p>En la sección de origen, elige <strong>Origen de trabajo</strong> y <strong>Material inicial</strong>. Para reutilizar el material, mantén el mismo modelo, posición, bloque, fijaciones y portaherramientas. Calcula y ejecuta primero todas las operaciones de la configuración de origen. La transferencia no admite voltear la pieza, cambiar las fijaciones ni usar el eje rotativo. La simulación parte del material transferido. Para limitar el Desbaste 3D al sobrante, activa también el uso del material de operaciones anteriores.</p>
 <h2 id="projetos-inicio">Opciones de la ventana inicial</h2>
 <table><thead><tr><th>Opción</th><th>Resultado</th></tr></thead><tbody>
 <tr><td>Empezar sin guardar</td><td>Abre el modelo de ejemplo y mantiene desactivada la protección automática hasta el primer guardado. Esc tiene el mismo efecto cuando no se está revisando una importación de configuración.</td></tr>
+<tr><td>Importar modelo</td><td>Elija un archivo 3D, un dibujo o una imagen del equipo. Para vincular un cuerpo de SolidCraft, cierre la ventana de inicio y use Importar modelo en la barra de la versión de escritorio.</td></tr>
 <tr><td>Abrir proyecto existente</td><td>Elige un OFCAM ya creado. Cancelar la selección o encontrar un archivo no válido mantiene abierta la ventana inicial, con el mensaje correspondiente.</td></tr>
 <tr><td>Crear y guardar un proyecto</td><td>Recibe un nombre y solicita de inmediato el destino del archivo. Si se cancela el guardado, conserva el nombre escrito.</td></tr>
 <tr><td>Recuperar copia local</td><td>Restaura la copia disponible en este navegador. La opción no está disponible cuando no existe una recuperación accesible.</td></tr>
@@ -144,7 +152,7 @@ html:`
 <p>Importar la configuración al inicio no crea, abre ni recupera un proyecto. Se conserva el nombre escrito. Las demás acciones esperan mientras se lee o aplica el archivo. En la vista previa, <strong>Cancelar</strong> o <strong>Esc</strong> abandona solo la importación y mantiene abierta la ventana inicial. Al aplicar se actualizan el idioma y la preferencia de inicio; después elija cómo comenzar el trabajo.</p>
 <p>El proyecto abierto conserva sus operaciones, parámetros de herramienta y máquina aplicada. La copia de configuración no incluye su STL, proyectos, copia de recuperación ni permisos de acceso a archivos. Lleve también el <code>.ofcam</code> para transferir el mecanizado. Los ajustes predefinidos sin herramienta correspondiente se indican en la vista previa y se conservan para cuando la herramienta esté disponible.</p>
 <p>El mismo panel permite cambiar el idioma, activar <strong>Mostrar ventana inicial al abrir</strong>, <strong>Actualizar modelo actual</strong> y <strong>Recuperar copia local</strong>. La actualización del modelo sigue las reglas del panel del modelo: conserva las trayectorias si la geometría no cambió y exige recalcular si cambió.</p>
-<p>El formato admite proyectos de hasta 64 MB y hasta 20 operaciones. Si el mensaje indica que no se pudo guardar, mantenga abierta la sesión, corrija la condición indicada y utilice Guardar como o una descarga. No confunda una trayectoria calculada, una operación añadida y un proyecto guardado: son tres etapas diferentes.</p>`
+<p>El límite de 64 MB se aplica al archivo <code>.ofcam</code> completo, con todas las configuraciones y geometrías incorporadas. Si falla el guardado, mantenga la sesión abierta, corrija el problema indicado y pruebe Guardar como. Añadir una operación al árbol no garantiza que el proyecto ya se haya guardado en disco.</p>`
 },
 {
  id:"modelo",title:"Importar y orientar modelos",group:"Proyecto y preparación",
@@ -165,6 +173,7 @@ html:`
 <tr><td><a href="#furacao">Taladrado</a></td><td>Reconoce paredes cilíndricas alineadas con Z para sugerir el centro, el diámetro y la altura de entrada. Si identifica un fondo o una salida, puede revisar la profundidad antes de confirmar el Z de la punta.</td></tr>
 </tbody></table>
 
+<p>Para fresar agujeros, hacer alojamientos o roscar, compruebe los centros marcados y defina las medidas en la operación. El círculo sitúa el eje de la herramienta. Su diámetro por sí solo no determina la profundidad del taladro previo, el paso ni el tamaño de la cabeza del tornillo. En <a href="#contorno-externo-chanfro">Chaflán 2D</a>, seleccione la arista horizontal que desee achaflanar.</p>
 <h2 id="modelo-vetores">DXF, SVG e imágenes</h2>
 <ul>
 <li><strong>DXF</strong> admite geometría ASCII del espacio modelo en un solo plano Z. Revise la unidad declarada o elija una si falta. Use LINE, ARC, CIRCLE, POLYLINE o LWPOLYLINE en 2D. Revise las entidades omitidas y convierta las curvas incompatibles o el texto en el programa de dibujo.</li>
@@ -172,7 +181,7 @@ html:`
 <li>Para <strong>PNG, JPG o JPEG</strong>, elija el resultado en <a href="#preparacao-imagens">Importación y preparación de imágenes</a>. El recorte y las medidas en milímetros se comparten entre pestañas.</li>
 </ul>
 <p>DXF y SVG admiten hasta 8 MB. Defina el espesor del bloque, revise el dibujo en milímetros y ajuste los márgenes. En <strong>Alturas</strong> use el fondo del bloque para incluir el margen inferior en un corte pasante. Para trazos abiertos use <a href="#gravacao-linha">Grabado en línea</a>. Para letras rellenas use <a href="#entalhe-v">Tallado en V</a>. El proyecto conserva los vectores.</p>
-<p>Tras importar, pulse el nombre del modelo en el árbol para abrir <strong>Configurar modelo</strong>. En español, el panel se titula «Configurar STL». Para una pieza 3D, <strong>Orientar pieza</strong> y <strong>Exportar STL</strong> están en este mismo panel. Con un dibujo vectorial puede configurar el bloque. La barra conserva <strong>Importar modelo</strong> para abrir otro archivo. Si ya hay trabajo, la importación abre otra pestaña.</p>
+<p>Tras importar, pulse el nombre del modelo en el árbol para abrir <strong>Configurar modelo</strong>. En español, el panel se titula «Configurar STL». Para una pieza 3D, <strong>Orientar pieza</strong> y <strong>Exportar STL</strong> están en este mismo panel. Con un dibujo vectorial puede configurar el bloque. Con un <a href="#bloco-multimodelo">bloque fijo</a>, Importar modelo añade piezas al bloque actual. Para otro trabajo, cree primero una pestaña de proyecto con +.</p>
 <h2 id="modelo-orientacao">Controles de orientación</h2>
 <table><thead><tr><th>Campo o comando</th><th>Unidad / inicio</th><th>Uso</th></tr></thead><tbody>
 <tr><td>Rotación X, Y y Z</td><td>Grados; 0° en el STL importado</td><td>Define ángulos absolutos respecto a la malla original. El orden aplicado es X → Y → Z.</td></tr>
@@ -257,6 +266,7 @@ html:`
 </ol>
 <p>Guarde el proyecto .ofcam para conservar los modelos juntos. Para volver al bloque por márgenes, guarde primero una copia, elimine las operaciones del montaje y conserve una sola pieza. La aplicación volverá a centrarla.</p>
 <p>En un montaje, comprueba los centros de cada pieza antes de calcular agujeros, alojamientos o roscas. La selección de piezas limita la zona de trabajo. Revisa los marcadores de cada copia, incluidos los puntos XY manuales. Para el chaflán, revisa las aristas elegidas y la distancia a las piezas contiguas.</p>
+<p>Cada pieza tiene sus propios ángulos de giro X, Y y Z. Las distancias a las seis caras del bloque se miden a partir de los límites de la pieza girada. Céntrela en un eje o alinéela con la cara superior o la base y compruebe las holguras. El bloque admite hasta 256 piezas, sujeto a los límites del modelo y del proyecto.</p>
 <h2 id="bloco-origem-campos">Configuración del origen</h2>
 <table><thead><tr><th>Campo</th><th>Predeterminado / opciones</th><th>Significado</th></tr></thead><tbody>
 <tr><td>Referencia XY</td><td>Límites del bloque</td><td>Utiliza la caja del bloque, la caja del STL o una posición personalizada para elegir X0 e Y0.</td></tr>
@@ -280,7 +290,7 @@ html:`
 {
 id:'operacoes',title:'Crear y organizar operaciones',group:'Programación',summary:'Borradores, edición, selección, recálculo y el orden utilizado en la simulación y en el G-code.',
 html:`
-<p>Una operación guarda una estrategia, una copia de los datos de la fresa, parámetros de corte, límites y selecciones propias. El árbol reúne esas etapas en el orden de ejecución. La aplicación permite hasta veinte operaciones en el mismo proyecto.</p>
+<p>Una operación guarda una estrategia, una copia de los datos de la fresa, parámetros de corte, límites y selecciones propias. El árbol reúne esas etapas en el orden de ejecución. Cada configuración admite hasta 20 operaciones. Un <a href="#gcode-montagens">programa conjunto</a> admite un máximo de 20 operaciones marcadas entre todas las configuraciones incluidas.</p>
 <h2 id="operacoes-criar">De la programación a la tarjeta del árbol</h2>
 <ol>
 <li>Pulse la estrategia deseada en la barra superior para abrir un borrador.</li>
@@ -326,12 +336,13 @@ html:`
 </tbody></table>
 <p>En <a href="#desbaste-2d">Desbaste 2D</a> y <a href="#contorno-externo">Contorno 2D</a>, el botón <strong>Usar silueta completa</strong> muestra la opción <strong>Lado de la silueta</strong>. <strong>Interior</strong> trabaja dentro del límite completo; <strong>Exterior</strong> trabaja fuera de él. La elección se guarda en cada operación y no modifica el cero o la altura. Interior no significa seleccionar solo los agujeros.</p>
 <p>Desbaste 2D comienza dentro de la silueta. El exterior está limitado por el material. Contorno 2D comienza fuera. Para un bucle individual, seleccione una cara compatible o perfil cerrado. Cambiar el lado de la silueta completa no selecciona los agujeros.</p>
+<p>Decida primero dónde retirar material. En STEP, pulse en el fondo visible alrededor de una isla para seleccionar la cavidad. Para un contorno, pulse una cara y elija el perfil resaltado que necesite. Si no se reconoce la cara, revise el límite antes de seguir. Consulte la <a href="#modelo-cad">selección STEP por operación</a>.</p>
 <h2 id="geometria-faces">Seleccionar caras planas o curvas</h2>
 <ol>
-<li>En la operación, abra Geometría y pulse <strong>Limitar por caras</strong>.</li>
+<li>En la operación, abra Geometría y pulse <strong>Seleccionar por cara</strong>.</li>
 <li>En una malla, pulse una superficie para agrupar triángulos conectados. En STEP revise la cara o el bucle CAD resaltado. En dibujos vectoriales elija los perfiles o trazos deseados.</li>
 <li>Pulse otras superficies para añadir regiones. Pulsar de nuevo una región seleccionada permite retirarla.</li>
-<li>Compruebe el resaltado y el contorno rosa. Utilice <strong>Terminar caras</strong> o Esc para finalizar la selección.</li>
+<li>Compruebe el resaltado y el contorno rosa. Utilice <strong>Terminar selección de caras</strong> o Esc para finalizar la selección.</li>
 </ol>
 <p><strong>Ángulo entre triángulos</strong> utiliza grados, admite de 1° a 60° y empieza en 20°. Redúzcalo cuando la selección atraviese una arista y alcance una cara vecina; auméntelo cuando se detenga en medio de una curva facetada. Modificar este campo afecta a los siguientes clics y conserva las regiones ya seleccionadas. El STL no tiene los nombres ni los límites paramétricos de las caras del CAD: la selección se reconstruye a partir de sus triángulos.</p>
 <h2 id="geometria-cavidades">Seleccionar varias cavidades</h2>

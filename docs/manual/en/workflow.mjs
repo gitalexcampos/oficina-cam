@@ -4,7 +4,7 @@ export const workflowChapters = [
  id:"inicio",title:"Getting started",group:"Start here",
  summary:"From a part, drawing or image to a checked toolpath and a saved project.",
  html:`
-<p>Oficina CAM calculates toolpaths locally from STL, STEP, IGES and OBJ models, DXF and SVG drawings, and PNG and JPEG images. Check the stock, tools and simulated removal before exporting with one of the <a href="#gcode-pos-processador">ten post-processors</a>.</p>
+<p>Oficina CAM calculates toolpaths locally from STL, STEP, IGES and OBJ models, DXF and SVG drawings, and PNG and JPEG images. Check the stock, tools and simulated removal. In Post process, choose one of the <a href="#gcode-pos-processador">ten built-in post-processors</a> or a <a href="#pos-processadores">custom post-processor</a>. A <code>.ofpost</code> file stores a controller profile. Export the NC program separately for the machine.</p>
 <p><strong>Before importing</strong>, use the selector at the upper left. Choose <strong>3 axes</strong> for XYZ machining, including <a href="#bloco-multimodelo">several parts on one stock</a>. For a single part on an A axis parallel to X, see <a href="#quatro-eixos">Four axes</a> and <a href="#zeramento-a">Setting the work zero</a>. Use <a href="#indexado">indexed 3+1</a> to cut at fixed angles or <a href="#rotativo">continuous rotation</a> to turn the stock during a cut. Both modes are experimental. Once you import a part, start a new project to change modes.</p>
 <p>The interface offers English, Portuguese, Spanish, German, Italian, French and Russian. English is the default until you save a preference. Choose a language at startup, beside <strong>Help</strong> or in <strong>Application settings</strong>. Six manuals are available. Russian opens the English manual. To skip the dialog, select “Do not show this window next time”. To restore the startup dialog, use the gear icon and enable <strong>Show startup window on opening</strong>.</p>
 {{screenshot:workspace}}
@@ -41,7 +41,12 @@ export const workflowChapters = [
 <tr><td>Carve closed letters and logos at variable depth</td><td><a href="#entalhe-v">V-Carve</a></td></tr>
 <tr><td>Engrave a photograph with parallel grooves</td><td><a href="#photo-vcarve">Photo V-Carve</a></td></tr>
 <tr><td>Create a relief from a height map or extract vectors</td><td><a href="#preparacao-imagens">Image import and preparation</a></td></tr>
-<tr><td>Drill XY positions to a shared depth</td><td><a href="#furacao">Drilling</a></td></tr>
+<tr><td>Drill several centers to the same depth or choose a drilling cycle</td><td><a href="#furacao">Drilling</a></td></tr>
+<tr><td>Open or enlarge a circular hole with an end mill</td><td><a href="#furacao-fresamento">Bore milling</a></td></tr>
+<tr><td>Cut a countersink or counterbore for a screw head</td><td><a href="#furacao-alojamentos">Screw seats</a></td></tr>
+<tr><td>Mill an internal or external thread (experimental)</td><td><a href="#furacao-rosca">Thread milling</a></td></tr>
+<tr><td>Tap a prepared hole with a synchronized spindle (LinuxCNC G33.1)</td><td><a href="#furacao-macho">Tapping</a></td></tr>
+<tr><td>Bevel a horizontal edge to a specified width</td><td><a href="#contorno-externo-chanfro">2D Chamfer</a></td></tr>
 </tbody></table>
 <h2 id="inicio-tres-arquivos">Three files, three purposes</h2>
 <p><strong>A model or drawing</strong> supplies the part geometry. <strong>OFCAM</strong> is the editable project, containing the embedded geometry and machining setup. <strong>G-code (.tap, .nc or .ngc)</strong> is the movement program for the CNC; it does not replace the project. Your personal <a href="#ferramentas">tool</a> and <a href="#presets">preset</a> libraries have their own JSON backups.</p>
@@ -95,6 +100,7 @@ export const workflowChapters = [
  summary:'What OFCAM stores, how to move your work to another PC, and how automatic protection works.',
  html:`
 <p>The <code>.ofcam</code> file contains the job's editable data and the embedded geometry. To continue on another computer, take that file with you; the source file is only needed again when you want to check for an external model update.</p>
+<p>If your operating system associates <code>.ofcam</code> with the installed desktop app, double-click the file to open it. Otherwise, choose Open project in Oficina CAM. Only open projects from trusted sources and review the selected post before exporting.</p>
 <h2 id="projetos-abas">Multiple projects in tabs</h2>
 <p>Click <strong>+ · New project</strong> beside the tabs or <strong>Open project</strong> on the toolbar. Work in the current tab stays open. Click a tab title to return to its model, setup, operations, draft, toolpaths, file destination and autosave state. Switching tabs preserves valid toolpaths. The tool, preset and machine libraries are shared.</p>
 <p>A tab's <strong>×</strong> closes only that project. If it has unsaved changes, choose <strong>Save</strong>, <strong>Discard</strong> or <strong>Cancel</strong>. Canceling or failing to save keeps the tab open. Finish or cancel a calculation or file operation before switching projects.</p>
@@ -102,11 +108,13 @@ export const workflowChapters = [
 <h2 id="projetos-montagens">Independent setups in one file</h2>
 <p>In the tree, choose <strong>Setups → New setup</strong>. Each setup has its own models, stock, origin, fixtures and operations. Activate a setup to edit it. Save and autosave keep all setups in one <code>.ofcam</code> file, up to 32 per project. A new tab starts a separate project.</p>
 <p>Duplicate with or without operations. With <strong>Duplicate with shared CAD</strong>, CAD changes update linked models. Placement, stock and operation settings stay independent. Review selections and recalculate affected paths. Choose <strong>Make independent</strong> to stop sharing updates.</p>
+<p>A regular duplicate keeps the embedded model and starts with automatic SolidCraft updates paused. Use shared CAD when one design change should affect several setups. Check each copy’s work offset and starting stock before machining it.</p>
 <p>When importing from another project, select linked setups together to keep their shared CAD links. Automatic SolidCraft updates start paused on imported copies.</p>
 <p>In the origin section, choose <strong>Work offset</strong> and <strong>Starting stock</strong>. To reuse stock, keep the same model, placement, stock dimensions, fixtures and holder. Calculate and run all operations in the source setup first. Stock transfer cannot account for flipping the part, changing fixtures or rotary machining. Simulation starts with the transferred stock. To restrict 3D Roughing to what remains, also enable stock from previous operations.</p>
 <h2 id="projetos-inicio">Startup options</h2>
 <table><thead><tr><th>Option</th><th>Result</th></tr></thead><tbody>
 <tr><td>Start without saving</td><td>Opens the example model and leaves automatic protection disabled until the first save. Esc has the same effect when no settings import is being reviewed.</td></tr>
+<tr><td>Import model</td><td>Choose a local 3D file, drawing or image. To link a SolidCraft body, close the startup window and use Import model on the desktop toolbar.</td></tr>
 <tr><td>Open existing project</td><td>Selects an existing OFCAM file. Canceling the picker or encountering an invalid file keeps the startup dialog open with the corresponding message.</td></tr>
 <tr><td>Create and save a project</td><td>Accepts a name and immediately asks for the file destination. If saving is canceled, the entered name is retained.</td></tr>
 <tr><td>Recover local copy</td><td>Restores the copy available in this browser. The option is unavailable when no accessible recovery copy exists.</td></tr>
@@ -145,8 +153,8 @@ export const workflowChapters = [
 </ol>
 <p>Importing settings at startup does not create, open or recover a project. The typed name is preserved. Other actions wait while the file is read or applied. During the preview, <strong>Cancel</strong> or <strong>Esc</strong> abandons only the import and keeps the startup dialog open. Applying updates the language and startup preference; then choose how to start your job.</p>
 <p>The open project retains its operations, tool parameters and applied machine. The settings backup does not contain your STL, projects, recovery copy or file-access permissions. Transfer the <code>.ofcam</code> as well to move a machining job. Presets without a matching tool are flagged in the preview and retained for when that tool becomes available.</p>
-<p>The same panel lets you change language, enable <strong>Show startup window on opening</strong>, <strong>Update current model</strong> and <strong>Recover local copy</strong>. model refresh follows the model panel's rules: unchanged geometry keeps paths; changed geometry requires recalculation.</p>
-<p>The format accepts projects up to 64 MB and up to 20 operations. If a message says saving failed, keep the session open, correct the reported condition, and use Save as or download a copy. A calculated toolpath, an added operation and a saved project are three different steps.</p>`
+<p>The same panel lets you change language, enable <strong>Show startup window on opening</strong>, <strong>Update current model</strong> and <strong>Recover local copy</strong>. Model refresh follows the model panel's rules: unchanged geometry keeps paths; changed geometry requires recalculation.</p>
+<p>The 64 MB limit applies to the entire <code>.ofcam</code> file, including all setups and embedded geometry. If saving fails, keep the session open, fix the reported issue and try Save as. Adding an operation to the tree does not mean the project was saved to disk.</p>`
 },
 {
  id:"modelo",title:"Importing and orienting models",group:"Project and setup",
@@ -167,6 +175,7 @@ export const workflowChapters = [
 <tr><td><a href="#furacao">Drilling</a></td><td>Recognizes cylindrical walls aligned with Z to suggest a center, diameter and entry height. When a floor or exit is identified, you can review the depth before confirming the drill tip Z.</td></tr>
 </tbody></table>
 
+<p>For bore milling, screw seats and threading, check the marked centers and set the required dimensions in the operation. A circle locates the tool axis. Its diameter alone cannot establish the pilot depth, thread pitch or screw head size. For <a href="#contorno-externo-chanfro">2D Chamfer</a>, select the horizontal edge to bevel.</p>
 <h2 id="modelo-vetores">DXF, SVG and images</h2>
 <ul>
 <li><strong>DXF</strong> accepts ASCII model-space geometry on one Z plane. Check the declared unit or choose one if missing. Use LINE, ARC, CIRCLE, POLYLINE or LWPOLYLINE in 2D. Inspect skipped entities and convert unsupported curves or text in the drawing program.</li>
@@ -174,7 +183,7 @@ export const workflowChapters = [
 <li>For <strong>PNG, JPG or JPEG</strong>, choose the result in <a href="#preparacao-imagens">Image import and preparation</a>. The crop and size in millimeters carry over between tabs.</li>
 </ul>
 <p>DXF and SVG files can be up to 8 MB. Set stock thickness, inspect the drawing in millimeters and adjust stock margins. Use the stock bottom in <strong>Heights</strong> to include a bottom margin in a through-cut. For open strokes choose <a href="#gravacao-linha">Trace</a>. For filled lettering choose <a href="#entalhe-v">V-Carve</a>. The project keeps the vectors.</p>
-<p>Once you import a model, click its name in the tree to open <strong>Configure model</strong>. For a 3D part, <strong>Orient part</strong> and <strong>Export STL</strong> are in this same panel. A vector drawing offers stock settings. The toolbar keeps <strong>Import model</strong> for another file. If this tab already contains work, the new import opens in its own tab.</p>
+<p>Once you import a model, click its name in the tree to open <strong>Configure model</strong>. For a 3D part, <strong>Orient part</strong> and <strong>Export STL</strong> are in this same panel. A vector drawing offers stock settings. With <a href="#bloco-multimodelo">fixed stock</a>, Import model adds parts to the current stock. For a separate job, use + to create a project tab first.</p>
 <h2 id="modelo-orientacao">Orientation controls</h2>
 <table><thead><tr><th>Field or command</th><th>Unit / initial value</th><th>Use</th></tr></thead><tbody>
 <tr><td>X, Y and Z rotation</td><td>Degrees, 0° for the imported STL</td><td>Defines absolute angles relative to the original mesh. They are applied in X → Y → Z order.</td></tr>
@@ -260,6 +269,7 @@ export const workflowChapters = [
 </ol>
 <p>Save the .ofcam project to keep the models together. To return to margin-based stock, save a copy first, remove the layout operations and keep one part. The app recenters it.</p>
 <p>In an assembly, check the centers on each part before calculating holes, screw seats or threads. The part selection limits where the operation may run. Check the markers on each copy, including manual XY points. For chamfering, check the selected edges and clearance from adjacent parts.</p>
+<p>Each part has its own X, Y and Z rotation. Its distances to the six stock faces use the bounds after rotation. Center it on an axis or align it with the top or bottom, then check all clearances. A layout accepts up to 256 parts, subject to model and project limits.</p>
 <h2 id="bloco-origem-campos">Origin settings</h2>
 <table><thead><tr><th>Field</th><th>Default / options</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>XY reference</td><td>Stock bounds</td><td>Uses the stock box, STL box or a custom position to choose X0 and Y0.</td></tr>
@@ -272,7 +282,7 @@ export const workflowChapters = [
 </tbody></table>
 <h2 id="bloco-origem-clique">Choosing directly in the view</h2>
 <ol>
-<li>Use <strong>Choose directly in the 3D view</strong> in the panel or <strong>Set zero</strong> over the view.</li>
+<li>Use <strong>Pick directly in the 3D view</strong> in the panel or <strong>Set zero</strong> over the view.</li>
 <li>Observe the nine points on the stock top and nine on its bottom. Rotate the camera if necessary to separate overlapping points.</li>
 <li>Click the desired corner, midpoint or center. XY reference becomes the stock, and Z reference automatically changes to the chosen top or bottom.</li>
 <li>Check the arrows and G54 summary before recalculating.</li>
@@ -284,7 +294,7 @@ export const workflowChapters = [
  id:'operacoes',title:'Creating and organizing operations',group:'Programming',
  summary:'Drafts, editing, selection, recalculation and the order used by simulation and G-code.',
  html:`
-<p>An operation stores a strategy, a copy of the tool data, cutting parameters, limits and its own selections. The tree groups these steps in execution order. The app supports up to twenty operations in a project.</p>
+<p>An operation stores a strategy, a copy of the tool data, cutting parameters, limits and its own selections. The tree groups these steps in execution order. A setup can hold up to 20 operations. A <a href="#gcode-montagens">combined program</a> can include at most 20 selected operations in total across all included setups.</p>
 <h2 id="operacoes-criar">From programming to the tree card</h2>
 <ol>
 <li>Click the desired strategy in the top toolbar to open a draft.</li>
@@ -331,9 +341,10 @@ export const workflowChapters = [
 </tbody></table>
 <p>In <a href="#desbaste-2d">2D Roughing</a> and <a href="#contorno-externo">2D Contour</a>, <strong>Use entire silhouette</strong> displays the <strong>Silhouette side</strong> option. <strong>Inside</strong> works within the entire boundary; <strong>Outside</strong> works outside it. The choice is saved per operation and does not change zero or height. Inside does not mean selecting only holes.</p>
 <p>2D Roughing starts inside the silhouette. Outside is bounded by the stock. 2D Contour starts outside. For an individual loop, select a supported face or a closed profile. Changing the side of the whole silhouette alone will not select its holes.</p>
+<p>First decide which region to remove. On STEP, click the visible floor around an island to select the pocket. For a contour, click a face and choose the highlighted loop you need. If a face cannot be identified, review the boundary before proceeding. See <a href="#modelo-cad">STEP selection by operation</a>.</p>
 <h2 id="geometria-faces">Selecting flat or curved faces</h2>
 <ol>
-<li>Open Geometry in the operation and click <strong>Limit by faces</strong>.</li>
+<li>Open Geometry in the operation and click <strong>Select by Face</strong>.</li>
 <li>On a mesh, click a surface to group connected triangles. For STEP, check the highlighted CAD face or loop. For a vector drawing, select the intended profiles or strokes.</li>
 <li>Click other surfaces to add regions. Clicking an already selected region again lets you remove it.</li>
 <li>Check the highlight and pink outline. Use <strong>Finish face selection</strong> or Esc to end selection.</li>

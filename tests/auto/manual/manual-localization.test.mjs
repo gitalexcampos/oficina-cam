@@ -1,3 +1,4 @@
+import {fieldGuide} from '../../../docs/manual/shared/field-guides.mjs';
 import {additionalEditions} from '../../../docs/manual/shared/localization.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -77,6 +78,33 @@ for(const language of languages){
  }
  assert.ok(drilling.includes('<h2 id="furacao-simples">'),language+': separate instructions for drilling with a drill bit');
  assert.ok(guide.includes('href="#contorno-externo-chanfro"'),language+': direct link to 2D Chamfer');
+ const holes=drilling.split('id="furacao-escolher"')[1]?.split('<h2')[0];
+ assert.ok(holes&&guide.includes('href="#furacao-escolher"'),language+': hole selection guide');
+ const fromStart=articles(html).find(([,id])=>id==='inicio')[2];
+ for(const [id,name,image] of [
+  ['furacao-simples','Furação'],['furacao-fresamento','Fresamento de furos','bore'],
+  ['furacao-alojamentos','Alojamentos de parafusos','screw-seat'],['furacao-rosca','Rosqueamento com fresa','thread'],
+  ['furacao-macho','Rosqueamento com macho','tap'],['contorno-externo-chanfro','Chanfro 2D','chamfer']
+ ]){
+  assert.ok(holes.includes('<a href="#'+id+'">'+translateText(name,language)+'</a>'),language+' operation choice '+id);
+  if(!image)continue;
+  assert.ok(fromStart.includes('href="#'+id+'"'),language+' starting guide '+id);
+  const body=html.split('<h2 id="'+id+'">')[1]?.split('<h2')[0];
+  const jpeg=fs.readFileSync(path.join(root,'docs/manual/screenshots',image+'-'+language+'.jpg'));
+  assert.ok(body?.includes('data:image/jpeg;base64,'+jpeg.toString('base64')),language+' example beside its instructions '+id);
+ }
+ for(const [key,target] of Object.entries({
+  'machine-apply':'maquinas-cadastro',profilePassMode:'contorno-externo-linhas',
+  'post-processor':'pos-operacoes',project:'projetos-configuracoes',
+  drill:'furacao-ciclos',tap:'furacao-macho',thread:'furacao-rosca'
+ })){
+  const item=html.split('id="campo-'+key+'">')[1]?.split('</section>')[0];
+  assert.ok(item?.includes('href="#'+target+'"'),language+' field guide '+key);
+ }
+ assert.ok(html.includes('id="paralelo-3d-pre-desbaste"'));
+ if(language==='en'){
+  assert.doesNotMatch(html,/Ramping remains mandatory in both modes|Applying a machine updates times only, without invalidating toolpaths/);
+ }
  const ncGuide=articles(html).find(([,id])=>id==='gcode')[2];
  for(const id of ['estlcam','masso']){
   const section=ncGuide.split(`<h2 id="gcode-${id}">`)[1]?.split('<h2')[0];
@@ -149,7 +177,7 @@ for(const language of languages){
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
- assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,15,'all screenshots work offline');
+ assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,20,'all screenshots work offline');
  assert.doesNotMatch(html,/\{\{(?:diagram|screenshot):/);
  assert.doesNotMatch(html,/<script[^>]+src=|<link[^>]+rel="stylesheet"/,'manual remains standalone');
  for(const [,source] of html.matchAll(/<img[^>]*\bsrc="([^"]+)"/g))assert.ok(source.startsWith('data:'));
@@ -157,9 +185,10 @@ for(const language of languages){
  assert.match(html,new RegExp('<option value="'+language+'" selected>'),'manual language selector matches document');
  const known=new Set(anchors(html));
  for(const id of collect(html,/href="#([^"]+)"/g))assert.ok(known.has(id),language+': valid internal link #'+id);
- for(const entry of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP})){
+ for(const [key,entry] of Object.entries({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP})){
   assert.ok(html.includes(escape(translateText(entry.title,language))),language+': field title '+entry.title);
-  assert.ok(html.includes(escape(translateText(entry.text,language))),language+': complete help text '+entry.title);
+  const help=fieldGuide(key,language)?.text??translateText(entry.text,language);
+  assert.ok(html.includes(escape(help)),language+': complete help text '+entry.title);
  }
  const translated=articles(html),sourceArticles=articles(built.pt.html);
  for(let index=0;index<sourceArticles.length;index++){

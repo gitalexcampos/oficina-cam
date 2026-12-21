@@ -1,5 +1,45 @@
 // Match each caption to the example visible in the localized capture.
 export const pictureCaptions={
+  "bore": {
+    en: "Two Ø12 mm bores milled with a Ø4 mm flat end mill. Follow the green paths down each bore and the yellow transfer above the stock.",
+    pt: "Dois furos de Ø12 mm usinados com uma fresa de topo reto de Ø4 mm. Siga os percursos verdes em cada furo e a transferência amarela acima do bloco.",
+    es: "Dos agujeros de Ø12 mm fresados con una fresa plana de Ø4 mm. Sigue las trayectorias verdes en cada agujero y el traslado amarillo por encima del material.",
+    de: "Zwei Bohrungen mit Ø12 mm, gefräst mit einem Schaftfräser mit Ø4 mm. Die grünen Bahnen führen in die Bohrungen, die gelbe Verbindung über das Rohteil.",
+    it: "Due fori di Ø12 mm lavorati con una fresa a fondo piano di Ø4 mm. Segui i percorsi verdi nei fori e lo spostamento giallo sopra il grezzo.",
+    fr: "Deux alésages de Ø12 mm usinés avec une fraise à bout plat de Ø4 mm. Suivez les trajectoires vertes dans les trous et le déplacement jaune au-dessus du brut."
+  },
+  "thread": {
+    en: "Internal M12 × 1.25 threads. Each helix follows the wall of a prepared hole. Check both numbered centers before calculating.",
+    pt: "Roscas internas M12 × 1,25. Cada hélice acompanha a parede de um pré-furo. Confira os dois centros numerados antes de calcular.",
+    es: "Roscas interiores M12 × 1,25. Cada hélice sigue la pared de un agujero previo. Comprueba ambos centros numerados antes de calcular.",
+    de: "Innengewinde M12 × 1,25. Jede Helix folgt der Wand eines Kernlochs. Vor der Berechnung beide nummerierten Mittelpunkte prüfen.",
+    it: "Filettature interne M12 × 1,25. Ogni elica segue la parete di un preforo. Verifica entrambi i centri numerati prima di calcolare.",
+    fr: "Filetages intérieurs M12 × 1,25. Chaque hélice suit la paroi d’un avant-trou. Vérifiez les deux centres numérotés avant le calcul."
+  },
+  "screw-seat": {
+    en: "Six screw seats over prepared holes. Check that each set of circular passes shares the center of its pilot hole.",
+    pt: "Seis alojamentos sobre furos já preparados. Confira se cada conjunto de passadas circulares está centrado no respectivo pré-furo.",
+    es: "Seis alojamientos en agujeros ya preparados. Comprueba que cada conjunto de pasadas circulares esté centrado en su taladro previo.",
+    de: "Sechs Schraubensitze an vorbereiteten Bohrungen. Prüfen, ob die Kreisbahnen jeweils mittig zur Vorbohrung liegen.",
+    it: "Sei sedi su fori già preparati. Verifica che ogni gruppo di passate circolari sia centrato sul proprio preforo.",
+    fr: "Six logements de vis sur des trous déjà préparés. Vérifiez que chaque série de passes circulaires est centrée sur son avant-trou."
+  },
+  "tap": {
+    en: "M6 × 1 cutting tap in a prepared hole. Simulation shows axial travel and transfer height. It cannot verify spindle synchronization or thread fit.",
+    pt: "Macho de corte M6 × 1 em pré-furo. A simulação mostra o movimento axial e a altura de transferência. Ela não verifica o sincronismo do spindle nem o ajuste da rosca.",
+    es: "Macho de corte M6 × 1 en un agujero previo. La simulación muestra el recorrido axial y la altura de traslado. No comprueba la sincronización del husillo ni el ajuste de la rosca.",
+    de: "Gewindebohrer M6 × 1 in einer Kernbohrung. Die Simulation zeigt Hub und Verfahrhöhe. Spindelsynchronisation und Gewindepassung lassen sich damit nicht prüfen.",
+    it: "Maschio da taglio M6 × 1 in un preforo. La simulazione mostra la corsa assiale e la quota di spostamento. Non verifica il sincronismo del mandrino o l’accoppiamento della filettatura.",
+    fr: "Taraud coupant M6 × 1 dans un avant-trou. La simulation montre la course axiale et la hauteur de déplacement. Elle ne vérifie ni la synchronisation de la broche ni l’ajustement du filet."
+  },
+  "chamfer": {
+    en: "Three passes around the outside top edge of the plate. The two hole rims are outside this selection.",
+    pt: "Três passadas na borda superior externa da placa. As bordas dos dois furos ficam fora da seleção.",
+    es: "Tres pasadas en el borde superior exterior de la placa. Los bordes de los dos agujeros quedan fuera de la selección.",
+    de: "Drei Durchgänge an der oberen Außenkante der Platte. Die Ränder der beiden Bohrungen sind von der Auswahl ausgenommen.",
+    it: "Tre passate sul bordo superiore esterno della piastra. I bordi dei due fori restano esclusi dalla selezione.",
+    fr: "Trois passes sur l’arête supérieure extérieure de la plaque. Les bords des deux trous restent hors de la sélection."
+  },
   fanuc:{
    pt:'Prévia da troca no FANUC. A ferramenta T1 recua, o spindle para e G49 cancela o corretor anterior. Confira T2 M06 e a retomada com H2 em Z seguro.',
    en:'FANUC tool change preview. T1 retracts, the spindle stops and G49 cancels the previous offset. Check T2 M06 and the restart with H2 at safe Z.',

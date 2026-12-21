@@ -1,3 +1,4 @@
+import {fieldGuide,procedures} from '../../docs/manual/shared/field-guides.mjs';
 import {postEditorChapter} from '../../docs/manual/shared/post-editor.mjs';
 import {postTables,postGroup} from '../../docs/manual/shared/post-compatibility.mjs';
 import {fanucChapter} from '../../docs/manual/shared/post-fanuc.mjs';
@@ -34,7 +35,21 @@ const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
 const referenceEntries=(language='pt')=>{
  const seen=new Set();return Object.entries({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}).filter(([,help])=>{const key=help.title+'|'+help.text;if(seen.has(key))return false;seen.add(key);return true;}).map(([key,help])=>[key,{...help,title:translateText(help.title,language),text:translateText(help.text,language)}]).sort((a,b)=>a[1].title.localeCompare(b[1].title,language));
 };
-const referenceChapter=(language='pt')=>({id:'referencia-campos',title:'Referência de campos e comandos',group:'Consulta',summary:'Um índice alfabético das explicações presentes no aplicativo. Use a busca para localizar um campo pelo nome.',html:`<p>Os capítulos anteriores explicam os procedimentos e os exemplos. Esta referência reúne as descrições dos controles do aplicativo para uma consulta pontual.</p><h2 id="referencia-campos-lista">Índice alfabético</h2><div class="reference-list">${referenceEntries(language).map(([key,item])=>`<section><h3 id="campo-${escape(key)}">${escape(item.title)}</h3><p>${escape(item.text)}</p></section>`).join('')}</div>`});
+function referenceChapter(language,chapters){
+ const labels=new Map(chapters.map(chapter=>[chapter.id,chapter.title]));
+ for(const chapter of chapters){
+  for(const [,id,heading] of chapter.html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)){
+   labels.set(id,heading.replace(/<[^>]+>/g,''));
+  }
+ }
+ const list=referenceEntries(language).map(([key,item])=>{
+  const guide=fieldGuide(key,language),target=guide?.target??procedures[key];
+  if(target&&!labels.has(target))throw Error('Missing manual procedure: '+target);
+  const link=target?'<a href="#'+target+'">'+escape(labels.get(target))+' →</a>':'';
+  return '<section><h3 id="campo-'+escape(key)+'">'+escape(item.title)+'</h3><p>'+escape(guide?.text??item.text)+'</p>'+link+'</section>';
+ }).join('');
+ return {id:'referencia-campos',title:'Referência de campos e comandos',group:'Consulta',summary:'Um índice alfabético das explicações presentes no aplicativo. Use a busca para localizar um campo pelo nome.',html:`<p>Os capítulos anteriores explicam os procedimentos e os exemplos. Esta referência reúne as descrições dos controles do aplicativo para uma consulta pontual.</p><h2 id="referencia-campos-lista">Índice alfabético</h2><div class="reference-list">${list}</div>`};
+}
 const order=['inicio','novidades','interface','projetos','modelo','preparacao-imagens','bloco-origem','fixadores','operacoes','geometria','alturas','ferramentas','presets','maquinas','faceamento','desbaste-2d','adaptativo-2d','contorno-externo','adaptativo-3d','paralelo-3d','contorno-3d-z','crista-constante','furacao','entalhe-v','gravacao-linha','photo-vcarve','quatro-eixos','zeramento-a','indexado','rotativo','simulacao','gcode','pos-processadores','pos-fanuc','pos-codigos','pos-operacoes','solidcraft-desktop','mcp-desktop','solucao-problemas','instalacao','glossario','desbaste-camadas','referencia-campos'];
 const groups={novidades:'Comece aqui','preparacao-imagens':'Preparação',inicio:'Comece aqui','desbaste-camadas':'Consulta',interface:'Comece aqui',projetos:'Preparação',modelo:'Preparação','bloco-origem':'Preparação',fixadores:'Preparação',operacoes:'Programação',geometria:'Programação',alturas:'Programação',ferramentas:'Bibliotecas',presets:'Bibliotecas',maquinas:'Bibliotecas',simulacao:'Conferir e executar',gcode:'Conferir e executar','solucao-problemas':'Consulta','solidcraft-desktop':'Integração','mcp-desktop':'Integração',instalacao:'Consulta',glossario:'Consulta','referencia-campos':'Consulta'};
 export function renderManual(language='pt'){
@@ -45,7 +60,7 @@ export function renderManual(language='pt'){
  const source=edition?.chapters??localizedChapters;
  const rotary=rotaryEditions[language];
  const postChapters=[postEditorChapter(language),fanucChapter(language,fanuc.toString('utf8')),...postTables(language)];
- const all=[...source,...rotary,...postChapters,newsChapters[language],referenceChapter(language)],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
+ const all=[...source,...rotary,...postChapters,newsChapters[language],referenceChapter(language,[...source,...rotary,...postChapters])],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
  if(byId.size!==all.length||byId.size!==order.length||order.some(id=>!byId.has(id)))throw Error('Incomplete or repeated manual chapters');
  const expand=html=>html.replaceAll('{{example:fanuc}}','data:application/json;base64,'+fanuc.toString('base64')).replaceAll('{{example:siemens}}','data:application/json;base64,'+siemens.toString('base64')).replaceAll('{{rotary-zero}}',()=>rotaryDatum(language)).replaceAll('{{example:rosette}}','data:application/dxf;base64,'+exampleDXF).replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,edition?.diagrams??(language==='en'?enDiagrams:esDiagrams))).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{
   const caption=pictureCaptions[id]?.[language];
