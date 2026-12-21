@@ -104,3 +104,5 @@
  .relief-import #vector-panel .image-controls>label:has(input[type=checkbox]){align-self:center}
  .relief-import .vector-previews canvas{height:clamp(85px,20vh,130px)}
 }
+.scallop-missed-color{background:#f5a661}
+#scallop-legend{max-width:19em;line-height:1.4;white-space:normal}

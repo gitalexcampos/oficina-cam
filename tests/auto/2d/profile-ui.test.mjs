@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {CAM_HELP} from '../../../src/ui/help-content.js';
+import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
 import vm from 'node:vm';
 import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
@@ -132,6 +134,34 @@ for(const mode of ['faces','silhouette','cavity']){
  assert.equal(c.readParameters().contourOrder,'cavity',mode);
 }
 const html=fs.readFileSync(new URL('../../../src/index.html',import.meta.url),'utf8');
+// The same select must be available outside both operation-specific panels.
+assert.equal(html.match(/id="contourOrder"/g)?.length,1);
+assert.ok(html.indexOf('id="contour-order-field"')<html.indexOf('id="contour-fields"'));
+for(const language of INTERFACE_LANGUAGES.filter(lang=>lang!=='pt')){
+ for(const text of ['Ordem de usinagem','Por cavidade','Por camada',CAM_HELP.contourOrder.text])
+  assert.notEqual(translateText(text,language),text,language+' machining order');
+}
+for(const strategy of ['contour','engagement','trochoidal','auto']){
+ const legacy={...base,operation:'adaptive3d',areaMode:'stock',adaptiveEngagement:strategy!=='contour',adaptiveStrategy:strategy};
+ c.applyParameterInputs(legacy);c.updateProfileUI();
+ assert.equal($('contour-order-field').hidden,false);
+ assert.equal(c.readParameters().contourOrder,'layer',strategy+' legacy order');
+ c.resetDraft();
+ assert.equal(c.readParameters().contourOrder,'cavity',strategy+' new default');
+ for(const contourOrder of ['layer','cavity']){
+  c.applyParameterInputs({...legacy,contourOrder});
+  const saved3d=c.captureProjectParameters();
+  assert.equal(saved3d.contourOrder,contourOrder);
+  assert.equal(saved3d.contourMultiLayer,undefined);
+  c.resetDraft();c.applyParameterInputs(saved3d);
+  assert.equal(c.readParameters().contourOrder,contourOrder);
+ }
+}
+c.applyParameterInputs({...base,operation:'adaptive3d',areaMode:'cavity',restMachining:true,contourOrder:'cavity'});
+assert.equal(c.readParameters().restMachining,true);
+assert.equal(c.readParameters().contourOrder,'cavity');
+c.applyParameterInputs(base);
+assert.equal(c.readParameters().contourOrder,undefined,'profile operation must not receive a roughing order');
 const geometryActions=html.match(/<div class="geometry-selection-actions">([\s\S]*?)<\/div>/)[1];
 assert.deepEqual([...geometryActions.matchAll(/<button id="([^"]+)"/g)].map(match=>match[1]),
  ['pick-curved-boundary','pick-cavity','pick-silhouette','pick-model-lines','pick-dxf-profile','area-clear']);
@@ -144,7 +174,7 @@ c.updateAreaUI();assert.equal($('area-summary').hidden,true);assert.equal($('are
 c.operation='contours2d';c.updateAreaUI();assert.equal($('area-summary').hidden,false);assert.match($('area-summary').textContent,/Contorno da seleção/);
 for(const {dataset:{op}} of strategies){
  c.operation=op;c.projectSource={step:{}};c.updateProfileUI();
- assert.equal($('contour-order-field').hidden,op!=='contours2d',op);
+ assert.equal($('contour-order-field').hidden,!['contours2d','adaptive3d'].includes(op),op);
  assert.equal($('pick-silhouette').hidden,false,op);
  assert.equal($('pick-curved-boundary').hidden,false,op);
  assert.equal($('pick-cavity').hidden,false,op);

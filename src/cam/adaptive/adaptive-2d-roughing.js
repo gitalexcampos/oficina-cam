@@ -1,4 +1,5 @@
 import {planarCoverageGrid} from './adaptive-2d.js';
+import {addAdaptiveLeads} from '../leads/adaptive-leads.js';
 import {fitAdaptive2DHelix,adaptive2DHelixOrbit,adaptive2DHelixSteps} from './adaptive-2d-entry.js';
 import {createEngagementRoughing} from './adaptive-3d-load.js';
 import {planHybridLevel} from './adaptive-hybrid.js';
@@ -115,7 +116,11 @@ export function planPlanarRoughing({model,p,origin,limits,region,protect,bounds,
    if(automatic&&i===0&&!a.trochoidal?.cycles)choices.splice(1,1);
    // A winning region can later be joined with other regions. Cache
    // machine timing only on a temporary wrapper, never on that result.
-   const duration=choices.length===1?0:simulationTimingSummary({...result},machine).duration;
+   // Layout selection precedes the optional leads. Compare the same certified
+   // adaptive cuts as with the option off, never an unbuilt lead sequence.
+   const base={...result,p:{...result.p}};
+   delete base.p.leads;
+   const duration=choices.length===1?0:simulationTimingSummary(base,machine).duration;
    compared++;
    // Never exchange complete coverage for speed or drop requested
    // trochoidal cycles in favour of a plain adaptive fallback.
@@ -127,6 +132,7 @@ export function planPlanarRoughing({model,p,origin,limits,region,protect,bounds,
   }catch(error){failure??=error;}
  }
  if(!best)throw failure??Error(noCoverage);
+ if(p.leads)addAdaptiveLeads(best,bounds,safeModel);
  best.adaptive2d.layoutsCompared=compared;
  progress({message:layersMessage,fraction:1});
  return best;

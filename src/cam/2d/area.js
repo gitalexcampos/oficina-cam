@@ -66,9 +66,9 @@ export function cadRegionTriangles(regions){
  }
  return triangles;
 }
-export function buildArea(model,p,rawOnly=false,cadRegions){
+export function buildArea(model,p,rawOnly=false,cadRegions,onBoundary){
  const mode=p.areaMode??'stock';if(!['stock','silhouette','faces','cavity'].includes(mode))throw Error('Área de usinagem inválida.');if(mode==='stock')return null;
- if(mode==='cavity')return buildCavityArea(model,p,rawOnly);
+ if(mode==='cavity')return buildCavityArea(model,p,rawOnly,onBoundary);
  const cadTrim=p.operation==='parallel'&&mode==='faces'&&p.cadParallelFaces;
  const cadFaces=mode==='faces'&&p.cadFaces!==undefined?cadFaceSelection(model,p.cadFaces):null;
  if(cadFaces&&!cadFaces.projectedIds.length)throw Error('As faces CAD selecionadas não formam uma área no plano XY da montagem.');
@@ -98,9 +98,12 @@ export function buildArea(model,p,rawOnly=false,cadRegions){
  }
  if(cadFaces&&!rawMask.some(Boolean))throw Error('A projeção das faces CAD é estreita demais para a malha de apoio. Escolha faces adicionais ou use uma malha mais fina.');
  if(!rawOnly&&!mask.some(Boolean))throw Error('A fresa não cabe na área selecionada nesta resolução. Escolha uma área maior, uma fresa menor ou uma resolução mais fina.');
+ // Keep the exact same boundary and guards available for optional sweeps
+ // during planning, without serializing a geometry index into the result.
+ onBoundary?.(geometry,radius);
  return {mode,h,nx,ny,mask,rawMask,selected:cadFaces?.projectedIds.length??(cadTrim?cadRegions.length:indices.length),...(cadTrim||cadFaces?{cad:true}:{})};
 }
-function buildCavityArea(model,p,rawOnly){
+function buildCavityArea(model,p,rawOnly,onBoundary){
  const geometry=createCavityGeometry(model,p),h=p.resolution,[w,d]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h),limit=rawOnly?170000:80000;
  if(!Number.isFinite(h)||h<.02||nx*ny>limit)throw Error('Silhueta da cavidade excede a malha de '+limit.toLocaleString('pt-BR')+' células. Aumente a resolução (mínimo 0,02 mm).');
  const rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny),diagonal=h*Math.SQRT2/2,radius=cutterProfile(p).radius+.003;
@@ -127,6 +130,7 @@ function buildCavityArea(model,p,rawOnly){
  }else sample(geometry,0,0,nx,ny);
  if(!mask.some(Boolean))throw Error(rawOnly?'A silhueta da cavidade não contém células completas nesta resolução. Reduza a malha de apoio ou selecione outra cavidade.':'A fresa não cabe na cavidade nesta resolução. Use uma fresa menor ou uma malha mais fina.');
  const cavities=selectedCavities(p);
+ onBoundary?.(geometry,radius);
  return {mode:'cavity',h,nx,ny,mask,rawMask,selected:cavities.length,planeZ:cavities[0].planeZ,planeZs:cavities.map(data=>data.planeZ),islands:cavities.reduce((sum,data)=>sum+data.loops.length-1,0)};
 }
 export function restrictArea(paths,region,allowEmpty=false){

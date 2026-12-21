@@ -27,7 +27,7 @@ function harness(){
   machineHolderResultMatches,selectedMachine:defaultMachineProfile(),projectTabUI:null,projectTabs:[],activeProjectTabId:null,projectTabsBusy:false,projectTabTemplate:null,recoveryListVersion:0,selectedPostProcessor:'mach3',getPostProcessor,renderPostProcessorUI,
   projectSource:null,projectFileHandle:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectAutosaveEnabled:false,projectRevision:0,projectSessionVersion:0,projectIOVersion:0,projectRecovery:null,projectSaveMessage:'',
   entries:[],result:null,selectedOperationId:null,nextOperationId:1,editingDirty:false,draftPending:false,rotationPending:false,worker:null,cavityWorker:null,recalculationRun:null,recalculationProgress:null,version:0,
-  roughing2dDraft:{},originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,
+  roughing2dDraft:{},roughing3dDraft:{},originalModel:models.demo,model:models.demo,operation:'parallel',sim:null,simTarget:0,simPlaying:false,simFrame:0,simLast:0,simLastDraw:0,simActive:false,simulationPanelOpen:false,simulationViewBefore:null,
   drag:null,pointerStart:null,faceProjection:null,outlineModel:null,outlineKey:'',draftOutline:null,ids:['feed','diameter','marginX'],setupIds:['marginX'],rotationIds:['rotate-x'],
   structuredClone,Array,Object,Number,Date,Map,Set,Math,Error,Promise,console,globalThis:null,crypto:{randomUUID:()=> 'tab-'+(++uid)},$: $,translateText:text=>text==='Projeto CAM'?'CAM Project':text,
   document:{createElement:node,getElementById:$},cancelAnimationFrame(){},draw(){},leaveGeometrySelection(){},markProjectChanged(){ctx.projectDirty=true;ctx.projectRevision++;},
@@ -76,6 +76,25 @@ const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringif
  assert.deepEqual({...c.roughing2dDraft},{legacy:false,contours2d:'0.27',adaptive2d:'0.38'});
  assert.equal(h.$('roughing2dStrategy').value,'auto');assert.equal(h.$('adaptive2dMotion').value,'hybrid');
  assert.equal(h.$('adaptive2dHelixDiameter').value,'1.250');assert.equal(h.$('optimizeAdaptiveLinks').checked,false);
+}
+
+// Lead fields cached while switching 3D strategies belong to their own tab.
+{
+ const h=harness(),c=h.ctx,first=c.activeProjectTabId;working(h);
+ c.roughing3dDraft={strategy:'trochoidal',contour:{enabled:true,in:{length:1.5}}};
+ h.$('adaptiveStrategy').value='trochoidal';
+ await c.newProjectTab();const second=c.activeProjectTabId;working(h,'Another pocket');
+ assert.equal(c.roughing3dDraft.contour,undefined);
+ c.roughing3dDraft={strategy:'auto',contour:{enabled:true,in:{length:.35}}};
+ h.$('adaptiveStrategy').value='auto';
+ await c.activateProjectTab(first);
+ assert.equal(h.$('adaptiveStrategy').value,'trochoidal');
+ assert.equal(c.roughing3dDraft.strategy,'trochoidal');
+ assert.equal(c.roughing3dDraft.contour.in.length,1.5);
+ await c.activateProjectTab(second);
+ assert.equal(h.$('adaptiveStrategy').value,'auto');
+ assert.equal(c.roughing3dDraft.strategy,'auto');
+ assert.equal(c.roughing3dDraft.contour.in.length,.35);
 }
 
 // Controller dialect belongs to each document/tab, never a global preference.

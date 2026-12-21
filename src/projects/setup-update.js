@@ -1,7 +1,9 @@
+import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {selectedCavities} from '../cam/3d/cavity.js';
-import {remapProjectRegions} from './project-regions.js';
+import {remapProjectRegions,revokeFinishingClearance} from './project-regions.js';
 import {selectedCADProfiles} from '../cam/2d/profile-2d.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
+import {stockMargins} from '../geometry/stock.js';
 
 const setupUpdateKeys=['originAxis','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'];
 const setupRotationCache=new WeakMap(),setupRotationEpsilon=1e-6;
@@ -11,6 +13,13 @@ const setupRotationCache=new WeakMap(),setupRotationEpsilon=1e-6;
 export function updateSetupParameters(parameters,setup){
  const copy=structuredClone(parameters);
  for(const key of setupUpdateKeys)if(Object.hasOwn(setup,key))copy[key]=structuredClone(setup[key]);
+ // A new work zero does not change the stock, but additional material
+ // invalidates the operator's confirmation about the cleared surface.
+ if(copy.leads?.precleared||copy.zPrecleared&&(copy.leads?.enabled||copy.scallopRefine)){
+  const before=stockMargins(parameters),after=stockMargins(copy);
+  if(before.some((v,i)=>v!==after[i])||(copy.top??0)!==(parameters.top??0)||(copy.bottomMargin??0)!==(parameters.bottomMargin??0))
+   revokeFinishingClearance(copy);
+ }
  return copy;
 }
 
@@ -61,6 +70,28 @@ function setupRotationCavity(selection,transform){
 // that keep the opening horizontal and facing +Z. Every retained cavity is then
 // detected again on the new mesh, including its islands, before authorizing it.
 export function rotateOperationRegions(previousModel,nextModel,parameters){
+ const region=rotateSelectedGeometry(previousModel,nextModel,parameters);
+ const copy=region.parameters;
+ if(!copy.leads?.enabled)return region;
+ revokeFinishingClearance(copy);
+ const refs=leadPositionRefs(copy.leads);
+ if(!refs.length)return region;
+ const transform=setupRotationTransform(previousModel,nextModel);
+ // Only the same, proven, upward-facing geometry can carry a point. Do
+ // not silently validate a selection already invalid before the rotation.
+ const previousKey=leadGeometryKey(parameters);
+ if(!transform?.preservesUp||region.needsAreaReview||refs.some(ref=>ref.id&&ref.id!==previousKey)){
+  for(const ref of refs)ref.id='review';
+  return {...region,needsAreaReview:true};
+ }
+ const id=leadGeometryKey(copy);
+ for(const ref of refs){
+  [ref.x,ref.y]=setupRotationPoint(transform,[ref.x,ref.y,0]);
+  ref.id=id;
+ }
+ return region;
+}
+function rotateSelectedGeometry(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';
  // Rotating a line may reverse the reference arrow and therefore its cut
  // side. Require re-selection instead of guessing the new orientation.

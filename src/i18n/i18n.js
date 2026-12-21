@@ -1,3 +1,4 @@
+import {I18N_LEADS} from './leads-i18n.js';
 import {I18N_POCKET_ORDER} from './pocket-order.js';
 import {I18N_MASSO} from './masso.js';
 import {I18N_TAPPING} from './tapping-i18n.js';
@@ -23,7 +24,7 @@ let i18nLanguage=DEFAULT_LANGUAGE,i18nLoaded=false,i18nStorageProvider=appStorag
 const i18nNormalizeLanguage=value=>i18nLanguages.has(value)?value:DEFAULT_LANGUAGE;
 const i18nCatalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS,...I18N_DOVETAIL};
 for(const [key,translations] of Object.entries(I18N_EUROPE))i18nCatalog[key]={...i18nCatalog[key],...translations,ru:I18N_RU[key]};
-Object.assign(i18nCatalog,I18N_HOLES_ERRORS,I18N_HOLES_UI,I18N_CHAMFER,I18N_SCREW_SEAT,I18N_DRILLING_CYCLES,I18N_TAPPING,I18N_POCKET_ORDER,I18N_MASSO);
+Object.assign(i18nCatalog,I18N_HOLES_ERRORS,I18N_HOLES_UI,I18N_CHAMFER,I18N_SCREW_SEAT,I18N_DRILLING_CYCLES,I18N_TAPPING,I18N_POCKET_ORDER,I18N_MASSO,I18N_LEADS);
 const i18nExact=new Map(Object.entries(i18nCatalog).map(([source,value])=>[source.normalize('NFC'),value]));
 const i18nFragments=Object.entries(i18nCatalog).filter(([source])=>source.length>=3).sort((a,b)=>b[0].length-a[0].length);
 const i18nEscaped=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');

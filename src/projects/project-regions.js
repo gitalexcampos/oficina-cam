@@ -1,5 +1,18 @@
 import {detectCavity,selectedCavities} from '../cam/3d/cavity.js';
+import {isFinishingLeadOperation,leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {profileSilhouetteLoops,selectedCADProfiles} from '../cam/2d/profile-2d.js';
+
+export function usesFinishingLinkOptimization(p){
+ return p?.leads?.enabled===true&&isFinishingLeadOperation(p.operation)&&
+  (p.leads.optimizeTransfers===true||p.leads.reduceFragments===true);
+}
+
+// Stored preferences can be reused after a geometry edit. Permission to
+// travel close to a previously roughed surface is specific to that stock.
+export function revokeFinishingClearance(p){
+ if(p.operation==='parallel'&&p.leads)delete p.leads.precleared;
+ if(p.zPrecleared&&(p.scallopRefine||usesFinishingLinkOptimization(p)))p.zPrecleared=false;
+}
 
 // Both models use the same oriented, normalized coordinates. We deliberately
 // do not guess translations or scale changes when an STL's extents change.
@@ -78,6 +91,13 @@ function projectRegionsCavities(nextModel,selections){
 
 export function remapProjectRegions(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';let keptCount=0,lostCount=0;
+ // A silhouette is implicit and vector IDs can be recycled after an edit.
+ // Keep the marker visible but require a fresh pick on the new geometry.
+ const markLeadReview=()=>{
+  const refs=copy.leads?.enabled?leadPositionRefs(copy.leads):[];
+  for(const ref of refs)ref.id='review';
+  return refs.length>0;
+ };
  if(mode==='model-lines'){
   lostCount=copy.profileLines?.length??0;copy.profileLines=[];
   return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
@@ -85,6 +105,13 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  // Clear inactive selections too: they refer to the old triangulation and must
  // not reappear later merely by switching the region mode.
  copy.areaFaces=[];delete copy.areaCavity;copy.areaCavities=[];
+ // A matching XY opening or CAD face ID does not prove that the surface
+ // under a finishing point, or the adjacent wall, stayed at the same Z.
+ // Proven rotations are handled separately by rotateOperationRegions.
+ const reviewFinish=previousModel!==nextModel&&isFinishingLeadOperation(copy.operation)&&markLeadReview();
+ if(previousModel!==nextModel)revokeFinishingClearance(copy);
+ if(copy.operation==='contours2d'&&['stock','silhouette'].includes(mode)&&previousModel!==nextModel&&markLeadReview())
+  return {parameters:copy,needsAreaReview:true,keptCount,lostCount};
  if(['zContour','scallop'].includes(copy.operation)){
   copy.zPrecleared=false;
   if(copy.zRegion||mode==='faces'&&parameters.areaCavities?.length){
@@ -103,6 +130,7 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
   }
   const ids=copy.dxfProfileIds??[],tabs=copy.profileTabPoints??[];
   if(cache.identicalDrawing)return {parameters:copy,needsAreaReview:false,keptCount:ids.length,lostCount:0};
+  markLeadReview();
   lostCount=ids.length+tabs.length;
   copy.dxfProfileIds=[];
   if(copy.profileTabPoints)copy.profileTabPoints=[];
@@ -116,7 +144,8 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  }
  if(['profile2d','chamfer'].includes(copy.operation)&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];
-  if(!active)return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+  const review=previousModel!==nextModel&&markLeadReview();
+  if(!active)return {parameters:copy,needsAreaReview:review,keptCount,lostCount};
   // A manual bridge is attached to an exterior contour, not an arbitrary XY
   // point. Never silently project a lost bridge onto a different wall.
   const cache=projectRegionsForModel(nextModel);
@@ -129,17 +158,32 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
    }
    if(distance<=projectRegionsEpsilon){copy.profileTabPoints.push(point.slice());keptCount++;}else lostCount++;
   }
-  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+  return {parameters:copy,needsAreaReview:review||lostCount>0||keptCount===0,keptCount,lostCount};
  }
  if(mode==='faces'){
   const faces=Array.isArray(parameters.areaFaces)?parameters.areaFaces:[],mapped=projectRegionsFaces(previousModel,nextModel,faces);copy.areaFaces=mapped.faces;keptCount=mapped.kept;lostCount=mapped.lost;
   if(copy.operation==='profile2d'&&copy.profileTabs&&copy.profileTabPosition==='manual'){copy.profileTabPoints=[];lostCount++;}
-  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+  return {parameters:copy,needsAreaReview:reviewFinish||lostCount>0||keptCount===0,keptCount,lostCount};
  }
  if(mode==='cavity'){
   let selected;try{selected=selectedCavities(parameters);}catch{selected=[];lostCount=1;}
   const mapped=projectRegionsCavities(nextModel,selected);copy.areaCavities=mapped.cavities;keptCount=mapped.kept;lostCount+=mapped.lost;if(copy.operation==='profile2d'&&copy.profileTabs&&copy.profileTabPosition==='manual'){copy.profileTabPoints=[];lostCount++;}
-  return {parameters:copy,needsAreaReview:lostCount>0||keptCount===0,keptCount,lostCount};
+  // Re-detection may order equivalent loops differently. Rebind a 3D
+  // preference only when every cavity and island was matched in model XY.
+  // Rotations map the points explicitly in rotateOperationRegions.
+  if(copy.operation==='adaptive3d'&&copy.leads?.enabled&&previousModel!==nextModel){
+   const refs=leadPositionRefs(copy.leads);
+   if(refs.length){
+    const key=leadGeometryKey(parameters);
+    if(lostCount||!keptCount||refs.some(ref=>ref.id&&ref.id!==key)){
+     markLeadReview();
+     return {parameters:copy,needsAreaReview:true,keptCount,lostCount};
+    }
+    const current=leadGeometryKey(copy);
+    for(const ref of refs)ref.id=current;
+   }
+  }
+  return {parameters:copy,needsAreaReview:reviewFinish||lostCount>0||keptCount===0,keptCount,lostCount};
  }
- return {parameters:copy,needsAreaReview:false,keptCount,lostCount};
+ return {parameters:copy,needsAreaReview:reviewFinish,keptCount,lostCount};
 }

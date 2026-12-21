@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import initializeOCCT from 'occt-import-js';
 import {rotateOperationRegions} from '../../../src/projects/setup-update.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
-import {rotateModel} from '../../../src/cam/engine.js';
+import {rotateModel,generate,gcode} from '../../../src/cam/engine.js';
+import {leadGeometryKey} from '../../../src/cam/leads/options.js';
+import {profileLineSources,selectContourLine} from '../../../src/ui/profile-line-ui.js';
+import {motionPlan} from '../../../src/simulation/simulation.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
 import {drawingContourLines} from '../../../src/cam/2d/profile-lines.js';
 import {serializeProject,parseProject} from '../../../src/projects/project.js';
@@ -84,6 +87,45 @@ for(const changed of [rotateOperationRegions(model,rotateModel(model,[0,0,90]),l
 }
 const meshProject=parseProject(save(wall,null,{...lineParameters,profileLines:[front]}));
 assert.deepEqual(resolveModelContourLine(meshProject.originalModel,meshProject.operations[0].parameters.profileLines[0]),front);
+
+// Trace is a centreline operation. The edge supplies XY only, while depth is
+// measured from the stock top and the source must still match on recalculation.
+const trace={operation:'trace',areaMode:'model-lines',profileLineSide:'center',tool:'flat',
+ diameter:3,flutes:2,flute:8,feed:600,plunge:150,rpm:12000,depth:1,safe:6,
+ top:.5,marginX:0,marginY:8,bottomMargin:0,originRef:'stock',originZ:'stock-top',originPoint:0,
+ direction:'x',resolution:.2,allowance:0,step:1,limitTopRef:'stock-top',limitBottomRef:'stock-bottom'};
+const traced=(view,settings,options)=>generate(view,settings,null,{profileLineSources:profileLineSources(view,options,settings.profileLines)});
+for(const [view,file,edge] of [[model,source,selected],[wall,null,front]]){
+ const picked=selectContourLine(view,{source:file},side,100,0,[]);
+ assert.deepEqual(picked,[edge]);
+ assert.deepEqual(selectContourLine(view,{source:file},side,100,0,picked),[]);
+ const params={...trace,profileLines:picked};
+ const planned=traced(view,params,{source:file});
+ assert.deepEqual(planned.paths,[[[0,0,-.5],[50,0,-.5]]]);
+ assert.ok(motionPlan(planned).segments.some(move=>move.b[2]===-.5));
+ const restored=parseProject(save(view,file,params));
+ assert.deepEqual(restored.draft.parameters.profileLines,picked);
+ assert.equal(gcode(traced(restored.originalModel,restored.operations[0].parameters,restored)),gcode(planned));
+ assert.throws(()=>generate(view,params),/linha selecionada/);
+ for(const change of [{profileLines:[]},{profileLines:[edge,edge]},{profileLines:[{...edge,b:[45,0,0]}]},{profileLineSide:'left'},{allowance:.1},{profileOffsetEnabled:true},{cylinderTrace:{}},{dxfProfileIds:[0]}]){
+  assert.throws(()=>generate(view,{...params,...change},null,{profileLineSources:picked}));
+ }
+ const remap=remapProjectRegions(view,rotation,params);
+ assert.ok(remap.needsAreaReview);assert.deepEqual(remap.parameters.profileLines,[]);
+ const sideTool={...params,tool:'dovetail',diameter:12,neckDiameter:6,neckLength:4,dovetailAngle:14,shankDiameter:8,reach:25,depth:6,top:0};
+ const sideResult=traced(view,sideTool,{source:file});
+ assert.deepEqual(sideResult.paths,[[[-8,0,-6],[58,0,-6]]]);
+ assert.ok(gcode(sideResult).length);
+ const endpoint=x=>({mode:'required',kind:'vertex',x,y:0,id:leadGeometryKey(sideTool)});
+ const pickedEnds={...sideTool,leads:{enabled:true,entry:endpoint(50),exit:endpoint(0)}};
+ const reverse=traced(view,pickedEnds,{source:file});
+ assert.deepEqual(reverse.paths,[[[58,0,-6],[-8,0,-6]]]);
+ const reopenedTrace=parseProject(save(view,file,pickedEnds));
+ assert.equal(gcode(traced(reopenedTrace.originalModel,reopenedTrace.operations[0].parameters,reopenedTrace)),gcode(reverse));
+ assert.throws(()=>traced(view,{...pickedEnds,leads:{enabled:true,entry:endpoint(25)}},{source:file}),/obrigatória/);
+ assert.throws(()=>traced(view,{...sideTool,marginX:1},{source:file}),/borda/);
+}
+console.log('PASS: Trace on original STEP and STL edges, simulated tip height, project round-trip, lateral entry and stale/invalid selections.');
 
 const drawing=[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES',
  0,'LINE',10,0,20,0,11,80,21,0,0,'LINE',10,0,20,30,11,80,21,30,0,'ENDSEC',0,'EOF',''].join('\n');

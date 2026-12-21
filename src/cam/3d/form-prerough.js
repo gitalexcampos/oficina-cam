@@ -42,7 +42,7 @@ export function formPreroughParameters(p){
  // The finish stage owns the CAD selection. The internal rough operation
  // follows its validated spans directly and cannot resolve CAD faces itself.
  for(const key of Object.keys(rough))if(key.startsWith('form')||key.startsWith('parallel')||
-  ['zRegion','zPrecleared','zSlopeMin','zSlopeMax','cadFaces','cadParallelFaces'].includes(key))delete rough[key];
+  ['leads','zRegion','zPrecleared','zSlopeMin','zSlopeMax','cadFaces','cadParallelFaces'].includes(key))delete rough[key];
  for(const key of ['diameter','flute','flutes','shankDiameter','reach','rpm','feed','plunge','toolNumber','name','id']){
   if(tool[key]!=null)rough[key]=tool[key];else delete rough[key];
  }
@@ -70,7 +70,9 @@ export function planFormPrerough(model,finish,progress=()=>{}){
  if(![top,safe,lift,step].every(Number.isSafeInteger)||safe<=top||lift<1||step<1)throw invalid();
  let bottom=top,points=0;
  const rows=[];
- for(const row of source){
+ const approaches=new Set(finish.finishingLeads?.rows);
+ for(const [index,row] of source.entries()){
+  if(approaches.has(index))continue;
   if(!Array.isArray(row)||row.length<2)throw invalid();
   if((points+=row.length)>maxPoints)throw oversized();
   let low=top;

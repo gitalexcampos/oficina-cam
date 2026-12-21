@@ -32,9 +32,9 @@ export function readLineParameters(p,lines){
  if(['dovetail','t-slot','keyhole'].includes(p.tool)||p.tool==='form'&&isLateralForm(p))p.profilePassMode='single';
 }
 
-export function syncProfileLineUI(available,active,required,picking,selected){
+export function syncProfileLineUI(available,active,required,picking,selected,trace=false){
  const button=$('pick-model-lines'),hanger=active&&$('tool')?.value==='keyhole'&&$('slotMode')?.value==='hanger';
- const center=hanger||$('profileLineSide').value==='center';
+ const center=trace||hanger||$('profileLineSide').value==='center';
  $('profileLineSide').disabled=!!hanger;
  if(hanger)$('profileLineSide').value='center';
  button.hidden=!available;button.setAttribute('aria-pressed',String(picking));
@@ -47,7 +47,7 @@ export function syncProfileLineUI(available,active,required,picking,selected){
  for(const id of ['profileTabs','profileWidth'])$(id).closest('label').hidden=active||['form','roundover'].includes($('tool')?.value);
  $('profileOffsetEnabled').closest('label').hidden=active&&center;
  $('profile-fields').hidden=required||$('profile-geometry').hidden;
- if(required)for(const id of ['pick-silhouette','pick-dxf-profile','pick-cavity','pick-curved-boundary','profile-area-mode'])$(id).hidden=true;
+ if(required||trace)for(const id of ['pick-silhouette','pick-dxf-profile','pick-cavity','pick-curved-boundary','profile-area-mode'])$(id).hidden=true;
  $('profile-silhouette-status').hidden=active;
  if(required)$('depthlabel').style.display='none';
  if(!active){if(available)$('allowance-field').hidden=false;return;}
@@ -58,6 +58,11 @@ export function syncProfileLineUI(available,active,required,picking,selected){
  const label=document.createElement('span');label.textContent='Linhas selecionadas';
  $('area-summary').hidden=false;
  $('area-summary').replaceChildren(label,' · '+selected.length);
+ if(trace){
+  $('area-message').hidden=false;
+  $('area-message').textContent='Selecione arestas retas horizontais. O traço usa a projeção em XY e a profundidade a partir do topo do bloco.';
+  return;
+ }
  $('area-message').textContent=hanger?'A fresa entra pelo círculo, segue a seta e volta ao mesmo furo antes de subir.':prompt;
 }
 

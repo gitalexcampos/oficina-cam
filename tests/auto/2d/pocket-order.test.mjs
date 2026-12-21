@@ -196,6 +196,33 @@ test('Projected pockets replay their own stock for short flutes and do not desce
  assert.ok(gcode(result,{postProcessor:'estlcam'}).length);
 });
 
+test('Roughing links: mesh faces, silhouette, and cavities preserve per-pocket Z order and short-flute clearance',()=>{
+ const model=meshPlate(8,12,52);
+ const areaFaces=model.triangles.flatMap((t,i)=>[-8,-12].includes(t[2])&&t[2]===t[5]&&t[2]===t[8]?[i]:[]);
+ const areaCavities=[15,67].map(x=>detectCavity(model,{x,y:15}));
+ for(const selection of [{areaMode:'faces',areaFaces},{areaMode:'silhouette'},{areaMode:'cavity',areaCavities}]){
+  const p={...base,...selection,depth:4,flute:6,shankDiameter:5,contourOrder:'cavity'};
+  const leads={enabled:true,entry:{mode:'required',kind:'point',x:67,y:15},exit:{mode:'required',kind:'point',x:15,y:14}};
+  const r=generate(model,{...p,leads});
+  assert.equal(r.contours.wallClearance.active,true);
+  assert.equal(r.contours.coverage.remainingCells,0);
+  assert.deepEqual(r.contours.sequence.map(s=>[s.index,s.z]),[[1,-4],[1,-8],[2,-4],[2,-8],[2,-12]]);
+  for(const {index,z,firstPath,paths} of r.contours.sequence){
+   if(index===1)assert.deepEqual(r.paths[firstPath+paths-1].at(-1),[15,14,z]);
+   else assert.deepEqual(r.paths[firstPath][0],[67,15,z]);
+  }
+  assert.ok(encoded(r,{postProcessor:'estlcam'}).moves.some(([kind,x,y])=>kind==='G0'&&x===67&&y===15));
+ }
+});
+
+test('Roughing links: the selected position follows the second pocket after a common top splits',()=>{
+ const model=meshPlate(12,12,52);
+ const p={...base,top:4,depth:4,flute:20,areaMode:'silhouette',silhouetteSide:'inside',contourOrder:'cavity'};
+ const r=generate(model,{...p,leads:{enabled:true,entry:{mode:'required',kind:'point',x:67,y:15}}});
+ assert.deepEqual(r.leadMarkers.filter(m=>m.requested).map(m=>m.actual),[[67,15,0],[67,15,-4],[67,15,-8],[67,15,-12]]);
+ assert.equal(r.contours.coverage.remainingCells,0);
+});
+
 test('Mesh: preserve exact cavities, floor heights and retract at each batch boundary',()=>{
  const model=meshPlate();
  const areaCavities=[15,515].map(x=>detectCavity(model,{x,y:15}));
