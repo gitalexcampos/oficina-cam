@@ -5,6 +5,8 @@ import {fanucChapter} from '../../docs/manual/shared/post-fanuc.mjs';
 import {rotaryEditions,rotaryGroups,rotaryDatum} from '../../docs/manual/shared/rotary.mjs';
 import {newsChapters} from '../../docs/manual/shared/news.mjs';
 import {pictureCaptions,zoomLabels} from '../../docs/manual/shared/pictures.mjs';
+import {linkingSections} from '../../docs/manual/shared/linking.mjs';
+import {linkingCaptions,linkingCopy} from '../../docs/manual/shared/linking-copy.mjs';
 import {additionalEditions,manualLanguages} from '../../docs/manual/shared/localization.mjs';
 import {workflowChapters as enWorkflow} from '../../docs/manual/en/workflow.mjs';
 import {operationChapters as enOperations} from '../../docs/manual/en/operations.mjs';
@@ -57,13 +59,21 @@ export function renderManual(language='pt'){
  const edition=additionalEditions[language];
  const localizedChapters=language==='en'?[...enWorkflow,...enOperations,...enTools]:language==='es'?[...esWorkflow,...esOperations,...esTools]:[...workflowChapters,...operationChapters,...toolChapters];
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version.replace(/\.0$/,'');
- const source=edition?.chapters??localizedChapters;
+ const base=edition?.chapters??localizedChapters,links=linkingSections(language,base);
+ const source=base.map(chapter=>{
+  let html=chapter.html+(links[chapter.id]??'');
+  if(chapter.id==='interface'){
+   const row='<tr><td>'+translateText('Ligações',language)+'</td><td><a href="#operacoes-ligacoes">'+linkingCopy[language].guide+'</a> · <a href="#operacoes-entre-passadas">'+translateText('Entre passadas',language)+'</a></td></tr>';
+   html=html.replace(/(<h2 id="interface-painel">[\s\S]*?)(<\/tbody>)/,(_,body,end)=>body+row+end);
+  }
+  return {...chapter,html};
+ });
  const rotary=rotaryEditions[language];
  const postChapters=[postEditorChapter(language),fanucChapter(language,fanuc.toString('utf8')),...postTables(language)];
  const all=[...source,...rotary,...postChapters,newsChapters[language],referenceChapter(language,[...source,...rotary,...postChapters])],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
  if(byId.size!==all.length||byId.size!==order.length||order.some(id=>!byId.has(id)))throw Error('Incomplete or repeated manual chapters');
  const expand=html=>html.replaceAll('{{example:fanuc}}','data:application/json;base64,'+fanuc.toString('base64')).replaceAll('{{example:siemens}}','data:application/json;base64,'+siemens.toString('base64')).replaceAll('{{rotary-zero}}',()=>rotaryDatum(language)).replaceAll('{{example:rosette}}','data:application/dxf;base64,'+exampleDXF).replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,edition?.diagrams??(language==='en'?enDiagrams:esDiagrams))).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{
-  const caption=pictureCaptions[id]?.[language];
+  const caption=(pictureCaptions[id]??linkingCaptions[id])?.[language];
   if(!caption)throw Error('Unknown manual screenshot: '+id+' / '+language);
   const bytes=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
   if(bytes[0]!==255||bytes[1]!==216)throw Error('Invalid manual screenshot: '+id);
