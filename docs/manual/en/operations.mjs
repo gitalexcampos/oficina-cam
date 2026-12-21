@@ -251,11 +251,13 @@ export const operationChapters = [
 <p>For a tapered ball cutter, the tip and tapered sides up to the usable cutting length are checked against the model, including walls above the selected range. Z limits apply to the tip. Sections where the cone would have to rise above the allowed range remain uncut.</p>
 <p>Use <a href="#simulacao">Inspect finish</a> and compare the model with simulated material; the preview does not represent actual roughness or G64 smoothing. Also see <a href="#geometria">Selections</a>, <a href="#alturas">Heights</a> and <a href="#gcode">post-processors and export</a>.</p>`
 },
- {id:'furacao',title:'Drilling',group:'Operations',summary:'Drill selected centers using the same drill and depth.',html:`
-<h2>Bore milling and thread milling</h2>
+ {id:'furacao',title:'Drilling',group:'Operations',summary:'Choose drilling, bore milling or threading. Check the tool, depth and clearance at each center.',html:`
+<h2 id="furacao-fresamento">Bore milling</h2>
 <p>Open the arrow next to Drilling and choose Bore milling. In Geometry, pick a STEP, DXF or SVG circle in Top view or enter X and Y. Select same diameter expands the selection. Review all centers. Final diameter zero uses the circle size.</p>
 <p>For solid stock, use a ramp-capable flat end mill and observe its specified stepdown per turn. Choose helical or circular layers. Check radial and axial stock to leave. To enlarge an existing pilot, enter its actual diameter and confirm it is open.</p>
+<h2 id="furacao-rosca">Thread milling</h2>
 <p>In Thread milling (experimental), choose the side, standard, pitch, hand and number of starts. Verify the pilot hole or the free space around the boss. The bottom limit is the tip. Usable length accounts for runout and the first tooth position. Multi-form cutters require a matching pitch. Simulated teeth are idealized and cannot certify fit. Never use a tap.</p>
+<h2 id="furacao-simples">Simple and peck drilling</h2>
 
 <p>Under <strong>Passes → Presets for this operation</strong>, select a material for the registered drill. In the Preset Library, save the drilling feed, RPM and optional maximum peck depth. The Ø3, Ø5, Ø6, and Ø8 mm HSS drills include starting values for wood, 6061 aluminium, mild steel, and graphite. For other drills, enter the manufacturer’s cutting data. Check the spindle speed range and cutting lubrication for metals. Use full retraction and dust extraction for graphite.</p>
 <p>Register a <strong>Drill</strong> in the Tool Library with a T number, diameter, included point angle and usable flute length. You can use its default feed and RPM or adjust them in the Tool tab.</p>

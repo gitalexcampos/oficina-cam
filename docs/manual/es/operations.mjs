@@ -248,11 +248,13 @@ html:`
 <p>En una fresa cónica esférica se comprueban punta y flancos hasta la longitud útil frente al modelo, incluso en paredes por encima del intervalo. Los límites Z restringen la punta. Las zonas que exigirían elevar el cono por encima del límite quedan sin cortar.</p>
 <p>Utilice <a href="#simulacao">Inspeccionar acabado</a> y compare el modelo y el material simulado; la vista previa no representa la rugosidad real ni el suavizado G64. Consulte también <a href="#geometria">Selecciones</a>, <a href="#alturas">Alturas</a> y <a href="#gcode">posprocesadores y exportación</a>.</p>`
 },
- {id:'furacao',title:'Taladrado',group:'Operaciones',summary:'Taladrar los centros seleccionados con la misma broca y profundidad.',html:`
-<h2>Fresado de agujeros y roscas</h2>
+ {id:'furacao',title:'Taladrado',group:'Operaciones',summary:'Elige entre taladrado, fresado de agujeros y roscado. Comprueba la herramienta, la profundidad y la holgura en cada centro.',html:`
+<h2 id="furacao-fresamento">Fresado de agujeros</h2>
 <p>Abra la flecha junto a Taladrado y elija Fresado de agujeros. En Geometría seleccione un círculo STEP, DXF o SVG en vista superior o indique X e Y. Puede añadir los de igual diámetro. Revise todos los centros. Un diámetro final cero usa el del círculo.</p>
 <p>Para material macizo use una fresa plana apta para rampas y respete el descenso por vuelta indicado por el fabricante. Elija hélice o capas circulares. Compruebe el material radial y axial. Para ampliar un agujero previo confirme su diámetro real y que está abierto.</p>
+<h2 id="furacao-rosca">Fresado de roscas</h2>
 <p>En Fresado de roscas (experimental) elija tipo, norma, paso, sentido y entradas. Verifique el agujero o el espacio alrededor del resalte. El límite de la punta incluye la salida y la distancia al primer diente. La fresa de perfil múltiple requiere un paso coincidente. La simulación idealizada no certifica el ajuste. No use un macho.</p>
+<h2 id="furacao-simples">Taladrado simple y profundo</h2>
 
 <p>En <strong>Pasadas → Ajustes para esta operación</strong>, seleccione un material para la broca registrada. En la Biblioteca de ajustes, guarde el avance, las RPM y, si corresponde, la profundidad máxima por incremento. Las brocas HSS de Ø3, Ø5, Ø6 y Ø8 mm incluyen valores iniciales para madera, aluminio 6061, acero bajo en carbono y grafito. Para otras brocas, introduzca los datos del fabricante. En metales, compruebe el intervalo de RPM del husillo y la lubricación. Para grafito, use retirada completa y extracción de polvo.</p>
 <p>Registre una <strong>Broca</strong> en la Biblioteca de herramientas con número T, diámetro, ángulo total de la punta y longitud útil. Puede usar el avance y las RPM predeterminados o ajustarlos en Herramienta.</p>

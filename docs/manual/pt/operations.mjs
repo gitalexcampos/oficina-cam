@@ -249,11 +249,13 @@ export const operationChapters = [
 <p>Na cônica esférica, a ponta e as laterais até o corte útil são conferidas contra o modelo, inclusive nas paredes acima da faixa. Os limites Z valem para a ponta. Ficam sem usinagem os trechos onde o cone precisa subir além da faixa permitida.</p>
 <p>Use <a href="#simulacao">Inspecionar acabamento</a> e compare modelo e material simulado; a prévia não representa rugosidade real nem a suavização G64. Veja também <a href="#geometria">Seleções</a>, <a href="#alturas">Alturas</a> e <a href="#gcode">pós-processadores e exportação</a>.</p>`
  },
- {id:'furacao',title:'Furação',group:'Operações',summary:'Furar centros selecionados com uma broca e uma profundidade comuns.',html:`
-<h2>Fresamento de furos e rosqueamento com fresa</h2>
+ {id:'furacao',title:'Furação',group:'Operações',summary:'Escolha a operação para furar, fresar ou roscar. Confira a ferramenta, a profundidade e a folga em cada centro.',html:`
+<h2 id="furacao-fresamento">Fresamento de furos</h2>
 <p>Na seta de Furação, escolha Fresamento de furos. Em Geometria, selecione um círculo STEP, DXF ou SVG na vista superior ou digite X e Y. O botão Selecionar mesmo diâmetro amplia a seleção. Confira todos os centros. Diâmetro final zero usa a medida do círculo.</p>
 <p>Em material maciço, use uma fresa de topo reto que admita entrada em rampa e respeite a descida por volta indicada pelo fabricante. Escolha hélice ou camadas circulares. Verifique os sobremetais radial e axial. Para alargar um pré-furo, informe o diâmetro real e confirme que está aberto.</p>
+<h2 id="furacao-rosca">Rosqueamento com fresa</h2>
 <p>Em Rosqueamento com fresa (experimental), escolha rosca interna ou externa, padrão, passo, sentido e entradas. Confira o pré-furo ou o espaço livre em volta do ressalto. O limite inferior é o da ponta. A altura útil desconta a saída e a posição do primeiro dente. O passo de uma fresa de perfil múltiplo deve coincidir com a rosca. A simulação usa dentes ideais e não certifica o ajuste. Não use um macho de roscar.</p>
+<h2 id="furacao-simples">Furação simples e profunda</h2>
 
 <p>Em <strong>Passadas → Presets para esta operação</strong>, selecione o material da broca cadastrada. Na Biblioteca de presets, salve o avanço, o RPM e, se quiser, o passo máximo da furação profunda. As brocas HSS padrão Ø3, Ø5, Ø6 e Ø8 mm incluem valores iniciais de avanço, RPM e passo para madeira, alumínio 6061, aço baixo carbono e grafite. Para outras brocas, preencha os dados do fabricante. Em metal, confira a faixa de rotação do spindle e a lubrificação. Para grafite, use retração completa e extração de pó. Aplique o preset na operação atual.</p>
 <p>Cadastre uma <strong>Broca</strong> na Biblioteca de ferramentas com número T, diâmetro, ângulo total da ponta e comprimento útil. Você pode usar avanço e RPM padrão ou ajustá-los na aba Ferramenta.</p>

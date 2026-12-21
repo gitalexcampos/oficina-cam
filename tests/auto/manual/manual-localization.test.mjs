@@ -11,6 +11,7 @@ import {diagramTranslations as enDiagrams} from '../../../docs/manual/en/diagram
 import {diagramTranslations as esDiagrams} from '../../../docs/manual/es/diagrams.mjs';
 import {CAM_HELP,CAM_COMMAND_HELP,CAM_TAB_HELP} from '../../../src/ui/help-content.js';
 import {translateText} from '../../../src/i18n/i18n.js';
+import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
 import {MCP_TOOLS} from '../../../src/desktop/mcp-schema.js';
 
@@ -69,6 +70,22 @@ for(const language of languages){
  const versions=chapters.filter(({id})=>id.startsWith('novidades'));
  assert.deepEqual(versions.map(c=>c.id),['novidades']);
  const guide=articles(html).find(([,id])=>id==='novidades')?.[2];
+ const drilling=articles(html).find(([,id])=>id==='furacao')[2];
+ for(const [id,label] of [['furacao-fresamento','Fresamento de furos'],['furacao-rosca','Rosqueamento com fresa']]){
+  assert.ok(drilling.includes(`<h2 id="${id}">${translateText(label,language)}</h2>`),language+': localized heading for '+id);
+  assert.ok(guide.includes(`href="#${id}"`),language+': direct link to '+id);
+ }
+ assert.ok(drilling.includes('<h2 id="furacao-simples">'),language+': separate instructions for drilling with a drill bit');
+ assert.ok(guide.includes('href="#contorno-externo-chanfro"'),language+': direct link to 2D Chamfer');
+ const ncGuide=articles(html).find(([,id])=>id==='gcode')[2];
+ for(const id of ['estlcam','masso']){
+  const section=ncGuide.split(`<h2 id="gcode-${id}">`)[1]?.split('<h2')[0];
+  assert.ok(section,language+': missing controller section for '+id);
+  const post=getPostProcessor(id);
+  for(const code of ['M7','M8','M9']){
+   assert.equal(new RegExp('\\b'+code+'\\b').test(section),!!post.coolant,language+': '+post.name+' coolant instructions for '+code);
+  }
+ }
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
  for(const word of ['v'+version,'3+1','G54 Z0','DDCS Expert','FluidNC','novidades-simulacao'])assert.ok(guide?.includes(word),language+': current news '+word);
  assert.doesNotMatch(html.split('<script>')[0],/novidades-0[0-9]+|0[.,](?:8[0-9]|9[012])\.0\b/,'No stale release chapters or links');
@@ -203,7 +220,7 @@ function runNavigation(language){
   assert.equal(all.find(article=>!article.hidden).id,'solidcraft-desktop',language+': canonical and legacy SolidCraft links open the independent chapter');
   assert.equal(nav.find(link=>link.dataset.chapter==='solidcraft-desktop').attributes.get('aria-current'),'page');
  }
- for(const hash of ['#adaptativo-3d','#contorno-externo-placa','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
+ for(const hash of ['#adaptativo-3d','#contorno-externo-placa','#furacao-fresamento','#furacao-rosca','#campo-feed','#bloco-origem','#se%C3%A7%C3%A3o']){
   location.hash=hash;
   for(const target of languages){const picker=nodes.get('manual-language');picker.value=target;picker.listeners.get('change')();assert.equal(location.href,(target==='pt'?'manual.html':'manual-'+target+'.html')+hash,'language switch preserves the original deep-link hash');}
  }
