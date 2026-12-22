@@ -1,4 +1,5 @@
 // Independent inspection state: never modifies an operation or its toolpath.
+import {translateText} from '../i18n/i18n.js';
 import {isBuiltInToolName} from '../tools/tool-library.js';
 import {withMachineHolder} from '../machines/machine-tool.js';
 export function initToolReachUI({getModel,getTools,getCurrentTool,getMachine,onMapChange=()=>{},workerFactory=()=>new Worker('./worker.js',{type:'module'})}){
@@ -9,7 +10,14 @@ export function initToolReachUI({getModel,getTools,getCurrentTool,getMachine,onM
  const message=(text,kind='info')=>{find('reach-message').textContent=text;find('reach-message').dataset.kind=kind;};
  const tool=()=>{const selected=find('reach-tool').value==='current'?getCurrentTool():records.find(value=>value.id===find('reach-tool').value);return selected&&getMachine?withMachineHolder(selected,getMachine()):selected;};
  const signature=value=>JSON.stringify(fields.map(key=>value?.[key]??null));
- const toolLabel=()=>{const value=tool();return value?'T'+(Number.isInteger(value.toolNumber)?value.toolNumber:'?')+' · '+(value.name||({flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica',bull:'Topo com raio de canto','tapered-flat':'Cônica de topo reto',barrel:'Fresa barril',form:'Perfil personalizado'})[value.tool]||'Ferramenta')+(Number.isFinite(value.diameter)?' · Ø '+value.diameter+' mm':''):'Alcance da ferramenta';};
+ const toolLabel=()=>{
+  const value=tool(),lang=document.documentElement.lang;
+  if(!value)return translateText('Alcance da ferramenta',lang);
+  // The legend protects user text. Localize only defaults and authored type names.
+  const type=({flat:'Topo reto',ball:'Esférica','tapered-ball':'Cônica esférica',bull:'Topo com raio de canto','tapered-flat':'Cônica de topo reto',barrel:'Fresa barril',form:'Perfil personalizado'})[value.tool]||'Ferramenta';
+  const label=value.name&&!isBuiltInToolName(value)?value.name:translateText(value.name||type,lang);
+  return 'T'+(Number.isInteger(value.toolNumber)?value.toolNumber:'?')+' · '+label+(Number.isFinite(value.diameter)?' · Ø '+value.diameter+' mm':'');
+ };
  const coverageLabel=value=>{const stats=value?.stats??{},parts=[];if(Number.isFinite(stats.certifiedAreaPercent))parts.push('Área conclusiva: '+Math.max(0,Math.min(100,stats.certifiedAreaPercent)).toLocaleString(globalThis.document?.documentElement?.lang||'en',{minimumFractionDigits:1,maximumFractionDigits:1})+'%');if(Number.isFinite(stats.resolution)&&stats.resolution>0)parts.push('resolução '+stats.resolution.toLocaleString(globalThis.document?.documentElement?.lang||'en',{maximumFractionDigits:5})+' mm');return parts.join(' · ');};
  const updateButtons=()=>{find('reach-analyze').disabled=!!active||!tool()||!getModel();find('reach-cancel').hidden=!active;find('reach-map-toggle').disabled=!analysis;find('reach-map-toggle').textContent=mapVisible?'Ocultar mapa':'Mostrar mapa';find('reach-progress').hidden=!active;};
  function discard(text='',notify=true){generation++;active?.terminate();active=null;analysis=null;displayModel=null;sourceModel=null;sourceSignature=null;sourceChoice=null;mapVisible=false;find('reach-components').replaceChildren();find('reach-warnings').replaceChildren();updateButtons();if(text)message(text);if(notify)onMapChange();}

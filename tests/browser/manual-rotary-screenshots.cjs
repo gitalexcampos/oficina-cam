@@ -1,11 +1,11 @@
-// Usage: node tests/browser/manual-rotary-screenshots.cjs <portable directory> <output directory> [en pt es de it fr]
+// Usage: node tests/browser/manual-rotary-screenshots.cjs <portable directory> <output directory> [en pt es de it fr tr]
 // As in manual-screenshots.cjs, set CAM_BROWSER and make playwright-core available.
 // The built-in handle and T3 provide a reproducible example without sample files or network access.
 const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {version}=require('../../package.json');
-const languages=['en','pt','es','de','it','fr'];
+const languages=['en','pt','es','de','it','fr','tr'];
 
 async function capture(browser,url,out,lang,mode){
  const page=await browser.newPage({offline:true,serviceWorkers:'block',locale:lang,reducedMotion:'reduce',viewport:{width:1560,height:1000}});

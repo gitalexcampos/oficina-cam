@@ -56,7 +56,7 @@ export const manualStyles=`
 export const manualScript=`
 (() => {
  const articles=[...document.querySelectorAll('.article')],nav=[...document.querySelectorAll('.sidebar a[data-chapter]')],sidebar=document.getElementById('manual-nav'),menu=document.getElementById('menu-toggle'),toc=document.getElementById('chapter-toc'),searchPanel=document.getElementById('search-panel'),searchInput=document.getElementById('manual-search'),results=document.getElementById('search-results'),searchStatus=document.getElementById('search-status');
- const normalize=value=>value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+ const normalize=value=>value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/ı/g,'i');
  const searchableText=node=>{const copy=node.cloneNode(true);for(const decoration of copy.querySelectorAll('svg,style,script'))decoration.remove();return copy.textContent;};
  const index=articles.flatMap(article=>{const chapter=article.querySelector('h1').textContent;return [...article.querySelectorAll('h1,h2,h3')].map(heading=>{let text=heading.textContent,node=heading.nextElementSibling;while(node&&!/^H[123]$/.test(node.tagName)){text+=' '+searchableText(node);node=node.nextElementSibling;}const title=heading.tagName==='H1'?chapter:chapter+' › '+heading.textContent;return {id:heading.id||article.id,title,text,normalized:normalize(title+' '+text)};});});
  const closeMenu=()=>{sidebar.classList.remove('open');menu.setAttribute('aria-expanded','false');};

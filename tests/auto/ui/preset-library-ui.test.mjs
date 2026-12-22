@@ -1,3 +1,4 @@
+import {setLanguage} from '../../../src/i18n/i18n.js';
 import assert from 'node:assert/strict';
 import {initPresetLibraryUI} from '../../../src/tools/preset-library-ui.js';
 import {PRESET_LIBRARY_KEY,readPresetLibrary,serializePresetLibrary,savePreset} from '../../../src/tools/preset-library.js';
@@ -280,3 +281,28 @@ console.log('PASS: drill subtype changes require new rates, hide peck and exclud
  h.choose(h.tools[0].id);assert.equal(h.node('feed').readOnly,false);assert.equal(h.node('feedPerTooth').parentElement.hidden,false);
 }
 console.log('PASS: tap presets keep only reviewed RPM and show synchronized feed.');
+
+{
+ const h=harness({empty:true}),tool=defaultLibraryTools()[0];
+ h.storage.setItem(TOOL_LIBRARY_KEY,serializeToolLibrary([tool]));
+ h.ui.refresh();
+ setLanguage('tr',{persist:false});
+ const original=h.choose(tool.id,'hardwood');
+ assert.match(h.node('name').value,/^Sert ahşap · Düz uçlu/);
+ h.edit('feed',1111);
+ setLanguage('en',{persist:false});
+ assert.match(h.node('name').value,/^Hardwood · Flat end mill/);
+ assert.equal(h.node('feed').value,'1111');
+ h.submit();
+ assert.equal(savedRecord(h,original.id).name,original.name);
+ assert.equal(profile(savedRecord(h,original.id)).feed,1111);
+ h.edit('name','Madeira dura · teste');
+ setLanguage('tr',{persist:false});
+ assert.equal(h.node('name').value,'Madeira dura · teste');
+ h.submit();
+ assert.equal(savedRecord(h,original.id).name,'Madeira dura · teste');
+ h.choose(tool.id,'hardwood');
+ assert.equal(h.node('name').value,'Madeira dura · teste');
+ setLanguage('en',{persist:false});
+}
+console.log('PASS: localized factory preset names remain view-only across saves, and custom names stay verbatim.');

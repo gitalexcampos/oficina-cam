@@ -111,7 +111,7 @@ function harness({data={},files={}}={}){
 {
  const h=harness({data:{settings:{'oficina-cam.language.v1':'es'}}}),bridge=await initializeDesktop(h.host);
  bridge.setCloseHandler(async()=>false);h.acceptClose=false;
- for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','fr'],['it','it'],['de','de'],['ru','ru'],['xx','en']]){
+ for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','fr'],['it','it'],['de','de'],['ru','ru'],['tr','tr'],['xx','en']]){
   bridge.storage.setItem('oficina-cam.language.v1',preference);
   await assert.rejects(showProjectOpenPicker(h.host),{name:'AbortError'});
   await assert.rejects(showProjectSavePicker('Test.ofcam',h.host),{name:'AbortError'});
@@ -204,14 +204,14 @@ function harness({data={},files={}}={}){
  for(const [language,manual,filename] of [
   ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
   ['de','manual-de.html','Die Datei ist bereits geschlossen.'],['it','manual-it.html','Il file è già chiuso.'],
-  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.']
+  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.']
  ]){
   setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
   const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();
   assert.equal(desktopNotice('Arquivo já fechado.'),filename);
   assert.equal(desktopNotice('driver: Peça 01.ofcam'),'driver: Peça 01.ofcam');
  }
- for(const [language,message] of [['fr','Le fichier dépasse 256 Mo.'],['ru','Размер файла превышает 256 МБ.']]){
+ for(const [language,message] of [['fr','Le fichier dépasse 256 Mo.'],['ru','Размер файла превышает 256 МБ.'],['tr','Dosya boyutu 256 MB sınırını aşıyor.']]){
   setLanguage(language,{persist:false});
   const h=harness(),bridge=await initializeDesktop(h.host);
   installDesktopLinks(bridge,doc);h.rejectWrite='DataError: O arquivo excede 256 MB.';

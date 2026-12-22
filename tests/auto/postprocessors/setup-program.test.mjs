@@ -18,7 +18,7 @@ const commands=lines=>lines.filter(s=>!s.startsWith('('));
 const motion=lines=>commands(lines).filter(s=>/^(?:G[01234] |[XYZ]|S\d|M5$)/.test(s));
 
 test('G54 is byte-stable, other work offsets preserve operator names, wrapped comments and motion',()=>{
- for(const {id:postProcessor} of postProcessors)for(const language of [undefined,'en','pt','de','es','it','fr','ru']){
+ for(const {id:postProcessor} of postProcessors)for(const language of [undefined,'en','pt','de','es','it','fr','ru','tr']){
   const current=job('G54'),original=[...programGcodeLines(current.program,{postProcessor,language})];
   assert.deepEqual([...setupOffsetLines(original,'G54',language)],original);
   const adjusted=[...setupOffsetLines(original,'G59',language)];
@@ -194,4 +194,12 @@ test('all sections are validated before a preview receives even its first line',
  const huge=job('G57',1,{operation:'facing'});
  huge.program.operations[0].result.paths=[Array(1000001)];
  assert.throws(()=>setupProgramLines([huge,huge]).next(),/milh/);
+});
+
+test('Turkish setup warnings follow the UI even with ASCII English NC comments',()=>{
+ const options={postProcessor:'mach3',language:'en',uiLanguage:'tr'};
+ assert.throws(()=>setupProgramLines([],options).next(),/tüm kurulumlardaki operasyonları hesaplayın/);
+ assert.throws(()=>setupProgramLines([job('G60')],options).next(),/G54 ile G59 arasında/);
+ const jobs=[job('G54'),job('G55')];
+ assert.deepEqual([...setupProgramLines(jobs,options)],[...setupProgramLines(jobs,{...options,uiLanguage:'en'})]);
 });

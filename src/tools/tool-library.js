@@ -1,3 +1,4 @@
+import {getLanguage,subscribeLanguage,translateText} from '../i18n/i18n.js';
 import {tapToolDefaults,tapProfileKeys,copyTapProfile,validateTapGeometry,tapFeed} from './tap-tool.js';
 import {threadToolDefaults,threadToolKeys,threadReferenceKeys,threadMillSections,validateThreadMill} from './thread-mill.js';
 import {threadToolFields,updateThreadToolFields} from '../ui/thread-tool.js';
@@ -229,8 +230,25 @@ export function defaultLibraryTools(){
   {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,rpm:18000,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
  ];
 }
-const builtInToolNames=new Map([...defaultLibraryTools(),...defaultDrillingTools(),...defaultVBits(),...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools(),...defaultThreadMills(),...defaultTaps()].map(({id,name})=>[id,name]));
-export function isBuiltInToolName(tool){return builtInToolNames.get(tool.id)===tool.name;}
+const libraryFactoryTools=new Map([...defaultLibraryTools(),...defaultDrillingTools(),...defaultVBits(),...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools(),...defaultThreadMills(),...defaultTaps()].map(tool=>[tool.id,tool]));
+export function isBuiltInToolName(tool){return libraryFactoryTools.get(tool.id)?.name===tool.name;}
+
+// Render factory text in editable fields without persisting the translation.
+// A user edit detaches the field from the factory text, even on language change.
+export function libraryDisplayField(input){
+ let source='',shown='',translate=null;
+ function display(){shown=translate?translate(source):source;input.value=shown;}
+ subscribeLanguage(()=>{if(translate&&input.value===shown)display();else translate=null;});
+ return {
+  fill(value,formatter=null){source=value;translate=formatter;display();},
+  read(){return translate&&input.value===shown?source:input.value;},
+  edit(){translate=null;}
+ };
+}
+function libraryNotesText(notes){
+ if(getLanguage()==='tr'&&notes==='WC · 1/8″ · Photo V-Carve')return 'WC · 1/8″ · Fotoğraf V Oyma';
+ return translateText(notes);
+}
 export function seedDefaultTools(storage){
  const tools=readToolLibrary(storage),seedMilling=storage.getItem(TOOL_DEFAULTS_KEY)!=='1',seedDrill=storage.getItem(TOOL_DRILL_DEFAULT_KEY)!=='1';
  const seedDrillSet=storage.getItem(TOOL_DRILL_SET_DEFAULT_KEY)!=='1';
@@ -415,6 +433,7 @@ export function initToolLibrary({getCurrent,getOperation=()=>null,getSeatType=()
  const message=(text,error=false)=>{find('library-message').textContent=text;find('library-message').dataset.kind=error?'error':'success';};
  if(getDesktop())root.querySelector('.hint').textContent='Salva neste computador. Exporte um backup para levar a outro computador.';
  const storage=()=>appStorage();
+ const libraryText={name:libraryDisplayField(find('library-name')),notes:libraryDisplayField(find('library-notes'))};
  const cuttingFields=()=>({feed:find('library-feed'),rpm:find('library-rpm'),flutes:find('library-flutes'),tooth:find('library-feedPerTooth'),diameter:find('library-diameter'),vc:find('library-cuttingSpeed')});
  // Preset synchronization observes committed data only. A downstream failure
  // must not report that an already saved tool was rolled back or left unchanged.
@@ -594,10 +613,14 @@ export function initToolLibrary({getCurrent,getOperation=()=>null,getSeatType=()
   syncCuttingParameters(rates);
  }
 find('library-use').disabled=!original||dirty||boring;find('library-delete').disabled=!original||dirty;find('library-save').textContent=original?'Salvar alterações':'Salvar ferramenta';}
- function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:4.18,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='vAngle'?60:key==='tipDiameter'?0:key==='taperAngle'?4.18:key==='drillKind'?'twist':key==='drillAngle'?118:key==='flutes'?2:''));fillCapabilities(tool);syncCuttingParameters(cuttingFields());dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
+ function fill(tool=null){original=tool?structuredClone(tool):null;const values=tool??{name:'',toolNumber:Math.min(999,Array.from({length:999},(_,i)=>i+1).find(n=>!records.some(t=>t.toolNumber===n))??999),tool:'flat',diameter:4,taperAngle:4.18,flute:15,flutes:2,reach:40,feed:1800,plunge:300,rpm:15000,notes:''};for(const key of fields)find('library-'+key).value=String(values[key]??(key==='vAngle'?60:key==='tipDiameter'?0:key==='taperAngle'?4.18:key==='drillKind'?'twist':key==='drillAngle'?118:key==='flutes'?2:''));
+  const factory=libraryFactoryTools.get(tool?.id);
+  libraryText.name.fill(values.name,factory?.name===values.name?translateText:null);
+  libraryText.notes.fill(values.notes??'',factory?.notes===values.notes?libraryNotesText:null);
+  fillCapabilities(tool);syncCuttingParameters(cuttingFields());dirty=false;find('library-form-title').textContent=tool?'Editar T'+tool.toolNumber:'Nova ferramenta';find('library-delete-confirm').hidden=true;updateButtons();}
  // Preserve old backup metadata for migration without offering holder fields
  // on cutters. Runtime assembly geometry comes from the project machine.
- function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=find('library-'+key).value;values[key]=['name','tool','notes','drillKind','tapKind','threadHand'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)||values.tool==='tap'&&key==='rpm'?null:NaN):Number(s);}
+ function readForm(){const values={},drill=find('library-tool').value==='drill';for(const key of ['holderDiameter','holderLength'])if(original?.[key]!==undefined)values[key]=original[key];for(const key of fields){const s=libraryText[key]?.read()??find('library-'+key).value;values[key]=['name','tool','notes','drillKind','tapKind','threadHand'].includes(key)?s:s.trim()===''?(['reach','shankDiameter'].includes(key)||drill&&['feed','rpm'].includes(key)||values.tool==='tap'&&key==='rpm'?null:NaN):Number(s);}
   if(values.tool==='form')values.formProfile=formProfile;
   if(isSlotTool(values))values.neckCutting=find('library-neckCutting').checked;
   if(values.tool==='keyhole')values.keyholePlunge=find('library-keyholePlunge').checked;
@@ -620,13 +643,25 @@ find('library-use').disabled=!original||dirty||boring;find('library-delete').dis
   if((isSpecialMill(tool)||tool.tool==='tap'||tool.tool==='threadMill'||tool.tool==='drill'||['tap','drill','bore','thread','chamfer','screwSeat'].includes(getOperation()))&&!selectable(tool))throw Error('Ferramenta incompatível com esta operação ou montagem.');
   applyTool(structuredClone(tool));
  }
- function render(){const search=find('library-search').value.trim().toLocaleLowerCase('pt-BR'),list=find('library-list'),choice=$('operation-library-select'),selected=choice.value;list.replaceChildren();for(const t of records.filter(t=>('T'+t.toolNumber+' '+t.name).toLocaleLowerCase('pt-BR').includes(search)))list.append(option(t));list.value=original?.id??'';choice.replaceChildren(new Option('Selecione uma ferramenta',''));const visible=records.filter(selectable);for(const t of visible)choice.append(option(t));choice.value=visible.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
+ function renderToolList(){
+  const language=getLanguage(),search=find('library-search').value.trim().toLocaleLowerCase(language);
+  const list=find('library-list');list.replaceChildren();
+  for(const tool of records){
+   const label='T'+tool.toolNumber+' '+tool.name;
+   if(!search||label.toLocaleLowerCase(language).includes(search)||
+    isBuiltInToolName(tool)&&translateText(tool.name).toLocaleLowerCase(language).includes(search))list.append(option(tool));
+  }
+  list.value=original?.id??'';
+ }
+ function render(){renderToolList();const choice=$('operation-library-select'),selected=choice.value;choice.replaceChildren(new Option('Selecione uma ferramenta',''));const visible=records.filter(selectable);for(const t of visible)choice.append(option(t));choice.value=visible.some(t=>t.id===selected)?selected:'';$('operation-library-use').disabled=!choice.value;find('library-count').textContent=records.length+' ferramenta(s) cadastrada(s).'+(!records.length?' Clique em Nova ferramenta ou Copiar da operação.':'');}
  function refresh({reset=false}={}){records=readToolLibrary(storage()).sort((a,b)=>a.toolNumber-b.toolNumber);if(reset&&!dirty)fill(records.find(tool=>tool.id===original?.id)??null);render();}
- find('library-search').oninput=render;
+ find('library-search').oninput=renderToolList;
+ subscribeLanguage(()=>{if(find('library-search').value.trim())renderToolList();});
  find('library-list').onchange=()=>{const tool=records.find(t=>t.id===find('library-list').value);if(tool){fill(tool);message('Cadastro selecionado. Use na operação ou edite e salve.');}};
  find('library-new').onclick=()=>{fill();find('library-list').value='';message('Preencha os dados e clique em Salvar ferramenta.');};
  find('library-from-operation').onclick=()=>{fill();const tool=getCurrent();if(tool.tool==='tap')useTapExample();if(tool.tool==='drill')useDrillExample(tool.drillKind??'twist');fillCapabilities(tool);for(const key of fields)if(tool[key]!==undefined)find('library-'+key).value=String(tool[key]??'');find('library-name').value='';syncCuttingParameters(cuttingFields());updateButtons();message('Dados copiados da operação. Informe o nome; use outro número se já existir.');};
  find('library-form').oninput=event=>{const field=event?.target?.id?.replace(/^library-/,'');
+  libraryText[field]?.edit();
   if(find('library-tool').value==='tap'&&['diameter','threadPitch'].includes(field)){
    find('library-pilotDiameter').value='';find('library-tapLeadLength').value='';
   }

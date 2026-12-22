@@ -212,13 +212,13 @@ test('changing a source invalidates descendants transitively without invalidatin
  assert.equal(third.state,c.document);assert.ok(independent.session);
 });
 
-test('stock provenance cannot fill a missing local cut and errors identify the setup in seven languages',()=>{
+test('stock provenance cannot fill a missing local cut and errors identify the setup in eight languages',()=>{
  const {b}=paired(),first=b.entries[0],id=first.result.setupStockIds[0];
  const second={...first,id:2,result:{...first.result,p:{...first.result.p,operation:'adaptive3d',restMachining:true},
   restStock:{},restMachining:{sourceOperationIds:[id,1]}}};
  assert.equal(createProgram([first,second]).operations.length,2);
  second.result.restMachining.sourceOperationIds.push(3);
  assert.throws(()=>createProgram([first,second]),/omite/);
- const labels=['pt','en','es','fr','de','it','ru'].map(lang=>configurationWorkMessage({code:'stockRecalculate',setupName:'Frente',operationName:'R2'},lang));
- assert.equal(new Set(labels).size,7);assert.ok(labels.every(t=>t.startsWith('Frente · R2 · ')));
+ const labels=['pt','en','es','fr','de','it','ru','tr'].map(lang=>configurationWorkMessage({code:'stockRecalculate',setupName:'Frente',operationName:'R2'},lang));
+ assert.equal(new Set(labels).size,8);assert.ok(labels.every(t=>t.startsWith('Frente · R2 · ')));
 });

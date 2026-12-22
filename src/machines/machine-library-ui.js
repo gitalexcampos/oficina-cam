@@ -1,3 +1,4 @@
+import {translateText} from '../i18n/i18n.js';
 import {appStorage,getDesktop,saveDownload} from '../desktop/desktop.js';
 import {defaultMachineProfile,validateMachineProfile,machineHolderKey,tappingMachineKey,isBuiltInMachineName} from './machine-profile.js';
 import {MACHINE_LIBRARY_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,serializeMachineLibrary,importMachineLibrary} from './machine-library.js';
@@ -47,7 +48,8 @@ function machineRetractUI(find,text){
  function language(){
   find('retract-label').textContent=text([
    'Referências de retração e estacionamento','Retract and parking references','Referencias de retirada y estacionamiento',
-   'Referenzen für Rückzug und Parken','Riferimenti di retrazione e parcheggio','Références de retrait et de stationnement','Координаты отвода и парковки']);
+   'Referenzen für Rückzug und Parken','Riferimenti di retrazione e parcheggio','Références de retrait et de stationnement','Координаты отвода и парковки',
+ "Geri çekme ve park referansları"]);
   find('retract-help').textContent=text([
    'Use coordenadas de máquina em mm, com até 3 casas decimais. Informe os limites de curso e pelo menos um destino Z. Deixe em branco o destino desconhecido.',
    'Use machine coordinates in mm, up to 3 decimal places. Enter travel limits and at least one Z target. Leave an unknown target blank.',
@@ -55,7 +57,8 @@ function machineRetractUI(find,text){
    'Maschinenkoordinaten in mm mit bis zu 3 Nachkommastellen. Verfahrgrenzen und mindestens ein Z-Ziel angeben. Unbekannte Ziele frei lassen.',
    'Usare coordinate macchina in mm, fino a 3 decimali. Inserire i limiti di corsa e almeno una destinazione Z. Lasciare vuota la destinazione sconosciuta.',
    'Utilisez les coordonnées machine en mm, avec 3 décimales maximum. Saisissez les limites de course et au moins une cible Z. Laissez vide toute cible inconnue.',
-   'Укажите машинные координаты в мм с точностью до 3 знаков после запятой. Введите пределы хода и хотя бы одну цель Z. Неизвестную цель оставьте пустой.']);
+   'Укажите машинные координаты в мм с точностью до 3 знаков после запятой. Введите пределы хода и хотя бы одну цель Z. Неизвестную цель оставьте пустой.',
+ "Tezgâh koordinatlarını mm cinsinden, en fazla 3 ondalık basamakla girin. Hareket sınırlarını ve en az bir Z hedefini belirtin. Bilinmeyen hedefleri boş bırakın."]);
   find('retract-stored').textContent=text([
    'G53 comanda o movimento até o destino cadastrado. Para G28, a cópia do Z salvo na CNC é opcional e serve apenas para verificações. O cadastro não altera o controlador.',
    'G53 commands a move to the saved target. For G28, copying the Z value stored on the CNC is optional and only used for checks. These settings never change the controller.',
@@ -63,10 +66,12 @@ function machineRetractUI(find,text){
    'G53 fährt das eingetragene Ziel an. Für G28 dient die optionale Kopie des in der CNC gespeicherten Z-Werts nur zur Prüfung. Diese Angaben ändern die Steuerung nicht.',
    'G53 comanda lo spostamento alla destinazione salvata. Per G28, la copia della Z memorizzata nel CNC è facoltativa e serve solo per le verifiche. Queste impostazioni non modificano il controllo.',
    'G53 commande le déplacement vers la cible enregistrée. Pour G28, la copie du Z mémorisé dans la commande numérique est facultative et sert uniquement aux vérifications. Ces réglages ne modifient pas la commande.',
-   'G53 задаёт перемещение в указанную точку. Для G28 копировать значение Z из ЧПУ необязательно. Копия нужна только для проверок. Эти настройки не меняют параметры контроллера.']);
+   'G53 задаёт перемещение в указанную точку. Для G28 копировать значение Z из ЧПУ необязательно. Копия нужна только для проверок. Эти настройки не меняют параметры контроллера.',
+ "G53, kayıtlı hedefe hareket komutu verir. G28 için CNC’de kayıtlı Z değerini buraya kopyalamak isteğe bağlıdır ve yalnızca kontrollerde kullanılır. Bu ayarlar kontrol ünitesini değiştirmez."]);
   find('retract-xy-label').textContent=text([
    'Estacionamento XY após G53 Z','XY parking after G53 Z','Estacionamiento XY tras G53 Z',
-   'XY-Parkposition nach G53 Z','Parcheggio XY dopo G53 Z','Stationnement XY après G53 Z','Парковка XY после G53 Z']);
+   'XY-Parkposition nach G53 Z','Parcheggio XY dopo G53 Z','Stationnement XY après G53 Z','Парковка XY после G53 Z',
+ "G53 Z sonrasında XY park konumu"]);
  }
  return {fill,read,language};
 }
@@ -117,12 +122,18 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  // Load the hardware editor only on explicit selection or with a saved A profile.
  const axis=find('rotary'),panel=find('rotary-fields');
  let editor,draftA,observer,loading=false;
- const text=list=>list[['pt','en','es','de','it','fr','ru'].indexOf(getLanguage?.())]??list[1];
+ const text=list=>list[['pt','en','es','de','it','fr','ru','tr'].indexOf(getLanguage?.())]??list[1];
  const retract=machineRetractUI(find,text);
- const unavailable=()=>text(['Desmarque e marque o eixo A para tentar carregar o cadastro novamente.','Turn the A axis off and on to retry loading the editor.','Desactive y active el eje A para volver a cargar el editor.','A-Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare l’asse A per ricaricare l’editor.','Désactivez puis réactivez l’axe A pour recharger l’éditeur.',"Выключите и снова включите ось A, чтобы повторить загрузку редактора."]);
+ const unavailable=()=>text(['Desmarque e marque o eixo A para tentar carregar o cadastro novamente.','Turn the A axis off and on to retry loading the editor.','Desactive y active el eje A para volver a cargar el editor.','A-Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare l’asse A per ricaricare l’editor.','Désactivez puis réactivez l’axe A pour recharger l’éditeur.',"Выключите и снова включите ось A, чтобы повторить загрузку редактора.","Düzenleyiciyi yeniden yüklemeyi denemek için A eksenini kapatıp açın."]);
+ let factoryName=null;
+ function displayName(machine){return isBuiltInMachineName(machine)?translateText(machine.name,getLanguage?.()??'pt'):machine.name;}
  function language(){
+  if(factoryName&&find('name').value===factoryName.shown){
+   factoryName.shown=displayName(factoryName);
+   find('name').value=factoryName.shown;
+  }
   retract.language();
-  find('rotary-label').textContent=text(['Quarto eixo A paralelo a X','Fourth axis A parallel to X','Cuarto eje A paralelo a X','Vierte Achse A parallel zu X','Quarto asse A parallelo a X','Quatrième axe A parallèle à X',"Четвёртая ось A параллельна X"]);
+  find('rotary-label').textContent=text(['Quarto eixo A paralelo a X','Fourth axis A parallel to X','Cuarto eje A paralelo a X','Vierte Achse A parallel zu X','Quarto asse A parallelo a X','Quatrième axe A parallèle à X',"Четвёртая ось A параллельна X","X eksenine paralel dördüncü eksen A"]);
   editor?.language();
  }
  function cancelObservation(){
@@ -157,9 +168,14 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    });
    observer.observe(axis);
   }else{editor?.fill(draftA);void toggleAxis();}
-  original=record?structuredClone(record):null;for(const key of fields)find(key).value=value[key]??'';for(const axis of ['x','y','z'])for(const key of ['maxFeed','acceleration'])find(axis+'-'+key).value=value.axes?.[axis]?.[key]??'';find('delete-confirm').hidden=true;render();}
+  original=record?structuredClone(record):null;
+  // Localize only untouched factory labels. Editing a limit must not rename the machine.
+  factoryName=isBuiltInMachineName(value)?{name:value.name,shown:displayName(value)}:null;
+  find('name').value=factoryName?.shown??value.name;
+  for(const key of fields.slice(1))find(key).value=value[key]??'';
+  for(const axis of ['x','y','z'])for(const key of ['maxFeed','acceleration'])find(axis+'-'+key).value=value.axes?.[axis]?.[key]??'';find('delete-confirm').hidden=true;render();}
  function resetToProject(){const value=validateMachineProfile(getCurrent()),match=records.find(record=>record.id===value.id&&same(record,value))??records.find(record=>same(record,value));fill(value,match??null);message('');}
- function readForm(){const input={...(original?.id?{id:original.id}:{}),name:find('name').value.trim()};for(const key of fields.slice(1))input[key]=find(key).value.trim()===''?null:Number(find(key).value);for(const axis of ['x','y','z'])for(const key of ['maxFeed','acceleration'])if(find(axis+'-'+key).value.trim()!==''){input.axes??={};input.axes[axis]??={};input.axes[axis][key]=Number(find(axis+'-'+key).value);}if(axis.checked){
+ function readForm(){const input={...(original?.id?{id:original.id}:{}),name:factoryName&&find('name').value===factoryName.shown?factoryName.name:find('name').value.trim()};for(const key of fields.slice(1))input[key]=find(key).value.trim()===''?null:Number(find(key).value);for(const axis of ['x','y','z'])for(const key of ['maxFeed','acceleration'])if(find(axis+'-'+key).value.trim()!==''){input.axes??={};input.axes[axis]??={};input.axes[axis][key]=Number(find(axis+'-'+key).value);}if(axis.checked){
    if(!editor&&!observer)throw Error(loading?'…':unavailable());
    input.rotaryA=editor?editor.read():draftA;
   }
@@ -171,7 +187,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('list').onchange=()=>{const record=records.find(value=>value.id===find('list').value);if(record){fill(record,record);message('Confira os dados e aplique ao projeto.');}else resetToProject();};
  find('new').onclick=()=>{fill({...defaultMachineProfile(),name:''});message('Preencha o nome e os limites da máquina.');};
  find('project').onclick=()=>action(()=>{refresh();resetToProject();});
- find('form').oninput=()=>{find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
+ find('form').oninput=event=>{if(event?.target===find('name'))factoryName=null;find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
  find('form').onsubmit=event=>{event.preventDefault();void action(async()=>{if(isBusy())throw Error('Aguarde a operação de arquivo em andamento.');const value=readForm(),holderChanged=machineHolderKey(value)!==machineHolderKey(getCurrent());const changedA=JSON.stringify(value.rotaryA)!==JSON.stringify(getCurrent().rotaryA);
   const changedTapping=tappingMachineKey(value)!==tappingMachineKey(getCurrent());
   const changedReference=JSON.stringify(value.retractReference)!==JSON.stringify(getCurrent().retractReference);
@@ -180,12 +196,13 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    message(text(['Máquina aplicada. Confira a retração antes de exportar.','Machine applied. Check the retract method before exporting.',
     'Máquina aplicada. Revise la retirada antes de exportar.','Maschine übernommen. Rückzug vor dem Export prüfen.',
     'Macchina applicata. Controllare la retrazione prima di esportare.','Machine appliquée. Vérifiez le retrait avant d’exporter.',
-    'Станок выбран. Проверьте способ отвода перед экспортом.']));
+    'Станок выбран. Проверьте способ отвода перед экспортом.',
+ "Tezgâh uygulandı. Dışa aktarmadan önce geri çekme yöntemini kontrol edin."]));
    return;
   }
-  message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
+  message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории.","Tezgâh uygulandı. A eksenini kontrol edin ve takım yollarını yeniden hesaplayın."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
- find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+original.name+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
+ find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+displayName(original)+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
  find('delete-no').onclick=()=>find('delete-confirm').hidden=true;
  find('delete-yes').onclick=()=>action(()=>{const snapshot=structuredClone(original);deleteLibraryMachine(store(),original);refresh();fill(snapshot);message('Cadastro excluído. O projeto mantém sua máquina.');onChanged();});
  find('export').onclick=()=>action(async()=>{const raw=serializeMachineLibrary(readMachineLibrary(store()));if(await saveDownload(raw,'oficina-cam-maquinas.json',{kind:'tools',type:'application/json'}))message('Biblioteca exportada.');});

@@ -38,7 +38,7 @@ for(const right of [false,true])for(const reverse of [false,true]){
   if(move.kind==='cut')for(const pt of [move.a,move.b])assert.ok(Math.abs(pt[0])<=36.995);
   if(move.kind==='index'||move.kind==='rapid'&&move.a[0]!==move.b[0])assert.ok(Math.min(move.a[2],move.b[2])>=plan.safeZ);
  }
- for(const lang of ['pt','en','es','de','fr','it','ru'])assert.match(rotaryExclusionLabel(out,lang),/X .*mm/);
+ for(const lang of ['pt','en','es','de','fr','it','ru','tr'])assert.match(rotaryExclusionLabel(out,lang),/X .*mm/);
  assert.equal(protect(result,{...m,rotaryA:{...axis,autoAvoid:false}}),null);
  for(const kind of ['invalid','unknown','unsafe'])assert.equal(protect(result,m,{kind}),null);
  assert.throws(()=>protect(result,{...m,holderDiameter:null}),/holder/i);

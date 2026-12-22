@@ -85,9 +85,9 @@ test('Delete confirmation opens on cancel, guards the last setup, and respects t
  assert.equal(f.byId('new').disabled,true);a.oncontextmenu(f.event());
  assert.ok(f.action('duplicate').disabled&&f.action('emptyCopy').disabled);
 });
-test('Refresh labels in seven languages, preserving user-defined names',()=>{
+test('Refresh labels in eight languages, preserving user-defined names',()=>{
  const f=fixture();f.render(state);const a=f.row('a');
- for(const [lang,label] of Object.entries({pt:'Nova configuração',en:'New setup',es:'Nueva configuración',fr:'Nouveau montage',de:'Neue Aufspannung',it:'Nuovo piazzamento',ru:'Новый установ'})){
+ for(const [lang,label] of Object.entries({pt:'Nova configuração',en:'New setup',es:'Nueva configuración',fr:'Nouveau montage',de:'Neue Aufspannung',it:'Nuovo piazzamento',ru:'Новый установ',tr:'Yeni kurulum'})){
   f.change(lang);assert.equal(f.byId('new').title,label);assert.equal(a.children[0].children[1].textContent,'Base');
   f.byId('new').onclick();assert.equal(f.byId('dialog-title').textContent,label);f.byId('cancel').onclick();
  }

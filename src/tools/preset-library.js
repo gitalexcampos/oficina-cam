@@ -205,6 +205,11 @@ function drillMaterialDefaults(tool,material){
  }
  return {rpm,feed:Math.round(rpm*feedPerRev),drillPeck:Math.round(d*peckFactor*1000)/1000,notes};
 }
+export function isFactoryPresetName(record,tool){
+ if(!record||!tool||record.id!=='reference-'+tool.id+'-'+record.material)return false;
+ const materials=['drill','tap'].includes(tool.tool)?drillingPresetMaterials:presetLibraryMaterials;
+ return Object.hasOwn(materials,record.material)&&record.name===materials[record.material]+' · '+tool.name.slice(0,70);
+}
 export function defaultPresetForTool(tool,material){
  const toolId=presetLibraryId(tool?.id,'Identificador da ferramenta',80),referenceCutter=presetReferenceCutter(tool);
  const materials=['drill','tap'].includes(tool.tool)?drillingPresetMaterials:presetLibraryMaterials;

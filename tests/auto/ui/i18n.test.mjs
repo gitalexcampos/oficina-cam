@@ -7,6 +7,7 @@ import {I18N_EXTRA} from '../../../src/i18n/i18n-extra.js';
 import {I18N_HELP} from '../../../src/i18n/i18n-help.js';
 import {I18N_GAPS} from '../../../src/i18n/i18n-gaps.js';
 import {I18N_EUROPE} from '../../../src/i18n/i18n-europe.js';
+import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
 import {I18N_RU} from '../../../src/i18n/i18n-ru.js';
 
 const catalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS};
@@ -15,7 +16,7 @@ assert.deepEqual(new Set(Object.keys(I18N_RU)),new Set(Object.keys(catalog)));
 const technicalTokens=text=>(text.match(/\b[GMT]\d+(?:\.\d+)?\b|\{\w+\}|%[sd]/g)??[]).sort();
 for(const [key,original] of Object.entries(catalog)){
  assert.deepEqual(technicalTokens(I18N_RU[key]),technicalTokens(key),'NC code or placeholder changed in '+key);
- const row={...original,...I18N_EUROPE[key],ru:I18N_RU[key]};
+ const row={...original,...I18N_EUROPE[key],ru:I18N_RU[key],tr:I18N_TR[key]};
  for(const lang of INTERFACE_LANGUAGES){
   const expected=lang==='pt'?(row.pt??key):row[lang];
   assert.ok(expected?.trim(),lang+' translation missing for '+key);
@@ -34,7 +35,7 @@ assert.equal(translateText('“Деталь Madeira” · Calcular percurso','ru
 assert.equal(translateText('C:\\Проекты\\Madeira.step','ru'),'C:\\Проекты\\Madeira.step');
 const diagnostic='Adaptive 2D requires a flat-end mill.';
 assert.equal(translateText('Não foi possível calcular: '+diagnostic,'pt'),'Não foi possível calcular: '+I18N_GAPS[diagnostic].pt);
-console.log('PASS: '+Object.keys(catalog).length+' shared messages across seven languages, coordinate labels, calculation errors and user data.');
+console.log('PASS: '+Object.keys(catalog).length+' shared messages across eight languages, coordinate labels, calculation errors and user data.');
 
 for(const [lang,singular,plural] of [
  ['pt','1 operação selecionada','2 operações selecionadas'],
@@ -43,6 +44,7 @@ for(const [lang,singular,plural] of [
  ['de','1 Bearbeitung ausgewählt','2 Bearbeitungen ausgewählt'],
  ['it','1 operazione selezionata','2 operazioni selezionate'],
  ['fr','1 opération sélectionnée','2 opérations sélectionnées'],
+ ['tr','1 işlem seçildi','2 işlem seçildi'],
  ['ru','1 операция выбрана','2 операции выбраны']
 ]){
  for(const suffix of ['',' · Mach3']){
@@ -113,14 +115,14 @@ const late=h.add('button','Aplicar ao projeto');h.observers[0].callback([{type:'
 h.doc.defaultView.confirm('Descartar as alterações não salvas?');assert.equal(h.calls.at(-1),'¿Descartar los cambios sin guardar?');h.events.get('storage')({key:LANGUAGE_STORAGE_KEY,newValue:'en'});assert.equal(getLanguage(),'en');assert.equal(button.t.nodeValue,'Calculate toolpath');assert.deepEqual(operationNames,prior,'language switching does not mutate operation identifiers or NC names');
 assert.equal(translateText('“Madeira” · Remover','en'),'“Madeira” · Remove');assert.equal(translateText('Madeira.stl','en'),'Madeira.stl');assert.equal(translateText('STL salvo: Madeira Acabamento.stl. Malha do projeto, antes da orientação CAM.','en'),'STL saved: Madeira Acabamento.stl. Project mesh, before CAM orientation.');assert.equal(translateText('C:\\Users\\Alex\\Madeira.stl','es'),'C:\\Users\\Alex\\Madeira.stl');assert.equal(translateText('G1 X2 Y3 F1800','es'),'G1 X2 Y3 F1800');assert.equal(translateText('Sobremetal · mm','pt'),'Sobremetal · mm');assert.throws(()=>setLanguage('xx'),/Unsupported/);
 unsubscribe();cleanup();assert.ok(h.observers[0].disconnected);h.doc.defaultView.confirm('Texto original');assert.equal(h.calls.at(-1),'Texto original');
-for(const language of ['pt','en','es','de','it','fr','ru']){
+for(const language of INTERFACE_LANGUAGES){
  const reloaded=harness();reloaded.data.set(LANGUAGE_STORAGE_KEY,language);const restored=initI18n({root:reloaded.doc,storage:reloaded.storage});assert.equal(getLanguage(),language,'an explicit saved language remains selected');assert.equal(reloaded.doc.documentElement.lang,language);assert.equal(reloaded.data.get(LANGUAGE_STORAGE_KEY),language);restored();
 }
 for(const saved of [undefined,'xx','',null]){
  const fresh=harness();if(saved!==undefined)fresh.data.set(LANGUAGE_STORAGE_KEY,saved);const reset=initI18n({root:fresh.doc,storage:fresh.storage});assert.equal(getLanguage(),'en','missing or invalid saved language falls back to English');assert.equal(fresh.doc.documentElement.lang,'en');reset();
 }
 setLanguage('es',{persist:false});const blocked=initI18n({root:null,storage:{getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}});assert.equal(getLanguage(),'en','unavailable storage uses English instead of a previous context language');assert.doesNotThrow(()=>setLanguage('en'));blocked();setLanguage('pt');
-console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');
+console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU/TR preferences, invalid/blocked storage fallback, live dynamic text/attributes/dialogs, reversible source tracking and unchanged user names, inputs, file paths, G-code and operation data.');
 
 {
  const view=harness();

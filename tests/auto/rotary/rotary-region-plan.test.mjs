@@ -98,9 +98,9 @@ for(const change of [
  const bad=row();change(bad);assert.throws(()=>post([bad]),/regions/);
 }
 const errors=new Set();
-for(const lang of ['pt','en','es','de','it','fr','ru'])assert.throws(
+for(const lang of ['pt','en','es','de','it','fr','ru','tr'])assert.throws(
  ()=>post([row([seam],[second])],free,lang),err=>{errors.add(err.message);return true;});
-assert.equal(errors.size,7);
+assert.equal(errors.size,8);
 
 // Different windows on successive operations are legal. Stock dependency
 // on the exact source still applies. Replay against one physical grid.

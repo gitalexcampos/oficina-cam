@@ -26,8 +26,17 @@ const {pathToFileURL}=require('node:url');
   await select.selectOption('estlcam');
   assert.equal(await change.inputValue(),'off');
   await by('code').click();
-  assert.match(await by('status').textContent(),/Estlcam/i);
-  assert.equal(await page.locator('#modalbody pre').isVisible(),false);
+  const files=by('nc-file-preview');
+  await files.waitFor();
+  assert.deepEqual((await files.locator('option').allTextContents()).map(name=>name.split('-').slice(0,2).join('-')),['01-T1','02-T42']);
+  for(const index of [0,1]){
+   await files.selectOption({index});
+   const preview=await page.locator('#modalbody pre').textContent();
+   assert.doesNotMatch(preview,/^M6 /m);
+   assert.match(preview,/^M5$/m);
+   if(index)assert.equal(preview.match(/HEAD CLEAR.+\)\nM00\nG0 Z6\.000/g)?.length,2);
+  }
+  await by('close').click();
   for(const mode of ['v12','legacy']){
    await change.selectOption(mode);
    await outputs.selectOption('both');
@@ -53,6 +62,6 @@ const {pathToFileURL}=require('node:url');
   assert.equal(await outputs.inputValue(),'off');
   assert.equal(await rpm.isChecked(),false);
   assert.deepEqual(errors,[]);
-  console.log('PASS Estlcam · limited roughing + dovetail, default rejection, M6 formats, exits, preview/download and reset');
+  console.log('PASS Estlcam · limited roughing + dovetail, split by default, M6 formats, exits, preview/download and reset');
  }finally{await browser?.close();server?.close();}
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});

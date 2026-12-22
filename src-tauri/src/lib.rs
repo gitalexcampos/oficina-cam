@@ -3,6 +3,7 @@ mod updater;
 mod solidcraft;
 mod mcp;
 mod project_launch;
+mod gcode_batch;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::Serialize;
@@ -26,9 +27,9 @@ struct SelectedFile { path: String, name: String }
 struct FileContents { bytes_base64: String, name: String, last_modified: u64 }
 
 // Same locale order for the file filters, titles and unsaved-work dialog.
-type DialogLabels = [&'static str; 7];
+type DialogLabels = [&'static str; 8];
 
-fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru]: DialogLabels) -> &'static str {
+fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru, tr]: DialogLabels) -> &'static str {
     match language {
         Some("pt") => pt,
         Some("es") => es,
@@ -36,15 +37,16 @@ fn dialog_text(language: Option<&str>, [en, pt, es, de, it, fr, ru]: DialogLabel
         Some("it") => it,
         Some("fr") => fr,
         Some("ru") => ru,
+        Some("tr") => tr,
         _ => en,
     }
 }
 
 fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
     let action = if save {
-        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer", "Сохранить"])
+        dialog_text(language, ["Save", "Salvar", "Guardar", "speichern", "Salva", "Enregistrer", "Сохранить", "kaydet"])
     } else {
-        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir", "Открыть"])
+        dialog_text(language, ["Open", "Abrir", "Abrir", "öffnen", "Apri", "Ouvrir", "Открыть", "aç"])
     };
     // The Russian filter uses the nominative, the verb in the title takes the accusative.
     let label = match (language, label) {
@@ -53,22 +55,22 @@ fn file_title(language: Option<&str>, label: &str, save: bool) -> String {
         (Some("ru"), "библиотека инструментов") => "библиотеку инструментов",
         _ => label,
     };
-    if language == Some("de") { format!("{label} {action}") } else { format!("{action} {label}") }
+    if matches!(language, Some("de" | "tr")) { format!("{label} {action}") } else { format!("{action} {label}") }
 }
 
 fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
     let (labels, extensions): (DialogLabels, &'static [&'static str]) = match kind {
-        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO", "модель CAD"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
-        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP", "модель STEP"], &["step", "stp", "ste"]),
-        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL", "модель STL"], &["stl"]),
-        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG"], &["png"]),
-        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM"], &["ofcam", "json"]),
-        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ"], &["tap", "nc", "ngc", "gcode"]),
-        "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор"], &["ofpost"]),
-        "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS"], &["cps"]),
-        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов"], &["json"]),
-        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки"], &["json"]),
-        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
+        "model" => (["CAD model", "Modelo CAD", "Modelo CAD", "CAD-Modell", "modello CAD", "modèle CAO", "модель CAD", "CAD modeli"], &["stl", "step", "stp", "ste", "igs", "iges", "obj", "dxf", "svg", "png", "jpg", "jpeg"]),
+        "step" => (["STEP model", "Modelo STEP", "Modelo STEP", "STEP-Modell", "modello STEP", "modèle STEP", "модель STEP", "STEP modeli"], &["step", "stp", "ste"]),
+        "stl" => (["STL model", "Modelo STL", "Modelo STL", "STL-Modell", "modello STL", "modèle STL", "модель STL", "STL modeli"], &["stl"]),
+        "png" => (["PNG height map", "Mapa de alturas PNG", "Mapa de alturas PNG", "PNG-Höhenkarte", "mappa delle altezze PNG", "carte de hauteur PNG", "карта высот PNG", "PNG yükseklik haritası"], &["png"]),
+        "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM", "Oficina CAM projesi"], &["ofcam", "json"]),
+        "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ", "CNC programı"], &["tap", "nc", "ngc", "gcode"]),
+        "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор", "Son işlemci"], &["ofpost"]),
+        "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS", "CPS kaynak kodu"], &["cps"]),
+        "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов", "Takım kütüphanesi"], &["json"]),
+        "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки", "İşleme ön ayarları"], &["json"]),
+        "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM", "Oficina CAM dosyası"], &["stl", "tap", "ofcam", "json"]),
         _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
     };
     Ok((dialog_text(language, labels), extensions))
@@ -196,6 +198,7 @@ fn close_prompt(language: Option<&str>) -> (&'static str, &'static str) {
         "Close Oficina CAM?", "Fechar Oficina CAM?", "¿Cerrar Oficina CAM?",
         "Oficina CAM schließen?", "Chiudere Oficina CAM?", "Fermer Oficina CAM ?",
         "Закрыть Oficina CAM?",
+        "Oficina CAM kapatılsın mı?",
     ]);
     let description = dialog_text(language, [
         "You have unsaved changes. Close Oficina CAM without saving them?",
@@ -205,6 +208,7 @@ fn close_prompt(language: Option<&str>) -> (&'static str, &'static str) {
         "Ci sono modifiche non salvate. Chiudere Oficina CAM senza salvarle?",
         "Des modifications n’ont pas été enregistrées. Fermer Oficina CAM sans les enregistrer ?",
         "Есть несохранённые изменения. Закрыть Oficina CAM без сохранения?",
+        "Kaydedilmemiş değişiklikler var. Oficina CAM kaydetmeden kapatılsın mı?",
     ]);
     (title, description)
 }
@@ -239,6 +243,7 @@ fn local_navigation(url: &tauri::Url) -> bool {
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(ProjectLaunches::default())
+        .manage(gcode_batch::GcodeBatches::default())
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             notify_project_launch(app, args.iter().skip(1).filter_map(|arg| project_argument(Path::new(arg), Some(Path::new(&cwd)))));
             if let Some(window) = app.get_webview_window("main") {
@@ -267,6 +272,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
+            gcode_batch::begin_gcode_batch, gcode_batch::write_gcode_chunk, gcode_batch::end_gcode_batch,
             read_app_data, write_app_data, open_external, desktop_ready, take_project_launches, confirm_close, close_window,
             updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
             updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export,
@@ -355,8 +361,16 @@ mod tests {
     }
 
     #[test]
+    fn turkish_file_dialogs() {
+        let tr = Some("tr");
+        assert_eq!(file_title(tr, file_kind("gcode", tr).unwrap().0, true), "CNC programı kaydet");
+        assert_eq!(file_title(tr, file_kind("project", tr).unwrap().0, false), "Oficina CAM projesi aç");
+        assert!(close_prompt(tr).1.contains("Kaydedilmemiş"));
+    }
+
+    #[test]
     fn post_import_and_export_filters() {
-        for lang in ["en", "pt", "es", "de", "it", "fr", "ru"] {
+        for lang in ["en", "pt", "es", "de", "it", "fr", "ru", "tr"] {
             assert_eq!(open_file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost", "cps"]);
             assert_eq!(file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost"]);
             assert_eq!(file_kind("cps", Some(lang)).unwrap().1, &["cps"]);

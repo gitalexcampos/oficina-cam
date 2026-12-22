@@ -76,7 +76,7 @@ for(const name of ['estlcam','uccnc','mach3mill']){
   assert.deepEqual(parseProfile(serializeProfile(p)),p);
   assert.equal(p.cps.source,source);
   assert.equal(p.cps.values.safePositionMethod,'clearanceHeight');
-  assert.equal(new Set(['pt','en','es','de','it','fr','ru'].map(language=>cpsMachineNotice(p,language))).size,7);
+  assert.equal(new Set(['pt','en','es','de','it','fr','ru','tr'].map(language=>cpsMachineNotice(p,language))).size,8);
   await assert.rejects(previewCustom(p),/CPS/);
   for(const change of [{indexed:true},{simultaneous:true},{helical:true},{lengthComp:!p.lengthComp},{lengthOffset:3},{exact:!p.exact}]){
    assert.throws(()=>validateProfile({...p,...change}));
@@ -124,14 +124,14 @@ test('CPS XYZ · Estlcam opts into planar incremental IJ arcs and preserves the 
  for(const changes of [{helical:true},{xy:false},{xz:true},{yz:true},{arcMode:'absolute'},{maxSweep:181},
   {fullCircles:true,maxSweep:360},{offsets:'G54 G55'}])assert.throws(()=>validateProfile({...saved,...changes}));
  assert.equal(configureCpsDialect(saved,'estlcam').arcs,false);
- const hints=['pt','en','es','de','it','fr','ru'].map(language=>cpsEditorText(language)('estArcs'));
+ const hints=['pt','en','es','de','it','fr','ru','tr'].map(language=>cpsEditorText(language)('estArcs'));
  assert.equal(new Set(hints).size,hints.length);
  for(const hint of hints)assert.match(hint,/G2\/G3.*XY.*180°.*I\/J.*G1/);
 });
 test('CPS XYZ · coolant and arc diagnostics retain their NC line in all editor languages',()=>{
  for(const reason of ['coolant','arc tolerance','missing onCircular()']){
   const error='CPS · L17 · '+reason;
-  const messages=['pt','en','es','de','it','fr','ru'].map(language=>customErrorText(Error(error),language));
+  const messages=['pt','en','es','de','it','fr','ru','tr'].map(language=>customErrorText(Error(error),language));
   assert.equal(new Set(messages).size,messages.length);
   for(const message of messages)assert(message.endsWith('\n'+error));
   assert.match(messages[1],reason==='coolant'?/CPS coolant/:/CPS arc/);

@@ -76,6 +76,18 @@ const words={
   warning:'Supprimer « {name} » de ce projet ? Ses modèles, son brut et toutes ses opérations seront supprimés. Cette action est irréversible.',
   invalid:'Saisissez un nom de 1 à 120 caractères.',exists:'Un montage porte déjà ce nom.',limit:'Maximum de 32 montages par projet.',last:'Le projet doit contenir au moins un montage.'
  },
+ tr:{
+  importLinks:'CAD bağlantıları yalnızca birlikte içe aktarılan kurulumlar arasında korunur.',importPaused:'İçe aktarılan kopyalarda otomatik SolidCraft güncellemeleri duraklatılır.',
+  duplicateLinked:'Paylaşılan CAD ile çoğalt',linked:'Paylaşılan CAD',unlink:'Bağımsız yap',
+  shareHint:'Kopya operasyonları da içerir. CAD modelindeki değişiklikler bağlı kurulumlara uygulanır. Ham parça, yerleşim ve operasyonlar bağımsız kalır.',
+  unlinkHint:'“{name}” bağımsız yapılsın mı? Mevcut modeller korunacak. CAD güncellemeleri artık diğer kurulumlarla paylaşılmayacak.',
+  import:'Başka projeden kurulumları içe aktar',importAction:'İçe aktar',all:'Tümünü seç',importHint:'Kopyalanacak kurulumları seçin. Yinelenen adlar otomatik olarak değiştirilecektir.',
+  title:'Kurulumlar',setup:'Kurulum',new:'Yeni kurulum',name:'Kurulum adı',active:'Etkin',activate:'Kurulumu etkinleştir',menu:'Kurulum işlemleri',
+  duplicate:'Operasyonlarla çoğalt',emptyCopy:'Operasyonlar olmadan çoğalt',copy:'kopya',rename:'Yeniden adlandır',delete:'Kurulumu sil',up:'Yukarı taşı',down:'Aşağı taşı',
+  operations:'Operasyonlar',stale:'Bazı operasyonlar yeniden hesaplanmalı',create:'Oluştur',save:'Kaydet',cancel:'İptal',remove:'Sil',
+  warning:'“{name}” bu projeden silinsin mi? Bu kurulumdaki modeller, ham parça ve tüm operasyonlar kaldırılacak. Bu işlem geri alınamaz.',
+  invalid:'1 ile 120 karakter arasında bir ad girin.',exists:'Bu adda bir kurulum zaten var.',limit:'Bir proje en fazla 32 kurulum içerebilir.',last:'Projede en az bir kurulum bırakın.'
+ },
  ru:{
   importLinks:'Связи САПР сохраняются только между установами, импортированными вместе.',importPaused:'Автоматические обновления SolidCraft для импортированных копий приостановлены.',
   duplicateLinked:'Создать копию с общей CAD-моделью',linked:'Общая CAD-модель',unlink:'Сделать независимым',

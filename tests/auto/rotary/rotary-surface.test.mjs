@@ -222,7 +222,7 @@ assert.throws(()=>rotarySurfacePaths({...part,triangles:[part.triangles[0]]},cen
   assert.throws(()=>rotarySurfacePaths(tip,{...p,flute:1.5}),/cutting length/);
  }
 }
-for(const lang of ['pt','en','es','de','it','fr','ru']){
+for(const lang of ['pt','en','es','de','it','fr','ru','tr']){
  assert.throws(()=>rotarySurfacePaths(part,params({step:0}),()=>{},lang),e=>e.message.length>24);
 }
 // Verify the actual nominal cusp at the midpoint of neighbouring paths.

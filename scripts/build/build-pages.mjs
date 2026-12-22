@@ -26,4 +26,4 @@ fs.writeFileSync(path.join(output, 'CNAME'), 'app.oficinacam.com\n');
 const manual = spawnSync(process.execPath, ['scripts/build/build-manual.mjs', output], {cwd: root, stdio: 'inherit'});
 if (manual.error) throw manual.error;
 if (manual.status !== 0) process.exit(manual.status || 1);
-console.log('GitHub Pages: site/index.html, seis manuais ilustrados e site/.nojekyll');
+console.log('GitHub Pages: site/index.html, manuais ilustrados e site/.nojekyll');

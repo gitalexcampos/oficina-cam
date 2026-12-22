@@ -15,10 +15,13 @@ import {getPostProcessor,postRotaryLines} from '../postprocessors/post-processor
 import {customErrorText} from '../postprocessors/custom-editor-i18n.js';
 import {bindCustomPosts,refreshCustomPosts} from '../postprocessors/custom-ui.js';
 import {customRotaryLines,cpsTargetLines} from '../postprocessors/custom-program.js';
-import {showCpsReport} from '../postprocessors/cps-editor.js';
+import {showCpsReport,cpsReportNode} from '../postprocessors/cps-editor.js';
+import {ncArchive} from '../postprocessors/nc-archive.js';
+import {toolFilePrograms} from '../postprocessors/program.js';
+import {bindToolFilePanel,prepareToolFiles,showToolFilePreview,toolFileError,toolFileText} from '../postprocessors/tool-files.js';
 import {renderPostProcessorUI,renderPostLanguageUI,renderMassoMotionUI} from '../postprocessors/post-processor-ui.js';
 import {bindRetractPanel} from '../postprocessors/retract-ui.js';
-import {getDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../desktop/desktop.js';
+import {getDesktop,appStorage,saveDownload,saveGcodeFiles,connectDesktopProjectLaunches} from '../desktop/desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
 import {initHelpMenu} from '../ui/help-menu.js';
@@ -130,6 +133,7 @@ try{recoverAppSettingsImport(appStorage());}catch(error){
 initBrandUI();
 let selectedPostProcessor='mach3';
 let retractPanel=null;
+let toolFilesPanel=null;
 let fixtureManager=null,fixturePointer=null;
 const fixtureResultIds=new WeakMap();let fixtureNextResultId=1;
 let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
@@ -700,8 +704,7 @@ function setProjectPostProcessor(id,{dirty=true}={}){
  if(changed&&dirty&&typeof sim!=='undefined'&&sim?.result?.motionPost)prepareSimulation(sim.result);
 }
 $('post-processor').onchange=()=>{try{setProjectPostProcessor($('post-processor').value);renderProgram();}catch(error){renderPostProcessorUI(document,selectedPostProcessor);status(error.message,'error');}};
-function exportLines(r){
- const options=postExportOptions();
+function exportLines(r,options=postExportOptions()){
  if(r.tapping||r.operations?.some(entry=>entry.result?.tapping))options.machine=selectedMachine;
  if(r.rotaryNC){
   if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
@@ -722,6 +725,7 @@ function exportLines(r){
 }
 function postExportOptions(){
  return {postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),
+  separateTools:$('post-separate-tools')?.checked===true,
   ...(typeof retractPanel!=='undefined'&&retractPanel?retractPanel.options():{}),
   ...(selectedPostProcessor==='estlcam'?{estlcamChange:$('post-estlcam-change')?.value??'off',
    estlcamOutput:$('post-estlcam-output')?.value??'off',estlcamRpmPause:$('post-estlcam-rpm')?.checked===true}:{}),
@@ -733,18 +737,38 @@ function previewCode(r,lines){let text='';for(const chunk of ncTextChunks(lines?
 // Preview and download check the same NC records. Advisories stay in the UI.
 async function checkedOutputTarget(preview){
  if(typeof showCpsReport==='function')showCpsReport(document,null,getLanguage());
+ if(typeof toolFilesPanel!=='undefined')toolFilesPanel?.message();
  const r=exportTarget();
  const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,postExportOptions(),$('tool-number')?.value]);
  const key=identity();
+ function check(){
+  if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
+ }
  async function checked(){
   const profile=selectedPostProcessor.startsWith('custom-')&&getPostProcessor(selectedPostProcessor).profile;
-  if(!profile?.cps)return {r};
-  let report;
-  const lines=await cpsTargetLines(r,profile,{...postExportOptions(),workOffset:activeWorkOffset(),toolNumber:Number($('tool-number').value),
-   onCpsReport:value=>{report=value;},fixtures:fixtureManager?.getFixtures()??[],machine:selectedMachine,uiLanguage:getLanguage(),
-   operationName:$('operation-name').value||r.p?.operation});
-  if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
-  return {r,lines,notice:showCpsReport(document,report,getLanguage())};
+  const options=postExportOptions();
+  const post=getPostProcessor(selectedPostProcessor);
+  const batch=r.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
+  async function generate(target){
+   if(!profile?.cps)return {lines:exportLines(target,{...options})};
+   let report;
+   const lines=await cpsTargetLines(target,profile,{...options,workOffset:activeWorkOffset(),toolNumber:Number($('tool-number').value),
+    onCpsReport:value=>{report=value;},fixtures:fixtureManager?.getFixtures()??[],machine:selectedMachine,uiLanguage:getLanguage(),
+    operationName:$('operation-name').value||target.p?.operation});
+   check();
+   const notice=batch?cpsReportNode(document,report,getLanguage()):showCpsReport(document,report,getLanguage());
+   return {lines,notice};
+  }
+  if(!batch)return {r,...(profile?.cps?await generate(r):{})};
+  const files=await prepareToolFiles(batch,post,options.language,preview,generate,check);
+  if(profile?.cps){
+   const host=$('cps-report');
+   for(const file of files)if(file.notice){
+    const label=document.createElement('strong');label.textContent=file.name;
+    host.append(label,file.notice);host.hidden=false;
+   }
+  }
+  return {r,files,check,isCurrent:()=>key===identity()};
  }
  if(typeof verifyCurrentStock==='function')verifyCurrentStock(r);
  await fixtureManager?.assertExport(r);
@@ -759,21 +783,46 @@ async function checkedOutputTarget(preview){
  if(decision==='proceed')return checked();
 }
 $('export').onclick=async()=>{
+ if($('export').dataset.busy)return;
+ $('export').dataset.busy='true';
  try{
   const output=await checkedOutputTarget(false);
   if(!output)return;
   const {r,lines}=output;
   const post=getPostProcessor(selectedPostProcessor);
+  if(output.files){
+   const {files,check}=output;
+   const desktop=getDesktop(),archive=desktop?null:await ncArchive(files);
+   check();
+   const zipName='oficina-'+post.id+'-NC.zip';
+   const destination=desktop?await saveGcodeFiles(files):await saveDownload(archive,zipName)&&zipName;
+   if(destination&&output.isCurrent()){
+    const text=toolFileText('saved',getLanguage())+' ('+files.length+') · '+destination;
+    toolFilesPanel.message(text,'success');status(text,'success');
+   }
+   return;
+  }
   const name=(r.operations?'oficina-operacoes-selecionadas':'oficina-'+r.p.operation)+'-'+post.id+'.'+post.extension;
   const blob=new Blob(Array.from(ncTextChunks(lines??exportLines(r))),{type:'text/plain'});
   if(await saveDownload(blob,name,{kind:'gcode'}))status('G-code salvo: '+name,'success');
- }catch(e){status(selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message,'error');}
+ }catch(e){
+  const text=selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message;
+  if(typeof toolFilesPanel!=='undefined'&&toolFilesPanel)toolFilesPanel.error(e,text);
+  else status(text,'error');
+ }finally{delete $('export').dataset.busy;}
 };
 $('code').onclick=async()=>{
+ if($('export').dataset.busy)return;
+ $('export').dataset.busy='true';
  try{
   const output=await checkedOutputTarget(true);
   if(!output)return;
   const {r,lines}=output;
+  if(output.files){
+   showToolFilePreview(document,output.files,getPostProcessor(selectedPostProcessor),getLanguage());
+   status(toolFileText('files',getLanguage())+' ('+output.files.length+')');
+   return;
+  }
   $('modalbody').replaceChildren();
   const h=document.createElement('h2');
   h.textContent=(r.operations?selectedOperationsLabel(r.operations.filter(e=>e.result?.jointStage!=='rough'&&e.result?.formStage!=='rough').length):'Operação atual')+' · '+getPostProcessor(selectedPostProcessor).name;
@@ -784,7 +833,11 @@ $('code').onclick=async()=>{
   $('modalbody').append(pre);$('modal').showModal();
   // Replace a previous export error only after a new preview succeeded.
   if($('calculation-status').dataset.kind==='error')status(h.textContent+' · G-code');
- }catch(e){status(selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message,'error');}
+ }catch(e){
+  const text=selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message;
+  if(typeof toolFilesPanel!=='undefined'&&toolFilesPanel)toolFilesPanel.error(e,text);
+  else status(text,'error');
+ }finally{delete $('export').dataset.busy;}
 };
 $('close').onclick=()=>$('modal').close();
 function operationOptimizationText(value){
@@ -851,6 +904,7 @@ function adaptiveEngagementStatus(result){
 }
 function renderProgram(){
  if(typeof retractPanel!=='undefined')retractPanel?.update();
+ if(typeof toolFilesPanel!=='undefined')toolFilesPanel?.update();
  const motionPost=typeof selectedPostProcessor==='undefined'?'mach3':selectedPostProcessor;
  if(motionPost==='masso'&&typeof renderMassoMotionUI==='function'){
   const indexed=typeof rotary!=='undefined'&&!!rotary;
@@ -947,7 +1001,17 @@ function renderProgram(){
   const seq=indexedView?.seq;
   if(indexError){message=indexError;$('simulate-program').disabled=$('export-program').disabled=true;}
   else if(seq&&locked)message=getPostProcessor(selectedPostProcessor).name+' · '+seq.groups.map(g=>'A'+g.angle+'°').join(' → ')+' · G54 Z+'+seq.safeZ.toFixed(3)+' mm';
- }else if(programReady()){try{const program=createProgram(chosen);message=selectedOperationsLabel(chosen.length,entries.length)+' · '+program.toolChanges+' troca(s) manual(is) · retração comum Z'+(program.p.safe-program.origin.position[2]).toFixed(3)+' (G54). '+(editingDirty?'Edição pendente: recalcule e atualize, ou descarte a edição.':'Somente as operações marcadas entram no arquivo final, na ordem da árvore.');}catch(error){message=error.message;$('simulate-program').disabled=$('export-program').disabled=true;}}
+ }else if(programReady()){
+  try{
+   const program=createProgram(chosen),z=(program.p.safe-program.origin.position[2]).toFixed(3);
+   message=selectedOperationsLabel(chosen.length,entries.length)+' · ';
+   if(!editingDirty&&typeof toolFilesPanel!=='undefined'&&toolFilesPanel?.split()){
+    message+=toolFileText('clearance',getLanguage())+' Z'+z+' ('+activeWorkOffset()+')';
+   }else{
+    message+=program.toolChanges+' troca(s) manual(is) · retração comum Z'+z+' (G54). '+(editingDirty?'Edição pendente: recalcule e atualize, ou descarte a edição.':'Somente as operações marcadas entram no arquivo final, na ordem da árvore.');
+   }
+  }catch(error){message=error.message;$('simulate-program').disabled=$('export-program').disabled=true;}
+ }
  $('program-summary').textContent=message;$('export').textContent=locked?'↓ Exportar selecionadas':'↓ Exportar operação atual';$('code').textContent=locked?'Ver código das selecionadas':'Ver código gerado';$('export').disabled=$('code').disabled=editingDirty||!!recalculationRun||(locked?$('export-program').disabled:!result);updateProjectUI();updateToolNumberWarning();
  if(wrapped){
   const label=$('machining-estimate');label.hidden=!coneTime;label.title=coneTime?.setup?.mode?cylTrace.surface.tr(coneTime.setup.mode):cylTrace.t('title');
@@ -2256,7 +2320,7 @@ function draw({frameOnly=false}={}){
   if(!frameOnly)updateAssemblyView();
   if(arrangingAssembly())return;
  }
- toolReachUI?.sync(false);$('showpath').closest('label').hidden=simActive||simulationPanelOpen;const reachDisplay=toolReachUI?.getDisplayModel({simulation:simActive||simulationPanelOpen}),reachLegend=reachDisplay?toolReachUI?.getMapLegend?.():null;$('reach-map-legend').hidden=!reachDisplay;$('reach-map-legend').closest('.legend').classList.toggle('reach-map-active',!!reachDisplay);$('reach-map-tool').textContent=reachLegend?.toolLabel??'Alcance da ferramenta';$('reach-map-coverage').textContent=reachLegend?.coverageLabel??'';orientationCube?.update(yaw+workAxisAngle(),pitch,roll);if(!model||!W)return;if(!frameOnly)ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
+ toolReachUI?.sync(false);$('showpath').closest('label').hidden=simActive||simulationPanelOpen;const reachDisplay=toolReachUI?.getDisplayModel({simulation:simActive||simulationPanelOpen}),reachLegend=reachDisplay?toolReachUI?.getMapLegend?.():null;$('reach-map-legend').hidden=!reachDisplay;$('reach-map-legend').closest('.legend').classList.toggle('reach-map-active',!!reachDisplay);$('reach-map-tool').textContent=reachLegend?.toolLabel??'';$('reach-map-coverage').textContent=reachLegend?.coverageLabel??'';orientationCube?.update(yaw+workAxisAngle(),pitch,roll);if(!model||!W)return;if(!frameOnly)ctx.clearRect(0,0,W,H);const [w,d,z]=model.size,blockBottom=-z-Math.max(0,Number($('bottomMargin').value)||0);
 let projected=typeof cylTrace!=='undefined'&&!simActive&&!simulationPanelOpen&&cylTrace?.preview();
 if((!projected||projected.regional)&&!simActive&&!simulationPanelOpen&&typeof cylTrace!=='undefined'&&cylTrace&&
    document.body.classList.contains('has-cylinder-trace')&&camWorkspace?.getViewState?.().tab==='heights'){
@@ -2359,7 +2423,7 @@ if(heightView)drawLimits(project,box,heightView.origin,heightView);
  if(['drill','bore','thread','screwSeat','tap'].includes(operation)&&!simActive&&!simulationPanelOpen&&!pickingZero)drawDrillHoles(project,line);
 if(typeof leadUI!=='undefined'&&leadUI&&!simActive&&!simulationPanelOpen&&!pickingZero)leadUI.paint(ctx,project,result,Number($('top').value)||0);
 updateZeroHandles(project,box,top,blockBottom);
-const zero=radial?null:currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText((typeof activeWorkOffset==='function'?activeWorkOffset():'G54')+' · ZERO',q[0]+9,q[1]+14);}
+const zero=radial?null:currentOrigin();if(zero){const o=zero.position,len=Math.max(w,d)*.12;workAxes(zero).forEach((axis,i)=>{const end=o.map((v,k)=>v+len*axis[k]),a=project(o),b=project(end),color=['#ef6969','#7dd37b','#83b4ff'][i];line(o,end,color,2.5);if(Math.hypot(b[0]-a[0],b[1]-a[1])<5)return;const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-8*Math.cos(angle-.4),b[1]-8*Math.sin(angle-.4));ctx.lineTo(b[0]-8*Math.cos(angle+.4),b[1]-8*Math.sin(angle+.4));ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.font='bold 12px sans-serif';ctx.fillText('XYZ'[i]+'+',b[0]+5,b[1]-5);});const q=project(o);ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#101a1c';ctx.fill();ctx.strokeStyle='#f5db89';ctx.lineWidth=2;ctx.stroke();ctx.font='bold 11px sans-serif';ctx.fillStyle='#f5db89';ctx.fillText((typeof activeWorkOffset==='function'?activeWorkOffset():'G54')+' · '+(getLanguage()==='tr'?translateText('ORIGEM'):'ZERO'),q[0]+9,q[1]+14);}
 }
 // Use the same clearance as the selected program, in G54. During playback
 // the posted sequence already carries the common lift and current setup.
@@ -3034,24 +3098,24 @@ function wrappedTarget(chosen){
  return {rotaryNC,operations:rotaryNC.operations};
 }
 function rotaryLabel(values){
- return values[['pt','en','es','de','it','fr','ru'].indexOf(document.documentElement.lang.slice(0,2))]??values[1];
+ return values[['pt','en','es','de','it','fr','ru','tr'].indexOf(document.documentElement.lang.slice(0,2))]??values[1];
 }
 const workbenchText={
- locked:["O arquivo já foi importado. Para trocar entre 3 e 4 eixos, abra um novo projeto com +.","A file has been imported. To switch between 3 and 4 axes, start a new project with +.","Archivo importado. Para cambiar entre 3 y 4 ejes, abra un proyecto nuevo con +.","Datei importiert. Für den Wechsel zwischen 3 und 4 Achsen mit + ein neues Projekt öffnen.","File importato. Per passare da 3 a 4 assi o viceversa, apri un nuovo progetto con +.","Fichier importé. Pour passer de 3 à 4 axes ou inversement, ouvrez un nouveau projet avec +.","Файл импортирован. Для перехода между 3 и 4 осями откройте новый проект кнопкой +."],
- example:["Cabo torneado · Exemplo.stl","Turned handle · Sample.stl","Mango torneado · Ejemplo.stl","Gedrechselter Griff · Beispiel.stl","Manico tornito · Esempio.stl","Manche tourné · Exemple.stl","Точёная рукоятка · Пример.stl"],
- xyz:["3 eixos","3 axes","3 ejes","3 Achsen","3 assi","3 axes","3 оси"],
- xyzHint:["Usine em X, Y e Z, sem eixo rotativo.","Machine in X, Y and Z without a rotary axis.","Mecanice en X, Y y Z sin eje rotativo.","In X, Y und Z ohne Drehachse fräsen.","Lavora in X, Y e Z senza asse rotativo.","Usinez en X, Y et Z sans axe rotatif.","Обработка по X, Y и Z без поворотной оси."],
- newTab:["Este projeto tem operações ou uma configuração incompatível com o modo escolhido. Abrir esse modo em uma nova aba e manter este projeto?","This project has operations or a setup incompatible with this mode. Open it in a new tab and keep this project?","El proyecto tiene operaciones o ajustes incompatibles. ¿Abrir este modo en otra pestaña y conservar el proyecto?","Dieses Projekt hat inkompatible Operationen oder Einstellungen. Modus in neuem Tab öffnen und Projekt behalten?","Il progetto ha lavorazioni o impostazioni incompatibili. Aprire questa modalità in una nuova scheda e mantenere il progetto?","Ce projet contient des opérations ou réglages incompatibles. Ouvrir ce mode dans un nouvel onglet et conserver le projet ?","В проекте есть несовместимые операции или настройки. Открыть режим в новой вкладке, сохранив текущий проект?"],
- leave:["Sair do 3+1 e restaurar o bloco e a origem anteriores? O modelo será mantido.","Leave 3+1 and restore the previous stock and origin? The model will be kept.","¿Salir de 3+1 y restaurar el bloque y el origen anteriores? Se conservará el modelo.","3+1 verlassen und vorheriges Rohteil und Nullpunkt wiederherstellen? Das Modell bleibt erhalten.","Uscire da 3+1 e ripristinare grezzo e origine precedenti? Il modello verrà mantenuto.","Quitter le 3+1 et restaurer le brut et l’origine précédents ? Le modèle sera conservé.","Выйти из 3+1 и восстановить предыдущую заготовку и начало координат? Модель сохранится."],
- traceHint:["Grave linhas DXF, SVG ou texto ao redor da peça.","Engrave DXF or SVG lines or text around the part.","Grabe líneas DXF, SVG o texto alrededor de la pieza.","DXF-, SVG-Linien oder Text rund um das Werkstück gravieren.","Incidi linee DXF, SVG o testo attorno al pezzo.","Gravez des lignes DXF, SVG ou du texte autour de la pièce.","Выгравируйте линии DXF, SVG или текст вокруг детали."],
- roughHint:["Comece pelo tarugo bruto e remova material em camadas.","Start from round stock and remove material in layers.","Empiece con el cilindro en bruto y retire material por capas.","Material vom runden Rohteil schichtweise abtragen.","Asporta materiale dal grezzo cilindrico a strati.","Retirez la matière du brut cylindrique par couches.","Снимайте материал с круглой заготовки послойно."],
- modelHint:["Finalize o modelo 3D após o desbaste, com fresa esférica.","Finish the roughed 3D model with a ball end mill.","Acabe el modelo 3D desbastado con fresa esférica.","Das vorgeschruppte 3D-Modell mit Kugelfräser schlichten.","Rifinisci il modello 3D sgrossato con una fresa sferica.","Finissez le modèle 3D ébauché avec une fraise boule.","Чистовая обработка 3D-модели сферической фрезой после черновой."],
- reliefHint:["Aplique um mapa de altura PNG ou JPG ao cilindro.","Wrap a PNG or JPG height map around the cylinder.","Aplique un mapa de altura PNG o JPG al cilindro.","PNG- oder JPG-Höhenkarte um den Zylinder legen.","Avvolgi una mappa di altezza PNG o JPG sul cilindro.","Enroulez une carte de hauteur PNG ou JPG sur le cylindre.","Нанесите карту высот PNG или JPG на цилиндр."],
- indexed:["4 eixos indexado","4-axis indexed","4 ejes indexados","4 Achsen indexiert","4 assi indicizzati","4 axes indexés","4 оси с индексацией"],
- continuous:["4 eixos rotativo","4-axis rotary","4 ejes rotativos","4 Achsen rotierend","4 assi rotativi","4 axes rotatifs","4 оси с вращением"],
- indexedHint:["3+1 · Gire até um ângulo e usine com a peça parada. Para faces, rasgos e furos.","3+1 · Turn to an angle and cut with the part stationary. For faces, slots and holes.","3+1 · Gire a un ángulo y mecanice con la pieza fija. Para caras, ranuras y agujeros.","3+1 · Winkel einstellen und bei stehender Drehachse fräsen. Für Flächen, Nuten und Bohrungen.","3+1 · Ruota a un angolo e lavora con il pezzo fermo. Per facce, cave e fori.","3+1 · Orientez la pièce puis usinez à angle fixe. Pour faces, rainures et trous.","3+1 · Поверните деталь на нужный угол и обрабатывайте без вращения. Для граней, пазов и отверстий."],
- continuousHint:["A peça gira durante o corte. Para cabos, relevos e gravações em cilindros.","The part rotates during the cut. For handles, reliefs and cylindrical engraving.","La pieza gira durante el corte. Para mangos, relieves y grabados cilíndricos.","Das Werkstück dreht sich beim Fräsen. Für Griffe, Reliefs und Zylindergravuren.","Il pezzo ruota durante il taglio. Per manici, rilievi e incisioni cilindriche.","La pièce tourne pendant la coupe. Pour manches, reliefs et gravures cylindriques.","Деталь вращается во время резания. Для рукояток, рельефов и гравировки на цилиндре."],
- busy:['Termine o cálculo, a orientação ou a edição antes de continuar.','Finish the calculation, orientation or edit first.',"Finalice el cálculo, la orientación o la edición antes de continuar.", "Schließen Sie zuerst die Berechnung, die Ausrichtung oder die Bearbeitung der Einstellungen ab.", "Terminare il calcolo, l’orientamento o la modifica prima di continuare.", "Terminez le calcul, l’orientation ou la modification avant de continuer.","Сначала завершите расчёт, ориентацию или редактирование."],
+ locked:["O arquivo já foi importado. Para trocar entre 3 e 4 eixos, abra um novo projeto com +.","A file has been imported. To switch between 3 and 4 axes, start a new project with +.","Archivo importado. Para cambiar entre 3 y 4 ejes, abra un proyecto nuevo con +.","Datei importiert. Für den Wechsel zwischen 3 und 4 Achsen mit + ein neues Projekt öffnen.","File importato. Per passare da 3 a 4 assi o viceversa, apri un nuovo progetto con +.","Fichier importé. Pour passer de 3 à 4 axes ou inversement, ouvrez un nouveau projet avec +.","Файл импортирован. Для перехода между 3 и 4 осями откройте новый проект кнопкой +.","Dosya içe aktarıldı. 3 ve 4 eksen arasında geçiş yapmak için + ile yeni bir proje açın."],
+ example:["Cabo torneado · Exemplo.stl","Turned handle · Sample.stl","Mango torneado · Ejemplo.stl","Gedrechselter Griff · Beispiel.stl","Manico tornito · Esempio.stl","Manche tourné · Exemple.stl","Точёная рукоятка · Пример.stl","Tornalanmış sap · Örnek.stl"],
+ xyz:["3 eixos","3 axes","3 ejes","3 Achsen","3 assi","3 axes","3 оси","3 eksen"],
+ xyzHint:["Usine em X, Y e Z, sem eixo rotativo.","Machine in X, Y and Z without a rotary axis.","Mecanice en X, Y y Z sin eje rotativo.","In X, Y und Z ohne Drehachse fräsen.","Lavora in X, Y e Z senza asse rotativo.","Usinez en X, Y et Z sans axe rotatif.","Обработка по X, Y и Z без поворотной оси.","Döner eksen olmadan X, Y ve Z eksenlerinde işleme yapın."],
+ newTab:["Este projeto tem operações ou uma configuração incompatível com o modo escolhido. Abrir esse modo em uma nova aba e manter este projeto?","This project has operations or a setup incompatible with this mode. Open it in a new tab and keep this project?","El proyecto tiene operaciones o ajustes incompatibles. ¿Abrir este modo en otra pestaña y conservar el proyecto?","Dieses Projekt hat inkompatible Operationen oder Einstellungen. Modus in neuem Tab öffnen und Projekt behalten?","Il progetto ha lavorazioni o impostazioni incompatibili. Aprire questa modalità in una nuova scheda e mantenere il progetto?","Ce projet contient des opérations ou réglages incompatibles. Ouvrir ce mode dans un nouvel onglet et conserver le projet ?","В проекте есть несовместимые операции или настройки. Открыть режим в новой вкладке, сохранив текущий проект?","Bu projede seçilen modla uyumsuz işlemler veya kurulum var. Geçerli projeyi koruyarak bu mod yeni sekmede açılsın mı?"],
+ leave:["Sair do 3+1 e restaurar o bloco e a origem anteriores? O modelo será mantido.","Leave 3+1 and restore the previous stock and origin? The model will be kept.","¿Salir de 3+1 y restaurar el bloque y el origen anteriores? Se conservará el modelo.","3+1 verlassen und vorheriges Rohteil und Nullpunkt wiederherstellen? Das Modell bleibt erhalten.","Uscire da 3+1 e ripristinare grezzo e origine precedenti? Il modello verrà mantenuto.","Quitter le 3+1 et restaurer le brut et l’origine précédents ? Le modèle sera conservé.","Выйти из 3+1 и восстановить предыдущую заготовку и начало координат? Модель сохранится.","3+1 modundan çıkıp önceki ham parçaya ve sıfıra dönülsün mü? Model korunur."],
+ traceHint:["Grave linhas DXF, SVG ou texto ao redor da peça.","Engrave DXF or SVG lines or text around the part.","Grabe líneas DXF, SVG o texto alrededor de la pieza.","DXF-, SVG-Linien oder Text rund um das Werkstück gravieren.","Incidi linee DXF, SVG o testo attorno al pezzo.","Gravez des lignes DXF, SVG ou du texte autour de la pièce.","Выгравируйте линии DXF, SVG или текст вокруг детали.","DXF veya SVG çizgilerini ya da metni parçanın çevresine kazıyın."],
+ roughHint:["Comece pelo tarugo bruto e remova material em camadas.","Start from round stock and remove material in layers.","Empiece con el cilindro en bruto y retire material por capas.","Material vom runden Rohteil schichtweise abtragen.","Asporta materiale dal grezzo cilindrico a strati.","Retirez la matière du brut cylindrique par couches.","Снимайте материал с круглой заготовки послойно.","Silindirik ham parçadan katman katman talaş kaldırın."],
+ modelHint:["Finalize o modelo 3D após o desbaste, com fresa esférica.","Finish the roughed 3D model with a ball end mill.","Acabe el modelo 3D desbastado con fresa esférica.","Das vorgeschruppte 3D-Modell mit Kugelfräser schlichten.","Rifinisci il modello 3D sgrossato con una fresa sferica.","Finissez le modèle 3D ébauché avec une fraise boule.","Чистовая обработка 3D-модели сферической фрезой после черновой.","Kaba işlemesi yapılmış 3B modele küresel uçlu frezeyle finiş uygulayın."],
+ reliefHint:["Aplique um mapa de altura PNG ou JPG ao cilindro.","Wrap a PNG or JPG height map around the cylinder.","Aplique un mapa de altura PNG o JPG al cilindro.","PNG- oder JPG-Höhenkarte um den Zylinder legen.","Avvolgi una mappa di altezza PNG o JPG sul cilindro.","Enroulez une carte de hauteur PNG ou JPG sur le cylindre.","Нанесите карту высот PNG или JPG на цилиндр.","Silindire bir PNG veya JPG yükseklik haritası sarın."],
+ indexed:["4 eixos indexado","4-axis indexed","4 ejes indexados","4 Achsen indexiert","4 assi indicizzati","4 axes indexés","4 оси с индексацией","4 eksen indeksli"],
+ continuous:["4 eixos rotativo","4-axis rotary","4 ejes rotativos","4 Achsen rotierend","4 assi rotativi","4 axes rotatifs","4 оси с вращением","4 eksen döner"],
+ indexedHint:["3+1 · Gire até um ângulo e usine com a peça parada. Para faces, rasgos e furos.","3+1 · Turn to an angle and cut with the part stationary. For faces, slots and holes.","3+1 · Gire a un ángulo y mecanice con la pieza fija. Para caras, ranuras y agujeros.","3+1 · Winkel einstellen und bei stehender Drehachse fräsen. Für Flächen, Nuten und Bohrungen.","3+1 · Ruota a un angolo e lavora con il pezzo fermo. Per facce, cave e fori.","3+1 · Orientez la pièce puis usinez à angle fixe. Pour faces, rainures et trous.","3+1 · Поверните деталь на нужный угол и обрабатывайте без вращения. Для граней, пазов и отверстий.","3+1 · Belirli bir açıya döndürün ve parça sabitken işleyin. Yüzey, kanal ve delikler için uygundur."],
+ continuousHint:["A peça gira durante o corte. Para cabos, relevos e gravações em cilindros.","The part rotates during the cut. For handles, reliefs and cylindrical engraving.","La pieza gira durante el corte. Para mangos, relieves y grabados cilíndricos.","Das Werkstück dreht sich beim Fräsen. Für Griffe, Reliefs und Zylindergravuren.","Il pezzo ruota durante il taglio. Per manici, rilievi e incisioni cilindriche.","La pièce tourne pendant la coupe. Pour manches, reliefs et gravures cylindriques.","Деталь вращается во время резания. Для рукояток, рельефов и гравировки на цилиндре.","Parça kesim sırasında döner. Sap, rölyef ve silindirik yüzeylere kazıma için uygundur."],
+ busy:['Termine o cálculo, a orientação ou a edição antes de continuar.','Finish the calculation, orientation or edit first.',"Finalice el cálculo, la orientación o la edición antes de continuar.", "Schließen Sie zuerst die Berechnung, die Ausrichtung oder die Bearbeitung der Einstellungen ab.", "Terminare il calcolo, l’orientamento o la modifica prima di continuare.", "Terminez le calcul, l’orientation ou la modification avant de continuer.","Сначала завершите расчёт, ориентацию или редактирование.","Önce hesaplama, yönlendirme veya düzenlemeyi tamamlayın."],
 };
 async function changeWorkbench(mode){
  const current=camWorkspace.currentWorkbench();
@@ -3103,13 +3167,13 @@ function initIndexedEntry(){
   for(const mode of ['rough','relief','model']){
    const button=$('ribbon-active-'+mode);
    if(button)button.querySelector('span').textContent=rotaryLabel(mode==='rough'?
-    ['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D"]:mode==='relief'?
-    ['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique',"Цилиндрический рельеф"]:
-    ['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue',"Непрерывная ротационная чистовая обработка"]);
+    ['Desbaste rotativo 3D','3D rotary roughing','Desbaste rotativo 3D','3D-Rotationsschruppen','Sgrossatura rotativa 3D','Ébauche rotative 3D',"Ротационная черновая обработка 3D","3B döner kaba işleme"]:mode==='relief'?
+    ['Relevo cilíndrico','Cylindrical relief','Relieve cilíndrico','Zylinderrelief','Rilievo cilindrico','Relief cylindrique',"Цилиндрический рельеф","Silindirik rölyef"]:
+    ['Acabamento rotativo contínuo','Continuous rotary finishing','Acabado rotativo continuo','Kontinuierliches Rotationsschlichten','Finitura rotativa continua','Finition rotative continue',"Непрерывная ротационная чистовая обработка","Sürekli döner finiş"]);
    button.title=rotaryLabel(workbenchText[mode+'Hint']);
   }
   const wrap=$('ribbon-active-trace');
-  if(wrap)wrap.querySelector('span').textContent=rotaryLabel(['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique',"Гравировка по линии на цилиндре"]);
+  if(wrap)wrap.querySelector('span').textContent=rotaryLabel(['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique',"Гравировка по линии на цилиндре","Silindirik çizgi kazıma"]);
   wrap.title=rotaryLabel(workbenchText.traceHint);
   camWorkspace.sync();
  };
@@ -3156,7 +3220,7 @@ async function indexedModule(){
   return rotaryUI;
  }).catch(error=>{
   rotaryLoading=null;console.warn('3+1',error);
-  throw Error(rotaryLabel(['Falha ao carregar 3+1. Tente novamente.','Could not load 3+1. Please retry.','No se pudo cargar 3+1. Vuelva a intentarlo.','3+1 konnte nicht geladen werden. Erneut versuchen.','Impossibile caricare 3+1. Riprovare.','Impossible de charger 3+1. Réessayez.',"Не удалось загрузить 3+1. Повторите попытку."]));
+  throw Error(rotaryLabel(['Falha ao carregar 3+1. Tente novamente.','Could not load 3+1. Please retry.','No se pudo cargar 3+1. Vuelva a intentarlo.','3+1 konnte nicht geladen werden. Erneut versuchen.','Impossibile caricare 3+1. Riprovare.','Impossible de charger 3+1. Réessayez.',"Не удалось загрузить 3+1. Повторите попытку.","3+1 yüklenemedi. Yeniden deneyin."]));
  });
  return rotaryLoading;
 }
@@ -3241,6 +3305,16 @@ retractPanel=bindRetractPanel(document,()=>({
  controllerTools:$('post-controller-tools')?.checked,cycles:$('post-masso-cycles')?.checked,
  fixtures:fixtureManager?.getFixtures()??[]
 }),subscribeLanguage);
+toolFilesPanel=bindToolFilePanel(document,()=>({
+ post:getPostProcessor(selectedPostProcessor),language:getLanguage(),desktop:!!getDesktop(),
+ xyz:!rotary&&camWorkspace.currentWorkbench()==='xyz',
+ operations:entries.length?selectedEntries().flatMap(e=>e.result?.operations??[e]):result?.operations??[],
+ options:postExportOptions()
+}),subscribeLanguage,renderProgram);
+toolFilesPanel.error=(error,message)=>{
+ const text=toolFileError(error,getLanguage())||translateText(message);
+ toolFilesPanel.message(text);status(text,'error');
+};
 initContextHelp();
 if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
 if(getDesktop()){

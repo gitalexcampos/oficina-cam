@@ -70,7 +70,7 @@ test('DDCS rotary editor keeps legacy absence, restores explicit defaults and ch
  for(const [key,v] of Object.entries(configured))field('ddcs-'+key).value=String(v);
  assert.deepEqual(ui.read(),{...legacy,ddcsIndex:configured});
  const contents=new Set();
- for(lang of ['pt','en','es','de','it','fr','ru']){
+ for(lang of ['pt','en','es','de','it','fr','ru','tr']){
   ui.language();
   const help=labels.find(l=>l.dataset.am==='ddcsHint').textContent;
   assert.match(help,/X/);contents.add(help);
@@ -82,5 +82,5 @@ test('DDCS rotary editor keeps legacy absence, restores explicit defaults and ch
    field('ddcs-'+key).value=String(configured[key]);
   }
  }
- assert.equal(contents.size,7);
+ assert.equal(contents.size,8);
 });

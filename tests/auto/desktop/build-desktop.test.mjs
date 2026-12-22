@@ -32,7 +32,7 @@ try{
  for(const name of ['cad-worker.js','occt-import-js.js','CAD-LICENSE.txt','OCCT-LGPL-EXCEPTION.txt','license.occt.txt','license.occt-import-js.txt'])assert.ok(fs.existsSync(path.join(output,name)),name);
  const config=JSON.parse(fs.readFileSync(path.join(root,'src-tauri','tauri.conf.json'),'utf8'));
  assert.match(config.app.security.csp,/script-src 'self' 'wasm-unsafe-eval';/);
- for(const lang of ['en','es','de','it','fr']){
+ for(const lang of ['en','es','de','it','fr','tr']){
   const stem='manual-'+lang;
   const guide=fs.readFileSync(path.join(output,stem+'.html'),'utf8');
   assert.ok(guide.includes('<html lang="'+lang+'">')&&guide.includes('src="'+stem+'-desktop.js"'));
