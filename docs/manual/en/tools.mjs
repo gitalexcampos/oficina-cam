@@ -191,13 +191,15 @@ fixtureChapter('en'),
 <p><strong>T1 → T2 → T1</strong> produces three programs even though it uses only two cutters. In this example, 3D Roughing uses T1, 3D Parallel uses T2 and 2D Contour returns to T1. This keeps the contour cut last.</p>
 <ol><li>Preview each file. Check the tool, work offset, first approach and final retract.</li><li>Click <strong>Export selected</strong>. On the web and in the portable edition, extract the programs from the ZIP. In the desktop app, choose a destination folder.</li><li>Run the files in numerical order. Wait for the program to end and the spindle to stop before changing tools. Check the new tip Z against the same work offset and preserve X and Y.</li></ol>
 <p>On supported posts, <code>M0</code> or <code>M6</code> can keep tool changes in one program. Review the requirements under <a href="#gcode-trocas-opcoes">Choosing a tool-change method</a>.</p>
+<h3 id="gcode-ddcs-lote">Try it with DDCS 4.1</h3>
+<p>Leave manual tool changes with M0 unchecked for DDCS 4.1. Look for three files before clicking <strong>Export selected</strong>. To keep a single program, choose M0 or controller tool changes only if both the post and the machine support the method. File splitting does not apply to rotary motion or combined setup exports.</p>
 <h2 id="gcode-montagens">Exporting multiple setups</h2>
 <p>In <strong>Combined export</strong>, select at least two setups using the same post-processor. Preview the checked operations in tree order. A combined file can contain up to 20 operations and 2 million points. Set each work offset on the controller before starting. At every M0, check the setup, tool, Z zero and clear travel before resuming. Export separate files if repositioning is unsafe. Estlcam requires one file per setup.</p>
 <h2 id="gcode-pos-processador">Choosing a post-processor</h2>
 <p>Open <strong>Post process</strong> and choose the <strong>Controller</strong> before preview or export. The project saves the choice for each setup. Switching posts keeps the calculated toolpaths but can affect motion output, compatibility and the estimated time for helices. Review the new program before use.</p>
 <table><thead><tr><th>Profile</th><th>File</th><th>XYZ</th><th>3+1</th><th>Continuous A</th><th>Tool change</th></tr></thead><tbody>
-<tr><td>Mach3</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 / M0</td></tr>
-<tr><td>Mach4</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 + M0</td></tr>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">One tool (XYZ)</a></td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">One tool (XYZ)</a></td></tr>
 <tr><td>FluidNC</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool / M0 / M6 (XYZ)</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>Yes</td><td>One tool or M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Yes</td><td>Yes</td><td>No</td><td>One tool or M0</td></tr>

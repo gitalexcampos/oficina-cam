@@ -187,13 +187,15 @@ html:`<p><strong>Posprocesar</strong> exporta coordenadas en milímetros. <stron
 <p><strong>T1 → T2 → T1</strong> genera tres programas aunque solo se utilicen dos fresas. En este ejemplo, el Desbaste 3D usa T1, el Paralelo 3D usa T2 y el Contorno 2D vuelve a usar T1. Así el contorno queda para el final.</p>
 <ol><li>Revise la vista previa de cada archivo. Compruebe la herramienta, el origen, la primera aproximación y la retirada final.</li><li>Haga clic en <strong>Exportar seleccionadas</strong>. En la web y en la versión portátil, extraiga los programas del ZIP. En la aplicación de escritorio, elija la carpeta de destino.</li><li>Ejecute los archivos en orden numérico. Espere a que termine el programa y se detenga el husillo antes de cambiar la fresa. Compruebe la Z de la nueva punta en el mismo origen de trabajo y mantenga X e Y.</li></ol>
 <p>En los posprocesadores compatibles, <code>M0</code> o <code>M6</code> permite mantener los cambios en un solo programa. Consulte los requisitos en <a href="#gcode-trocas-opcoes">Cómo elegir el cambio de herramienta</a>.</p>
+<h3 id="gcode-ddcs-lote">Ejemplo con DDCS 4.1</h3>
+<p>Deja desmarcado el cambio manual con M0 en DDCS 4.1. Comprueba que figuren tres archivos antes de pulsar <strong>Exportar seleccionadas</strong>. Para generar un solo programa, elige M0 o el cambio mediante el controlador únicamente si el posprocesador y la máquina lo admiten. La separación por herramienta no se aplica a movimientos rotativos ni a la exportación conjunta de configuraciones.</p>
 <h2 id="gcode-montagens">Exportar varias configuraciones</h2>
 <p>En <strong>Exportación conjunta</strong>, marca al menos dos configuraciones con el mismo posprocesador. Revisa la vista previa de las operaciones marcadas en el orden del árbol. El límite conjunto es de 20 operaciones y 2 millones de puntos. Prepara los orígenes en el control antes de iniciar. En cada M0, comprueba el montaje, la herramienta, el cero Z y el paso libre antes de reanudar. Si no es seguro reposicionar, exporta archivos separados. Estlcam requiere un archivo por configuración.</p>
 <h2 id="gcode-pos-processador">Elegir el posprocesador</h2>
 <p>Abra <strong>Posprocesar</strong> y elija el <strong>Controlador</strong> antes de la vista previa o la exportación. El proyecto guarda la elección por configuración. Cambiar de postprocesador conserva las trayectorias calculadas pero puede modificar los movimientos emitidos, la compatibilidad y el tiempo estimado para las hélices. Revise el programa generado.</p>
 <table><thead><tr><th>Perfil</th><th>Archivo</th><th>XYZ</th><th>3+1</th><th>A continuo</th><th>Cambio de herramienta</th></tr></thead><tbody>
-<tr><td>Mach3</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 / M0</td></tr>
-<tr><td>Mach4</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 + M0</td></tr>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Una herramienta (XYZ)</a></td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Una herramienta (XYZ)</a></td></tr>
 <tr><td>FluidNC</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>Una herramienta / M0 / M6 (XYZ)</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>Sí</td><td>Una herramienta o M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Sí</td><td>Sí</td><td>No</td><td>Una herramienta o M0</td></tr>

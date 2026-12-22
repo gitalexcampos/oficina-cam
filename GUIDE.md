@@ -1,22 +1,27 @@
-# Oficina CAM 0.97.0 project guide
+# Oficina CAM 0.97.1 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.97.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.97.1](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1)
 
 ## Illustrated manuals
 
-[English](https://app.oficinacam.com/manual-en.html) · [Português](https://app.oficinacam.com/manual.html) · [Español](https://app.oficinacam.com/manual-es.html) · [Deutsch](https://app.oficinacam.com/manual-de.html) · [Italiano](https://app.oficinacam.com/manual-it.html) · [Français](https://app.oficinacam.com/manual-fr.html)
+[English](https://app.oficinacam.com/manual-en.html) · [Português](https://app.oficinacam.com/manual.html) · [Español](https://app.oficinacam.com/manual-es.html) · [Deutsch](https://app.oficinacam.com/manual-de.html) · [Italiano](https://app.oficinacam.com/manual-it.html) · [Français](https://app.oficinacam.com/manual-fr.html) · [Türkçe](https://app.oficinacam.com/manual-tr.html)
 
-Use **Help → Documentation** for the manual in the current interface language. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
+Use **Help → Documentation** for the manual in the current interface language. Russian uses the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.97.0
+## What’s new in 0.97.1
+
+- [Export selected XYZ operations](#operation-sequence-and-g-code) as a numbered set of NC files in machining order.
+- Choose **Türkçe** for the interface and the [illustrated Turkish manual](https://app.oficinacam.com/manual-tr.html).
+
+### Also introduced in 0.97.0
 
 - Import compatible [Fusion .cps scripts](https://app.oficinacam.com/manual-en.html#pos-editor-cps) alongside .ofpost profiles. Inspect tool data, optional XY arcs, coolant and the original output in the NC preview.
 - Choose Clearance Height or supported machine return methods. Native Estlcam adds optional M6 formats, auxiliary outputs and a pause for manual RPM adjustment.
 - Set lead-ins and lead-outs, finish pockets individually in 2D and 3D Roughing and inspect improved Scallop coverage and 3D Parallel transfers.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.97.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.97.1.md)
 
 ## Four-axis setup
 
@@ -252,9 +257,11 @@ Keep up to 20 saved operations in the project tree. Use the arrows to order them
 
 Open **Post process** to choose a controller. The selection is stored per project. Mach3 is the default for new projects. Mach3 and Mach4 export **.tap**, LinuxCNC exports **.ngc** and the other posts export **.nc**. Checked operations retain tree order. Review the NC preview and check that your controller supports the selected motions.
 
+In XYZ, select **One file per tool** on Mach3 or Mach4, or leave tool changes disabled on a single-tool post such as DDCS 4.1. Preview each file before exporting. Consecutive operations with the same tool and geometry share a file. T1 → T2 → T1 produces three numbered programs in that order. The browser downloads a ZIP. On desktop, choose a destination folder. Run the programs in numerical order and verify the tool, work offset and tool-tip zero before each one. This automatic split does not apply to rotary programs.
+
 The **Mach3** post uses the planned motion mode, including G61/G64 transitions for eligible hybrid paths. It supports manual tool changes using **Tn M6** after retracting to safe Z and stopping the spindle with **M5**. In Mach3, select **Config → General Config → Tool Change → Stop Spindle, Wait for Cycle Start**, and check the installed **M6Start/M6End** macros and motion-controller plugin. **Ignore Tool Change** skips the required change. Re-zero the new tool tip in the same G54 Z reference, preserving X/Y. The first tool must already be mounted, zeroed and correctly recorded as the current tool; its initial T selection does not request an M6. Export accepts **T1–T255**. The app does not install macros or configure Mach3; jogging and resuming depend on that installation and have not been validated on physical hardware. See the [manual tool-change procedure](https://app.oficinacam.com/manual-en.html#gcode-troca), including the case of different cutters sharing a T number.
 
-**GRBL 1.1** requires one physical cutter and T number per file. Export consecutive groups in order and set the new tip Z in the same reference between files. GRBL leaves trajectory planning to its firmware. See the [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md).
+**GRBL 1.1** requires one physical cutter and T number per file. Export the selection, then run the numbered files in order and set the new tip Z in the same reference between files. GRBL leaves trajectory planning to its firmware. See the [official GRBL command list](https://github.com/gnea/grbl/blob/master/README.md).
 
 **Native Estlcam.** Export one setup per file. A single tool is the default. For a verified XYZ sequence with distinct tool numbers, enable experimental M6 Tn for Estlcam 12 or the legacy M6 (Tn) form. Check the tip zero and return path at M00. Select auxiliary outputs only after checking the wiring. For a **dovetail cutter**, use a straight line in **Trace** or **2D Contour** with a verified lateral exit. In a blind slot the tool returns along the slot at cutting depth. Estlcam pauses with `M00` in air before each Z retract. Confirm the entire cutter head is clear of the stock and fixtures, then resume manually. Never lift Z while the head is trapped. The exit check also applies to compatible T-slot, side-entry Keyhole and custom lateral profiles.
 
@@ -381,7 +388,7 @@ Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The server reads `src/`; re
 npm run build
 ```
 
-This generates `site/index.html`, six illustrated manuals, the CAD loader, workers, OpenCV files, license notices and GitHub Pages configuration. Serve the **entire** `site/` directory. The web build loads some components separately. To host it under your own domain, review `site/CNAME` first.
+This generates `site/index.html`, seven illustrated manuals, the CAD loader, workers, OpenCV files, license notices and GitHub Pages configuration. Serve the **entire** `site/` directory. The web build loads some components separately. To host it under your own domain, review `site/CNAME` first.
 
 ### Build the portable app and offline manuals
 
@@ -432,8 +439,8 @@ See the [architecture guide](docs/development/architecture.md) for module owners
 
 - `main` holds source, tests and documentation. The editable browser application is in `src/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
-- Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. Keep chapter IDs and links aligned across editions.
-- `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all six manuals.
+- Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. The Turkish edition combines its chapters, labels and diagrams in the tr/ folder. Keep chapter IDs and links aligned across editions.
+- `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all seven manuals.
 - Interface translations are in `src/i18n/i18n*.js`. Keep user-entered names, numeric values, internal operation identifiers and NC commands unchanged.
 
 When reporting a bug, include the operation, parameters, platform and steps to reproduce it. Only share models and projects you have permission to publish.

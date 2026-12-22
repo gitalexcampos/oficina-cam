@@ -1,4 +1,4 @@
-OFICINA CAM 0.97.0
+OFICINA CAM 0.97.1
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.97.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.0
+Arquivos da versão 0.97.1      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1
 
 MANUAIS ILUSTRADOS
 
@@ -16,10 +16,16 @@ Español      https://app.oficinacam.com/manual-es.html
 Deutsch      https://app.oficinacam.com/manual-de.html
 Italiano     https://app.oficinacam.com/manual-it.html
 Français     https://app.oficinacam.com/manual-fr.html
+Türkçe       https://app.oficinacam.com/manual-tr.html
 
-Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
+Ajuda → Documentação abre o manual do idioma escolhido. Em russo, o manual abre em inglês. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.97.0
+NOVIDADES DA VERSÃO 0.97.1
+
+- Exporte a sequência XYZ em arquivos numerados por ferramenta, preservando a ordem das operações.
+- Selecione Türkçe na interface para consultar o novo manual ilustrado em turco.
+
+TAMBÉM NA VERSÃO 0.97.0
 
 - Importe scripts .cps compatíveis do Fusion na biblioteca de pós-processadores. Os perfis .ofpost continuam disponíveis. Confira a ferramenta, os arcos XY opcionais e a refrigeração na prévia.
 - Escolha a altura de segurança ou os retornos de máquina compatíveis. O Estlcam nativo oferece opções de M6, saídas auxiliares e pausa para ajustar a rotação.
@@ -164,8 +170,10 @@ O programa admite até 20 operações. Use as setas da árvore para reordenar. O
 
 Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert, MASSO G3 e Estlcam. A saída usa milímetros. Confira o zero da peça e a compatibilidade de cada movimento.
 
+Em XYZ, marque “Um arquivo por ferramenta” no Mach3 ou Mach4. No DDCS 4.1 e nos demais pós de ferramenta única, mantenha a troca de ferramenta desativada. Operações consecutivas com a mesma ferramenta e geometria ficam juntas. T1 → T2 → T1 gera três programas numerados. Veja a prévia de cada arquivo. O navegador baixa um ZIP e o desktop permite escolher uma pasta. Execute na ordem numérica, conferindo a ferramenta, a origem e o zero da ponta antes de cada programa. A separação automática não se aplica aos programas rotativos.
+
 - Mach3 (.tap) é a seleção inicial. A primeira ferramenta deve estar montada e zerada corretamente. A seleção T inicial não solicita M6. Para trocar, confira a retração, a parada do spindle e o comando Tn M6. Verifique a configuração de troca, os macros M6 e o plugin da controladora. Preserve XY e restabeleça a referência Z da ponta no mesmo G54. Confira os modos G61 e G64 no arquivo.
-- GRBL 1.1 (.nc) exige a mesma ferramenta física e o mesmo T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas.
+- GRBL 1.1 (.nc) exige a mesma ferramenta física e o mesmo T por arquivo. Execute os arquivos numerados na ordem indicada. Troque e zere a ferramenta entre programas.
 - Estlcam usa uma ferramenta por padrão. Em sequências XYZ compatíveis, escolha M6 Tn para a versão 12 ou M6 (Tn) para a antiga. Confira o zero da ponta e o retorno na pausa M00. Nunca eleve a fresa rabo de andorinha dentro do canal.
 - LinuxCNC (.ngc) e FluidNC (.nc) usam por padrão uma ferramenta por arquivo, sem comandos de refrigeração. No XYZ, aceitam G54 a G59 e G59.1, G59.2 e G59.3. Confira o firmware do FluidNC. A referência consultada foi a versão 4.1.1.
 - Use M0 apenas com ferramentas pré-ajustadas ao mesmo comprimento. Como alternativa, habilite Tn M6 apenas para operações XYZ já adicionadas em uma única configuração sem rotativo. No LinuxCNC, confira a tabela de ferramentas e a compensação G43 Hn após M6. No FluidNC, exija uma macro ou trocador configurado que preserve ou ajuste o comprimento e retorne em segurança. Sem configuração ou com a ferramenta já ativa, M6 pode prosseguir sem pausa.
@@ -211,7 +219,7 @@ Com Git e Node.js 24 instalados, execute em um terminal
 
 Abra http://127.0.0.1:4173 e use Ctrl+C para encerrar o servidor. Os módulos editáveis ficam em src/. O WebAssembly compilado já acompanha o código. Para recompilar o núcleo, consulte roughing-core/README.md.
 
-Para gerar o HTML portátil e os seis manuais, execute na raiz após npm ci
+Para gerar o HTML portátil e os sete manuais, execute na raiz após npm ci
 
     npm run portable
     npm run manual
@@ -223,6 +231,6 @@ Para testar e gerar a distribuição web completa
     npm test
     npm run build
 
-Use a pasta site/ inteira em um servidor. Ela inclui os seis manuais, os componentes CAD, OpenCV, os arquivos auxiliares e as licenças. Para o desktop, instale também Rust e os pré-requisitos do Tauri. Use npm run desktop:dev para desenvolvimento e npm run desktop:build para compilar os pacotes.
+Use a pasta site/ inteira em um servidor. Ela inclui os sete manuais, os componentes CAD, OpenCV, os arquivos auxiliares e as licenças. Para o desktop, instale também Rust e os pré-requisitos do Tauri. Use npm run desktop:dev para desenvolvimento e npm run desktop:build para compilar os pacotes.
 
 Consulte README.md na raiz para mais detalhes sobre compilação, testes, assinaturas e licenças. O código original e a documentação usam a licença MIT. Os componentes de terceiros mantêm suas próprias licenças.

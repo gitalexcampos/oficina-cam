@@ -128,6 +128,8 @@ export const toolChapters = [
 <tr><td>03</td><td>T1 · Ø6 düz</td><td>2B Kontur</td><td>İlk takımı yeniden bağladığınız için boyu tekrar ölçün. Kesme altlığını ve parçayı tutacak köprüleri denetleyin.</td></tr>
 </tbody></table>
 <p>İlk ve son işlemleri aynı takımı kullandıkları için birleştirmeyin. Parça finişten önce serbest kalabilir. Ardışık iki T1 işlemi ise takım geometrisi aynıysa aynı grupta kalır. Aynı T numarasını farklı çaplara verdiyseniz önce kütüphane ve işlemlerde numaraları düzeltin. Arşivi bir kontrol ünitesine doğrudan göndermeyin. Dosyaları çıkarın ve sırayla denetleyin.</p>
+<h3 id="gcode-ddcs-lote">DDCS 4.1 ile deneme</h3>
+<p><strong>Takım başına bir dosya</strong> için DDCS 4.1 ile M0 seçeneğini kapalı tutun. <strong>Seçilenleri dışa aktar</strong> düğmesine basmadan önce üç dosyanın sırasını kontrol edin. Tek takımlı özel profiller de işlemleri gruplara ayırır. Desteklenen bir profilde M0 veya M6 ile takım değiştirmeyi seçerseniz tek program üretilir. Bu gruplama döner eksende ve birleştirilmiş kurulumlarda uygulanmaz.</p>
 <h2 id="gcode-montagens">Birden çok kurulum</h2>
 <p>Aynı son işlemciyi kullanan en az iki kurulum seçin. Birleşik dosya en çok 20 işlem ve iki milyon nokta içerir. Her sıfırı önceden ayarlayın. M0 duraklamalarında bağlamayı, takımı, Z sıfırını ve aktarma boşluğunu doğrulayın. Güvenli değilse ayrı dosyalar kullanın. Estlcam her kurulumu ayrı aktarır.</p>
 <p>G54 ile birinci yüzü ve G55 ile ikinci yüzü işliyorsanız iki sıfırı da gerçek bağlama düzenine göre ölçün. Tek dosyaya almak, parçayı ters çevirme veya dayama değiştirme gereğini ortadan kaldırmaz. Konumları yalnızca operatör müdahalesiyle doğrulayabiliyorsanız ayrı dosyalar daha kolay denetlenebilir.</p>
@@ -135,8 +137,8 @@ export const toolChapters = [
 <h2 id="gcode-pos-processador">Son işlemci seçimi</h2>
 <p>Her kurulum seçimini saklar. Son işlemciyi değiştirdiğinizde helis gösterimi, uyumluluk ve süre değişebilir. <a href="#pos-codigos">Komutları</a> ve <a href="#pos-operacoes">işlemleri</a> karşılaştırın.</p>
 <table><thead><tr><th>Profil</th><th>Dosya</th><th>XYZ</th><th>3+1</th><th>Sürekli A</th><th>Takım değişimi</th></tr></thead><tbody>
-<tr><td>Mach3</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 / M0</td></tr>
-<tr><td>Mach4</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 + M0</td></tr>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
 <tr><td>FluidNC</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım / M0 / M6 (XYZ)</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım veya M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Hayır</td><td>Tek takım veya M0</td></tr>

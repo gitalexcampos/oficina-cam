@@ -31,6 +31,13 @@
   <a href="https://github.com/gitalexcampos/oficina-cam/issues">Issues</a>
 </p>
 
+## New in 0.97.1
+
+- **Export one file per tool.** Keep XYZ operations in order, even when a tool returns later in the job. Preview the numbered programs and save them as a ZIP in the browser or to a folder on desktop.
+- **Türkçe.** Select Turkish at startup or beside Help. Open the [Turkish manual](https://app.oficinacam.com/manual-tr.html) for illustrated instructions.
+
+[Release notes](docs/releases/release-notes-0.97.1.md)
+
 ## Features
 
 - **3-axis milling.** Arrange multiple parts on one blank. Face stock, rough pockets, drill holes and finish curved surfaces with parallel, constant Z or scallop passes.
@@ -50,7 +57,7 @@ Start with the [architecture guide](docs/development/architecture.md) and [contr
 
 Use Node.js 24. From the repository root, run `npm ci` and `npm start`, then open [localhost:4173](http://127.0.0.1:4173/).
 
-- **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and six manuals in `site/`.
+- **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and seven manuals in `site/`.
 - **CAM kernel.** The [Rust kernel](roughing-core/README.md) ships as WebAssembly. After changing Rust code, run `npm run build:roughing` before testing the app.
 - **Desktop.** Follow the [Tauri setup](GUIDE.md#build-the-desktop-application), then use `npm run desktop:dev`. The [portable build](GUIDE.md#build-the-portable-app-and-offline-manuals) runs from a local HTML file. Generate the app and offline manuals with `npm run portable` and `npm run manual`.
 - **Contributing.** Include the operation, tool, settings and steps to reproduce a bug. Share only models you have permission to publish. See the [MIT license](LICENSE) and [third-party notices](GUIDE.md#license).

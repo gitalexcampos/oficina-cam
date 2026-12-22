@@ -26,6 +26,7 @@
     "test:mcp": "node --test --test-concurrency=1 \"tests/auto/mcp/*.test.mjs\"",
     "test:postprocessors": "node --test --test-concurrency=1 \"tests/auto/postprocessors/*.test.mjs\"",
     "test:projects": "node --test --test-concurrency=1 \"tests/auto/projects/*.test.mjs\"",
+    "test:release": "node --test --test-concurrency=1 \"tests/auto/release/*.test.mjs\"",
     "test:rotary": "node --test --test-concurrency=1 \"tests/auto/rotary/*.test.mjs\"",
     "test:safety": "node --test --test-concurrency=1 \"tests/auto/safety/*.test.mjs\"",
     "test:simulation": "node --test --test-concurrency=1 \"tests/auto/simulation/*.test.mjs\"",
@@ -38,7 +39,7 @@
     "benchmark": "node benchmarks/adaptive-2d-benchmark.mjs"
   },
   "name": "oficina-cam",
-  "version": "0.97.0",
+  "version": "0.97.1",
   "private": true,
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0",

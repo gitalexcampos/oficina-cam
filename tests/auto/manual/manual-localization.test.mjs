@@ -81,8 +81,8 @@ for(const language of languages){
   assert.ok(drilling.includes(`<h2 id="${id}">${translateText(label,language)}</h2>`),language+': localized heading for '+id);
  }
  assert.ok(drilling.includes('<h2 id="furacao-simples">'),language+': separate instructions for drilling with a drill bit');
- for(const id of ['pos-editor-cps','pos-editor-cps-xyz','pos-editor-retracoes','operacoes-ligacoes','gcode-estlcam']){
-  assert.ok(guide.includes(`href="#${id}"`),language+': direct link from the 0.97 tour to '+id);
+ for(const id of ['gcode-por-ferramenta','gcode-idioma','pos-editor-cps','pos-editor-cps-xyz','pos-editor-retracoes','operacoes-ligacoes','gcode-estlcam']){
+  assert.ok(guide.includes(`href="#${id}"`),language+': direct link from the current release tour to '+id);
   assert.ok(html.includes(`id="${id}"`),language+': destination for '+id);
  }
  const holes=drilling.split('id="furacao-escolher"')[1]?.split('<h2')[0];
@@ -113,6 +113,11 @@ for(const language of languages){
   assert.doesNotMatch(html,/Ramping remains mandatory in both modes|Applying a machine updates times only, without invalidating toolpaths/);
  }
  const ncGuide=articles(html).find(([,id])=>id==='gcode')[2];
+ const splitGuide=ncGuide.split('id="gcode-por-ferramenta"')[1]?.split('<h2')[0];
+ for(const term of ['XYZ','T1 → T2 → T1','ZIP','DDCS 4.1','Mach3','Mach4','M0','M6',translateText('Exportar selecionadas',language)])
+  assert.ok(splitGuide?.includes(term),language+': separate NC files, missing '+term);
+ for(const term of ['novidades-arquivos','novidades-turco','T1 → T2 → T1','ZIP','Türkçe','Yardım → Kullanım kılavuzu'])
+  assert.ok(guide.includes(term),language+': release notes, missing '+term);
  if(language==='tr'){
   for(const term of ['Dosya başına bir takım','T1 → T2 → T1','ZIP','Türkçe arayüzde NC yorumları İngilizce'])assert.ok(ncGuide.includes(term),term);
  }

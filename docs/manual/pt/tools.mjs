@@ -192,13 +192,15 @@ fixtureChapter('pt'),
 <p><strong>T1 → T2 → T1</strong> gera três programas, mesmo com apenas duas fresas. No exemplo, o Desbaste 3D usa T1, o Paralelo 3D usa T2 e o Contorno 2D volta a usar T1. Assim o contorno fica para o final.</p>
 <ol><li>Confira a prévia de cada arquivo. Verifique a ferramenta, a origem, a primeira aproximação e a retração final.</li><li>Clique em <strong>Exportar selecionadas</strong>. Na web e na versão portátil, extraia os programas do ZIP. No aplicativo desktop, escolha a pasta de destino.</li><li>Execute os arquivos na ordem numérica. Aguarde o fim do programa e a parada do spindle antes de trocar a fresa. Confira o Z da nova ponta na mesma origem de trabalho e preserve X e Y.</li></ol>
 <p>Em pós compatíveis, <code>M0</code> ou <code>M6</code> permite manter as trocas no mesmo programa. Confira as condições de cada opção em <a href="#gcode-trocas-opcoes">Como escolher a troca de ferramenta</a>.</p>
+<h3 id="gcode-ddcs-lote">Exemplo com o DDCS 4.1</h3>
+<p>Deixe a troca manual com M0 desmarcada no DDCS 4.1. Confira se aparecem três arquivos antes de clicar em <strong>Exportar selecionadas</strong>. Se quiser um único programa, escolha M0 ou a troca pelo controlador somente quando o pós e a máquina forem compatíveis. A separação por ferramenta não se aplica a movimentos rotativos nem à exportação conjunta de configurações.</p>
 <h2 id="gcode-montagens">Exportar várias configurações</h2>
 <p>Em <strong>Exportação conjunta</strong>, marque pelo menos duas configurações com o mesmo pós-processador. Confira a prévia das operações marcadas na ordem da árvore. O limite conjunto é de 20 operações e 2 milhões de pontos. Prepare cada origem no comando antes de iniciar. Em cada M0, confira a montagem, a ferramenta, o zero Z e o caminho livre para retomar. Se não puder reposicionar com segurança, use arquivos separados. O Estlcam exige um arquivo por configuração.</p>
 <h2 id="gcode-pos-processador">Escolher o pós-processador</h2>
 <p>Abra <strong>Pós-processar</strong> e selecione o <strong>Controlador</strong> antes da prévia ou da exportação. O projeto salva a escolha de cada configuração. Trocar o pós preserva os percursos calculados, mas pode alterar a saída dos movimentos, a compatibilidade e o tempo previsto para hélices. Confira o programa gerado.</p>
 <table><thead><tr><th>Perfil</th><th>Arquivo</th><th>XYZ</th><th>3+1</th><th>A contínuo</th><th>Troca de ferramenta</th></tr></thead><tbody>
-<tr><td>Mach3</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 / M0</td></tr>
-<tr><td>Mach4</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 + M0</td></tr>
+<tr><td>Mach3</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Uma ferramenta (XYZ)</a></td></tr>
+<tr><td>Mach4</td><td><code>.tap</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Uma ferramenta (XYZ)</a></td></tr>
 <tr><td>FluidNC</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta / M0 / M6 (XYZ)</td></tr>
 <tr><td>DDCS 3.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Sim</td><td>Uma ferramenta ou M0</td></tr>
 <tr><td>DDCS 4.1</td><td><code>.nc</code></td><td>Sim</td><td>Sim</td><td>Não</td><td>Uma ferramenta ou M0</td></tr>
