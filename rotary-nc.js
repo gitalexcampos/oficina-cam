@@ -222,7 +222,7 @@ export function createRotaryProgram(entries,options,engine){
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
  function* lines(options={}){
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
-  if(post||options.manualPause===true||options.language){
+  if(post||options.manualPause===true||options.language||options.machineReturn!=null||options.retractMethod!==undefined&&options.retractMethod!=='clearanceHeight'){
    const massoMotion=post?.id==='masso'?{safeZ,rate,angles:groups.map(g=>g.angle)}:undefined;
    yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex,massoMotion});return;
   }
