@@ -89,6 +89,7 @@ test('Lateral form · unproved slots, blind entries, altered links and unsafe fi
     r=>r.origin.position[0]++,r=>r.p.tool='flat',r=>delete r.formLateral,r=>r.p.formProfile=mounted('lower')]){
   const bad=structuredClone(result);tamper(bad);
   assert.throws(()=>gcode(bad));
+  assert.throws(()=>gcode(bad,{postProcessor:'estlcam'}));
   assert.throws(()=>motionPlan(bad));
   assert.throws(()=>programGcode(createProgram([{name:'Alterado',result:bad,toolNumber:34}])));
  }
@@ -105,12 +106,16 @@ test('Lateral form · G54 rounding, exact stops or synchronization, no Z change 
     assert.throws(()=>programGcode(program,opts),/MASSO G3.*parada exata/);
     continue;
    }
-   if(postProcessor==='estlcam'){
-    assert.throws(()=>gcode(result,opts),/Estlcam/);
-    assert.throws(()=>programGcode(program,opts),/Estlcam/);
-    continue;
-   }
    const code=gcode(result,opts),lines=code.split('\n');
+   if(postProcessor==='estlcam')for(const nc of [code,programGcode(program,opts)]){
+    const blocks=nc.split('\n').filter(line=>!line.startsWith('('));
+    assert.equal(blocks.filter(b=>b==='M00').length,result.paths.length);
+    assert.doesNotMatch(nc,/^G(?:4|61|64)\b/m);
+    for(const [i,b] of blocks.entries())if(b==='M00'){
+     assert.match(blocks[i-1],/^G1 X.* Y.* Z/);
+     assert.match(blocks[i+1],/^G0 Z/);
+    }
+   }
    if(['mach3','mach4','linuxcnc'].includes(postProcessor))assert.match(code,/G54 G61/);
    if(postProcessor==='grbl')for(const [i,line] of lines.entries())if(/^(?:G[01]\s*)?[XYZ]/.test(line))assert.equal(lines[i+1],'G4 P0.01');
    const {start,moves}=ncMotionRecords(lines);
@@ -156,6 +161,9 @@ test('Lateral form · guide on a partial margin edge exits laterally before movi
  assert.deepEqual(row.map(pt=>pt[1]),[-14,-3.002,-3.002,-14]);
  assert.ok(row.every(q=>q[2]===-10));
  const {start,moves}=ncMotionRecords(gcode(r).split('\n'));
+ const exported=gcode(r,{postProcessor:'estlcam'}).split('\n');
+ assert.deepEqual(ncMotionRecords(exported).moves,moves);
+ assert.equal(exported.filter(b=>b==='M00').length,1);
  let a=fromWork(start,r.origin);
  for(const [mode,x,y,z] of moves){
   const b=fromWork([x,y,z],r.origin);

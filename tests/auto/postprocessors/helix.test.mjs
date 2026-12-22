@@ -17,11 +17,26 @@ const bore={operation:'bore',tool:'flat',drillHoles:[{kind:'manual',xy:[15,15]}]
 const thread={...bore,...threadToolDefaults,operation:'thread',threadSide:'internal',threadHand:'right',threadStarts:1,
  threadPasses:3,threadDiameter:8,threadPitch:1.25,pilotDiameter:6.8,blankConfirmed:true,holeClearance:.5,threadStandard:'custom'};
 
-// MASSO always treats arc centres as incremental. Set this on the test decoder only.
-const decode=(id,lines)=>id==='masso'?['G91.1',...lines]:lines;
+// MASSO and Estlcam always treat arc centres as incremental. Set this on the test decoder only.
+const decode=(id,lines)=>['masso','estlcam'].includes(id)?['G91.1',...lines]:lines;
 const machine=defaultMachineProfile();
-const nativePosts=['mach3','grbl','mach4','linuxcnc','fluidnc','masso'];
+const nativePosts=['mach3','grbl','mach4','linuxcnc','fluidnc','masso','estlcam'];
 assert.equal(postProcessors.length,10);
+function checkEstlcamHelices(lines){
+ let start,helical=0;
+ for(const line of lines){
+  if(!line.startsWith('G'))continue;
+  assert.match(line,/^G[0-3] (?:[XYZIJF]-?\d+(?:\.\d+)?\s?)+$/);
+  const end={...start,...Object.fromEntries([...line.matchAll(/([XYZ])(-?[\d.]+)/g)].map(m=>[m[1],Number(m[2])]))};
+  if(/^G[23] /.test(line)){
+   assert.match(line,/ X-?[\d.]+ Y-?[\d.]+ Z-?[\d.]+ I-?[\d.]+ J-?[\d.]+/);
+   assert.ok(Math.hypot(end.X-start.X,end.Y-start.Y)>=.002,'no full circles or coincident XY');
+   if(end.Z!==start.Z)helical++;
+  }
+  start=end;
+ }
+ assert.ok(helical>0);
+}
 for(const params of [bore,{...thread,millDirection:'conventional'}]){
  const result=generate(demo(),params);
  const entries=[{id:1,toolNumber:4,result}],program=createProgram(entries);
@@ -30,6 +45,7 @@ for(const params of [bore,{...thread,millDirection:'conventional'}]){
  for(const {id} of postProcessors){
   const options={postProcessor:id,language:'en'},native=nativePosts.includes(id);
   const lines=[...gcodeLines(result,options)],nc=lines.join('\n');
+  if(id==='estlcam')checkEstlcamHelices(lines);
   if(params.operation==='thread'&&id!=='estlcam'){
    assert.match(nc,/REQUIRES PRE-BORED HOLE D6\.800/);
    assert.match(nc,/THREAD D8\.000 \/ PITCH 1\.250 MM \/ STARTS 1 \/ RH/);
@@ -49,16 +65,25 @@ for(const params of [bore,{...thread,millDirection:'conventional'}]){
   }
   const combined=[...programGcodeLines(program,options)];
   assert.deepEqual(ncMotionRecords(decode(id,combined)),record);
+  if(id==='estlcam'){
+   const equipped=[...programGcodeLines(program,{...options,estlcamChange:'v12',estlcamOutput:'both',estlcamRpmPause:true})];
+   assert.ok(equipped.includes('M6 T4'));
+   checkEstlcamHelices(equipped);
+   assert.deepEqual(ncMotionRecords(decode(id,equipped)),record);
+  }
   assert.equal(motion.segments.some(s=>s.arc&&Math.abs(s.b[2]-s.a[2])>1e-6),native);
   durations[id]=operationTimeEstimate(result,undefined,machine,id).duration;
   assert.ok(durations[id]>motion.duration+2.99);
   assert.equal(machiningTimeSummary(entries,{machine,motionPost:id}).duration,durations[id]);
   assert.equal(motionPlan({...program,motionPost:id},machine).duration,durations[id]);
  }
- assert.notEqual(durations.mach3,durations.estlcam,'post change cannot reuse stale duration');
+ assert.equal(durations.mach3,durations.estlcam,'both posts use the same validated helical motion');
+ assert.notEqual(durations.estlcam,durations.ddcs41,'post change cannot reuse stale duration');
  const linear=[...gcodeLines(result,{postProcessor:'mach3',linearArcs:true})];
  assert.ok(!linear.some(line=>/^G[23] /.test(line)));
  assert.deepEqual(ncMotionRecords(linear),ncMotionRecords(gcodeLines(result,{postProcessor:'ddcs41',ddcsArcs:true})));
+ assert.deepEqual(ncMotionRecords(linear),ncMotionRecords(gcodeLines(result,{postProcessor:'estlcam',linearArcs:true})));
+ assert.deepEqual(ncMotionRecords(linear),ncMotionRecords(programGcodeLines(program,{postProcessor:'estlcam',linearArcs:true})));
  for(const mutate of [
   r=>r.paths[0][1][2]+=.1,
   r=>r.pathArcs[0].pop(),
@@ -72,6 +97,14 @@ for(const params of [bore,{...thread,millDirection:'conventional'}]){
  }
 }
 
+// A 4.06 mm hole with a 4 mm mill leaves just 0.03 mm of orbital radius.
+// The native centre fit rejects this case and retains the certified G1 rows.
+const tiny=generate(demo(),{...bore,boreDiameter:4.06});
+const tinyLines=[...gcodeLines(tiny,{postProcessor:'estlcam'})];
+assert.ok(!tinyLines.some(line=>/^G[23] /.test(line)));
+assert.deepEqual(ncMotionRecords(tinyLines),ncMotionRecords(gcodeLines(tiny,{postProcessor:'ddcs41'})));
+assert.ok(!motionPlan({...tiny,motionPost:'estlcam'}).segments.some(s=>s.arc));
+
 // A mandrel slightly smaller than the minor diameter clears the analytic
 // helix but touches an inward chord on the linear-only posts. Either unsafe
 // variant must block calculation since controller changes keep the toolpath.
@@ -83,7 +116,8 @@ function contacts(motionPost){
  return analyzeFixtureCollisions(cut,[mandrel],{segments:motionPlan({...cut,motionPost}).segments}).collisions;
 }
 assert.equal(contacts('mach3').length,0);
-assert.equal(contacts('estlcam')[0].component,'cutter');
+assert.equal(contacts('estlcam').length,0);
+assert.equal(contacts('ddcs41')[0].component,'cutter');
 assert.throws(()=>generate(demo(),external,null,{fixtures:[mandrel]}),e=>e.code==='FIXTURE_COLLISION');
 const ok=generate(demo(),external,null,{fixtures:[{...mandrel,diameter:6.56}]});
 assert.ok(ok.fixtureReport.linearCheckedSegments>0&&ok.fixtureReport.checkedSegments>0);

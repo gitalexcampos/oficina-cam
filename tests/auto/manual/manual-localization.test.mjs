@@ -75,10 +75,12 @@ for(const language of languages){
  const drilling=articles(html).find(([,id])=>id==='furacao')[2];
  for(const [id,label] of [['furacao-fresamento','Fresamento de furos'],['furacao-rosca','Rosqueamento com fresa']]){
   assert.ok(drilling.includes(`<h2 id="${id}">${translateText(label,language)}</h2>`),language+': localized heading for '+id);
-  assert.ok(guide.includes(`href="#${id}"`),language+': direct link to '+id);
  }
  assert.ok(drilling.includes('<h2 id="furacao-simples">'),language+': separate instructions for drilling with a drill bit');
- assert.ok(guide.includes('href="#contorno-externo-chanfro"'),language+': direct link to 2D Chamfer');
+ for(const id of ['pos-editor-cps','pos-editor-cps-xyz','pos-editor-retracoes','operacoes-ligacoes','gcode-estlcam']){
+  assert.ok(guide.includes(`href="#${id}"`),language+': direct link from the 0.97 tour to '+id);
+  assert.ok(html.includes(`id="${id}"`),language+': destination for '+id);
+ }
  const holes=drilling.split('id="furacao-escolher"')[1]?.split('<h2')[0];
  assert.ok(holes&&guide.includes('href="#furacao-escolher"'),language+': hole selection guide');
  const fromStart=articles(html).find(([,id])=>id==='inicio')[2];
@@ -111,8 +113,14 @@ for(const language of languages){
   const section=ncGuide.split(`<h2 id="gcode-${id}">`)[1]?.split('<h2')[0];
   assert.ok(section,language+': missing controller section for '+id);
   const post=getPostProcessor(id);
-  for(const code of ['M7','M8','M9']){
-   assert.equal(new RegExp('\\b'+code+'\\b').test(section),!!post.coolant,language+': '+post.name+' coolant instructions for '+code);
+  for(const code of ['M7','M8','M9','M10','M11']){
+   const managed=id==='estlcam'?code!=='M7':!!post.coolant&&['M7','M8','M9'].includes(code);
+   assert.equal(new RegExp('\\b'+code+'\\b').test(section),managed,language+': '+post.name+' output instructions for '+code);
+  }
+  if(id==='estlcam'){
+   for(const word of ['M6 Tn','M6 (Tn)','M5','M00','G43','Keyhole','G1','I/J']){
+    assert.ok(section.includes(word),language+': Estlcam compatibility '+word);
+   }
   }
  }
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;

@@ -1,5 +1,6 @@
 import {appStorage} from '../desktop/desktop.js';
 import {postProcessors} from './post-processors.js';
+import {validateCpsData,freezeCpsData} from './cps-profile.js';
 
 // Recipes contain data only. Keys never name functions or object properties
 // to be evaluated. Every edit gets a new identity so an open project owns
@@ -138,7 +139,7 @@ function validateBlock(key,source,p){
  return text;
 }
 export function validateProfile(input){
- shape(input,[...Object.keys(fields),'id','templates'],'profile');
+ shape(input,[...Object.keys(fields),'id','templates','cps'],'profile');
  const p={};
  for(const [key,value] of Object.entries(fields)){
   const v=input[key];
@@ -201,17 +202,18 @@ export function validateProfile(input){
    if(p.arcMode==='radius'?/\{[ijk]\}/.test(t[k]):t[k].includes('{radius}'))fail(k,'arcMode');
   }
  }
+ if(Object.hasOwn(input,'cps'))p.cps=validateCpsData(input.cps,p);
  return p;
 }
 export function serializeProfile(input){
  const {id,...profile}=validateProfile(input);
- return JSON.stringify({format:'oficina-cam-post',version:1,profile},null,2);
+ return JSON.stringify({format:'oficina-cam-post',version:profile.cps?2:1,profile},null,2);
 }
 export function parseProfile(raw){
- if(typeof raw!=='string'||raw.length>131072)fail('.ofpost');
+ if(typeof raw!=='string'||raw.length>2097152)fail('.ofpost');
  const data=JSON.parse(raw.replace(/^\ufeff/,''));
  shape(data,['format','version','profile'],'.ofpost');
- if(data.format!=='oficina-cam-post'||data.version!==1||data.profile?.id!==undefined)fail('.ofpost','format / version');
+ if(data.format!=='oficina-cam-post'||data.version!==(data.profile?.cps?2:1)||data.version===1&&raw.length>131072||data.profile?.id!==undefined)fail('.ofpost','format / version');
  return validateProfile(data.profile);
 }
 const revisions=new Map();
@@ -219,7 +221,7 @@ function remember(p){
  if(!p.id)fail('id');
  const cached=revisions.get(p.id);
  if(cached&&JSON.stringify(cached)!==JSON.stringify(p))fail('id','revision conflict');
- if(!cached){Object.freeze(p.templates);revisions.set(p.id,Object.freeze(p));}
+ if(!cached){if(p.cps)freezeCpsData(p.cps);Object.freeze(p.templates);revisions.set(p.id,Object.freeze(p));}
  return revisions.get(p.id);
 }
 export function customRevision(profile,id){

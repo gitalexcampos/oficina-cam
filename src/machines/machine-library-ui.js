@@ -2,6 +2,74 @@ import {appStorage,getDesktop,saveDownload} from '../desktop/desktop.js';
 import {defaultMachineProfile,validateMachineProfile,machineHolderKey,tappingMachineKey,isBuiltInMachineName} from './machine-profile.js';
 import {MACHINE_LIBRARY_KEY,readMachineLibrary,seedDefaultMachines,saveLibraryMachine,deleteLibraryMachine,serializeMachineLibrary,importMachineLibrary} from './machine-library.js';
 
+function machineRetractFields(){
+ const toggle=key=>'<label style="display:flex;align-items:center;gap:7px"><input id="machine-'+key+'" type="checkbox" style="width:auto;margin:0"><span id="machine-'+key+'-label"></span></label>';
+ const field=(key,label,required=true)=>'<label>'+label+'<input id="machine-retract-'+key+'" type="number" step="0.001" min="-1000000" max="1000000"'+(required?' required':'')+'></label>';
+ const limits=axis=>field('min'+axis,axis+' min · mm')+field('max'+axis,axis+' max · mm');
+ return '<div data-i18n-skip>'+toggle('retract')+
+  '<fieldset class="machine-advanced" id="machine-retract-fields" hidden disabled>'+
+  '<p class="hint" id="machine-retract-help"></p><div class="field-grid">'+limits('Z')+
+  field('parkZ','G53 Z · mm',false)+field('storedZ','G28 Z · mm',false)+'</div>'+
+  '<p class="hint" id="machine-retract-stored"></p>'+toggle('retract-xy')+
+  '<fieldset class="machine-advanced" id="machine-retract-xy-fields" hidden disabled>'+
+  '<div class="field-grid">'+limits('X')+limits('Y')+field('x','G53 X · mm')+field('y','G53 Y · mm')+'</div>'+
+  '</fieldset></fieldset></div>';
+}
+function machineRetractUI(find,text){
+ const enabled=find('retract'),xy=find('retract-xy'),panel=find('retract-fields'),xyPanel=find('retract-xy-fields');
+ const zFields=['minZ','maxZ','parkZ','storedZ'],xyFields=['minX','maxX','minY','maxY','x','y'];
+ function display(){
+  panel.hidden=panel.disabled=!enabled.checked;
+  xyPanel.hidden=xyPanel.disabled=!enabled.checked||!xy.checked;
+ }
+ enabled.onchange=xy.onchange=display;
+ function fill(reference){
+  enabled.checked=!!reference;xy.checked=!!reference?.parkXY;
+  for(const key of zFields)find('retract-'+key).value=reference?.[key]??'';
+  for(const key of xyFields)find('retract-'+key).value=reference?.parkXY?.[key]??'';
+  display();
+ }
+ function read(){
+  if(!enabled.checked)return;
+  function values(keys){
+   const result={};
+   for(const key of keys){
+    const input=find('retract-'+key);
+    if(input.validity?.badInput)result[key]=NaN;
+    else if(input.value.trim()!=='')result[key]=Number(input.value);
+   }
+   return result;
+  }
+  const reference=values(zFields);
+  if(xy.checked)reference.parkXY=values(xyFields);
+  return reference;
+ }
+ function language(){
+  find('retract-label').textContent=text([
+   'Referências de retração e estacionamento','Retract and parking references','Referencias de retirada y estacionamiento',
+   'Referenzen für Rückzug und Parken','Riferimenti di retrazione e parcheggio','Références de retrait et de stationnement','Координаты отвода и парковки']);
+  find('retract-help').textContent=text([
+   'Use coordenadas de máquina em mm, com até 3 casas decimais. Informe os limites de curso e pelo menos um destino Z. Deixe em branco o destino desconhecido.',
+   'Use machine coordinates in mm, up to 3 decimal places. Enter travel limits and at least one Z target. Leave an unknown target blank.',
+   'Use coordenadas de máquina en mm, hasta 3 decimales. Indique los límites de recorrido y al menos un destino Z. Deje en blanco el destino desconocido.',
+   'Maschinenkoordinaten in mm mit bis zu 3 Nachkommastellen. Verfahrgrenzen und mindestens ein Z-Ziel angeben. Unbekannte Ziele frei lassen.',
+   'Usare coordinate macchina in mm, fino a 3 decimali. Inserire i limiti di corsa e almeno una destinazione Z. Lasciare vuota la destinazione sconosciuta.',
+   'Utilisez les coordonnées machine en mm, avec 3 décimales maximum. Saisissez les limites de course et au moins une cible Z. Laissez vide toute cible inconnue.',
+   'Укажите машинные координаты в мм с точностью до 3 знаков после запятой. Введите пределы хода и хотя бы одну цель Z. Неизвестную цель оставьте пустой.']);
+  find('retract-stored').textContent=text([
+   'G53 comanda o movimento até o destino cadastrado. Para G28, a cópia do Z salvo na CNC é opcional e serve apenas para verificações. O cadastro não altera o controlador.',
+   'G53 commands a move to the saved target. For G28, copying the Z value stored on the CNC is optional and only used for checks. These settings never change the controller.',
+   'G53 ordena el movimiento al destino guardado. Para G28, la copia del valor Z guardado en el CNC es opcional y solo sirve para comprobaciones. Estos ajustes no modifican el controlador.',
+   'G53 fährt das eingetragene Ziel an. Für G28 dient die optionale Kopie des in der CNC gespeicherten Z-Werts nur zur Prüfung. Diese Angaben ändern die Steuerung nicht.',
+   'G53 comanda lo spostamento alla destinazione salvata. Per G28, la copia della Z memorizzata nel CNC è facoltativa e serve solo per le verifiche. Queste impostazioni non modificano il controllo.',
+   'G53 commande le déplacement vers la cible enregistrée. Pour G28, la copie du Z mémorisé dans la commande numérique est facultative et sert uniquement aux vérifications. Ces réglages ne modifient pas la commande.',
+   'G53 задаёт перемещение в указанную точку. Для G28 копировать значение Z из ЧПУ необязательно. Копия нужна только для проверок. Эти настройки не меняют параметры контроллера.']);
+  find('retract-xy-label').textContent=text([
+   'Estacionamento XY após G53 Z','XY parking after G53 Z','Estacionamiento XY tras G53 Z',
+   'XY-Parkposition nach G53 Z','Parcheggio XY dopo G53 Z','Stationnement XY après G53 Z','Парковка XY после G53 Z']);
+ }
+ return {fill,read,language};
+}
 export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy=()=>false,storage=appStorage,loadRotary,getLanguage}){
  const root=document.createElement('section');root.className='machine-library';
  const numberField=(key,label,min,max,required=true)=>'<label>'+label+'<input id="machine-'+key+'" type="number" min="'+min+'" max="'+max+'" step="any"'+(required?' required':'')+'></label>';
@@ -17,7 +85,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
   ${numberField('tapping-overrun','Sobrecurso de inversão · mm',.001,10000)}
   <p class="hint">Informe o maior deslocamento extra em Z nas duas inversões. Confirme esse limite para o passo e a rotação utilizados.</p>
  </fieldset>`;
- root.innerHTML='<h2>Máquina</h2><p id="machine-current" class="hint" data-i18n-prefix="No projeto:"></p><label>Escolher da biblioteca<select id="machine-list"></select></label><div class="machine-actions"><button id="machine-new" type="button">+ Nova máquina</button><button id="machine-project" type="button">Dados do projeto</button></div><form id="machine-form"><label>Nome<input id="machine-name" maxlength="80" required></label><div class="field-grid">'+numberField('maxFeed','Velocidade máxima · mm/min',.001,1000000)+numberField('acceleration','Aceleração · mm/s²',.001,100000)+'</div><h3>Porta-ferramenta</h3><div class="field-grid">'+numberField('holderDiameter','Ø porta-ferramenta · mm',.001,2000,false)+numberField('holderLength','Comprimento do porta-ferramenta · mm',.001,2000,false)+'</div><p class="hint">Em branco: geometria desconhecida.</p><label data-i18n-skip style="display:flex;align-items:center;gap:7px"><input id="machine-rotary" type="checkbox" style="width:auto;margin:0"><span id="machine-rotary-label"></span></label><fieldset id="machine-rotary-fields" hidden disabled data-i18n-skip></fieldset>'+tappingFields+'<details class="machine-advanced"><summary>Parâmetros avançados</summary><div class="field-grid">'+numberField('rapidFeed','Avanço rápido · mm/min',.001,1000000)+numberField('junctionDeviation','Desvio nos cantos · mm',0,100)+numberField('toolChangeSeconds','Troca manual estimada · s',0,86400)+'</div><p class="hint">O desvio serve à estimativa. Não configura o G64/CV do Mach3. Troca em 0 s não acrescenta tempo manual.</p><h3>Limites por eixo</h3><p class="hint">Em branco: herda o valor geral.</p><div class="machine-axes">'+['x','y','z'].map(axis=>'<fieldset><legend>'+axis.toUpperCase()+'</legend><label>Velocidade · mm/min<input id="machine-'+axis+'-maxFeed" type="number" min="0.001" max="1000000" step="any" placeholder="Geral"></label><label>Aceleração · mm/s²<input id="machine-'+axis+'-acceleration" type="number" min="0.001" max="100000" step="any" placeholder="Geral"></label></fieldset>').join('')+'</div></details><div class="machine-actions"><button id="machine-apply" type="submit">Aplicar ao projeto</button><button id="machine-save" type="button">Salvar na biblioteca</button><button id="machine-delete" type="button">Excluir</button></div></form><div id="machine-delete-confirm" class="machine-delete-confirm" hidden><p id="machine-delete-text"></p><button id="machine-delete-yes" type="button">Excluir da biblioteca</button><button id="machine-delete-no" type="button">Cancelar</button></div><p id="machine-message" role="status" aria-live="polite"></p><div class="machine-actions"><button id="machine-export" type="button">Exportar biblioteca</button><label class="machine-import">Importar biblioteca<input id="machine-import" type="file" accept=".json,application/json"></label></div><p class="hint">O projeto guarda uma cópia da máquina. Alterar a biblioteca não modifica outros projetos nem o G-code.</p>';
+ root.innerHTML='<h2>Máquina</h2><p id="machine-current" class="hint" data-i18n-prefix="No projeto:"></p><label>Escolher da biblioteca<select id="machine-list"></select></label><div class="machine-actions"><button id="machine-new" type="button">+ Nova máquina</button><button id="machine-project" type="button">Dados do projeto</button></div><form id="machine-form"><label>Nome<input id="machine-name" maxlength="80" required></label><div class="field-grid">'+numberField('maxFeed','Velocidade máxima · mm/min',.001,1000000)+numberField('acceleration','Aceleração · mm/s²',.001,100000)+'</div><h3>Porta-ferramenta</h3><div class="field-grid">'+numberField('holderDiameter','Ø porta-ferramenta · mm',.001,2000,false)+numberField('holderLength','Comprimento do porta-ferramenta · mm',.001,2000,false)+'</div><p class="hint">Em branco: geometria desconhecida.</p><label data-i18n-skip style="display:flex;align-items:center;gap:7px"><input id="machine-rotary" type="checkbox" style="width:auto;margin:0"><span id="machine-rotary-label"></span></label><fieldset id="machine-rotary-fields" hidden disabled data-i18n-skip></fieldset>'+tappingFields+machineRetractFields()+'<details class="machine-advanced"><summary>Parâmetros avançados</summary><div class="field-grid">'+numberField('rapidFeed','Avanço rápido · mm/min',.001,1000000)+numberField('junctionDeviation','Desvio nos cantos · mm',0,100)+numberField('toolChangeSeconds','Troca manual estimada · s',0,86400)+'</div><p class="hint">O desvio serve à estimativa. Não configura o G64/CV do Mach3. Troca em 0 s não acrescenta tempo manual.</p><h3>Limites por eixo</h3><p class="hint">Em branco: herda o valor geral.</p><div class="machine-axes">'+['x','y','z'].map(axis=>'<fieldset><legend>'+axis.toUpperCase()+'</legend><label>Velocidade · mm/min<input id="machine-'+axis+'-maxFeed" type="number" min="0.001" max="1000000" step="any" placeholder="Geral"></label><label>Aceleração · mm/s²<input id="machine-'+axis+'-acceleration" type="number" min="0.001" max="100000" step="any" placeholder="Geral"></label></fieldset>').join('')+'</div></details><div class="machine-actions"><button id="machine-apply" type="submit">Aplicar ao projeto</button><button id="machine-save" type="button">Salvar na biblioteca</button><button id="machine-delete" type="button">Excluir</button></div></form><div id="machine-delete-confirm" class="machine-delete-confirm" hidden><p id="machine-delete-text"></p><button id="machine-delete-yes" type="button">Excluir da biblioteca</button><button id="machine-delete-no" type="button">Cancelar</button></div><p id="machine-message" role="status" aria-live="polite"></p><div class="machine-actions"><button id="machine-export" type="button">Exportar biblioteca</button><label class="machine-import">Importar biblioteca<input id="machine-import" type="file" accept=".json,application/json"></label></div><p class="hint">O projeto guarda uma cópia da máquina. Alterar a biblioteca não modifica outros projetos nem o G-code.</p>';
  const find=id=>root.querySelector('#machine-'+id),fields=['name','maxFeed','acceleration','rapidFeed','junctionDeviation','toolChangeSeconds','holderDiameter','holderLength'];let records=[],original=null;
  const store=()=>typeof storage==='function'?storage():storage;
  const message=(text,error=false)=>{find('message').textContent=text;find('message').dataset.kind=error?'error':'info';};
@@ -50,8 +118,10 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  const axis=find('rotary'),panel=find('rotary-fields');
  let editor,draftA,observer,loading=false;
  const text=list=>list[['pt','en','es','de','it','fr','ru'].indexOf(getLanguage?.())]??list[1];
+ const retract=machineRetractUI(find,text);
  const unavailable=()=>text(['Desmarque e marque o eixo A para tentar carregar o cadastro novamente.','Turn the A axis off and on to retry loading the editor.','Desactive y active el eje A para volver a cargar el editor.','A-Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare l’asse A per ricaricare l’editor.','Désactivez puis réactivez l’axe A pour recharger l’éditeur.',"Выключите и снова включите ось A, чтобы повторить загрузку редактора."]);
  function language(){
+  retract.language();
   find('rotary-label').textContent=text(['Quarto eixo A paralelo a X','Fourth axis A parallel to X','Cuarto eje A paralelo a X','Vierte Achse A parallel zu X','Quarto asse A parallelo a X','Quatrième axe A parallèle à X',"Четвёртая ось A параллельна X"]);
   editor?.language();
  }
@@ -76,6 +146,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  function fill(value,record=null){
   cancelObservation();
   fillTapping(value.tapping);
+  retract.fill(value.retractReference);
   draftA=value.rotaryA;axis.checked=!!draftA;
   // Restoring XYZ with an A-capable machine does not open the hardware
   // editor. Keep its validated snapshot until the user visits the form.
@@ -93,6 +164,8 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    input.rotaryA=editor?editor.read():draftA;
   }
   if(tapping.checked)input.tapping=readTapping();
+  const reference=retract.read();
+  if(reference)input.retractReference=reference;
   return validateMachineProfile(input);
  }
  find('list').onchange=()=>{const record=records.find(value=>value.id===find('list').value);if(record){fill(record,record);message('Confira os dados e aplique ao projeto.');}else resetToProject();};
@@ -101,7 +174,15 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  find('form').oninput=()=>{find('delete-confirm').hidden=true;message('Dados em edição. Aplique ao projeto ou salve na biblioteca.');};
  find('form').onsubmit=event=>{event.preventDefault();void action(async()=>{if(isBusy())throw Error('Aguarde a operação de arquivo em andamento.');const value=readForm(),holderChanged=machineHolderKey(value)!==machineHolderKey(getCurrent());const changedA=JSON.stringify(value.rotaryA)!==JSON.stringify(getCurrent().rotaryA);
   const changedTapping=tappingMachineKey(value)!==tappingMachineKey(getCurrent());
+  const changedReference=JSON.stringify(value.retractReference)!==JSON.stringify(getCurrent().retractReference);
   await onApply(structuredClone(value));currentLabel();
+  if(changedReference&&!changedA&&!holderChanged&&!changedTapping){
+   message(text(['Máquina aplicada. Confira a retração antes de exportar.','Machine applied. Check the retract method before exporting.',
+    'Máquina aplicada. Revise la retirada antes de exportar.','Maschine übernommen. Rückzug vor dem Export prüfen.',
+    'Macchina applicata. Controllare la retrazione prima di esportare.','Machine appliquée. Vérifiez le retrait avant d’exporter.',
+    'Станок выбран. Проверьте способ отвода перед экспортом.']));
+   return;
+  }
   message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
  find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+original.name+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};

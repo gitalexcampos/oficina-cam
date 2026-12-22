@@ -88,6 +88,35 @@ function compareMotion(result){
  }
 }
 for(const r of [female,none,limited,full])compareMotion(r);
+// With explicit Estlcam M6, only tool metadata changes between dialects.
+// Every cut, including the two external shoulder exits, must match replay.
+for(const job of [full,limited])for(const dialect of ['legacy','v12']){
+ const opts={postProcessor:'estlcam',estlcamChange:dialect,estlcamRpmPause:true,estlcamOutput:'both',language:'en'};
+ const nc=gcode(job,opts).split('\n');
+ const blocks=nc.filter(s=>s&&!s.startsWith('('));
+ const changes=blocks.filter(s=>s.startsWith('M6 '));
+ assert.deepEqual(changes,dialect==='v12'?['M6 T1','M6 T42']:['M6 (T1)','M6 (T42)']);
+ const change=blocks.indexOf(changes[1]);
+ assert.ok(blocks.slice(0,change).findLast(s=>s.startsWith('G')).startsWith('G0 Z6.'));
+ assert.deepEqual(blocks.slice(change+1,change+4),['M5','M00','G0 Z6.000']);
+ assert.equal(nc.filter(s=>s.includes('HEAD CLEAR')).length,2);
+ const finish=blocks.slice(change);
+ const exits=finish.flatMap((s,i)=>s==='M00'&&finish[i-1].startsWith('G1 X')?[i]:[]);
+ assert.equal(exits.length,2);
+ for(const i of exits){
+  assert.match(finish[i-1],/^G1 X(?:-8|88)\.000 Y.* Z-6\.000/);
+  assert.equal(finish[i+1],'G0 Z6.000');
+ }
+ const actual=ncMotionRecords(nc).moves,expected=motionPlan(job).segments;
+ assert.equal(actual.length,expected.length);
+ for(const [i,[,x,y,z]] of actual.entries()){
+  assert.ok(fromWork([x,y,z],job.origin).every((v,k)=>Math.abs(v-expected[i].b[k])<1e-7));
+ }
+ for(const mutate of [j=>j.operations.reverse(),j=>j.operations[1].result.paths[1].pop(),j=>j.operations[0].result.paths[0][1][0]=50]){
+  const broken=structuredClone(job);mutate(broken);
+  assert.throws(()=>programGcodeLines(broken,opts).next());
+ }
+}
 const fixture={id:'clamp',name:'Fixador',type:'box',width:1,depth:1,height:10,x:36,y:1,z:-6,clearance:0};
 assert.throws(()=>generate(model,p,null,{fixtures:[fixture]}),/fixador/i);
 assert.throws(()=>generate(model,{...p,jointFinishNumber:1}));

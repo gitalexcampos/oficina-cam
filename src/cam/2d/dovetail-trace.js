@@ -105,6 +105,23 @@ export function assertJointSequence(entries){
  }
 }
 
+// The flat roughing stage inherits the finish cutter's exact-stop mode.
+// Only after assertJointSequence has reconstructed both stages, verify that
+// every actual NC row crosses the stock in a single straight cut, completely
+// free at both ends. No corner or change of Z inside the blank is allowed.
+export function assertJointRoughAccess(result,round){
+ const {paths,p,modelSize}=result,margins=stockMargins(p);
+ if(result.jointStage!=='rough'||p.tool!=='flat'||p.operation!=='trace'||p.pathControl!=='exact'||
+    !(round([0,0,p.safe])[2]>p.top))throw Error(unsafe);
+ const clearance=p.diameter/2+1.99;
+ for(const row of paths){
+  if(row.length!==2)throw Error(unsafe);
+  const [a,b]=row.map(round);
+  if(a[2]!==b[2]||a[2]>p.top||!margins.some((m,i)=>Math.abs(a[1-i]-b[1-i])<epsilon&&
+     Math.min(a[i],b[i])<-m-clearance&&Math.max(a[i],b[i])>modelSize[i]+m+clearance))throw Error(unsafe);
+ }
+}
+
 export function planDovetailTrace(channels,size,p,z){
  validateDovetailTrace(p);
  const head=cutterProfile(p),[mx,my]=stockMargins(p);

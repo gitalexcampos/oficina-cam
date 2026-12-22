@@ -2,6 +2,8 @@ import {getDesktop,saveDownload} from '../desktop/desktop.js';
 import {changeProfileOption,deleteProfile,duplicateProfile,genericProfile,listProfiles,nativeTemplates,parseProfile,saveProfile,serializeProfile,templateVariables,validateProfile} from './custom-profiles.js';
 import {previewCustom} from './custom-program.js';
 import {customEditorText,customErrorText} from './custom-editor-i18n.js';
+import {importCpsProfile,prepareCps,configureCpsDialect} from './cps-profile.js';
+import {cpsEditorText,cpsEditorFields,cpsReportNode} from './cps-editor.js';
 
 // The same field can be exposed in several tabs. The profile is the single
 // source of truth: changing a tool sequence edits the very same template on
@@ -49,7 +51,19 @@ const sections={
  ],
  preview:[]
 };
+// Only expose options used by the CPS adapter. Its code, not the OFPOST
+// template editor, provides the syntax of each emitted command.
+const cpsSections={
+ general:[
+  ['general','name version description extension'],
+  ['capabilities','?arcs ?helical ?continuous ?exact ?indexed ?simultaneous'],
+  ['tools','toolMode dwellUnit']
+ ],
+ properties:[],source:[],preview:[]
+};
 const icons={
+ properties:'M3 6h10m4 0h4M3 12h4m4 0h10M3 18h10m4 0h4M13 4h4v4h-4zM7 10h4v4H7zM13 16h4v4h-4z',
+ source:'M7 6l-5 6 5 6m10-12 5 6-5 6M14 3l-4 18',
  general:'M4 5h16M4 12h16M4 19h16M9 2v6m6 1v6m-7 1v6',
  moves:'M3 19V8l7 7L20 5m-8 0h8v8',
  axes:'M5 3v15h16M2 6l3-3 3 3m10 9 3 3-3 3M5 18l13-12',
@@ -111,14 +125,15 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  const existing=document.getElementById('ofpost-editor');
  if(existing?.open){existing.focus();return existing;}
  existing?.remove(); // A queued "close" event can follow an immediate reopen.
- const t=customEditorText(language);
+ const t=customEditorText(language),cpsText=cpsEditorText(language);
  const dialog=el('dialog');dialog.id='ofpost-editor';dialog.className='ofpost-editor';dialog.dataset.i18nSkip='';
  dialog.setAttribute('aria-labelledby','pe-title');
  const head=el('div','head'),title=el('h2',null,t('title'));title.id='pe-title';
  const close=button('close','×',attemptClose);close.setAttribute('aria-label',t('close'));
- head.append(icon('preview'),title,el('span','chip','.ofpost'),close);
+ const chip=el('span','chip','.ofpost');
+ head.append(icon('preview'),title,chip,close);
  const bar=el('div','list'),pick=menu(t('library')),file=el('input');
- pick.id='ofpost-list';file.type='file';file.accept='.ofpost';file.hidden=true;
+ pick.id='ofpost-list';file.type='file';file.accept='.ofpost,.cps';file.hidden=true;
  const create=button('new','+ '+t('new'),()=>{if(canDiscard())load(genericProfile());});
  const duplicate=button('duplicate',t('duplicate'),()=>{
   if(busy)return;
@@ -126,8 +141,10 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   copy.name=copy.name.slice(0,105)+' · '+t('copy');
   load(copy,true);
  });
- const importFile=button('import',t('import'),openFile),exportFile=button('export',t('export'),exportProfile);
- bar.append(pick,create,duplicate,importFile,exportFile,file);
+ const importFile=button('import',t('import')+' .ofpost / .cps',openFile),exportFile=button('export',t('export')+' .ofpost',()=>exportProfile());
+ const originalFile=button('cps-original',cpsText('original'),()=>exportProfile(true));
+ originalFile.title=cpsText('originalHint');
+ bar.append(pick,create,duplicate,importFile,exportFile,originalFile,file);
  const body=el('div','body'),tabs=el('div','tabs'),content=el('div','content'),sample=el('div','sample');
  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label',t('title'));
  content.id='ofpost-fields';sample.id='ofpost-preview';content.setAttribute('role','tabpanel');
@@ -140,7 +157,10 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  dialog.append(head,bar,body,foot);
  const live=el('div','bar'),test=menu(t('sample')),reference=button('variables','{ } '+t('variables'),()=>showReference(!showVars));
  test.id='ofpost-sample';
- for(const key of samples)choice(test,key,t(key==='tools'?'toolMode':key));
+ const run=button('run-cps',cpsText('run'),()=>transact(async()=>{
+  message(cpsText('loading'));
+  await prepareCps(draft);previewAllowed=true;message('');preview();
+ }),'primary');
  const panels=el('div','panels'),first=el('div','pane'),current=el('div','pane');
  const before=el('pre'),after=el('pre'),panelButtons=el('div','bar'),status=el('small');
  before.dataset.nc='before';after.dataset.nc='current';after.setAttribute('aria-live','polite');
@@ -149,15 +169,33 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  const eventChoice=menu(t('event')),info=el('small'),ref=el('div','ref');
  test.onchange=preview;eventChoice.onchange=renderVariables;
  for(const key of Object.keys(templateVariables))choice(eventChoice,key,label(key));
- live.append(test,reference);first.append(el('small',null,t('before')),before);current.append(status,after);panels.append(first,current);
+ live.append(test,reference,run);first.append(el('small',null,t('before')),before);current.append(status,after);panels.append(first,current);
  panelButtons.append(compare,pin);
- sample.append(live,eventChoice,info,ref,panels,panelButtons,el('p','warning',t('safety')));
- let draft,original,baseline,savedId=null,busy=false,unsavedCopy=false,showVars=false,tab='general',selectedTemplate=null;
+ const warning=el('p','warning',t('safety'));
+ const diagnostics=el('div','cps-diagnostics');diagnostics.hidden=true;
+ sample.append(live,eventChoice,info,ref,panels,panelButtons,diagnostics,warning);
+ let draft,original,baseline,savedId=null,busy=false,unsavedCopy=false,showVars=false,tab='general',selectedTemplate=null,previewAllowed=true;
  const tabButtons=new Map();
- for(const key of Object.keys(sections)){
-  const b=button(key,t(key),()=>activate(key));
-  b.prepend(icon(key));b.id='ofpost-tab-'+key;b.setAttribute('role','tab');b.setAttribute('aria-controls',key==='preview'?sample.id:content.id);
-  tabs.append(b);tabButtons.set(key,b);
+ function configureSamples(cps){
+  const selected=test.value,dialect=draft.cps?.dialect;
+  test.replaceChildren();
+  for(const key of samples){
+   if(dialect&&(['indexed','simultaneous','origins'].includes(key)||key==='tools'&&draft.toolMode==='single'))continue;
+   choice(test,key,t(key==='tools'?'toolMode':key));
+  }
+  if(cps)choice(test,'drill',cpsText('drill'));
+  if([...test.options].some(option=>option.value===selected))test.value=selected;
+ }
+ function configureEditor(cps){
+  chip.textContent=cps?'.cps · Fusion':'.ofpost';
+  originalFile.hidden=!cps;reference.hidden=cps;
+  warning.textContent=cps?cpsText('verify'):t('safety');
+  configureSamples(cps);tabs.replaceChildren();tabButtons.clear();
+  for(const key of Object.keys(cps?cpsSections:sections)){
+   const b=button(key,['properties','source'].includes(key)?cpsText(key):t(key),()=>activate(key));
+   b.prepend(icon(key));b.id='ofpost-tab-'+key;b.setAttribute('role','tab');b.setAttribute('aria-controls',key==='preview'?sample.id:content.id);
+   tabs.append(b);tabButtons.set(key,b);
+  }
  }
  const small=matchMedia('(max-width:1050px), (max-height:540px)');
  const orientation=()=>tabs.setAttribute('aria-orientation',small.matches?'horizontal':'vertical');
@@ -208,7 +246,11 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
    if(['description','toolNames','rapid','linear','cw','ccw','ramp'].includes(key))box.className='pe-wide';
    input.value=template?draft.templates[key]:draft[key];box.append(el('span',null,label(key)),input);
   }
+  if(draft.cps?.dialect&&['helical','continuous','exact','indexed','simultaneous','toolMode','dwellUnit'].includes(key)){
+   input.disabled=true;box.title=cpsText('locked');
+  }
   input.oninput=()=>{
+   if(input.disabled)return;
    if(template)draft.templates[key]=input.value;
    else if(isOffset){
     const chosen=new Set(draft.offsets.split(' '));
@@ -217,6 +259,11 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
    }else{
     const value=checked?input.checked:input.type==='number'?input.valueAsNumber:input.value;
     draft=changeProfileOption(draft,key,value);
+    if(draft.cps){
+     if(key==='simultaneous')draft.inverseTime=value;
+     if(key==='arcs'&&!value)draft.helical=false;
+     if(key==='helical'&&value)draft.arcs=true;
+    }
     // The profile only rewrites matching defaults. Keep text fields in sync
     // without replacing a focused element or losing its selection.
     if(options[key]||checked)for(const other of content.querySelectorAll('[data-field]')){
@@ -231,6 +278,16 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   };
   return box;
  }
+ function changeDialect(dialect){
+  try{
+   draft=configureCpsDialect(draft,dialect);
+  }catch(error){message(customErrorText(error,language),'error');return false;}
+  configureSamples(true);
+  activate('general');
+  content.querySelector('#ofpost-cps-dialect').focus();
+  message(dirty()?t('edit'):'');
+  return true;
+ }
  function activate(key,focus=false){
   tab=key;selectedTemplate=null;
   const expanded=key==='preview';
@@ -243,12 +300,17 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   if(expanded){sample.setAttribute('role','tabpanel');sample.setAttribute('aria-labelledby',active.id);}
   else{sample.removeAttribute('role');sample.removeAttribute('aria-labelledby');}
   content.replaceChildren();
-  for(const [heading,fields,hint] of sections[key]){
+  if(draft.cps&&!expanded)cpsEditorFields(content,draft.cps,key,(id,value)=>{
+   draft.cps.values[id]=value;
+   message(dirty()?t('edit'):'');preview();
+  },cpsText,changeDialect);
+  for(const [heading,fields,hint] of (draft.cps?cpsSections:sections)[key]){
    const box=el('div','box'),grid=el('div','grid');
    if(fields.startsWith('?'))grid.classList.add('pe-checks');
    box.append(el('h3',null,t(heading)),grid);
    for(const token of fields.split(' '))grid.append(field(token));
    if(hint)box.append(el('p',null,t(hint)));
+   if(heading==='capabilities'&&draft.cps?.dialect==='estlcam')box.append(el('p',null,cpsText('estArcs')));
    content.append(box);
   }
   content.scrollTop=0;showReference(false);preview();
@@ -282,24 +344,64 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   }
  }
  function message(text,kind='info'){note.textContent=text;note.dataset.kind=kind;}
- function output(node,p){
-  try{
-   const nc=previewCustom(p,test.value);
-   node.classList.remove('pe-error');node.textContent=nc;return true;
-  }catch(error){
-   node.classList.add('pe-error');node.textContent=customErrorText(error,language);return false;
+ let previewTimer,controller;
+ function cancelPreview(){
+  clearTimeout(previewTimer);controller?.abort();controller=null;
+ }
+ function showOutput(node,text,ok){
+  node.classList.remove('pe-paused');
+  node.classList.toggle('pe-error',!ok);node.textContent=text;
+  node.setAttribute('aria-busy','false');
+  if(node===after){
+   status.textContent=t('after')+(ok?' · '+draft.extension:'');
+   pin.disabled=!ok;
   }
  }
+ function output(node,p,signal){
+  try{
+   if(!p.cps){showOutput(node,previewCustom(p,test.value),true);return;}
+   const onCpsReport=report=>{
+    if(signal.aborted||node!==after)return;
+    const card=cpsReportNode(document,report,language);
+    if(card){diagnostics.replaceChildren(card);diagnostics.hidden=false;}
+   };
+   Promise.resolve(previewCustom(structuredClone(p),test.value,{signal,onCpsReport})).then(
+    nc=>{if(!signal.aborted)showOutput(node,nc,true);},
+    error=>{if(!signal.aborted)showOutput(node,customErrorText(error,language),false);}
+   );
+  }catch(error){showOutput(node,customErrorText(error,language),false);}
+ }
  function preview(){
-  const ok=output(after,draft);
-  status.textContent=t('after')+(ok?' · '+draft.extension:'');
-  if(tab==='preview')output(before,baseline);
-  pin.disabled=!ok;
+  cancelPreview();
+  diagnostics.hidden=true;diagnostics.replaceChildren();
+  run.hidden=previewAllowed;
+  if(!draft.cps){
+   output(after,draft);
+   if(tab==='preview')output(before,baseline);
+   return;
+  }
+  status.textContent=t('after');pin.disabled=true;
+  for(const node of [after,before]){
+   node.classList.remove('pe-error');
+   node.classList.toggle('pe-paused',!previewAllowed);
+   node.setAttribute('aria-busy',String(previewAllowed&&(node===after||tab==='preview')));
+   node.textContent=cpsText(previewAllowed?'loading':'paused');
+  }
+  if(!previewAllowed)return;
+  // Drop results from a previous sample, property value, or revision even
+  // if a worker finishes while a replacement preview is starting.
+  controller=new AbortController();
+  const {signal}=controller;
+  previewTimer=setTimeout(()=>{
+   if(signal.aborted)return;
+   output(after,draft,signal);
+   if(tab==='preview')output(before,baseline,signal);
+  },175);
  }
  function dirty(){return unsavedCopy||!same(draft,original);}
  function canDiscard(){return !busy&&(!dirty()||window.confirm(t('discard')));}
- function attemptClose(){if(canDiscard()){dialog.close();dialog.remove();}}
- function load(p,unsaved=false,info=''){
+ function attemptClose(){if(canDiscard()){cancelPreview();dialog.close();dialog.remove();}}
+ function load(p,unsaved=false,info='',runCps=false){
   const profiles=listProfiles(),registered=profiles.find(it=>it.id===p.id);
   savedId=registered?.id;
   const visible=profile?.id&&!profiles.some(it=>it.id===profile.id);
@@ -316,8 +418,10 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   pick.append(natives);pick.value=p.id??'';
   draft=structuredClone(p);original=structuredClone(draft);baseline=structuredClone(draft);
   unsavedCopy=unsaved;remove.disabled=!savedId;
+  previewAllowed=!draft.cps||runCps;
+  configureEditor(!!draft.cps);
   test.value=draft.xyz?'linear':draft.indexed?'indexed':'simultaneous';
-  activate('general');message(info);
+  activate(draft.cps?.properties.length?'properties':'general');message(info);
  }
  pick.onchange=()=>{
   const id=pick.value;
@@ -337,9 +441,18 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  }
  async function importProfile(f){
   if(!f)return;
-  if(f.size>131072||!f.name.toLowerCase().endsWith('.ofpost'))throw Error(t('invalidFile'));
-  const parsed=parseProfile(await f.text());
-  load(parsed,true,t('imported'));
+  const script=/\.cps$/i.test(f.name);
+  if((!script&&!/\.ofpost$/i.test(f.name))||f.size>(script?512:2048)*1024)throw Error(cpsText('invalid'));
+  if(!script){load(parseProfile(await f.text()),true,t('imported'));return;}
+  let source;
+  const data=await f.arrayBuffer();
+  try{source=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(data);}
+  catch{throw Error(cpsText('invalid'));}
+  message(cpsText('loading'));
+  try{
+   const parsed=await importCpsProfile(source,f.name);
+   load(parsed,true,t('imported'),true);
+  }catch(error){throw Error(cpsText('unsupported')+' '+customErrorText(error,language));}
  }
  function openFile(){
   if(!canDiscard())return;
@@ -351,16 +464,19 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   const f=file.files?.[0];file.value='';
   return transact(()=>importProfile(f));
  };
- function exportProfile(){
+ function exportProfile(originalCps=false){
   return transact(async()=>{
    const name=draft.name.replace(/[^a-zA-Z0-9._-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'')||'Oficina-CAM';
+   if(originalCps){
+    await saveDownload(draft.cps.source,name+'.cps',{kind:'cps',type:'text/plain'});return;
+   }
    await saveDownload(serializeProfile(draft),name+'.ofpost',{kind:'ofpost',type:'application/json'});
   });
  }
  function saveDraft(){
   return transact(async()=>{
    const saved=saveProfile(validateProfile(draft),savedId);
-   load(saved);message(t('saved'),'success');
+   load(saved,false,'',previewAllowed);message(t('saved'),'success');
    await onChange(saved);
    await getDesktop()?.flush();
   });
@@ -379,7 +495,7 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   event.stopPropagation();
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();saveDraft();}
  });
- dialog.addEventListener('close',()=>{small.removeEventListener('change',orientation);dialog.remove();},{once:true});
+ dialog.addEventListener('close',()=>{cancelPreview();small.removeEventListener('change',orientation);dialog.remove();},{once:true});
  try{load(profile??listProfiles()[0]??genericProfile());}
  catch(error){small.removeEventListener('change',orientation);throw error;}
  document.body.append(dialog);dialog.showModal();

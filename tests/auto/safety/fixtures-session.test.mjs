@@ -154,7 +154,8 @@ function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{reso
 for(const button of ['export','code']){
  const h=harness(),c=h.c,gate=deferred(),target={p:{operation:'parallel'}},calls=[];
  Object.assign(c,{fixtureResultIds:new WeakMap(),fixtureNextResultId:1,activeProjectTabId:'A',result:target,entries:[]});
- vm.runInContext(['selectedEntries','fixtureTargetIdentity'].map(appFunction).join('\n'),c);
+ c.getLanguage=()=>'pt';
+ vm.runInContext(['selectedEntries','fixtureTargetIdentity','postExportOptions'].map(appFunction).join('\n'),c);
  c.exportTarget=()=>target;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
  c.exportLines=()=>['G1 X1'];c.ncTextChunks=lines=>lines;c.previewCode=()=>({text:'G1 X1',limited:false});c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
  vm.runInContext(appFunction('checkedOutputTarget')+'\n'+appStatement("$('"+button+"').onclick="),c);
@@ -164,6 +165,10 @@ for(const button of ['export','code']){
  assert.equal(calls.length,1);assert.equal(h.$('modal').open,undefined);assert.match(h.events.at(-1)[1],/conflito/);
  c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);c.projectRevision++;};await h.$(button).onclick();
  assert.equal(calls.length,2);assert.equal(h.$('modal').open,undefined,'a setup change during fixture verification must cancel the old output');
+ c.selectedPostProcessor='estlcam';
+ c.fixtureManager.assertExport=async()=>{h.$('post-estlcam-change').value='v12';};
+ await h.$(button).onclick();
+ assert.equal(calls.length,2);assert.equal(h.$('modal').open,undefined,'changing M6 during fixture verification cancels output');
  c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);};await h.$(button).onclick();
  if(button==='export')assert.equal(calls.at(-1)[0],'download');else assert.equal(h.$('modal').open,true);
 }

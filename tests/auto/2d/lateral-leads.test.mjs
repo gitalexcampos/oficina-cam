@@ -82,6 +82,7 @@ test('Lateral leads · compensation stays on its physical side, no alternative r
  const r=generate(model,p);
  assert.deepEqual(r.paths,[[[88,37,-6],[-8,37,-6]]]);
  replay(r,q=>q[0]<-7.99||q[0]>87.99);
+ replay(r,q=>q[0]<-7.99||q[0]>87.99,'estlcam');
  assert.throws(()=>generate(model,{...p,slotPrepared:false}),/pré-rasgo/);
  assert.throws(()=>generate(model,{...p,marginX:4}),/borda/);
  for(const shape of [{in:{length:3}},{in:{vertical:1}},{out:{radius:1},match:false},{in:{side:'left'}}])
@@ -147,4 +148,5 @@ test('Lateral leads · Trace on verified model lines and a guided form on a part
  const guided=generate(model,form);
  assert.deepEqual(guided.paths[0].map(q=>q.slice(0,2)),[[50,67],[50,63.002],[20,63.002],[20,67]]);
  replay(guided,q=>q[1]>=67);
+ replay(guided,q=>q[1]>=67,'estlcam');
 });

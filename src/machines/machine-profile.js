@@ -111,6 +111,53 @@ export function tappingMachineKey(machine){
  return JSON.stringify([m.id??null,m.name,m.tapping,m.maxFeed,m.acceleration,m.axes?.z?.maxFeed??m.maxFeed,m.axes?.z?.acceleration??m.acceleration]);
 }
 
+// Machine coordinates in mm. Neither a home position nor a work offset
+// establishes the controller's stored G28 position. Never infer one from
+// the other, or round an out-of-range target to a controller precision.
+export function validateRetractReference(value){
+ const invalid=()=>{
+  const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
+  throw Error(({
+   pt:'Confira os limites e destinos em coordenadas de máquina. Informe Z de G53 ou G28 dentro dos limites, com até 3 casas decimais. O estacionamento XY exige Z de G53.',
+   es:'Revise los límites y destinos en coordenadas de máquina. Introduzca Z de G53 o G28 dentro de los límites, con hasta 3 decimales. El estacionamiento XY requiere Z de G53.',
+   de:'Maschinengrenzen und Ziele prüfen. Z für G53 oder G28 innerhalb der Grenzen mit maximal 3 Nachkommastellen angeben. Die XY-Parkposition erfordert Z für G53.',
+   it:'Verificare limiti e destinazioni in coordinate macchina. Inserire Z di G53 o G28 entro i limiti, con massimo 3 decimali. Il parcheggio XY richiede Z di G53.',
+   fr:'Vérifiez les limites et les cibles en coordonnées machine. Indiquez Z pour G53 ou G28 dans les limites, avec 3 décimales maximum. Le stationnement XY exige Z pour G53.',
+   ru:'Проверьте пределы и цели в координатах станка. Введите Z для G53 или G28 в пределах хода, до 3 знаков после запятой. Для парковки XY нужен Z для G53.'
+  })[lang]??'Check limits and targets in machine coordinates. Enter G53 or G28 Z within travel, with at most 3 decimal places. XY parking requires G53 Z.');
+ };
+ function record(input,keys){
+  if(!input||typeof input!=='object'||![Object.prototype,null].includes(Object.getPrototypeOf(input))||
+     Object.keys(input).some(key=>!keys.includes(key)))invalid();
+ }
+ function coordinate(input,key){
+  const n=input[key];
+  if(!Object.hasOwn(input,key)||!Number.isFinite(n)||Math.abs(n)>1000000||Number(n.toFixed(3))!==n)invalid();
+  return n===0?0:n;
+ }
+ function travel(input,out,axis,targets){
+  const min=coordinate(input,'min'+axis),max=coordinate(input,'max'+axis);
+  if(min>=max)invalid();
+  out['min'+axis]=min;out['max'+axis]=max;
+  for(const key of targets){
+   const destination=coordinate(input,key);
+   if(destination<min||destination>max)invalid();
+   out[key]=destination;
+  }
+ }
+ record(value,['minZ','maxZ','parkZ','storedZ','parkXY']);
+ const out={},targets=['parkZ','storedZ'].filter(key=>Object.hasOwn(value,key));
+ if(!targets.length)invalid();
+ travel(value,out,'Z',targets);
+ if(Object.hasOwn(value,'parkXY')){
+  if(!Object.hasOwn(out,'parkZ'))invalid();
+  record(value.parkXY,['minX','maxX','minY','maxY','x','y']);
+  out.parkXY={};
+  for(const axis of ['X','Y'])travel(value.parkXY,out.parkXY,axis,[axis.toLowerCase()]);
+ }
+ return out;
+}
+
 export function validateMachineProfile(input={}){
  machineObject(input,'Cadastro de máquina');const defaults=defaultMachineProfile(),name=input.name===undefined?defaults.name:input.name;
  if(typeof name!=='string'||!name.trim()||name.trim().length>80||/[\u0000-\u001f]/.test(name))throw Error('Nome da máquina: informe até 80 caracteres.');
@@ -131,6 +178,7 @@ export function validateMachineProfile(input={}){
  }
  if(input.rotaryA!==undefined)out.rotaryA=machineRotaryAxis(input.rotaryA);
  if(input.tapping!==undefined)out.tapping=machineTappingProfile(input.tapping);
+ if(Object.hasOwn(input,'retractReference'))out.retractReference=validateRetractReference(input.retractReference);
  return out;
 }
 export function machineProfileKey(profile){

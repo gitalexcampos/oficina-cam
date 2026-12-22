@@ -1,4 +1,5 @@
 import {isFinishingLeadOperation} from './leads/options.js';
+import {estlcamEquipment} from '../postprocessors/estlcam-options.js';
 import {addFinishingLeads} from './leads/finishing-leads.js';
 import {optimizeFinishingLinks} from './leads/finishing-links.js';
 import {createPocketLeadPlan} from './leads/pocket-leads.js';
@@ -19,10 +20,11 @@ import {planVectorCarve,vcarveRegions} from './2d/vector-vcarve.js';
 import {photoMachiningPaths} from '../images/photo-vcarve.js';
 import {dxfTracePaths} from '../importers/dxf.js';
 import {customProgramLines} from '../postprocessors/custom-program.js';
+import {extraPositioning,positionedNativeLines} from '../postprocessors/safe-retract.js';
 import {createProgram,programGcodeLines} from '../postprocessors/program.js';
 import {verifiedProfileLines,validateLineSelection,flatLinePasses,roundoverLinePasses} from './2d/profile-lines.js';
 import {planFormLateral,assertFormLateral,validateFormLateral} from './2d/form-lateral.js';
-import {jointRoughParameters,dovetailChannel,planDovetailTrace,validateDovetailTrace,assertDovetailTrace} from './2d/dovetail-trace.js';
+import {jointRoughParameters,dovetailChannel,planDovetailTrace,validateDovetailTrace,assertDovetailTrace,assertJointRoughAccess} from './2d/dovetail-trace.js';
 import {generateScrewSeat,validateScrewSeat} from './2d/screw-seat.js';
 import {generateHoleMilling,validateHoleMilling} from './2d/hole-milling.js';
 import {validateThreadSelection} from './2d/thread-standards.js';
@@ -653,13 +655,16 @@ function ddcsArcRadius(arc){
 }
 function* ncMotionLines(result,origin,hybridStops,writer,arcMode,dwellBlock=null){
  // DDCS revisions do not share an unambiguous IJK mode. Estlcam accepts
- // only partial XY arcs. Sample unsupported planes before modal compaction,
+ // only partial XY arcs, including helical Z. Sample unsupported planes before modal compaction,
  // using the same sweep and endpoint as fixture validation.
+ function nativeArc(arc){
+  return arcMode==='all'||arcMode==='xy'&&mach3ArcPlane(arc).code==='G17'&&
+   (arc.startPoint[0]!==arc.endPoint[0]||arc.startPoint[1]!==arc.endPoint[1]);
+ }
  function* writeArc(arc,feed){
   const plane=mach3ArcPlane(arc);
   if(writer.arcEvents){yield* writer.flush();yield* writer.arcEvents(arc,plane,feed);return;}
-  if(arcMode==='all'||arcMode==='xy'&&plane.code==='G17'&&
-     (arc.startPoint[0]!==arc.endPoint[0]||arc.startPoint[1]!==arc.endPoint[1])){
+  if(nativeArc(arc)){
    writer.arc(arc,plane,feed);return;
   }
   if(arcMode==='radius'&&plane.code==='G17'){
@@ -715,7 +720,7 @@ function* ncMotionLines(result,origin,hybridStops,writer,arcMode,dwellBlock=null
   // Reuse them verbatim when this post does not support XYZ interpolation.
   const checkedArcs=validatedPathArcs(result,pathIndex,origin);
   const arcs=new Map((writer.planArcs?writer.planArcs(checkedArcs):checkedArcs)
-   .filter(arc=>arc.kind!=='helix'||arcMode==='all'&&(!writer.keepHelix||writer.keepHelix(arc))).map(arc=>[arc.start,arc]));
+   .filter(arc=>arc.kind!=='helix'||nativeArc(arc)&&(!writer.keepHelix||writer.keepHelix(arc))).map(arc=>[arc.start,arc]));
   for(let i=firstPoint;i<row.length;i++){
    const lift=microLifts.get(i-1);
    if(lift){yield* microLiftLines(lift);i=lift.end;continue;}
@@ -872,12 +877,17 @@ export function* postOperationLines(result,options={},inProgram=false){
  }
  const nativeDrill=post.id==='masso'&&options.massoCycles===true&&result.p.operation==='drill'&&!options.indexed;
  const {origin,dwellBlock}=checkedCutMotion(result,post,nativeDrill);
- // Only the reconstructed, checked path may authorize Estlcam's manual
- // exit barrier. Compare the actual writer output, including the native path.
- const dovetailProof=post.id==='estlcam'&&result.p.tool==='dovetail'&&result.dovetailTrace?{
-  paths:result.paths,work:point=>toWork(point,origin).map(v=>Number(v.toFixed(3))),
-  safeZ:Number((result.p.safe-origin.position[2]).toFixed(3))
- }:null;
+ // checkedCutMotion replays the complete lateral proof, including the
+ // assembled form profile, before either writer can emit a protected row.
+ // A hanging keyhole returns into stock, not into free space at a real edge.
+ let lateralProof=null;
+ if(post.id==='estlcam'){
+  const rough=inProgram&&result.jointStage==='rough';
+  const work=point=>toWork(point,origin).map(v=>Number(v.toFixed(3)));
+  if(rough)assertJointRoughAccess(result,point=>fromWork(work(point),origin));
+  if(rough||isUndercutTool(result.p)&&result.dovetailTrace&&result.p.slotMode!=='hanger'||isLateralForm(result.p)&&result.formLateral)
+   lateralProof={paths:result.paths,work,rough,safeZ:Number((result.p.safe-origin.position[2]).toFixed(3))};
+ }
  const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
  const radius=options.ddcsArcs===true&&options.linearArcs!==true&&
   (post.ddcsIndexed||post.id==='mach3'&&options.indexed===true&&getPostProcessor(options.indexedPost).ddcsIndexed);
@@ -896,7 +906,7 @@ export function* postOperationLines(result,options={},inProgram=false){
  // termination. New controllers also adapt the native motion stream.
  // Compress only the already checked, controller-specific XYZ stream.
  function adapt(stream,arcs){
-  const blocks=postProcessLines(stream,post,result.p,options.language,arcs,dovetailProof);
+  const blocks=postProcessLines(stream,post,result.p,options.language,arcs,lateralProof);
   return nativeDrill?massoDrillingLines(blocks,result):blocks;
  }
  let lines=post.id==='mach3'?source():checkedSource();
@@ -916,10 +926,19 @@ export function* gcodeLines(result,options={}){
  checkPostOptions(post,options);
  if(post.custom){
   const entry={result,toolNumber:options.toolNumber??result.p.toolNumber,name:options.operationName??result.p.operation};
-  yield* customProgramLines([{program:{operations:[entry]},workOffset:options.workOffset??'G54'}],post.profile,{single:true});
+  yield* customProgramLines([{program:{operations:[entry]},workOffset:options.workOffset??'G54'}],post.profile,{...options,single:true});
   return;
  }
- const emit=()=>coolantLines(postOperationLines(result,options),options.coolant);
+ if(extraPositioning(options)){
+  yield* positionedNativeLines(inner=>gcodeLines(result,inner),result,post,options,result.origin??resolveOrigin(result.modelSize,result.p));
+  return;
+ }
+ const emit=()=>{
+  const lines=postOperationLines(result,options);
+  if(post.id!=='estlcam')return coolantLines(lines,options.coolant);
+  const origin=result.origin??resolveOrigin(result.modelSize,result.p);
+  return estlcamEquipment(lines,options,Number((result.p.safe-origin.position[2]).toFixed(3)));
+ };
  if(post.id!=='mach3')for(const line of emit()){/* Validate before streaming. */}
  yield* emit();
 }
@@ -1438,7 +1457,7 @@ export function generate(model,p,progress,jobContext={}){
    // Controller selection does not invalidate a calculated toolpath. Check
    // both executable forms now: an inward chord can approach a mandrel
    // more closely than the native helix, even within machining tolerance.
-   const linear={...result,motionPost:'estlcam'};
+   const linear={...result,motionPost:'linear'};
    const report=analyzeFixtureCollisions(linear,fixtures,{segments:simulationMotionSegments(linear)});
    assertFixtureClearance(report);
    result.fixtureReport.linearCheckedSegments=report.checkedSegments;

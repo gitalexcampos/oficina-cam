@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import {readDXF,prepareDXFDrawing,dxfStockModel,dxfPaths} from '../../../src/importers/dxf.js';
 import {postProcessors} from '../../../src/postprocessors/post-processors.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
-import {generate,gcode,fromWork} from '../../../src/cam/engine.js';
+import {generate,gcode,gcodeLines,fromWork} from '../../../src/cam/engine.js';
+import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
 import {motionPlan} from '../../../src/simulation/simulation.js';
 import {serializeProject,parseProject} from '../../../src/projects/project.js';
 import {drawingContourLines} from '../../../src/cam/2d/profile-lines.js';
@@ -43,15 +44,27 @@ function compare(p,name){
   const options={postProcessor:post.id,language:'en'};
   if(result.jointProgram&&!post.supportsToolChanges){
    assert.throws(()=>gcode(after,options),/uma ferramenta por arquivo/);
-   if(!post.manualPause)continue;
-   options.manualPause=true;
+   if(post.id==='estlcam')options.estlcamChange='v12';
+   else if(post.manualPause)options.manualPause=true;
+   else continue;
   }
   if(post.id==='masso'){assert.throws(()=>gcode(after,options),/MASSO G3.*parada exata/);continue;}
-  if(post.id==='estlcam'){
-   assert.throws(()=>gcode(after,options),/Estlcam/);
+  if(post.id==='estlcam'&&p.slotMode==='hanger'){
+   assert.throws(()=>gcodeLines(after,options).next(),/Estlcam: a Keyhole para pendurar/);
+   const program=createProgram([{result:after,toolNumber:42}]);
+   assert.throws(()=>programGcodeLines(program,{...options,estlcamChange:'v12'}).next(),/Estlcam: a Keyhole para pendurar/);
    continue;
   }
   const nc=gcode(after,options),{moves}=ncMotionRecords(nc.split('\n'));
+  if(post.id==='estlcam'){
+   const finish=after.jointProgram?after.operations[1].result:after;
+   const blocks=nc.split('\n').filter(line=>!line.startsWith('('));
+   const barriers=blocks.filter((line,i)=>line==='M00'&&blocks[i-1].startsWith('G1 X'));
+   assert.equal(barriers.length,finish.paths.length);
+   for(const [i,line] of blocks.entries())if(line.startsWith('G1 X')&&blocks[i+1]==='M00')
+    assert.match(blocks[i+2],/^G0 Z/);
+   assert.doesNotMatch(nc,/^G(?:4|61|64)\b/m);
+  }
   assert.equal(moves.length,segments.length,post.id);
   for(const [i,[mode,x,y,z,feed]] of moves.entries()){
    const s=segments[i],point=fromWork([x,y,z],after.origin);
@@ -104,6 +117,25 @@ test('Keyhole hanging slots return exactly to their plunge point including rever
  }
 });
 
+test('Estlcam · only reconstructed straight joint stages may use the flat roughing exception',()=>{
+ const params={...male,depth:8,originRef:'custom',originAxis:'y-',originX:14.2346,originY:10.8765,originZ:'custom',originZValue:1.3333};
+ const program=generate(model,params);
+ const opts={postProcessor:'estlcam',estlcamChange:'legacy',language:'en'};
+ const blocks=gcode(program,opts).split('\n').filter(b=>!b.startsWith('('));
+ assert.equal(blocks.filter(b=>/^M6 /.test(b)).length,2);
+ const finish=blocks.findIndex(b=>b==='M6 (T42)');
+ assert.ok(finish>0);
+ const exits=blocks.flatMap((b,i)=>b==='M00'&&blocks[i-1]?.startsWith('G1 X')?[i]:[]);
+ assert.equal(exits.length,program.operations[1].result.paths.length);
+ assert.ok(exits.every(i=>i>finish&&blocks[i+1].startsWith('G0 Z')));
+ for(const damage of [p=>p.operations.pop(),p=>p.operations.reverse(),p=>p.operations[0].result.paths[0][1][0]=20,
+   p=>p.operations[0].result.paths[0][1][2]++,p=>p.operations[0].result.pathDirectLinks=[true],
+   p=>p.operations[1].result.paths[0][0][0]=30]){
+  const bad=structuredClone(program);damage(bad);
+  assert.throws(()=>gcodeLines(bad,opts).next());
+ }
+});
+
 test('Hanging slots follow selected internal Contour lines at the exact tool center',()=>{
  const lines=drawingContourLines(model.dxf).filter(l=>[12,48].includes(l.a[1]));
  const params={...contour,...key,slotMode:'hanger',profileLineSide:'center',profileOffsetEnabled:false,slotPrepared:false,profileLines:lines};
@@ -125,4 +157,9 @@ test('Reject incompatible capabilities, insufficient clearance, crossed slots an
  assert.throws(()=>generate(model,{...contour,...key,slotMode:'hanger'}));
  const bad=generate(model,female);bad.paths[0][1][0]--;
  assert.throws(()=>gcode(bad));
+ assert.throws(()=>gcodeLines(bad,{postProcessor:'estlcam'}).next());
+ for(const mutate of [r=>r.paths[0].pop(),r=>r.p.slotPrepared=false,r=>r.p.slotWidth=6,r=>r.p.pathControl='continuous',r=>delete r.dovetailTrace]){
+  const stale=generate(model,female);mutate(stale);
+  assert.throws(()=>gcodeLines(stale,{postProcessor:'estlcam'}).next());
+ }
 });

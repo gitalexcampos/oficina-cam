@@ -65,12 +65,20 @@ fn file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'stat
         "project" => (["Oficina CAM project", "projeto do Oficina CAM", "proyecto de Oficina CAM", "Oficina CAM-Projekt", "progetto di Oficina CAM", "projet Oficina CAM", "проект Oficina CAM"], &["ofcam", "json"]),
         "gcode" => (["CNC program", "programa CNC", "programa CNC", "CNC-Programm", "programma CNC", "programme CNC", "программа ЧПУ"], &["tap", "nc", "ngc", "gcode"]),
         "ofpost" => (["post-processor", "pós-processador", "posprocesador", "Postprozessor", "post-processore", "post-processeur", "постпроцессор"], &["ofpost"]),
+        "cps" => (["CPS source", "código CPS", "código CPS", "CPS-Quelltext", "sorgente CPS", "code source CPS", "исходный код CPS"], &["cps"]),
         "tools" => (["tool library", "biblioteca de ferramentas", "biblioteca de herramientas", "Werkzeugbibliothek", "libreria utensili", "bibliothèque d’outils", "библиотека инструментов"], &["json"]),
         "presets" => (["machining presets", "presets de usinagem", "ajustes predefinidos de mecanizado", "Bearbeitungsvoreinstellungen", "preimpostazioni di lavorazione", "préréglages d’usinage", "наборы параметров обработки"], &["json"]),
         "export" => (["Oficina CAM file", "arquivo do Oficina CAM", "archivo de Oficina CAM", "Oficina CAM-Datei", "file di Oficina CAM", "fichier Oficina CAM", "файл Oficina CAM"], &["stl", "tap", "ofcam", "json"]),
         _ => return Err(error("DataError", "Tipo de arquivo inválido.")),
     };
     Ok((dialog_text(language, labels), extensions))
+}
+
+// Import both formats through the same library dialog. Saving must keep
+// the distinct filters for editable .ofpost profiles and original scripts.
+fn open_file_kind(kind: &str, language: Option<&str>) -> Result<(&'static str, &'static [&'static str]), String> {
+    let (label, extensions) = file_kind(kind, language)?;
+    Ok((label, if kind == "ofpost" { &["ofpost", "cps"] } else { extensions }))
 }
 
 fn selected_file(path: &Path) -> Result<SelectedFile, String> {
@@ -86,7 +94,7 @@ fn suggested_filename(name: &str) -> String {
 
 #[tauri::command]
 async fn pick_open(kind: String, language: Option<String>, state: State<'_, NativeState>) -> Result<Option<SelectedFile>, String> {
-    let (label, extensions) = file_kind(&kind, language.as_deref())?;
+    let (label, extensions) = open_file_kind(&kind, language.as_deref())?;
     let selected = rfd::AsyncFileDialog::new().set_title(file_title(language.as_deref(), label, false))
         .add_filter(label, extensions).pick_file().await;
     match selected {
@@ -344,6 +352,16 @@ mod tests {
             "Есть несохранённые изменения. Закрыть Oficina CAM без сохранения?",
         ));
         assert_eq!(close_prompt(Some("unknown")), close_prompt(None));
+    }
+
+    #[test]
+    fn post_import_and_export_filters() {
+        for lang in ["en", "pt", "es", "de", "it", "fr", "ru"] {
+            assert_eq!(open_file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost", "cps"]);
+            assert_eq!(file_kind("ofpost", Some(lang)).unwrap().1, &["ofpost"]);
+            assert_eq!(file_kind("cps", Some(lang)).unwrap().1, &["cps"]);
+            assert_eq!(open_file_kind("model", Some(lang)), file_kind("model", Some(lang)));
+        }
     }
 
     #[test]
