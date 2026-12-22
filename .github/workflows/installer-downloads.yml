@@ -1,0 +1,52 @@
+name: Desktop installer downloads
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/installer-downloads.yml'
+      - 'scripts/release/installer-downloads.mjs'
+      - 'tests/auto/release/installer-downloads.test.mjs'
+
+permissions:
+  contents: write
+
+concurrency: installer-downloads
+
+jobs:
+  publish:
+    if: github.repository == 'gitalexcampos/oficina-cam' && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check installer filter
+        run: node --test tests/auto/release/installer-downloads.test.mjs
+      - name: Collect public release statistics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/installer-downloads.mjs "$RUNNER_TEMP/counts"
+      - name: Publish only the badge and the website data
+        run: |
+          if git ls-remote --exit-code --heads origin refs/heads/download-stats; then
+            git fetch --depth=1 origin refs/heads/download-stats
+            git switch -c download-stats FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" != 2 ]; then exit "$status"; fi
+            git switch --orphan download-stats
+          fi
+          cp "$RUNNER_TEMP/counts/"{downloads.json,downloads.svg} .
+          git add -- downloads.json downloads.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh desktop installer downloads"
+          git push origin HEAD:refs/heads/download-stats
