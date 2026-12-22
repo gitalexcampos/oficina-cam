@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/gitalexcampos/oficina-cam/releases/latest"><img src="https://img.shields.io/github/v/release/gitalexcampos/oficina-cam?label=release&amp;color=167ba3" alt="Latest release"></a>
   <a href="https://github.com/gitalexcampos/oficina-cam/actions/workflows/release.yml"><img src="https://github.com/gitalexcampos/oficina-cam/actions/workflows/release.yml/badge.svg" alt="Desktop release checks"></a>
-  <a href="https://github.com/gitalexcampos/oficina-cam/releases"><img src="https://img.shields.io/github/downloads/gitalexcampos/oficina-cam/total?color=16806a" alt="GitHub downloads"></a>
+  <a href="https://www.oficinacam.com/#downloads"><img src="https://raw.githubusercontent.com/gitalexcampos/oficina-cam/download-stats/downloads.svg" alt="Desktop downloads" title="Installer downloads across stable releases, including repeat downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-167ba3" alt="MIT license"></a>
 </p>
 
