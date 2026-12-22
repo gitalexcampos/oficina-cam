@@ -1,4 +1,5 @@
-import {customProgramLines} from './custom-program.js';
+import {customProgramLines,cpsJobLines} from './custom-program.js';
+import {extraPositioning} from './safe-retract.js';
 import {programDwellUnit,programGcodeLines,requiresToolChange,validateControllerProgram,massoToolChange} from './program.js';
 import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processors.js';
 import {ncTranslator} from './nc-language.js';
@@ -52,7 +53,7 @@ export function* setupOffsetLines(lines,workOffset='G54',language,postProcessor)
  }
 }
 
-function setupCheck(jobs,post,manual,language,managed){
+function setupCheck(jobs,post,manual,language,managed,estlcamChange){
  if(!Array.isArray(jobs)||!jobs.length)throw setupError('program',language);
  if(post.singleSetup&&jobs.length>1)throw Error('Estlcam: exporte uma configuração por arquivo e ajuste o zero manualmente no controlador.');
  const operations=[];
@@ -76,7 +77,7 @@ function setupCheck(jobs,post,manual,language,managed){
   }
  }
  // A boundary does not override the controller's tool-change restrictions.
- if(!post.custom&&(post.id!=='mach3'||manual))validateControllerProgram({operations},post,manual,managed);
+ if(!post.custom&&(post.id!=='mach3'||manual))validateControllerProgram({operations},post,manual,managed,estlcamChange);
 }
 
 function* setupChange(previous,first,wcs,safe,post,manual,language){
@@ -179,11 +180,25 @@ function* setupSections(jobs,options,post,manual){
  yield end;
 }
 
+export async function cpsSetupLines(jobs,options={}){
+ const post=getPostProcessor(options.postProcessor);
+ if(!post.profile?.cps)throw Error('CPS · profile');
+ checkPostOptions(post,options,jobs?.length===1);
+ setupCheck(jobs,post,false,options.language,options.controllerTools===true,options.estlcamChange);
+ return cpsJobLines(jobs,post.profile,options);
+}
 export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
  checkPostOptions(post,options,post.id==='masso'||jobs?.length===1);
- setupCheck(jobs,post,manual,options.language,options.controllerTools===true);
- if(post.custom){yield* customProgramLines(jobs,post.profile);return;}
+ setupCheck(jobs,post,manual,options.language,options.controllerTools===true,options.estlcamChange);
+ if(post.custom){yield* customProgramLines(jobs,post.profile,{...options,single:false});return;}
+ if(extraPositioning(options)){
+  if(jobs.length!==1||jobs[0].workOffset!=='G54')throw setupError('safe',options.uiLanguage??options.language);
+  // A single setup can keep its own file envelope. A combined file must
+  // never reuse one tool or origin's machine reference for another.
+  yield* programGcodeLines(jobs[0].program,{...options,workOffset:jobs[0].workOffset});
+  return;
+ }
  if(post.id==='mach3')options={...options,setupDrillDwellUnit:programDwellUnit(jobs.flatMap(j=>j.program.operations))};
  // Estlcam uses the operator's current zero. Keep the setup's WCS label
  // in comments, without adding a frame change, a setup pause or M30.

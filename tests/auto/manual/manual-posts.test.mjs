@@ -6,6 +6,10 @@ import {fanucSteps} from '../../../docs/manual/shared/post-fanuc.mjs';
 import {genericProfile,parseProfile,changeProfileOption,validateProfile} from '../../../src/postprocessors/custom-profiles.js';
 import {previewCustom} from '../../../src/postprocessors/custom-program.js';
 import {postProcessors} from '../../../src/postprocessors/post-processors.js';
+import {nativeRetractMethods} from '../../../src/postprocessors/safe-retract.js';
+import {cpsEditorText} from '../../../src/postprocessors/cps-editor.js';
+import {postEditorChapter} from '../../../docs/manual/shared/post-editor.mjs';
+import {retractText} from '../../../src/i18n/retract-text.js';
 
 const example=name=>readFileSync(new URL('../../../examples/postprocessors/'+name+'.ofpost',import.meta.url),'utf8');
 const fanuc=parseProfile(example('fanuc-0i-mf-plus'));
@@ -57,12 +61,38 @@ test('two independent matrices cover every native post and distinguish command a
   const code=k=>features.get('pos-codigos/'+k).get(p.id);
   const op=k=>features.get('pos-operacoes/'+k).get(p.id);
   assert.equal(code('noCycle'),'no');
+  for(const mode of ['G53','G28'])assert.equal(code(mode.toLowerCase()),nativeRetractMethods(p.id).includes(mode)?'maybe':'no');
   assert.equal(op('peck'),'ok');
   assert.equal(code('g93'),p.inverseTime?'maybe':'no');
   assert.equal(op('indexed'),p.indexed?'maybe':'no');
   assert.equal(op('tap'),p.id==='linuxcnc'?'maybe':'no');
   assert.equal(op('dovetail'),p.id==='estlcam'?'maybe':p.id==='masso'?'no':'ok');
-  assert.equal(op('undercut'),['estlcam','masso'].includes(p.id)?'no':'ok');
+  for(const feature of ['undercut','form'])assert.equal(op(feature),p.id==='estlcam'?'maybe':p.id==='masso'?'no':'ok');
+  if(p.id==='estlcam'){
+   for(const feature of ['change','coolant','output2','rpmPause','exit'])assert.equal(code(feature),'maybe');
+   for(const feature of ['manual','vertical','center','g61','g4','length','wcs'])assert.equal(code(feature),'no');
+   assert.equal(code('helix'),'ok');
+   assert.equal(op('male'),'maybe');
+   for(const feature of ['bore','thread','screwSeat'])assert.equal(op(feature),'ok');
+  }
   assert.equal(code('drill'),p.id==='masso'?'maybe':'no');
+ }
+});
+
+test('CPS import, reference table and safe return instructions use the active UI language',()=>{
+ for(const lang of ['pt','en','es','de','it','fr']){
+  const {html}=postEditorChapter(lang),c=cpsEditorText(lang);
+  for(const id of ['pos-editor-cps','pos-editor-cps-xyz','pos-editor-retracoes']){
+   assert.ok(html.includes('href="#'+id+'"')&&html.includes('<h2 id="'+id+'">'),lang+' '+id);
+  }
+  for(const term of ['QuickJS','512 Ki','44253','M98 P123','G2/G3','I/J',c('dialect'),c('run'),c('review'),c('original'),
+    c('estPause'),c('liveReturn'),retractText('title',lang),retractText('unmeasured',lang)])assert.ok(html.includes(term),lang+' '+term);
+  const table=html.split('id="pos-editor-cps-xyz">')[1].split('</table>')[0];
+  for(const [name,method,limit,mist] of [['Estlcam',null,180,false],['GRBL','G28',180,false],['UCCNC','G53',90,true],['Mach3Mill','G53',180,true]]){
+   const row=table.split('<th scope="row">'+name+'</th>')[1].split('</tr>')[0];
+   assert.equal(row.includes('(M7)'),mist);
+   assert.ok(row.includes('(M8)')&&row.includes('≤ '+limit+'°')&&row.includes(retractText('clearance',lang)));
+   for(const word of ['G28','G53'])assert.equal(row.includes(word),word===method);
+  }
  }
 });

@@ -487,7 +487,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  }
  function lines(options={}){
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
-  if(!post&&options.manualPause!==true&&!options.language)return emit();
+  if(!post&&options.manualPause!==true&&!options.language&&options.machineReturn==null&&(options.retractMethod===undefined||options.retractMethod==='clearanceHeight'))return emit();
   return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,
    post?.id==='masso'?{...options,massoMotion:{safeZ}}:options);
  }

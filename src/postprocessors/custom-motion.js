@@ -1,5 +1,6 @@
 import {plannedMotionEvents,toWork,motionFeedValue} from '../cam/engine.js';
 import {mach3ArcPlane,mach3ArcSamples} from '../cam/arc-motion.js';
+import {cpsArcEquivalent} from './cps-geometry.js';
 
 // The existing planner certifies links, fixture clearance, and form-tool exits
 // on a three-decimal work grid. More printed places must not move those points.
@@ -29,6 +30,25 @@ function radiusWord(arc,plane){
  return error<=.000002&&arc.maxDeviation+error<=arc.tolerance+1e-10?radius:null;
 }
 
+// Charge both split-point drift and six-place IJ formatting before giving
+// the CPS replay any of the certified arc's remaining error budget. The
+// endpoint phase errors bound their linear interpolation over this piece.
+function cpsPieceTolerance(arc,part,a,from,to,limit){
+ const {radius,center:[cx,cy]}=arc;
+ const dx=part.x-a[0],dy=part.y-a[1],i=round(part.i),j=round(part.j);
+ // The rounded centre must still respect this profile's maximum turn.
+ const du=round(part.x)-round(a[0]),dv=round(part.y)-round(a[1]);
+ const signed=Math.atan2((arc.clockwise?-1:1)*(du*j-dv*i),i*(i-du)+j*(j-dv));
+ const sweep=signed===-Math.PI?Math.PI:signed;
+ if(!(sweep>0&&sweep<=limit+1e-12))return 0;
+ const u=-part.i,v=-part.j,x=dx+u,y=dy+v;
+ const shift=Math.hypot(cx-a[0]+u,cy-a[1]+v);
+ const radial=Math.max(Math.abs(Math.hypot(u,v)-radius),Math.abs(Math.hypot(x,y)-radius));
+ const wrap=t=>Math.abs(Math.atan2(Math.sin(t),Math.cos(t)));
+ const phase=Math.max(wrap(Math.atan2(v,u)-from),wrap(Math.atan2(y,x)-to));
+ return arc.tolerance-arc.maxDeviation-shift-radial-radius*phase;
+}
+
 // Split only if intermediate coordinates survive NC quantisation on the
 // original certified circle. Bound the radius, angular sweep and axial error
 // at both ends. Phase and axial offset interpolate linearly throughout a span.
@@ -43,14 +63,20 @@ function arcPieces(arc,profile){
  if(n>720)return null;
  const [cx,cy]=arc.center,start=arc.startPoint,end=arc.endPoint;
  const phase=p=>Math.atan2(p[v]-cy,p[u]-cx),initial=phase(start),sense=arc.clockwise?-1:1;
+ const cpsXY=profile.cps&&profile.xyz&&name==='xy'&&mode==='incremental'&&arc.kind!=='helix'&&!full&&
+  ['mach3mill','uccnc','grbl','estlcam'].includes(profile.cps.dialect);
+ // An axis-aligned half turn may split exactly between two grid points.
+ // Keep that point in CAM precision until the script formats both quarters.
+ const splitDiameter=cpsXY&&n===2&&Math.abs(arc.sweep-Math.PI)<1e-10&&
+  (start[0]===cx&&end[0]===cx||start[1]===cy&&end[1]===cy);
  const pieces=[];
  let a=start,prior=0;
  for(let m=1;m<=n;m++){
   const target=arc.sweep*m/n,q=initial+sense*target;
   const b=m===n?end:start.slice();
   if(m<n){
-   b[u]=round(cx+arc.radius*Math.cos(q),profile.decimals);
-   b[v]=round(cy+arc.radius*Math.sin(q),profile.decimals);
+   b[u]=round(cx+arc.radius*Math.cos(q),splitDiameter?6:profile.decimals);
+   b[v]=round(cy+arc.radius*Math.sin(q),splitDiameter?6:profile.decimals);
    b[w]=round(start[w]+(end[w]-start[w])*m/n,profile.decimals);
   }
   const phaseError=Math.atan2(Math.sin(phase(b)-q),Math.cos(phase(b)-q));
@@ -69,6 +95,15 @@ function arcPieces(arc,profile){
   }else{
    if(!['absolute','incremental'].includes(mode))arcError();
    for(const [i,key] of plane.offsets.entries())part[key.toLowerCase()]=round(arc.center[i]-(mode==='absolute'?0:a[plane.axes[i]]),6);
+   if(cpsXY&&sweep<=Math.PI+1e-10){
+    const budget=cpsPieceTolerance(arc,part,a,initial+sense*arc.sweep*(m-1)/n,q,limit);
+    if(positive(budget))part.cpsArcTolerance=budget;
+    if(splitDiameter&&[a[0],a[1],b[0],b[1]].some(value=>value!==round(value))){
+     const words={X:round(b[0]),Y:round(b[1]),I:round(part.i),J:round(part.j)};
+     if(!cpsArcEquivalent({x:round(a[0]),y:round(a[1]),z:a[2]},part,words,budget,
+       {x:a[0],y:a[1],z:a[2]},profile.maxSweep))return null;
+    }
+   }
   }
   pieces.push(part);
   prior=actual;a=b;

@@ -3,6 +3,10 @@ import {test} from 'node:test';
 import {fromWork,gcodeLines,resolveOrigin} from '../../../src/cam/engine.js';
 import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
 import {createProgram,programGcodeLines} from '../../../src/postprocessors/program.js';
+import {setupProgramLines} from '../../../src/postprocessors/setup-program.js';
+import {renderPostProcessorUI} from '../../../src/postprocessors/post-processor-ui.js';
+import {I18N_ESTLCAM} from '../../../src/i18n/estlcam-i18n.js';
+import {translateText} from '../../../src/i18n/i18n.js';
 import {getPostProcessor} from '../../../src/postprocessors/post-processors.js';
 import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 
@@ -15,6 +19,62 @@ const origin=resolveOrigin(modelSize,p);
 const paths=[[[2,3,-1],[3,4,-1],[4,4,-1],[4,4,-1],[5,4,-1]],[[6,8,-2],[9,8,-2],[9,13,-2]]];
 const result={p,origin,modelSize,paths};
 const entry={name:'Engrave )\nG0 X-999 (',toolNumber:2,result};
+
+test('Estlcam · opt-in formats, one setup, safe tool changes, outputs and RPM alerts',()=>{
+ const next={...entry,toolNumber:7,result:{...result,p:{...p,diameter:3,rpm:12000}}};
+ const job=createProgram([entry,entry,next]);
+ const read=opts=>[...programGcodeLines(job,{...options,...opts})];
+ assert.throws(()=>read({}),/uma ferramenta/);
+ for(const estlcamChange of ['v12','legacy']){
+  const opts={...options,estlcamChange,estlcamRpmPause:true,estlcamOutput:'both'};
+  const lines=read(opts),code=lines.filter(l=>!l.startsWith('('));
+  assert.deepEqual(lines,[...setupProgramLines([{program:job,workOffset:'G54'}],opts)]);
+  assert.throws(()=>setupProgramLines(['G54','G55'].map(workOffset=>({program:job,workOffset})),opts).next());
+  assert.deepEqual(code.filter(l=>l.startsWith('M6 ')),estlcamChange==='legacy'?['M6 (T2)','M6 (T7)']:['M6 T2','M6 T7']);
+  assert.deepEqual(lines.filter(l=>l.includes(' RPM BEFORE')),['(SET 14500 RPM BEFORE RESUMING)','(SET 12000 RPM BEFORE RESUMING)']);
+  assert.ok(!code.some(l=>/X-999|G43|G49|G54|G61|G64|^M7$/.test(l)));
+  for(const [i,line] of code.entries()){
+   if(line.startsWith('M6 ')){
+    assert.equal(code[i-1],'M5');
+    assert.deepEqual(code.slice(i+1,i+4),['M5','M00','G0 Z6.875']);
+   }
+   if(line.endsWith(' M3'))assert.deepEqual(code.slice(i+1,i+3),['M8','M10']);
+  }
+  assert.deepEqual(code.slice(-4),['G0 Z6.875','M9','M11','M5']);
+  const motion=lines=>lines.filter(s=>s.startsWith('G'));
+  assert.deepEqual(motion(code),job.operations.flatMap(e=>motion([...gcodeLines(e.result,options)])));
+  const bad=structuredClone(job);bad.operations[2].toolNumber=2;
+  assert.throws(()=>programGcodeLines(bad,opts).next(),/geometria/);
+  assert.throws(()=>gcodeLines(result,opts).next(),/M6/);
+ }
+});
+
+test('Estlcam · output channels are independent and settings never leak to another post',()=>{
+ for(const [estlcamOutput,on,off] of [['1','M8','M9'],['2','M10','M11']]){
+  const code=[...gcodeLines(result,{...options,estlcamOutput,estlcamRpmPause:true})];
+  assert.deepEqual(code.filter(s=>s.startsWith('M')),['M5','M00',on,off,'M5']);
+  assert.equal(code[code.indexOf('S14500 M3')-1],'M00');
+ }
+ const program=createProgram([entry]);
+ for(const opts of [{estlcamOutput:'foo'},{estlcamRpmPause:'true'},{estlcamChange:'v13'},
+  {estlcamChange:'v12',manualPause:true},{estlcamChange:'legacy',controllerTools:true},
+  {postProcessor:'mach3',estlcamChange:'v12'},{postProcessor:'linuxcnc',estlcamOutput:'2'}]){
+  assert.throws(()=>programGcodeLines(program,{...options,...opts}).next());
+ }
+ const nodes={},doc={getElementById:id=>nodes[id]??={}};
+ renderPostProcessorUI(doc,'estlcam');
+ const change=nodes['post-estlcam-change'],rpm=nodes['post-estlcam-rpm'],output=nodes['post-estlcam-output'];
+ assert.equal(nodes['post-estlcam-field'].hidden,false);
+ change.value='v12';change.onchange();rpm.checked=true;output.value='2';
+ assert.equal(nodes['post-estlcam-change-note'].hidden,false);
+ for(const post of ['mach3','estlcam']){
+  renderPostProcessorUI(doc,post);
+  assert.equal(change.disabled,post!=='estlcam');
+  assert.deepEqual([change.value,rpm.checked,output.value],['off',false,'off']);
+ }
+ for(const [pt,row] of Object.entries(I18N_ESTLCAM))for(const [lang,value] of Object.entries(row))
+  assert.equal(translateText(pt,lang),value);
+});
 
 // Estlcam silently ignores unknown words. Check the complete emitted language
 // independently before interpreting any motion in the implicit XY/IJ mode.

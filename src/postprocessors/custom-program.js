@@ -2,7 +2,12 @@ import {validateProfile,customToolAliases} from './custom-profiles.js';
 import {customMotion,customRotaryEntries,customRotarySample} from './custom-motion.js';
 import {toolSignature,assertProgramMotion} from './program.js';
 import {fitMach3Arcs} from '../cam/arc-motion.js';
-import {resolveOrigin} from '../cam/engine.js';
+import {resolveOrigin,generate,demo} from '../cam/engine.js';
+import {cpsRetractProfile,runCpsLocal,runCpsSandbox} from './cps-profile.js';
+import {verifyCpsOutput} from './cps-verify.js';
+import {cpsPositioning} from './cps-positioning.js';
+import {checkCpsCoolant} from './post-processors.js';
+import {isLateralForm} from '../tools/cutter.js';
 
 function problem(text){throw Error('OFPOST · '+text);}
 function identifier(text){
@@ -180,19 +185,115 @@ function* emit(entries,p){
  }
  yield* block('programEnd',prior);yield* block('fileEnd',prior);
 }
+// Build the authoritative motion stream once. The isolated engine gets only
+// a serialized copy, never the CAM results, project, or machine handles.
+function cpsTask(entries,p,coolant){
+ if(!p.cps)problem('CPS');
+ let count=0;
+ const sections=entries.map(({result,values,setupChange,inProgram})=>{
+  const q=result.p,events=[];
+  if(p.cps.dialect&&(setupChange||result.customRotary))throw Error('CPS · XYZ single setup');
+  if(result.dovetailTrace||result.formLateral||isLateralForm(q)||['dovetail','t-slot','keyhole'].includes(q.tool))
+   throw Error('CPS · protected lateral exit requires a native post');
+  for(const move of customMotion(result,p,{inProgram})){
+   if(++count>100000)throw Error('CPS · 100000 motion records');
+   if(move.type==='exactOn'&&!p.exact)problem('exact stop required');
+   if(move.type==='exactOff'&&!p.continuous)continue;
+   for(const value of Object.values(move))if(typeof value==='number'&&!Number.isFinite(value))problem('invalid numeric value');
+   events.push(move);
+  }
+  // Send only machining properties. Never expose a library record (notes,
+  // project paths or other local data) to an imported post.
+  const geometry={};
+  for(const key of ['cornerRadius','shankDiameter','bodyLength','reach','taperAngle','tipDiameter',
+    'vAngle','drillTipDiameter','threadPitch']){
+   if(Number.isFinite(q[key]))geometry[key]=q[key];
+  }
+  for(const key of ['drillKind','toolDescription','toolComment']){
+   if(typeof q[key]==='string'&&/^[A-Za-z0-9 _.,+-]{1,80}$/.test(q[key]))geometry[key]=q[key];
+  }
+  return {...geometry,values,events,setupChange,coolant,exact:q.pathControl==='exact'||!p.continuous,rotary:!!result.customRotary,
+   operation:q.operation,toolType:q.tool,flute:q.flute,flutes:q.flutes,feed:q.feed,plunge:q.plunge};
+ });
+ return {source:p.cps.source,config:{sections,values:p.cps.values,programName:p.programName,programNumber:p.programNumber}};
+}
+function prepareCpsJob(entries,p,options){
+ // Only pass the requested state to the script. The native M-code wrapper
+ // must never be applied to a CPS stream, even for a multi-operation job.
+ const task=cpsTask(entries,p,checkCpsCoolant(p,options.coolant));
+ const context=cpsPositioning(entries,task.config.sections,p,options);
+ if(context.returnAxes)task.config.returnAxes={...context.returnAxes};
+ task.diagnostics=true;
+ return {task,context};
+}
+function checkedCps({text,warnings},task,p,context,options){
+ if(typeof text!=='string'||!text||text.length>8388608||/\r(?!\n)/.test(text))throw Error('CPS · invalid output');
+ // Only the verifier sees normalized records. All consumers of the public
+ // lines API join with LF, so retain CRs, empty records and the final empty
+ // item when (and only when) the post actually emitted a final newline.
+ const records=text.replace(/\r?\n$/,'').split(/\r?\n/,250001);
+ if(records.length>250000)throw Error('CPS · output limit');
+ verifyCpsOutput(Object.freeze(records),task.config.sections,p,context);
+ options.signal?.throwIfAborted();
+ if(typeof options.onCpsReport==='function'){
+  const {dialect,method,workOffset,tools,safeZ,parkZ,parkXY,requirements}=context;
+  options.onCpsReport({dialect,method,workOffset,tools,safeZ,parkZ,parkXY,requirements:[...requirements],
+   warnings:[...context.warnings,...warnings.map(code=>({kind:'script',code,line:0}))]});
+ }
+ return text.split('\n');
+}
+function outputProfile(profile,{retractMethod,machineReturn}){
+ const p=validateProfile(profile);
+ // Unlike native posts, CPS scripts must emit every return themselves.
+ // Never insert a machine command, not even for a known post name.
+ if(machineReturn!=null||['G28','G53'].includes(retractMethod)){
+  if(!p.cps?.dialect||!['G28','G53'].includes(retractMethod)||!machineReturn)problem('G28 / G53');
+ }
+ if(p.cps)return cpsRetractProfile(p,retractMethod);
+ if(retractMethod!==undefined&&retractMethod!=='clearanceHeight')problem('G28 / G53');
+ return p;
+}
+export async function cpsJobLines(jobs,profile,options={}){
+ const p=outputProfile(profile,options),entries=entriesFor(jobs,p,options);
+ const {task,context}=prepareCpsJob(entries,p,options);
+ return checkedCps(await runCpsSandbox(task,options.signal),task,p,context,options);
+}
+export async function cpsTargetLines(r,profile,options={}){
+ if(r.rotaryNC&&r.rotaryNC.postProcessor!==profile.id)problem('mixed post revisions');
+ const operations=r.rotaryNC?customRotaryEntries(r.rotaryNC,profile):r.operations??[
+  {result:r,toolNumber:options.toolNumber,name:options.operationName}
+ ];
+ return cpsJobLines([{program:{operations},workOffset:options.workOffset}],profile,{...options,single:!r.operations&&!r.rotaryNC});
+}
 export function* customProgramLines(jobs,profile,options={}){
- const p=validateProfile(profile),entries=entriesFor(jobs,p,options);
+ const p=outputProfile(profile,options),entries=entriesFor(jobs,p,options);
+ if(p.cps){
+  const {task,context}=prepareCpsJob(entries,p,options);
+  yield* checkedCps(runCpsLocal(task),task,p,context,options);
+  return;
+ }
  // Fully preflight before allowing even a truncated preview to escape.
  for(const line of emit(entries,p)){/* no buffering */}
  yield* emit(entries,p);
 }
-export function customRotaryLines(seq,profile){
+export function customRotaryLines(seq,profile,options={}){
  const operations=customRotaryEntries(seq,profile);
- return customProgramLines([{program:{operations},workOffset:'G54'}],profile);
+ return customProgramLines([{program:{operations},workOffset:'G54'}],profile,options);
 }
-export function previewCustom(profile,kind='linear'){
+export function previewCustom(profile,kind='linear',options={}){
  const p=validateProfile(profile);
- if(['indexed','simultaneous'].includes(kind))return [...customRotaryLines(customRotarySample(kind),p)].join('\n')+'\n';
+ const preview=jobs=>cpsJobLines(jobs,p,options).then(lines=>lines.join('\n'));
+ if(p.cps&&['indexed','simultaneous'].includes(kind)){
+  const operations=customRotaryEntries(customRotarySample(kind),p);
+  return preview([{program:{operations},workOffset:'G54'}]);
+ }
+ if(p.cps&&kind==='drill'){
+  const result=generate(demo(),{operation:'drill',tool:'drill',diameter:4,drillAngle:118,flute:15,drillCycle:'peck',
+   drillPeck:4,drillRetract:2,top:0,safe:10,areaMode:'stock',originRef:'stock',limitBottomRef:'custom',
+   limitBottomOffset:-10,resolution:.5,step:1,feed:300,plunge:150,rpm:3000,drillHoles:[{kind:'manual',xy:[8,6]}]});
+  return preview([{program:{operations:[{result,toolNumber:1,name:'Drill'}]},workOffset:'G54'}]);
+ }
+ if(['indexed','simultaneous'].includes(kind))return [...customRotaryLines(customRotarySample(kind),p,options)].join('\n')+'\n';
  if(!['linear','arcs','tools','origins'].includes(kind))problem('sample');
  function entry(n){
   const origin={position:[0,0,0]},params={operation:'parallel',tool:n===1?'flat':'ball',diameter:4,flute:12,step:1,safe:5,top:0,feed:600,plunge:150,rpm:10000,meshTolerance:.1,pathControl:'continuous'};
@@ -206,5 +307,6 @@ export function previewCustom(profile,kind='linear'){
  }
  const jobs=[{workOffset:'G54',program:{operations:kind==='tools'?[entry(1),entry(2)]:[entry(1)]}}];
  if(kind==='origins')jobs.push({workOffset:'G55',program:{operations:[entry(1)]}});
- return [...customProgramLines(jobs,p)].join('\n')+'\n';
+ if(p.cps)return preview(jobs);
+ return [...customProgramLines(jobs,p,options)].join('\n')+'\n';
 }

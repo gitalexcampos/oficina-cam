@@ -3,7 +3,7 @@ import {initMachineLibraryUI} from '../../../src/machines/machine-library-ui.js'
 import {defaultMachineProfile,defaultProjectMachine} from '../../../src/machines/machine-profile.js';
 import {readMachineLibrary,saveLibraryMachine,serializeMachineLibrary} from '../../../src/machines/machine-library.js';
 
-function harness(){
+function harness(getLanguage){
  const nodes=new Map(),data=new Map(),listeners=new Map(),applied=[];let current=defaultProjectMachine(),busy=false;
  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};
  function element(tag='div'){return {tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},textContent:'',hidden:false,disabled:false,get value(){return this._value??'';},set value(v){this._value=String(v);},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},setAttribute(k,v){this.attributes[k]=v;},querySelector:s=>nodes.get(s.replace(/^#/,'')),get innerHTML(){return this.html??'';},set innerHTML(html){this.html=html;for(const m of html.matchAll(/<([a-z]+)\b([^>]*\bid="([^"]+)"[^>]*)>/g)){const el=element(m[1]);el.id=m[3];el.hidden=/\bhidden(?:\s|$)/.test(m[2]);nodes.set(el.id,el);}},click(){if(!this.disabled)return this.onclick?.();}};}
@@ -11,7 +11,7 @@ function harness(){
  // The hidden A-axis hardware form stays lazy. Reading XYZ edits must keep
  // the validated A snapshot without loading the optional renderer.
  globalThis.IntersectionObserver=class{observe(){} disconnect(){}};
- const ui=initMachineLibraryUI({storage,getCurrent:()=>current,onApply:value=>{current=structuredClone(value);applied.push(value);},isBusy:()=>busy});
+ const ui=initMachineLibraryUI({getLanguage,storage,getCurrent:()=>current,onApply:value=>{current=structuredClone(value);applied.push(value);},isBusy:()=>busy});
  return {ui,nodes,data,storage,listeners,applied,get current(){return current;},set current(v){current=v;},set busy(v){busy=v;},field:key=>nodes.get('machine-'+key),apply:()=>nodes.get('machine-form').onsubmit({preventDefault(){}})};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -76,4 +76,33 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(enabled.checked,true);assert.equal(h.field('tapping-overrun').value,'0.8');assert.equal(h.field('tapping-reversible').checked,true);
  await h.field('new').click();assert.equal(enabled.checked,false);assert.equal(h.field('tapping-overrun').value,'');
 }
-console.log('PASS: machine library CRUD, holder measurements, independent project snapshots, defaults, inherited axis limits, inline errors and concurrent edits.');
+{
+ let language='en';
+ const h=harness(()=>language),enabled=h.field('retract'),panel=h.field('retract-fields'),xy=h.field('retract-xy');
+ assert.equal(enabled.checked,false);assert.ok(panel.hidden&&panel.disabled);
+ const labels=new Set();
+ for(language of ['pt','en','de','it','fr','ru','es']){
+  h.ui.language();labels.add(h.field('retract-label').textContent);
+  assert.match(h.field('retract-stored').textContent,/G28/);
+ }
+ assert.equal(labels.size,7);
+ enabled.checked=true;enabled.onchange();
+ assert.ok(!panel.hidden&&!panel.disabled);
+ for(const key of ['minZ','maxZ','parkZ','storedZ','x','y'])assert.equal(h.field('retract-'+key).value,'');
+ h.apply();await tick();assert.equal(h.applied.length,0,'blank limits are not zero');
+ h.field('retract-minZ').value=-90;h.field('retract-maxZ').value=0;h.field('retract-storedZ').value=0;
+ h.apply();await tick();assert.deepEqual(h.current.retractReference,{minZ:-90,maxZ:0,storedZ:0});
+ xy.checked=true;xy.onchange();
+ const parkXY={minX:-255,minY:-75,maxX:0,maxY:25,x:-1,y:5};
+ for(const [key,value] of Object.entries(parkXY))h.field('retract-'+key).value=value;
+ h.apply();await tick();assert.equal(h.applied.length,1,'XY requires G53 Z');
+ h.field('retract-parkZ').value=-4;h.apply();await tick();
+ assert.deepEqual(h.current.retractReference,{minZ:-90,maxZ:0,parkZ:-4,storedZ:0,parkXY});
+ await h.field('save').click();assert.deepEqual(readMachineLibrary(h.storage)[0].retractReference,h.current.retractReference);
+ await h.field('new').click();assert.equal(enabled.checked,false);assert.equal(h.field('retract-x').value,'');
+ h.ui.resetToProject();assert.equal(xy.checked,true);assert.equal(h.field('retract-storedZ').value,'0');
+ enabled.checked=false;enabled.onchange();h.apply();await tick();
+ assert.equal(h.current.retractReference,undefined);
+ assert.ok(h.field('retract-xy-fields').disabled);
+}
+console.log('PASS: machine library CRUD, holder measurements, independent project snapshots, defaults, inherited axis limits, retract references, inline errors and concurrent edits.');

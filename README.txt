@@ -1,4 +1,4 @@
-OFICINA CAM 0.96.0
+OFICINA CAM 0.97.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.96.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.96.0
+Arquivos da versão 0.97.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.0
 
 MANUAIS ILUSTRADOS
 
@@ -19,12 +19,11 @@ Français     https://app.oficinacam.com/manual-fr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.96.0
+NOVIDADES DA VERSÃO 0.97.0
 
-- Crie e teste pós-processadores personalizados offline. Comece com os exemplos FANUC e SINUMERIK ou crie um cadastro do zero. Salve a revisão no projeto e compartilhe arquivos .ofpost.
-- Exporte operações compatíveis para o MASSO G3. No Estlcam, confira a saída lateral da fresa rabo de andorinha e confirme que ela está livre antes da subida.
-- No Desbaste 2D, termine cada cavidade antes de avançar para a próxima ou percorra todas por camada.
-- Prepare furos e assentos para parafusos, frese roscas e use rosqueamento rígido nas máquinas compatíveis. Confira a ferramenta, o sincronismo do spindle e os limites do pós.
+- Importe scripts .cps compatíveis do Fusion na biblioteca de pós-processadores. Os perfis .ofpost continuam disponíveis. Confira a ferramenta, os arcos XY opcionais e a refrigeração na prévia.
+- Escolha a altura de segurança ou os retornos de máquina compatíveis. O Estlcam nativo oferece opções de M6, saídas auxiliares e pausa para ajustar a rotação.
+- Posicione entradas e saídas e escolha a ordem de usinagem no Desbaste 2D e 3D. Confira na simulação as melhorias de cobertura da Crista Constante e das ligações do Paralelo 3D.
 
 Veja a apresentação ilustrada em https://app.oficinacam.com/manual.html#novidades
 
@@ -163,10 +162,11 @@ PÓS-PROCESSAR E CONFERIR O G-CODE
 
 O programa admite até 20 operações. Use as setas da árvore para reordenar. O tempo no rodapé inclui as operações salvas, mesmo desmarcadas. Com cálculos pendentes, o total é parcial. A simulação e a exportação usam as operações marcadas na ordem da árvore.
 
-Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert e Estlcam. A saída usa milímetros. Confira o zero da peça e a compatibilidade de cada movimento.
+Em Pós-processar, confira o controlador do projeto. As opções incluem Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert, MASSO G3 e Estlcam. A saída usa milímetros. Confira o zero da peça e a compatibilidade de cada movimento.
 
 - Mach3 (.tap) é a seleção inicial. A primeira ferramenta deve estar montada e zerada corretamente. A seleção T inicial não solicita M6. Para trocar, confira a retração, a parada do spindle e o comando Tn M6. Verifique a configuração de troca, os macros M6 e o plugin da controladora. Preserve XY e restabeleça a referência Z da ponta no mesmo G54. Confira os modos G61 e G64 no arquivo.
-- GRBL 1.1 e Estlcam (.nc) exigem a mesma ferramenta física e o mesmo T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas.
+- GRBL 1.1 (.nc) exige a mesma ferramenta física e o mesmo T por arquivo. Exporte os grupos consecutivos na ordem correta. Troque e zere a ferramenta entre programas.
+- Estlcam usa uma ferramenta por padrão. Em sequências XYZ compatíveis, escolha M6 Tn para a versão 12 ou M6 (Tn) para a antiga. Confira o zero da ponta e o retorno na pausa M00. Nunca eleve a fresa rabo de andorinha dentro do canal.
 - LinuxCNC (.ngc) e FluidNC (.nc) usam por padrão uma ferramenta por arquivo, sem comandos de refrigeração. No XYZ, aceitam G54 a G59 e G59.1, G59.2 e G59.3. Confira o firmware do FluidNC. A referência consultada foi a versão 4.1.1.
 - Use M0 apenas com ferramentas pré-ajustadas ao mesmo comprimento. Como alternativa, habilite Tn M6 apenas para operações XYZ já adicionadas em uma única configuração sem rotativo. No LinuxCNC, confira a tabela de ferramentas e a compensação G43 Hn após M6. No FluidNC, exija uma macro ou trocador configurado que preserve ou ajuste o comprimento e retorne em segurança. Sem configuração ou com a ferramenta já ativa, M6 pode prosseguir sem pausa.
 - Com saídas de refrigeração configuradas, M7 usa névoa e M8 usa fluido. M9 desliga a refrigeração antes da parada.

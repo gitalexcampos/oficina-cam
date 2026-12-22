@@ -1,5 +1,5 @@
 import {refreshCustomPosts} from './custom-ui.js';
-import {getPostProcessor,postProcessors} from './post-processors.js';
+import {getPostProcessor,postProcessors,cpsSupportsCoolant} from './post-processors.js';
 
 const mach3PauseNote='Desmarcada, a troca usa Tn M6. Marcada, o programa retrai, desliga o spindle e pausa em M0, sem chamar a macro M6. Use pontas pré-ajustadas à mesma altura. Confira a parada do spindle e preserve XYZ/A e G54 até retomar.';
 const indexedDdcsNote='3 eixos e 3+1 indexado. Sem G93 simultâneo. A suavização depende do firmware. Zere a ponta no G54 sem compensação ativa.';
@@ -10,7 +10,7 @@ export const postProcessorNotes=Object.freeze({
  ddcs31:'G93 simultâneo exige firmware 2019-05-27-111 ou mais recente. A suavização depende do firmware. Zere a ponta no G54 sem compensação ativa.',
  ddcs41:indexedDdcsNote,
  ddcsexpert:indexedDdcsNote,
- estlcam:'XYZ absoluto. Exporte uma configuração e uma ferramenta por arquivo. No Estlcam, confira mm e mm/min, ajuste o zero manualmente e configure a espera para o spindle atingir a rotação de corte.',
+ estlcam:'Estlcam XYZ · Uma configuração por arquivo. Confira mm, mm/min, zero da ponta e atraso de partida do spindle no controlador.',
  masso:'MASSO G3 · XYZ e eixo A em graus. Uma ferramenta por arquivo por padrão. Confira a origem e a ferramenta ativa. Sem parada exata.',
  grbl:'GRBL 1.1 · avanços em mm/min, centros de arco incrementais. Sem M6 e sem G64. Monte a fresa e zere a ponta no G54 antes de iniciar.',
  linuxcnc:'LinuxCNC · G64 P até 0,01 mm e Q0 em XYZ contínuo. A simulação não reproduz a suavização. Sem M6, zere a ponta com G49. Para 3+1 ou G93 simultâneo, use A em graus, WRAPPED_ROTARY=0 e eixo sem trava de indexação.'
@@ -59,12 +59,26 @@ export function renderPostProcessorUI(document,id){
  const rotaryNote=document.getElementById('post-masso-rotary-note');
  if(rotaryNote)rotaryNote.hidden=true;
  const exitNote=document.getElementById('estlcam-exit-note');
- if(exitNote)exitNote.hidden=post.id!=='estlcam';
+ const estlcam=post.id==='estlcam';
+ if(exitNote)exitNote.hidden=!estlcam;
+ const estlGroup=document.getElementById('post-estlcam-field');
+ if(estlGroup)estlGroup.hidden=!estlcam;
+ for(const id of ['post-estlcam-change','post-estlcam-output']){
+  const input=document.getElementById(id),note=document.getElementById(id+'-note');
+  if(note)note.hidden=true;
+  if(input){
+   input.disabled=!estlcam;
+   input.value='off';
+   input.onchange=()=>{if(note)note.hidden=input.value==='off';};
+  }
+ }
+ const rpm=document.getElementById('post-estlcam-rpm');
+ if(rpm){rpm.checked=false;rpm.disabled=!estlcam;}
  set('view-post-processor',post.name);set('tree-post-processor',post.name);
  const manual=document.getElementById('mach3-tool-change-note');if(manual)manual.hidden=post.id!=='mach3';
  const canPause=post.manualPause===true;
  set('post-manual-pause-note',post.id==='mach3'?mach3PauseNote:'O padrão é uma fresa por arquivo. Esta opção desliga o spindle e pausa em M0 para a troca, sem M6 ou ATC. Use apenas pontas pré-ajustadas à mesma altura. Teste antes no controlador se a pausa e a retomada mantêm XYZ/A e G54 sem religar o spindle antes de M3.');
- const single=document.getElementById('post-tool-change-note');if(single)single.hidden=post.supportsToolChanges||canPause;
+ const single=document.getElementById('post-tool-change-note');if(single)single.hidden=post.supportsToolChanges||canPause||estlcam;
  const pauseGroup=document.getElementById('post-manual-pause-field');if(pauseGroup)pauseGroup.hidden=!canPause;
  // Do not carry the opt-in across controller changes or project restores.
  const cycles=document.getElementById('post-masso-cycles'),cyclesGroup=document.getElementById('post-masso-cycles-field');
@@ -75,7 +89,12 @@ export function renderPostProcessorUI(document,id){
  if(arcs){arcs.checked=false;arcs.disabled=!post.ddcsIndexed;}
  const coolant=document.getElementById('post-coolant'),coolantGroup=document.getElementById('post-coolant-field');
  if(coolantGroup)coolantGroup.hidden=!post.coolant;
- if(coolant){coolant.value='off';coolant.disabled=!post.coolant;}
+ if(coolant){
+  coolant.value='off';coolant.disabled=!post.coolant;
+  for(const option of coolant.options??[]){
+   option.disabled=!!post.profile?.cps&&!cpsSupportsCoolant(post.profile,option.value);
+  }
+ }
  const pause=document.getElementById('post-manual-pause'),managed=document.getElementById('post-controller-tools');
  const managedGroup=document.getElementById('post-controller-tools-field'),managedNote=document.getElementById('post-controller-tools-note');
  if(managedGroup)managedGroup.hidden=!post.controllerTools;

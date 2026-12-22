@@ -23,7 +23,8 @@ for (const html of [web, portable]) {
  assert.ok(html.indexOf('<script>') > html.indexOf('<body'));
 }
 
-for (const id of ['opencv-worker-source', 'opencv-license', 'portable-cad-worker', 'portable-cad-licenses']) {
+assert.match(read(site,'cps-worker.js'),/installCpsApi/);
+for (const id of ['opencv-worker-source', 'opencv-license', 'portable-cad-worker', 'portable-cad-licenses','oficina-cps-worker']) {
  const marker = '<script type="text/plain" id="' + id + '">';
  assert.equal(web.includes(marker), false, id + ' should load separately on Pages');
  const at = portable.indexOf(marker);

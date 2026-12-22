@@ -1,6 +1,7 @@
 import {listProfiles,seedDefaultPosts} from './custom-profiles.js';
 import {customEditorText} from './custom-editor-i18n.js';
 import {openCustomEditor} from './custom-editor.js';
+import {cpsMachineNotice} from './cps-editor.js';
 import {getPostProcessor} from './post-processors.js';
 
 const notices=[
@@ -25,14 +26,14 @@ export function refreshCustomPosts(doc,post,language=doc.documentElement?.lang?.
  for(const item of profiles){
   const option=doc.createElement('option');
   option.value=item.id;option.dataset.customProfile='';
-  option.textContent=(item.id===post.id&&!saved?t('project'):t('library'))+' · '+item.name+' · '+item.version;
+  option.textContent=(item.id===post.id&&!saved?t('project'):t('library'))+(item.cps?' · CPS':'')+' · '+item.name+' · '+item.version;
   selector.append(option);
  }
  selector.value=post.id;
  const note=doc.getElementById('custom-post-notice');
  if(note){
   note.hidden=!post.custom;
-  note.textContent=notices[['pt','en','es','de','it','fr','ru'].indexOf(language)]??notices[1];
+  note.textContent=cpsMachineNotice(post.profile,language,false)||notices[['pt','en','es','de','it','fr','ru'].indexOf(language)]||notices[1];
  }
 }
 export function bindCustomPosts(doc,current,language,subscribe,report){

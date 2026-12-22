@@ -14,15 +14,17 @@ import {chooseOBJUnit} from '../importers/obj-import-ui.js';
 import {getPostProcessor,postRotaryLines} from '../postprocessors/post-processors.js';
 import {customErrorText} from '../postprocessors/custom-editor-i18n.js';
 import {bindCustomPosts,refreshCustomPosts} from '../postprocessors/custom-ui.js';
-import {customRotaryLines} from '../postprocessors/custom-program.js';
+import {customRotaryLines,cpsTargetLines} from '../postprocessors/custom-program.js';
+import {showCpsReport} from '../postprocessors/cps-editor.js';
 import {renderPostProcessorUI,renderPostLanguageUI,renderMassoMotionUI} from '../postprocessors/post-processor-ui.js';
+import {bindRetractPanel} from '../postprocessors/retract-ui.js';
 import {getDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../desktop/desktop.js';
 import {initBrandUI} from './brand.js';
 import {initWebVersionUI} from './web-version.js';
 import {initHelpMenu} from '../ui/help-menu.js';
 import {initSpaceMouseAutoConnect} from '../ui/spacemouse-auto.js';
 import {initStartupUI} from './startup.js';
-import {setupProgramLines,setupOffsetLines} from '../postprocessors/setup-program.js';
+import {setupProgramLines,setupOffsetLines,cpsSetupLines} from '../postprocessors/setup-program.js';
 import {setupStockSeed} from '../projects/configuration-stock.js';
 import {updatedSetupBook,configurationWorkMessage,setupOutputJobs,setupHistory,markSetupResult,invalidateStockSessions} from '../projects/configuration-work.js';
 import {initConfigurationMachining} from '../ui/configuration-machining.js';
@@ -127,6 +129,7 @@ try{recoverAppSettingsImport(appStorage());}catch(error){
 }
 initBrandUI();
 let selectedPostProcessor='mach3';
+let retractPanel=null;
 let fixtureManager=null,fixturePointer=null;
 const fixtureResultIds=new WeakMap();let fixtureNextResultId=1;
 let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
@@ -692,6 +695,7 @@ function setProjectPostProcessor(id,{dirty=true}={}){
  if(typeof cylTrace!=='undefined'&&cylTrace&&!post.inverseTime&&!projectRestoring&&(entries.some(isWrapped)||operation==='trace'&&cylTrace.read()||operation==='parallel'&&cylTrace.surface.current()))throw Error(cylTrace.t('post'));
  if(typeof rotary!=='undefined'&&rotary&&!post.indexed&&!projectRestoring)throw Error(rotaryUI.tr('post'));
  const next=post.id,changed=next!==selectedPostProcessor;selectedPostProcessor=next;renderPostProcessorUI(document,next);if(changed&&dirty)markProjectChanged();
+ if(typeof retractPanel!=='undefined')retractPanel?.update(true);
  if(changed&&dirty&&typeof operation!=='undefined'&&operation==='tap')updateDrillingUI();
  if(changed&&dirty&&typeof sim!=='undefined'&&sim?.result?.motionPost)prepareSimulation(sim.result);
 }
@@ -701,7 +705,7 @@ function exportLines(r){
  if(r.tapping||r.operations?.some(entry=>entry.result?.tapping))options.machine=selectedMachine;
  if(r.rotaryNC){
   if(r.rotaryNC.postProcessor!==selectedPostProcessor)throw Error('Pós-processador alterado. Tente exportar novamente.');
-  if(selectedPostProcessor.startsWith('custom-'))return customRotaryLines(r.rotaryNC,getPostProcessor(selectedPostProcessor).profile);
+  if(selectedPostProcessor.startsWith('custom-'))return customRotaryLines(r.rotaryNC,getPostProcessor(selectedPostProcessor).profile,options);
   return r.rotaryNC.lines(options);
  }
  if(selectedPostProcessor.startsWith('custom-')){
@@ -710,55 +714,76 @@ function exportLines(r){
   options.operationName=$('operation-name').value||r.p.operation;
   return r.operations?programGcodeLines(r,options):gcodeLines(r,options);
  }
+ if(!r.operations&&options.estlcamChange&&options.estlcamChange!=='off'){
+  r=createProgram([{result:r,toolNumber:Number($('tool-number').value),name:$('operation-name').value}]);
+ }
  const lines=r.operations?programGcodeLines(r,options):gcodeLines(r,options);
  return typeof setupOffsetLines==='function'?setupOffsetLines(lines,activeWorkOffset(),options.language,options.postProcessor):lines;
 }
 function postExportOptions(){
  return {postProcessor:selectedPostProcessor,language:$('post-english').checked?'en':getLanguage(),
+  ...(typeof retractPanel!=='undefined'&&retractPanel?retractPanel.options():{}),
+  ...(selectedPostProcessor==='estlcam'?{estlcamChange:$('post-estlcam-change')?.value??'off',
+   estlcamOutput:$('post-estlcam-output')?.value??'off',estlcamRpmPause:$('post-estlcam-rpm')?.checked===true}:{}),
   manualPause:$('post-manual-pause')?.checked===true,controllerTools:$('post-controller-tools')?.checked===true,
   massoCycles:selectedPostProcessor==='masso'&&$('post-masso-cycles')?.checked===true,
   coolant:$('post-coolant')?.value??'off',ddcsArcs:$('post-ddcs-arcs')?.checked===true};
 }
-function previewCode(r){let text='';for(const chunk of ncTextChunks(exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
-// Both preview (including copyable code) and download go through this gate.
-// Simulation builds the same verified geometry but needs no export consent.
+function previewCode(r,lines){let text='';for(const chunk of ncTextChunks(lines??exportLines(r))){text+=chunk;if(text.length>180000)return {text:text.slice(0,180000),limited:true};}return {text,limited:false};}
+// Preview and download check the same NC records. Advisories stay in the UI.
 async function checkedOutputTarget(preview){
+ if(typeof showCpsReport==='function')showCpsReport(document,null,getLanguage());
  const r=exportTarget();
- const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,selectedPostProcessor,$('post-manual-pause')?.checked,$('post-controller-tools')?.checked,$('post-coolant')?.value,$('post-ddcs-arcs')?.checked,$('post-masso-cycles')?.checked]);
+ const identity=()=>JSON.stringify([fixtureTargetIdentity(),projectRevision,selectedMachine,postExportOptions(),$('tool-number')?.value]);
  const key=identity();
+ async function checked(){
+  const profile=selectedPostProcessor.startsWith('custom-')&&getPostProcessor(selectedPostProcessor).profile;
+  if(!profile?.cps)return {r};
+  let report;
+  const lines=await cpsTargetLines(r,profile,{...postExportOptions(),workOffset:activeWorkOffset(),toolNumber:Number($('tool-number').value),
+   onCpsReport:value=>{report=value;},fixtures:fixtureManager?.getFixtures()??[],machine:selectedMachine,uiLanguage:getLanguage(),
+   operationName:$('operation-name').value||r.p?.operation});
+  if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
+  return {r,lines,notice:showCpsReport(document,report,getLanguage())};
+ }
  if(typeof verifyCurrentStock==='function')verifyCurrentStock(r);
  await fixtureManager?.assertExport(r);
  if(!r.rotaryNC){
   if(key!==identity())throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
-  return r;
+  return checked();
  }
  const decision=await rotaryUI.confirmOutput(preview,r.rotaryNC);
  if(decision==='cancel')return;
  if(key!==identity())throw Error(rotaryUI.tr('outputChanged'));
  if(decision==='review')camWorkspace.open('setup','machine',{force:true});
- if(decision==='proceed')return r;
+ if(decision==='proceed')return checked();
 }
 $('export').onclick=async()=>{
  try{
-  const r=await checkedOutputTarget(false);
-  if(!r)return;
+  const output=await checkedOutputTarget(false);
+  if(!output)return;
+  const {r,lines}=output;
   const post=getPostProcessor(selectedPostProcessor);
   const name=(r.operations?'oficina-operacoes-selecionadas':'oficina-'+r.p.operation)+'-'+post.id+'.'+post.extension;
-  const blob=new Blob(Array.from(ncTextChunks(exportLines(r))),{type:'text/plain'});
+  const blob=new Blob(Array.from(ncTextChunks(lines??exportLines(r))),{type:'text/plain'});
   if(await saveDownload(blob,name,{kind:'gcode'}))status('G-code salvo: '+name,'success');
  }catch(e){status(selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message,'error');}
 };
 $('code').onclick=async()=>{
  try{
-  const r=await checkedOutputTarget(true);
-  if(!r)return;
+  const output=await checkedOutputTarget(true);
+  if(!output)return;
+  const {r,lines}=output;
   $('modalbody').replaceChildren();
   const h=document.createElement('h2');
   h.textContent=(r.operations?selectedOperationsLabel(r.operations.filter(e=>e.result?.jointStage!=='rough'&&e.result?.formStage!=='rough').length):'Operação atual')+' · '+getPostProcessor(selectedPostProcessor).name;
-  const pre=document.createElement('pre'),preview=previewCode(r);
+  const pre=document.createElement('pre'),preview=previewCode(r,lines);
   pre.textContent=preview.text;$('modalbody').append(h);
+  if(output.notice)$('modalbody').append(output.notice.cloneNode(true));
   if(preview.limited){const note=document.createElement('p');note.className='hint';note.textContent='Prévia limitada. O arquivo exportado contém todo o código.';$('modalbody').append(note);}
   $('modalbody').append(pre);$('modal').showModal();
+  // Replace a previous export error only after a new preview succeeded.
+  if($('calculation-status').dataset.kind==='error')status(h.textContent+' · G-code');
  }catch(e){status(selectedPostProcessor.startsWith('custom-')?customErrorText(e,getLanguage()):e.message,'error');}
 };
 $('close').onclick=()=>$('modal').close();
@@ -825,6 +850,7 @@ function adaptiveEngagementStatus(result){
   +(a.unreachableContours>0?' Há regiões com material restante. Confira a simulação.':'');
 }
 function renderProgram(){
+ if(typeof retractPanel!=='undefined')retractPanel?.update();
  const motionPost=typeof selectedPostProcessor==='undefined'?'mach3':selectedPostProcessor;
  if(motionPost==='masso'&&typeof renderMassoMotionUI==='function'){
   const indexed=typeof rotary!=='undefined'&&!!rotary;
@@ -1515,6 +1541,8 @@ function updateAreaUI(){
  if(typeof leadUI!=='undefined'&&leadUI){leadUI.sync();camWorkspace?.syncLinkingTab?.();}
  if(typeof assemblyTargets!=='undefined')assemblyTargets?.sync();
  updateProfileUI();
+ if(typeof leadUI!=='undefined'&&leadUI?.syncDovetail)
+  leadUI.syncDovetail(model,$('tool').value==='dovetail'&&leadUI.available()?readParameters():null);
  const mode=$('areaMode').value,cavity=mode==='cavity',faces=mode==='faces';
  const sharedCAD=faces&&['adaptive3d','parallel','zContour','scallop'].includes(operation)&&(model.assemblyParts?hasAssemblySTEP():projectSource?.step)&&model.cadFaceRanges?.length;
  const cadParallel=faces&&operation==='parallel'&&(model.assemblyParts?hasAssemblySTEP():projectSource?.step);
@@ -3206,6 +3234,13 @@ renderPostProcessorUI(document,selectedPostProcessor);
 renderPostLanguageUI(document,getLanguage());
 subscribeLanguage(language=>renderPostLanguageUI(document,language));
 bindCustomPosts(document,()=>selectedPostProcessor,getLanguage,subscribeLanguage,status);
+retractPanel=bindRetractPanel(document,()=>({
+ post:getPostProcessor(selectedPostProcessor),machine:selectedMachine,wcs:activeWorkOffset(),language:getLanguage(),
+ rotary:!!rotary||!!(camWorkspace?.currentWorkbench&&camWorkspace.currentWorkbench()!=='xyz'),
+ entries:entries.length?selectedEntries():result?[{result}]:[],identity:fixtureTargetIdentity(),
+ controllerTools:$('post-controller-tools')?.checked,cycles:$('post-masso-cycles')?.checked,
+ fixtures:fixtureManager?.getFixtures()??[]
+}),subscribeLanguage);
 initContextHelp();
 if(getDesktop())getDesktop().setMCPHandlers(createMCPApplication(mcpApplicationPorts()));
 if(getDesktop()){
@@ -3373,11 +3408,19 @@ async function outputSetups(ids,preview){
   const jobs=setupOutputJobs(book,live,ids,selectedPostProcessor,selectedMachine);
   const post=getPostProcessor(selectedPostProcessor);
   const options=postExportOptions();
-  const chunks=ncTextChunks(setupProgramLines(jobs,options));
+  const revision=projectRevision,exportKey=JSON.stringify(options);
+  let report;
+  if(post.profile?.cps)showCpsReport(document,null,getLanguage());
+  const lines=post.profile?.cps?await cpsSetupLines(jobs,{...options,onCpsReport:value=>{report=value;}}):setupProgramLines(jobs,options);
+  if(post.profile?.cps&&(revision!==projectRevision||activeProjectTab()?.configurationBook!==book||selectedPostProcessor!==post.id||projectTabsBusy||projectRestoring||exportKey!==JSON.stringify(postExportOptions())))
+   throw Error(translateText('O projeto mudou durante a troca de configuração. Tente novamente.'));
+  const notice=report&&showCpsReport(document,report,getLanguage());
+  const chunks=ncTextChunks(lines);
   if(preview){
    const title=document.createElement('h2'),pre=document.createElement('pre');
    title.dataset.i18nSkip='';title.textContent=post.name+' · '+jobs.map(job=>job.workOffset+' '+job.name).join(' → ');
    const body=$('modalbody');body.replaceChildren(title);
+   if(notice)body.append(notice.cloneNode(true));
    let code='';
    for(const chunk of chunks){
     code+=chunk;

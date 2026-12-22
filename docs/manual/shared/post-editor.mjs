@@ -1,5 +1,6 @@
 import {customEditorText} from '../../../src/postprocessors/custom-editor-i18n.js';
 import {translateText} from '../../../src/i18n/i18n.js';
+import {postCpsLinks,postCpsSections} from './post-cps.mjs';
 
 // Keep the names of tabs, controls and sample paths in sync with the editor.
 const tabs=['general','moves','axes','tools','power','coordinates','format','sequences','preview'];
@@ -22,6 +23,7 @@ export function postEditorChapter(lang){
   id:'pos-processadores',title:t('title'),summary:d.summary,
   html:`<p>${rich(d.intro)}</p>
    <p><a href="#pos-fanuc">${d.tutorial}</a> · <a href="#pos-codigos">${d.links[0]}</a> · <a href="#pos-operacoes">${d.links[1]}</a> · <a href="#gcode">${d.links[2]}</a></p>
+   ${postCpsLinks(lang)}
    ${section('inicio',0)}${steps(d.start)}
    <p class="note">${rich(d.native)}</p>
    ${section('abas',1)}${table(d.tabHead,tabs.map(t),d.tabs)}
@@ -42,6 +44,7 @@ G1 X5.000 Y4.000 Z-1.000 F600.000</code></pre>
    <ul><li><a download="fanuc-0i-mf-plus.ofpost" href="{{example:fanuc}}">FANUC 0i-MF Plus · XYZ (.ofpost)</a> — ${d.fanuc}</li>
    <li><a download="sinumerik-828d.ofpost" href="{{example:siemens}}">Siemens SINUMERIK 828D · XYZ (.ofpost)</a> — ${d.siemens}</li></ul>
    <p>${rich(d.check)}</p>
+   ${postCpsSections(lang)}
    ${section('erros',5)}${table(d.faultHead,d.faults,d.fixes)}`
  };
 }
@@ -72,7 +75,7 @@ const copy={
    'Escolha um exemplo e compare %before e %after. A prévia e a exportação usam o mesmo motor, com dados diferentes.'
   ],
   syntax:'Clique em um comando, abra %variables e selecione o evento. Clique na variável para inseri-la no campo ativo. Escreva um movimento por linha. Eventos de preparação e troca aceitam várias linhas. O exemplo mostra o modelo e, abaixo, uma possível saída.',
-  words:'Use as chaves literalmente e não traduza os identificadores. O editor aceita dados e modelos declarativos, sem JavaScript. Se um movimento não tiver X ou Y, o motor omite essas palavras. Uma variável obrigatória sem valor bloqueia a saída.',
+  words:'Use as chaves literalmente e não traduza os identificadores. O perfil declarativo usa modelos de texto, sem JavaScript. Se um movimento não tiver X ou Y, o motor omite essas palavras. Uma variável obrigatória sem valor bloqueia a saída.',
   varHead:['Variáveis','Uso no evento'],
   vars:[
    'Destino em mm. Na retração, use apenas Z.',
@@ -96,14 +99,14 @@ const copy={
   preview:'Com %single, o teste %toolMode deve recusar T2. O teste %origins exige G54, G55 e %setupChange. Esses bloqueios ajudam a conferir os limites do cadastro. A prévia do projeto mostra até 180 mil caracteres. Exporte o arquivo NC para conferir o final.',
   revision:'A biblioteca local funciona offline e aceita até 100 cadastros, incluindo os exemplos. %save gera uma nova revisão e substitui a anterior na lista. Para manter as duas na lista, use %duplicate antes de salvar e altere o nome ou a versão.',
   project:'O .ofcam guarda a revisão selecionada. Se ela sair da biblioteca, %project mantém os comandos mesmo em outro computador com a biblioteca vazia. Abrir o projeto não instala o pós. Para adotar uma revisão nova, selecione-a em %controller e salve o projeto outra vez.',
-  files:'Para transferir só um pós, use %export na biblioteca. O arquivo .ofpost contém o rascunho atual em JSON. %import abre um .ofpost de até 128 KiB como rascunho independente. Revise os comandos, teste e use %save para adicioná-lo à lista.',
+  files:'Para transferir um perfil declarativo, use %export na biblioteca. O arquivo .ofpost contém o rascunho atual em JSON. %import abre um .ofpost de até 128 KiB como rascunho independente. Revise os comandos, teste e use %save para adicioná-lo à lista.',
   backup:'Ao restaurar um <a href="#projetos-configuracoes">backup das configurações</a> com a biblioteca de pós, você substitui a lista local inteira, mesmo que a lista importada esteja vazia. Backups antigos sem essa seção preservam os pós locais.',
   examples:'Os exemplos XYZ são instalados uma vez e servem para simulação. Para recuperar um exemplo excluído, baixe o arquivo abaixo e importe-o. Ambos usam G54 a G59.',
   fanuc:'arquivo .nc com I/J incrementais em XY, T numérico, M06 e H igual a T. No exemplo IS-B, 1 s gera <code>G04 P1000</code>.',
   siemens:'arquivo .mpf no modo nativo com G710, arcos XY de até 120° com CR positivo e espera em segundos. Confira <code>1=END_MILL_4</code> e <code>2=BALL_4</code> na tabela da máquina. A seleção pelo nome e M6 ficam em linhas distintas. D1 seleciona a aresta e D0 cancela a compensação.',
   check:'Para testar o bloqueio, duplique o SINUMERIK, apague a linha de T2 em %tools e selecione a amostra %toolMode. A prévia deve indicar a falta de <code>{toolName}</code>. Restaure a linha e confira <code>T="BALL_4"</code> antes de M6.',
   faultHead:['Sintoma','O que conferir'],faults:['Arquivo recusado','Círculo completo ou eixo A recusado','Variável indisponível','Arco incompatível','Troca ou origem recusada','Parada exata obrigatória'],
-  fixes:['Use o .ofpost exportado pelo editor, no formato <code>oficina-cam-post</code>, versão 1. Renomear um arquivo NC ou o backup geral não o converte em perfil.','Para círculos completos, use centros IJK e ângulo máximo de 360°. Para o eixo A, use ao menos 3 casas no avanço e, no corte simultâneo, ao menos 5 no ângulo.','Abra %variables no evento certo. Confira maiúsculas, nomes e presença da próxima ferramenta.','Confira plano, modo do centro, limite angular e conversão em retas dentro da tolerância.','Verifique a origem da montagem, o modo de troca, os nomes e os corretores distintos.','Escolha um pós que atenda à exigência. O rosqueamento rígido com macho está bloqueado nos pós personalizados.']
+  fixes:['Use o .ofpost exportado pelo editor, no formato <code>oficina-cam-post</code>, versão 1 (modelos) ou 2 (CPS). Renomear um arquivo NC ou o backup geral não o converte em perfil.','Para círculos completos, use centros IJK e ângulo máximo de 360°. Para o eixo A, use ao menos 3 casas no avanço e, no corte simultâneo, ao menos 5 no ângulo.','Abra %variables no evento certo. Confira maiúsculas, nomes e presença da próxima ferramenta.','Confira plano, modo do centro, limite angular e conversão em retas dentro da tolerância.','Verifique a origem da montagem, o modo de troca, os nomes e os corretores distintos.','Escolha um pós que atenda à exigência. O rosqueamento rígido com macho está bloqueado nos pós personalizados.']
  },
  en:{
   tutorial:'FANUC step by step',
@@ -130,7 +133,7 @@ const copy={
    'Choose a sample and compare %before and %after. Preview and export use the same engine with different input data.'
   ],
   syntax:'Click a command, open %variables and select the event. Click a variable to insert it in the active field. Use one motion per line. Preparation and tool change events accept several lines. The template below is followed by one possible output.',
-  words:'Keep the braces and the original spelling. The editor accepts data and declarative templates without JavaScript. If a move has no X or Y component, the engine omits those words. A missing required value blocks output.',
+  words:'Keep the braces and the original spelling. Declarative profiles use text templates without JavaScript. If a move has no X or Y component, the engine omits those words. A missing required value blocks output.',
   varHead:['Variables','Event usage'],
   vars:[
    'Destination in mm. Use only Z for a retract.',
@@ -154,14 +157,14 @@ const copy={
   preview:'With %single, the %toolMode sample should reject T2. The %origins sample needs G54, G55 and %setupChange. These checks help confirm the limits of your profile. The project preview shows up to 180,000 characters. Export the NC file to inspect the ending.',
   revision:'The local library works offline and holds up to 100 profiles, including the examples. %save creates a new revision and replaces the previous one in the list. To keep both in the list, use %duplicate before saving and change the name or version.',
   project:'The .ofcam file embeds the selected revision. If it leaves the library, %project retains the commands even on another computer with an empty library. Opening the project does not install the post. To switch revisions, choose the new one under %controller and save the project again.',
-  files:'To transfer a single post, use %export in the library. The .ofpost file contains the current draft in JSON. %import opens an .ofpost file of up to 128 KiB as a separate draft. Review the commands, run the tests and click %save to add it to the list.',
+  files:'To transfer a declarative profile, use %export in the library. The .ofpost file contains the current draft in JSON. %import opens an .ofpost file of up to 128 KiB as a separate draft. Review the commands, run the tests and click %save to add it to the list.',
   backup:'Restoring a <a href="#projetos-configuracoes">settings backup</a> that includes a post library replaces the entire local list, even if the imported list is empty. Older backups without this section preserve your local posts.',
   examples:'The XYZ examples are installed once and are intended for simulation. To recover a deleted example, download its file below and import it. Both use G54 through G59.',
   fanuc:'.nc file with incremental I/J in XY, numeric T, M06 and H matching T. In the IS-B example, 1 s gives <code>G04 P1000</code>.',
   siemens:'.mpf file in native mode with G710, XY arcs up to 120° with positive CR and dwell in seconds. Check <code>1=END_MILL_4</code> and <code>2=BALL_4</code> against the machine table. Name selection and M6 appear on separate lines. D1 selects the edge and D0 cancels compensation.',
   check:'To test a missing name, duplicate the SINUMERIK profile, delete the T2 row under %tools and select the %toolMode sample. The preview should report a missing <code>{toolName}</code>. Restore the row and check for <code>T="BALL_4"</code> before M6.',
   faultHead:['Symptom','What to check'],faults:['File rejected','Full circle or A axis rejected','Unavailable variable','Incompatible arc','Rejected tool change or work offset','Exact stop required'],
-  fixes:['Use an .ofpost file exported by the editor in <code>oficina-cam-post</code> format, version 1. Renaming an NC file or settings backup cannot convert it into a profile.','Full circles require IJK centers and a maximum sweep of 360°. For the A axis, use at least 3 feed decimal places and, for simultaneous cutting, at least 5 angle decimal places.','Open %variables for the correct event. Check capitalization, names and whether there is a next tool.','Check plane, center mode, sweep limit and conversion to lines within tolerance.','Check the setup work offset, tool change mode, names and distinct tool offsets.','Select a post that meets the requirement. Custom posts block rigid tapping.']
+  fixes:['Use an .ofpost file exported by the editor in <code>oficina-cam-post</code> format, version 1 (templates) or 2 (CPS). Renaming an NC file or settings backup cannot convert it into a profile.','Full circles require IJK centers and a maximum sweep of 360°. For the A axis, use at least 3 feed decimal places and, for simultaneous cutting, at least 5 angle decimal places.','Open %variables for the correct event. Check capitalization, names and whether there is a next tool.','Check plane, center mode, sweep limit and conversion to lines within tolerance.','Check the setup work offset, tool change mode, names and distinct tool offsets.','Select a post that meets the requirement. Custom posts block rigid tapping.']
  },
  es:{
   tutorial:'FANUC paso a paso',
@@ -188,7 +191,7 @@ const copy={
    'Elija un ejemplo y compare %before y %after. La vista previa y la exportación usan el mismo motor con datos distintos.'
   ],
   syntax:'Pulse un comando, abra %variables y elija el evento. Pulse la variable para insertarla en el campo activo. Escriba un movimiento por línea. Los eventos de preparación y cambio admiten varias líneas. Debajo de la plantilla aparece una salida posible.',
-  words:'Conserve las llaves y la grafía original. El editor admite datos y plantillas declarativas sin JavaScript. Si un movimiento carece de X o Y, el motor omite esas palabras. La falta de un valor obligatorio bloquea la salida.',
+  words:'Conserve las llaves y la grafía original. Los perfiles declarativos emplean plantillas de texto sin JavaScript. Si un movimiento carece de X o Y, el motor omite esas palabras. La falta de un valor obligatorio bloquea la salida.',
   varHead:['Variables','Uso en el evento'],
   vars:[
    'Destino en mm. En una retracción, use solo Z.',
@@ -212,14 +215,14 @@ const copy={
   preview:'Con %single, la prueba %toolMode debe rechazar T2. La prueba %origins exige G54, G55 y %setupChange. Estos bloqueos permiten comprobar los límites del perfil. La vista previa del proyecto muestra hasta 180 000 caracteres. Exporte el archivo NC para revisar el final.',
   revision:'La biblioteca local funciona sin conexión y admite hasta 100 perfiles, incluidos los ejemplos. %save crea una nueva revisión y sustituye la anterior en la lista. Para conservar ambas en la lista, use %duplicate antes de guardar y cambie el nombre o la versión.',
   project:'El .ofcam incluye la revisión elegida. Si se elimina de la biblioteca, %project conserva los comandos incluso en otro equipo con la biblioteca vacía. Abrir el proyecto no instala el perfil. Para adoptar otra revisión, elíjala en %controller y vuelva a guardar el proyecto.',
-  files:'Para transferir un solo perfil, use %export en la biblioteca. El archivo .ofpost contiene el borrador actual en JSON. %import abre un .ofpost de hasta 128 KiB como borrador independiente. Revise los comandos, haga las pruebas y pulse %save para añadirlo a la lista.',
+  files:'Para transferir un perfil declarativo, use %export en la biblioteca. El archivo .ofpost contiene el borrador actual en JSON. %import abre un .ofpost de hasta 128 KiB como borrador independiente. Revise los comandos, haga las pruebas y pulse %save para añadirlo a la lista.',
   backup:'Al restaurar una <a href="#projetos-configuracoes">copia de seguridad de la configuración</a> que incluya la biblioteca de posprocesadores, se sustituye toda la lista local, aunque la lista importada esté vacía. Las copias antiguas sin esta sección conservan los perfiles locales.',
   examples:'Los ejemplos XYZ se instalan una vez y sirven para simulación. Para recuperar uno eliminado, descargue el archivo correspondiente e impórtelo. Ambos usan G54 a G59.',
   fanuc:'archivo .nc con I/J incrementales en XY, T numérico, M06 y H igual a T. En el ejemplo IS-B, 1 s genera <code>G04 P1000</code>.',
   siemens:'archivo .mpf en modo nativo con G710, arcos XY de hasta 120° con CR positivo y espera en segundos. Compruebe <code>1=END_MILL_4</code> y <code>2=BALL_4</code> en la tabla de la máquina. La selección por nombre y M6 van en líneas separadas. D1 selecciona el filo y D0 cancela la compensación.',
   check:'Para probar el bloqueo, duplique el perfil SINUMERIK, elimine la línea de T2 en %tools y elija la muestra %toolMode. La vista previa debe indicar que falta <code>{toolName}</code>. Restablezca la línea y compruebe que <code>T="BALL_4"</code> aparezca antes de M6.',
   faultHead:['Síntoma','Qué comprobar'],faults:['Archivo rechazado','Círculo completo o eje A rechazado','Variable no disponible','Arco incompatible','Cambio u origen rechazado','Parada exacta obligatoria'],
-  fixes:['Use el .ofpost exportado por el editor en formato <code>oficina-cam-post</code>, versión 1. Cambiar el nombre de un archivo NC o de la copia general no lo convierte en perfil.','Para círculos completos use centros IJK y un ángulo máximo de 360°. Para el eje A, use al menos 3 decimales de avance y, en corte simultáneo, al menos 5 de ángulo.','Abra %variables en el evento correcto. Revise mayúsculas, nombres y la existencia de una herramienta siguiente.','Revise plano, modo del centro, límite angular y conversión en rectas dentro de la tolerancia.','Revise el origen del montaje, el modo de cambio, los nombres y los correctores distintos.','Elija un posprocesador que cumpla el requisito. Los personalizados bloquean el roscado rígido con macho.']
+  fixes:['Use el .ofpost exportado por el editor en formato <code>oficina-cam-post</code>, versión 1 (plantillas) o 2 (CPS). Cambiar el nombre de un archivo NC o de la copia general no lo convierte en perfil.','Para círculos completos use centros IJK y un ángulo máximo de 360°. Para el eje A, use al menos 3 decimales de avance y, en corte simultáneo, al menos 5 de ángulo.','Abra %variables en el evento correcto. Revise mayúsculas, nombres y la existencia de una herramienta siguiente.','Revise plano, modo del centro, límite angular y conversión en rectas dentro de la tolerancia.','Revise el origen del montaje, el modo de cambio, los nombres y los correctores distintos.','Elija un posprocesador que cumpla el requisito. Los personalizados bloquean el roscado rígido con macho.']
  },
  de:{
   tutorial:'FANUC Schritt für Schritt',
@@ -246,7 +249,7 @@ const copy={
    'Ein Beispiel wählen und %before mit %after vergleichen. Vorschau und Export verwenden denselben Programmgenerator mit unterschiedlichen Eingabedaten.'
   ],
   syntax:'Klicken Sie auf einen Befehl, öffnen Sie %variables und wählen Sie das Ereignis. Ein Klick fügt die Variable ins aktive Feld ein. Schreiben Sie eine Bewegung je Zeile. Vorbereitung und Wechsel erlauben mehrere Zeilen. Unter der Vorlage steht eine mögliche Ausgabe.',
-  words:'Behalten Sie geschweifte Klammern und Schreibweise bei. Der Editor nutzt Daten und deklarative Vorlagen ohne JavaScript. Fehlt X oder Y bei einer Bewegung, entfällt das betreffende Wort. Fehlt ein Pflichtwert, wird die Ausgabe gesperrt.',
+  words:'Behalten Sie geschweifte Klammern und Schreibweise bei. Deklarative Profile nutzen Textvorlagen ohne JavaScript. Fehlt X oder Y bei einer Bewegung, entfällt das betreffende Wort. Fehlt ein Pflichtwert, wird die Ausgabe gesperrt.',
   varHead:['Variablen','Verwendung im Ereignis'],
   vars:[
    'Ziel in mm. Beim Rückzug nur Z verwenden.',
@@ -270,14 +273,14 @@ const copy={
   preview:'Bei %single muss das Beispiel %toolMode T2 zurückweisen. Das Beispiel %origins erfordert G54, G55 und %setupChange. So prüfen Sie die Grenzen des Profils. Die Projektvorschau zeigt bis zu 180 000 Zeichen. Prüfen Sie das Ende in der exportierten NC-Datei.',
   revision:'Die lokale Bibliothek funktioniert offline und fasst bis zu 100 Profile einschließlich der Beispiele. %save erzeugt eine neue Revision und ersetzt die bisherige in der Liste. Um beide zu behalten, wählen Sie vor dem Speichern %duplicate und ändern Sie den Namen oder die Version.',
   project:'Die .ofcam-Datei enthält die gewählte Revision. Fehlt diese in der Bibliothek, bleiben die Befehle unter %project selbst auf einem anderen Rechner mit leerer Bibliothek erhalten. Das Öffnen des Projekts installiert das Profil nicht. Wählen Sie eine neue Revision unter %controller und speichern Sie das Projekt erneut, um sie zu übernehmen.',
-  files:'Um ein einzelnes Profil zu übertragen, wählen Sie in der Bibliothek %export. Die .ofpost-Datei enthält den aktuellen Entwurf im JSON-Format. %import öffnet eine .ofpost-Datei bis 128 KiB als eigenen Entwurf. Prüfen und testen Sie die Befehle und klicken Sie auf %save, um das Profil hinzuzufügen.',
+  files:'Um ein deklaratives Profil zu übertragen, wählen Sie in der Bibliothek %export. Die .ofpost-Datei enthält den aktuellen Entwurf im JSON-Format. %import öffnet eine .ofpost-Datei bis 128 KiB als eigenen Entwurf. Prüfen und testen Sie die Befehle und klicken Sie auf %save, um das Profil hinzuzufügen.',
   backup:'Beim Wiederherstellen einer <a href="#projetos-configuracoes">Einstellungssicherung</a> mit Postprozessorbibliothek wird die gesamte lokale Liste ersetzt, auch wenn die importierte Liste leer ist. Bei älteren Sicherungen ohne diesen Abschnitt bleiben die lokalen Profile erhalten.',
   examples:'Die XYZ-Beispiele werden einmal installiert und dienen der Simulation. Um ein gelöschtes Beispiel wiederherzustellen, laden Sie die entsprechende Datei unten herunter und importieren Sie sie. Beide verwenden G54 bis G59.',
   fanuc:'.nc-Datei mit inkrementellem I/J in XY, numerischem T, M06 und H gleich T. Im IS-B-Beispiel ergibt 1 s den Befehl <code>G04 P1000</code>.',
   siemens:'.mpf-Datei im nativen Modus mit G710, XY-Bögen bis 120° mit positivem CR und Verweilzeiten in Sekunden. Prüfen Sie <code>1=END_MILL_4</code> und <code>2=BALL_4</code> in der Werkzeugtabelle. Namenswahl und M6 stehen in getrennten Sätzen. D1 wählt die Schneide, D0 hebt die Korrektur auf.',
   check:'Duplizieren Sie zum Test das SINUMERIK-Profil, löschen Sie unter %tools die Zeile für T2 und wählen Sie das Beispiel %toolMode. Die Vorschau sollte das fehlende <code>{toolName}</code> melden. Stellen Sie die Zeile wieder her und prüfen Sie, ob <code>T="BALL_4"</code> vor M6 steht.',
   faultHead:['Meldung','Prüfung'],faults:['Datei abgelehnt','Vollkreis oder A-Achse abgelehnt','Variable nicht verfügbar','Bogen inkompatibel','Wechsel oder Nullpunkt abgelehnt','Genauhalt erforderlich'],
-  fixes:['Verwenden Sie die vom Editor exportierte .ofpost-Datei im Format <code>oficina-cam-post</code>, Version 1. Das Umbenennen einer NC-Datei oder einer Einstellungssicherung erzeugt kein Profil.','Vollkreise erfordern IJK-Mittelpunkte und einen Maximalwinkel von 360°. Verwenden Sie bei der A-Achse mindestens 3 Nachkommastellen für den Vorschub und beim Simultanfräsen mindestens 5 für den Winkel.','%variables für das richtige Ereignis öffnen. Großschreibung, Namen und Folgewerkzeug prüfen.','Ebene, Mittelpunktmodus, Winkelgrenze und Umwandlung in Geraden innerhalb der Toleranz prüfen.','Nullpunkt der Aufspannung, Wechselmodus, Namen und getrennte Werkzeugkorrekturen prüfen.','Passenden Postprozessor wählen. Starres Gewindebohren ist bei eigenen Postprozessoren gesperrt.']
+  fixes:['Verwenden Sie die vom Editor exportierte .ofpost-Datei im Format <code>oficina-cam-post</code>, Version 1 (Vorlagen) oder 2 (CPS). Das Umbenennen einer NC-Datei oder einer Einstellungssicherung erzeugt kein Profil.','Vollkreise erfordern IJK-Mittelpunkte und einen Maximalwinkel von 360°. Verwenden Sie bei der A-Achse mindestens 3 Nachkommastellen für den Vorschub und beim Simultanfräsen mindestens 5 für den Winkel.','%variables für das richtige Ereignis öffnen. Großschreibung, Namen und Folgewerkzeug prüfen.','Ebene, Mittelpunktmodus, Winkelgrenze und Umwandlung in Geraden innerhalb der Toleranz prüfen.','Nullpunkt der Aufspannung, Wechselmodus, Namen und getrennte Werkzeugkorrekturen prüfen.','Passenden Postprozessor wählen. Starres Gewindebohren ist bei eigenen Postprozessoren gesperrt.']
  },
  it:{
   tutorial:'FANUC passo per passo',
@@ -304,7 +307,7 @@ const copy={
    'Scegli un esempio e confronta %before e %after. Anteprima ed esportazione usano lo stesso motore con dati diversi.'
   ],
   syntax:'Fai clic su un comando, apri %variables e scegli l’evento. Fai clic sulla variabile per inserirla nel campo attivo. Scrivi un movimento per riga. Preparazione e cambio accettano più righe. Sotto il modello compare un possibile risultato.',
-  words:'Mantieni le parentesi graffe e i nomi originali. L’editor accetta dati e modelli dichiarativi senza JavaScript. Se il movimento non include X o Y, il motore omette le parole corrispondenti. Un valore obbligatorio mancante blocca la generazione.',
+  words:'Mantieni le parentesi graffe e i nomi originali. I profili dichiarativi usano modelli di testo senza JavaScript. Se il movimento non include X o Y, il motore omette le parole corrispondenti. Un valore obbligatorio mancante blocca la generazione.',
   varHead:['Variabili','Uso nell’evento'],
   vars:[
    'Destinazione in mm. Per la ritrazione usa solo Z.',
@@ -328,14 +331,14 @@ const copy={
   preview:'Con %single, la prova %toolMode deve rifiutare T2. La prova %origins richiede G54, G55 e %setupChange. Questi blocchi consentono di verificare i limiti del profilo. L’anteprima del progetto mostra fino a 180 000 caratteri. Esporta il file NC per controllarne la fine.',
   revision:'La libreria locale funziona offline e contiene fino a 100 profili, inclusi gli esempi. %save crea una nuova revisione e sostituisce la precedente nell’elenco. Per conservare entrambe le revisioni nell’elenco, usa %duplicate prima di salvare e cambia il nome o la versione.',
   project:'Il file .ofcam contiene la revisione selezionata. Se viene rimossa dalla libreria, %project conserva i comandi anche su un altro computer con la libreria vuota. L’apertura del progetto non installa il profilo. Per adottare una nuova revisione, selezionala in %controller e salva di nuovo il progetto.',
-  files:'Per trasferire un solo profilo, usa %export nella libreria. Il file .ofpost contiene la bozza corrente in JSON. %import apre un file .ofpost fino a 128 KiB come bozza indipendente. Controlla i comandi, esegui le prove e fai clic su %save per aggiungere il profilo all’elenco.',
+  files:'Per trasferire un profilo dichiarativo, usa %export nella libreria. Il file .ofpost contiene la bozza corrente in JSON. %import apre un file .ofpost fino a 128 KiB come bozza indipendente. Controlla i comandi, esegui le prove e fai clic su %save per aggiungere il profilo all’elenco.',
   backup:'Il ripristino di un <a href="#projetos-configuracoes">backup delle impostazioni</a> che include la libreria dei post-processori sostituisce l’intero elenco locale, anche se quello importato è vuoto. I backup precedenti privi di questa sezione conservano i profili locali.',
   examples:'Gli esempi XYZ vengono installati una volta e servono per la simulazione. Per recuperare un esempio eliminato, scarica il relativo file qui sotto e importalo. Entrambi usano da G54 a G59.',
   fanuc:'file .nc con I/J incrementali in XY, T numerico, M06 e H uguale a T. Nell’esempio IS-B, 1 s produce <code>G04 P1000</code>.',
   siemens:'file .mpf in modalità nativa con G710, archi XY fino a 120° con CR positivo e sosta in secondi. Controlla <code>1=END_MILL_4</code> e <code>2=BALL_4</code> nella tabella della macchina. La selezione per nome e M6 occupano righe distinte. D1 seleziona il tagliente e D0 annulla la compensazione.',
   check:'Per provare il blocco, duplica il profilo SINUMERIK, elimina la riga di T2 in %tools e seleziona l’esempio %toolMode. L’anteprima deve segnalare che manca <code>{toolName}</code>. Ripristina la riga e verifica la presenza di <code>T="BALL_4"</code> prima di M6.',
   faultHead:['Problema','Cosa controllare'],faults:['File rifiutato','Cerchio completo o asse A rifiutato','Variabile non disponibile','Arco incompatibile','Cambio o origine rifiutati','Arresto esatto obbligatorio'],
-  fixes:['Usa il file .ofpost esportato dall’editor nel formato <code>oficina-cam-post</code>, versione 1. Rinominare un file NC o il backup generale non lo converte in un profilo.','Per i cerchi completi usa centri IJK e un angolo massimo di 360°. Per l’asse A usa almeno 3 decimali per l’avanzamento e, nel taglio simultaneo, almeno 5 per l’angolo.','Apri %variables per l’evento corretto. Controlla maiuscole, nomi e presenza dell’utensile successivo.','Controlla piano, modalità del centro, limite angolare e conversione in rette entro la tolleranza.','Controlla origine del piazzamento, modalità di cambio, nomi e correttori distinti.','Scegli un post-processore compatibile. La maschiatura rigida è bloccata nei profili personalizzati.']
+  fixes:['Usa il file .ofpost esportato dall’editor nel formato <code>oficina-cam-post</code>, versione 1 (modelli) o 2 (CPS). Rinominare un file NC o il backup generale non lo converte in un profilo.','Per i cerchi completi usa centri IJK e un angolo massimo di 360°. Per l’asse A usa almeno 3 decimali per l’avanzamento e, nel taglio simultaneo, almeno 5 per l’angolo.','Apri %variables per l’evento corretto. Controlla maiuscole, nomi e presenza dell’utensile successivo.','Controlla piano, modalità del centro, limite angolare e conversione in rette entro la tolleranza.','Controlla origine del piazzamento, modalità di cambio, nomi e correttori distinti.','Scegli un post-processore compatibile. La maschiatura rigida è bloccata nei profili personalizzati.']
  },
  fr:{
   tutorial:'FANUC pas à pas',
@@ -362,7 +365,7 @@ const copy={
    'Choisissez un exemple et comparez %before et %after. L’aperçu et l’export utilisent le même moteur avec des données différentes.'
   ],
   syntax:'Cliquez sur une commande, ouvrez %variables et sélectionnez l’événement. Cliquez sur la variable pour l’insérer dans le champ actif. Écrivez un mouvement par ligne. Les événements de préparation et de changement acceptent plusieurs lignes. Un exemple de résultat figure sous le modèle.',
-  words:'Conservez les accolades et l’orthographe d’origine. L’éditeur accepte des données et des modèles déclaratifs sans JavaScript. Si un mouvement ne comporte pas X ou Y, le moteur omet les mots correspondants. L’absence d’une valeur obligatoire bloque la génération.',
+  words:'Conservez les accolades et l’orthographe d’origine. Les profils déclaratifs utilisent des modèles de texte sans JavaScript. Si un mouvement ne comporte pas X ou Y, le moteur omet les mots correspondants. L’absence d’une valeur obligatoire bloque la génération.',
   varHead:['Variables','Utilisation dans l’événement'],
   vars:[
    'Destination en mm. Pour le retrait, utilisez uniquement Z.',
@@ -386,13 +389,13 @@ const copy={
   preview:'Avec %single, le test %toolMode doit refuser T2. Le test %origins exige G54, G55 et %setupChange. Ces blocages permettent de vérifier les limites du profil. L’aperçu du projet affiche jusqu’à 180 000 caractères. Exportez le fichier CN pour en vérifier la fin.',
   revision:'La bibliothèque locale fonctionne hors ligne et accepte jusqu’à 100 profils, exemples compris. %save crée une nouvelle révision et remplace la précédente dans la liste. Pour conserver les deux dans la liste, choisissez %duplicate avant d’enregistrer et changez le nom ou la version.',
   project:'Le fichier .ofcam contient la révision choisie. Si elle disparaît de la bibliothèque, %project conserve les commandes, même sur un autre ordinateur dont la bibliothèque est vide. Ouvrir le projet n’installe pas le profil. Pour adopter une autre révision, sélectionnez-la sous %controller et enregistrez de nouveau le projet.',
-  files:'Pour transférer un seul profil, utilisez %export dans la bibliothèque. Le fichier .ofpost contient le brouillon actuel au format JSON. %import ouvre un fichier .ofpost de 128 Kio au maximum dans un brouillon distinct. Vérifiez les commandes, effectuez les tests et cliquez sur %save pour ajouter le profil à la liste.',
+  files:'Pour transférer un profil déclaratif, utilisez %export dans la bibliothèque. Le fichier .ofpost contient le brouillon actuel au format JSON. %import ouvre un fichier .ofpost de 128 Kio au maximum dans un brouillon distinct. Vérifiez les commandes, effectuez les tests et cliquez sur %save pour ajouter le profil à la liste.',
   backup:'Restaurer une <a href="#projetos-configuracoes">sauvegarde des réglages</a> contenant la bibliothèque de post-processeurs remplace toute la liste locale, même si la liste importée est vide. Les sauvegardes anciennes sans cette section préservent les profils locaux.',
   examples:'Les exemples XYZ sont installés une fois et servent à la simulation. Pour récupérer un exemple supprimé, téléchargez le fichier correspondant ci-dessous et importez-le. Tous deux utilisent G54 à G59.',
   fanuc:'fichier .nc avec I/J incrémentaux en XY, T numérique, M06 et H égal à T. Dans cet exemple IS-B, 1 s donne <code>G04 P1000</code>.',
   siemens:'fichier .mpf en mode natif avec G710, arcs XY de 120° au plus avec CR positif et temporisation en secondes. Vérifiez <code>1=END_MILL_4</code> et <code>2=BALL_4</code> dans la table de la machine. La sélection par nom et M6 figurent sur des lignes distinctes. D1 sélectionne l’arête et D0 annule la correction.',
   check:'Pour tester le blocage, dupliquez le profil SINUMERIK, supprimez la ligne de T2 dans %tools et choisissez l’exemple %toolMode. L’aperçu doit signaler que <code>{toolName}</code> manque. Rétablissez la ligne puis vérifiez que <code>T="BALL_4"</code> précède M6.',
   faultHead:['Symptôme','Vérifications'],faults:['Fichier refusé','Cercle complet ou axe A refusé','Variable indisponible','Arc incompatible','Changement ou origine refusé','Arrêt exact requis'],
-  fixes:['Utilisez le fichier .ofpost exporté par l’éditeur au format <code>oficina-cam-post</code>, version 1. Renommer un fichier CN ou une sauvegarde des réglages ne le convertit pas en profil.','Pour les cercles complets, utilisez des centres IJK et un angle maximal de 360°. Pour l’axe A, prévoyez au moins 3 décimales pour l’avance et, en coupe simultanée, au moins 5 pour l’angle.','Ouvrez %variables pour le bon événement. Vérifiez la casse, les noms et la présence d’un outil suivant.','Vérifiez le plan, le mode du centre, la limite angulaire et la conversion en droites dans la tolérance.','Vérifiez l’origine du montage, le mode de changement, les noms et les correcteurs distincts.','Choisissez un post-processeur compatible. Le taraudage rigide est bloqué dans les profils personnalisés.']
+  fixes:['Utilisez le fichier .ofpost exporté par l’éditeur au format <code>oficina-cam-post</code>, version 1 (modèles) ou 2 (CPS). Renommer un fichier CN ou une sauvegarde des réglages ne le convertit pas en profil.','Pour les cercles complets, utilisez des centres IJK et un angle maximal de 360°. Pour l’axe A, prévoyez au moins 3 décimales pour l’avance et, en coupe simultanée, au moins 5 pour l’angle.','Ouvrez %variables pour le bon événement. Vérifiez la casse, les noms et la présence d’un outil suivant.','Vérifiez le plan, le mode du centre, la limite angulaire et la conversion en droites dans la tolérance.','Vérifiez l’origine du montage, le mode de changement, les noms et les correcteurs distincts.','Choisissez un post-processeur compatible. Le taraudage rigide est bloqué dans les profils personnalisés.']
  }
 };

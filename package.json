@@ -38,13 +38,16 @@
     "benchmark": "node benchmarks/adaptive-2d-benchmark.mjs"
   },
   "name": "oficina-cam",
-  "version": "0.96.0",
+  "version": "0.97.0",
   "private": true,
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.0"
+    "@tauri-apps/cli": "2.13.0",
+    "esbuild": "0.28.2"
   },
   "license": "MIT",
   "dependencies": {
-    "occt-import-js": "0.0.23"
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "occt-import-js": "0.0.23",
+    "quickjs-emscripten-core": "0.32.0"
   }
 }

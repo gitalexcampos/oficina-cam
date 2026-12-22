@@ -136,7 +136,7 @@ test('simulated XY rapids stay above every opening and post output preserves the
   for(const postProcessor of ['mach3','linuxcnc','grbl','estlcam']){
    const nc=gcode(result,{postProcessor});
    assert.ok(nc.includes('G1'));
-   assert.equal(/^G[23] [XY]/m.test(nc),result.screwSeat.orbit>0&&postProcessor!=='estlcam');
+   assert.equal(/^G[23] [XY]/m.test(nc),result.screwSeat.orbit>0);
   }
   result.paths[0][0][0]+=.1;
   assert.throws(()=>gcode(result),/alterado/);

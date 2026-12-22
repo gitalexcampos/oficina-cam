@@ -39,7 +39,8 @@
 - **Engraving and reliefs.** Follow open or closed lines with Trace, carve lettering with V-Carve, or turn an image into engraving passes with Photo V-Carve.
 - **Simulation and workholding.** Inspect stock removal, tool reach and estimated machining time. Check the holder, chuck, jaws and tailstock for close approaches and possible collisions.
 - **Local workflow.** Import STL, OBJ, STEP, IGES, DXF, SVG, PNG and JPEG files. Save editable `.ofcam` projects. The desktop app also supports [SolidCraft](GUIDE.md#solidcraft-connection-desktop-only) and [MCP](GUIDE.md#mcp-server-for-ai-assistants-desktop-only).
-- **G-code.** Choose Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert or Estlcam. LinuxCNC and FluidNC support indexed and simultaneous A motion, optional coolant control and tool changes. Check the [controller guide](GUIDE.md#operation-sequence-and-g-code) for machine requirements and XYZ-only options.
+- **Custom posts.** Create editable .ofpost profiles or import compatible [Fusion .cps scripts](https://app.oficinacam.com/manual-en.html#pos-editor-cps). Test the original output in the NC preview and verify machine-specific settings before use.
+- **G-code.** Choose Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert, MASSO G3 or Estlcam. LinuxCNC and FluidNC support indexed and simultaneous A motion, optional coolant control and tool changes. Check the [controller guide](GUIDE.md#operation-sequence-and-g-code) for machine requirements and XYZ-only options.
 
 > Four-axis machining is experimental. It uses one model with the A axis parallel to X. Continuous rotation requires inverse-time feed (G93). Check your controller, actual fixture dimensions, work offsets and tool clearances before cutting.
 

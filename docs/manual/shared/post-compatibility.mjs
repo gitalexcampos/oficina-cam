@@ -2,6 +2,8 @@ import {operationNotes} from './post-operation-notes.mjs';
 import {postProcessors} from '../../../src/postprocessors/post-processors.js';
 import {helixPostEnabled} from '../../../src/cam/helix.js';
 import {translateText} from '../../../src/i18n/i18n.js';
+import {nativeRetractMethods} from '../../../src/postprocessors/safe-retract.js';
+import {retractText} from '../../../src/i18n/retract-text.js';
 
 // Group related controllers for comparison. Keep one set of capability rules for
 // all translations. These flags describe the bundled writers, not CNC firmware.
@@ -14,6 +16,7 @@ const except=(...keys)=>p=>!keys.includes(p.id);
 const xyzModes=except('estlcam'),exactMode=only('mach3','mach4','linuxcnc');
 const ijk=p=>helixPostEnabled(p.id);
 const lateral=except('estlcam','masso');
+const protectedExit=p=>p.id==='estlcam'?'M00':lateral(p);
 const languages=['pt','en','es','de','it','fr'];
 export function phrases(lang){
  const index=languages.indexOf(lang);
@@ -48,7 +51,7 @@ function matrix(lang,id,label,rows){
  }).join('');
  return '<div class="post-controls">'+select+legend+'</div><table class="post-matrix" id="'+id+'" aria-label="'+label+'"><thead><tr><th scope="col">'+label+'</th>'+headings+'</tr></thead><tbody>'+body+'</tbody></table>';
 }
-function gcodeRows(l){
+function gcodeRows(l,lang){
  const arcs='pos-arcos',modes='pos-movimento',cycles='pos-ciclos',tools='pos-trocas';
  const mach=only('mach3','mach4');
  return [
@@ -60,7 +63,7 @@ function gcodeRows(l){
   ['wcs','G54–G59 · '+l('Origens XYZ|XYZ offsets|Orígenes XYZ|XYZ-Nullpunkte|Origini XYZ|Origines XYZ'),xyzModes,modes],
   ['extended','G59.1–G59.3 · '+l('Origens extras|Extra offsets|Orígenes extra|Zusatznullpunkte|Origini extra|Origines étendues'),p=>p.extendedOffsets?1:false,modes],
   ['g17','G17 · XY',xyzModes,arcs],
-  ['vertical','G18 / G19 · XZ / YZ',ijk,arcs],
+  ['vertical','G18 / G19 · XZ / YZ',p=>p.id!=='estlcam'&&ijk(p),arcs],
   ['ij','G2 / G3 · XY (IJ)',p=>p.id==='estlcam'?1:ijk(p),arcs],
   ['radius','G2 / G3 · XY (R)',p=>p.ddcsIndexed?1:false,arcs],
   ['helix','G2 / G3 · XY + Z · '+l('Hélice|Helix|Hélice|Helix|Elica|Hélice'),ijk,arcs],
@@ -68,6 +71,8 @@ function gcodeRows(l){
   ['g4','G4 / G04 · P · '+l('Espera|Dwell|Pausa|Verweilzeit|Sosta|Temporisation'),p=>!xyzModes(p)?false:p.ddcs||p.id==='masso'?'ms':p.id==='mach3'?'s/ms':'s',cycles],
   ['g64','G64 · '+l('Contínuo|Continuous|Continuo|Bahnsteuerung|Continuo|Continu'),p=>p.id==='linuxcnc'?'P Q':mach(p),modes],
   ['g61','G61 · '+l('Trajetória exata|Exact path|Trayectoria exacta|Genaues Fahren|Percorso esatto|Trajet exact'),exactMode,modes],
+  ['g53',retractText('machineZ',lang),p=>nativeRetractMethods(p.id).includes('G53')?1:false,'pos-editor-retracoes'],
+  ['g28',retractText('storedZ',lang),p=>nativeRetractMethods(p.id).includes('G28')?1:false,'pos-editor-retracoes'],
   ['g611','G61.1 · '+l('Parada exata|Exact stop|Parada exacta|Genauhalt|Arresto esatto|Arrêt exact'),p=>p.id==='linuxcnc'?1:false,modes],
   ['tap','G33.1 · K · '+l('Macho|Rigid tapping|Macho|Gewindebohren|Maschiatura|Taraudage'),p=>p.id==='linuxcnc'?1:false,cycles],
   ['drill','G98 · G81 / G82 · '+l('Furação|Drilling|Taladrado|Bohren|Foratura|Perçage'),p=>p.id==='masso'?1:false,cycles],
@@ -80,9 +85,11 @@ function gcodeRows(l){
   ['g97','G97 · '+l('Rotação em rpm|Speed in rpm|Velocidad en rpm|Drehzahl in U/min|Velocità in giri/min|Vitesse en tr/min'),only('mach4','linuxcnc')],
   ['spindle','S · M3 / M5 · '+l('Giro e parada|Start and stop|Giro y parada|Start und Stopp|Avvio e arresto|Marche et arrêt')],
   ['reverse','M4 · '+l('Anti-horário|Counterclockwise|Antihorario|Linkslauf|Antiorario|Antihoraire'),p=>p.id==='linuxcnc'?1:false,cycles],
-  ['coolant','M7 / M8 / M9 · '+l('Refrigeração|Coolant|Refrigeración|Kühlmittel|Refrigerante|Arrosage'),p=>p.coolant?1:false,tools],
+  ['coolant','M7 / M8 / M9 · '+l('Refrigeração|Coolant|Refrigeración|Kühlmittel|Refrigerante|Arrosage'),p=>p.id==='estlcam'?'M8/9':p.coolant?1:false,tools],
+  ['output2','M10 / M11 · '+l('Saída 2|Output 2|Salida 2|Ausgang 2|Uscita 2|Sortie 2'),p=>p.id==='estlcam'?1:false,'gcode-estlcam'],
+  ['rpmPause','M00 · '+l('Ajustar RPM|Set RPM|Ajustar RPM|Drehzahl einstellen|Impostare i giri|Régler le régime'),p=>p.id==='estlcam'?1:false,'gcode-estlcam'],
   ['manual','M0 · '+l('Troca manual|Manual change|Cambio manual|Manueller Wechsel|Cambio manuale|Changement manuel'),p=>p.manualPause?1:false,tools],
-  ['change','Tn M6 · '+l('Troca|Tool change|Cambio|Wechsel|Cambio|Changement'),p=>p.supportsToolChanges||p.controllerTools?1:false,tools],
+  ['change','M6 · '+l('Troca|Tool change|Cambio|Wechsel|Cambio|Changement'),p=>p.id==='estlcam'?'M6':p.supportsToolChanges||p.controllerTools?1:false,tools],
   ['pause','M0 · '+l('Entre configurações|Between setups|Entre configuraciones|Zwischen Aufspannungen|Tra piazzamenti|Entre montages'),xyzModes,tools],
   ['exit','M00 · '+l('Saída do canal|Slot exit|Salida de la ranura|Nutauslauf|Uscita dalla cava|Sortie de rainure'),p=>p.id==='estlcam'?1:false,'pos-canais'],
   ['end','M30 · '+l('Fim|End|Fin|Ende|Fine|Fin'),except('linuxcnc','estlcam'),tools],
@@ -120,10 +127,10 @@ function operationRows(l,lang){
   ['screwSeat',t('Alojamentos de parafusos'),helix,drill],
   ['thread',t('Rosqueamento com fresa'),helix,drill],
   ['tap',t('Rosqueamento com macho'),p=>p.id==='linuxcnc'?1:false,drill],
-  ['dovetail',t('Rabo de andorinha'),p=>p.id==='estlcam'?'M00':lateral(p),slots],
-  ['undercut',t('Canal T')+' / Keyhole',lateral,slots],
-  ['form',t('Perfil personalizado')+' · '+l('lateral|lateral|lateral|seitlich|laterale|latéral'),lateral,slots],
-  ['male',l('Encaixe macho com pré-desbaste|Male joint with pre-roughing|Ensamble macho con desbaste previo|Zapfen mit Vorschruppen|Incastro maschio con pre-sgrossatura|Tenon avec pré-ébauche'),p=>lateral(p)&&(p.supportsToolChanges||p.manualPause)?1:false,slots],
+  ['dovetail',t('Rabo de andorinha'),protectedExit,slots],
+  ['undercut',t('Canal T')+' / Keyhole',protectedExit,slots],
+  ['form',t('Perfil personalizado')+' · '+l('lateral|lateral|lateral|seitlich|laterale|latéral'),protectedExit,slots],
+  ['male',l('Encaixe macho com pré-desbaste|Male joint with pre-roughing|Ensamble macho con desbaste previo|Zapfen mit Vorschruppen|Incastro maschio con pre-sgrossatura|Tenon avec pré-ébauche'),p=>p.id==='estlcam'?'M6':lateral(p)&&(p.supportsToolChanges||p.manualPause)?1:false,slots],
   ['indexed',l('Indexado 3+1|3+1 indexed|Indexado 3+1|Indexiert 3+1|Indicizzato 3+1|Indexé 3+1'),p=>p.indexed?1:false,rotary],
   ...[
    ['rough',l('Desbaste rotativo|Rotary roughing|Desbaste rotativo|Rotationsschruppen|Sgrossatura rotativa|Ébauche rotative')],
@@ -137,7 +144,7 @@ function codePage(lang,l){
  const title=l('G-codes por controlador|G-codes by controller|Códigos G por controlador|G-Codes je Steuerung|Codici G per controllo|Codes G par commande');
  const summary=l('Veja quais comandos o Oficina CAM pode gravar no arquivo NC com cada um dos dez pós nativos. A tabela descreve a saída do aplicativo. O firmware da sua máquina pode oferecer outros recursos.|Check which commands each of the ten built-in posts can write to an NC file. This table describes the output of Oficina CAM. Your firmware may offer other features.|Consulte qué comandos puede escribir cada uno de los diez posprocesadores nativos en el archivo NC. La tabla describe la salida de Oficina CAM. Su firmware puede ofrecer otras funciones.|Die Tabelle zeigt, welche Befehle die zehn integrierten Postprozessoren in NC-Dateien schreiben können. Die Firmware Ihrer Maschine kann weitere Funktionen bieten.|Verifica quali comandi i dieci post-processori nativi possono scrivere nel file NC. La tabella descrive l’uscita di Oficina CAM. Il firmware della macchina può offrire altre funzioni.|Retrouvez les commandes que chacun des dix post-processeurs intégrés peut écrire dans le fichier CN. Le micrologiciel de votre machine peut proposer d’autres fonctions.');
  const html='<p>'+l('Escolha um controlador para isolar sua coluna. Clique em um comando destacado para ler as condições. Um traço indica que o pós não emite aquele comando. Confira também a <a href="#pos-operacoes">tabela de operações</a>.|Choose a controller to isolate its column. Follow a linked command for details. A dash means the post does not emit that command. See also the <a href="#pos-operacoes">operation table</a>.|Elija un controlador para aislar su columna. Pulse un comando enlazado para consultar las condiciones. Un guion indica que el posprocesador no emite ese comando. Vea también la <a href="#pos-operacoes">tabla de operaciones</a>.|Wählen Sie eine Steuerung, um nur ihre Spalte zu sehen. Verlinkte Befehle führen zu den Bedingungen. Ein Strich bedeutet, dass der Postprozessor den Befehl nicht ausgibt. Siehe auch die <a href="#pos-operacoes">Bearbeitungstabelle</a>.|Scegli un controllo per isolare la colonna. Segui i collegamenti per le condizioni. Un trattino indica che il post non emette il comando. Consulta anche la <a href="#pos-operacoes">tabella delle operazioni</a>.|Sélectionnez une commande pour isoler sa colonne. Les liens précisent les conditions. Un tiret indique que le post-processeur n’émet pas ce code. Voir aussi le <a href="#pos-operacoes">tableau des opérations</a>.')+'</p>'+
- matrix(lang,'pos-codigos-tabela','G / M',gcodeRows(l))+
+ matrix(lang,'pos-codigos-tabela','G / M',gcodeRows(l,lang))+
  '<h2 id="pos-arcos">'+l('Arcos e hélices|Arcs and helices|Arcos y hélices|Kreise und Schraubenlinien|Archi ed eliche|Arcs et hélices')+'</h2>'+
  '<p>'+l('G17 seleciona XY, G18 seleciona XZ e G19 seleciona YZ. G91.1 torna incrementais apenas os centros IJK. No Mach3 aparece quando há arcos. O Estlcam aceita arcos parciais em XY com IJ. No DDCS 4.1 e Expert, ative R para arcos XY menores que 180° em Z constante. Se o raio arredondado não preservar a tolerância, o pós usa G1. O DDCS 3.1 usa G1.|G17 selects XY, G18 selects XZ and G19 selects YZ. G91.1 makes only the IJK centres incremental. Mach3 emits it for arcs. Estlcam accepts partial XY arcs with IJ. Enable R on DDCS 4.1 and Expert for XY arcs below 180° at constant Z. If the rounded radius cannot preserve tolerance, the post uses G1. DDCS 3.1 uses G1.|G17 selecciona XY, G18 XZ y G19 YZ. G91.1 solo hace incrementales los centros IJK. Mach3 lo emite para arcos. Estlcam admite arcos parciales XY con IJ. Active R en DDCS 4.1 y Expert para arcos XY menores de 180° a Z constante. Si el radio redondeado no conserva la tolerancia, se usa G1. DDCS 3.1 usa G1.|G17 wählt XY, G18 XZ und G19 YZ. G91.1 gilt nur für inkrementelle IJK-Mittelpunkte. Mach3 gibt es bei Kreisen aus. Estlcam unterstützt XY-Teilkreise mit IJ. Bei DDCS 4.1 und Expert lässt sich R für XY-Bögen unter 180° bei konstantem Z aktivieren. Verletzt der gerundete Radius die Toleranz, wird G1 ausgegeben. DDCS 3.1 nutzt G1.|G17 seleziona XY, G18 XZ e G19 YZ. G91.1 rende incrementali solo i centri IJK. Mach3 lo emette per gli archi. Estlcam accetta archi parziali XY con IJ. Su DDCS 4.1 ed Expert attiva R per archi XY inferiori a 180° a Z costante. Se il raggio arrotondato non rispetta la tolleranza, il post usa G1. DDCS 3.1 usa G1.|G17 sélectionne XY, G18 XZ et G19 YZ. G91.1 rend seulement les centres IJK incrémentaux. Mach3 l’émet pour les arcs. Estlcam accepte les arcs partiels XY avec IJ. Sur DDCS 4.1 et Expert, activez R pour les arcs XY inférieurs à 180° à Z constant. Si le rayon arrondi dépasse la tolérance, le post utilise G1. DDCS 3.1 utilise G1.')+'</p>'+
  '<h2 id="pos-movimento">'+l('Origens e controle de trajetória|Work offsets and path control|Orígenes y control de trayectoria|Nullpunkte und Bahnsteuerung|Origini e controllo traiettoria|Origines et suivi de trajectoire')+'</h2>'+
@@ -147,6 +154,7 @@ function codePage(lang,l){
  '<h2 id="pos-ciclos">'+l('Pausas e ciclos|Dwell and cycles|Pausas y ciclos|Verweilzeit und Zyklen|Soste e cicli|Temporisations et cycles')+'</h2>'+
  '<p>'+l('Em G4, s significa segundos e ms, milissegundos. No Mach3, confira a opção G04 Dwell in ms antes de escolher a unidade da pausa de furação. No MASSO G3, os ciclos opcionais em XYZ usam G81 para furação simples ou G82 com pausa, G98 para voltar ao Z inicial e G80 para cancelar o ciclo. Os incrementos continuam em G0/G1. No LinuxCNC, G33.1 usa K para o passo da rosca e o macho esquerdo usa M4.|For G4, s means seconds and ms milliseconds. Check G04 Dwell in ms in Mach3 before choosing the drilling dwell unit. Optional MASSO G3 XYZ cycles use G81 for simple drilling or G82 with dwell, G98 to return to initial Z and G80 to cancel. Peck moves remain G0/G1. LinuxCNC uses G33.1 with K for pitch and M4 for left-hand tapping.|En G4, s indica segundos y ms milisegundos. Confirme G04 Dwell in ms en Mach3 antes de elegir la unidad de pausa. En MASSO G3, los ciclos XYZ opcionales usan G81 para taladrado simple o G82 con pausa, G98 para volver al Z inicial y G80 para cancelar. Los incrementos siguen en G0/G1. LinuxCNC usa G33.1 con K para el paso y M4 para rosca izquierda.|Bei G4 steht s für Sekunden und ms für Millisekunden. Prüfen Sie in Mach3 vor der Wahl der Verweilzeit G04 Dwell in ms. Die optionalen XYZ-Zyklen von MASSO G3 verwenden G81 zum Bohren oder G82 mit Verweilzeit, G98 für die Rückkehr zum Start-Z und G80 zum Abbrechen. Tiefbohren bleibt bei G0/G1. LinuxCNC nutzt G33.1 mit K für die Steigung und M4 beim Linksgewinde.|Per G4, s indica secondi e ms millisecondi. Controlla G04 Dwell in ms in Mach3 prima di scegliere l’unità della sosta. I cicli XYZ opzionali di MASSO G3 usano G81 per foratura semplice o G82 con sosta, G98 per il ritorno alla Z iniziale e G80 per annullare. Gli incrementi usano G0/G1. LinuxCNC usa G33.1 con K per il passo e M4 per la maschiatura sinistra.|Pour G4, s indique les secondes et ms les millisecondes. Dans Mach3, vérifiez G04 Dwell in ms avant de choisir l’unité de temporisation. Les cycles XYZ facultatifs de MASSO G3 utilisent G81 pour le perçage simple ou G82 avec temporisation, G98 pour revenir au Z initial et G80 pour annuler. Le débourrage reste en G0/G1. LinuxCNC utilise G33.1 avec K pour le pas et M4 pour le taraudage à gauche.')+'</p>'+
  '<h2 id="pos-trocas">'+l('Trocas, compensação e fim do arquivo|Tool changes, offsets and file end|Cambios, compensación y fin de archivo|Wechsel, Korrekturen und Dateiende|Cambi, compensazioni e fine file|Changements, corrections et fin de fichier')+'</h2>'+
+ '<p><a href="#gcode-estlcam">Estlcam</a> · '+l('M6 opcional, saída 1 com M8/M9 e saída 2 com M10/M11.|Optional M6, output 1 with M8/M9 and output 2 with M10/M11.|M6 opcional, salida 1 con M8/M9 y salida 2 con M10/M11.|Optionaler M6-Wechsel, Ausgang 1 mit M8/M9 und Ausgang 2 mit M10/M11.|M6 opzionale, uscita 1 con M8/M9 e uscita 2 con M10/M11.|M6 facultatif, sortie 1 avec M8/M9 et sortie 2 avec M10/M11.')+'</p>'+
  '<p>'+l('G40 cancela a compensação de raio. O CAM já calculou a trajetória do centro da fresa. G49 cancela a compensação de comprimento. No LinuxCNC e FluidNC, a troca gerenciada em XYZ omite esse cancelamento. O LinuxCNC aplica G43 Hn e o FluidNC depende da macro de troca. M7, M8 e M9 dependem da refrigeração selecionada.|G40 cancels radius compensation. CAM already computed the tool centre path. G49 cancels length compensation. Managed XYZ changes on LinuxCNC and FluidNC omit that cancellation. LinuxCNC applies G43 Hn and FluidNC relies on its tool-change macro. M7, M8 and M9 depend on the coolant selection.|G40 cancela la compensación radial. El CAM ya calculó la trayectoria del centro. G49 cancela la compensación de longitud. El cambio gestionado XYZ de LinuxCNC y FluidNC omite esta cancelación. LinuxCNC aplica G43 Hn y FluidNC depende de su macro. M7, M8 y M9 dependen del refrigerante elegido.|G40 hebt die Radiuskorrektur auf. Das CAM hat die Werkzeugmittelbahn bereits berechnet. G49 hebt die Längenkorrektur auf. Beim gesteuerten XYZ-Wechsel entfällt G49 in LinuxCNC und FluidNC. LinuxCNC setzt G43 Hn, FluidNC nutzt das Wechselmakro. M7, M8 und M9 richten sich nach der Kühlmittelauswahl.|G40 annulla la compensazione radiale. Il CAM ha già calcolato la traiettoria del centro. G49 annulla la compensazione di lunghezza. Il cambio gestito XYZ di LinuxCNC e FluidNC omette G49. LinuxCNC applica G43 Hn e FluidNC usa la macro di cambio. M7, M8 e M9 dipendono dal refrigerante scelto.|G40 annule la correction de rayon. La FAO a déjà calculé le trajet du centre de l’outil. G49 annule la correction de longueur. Le changement géré en XYZ sous LinuxCNC et FluidNC omet G49. LinuxCNC applique G43 Hn et FluidNC dépend de sa macro de changement. M7, M8 et M9 dépendent de l’arrosage choisi.')+'</p>'+
  '<p>'+l('Um M0 entre configurações não habilita a troca manual de ferramenta. Confira a sequência Tn M6 e a medição de comprimento antes de exportar. O Estlcam encerra com M5 e o fim do arquivo.|An M0 between setups does not enable manual tool changes. Check the Tn M6 sequence and length measurement before export. Estlcam ends with M5 and end of file.|Un M0 entre configuraciones no habilita el cambio manual. Compruebe Tn M6 y la medición de longitud antes de exportar. Estlcam termina con M5 y el fin de archivo.|Ein M0 zwischen Aufspannungen aktiviert keinen manuellen Werkzeugwechsel. Prüfen Sie Tn M6 und die Längenmessung vor dem Export. Estlcam endet mit M5 und dem Dateiende.|Un M0 tra piazzamenti non abilita il cambio manuale. Verifica Tn M6 e la misura della lunghezza prima di esportare. Estlcam termina con M5 e la fine del file.|Un M0 entre montages n’active pas le changement manuel. Vérifiez Tn M6 et la mesure de longueur avant l’export. Estlcam se termine par M5 et la fin du fichier.')+' <a href="#gcode-trocas-opcoes">'+l('Opções de troca|Tool change options|Opciones de cambio|Wechseloptionen|Opzioni di cambio|Options de changement')+'</a>.</p>';
  return {id:'pos-codigos',title,summary,html};

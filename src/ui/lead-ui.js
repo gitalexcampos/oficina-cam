@@ -1,4 +1,5 @@
 import {leadPositions,leadPositionLimit} from '../cam/leads/options.js';
+import {initDovetailAccess} from './dovetail-access.js';
 
 // The picker uses an operation's active geometry, never the entire drawing.
 // Screen-space distances match the viewport zoom, XY references stay in model space.
@@ -373,6 +374,14 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
   refs[role][active[role]]=next;
   return next;
  }
+ const dovetail=initDovetailAccess(element,(start,end)=>{
+  picking=null;
+  for(const [role,point] of [['entry',start],['exit',end]]){
+   planes.set(setXY(role,{kind:'vertex',x:point[0],y:point[1]}),point[2]);
+   fillXY(role);
+  }
+  sync();change();
+ });
  const pickingTip='Clique para acrescentar pontos. Concluir seleção ou Esc mantém os pontos marcados.';
  for(const role of roles){
   field(role,'pick').onclick=()=>{
@@ -431,6 +440,8 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
   const {endpoints}=context();
   const hit=pickLeadReference({paths:paths(),project,x,y,kind:field(role,'kind').value,endpoints,freeXY:freeXY()});
   if(!hit){status('Referência não encontrada. Clique mais perto da geometria selecionada ou escolha outro tipo.','error');return;}
+  const issue=dovetail.issue(hit);
+  if(issue){status(issue,'error');return;}
   if(multiple()){
    const index=refs[role].findIndex(ref=>Math.hypot(ref.x-hit.x,ref.y-hit.y)<1e-6);
    if(index<0&&refs[role].length>=leadPositionLimit){
@@ -466,6 +477,7 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
   if(raisedNotice.hidden===raised)raisedNotice.hidden=!raised;
   const show=missed||raised;
   if(warning.hidden===show)warning.hidden=!show;
+  if(!result||picking)dovetail.paint(ctx,project);
   if(!active)return;
   ctx.save();
   function mark(point,color,radius,filled=false){
@@ -475,7 +487,7 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
    ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=2;
    if(filled)ctx.fill();else ctx.stroke();
   }
-  if(picking){
+  if(picking&&!dovetail.visible()){
    const kind=field(picking,'kind').value;
    for(const {points,circle,centers,vertices,z:height=z} of paths()){
     let candidates=[];
@@ -530,5 +542,5 @@ export function initLeadUI({context,origin,toWork,fromWork,paths,geometryKey,pre
   }
   return frames.get(result);
  }
- return {element,warning,available,read,restore,sync,stop,pick,paint,framingPoints,reviewMessage,picking:()=>picking};
+ return {element,warning,available,read,restore,sync,syncDovetail:dovetail.sync,stop,pick,paint,framingPoints,reviewMessage,picking:()=>picking};
 }

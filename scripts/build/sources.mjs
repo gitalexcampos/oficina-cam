@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {cpsWorkerBytes} from './build-cps.mjs';
 import path from 'node:path';
 
 // Source modules have normal, relative ESM imports. The browser, Web Workers,
@@ -40,5 +41,6 @@ export function runtimeSource(name) {
 }
 
 export function runtimeBytes(name) {
+  if (name === 'cps-worker.js') return cpsWorkerBytes();
   return name.endsWith('.js') ? Buffer.from(runtimeSource(name)) : fs.readFileSync(sourcePath(name));
 }

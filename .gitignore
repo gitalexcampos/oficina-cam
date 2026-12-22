@@ -6,6 +6,7 @@
 /src-tauri/target/
 /src-tauri/gen/schemas/
 /release-assets/
+/artifacts/
 
 # Local editor metadata and private machining fixtures.
 /.openai/

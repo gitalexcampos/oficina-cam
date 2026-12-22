@@ -1,5 +1,7 @@
 import {getProfile} from './custom-profiles.js';
-import {isLateralForm} from '../tools/cutter.js';
+import {requirePlannedRetract} from './safe-retract.js';
+import {checkEstlcamOptions} from './estlcam-options.js';
+import {isLateralForm,isUndercutTool} from '../tools/cutter.js';
 import {helixPostEnabled} from '../cam/helix.js';
 import {ncTranslator,ncOperationName,ncToolName} from './nc-language.js';
 import {ncControllerMessages} from './nc-controller-messages.js';
@@ -23,7 +25,7 @@ export const postProcessors=Object.freeze([
 export function getPostProcessor(id='mach3'){
  if(typeof id==='string'&&id.startsWith('custom-')){
   const profile=getProfile(id);
-  return Object.freeze({id,profile,custom:true,name:profile.name,extension:profile.extension,
+  return Object.freeze({id,profile,custom:true,name:profile.name,extension:profile.extension,coolant:!!profile.cps?.dialect,
    supportsToolChanges:profile.toolMode!=='single',indexed:profile.indexed,inverseTime:profile.simultaneous&&profile.inverseTime,
    extendedOffsets:profile.offsets.includes('G59.'),singleSetup:!profile.templates.setupChange});
  }
@@ -31,14 +33,29 @@ export function getPostProcessor(id='mach3'){
  if(!post)throw Error('Pós-processador inválido. Selecione um perfil da lista.');
  return post;
 }
+// In the Autodesk XYZ profiles (44253), only Mach3Mill and UCCNC map
+// COOLANT_MIST to an actual command. A generic CPS has no such contract.
+export function cpsSupportsCoolant(profile,mode){
+ const dialect=profile.cps?.dialect;
+ if(mode==='off')return true;
+ if(mode==='flood')return ['estlcam','grbl','mach3mill','uccnc'].includes(dialect);
+ return mode==='mist'&&(dialect==='mach3mill'||dialect==='uccnc');
+}
+export function checkCpsCoolant(profile,mode){
+ const coolant=mode??'off';
+ if(!cpsSupportsCoolant(profile,coolant))throw Error('Refrigeração inválida para este pós-processador.');
+ return coolant;
+}
 // An ATC is an explicit property of this export, never inferred from a
 // tool number, a project file or the presence of more than one cutter.
 export function checkPostOptions(post,options,xyzProgram=false){
+ checkEstlcamOptions(post,options,xyzProgram);
  if(post.id==='masso'&&(options.manualPause===true||options.controllerTools===true&&!xyzProgram))
   throw Error('MASSO G3: use Tn M6 apenas em operações XYZ adicionadas à sequência, sem pausa manual M0.');
  if(options.controllerTools===true&&(!xyzProgram||!post.controllerTools||options.manualPause===true))
   throw Error('M6 exige operações adicionadas à sequência em uma única configuração XYZ e não pode ser combinado com a troca manual M0.');
- if(options.coolant!=null&&options.coolant!=='off'&&(!post.coolant||!['mist','flood'].includes(options.coolant)))
+ if(post.profile?.cps)checkCpsCoolant(post.profile,options.coolant);
+ else if(options.coolant!=null&&options.coolant!=='off'&&(!post.coolant||!['mist','flood'].includes(options.coolant)))
   throw Error('Refrigeração inválida para este pós-processador.');
 }
 // Wrap the final stream, including native motion, so no coolant is left
@@ -123,9 +140,9 @@ export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p,language,ddcsArcs=false,dovetailProof=null){
+export function* postProcessLines(lines,post,p,language,ddcsArcs=false,lateralProof=null){
  if(post.id==='masso'){yield* massoBlocks(lines,post,p,language);return;}
- if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language,dovetailProof);return;}
+ if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language,lateralProof);return;}
  if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
@@ -153,7 +170,7 @@ export function* postProcessLines(lines,post,p,language,ddcsArcs=false,dovetailP
 // Estlcam ignores G61 and G4. An unconditional program pause at the
 // proven exit keeps the following rapid Z in a separate operator action.
 // Do not infer clearance from a nominal diameter or just the last XY.
-function estlcamDovetailGuard(proof,invalid){
+function estlcamLateralGuard(proof,invalid){
  let row=0,index=0,positioned=false,atSafeZ=false;
  return {
   motion(line){
@@ -182,12 +199,19 @@ function estlcamDovetailGuard(proof,invalid){
   finish(){if(positioned||index||!row||row!==proof.paths.length)invalid();}
  };
 }
-function* estlcamBlocks(lines,post,p,language,dovetailProof){
+function* estlcamBlocks(lines,post,p,language,lateralProof){
  const invalid=()=>{throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const exact=()=>{throw Error('Estlcam: este percurso exige parada exata. Escolha um pós-processador compatível.');};
- const guard=p.tool==='dovetail'&&['trace','profile2d'].includes(p.operation)&&p.pathControl==='exact'&&dovetailProof
-  ?estlcamDovetailGuard(dovetailProof,invalid):null;
- if(!guard&&(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool)))exact();
+ // The hanger's opening has no extra radial clearance. An M00 with the
+ // cutter still buried cannot establish a safe spindle restart or replace
+ // a guaranteed exact stop. Only accept a fully external approach and exit.
+ if(p.tool==='keyhole'&&p.slotMode==='hanger')
+  throw Error('Estlcam: a Keyhole para pendurar exige parada exata dentro do material. Somente o acesso lateral pela borda é compatível.');
+ const lateral=isUndercutTool(p)||isLateralForm(p);
+ const rough=lateralProof?.rough&&p.tool==='flat'&&p.operation==='trace';
+ const guard=(lateral||rough)&&['trace','profile2d'].includes(p.operation)&&p.pathControl==='exact'&&lateralProof
+  ?estlcamLateralGuard(lateralProof,invalid):null;
+ if(!guard&&(p.pathControl==='exact'||lateral))exact();
  const tr=ncTranslator(language,ncControllerMessages);
  yield* ncCommentLines(tr('estlcam'),post,language);
  let linear=false,hasFeed=false;
@@ -212,7 +236,9 @@ function* estlcamBlocks(lines,post,p,language,dovetailProof){
    hasFeed=true;
   }
   if(!hasFeed&&!line.startsWith('G0 '))invalid();
-  if(guard?.motion(line)){
+  // Replay the flat preparatory passes as well. Only the undercut head
+  // needs an operator barrier after arriving outside the material.
+  if(guard?.motion(line)&&!rough){
    yield* ncCommentLines(tr('estlExit'),post,language);
    yield 'M00';
   }
@@ -522,6 +548,7 @@ function* massoRotaryBlocks(lines,post,language,proof,operations){
 // Multi-tool simulation remains available even for a single-tool post.
 // Validate every selected operation and every block before emitting a byte.
 export function* postRotaryLines(emit,post,operations,engine,options={}){
+ requirePlannedRetract(options);
  if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
  checkPostOptions(post,options);
  const manual=post.manualPause&&options.manualPause===true;
