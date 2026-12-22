@@ -1,6 +1,6 @@
 // Generate the illustrated manual from an actual portable build, without network access.
 // Set CAM_BROWSER to the Chromium/Edge executable and install playwright-core like the other browser tests.
-// node tests/browser/manual-screenshots.cjs <portable directory> <preview directory> [en pt es de it fr]
+// node tests/browser/manual-screenshots.cjs <portable directory> <preview directory> [en pt es de it fr tr]
 // Review the output before copying the JPEGs to docs/manual/screenshots/. Use the English workspace
 // and simulation photos for docs/screenshots/screenshot-oficina-cam-{workspace,simulation}.jpg as well.
 const {chromium}=require('playwright-core');
@@ -9,11 +9,11 @@ const path=require('node:path');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {version}=require('../../package.json');
-const languages=['en','pt','es','de','it','fr'];
+const languages=['en','pt','es','de','it','fr','tr'];
 const names={
- flower:['Rosette','Roseta','Roseta','Rosette','Rosetta','Rosace'],
- island:['Island','Ilha','Isla','Insel','Isola','Îlot'],
- surface:['Surface','Superfície','Superficie','Oberfläche','Superficie','Surface']
+ flower:['Rosette','Roseta','Roseta','Rosette','Rosetta','Rosace','Rozet'],
+ island:['Island','Ilha','Isla','Insel','Isola','Îlot','Ada'],
+ surface:['Surface','Superfície','Superficie','Oberfläche','Superficie','Surface','Yüzey']
 };
 const operations={
  vcarve:'Entalhe em V',trace:'Gravação em Linha',roughing2d:'Desbaste 2D',

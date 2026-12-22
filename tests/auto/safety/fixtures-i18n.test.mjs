@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {translateText} from '../../../src/i18n/i18n.js';
 import {I18N_EXTRA} from '../../../src/i18n/i18n-extra.js';
 import {I18N_EUROPE} from '../../../src/i18n/i18n-europe.js';
+import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
 import {I18N_RU} from '../../../src/i18n/i18n-ru.js';
-const targets=['en','es','de','it','fr','ru'];
+const targets=['en','es','de','it','fr','ru','tr'];
 import {applyFixtureAvoidance} from '../../../src/safety/fixture-paths.js';
 import {assertFixtureClearance} from '../../../src/safety/fixtures.js';
 
@@ -23,7 +24,7 @@ for(const file of ['fixtures.js','fixture-obstacles.js','fixture-paths.js']){
  for(const match of source.matchAll(/(?:Error\(|throw Error\()'([^']+)'/g)){
   const phrase=match[1].trim();if(phrase==='Fixador “')continue;
   assert(I18N_EXTRA[phrase],file+': missing authored translation for '+phrase);
-  for(const language of targets)assert.equal(translateText('Não foi possível calcular: '+phrase,language),translateText('Não foi possível calcular:',language)+' '+(I18N_EXTRA[phrase][language]??I18N_EUROPE[phrase][language]??I18N_RU[phrase]));
+  for(const language of targets)assert.equal(translateText('Não foi possível calcular: '+phrase,language),translateText('Não foi possível calcular:',language)+' '+(I18N_EXTRA[phrase][language]??I18N_EUROPE[phrase][language]??(language==='tr'?I18N_TR[phrase]:I18N_RU[phrase])));
   audited++;
  }
 }
@@ -38,4 +39,4 @@ assert.equal(translateText('Afastando o percurso dos fixadores: 12/400…','en')
 assert.equal(translateText('Contorno 2D: altura 10/15 · passagem 1/1…','en'),'2D Contour: level 10/15 · pass 1/1…');
 assert.equal(translateText('Contorno 2D: altura 10/15 · passagem 1/1…','es'),'Contorno 2D: nivel 10/15 · pasada 1/1…');
 assert.equal(translateText('Porta-ferramenta da máquina alterado: recalcule primeiro a operação “Madeira”.','en'),'Machine holder changed: first recalculate operation “Madeira”.');
-console.log('PASS: actual blocked contour error, '+audited+' fixture error literals/prefixes, named collisions, progress counts and machine-holder dependencies in EN/ES/DE/IT/FR/RU; PT and user names preserved.');
+console.log('PASS: actual blocked contour error, '+audited+' fixture error literals/prefixes, named collisions, progress counts and machine-holder dependencies in EN/ES/DE/IT/FR/RU/TR; PT and user names preserved.');

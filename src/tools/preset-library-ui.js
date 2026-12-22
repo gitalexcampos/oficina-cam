@@ -1,10 +1,16 @@
+import {getLanguage,translateText} from '../i18n/i18n.js';
 import {getDesktop,appStorage,saveDownload} from '../desktop/desktop.js';
-import {rateOnlyPresetTool,PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
-import {TOOL_LIBRARY_KEY,readToolLibrary,isBuiltInToolName} from './tool-library.js';
+import {isFactoryPresetName,rateOnlyPresetTool,PRESET_LIBRARY_KEY,PRESET_OPERATION_NAMES,syncToolPresets,readPresetLibrary,savePreset,serializePresetLibrary,parsePresetLibrary,importPresetLibrary,presetProposal,presetReferenceCutter,presetOperationSettings,defaultPresetForTool,presetOperationsForTool} from './preset-library.js';
+import {TOOL_LIBRARY_KEY,readToolLibrary,isBuiltInToolName,libraryDisplayField} from './tool-library.js';
 import {tapFeed} from './tap-tool.js';
 import {syncCuttingParameters} from './feed-per-tooth.js';
 
 const presetLibraryUIMaterials={aluminum:'Alumínio',softwood:'MDF / Pinus / Madeira macia',plywood:'Compensado / Madeira média',hardwood:'Madeira dura · Ipê, Jatobá, Roxinho',graphite:'Grafite',steel:'Aço baixo carbono'};
+const presetLibraryHardwoodNames={pt:'Madeira dura',en:'Hardwood',tr:'Sert ahşap',de:'Hartholz',it:'Legno duro',fr:'Bois dur',es:'Madera dura',ru:'Твёрдая древесина'};
+function presetLibraryFactoryText(name){
+ const prefix='Madeira dura · ';
+ return name.startsWith(prefix)?presetLibraryHardwoodNames[getLanguage()]+' · '+translateText(name.slice(prefix.length)):translateText(name);
+}
 const presetLibraryUIFields=['stepPercent','depthPercent','feed','plunge','rpm'];
 const presetLibraryUIRates=['feed','plunge','rpm'];
 
@@ -14,6 +20,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
  const root=document.getElementById('preset-library')??document.createElement('section');root.id='preset-library';root.className='preset-library preset-library-compact';
  root.innerHTML=`<h2>Presets das ferramentas</h2><label>Ferramenta cadastrada<select id="preset-library-tool"></select></label><div class="preset-library-material-row"><label>Material<select id="preset-library-list"></select></label><button id="preset-library-new" type="button">Novo material</button></div><form id="preset-library-form" hidden><label>Nome do material<input id="preset-library-name" maxlength="120" required></label><label>Operação<select id="preset-library-operation"></select></label><div class="field-grid"><label>Passo lateral · % do diâmetro<input id="preset-library-stepPercent" type="number" min="0.001" max="80" step="any" required></label><label>Descida máxima · % do diâmetro<input id="preset-library-depthPercent" type="number" min="0.001" max="1000" step="any" required></label><label hidden>Passo máximo de furação · mm<input id="preset-library-drillPeck" type="number" min="0.001" max="2000" step="any"></label><label>Avanço · mm/min<input id="preset-library-feed" type="number" min="0.001" max="3000" step="any" required></label><label>Avanço por dente · mm/dente<input id="preset-library-feedPerTooth" type="number" min="0" step="any"></label><label>Mergulho · mm/min<input id="preset-library-plunge" type="number" min="0.001" max="3000" step="any" required></label><label>Rotação · rpm<input id="preset-library-rpm" type="number" min="0.001" max="24000" step="any" required></label><label>Velocidade de corte Vc · m/min<input id="preset-library-cuttingSpeed" type="number" min="0" step="any"></label></div><p id="preset-library-review" class="preset-library-message" data-kind="warning" role="status" hidden></p><div class="preset-library-actions"><button id="preset-library-save" type="submit">Salvar preset</button><button id="preset-library-reload" type="button">Descartar alterações</button><button id="preset-library-restore" type="button">Restaurar avanços e RPM</button></div></form><div class="preset-library-apply"><p id="preset-library-compatibility" class="preset-library-message" hidden></p><button id="preset-library-use" type="button" disabled>Aplicar nesta operação</button></div><div id="preset-library-confirm" class="preset-library-confirm" hidden><p id="preset-library-confirm-text"></p><div class="preset-library-actions"><button id="preset-library-confirm-yes" type="button">Descartar e continuar</button><button id="preset-library-confirm-no" type="button">Continuar editando</button></div></div><p id="preset-library-message" class="preset-library-message" role="status" aria-live="polite" hidden></p><div class="preset-library-backup"><div class="preset-library-actions"><button id="preset-library-export" type="button">Exportar presets .json</button><label class="preset-library-import">Importar presets .json<input id="preset-library-import" type="file" accept=".json,application/json"></label></div></div>`;
  const find=id=>root.querySelector('#preset-library-'+id),store=()=>storage??appStorage(),readTools=()=>getTools?getTools():readToolLibrary(store());
+ const nameField=libraryDisplayField(find('name'));
  let records=[],tools=[],original=null,draft=null,dirty=false,pending=null,importing=false,selectedOperation='face',seedOperation=null,seedPending=false,seedTargets=new Set();
  function option(value,label,authored=false){const element=document.createElement('option');element.value=value;element.textContent=label;element.title=label;if(authored)element.setAttribute('data-i18n-authored','');return element;}
  const ratesOnly=()=>rateOnlyPresetTool(draft?.referenceCutter.tool);
@@ -60,7 +67,7 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   syncCutting();
  }
  function captureProfile(){
-  if(!draft)return;draft.name=find('name').value;
+  if(!draft)return;draft.name=nameField.read();
   const profile={};for(const key of profileFields()){const text=find(key).value.trim();profile[key]=text===''?(rateFields().includes(key)||key==='drillPeck'?null:NaN):Number(text);}
   draft.operations[selectedOperation]=profile;
   if(selectedOperation===seedOperation)for(const operation of seedTargets)draft.operations[operation]={...profile};
@@ -92,7 +99,8 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   if(draft&&(fresh||Object.values(draft.operations).every(profile=>rateFields().every(key=>profile[key]===null)))){
    seedPending=true;seedTargets=new Set(Object.keys(draft.operations));
   }
-  find('name').value=draft?.name??'';showProfile();dirty=fresh;pending=null;find('confirm').hidden=true;find('form').hidden=!draft;find('list').value=original?.id??'';updateButtons();
+  nameField.fill(draft?.name??'',isFactoryPresetName(draft,tool)&&isBuiltInToolName(tool)?presetLibraryFactoryText:null);
+  showProfile();dirty=fresh;pending=null;find('confirm').hidden=true;find('form').hidden=!draft;find('list').value=original?.id??'';updateButtons();
  }
  function renderMaterials(){
   const selected=find('tool').value;find('list').replaceChildren(option('','Selecione o material'));
@@ -120,7 +128,8 @@ export function initPresetLibraryUI({storage,getTools,getCurrent,onApply,onChang
   if(!draft||event?.target===find('operation'))return;
   const changed=event?.target?.id?.replace(/^preset-library-/,'');
   if(['feed','rpm','feedPerTooth','cuttingSpeed'].includes(changed))syncCutting({feedPerTooth:'tooth',cuttingSpeed:'vc'}[changed]??changed);
-  if(event?.target!==find('name')){
+  if(event?.target===find('name'))nameField.edit();
+  else{
    if(seedPending){seedOperation=selectedOperation;seedPending=false;}
    if(selectedOperation!==seedOperation||seedTargets.has(selectedOperation))seedTargets.delete(selectedOperation);
   }

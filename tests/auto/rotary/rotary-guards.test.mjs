@@ -47,7 +47,7 @@ const exampleGuard=create(config,exampleMachine);
   for(const model of [machine,tailOnly,plateOnly,exampleMachine])await assert.rejects(confirmRotaryOutput({...model,[part]:null},false,en,{}),/missing dimensions · holder/);
  }
  for(const key of ['outputTitle','outputMissing','outputRisk','outputAck','outputReview','outputCancel','outputDownload','outputPreview','outputChanged','exampleTitle','exampleNotice','exampleRisk','exampleAck']){
-  const labels=['en','pt','de','es','it','fr','ru'].map(lang=>rotaryGuardText(key,lang));
+  const labels=['en','pt','de','es','it','fr','ru','tr'].map(lang=>rotaryGuardText(key,lang));
   assert(labels.every(Boolean)&&labels.slice(1).every(text=>text!==labels[0]),key);
  }
 }

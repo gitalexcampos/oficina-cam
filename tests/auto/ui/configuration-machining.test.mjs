@@ -137,15 +137,15 @@ test('Output cannot run twice, and a post error is displayed without clearing ch
  assert.equal(f.id('export-all').disabled,false);
 });
 
-test('The seven UI languages update labels and warnings in place, preserving user data',()=>{
+test('The eight UI languages update labels and warnings in place, preserving user data',()=>{
  const f=fixture(),titles=new Set();
  f.check('a');f.check('b');
- for(const lang of ['pt','en','es','de','fr','it','ru']){
+ for(const lang of ['pt','en','es','de','fr','it','ru','tr']){
   f.language(lang);titles.add(f.id('output-list').attributes['aria-label']);
   assert.match(f.id('output-warning').textContent,/M0/);
   assert.equal(f.id('stock-from').children[1].textContent,'<Base> · G54');
   assert.equal(f.id('export-all').disabled,false);
  }
- assert.equal(titles.size,7);
+ assert.equal(titles.size,8);
  f.language('unknown');assert.equal(f.id('export-all').textContent,'Export together');
 });

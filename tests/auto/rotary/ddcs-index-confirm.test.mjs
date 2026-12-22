@@ -90,10 +90,10 @@ test('Expert keeps example acknowledgement separate and retains cancel, review a
  assert.equal(await other,'proceed');
 });
 
-test('DDCS confirmation is localized in all seven interface languages',()=>{
+test('DDCS confirmation is localized in all eight interface languages',()=>{
  for(const key of ['ddcsTitle','ddcsRange','ddcsSafe','ddcsWait','ddcsSettings','ddcsAck','ddcsPreview','ddcsDownload']){
   assert.ok(en(key));
-  for(const lang of ['pt','es','de','it','fr','ru']){
+  for(const lang of ['pt','es','de','it','fr','ru','tr']){
    const label=rotaryGuardText(key,lang);
    assert.ok(label&&label!==en(key),lang+' '+key);
    if(key==='ddcsSettings')assert.match(label,/G0.*M30/);

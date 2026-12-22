@@ -1,5 +1,17 @@
 // Keep only the current release here. Procedures live in the relevant task chapters.
 export const newsChapters={
+ tr:{
+ id:"novidades",title:"Yenilikler",
+ summary:"Oficina CAM 0.97.0 · Uyumlu Fusion son işlemcileri, güvenli geri çekilme ve takım giriş ve çıkış ayarları.",
+ html:`<h2 id="novidades-calculo">Tezgâhınız için .cps kullanın</h2>
+<p>Güvenilir bir .cps dosyasını <a href="#pos-editor-cps">son işlemci kütüphanesine</a> aktarın. Düzenlenebilir profiller için .ofpost kullanın. İşin çıktısını almadan önce önizlemede bir doğruyu, bir yayı ve takım değişimini sınayın.</p>
+<p>Estlcam, UCCNC, Mach3Mill ve GRBL için <a href="#pos-editor-cps-xyz">XYZ ayarlarını</a> inceleyin. Yalnızca desteklenen betik işlevleri çalışır. NC programını betik yazar. Oficina CAM çıktıyı değiştirmeden denetler.</p>
+<p>Varsa <a href="#pos-editor-retracoes">güvenli yükseklik</a> seçeneğini kullanın. Ham parça ve bağlama elemanları çevresinde takım tertibatı için yeterli boşluk olduğunu doğrulayın. <a href="#gcode-estlcam">Yerleşik Estlcam</a> için M6 biçimini ve isteğe bağlı çıkışları tezgâha göre ayarlayın.</p>
+<h2 id="novidades-simulacao">Yaklaşmayı planlayın ve çıkışı inceleyin</h2>
+<p><a href="#operacoes-ligacoes">Bağlantılar</a> sekmesinde giriş ve çıkışları belirleyin. Birbirinden uzak ceplerde 2B veya 3B kaba işleme sırasında her bölgeyi ayrı ayrı bitirin. Kesmeden önce aktarmaları simülasyonda kontrol edin.</p>
+<p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik son işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.97.0 ↗</a></p>`
+},
  en:{
  id:"novidades",title:"What’s new",
  summary:"Oficina CAM 0.97.0 · Compatible Fusion posts, safe retracts and more control over tool entry and exit.",

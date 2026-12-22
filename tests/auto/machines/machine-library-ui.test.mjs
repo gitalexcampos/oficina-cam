@@ -81,11 +81,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const h=harness(()=>language),enabled=h.field('retract'),panel=h.field('retract-fields'),xy=h.field('retract-xy');
  assert.equal(enabled.checked,false);assert.ok(panel.hidden&&panel.disabled);
  const labels=new Set();
- for(language of ['pt','en','de','it','fr','ru','es']){
+ for(language of ['pt','en','de','it','fr','ru','es','tr']){
   h.ui.language();labels.add(h.field('retract-label').textContent);
   assert.match(h.field('retract-stored').textContent,/G28/);
  }
- assert.equal(labels.size,7);
+ assert.equal(labels.size,8);
  enabled.checked=true;enabled.onchange();
  assert.ok(!panel.hidden&&!panel.disabled);
  for(const key of ['minZ','maxZ','parkZ','storedZ','x','y'])assert.equal(h.field('retract-'+key).value,'');
@@ -104,5 +104,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  enabled.checked=false;enabled.onchange();h.apply();await tick();
  assert.equal(h.current.retractReference,undefined);
  assert.ok(h.field('retract-xy-fields').disabled);
+}
+{
+ let language='tr';const h=harness(()=>language);h.current=defaultMachineProfile();h.ui.resetToProject();
+ assert.equal(h.field('name').value,'3 eksenli CNC');
+ h.field('maxFeed').value='1500';h.apply();await tick();
+ assert.equal(h.current.name,'CNC 3 eixos');assert.equal(h.current.maxFeed,1500);
+ language='pt';h.ui.language();assert.equal(h.field('name').value,'CNC 3 eixos');
+ h.field('name').value='İzmir 3 eksenli';h.field('form').oninput({target:h.field('name')});
+ language='tr';h.ui.language();h.apply();await tick();assert.equal(h.current.name,'İzmir 3 eksenli');
 }
 console.log('PASS: machine library CRUD, holder measurements, independent project snapshots, defaults, inherited axis limits, retract references, inline errors and concurrent edits.');

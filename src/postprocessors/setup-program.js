@@ -5,7 +5,7 @@ import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processor
 import {ncTranslator} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
-// Match the other ASCII NC catalogs (English NC comments for a Russian UI).
+// Match the other ASCII NC catalogs (English NC comments for Russian and Turkish UIs).
 const setupNcMessages={
  massoChange:['T{0} M6 - CONFERIR FOLGA DA TROCA E DA MEDICAO ANTES DE RETOMAR','T{0} M6 - CHECK TOOL CHANGER AND SETTER CLEARANCE BEFORE RESUMING','T{0} M6 - COMPROBAR ESPACIO PARA CAMBIO Y MEDICION ANTES DE REANUDAR','T{0} M6 - FREIRAUM FUER WECHSLER UND MESSTASTER VOR FORTSETZUNG PRUEFEN','T{0} M6 - VERIFICARE SPAZIO PER CAMBIO E MISURA PRIMA DI RIPRENDERE','T{0} M6 - VERIFIER LE DEGAGEMENT POUR LE CHANGEMENT ET LA MESURE AVANT REPRISE'],
  massoCheck:['CONFERIR T{0} E COMPENSACAO DE COMPRIMENTO EM {1} ANTES DE RETOMAR','VERIFY T{0} AND TOOL LENGTH IN {1} BEFORE RESUMING','COMPROBAR T{0} Y COMPENSACION DE LONGITUD EN {1} ANTES DE REANUDAR','T{0} UND LAENGENKORREKTUR IN {1} VOR FORTSETZUNG PRUEFEN','VERIFICARE T{0} E OFFSET LUNGHEZZA IN {1} PRIMA DI RIPRENDERE','VERIFIER T{0} ET CORRECTION DE LONGUEUR EN {1} AVANT REPRISE'],
@@ -17,14 +17,14 @@ const setupNcMessages={
  separate:['SE NAO FOR SEGURO REPOSICIONAR EM M0 USAR ARQUIVOS SEPARADOS','IF SAFE REPOSITIONING AT M0 IS NOT POSSIBLE USE SEPARATE FILES','SI NO SE PUEDE REPOSICIONAR CON SEGURIDAD EN M0 USAR ARCHIVOS SEPARADOS','WENN POSITIONIEREN BEI M0 UNSICHER IST GETRENNTE DATEIEN VERWENDEN','SE IL RIPOSIZIONAMENTO IN M0 NON E SICURO USARE FILE SEPARATI','SI LE REPOSITIONNEMENT EN M0 EST DANGEREUX UTILISER DES FICHIERS SEPARES']
 };
 const setupErrors={
- offset:['Use uma origem de G54 a G59.','Choose a work offset from G54 to G59.','Use un origen de G54 a G59.','Werkstücknullpunkt G54 bis G59 wählen.','Scegliere un’origine da G54 a G59.','Choisissez une origine de G54 à G59.','Выберите рабочую систему координат от G54 до G59.'],
- program:['Calcule as operações de todas as configurações antes de exportar.','Calculate the operations in every setup before exporting.','Calcule las operaciones de todas las configuraciones antes de exportar.','Vor dem Export alle Bearbeitungen in allen Aufspannungen berechnen.','Calcolare le operazioni di tutti i piazzamenti prima di esportare.','Calculez les opérations de tous les montages avant l’exportation.','Перед экспортом рассчитайте операции во всех установах.'],
- post:['Use o mesmo pós-processador em todas as configurações.','Use one post-processor for all setups.','Use el mismo posprocesador en todas las configuraciones.','Für alle Aufspannungen denselben Postprozessor verwenden.','Usare lo stesso post-processor per tutti i piazzamenti.','Utilisez le même post-processeur pour tous les montages.','Для всех установов нужен один постпроцессор.'],
- limit:['O programa conjunto excede 20 operações ou 2 milhões de pontos sujeitos ao limite.','The combined program exceeds 20 operations or 2 million counted points.','El programa conjunto supera 20 operaciones o 2 millones de puntos computables.','Das gemeinsame Programm überschreitet 20 Bearbeitungen oder 2 Millionen gezählte Punkte.','Il programma combinato supera 20 operazioni o 2 milioni di punti conteggiati.','Le programme commun dépasse 20 opérations ou 2 millions de points comptabilisés.','Общая программа превышает 20 операций или 2 миллиона учитываемых точек.'],
- safe:['Não foi possível confirmar a retração segura. Exporte arquivos separados.','Safe retraction could not be verified. Export separate files.','No se pudo comprobar la retirada segura. Exporte archivos separados.','Sicherer Rückzug nicht bestätigt. Getrennte Dateien exportieren.','Retrazione sicura non verificata. Esportare file separati.','Retrait sûr non confirmé. Exportez des fichiers séparés.','Безопасный отвод не подтверждён. Экспортируйте отдельные файлы.']
+ offset:['Use uma origem de G54 a G59.','Choose a work offset from G54 to G59.','Use un origen de G54 a G59.','Werkstücknullpunkt G54 bis G59 wählen.','Scegliere un’origine da G54 a G59.','Choisissez une origine de G54 à G59.','Выберите рабочую систему координат от G54 до G59.','G54 ile G59 arasında bir iş parçası sıfırı seçin.'],
+ program:['Calcule as operações de todas as configurações antes de exportar.','Calculate the operations in every setup before exporting.','Calcule las operaciones de todas las configuraciones antes de exportar.','Vor dem Export alle Bearbeitungen in allen Aufspannungen berechnen.','Calcolare le operazioni di tutti i piazzamenti prima di esportare.','Calculez les opérations de tous les montages avant l’exportation.','Перед экспортом рассчитайте операции во всех установах.','Dışa aktarmadan önce tüm kurulumlardaki operasyonları hesaplayın.'],
+ post:['Use o mesmo pós-processador em todas as configurações.','Use one post-processor for all setups.','Use el mismo posprocesador en todas las configuraciones.','Für alle Aufspannungen denselben Postprozessor verwenden.','Usare lo stesso post-processor per tutti i piazzamenti.','Utilisez le même post-processeur pour tous les montages.','Для всех установов нужен один постпроцессор.','Tüm kurulumlar için aynı son işlemciyi kullanın.'],
+ limit:['O programa conjunto excede 20 operações ou 2 milhões de pontos sujeitos ao limite.','The combined program exceeds 20 operations or 2 million counted points.','El programa conjunto supera 20 operaciones o 2 millones de puntos computables.','Das gemeinsame Programm überschreitet 20 Bearbeitungen oder 2 Millionen gezählte Punkte.','Il programma combinato supera 20 operazioni o 2 milioni di punti conteggiati.','Le programme commun dépasse 20 opérations ou 2 millions de points comptabilisés.','Общая программа превышает 20 операций или 2 миллиона учитываемых точек.','Birleşik program 20 operasyon veya hesaba katılan 2 milyon nokta sınırını aşıyor.'],
+ safe:['Não foi possível confirmar a retração segura. Exporte arquivos separados.','Safe retraction could not be verified. Export separate files.','No se pudo comprobar la retirada segura. Exporte archivos separados.','Sicherer Rückzug nicht bestätigt. Getrennte Dateien exportieren.','Retrazione sicura non verificata. Esportare file separati.','Retrait sûr non confirmé. Exportez des fichiers séparés.','Безопасный отвод не подтверждён. Экспортируйте отдельные файлы.','Güvenli geri çekilme doğrulanamadı. Dosyaları ayrı ayrı dışa aktarın.']
 };
 function setupError(key,language='pt'){
- return Error(setupErrors[key][['pt','en','es','de','it','fr','ru'].indexOf(language)]??setupErrors[key][1]);
+ return Error(setupErrors[key][['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]??setupErrors[key][1]);
 }
 function checkOffset(offset,language,postProcessor){
  if(typeof offset==='string'&&/^G59\.[123]$/.test(offset)){
@@ -132,7 +132,7 @@ function* setupSections(jobs,options,post,manual){
   const first=program.operations[0],n=first.toolNumber;
   const safe=(program.p.safe-program.origin.position[2]).toFixed(3);
   yield* note(text('setup')+' '+(index+1)+' / '+wcs+' / '+String(name??'').slice(0,80));
-  if(!(Number(safe)+program.origin.position[2]>program.p.top))throw setupError('safe',language);
+  if(!(Number(safe)+program.origin.position[2]>program.p.top))throw setupError('safe',options.uiLanguage??language);
   const omit=new Set(['('+tr('stock')+')']);
   if(previous&&post.supportsToolChanges&&!manual){
    omit.add('('+tr('first',n)+')');
@@ -149,22 +149,22 @@ function* setupSections(jobs,options,post,manual){
    for(const line of programGcodeLines(program,options)){
     if(header&&line.startsWith('(OFICINA CAM - ')){header=false;continue;}
     if(omit.has(line))continue;
-    if(ended)throw setupError('safe',language);
+    if(ended)throw setupError('safe',options.uiLanguage??language);
     if(line===end){ended=true;continue;}
     if(!line.startsWith('(')){
      if(prefix<initial.length){
-      if(line!==initial[prefix++])throw setupError('safe',language);
+      if(line!==initial[prefix++])throw setupError('safe',options.uiLanguage??language);
       continue;
      }
      stopped=line==='M5';
      if(/^(?:G[0123] |[XYZ])/.test(line)){
-      if(!started&&line!=='G0 Z'+safe)throw setupError('safe',language);
+      if(!started&&line!=='G0 Z'+safe)throw setupError('safe',options.uiLanguage??language);
       lastMotion=line;started=true;
      }
     }
     yield line;
    }
-   if(prefix!==initial.length||!ended||!stopped||lastMotion!=='G0 Z'+safe)throw setupError('safe',language);
+   if(prefix!==initial.length||!ended||!stopped||lastMotion!=='G0 Z'+safe)throw setupError('safe',options.uiLanguage??language);
   }
   // Put the incoming cutter's dimensions before any required operator action.
   let pending=!!previous;
@@ -184,13 +184,13 @@ export async function cpsSetupLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor);
  if(!post.profile?.cps)throw Error('CPS · profile');
  checkPostOptions(post,options,jobs?.length===1);
- setupCheck(jobs,post,false,options.language,options.controllerTools===true,options.estlcamChange);
+ setupCheck(jobs,post,false,options.uiLanguage??options.language,options.controllerTools===true,options.estlcamChange);
  return cpsJobLines(jobs,post.profile,options);
 }
 export function* setupProgramLines(jobs,options={}){
  const post=getPostProcessor(options.postProcessor),manual=!!post.manualPause&&options.manualPause===true;
  checkPostOptions(post,options,post.id==='masso'||jobs?.length===1);
- setupCheck(jobs,post,manual,options.language,options.controllerTools===true,options.estlcamChange);
+ setupCheck(jobs,post,manual,options.uiLanguage??options.language,options.controllerTools===true,options.estlcamChange);
  if(post.custom){yield* customProgramLines(jobs,post.profile,{...options,single:false});return;}
  if(extraPositioning(options)){
   if(jobs.length!==1||jobs[0].workOffset!=='G54')throw setupError('safe',options.uiLanguage??options.language);

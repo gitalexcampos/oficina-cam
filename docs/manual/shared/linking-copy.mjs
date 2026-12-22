@@ -1,4 +1,49 @@
 export const linkingCopy={
+ tr:{
+  guide:'Giriş ve çıkış ayarları',
+  select:'Geometri bölümünden profil, yüz veya cep seçin. Yol hesabından önce konumları işaretleyebilirsiniz.',
+  enable:'İşlemde bu sekmeyi açın. Alanlar stratejiye, takıma ve seçime göre değişir. Tek parçalı XYZ kurulumu kullanın. Çok parçalı ve döner eksenli kurulumlarda sekme yoktur.',
+  mark:'Önceliği ve referansı seçin. Üst görünüşte vurgulu geometriye tıklayın veya iş parçası sıfırına göre X ve Y girin. Birden fazla noktayı Esc ile tamamlayın. Düzeltmek için noktayı listeden kaldırıp yeniden işaretleyin.',
+  check:'Hesapladıktan sonra istediğiniz boş daireyi yeşil giriş ve turuncu çıkışla karşılaştırın. Model değişirse kırmızı işaretleri yenileyin veya temizleyin. Bağlama elemanları görünürken yaklaşmayı, kesmeyi ve çekilmeyi simüle edin.',
+  result:'Konum nasıl seçilir?',
+  priority:['CAM geçerli bir konum seçer.','Belirtilen nokta denenir. Başka bir konum kullanılırsa uyarıyı inceleyin.','İstenen nokta kullanılamazsa hesaplama durur. Yalnızca uyumlu modlarda geçerlidir.'],
+  shape:'Yaklaşma ve uzaklaşma biçimi',
+  shapeIntro:'Konum, kesime nerede girileceğini belirler. Boyutlar nasıl girileceğini belirler. Uzunluk ve yarıçapları sıfırdan başlatıp tek tek değiştirin.',
+  setting:'Ayar',effect:'Etkisi',
+  dimensions:['Kesime teğet bir doğru ekler. Hareket yönündeki boşluğu kontrol edin.','XY düzleminde yay oluşturur. Büyük yarıçap daha fazla yanal alan gerektirir.','1° ile 180° arasındadır. Yatay yarıçap 2 mm ise 90° çeyrek, 180° yarım dairedir.','Sol ve sağ kesme yönüne bağlıdır. Açık çizgiyi ters çevirirseniz tarafı kontrol edin. Taraf ve açı için pozitif yatay yarıçap gerekir.','Z geçişini yuvarlar. Kesim derinliği ve helis çapı değişmez.'],
+  match:'Çıkış duvara yakınsa ayrı değerler girmek için bu seçimi kaldırın.',
+  fine:'Üç 3B finiş işleminde de önce kaba işlemeden kalan malzemeyi denetleyin. Önceden kaba işleme onayı yalnızca parçanın durumunu bildirir, malzeme kaldırmaz.',
+  transfer:'Kaldırılmış malzemeyi hesaba katarak daha düşük çekilme ve yaklaşma yüksekliklerini dener. Gerektiğinde takım yine yükselir.',
+  join:'Yakın uçları kesme ilerlemesiyle birleştirmeyi dener. Küçük sırtlar işlenebilir. Boşluk veya süre kazancı yoksa geri çekilme korunur.',
+  slope:'Paralel ve sabit tarak finişlerinde yerel eğime göre yaklaşır. Yüzeye yakın manevra sığmazsa ham parça üzerindeki alternatif için uyarıyı okuyun.',
+  guard:'Birden çok katmanda veya otomatik ön kaba işlemede birleştirme kapalıdır. Sapı, tutucuyu ve bağlama elemanlarını denetleyin. Model veya ham parça değişirse önceki işlemi yeniden doğrulayın.',
+  order:'Sıra',use:'Ne zaman kullanılır?',byPocket:'Her cebi tüm derinliklerde bitirir. Yeni işlemlerde varsayılandır. Uzak cepler arasındaki hareketi azaltır.',
+  byLayer:'Tüm cepleri aynı seviyede işledikten sonra iner. Sıra kaydı bulunmayan eski işlemlerde korunur.',
+  common:'Ortak açıklık varsa önce ortak bölge işlenir. Ayrılan kısımlar arasındaki geçişte takım boşluğunu kontrol edin.',
+  pockets:'Konturla kaba işlemede her cebe bir giriş ve bir çıkış koyabilirsiniz. Noktalar tüm katmanlarda geçerlidir. Aynı cebe birden çok tercihli nokta eklenebilir. Her türden tek bir zorunlu nokta kabul edilir. Hiçbiri seçilmezse konum otomatiktir.',
+  pocketAxis:'Kenar veya köşe seçiminde yarıçap ve işleme payı hesaba katılır. Merkez ve XY, takım eksenidir. Daire merkezi dalış izni vermez.',
+  pocketOrder:'Yüz, siluet ve vektör profillerinde de sırayı kontrol edin. Bağlantısız bölgeler ayrılır. Cep içindeki ada korunur.',
+  adaptive:'2B adaptif, trokoidal ve otomatik modlarda giriş ve çıkış biçimini ayarlayın. Helis merkezini CAM seçip doğrular. Yaklaşma helisten önce ham parçanın üzerinde başlar. Çıkış işlenmiş alandadır. Helisi Pasolar bölümünde ayarlayın. Yük kontrolü sürer.',
+  rough:'Standart, adaptif, trokoidal ve otomatik modlarda her bağımsız bölümden önce yaklaşma vardır. XY noktaları için cep seçin. Giriş helis merkezini, çıkış işlenmiş alanı önerir. Yer yoksa başka konum aranır. Düz freze dört modda da kullanılabilir. Köşe radyüslü ve konik düz frezeler standart stratejide kullanılır.',
+  trace:'Açık zincirde uçları işaretlemeden önce yönü doğrulayın. Kazıma derinliğindeki uzatma da iz bırakır. Diğer uçtan başlamak için yönü ters çevirin.',
+  slot:'Yandan girişli kırlangıç kuyruğu, T kanal ve Keyhole için açıklıkları seçin. Kör kanalda takım yükselmeden önce girdiği ağızdan çıkar. Simülasyonda başın tamamen çıktığını kontrol edin.',
+  profile:'Seçili profilin doğrusu veya yayı üzerinde nokta seçin. Dairelerde tarafı ve yaklaşma boşluğunu doğrulayın. Rampa korunur. Nokta seçmeniz boşluk denetimini devre dışı bırakmaz.',
+  level:'Kapalı yollarda seviye grubu başına bir giriş tercih edin. Çıkış da birleşimi izler. Açık yollarda mevcut uçları kullanın. Birleştirmeden önce Geometri altında kaba işlemeyi doğrulayın.',
+  scallop:'Bağımsız kapalı halkada başlangıcı tercihli XY ile kaydırın. Açık veya birleşik kesitlerde uçlar kullanılır. Birleştirme ve kapsama iyileştirmesi birbirinden bağımsızdır.',
+  parallel:'Paralel işlemi zikzak dönüşlerini korur. Bağımsız yolların uçlarını tercihli konum olarak işaretleyin. Yüzeye yakın yaklaşma için Bağlantılar altında ön kaba işlemeyi onaylayın.',
+  turn:'Aktarmaları iyileştirmeyi de açın. Tüm tarama seçim içinde ve parçaya uygun ise yakın çizgiler G1 ile birleştirilebilir. Kesme yayları korunur. Ceplerin ayrı kaldığını kontrol edin.',
+  compare:'Simülasyon karşılaştırması',
+  machine:'Önce → sonra. Her parçada aynı takım ve ayarlar, Mach3 G64, azami 3.000 mm/dk hız ve 150 mm/s² ivme. Gerçek tezgâh farklı frenleyebilir veya köşeleri yuvarlayabilir. Süreler tahmindir, fiziksel test yapılmamıştır.',
+  saving:'İki sürümde de her iki seçenek açıktı. Tablo yalnızca yeni birleştirme yönteminin etkisini gösterir. Paneldeki kazanca aktarmalar da dâhildir.',
+  part:'Parça',retracts:'Geri çekme',cycle:'Çevrim',percent:'Azalma',two:'İki cep (STL)',relief:'Kabartma (STEP)',
+  interpret:'İki cepte 95 bağlantı yükselmeleri önledi. Kabartmada zaten az sayıda çekilme vardı. Kazanç yaklaşık bir saniyeydi. Kararı tüm çevrime göre verin.',
+  refine:'Başlangıçta kapalıdır. Önce kapalı, sonra aynı seçim, takım ve hedefle açık hesaplayın. Özgün pasolar korunur. Eksik veya yüksek taraklı alanlarda yerel ek pasolar denenir.',
+  audit:'Kapsanan örnekler kürenin ulaştığı noktalardır. Hedeftekiler ayrıca istenen yüksekliği karşılar. Ek paso yalnızca boşluk doğrulanır ve hedefe uyan örnek sayısı artarsa eklenir.',
+  missing:'Turuncu renk hedefin aşılması veya doğrulanmamış kapsama demektir. Kabartmada üst Z sınırı nedeniyle 36.040 örneğin 4.234 tanesine ulaşılamadı. Yükseklikleri, alanı ve erişimi denetleyin. Ek pasolar Z aralığını genişletmez.',
+  target:'Hedef',passes:'Ek paso',covered:'Kapsanan',inTarget:'Hedefte',
+  p95:'Kapsanan örneklerde P95 iki cepte 1,090 mm’den 0,585 mm’ye, kabartmada 0,920 mm’den 0,898 mm’ye düştü. Kabartma çevrimi yaklaşık 72 saniye uzadı. Toplam kapsama değişmedi. Süre farkını kabul etmeden önce en yüksek değeri ve turuncu alanları da inceleyin.',
+  save:'Ayarı korumak için projeyi kaydedin. .ofcam dosyasını uyumlu sürümle açın.'
+ },
   "pt": {
     "guide": "Como configurar entradas e saídas",
     "select": "Escolha os perfis, as faces ou as cavidades em Geometria. Você pode marcar as posições antes de calcular o percurso.",
@@ -399,6 +444,7 @@ export const linkingCopy={
 
 export const linkingCaptions={
   "links-pockets": {
+    tr: "İki dairesel DXF cebi. Her çemberin giriş merkeziyle kenardaki çıkışını kontrol edin.",
     "pt": "Dois bolsões circulares no DXF. Confira os centros de entrada e os pontos de saída na borda de cada círculo.",
     "en": "Two circular DXF pockets. Check the entry centers and exit points on each rim.",
     "es": "Dos cavidades circulares DXF. Comprueba los centros de entrada y las salidas en los bordes.",
@@ -407,6 +453,7 @@ export const linkingCaptions={
     "fr": "Deux poches circulaires DXF. Vérifiez les entrées au centre et les sorties sur les bords."
   },
   "links-roughing": {
+    tr: "İki cepte 3B adaptif kaba işleme. Giriş teğeti ve yatay yarıçap 0,2 mm, düşey yarıçap 0,15 mm.",
     "pt": "Desbaste adaptativo 3D em duas cavidades. A aproximação usa tangente e raio horizontal de 0,2 mm e raio vertical de 0,15 mm.",
     "en": "Adaptive 3D roughing in two pockets. The lead-in uses a 0.2 mm tangent and horizontal radius, with a 0.15 mm vertical radius.",
     "es": "Desbaste adaptativo 3D en dos cavidades. Tangente y radio horizontal de 0,2 mm, radio vertical de 0,15 mm.",
@@ -415,6 +462,7 @@ export const linkingCaptions={
     "fr": "Ébauche adaptative 3D de deux poches. Tangente et rayon horizontal de 0,2 mm, rayon vertical de 0,15 mm."
   },
   "links-trace": {
+    tr: "Ø12 mm kırlangıç kuyruğu freze. Açık kanaldan çıkışla kör kanaldan geri dönüşü karşılaştırın.",
     "pt": "Rabo de andorinha de Ø12 mm. Compare a saída do canal passante com o retorno no canal cego.",
     "en": "Ø12 mm dovetail cutter. Compare the through slot exit with the return from the blind slot.",
     "es": "Cola de milano de Ø12 mm. Compara la salida de la ranura pasante con el retorno de la ciega.",
@@ -423,6 +471,7 @@ export const linkingCaptions={
     "fr": "Fraise à queue d’aronde Ø12 mm. Comparez la sortie de rainure débouchante et le retour en rainure borgne."
   },
   "links-profile": {
+    tr: "Ø4 mm frezeyle iç daire. 1 mm teğet, 2 mm yatay yarıçap, 90° yay ve 0,5 mm düşey yarıçap.",
     "pt": "Contorno circular interno com fresa de Ø4 mm. Tangente de 1 mm, raio horizontal de 2 mm, arco de 90° e raio vertical de 0,5 mm.",
     "en": "Inside circle with a Ø4 mm cutter. 1 mm tangent, 2 mm horizontal radius, 90° arc and 0.5 mm vertical radius.",
     "es": "Círculo interior con fresa de Ø4 mm. Tangente de 1 mm, radio horizontal de 2 mm, arco de 90° y radio vertical de 0,5 mm.",
@@ -431,6 +480,7 @@ export const linkingCaptions={
     "fr": "Cercle intérieur avec une fraise Ø4 mm. Tangente de 1 mm, rayon horizontal de 2 mm, arc de 90° et rayon vertical de 0,5 mm."
   },
   "links-adaptive": {
+    tr: "Adalı STEP cebinde otomatik strateji. Helis öncesi yaklaşmayı inceleyin.",
     "pt": "Estratégia automática em um bolsão STEP com ilha. Confira a aproximação antes da hélice.",
     "en": "Automatic strategy on a STEP pocket with an island. Inspect the approach before the helix.",
     "es": "Estrategia automática en una cavidad STEP con isla. Comprueba la aproximación antes de la hélice.",
@@ -439,6 +489,7 @@ export const linkingCaptions={
     "fr": "Stratégie automatique sur une poche STEP avec îlot. Vérifiez l’approche avant l’hélice."
   },
   "links-z": {
+    tr: "Konik STEP cebi. Tercih edilen giriş, ardışık seviyelerde birleşim yerini yönlendirir.",
     "pt": "Cavidade cônica em STEP. A entrada preferencial orienta a posição da emenda nos níveis sucessivos.",
     "en": "Conical STEP pocket. The preferred entry guides seam placement on successive levels.",
     "es": "Cavidad cónica STEP. La entrada preferente orienta la unión en niveles sucesivos.",
@@ -447,6 +498,7 @@ export const linkingCaptions={
     "fr": "Poche conique STEP. L’entrée préférée guide la jonction sur les niveaux successifs."
   },
   "links-scallop": {
+    tr: "İki cep tabanında sabit tarak yüksekliği. Simülasyon öncesinde her bölgenin XY noktalarını doğrulayın.",
     "pt": "Crista Constante nos fundos de duas cavidades. Confira as posições XY de cada região antes de simular.",
     "en": "Scallop on two pocket floors. Check the XY positions for each region before simulating.",
     "es": "Cresta constante en los fondos de dos cavidades. Comprueba las posiciones XY antes de simular.",
@@ -455,6 +507,7 @@ export const linkingCaptions={
     "fr": "Crête constante au fond de deux poches. Vérifiez les positions XY avant de simuler."
   },
   "parallel-links-before": {
+    tr: "İyileştirmeden önce iki cepte 152 ayrı paralel takım yolu vardı.",
     "pt": "Antes da melhoria, o Paralelo manteve 152 trechos independentes nas duas cavidades.",
     "en": "Before the improvement, Parallel retained 152 separate runs across the two pockets.",
     "es": "Antes de la mejora, Paralelo mantuvo 152 tramos en las dos cavidades.",
@@ -463,6 +516,7 @@ export const linkingCaptions={
     "fr": "Avant l’amélioration, les deux poches conservaient 152 tronçons distincts."
   },
   "parallel-links-after": {
+    tr: "95 bağlantıyla 152 bölüm 57'ye indi. Cepler arası geçiş korundu.",
     "pt": "Depois, 95 uniões reduziram os 152 trechos para 57. A transferência entre cavidades continua protegida.",
     "en": "Afterwards, 95 joins reduced 152 runs to 57. The transfer between pockets remains protected.",
     "es": "Después, 95 uniones redujeron los 152 tramos a 57. Se protege el traslado entre cavidades.",
@@ -471,6 +525,7 @@ export const linkingCaptions={
     "fr": "95 jonctions réduisent les tronçons de 152 à 57. Le trajet entre les poches reste protégé."
   },
   "scallop-refine-before": {
+    tr: "Ek pasolardan önce STEP kabartması. 0,10 mm hedefi örneklerin %61,4'ünde karşılandı.",
     "pt": "Relevo STEP antes do reforço. Com meta de 0,10 mm, 61,4% das amostras atendem ao acabamento pedido.",
     "en": "STEP relief before refinement. With a 0.10 mm target, 61.4% of samples meet the requested finish.",
     "es": "Relieve STEP antes del refuerzo. El 61,4% cumple la meta de 0,10 mm.",
@@ -479,6 +534,7 @@ export const linkingCaptions={
     "fr": "Relief STEP avant amélioration. 61,4 % des points respectent la cible de 0,10 mm."
   },
   "scallop-refine-after": {
+    tr: "Aynı kabartmada 22 ek pasoyla hedefi tutan örnekler %70,2'ye yükseldi. Üst Z uyarısını inceleyin.",
     "pt": "Mesmo relevo com 22 passadas adicionais. A parcela na meta subiu para 70,2%. Veja o aviso sobre o limite superior de Z.",
     "en": "The same relief with 22 extra passes. The share within target rose to 70.2%. Check the upper Z warning.",
     "es": "El mismo relieve con 22 pasadas extra. El 70,2% cumple la meta. Revisa el aviso del límite superior de Z.",

@@ -49,7 +49,7 @@ assert.ok(program.safeZ>20);
 
 const ids=['quatro-eixos','zeramento-a','indexado','rotativo'];
 const structure=s=>s.match(/<\/?[a-z0-9]+|(?:href|id)="[^"]+"|\{\{[^}]+\}\}/gi);
-const answers={pt:['Sim','Não'],en:['Yes','No'],es:['Sí','No'],de:['Ja','Nein'],it:['Sì','No'],fr:['Oui','Non']};
+const answers={tr:['Evet','Hayır'],pt:['Sim','Não'],en:['Yes','No'],es:['Sí','No'],de:['Ja','Nein'],it:['Sì','No'],fr:['Oui','Non']};
 for(const lang of Object.keys(manualLanguages)){
  const chapters=rotaryEditions[lang];
  assert.deepEqual(chapters.map(c=>c.id),ids);
@@ -76,4 +76,4 @@ for(const lang of Object.keys(manualLanguages)){
   assert.deepEqual(values.slice(0,4),['.'+profile.extension,yes,profile.indexed?yes:no,profile.inverseTime?yes:no],lang+' '+profile.name);
  }
 }
-console.log('PASS: rotary manual geometry, cylinder G-code, six language editions and all controller profiles.');
+console.log('PASS: rotary manual geometry, cylinder G-code, all language editions and all controller profiles.');

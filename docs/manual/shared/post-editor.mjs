@@ -50,6 +50,64 @@ G1 X5.000 Y4.000 Z-1.000 F600.000</code></pre>
 }
 
 const copy={
+ tr:{
+  tutorial:'Adım adım FANUC',
+  summary:'Özel bir son işlemci oluşturun, önizlemede komutları karşılaştırın ve her projede kullanılan sürümü saklayın.',
+  intro:'%post → %title yolunu izleyin. CAM takım yolunu hesaplar. Son işlemci, hareketlerden, takım değişimlerinden ve tezgâh durumlarından kontrol ünitesinin biçiminde bir program üretir. Simülasyon hesaplanan yolu gösterir. Çıktı dosyasını ayrıca kontrol edin.',
+  links:['Yerleşik komutlar','Kontrol ünitesine göre işlemler','Programı dışa aktar'],
+  head:['Çalışma kopyası oluşturun','Sekmelerdeki ayarlar','Komut şablonu yazın','Karşılaştırın ve projede kullanın','Sürümler, yedekleme ve örnekler','Çıktı engellenirse'],
+  start:[
+   'Tezgâh kılavuzundan modeli, yüklü seçenekleri, bekleme birimini, sıfırları ve değişim yordamını doğrulayın.',
+   '%library listesinden FANUC 0i-MF Plus veya SINUMERIK 828D seçip %duplicate komutunu kullanın. Genel XYZ şablonuyla başlamak için %new kullanın.',
+   '%general sekmesinde tezgâhı belirten bir ad ve sürüm girin. Yalnızca doğruladığınız özellikleri açın. Uzantıyı değiştirmek komutları değiştirmez.'
+  ],
+  native:'%builtIn listesi düzenlenebilir bir XYZ şablonu üretir. Yerleşik son işlemcinin özel çevrimleri ve korumaları farklı olabilir. Özgün kayıt korunur. Yeni projeler Mach3 ile başlar.',
+  tabHead:['Sekme','Kararlar ve kontroller'],
+  tabs:[
+   'Üretici, model, açıklama, sürüm, uzantı ve özellikleri belirtin.',
+   'Hızlı ve doğrusal hareketleri, rampaları, geri çekilmeyi, beklemeyi, eşzamanlamayı ve tam duruşu ayarlayın. XY, XZ, YZ düzlemlerini, en büyük açıyı, tam daireleri ve helisleri doğrulayın. Uygunsa uyumsuz yayları doğrulanmış doğru parçalarına dönüştürün.',
+   'Eksen harflerini ve hassasiyeti seçin. X çevresinde dönen dördüncü eksen uyumlu tezgâh, G54, tek takım ve tam duruş gerektirir. İndeksleme güvenli Z seviyesinde yapılır. Eş zamanlı kesim G93 kullanır ve G94 moduna döner.',
+   'Dosya başına tek takım, elle değişim veya otomatik değişim seçin. Ön seçimi, telafileri ve iptali kontrol edin. Adla seçim için her T numarasını gerçek adıyla ayrı satıra yazın. Örnek <code>1=END_MILL_4</code>.',
+   'Yönü, devri, duruşu ve başlatma beklemesini ayarlayın. Saniye veya milisaniye birimini doğrulayın. Yalnızca seçilen soğutma modu komut üretir.',
+   'XYZ için milimetre ve mutlak konumlar kullanılır. G54–G59.3 aralığında mevcut sıfırları seçin. Kurulum ve düzlem geçişlerini kontrol edin. Yay merkezleri ayrı ayarlanır.',
+   'Program numarası veya adı, satır numaraları, ayraçlar, yorumlar, satır sınırı ve hassasiyeti ayarlayın. XYZ için 3–6 ondalık basamak seçilebilir. Basamak eklemek geometriyi iyileştirmez.',
+   'Program ve işlem başlangıç ve bitişini, takım değişimini ve indekslemeyi sıralayın. Diğer sekmelerde yinelenen alanlar aynı komutu düzenler. Etkinse ilk takımda veya takım değiştiğinde değişim yapılır.',
+   'Örnek seçip %before ve %after bölümlerini karşılaştırın. Önizleme ve dışa aktarma aynı motoru farklı verilerle çalıştırır.'
+  ],
+  syntax:'Bir komuta tıklayıp %variables bölümünden olayı seçin. Değişkene tıklayarak etkin alana ekleyin. Her hareketi ayrı satıra yazın. Hazırlık ve takım değişimi birden çok satır içerebilir. Aşağıda şablon ve örnek çıktı gösterilir.',
+  words:'Süslü parantezleri olduğu gibi kullanın. Değişken adlarını çevirmeyin. Bildirim temelli profil JavaScript çalıştırmaz. Hareket X veya Y içermiyorsa ilgili kelime atlanır. Değeri olmayan zorunlu değişken çıktıyı engeller.',
+  varHead:['Değişkenler','Olaydaki kullanım'],
+  vars:[
+   'Hedef konumu (mm). Geri çekilmede yalnızca Z kullanın.',
+   'A derece cinsindendir. XYZ doğrusal kesimde mm/dk, eş zamanlı G93 kesiminde 1/dk.',
+   'Etkin düzlemde artımlı veya mutlak yay merkezi. En çok 180° olan yaylarda alternatif olarak mm cinsinden pozitif yarıçap.',
+   'Geçerli takımın numarası, adı ve mm cinsinden çapı.',
+   'Bir sonraki farklı takım. Sonraki değişim yoksa atlanan ön seçim bloğunu tercih edin.',
+   'Boy ve kesici kenar telafileri. 0 değeri T numarasını kullanır.',
+   'Hız için dev/dk, bekleme için s veya ms.',
+   'Durum bloklarında proje sıfırı ve mm cinsinden güvenli Z. Geri çekilmeyi CAM hesaplar.',
+   'Ad ve numara programı tanımlar. İşlem adı yalnızca işlem bağlamında mevcuttur.'
+  ],
+  test:[
+   '%preview altında %arcs ve ardından %freeze seçin. %format altında %lineNumbers ayarını değiştirin. Yalnızca numaralandırmanın değiştiğini doğrulayın.',
+   '%linear, %toolMode ve %origins örneklerini sınayın. T2 öncesinde geri çekilmeyi ve G54–G55 geçişini inceleyin. Döner modları yalnızca etkinleştirildiğinde sınayın.',
+   '%save ile kaydedin. Pencereyi kapatıp %post → %controller listesinde doğru sürümü seçin. Bekleyen işlemleri yeniden hesaplayıp sıralamayı simüle edin. Çıktıda ilk Z hareketini, takım değişimlerini, ilerlemeleri ve son duruşu kontrol edin.'
+  ],
+  warning:'Başarılı önizleme yalnızca seçilen örneği doğrular. Simülasyon tezgâhtaki takım değiştirme mantığını, giriş ve çıkışları ve telafileri çalıştırmaz. Dosyayı kontrol ünitesinde doğrulayın ve üreticinin deneme yöntemini uygulayın.',
+  bounds:'Kurulumları tek XYZ dosyasında birleştirmek için aynı sürümü kullanın, her sıfırı etkinleştirin ve %setupChange alanını doldurun. Toplam sınır 20 işlemdir. T1–T999 kullanın. Adla seçimde her T için benzersiz bir ad verin. Ön seçim otomatik değişim gerektirir.',
+  guard:'%origin alanında sabit sıfır yerine <code>{workOffset}</code> kullanın. CAM takım merkezi yolunu hesaplamıştır. G41/G42, sabit koordinatlar, ifadeler ve G81–G84 gibi çevrimler reddedilir. Yorumlar için %format → %comments kullanın.',
+  preview:'%single seçiliyken %toolMode sınaması T2 girişini reddetmelidir. %origins sınaması G54, G55 ve %setupChange gerektirir. Proje önizlemesi en çok 180.000 karakter gösterir. Sonu kontrol etmek için NC dosyasını dışa aktarın.',
+  revision:'Yerel kütüphane çevrimdışı çalışır. Örnekler dâhil 100 kayıt tutar. %save yeni bir sürüm üretip listedeki öncekinin yerini alır. Her iki sürümü de tutmak için önce %duplicate seçin ve adı veya sürümü değiştirin.',
+  project:'.ofcam seçili sürümü saklar. Kütüphaneden silinse veya başka bilgisayara geçseniz de %project komutları korur. Projeyi açmak profili yüklemez. Başka bir sürümü kullanmak için %controller altında seçip projeyi yeniden kaydedin.',
+  files:'Kütüphanede %export kullanın. Bildirim temelli .ofpost dosyası geçerli taslağı JSON biçiminde içerir. %import en çok 128 KiB boyutunda .ofpost dosyasını bağımsız taslak olarak açar. Komutları gözden geçirin, deneyin ve %save ile listeye ekleyin.',
+  backup:'Son işlemci kütüphanesi içeren <a href="#projetos-configuracoes">ayar yedeği</a> geri yüklenirse gelen liste boş olsa bile yerel listenin yerini alır. Bu bölümü içermeyen eski yedekler yerel son işlemcileri korur.',
+  examples:'Simülasyon için sağlanan XYZ örnekleri bir kez yüklenir. Silinen örneği geri getirmek için aşağıdan indirip içe aktarın. İkisi de G54–G59 kullanır.',
+  fanuc:'XY için artımlı I/J, sayısal T, M06 ve T ile aynı H değerini kullanan .nc dosyası. IS-B örneğinde 1 s için <code>G04 P1000</code> üretilir.',
+  siemens:'Yerel modda G710, pozitif CR ile en çok 120° XY yayı ve saniye cinsinden bekleme içeren .mpf dosyası. Takım tablosunda <code>1=END_MILL_4</code> ve <code>2=BALL_4</code> değerlerini doğrulayın. Adla seçim ve M6 ayrı satırlardadır. D1 kenarı seçer, D0 telafiyi iptal eder.',
+  check:'Engellemeyi sınamak için SINUMERIK kopyasında %tools altından T2 satırını silip %toolMode seçin. Önizleme eksik <code>{toolName}</code> uyarısı vermelidir. Satırı geri ekleyin. M6 öncesinde <code>T="BALL_4"</code> olmalıdır.',
+  faultHead:['Belirti','Kontrol'],faults:['Dosya reddedildi','Tam daire veya A ekseni reddedildi','Değişken yok','Yay uyumsuz','Değişim veya sıfır reddedildi','Tam duruş gerekli'],
+  fixes:['Düzenleyicinin ürettiği <code>oficina-cam-post</code> biçiminde sürüm 1 (şablon) veya 2 (CPS) .ofpost kullanın. NC dosyası veya yedek yeniden adlandırılarak profile dönüştürülemez.','Tam daire için IJK merkezi ve 360° açı gerekir. A ekseni için ilerlemede en az 3, eş zamanlı kesimde açıda en az 5 ondalık basamak ayarlayın.','Doğru olayda %variables açın. Büyük ve küçük harfleri, adları ve sonraki takımı kontrol edin.','Düzlemi, merkez modunu, açı sınırını ve tolerans içinde doğrusallaştırmayı kontrol edin.','Kurulum sıfırını, değişim modunu, takım adlarını ve ayrı telafileri doğrulayın.','Uyumlu bir son işlemci seçin. Özel profillerde rijit kılavuz çekme kapalıdır.']
+ },
  pt:{
   tutorial:'FANUC passo a passo',
   summary:'Crie um pós personalizado, compare os comandos na prévia e guarde a revisão usada em cada projeto.',

@@ -44,8 +44,9 @@ const done=(h,value=complete)=>h.workers.at(-1).onmessage({data:{reachAnalysis:s
  h.workers[0].onmessage({data:{progress:{message:'Verificando haste',percent:25}}});assert.equal(n.get('reach-message').textContent,'Verificando haste');assert.equal(n.get('reach-progress').value,'25');
  done(h);const display=h.ui.getDisplayModel();assert.deepEqual(display,{triangles:complete.triangles,reachStatuses:complete.statuses});assert.equal(n.get('reach-cancel').hidden,true);assert.equal(n.get('reach-map-toggle').disabled,false);assert.equal(h.workers[0].terminated,true);
  assert.deepEqual(h.ui.getMapLegend(),{toolLabel:'T1 · Topo reto · Ø 4 mm',coverageLabel:'Área conclusiva: 25,0% · resolução 0,5 mm'});
- for(const lang of ['en','de','it','fr','es','pt']){
+ for(const lang of ['en','de','it','fr','es','tr','pt']){
   document.documentElement.lang=lang;
+  if(lang==='tr')assert.equal(h.ui.getMapLegend().toolLabel,'T1 · Düz uçlu parmak freze · Ø 4 mm');
   assert.equal(h.ui.getMapLegend().coverageLabel,lang==='en'?'Área conclusiva: 25.0% · resolução 0.5 mm':'Área conclusiva: 25,0% · resolução 0,5 mm');
  }
  assert.ok(n.get('reach-components').children.some(value=>value.textContent==='Área conclusiva: 25,0% · resolução 0,5 mm'),'report uses surface area rather than the 50% ratio of patch counts');

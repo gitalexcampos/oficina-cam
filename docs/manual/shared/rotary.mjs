@@ -1,3 +1,4 @@
+import {rotaryChapters as tr} from '../tr/rotary.mjs';
 import {rotaryChapters as en} from '../en/rotary.mjs';
 import {rotaryChapters as pt} from '../pt/rotary.mjs';
 import {rotaryChapters as es} from '../es/rotary.mjs';
@@ -5,9 +6,10 @@ import {rotaryChapters as de} from '../de/rotary.mjs';
 import {rotaryChapters as it} from '../it/rotary.mjs';
 import {rotaryChapters as fr} from '../fr/rotary.mjs';
 
-export const rotaryEditions={en,pt,es,de,it,fr};
-export const rotaryGroups={en:'4 axes',pt:'4 eixos',es:'4 ejes',de:'4 Achsen',it:'4 assi',fr:'4 axes'};
+export const rotaryEditions={en,pt,es,de,it,fr,tr};
+export const rotaryGroups={en:'4 axes',pt:'4 eixos',es:'4 ejes',de:'4 Achsen',it:'4 assi',fr:'4 axes',tr:'4 eksen'};
 const views={
+ tr:['Yan görünüş','Alın görünüşü','G54 sıfırı ham parçanın merkezindedir. Ø36 mm silindirin üstüne dokunan takım ucunun Z değeri +18 mm olmalıdır. Renkli şeritler her uçta ayrılan 22 mm tutma payını gösterir.'],
  en:['Side view','End view','G54 is at the centre of the blank. The tool tip at the top of the Ø36 mm cylinder reads Z+18 mm. The shaded bands reserve 22 mm at each end.'],
  pt:['Vista lateral','Vista de frente para o eixo','O G54 fica no centro do bruto. A ponta da fresa no topo do cilindro de Ø36 mm indica Z+18 mm. As faixas sombreadas reservam 22 mm em cada ponta.'],
  es:['Vista lateral','Vista desde el extremo','G54 está en el centro del material. En la parte superior del cilindro de Ø36 mm, la punta de la fresa marca Z+18 mm. Las franjas sombreadas reservan 22 mm en cada extremo.'],

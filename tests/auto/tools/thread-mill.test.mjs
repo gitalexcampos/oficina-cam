@@ -14,6 +14,7 @@ import {resolveOrigin} from '../../../src/cam/engine.js';
 import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
+import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
 import {I18N_HOLES_ERRORS} from '../../../src/i18n/holes-errors.js';
 
 const single={...threadToolDefaults,name:'M6 / M8',toolNumber:19};
@@ -166,7 +167,7 @@ test('Combined bore and thread playback uses the actual preceding hole, includin
  }
 });
 
-test('Thread and helical motion diagnostics have all six non-Portuguese translations',()=>{
+test('Thread and helical motion diagnostics are translated in every interface language',()=>{
  for(const name of ['cam/2d/hole-milling','cam/helix','tools/thread-mill']){
   const body=readFileSync(new URL('../../../src/'+name+'.js',import.meta.url),'utf8');
   for(const [,pt] of body.matchAll(/Error\('([^']+)'\)/g)){
@@ -174,7 +175,7 @@ test('Thread and helical motion diagnostics have all six non-Portuguese translat
     if(lang==='pt')continue;
     const translated=translateText(pt,lang);
     assert.notEqual(translated,pt,pt+' / '+lang);
-    if(I18N_HOLES_ERRORS[pt])assert.equal(translated,I18N_HOLES_ERRORS[pt][lang]);
+    if(I18N_HOLES_ERRORS[pt])assert.equal(translated,lang==='tr'?I18N_TR[pt]:I18N_HOLES_ERRORS[pt][lang]);
    }
   }
  }

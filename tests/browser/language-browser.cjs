@@ -9,6 +9,7 @@ const labels={
  it:['Importa modello','Vettorizza disegno','Annulla'],
  fr:['Importer un modèle','Vectoriser le dessin','Annuler'],
  es:['Importar modelo','Vectorizar dibujo','Cancelar'],
+ tr:['Model içe aktar','Çizimi vektörleştir','İptal'],
  ru:['Импорт модели','Векторизовать рисунок','Отмена'],
  pt:['Importar modelo','Vetorizar desenho','Cancelar']
 };
@@ -29,6 +30,8 @@ const labels={
   }
   const check=async lang=>{
    assert.equal(await page.locator('html').getAttribute('lang'),lang);
+   const guide=lang==='pt'?'manual.html':'manual-'+(lang==='ru'?'en':lang)+'.html';
+   assert.ok((await by('documentation').getAttribute('href')).endsWith(guide),'manual link '+lang);
    for(const id of ['app-language','settings-language'])assert.equal(await by(id).inputValue(),lang);
    assert.ok((await by('ribbon-model').textContent()).includes(labels[lang][0]),'ribbon model '+lang);
   };

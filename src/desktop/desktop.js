@@ -27,7 +27,7 @@ export function createDesktopBridge(host){
  };
  let initialized=false,initializing=null,storageTimer=null,settingsRevision=0,savedRevision=0,settingsTail=Promise.resolve(),linksPromise=null,linksTail=Promise.resolve(),recoveryTail=Promise.resolve(),closeHandler=null,updateHandler=null,closing=false,updating=false,solidCraftHandlers=null,solidCraftController=null,mcpHandlers=null;
  const settings=new Map();
- const dialogLanguage=()=>{const language=settings.get('oficina-cam.language.v1');return ['pt','es','de','it','fr','ru'].includes(language)?language:'en';};
+ const dialogLanguage=()=>{const language=settings.get('oficina-cam.language.v1');return ['pt','es','de','it','fr','ru','tr'].includes(language)?language:'en';};
  const announce=error=>{try{host.dispatchEvent(new CustomEvent('desktop-storage-error',{detail:desktopFailure(error)}));}catch{}};
  function schedule(){if(storageTimer!==null)clearTimeout(storageTimer);storageTimer=setTimeout(()=>{storageTimer=null;void flush().catch(announce);},250);}
  const storage={get length(){return settings.size;},key:index=>[...settings.keys()][index]??null,getItem:key=>settings.get(String(key))??null,setItem(key,value){settings.set(String(key),String(value));settingsRevision++;schedule();},removeItem(key){if(settings.delete(String(key))){settingsRevision++;schedule();}},clear(){if(settings.size){settings.clear();settingsRevision++;schedule();}}};
@@ -46,6 +46,40 @@ export function createDesktopBridge(host){
  }
  const record=handle=>handle?.nativePath?{path:handle.nativePath,name:handle.name}:null;
  async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',{kind,...(save?{suggestedName}:{}),language:dialogLanguage()});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
+ let savingBatch=false;
+ async function saveBatch(files){
+  if(savingBatch)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
+  savingBatch=true;
+  let ticket;
+  try{
+   if(!Array.isArray(files)||files.length<2||files.length>1000)throw Error('batchInvalid');
+   const items=files.map(({name,blob})=>{
+    if(typeof name!=='string'||!(blob instanceof Blob)||!blob.size)throw Error('batchInvalid');
+    if(blob.size>256*1024*1024)throw Error('batchTooLarge');
+    return {name,blob};
+   });
+   // Rust checks every proposed filename before displaying the folder picker.
+   ticket=await invoke('begin_gcode_batch',{files:items.map(({name,blob})=>({name,size:blob.size})),language:dialogLanguage()});
+   if(ticket===null)return false;
+   if(!ticket||typeof ticket!=='string')throw Error('batchWriteFailed');
+   // Only one bounded slice crosses the IPC bridge at a time, in NC order.
+   const chunk=768*1024;
+   for(const [index,{blob}] of items.entries()){
+    for(let offset=0;offset<blob.size;offset+=chunk){
+     const bytes=new Uint8Array(await blob.slice(offset,offset+chunk).arrayBuffer());
+     await invoke('write_gcode_chunk',{ticket,index,offset,bytesBase64:desktopEncode(bytes)});
+    }
+   }
+   const folder=await invoke('end_gcode_batch',{ticket,commit:true});
+   if(!folder||typeof folder!=='string')throw Error('batchWriteFailed');
+   return folder;
+  }catch(cause){
+   if(ticket)await invoke('end_gcode_batch',{ticket,commit:false}).catch(()=>{});
+   if(cause.name==='AbortError'&&!ticket)return false;
+   const code=['batchInvalid','batchTooLarge'].includes(cause.message)?cause.message:'batchWriteFailed';
+   throw Object.assign(new Error(code,{cause}),{code});
+  }finally{savingBatch=false;}
+ }
  const links=()=>linksPromise??=(invoke('read_app_data',{key:'links'}).then(value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{}));
  async function remember(key,file){const task=async()=>{const data=await links();data[key]=record(file);await invoke('write_app_data',{key:'links',value:{...data}});return true;};const result=linksTail.catch(()=>{}).then(task);linksTail=result;return result;}
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
@@ -105,7 +139,7 @@ export function createDesktopBridge(host){
   })();return initializing;
  }
  return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
-  takeProjectLaunches:()=>invoke('take_project_launches'),
+  saveBatch,takeProjectLaunches:()=>invoke('take_project_launches'),
   onProjectLaunch:callback=>host.__TAURI__.event.listen('desktop-project-launch',callback),
   isUpdating:()=>updating,
   getUpdateInfo:()=>invoke('desktop_update_info'),checkUpdate:()=>invoke('check_desktop_update'),installUpdate:update=>invoke('install_desktop_update',{token:update.token,version:update.version}),restartAfterUpdate:()=>invoke('restart_desktop_after_update'),onUpdateProgress:callback=>host.__TAURI__.event.listen('desktop-update-progress',event=>callback(event.payload)),
@@ -144,6 +178,11 @@ export async function connectDesktopProjectLaunches(desktop,{canOpen,open,report
  wake();
 }
 export async function initializeDesktop(environment=globalThis){const desktop=getDesktop(environment);if(desktop)await desktop.initialize();return desktop;}
+export async function saveGcodeFiles(files,{environment=globalThis}={}){
+ const desktop=getDesktop(environment);
+ if(!desktop)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
+ return desktop.saveBatch(files);
+}
 export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis}={}){
  const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
  const blob=value instanceof Blob?value:new Blob([value],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;

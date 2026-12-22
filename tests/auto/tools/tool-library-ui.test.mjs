@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
+import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
+import {INTERFACE_LANGUAGES,translateText,setLanguage} from '../../../src/i18n/i18n.js';
 import {I18N_DOVETAIL} from '../../../src/i18n/dovetail.js';
-import {initToolLibrary,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
+import {initToolLibrary,defaultLibraryTools,TOOL_LIBRARY_KEY,TOOL_DEFAULTS_KEY,serializeToolLibrary,readToolLibrary} from '../../../src/tools/tool-library.js';
 import {syncToolPresets,readPresetLibrary,presetProposal,serializePresetLibrary,parsePresetLibrary} from '../../../src/tools/preset-library.js';
 
 // Drive the real library event handlers with in-memory storage and a small DOM.
@@ -311,7 +312,7 @@ console.log('PASS: T-slot and Keyhole shape, cutting permissions, operation filt
 
 for(const [pt,translations] of Object.entries(I18N_DOVETAIL)){
  for(const lang of INTERFACE_LANGUAGES){
-  const expected=lang==='pt'?pt:translations[lang];
+  const expected=lang==='pt'?pt:lang==='tr'?I18N_TR[pt]:translations[lang];
   assert.ok(expected?.trim(),lang+' missing for '+pt);
   assert.equal(translateText(pt,lang),expected);
   assert.ok(translateText('Não foi possível calcular: '+pt,lang).endsWith(expected));
@@ -539,3 +540,47 @@ console.log('PASS: drill subtype registration, geometry, legacy filtering, unreg
  f('new').click();assert.equal(f('feed').readOnly,false);assert.equal(f('feedPerTooth').disabled,false);
 }
 console.log('PASS: tap library examples, exact pitch feed, pilot reset, tool selection and isolation.');
+
+{
+ const h=harness(),f=key=>h.nodes.get('library-'+key);
+ const [flat,,taper]=defaultLibraryTools();
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([flat,taper,{...flat,id:'user-tool',toolNumber:7}]));
+ h.ui.refresh();
+ const language=code=>setLanguage(code,{persist:false});
+ const search=text=>{f('search').value=text;f('search').oninput();return f('list').children.map(item=>item.value);};
+ const choose=id=>{f('list').value=id;f('list').onchange();};
+ const edit=(key,value)=>{f(key).value=value;f('form').oninput({target:f(key)});};
+ const save=()=>f('form').onsubmit({preventDefault(){}});
+ const read=()=>readToolLibrary(h.storage).find(item=>item.id===taper.id);
+ language('tr');
+ assert.deepEqual(search('düz'),[flat.id]);
+ assert.deepEqual(search('Topo reto'),[flat.id,'user-tool']);
+ assert.deepEqual(search('KÜRESEL'),[taper.id]);
+ choose(taper.id);
+ assert.match(f('name').value,/Konik küresel/);
+ assert.match(f('notes').value,/Tek taraf açısı/);
+ edit('reach','45');
+ language('en');
+ assert.match(f('name').value,/Tapered/);
+ assert.equal(f('reach').value,'45');
+ assert.equal(f('list').children.length,0);
+ language('tr');
+ save();
+ assert.equal(read().reach,45,f('message').textContent);
+ assert.equal(read().name,taper.name);
+ assert.equal(read().notes,taper.notes);
+ search('');
+ choose('user-tool');
+ assert.equal(f('name').value,flat.name);
+ choose(taper.id);
+ edit('name','Minha fresa · Topo reto');
+ edit('notes','Minha anotação · Madeira');
+ language('pt');
+ language('tr');
+ save();
+ assert.equal(read().name,'Minha fresa · Topo reto');
+ assert.equal(read().notes,'Minha anotação · Madeira');
+ assert.deepEqual(search('küresel'),[]);
+ language('en');
+}
+console.log('PASS: Turkish factory tool captions, translated search and exact user data across edits and language switches.');

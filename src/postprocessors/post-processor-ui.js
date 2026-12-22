@@ -20,7 +20,7 @@ export const postProcessorNotes=Object.freeze({
 // project's post, saved UI language and manual tool-change settings.
 export function renderPostLanguageUI(document,language){
  const toggle=document.getElementById('post-english');
- const fallback=language==='ru';
+ const fallback=language==='ru'||language==='tr';
  document.getElementById('post-english-field').hidden=language==='en';
  toggle.checked=fallback;
  toggle.disabled=fallback;
@@ -77,6 +77,8 @@ export function renderPostProcessorUI(document,id){
  set('view-post-processor',post.name);set('tree-post-processor',post.name);
  const manual=document.getElementById('mach3-tool-change-note');if(manual)manual.hidden=post.id!=='mach3';
  const canPause=post.manualPause===true;
+ const separate=document.getElementById('post-separate-tools');
+ if(separate)separate.checked=false;
  set('post-manual-pause-note',post.id==='mach3'?mach3PauseNote:'O padrão é uma fresa por arquivo. Esta opção desliga o spindle e pausa em M0 para a troca, sem M6 ou ATC. Use apenas pontas pré-ajustadas à mesma altura. Teste antes no controlador se a pausa e a retomada mantêm XYZ/A e G54 sem religar o spindle antes de M3.');
  const single=document.getElementById('post-tool-change-note');if(single)single.hidden=post.supportsToolChanges||canPause||estlcam;
  const pauseGroup=document.getElementById('post-manual-pause-field');if(pauseGroup)pauseGroup.hidden=!canPause;
@@ -116,6 +118,7 @@ export function renderPostProcessorUI(document,id){
  if(pause){
   pause.checked=false;pause.disabled=!canPause;
   pause.onchange=()=>{
+   if(pause.checked&&separate)separate.checked=false;
    if(manual)manual.hidden=post.id!=='mach3'||pause.checked;
    if(pause.checked&&managed){managed.checked=false;if(managedNote)managedNote.hidden=true;}
   };

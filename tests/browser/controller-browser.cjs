@@ -40,18 +40,21 @@ fs.mkdirSync(folder,{recursive:true});
   const select=page.locator('#post-processor'),pause=page.locator('#post-manual-pause');
   const managed=page.locator('#post-controller-tools'),coolant=page.locator('#post-coolant');
   const ids=['mach3','mach4','linuxcnc','fluidnc','ddcs31',...(rotary?[]:['ddcs41','ddcsexpert'])];
-  assert.equal(await select.locator('option').count(),9);
+  // Custom .ofpost entries share this selector with the native controllers.
+  const {postProcessors}=await import('../../src/postprocessors/post-processors.js');
+  const nativeIds=await select.locator('option:not([value^="custom-"])').evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert.deepEqual(nativeIds.sort(),postProcessors.map(post=>post.id).sort());
   if(!rotary){
-   const languages=['en','es','de','it','fr','ru','pt'];
+   const languages=['en','es','de','it','fr','ru','tr','pt'];
    let englishNC;
    for(const lang of languages){
     await page.locator('#app-language').selectOption(lang);
     await select.selectOption('mach3');
     const toggle=page.locator('#post-english');
     assert.equal(await toggle.isVisible(),lang!=='en');
-    assert.equal(await toggle.isDisabled(),lang==='ru');
-    assert.equal(await toggle.isChecked(),lang==='ru');
-    assert.equal(await page.locator('#post-english-note').isVisible(),lang==='ru');
+    assert.equal(await toggle.isDisabled(),['ru','tr'].includes(lang));
+    assert.equal(await toggle.isChecked(),['ru','tr'].includes(lang));
+    assert.equal(await page.locator('#post-english-note').isVisible(),['ru','tr'].includes(lang));
     const verifyOutput=async english=>{
      await page.locator('#code').click();
      const preview=await page.locator('#modalbody pre').textContent();
@@ -63,9 +66,9 @@ fs.mkdirSync(folder,{recursive:true});
      assert.equal(await page.locator('#app-language').inputValue(),lang);
      return nc;
     };
-    const local=await verifyOutput(['en','ru'].includes(lang));
+    const local=await verifyOutput(['en','ru','tr'].includes(lang));
     if(lang==='en')englishNC=local;
-    else if(lang==='ru')assert.equal(local,englishNC);
+    else if(['ru','tr'].includes(lang))assert.equal(local,englishNC);
     else{
      assert.notEqual(local,englishNC);
      await toggle.check();

@@ -194,6 +194,46 @@ export function createProgram(entries){
 }
 // A tool number must denote a single assembly, including its non-cutting parts.
 function controllerToolSignature(p){return [toolSignature(p),p.shankDiameter??'',p.holderDiameter??'',p.holderLength??''].join(':');}
+
+// Splitting belongs to the file layer. A single NC stream must still reject
+// mixed tools on controllers without a tool-change protocol.
+export function usesToolFiles(post,options={}){
+ if(options.manualPause||options.controllerTools||estlcamM6(options))return false;
+ return !post.supportsToolChanges||options.separateTools===true&&['mach3','mach4'].includes(post.id);
+}
+export function consecutiveToolGroups(operations){
+ const groups=[];
+ let previous;
+ for(const entry of operations){
+  const key=entry.toolNumber+'|'+controllerToolSignature(entry.result.p);
+  if(key!==previous)groups.push([]);
+  groups.at(-1).push(entry);
+  previous=key;
+ }
+ return groups;
+}
+
+// Rough/finish stages of a joint or form tool can only be checked as a pair.
+// This context is private to the export, never loaded from project data.
+const toolFileSequences=new WeakMap();
+export function toolFilePrograms(program,post,options={}){
+ if(program.rotaryNC||!program.operations||!usesToolFiles(post,options))return null;
+ const groups=consecutiveToolGroups(program.operations);
+ if(groups.length<2)return null;
+ // Cross-tool checks (notably programmed pilots) precede partitioning.
+ assertProgramMotion(program);
+ const sequence=Object.freeze(program.operations.slice());
+ return groups.map(group=>{
+  const operations=Object.freeze(group);
+  const first=operations[0].result;
+  if(operations.some(e=>e.result.jointStage||e.result.formStage))toolFileSequences.set(operations,sequence);
+  // createProgram already normalized safe Z, adjusted drill retracts and
+  // verified stock dependencies against the complete selection. Keep them.
+  return {operations,paths:operations.flatMap(e=>e.result.paths),toolChanges:0,
+   p:{...first.p,resolution:program.p.resolution},modelSize:program.modelSize,
+   limits:program.limits,origin:program.origin};
+ });
+}
 // Keep the same conservative tool range across the Mach4 XYZ and rotary
 // exports. A tool number must identify one physical assembly throughout the
 // program, even if another cutter is selected between its two occurrences.
@@ -382,8 +422,9 @@ export function programDwellUnit(operations){
 export function assertProgramMotion(program){
  assertPilotSequence(program);
  assertThreeAxisExport(program);
- assertJointSequence(program.operations);
- assertFormSequence(program.operations);
+ const sequence=toolFileSequences.get(program.operations)??program.operations;
+ assertJointSequence(sequence);
+ assertFormSequence(sequence);
  for(const {result} of program.operations)if(result?.dovetailTrace||result?.formLateral||isLateralForm(result?.p)||['dovetail','t-slot','keyhole'].includes(result?.p?.tool))assertDovetailMotion(result);
 }
 export function* programGcodeLines(program,options={}){

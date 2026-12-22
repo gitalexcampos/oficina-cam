@@ -27,6 +27,7 @@ function machineRotaryAxis(a){
    es:'Revise los límites del eje A y las dimensiones de la sujeción.',
    de:'Grenzwerte der A-Achse und Maße der Spannmittel prüfen.',
    it:'Verificare i limiti dell’asse A e le dimensioni dello staffaggio.',
+   tr:'A ekseni sınırlarını ve bağlama elemanlarının ölçülerini kontrol edin.',
    ru:'Проверьте пределы перемещения оси A и размеры креплений.',
    fr:'Vérifiez les limites de l’axe A et les dimensions du bridage.'
   })[lang]??'Check A-axis limits and workholding dimensions.');
@@ -123,6 +124,7 @@ export function validateRetractReference(value){
    de:'Maschinengrenzen und Ziele prüfen. Z für G53 oder G28 innerhalb der Grenzen mit maximal 3 Nachkommastellen angeben. Die XY-Parkposition erfordert Z für G53.',
    it:'Verificare limiti e destinazioni in coordinate macchina. Inserire Z di G53 o G28 entro i limiti, con massimo 3 decimali. Il parcheggio XY richiede Z di G53.',
    fr:'Vérifiez les limites et les cibles en coordonnées machine. Indiquez Z pour G53 ou G28 dans les limites, avec 3 décimales maximum. Le stationnement XY exige Z pour G53.',
+   tr:'Tezgâh koordinatlarındaki sınırları ve hedefleri kontrol edin. G53 veya G28 için hareket sınırları içinde en fazla 3 ondalık basamaklı bir Z değeri girin. XY park konumu için G53 Z değeri gereklidir.',
    ru:'Проверьте пределы и цели в координатах станка. Введите Z для G53 или G28 в пределах хода, до 3 знаков после запятой. Для парковки XY нужен Z для G53.'
   })[lang]??'Check limits and targets in machine coordinates. Enter G53 or G28 Z within travel, with at most 3 decimal places. XY parking requires G53 Z.');
  };

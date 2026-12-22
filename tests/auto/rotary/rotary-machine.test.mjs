@@ -93,7 +93,7 @@ for(const [k,v] of Object.entries(axis)){
  field('a-'+k).checked=true;field('a-'+k).onchange();
  for(const [key,value] of Object.entries(v))field('a-'+k+'-'+key).value=value;
 }
-for(lang of ['pt','en','es','it','de','fr','ru']){
+for(lang of ['pt','en','es','it','de','fr','ru','tr']){
  ui.language();
  assert.ok(labels.length>20&&labels.every(el=>el.textContent?.length));
  assert.equal(field('a-jaws-width').value,'12');

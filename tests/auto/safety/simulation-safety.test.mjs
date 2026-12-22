@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {monitorSimulation} from '../../../src/safety/simulation-safety.js';
-import {simulationAlertStyle} from '../../../src/safety/simulation-alerts.js';
+import {setLanguage} from '../../../src/i18n/i18n.js';
+import {simulationAlertStyle,updateSimulationAlert} from '../../../src/safety/simulation-alerts.js';
 import {Simulation,simulationTimingSummary} from '../../../src/simulation/simulation.js';
 import {createFixtureCollisionQuery} from '../../../src/safety/fixtures.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -17,7 +18,7 @@ const engine={cutterProfile,Simulation,simulationTimingSummary,requiresToolChang
 const p={tool:'flat',diameter:2,flute:8,reach:14,shankDiameter:4,step:1,safe:5,operation:'parallel',resolution:.5,
  feed:600,plunge:180,depth:1,allowance:0,margin:0,top:0,rpm:12000};
 const machine={...defaultMachineProfile(),holderDiameter:8,holderLength:10};
-const result={p,modelSize:[40,20,10],paths:[[[2,10,-1],[38,10,-1]]]};
+const result={p,origin:{position:[0,0,0]},modelSize:[40,20,10],paths:[[[2,10,-1],[38,10,-1]]]};
 const clamp={id:'a',name:'Side clamp',type:'box',x:20,y:10,z:14,width:2,depth:1,height:5,clearance:0};
 const options={quality:'standard',machine};
 function until(play,t,steps=10000){
@@ -31,6 +32,23 @@ const done=xyz.plan.duration;
 until(xyz,done);
 assert(monitor.paused);assert.equal(monitor.event.component,'holder');assert.equal(monitor.event.name,clamp.name);
 assert(Math.abs(xyz.position[0]-15)<1e-5);assert.equal(simulationAlertStyle(xyz).level,'collision');
+// Changing the interface language updates the warning, preserves fixture data
+// and cannot advance the simulation past the interrupted move.
+{
+ const fields=new Map(),doc={getElementById(id){
+  if(!fields.has(id))fields.set(id,{dataset:{}});
+  return fields.get(id);
+ }};
+ setLanguage('tr',{persist:false});
+ updateSimulationAlert(xyz,doc);
+ assert.equal(fields.get('sim-alert-title').textContent,'Otomatik duraklatıldı · Olası çarpışma');
+ assert.match(fields.get('sim-alert-hit').textContent,/^Tutucu \/ Side clamp · X/);
+ assert.equal(fields.get('sim-play').textContent,'▶ Simülasyonu sürdür');
+ assert.equal(monitor.paused,true);
+ setLanguage('en',{persist:false});
+ updateSimulationAlert(xyz,doc);
+ assert.equal(fields.get('sim-alert-title').textContent,'Auto-paused · Possible collision');
+}
 const t=xyz.time,volume=xyz.stock.removed;
 until(xyz,done);assert.equal(xyz.time,t);assert.equal(xyz.stock.removed,volume);
 until(xyz,t-.05);assert.equal(simulationAlertStyle(xyz).level,'near');assert(!monitor.paused);
