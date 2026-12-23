@@ -1,4 +1,5 @@
 import {unitChapter,unitNote} from '../../docs/manual/shared/units.mjs';
+import {chamferGuide} from '../../docs/manual/shared/chamfer.mjs';
 import {fieldGuide,procedures} from '../../docs/manual/shared/field-guides.mjs';
 import {postEditorChapter} from '../../docs/manual/shared/post-editor.mjs';
 import {postTables,postGroup} from '../../docs/manual/shared/post-compatibility.mjs';
@@ -62,7 +63,8 @@ export function renderManual(language='pt'){
  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version.replace(/\.0$/,'');
  const base=edition?.chapters??localizedChapters,links=linkingSections(language,base);
  const source=base.map(chapter=>{
-  let html=chapter.html+(links[chapter.id]??'');
+  const chamfer=chapter.id==='contorno-externo'?chamferGuide(language):'';
+  let html=chapter.html+chamfer+(links[chapter.id]??'');
   if(chapter.id==='interface'){
    const row='<tr><td>'+translateText('Ligações',language)+'</td><td><a href="#operacoes-ligacoes">'+linkingCopy[language].guide+'</a> · <a href="#operacoes-entre-passadas">'+translateText('Entre passadas',language)+'</a></td></tr>';
    html=html.replace(/(<h2 id="interface-painel">[\s\S]*?)(<\/tbody>)/,(_,body,end)=>body+row+end);

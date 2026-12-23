@@ -148,6 +148,13 @@ for(const language of languages){
   assert.ok(updates.includes(`href="#${id}"`),language+': explains CAD behavior for '+id);
  }
  const profile=articles(html).find(([,id])=>id==='contorno-externo')[2];
+ const sides=profile.split('<h2 id="contorno-externo-chanfro-lados">')[1]?.split('<h2')[0];
+ assert.ok(sides,language+': individual chamfer sides in the contour chapter');
+ for(const key of ['Aresta','Cadeia','Contorno fechado','Unir arestas conectadas','Detectar lado automaticamente','Seleção','Lado de corte','Inverter lado','Repor lados']){
+  assert.ok(sides.includes('<strong>'+translateText(key,language)+'</strong>'),language+': chamfer control '+key);
+ }
+ const plates=fs.readFileSync(path.join(root,'docs/manual/screenshots','chamfer-sides-'+language+'.jpg'));
+ assert.ok(sides.includes('data:image/jpeg;base64,'+plates.toString('base64')),language+': local two-plate example');
  const spoilboard=profile.split('id="contorno-externo-placa"')[1]?.split('<h2')[0];
  assert.ok(spoilboard,language+': through-cut instructions in 2D Contour');
  for(const key of ['Contorno 2D','Alturas','Referência do limite inferior','Placa de sacrifício','Penetração · mm']){
@@ -198,7 +205,7 @@ for(const language of languages){
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');
- assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,31,'all screenshots work offline');
+ assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,32,'all screenshots work offline');
  const linkingPages=new Map(articles(html).map(([,id,body])=>[id,body]));
  assert.match(linkingPages.get('interface'),/href="#operacoes-ligacoes"/);
  const linkingGuide=linkingPages.get('operacoes');

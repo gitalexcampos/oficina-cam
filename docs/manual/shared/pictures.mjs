@@ -45,6 +45,15 @@ export const pictureCaptions={
     it: "Tre passate sul bordo superiore esterno della piastra. I bordi dei due fori restano esclusi dalla selezione.",
     fr: "Trois passes sur l’arête supérieure extérieure de la plaque. Les bords des deux trous restent hors de la sélection."
   },
+  "chamfer-sides": {
+    pt: "Duas placas no mesmo bloco. A seta azul indica o lado automático da primeira. A amarela mostra a escolha manual de Fora na segunda.",
+    en: "Two plates in one stock. The blue arrow shows the automatic side on the first plate. The yellow arrow marks the manual Outside choice on the second.",
+    es: "Dos placas en el mismo bloque. La flecha azul indica el lado automático de la primera y la amarilla, la selección manual de Exterior en la segunda.",
+    de: "Zwei Platten im selben Rohteil. Der blaue Pfeil zeigt die automatisch erkannte Seite der ersten Platte. Der gelbe Pfeil zeigt die manuelle Wahl von Außen an der zweiten.",
+    it: "Due piastre nello stesso grezzo. La freccia blu indica il lato automatico della prima. Quella gialla indica la scelta manuale del lato esterno sulla seconda.",
+    fr: "Deux plaques dans le même brut. La flèche bleue indique le côté détecté sur la première. La flèche jaune indique le choix manuel du côté extérieur sur la seconde.",
+    tr: "Aynı stokta iki plaka. Mavi ok ilk plakada otomatik algılanan tarafı, sarı ok ikinci plakada elle seçilen dış tarafı gösterir."
+  },
   "fanuc": {
     tr: "FANUC takım değişimi. T1 geri çekilir, iş mili durur ve G49 eski telafiyi iptal eder. T2 M06 ve güvenli Z seviyesinde H2 ile yeniden başlamayı doğrulayın.",
    pt:'Prévia da troca no FANUC. A ferramenta T1 recua, o spindle para e G49 cancela o corretor anterior. Confira T2 M06 e a retomada com H2 em Z seguro.',

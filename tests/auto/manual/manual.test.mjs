@@ -45,7 +45,7 @@ assert.ok(html.includes('Externa usa o espaço entre o contorno externo e os lim
  assert.ok(!html.includes('campo-contourPasses'),'Removed control is absent from the generated field index');
  assert.ok(article.includes('cobertura, ligações e altura anterior'),'Illustration explains the new operation behavior');
 }
-assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,31,'Screenshots are available offline');
+assert.equal((html.match(/data:image\/jpeg;base64,/g)||[]).length,32,'Screenshots are available offline');
 for(const item of Object.values({...CAM_COMMAND_HELP,...CAM_TAB_HELP,...CAM_HELP}))assert.ok(html.includes(item.title.replaceAll('&','&amp;')),'Help field included: '+item.title);
 assert.ok(result.fields>=180);
 assert.ok(!/\{\{(?:diagram|screenshot):/.test(html));
