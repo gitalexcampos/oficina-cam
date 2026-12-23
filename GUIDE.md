@@ -1,8 +1,8 @@
-# Oficina CAM 0.98.0 project guide
+# Oficina CAM 0.99.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.98.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.99.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0)
 
 ## Illustrated manuals
 
@@ -10,7 +10,13 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. Russian uses the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.98.0
+## What’s new in 0.99.0
+
+- **[2D Chamfer](https://app.oficinacam.com/manual-en.html#contorno-externo-chanfro-lados).** Select individual edges or connected chains at the same Z height. Click an arrow to reverse the cutting side on a specific edge, even across multiple parts.
+- **[Rotary A or B](https://app.oficinacam.com/manual-en.html#quatro-orientacao).** Choose A parallel to X or B parallel to Y for indexed and continuous machining on compatible machines and posts. Set the NC output letter separately when the controller requires it.
+- **Turkish terminology.** Updated Scallop, Z-Level 3D Contour, part orientation and the 3B view button across the interface and manual. Thanks to Ramazan for the review.
+
+### Also introduced in 0.98.0
 
 - **Millimeters and inches.** Choose one display unit per project. Type fractions or explicit units such as `1/4 in` or `6.35 mm`. Select the NC output unit separately for compatible posts.
 - **[Continuous ramp in 2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo-rampa).** Set the maximum drop per revolution, angle and ramp feed, then finish with one to ten laps at final depth.
@@ -22,11 +28,11 @@ Use **Help → Documentation** for the manual in the current interface language.
 - Choose Clearance Height or supported machine return methods. Native Estlcam adds optional M6 formats, auxiliary outputs and a pause for manual RPM adjustment.
 - Set lead-ins and lead-outs, finish pockets individually in 2D and 3D Roughing and inspect improved Scallop coverage and 3D Parallel transfers.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.98.0.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.99.0.md)
 
 ## Four-axis setup
 
-Choose the workbench in the upper-left corner before importing the model. Start another project to change modes after import. Both four-axis modes use one model and an A axis parallel to X. Enter your actual machine and workholding dimensions before checking clearances.
+Choose the workbench in the upper-left corner before importing the model. Start another project to change modes after import. Both four-axis modes use one model with A parallel to X or B parallel to Y. Enter your actual machine and workholding dimensions before checking clearances.
 
 **Indexed 3+1** holds A still during each cutting pass. Select several A positions under Geometry to calculate the same operation at different angles. In Heights, set the safety plane and the stock to preserve at each end. The cutter cannot descend below the A centreline (G54 Z0). Simulate the checked operations in order to see the accumulated cuts.
 
@@ -270,7 +276,7 @@ The **Mach3** post uses the planned motion mode, including G61/G64 transitions f
 
 - **Tool changes.** Enable controller changes for added XYZ operations only. The post stops the spindle with M5 before [Tn M6](https://docs.masso.com.au/supported-m-codes/m06-tool-change). Select manual change or an ATC in F1 → Tool Changer. Check the loaded tool, [Auto Tool Zero or F4 offsets](https://docs.masso.com.au/wiring-and-setup/tool-changers/mill-tool-changers/manual-tool-changer), and start clear of the stock. Check the next origin, tool and transfer at each M0 between G54–G59 setups. The machine controls changer and setter movements.
 - **Drilling.** Optional G81/G82 applies to verified simple and bottom-dwell XYZ holes. G98 returns to the initial safe height and G80 cancels the cycle for each hole. Peck and special cycles retain explicit motion to preserve the planned approach, depths and re-entry.
-- **Rotary.** Use one tool per file in G54. Set A parallel to X and check direction, accumulated angular travel and safe Z. The post indexes with G94 in degrees per minute. Cylindrical Trace and continuous finishing use [G93 with F per cutting block](https://docs.masso.com.au/supported-g-codes/g93-inverse-time-mode). The simulator does not model controller blending, the brief 1 ms synchronization waits or hardware tool changes. Rigid tapping and paths requiring exact stops remain blocked. Verify on the configured controller with an unloaded dry run.
+- **Rotary.** Use one tool per file in G54. Select A/X or B/Y and check direction, accumulated angular travel and safe Z. The post indexes with G94 in degrees per minute. Cylindrical Trace and continuous finishing use [G93 with F per cutting block](https://docs.masso.com.au/supported-g-codes/g93-inverse-time-mode). The simulator does not model controller blending, the brief 1 ms synchronization waits or hardware tool changes. Rigid tapping and paths requiring exact stops remain blocked. Verify on the configured controller with an unloaded dry run.
 
 **LinuxCNC and FluidNC** default to one tool per file with no coolant commands. Review the following settings before exporting.
 

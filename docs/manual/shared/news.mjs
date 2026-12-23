@@ -2,8 +2,14 @@
 export const newsChapters={
  tr:{
  id:"novidades",title:"Yenilikler",
- summary:"Oficina CAM 0.98.0 · Milimetre, inç ve 2B Konturda sürekli rampa",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · 2B Pah Kırma · A veya B döner ekseni",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2B Pah Kırma</a></h2>
+<p>Aynı Z yüksekliğindeki kenarları veya zincirleri seçin. Tek bir parçadaki bir kenarın kesme tarafını değiştirmek için oka tıklayın.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">A veya B döner ekseni</a></h2>
+<p>X’e paralel A veya Y’ye paralel B eksenini seçin. İndeksli veya sürekli işlemeden önce çıkış harfini ve dönüş yönünü kontrol edin.</p>
+<p>Türkçe arayüz ve kılavuzda Sabit Tepe Yüksekliği, Sabit Z Kontur, Parça yönü ve 3B görünüm adları güncellendi.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Projedeki tüm kurulumlar için tek bir birim seçin. Uzunluk alanına 1/4 in veya 6,35 mm yazın. G kodu çıkış birimini ayrıca seçin ve son işlemci ile tezgâhın bu birimi desteklediğini doğrulayın.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Sürekli rampa</a></h2>
 <p>5 mm derinlik için tur başına 0,5 mm, en fazla 2° açı ve bir finiş turu ayarlayın. Rampa ilerlemesini takıma göre seçin. Telafi edilmiş çevre yeterliyse takım geri çekilmeden 10 turda iner ve 11. turu sabit Z seviyesinde tamamlar. Kısa profillerde açı sınırı daha fazla tur gerektirebilir. Derinlik eşit dağıtılır.</p>
@@ -19,12 +25,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Yaklaşmayı planlayın ve çıkışı inceleyin</h2>
 <p><a href="#operacoes-ligacoes">Bağlantılar</a> sekmesinde giriş ve çıkışları belirleyin. Birbirinden uzak ceplerde 2B veya 3B kaba işleme sırasında her bölgeyi ayrı ayrı bitirin. Kesmeden önce aktarmaları simülasyonda kontrol edin.</p>
 <p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik son işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.98.0 ↗</a></p>`
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.99.0 ↗</a></p>`
 },
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.98.0 · Millimeters, inches and continuous ramping in 2D Contour",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · 2D Chamfer · Rotary A or B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D Chamfer</a></h2>
+<p>Select edges or connected chains at the same Z height. Click an arrow to flip the cutting side for one edge on one part.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Rotary A or B</a></h2>
+<p>Choose A parallel to X or B parallel to Y. Check the output letter and rotation direction before indexed or continuous machining.</p>
+<p>The Turkish interface and manual now use revised terms for finishing operations and part orientation.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Choose one unit for all setups in the project. Enter 1/4 in or 6.35 mm in a length field. Choose the NC output unit separately and check that the post and machine support it.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Continuous ramp</a></h2>
 <p>For a 5 mm drop, set 0.5 mm per turn, a maximum angle of 2° and one finishing lap. Set the ramp feed for the tool. If the compensated perimeter allows it, the tool descends over 10 turns without retracting between them and completes lap 11 at constant Z. A short contour can require extra turns to respect the angle limit. The drop is distributed evenly.</p>
@@ -40,13 +52,19 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Plan the approach and inspect the exit</h2>
 <p>Use <a href="#operacoes-ligacoes">Linking</a> to place lead-ins and lead-outs. For distant pockets, finish one region at a time in 2D or 3D Roughing. Check the transfers in the simulation before cutting.</p>
 <p><a href="#furacao-escolher">Hole operations</a> · <a href="#pos-operacoes">Native posts (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Check G54 Z0 and A0 for 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.99.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.98.0 · Milímetros, polegadas e rampa contínua no Contorno 2D",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · Chanfro 2D · Eixo rotativo A ou B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfro 2D</a></h2>
+<p>Selecione arestas ou cadeias na mesma altura Z. Clique na seta para inverter o lado de corte de uma aresta em uma peça.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Eixo rotativo A ou B</a></h2>
+<p>Escolha A paralelo a X ou B paralelo a Y. Confira a letra de saída e o sentido de giro antes da usinagem indexada ou contínua.</p>
+<p>A interface e o manual em turco receberam termos revisados para acabamento e orientação da peça.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Escolha uma unidade para todas as configurações do projeto. Digite 1/4 in ou 6,35 mm em um campo de comprimento. Na exportação, confira a unidade do G-code separadamente e verifique se o pós e a máquina a aceitam.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa contínua</a></h2>
 <p>Para descer 5 mm, defina 0,5 mm por volta, ângulo máximo de 2° e uma volta de acabamento. Ajuste o avanço da rampa à ferramenta. Se o perímetro compensado permitir, a fresa desce em 10 voltas sem retrair entre elas e completa a 11ª em Z constante. Em perfis curtos, o limite de ângulo pode exigir mais voltas. A descida é distribuída igualmente.</p>
@@ -62,13 +80,19 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planeje a entrada e confira a saída</h2>
 <p>Use a aba <a href="#operacoes-ligacoes">Ligações</a> para posicionar entradas e saídas. Para cavidades distantes, termine uma região de cada vez no Desbaste 2D ou 3D. Confira os deslocamentos na simulação antes de usinar.</p>
 <p><a href="#furacao-escolher">Operações de furos</a> · <a href="#pos-operacoes">Pós nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Confira G54 Z0 e A0 em 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.99.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.98.0 · Milímetros, pulgadas y rampa continua en Contorno 2D",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · Chaflán 2D · Eje rotativo A o B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chaflán 2D</a></h2>
+<p>Seleccione aristas o cadenas a la misma altura Z. Pulse una flecha para invertir el lado de corte de una arista en una pieza.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Eje rotativo A o B</a></h2>
+<p>Elija A paralelo a X o B paralelo a Y. Compruebe la letra de salida y el sentido de giro antes del mecanizado indexado o continuo.</p>
+<p>Se revisó la terminología del acabado y de la orientación de la pieza en la interfaz y el manual en turco.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Elige una unidad para todas las configuraciones del proyecto. Escribe 1/4 in o 6,35 mm en un campo de longitud. Elige por separado la unidad del código G y comprueba que el postprocesador y la máquina la admitan.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa continua</a></h2>
 <p>Para bajar 5 mm, define 0,5 mm por vuelta, un ángulo máximo de 2° y una vuelta de acabado. Ajusta el avance de rampa a la fresa. Si el perímetro compensado lo permite, la herramienta baja en 10 vueltas sin retraerse entre ellas y completa la undécima a Z constante. En contornos cortos el ángulo puede exigir más vueltas. El descenso se reparte por igual.</p>
@@ -84,13 +108,19 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planifica la entrada y comprueba la salida</h2>
 <p>Usa <a href="#operacoes-ligacoes">Enlaces</a> para ubicar entradas y salidas. En el desbaste 2D o 3D puedes terminar una cavidad antes de pasar a la siguiente. Comprueba los desplazamientos en la simulación.</p>
 <p><a href="#furacao-escolher">Operaciones de agujeros</a> · <a href="#pos-operacoes">Posprocesadores nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Comprueba G54 Z0 y A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.99.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.98.0 · Millimètres, pouces et rampe continue en Contour 2D",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · Chanfrein 2D · Axe rotatif A ou B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Chanfrein 2D</a></h2>
+<p>Sélectionnez des arêtes ou des chaînes à la même hauteur Z. Cliquez sur la flèche pour inverser le côté de coupe d’une arête sur une seule pièce.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Axe rotatif A ou B</a></h2>
+<p>Choisissez A parallèle à X ou B parallèle à Y. Vérifiez la lettre de sortie et le sens de rotation avant l’usinage indexé ou continu.</p>
+<p>Les termes de finition et d’orientation de la pièce ont été révisés dans l’interface et le manuel en turc.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Choisissez une unité pour toutes les configurations du projet. Saisissez 1/4 in ou 6,35 mm dans un champ de longueur. Choisissez séparément l’unité du code G et vérifiez sa compatibilité avec le post-processeur et la machine.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampe continue</a></h2>
 <p>Pour descendre de 5 mm, réglez 0,5 mm par tour, un angle maximal de 2° et un tour de finition. Adaptez l’avance en rampe à la fraise. Si le périmètre compensé le permet, la fraise descend en 10 tours sans retrait intermédiaire puis effectue le onzième à Z constant. Un profil court peut imposer davantage de tours pour respecter l’angle. La descente est répartie uniformément.</p>
@@ -106,13 +136,19 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Préparer l’entrée et vérifier la sortie</h2>
 <p>Placez les entrées et sorties dans <a href="#operacoes-ligacoes">Liaisons</a>. En ébauche 2D ou 3D, terminez une poche avant de passer à la suivante si elles sont éloignées. Vérifiez les déplacements dans la simulation.</p>
 <p><a href="#furacao-escolher">Usinage des trous</a> · <a href="#pos-operacoes">Postprocesseurs natifs (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Vérifier G54 Z0 et A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.99.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.98.0 · Millimeter, Zoll und kontinuierliche Rampe in 2D-Kontur",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · 2D-Fase · Drehachse A oder B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">2D-Fase</a></h2>
+<p>Wählen Sie Kanten oder Ketten auf gleicher Z-Höhe. Klicken Sie auf den Pfeil, um die Schnittseite einer einzelnen Kante am Werkstück zu wechseln.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Drehachse A oder B</a></h2>
+<p>Wählen Sie A parallel zu X oder B parallel zu Y. Prüfen Sie vor der indexierten oder kontinuierlichen Bearbeitung den Achsbuchstaben und die Drehrichtung.</p>
+<p>Die türkische Oberfläche und das Handbuch verwenden überarbeitete Begriffe für Schlichten und Werkstückausrichtung.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Eine Einheit gilt für alle Aufspannungen im Projekt. Geben Sie 1/4 in oder 6,35 mm in ein Längenfeld ein. Wählen Sie die Ausgabeeinheit des NC-Programms separat und prüfen Sie, ob Postprozessor und Maschine sie unterstützen.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Kontinuierliche Rampe</a></h2>
 <p>Stellen Sie für 5 mm Tiefe maximal 0,5 mm pro Umlauf, 2° und einen Schlichtumlauf ein. Passen Sie den Rampenvorschub an. Bei ausreichender korrigierter Bahnlänge senkt sich der Fräser in 10 Umläufen ohne Rückzug ab und fährt den elften bei konstantem Z. Kurze Konturen können wegen der Winkelgrenze mehr Umläufe erfordern. Die Tiefe wird gleichmäßig aufgeteilt.</p>
@@ -128,13 +164,19 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Anfahrt planen und Abfahrt prüfen</h2>
 <p>Legen Sie unter <a href="#operacoes-ligacoes">Verbindungen</a> die Ein- und Austritte fest. Bei weit auseinanderliegenden Taschen können Sie beim 2D- und 3D-Schruppen jede Tasche einzeln fertigstellen. Prüfen Sie die Verfahrwege in der Simulation.</p>
 <p><a href="#furacao-escolher">Bohrungsbearbeitung</a> · <a href="#pos-operacoes">Native Postprozessoren (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">G54 Z0 und A0 bei 3+1 prüfen</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.99.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.98.0 · Millimetri, pollici e rampa continua in Contorno 2D",
- html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+ summary:"Oficina CAM 0.99.0 · Smusso 2D · Asse rotativo A o B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Smusso 2D</a></h2>
+<p>Selezionare bordi o catene alla stessa quota Z. Fare clic sulla freccia per invertire il lato di taglio di un bordo su un singolo pezzo.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Asse rotativo A o B</a></h2>
+<p>Scegliere A parallelo a X o B parallelo a Y. Verificare la lettera in uscita e il senso di rotazione prima della lavorazione indicizzata o continua.</p>
+<p>Sono stati aggiornati i termini relativi alla finitura e all’orientamento del pezzo nell’interfaccia e nel manuale in turco.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
 <p>Scegli una sola unità per tutte le configurazioni del progetto. Inserisci 1/4 in o 6,35 mm in un campo di lunghezza. Scegli separatamente l’unità del codice G e verificane la compatibilità con il post-processore e la macchina.</p>
 <h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa continua</a></h2>
 <p>Per scendere di 5 mm imposta 0,5 mm per giro, angolo massimo di 2° e un giro di finitura. Adatta l’avanzamento in rampa alla fresa. Se il perimetro compensato lo consente, la fresa scende in 10 giri senza retrazioni intermedie e completa l’undicesimo a Z costante. Sui profili corti il limite angolare può richiedere più giri. La discesa è distribuita uniformemente.</p>
@@ -150,7 +192,7 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Pianificare l’ingresso e controllare l’uscita</h2>
 <p>Usa <a href="#operacoes-ligacoes">Collegamenti</a> per posizionare ingressi e uscite. Nella sgrossatura 2D o 3D puoi finire una tasca prima di passare alla successiva se sono distanti. Verifica gli spostamenti nella simulazione.</p>
 <p><a href="#furacao-escolher">Lavorazione dei fori</a> · <a href="#pos-operacoes">Postprocessor nativi (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Controlla G54 Z0 e A0 in 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.98.0 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.99.0 ↗</a></p>
 `
 }
 };

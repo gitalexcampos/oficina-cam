@@ -31,13 +31,13 @@
   <a href="https://github.com/gitalexcampos/oficina-cam/issues">Issues</a>
 </p>
 
-## New in 0.98.0
+## New in 0.99.0
 
-- **Millimeters and inches.** Choose one display unit per project. Type fractions or explicit units such as `1/4 in` or `6.35 mm`. Select the NC output unit separately for compatible posts.
-- **[Continuous ramp in 2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo-rampa).** Set the maximum drop per revolution, angle and ramp feed, then finish with one to ten laps at final depth.
-- Native form controls now follow the dark theme for improved legibility.
+- **[2D Chamfer](https://app.oficinacam.com/manual-en.html#contorno-externo-chanfro-lados).** Select individual edges or connected chains at the same Z height. Click an arrow to reverse the cutting side on a specific edge, even across multiple parts.
+- **[Rotary A or B](https://app.oficinacam.com/manual-en.html#quatro-orientacao).** Choose A parallel to X or B parallel to Y for indexed and continuous machining on compatible machines and posts. Set the NC output letter separately when the controller requires it.
+- **Turkish terminology.** Updated Scallop, Z-Level 3D Contour, part orientation and the 3B view button across the interface and manual. Thanks to Ramazan for the review.
 
-[Release notes](docs/releases/release-notes-0.98.0.md)
+[Release notes](docs/releases/release-notes-0.99.0.md)
 
 ## Features
 
@@ -50,7 +50,7 @@
 - **Custom post-processors.** Create an `.ofpost` profile or use a compatible Autodesk Fusion `.cps` script (experimental). [Using CPS scripts](https://app.oficinacam.com/manual-en.html#pos-editor-cps)
 - **G-code.** Choose Mach3, Mach4, GRBL 1.1, LinuxCNC, FluidNC, DDCS 3.1, DDCS 4.1, DDCS Expert, MASSO G3 or Estlcam. LinuxCNC and FluidNC support indexed and simultaneous A motion, optional coolant control and tool changes. Check the [controller guide](GUIDE.md#operation-sequence-and-g-code) for machine requirements and XYZ-only options.
 
-> Four-axis machining is experimental. It uses one model with the A axis parallel to X. Continuous rotation requires inverse-time feed (G93). Check your controller, actual fixture dimensions, work offsets and tool clearances before cutting.
+> Four-axis machining is experimental. It uses one model with A parallel to X or B parallel to Y. Continuous rotation requires inverse-time feed (G93). Check your controller, actual fixture dimensions, work offsets and tool clearances before cutting.
 
 ## For developers
 

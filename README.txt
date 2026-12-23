@@ -1,4 +1,4 @@
-OFICINA CAM 0.98.0
+OFICINA CAM 0.99.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.98.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0
+Arquivos da versão 0.99.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0
 
 MANUAIS ILUSTRADOS
 
@@ -20,7 +20,13 @@ Türkçe       https://app.oficinacam.com/manual-tr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. Em russo, o manual abre em inglês. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.98.0
+NOVIDADES DA VERSÃO 0.99.0
+
+- No Chanfro 2D, selecione arestas ou cadeias na mesma altura Z. Clique na seta para inverter o lado de corte em uma aresta, inclusive em projetos com várias peças.
+- Escolha a montagem A paralela a X ou B paralela a Y para usinagem indexada e contínua nas máquinas e pós compatíveis. Confira a letra de saída no G-code.
+- Revisamos a terminologia em turco na interface e no manual com as sugestões do Ramazan.
+
+TAMBÉM NA VERSÃO 0.98.0
 
 - Use milímetros ou polegadas no projeto, digite frações e escolha a unidade de saída do G-code nos pós compatíveis.
 - No Contorno 2D, ajuste a rampa contínua por volta e finalize em profundidade constante.
