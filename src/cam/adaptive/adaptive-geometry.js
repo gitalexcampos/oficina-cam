@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // Exact protected XY projection of the STL above each cutting plane. A BVH
 // indexes convex clipped facets, including vertical segments and point facets.
@@ -139,7 +139,7 @@ export function createAdaptiveGeometry(model,p){
   if(!Number.isFinite(cutZ))throw Error('Altura de consulta geométrica inválida.');
   const cutoff=cutZ-p.allowance-.002;
   if(active&&active.cutoff===cutoff){stats.levelCacheHits++;return active;}
-  const kernel=useRust&&roughingKernel();
+  const kernel=useRust&&camKernel();
   if(kernel?.geometry_start)return active=rustProjection(kernel,model.triangles,cutoff,stats);
   records??=model.triangles.map(triangle=>({triangle,maxZ:Math.max(triangle[2],triangle[5],triangle[8])}));
   const shapes=[];

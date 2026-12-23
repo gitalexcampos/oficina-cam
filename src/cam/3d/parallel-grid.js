@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // One separate instance per surface grid. The exact surface oracle uses
 // another instance; neither owns any data in an exported stock envelope.
@@ -10,7 +10,7 @@ export function createParallelGrid(model,p,h,limits,profile){
  // only these three profiles. Never reinterpret a new cutter as a ball.
  const kind=['flat','ball','tapered-ball'].indexOf(p.tool);
  if(profile&&kind<0)return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.parallel_grid_init)return null;
  const [w,d,z]=model.size,nx=Math.ceil(w/h),ny=Math.ceil(d/h);
  if(nx*ny>180000)throw Error('Malha muito grande. Aumente a resolução (mm).');

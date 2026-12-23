@@ -4,17 +4,17 @@ import {trochoidalPasses} from '../../../src/cam/adaptive/adaptive-trochoidal.js
 
 function pair(radius,bounds){
  const create=()=>sweptStock(radius,{stockBounds:bounds},bounds);
- const old=process.env.OFICINA_ROUGHING_JS;
+ const old=process.env.OFICINA_CAM_CORE_JS;
  try{
-  process.env.OFICINA_ROUGHING_JS='1';
+  process.env.OFICINA_CAM_CORE_JS='1';
   const js=create();
-  delete process.env.OFICINA_ROUGHING_JS;
+  delete process.env.OFICINA_CAM_CORE_JS;
   const rust=create();
   assert.ok(!js.kernel&&rust.kernel,'Expected independent JS and Rust stocks');
   return {js,rust};
  }finally{
-  if(old===undefined)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS=old;
+  if(old===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS=old;
  }
 }
 

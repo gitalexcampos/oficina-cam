@@ -5,7 +5,7 @@ import {vcarveTopology,vcarveRegions,estimateVCarveWork} from '../../../src/cam/
 import {readDXF,prepareDXFDrawing,dxfStockModel} from '../../../src/importers/dxf.js';
 import {simulationTimingSummary} from '../../../src/simulation/simulation.js';
 
-const keys=['OFICINA_VCARVE_JS','OFICINA_ROUGHING_JS'],original=keys.map(key=>process.env[key]);
+const keys=['OFICINA_VCARVE_JS','OFICINA_CAM_CORE_JS'],original=keys.map(key=>process.env[key]);
 const Instance=WebAssembly.Instance;
 const counts={vcarve_load:0,vcarve_topology:0,vcarve_near:0,vcarve_sample:0,
  vcarve_safe:0,vcarve_begin_map:0,vcarve_paint:0,vcarve_spans:0,vcarve_output:0};
@@ -45,7 +45,7 @@ function evaluate(drawing,params){
  return {work,r,time:simulationTimingSummary(r).duration,nc:gcode(r,{postProcessor:'mach3'})};
 }
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  for(const name of ['Letra-O','Cunha','Logo','Duas-regioes']){
   const raw=fs.readFileSync(new URL('../../fixtures/vcarve/'+name+'.dxf',import.meta.url),'utf8');
   const drawing=prepareDXFDrawing(readDXF(raw),{name:name+'.dxf',unit:'mm',thickness:8});

@@ -1,4 +1,4 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 import {cutterKernelParameters} from '../simulation/simulation-kernel.js';
 import {cutterProfile} from '../tools/cutter.js';
 
@@ -6,7 +6,7 @@ import {cutterProfile} from '../tools/cutter.js';
 // register one assembly per operation, even for a multi-tool program.
 export function createFixtureKernel(fixtures){
  if(!fixtures.length||(typeof process!=='undefined'&&process.env?.OFICINA_FIXTURE_JS==='1'))return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.fixture_init||!k.fixture_tool||!k.fixture_segment||!k.fixture_hits||!k.fixture_vertical||!k.fixture_clearance)return null;
  const ptr=k.fixture_init(fixtures.length);
  if(!ptr)return null;

@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 import {createCavityGeometry} from '../3d/cavity.js';
 import {adaptive2DFronts} from './adaptive-2d-front.js';
 import {traceAdaptive2DWave} from './adaptive-2d-wave.js';
@@ -19,7 +19,7 @@ const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 // hybrid rechecks. Keep original JS point identity for WeakMap witnesses.
 // Only integer IDs and fixed-size samples cross the computation boundary.
 function rustStock(radius,bounds){
- const kernel=roughingKernel();
+ const kernel=camKernel();
  if(!kernel?.stock_init(radius,bounds.min[0],bounds.min[1],bounds.max[0],bounds.max[1]))return null;
  const starts=[null],objects=[];
  const add=(a,b,r)=>{

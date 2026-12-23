@@ -9,14 +9,14 @@ const calls={turn:0,ring:0};
 for(const radius of [.25,2,8]){
  const bounds={min:[-5*radius,-5*radius],max:[5*radius,5*radius]};
  const make=()=>sweptStock(radius,{stockBounds:bounds},bounds);
- const prior=process.env.OFICINA_ROUGHING_JS;
+ const prior=process.env.OFICINA_CAM_CORE_JS;
  let js,rust;
  try{
-  process.env.OFICINA_ROUGHING_JS='1';js=make();
-  delete process.env.OFICINA_ROUGHING_JS;rust=make();
+  process.env.OFICINA_CAM_CORE_JS='1';js=make();
+  delete process.env.OFICINA_CAM_CORE_JS;rust=make();
  }finally{
-  if(prior===undefined)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS=prior;
+  if(prior===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS=prior;
  }
  assert.ok(!js.kernel&&rust.kernel);
  const k=rust.kernel,spy={...k,

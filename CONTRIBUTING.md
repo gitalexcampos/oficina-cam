@@ -23,7 +23,7 @@ Add a regression as `tests/auto/<domain>/<feature>.test.mjs`. Node discovers it 
 | Portable HTML and manuals | `npm run portable` and `npm run manual` | Installed npm dependencies |
 | Portable regression tests | `npm run test:portable` | Current web and portable builds |
 | Browser smoke tests | `npm run desktop:prepare` then `npm run test:browser` | Current web and portable builds, Chromium and Playwright Core |
-| Rust kernels | `npm run test:rust` | Rust toolchain |
+| CAM Core (Rust) | `npm run test:rust` | Rust toolchain |
 | Desktop backend | `npm run test:tauri` | Rust and [Tauri prerequisites](GUIDE.md#build-the-desktop-application), local loopback for integration tests |
 
 Browser tests are optional for a normal checkout. Use a local Chromium-based browser. The following PowerShell example installs the test driver without changing the dependency manifest or lockfile. Adjust the browser path to your system.
@@ -39,7 +39,7 @@ npm run test:browser
 
 Browser checks exercise startup, all six manuals, language changes, the OpenCV worker, default rotary setup, safety limits and on-demand loading. Screenshots and other evidence belong in ignored output directories. Use the individual scripts under [tests/browser](tests/browser) for scenarios that need specific projects.
 
-For Rust changes, rebuild the embedded payload with `npm run build:roughing` before running `npm run test:kernel` and the affected operation tests. See the [kernel notes](roughing-core/README.md) for the toolchain, parity checks and benchmark methodology.
+After editing Rust code in `cam-core/`, rebuild the embedded WebAssembly with `npm run build:cam-core` before running `npm run test:kernel` and the affected operation tests. See the [CAM Core notes](cam-core/README.md) for the toolchain, parity checks and benchmark methodology.
 
 ## Keep changes reproducible
 

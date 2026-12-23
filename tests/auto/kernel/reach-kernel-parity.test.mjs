@@ -12,7 +12,7 @@ for(let y=0;y<12;y++)tiled.triangles.push(...rectangle(0,y/2,2,(y+1)/2,0),...rec
 const slope={size:[2,2,2],triangles:[[0,0,-2,2,0,-1,2,2,-1],[0,0,-2,2,2,-1,0,2,-2]]};
 const batch={size:[10,10,5],triangles:[...floor,...Array.from({length:1023},(_,i)=>new Float64Array(i%2===0?[9,9,0,10,9,0,10,10,0]:[9,9,0,9,9,0,9,9,0]))]};
 const tool={tool:'ball',diameter:1,flute:1,reach:7,shankDiameter:1,holderDiameter:6,holderLength:9};
-const saved=process.env.OFICINA_REACH_JS,roughing=process.env.OFICINA_ROUGHING_JS;
+const saved=process.env.OFICINA_REACH_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS;
 const Instance=WebAssembly.Instance,calls={reach_prepare:0,reach_resolve:0,reach_append:0};
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  const instance=Reflect.construct(target,args),api={...instance.exports};
@@ -26,7 +26,7 @@ WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  return {exports:api};
 }});
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  for(const [model,changes,reason,options] of [
   [channel,{},'clear'],
   [channel,{shankDiameter:4},'shank'],
@@ -57,5 +57,5 @@ try{
  WebAssembly.Instance=Instance;
  if(saved===undefined)delete process.env.OFICINA_REACH_JS;
  else process.env.OFICINA_REACH_JS=saved;
- if(roughing!==undefined)process.env.OFICINA_ROUGHING_JS=roughing;
+ if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
 }

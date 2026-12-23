@@ -8,15 +8,15 @@ function trial({rust,layout='long-straight',origin=[0,0],limit=90,scale=1000,
                 entries=[],accept=false,grow=false}){
  const radius=2,[ox,oy]=origin,root=[ox+2,oy-2.01];
  const bounds={min:origin,max:[ox+15,oy+8]};
- const previous=process.env.OFICINA_ROUGHING_JS;
+ const previous=process.env.OFICINA_CAM_CORE_JS;
  let stock;
  try{
-  if(rust)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS='1';
+  if(rust)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS='1';
   stock=sweptStock(radius,{stockBounds:bounds},bounds);
  }finally{
-  if(previous===undefined)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS=previous;
+  if(previous===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS=previous;
  }
  assert.equal(Boolean(stock.kernel),rust);
  let batches=0,cursor=0,done=false;

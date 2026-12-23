@@ -6,7 +6,7 @@
     "build": "node scripts/build/build-pages.mjs",
     "portable": "node scripts/build/portable.mjs portable-output",
     "manual": "node scripts/build/build-manual.mjs portable-output",
-    "build:roughing": "node scripts/build/build-roughing.mjs",
+    "build:cam-core": "node scripts/build/build-cam-core.mjs",
     "desktop:prepare": "node scripts/build/build-desktop.mjs",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
@@ -34,7 +34,7 @@
     "test:ui": "node --test --test-concurrency=1 \"tests/auto/ui/*.test.mjs\"",
     "test:portable": "node tests/portable/web-loading.mjs site portable-output && node --test --test-concurrency=1 \"tests/portable/verify*.mjs\"",
     "test:browser": "node tests/browser/smoke.mjs",
-    "test:rust": "cargo test --locked --manifest-path roughing-core/Cargo.toml",
+    "test:rust": "cargo test --locked --manifest-path cam-core/Cargo.toml",
     "test:tauri": "npm run desktop:prepare && cargo test --locked --manifest-path src-tauri/Cargo.toml",
     "benchmark": "node benchmarks/adaptive-2d-benchmark.mjs"
   },

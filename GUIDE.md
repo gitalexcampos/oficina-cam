@@ -408,7 +408,7 @@ npm run manual
 
 Open `portable-output/Oficina-CAM.html` in a browser. The portable build embeds the CAM, CAD and image components. To read the English guide offline, open `portable-output/manual-en.html` directly. The other files are `manual.html` (Portuguese), `manual-es.html`, `manual-de.html`, `manual-it.html` and `manual-fr.html`. Each standalone manual embeds navigation, search, diagrams and screenshots. The browser’s **Help → Documentation** opens the online guide.
 
-The bundled WebAssembly kernel is already in the repository. For Rust source changes, follow the [kernel build and test instructions](roughing-core/README.md) and run `npm run build:roughing` before rebuilding the app.
+The repository includes CAM Core compiled to WebAssembly. After editing the Rust sources in `cam-core/`, follow the [CAM Core build and test instructions](cam-core/README.md) and run `npm run build:cam-core` before rebuilding the app.
 
 ### Build the desktop application
 
@@ -444,7 +444,7 @@ The suite covers geometry, tool clearance, residual stock, post-processing, simu
 
 See the [architecture guide](docs/development/architecture.md) for module ownership and [CONTRIBUTING.md](CONTRIBUTING.md) for the test matrix.
 
-- `main` holds source, tests and documentation. The editable browser application is in `src/`, the Rust/Wasm engine is in `roughing-core/` and the native desktop shell is in `src-tauri/`.
+- `main` holds source, tests and documentation. The editable browser application is in `src/`, the shared CAM Core engine is in `cam-core/` and the native desktop shell is in `src-tauri/`.
 - `gh-pages` contains the generated web files. Web publishing and desktop releases are separate. The desktop pipeline is in `.github/workflows/release.yml`.
 - Edit localized chapters in `docs/manual/`. English, Spanish and Portuguese use `workflow.mjs`, `operations.mjs`, `tools.mjs` and `diagrams.mjs` in the `en/`, `es/` and `pt/` folders. German, French and Italian each use `edition.mjs` in their own folder. The Turkish edition combines its chapters, labels and diagrams in the tr/ folder. Keep chapter IDs and links aligned across editions.
 - `docs/manual/shared/news.mjs` holds the current release highlights. `docs/manual/shared/pictures.mjs` and `docs/manual/screenshots/` supply localized illustrations. See [the capture script](tests/browser/manual-screenshots.cjs) for regenerating the interface photos. Run `npm run manual` to check all seven manuals.

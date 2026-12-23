@@ -1,6 +1,6 @@
 # Oficina CAM architecture
 
-The same JavaScript modules power the web app, single-file portable edition and Tauri desktop frontend. The Rust kernel compiles to WebAssembly. Desktop-specific Rust code lives in a separate crate.
+The same JavaScript modules power the web app, single-file portable edition and Tauri desktop frontend. All three editions use CAM Core, a Rust crate compiled to WebAssembly for geometry, machining, simulation, image processing and NC calculations. A separate Rust crate handles native desktop integration through Tauri.
 
 ## Where to make a change
 
@@ -12,7 +12,10 @@ The same JavaScript modules power the web app, single-file portable edition and 
 | Tools, machines and fixtures | [tools](../../src/tools), [machines](../../src/machines), [safety](../../src/safety) | [tools](../../src/tools/tool-library.js), [machine profiles](../../src/machines/machine-profile.js), [fixtures](../../src/safety/fixtures.js) |
 | Toolpath generation | [CAM](../../src/cam), [workers](../../src/workers) | [engine](../../src/cam/engine.js), [calculation worker](../../src/workers/worker.js), [2D](../../src/cam/2d), [3D](../../src/cam/3d), [adaptive](../../src/cam/adaptive), [rotary](../../src/cam/rotary) |
 | Verification and output | [simulation](../../src/simulation), [postprocessors](../../src/postprocessors) | [stock simulation](../../src/simulation/simulation.js), [program assembly](../../src/postprocessors/program.js), [controllers](../../src/postprocessors/post-processors.js) |
-| Native integration | [desktop modules](../../src/desktop), [Tauri](../../src-tauri), [kernel](../../roughing-core) | [desktop bootstrap](../../src/app/desktop-bootstrap.js), [Rust kernel notes](../../roughing-core/README.md) |
+| CAM Core | [Rust sources](../../cam-core/src) | [WebAssembly loader](../../src/cam/cam-kernel.js), [build and parity checks](../../cam-core/README.md) |
+| Native integration | [desktop modules](../../src/desktop), [Tauri](../../src-tauri) | [desktop bootstrap](../../src/app/desktop-bootstrap.js) |
+
+On first use, `camKernel()` decodes the embedded bytes and compiles the WebAssembly module. Each worker caches its own compiled module. Each call creates a separate instance so callers can keep their stock data independent. If initialization fails, the loader returns `null` for callers that support a JavaScript fallback.
 
 ## Source paths and public URLs
 
@@ -32,7 +35,7 @@ Use native relative imports between source files. The [shared asset catalog](../
 | `npm run portable` | [Portable builder](../../scripts/build/portable.mjs) | `portable-output/Oficina-CAM.html` |
 | `npm run manual` | [Manual renderer](../../scripts/build/build-manual.mjs) | Six manuals in `portable-output/` |
 | `npm run desktop:prepare` | [Desktop builder](../../scripts/build/build-desktop.mjs) | `desktop-dist/` with separate manual scripts for the desktop content policy |
-| `npm run build:roughing` | [Wasm builder](../../scripts/build/build-roughing.mjs) | [Checked-in embedded payload](../../src/cam/roughing-bytes.js) |
+| `npm run build:cam-core` | [CAM Core builder](../../scripts/build/build-cam-core.mjs) | [Checked-in WebAssembly payload](../../src/cam/cam-bytes.js) |
 
 The [release scripts](../../scripts/release) handle packaging metadata and artifacts. [Assets](../../assets) and [license notices](../../licenses) are source inputs. Third-party browser components retain their own notices under [src/vendor](../../src/vendor).
 

@@ -1,11 +1,11 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // Upload the selected geometry once. CAD records hold the offset center,
 // original contact and Z normal at each corner. Mesh polygons retain all
 // vertices introduced by XY clipping, not just the original STL triangle.
 export function createZContourSections(patches,facets,radius,offset){
  if(typeof process!=='undefined'&&process.env?.OFICINA_Z_CONTOUR_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.z_contour_start)return null;
  let words=patches.length*21;
  for(const f of facets)words+=4+3*f.vertices.length;

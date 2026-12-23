@@ -1,15 +1,15 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camCoreDisabled,camKernel} from '../cam/cam-kernel.js';
 
 // Relief stages run synchronously, return owned arrays, and retain no views.
 // Reuse one heap for a same-turn filter, CAM reduction and STL conversion.
 // A weak cache lets the browser reclaim it when image editing is done.
 let working;
 function kernel(relief=false){
- if(typeof process!=='undefined'&&(process.env?.OFICINA_IMAGE_JS==='1'||process.env?.OFICINA_ROUGHING_JS==='1'))return null;
+ if(camCoreDisabled()||(typeof process!=='undefined'&&process.env?.OFICINA_IMAGE_JS==='1'))return null;
  // A nested call (e.g. an array-like accessor) must get a separate heap.
  const cached=relief&&typeof WeakRef==='function'&&working?.deref();
  if(relief)working=undefined;
- const k=cached||roughingKernel();
+ const k=cached||camKernel();
  return k?.image_alloc?k:null;
 }
 function release(k,result){

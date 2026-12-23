@@ -1,6 +1,6 @@
 // Run once per process to isolate peak RSS. Use a saved, single-operation project.
-// node benchmarks/roughing-kernel-benchmark.mjs --js pocket.ofcam > reference.json
-// node benchmarks/roughing-kernel-benchmark.mjs --compare reference.json pocket.ofcam
+// node benchmarks/cam-kernel-benchmark.mjs --js pocket.ofcam > reference.json
+// node benchmarks/cam-kernel-benchmark.mjs --compare reference.json pocket.ofcam
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -12,8 +12,8 @@ const {values,positionals}=parseArgs({allowPositionals:true,options:{
 }});
 assert.equal(positionals.length,1,'Expected one .ofcam project');
 const [file]=positionals,read=path=>readFileSync(path,'utf8').replace(/^\ufeff/,'');
-const js=values.js||process.env.OFICINA_ROUGHING_JS==='1';
-if(js)process.env.OFICINA_ROUGHING_JS='1';
+const js=values.js||process.env.OFICINA_CAM_CORE_JS==='1'||process.env.OFICINA_ROUGHING_JS==='1';
+if(js)process.env.OFICINA_CAM_CORE_JS='1';
 const jsGeometry=js||values['js-geometry']||process.env.OFICINA_GEOMETRY_JS==='1';
 if(jsGeometry)process.env.OFICINA_GEOMETRY_JS='1';
 const {generate,gcode}=await import('../src/cam/engine.js');

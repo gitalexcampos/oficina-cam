@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // G54 is a permutation of signed model axes. This lets a whole row share
 // the same rounded Y while retaining JS toFixed(3) at machining ties.
@@ -55,7 +55,7 @@ function segmentSearch(k,groups,origin){
 // scallop finishing still call the standalone JS contourIsolines function.
 export function createPocketKernel(mask,nx,ny,h){
  if(typeof process!=='undefined'&&process.env?.OFICINA_POCKET_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.pocket_init)return null;
  const input=k.pocket_init(nx,ny,h);
  if(!input)return null;

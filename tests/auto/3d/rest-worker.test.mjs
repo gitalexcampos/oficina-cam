@@ -25,7 +25,7 @@ assert.equal(decoded,0,'worker startup should not decode Rust for unrelated oper
  assert.equal(error,null);
  assert.ok(returned?.adaptive2d.cuts>0);
  assert.equal(decoded,1,'adaptive roughing must load the local Wasm module offline');
- const [a,b]=vm.runInContext('[roughingKernel(),roughingKernel()]',context);
+ const [a,b]=vm.runInContext('[camKernel(),camKernel()]',context);
  assert.equal(a.kernel_version(),1);
  assert.notEqual(a.memory,b.memory,'stock must be isolated across calculations');
  assert.equal(decoded,1,'only compiled code is cached');
@@ -34,7 +34,7 @@ assert.equal(decoded,0,'worker startup should not decode Rust for unrelated oper
   if(data.result)this.result=structuredClone(data.result);
  }}},{codeGeneration:{wasm:false}});
  vm.runInContext(JSON.parse(literal),fallback);
- assert.equal(vm.runInContext('roughingKernel()',fallback),null);
+ assert.equal(vm.runInContext('camKernel()',fallback),null);
  // Exercise the same flattened playback modules used in the standalone UI.
  const playback=`(()=>{
   const p={tool:'ball',diameter:2,top:0,resolution:.25};

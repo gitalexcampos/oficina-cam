@@ -1,4 +1,4 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 import {orderSurfaceIds} from '../cam/3d/parallel-kernel.js';
 
 // Runtime-only bindings. A saved contour contains ordinary model coordinates,
@@ -7,7 +7,7 @@ const bindings=new WeakMap();
 const limit=150000000;
 function kernel(){
  if(typeof process!=='undefined'&&process.env?.OFICINA_PLANAR_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  return k?.planar_alloc&&k.planar_select&&k.planar_wall?k:null;
 }
 

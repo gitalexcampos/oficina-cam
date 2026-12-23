@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // Use the runtime's stable Array.sort with the exact original expression.
 // Reassociating the two subtractions can change the witness on a shared edge.
@@ -31,7 +31,7 @@ export function createParallelSurface(model,p,profile,cad,organize){
  const kind=['flat','ball','tapered-ball'].indexOf(p.tool);
  const facets=cad?.planarFacets??[],n=model.triangles.length+facets.length;
  if(kind<0||!n)return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.parallel_start)return null;
  const input=k.parallel_start(n,kind,profile.radius,p.diameter/2,profile.tangentRadius??0,
   profile.tangentZ??0,kind===2?Math.tan(p.taperAngle*Math.PI/180):0,-model.size[2],p.allowance+.004);

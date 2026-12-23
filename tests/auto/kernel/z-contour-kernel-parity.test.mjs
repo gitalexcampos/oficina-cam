@@ -23,7 +23,7 @@ const base={operation:'zContour',tool:'ball',diameter:2,flute:12,reach:26,step:.
  resolution:.25,meshTolerance:.15,meshMode:'adaptive',pathControl:'continuous',allowance:.05,zPrecleared:true,
  limitTopRef:'custom',limitTopOffset:-.75,limitBottomRef:'custom',limitBottomOffset:-7.75};
 const Instance=WebAssembly.Instance,counts={parallel_query:0,z_contour_plane:0};
-const prior=process.env.OFICINA_Z_CONTOUR_JS,roughing=process.env.OFICINA_ROUGHING_JS;
+const prior=process.env.OFICINA_Z_CONTOUR_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS;
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  const instance=Reflect.construct(target,args);
  if(!instance.exports.z_contour_plane)return instance;
@@ -35,7 +35,7 @@ WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  return {exports:api};
 }});
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  for(const [model,extra] of [
   [cad,{areaMode:'faces',cadFaces:[wall.id],shankDiameter:3,holderDiameter:16,holderLength:18}],
   [stl,{areaMode:'cavity',areaCavities:[cavity]}],
@@ -66,5 +66,5 @@ try{
 }finally{
  WebAssembly.Instance=Instance;
  if(prior===undefined)delete process.env.OFICINA_Z_CONTOUR_JS;else process.env.OFICINA_Z_CONTOUR_JS=prior;
- if(roughing!==undefined)process.env.OFICINA_ROUGHING_JS=roughing;
+ if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
 }

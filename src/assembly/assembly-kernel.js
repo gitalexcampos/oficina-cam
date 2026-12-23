@@ -1,4 +1,4 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 
 // Keep the immutable model buffers in a runtime-only cache. No model, pose
 // or Wasm pointer from these indexes goes into a project or worker message.
@@ -8,7 +8,7 @@ const meshPool=[],meshBindings=new WeakMap();
 function runtime(){
  if(disabled())return null;
  if(kernel===undefined){
-  const k=roughingKernel();
+  const k=camKernel();
   kernel=k?.assembly_alloc&&k.assembly_conflict&&k.assembly_sweep?k:null;
  }
  return kernel;
@@ -65,7 +65,7 @@ function sourceKernel(rows){
  if(found>=0){
   const [slot]=meshPool.splice(found,1);meshPool.push(slot);return slot.k;
  }
- const k=meshPool.length===4?meshPool.shift().k:roughingKernel();
+ const k=meshPool.length===4?meshPool.shift().k:camKernel();
  if(!k?.assembly_mesh||!k.assembly_bounds||!k.assembly_hit)return null;
  const ptr=k.assembly_mesh(rows.length);
  if(!ptr)return null;

@@ -1,5 +1,5 @@
 import {isSpecialMill} from '../tools/cutter.js';
-import {roughingKernel} from './roughing-kernel.js';
+import {camKernel} from './cam-kernel.js';
 import {cutterKernelParameters} from '../simulation/simulation-kernel.js';
 
 function disabled(){return typeof process!=='undefined'&&process.env?.OFICINA_LINK_JS==='1';}
@@ -8,7 +8,7 @@ function disabled(){return typeof process!=='undefined'&&process.env?.OFICINA_LI
 // the simulation height field, whose center samples cannot certify a rapid.
 export function createLinkKernel(p,profile,frame,limits,{nx,ny,x0,y0,h,initialTop,maxWork,roundGuard,clearance,oz,shank,holder,reach}){
  if(disabled()||isSpecialMill(p))return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.link_init||!k.link_cut||!k.link_plan||!k.link_stats)return null;
  const ptr=k.link_init(nx,ny,x0,y0,h,initialTop,maxWork,roundGuard,clearance,p.safe,oz,
   p.operation==='scallop',shank,holder,p.flute,reach,...cutterKernelParameters(p,profile));
@@ -34,7 +34,7 @@ export function createLinkKernel(p,profile,frame,limits,{nx,ny,x0,y0,h,initialTo
 // roughing. Never ask this private instance to discover contours or levels.
 export function createTransferGrid(nx,ny,h,x0,y0){
  if(disabled())return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.link_grid_init||!k.link_grid_init(nx,ny,h,x0,y0))return null;
  const view=(id,Type=Float64Array)=>new Type(k.memory.buffer,k.conventional_buffer(id),nx*ny);
  return {
@@ -60,7 +60,7 @@ export function createLinkMotion(origin,machine){
  }
  const params=[machine.maxFeed,machine.rapidFeed,machine.acceleration,...feeds,...accels];
  if(!params.every(v=>Number.isFinite(v)&&v>0))return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.link_motion||!k.link_duration)return null;
  k.link_motion(...params);
  const o=origin.position;

@@ -7,7 +7,7 @@ import {adaptive2DMeshDomains} from '../../../src/cam/adaptive/adaptive-2d-domai
 import {createPlanarWallClearance} from '../../../src/cam/2d/planar-wall-clearance.js';
 import {splitPlanarBoundaries} from '../../../src/geometry/planar-kernel.js';
 
-const Instance=WebAssembly.Instance,prior=process.env.OFICINA_PLANAR_JS,roughing=process.env.OFICINA_ROUGHING_JS;
+const Instance=WebAssembly.Instance,prior=process.env.OFICINA_PLANAR_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS;
 const counts={planar_validate:0,planar_inside:0,planar_exposed:0,planar_query:0,planar_select:0,
  planar_sample:0,planar_offsets:0,planar_split:0,planar_wall:0};
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
@@ -43,7 +43,7 @@ const cavity={bounds:{min:[1,1],max:[23,22]},seed:[4,4],planeZ:0,
  loops:[box(1,1,23,22),box(7,5,10,12),box(14,4,20,8).reverse()]};
 const other={bounds:{min:[28,3],max:[38,20]},seed:[30,8],planeZ:-1,loops:[box(28,3,38,20)]};
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  compare('shank and holder vs stock cells at multiple levels',['planar_wall','planar_select'],()=>{
   const walls=createPlanarWallClearance(model,{...area,marginX:.5,marginY:.75,top:0,flute:1,reach:2,
    shankDiameter:2.5,holderDiameter:7,holderLength:12});
@@ -131,5 +131,5 @@ try{
 }finally{
  WebAssembly.Instance=Instance;
  if(prior===undefined)delete process.env.OFICINA_PLANAR_JS;else process.env.OFICINA_PLANAR_JS=prior;
- if(roughing!==undefined)process.env.OFICINA_ROUGHING_JS=roughing;
+ if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
 }

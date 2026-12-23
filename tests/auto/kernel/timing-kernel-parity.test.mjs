@@ -7,7 +7,7 @@ import {fromWork,toWork} from '../../../src/cam/engine.js';
 
 const machine=validateMachineProfile({maxFeed:6500,rapidFeed:4200,acceleration:71,junctionDeviation:.025,toolChangeSeconds:7,
  axes:{x:{maxFeed:2300},y:{acceleration:57},z:{maxFeed:600,acceleration:19}}});
-const prior=process.env.OFICINA_TIMING_JS,disable=process.env.OFICINA_ROUGHING_JS;
+const prior=process.env.OFICINA_TIMING_JS,disable=process.env.OFICINA_CAM_CORE_JS;
 const Native=WebAssembly.Instance;
 const calls={timing_init:0,timing_push:0,timing_plan:0,timing_run:0,timing_profile:0,timing_round:0};
 WebAssembly.Instance=new Proxy(Native,{construct(target,args){
@@ -28,7 +28,7 @@ function compare(label,run){
  assert.deepEqual(run(),expected,label);
 }
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  function* source(){
   let a=[0,0,0];
   for(let i=0;i<32775;i++){
@@ -76,7 +76,7 @@ try{
  console.log('PASS: Rust timing, per-axis limits, pauses, G54 rounding, exact stops and arc continuity.',calls);
 }finally{
  WebAssembly.Instance=Native;
- for(const [name,value] of [['OFICINA_TIMING_JS',prior],['OFICINA_ROUGHING_JS',disable]]){
+ for(const [name,value] of [['OFICINA_TIMING_JS',prior],['OFICINA_CAM_CORE_JS',disable]]){
   if(value===undefined)delete process.env[name];else process.env[name]=value;
  }
 }
