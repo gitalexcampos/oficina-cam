@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Scegli la modalità e imposta il grezzo',
- summary:'Un solo pezzo e un asse A parallelo a X. Scegli se ruotare il pezzo tra una lavorazione e la successiva o mentre la fresa è in presa.',
+ summary:'Un solo pezzo e un asse rotativo (A ∥ X o B ∥ Y). Scegli se ruotare il pezzo tra una lavorazione e la successiva o mentre la fresa è in presa.',
  html:`
 <p>In un progetto vuoto, apri il selettore della modalità di lavorazione in alto a sinistra, accanto ad <strong>Apri progetto</strong>. Scegli la modalità <strong>prima di importare</strong>. Prova prima il manico di esempio. Quando importi il tuo pezzo, questo sostituisce l’esempio. Dopo aver importato la geometria, apri una nuova scheda di progetto per cambiare modalità.</p>
 <table><thead><tr><th>Modalità</th><th>Movimento</th><th>Esempio</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>I nuovi comandi <a href="#furacao-fresamento">Fresatura fori</a>, Sedi per viti, Fresatura di filetti, Maschiatura e <a href="#contorno-externo-chanfro">Smusso 2D</a> richiedono un piazzamento XYZ. La foratura resta disponibile nella modalità indicizzata. Scegliere un controllo a quattro assi non aggiunge le operazioni esclusive di XYZ alla barra rotativa.</p>
 <p>Per <a href="#gcode-masso">MASSO G3</a>, usa G54 e un solo utensile tra T1 e T100 per file rotativo. Controlla la ritrazione di sicurezza prima di ogni indicizzazione. Il taglio simultaneo richiede G93 e un avanzamento in ogni blocco interpolato. Il cambio gestito dal controllo e G81/G82 sono disponibili solo in XYZ.</p>
 <h2 id="quatro-maquina">Controlla la macchina e lo staffaggio</h2>
-<ol><li>In <a href="#maquinas">Macchine</a> verifica che nel profilo l’asse A sia parallelo a X. Le misure della macchina predefinita sono di esempio. Controlla corsa angolare, avanzamento massimo e accelerazione. Abilita la rotazione continua su più giri solo se la macchina la supporta.</li>
+<ol><li>In <a href="#maquinas">Macchine</a> scegli A parallelo a X per questo esempio. Le misure della macchina predefinita sono di esempio. Controlla corsa angolare, avanzamento massimo e accelerazione. Abilita la rotazione continua su più giri solo se la macchina la supporta.</li>
 <li>Imposta lato, diametro e lunghezza del mandrino portapezzo in base al montaggio reale. Verifica l’apertura delle griffe, il numero, la larghezza, l’altezza radiale, la presa assiale e l’angolo della prima griffa ad A0. Controlla il corpo e il cono della contropunta. La scelta del lato del mandrino non inverte X.</li>
 <li>Inserisci diametro e lunghezza del portautensile, sporgenza dell’utensile e diametro del gambo. Controlla il margine di sicurezza e l’opzione <strong>Limita la lavorazione vicino allo staffaggio</strong>. Esamina le zone escluse in arancione e i fori omessi. Il programma può verificare solo i componenti configurati. Applica la macchina al progetto.</li></ol>
 <h2 id="quatro-bloco">Orienta il pezzo e definisci il grezzo</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>Il limite inferiore rimane a G54 Z0 o più in alto, anche per la foratura. La penetrazione nel piano sacrificale non è disponibile. Per raggiungere le zone più profonde programma la lavorazione dal lato opposto. In 3+1 non sono disponibili l’altezza dell’operazione precedente e la lavorazione del residuo. La simulazione accumula l’asportazione tra le posizioni selezionate, anche se i singoli percorsi vengono calcolati per orientamenti fissi.</p>
 <p>Avvia <strong>Simula selezione</strong>. Usa il gruppo di lavorazione per controllare la retrazione, la rotazione e l’ingresso successivo. Le operazioni consecutive allo stesso angolo condividono la posizione. Verifica gli angoli assoluti nell’ordine dell’albero e la quota Z di sicurezza comune. Controlla il materiale rimasto vicino alle griffe, alla contropunta e al centro. Risolvi tutti gli avvisi di collisione prima dell’esportazione.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 ed Expert · preparare l’indicizzazione</h2>
-<p>In <strong>Macchina → Quarto asse A parallelo a X → DDCS 4.1 / Expert · 3+1</strong>, scegli la lettera A o B configurata sul controllo. La lettera cambia solo l’indirizzo nel file. L’asse fisico resta parallelo a X e Oficina CAM usa A per la geometria. Questi due post-processor indicizzano tra una passata e l’altra e tengono fermo l’asse rotativo durante il taglio XYZ. I tagli XYZ tra le rotazioni indicizzate supportano gli <a href="#gcode-ddcs-r">archi XY con R</a>. Il taglio simultaneo con G93 non è disponibile per questi profili.</p>
+<p>In <strong>Macchina → Quarto asse rotativo · A / B → DDCS 4.1 / Expert · 3+1</strong>, scegli la lettera A o B configurata sul controllo. La lettera cambia solo l’indirizzo nel file. Scegli a parte il montaggio fisico. Questi due post-processor indicizzano tra una passata e l’altra e tengono fermo l’asse rotativo durante il taglio XYZ. I tagli XYZ tra le rotazioni indicizzate supportano gli <a href="#gcode-ddcs-r">archi XY con R</a>. Il taglio simultaneo con G93 non è disponibile per questi profili.</p>
 <p>Verifica la macchina reale e la versione del firmware prima di confermare le impostazioni per l’anteprima o l’esportazione.</p>
 <ul><li>Verifica che l’asse sia indipendente, in gradi e non assegnato a un azionamento slave o al mandrino. Controlla il riferimento fisico di lavoro a 0° e confronta il senso di rotazione con l’anteprima. Usa angoli assoluti cumulativi senza azzeramento ciclico.</li>
 <li>Controlla che una rotazione isolata con G1 rispetti l’avanzamento F del programma in °/min. Verifica i limiti di velocità, il G0 interpolato e l’assenza di ritorno automatico con M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Operazioni a rotazione continua',
- summary:'Scegli l’operazione in base al tipo di dati importati. Il controllo deve supportare il movimento coordinato con A in gradi e l’avanzamento a tempo inverso G93.',
+ summary:'Scegli l’operazione in base al tipo di dati importati. Il controllo deve supportare il movimento coordinato con A o B in gradi e l’avanzamento a tempo inverso G93.',
  html:`
 <h2 id="rotativo-trace">Traccia cilindrica · disegni e testi</h2>
 <p>In <strong>4 assi rotativi</strong> apri un DXF o SVG oppure usa il testo a tratto singolo in <strong>Traccia cilindrica</strong>. Converti gli altri caratteri in tracciati prima dell’importazione. Controlla il cilindro in Passate e seleziona i tratti in Geometria. X segue l’asse longitudinale. La coordinata Y del disegno si avvolge intorno al cilindro mantenendo la scala originale. Un disegno alto un quarto della circonferenza copre 90°.</p>

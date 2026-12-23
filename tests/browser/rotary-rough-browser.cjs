@@ -1,4 +1,4 @@
-// node tests/browser/rotary-rough-browser.cjs <portable> <surface samples> <evidence> [--regions] [--t3]
+// node tests/browser/rotary-rough-browser.cjs <portable> <surface samples> <evidence> [--regions] [--t3] [--b]
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
@@ -6,12 +6,13 @@ const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--re
 const tapered=process.argv.includes('--t3');
 const name=regional?'Cabo-Regioes':'Cabo-Completo';
 fs.mkdirSync(dir,{recursive:true});
-const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
- holderDiameter:17,holderLength:22,rotaryA:{maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
+const mountedY=process.argv.includes('--b');
+const profile={name:mountedY?'Oficina · B40 contínuo':'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
+ holderDiameter:17,holderLength:22,rotaryA:{...(mountedY?{orientation:'B'}:{}),maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
  chuck:{diameter:66,length:18},jaws:{count:3,gripDiameter:40,depth:7,width:9,height:8,phase:90},
  tailstock:{diameter:26,length:21,tipDiameter:16,tipLength:14}}};
 const file=(name,data)=>fs.writeFileSync(path.join(dir,name),typeof data==='string'?data:JSON.stringify(data,null,2));
-file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines:[{id:'cabo-a40',...profile}]});
+file(mountedY?'Maquina-B40.json':'Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines:[{id:'cabo-a40',...profile}]});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  const errors=[];
@@ -153,6 +154,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
   if(tapered)assert.equal(report.stages[2].tool,'tapered-ball');
   assert(report.stages[1].restRemovedSegments>0);assert(report.stages[2].restMaxMM<=2.5);
   const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
+  if(mountedY)assert.match(nc,/^G1 Y-?[\d.]+ Z-?[\d.]+ B-?[\d.]+ F/m);
   assert(nc.includes('G93')&&nc.endsWith('M30')&&nc.match(/ M6\n/g).length===2);
   assert(nc.includes('DESBASTE ROTATIVO EXPERIMENTAL')&&!nc.includes('BLOCO JA DESBASTADO'));
   await page.locator('.ribbon [data-panel="simulation"]').first().click();await page.waitForFunction(()=>sim?.rotaryFinish);

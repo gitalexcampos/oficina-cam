@@ -62,7 +62,7 @@ function calculate({originalModel,rotation,rotary,machine,postProcessor,operatio
    const parameters=geo.parameters(op.parameters),angle=parameters.rotaryAngle;
    return {...op,parameters,angle,result:generate(geo.pose(angle).model,parameters)};
   });
-  return createRotaryProgram(entries,{...rotary,sweepRadius:sweptRadius(rotary),postProcessor},engine);
+  return createRotaryProgram(entries,{...rotary,rotaryA:machine.rotaryA,sweepRadius:sweptRadius(rotary),postProcessor},engine);
  }
  const entries=operations.map(op=>{
   const p=op.parameters,{paths,stats}=rotarySurfacePaths(originalModel,p);
@@ -88,7 +88,7 @@ const near=(a,b,tol=2.6e-7)=>assert.ok(Math.abs(a-b)<=tol,a+' vs '+b);
 // A is never wrapped. Transform back to the rotating workpiece to compare the
 // actual tool centre, not just the G20/G21 words. G93 is inverse minutes.
 // G94 feed times below exclude acceleration and are independent of the app clock.
-function replay(nc,plan,unit,reverse){
+function replay(nc,plan,unit,reverse,mountedY=false){
  const events=[],indices=[],cuts=plan.moves?.filter(m=>m.kind==='cut')??[];
  let scale,mode,motion,feed,absolute=false,cut=0,pecks=0,seconds=0,indexSeconds=0,xyz=[0,0,plan.safeZ],a=0;
  for(const line of nc.split('\n')){
@@ -104,6 +104,18 @@ function replay(nc,plan,unit,reverse){
    if(n===93||n===94)mode=n;
    if(n===0||n===1)motion=n;
    assert.ok(![2,3,91].includes(n),line);
+  }
+  // Undo the physical +90° installation on emitted words, including
+  // modal omissions. A DDCS 3.1 machine can still address it as A.
+  if(mountedY){
+   const {X,Y}=words;
+   delete words.X;delete words.Y;
+   if(X!==undefined)words.Y=-X;
+   if(Y!==undefined)words.X=Y;
+   if(plan.postProcessor!=='ddcs31'){
+    assert.ok(!('A' in words),line);
+    if('B' in words)words.A=words.B;
+   }else assert.ok(!('B' in words),line);
   }
   if(!['X','Y','Z','A'].some(k=>k in words))continue;
   assert.ok(absolute&&scale&&(mode===93||mode===94)&&[0,1].includes(motion),line);
@@ -155,9 +167,10 @@ function replay(nc,plan,unit,reverse){
  return {events,seconds};
 }
 
-for(const indexed of [true,false])for(const postProcessor of ['mach3','mach4','linuxcnc','fluidnc','ddcs31','masso']){
- test(postProcessor+' · '+(indexed?'3+1 peck drilling':'9-turn XZA finishing')+' · four project / NC unit combinations',t=>{
+for(const mountedY of [false,true])for(const indexed of [true,false])for(const postProcessor of ['mach3','mach4','linuxcnc','fluidnc','ddcs31','masso']){
+ test(postProcessor+(mountedY?' · B/Y · ':' · A/X · ')+(indexed?'3+1 peck drilling':'9-turn rotary finishing')+' · four project / NC unit combinations',t=>{
   const previous=getProjectUnit(),source={...fixture(indexed),postProcessor},files=new Map();
+  if(mountedY)source.machine={...machine,rotaryA:{...machine.rotaryA,orientation:'B',...(postProcessor==='ddcs31'?{outputAxis:'A'}:{})}};
   t.after(()=>setProjectUnit(previous));
   let reference,maxError=0;
   for(const display of ['mm','in'])for(const output of ['mm','in']){
@@ -167,6 +180,7 @@ for(const indexed of [true,false])for(const postProcessor of ['mach3','mach4','l
    setProjectUnit(display==='in'?'mm':'in');
    const doc=parseProject(saved);
    assert.deepEqual(doc.units,units);
+   assert.deepEqual(doc.machine.rotaryA,source.machine.rotaryA);
    assert.equal(serializeProject(doc),saved);
    assert.deepEqual(doc.originalModel.size,source.originalModel.size);
    setProjectUnit(doc.units.display);
@@ -175,7 +189,7 @@ for(const indexed of [true,false])for(const postProcessor of ['mach3','mach4','l
    if(files.has(output))assert.equal(nc,files.get(output));
    files.set(output,nc);
    const sim=simulate(plan,doc);
-   const trace=replay(nc,plan,output,(doc.rotary??plan.config).reverse);
+   const trace=replay(nc,plan,output,(doc.rotary??plan.config).reverse,mountedY);
    reference??={sim,trace};
    assert.deepEqual(sim,reference.sim);
    near(trace.seconds,reference.trace.seconds,1e-5);

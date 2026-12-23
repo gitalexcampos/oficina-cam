@@ -254,8 +254,30 @@ function attachRotary(entry,data){
 // raw XYZ access to cylindrical or indexed paths.
 export function customRotaryEntries(seq,profile){
  const {safeZ,rate,cylindrical}=seq;
+ const frame=seq.rotaryFrame,alongY=frame?.orientation==='B';
  const warning=seq.rotaryWarning?.replace(/[^A-Za-z0-9 .-]/g,'').trim();
  rotaryProfile(profile,cylindrical);
+ // Existing X-mounted projects may already use a profile-defined alias.
+ // An explicit machine address or a Y mount must match the printed word.
+ if(alongY||frame?.explicit){
+  const valid=profile.axisA===frame.letter&&['index',...(cylindrical?['linear']:[])].every(key=>{
+   const words=[...profile.templates[key].matchAll(/([A-Za-z]*)=?\{a\}/g)];
+   return words.length===1&&['A',frame.letter].includes(words[0][1]);
+  });
+  if(!valid){
+   const i=['pt','en','es','de','it','fr','ru','tr'].indexOf(frame.language);
+   throw Error('OFPOST · '+[
+    'Confira a letra do eixo rotativo no pós e na máquina.',
+    'Check the rotary axis letter in both the post and the machine.',
+    'Revise la letra del eje giratorio en el posprocesador y en la máquina.',
+    'Prüfen Sie den Drehachsbuchstaben in Postprozessor und Maschine.',
+    'Controlla la lettera dell’asse rotativo nel post e nella macchina.',
+    'Vérifiez la lettre de l’axe rotatif du post-processeur et de la machine.',
+    'Проверьте букву поворотной оси в постпроцессоре и на станке.',
+    'Son işlemci ve makinedeki döner eksen harfini kontrol edin.'
+   ][i<0?1:i]);
+  }
+ }
  if(!positive(safeZ)||!positive(rate)||rate>360000)rotaryError();
  if(!cylindrical){
   if(!seq.groups?.length)rotaryError();
@@ -264,7 +286,7 @@ export function customRotaryEntries(seq,profile){
    return program.operations.map((entry,i)=>{
     const {p,origin}=entry.result;
     if(angle!==p.rotaryAngle||round(p.safe-origin.position[2])!==safeZ)rotaryError();
-    return attachRotary(entry,{safeZ,...(!i?{index:angle,rate}:{}),...(!i&&!g&&warning?{warning}:{})});
+    return attachRotary(entry,{alongY,safeZ,...(!i?{index:angle,rate}:{}),...(!i&&!g&&warning?{warning}:{})});
    });
   });
  }
@@ -278,12 +300,13 @@ export function customRotaryEntries(seq,profile){
  }
  return seq.operations.map((entry,i)=>{
   if(!rows[i].length||!(entry.result.p.cylinderTrace||entry.result.p.rotaryFinish))rotaryError();
-  return attachRotary(entry,{moves:rows[i],safeZ,...(!i?{rate,warning}:{})});
+  return attachRotary(entry,{alongY,moves:rows[i],safeZ,...(!i?{rate,warning}:{})});
  });
 }
 
 function* cylindricalEvents(data,finish){
  const {safeZ,rate,moves}=data;
+ const axial=data.alongY?'y':'x';
  let inverse=false,cut=false;
  yield {type:'retract',z:safeZ};
  if(rate){
@@ -303,13 +326,13 @@ function* cylindricalEvents(data,finish){
   if(m.kind==='cut'){
    if(z===safeZ||pz===safeZ||!finish&&pz!==z)rotaryError();
    if(!inverse){yield {type:'inverseOn'};inverse=true;}
-   yield {type:'linear',x,...(finish?{z}:{}),a,feed:m.feed};cut=true;
+   yield {type:'linear',[axial]:x,...(finish?{z}:{}),a,feed:m.feed};cut=true;
    continue;
   }
   if(inverse){yield {type:'inverseOff'};inverse=false;}
   if(m.kind==='rapid'){
    if(z!==safeZ||pa!==a||pz!==safeZ&&x!==px)rotaryError();
-   yield pz!==safeZ?{type:'retract',z}:{type:'rapid',x};
+   yield pz!==safeZ?{type:'retract',z}:{type:'rapid',[axial]:x};
   }else if(m.kind==='index'){
    if(z!==safeZ||pz!==safeZ||px!==x)rotaryError();
    yield {type:'index',a,feed:m.feed};
@@ -338,7 +361,7 @@ export function* customMotion(result,profile,options={}){
   const {rotaryAngle,...p}=result.p;
   result={...result,p};
  }
- yield* plannedMotionEvents(result,origin=>eventWriter(result,origin,profile),options.inProgram===true);
+ yield* plannedMotionEvents(result,origin=>eventWriter(result,origin,profile),options.inProgram===true,data?.alongY===true);
 }
 
 // Small deterministic air-cut examples for the library. Actual job output

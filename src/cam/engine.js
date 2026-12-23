@@ -845,7 +845,35 @@ function checkedCutMotion(result,post,nativeDrill){
 }
 // No controller syntax is emitted here. All links, feed changes and stops
 // are dispatched by the very same traversal used by the native writers.
-export function* plannedMotionEvents(result,makeWriter,inProgram=false){
+// Only change the writer's work frame. All path, fixture, drill and link
+// certificates still belong to the canonical stock frame. Unlike raw points,
+// accepted arc centres and endpoints are already in work coordinates.
+export function indexedWorkOrigin(origin,alongY){
+ return alongY?{...origin,axisX:'y-',axes:[[0,-1,0],[1,0,0],[0,0,1]]}:origin;
+}
+function indexedNcWriter(makeWriter,origin,alongY){
+ if(!alongY)return makeWriter(origin);
+ const writer=makeWriter(indexedWorkOrigin(origin,true));
+ if(!writer)return null;
+ const point=([x,y,z])=>[-y,x,z];
+ const mounted=arc=>{
+  const [a,b]=arc.center,plane=arc.plane??'G17';
+  // G17 XY -> XY, G18 ZX -> YZ (normal +Y becomes -X),
+  // G19 YZ -> ZX. Only the second mapping reverses handedness in-plane.
+  return {...arc,startPoint:point(arc.startPoint),endPoint:point(arc.endPoint),
+   plane:plane==='G17'?'G17':plane==='G18'?'G19':'G18',
+   center:plane==='G17'?[-b,a]:plane==='G18'?[b,a]:[b,-a],
+   clockwise:plane==='G18'?!arc.clockwise:arc.clockwise};
+ };
+ const framed={...writer};
+ for(const key of ['arc','arcEvents'])if(writer[key])framed[key]=(arc,plane,...rest)=>{
+  const q=mounted(arc);
+  return writer[key](q,mach3ArcPlane(q),...rest);
+ };
+ if(writer.keepHelix)framed.keepHelix=arc=>writer.keepHelix(mounted(arc));
+ return framed;
+}
+export function* plannedMotionEvents(result,makeWriter,inProgram=false,alongY=false){
  assertFormStage(result,inProgram);
  assertThreeAxisExport(result);
  if(result.jointProgram||!inProgram&&(result.jointStage||result.p.jointType==='male'&&result.p.jointRoughing!=='none'))
@@ -853,7 +881,7 @@ export function* plannedMotionEvents(result,makeWriter,inProgram=false){
  if(result.p.operation==='tap'||result.p.tool==='tap'||result.tapping)
   throw Error('Rosqueamento rígido exige um pós com sincronização do spindle validada.');
  const {origin,dwellBlock}=checkedCutMotion(result,null,true);
- const writer=makeWriter(origin);
+ const writer=indexedNcWriter(makeWriter,origin,alongY);
  yield* ncMotionLines(result,origin,validatedHybridStops(result),writer,'all',dwellBlock);
 }
 
@@ -911,10 +939,11 @@ export function* postOperationLines(result,options={},inProgram=false){
  const linearHelix=(result.p.operation==='bore'||result.p.operation==='thread'||result.p.operation==='screwSeat')&&!helixPostEnabled(post.id);
  const arcMode=radius?'radius':post.ddcs||linearHelix||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
  // The native writer has no positive-radius dialect.
- const native=radius||dwellBlock||format.inch?null:createNcKernel(post,origin,result.p.safe);
+ const alongY=options.indexed===true&&options.rotaryOrientation==='B';
+ const native=radius||dwellBlock||format.inch?null:indexedNcWriter(frame=>createNcKernel(post,frame,result.p.safe),origin,alongY);
  function* source(){
   yield* ncHeaderLines(gcodeHeader(result,origin,stops,inProgram?options:{...options,drillDwellUnit:undefined}),post,options.language);
-  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe,format),arcMode,dwellBlock);
+  if(!native)yield* ncMotionLines(result,origin,stops,indexedNcWriter(frame=>ncReferenceWriter(frame,result.p.safe,format),origin,alongY),arcMode,dwellBlock);
  }
  function* checkedSource(){
   for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post,false,radius);yield line;}

@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Betriebsart wählen und Rohteil einrichten',
- summary:'Ein Werkstück und eine A-Achse parallel zu X. Legen Sie fest, ob sich das Werkstück zwischen den Schnitten oder während des Fräsens dreht.',
+ summary:'Ein Werkstück und eine Drehachse (A ∥ X oder B ∥ Y). Legen Sie fest, ob sich das Werkstück zwischen den Schnitten oder während des Fräsens dreht.',
  html:`
 <p>Öffnen Sie in einem leeren Projekt oben links neben <strong>Projekt öffnen</strong> die Auswahl der Bearbeitungsart. Wählen Sie die Betriebsart <strong>vor dem Import</strong>. Probieren Sie zunächst den Beispielgriff aus. Sobald Sie ein eigenes Werkstück importieren, ersetzt es das Beispiel. Öffnen Sie nach dem Import eine neue Projektregisterkarte, wenn Sie die Betriebsart wechseln möchten.</p>
 <table><thead><tr><th>Betriebsart</th><th>Bewegung</th><th>Beispiel</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>Die neuen Befehle <a href="#furacao-fresamento">Bohrfräsen</a>, Schraubensitze, Gewindefräsen, Gewindebohren und <a href="#contorno-externo-chanfro">2D-Fase</a> erfordern eine XYZ-Aufspannung. Bohren steht auch beim Indexieren zur Verfügung. Die Wahl einer Vierachssteuerung schaltet reine XYZ-Befehle im Drehachsmodus nicht frei.</p>
 <p>Bei <a href="#gcode-masso">MASSO G3</a> G54 und pro Drehachsdatei ein Werkzeug von T1 bis T100 verwenden. Vor jedem Indexieren den Sicherheitsrückzug prüfen. Simultanes Fräsen erfordert G93 und einen Vorschub in jedem interpolierten Satz. Steuerungsgeführte Werkzeugwechsel und G81/G82 sind nur bei XYZ verfügbar.</p>
 <h2 id="quatro-maquina">Maschine und Aufspannung prüfen</h2>
-<ol><li>Prüfen Sie unter <a href="#maquinas">Maschinen</a>, ob die A-Achse im Profil parallel zu X verläuft. Die mitgelieferte Maschine enthält Beispielmaße. Prüfen Sie Winkelbereich, maximalen Vorschub und Beschleunigung. Geben Sie mehrere volle Umdrehungen nur frei, wenn die Maschine sie unterstützt.</li>
+<ol><li>Prüfen Sie unter <a href="#maquinas">Maschinen</a>, ob für dieses Beispiel A parallel zu X gewählt ist. Die mitgelieferte Maschine enthält Beispielmaße. Prüfen Sie Winkelbereich, maximalen Vorschub und Beschleunigung. Geben Sie mehrere volle Umdrehungen nur frei, wenn die Maschine sie unterstützt.</li>
 <li>Geben Sie Futterseite, Durchmesser und Länge entsprechend der Aufspannung ein. Prüfen Sie Spannweite, Anzahl, Breite, radiale Höhe und axialen Überstand der Spannbacken sowie den Winkel der ersten Backe bei A0. Messen Sie den Reitstock und den Kegel der Spitze. Die Wahl der Futterseite ändert die X-Richtung nicht.</li>
 <li>Geben Sie Durchmesser und Länge des Werkzeughalters, die Auskraglänge des Werkzeugs und den Schaftdurchmesser ein. Prüfen Sie den Sicherheitsabstand und die Option <strong>Bearbeitung nahe den Spannmitteln begrenzen</strong>. Kontrollieren Sie orange markierte Aussparungen und ausgelassene Bohrungen. Nur erfasste Bauteile können geprüft werden. Übernehmen Sie die Maschine ins Projekt.</li></ol>
 <h2 id="quatro-bloco">Werkstück ausrichten und Rohteil festlegen</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>Die untere Tiefengrenze liegt bei G54 Z0 oder darüber. Dies gilt auch für Bohrungen. Ein Eintauchen in die Opferplatte ist ausgeschlossen. Für tiefer liegende Bereiche programmieren Sie eine Bearbeitung von der Gegenseite. Die Höhe der vorigen Bearbeitung und die Restmaterialbearbeitung stehen bei 3+1 nicht zur Verfügung. Die Simulation übernimmt den Materialabtrag von Position zu Position, obwohl die einzelnen Bahnen für feste Ansichten berechnet werden.</p>
 <p>Starten Sie <strong>Auswahl simulieren</strong>. Prüfen Sie über die Bearbeitungsgruppe den Rückzug, die Drehung und das nächste Eintauchen. Aufeinanderfolgende Operationen mit demselben Winkel nutzen dieselbe Position. Prüfen Sie die absoluten Winkel in der Reihenfolge des Projektbaums und die gemeinsame sichere Z-Höhe. Kontrollieren Sie das Restmaterial an den Spannbacken, am Reitstock und in der Mitte. Klären Sie vor dem Export jede Kollisionswarnung.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 und Expert · Indexieren vorbereiten</h2>
-<p>Wählen Sie unter <strong>Maschine → Vierte Achse A parallel zu X → DDCS 4.1 / Expert · 3+1</strong> den Achsbuchstaben A oder B der Steuerung. Er ändert nur die Adresse im NC-Programm. Die physische Drehachse bleibt parallel zu X. Oficina CAM berechnet die Geometrie mit A. Beide Postprozessoren indexieren zwischen den Schnitten. Beim XYZ-Schnitt steht die Drehachse still. Für XYZ-Schnitte zwischen den Indexierbewegungen stehen <a href="#gcode-ddcs-r">XY-Bögen mit R</a> zur Verfügung. Simultanbearbeitung mit G93 ist in diesen Profilen nicht verfügbar.</p>
+<p>Wählen Sie unter <strong>Maschine → Vierte Drehachse · A / B → DDCS 4.1 / Expert · 3+1</strong> den Achsbuchstaben A oder B der Steuerung. Er ändert nur die Adresse im NC-Programm. Die mechanische Ausrichtung wird getrennt eingestellt. Beide Postprozessoren indexieren zwischen den Schnitten. Beim XYZ-Schnitt steht die Drehachse still. Für XYZ-Schnitte zwischen den Indexierbewegungen stehen <a href="#gcode-ddcs-r">XY-Bögen mit R</a> zur Verfügung. Simultanbearbeitung mit G93 ist in diesen Profilen nicht verfügbar.</p>
 <p>Prüfen Sie die Maschine und die Firmwareversion, bevor Sie die Einstellungen für Vorschau oder Export bestätigen.</p>
 <ul><li>Die Drehachse muss unabhängig sein, in Grad arbeiten und darf weder einer Folgeachse noch der Spindel zugeordnet sein. Prüfen Sie die reale 0°-Referenz und die Drehrichtung anhand der Vorschau. Nutzen Sie fortlaufende absolute Winkel ohne zyklischen Rücksprung.</li>
 <li>Prüfen Sie, ob eine reine G1-Drehung den programmierten Vorschub F in °/min einhält. Kontrollieren Sie Geschwindigkeitsgrenzen, interpoliertes G0 und den Programmabschluss ohne automatische Rückfahrt bei M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Bearbeitung mit kontinuierlicher Drehung',
- summary:'Wählen Sie die Bearbeitung passend zum Dateityp. Die Steuerung muss koordinierte Bewegungen mit A in Grad und den inversen Zeitvorschub G93 unterstützen.',
+ summary:'Wählen Sie die Bearbeitung passend zum Dateityp. Die Steuerung muss koordinierte Bewegungen mit A oder B in Grad und den inversen Zeitvorschub G93 unterstützen.',
  html:`
 <h2 id="rotativo-trace">Zylindrische Gravur · Zeichnungen und Text</h2>
 <p>Öffnen Sie unter <strong>4 Achsen rotierend</strong> eine DXF- oder SVG-Datei oder verwenden Sie die Einlinienschrift in <strong>Zylindrische Gravur</strong>. Wandeln Sie andere Schriften vor dem Import in Pfade um. Prüfen Sie den Zylinder unter Durchgänge und wählen Sie unter Geometrie die Linien aus. X verläuft entlang der Welle. Die Y-Koordinate der Zeichnung wird maßstabsgetreu um den Zylinder gelegt. Ein Viertel des Umfangs entspricht 90°.</p>

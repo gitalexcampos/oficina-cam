@@ -5,7 +5,7 @@ export const workflowChapters = [
  summary:"Da peça, desenho ou imagem ao percurso conferido e ao projeto salvo.",
  html:`
 <p>O Oficina CAM calcula os percursos no seu computador a partir de modelos STL, STEP, IGES e OBJ, desenhos DXF e SVG ou imagens PNG e JPEG. Confira o bloco, as ferramentas e a remoção simulada. Em Pós-processar, escolha um dos <a href="#gcode-pos-processador">dez pós-processadores nativos</a> ou um <a href="#pos-processadores">pós personalizado</a>. O arquivo <code>.ofpost</code> guarda o perfil do controlador. Exporte o programa NC separadamente para a máquina.</p>
-<p><strong>Antes de importar</strong>, use o seletor no canto superior esquerdo. Escolha <strong>3 eixos</strong> para usinar em XYZ, inclusive <a href="#bloco-multimodelo">várias peças no mesmo bloco</a>. Para uma peça no eixo A paralelo a X, consulte <a href="#quatro-eixos">Quatro eixos</a> e <a href="#zeramento-a">Zeramento da peça</a>. Use <a href="#indexado">3+1 indexado</a> para cortar em ângulos fixos ou <a href="#rotativo">giro contínuo</a> para girar a peça durante o corte. Os dois modos são experimentais. Após a importação, abra outro projeto para trocar de modo.</p>
+<p><strong>Antes de importar</strong>, use o seletor no canto superior esquerdo. Escolha <strong>3 eixos</strong> para usinar em XYZ, inclusive <a href="#bloco-multimodelo">várias peças no mesmo bloco</a>. Para uma peça no eixo rotativo (A ∥ X ou B ∥ Y), consulte <a href="#quatro-eixos">Quatro eixos</a> e <a href="#zeramento-a">Zeramento da peça</a>. Use <a href="#indexado">3+1 indexado</a> para cortar em ângulos fixos ou <a href="#rotativo">giro contínuo</a> para girar a peça durante o corte. Os dois modos são experimentais. Após a importação, abra outro projeto para trocar de modo.</p>
 <p>A interface oferece inglês, português, espanhol, alemão, italiano, francês, russo e turco. O inglês é o padrão até você salvar uma preferência. Selecione o idioma ao iniciar, ao lado de <strong>Ajuda</strong> ou em <strong>Configurações do aplicativo</strong>. Há sete versões do manual. A interface em russo abre o manual em inglês. Para entrar diretamente no aplicativo, marque “Não mostrar esta janela nas próximas vezes”. Para recuperar a janela inicial, clique na engrenagem e ative <strong>Mostrar janela inicial ao abrir</strong>.</p>
 {{screenshot:workspace}}
 <h2 id="inicio-roseta">Experimente a roseta da imagem</h2><p><a download="Rosette.dxf" href="{{example:rosette}}">Baixar o exemplo · Rosette.dxf</a></p><ol>
@@ -247,7 +247,7 @@ export const workflowChapters = [
     id: 'bloco-origem', title: 'Bloco e ponto zero G54', group: 'Projeto e montagem',
     summary: 'Margens independentes, pontos no topo e na base e o sentido dos eixos exportados.',
     html: `
-<p>O bloco representa o material inicial. A origem G54 define as coordenadas compartilhadas pelas operações. Recalcule os percursos após alterar a montagem. O exemplo abaixo usa três eixos. Para um bloco montado no eixo A, siga as instruções de <a href="#zeramento-a">zeramento da peça</a>.</p>
+<p>O bloco representa o material inicial. A origem G54 define as coordenadas compartilhadas pelas operações. Recalcule os percursos após alterar a montagem. O exemplo abaixo usa três eixos. Para um bloco montado no eixo rotativo, siga as instruções de <a href="#zeramento-a">zeramento da peça</a>.</p>
 {{diagram:bloco-origem}}
 <h2 id="bloco-origem-margens">Dimensões e margens</h2>
 <table><thead><tr><th>Campo</th><th>Padrão</th><th>O que acrescenta</th></tr></thead><tbody>

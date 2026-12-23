@@ -196,14 +196,15 @@ function stopped(tCruise,invAccel){
 }
 function motion(kind,dx,dz,da,p,m,radius,descending){
  const A=m.rotaryA;
+ const axial=A.orientation==='B'?'y':'x';
  const cap=axis=>Math.min(m.maxFeed,m.axes?.[axis]?.maxFeed??m.maxFeed);
  const accel=axis=>Math.min(m.acceleration,m.axes?.[axis]?.acceleration??m.acceleration);
  if(kind==='cut'){
   // G93 uses inverse minutes for a whole block. Surface speed refers to
   // the original cylinder, even for a cut with a recessed tip.
   const length=Math.hypot(dx,da*radius*Math.PI/180,dz);
-  const t=60*Math.max(length/p.feed,dx/cap('x'),da/A.maxFeed,dz/cap('z'),descending?dz/p.plunge:0);
-  const invAccel=Math.max(dx/accel('x'),da/A.acceleration,dz/accel('z'));
+  const t=60*Math.max(length/p.feed,dx/cap(axial),da/A.maxFeed,dz/cap('z'),descending?dz/p.plunge:0);
+  const invAccel=Math.max(dx/accel(axial),da/A.acceleration,dz/accel('z'));
   const ideal=stopped(t,invAccel);
   // Round down, so the command cannot ask for a shorter interpolation.
   const feed=Math.floor(60e6/ideal.duration)/1e6,duration=60/feed;
@@ -215,7 +216,7 @@ function motion(kind,dx,dz,da,p,m,radius,descending){
   const feed=floorFeed(A.maxFeed);
   return {feed,...stopped(60*da/feed,da/A.acceleration)};
  }
- const axis=dx?'x':'z',length=dx||dz;
+ const axis=dx?axial:'z',length=dx||dz;
  const feed=floorFeed(Math.min(cap(axis),kind==='rapid'?m.rapidFeed:p.plunge));
  return {feed,...stopped(60*length/feed,length/accel(axis))};
 }
@@ -245,12 +246,31 @@ export function rotaryAirLink(p,machine,safeZ){
 
 export function createCylindricalProgram(entries,machine,kit,engine,lang='en',postProcessor='mach3'){
  const post=postProcessor==='mach3'?null:engine.getPostProcessor(postProcessor);
- if(post&&!post.inverseTime)throw Error('O pós selecionado não admite movimentos simultâneos com A em G93.');
  const language=['pt','en','es','de','it','fr','ru','tr'].indexOf(lang);
  const finish=!!entries?.[0]?.result?.p?.rotaryFinish;
  const finishErrors={mixed:'finishSetup',invalid:'finishPath',small:'finishPath',large:'finishLarge'};
- const fail=k=>{throw Error(messages[finish?finishErrors[k]??k:k][language<0?1:language]);};
  const t=k=>kit.rotaryGuardText(k,lang),axis=machine?.rotaryA;
+ const orientation=axis?.orientation??'A',letter=axis?.outputAxis??orientation,axial=orientation==='B'?'Y':'X';
+ const rotaryFrame=Object.freeze({orientation,letter,explicit:axis?.outputAxis!==undefined,language:lang});
+ const fail=k=>{
+  const message=messages[finish?finishErrors[k]??k:k][language<0?1:language];
+  if(orientation!=='B')throw Error(message);
+  let value=message.replace(/\bX\b/g,'Y');
+  if(['regions','machine','finishTravel'].includes(k))value=value.replace(/\bA\b/g,'B');
+  if(['regionTravel','spiral'].includes(k))value=value.replace(/\bA\b(?!.*\bA\b)/,'B');
+  throw Error(value);
+ };
+ if(!['A','B'].includes(orientation)||!['A','B'].includes(letter))fail('machine');
+ if(post&&!post.inverseTime)throw Error([
+  'O pós selecionado não admite movimentos simultâneos com '+letter+' em G93.',
+  'The selected post does not support simultaneous '+letter+' motion in G93.',
+  'El posprocesador no admite movimientos simultáneos con '+letter+' en G93.',
+  'Der Postprozessor unterstützt keine simultane Bewegung mit '+letter+' in G93.',
+  'Il post non supporta il movimento simultaneo con '+letter+' in G93.',
+  'Le post-processeur ne prend pas en charge le mouvement simultané avec '+letter+' en G93.',
+  'Постпроцессор не поддерживает одновременное движение с '+letter+' в G93.',
+  'Son işlemci G93 ile eşzamanlı '+letter+' hareketini desteklemiyor.'
+ ][language<0?1:language]);
  if(!axis||![machine.maxFeed,machine.rapidFeed,machine.acceleration,axis.maxFeed,axis.acceleration].every(positive)||
     ![axis.minAngle,axis.maxAngle].every(Number.isFinite)||axis.minAngle>0||axis.maxAngle<0||
     axis.minAngle< -360||axis.maxAngle>360||axis.maxAngle<=axis.minAngle||axis.maxFeed<1||axis.maxFeed>360000)fail('machine');
@@ -433,7 +453,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  Object.freeze(moves);
  const plan={cylindrical:true,...(finish?{rotaryFinish:true}:{}),moves,operations,config,duration,safeZ,toolChanges};
  const hit=kit.checkCylindricalCollisions(plan,config,machine,engine);
- if(hit)throw Object.assign(Error(kit.rotaryHitText(t,hit)),{rotaryHit:hit});
+ if(hit)throw Object.assign(Error(kit.rotaryHitText(t,hit,orientation)),{rotaryHit:hit});
  const rate=mm(floorFeed(axis.maxFeed));
  // Do not expose a partial program before checking even the final move.
  // Metadata and frozen moves are snapshots, independent of later UI edits.
@@ -445,9 +465,17 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   const lengths={dimensions:[0,1,2],tool:[2],taper:[0,2,3],reserves:[0,1],prep:[1],trimmed:[0,1],region:[1,2],rough:[0,1],finish:[0]};
   const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
   const describe=(key,...values)=>{
-   if(!nc.inch||!lengths[key])return tr(key,...values);
-   for(const i of lengths[key])values[i]=nc.description(Number(values[i]));
-   return tr(key,...values).replace(/\bMM\b/g,'IN');
+   const inch=nc.inch&&lengths[key];
+   if(inch)for(const i of lengths[key])values[i]=nc.description(Number(values[i]));
+   let value=tr(key,...values);
+   // Only axis references in known, generated annotations. Never change
+   // operator-supplied names or the 'A' preposition between two dimensions.
+   if(key==='frame')value=value.replace(/^A /,letter+' ').replace(' A0',' '+letter+'0').replace(' X /',' '+axial+' /');
+   if(key==='continuous')value=value.replace(/\bA\b/,letter);
+   if(key==='change')value=value.replace('XYZ A','XYZ '+letter);
+   if(['regions','region','reserves','trimmed'].includes(key))value=value.replace(/\bX\b/,axial);
+   if(key==='regions'||key==='region')value=value.replace(/\bA\b(?!.*\bA\b)/,orientation);
+   return inch?value.replace(/\bMM\b/g,'IN'):value;
   };
   const comment=(...args)=>'('+describe(...args)+')';
   yield* [comment(fromStock?'roughTitle':finish?'finishTitle':'traceTitle'),
@@ -456,7 +484,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    comment('frame'),comment('inverse'),comment('start'),comment('change'),comment('dimensions',mm(diameter),mm(length),mm(safeZ)),
    ...(guard.axis?.exampleHardware?[]:[comment(guard.hardware?'hardware':'noHardware')]),
    ...(guard.outputWarning?[guard.warningFor?.(context)??guard.outputWarning]:[]),
-   nc.unit+' G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+nc.z(safeZ),'G0 X'+nc.xyz(0)+' Y'+nc.xyz(0),'G1 A0.00000 F'+rate];
+   nc.unit+' G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+nc.z(safeZ),'G0 X'+nc.xyz(0)+' Y'+nc.xyz(0),'G1 '+letter+'0.00000 F'+rate];
   let prior=-1,inverse=false;
   for(const m of moves){
    if(m.operationIndex!==prior){
@@ -484,11 +512,11 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    const [x,,z,a]=m.b;
    if(m.kind==='cut'){
     if(!inverse){yield 'G93';inverse=true;}
-    yield 'G1 X'+nc.xyz(x)+(finish?' Z'+nc.z(z):'')+' A'+deg(a)+' F'+m.feed.toFixed(6);
+    yield 'G1 '+axial+nc.xyz(x)+(finish?' Z'+nc.z(z):'')+' '+letter+deg(a)+' F'+m.feed.toFixed(6);
    }else{
     if(inverse){yield 'G94';inverse=false;}
-    if(m.kind==='rapid')yield m.a[2]!==z?'G0 Z'+nc.z(z):'G0 X'+nc.xyz(x);
-    else if(m.kind==='index')yield 'G1 A'+deg(a)+' F'+mm(m.feed);
+    if(m.kind==='rapid')yield m.a[2]!==z?'G0 Z'+nc.z(z):'G0 '+axial+nc.xyz(x);
+    else if(m.kind==='index')yield 'G1 '+letter+deg(a)+' F'+mm(m.feed);
     else yield 'G1 Z'+nc.z(z)+' F'+nc.feed(m.feed);
    }
   }
@@ -498,7 +526,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
   if(!post&&(options.outputUnit===undefined||options.outputUnit==='mm')&&options.manualPause!==true&&!options.language&&options.machineReturn==null&&(options.retractMethod===undefined||options.retractMethod==='clearanceHeight'))return emit();
   return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,
-   post?.id==='masso'?{...options,massoMotion:{safeZ}}:options);
+   {...options,rotaryFrame,...(post?.id==='masso'?{massoMotion:{safeZ}}:{})});
  }
- return {...plan,postProcessor,rate:Number(rate),rotaryWarning:guard.outputWarning,lines};
+ return {...plan,postProcessor,rate:Number(rate),rotaryWarning:guard.outputWarning,rotaryFrame,lines};
 }

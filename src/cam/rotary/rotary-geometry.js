@@ -128,3 +128,26 @@ export function indexedStockTop(c,angle){
   return Math.min(limit(sin,cos,c.width),limit(cos,-sin,c.height));
  };
 }
+
+// Stock, CAD selection identities and the planner stay in the part frame.
+// The B mounting maps (longitudinal, transverse, height) to (-T, L, Z).
+// Offset fields are signed machine coordinates. Negation is its own inverse.
+const angularLabels=new Set(['indexedFloor','batch','sameAngle','fixedHint','centre','speed','reverse','angle','post','indexing','hint','time','duration','ready','repeat','disabled','travel','machine','drive','machineNote','start','overlap','invalid','traceLimit']);
+const linearLabels=new Set(['reserveX','length','width','offsetX','offsetY','centre','ddcsSettings','machine','alignX','sourceRelief','sourceModel','roughSource','fromX','toX','nextX','fit','invalid','overlap']);
+const frames=['A','B'].map((angle,i)=>Object.freeze({
+ angle,longitudinal:i?'Y':'X',transverse:i?'X':'Y',
+ offset:value=>i&&value?-value:value,
+ pathLabel:surface=>(i?'Y':'X')+(surface?'/Z/':'/')+angle,
+ label(key,text){
+  if(!i||!text)return text;
+  if(key==='sideLeft')return 'Y−';
+  if(key==='sideRight')return 'Y+';
+  // Restrict substitutions to axis tokens in known labels (never names,
+  // drawings or NC). A0/A180 in sentences differ from the article "A".
+  if(linearLabels.has(key))text=text.replace(/\b[XY]\b/g,c=>c==='X'?'Y':'X');
+  if(angularLabels.has(key))text=text.replace(/\bA\b(?! (?:espiral|marca|simulação)\b)/g,'B').replace(/\ban B\b/,'a B');
+  if(['noTurn','timing','hint'].includes(key))text=text.replace(/\bA(?=\d)/g,'B');
+  return text;
+ }
+}));
+export function rotaryPanelFrame(axis){return frames[axis?.orientation==='B'?1:0];}

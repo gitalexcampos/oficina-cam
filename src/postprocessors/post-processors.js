@@ -192,8 +192,9 @@ function radiusBlock(line){
 }
 export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
  if(line.startsWith('('))return postComment(line.slice(1,-1),post);
- if((line.includes('A')&&!(rotary&&post.indexed))||(line.includes('R')&&!(ddcsArcs&&post.ddcsIndexed&&radiusBlock(line)))||
-    !/^(?:[GMTFSXYZAIJKPQR][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
+ const axis=rotary==='B'?'B':'A';
+ if((/[AB]/.test(line)&&(!rotary||!post.indexed||line.includes(axis==='A'?'B':'A')))||(line.includes('R')&&!(ddcsArcs&&post.ddcsIndexed&&radiusBlock(line)))||
+    !/^(?:[GMTFSXYZABIJKPQR][-+]?\d+(?:\.\d+)?\s*)+$/.test(line)||[...line.matchAll(/[A-Z]([-+]?\d+(?:\.\d+)?)/g)].some(match=>!Number.isFinite(Number(match[1]))))throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
  if(post.id==='grbl'&&line.length>79){
   // Whitespace is not significant in RS274. Preserve all numeric digits and
   // keep the whole motion on one block; never split axes or truncate a word.
@@ -364,7 +365,7 @@ function* massoBlocks(lines,post,p,language,format){
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,format=ncMetricFormat){
+function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,format=ncMetricFormat,frame){
  const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
  const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
  const mach4=post.id==='mach4',linux=post.id==='linuxcnc',label=post.name.toUpperCase();
@@ -372,6 +373,7 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
  let inverse=false,exact=false,seenHeader=false,needFeed=false;
  const invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const indexed=rotary&&post.ddcsIndexed;
+ const letter=frame?.letter??'A';
  let position=0,indexState='idle';
  if(indexed&&(!ddcsIndex||ddcsIndex.postProcessor!==post.id||!['A','B'].includes(ddcsIndex.letter)||
     !Array.isArray(ddcsIndex.angles)||!ddcsIndex.angles.length||!(ddcsIndex.safeZ>0)||!Number.isFinite(ddcsIndex.safeZ)||
@@ -386,9 +388,10 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
     yield postComment('OFICINA CAM - '+label,post);
     if(rotary){
      if(indexed){
-      yield* ncCommentLines(tr('ddcsIndex',ddcsIndex.letter,ddcsIndex.rate,ddcsIndex.stopMs,ddcsIndex.settleMs),post,language);
+      const setup=tr('ddcsIndex',ddcsIndex.letter,ddcsIndex.rate,ddcsIndex.stopMs,ddcsIndex.settleMs);
+      yield* ncCommentLines(frame?.orientation==='B'?setup.replace(/\bA\b/,'B'):setup,post,language);
       yield* ncCommentLines(tr(post.id==='ddcs41'?'ddcs41Index':'expertIndex'),post,language);
-     }else yield message('absolute');
+     }else yield message('absolute').replace(/\bA\b/,letter);
      if(post.id==='ddcs31')yield message('firmware');
      if(mach4)yield message('check');
     }
@@ -466,7 +469,7 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
    continue;
   }
   if(inverse&&(!/^G1 /.test(line)||!/\bF\d+(?:\.\d+)?$/.test(line)||!(Number(line.split(' F').at(-1))>0)))invalid();
-  if(!inverse&&needFeed&&/^(?:G[123] |[XYZA])/.test(line)){
+  if(!inverse&&needFeed&&/^(?:G[123] |[XYZAB])/.test(line)){
    if(!/ F\d+(?:\.\d+)?$/.test(line)||!(Number(line.split(' F').at(-1))>0))invalid();
    needFeed=false;
   }
@@ -489,11 +492,11 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,f
    }
   }
   if(linux&&line==='M30')line='M2';
-  yield postOutputLine(line,post,rotary,ddcsArcs);
+  yield postOutputLine(line,post,rotary&&letter,ddcsArcs);
   // Neither DDCS nor FluidNC guarantees Mach-style G61. Drain the planner
   // at protected arrivals, including rotary segments timed from rest.
   // Dwell is non-interpolated. Every G93 move still carries its own F.
-  if(!mach4&&!linux&&(exact||/^G0 /.test(line))&&/^(?:G[0123] |[XYZA])/.test(line))yield sync;
+  if(!mach4&&!linux&&(exact||/^G0 /.test(line))&&/^(?:G[0123] |[XYZAB])/.test(line))yield sync;
  }
  if(inverse||indexed&&(indexState!=='idle'||position!==ddcsIndex.angles.length))invalid();
 }
@@ -519,15 +522,16 @@ function* manualRotaryBlocks(lines,language){
 // g-codes/g93-inverse-time-mode). G04 is in milliseconds. Separate index,
 // approach and withdrawal events, never insert pauses along a G93 pass.
 // This is not a general substitute for G61 on undercut/exact-stop paths.
-function* massoRotaryBlocks(lines,post,language,proof,operations,format){
+function* massoRotaryBlocks(lines,post,language,proof,operations,format,frame){
  const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
  if(!proof||!Number.isFinite(proof.safeZ)||proof.safeZ<=0||!operations?.length)invalid();
  const {angles,rate,safeZ}=proof,indexed=!!angles;
+ const letter=frame?.letter??'A',axial=frame?.orientation==='B'?'Y':'X';
  const tr=ncTranslator(language,ncControllerMessages),lift='G0 Z'+format.z(safeZ);
  const barrier='G4 P1';
  let inverse=false,started=false,stopped=false,atClearance=false,ended=false;
  let section=0,index=0,segments=0,armed=false,setup=false;
- yield* ncCommentLines(tr('absolute'),post,language);
+ yield* ncCommentLines(tr('absolute').replace(/\bA\b/,letter),post,language);
  yield* ncCommentLines(tr('blend'),post,language);
  for(const line of lines){
   if(ended)invalid();
@@ -539,7 +543,7 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format){
    let last='',beforeStop='';
    for(const block of line.cut){
     if(!block.startsWith('(')){
-     if(block.includes('A')||/^T|^M0?6$|^G93$|^M30$/.test(block))invalid();
+     if(/[AB]/.test(block)||/^T|^M0?6$|^G93$|^M30$/.test(block))invalid();
      beforeStop=last;last=block;
     }
     yield block;
@@ -579,14 +583,15 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format){
    if(inverse||armed&&!stopped||indexed&&!armed)invalid();
    atClearance=true;yield line;yield barrier;continue;
   }
-  if(/^G1 A-?\d+\.\d+ F\d+\.\d+$/.test(line)){
+  if(/^G1 [AB]-?\d+\.\d+ F\d+\.\d+$/.test(line)&&line[3]===letter){
    if(inverse||!atClearance||armed&&!stopped||!armed&&indexed||!(Number(line.split(' F')[1])>0))invalid();
-   if(indexed&&(index>=angles.length||line!=='G1 A'+angles[index].toFixed(3)+' F'+rate.toFixed(3)))invalid();
-   if(!indexed&&!index&&!line.startsWith('G1 A0.00000 '))invalid();
-   index++;armed=false;yield postOutputLine(line,post,true);yield barrier;continue;
+   if(indexed&&(index>=angles.length||line!=='G1 '+letter+angles[index].toFixed(3)+' F'+rate.toFixed(3)))invalid();
+   if(!indexed&&!index&&!line.startsWith('G1 '+letter+'0.00000 '))invalid();
+   index++;armed=false;yield postOutputLine(line,post,letter);yield barrier;continue;
   }
   if(indexed)invalid();
-  if((format.inch?/^G0 X-?\d+\.\d{8}(?: Y0\.00000000)?$/:/^G0 X-?\d+\.\d{3}(?: Y0\.000)?$/).test(line)){
+  if(line==='G0 X'+format.xyz(0)+' Y'+format.xyz(0)||
+     line[3]===axial&&(format.inch?/^G0 [XY]-?\d+\.\d{8}$/:/^G0 [XY]-?\d+\.\d{3}$/).test(line)){
    if(inverse||!atClearance)invalid();
    yield postOutputLine(line,post,true);yield barrier;continue;
   }
@@ -600,10 +605,10 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format){
    inverse=false;continue;
   }
   if(inverse){
-   const motion=format.inch?/^G1 X-?\d+\.\d{8}(?: Z\d+\.\d{8})? A-?\d+\.\d{5} F\d+\.\d{6}$/:/^G1 X-?\d+\.\d{3}(?: Z\d+\.\d{3})? A-?\d+\.\d{5} F\d+\.\d{6}$/;
-   if(!motion.test(line)||
+   const motion=format.inch?/^G1 [XY]-?\d+\.\d{8}(?: Z\d+\.\d{8})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/:/^G1 [XY]-?\d+\.\d{3}(?: Z\d+\.\d{3})? [AB]-?\d+\.\d{5} F\d+\.\d{6}$/;
+   if(!motion.test(line)||line[3]!==axial||!line.includes(' '+letter)||
       !(Number(line.split(' F')[1])>0))invalid();
-   segments++;yield postOutputLine(line,post,true);continue;
+   segments++;yield postOutputLine(line,post,letter);continue;
   }
   if(/^S[1-9]\d* M3$/.test(line)&&atClearance){stopped=false;yield line;continue;}
   if(line==='G4 P3'&&!stopped){yield 'G4 P3000';continue;}
@@ -623,6 +628,24 @@ function* massoRotaryBlocks(lines,post,language,proof,operations,format){
 export function* postRotaryLines(emit,post,operations,engine,options={}){
  assertNcUnits(post,options,true);
  requirePlannedRetract(options);
+ const frame=options.rotaryFrame;
+ if(frame&&(!['A','B'].includes(frame.letter)||!['A','B'].includes(frame.orientation)||
+    post.ddcsIndexed&&frame.letter!==options.ddcsIndex?.letter))throw Error('Invalid rotary frame');
+ // DDCS 3.1's verified dialect only addresses the fourth channel as A.
+ // Never silently redirect a B command even when Y travel is available.
+ if(post.id==='ddcs31'&&frame?.letter==='B'){
+  const index=['pt','en','es','de','it','fr','ru','tr'].indexOf(options.uiLanguage??frame.language??options.language);
+  throw Error('DDCS 3.1 · '+[
+   'Saída B não verificada. Se a máquina usa A, selecione A como letra de saída.',
+   'B output is unverified. If the machine uses A, select A as the output letter.',
+   'Salida B sin verificar. Si la máquina usa A, seleccione A como letra de salida.',
+   'Ausgabe B ungeprüft. Falls die Maschine A verwendet, wählen Sie A als Ausgabebuchstaben.',
+   'Uscita B non verificata. Se la macchina usa A, seleziona A come lettera di uscita.',
+   'Sortie B non vérifiée. Si la machine utilise A, choisissez A comme lettre de sortie.',
+   'Вывод B не проверен. Если станок использует A, выберите букву A для вывода.',
+   'B çıkışı doğrulanmadı. Makine A kullanıyorsa çıkış harfi olarak A seçin.'
+  ][index<0?1:index]);
+ }
  if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
  checkPostOptions(post,options);
  const manual=post.manualPause&&options.manualPause===true;
@@ -632,8 +655,8 @@ export function* postRotaryLines(emit,post,operations,engine,options={}){
  const {language,outputUnit}=options,context={language,outputUnit,format,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
   const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
-  if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations,format),options.coolant);
-  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs,format),options.coolant);
+  if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations,format,frame),options.coolant);
+  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs,format,frame),options.coolant);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();

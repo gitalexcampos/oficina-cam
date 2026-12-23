@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Elegir el modo y configurar el bloque',
- summary:'Una pieza y un eje A paralelo a X. Elija si la pieza debe girar entre cortes o mientras la fresa corta.',
+ summary:'Una pieza y un eje giratorio (A ∥ X o B ∥ Y). Elija si la pieza debe girar entre cortes o mientras la fresa corta.',
  html:`
 <p>En un proyecto vacío, abra el selector de mecanizado de la esquina superior izquierda, junto a <strong>Abrir proyecto</strong>. Elija el modo <strong>antes de importar</strong>. Puede practicar con el mango de ejemplo. Al importar su pieza, esta sustituye al ejemplo. Si ya ha importado la geometría, abra otra pestaña de proyecto para cambiar de modo.</p>
 <table><thead><tr><th>Modo</th><th>Qué se mueve</th><th>Trabajo típico</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>Los nuevos comandos <a href="#furacao-fresamento">Fresado de agujeros</a>, Alojamientos de tornillos, Fresado de roscas, Roscado con macho y <a href="#contorno-externo-chanfro">Chaflán 2D</a> requieren una configuración XYZ. El taladrado sigue disponible en modo indexado. Elegir un controlador de cuatro ejes no añade operaciones exclusivas de XYZ a la barra rotativa.</p>
 <p>En <a href="#gcode-masso">MASSO G3</a>, use G54 y una sola herramienta entre T1 y T100 por archivo rotativo. Revise la retracción de seguridad antes de cada indexación. El corte simultáneo requiere G93 y avance en cada bloque interpolado. Las opciones de cambio por controlador y G81/G82 solo se aplican en XYZ.</p>
 <h2 id="quatro-maquina">Comprobar la máquina y la sujeción</h2>
-<ol><li>En <a href="#maquinas">Máquinas</a>, compruebe que el perfil tenga el eje A paralelo a X. Las medidas de la máquina incluida son de ejemplo. Compruebe el recorrido angular, el avance máximo y la aceleración. Active las vueltas continuas solo si la máquina las admite.</li>
+<ol><li>En <a href="#maquinas">Máquinas</a>, elija A paralelo a X para este ejemplo. Las medidas de la máquina incluida son de ejemplo. Compruebe el recorrido angular, el avance máximo y la aceleración. Active las vueltas continuas solo si la máquina las admite.</li>
 <li>Haga coincidir el lado, el diámetro y la longitud del plato con el montaje real. Mida la apertura, cuente las mordazas y compruebe su ancho, altura radial y solape axial, además del ángulo de la primera mordaza en A0. Compruebe el cuerpo y el cono del contrapunto. Elegir el lado del plato no invierte X.</li>
 <li>Introduzca el diámetro y la longitud del portaherramientas, la longitud libre de la fresa y el diámetro del mango. Revise el margen de seguridad y la opción <strong>Limitar el mecanizado cerca de la sujeción</strong>. Inspeccione las zonas excluidas en naranja y los taladros omitidos. La aplicación solo puede comprobar los componentes registrados. Aplique la máquina al proyecto.</li></ol>
 <h2 id="quatro-bloco">Orientar la pieza y definir el material en bruto</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>La profundidad se limita a G54 Z0 o una cota superior, incluso al taladrar. La penetración en la placa de sacrificio no está disponible. Programe la cara opuesta para llegar al otro lado. En 3+1 no se puede usar la altura de la operación anterior ni el mecanizado de material restante. La simulación acumula la eliminación de material en las posiciones marcadas, aunque las trayectorias se calculen para vistas fijas.</p>
 <p>Ejecute <strong>Simular seleccionadas</strong>. Use el grupo de corte para revisar la retirada, el giro y la siguiente entrada. Las operaciones consecutivas con el mismo ángulo comparten la posición. Compruebe los ángulos absolutos en el orden del árbol y la Z de seguridad común. Inspeccione el material restante junto a las mordazas, el contrapunto y el centro. Resuelva todas las alertas de colisión antes de exportar.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 y Expert · preparación del giro indexado</h2>
-<p>En <strong>Máquina → Cuarto eje A paralelo a X → DDCS 4.1 / Expert · 3+1</strong>, elija la letra A o B del controlador. La letra solo cambia la dirección del eje en el archivo. El eje físico sigue paralelo a X y Oficina CAM usa A para la geometría. Estos dos posprocesadores giran entre cortes y mantienen el eje inmóvil durante el corte XYZ. Los cortes XYZ entre giros indexados admiten <a href="#gcode-ddcs-r">Arcos XY con R</a>. Estos perfiles no permiten corte simultáneo con G93.</p>
+<p>En <strong>Máquina → Cuarto eje rotativo · A / B → DDCS 4.1 / Expert · 3+1</strong>, elija la letra A o B del controlador. La letra solo cambia la dirección del eje en el archivo. Seleccione el montaje físico por separado. Estos dos posprocesadores giran entre cortes y mantienen el eje inmóvil durante el corte XYZ. Los cortes XYZ entre giros indexados admiten <a href="#gcode-ddcs-r">Arcos XY con R</a>. Estos perfiles no permiten corte simultáneo con G93.</p>
 <p>Antes de confirmar la configuración para la vista previa o la exportación, compruebe la máquina real y la versión del firmware.</p>
 <ul><li>Compruebe que el eje sea independiente, esté configurado en grados y no esté asignado a un motor esclavo ni al husillo. Verifique el cero físico de trabajo a 0° y el sentido de giro respecto a la vista previa. Use ángulos absolutos acumulados sin reinicio cíclico.</li>
 <li>Confirme que un giro aislado con G1 respete el avance F del programa en °/min. Compruebe los límites de velocidad, el G0 interpolado y la ausencia de retorno automático con M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Operaciones de rotación continua',
- summary:'Elija la operación según el tipo de archivo. El control debe admitir movimiento coordinado con A en grados y avance en tiempo inverso G93.',
+ summary:'Elija la operación según el tipo de archivo. El control debe admitir movimiento coordinado con A o B en grados y avance en tiempo inverso G93.',
  html:`
 <h2 id="rotativo-trace">Trace cilíndrico · dibujos y textos</h2>
 <p>En <strong>4 ejes rotativos</strong>, abra un DXF o SVG, o use letras de un solo trazo en <strong>Trace cilíndrico</strong>. Convierta las demás fuentes en trazados antes de importar. Revise el cilindro en Pasadas y elija los trazos en Geometría. X recorre el eje longitudinal. La dimensión Y del dibujo se enrolla a su escala original. Si el dibujo ocupa un cuarto de la circunferencia, cubre 90°.</p>
