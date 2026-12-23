@@ -181,7 +181,7 @@ export const pictureCaptions={
     "it": "Contorni di finitura a quote successive. Controllare la distanza tra livelli sulle pareti inclinate."
   },
   "scallop": {
-    tr: "Kavisli yüzeyde sabit tarak yüksekliğiyle finiş. Eğimin değiştiği noktaları inceleyin.",
+    tr: "Kavisli yüzeyde sabit tepe yüksekliğiyle finiş. Eğimin değiştiği noktaları inceleyin.",
     "en": "Scallop finishing on a curved surface. Inspect the toolpath where the slope changes.",
     "pt": "Acabamento por crista constante em uma superfície curva. Confira o percurso nas mudanças de inclinação.",
     "es": "Acabado por cresta constante en una superficie curva. Revise la trayectoria en los cambios de pendiente.",

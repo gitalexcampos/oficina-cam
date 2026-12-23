@@ -33,3 +33,17 @@ test('Turkish keeps user text, file names, work coordinates and control words in
  assert.equal(translateText('2 de 3 operações processadas','tr'),'2/3 işlem tamamlandı');
  assert.equal(translateText('Não foi possível calcular: Selecione uma ferramenta.','tr'),'Hesaplanamadı: Bir takım seçin.');
 });
+
+test('Turkish machining terms, setup actions and view label match the operator vocabulary',()=>{
+ for(const [key,label] of Object.entries({
+  'Crista Constante':'Sabit Tepe Yüksekliği',
+  'Altura de crista-alvo · mm':'Hedef tepe yüksekliği · mm',
+  'Contorno 3D em Z':'Sabit Z Kontur',
+  'Orientação':'Parça yönü',
+  'Bloco e orientação':'Ham parça ve parça yönü',
+  'Aplicar orientação':'Parça yönünü uygula'
+ }))assert.equal(translateText(key,'tr'),label);
+ for(const lang of INTERFACE_LANGUAGES)assert.equal(translateText('3D',lang),lang==='tr'?'3B':'3D');
+ assert.equal(translateText('3Dconnexion','tr'),'3Dconnexion');
+ assert.equal(translateText('3D.step','tr'),'3D.step');
+});

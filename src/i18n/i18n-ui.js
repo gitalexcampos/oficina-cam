@@ -1062,6 +1062,7 @@ export const I18N_UI = {
   "en": "Wheel: zoom",
   "es": "Rueda: zoom"
  },
+ "3D":{"en":"3D","es":"3D"},
  "Vista isométrica": {
   "en": "Isometric view",
   "es": "Vista isométrica"

@@ -349,6 +349,7 @@ export const I18N_RU = {
  "Esquerdo: girar": "Левая: вращение",
  "Direito: pan": "Правая: сдвиг",
  "Roda: zoom": "Колесо: масштаб",
+ "3D":"3D",
  "Vista isométrica": "Изометрический вид",
  "Vista lateral dos limites de altura": "Вид границ высоты сбоку",
  "Ajustar modelo": "Вписать модель",

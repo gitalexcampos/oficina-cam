@@ -15,7 +15,7 @@ export const linkingCopy={
   fine:'Üç 3B finiş işleminde de önce kaba işlemeden kalan malzemeyi denetleyin. Önceden kaba işleme onayı yalnızca parçanın durumunu bildirir, malzeme kaldırmaz.',
   transfer:'Kaldırılmış malzemeyi hesaba katarak daha düşük çekilme ve yaklaşma yüksekliklerini dener. Gerektiğinde takım yine yükselir.',
   join:'Yakın uçları kesme ilerlemesiyle birleştirmeyi dener. Küçük sırtlar işlenebilir. Boşluk veya süre kazancı yoksa geri çekilme korunur.',
-  slope:'Paralel ve sabit tarak finişlerinde yerel eğime göre yaklaşır. Yüzeye yakın manevra sığmazsa ham parça üzerindeki alternatif için uyarıyı okuyun.',
+  slope:'3B Paralel ve Sabit Tepe Yüksekliği işlemlerinde yerel eğime göre yaklaşır. Yüzeye yakın manevra sığmazsa ham parça üzerindeki alternatif için uyarıyı okuyun.',
   guard:'Birden çok katmanda veya otomatik ön kaba işlemede birleştirme kapalıdır. Sapı, tutucuyu ve bağlama elemanlarını denetleyin. Model veya ham parça değişirse önceki işlemi yeniden doğrulayın.',
   order:'Sıra',use:'Ne zaman kullanılır?',byPocket:'Her cebi tüm derinliklerde bitirir. Yeni işlemlerde varsayılandır. Uzak cepler arasındaki hareketi azaltır.',
   byLayer:'Tüm cepleri aynı seviyede işledikten sonra iner. Sıra kaydı bulunmayan eski işlemlerde korunur.',
@@ -37,7 +37,7 @@ export const linkingCopy={
   saving:'İki sürümde de her iki seçenek açıktı. Tablo yalnızca yeni birleştirme yönteminin etkisini gösterir. Paneldeki kazanca aktarmalar da dâhildir.',
   part:'Parça',retracts:'Geri çekme',cycle:'Çevrim',percent:'Azalma',two:'İki cep (STL)',relief:'Kabartma (STEP)',
   interpret:'İki cepte 95 bağlantı yükselmeleri önledi. Kabartmada zaten az sayıda çekilme vardı. Kazanç yaklaşık bir saniyeydi. Kararı tüm çevrime göre verin.',
-  refine:'Başlangıçta kapalıdır. Önce kapalı, sonra aynı seçim, takım ve hedefle açık hesaplayın. Özgün pasolar korunur. Eksik veya yüksek taraklı alanlarda yerel ek pasolar denenir.',
+  refine:'Başlangıçta kapalıdır. Önce kapalı, sonra aynı seçim, takım ve hedefle açık hesaplayın. Özgün pasolar korunur. Kapsamanın eksik olduğu veya tepe yüksekliğinin hedefi aştığı alanlarda yerel ek pasolar denenir.',
   audit:'Kapsanan örnekler kürenin ulaştığı noktalardır. Hedeftekiler ayrıca istenen yüksekliği karşılar. Ek paso yalnızca boşluk doğrulanır ve hedefe uyan örnek sayısı artarsa eklenir.',
   missing:'Turuncu renk hedefin aşılması veya doğrulanmamış kapsama demektir. Kabartmada üst Z sınırı nedeniyle 36.040 örneğin 4.234 tanesine ulaşılamadı. Yükseklikleri, alanı ve erişimi denetleyin. Ek pasolar Z aralığını genişletmez.',
   target:'Hedef',passes:'Ek paso',covered:'Kapsanan',inTarget:'Hedefte',
@@ -498,7 +498,7 @@ export const linkingCaptions={
     "fr": "Poche conique STEP. L’entrée préférée guide la jonction sur les niveaux successifs."
   },
   "links-scallop": {
-    tr: "İki cep tabanında sabit tarak yüksekliği. Simülasyon öncesinde her bölgenin XY noktalarını doğrulayın.",
+    tr: "İki cep tabanında Sabit Tepe Yüksekliği. Simülasyon öncesinde her bölgenin XY noktalarını doğrulayın.",
     "pt": "Crista Constante nos fundos de duas cavidades. Confira as posições XY de cada região antes de simular.",
     "en": "Scallop on two pocket floors. Check the XY positions for each region before simulating.",
     "es": "Cresta constante en los fondos de dos cavidades. Comprueba las posiciones XY antes de simular.",

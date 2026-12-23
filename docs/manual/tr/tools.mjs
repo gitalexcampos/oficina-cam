@@ -235,7 +235,7 @@ export const toolChapters = [
 <tr><td>İşleme payı</td><td>Sonraki işlem için bilerek bırakılan malzeme.</td></tr>
 <tr><td>Yanal adım</td><td>İki komşu yolun aralığı.</td></tr>
 <tr><td>Düşey adım</td><td>Ardışık katmanlar arası azami iniş.</td></tr>
-<tr><td>Tarak</td><td>Komşu pasolar arasında kalan ince sırt.</td></tr>
+<tr><td>Tepe yüksekliği</td><td>Komşu pasolar arasında kalan ince sırtın yüzeyden ölçülen yüksekliği.</td></tr>
 <tr><td>G54</td><td>İş parçası koordinat sistemlerinden biri.</td></tr>
 <tr><td>.ofcam</td><td>Düzenlenebilir proje.</td></tr>
 <tr><td>.ofpost</td><td><a href="#pos-processadores">Son işlemci profili</a>.</td></tr>

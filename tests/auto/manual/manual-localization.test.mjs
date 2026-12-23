@@ -327,4 +327,10 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
+// Keep Turkish finishing and setup instructions aligned with the visible controls.
+const turkishText=plain(built.tr.html.replace(/<script[\s\S]*?<\/script>/g,''));
+for(const key of ['Crista Constante','Contorno 3D em Z','Orientação','Bloco e orientação','Aplicar orientação','3D']){
+ assert.ok(turkishText.includes(translateText(key,'tr')),key);
+}
+assert.ok(!/(?<!\p{L})tarak(?!\p{L})|Z Seviyeli 3B Kontur|Ham parça ve yönlendirme/iu.test(turkishText));
 console.log('PASS: PT/EN/ES/DE/IT/FR/TR complete standalone manual builds, 44 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

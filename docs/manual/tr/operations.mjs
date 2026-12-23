@@ -147,7 +147,7 @@ export const operationChapters = [
 <h2 id="paralelo-3d-programar">Programlama</h2>
 <p>Küresel takım ve uygun erişim seçin. Geometride yüz veya cep seçin. STEP yüzlerinde desteklenen CAD temasını, STL'de ağ kalitesini inceleyin. Kesme aralığını ve önceki kaba işlemeden kalan malzemeyi kontrol edin.</p>
 <h2 id="paralelo-3d-exemplo">Açı karşılaştırması</h2>
-<p>Aynı takım ve adımla 0°, 45° ve 90° deneyin. Uzun düz bölümler ve dönüş sayısı süreyi, dik eğimler tarak izlerini etkiler. Önce yüzey kalitesini sonra tam çevrimi karşılaştırın.</p>
+<p>Aynı takım ve adımla 0°, 45° ve 90° deneyin. Uzun düz bölümler ve dönüş sayısı süreyi, dik eğimler pasolar arasında kalan tepelerin yüksekliğini etkiler. Önce yüzey kalitesini sonra tam çevrimi karşılaştırın.</p>
 <h2 id="paralelo-3d-suavizacao">Yol yumuşatma</h2>
 <p>Filtre uyumlu kesme hareketlerinde gereksiz noktaları azaltır. Kabartmanın üzerine kestirme yapılamaz. Geometri ve son işlemci uygunsa G2/G3 üretilebilir. Yaydaki Z değişimi uygun değilse doğrusal parçalar kalır. Önizleme, simülasyon ve sonraki kalan malzeme aynı filtrelenmiş yolu kullanır.</p>
 <h2 id="paralelo-3d-ferramentas">Takım seçimi</h2>
@@ -212,7 +212,7 @@ export const operationChapters = [
 `
  },
  {
-  id:'contorno-3d-z', title:`Z Seviyeli 3B Kontur (deneysel)`,
+  id:'contorno-3d-z', title:`Sabit Z Kontur (deneysel)`,
   summary:`Dik duvarları küresel frezeyle art arda sabit Z seviyelerinde bitirin.`,
   html:`
 <h2 id="contorno-3d-z-selecao">Alan ve eğim</h2>
@@ -223,13 +223,13 @@ export const operationChapters = [
 `
  },
  {
-  id:'crista-constante', title:`Sabit Tarak Yüksekliği (deneysel)`,
+  id:'crista-constante', title:`Sabit Tepe Yüksekliği (deneysel)`,
   summary:`Yumuşak eğimlerde komşu pasolar arasında kalan sırtın yüksekliğini denetleyin.`,
   html:`
 <h2 id="crista-constante-selecao">Seçim</h2>
 <p>Küresel freze ve cep, XY bölgesi veya uyumlu STEP yüzleri seçin. 0°–85° arasında, başlangıçta 0°–45° eğimi deneyin. Yükseklik ve vurgu alanını denetleyin. Kaba işleme tamamlanmış olmalıdır.</p>
 {{screenshot:scallop}}
-<h2 id="crista-constante-passadas">Tarak hedefi</h2>
+<h2 id="crista-constante-passadas">Hedef tepe yüksekliği</h2>
 <p>En düşük hedef 0,003 mm, üst sınır 1 mm ile takım çapının dörtte birinden küçük olanıdır. Ø2 mm frezede üst sınır 0,5 mm'dir. Yol toleransı ayrıca 0,005–1 mm arasında seçilir. Turuncu kalan alanlarda erişim ve Z sınırlarını inceleyin.</p>
 `
  },

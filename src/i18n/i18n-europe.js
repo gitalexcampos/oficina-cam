@@ -349,6 +349,7 @@ export const I18N_EUROPE = {
  "Esquerdo: girar":{"de":"Linke Taste: Drehen","it":"Sinistro: ruota","fr":"Gauche : rotation"},
  "Direito: pan":{"de":"Rechte Taste: Verschieben","it":"Destro: sposta","fr":"Droit : déplacement"},
  "Roda: zoom":{"de":"Mausrad: Zoom","it":"Rotellina: zoom","fr":"Molette : zoom"},
+ "3D":{"de":"3D","it":"3D","fr":"3D"},
  "Vista isométrica":{"de":"Isometrische Ansicht","it":"Vista isometrica","fr":"Vue isométrique"},
  "Vista lateral dos limites de altura":{"de":"Seitenansicht der Höhengrenzen","it":"Vista laterale dei limiti di altezza","fr":"Vue latérale des limites de hauteur"},
  "Ajustar modelo":{"de":"Modell einpassen","it":"Adatta modello","fr":"Cadrer le modèle"},

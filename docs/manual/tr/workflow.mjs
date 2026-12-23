@@ -11,14 +11,14 @@ export const workflowChapters = [
 <p><a download="Rosette.dxf" href="{{example:rosette}}">Örnek çizimi indirin · Rosette.dxf</a></p>
 <ol><li>Modeli içe aktar ile çizimi açın. Milimetre, 88 × 88 mm ve 12 mm kalınlığı doğrulayın. X ve Y için her iki tarafta 5 mm payla 98 × 98 mm ham parça elde edin.</li><li>G54 sıfırını üst yüzeyin merkezine koyun. <a href="#entalhe-v">V Oyma</a> ile iki sınır arasındaki bandı seçin. Merkez korunmalıdır.</li><li>Bu simülasyonda 60° V freze, 0,2 mm uç, 10 mm azami çap ve kesici boyu, 5,5 mm derinlik sınırı kullanın. Turuncu kalıntıları inceleyin.</li><li><a href="#simulacao">Simülasyonu</a> sonuna kadar oynatıp meşe üzerinde uçları ve orta açıklığı inceleyin. Bu örnek fiziksel kesim tavsiyesi değildir.</li></ol>
 <h2 id="inicio-primeiro-trabalho">İlk üç eksenli işiniz</h2>
-<ol><li>Örnekle başlamak için kaydetmeden başlatın. Yeni proje oluşturup kaydederseniz ad ve .ofcam dosyası için konum seçin.</li><li>Modeli içe aktarın. Masaüstünde yerel dosya veya SolidCraft gövdesi seçebilirsiniz. Ağaçtan modeli açıp boyutları doğrulayın.</li><li>İşlenecek yüzü yukarı çevirip yönlendirmeyi uygulayın. Kamerayı çevirmek parçanın yönünü değiştirmez.</li><li>Kurulumda ham parçayı ve G54 sıfırını belirleyin. Bağlama elemanlarını ekleyin.</li><li>İşlem seçin. Pasolar altında takım, hazır ayar ve kesme değerlerini kontrol edin. Geometri ve yükseklikleri belirleyin.</li><li>Hesaplayıp önizleyin, sonra işlemi ekleyin. Hesaplamak projeyi kaydetmez.</li><li>Diğer işlemleri oluşturun. Gerekirse yüzey frezeleme, kaba işleme, finiş ve en son dış kontur sırasını kullanın.</li><li>İstenen satırları işaretleyip simüle edin. Son işlem ekranından G kodunu ve ayrıca düzenlenebilir projeyi kaydedin.</li></ol>
+<ol><li>Örnekle başlamak için kaydetmeden başlatın. Yeni proje oluşturup kaydederseniz ad ve .ofcam dosyası için konum seçin.</li><li>Modeli içe aktarın. Masaüstünde yerel dosya veya SolidCraft gövdesi seçebilirsiniz. Ağaçtan modeli açıp boyutları doğrulayın.</li><li>İşlenecek yüzü yukarı çevirip parça yönünü uygulayın. Kamerayı çevirmek parçanın yönünü değiştirmez.</li><li>Kurulumda ham parçayı ve G54 sıfırını belirleyin. Bağlama elemanlarını ekleyin.</li><li>İşlem seçin. Pasolar altında takım, hazır ayar ve kesme değerlerini kontrol edin. Geometri ve yükseklikleri belirleyin.</li><li>Hesaplayıp önizleyin, sonra işlemi ekleyin. Hesaplamak projeyi kaydetmez.</li><li>Diğer işlemleri oluşturun. Gerekirse yüzey frezeleme, kaba işleme, finiş ve en son dış kontur sırasını kullanın.</li><li>İstenen satırları işaretleyip simüle edin. Son işlem ekranından G kodunu ve ayrıca düzenlenebilir projeyi kaydedin.</li></ol>
 <h2 id="inicio-escolher-estrategia">Hangi işlemi seçmeliyim?</h2>
 <table><thead><tr><th>Amaç</th><th>İşlem</th></tr></thead><tbody>
 <tr><td>Ham parçanın üstünü düzeltmek</td><td><a href="#faceamento">Yüzey Frezeleme</a></td></tr>
 <tr><td>Düz taban veya cep</td><td><a href="#desbaste-2d">2B Kaba İşleme</a> · <a href="#adaptativo-2d">Adaptif strateji</a></td></tr>
 <tr><td>Profili kesmek veya pah kırmak</td><td><a href="#contorno-externo">2B Kontur</a> · <a href="#contorno-externo-chanfro">2B Pah</a></td></tr>
 <tr><td>Kabartmada fazla malzemeyi almak</td><td><a href="#adaptativo-3d">3B Kaba İşleme</a></td></tr>
-<tr><td>Yüzey finişi</td><td><a href="#paralelo-3d">3B Paralel</a> · <a href="#contorno-3d-z">Z seviyeleri</a> · <a href="#crista-constante">Sabit tarak</a></td></tr>
+<tr><td>Yüzey finişi</td><td><a href="#paralelo-3d">3B Paralel</a> · <a href="#contorno-3d-z">Sabit Z Kontur</a> · <a href="#crista-constante">Sabit Tepe Yüksekliği</a></td></tr>
 <tr><td>Yuvarlak delikler</td><td><a href="#furacao-simples">Delme</a> · <a href="#furacao-fresamento">Frezeleme</a> · <a href="#furacao-alojamentos">Vida yuvaları</a></td></tr>
 <tr><td>Diş açmak</td><td><a href="#furacao-rosca">Diş frezeleme</a> · <a href="#furacao-macho">Kılavuz çekme</a></td></tr>
 <tr><td>İşaret ve fotoğraf</td><td><a href="#gravacao-linha">Çizgi Kazıma</a> · <a href="#entalhe-v">V Oyma</a> · <a href="#photo-vcarve">Fotoğraf V Oyma</a></td></tr>
@@ -45,7 +45,7 @@ export const workflowChapters = [
 <tr><td>Yükseklikler</td><td>Üst ve alt kesme sınırı, güvenli Z</td></tr>
 </tbody></table>
 <h2 id="interface-vista">3B görünüş</h2>
-<p>Sol tuşla döndürün, sağ tuşla kaydırın, tekerlekle yakınlaştırın. Üst, yan ve izometrik görünüşleri karşılaştırın. Sığdır komutuyla modeli geri getirin. Renk açıklamalarından kesimle boşta hareketi ayırt edin. Önizleme sadeleştirilirse kesin kontrolü simülasyonda yapın.</p>
+<p>Sol tuşla döndürün, sağ tuşla kaydırın, tekerlekle yakınlaştırın. Üst ve yan görünüşleri karşılaştırın. İzometrik görünüme dönmek için <strong>3B</strong> düğmesine tıklayın. Sığdır komutuyla modeli geri getirin. Renk açıklamalarından kesimle boşta hareketi ayırt edin. Önizleme sadeleştirilirse kesin kontrolü simülasyonda yapın.</p>
 `
  },
  {
@@ -76,7 +76,7 @@ export const workflowChapters = [
 `
  },
  {
-  id:'modelo', title:`Modeli içe aktarma ve yönlendirme`,
+  id:'modelo', title:`Modeli içe aktarma ve parça yönü`,
   summary:`Birim, boyut, işlenecek yön ve kaynak bağlantısını ilk hesaplamadan önce doğrulayın.`,
   html:`
 <h2 id="modelo-importar">Yerel dosyalar</h2>
@@ -91,8 +91,8 @@ export const workflowChapters = [
 <p>STEP kaynağı ağla birlikte korunur. Uygun kapalı eğrileri <a href="#contorno-externo">2B Kontur</a> ile, düz taban ve adaları <a href="#desbaste-2d">2B Kaba İşleme</a> veya <a href="#adaptativo-2d">adaptif</a> stratejiyle kullanın. Desteklenen yüzeylerde <a href="#paralelo-3d">3B Paralel</a> takım temasını, <a href="#furacao">delik işlemleri</a> silindirik özellikleri değerlendirebilir. STL ağından gerçek CAD yayı elde edilmez.</p>
 <h2 id="modelo-vetores">Vektörler</h2>
 <p>ASCII DXF içindeki doğruları, yayları, çemberleri ve desteklenen çoklu çizgileri inceleyin. Eksik birimi girin. SVG metinlerini gerekirse yola çevirin. Açık çizgiler kazınabilir. Cep ve V oyma için geçerli kapalı bölgeler gerekir. Bir profildeki aralığı kaynak çizimde düzeltin.</p>
-<h2 id="modelo-orientacao">Yönlendirme</h2>
-<p>Ağaçtan modeli açın. X, Y ve Z dönüşlerini girip uygulayın. Üstten erişimi, parçanın altını ve ham parça sınırlarını kontrol edin. Yön değişikliği eski seçimlerin ve yolların gözden geçirilmesini gerektirir.</p>
+<h2 id="modelo-orientacao">Parça yönü</h2>
+<p>Proje ağacından <strong>Ham parça ve parça yönü</strong> öğesini açın. <strong>Parça yönü</strong> sekmesinde X, Y ve Z dönüşlerini girip <strong>Parça yönünü uygula</strong> düğmesine tıklayın. Üstten erişimi, parçanın altını ve ham parça sınırlarını kontrol edin. Yön değişikliği eski seçimlerin ve yolların gözden geçirilmesini gerektirir.</p>
 <h2 id="modelo-atualizar">Kaynağı değiştirme</h2>
 <p>Model ayarından dosyayı yenileyin. Değişen boyutları, delikleri ve yüzleri kontrol edin. Artık eşleşmeyen seçimleri yeniden yapın. Masaüstü bağlantısı için <a href="#solidcraft-desktop">SolidCraft</a> bölümünü okuyun.</p>
 <h2 id="modelo-exportar">Geometriyi dışa aktarma</h2>
