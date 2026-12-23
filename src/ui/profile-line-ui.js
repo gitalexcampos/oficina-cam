@@ -1,5 +1,7 @@
+import {chainSelectedEdges} from '../cam/2d/edge-chains.js';
 import {formLateralShift} from '../cam/2d/form-lateral.js';
 import {isLateralForm} from '../tools/cutter.js';
+import {assemblyChamferSources} from '../assembly/assembly-chamfer.js';
 import {drawHangerEntry} from './slot-tool-ui.js';
 import {drawingContourLines,lineDisplacement} from '../cam/2d/profile-lines.js';
 import {modelContourLines,pickModelContourLine,resolveModelContourLine} from '../cam/2d/model-lines.js';
@@ -10,6 +12,8 @@ const $=id=>document.getElementById(id);
 
 export function profileLineSources(view,options,lines){
  if(!lines?.length)throw Error('Selecione uma ou mais linhas retas no modelo.');
+ if(view.assemblyParts&&options?.layout&&options.includeArcs)
+  return assemblyChamferSources(options.layout,view,options.ids,lines);
  const seen=new Map(view.dxf?drawingContourLines(view.dxf).map(l=>[l.id,l]):[]);
  return lines.map(line=>{
   const match=view.dxf?seen.get(line.id):resolveModelContourLine(view,line,options);
@@ -21,7 +25,7 @@ export function profileLineSources(view,options,lines){
 export function selectContourLine(view,options,project,x,y,selected){
  const lines=view.dxf?drawingContourLines(view.dxf):modelContourLines(view,options);
  const found=pickModelContourLine(view,project,x,y,{...options,lines,tolerance:10});
- if(!found)throw Error('Nenhuma linha reta visível foi identificada com segurança. Aproxime a vista e clique longe dos vértices.');
+ if(!found)throw Error(options?.includeArcs?'Não foi possível identificar a aresta. Aproxime a vista e clique longe dos vértices.':'Nenhuma linha reta visível foi identificada com segurança. Aproxime a vista e clique longe dos vértices.');
  return selected.some(l=>l.id===found.id)?selected.filter(l=>l.id!==found.id):[...selected,found];
 }
 
@@ -32,7 +36,20 @@ export function readLineParameters(p,lines){
  if(['dovetail','t-slot','keyhole'].includes(p.tool)||p.tool==='form'&&isLateralForm(p))p.profilePassMode='single';
 }
 
-export function syncProfileLineUI(available,active,required,picking,selected,trace=false){
+// Selection changes replace the array. Avoid rebuilding the endpoint graph
+// for every redraw, especially for circular STL rims with many short edges.
+const lineChains=new WeakMap();
+function selectedChains(selected){
+ if(!lineChains.has(selected)){
+  const inputs=selected.map(({id,a,b,points,arc})=>({
+   id,z:a[2],closed:false,arc,points:(points??[a,b]).map(q=>q.slice(0,2))
+  }));
+  lineChains.set(selected,chainSelectedEdges(inputs));
+ }
+ return lineChains.get(selected);
+}
+
+export function syncProfileLineUI(available,active,required,picking,selected,trace=false,chain=false){
  const button=$('pick-model-lines'),hanger=active&&$('tool')?.value==='keyhole'&&$('slotMode')?.value==='hanger';
  const center=trace||hanger||$('profileLineSide').value==='center';
  $('profileLineSide').disabled=!!hanger;
@@ -58,6 +75,16 @@ export function syncProfileLineUI(available,active,required,picking,selected,tra
  const label=document.createElement('span');label.textContent='Linhas selecionadas';
  $('area-summary').hidden=false;
  $('area-summary').replaceChildren(label,' · '+selected.length);
+ if(chain&&selected.length){
+  try{
+   const count=selectedChains(selected).length;
+   const title=document.createElement('span');title.textContent='Cadeias de arestas';
+   $('area-summary').append('  /  ',title,' · '+count);
+  }catch(error){
+   const warning=document.createElement('span');warning.textContent=error.message;
+   $('area-summary').append(document.createElement('br'),warning);
+  }
+ }
  if(trace){
   $('area-message').hidden=false;
   $('area-message').textContent='Selecione arestas retas horizontais. O traço usa a projeção em XY e a profundidade a partir do topo do bloco.';
@@ -69,19 +96,42 @@ export function syncProfileLineUI(available,active,required,picking,selected,tra
 export function drawContourLines(ctx,view,options,project,line,picking,selected,p,bottom){
  const lines=view.dxf?drawingContourLines(view.dxf):modelContourLines(view,options);
  const lateral=p.tool==='form'&&isLateralForm(p);
- if(picking||view.dxf)for(const edge of lines)line(edge.a,edge.b,'#79b9e6',1.5);
+ const stroke=(edge,color,width)=>{
+  if(!edge.arc)return line(edge.a,edge.b,color,width);
+  for(let i=1;i<edge.points.length;i++)line(edge.points[i-1],edge.points[i],color,width);
+ };
+ if(picking||view.dxf)for(const edge of lines)stroke(edge,'#79b9e6',1.5);
  ctx.save();
+ let arrows;
+ if(p.operation==='chamfer'&&p.chamferAutoChain){
+  try{
+   arrows=new Map();
+   for(const chain of selectedChains(selected)){
+    // One reference direction per chain, on a long span in the current view.
+    let best=-1,key;
+    for(const {from,to,id} of chain.members){
+     const a=project([...chain.points[from],chain.z]),b=project([...chain.points[to],chain.z]);
+     const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     if(length>best){best=length;key=id;}
+    }
+    const member=chain.members.find(m=>m.id===key);
+    arrows.set(key,member.reversed);
+   }
+  }catch{arrows=null;} // Keep the original picks visible for correction.
+ }
  for(const edge of selected){
   const {a,b}=edge;
-  line(a,b,'#ff86cf',3);
+  stroke(edge,'#ff86cf',3);
   if(p.slotMode==='hanger'){
    const ring=(loop,z,color,width)=>{for(let i=1;i<loop.length;i++)line([...loop[i-1],z],[...loop[i],z],color,width);};
    if(p.diameter>0)drawHangerEntry(ctx,project,ring,[a.slice(0,2),b.slice(0,2)],p,a[2]);
    continue;
   }
-  const A=project(a),B=project(b);
+  if(arrows&&!arrows.has(edge.id))continue;
+  const mid=edge.arc?Math.floor(edge.points.length/2):0;
+  const A=project(mid?edge.points[mid-1]:a),B=project(mid?edge.points[mid]:b);
   ctx.save();ctx.translate((A[0]+B[0])/2,(A[1]+B[1])/2);
-  ctx.rotate(Math.atan2(B[1]-A[1],B[0]-A[0]));
+  ctx.rotate(Math.atan2(B[1]-A[1],B[0]-A[0])+(arrows?.get(edge.id)?Math.PI:0));
   ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,-6);ctx.lineTo(-6,6);ctx.closePath();
   ctx.fillStyle='#fff';ctx.fill();ctx.restore();
   if(p.operation==='chamfer')continue; // The planner uses the contact radius, not the overall diameter.

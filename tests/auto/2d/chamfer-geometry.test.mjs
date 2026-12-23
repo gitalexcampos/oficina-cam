@@ -124,3 +124,35 @@ test('modeled 60° circular STEP bevel accepts the matching flank and blocks a s
  assert.equal(plan(model,p).chamfer.edges.length,1);
  assert.throws(()=>plan(model,{...p,vAngle:45,flute:7.1}),/Sem folga/);
 });
+
+test('automatic sides keep the pocket, island and perimeter separate, even in a shuffled selection',()=>{
+ const model=pocket(),top=modelContourLines(model).filter(e=>!e.a[2]);
+ assert.equal(top.length,12);
+ const profileLines=top.filter((_,i)=>i%2).concat(top.filter((_,i)=>!(i%2)));
+ const p={areaMode:'model-lines',chamferAutoSide:true,chamferAutoChain:true,profileLines};
+ const result=plan(model,p,{...context,job:{profileLineSources:top}});
+ assert.equal(result.chamfer.edges.length,3);
+ for(const edge of result.chamfer.edges){
+  const minX=Math.min(...edge.points.map(q=>q[0]));
+  assert.equal(edge.side,minX===4?'inside':'outside');
+  assert.equal(edge.members.length,4);
+ }
+ const cavity=detectCavity(model,{x:9,y:8});
+ const mouth=plan(model,{...p,areaMode:'cavity',areaCavities:[cavity]});
+ assert.equal(mouth.chamfer.edges.length,1);
+ assert.equal(mouth.chamfer.edges[0].side,'inside');
+ const blocked=pocket(.6),opening=detectCavity(blocked,{x:9,y:8});
+ assert.throws(()=>plan(blocked,{...p,areaMode:'cavity',areaCavities:[opening]}),/Sem folga/);
+});
+
+test('a tangent STEP fillet does not have clearance for a sharp-edge chamfer',async()=>{
+ const occt=await initializeOCCT();
+ const file=fs.readFileSync(new URL('../../fixtures/adaptive-rounded-island.step',import.meta.url));
+ const {model,translationMM}=convertCADMesh(occt.ReadStepFile(file,{linearUnit:'millimeter',
+  linearDeflectionType:'absolute_value',linearDeflection:CAD_TOLERANCE_MM,angularDeflection:.25}));
+ const source={format:'step',step:encodeSTEPSource(Uint8Array.from(file).buffer,translationMM)};
+ const cadProfiles=stepProfilesForModel(source,model,model).filter(c=>Math.abs(c.z)<1e-7);
+ const p={areaMode:'cad-profile',cadProfiles,chamferAutoSide:true,chamferAutoChain:true};
+ assert.equal(chamferEdges(model,p,context)[0].side,'outside');
+ assert.throws(()=>plan(model,p),/Sem folga/);
+});

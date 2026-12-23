@@ -1,5 +1,6 @@
 import {isFinishingLeadOperation,leadErrors,leadGeometryKey,leadPositionRefs,normalizeLeads,validateFinishingLeadOptions,validateSpatialLeadOptions} from '../cam/leads/options.js';
 import {revokeFinishingClearance,usesFinishingLinkOptimization} from './project-regions.js';
+import {chamferCADId} from '../cam/2d/chamfer-geometry.js';
 import {validateTapGeometry} from '../tools/tap-tool.js';
 import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
 import {validateThreadSelection} from '../cam/2d/thread-standards.js';
@@ -71,16 +72,34 @@ const projectJointVersion=33;
 // accept a job with optimized links and silently drop its extra Scallop cuts.
 // Leave all other setups on their original format.
 const projectLeadVersion=38,projectMultiLeadVersion=39,projectAdaptiveLeadVersion=40,projectRoughing3DLeadVersion=41,projectFinishingLeadVersion=42;
-const projectFinishingLinksVersion=43,projectScallopRefineVersion=44;
-const hasLeadVersion=version=>[projectLeadVersion,projectMultiLeadVersion,projectAdaptiveLeadVersion,projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion].includes(version);
+const projectFinishingLinksVersion=43,projectScallopRefineVersion=44,projectChamferChainVersion=45;
+// A v45 reader cannot retain per-edge sides or a mixed STEP selection.
+const projectChamferSidesVersion=46,projectAssemblyChamferVersion=47;
+const hasLeadVersion=version=>[projectLeadVersion,projectMultiLeadVersion,projectAdaptiveLeadVersion,projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion,projectChamferChainVersion,projectChamferSidesVersion,projectAssemblyChamferVersion].includes(version);
 const projectInputs=item=>item?.parameters??item?.result?.p;
 const usesLeads=item=>projectInputs(item)?.leads?.enabled===true;
 function usesMultiLeads(item){
  const leads=projectInputs(item)?.leads;
  return !!(leads?.enabled&&(leads.entry?.additional?.length||leads.exit?.additional?.length));
 }
-function projectLeadWrapper({draft,operations}){
+function projectLeadWrapper({draft,operations,assembly}){
  const has=test=>test(draft)||Array.isArray(operations)&&operations.some(test);
+ // Already-scoped CAD profiles without manual sides are still readable by
+ // earlier versions. Protect new part-local wire IDs, including empty drafts.
+ if(assembly&&has(item=>{
+  const p=projectInputs(item);
+  return p?.operation==='chamfer'&&p.assemblyIds&&(p.chamferSides?.length||p.areaMode==='model-lines'||p.profileLines?.length);
+ }))return projectAssemblyChamferVersion;
+ if(has(item=>{
+  const p=projectInputs(item);
+  return p?.operation==='chamfer'&&(p.chamferSides?.length||p.areaMode==='cad-profile'&&p.profileLines?.length);
+ }))return projectChamferSidesVersion;
+ // Older readers must never drop automatic sides or cut arc chords as lines.
+ if(has(item=>{
+  const p=projectInputs(item);
+  return p?.operation==='chamfer'&&(p.chamferAutoSide||p.chamferAutoChain||
+   Array.isArray(p.profileLines)&&p.profileLines.some(line=>line?.arc));
+ }))return projectChamferChainVersion;
  if(has(item=>projectInputs(item)?.scallopRefine===true))return projectScallopRefineVersion;
  if(has(item=>usesFinishingLinkOptimization(projectInputs(item))))return projectFinishingLinksVersion;
  if(has(item=>usesLeads(item)&&isFinishingLeadOperation(projectInputs(item).operation)))return projectFinishingLeadVersion;
@@ -328,19 +347,76 @@ function projectToolSnapshot(item){
 
 function projectLineSelection(input,budget){
  const stale='A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.';
- if(!['profile2d','chamfer','trace'].includes(input.operation)||budget.rotary||budget.scope||input.operation==='trace'&&budget.lineSource==='dxf')throw Error(stale);
+ if(!['profile2d','chamfer','trace'].includes(input.operation)||budget.rotary||budget.scope&&input.operation!=='chamfer'||input.operation==='trace'&&budget.lineSource==='dxf')throw Error(stale);
  const lines=input.profileLines===undefined?[]:input.profileLines;
  if(!Array.isArray(lines)||lines.length>2000)throw Error(stale);
  budget.points+=lines.length*2;
  if(budget.points>1000000)throw Error('Projeto com seleções muito grandes.');
- const seen=new Set();
+ const seen=new Set(),selected=budget.scope&&new Set(input.assemblyIds);
  return lines.map(line=>{
-  if(typeof line?.id!=='string'||!/^(dxf|step|mesh)-(0|[1-9]\d{0,19})$/.test(line.id)||seen.has(line.id))throw Error(stale);
-  if(budget.lineSource&&!line.id.startsWith(budget.lineSource+'-'))throw Error(stale);
+  if(typeof line?.id!=='string'||seen.has(line.id))throw Error(stale);
+  let local=line.id,source=budget.lineSource,part;
+  if(budget.scope){
+   const separator=local.indexOf(':');
+   part=local.slice(0,separator);
+   if(separator<1||!selected.has(part))throw Error('Seleção de peças da montagem inválida.');
+   local=local.slice(separator+1);
+   source=budget.scope.parts.get(part).source?.step?'step':'mesh';
+  }
+  if(!/^(dxf|step|mesh)-(0|[1-9]\d{0,19})$/.test(local)||source&&!local.startsWith(source+'-'))throw Error(stale);
   seen.add(line.id);
   const a=projectVector(line.a,3,'Ponto CAD'),b=projectVector(line.b,3,'Ponto CAD');
   if(Math.abs(a[2]-b[2])>1e-7||Math.hypot(a[0]-b[0],a[1]-b[1])<.001)throw Error(stale);
+  if(part)budget.scope.checkPoints(part,[a,b]);
+  if(line.arc!==undefined||line.points!==undefined){
+   if(input.operation!=='chamfer'||!local.startsWith('step-')||!line.arc||!Array.isArray(line.points)||
+      line.points.length<3||line.points.length>160000||(budget.points+=line.points.length)>1000000)throw Error(stale);
+   const {radius,sweep}=line.arc,center=projectVector(line.arc.center,2,'Ponto CAD');
+   if(!Number.isFinite(radius)||radius<=0||!Number.isFinite(sweep)||!sweep||Math.abs(sweep)>=2*Math.PI)throw Error(stale);
+   const points=line.points.map(q=>projectVector(q,3,'Ponto CAD'));
+   if(part)budget.scope.checkPoints(part,points);
+   if(points.some(q=>Math.abs(q[2]-a[2])>1e-7||Math.abs(Math.hypot(q[0]-center[0],q[1]-center[1])-radius)>.0001)||
+      [a,b].some((q,i)=>q.some((v,j)=>Math.abs(v-points.at(-i)[j])>1e-7)))throw Error(stale);
+   return {id:line.id,a,b,arc:{center,radius,sweep},points};
+  }
   return {id:line.id,a,b};
+ });
+}
+
+// Sides attach to the original selection, before automatic chaining or
+// reversing the milling direction. A DXF segment and its parent are distinct.
+function projectChamferSides(p,sides,budget){
+ const invalid='Confira o lado de corte de cada aresta selecionada.';
+ if(p.operation!=='chamfer'||!Array.isArray(sides)||sides.length>40000)throw Error(invalid);
+ const kinds=new Map(),seen=new Set(),selected=budget.scope&&new Set(p.assemblyIds);
+ for(const line of p.profileLines??[])kinds.set(line.id,'open');
+ for(const profile of p.cadProfiles??(p.cadProfile?[p.cadProfile]:[])){
+  const owner=selected?profile.matchKey.slice(0,profile.matchKey.indexOf(':')+1):'';
+  kinds.set(owner+chamferCADId(profile),'closed');
+ }
+ if(p.areaMode==='dxf-profile'){
+  const byId=budget.drawing&&dxfTracePaths(budget.drawing).byId;
+  // Standalone operation validation has no model. Segment IDs still carry
+  // their direction, while numeric path IDs need the drawing to prove closure.
+  for(const id of p.dxfProfileIds??[])kinds.set('dxf-'+id,byId?byId.get(id)?.kind:
+   budget.lineSource?undefined:typeof id==='string'?'open':'path');
+ }
+ const rim=p.areaMode==='silhouette'||p.areaMode==='faces'&&p.areaFaces?.length||p.areaMode==='cavity'&&p.areaCavities?.length;
+ const faceOwners=selected&&p.areaMode==='faces'?new Set((p.areaFaces??[]).map(budget.scope.partAt)):null;
+ return Array.from(sides,entry=>{
+  const {id,side}=entry??{};
+  if(typeof id!=='string'||id.length>49000||seen.has(id)||Object.keys(entry).some(key=>key!=='id'&&key!=='side'))throw Error(invalid);
+  seen.add(id);
+  let local=id;
+  if(selected){
+   const separator=id.indexOf(':'),owner=id.slice(0,separator);
+   if(separator<1||!selected.has(owner)||faceOwners&&!faceOwners.has(owner))throw Error('Seleção de peças da montagem inválida.');
+   local=id.slice(separator+1);
+  }
+  const kind=rim&&/^rim-\d{1,10}-\d{1,10}-\d{1,10}$/.test(local)?'closed':kinds.get(id);
+  if(!((kind==='open'||kind==='path')&&['left','right'].includes(side)||
+       (kind==='closed'||kind==='path')&&['inside','outside'].includes(side)))throw Error(invalid);
+  return {id,side};
  });
 }
 
@@ -455,8 +531,11 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   out.jointRoughTool=projectToolSnapshot(input.jointRoughTool);
   if(!draft&&out.jointRoughTool.toolNumber===out.jointFinishNumber)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  }else if(roughJoint&&input.jointRoughTool===null)out.jointRoughTool=null;
- if(out.areaMode==='model-lines')out.profileLines=projectLineSelection(input,budget);
+ const mixed=out.operation==='chamfer'&&out.areaMode==='cad-profile'&&input.profileLines!==undefined;
+ if(mixed&&(!scope&&budget.lineSource&&budget.lineSource!=='step'||!input.profileLines?.length||!input.cadProfile&&!input.cadProfiles))throw Error('Selecione arestas válidas para o Chanfro 2D.');
+ if(out.areaMode==='model-lines'||mixed)out.profileLines=projectLineSelection(input,budget);
  else if(input.profileLines!==undefined)throw Error('A linha selecionada mudou ou não está disponível. Selecione novamente no modelo.');
+ if(mixed&&!scope&&out.profileLines.some(line=>!line.id.startsWith('step-')))throw Error('Selecione arestas válidas para o Chanfro 2D.');
  if((out.operation==='drill')!==(out.tool==='drill'))throw Error('Furação exige uma broca.');
  if((out.operation==='thread')!==(out.tool==='threadMill')||out.operation==='bore'&&out.tool!=='flat')throw Error('Ferramenta incompatível com a operação.');
  if((out.operation==='tap')!==(out.tool==='tap')||out.operation==='tap'&&budget.rotary)throw Error('Use um macho em uma montagem de três eixos.');
@@ -466,6 +545,7 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
   if(budget.rotary||!draft&&(!out.seatType||!isMillCompatible(out,out.operation)))throw Error('Ferramenta incompatível com esta operação ou montagem.');
  }
  if(out.operation==='chamfer'){
+  for(const key of ['chamferAutoChain','chamferAutoSide'])if(input[key]!==undefined)out[key]=projectBool(input[key],'Chanfro 2D');
   out.blankConfirmed=projectBool(input.blankConfirmed??false,'Preparação');
   if(budget.rotary||!draft&&!isMillCompatible(out,out.operation))throw Error('Ferramenta incompatível com esta operação ou montagem.');
  }
@@ -566,6 +646,10 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
    if(radius<=0)throw Error('Raio CAD inválido.');
    result.circle={center:projectCADXY(circle.center,'Centro CAD',scope,2001),radius};
   }
+  if(scope&&out.operation==='chamfer'){
+   const owner=result.matchKey.slice(0,result.matchKey.indexOf(':'));
+   scope.checkPoints(owner,result.points.map(([x,y])=>[x,y,result.z]));
+  }
   return result;
  };
  if(input.cadProfiles!==undefined){
@@ -619,6 +703,8 @@ function projectParameters(input,triangleCount,budget,{setup=false,draft=false}=
  if(Object.hasOwn(input,'areaCavities')){if(!Array.isArray(input.areaCavities)||input.areaCavities.length>1000)throw Error('Seleção de cavidades inválida.');out.areaCavities=input.areaCavities.map(data=>projectCavity(data,budget));}
  // Accept the older single-cavity shape when saving an existing in-memory operation.
  if(!out.areaCavities&&input.areaCavity!==undefined)out.areaCavities=[projectCavity(input.areaCavity,budget)];
+ if(mixed&&out.profileLines.length+(out.cadProfiles?.length??1)>2000)throw Error('Selecione arestas válidas para o Chanfro 2D.');
+ if(input.chamferSides!==undefined)out.chamferSides=projectChamferSides(out,input.chamferSides,budget);
  if(out.operation==='adaptive3d'&&out.leads)validateSpatialLeadOptions(out);
  if(isFinishingLeadOperation(out.operation)&&out.leads)validateFinishingLeadOptions(out);
 
@@ -704,7 +790,23 @@ function projectAssemblyScope(assembly){
   }
   return assembly.instances[lo].id;
  }
- return {parts,size:assembly.size,triangleCount,partAt};
+ // Do not rebuild a million-triangle scene on autosave. A local edge ID
+ // can occur on many copies, so also check its points against the owning
+ // placement. The editor and CAM verify the exact edge on the placed model.
+ const bounds=new Map();
+ function checkPoints(id,points){
+  if(!bounds.has(id)){
+   const part=assembly.instances.find(q=>q.id===id),{size}=instanceGeometry(assembly,part);
+   const min=[...part.position],source=parts.get(id);
+   min[2]-=assembly.size[2];
+   const padding=(source.source?.step?.toleranceMM??0)+.002;
+   bounds.set(id,{min,size,padding});
+  }
+  const {min,size,padding}=bounds.get(id);
+  if(points.some(q=>q.some((v,i)=>v<min[i]-padding||v>min[i]+size[i]+padding)))
+   throw Error('Seleção de peças da montagem inválida.');
+ }
+ return {parts,size:assembly.size,triangleCount,partAt,checkPoints};
 }
 function projectState(input,originalModel,layoutVersion=0,writing=false,packing=false){
  const id=input?.postProcessor,custom=typeof id==='string'&&id.startsWith('custom-');
@@ -722,7 +824,7 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,packing=
  const rotary=input.rotary==null?null:projectRotary(input,originalModel,source);
  const assembly=layoutVersion?projectAssembly(input.assembly,{originalModel,source:writing?input.source:source},writing,packing):null;
  const scope=layoutVersion===projectAssemblyMachiningVersion?projectAssemblyScope(writing?input.assembly:assembly):null;
- const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary,lineSource:originalModel.dxf?'dxf':source?.step?'step':'mesh'};
+ const triangleCount=scope?.triangleCount??originalModel.triangles.length,budget={points:0,scope,rotary,drawing:originalModel.dxf,lineSource:originalModel.dxf?'dxf':source?.step?'step':'mesh'};
  const rotation=projectVector(input.rotation??[0,0,0],3,'Orientação',360000),setup=projectParameters(input.setup??{},triangleCount,budget,{setup:true});
  const draftInput=projectObject(input.draft,'Operação atual'),draft={parameters:projectParameters(draftInput.parameters,triangleCount,budget,{draft:true}),name:projectText(draftInput.name??'','Nome da operação atual',80,true),toolNumber:projectNumber(draftInput.toolNumber,'Número da ferramenta atual',100000000,true),editingId:draftInput.editingId===null||draftInput.editingId===undefined?null:projectInteger(draftInput.editingId,'Identificador da edição',1,Number.MAX_SAFE_INTEGER),editingDirty:projectBool(draftInput.editingDirty??false,'Estado da edição'),pending:draftInput.pending===undefined?false:projectBool(draftInput.pending,'Operação atual pendente'),needsAreaReview:projectBool(draftInput.needsAreaReview??false,'Revisão da área atual')};
  if(draftInput.rotationInputs!==undefined)draft.rotationInputs=projectVector(draftInput.rotationInputs,3,'Ângulos pendentes',360000,true);
@@ -793,7 +895,10 @@ function projectState(input,originalModel,layoutVersion=0,writing=false,packing=
   p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
   p.operation==='contours2d'&&!p.contourMultiLayer&&p.areaMode!=='cad-pocket'&&(p.contourHeight??'previous')==='previous'))
   invalidRotaryProject();
- if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')))
+ // A standalone pick has no instance identity, including in a legacy
+ // layout that has not yet been assigned assemblyIds.
+ if(assembly&&selectedCAD.some(p=>['photo','vcarve','trace'].includes(p.operation)||p.areaMode==='dxf-profile'||p.drillHoles?.some(h=>h.kind==='dxf')||
+    p.operation==='chamfer'&&!scope&&(p.chamferSides?.length||p.profileLines?.length)))
   throw Error('Montagem do projeto inválida.');
  if(!scope){
   if(selectedCAD.some(p=>p.cadParallelFaces?.length||p.cadFaces?.length)&&!source?.step)throw Error('A seleção de faces exige o STEP original. Selecione novamente.');
@@ -1290,6 +1395,7 @@ export function parseProject(raw,{lazyConfigurations=false}={}){
 }
 function projectReadData(data,drawingModel){
  const wrappedLeads=hasLeadVersion(data.version),leadVersion=projectLeadWrapper(data);
+ if(leadVersion===projectAssemblyChamferVersion&&data.version!==leadVersion)throw Error('Montagem do projeto inválida.');
  if((wrappedLeads?data.version:undefined)!==leadVersion||
     wrappedLeads&&(!Number.isInteger(data.leadBaseVersion)||data.leadBaseVersion<PROJECT_VERSION||data.leadBaseVersion>projectJointVersion)||
     !wrappedLeads&&Object.hasOwn(data,'leadBaseVersion'))throw Error('Formato ou versão de projeto não reconhecido.');
@@ -1340,7 +1446,7 @@ function projectReadData(data,drawingModel){
  if(leadVersion===projectAdaptiveLeadVersion&&(data.version!==projectPlanarStrategyVersion||!Object.hasOwn(data,'baseVersion')))
   throw Error('Formato ou versão de projeto não reconhecido.');
  const items=[data.draft,...(Array.isArray(data.operations)?data.operations:[])];
- if([projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion].includes(leadVersion)){
+ if([projectRoughing3DLeadVersion,projectFinishingLeadVersion,projectFinishingLinksVersion,projectScallopRefineVersion,projectChamferChainVersion,projectChamferSidesVersion,projectAssemblyChamferVersion].includes(leadVersion)){
   const strategy=projectStrategyWrapper(items);
   if(strategy?data.version!==strategy||!Object.hasOwn(data,'baseVersion'):Object.hasOwn(data,'baseVersion'))
    throw Error('Formato ou versão de projeto não reconhecido.');

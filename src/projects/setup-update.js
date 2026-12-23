@@ -1,6 +1,7 @@
 import {leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {selectedCavities} from '../cam/3d/cavity.js';
-import {remapProjectRegions,revokeFinishingClearance} from './project-regions.js';
+import {remapProjectRegions,revokeFinishingClearance,reviewChamferRimSides} from './project-regions.js';
+import {chamferCADId} from '../cam/2d/chamfer-geometry.js';
 import {selectedCADProfiles} from '../cam/2d/profile-2d.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {stockMargins} from '../geometry/stock.js';
@@ -70,7 +71,7 @@ function setupRotationCavity(selection,transform){
 // that keep the opening horizontal and facing +Z. Every retained cavity is then
 // detected again on the new mesh, including its islands, before authorizing it.
 export function rotateOperationRegions(previousModel,nextModel,parameters){
- const region=rotateSelectedGeometry(previousModel,nextModel,parameters);
+ const region=reviewChamferRimSides(nextModel,rotateSelectedGeometry(previousModel,nextModel,parameters));
  const copy=region.parameters;
  if(!copy.leads?.enabled)return region;
  revokeFinishingClearance(copy);
@@ -97,6 +98,7 @@ function rotateSelectedGeometry(previousModel,nextModel,parameters){
  // side. Require re-selection instead of guessing the new orientation.
  if(mode==='model-lines'){
   const count=copy.profileLines?.length??0;copy.profileLines=[];
+  delete copy.chamferSides;
   return {parameters:copy,needsAreaReview:count>0,keptCount:0,lostCount:count};
  }
  copy.areaFaces=[];copy.areaCavities=[];delete copy.areaCavity;
@@ -139,7 +141,17 @@ function rotateSelectedGeometry(previousModel,nextModel,parameters){
    profile.z=setupRotationPoint(transform,[0,0,profile.z])[2];
   }
   if(copy.profileTabPoints)copy.profileTabPoints=copy.profileTabPoints.map(place);
-  return {parameters:copy,needsAreaReview:false,keptCount:profiles.length,lostCount:0};
+  // A planar rotation preserves the inside/outside of a proven closed wire.
+  // The canonical arrow of each separately selected line or arc may flip.
+  const lostCount=copy.profileLines?.length??0;
+  delete copy.profileLines;
+  if(copy.chamferSides?.length){
+   const ids=new Map(selectedCADProfiles(parameters).map((profile,i)=>[chamferCADId(profile),chamferCADId(profiles[i])]));
+   const sides=copy.chamferSides.filter(pick=>ids.has(pick.id)).map(pick=>({...pick,id:ids.get(pick.id)}));
+   if(sides.length)copy.chamferSides=sides;else delete copy.chamferSides;
+  }
+  const needsAreaReview=lostCount>0||(copy.chamferSides?.length??0)<(parameters.chamferSides?.length??0);
+  return {parameters:copy,needsAreaReview,keptCount:profiles.length,lostCount};
  }
  if(['profile2d','chamfer'].includes(copy.operation)&&mode==='silhouette'){
   const points=Array.isArray(copy.profileTabPoints)?copy.profileTabPoints:[],active=copy.profileTabs===true&&copy.profileTabPosition==='manual';copy.profileTabPoints=[];

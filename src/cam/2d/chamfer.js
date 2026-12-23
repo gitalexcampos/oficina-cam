@@ -1,5 +1,8 @@
 import {chamferTool} from '../../tools/chamfer-tool.js';
-import {analyzeFixtureCollisions,assertFixtureClearance} from '../../safety/fixtures.js';
+import {analyzeFixtureCollisions,assertFixtureClearance,validateFixtures} from '../../safety/fixtures.js';
+import {createFixtureObstacles} from '../../safety/fixture-obstacles.js';
+import {withMachineHolder} from '../../machines/machine-tool.js';
+import {leadFingerprint} from '../leads/options.js';
 import {simulationMotionSegments} from '../../simulation/simulation.js';
 import {getToolReach} from '../../tools/cutter.js';
 import {createAdaptiveGeometry} from '../adaptive/adaptive-geometry.js';
@@ -38,6 +41,14 @@ export function chamferDimensions(p){
 
 export function validateChamfer(p,{origin,limits}){
  const d=chamferDimensions(p);
+ if([p.chamferAutoSide,p.chamferAutoChain].some(value=>value!==undefined&&typeof value!=='boolean'))throw Error(optionsError);
+ for(const value of [p.shankDiameter,p.holderDiameter,p.holderLength]){
+  if(value!=null&&value!==''&&(!Number.isFinite(value)||value<=0||value>2000))throw Error(optionsError);
+ }
+ if(p.chamferSides!==undefined){
+  if(!Array.isArray(p.chamferSides)||new Set(p.chamferSides.map(item=>item?.id)).size!==p.chamferSides.length||
+     p.chamferSides.some(item=>typeof item?.id!=='string'||!item.id||!['inside','outside','left','right'].includes(item.side)))throw Error(optionsError);
+ }
  if(p.blankConfirmed!==true)throw Error('Confirme a preparação da aresta e o espaço livre para a ponta antes de chanfrar.');
  if(p.operation!=='chamfer'||!['climb','conventional'].includes(p.millDirection)||
     !valid(p.feed,.001,1e6)||!valid(p.plunge,.001,1e6)||!valid(p.rpm,1,1e6)||!valid(p.meshTolerance,.001,10)||
@@ -139,10 +150,10 @@ function checkEdges(chains,dimensions){
     if(t.minX>s.maxX||s.minY>t.maxY||t.minY>s.maxY)continue;
     const delta=Math.abs(t.i-s.i);
     if(s.row===t.row&&(delta===1||s.edge.closed&&delta===s.row.length-2))continue;
-    if(segmentDistance(s,t)<1e-9)throw Error(offsetError);
+    if(segmentDistance(s,t)<1e-9)throw markEdges(Error(offsetError),[s.edge,t.edge]);
    }else{
     const required=s.edge===t.edge?Math.max(0,dimensions.offset-guard):dimensions.radius+guard;
-    if(required>0&&segmentDistance(s,t)<required)throw Error(offsetError);
+    if(required>0&&segmentDistance(s,t)<required)throw markEdges(Error(offsetError),[s.edge,t.edge]);
    }
   }
  }
@@ -151,10 +162,11 @@ function checkEdges(chains,dimensions){
 function buildChain(edge,p,d,origin,tolerance){
  const validPoint=q=>Array.isArray(q)&&q.length===2&&q.every(v=>valid(v,-100000,100000));
  const {closed,circle}=edge;
- const inside=p.silhouetteSide==='inside';
- if(closed?!['inside','outside'].includes(p.silhouetteSide):!['left','right'].includes(p.profileLineSide))throw Error(optionsError);
+ const side=edge.side??(closed?p.silhouetteSide:p.profileLineSide);
+ if(p.chamferAutoSide&&!edge.side||!(closed?['inside','outside']:['left','right']).includes(side))throw Error(optionsError);
+ const inside=side==='inside';
  let source,shifted;
- let left=closed?inside:p.profileLineSide==='left';
+ let left=closed?inside:side==='left';
  if(circle){
   if(!closed||!validPoint(circle.center)||!valid(circle.radius,.001,100000))throw Error(edgesError);
   source=circleXY(circle.center,circle.radius,tolerance);
@@ -209,50 +221,130 @@ function rampToStart(xy,closed,from,z,oz,budget){
  return ramp.reverse();
 }
 
+// Keep the original source IDs even when the first picked member was
+// reversed or lies in the middle of the final chain.
+function markEdges(error,edges){
+ if(!error.chamferIds?.length){
+  const ids=new Set();
+  for(const edge of edges)for(const item of Array.isArray(edge?.members)&&edge.members.length?edge.members:[edge]){
+   if(item?.id!=null)ids.add(String(item.id));
+  }
+  error.chamferIds=[...ids];
+ }
+ return error;
+}
+
+// Regenerating XY from the cached edges cannot detect an edited source,
+// an override attached to another member, or a changed fixture setup.
+function selectionKey(p,edges,size,fixtures,parts){
+ return leadFingerprint([size,p.assemblyIds,parts,p.areaMode,p.profileLines,p.cadProfile,p.cadProfiles,p.dxfProfileIds,
+  p.areaFaces,p.cadFaces,p.areaCavity,p.areaCavities,p.chamferSides,p.silhouetteSide,p.profileLineSide,
+  p.chamferAutoSide,p.chamferAutoChain,p.formProfile,p.top,p.meshTolerance,edges,fixtures]);
+}
+
+function checkFixtures(result,fixtures){
+ const report=analyzeFixtureCollisions(result,fixtures,{segments:simulationMotionSegments(result)});
+ try{assertFixtureClearance(report);}
+ catch(error){
+  const {edges,passes}=result.chamfer;
+  const hits=report.collisions.map(hit=>Number.isInteger(hit.pathIndex)&&edges[Math.floor(hit.pathIndex/(2*passes))]).filter(Boolean);
+  throw markEdges(error,hits.length?hits:edges);
+ }
+ result.fixtureReport=report;
+}
+
 const motionKeys=['paths','pathContinuations','pathFeeds','pathRampEnds'];
-function planChamfer(model,p,context,edges,checkStock){
+function planChamfer(model,p,context,edges,checkStock,preview){
+ const job=context.job??context;
+ if(checkStock&&job.machine!==undefined)p=withMachineHolder(p,job.machine);
  const d=validateChamfer(p,context),{origin,limits}=context;
  if(!Array.isArray(edges)||!edges.length||edges.length>2000)throw Error(edgesError);
+ const fixtures=checkStock?validateFixtures(job.fixtures??[]):[];
+ const fixtureFingerprint=checkStock?(fixtures.length?JSON.stringify(fixtures):undefined):context.fixtureFingerprint;
+ if(fixtures.length)p={...p,safe:createFixtureObstacles(fixtures,p).requiredSafeZ};
  const tolerance=Math.min(.001,p.meshTolerance/3);
+ const geometryOnly=preview&&!fixtures.length&&!context.checkNeighbors;
  const chains=[];
  let segments=0,budget=1500000;
  for(const edge of edges){
-  if(typeof edge?.closed!=='boolean'||edge.z!==undefined&&(!Number.isFinite(edge.z)||Math.abs(edge.z-limits.top)>.001001))throw Error(edgesError);
-  const chain=buildChain(edge,p,d,origin,tolerance);
+  let chain;
+  try{
+   if(typeof edge?.closed!=='boolean'||edge.z!==undefined&&(!Number.isFinite(edge.z)||Math.abs(edge.z-limits.top)>.001001))throw Error(edgesError);
+   chain=buildChain(edge,p,d,origin,tolerance);
+  }catch(error){
+   if(!preview||error.message===sizeError)throw markEdges(error,[edge]);
+   // One collapsed offset must not hide the other selected profiles.
+   if(!preview.error)preview.error=markEdges(error,[edge]);
+   else preview.error.chamferIds.push(...markEdges(error,[edge]).chamferIds);
+   continue;
+  }
   segments+=chain.source.length+chain.xy.length;
   budget-=chain.xy.length*d.passes;
   if(segments>350000||budget<0)throw Error(sizeError);
   chains.push(chain);
+  if(preview)preview.chains.push({edge,xy:chain.xy});
  }
+ if(preview?.error)throw preview.error;
  checkEdges(chains,d);
  const paths=[],pathRampEnds=[],pathContinuations=[],pathFeeds=[];
- const oz=origin.position[2],entry=roundedZ(limits.top+.002,oz);
+ const oz=origin.position[2],entry=roundedZ(limits.top+.002,oz),deepest=d.levels.at(-1);
  // Above a recessed edge, protect all higher facets, including vertical
  // walls. The projection kernel internally subtracts its 0.002 mm guard.
- const raised=checkStock&&model.triangles?.length&&limits.top<-.001?
-  createAdaptiveGeometry(model,{allowance:0}).level(limits.top+.003):null;
- const radius=Math.max(chamferTool(p).radius,(p.shankDiameter??0)/2);
- const inspect=checkStock&&chamferStockCheck(model,p,limits.top,edges,d);
- for(const {xy,edge} of chains){
-  // The cone radius grows monotonically. The deepest sweep bounds the
-  // shallower passes and every ramp along this very same XY chain.
-  for(let i=1;i<xy.length;i++){
-   const a=xy[i-1],b=xy[i];
-   if(raised&&raised.segmentClearance(a,b)<radius+.002)throw Error(offsetError);
-   if(inspect)inspect(a,b,d.radius,d.levels.at(-1),edge);
-  }
-  for(const z of d.levels){
-   const ramp=rampToStart(xy,edge.closed,entry,z,oz,budget);
-   budget-=ramp.length;
-   paths.push(ramp,xy.map(q=>[...q,z]));
-   pathRampEnds.push(ramp.length-1,0);
-   pathFeeds.push(Math.min(p.feed,p.plunge),p.feed);
-   pathContinuations.push(false,true);
+ const obstacles=[];
+ if(checkStock&&model.triangles?.length){
+  const geometry=createAdaptiveGeometry(model,{allowance:0});
+  if(limits.top<-.001)obstacles.push({level:geometry.level(limits.top+.003),
+   radius:Math.max(chamferTool(p).radius,(p.shankDiameter??0)/2)});
+  // At full reach even a top face can touch a non-cutting shoulder.
+  // Check the actual component's lowest Z over every compensated segment.
+  for(const [height,diameter] of [[p.flute,p.shankDiameter],[getToolReach(p),p.holderDiameter]]){
+   if(diameter>0&&deepest+height<.002)obstacles.push({level:geometry.level(deepest+height),radius:diameter/2});
   }
  }
- return {p,modelSize:model.size,origin,limits,paths,pathRampEnds,pathFeeds,pathContinuations,
-  chamfer:{...d,edges:structuredClone(edges),
+ const inspect=checkStock&&chamferStockCheck(model,p,limits.top,edges,d);
+ for(const {xy,edge} of chains){
+  try{
+   // The deepest sweep bounds the shallower passes and all ramps along
+   // these same chords. No other edge is ever used as a lead-in.
+   for(let i=1;i<xy.length;i++){
+    const a=xy[i-1],b=xy[i];
+    for(const {level,radius} of obstacles)if(level.segmentClearance(a,b)<radius+.002)throw Error(offsetError);
+    if(inspect)inspect(a,b,d.radius,deepest,edge);
+   }
+   for(const z of d.levels){
+    const ramp=rampToStart(xy,edge.closed,entry,z,oz,budget);
+    budget-=ramp.length;
+    if(geometryOnly)continue;
+    paths.push(ramp,xy.map(q=>[...q,z]));
+    pathRampEnds.push(ramp.length-1,0);
+    pathFeeds.push(Math.min(p.feed,p.plunge),p.feed);
+    pathContinuations.push(false,true);
+   }
+  }catch(error){throw markEdges(error,[edge]);}
+ }
+ // Fixtures and neighboring parts need the complete rounded motion. A geometry-only
+ // preview has checked its ramps and can avoid retaining a second path copy.
+ if(geometryOnly)return;
+ const result={p,modelSize:model.size,origin,limits,paths,pathRampEnds,pathFeeds,pathContinuations,
+  chamfer:{...d,edges:structuredClone(edges),selectionKey:selectionKey(p,edges,model.size,fixtureFingerprint,context.chamferParts),
+   autoSide:!!p.chamferAutoSide,autoChain:!!p.chamferAutoChain,
+   manualLineSide:p.chamferAutoSide?undefined:p.profileLineSide,
    minimumSafe:p.safe,setup:[p.rpm,p.tool,p.diameter,p.flute,p.reach,p.shankDiameter,p.holderDiameter,p.holderLength]}};
+ if(fixtures.length){
+  result.fixtureFingerprint=fixtureFingerprint;
+  checkFixtures(result,fixtures);
+ }
+ return result;
+}
+
+export function previewChamfer(model,p,context,edges){
+ const preview={chains:[]};
+ try{
+  const result=planChamfer(model,{...p,blankConfirmed:true},context,edges,true,preview);
+  context.checkNeighbors?.(result);
+ }
+ catch(error){preview.error=markEdges(error,Array.isArray(edges)?edges:[]);}
+ return preview;
 }
 
 export function generateChamfer(model,p,context,edges){
@@ -267,26 +359,45 @@ export function assertChamferMotion(result,context){
  // common safe plane, but can never lower a previously validated one.
  const safe=result.chamfer.minimumSafe;
  if(!Number.isFinite(safe)||!Number.isFinite(result.p.safe)||result.p.safe<safe)throw Error(staleError);
- const rebuilt=planChamfer({size:result.modelSize},{...result.p,safe},context,result.chamfer.edges,false);
+ if(result.fixtureFingerprint)assertFixtureClearance(result.fixtureReport);
+ const rebuilt=planChamfer({size:result.modelSize},{...result.p,safe},{...context,fixtureFingerprint:result.fixtureFingerprint,chamferParts:result.chamferParts},result.chamfer.edges,false);
  for(const key of ['origin','limits','chamfer',...motionKeys]){
   if(JSON.stringify(result[key])!==JSON.stringify(rebuilt[key]))throw Error(staleError);
  }
  if(Object.keys(result).some(key=>key.startsWith('path')&&!motionKeys.includes(key)&&result[key]!=null))throw Error(staleError);
 }
 
-export function mergeChamferResults(children,settings,fixtures=[]){
+function instanceEdge(edge,id){
+ const scoped={...edge,id:id+':'+edge.id};
+ if(edge.members)scoped.members=edge.members.map(member=>({...member,id:id+':'+member.id}));
+ return scoped;
+}
+
+export function mergeChamferResults(children,settings,fixtures=[],selection){
  const first=children[0];
  if(!first?.chamfer||children.some(child=>JSON.stringify(child.origin)!==JSON.stringify(first.origin)||
     JSON.stringify(child.limits)!==JSON.stringify(first.limits)))throw Error(heightsError);
  // Do not restore the original safe plane or an obsolete holder over the
  // values that were checked by the per-part planner.
- const result={...first,p:{...settings,...first.p},chamfer:{...first.chamfer,edges:children.flatMap(child=>child.chamfer.edges)}};
+ const p={...settings,...first.p};
+ if(selection)p.assemblyIds=selection.ids.slice();
+ const edges=children.flatMap((child,index)=>selection?
+  child.chamfer.edges.map(edge=>instanceEdge(edge,selection.owners[index])):child.chamfer.edges);
+ for(const key of ['areaMode','areaFaces','areaCavity','areaCavities','cadProfile','cadProfiles','dxfProfileIds','profileLines','chamferSides']){
+  if(Object.hasOwn(settings,key))p[key]=settings[key];else delete p[key];
+ }
+ for(const child of children){
+  if(child.fixtureFingerprint!==first.fixtureFingerprint)throw Error(staleError);
+  assertChamferMotion(child,{origin:child.origin,limits:child.limits});
+ }
+ const result={...first,p,chamfer:{...first.chamfer,edges,
+  selectionKey:selectionKey(p,edges,first.modelSize,first.fixtureFingerprint,selection?.parts)}};
+ if(selection)result.chamferParts=selection.parts;
  for(const key of motionKeys)result[key]=children.flatMap(child=>child[key]);
  assertChamferMotion(result,{origin:first.origin,limits:first.limits});
  if(result.fixtureReport||fixtures?.length){
-  if(!fixtures?.length)throw Error(staleError);
-  result.fixtureReport=analyzeFixtureCollisions(result,fixtures,{segments:simulationMotionSegments(result)});
-  assertFixtureClearance(result.fixtureReport);
+  if(!fixtures?.length||JSON.stringify(validateFixtures(fixtures))!==result.fixtureFingerprint)throw Error(staleError);
+  checkFixtures(result,fixtures);
  }
  return result;
 }

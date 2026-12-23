@@ -10,7 +10,7 @@ import {stockMargins} from '../geometry/stock.js';
 // been applied by the assembly builder. Never translate finished paths or
 // reset the stock origin between copies (G54, rest stock, fixtures and arcs).
 const epsilon=1e-7;
-const fail=reason=>{const code='assembly.'+reason;throw Object.assign(Error(code),{code});};
+const fail=(reason,details)=>{const code='assembly.'+reason;throw Object.assign(Error(code),{code},details);};
 const xyz=v=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Number.isFinite(v[i]));
 const inside=(part,xy,extra=epsilon)=>Array.isArray(xy)&&[0,1].every(i=>
  xy[i]>=part.min[i]-extra&&xy[i]<=part.max[i]+extra);
@@ -119,7 +119,7 @@ function featureOwners(model,p,parts,context,geometry){
  if(op==='face')return parts;
  if(model.dxf||['trace','vcarve','photo'].includes(op)||
     mode!=='faces'&&(p.cadFaces!==undefined||p.cadParallelFaces!==undefined)||
-    !['stock','silhouette','faces','cavity','cad-pocket','cad-profile'].includes(mode))fail('unsupportedArea');
+    !['stock','silhouette','faces','cavity','cad-pocket','cad-profile'].includes(mode)&&!(op==='chamfer'&&mode==='model-lines'))fail('unsupportedArea');
  const guard=(model.cadTessellationToleranceMM??0)+.002;
  const targets=new Set();
  function mark(part){
@@ -142,6 +142,22 @@ function featureOwners(model,p,parts,context,geometry){
   if(!Array.isArray(floor.loops)||!floor.loops.length)fail('wrongArea');
   for(const loop of floor.loops)onPart(part,loop,floor.planeZ);
   if(floor.seed)onPart(part,[floor.seed],floor.planeZ);
+ }
+ if(op==='chamfer'){
+  // Never assign a line by proximity or by a shared source. Two instances of
+  // the same part can have identical source indices and opposite choices.
+  const lines=p.profileLines??[],profiles=selectedCADProfiles(p);
+  if(!Array.isArray(lines)||!Array.isArray(profiles)||lines.length+profiles.length>2000||
+     mode==='model-lines'&&!lines.length||lines.length&&!['model-lines','cad-profile'].includes(mode)||
+     (mode==='cad-profile')!==!!profiles.length||mode!=='faces'&&p.areaFaces?.length||
+     mode!=='cavity'&&selectedCavities(p).length||p.dxfProfileIds?.length||p.cadPocket||p.cadPockets?.length)fail('wrongArea');
+  for(const line of lines){
+   const key=typeof line?.id==='string'&&/^([-a-zA-Z0-9_]{1,80}):(step|mesh)-(?:0|[1-9]\d{0,19})$/.exec(line.id);
+   if(!key||!xyz(line.a)||!xyz(line.b))fail('wrongArea');
+   const part=mark(parts.find(item=>item.id===key[1]));
+   if(!!part.step!==(key[2]==='step'))fail('cadUnavailable');
+   onPart(part,[line.a,line.b],line.a[2]);
+  }
  }
  if(['drill','bore','thread','screwSeat','tap'].includes(op)){
   for(const hole of p.drillHoles??[]){
@@ -208,7 +224,7 @@ function featureOwners(model,p,parts,context,geometry){
 function assemblyRegion(p,parts,others){
  const op=p.operation,mode=p.areaMode??'stock';
  if(op==='face')return {...p,areaMode:'stock',areaFaces:[],areaCavities:[]};
- if(mode==='cad-profile'||mode==='cad-pocket'||['drill','bore','thread','screwSeat','tap'].includes(op)||op==='zContour'||mode==='cavity'||mode==='faces'||
+ if(op==='chamfer'&&mode==='model-lines'||mode==='cad-profile'||mode==='cad-pocket'||['drill','bore','thread','screwSeat','tap'].includes(op)||op==='zContour'||mode==='cavity'||mode==='faces'||
     p.zRegion&&op==='scallop')return p;
  if(['profile2d','chamfer'].includes(op))return {...p,areaMode:'silhouette'};
  // The "outside" pocket planners clear the *entire* remaining stock. They
@@ -233,6 +249,14 @@ function assemblyRegion(p,parts,others){
 // Include the whole column of uncut material above a recessed part. Motion
 // comes from the same rounded, arc-aware stream used for NC simulation.
 function verifyOtherParts(result,others,size,geometry){
+ function collision(pathIndex){
+  const info=result.chamfer;
+  if(info&&Number.isInteger(pathIndex)){
+   const edge=info.edges[Math.floor(pathIndex/(2*info.passes))];
+   if(edge)fail('partCollision',{chamferIds:(edge.members??[edge]).map(item=>item.id)});
+  }
+  fail('partCollision');
+ }
  for(let i=0;i<others.length;i+=FIXTURE_LIMIT){
   const batch=others.slice(i,i+FIXTURE_LIMIT);
   const boxes=batch.map(({min,max},index)=>({
@@ -246,10 +270,15 @@ function verifyOtherParts(result,others,size,geometry){
   // Otherwise replay the whole motion, not just the first reported contact.
   const hits=new Set(report.collisions.map(hit=>hit.fixtureId));
   const candidates=batch.filter((_,j)=>hits.has(boxes[j].id));
-  if(!candidates.length||candidates.some(part=>geometry.shape(part).solidBox))fail('partCollision');
+  if(!candidates.length)fail('partCollision');
+  const solid=candidates.find(part=>geometry.shape(part).solidBox);
+  if(solid){
+   const id=boxes[batch.indexOf(solid)].id;
+   collision(report.collisions.find(hit=>hit.fixtureId===id)?.pathIndex);
+  }
   const {components}=createFixtureCollisionQuery(result.p,[]);
   let count=0;
-  for(const {a,b,arc,kind} of simulationMotionSegments(result)){
+  for(const {a,b,arc,kind,pathIndex} of simulationMotionSegments(result)){
    count++;
    const low=Math.min(a[2],b[2]),high=Math.max(a[2],b[2]);
    // The same bound on arc sagitta as the fixture verifier. Clip by the
@@ -260,7 +289,7 @@ function verifyOtherParts(result,others,size,geometry){
     for(const c of components){
      if(low+c.low>zMargin+epsilon||high+c.high< -size[2]-zMargin-epsilon)continue;
      const radius=c.radiusAt(Math.min(c.high,Math.max(c.low,zMargin-low)));
-     if(footprintSweepConflict(shape,part.min,a,b,radius+guard,kind==='rapid'))fail('partCollision');
+     if(footprintSweepConflict(shape,part.min,a,b,radius+guard,kind==='rapid'))collision(pathIndex);
     }
    }
   }
@@ -268,15 +297,45 @@ function verifyOtherParts(result,others,size,geometry){
  }
 }
 
+// Strip exactly one instance prefix for the single-part kernels. A STEP
+// profile keeps its own scoped matchKey so that CAD identity is unchanged.
+function localSelections(rows,parts,limit){
+ const byId=new Map(parts.map(part=>[part.id,[]]));
+ if(rows===undefined)return byId;
+ if(!Array.isArray(rows)||rows.length>limit)fail('wrongArea');
+ const seen=new Set();
+ for(const row of rows){
+  const id=row?.id,split=typeof id==='string'?id.indexOf(':'):-1;
+  if(split<1||split===id.length-1||seen.has(id))fail('wrongArea');
+  const group=byId.get(id.slice(0,split));
+  if(!group)fail('wrongArea');
+  seen.add(id);
+  group.push({...row,id:id.slice(split+1)});
+ }
+ return byId;
+}
+
 // One compensated silhouette per part. Offsetting all at once can fuse
 // adjacent outlines even if a cutter fits between the finished parts.
 // Each child's first approach and last retract already use the same safe Z.
-function profiles(stock,settings,parts,all,progress,jobContext,generate,geometry){
- const manual=settings.profileTabs&&settings.profileTabPosition==='manual';
+function profileJobs(stock,settings,parts,jobContext,geometry){
+ const chamfer=settings.operation==='chamfer';
+ const lines=chamfer&&localSelections(settings.profileLines,parts,2000);
+ const sides=chamfer&&localSelections(settings.chamferSides,parts,40000);
+ const sources=chamfer&&settings.profileLines?.length&&localSelections(jobContext?.profileLineSources,parts,2000);
  const jobs=[];
  for(const part of parts){
-  const {start,count}=part;
+  const {start,count,id}=part;
   const p={...settings};
+  let job=jobContext;
+  if(chamfer){
+   delete p.profileLines;delete p.chamferSides;
+   if(lines.get(id).length){
+    p.profileLines=lines.get(id);
+    job={...jobContext,profileLineSources:sources.get(id)};
+   }
+   if(sides.get(id).length)p.chamferSides=sides.get(id);
+  }
   if(settings.areaMode==='faces'){
    p.areaFaces=settings.areaFaces.filter(i=>i>=start&&i<start+count).map(i=>i-start);
    if(!p.areaFaces.length)continue;
@@ -284,27 +343,57 @@ function profiles(stock,settings,parts,all,progress,jobContext,generate,geometry
    p.areaCavities=selectedCavities(settings).filter(c=>geometry.at(c.loops.flat(),parts)===part);
    if(!p.areaCavities.length)continue;
   }else if(settings.areaMode==='cad-profile'){
-   const selected=selectedCADProfiles(settings).filter(profile=>profile.matchKey.startsWith(part.id+':'));
-   if(!selected.length)continue;
+   const selected=selectedCADProfiles(settings).filter(profile=>profile.matchKey.startsWith(id+':'));
+   if(!selected.length&&!(chamfer&&p.profileLines?.length))continue;
    delete p.cadProfile;delete p.cadProfiles;
-   Object.assign(p,cadProfileParameters(selected));
+   if(selected.length)Object.assign(p,cadProfileParameters(selected));
+   else p.areaMode='model-lines';
   }
-  jobs.push({part,p});
+  const model={...stock,triangles:stock.triangles.slice(start,start+count)};
+  delete model.cadFaceRanges; // composite offsets are invalid on this slice
+  jobs.push({part,model,p,job});
  }
- if(!jobs.length)fail('wrongArea');
+ if(!jobs.length||chamfer&&jobs.length!==parts.length)fail('wrongArea');
+ return jobs;
+}
+
+// Share the per-footprint acceleration structures only within a preview.
+// The worker always verifies the complete submitted stock independently.
+const previewGeometry=new WeakMap();
+
+// Preview and worker use identical targets, elevations and part-local picks.
+// Never detach the triangles from their actual stock-space coordinates.
+export function assemblyChamferJobs(model,p,jobContext={}){
+ if(p.operation!=='chamfer')fail('unsupportedArea');
+ const geometry=machiningGeometry(model);
+ const selected=validatedParts(model,p,geometry),parts=featureOwners(model,p,selected,jobContext,geometry);
+ const {assemblyParts,assemblyIssues,...stock}=model;
+ const {assemblyIds,...settings}=assemblyHeightParameters(model,p);
+ const jobs=profileJobs(stock,assemblyRegion(settings,parts,[]),parts,jobContext,geometry);
+ previewGeometry.set(model,geometry);
+ return jobs;
+}
+
+export function checkChamferNeighbors(model,part,result){
+ if(!model.assemblyParts.includes(part)||!result?.chamfer)fail('wrongArea');
+ verifyOtherParts(result,model.assemblyParts.filter(other=>other!==part),model.size,previewGeometry.get(model)??machiningGeometry(model));
+}
+
+function profiles(stock,settings,parts,all,progress,jobContext,generate,geometry,selection){
+ const manual=settings.profileTabs&&settings.profileTabPosition==='manual';
+ const jobs=profileJobs(stock,settings,parts,jobContext,geometry);
  if(manual&&(!Array.isArray(settings.profileTabPoints)||
     settings.profileTabPoints.some(point=>jobs.filter(({part})=>inside(part,point,.002)).length!==1)))
   fail('wrongArea');
- const children=jobs.map(({part,p})=>{
-  const {start,count}=part;
-  const model={...stock,triangles:stock.triangles.slice(start,start+count)};
-  delete model.cadFaceRanges; // composite offsets are invalid on this slice
+ const children=jobs.map(({part,p,model,job})=>{
   if(manual)p.profileTabPoints=settings.profileTabPoints.filter(point=>inside(part,point,.002));
-  const child=generate(model,p,progress,jobContext);
+  const child=generate(model,p,progress,job);
   verifyOtherParts(child,all.filter(item=>item!==part),stock.size,geometry);
   return child;
  });
- if(settings.operation==='chamfer')return mergeChamferResults(children,settings,jobContext?.fixtures);
+ if(settings.operation==='chamfer')return mergeChamferResults(children,settings,jobContext?.fixtures,{
+  ...selection,owners:jobs.map(({part})=>part.id)
+ });
  const result={...children[0]},info={...result.profile2d};
  if(manual)result.p={...result.p,profileTabPoints:settings.profileTabPoints};
  if(children.length===1)return result;
@@ -358,7 +447,8 @@ export function generateAssemblyMachining(model,p,progress,jobContext,generate){
  const profile=['profile2d','chamfer'].includes(p.operation);
  if(scoped!==settings&&p.operation==='contours2d'&&others.length)
   stock.triangles=parts.flatMap(({start,count})=>stock.triangles.slice(start,start+count));
- const result=profile?profiles(stock,scoped,parts,assemblyParts,progress,jobContext,generate,geometry):generate(stock,scoped,progress,jobContext);
+ const selection=p.operation==='chamfer'?{ids:assemblyIds,parts:selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}))}:null;
+ const result=profile?profiles(stock,scoped,parts,assemblyParts,progress,jobContext,generate,geometry,selection):generate(stock,scoped,progress,jobContext);
  if(p.operation==='face'){
   if(result.face.target<Math.max(...parts.map(part=>part.max[2]))-epsilon)fail('facingDepth');
  }else if(scoped!==settings&&!profile){
@@ -377,7 +467,6 @@ export function generateAssemblyMachining(model,p,progress,jobContext,generate){
  // Drilling is validated a second time at export, without the mesh. Keep
  // its compact bounds so that preflight resolves the very same references.
  if(['drill','bore','thread','screwSeat','tap'].includes(p.operation))result.assemblyDrillParts=selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}));
- if(p.operation==='chamfer')result.chamferParts=selected.map(({id,min,max})=>({id,min:min.slice(),max:max.slice()}));
  result.p.assemblyIds=p.operation==='face'?parts.map(part=>part.id):assemblyIds.slice();
  verifyOtherParts(tapClearanceEnvelope(result),others,model.size,geometry);
  return result;
