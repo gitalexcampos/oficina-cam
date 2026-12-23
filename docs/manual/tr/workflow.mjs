@@ -81,7 +81,7 @@ export const workflowChapters = [
   html:`
 <h2 id="modelo-importar">Yerel dosyalar</h2>
 <table><thead><tr><th>Biçim</th><th>Yapılacak kontrol</th></tr></thead><tbody>
-<tr><td>STL</td><td>Ağ boyutlarını mm olarak denetleyin. STL birim belirtmez.</td></tr>
+<tr><td>STL</td><td>STL birim belirtmez. Kaynak birimini ve bilinen bir ölçüyü kontrol edin.</td></tr>
 <tr><td>STEP, STP, STE, IGES, IGS</td><td>Tek parçalı CAD modelinin ölçülerini ve oluşturulan ağı inceleyin.</td></tr>
 <tr><td>OBJ</td><td>Kaynak birimi seçip fiziksel boyutları doğrulayın. Doku ve malzemeler aktarılmaz.</td></tr>
 <tr><td>DXF, SVG</td><td>Vektör çizimlerinde birimi, fiziksel ölçeği ve kapalı profilleri kontrol edin.</td></tr>

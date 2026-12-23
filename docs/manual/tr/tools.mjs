@@ -157,7 +157,7 @@ export const toolChapters = [
 <h2 id="gcode-interpretacao">Programı okuyun</h2>
 <p>Birimleri, mutlak konumu, düzlemi, iş sıfırını, S ve F değerlerini, iş mili yönünü ve ilk hızlı hareketi doğrulayın. G0 hızlı, G1 ilerlemeli doğru, G2/G3 yaydır. Komutların tam anlamını kontrol ünitesinin kılavuzunda doğrulayın.</p>
 <table><thead><tr><th>Okunan satır veya grup</th><th>Yorumlama</th><th>Doğrulama</th></tr></thead><tbody>
-<tr><td>G21, G90</td><td>Milimetre ve mutlak konum.</td><td>Modelin dış ölçüsünü, programın en küçük ve en büyük koordinatlarıyla karşılaştırın. Takım merkezi, profilden yarıçap kadar uzakta olabilir.</td></tr>
+<tr><td>G20, G90</td><td>İnç ve mutlak konum.</td><td>Doğrusal ilerlemenin in/min olduğunu doğrulayın. DDCS 3.1 için F mm/min olarak kalır.</td></tr><tr><td>G21, G90</td><td>Milimetre ve mutlak konum.</td><td>Modelin dış ölçüsünü, programın en küçük ve en büyük koordinatlarıyla karşılaştırın. Takım merkezi, profilden yarıçap kadar uzakta olabilir.</td></tr>
 <tr><td>G17, G18, G19</td><td>XY, XZ ve YZ yay düzlemleri.</td><td>Yeni yaydan önce geçerli düzlemi ve merkez gösterimini kontrol edin. Mutlak hedefler ile artımlı yay merkezleri birlikte kullanılabilir.</td></tr>
 <tr><td>G54–G59</td><td>İş parçası sıfırı seçimi.</td><td>Kontrol ünitesindeki gerçek ofset kaydını okuyun. Sıfırın üst yüzde, alt yüzde veya bir dayamada olması kesme derinliğini değiştirir.</td></tr>
 <tr><td>G0 ve Z</td><td>Hızlı konumlandırma.</td><td>İlk yatay hareketten önce ucun yeterince yüksek olduğunu ve hareket bitmeden malzemeye inmediğini izleyin. Tutucu çapını hesaba katın.</td></tr>
@@ -171,7 +171,7 @@ export const toolChapters = [
 <h2 id="gcode-ddcs-r">DDCS 4.1 ve Expert</h2>
 <p>Sabit Z'de 180° altı XY yayları için deneysel R seçeneğini kullanabilirsiniz. Tolerans korunamazsa doğrulara dönülür. DDCS 3.1 yayları G1 ile yazar. Eş zamanlı G93 için 2019-05-27-111 veya sonrası gerekir. <a href="#indexado-ddcs">İndeksli kurulum</a> sınırlarını inceleyin.</p>
 <h2 id="gcode-estlcam">Estlcam</h2>
-<p>Tek XYZ kurulumu ve .nc kullanın. Tezgâhta mm, mm/dk, etkin sıfır ve iş mili beklemesini doğrulayın. G54 seçimi veya G4 beklemesi yazılmaz. XY yaylarında artımlı I/J kullanılır. Uygun kısmi helisler dışında G1 gerekebilir.</p>
+<p>Tek XYZ kurulumu ve .nc kullanın. Tezgâhta çıktı birimlerini (mm ve mm/min veya in ve in/min), etkin sıfırı ve iş mili beklemesini doğrulayın. G54 seçimi veya G4 beklemesi yazılmaz. XY yaylarında artımlı I/J kullanılır. Uygun kısmi helisler dışında G1 gerekebilir.</p>
 <p>Kırlangıç kuyruğu, T kanal, yandan Keyhole veya özel yanal profilde takım önce tamamen kanaldan çıkmalıdır. M00 sırasında eksenleri hareket ettirmeyin. Başın dışarıda olduğunu doğrulayın. Askı yuvası engellenir.</p>
 <p>Deneysel değişimde Estlcam 12 için M6 Tn, eski biçim için M6 (Tn) seçilir. İkincide T yorumdur. M5 sonrası değişimi ve M00 durmasını doğrulayın. G43 uygulanmaz. İsteğe bağlı birinci çıkış M8/M9, ikinci çıkış M10/M11 kullanır.</p>
 <h2 id="gcode-masso">MASSO G3</h2>
@@ -242,7 +242,7 @@ export const toolChapters = [
 <tr><td>.cps</td><td>Desteklenen Fusion son işlemci betiği.</td></tr>
 </tbody></table>
 <h2 id="glossario-unidades">Birimler</h2>
-<p>Boyutlar mm, doğrusal ilerleme mm/dk, devir dev/dk, ivme mm/s², açı derece, kesme hızı m/dk olarak verilir. G93 modunda F sürenin tersidir. NC dosyasındaki ondalık noktayı yerel gösterime göre değiştirmeyin.</p>
+<p>Metrik projelerde boyutlar mm, doğrusal ilerleme mm/dk, ivme mm/s² ve kesme hızı m/dk cinsindendir. İnç seçildiğinde sırasıyla in, in/min, in/s² ve ft/min kullanılır. Devir ve açılar değişmez. G93 modunda F sürenin tersidir. NC dosyasındaki ondalık noktayı yerel gösterime göre değiştirmeyin.</p>
 `
  },
 ];

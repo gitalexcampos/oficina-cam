@@ -1,5 +1,5 @@
 import {operationNotes} from './post-operation-notes.mjs';
-import {postProcessors} from '../../../src/postprocessors/post-processors.js';
+import {postProcessors,supportsInchOutput} from '../../../src/postprocessors/post-processors.js';
 import {helixPostEnabled} from '../../../src/cam/helix.js';
 import {translateText} from '../../../src/i18n/i18n.js';
 import {nativeRetractMethods} from '../../../src/postprocessors/safe-retract.js';
@@ -57,7 +57,10 @@ function gcodeRows(l,lang){
  return [
   ['rapid','G0 / G1 · '+l('Rápido e avanço|Rapid and feed|Rápido y avance|Eilgang und Vorschub|Rapido e avanzamento|Rapide et avance|Hızlı ve ilerlemeli hareket')],
   ['units','G21 / G90 · mm, XYZ',xyzModes,modes],
+  ['inch','G20 · in, XYZ',p=>p.id==='estlcam'?false:p.id==='ddcs31'?'F mm/min':supportsInchOutput(p),'unidades-pos'],
+  ['inchOutput','in · '+l('Saída XYZ|XYZ output|Salida XYZ|XYZ-Ausgabe|Uscita XYZ|Sortie XYZ|XYZ çıkışı'),p=>['estlcam','ddcs31'].includes(p.id)?1:supportsInchOutput(p),'unidades-pos'],
   ['g94','G94 · mm/min',except('ddcs41','ddcsexpert','estlcam'),modes],
+  ['inchFeed','G94 · in/min',p=>supportsInchOutput(p)&&p.id!=='estlcam'&&p.id!=='ddcs31','unidades-pos'],
   ['g93','G93 · '+l('Tempo inverso|Inverse time|Tiempo inverso|Inverse Zeit|Tempo inverso|Temps inverse|Ters zaman'),p=>p.inverseTime?1:false,'pos-rotacao'],
   ['zero','G10 / G92 · '+l('Definir zero|Set zero|Definir cero|Nullpunkt setzen|Imposta zero|Définir le zéro|Sıfır ayarı'),none,modes],
   ['wcs','G54–G59 · '+l('Origens XYZ|XYZ offsets|Orígenes XYZ|XYZ-Nullpunkte|Origini XYZ|Origines XYZ|XYZ sıfırları'),xyzModes,modes],

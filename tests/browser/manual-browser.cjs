@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const dir=path.resolve(process.argv[2]||'site'),evidence=process.argv[3];
-const languages=['en','pt','es','fr','de','it'];
+const languages=['en','pt','es','fr','de','it','tr'];
 const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'+lang+'.html')).href;
 (async()=>{
  if(evidence)fs.mkdirSync(evidence,{recursive:true});
@@ -24,7 +24,20 @@ const file=lang=>pathToFileURL(path.join(dir,lang==='pt'?'manual.html':'manual-'
    assert.equal(download.suggestedFilename(),'Rosette.dxf');
    assert.deepEqual(fs.readFileSync(await download.path()),fs.readFileSync(path.join(__dirname,'../../docs/manual/examples/Rosette.dxf')));
    const ids=await page.locator('#manual-nav [data-chapter]').evaluateAll(links=>links.map(a=>a.dataset.chapter));
-   assert.equal(ids.length,43);
+   assert.equal(ids.length,44);
+   await page.evaluate(()=>{location.hash='gcode';});
+   await page.locator('article#gcode a[href="#unidades-saida"]').first().click();
+   await page.locator('#unidades-saida').waitFor({state:'visible'});
+   await page.locator('#chapter-toc a[href="#unidades-fracoes"]').click();
+   await page.waitForURL('**#unidades-fracoes');
+   assert.match(await page.locator('#unidades-fracoes + p + .table-wrap').innerText(),/1\/4"/);
+   if(lang==='en'){
+    const ru=page.locator('#unidades details[lang=ru]');
+    await ru.locator('summary').click();
+    await ru.locator('table').first().waitFor({state:'visible'});
+    await ru.locator('summary').click();
+   }
+   if(evidence)await page.screenshot({path:path.join(evidence,lang+'-units.png')});
    assert.deepEqual(ids.filter(id=>id.startsWith('novidades')),['novidades']);
    for(const width of [1440,390]){
     await page.setViewportSize({width,height:width===390?844:960});

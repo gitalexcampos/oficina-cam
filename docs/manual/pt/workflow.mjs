@@ -92,7 +92,7 @@ export const workflowChapters = [
 </tbody></table>
 <p>O rodapé do painel reúne nome, número T, cálculo e gravação da operação. Em uma operação salva, aparece somente o nome da estratégia em vez do seletor completo. <strong>Gerenciar biblioteca</strong> e <strong>Biblioteca de presets</strong> oferecem <strong>Voltar para a operação</strong> quando foram abertos a partir dela.</p>
 <h2 id="interface-vista">Vista 3D e ajuda</h2>
-<p>Arraste com o <strong>botão esquerdo</strong> para girar a câmera e com o <strong>direito</strong> para deslocar a vista; a roda controla o zoom. <strong>3D</strong>, <strong>Topo</strong>, <strong>Lateral</strong>, <strong>Ajustar</strong> e o cubo de orientação facilitam o enquadramento. Esses controles não alteram a peça, o zero ou o programa. As dimensões exibidas são X × Y × Z, em milímetros.</p>
+<p>Arraste com o <strong>botão esquerdo</strong> para girar a câmera e com o <strong>direito</strong> para deslocar a vista; a roda controla o zoom. <strong>3D</strong>, <strong>Topo</strong>, <strong>Lateral</strong>, <strong>Ajustar</strong> e o cubo de orientação facilitam o enquadramento. Esses controles não alteram a peça, o zero ou o programa. As dimensões exibidas são X × Y × Z, na unidade do projeto.</p>
 <p>Deixe o cursor parado cerca de 1,5 segundo sobre um campo ou ícone para abrir sua explicação. O foco pelo teclado também pode mostrar a ajuda. <strong>Esc</strong> fecha o popup. As abas aceitam setas, Home e End. A legenda identifica vermelho para hélice/rampa, verde para corte e amarelo para deslocamentos. Veja <a href="#simulacao">Simulação e navegação</a> para SpaceMouse e controles de inspeção.</p>`
   },
   {
@@ -162,7 +162,7 @@ export const workflowChapters = [
  html:`<p>Use <strong>Importar modelo</strong> para uma peça 3D, desenho ou imagem. O navegador abre o seletor de arquivos. Em um projeto vazio no desktop, escolha <strong>Do computador</strong> para um arquivo ou <a href="#solidcraft-desktop">Do SolidCraft</a> para vincular um corpo CAD.</p>
 
 <h2 id="modelo-importar">Arquivos 3D e escala</h2>
-<p>Use STL binário ou ASCII em milímetros. Para OBJ, escolha a unidade de origem e compare uma medida conhecida. Importe uma peça por arquivo STEP (.step, .stp, .ste) ou IGES (.igs, .iges). A conversão em malha é local. Confira X × Y × Z, oriente a peça e defina as margens do bloco e o G54.</p>
+<p>Para STL binário ou ASCII, confira a unidade de origem e a escala antes de continuar. Para OBJ, escolha a unidade de origem e compare uma medida conhecida. Importe uma peça por arquivo STEP (.step, .stp, .ste) ou IGES (.igs, .iges). A conversão em malha é local. Confira X × Y × Z, oriente a peça e defina as margens do bloco e o G54.</p>
 <p>Os modelos em malha aceitam arquivos de até 25 MB e 250 mil triângulos. STL aceita de 0,001 a 3.000 mm por eixo na escala original, incluindo uma chapa de 2.440 × 1.220 × 18 mm. STEP, IGES e OBJ aceitam até 2.000 mm por eixo. A malha é reposicionada com mínimos X e Y em zero e topo em Z0. Ajuste o zero G54 separadamente.</p>
 
 <h2 id="modelo-cad">Seleção de geometria STEP</h2>
@@ -180,9 +180,9 @@ export const workflowChapters = [
 <ul>
 <li><strong>DXF</strong> aceita geometria ASCII no espaço do modelo em um só plano Z. Confira a unidade declarada ou escolha uma se estiver ausente. Use LINE, ARC, CIRCLE, POLYLINE ou LWPOLYLINE em 2D. Confira os itens ignorados e converta curvas incompatíveis ou textos no programa de desenho.</li>
 <li><strong>SVG</strong> lê linhas, polilinhas, polígonos, círculos, elipses e caminhos com curvas e arcos. Converta textos em caminhos. Imagens incorporadas são ignoradas. Use um desenho sem scripts nem recursos externos. Em caso de escala incerta, informe <strong>Maior dimensão do desenho · mm</strong> e confirme o tamanho. Confira a extensão do desenho, inclusive a geometria fora da página. Um círculo SVG nativo mantém o centro e o raio mesmo após rotação ou espelhamento. Se uma escala desigual ou um cisalhamento o transformar em elipse, a importação aproxima a curva por segmentos. Nesse caso, informe o centro em <a href="#furacao">Furação</a> pelas coordenadas XY.</li>
-<li>Para <strong>PNG, JPG ou JPEG</strong>, escolha o resultado em <a href="#preparacao-imagens">Importação e preparação de imagens</a>. As abas compartilham recorte e tamanho em milímetros.</li>
+<li>Para <strong>PNG, JPG ou JPEG</strong>, escolha o resultado em <a href="#preparacao-imagens">Importação e preparação de imagens</a>. As abas compartilham recorte e tamanho físico.</li>
 </ul>
-<p>DXF e SVG aceitam até 8 MB. Informe a espessura do bloco, confira o desenho em milímetros e ajuste as margens. Use o fundo do bloco em <strong>Alturas</strong> para incluir a margem inferior no corte passante. Para traços abertos use <a href="#gravacao-linha">Gravação em Linha</a>. Para letras preenchidas use <a href="#entalhe-v">Entalhe em V</a>. O projeto guarda os vetores.</p>
+<p>DXF e SVG aceitam até 8 MB. Informe a espessura do bloco, confira as dimensões do desenho e ajuste as margens. Use o fundo do bloco em <strong>Alturas</strong> para incluir a margem inferior no corte passante. Para traços abertos use <a href="#gravacao-linha">Gravação em Linha</a>. Para letras preenchidas use <a href="#entalhe-v">Entalhe em V</a>. O projeto guarda os vetores.</p>
 <p>Após importar, clique no nome do modelo na árvore para abrir <strong>Configurar modelo</strong>. Para uma peça 3D, <strong>Orientar peça</strong> e <strong>Exportar STL</strong> ficam nesse mesmo painel. Em um desenho vetorial, há acesso ao bloco. Com <a href="#bloco-multimodelo">bloco fixo</a>, Importar modelo adiciona peças ao bloco atual. Para outro trabalho, primeiro crie uma aba de projeto com +.</p>
 <h2 id="modelo-orientacao">Controles de orientação</h2>
 <table><thead><tr><th>Campo ou comando</th><th>Unidade / início</th><th>Uso</th></tr></thead><tbody>
@@ -403,7 +403,7 @@ export const workflowChapters = [
 <p>O programa arredonda as alturas de forma conservadora para a precisão de 0,001 mm do G-code. No Contorno 2D, um deslocamento negativo pode usar a margem inferior disponível até a base do bloco. Para avançar além dela, escolha Placa de sacrifício. Todas as passagens extras do Faceamento devem caber na faixa programada.</p>
 <p>Baixar o limite superior pode pressupor que o material acima já foi removido. A prévia isolada não cria esse corte. A sequência costuma começar com o bloco cheio. Se a primeira operação usar material restante, confira o bloco inicial previsto. O Faceamento parte do topo original do bloco. Use as passagens extras para remover mais material. <a href="#simulacao">Simulação e inspeção do acabamento</a></p>
 <h2 id="alturas-tolerancia">Tolerância e malha de apoio</h2>
-<p><strong>Tolerância do percurso</strong>, em milímetros, controla o alvo de aproximação das curvas e da superfície. Valores menores podem gerar mais pontos e trabalho de cálculo. A <strong>Malha de apoio</strong> controla a busca de regiões, detalhes estreitos e alguns limites de seleção; reduza seu espaçamento quando um detalhe não estiver sendo encontrado. Trechos retos, como no Faceamento, não precisam de pontos adicionais só porque a tolerância diminuiu.</p>
+<p><strong>Tolerância do percurso</strong>, na unidade do projeto, controla o alvo de aproximação das curvas e da superfície. Valores menores podem gerar mais pontos e trabalho de cálculo. A <strong>Malha de apoio</strong> controla a busca de regiões, detalhes estreitos e alguns limites de seleção; reduza seu espaçamento quando um detalhe não estiver sendo encontrado. Trechos retos, como no Faceamento, não precisam de pontos adicionais só porque a tolerância diminuiu.</p>
 <p>A tolerância não é o passo lateral, não muda o tamanho dos triângulos do STL e não configura o G64 do Mach3. Consulte o capítulo da estratégia para seu uso específico e <a href="#solucao-problemas">Solução de problemas</a> quando a faixa, a ferramenta ou a região não produzirem um percurso.</p>`
   }
 ,
@@ -494,7 +494,7 @@ export const workflowChapters = [
 {
  id:"preparacao-imagens",title:"Importação e preparação de imagens",group:"Projeto e montagem",
  summary:"Use o mesmo PNG ou JPEG para criar um relevo editável, uma operação Photo V-Carve ou um desenho vetorial.",
- html:`<p>Em <strong>Importar modelo</strong>, abra um PNG, JPG ou JPEG de até 25 MB e 32 megapixels. <strong>Importar imagem</strong> abre em <strong>Relevo 3D · Editor</strong>. Defina o recorte em pixels, medindo Y a partir do topo. Ajuste a largura ou a altura em milímetros. A outra medida acompanha a proporção do recorte. Troque de aba para comparar as prévias. O projeto só muda ao confirmar. <strong>Cancelar</strong> mantém o projeto intacto.</p>
+ html:`<p>Em <strong>Importar modelo</strong>, abra um PNG, JPG ou JPEG de até 25 MB e 32 megapixels. <strong>Importar imagem</strong> abre em <strong>Relevo 3D · Editor</strong>. Defina o recorte em pixels, medindo Y a partir do topo. Ajuste a largura ou a altura na unidade do projeto. A outra medida acompanha a proporção do recorte. Troque de aba para comparar as prévias. O projeto só muda ao confirmar. <strong>Cancelar</strong> mantém o projeto intacto.</p>
 <p>Use um mapa de altura para modelar uma superfície, <a href="#photo-vcarve">Photo V-Carve</a> para sulcos paralelos no bloco plano ou <strong>Vetorizar desenho</strong> para obter caminhos selecionáveis. O processamento é local. Na web, o contraste local carrega o OpenCV sob demanda.</p>
 
 <h2 id="imagem-relevo">Dos tons ao relevo</h2>

@@ -1,3 +1,4 @@
+import {unitVariableNote} from './units.mjs';
 import {customEditorText} from '../../../src/postprocessors/custom-editor-i18n.js';
 import {translateText} from '../../../src/i18n/i18n.js';
 import {postCpsLinks,postCpsSections} from './post-cps.mjs';
@@ -33,6 +34,7 @@ export function postEditorChapter(lang){
 G1 X5.000 Y4.000 Z-1.000 F600.000</code></pre>
    <p>${rich(d.words)}</p>
    <p>${rich(d.guard)}</p>
+   <p>${unitVariableNote(lang)} <a href="#unidades-pos">.ofpost · {unit} →</a></p>
    ${table(d.varHead,tokens.map(s=>s.split(' ').map(v=>'<code>'+v+'</code>').join(' ')),d.vars)}
    ${section('teste',3)}${steps(d.test)}
    <p>${rich(d.preview)}</p>
@@ -69,7 +71,7 @@ const copy={
    'Eksen harflerini ve hassasiyeti seçin. X çevresinde dönen dördüncü eksen uyumlu tezgâh, G54, tek takım ve tam duruş gerektirir. İndeksleme güvenli Z seviyesinde yapılır. Eş zamanlı kesim G93 kullanır ve G94 moduna döner.',
    'Dosya başına tek takım, elle değişim veya otomatik değişim seçin. Ön seçimi, telafileri ve iptali kontrol edin. Adla seçim için her T numarasını gerçek adıyla ayrı satıra yazın. Örnek <code>1=END_MILL_4</code>.',
    'Yönü, devri, duruşu ve başlatma beklemesini ayarlayın. Saniye veya milisaniye birimini doğrulayın. Yalnızca seçilen soğutma modu komut üretir.',
-   'XYZ için milimetre ve mutlak konumlar kullanılır. G54–G59.3 aralığında mevcut sıfırları seçin. Kurulum ve düzlem geçişlerini kontrol edin. Yay merkezleri ayrı ayarlanır.',
+   'XYZ için çıktı biriminde mutlak konumlar kullanılır. G54–G59.3 aralığında mevcut sıfırları seçin. Kurulum ve düzlem geçişlerini kontrol edin. Yay merkezleri ayrı ayarlanır.',
    'Program numarası veya adı, satır numaraları, ayraçlar, yorumlar, satır sınırı ve hassasiyeti ayarlayın. XYZ için 3–6 ondalık basamak seçilebilir. Basamak eklemek geometriyi iyileştirmez.',
    'Program ve işlem başlangıç ve bitişini, takım değişimini ve indekslemeyi sıralayın. Diğer sekmelerde yinelenen alanlar aynı komutu düzenler. Etkinse ilk takımda veya takım değiştiğinde değişim yapılır.',
    'Örnek seçip %before ve %after bölümlerini karşılaştırın. Önizleme ve dışa aktarma aynı motoru farklı verilerle çalıştırır.'
@@ -127,7 +129,7 @@ const copy={
    'Configure letras e precisão. O quarto eixo físico gira em torno de X e exige máquina compatível, G54, uma ferramenta e parada exata disponível. A indexação ocorre em Z seguro. O corte simultâneo usa G93 e retorna a G94.',
    'Escolha uma ferramenta por arquivo, troca manual ou automática. Confira pré-seleção, corretores e cancelamento. Para selecionar por nome, associe cada T ao nome real, uma linha por ferramenta, como <code>1=END_MILL_4</code>.',
    'Defina sentido, rotação, parada e espera de partida. Confira segundos ou milissegundos. Só o modo de refrigeração selecionado emite comandos.',
-   'XYZ usa milímetros e posições absolutas. Libere as origens realmente disponíveis entre G54 e G59.3. Confira mudança de montagem e plano. A convenção dos centros de arco é independente.',
+   'XYZ usa posições absolutas na unidade de saída. Libere as origens realmente disponíveis entre G54 e G59.3. Confira mudança de montagem e plano. A convenção dos centros de arco é independente.',
    'Ajuste número ou nome do programa, numeração, separadores, comentários, limite da linha e precisão. XYZ aceita de 3 a 6 casas. Mais casas não refinam o percurso.',
    'Ordene os blocos de início e fim do programa e da operação, troca e indexação. Campos repetidos em outras abas editam o mesmo comando. Uma troca ocorre na primeira seleção ou quando muda a ferramenta, se habilitada.',
    'Escolha um exemplo e compare %before e %after. A prévia e a exportação usam o mesmo motor, com dados diferentes.'
@@ -185,7 +187,7 @@ const copy={
    'Set letters and precision. The physical fourth axis rotates about X and requires a compatible machine, G54, one tool and exact stop support. Indexing takes place at safe Z. Simultaneous cutting uses G93 and returns to G94.',
    'Choose one tool per file, manual change or automatic change. Check preselection, offsets and cancellation. For selection by name, map each T number to the actual name, one per line, such as <code>1=END_MILL_4</code>.',
    'Set direction, speed, stop and spin-up delay. Check seconds or milliseconds. Only the selected coolant mode generates commands.',
-   'XYZ positions are absolute in millimeters. Enable only available work offsets from G54 through G59.3. Check setup and plane changes. Arc center mode is independent.',
+   'XYZ positions are absolute in the output unit. Enable only available work offsets from G54 through G59.3. Check setup and plane changes. Arc center mode is independent.',
    'Set program number or name, line numbering, separators, comments, line length and precision. XYZ accepts 3 to 6 decimal places. Extra digits do not refine the path.',
    'Arrange blocks for program and operation start and end, tool changes and indexing. Fields repeated in other tabs edit the same command. If enabled, tool change runs on initial selection and whenever the tool changes.',
    'Choose a sample and compare %before and %after. Preview and export use the same engine with different input data.'
@@ -243,7 +245,7 @@ const copy={
    'Configure letras y precisión. El cuarto eje físico gira alrededor de X y requiere una máquina compatible, G54, una herramienta y parada exacta disponible. El indexado ocurre en Z segura. El corte simultáneo usa G93 y vuelve a G94.',
    'Elija una herramienta por archivo, cambio manual o automático. Revise preselección, correctores y cancelación. Para seleccionar por nombre, asocie cada T a su nombre real, uno por línea, como <code>1=END_MILL_4</code>.',
    'Defina sentido, velocidad, parada y espera de arranque. Revise segundos o milisegundos. Solo el modo de refrigeración seleccionado emite comandos.',
-   'XYZ usa milímetros y posiciones absolutas. Habilite solo los orígenes disponibles entre G54 y G59.3. Revise los cambios de montaje y de plano. El modo de los centros de arco es independiente.',
+   'XYZ usa posiciones absolutas en la unidad de salida. Habilite solo los orígenes disponibles entre G54 y G59.3. Revise los cambios de montaje y de plano. El modo de los centros de arco es independiente.',
    'Ajuste número o nombre del programa, numeración, separadores, comentarios, longitud de línea y precisión. XYZ acepta entre 3 y 6 decimales. Más cifras no refinan la trayectoria.',
    'Ordene los bloques de inicio y fin del programa y de cada operación, los cambios y el indexado. Los campos repetidos en otras pestañas editan el mismo comando. Si se habilita el cambio, se ejecuta al seleccionar la primera herramienta y al cambiarla.',
    'Elija un ejemplo y compare %before y %after. La vista previa y la exportación usan el mismo motor con datos distintos.'
@@ -301,7 +303,7 @@ const copy={
    'Buchstaben und Genauigkeit einstellen. Die vierte Achse dreht um X und setzt eine geeignete Maschine, G54, ein Werkzeug und Genauhalt voraus. Indexieren erfolgt auf sicherer Z-Höhe. Beim Simultanschnitt gilt G93, danach wieder G94.',
    'Ein Werkzeug pro Datei, manuellen oder automatischen Wechsel wählen. Vorwahl, Korrekturen und Abwahl prüfen. Bei Namenswahl jede T-Nummer zeilenweise dem tatsächlichen Namen zuordnen, etwa <code>1=END_MILL_4</code>.',
    'Drehrichtung, Drehzahl, Stopp und Anlaufzeit festlegen. Sekunden oder Millisekunden prüfen. Nur die gewählte Kühlungsart erzeugt Befehle.',
-   'Absolute XYZ-Positionen in Millimetern. Nur verfügbare Nullpunkte von G54 bis G59.3 freigeben. Aufspannungs- und Ebenenwechsel prüfen. Der Modus für Kreismittelpunkte ist davon unabhängig.',
+   'Absolute XYZ-Positionen in der Ausgabeeinheit. Nur verfügbare Nullpunkte von G54 bis G59.3 freigeben. Aufspannungs- und Ebenenwechsel prüfen. Der Modus für Kreismittelpunkte ist davon unabhängig.',
    'Programmnummer oder Name, Satznummern, Trennzeichen, Kommentare, Zeilenlänge und Genauigkeit einstellen. XYZ erlaubt 3 bis 6 Nachkommastellen. Mehr Stellen verfeinern die Bahn nicht.',
    'Sätze für Programm- und Operationsanfang und -ende, Werkzeugwechsel und Indexieren anordnen. Gleichnamige Felder auf mehreren Seiten bearbeiten denselben Befehl. Ein aktivierter Wechsel erfolgt bei der ersten Auswahl und bei jedem Werkzeugwechsel.',
    'Ein Beispiel wählen und %before mit %after vergleichen. Vorschau und Export verwenden denselben Programmgenerator mit unterschiedlichen Eingabedaten.'
@@ -359,7 +361,7 @@ const copy={
    'Imposta lettere e precisione. Il quarto asse fisico ruota attorno a X e richiede una macchina compatibile, G54, un utensile e arresto esatto disponibile. L’indicizzazione avviene a Z sicura. Il taglio simultaneo usa G93 e torna a G94.',
    'Scegli un utensile per file, cambio manuale o automatico. Controlla preselezione, correttori e annullamento. Per la scelta per nome, associa ogni T al nome reale, uno per riga, come <code>1=END_MILL_4</code>.',
    'Definisci senso di rotazione, velocità, arresto e attesa di avvio. Verifica secondi o millisecondi. Solo la modalità di refrigerazione scelta genera comandi.',
-   'XYZ usa posizioni assolute in millimetri. Attiva solo le origini disponibili fra G54 e G59.3. Controlla cambio di piazzamento e piano. Il modo dei centri degli archi è indipendente.',
+   'XYZ usa posizioni assolute nell’unità di uscita. Attiva solo le origini disponibili fra G54 e G59.3. Controlla cambio di piazzamento e piano. Il modo dei centri degli archi è indipendente.',
    'Imposta numero o nome del programma, numerazione, separatori, commenti, lunghezza della riga e precisione. XYZ accetta da 3 a 6 decimali. Più cifre non affinano il percorso.',
    'Ordina i blocchi di inizio e fine del programma e delle operazioni, cambio e indicizzazione. I campi ripetuti nelle altre schede modificano lo stesso comando. Se attivo, il cambio avviene alla prima selezione e a ogni variazione di utensile.',
    'Scegli un esempio e confronta %before e %after. Anteprima ed esportazione usano lo stesso motore con dati diversi.'
@@ -417,7 +419,7 @@ const copy={
    'Réglez les lettres et la précision. Le quatrième axe physique tourne autour de X et exige une machine compatible, G54, un outil et la prise en charge de l’arrêt exact. L’indexation a lieu à Z de sécurité. La coupe simultanée utilise G93 puis revient à G94.',
    'Choisissez un outil par fichier, un changement manuel ou automatique. Vérifiez la présélection, les correcteurs et leur annulation. Pour la sélection par nom, associez chaque T à son nom réel, un par ligne, comme <code>1=END_MILL_4</code>.',
    'Indiquez le sens, la vitesse, l’arrêt et le délai de démarrage. Vérifiez les secondes ou millisecondes. Seul le mode d’arrosage choisi émet des commandes.',
-   'XYZ utilise des positions absolues en millimètres. Autorisez uniquement les origines disponibles de G54 à G59.3. Vérifiez les changements de montage et de plan. Le mode des centres d’arc est indépendant.',
+   'XYZ utilise des positions absolues dans l’unité de sortie. Autorisez uniquement les origines disponibles de G54 à G59.3. Vérifiez les changements de montage et de plan. Le mode des centres d’arc est indépendant.',
    'Réglez le numéro ou nom du programme, la numérotation, les séparateurs, les commentaires, la longueur de ligne et la précision. XYZ accepte de 3 à 6 décimales. Des chiffres en plus n’affinent pas le parcours.',
    'Organisez les blocs de début et de fin du programme et des opérations, les changements et les indexations. Les champs répétés dans plusieurs onglets modifient la même commande. Si activé, le changement a lieu à la première sélection et à chaque nouvel outil.',
    'Choisissez un exemple et comparez %before et %after. L’aperçu et l’export utilisent le même moteur avec des données différentes.'

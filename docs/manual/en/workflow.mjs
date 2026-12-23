@@ -92,7 +92,7 @@ export const workflowChapters = [
 </tbody></table>
 <p>The panel footer groups the name, T number, calculation and operation-saving controls. A saved operation shows only its strategy name instead of the full selector. <strong>Manage library</strong> and <strong>Preset library</strong> offer <strong>Back to operation</strong> when opened from an operation.</p>
 <h2 id="interface-vista">3D view and help</h2>
-<p>Drag with the <strong>left mouse button</strong> to rotate the camera and with the <strong>right button</strong> to pan; the wheel controls zoom. <strong>3D</strong>, <strong>Top</strong>, <strong>Side</strong>, <strong>Fit</strong> and the orientation cube help frame the view. These controls do not change the part, zero or program. Displayed dimensions are X × Y × Z, in millimeters.</p>
+<p>Drag with the <strong>left mouse button</strong> to rotate the camera and with the <strong>right button</strong> to pan; the wheel controls zoom. <strong>3D</strong>, <strong>Top</strong>, <strong>Side</strong>, <strong>Fit</strong> and the orientation cube help frame the view. These controls do not change the part, zero or program. Displayed dimensions are X × Y × Z in the project unit.</p>
 <p>Keep the pointer still over a field or icon for about 1.5 seconds to open its explanation. Keyboard focus can also display help. <strong>Esc</strong> closes the popup. Tabs support the arrow keys, Home and End. The legend uses red for helix/ramp, green for cutting and yellow for transfers. See <a href="#simulacao">Simulation and navigation</a> for SpaceMouse and inspection controls.</p>`
 },
 {
@@ -162,7 +162,7 @@ export const workflowChapters = [
  html:`<p>Use <strong>Import model</strong> for a 3D part, drawing or image. The browser opens the file picker. In an empty desktop project choose <strong>From computer</strong> for a file or <a href="#solidcraft-desktop">From SolidCraft</a> for a linked CAD body.</p>
 
 <h2 id="modelo-importar">3D files and scale</h2>
-<p>Use binary or ASCII STL in millimeters. For OBJ, select the source unit and compare a known dimension. Import a single part from STEP (.step, .stp, .ste) or IGES (.igs, .iges). Conversion to a mesh runs locally. Check X × Y × Z, orient the part, then set the stock margins and G54.</p>
+<p>Check the source unit and scale of binary or ASCII STL files before continuing. For OBJ, select the source unit and compare a known dimension. Import a single part from STEP (.step, .stp, .ste) or IGES (.igs, .iges). Conversion to a mesh runs locally. Check X × Y × Z, orient the part, then set the stock margins and G54.</p>
 <p>Mesh imports accept files up to 25 MB and 250,000 triangles. STL supports 0.001 to 3,000 mm per axis at its original scale, including a 2,440 × 1,220 × 18 mm sheet. STEP, IGES and OBJ support dimensions up to 2,000 mm per axis. The mesh is positioned with its minimum X and Y coordinates at zero and its top at Z0. Set the G54 zero separately.</p>
 
 <h2 id="modelo-cad">Selecting STEP geometry</h2>
@@ -180,9 +180,9 @@ export const workflowChapters = [
 <ul>
 <li><strong>DXF</strong> accepts ASCII model-space geometry on one Z plane. Check the declared unit or choose one if missing. Use LINE, ARC, CIRCLE, POLYLINE or LWPOLYLINE in 2D. Inspect skipped entities and convert unsupported curves or text in the drawing program.</li>
 <li><strong>SVG</strong> reads lines, polylines, polygons, circles, ellipses and paths with curves and arcs. Convert lettering to paths. Embedded images are skipped. Use a self-contained drawing without scripts or external resources. When the scale is uncertain, enter <strong>Longest drawing dimension · mm</strong> and confirm the size. Check the drawing extent, including geometry outside the page. Native SVG circles retain their centers and radii after rotation or reflection. If uneven scaling or shearing turns a circle into an ellipse, the importer approximates it with line segments. In <a href="#furacao">Drilling</a>, enter the center as XY coordinates in this case.</li>
-<li>For <strong>PNG, JPG or JPEG</strong>, choose the result in <a href="#preparacao-imagens">Image import and preparation</a>. The crop and size in millimeters carry over between tabs.</li>
+<li>For <strong>PNG, JPG or JPEG</strong>, choose the result in <a href="#preparacao-imagens">Image import and preparation</a>. The crop and physical size carry over between tabs.</li>
 </ul>
-<p>DXF and SVG files can be up to 8 MB. Set stock thickness, inspect the drawing in millimeters and adjust stock margins. Use the stock bottom in <strong>Heights</strong> to include a bottom margin in a through-cut. For open strokes choose <a href="#gravacao-linha">Trace</a>. For filled lettering choose <a href="#entalhe-v">V-Carve</a>. The project keeps the vectors.</p>
+<p>DXF and SVG files can be up to 8 MB. Set stock thickness, check the drawing dimensions and adjust stock margins. Use the stock bottom in <strong>Heights</strong> to include a bottom margin in a through-cut. For open strokes choose <a href="#gravacao-linha">Trace</a>. For filled lettering choose <a href="#entalhe-v">V-Carve</a>. The project keeps the vectors.</p>
 <p>Once you import a model, click its name in the tree to open <strong>Configure model</strong>. For a 3D part, <strong>Orient part</strong> and <strong>Export STL</strong> are in this same panel. A vector drawing offers stock settings. With <a href="#bloco-multimodelo">fixed stock</a>, Import model adds parts to the current stock. For a separate job, use + to create a project tab first.</p>
 <h2 id="modelo-orientacao">Orientation controls</h2>
 <table><thead><tr><th>Field or command</th><th>Unit / initial value</th><th>Use</th></tr></thead><tbody>
@@ -403,7 +403,7 @@ export const workflowChapters = [
 <p>The app rounds heights conservatively to the 0.001 mm resolution used in the G-code. In 2D Contour, a negative offset can extend into the bottom margin as far as the stock bottom. Select Spoilboard to go deeper. All extra Face Milling passes must fit within the programmed range.</p>
 <p>Lowering the top limit can assume stock has already been cleared above it. An isolated preview does not generate the missing cut. A sequence normally starts with full stock. If its first operation uses rest machining, check the predicted starting stock. Face milling starts at the original stock top. Use its extra passes to remove more material. <a href="#simulacao">Simulation and finish inspection</a></p>
 <h2 id="alturas-tolerancia">Tolerance and support grid</h2>
-<p><strong>Toolpath tolerance</strong>, in millimeters, controls the target approximation of curves and the surface. Smaller values can generate more points and calculation work. The <strong>Support grid</strong> controls detection of regions, narrow details and some selection boundaries; reduce its spacing when a detail is not being found. Straight sections, such as those in Face Milling, do not need additional points merely because tolerance is reduced.</p>
+<p><strong>Toolpath tolerance</strong>, in the project unit, controls the target approximation of curves and the surface. Smaller values can generate more points and calculation work. The <strong>Support grid</strong> controls detection of regions, narrow details and some selection boundaries; reduce its spacing when a detail is not being found. Straight sections, such as those in Face Milling, do not need additional points merely because tolerance is reduced.</p>
 <p>Tolerance is not stepover, does not change the STL triangles' size, and does not configure Mach3 G64. Consult the strategy chapter for its specific use and <a href="#solucao-problemas">Troubleshooting</a> when the range, tool or region produces no toolpath.</p>`
 },
   {
@@ -493,7 +493,7 @@ export const workflowChapters = [
 {
  id:"preparacao-imagens",title:"Image import and preparation",group:"Project and setup",
  summary:"Use the same PNG or JPEG to create an editable relief, a Photo V-Carve operation or a vector drawing.",
- html:`<p>In <strong>Import model</strong>, open a PNG, JPG or JPEG up to 25 MB and 32 megapixels. <strong>Import image</strong> opens on <strong>3D Relief · Editor</strong>. Set the crop in pixels, measuring Y from the top. Set the width or height in millimeters. The other dimension follows the crop proportions. Switch tabs to compare previews. The project changes only when you confirm. <strong>Cancel</strong> leaves it untouched.</p>
+ html:`<p>In <strong>Import model</strong>, open a PNG, JPG or JPEG up to 25 MB and 32 megapixels. <strong>Import image</strong> opens on <strong>3D Relief · Editor</strong>. Set the crop in pixels, measuring Y from the top. Set the width or height in the project unit. The other dimension follows the crop proportions. Switch tabs to compare previews. The project changes only when you confirm. <strong>Cancel</strong> leaves it untouched.</p>
 <p>Use a height map for a shaped surface, <a href="#photo-vcarve">Photo V-Carve</a> for parallel grooves in flat stock, or <strong>Vectorize drawing</strong> for selectable paths. Processing runs locally. On the web, local contrast loads OpenCV on demand.</p>
 
 <h2 id="imagem-relevo">From tones to a relief</h2>

@@ -1,3 +1,4 @@
+import {unitChapter,unitNote} from '../../docs/manual/shared/units.mjs';
 import {fieldGuide,procedures} from '../../docs/manual/shared/field-guides.mjs';
 import {postEditorChapter} from '../../docs/manual/shared/post-editor.mjs';
 import {postTables,postGroup} from '../../docs/manual/shared/post-compatibility.mjs';
@@ -52,8 +53,8 @@ function referenceChapter(language,chapters){
  }).join('');
  return {id:'referencia-campos',title:'Referência de campos e comandos',group:'Consulta',summary:'Um índice alfabético das explicações presentes no aplicativo. Use a busca para localizar um campo pelo nome.',html:`<p>Os capítulos anteriores explicam os procedimentos e os exemplos. Esta referência reúne as descrições dos controles do aplicativo para uma consulta pontual.</p><h2 id="referencia-campos-lista">Índice alfabético</h2><div class="reference-list">${list}</div>`};
 }
-const order=['inicio','novidades','interface','projetos','modelo','preparacao-imagens','bloco-origem','fixadores','operacoes','geometria','alturas','ferramentas','presets','maquinas','faceamento','desbaste-2d','adaptativo-2d','contorno-externo','adaptativo-3d','paralelo-3d','contorno-3d-z','crista-constante','furacao','entalhe-v','gravacao-linha','photo-vcarve','quatro-eixos','zeramento-a','indexado','rotativo','simulacao','gcode','pos-processadores','pos-fanuc','pos-codigos','pos-operacoes','solidcraft-desktop','mcp-desktop','solucao-problemas','instalacao','glossario','desbaste-camadas','referencia-campos'];
-const groups={novidades:'Comece aqui','preparacao-imagens':'Preparação',inicio:'Comece aqui','desbaste-camadas':'Consulta',interface:'Comece aqui',projetos:'Preparação',modelo:'Preparação','bloco-origem':'Preparação',fixadores:'Preparação',operacoes:'Programação',geometria:'Programação',alturas:'Programação',ferramentas:'Bibliotecas',presets:'Bibliotecas',maquinas:'Bibliotecas',simulacao:'Conferir e executar',gcode:'Conferir e executar','solucao-problemas':'Consulta','solidcraft-desktop':'Integração','mcp-desktop':'Integração',instalacao:'Consulta',glossario:'Consulta','referencia-campos':'Consulta'};
+const order=['inicio','novidades','interface','projetos','unidades','modelo','preparacao-imagens','bloco-origem','fixadores','operacoes','geometria','alturas','ferramentas','presets','maquinas','faceamento','desbaste-2d','adaptativo-2d','contorno-externo','adaptativo-3d','paralelo-3d','contorno-3d-z','crista-constante','furacao','entalhe-v','gravacao-linha','photo-vcarve','quatro-eixos','zeramento-a','indexado','rotativo','simulacao','gcode','pos-processadores','pos-fanuc','pos-codigos','pos-operacoes','solidcraft-desktop','mcp-desktop','solucao-problemas','instalacao','glossario','desbaste-camadas','referencia-campos'];
+const groups={novidades:'Comece aqui','preparacao-imagens':'Preparação',inicio:'Comece aqui','desbaste-camadas':'Consulta',interface:'Comece aqui',projetos:'Preparação',unidades:'Preparação',modelo:'Preparação','bloco-origem':'Preparação',fixadores:'Preparação',operacoes:'Programação',geometria:'Programação',alturas:'Programação',ferramentas:'Bibliotecas',presets:'Bibliotecas',maquinas:'Bibliotecas',simulacao:'Conferir e executar',gcode:'Conferir e executar','solucao-problemas':'Consulta','solidcraft-desktop':'Integração','mcp-desktop':'Integração',instalacao:'Consulta',glossario:'Consulta','referencia-campos':'Consulta'};
 export function renderManual(language='pt'){
  if(!Object.hasOwn(manualLanguages,language))throw Error('Unsupported manual language');
  const edition=additionalEditions[language];
@@ -70,7 +71,7 @@ export function renderManual(language='pt'){
  });
  const rotary=rotaryEditions[language];
  const postChapters=[postEditorChapter(language),fanucChapter(language,fanuc.toString('utf8')),...postTables(language)];
- const all=[...source,...rotary,...postChapters,newsChapters[language],referenceChapter(language,[...source,...rotary,...postChapters])],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
+ const all=[...source,unitChapter(language),...rotary,...postChapters,newsChapters[language],referenceChapter(language,[...source,...rotary,...postChapters])],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
  if(byId.size!==all.length||byId.size!==order.length||order.some(id=>!byId.has(id)))throw Error('Incomplete or repeated manual chapters');
  const expand=html=>html.replaceAll('{{example:fanuc}}','data:application/json;base64,'+fanuc.toString('base64')).replaceAll('{{example:siemens}}','data:application/json;base64,'+siemens.toString('base64')).replaceAll('{{rotary-zero}}',()=>rotaryDatum(language)).replaceAll('{{example:rosette}}','data:application/dxf;base64,'+exampleDXF).replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,edition?.diagrams??(language==='en'?enDiagrams:esDiagrams))).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{
   const caption=(pictureCaptions[id]??linkingCaptions[id])?.[language];
@@ -81,7 +82,7 @@ export function renderManual(language='pt'){
   if(bytes[0]!==255||bytes[1]!==216)throw Error('Invalid manual screenshot: '+id);
   return '<figure class="capture"><button type="button" class="enlarge" aria-haspopup="dialog" title="'+escape(zoomLabels[language])+'"><img src="data:image/jpeg;base64,'+bytes.toString('base64')+'" alt="'+escape(caption)+'" loading="lazy"><span aria-hidden="true">⤢</span></button><figcaption>'+escape(caption)+'</figcaption></figure>';
  }).replace(/<table(\s[^>]*)?>[\s\S]*?<\/table>/g,table=>'<div class="table-wrap">'+table+'</div>');
- const chapters=order.map(id=>({...byId.get(id),group:postChapters.includes(byId.get(id))?postGroup(language):rotary.includes(byId.get(id))?rotaryGroups[language]:groups[id]??'Operações',html:expand(byId.get(id).html)}));
+ const chapters=order.map(id=>({...byId.get(id),group:postChapters.includes(byId.get(id))?postGroup(language):rotary.includes(byId.get(id))?rotaryGroups[language]:groups[id]??'Operações',html:expand(unitNote(language,id)+byId.get(id).html)}));
  let lastGroup='';const navigation=chapters.map(chapter=>{const heading=chapter.group!==lastGroup?'<p class="nav-label">'+escape(chapter.group)+'</p>':'';lastGroup=chapter.group;return heading+`<a href="#${chapter.id}" data-chapter="${chapter.id}">${escape(chapter.title)}</a>`;}).join('');
  const description={
   tr:'Oficina CAM resimli kullanıcı kılavuzu. Üç ve dört eksende işleme, CAD, takım yolları, kabartma, delme, simülasyon ve G kodu.',

@@ -70,7 +70,7 @@ assert.deepEqual(dxfPaths(drawing).map(p=>p.kind),['closed','closed']);
 for(const language of languages){
  const {html,chapters,diagrams,fields}=built[language];
  assert.match(html,new RegExp('<html lang="'+(language==='pt'?'pt-BR':language)+'">'));
- assert.equal(chapters.length,43,language+': complete manual, including generated field reference');
+ assert.equal(chapters.length,44,language+': complete manual, including generated field reference');
  assert.ok(html.includes('download="Rosette.dxf" href="data:application/dxf;base64,'+example.toString('base64')+'"'),language+': exercise drawing available offline');
  assert.doesNotMatch(html,/\{\{example:/);
  const versions=chapters.filter(({id})=>id.startsWith('novidades'));
@@ -320,4 +320,4 @@ try{
  fs.rmSync(output,{recursive:true,force:true});
 }
 assert.throws(()=>renderManual('ja'),/Unsupported manual language/);
-console.log('PASS: PT/EN/ES/DE/IT/FR/TR complete standalone manual builds, 43 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES/DE/IT/FR/TR complete standalone manual builds, 44 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
