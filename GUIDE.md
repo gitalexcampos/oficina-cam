@@ -1,8 +1,8 @@
-# Oficina CAM 0.97.1 project guide
+# Oficina CAM 0.98.0 project guide
 
 Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 or continuous four-axis machining before importing your work. Calculate toolpaths, inspect material removal and preview controller-specific G-code.
 
-**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.97.1](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1)
+**[Open Oficina CAM](https://app.oficinacam.com/)** · [Website](https://www.oficinacam.com/) · [Desktop downloads](https://github.com/gitalexcampos/oficina-cam/releases/latest) · [Version 0.98.0](https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0)
 
 ## Illustrated manuals
 
@@ -10,10 +10,11 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 Use **Help → Documentation** for the manual in the current interface language. Russian uses the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
-## What’s new in 0.97.1
+## What’s new in 0.98.0
 
-- [Export selected XYZ operations](#operation-sequence-and-g-code) as a numbered set of NC files in machining order.
-- Choose **Türkçe** for the interface and the [illustrated Turkish manual](https://app.oficinacam.com/manual-tr.html).
+- **Millimeters and inches.** Choose one display unit per project. Type fractions or explicit units such as `1/4 in` or `6.35 mm`. Select the NC output unit separately for compatible posts.
+- **[Continuous ramp in 2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo-rampa).** Set the maximum drop per revolution, angle and ramp feed, then finish with one to ten laps at final depth.
+- Native form controls now follow the dark theme for improved legibility.
 
 ### Also introduced in 0.97.0
 
@@ -21,7 +22,7 @@ Use **Help → Documentation** for the manual in the current interface language.
 - Choose Clearance Height or supported machine return methods. Native Estlcam adds optional M6 formats, auxiliary outputs and a pause for manual RPM adjustment.
 - Set lead-ins and lead-outs, finish pockets individually in 2D and 3D Roughing and inspect improved Scallop coverage and 3D Parallel transfers.
 
-[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.97.1.md)
+[Illustrated tour](https://app.oficinacam.com/manual-en.html#novidades) · [Release notes](docs/releases/release-notes-0.98.0.md)
 
 ## Four-axis setup
 

@@ -107,6 +107,10 @@ export const operationChapters = [
 {{diagram:contorno-externo}}
 <h2 id="contorno-externo-comportamento">Sınırı seçin</h2>
 <p>Tüm siluet, cep, yüz veya vektör profili kullanın. STEP yüzünde birden fazla halka varsa kesilecek olanı ayrıca seçin. İç delikle dış çevreyi ayırt edin. Takım yolu, kesici merkezine göre telafi edilir.</p>
+<h2 id="contorno-externo-rampa">Sürekli rampa</h2>
+<p>Kapalı bir iç veya dış profil için Pasolar sekmesinde Sürekli rampa seçeneğini kullanın. Rampa için uygun, kesici boyu tüm derinliğe yeterli düz, köşe radyüslü veya düz uçlu konik parmak freze seçin.</p>
+<p>5 mm derinlik için tur başına 0,5 mm, en fazla 2° açı ve bir finiş turu ayarlayın. Rampa ilerlemesini takıma göre seçin. Telafi edilmiş çevre yeterliyse takım geri çekilmeden 10 turda iner ve 11. turu sabit Z seviyesinde tamamlar. Kısa profillerde açı sınırı daha fazla tur gerektirebilir. Derinlik eşit dağıtılır.</p>
+<p>Hesaplamadan sonra gerçek iniş miktarını, tur sayısını ve tahmini süreyi kontrol edin. Tutma köprülerindeki yükselmeleri ve profiller arası geçişleri simüle edin. 1 ile 10 arasında finiş turu seçebilirsiniz. Tek tek seçilen çizgilerde bu mod kullanılamaz.</p>
 <h2 id="contorno-externo-passadas">Taraf, ofset ve pasolar</h2>
 <p>Ek ofset başlangıçta kapalıdır. Ø20 mm sınırda 2 mm iç ofset Ø16 mm, dış ofset Ø24 mm hedef verir. Ardından takım yarıçapı uygulanır. Ofset sınırı yok ederse daha küçük değer kullanın. Katman adımı ve rampa için yeterli uzunluk bırakın.</p>
 <h2 id="contorno-externo-linhas">Çizgiler ve yandan kesen takımlar</h2>

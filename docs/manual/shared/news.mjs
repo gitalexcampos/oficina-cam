@@ -2,8 +2,13 @@
 export const newsChapters={
  tr:{
  id:"novidades",title:"Yenilikler",
- summary:"Oficina CAM 0.97.1 · Takım sırasına göre NC dosyalarını dışa aktarın. Artık hem arayüzü hem de bu kılavuzu Türkçe kullanabilirsiniz.",
- html:`<h2 id="novidades-arquivos">Takım değişimlerinde ayrı programlar oluşturun</h2>
+ summary:"Oficina CAM 0.98.0 · Milimetre, inç ve 2B Konturda sürekli rampa",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Projedeki tüm kurulumlar için tek bir birim seçin. Uzunluk alanına 1/4 in veya 6,35 mm yazın. G kodu çıkış birimini ayrıca seçin ve son işlemci ile tezgâhın bu birimi desteklediğini doğrulayın.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Sürekli rampa</a></h2>
+<p>5 mm derinlik için tur başına 0,5 mm, en fazla 2° açı ve bir finiş turu ayarlayın. Rampa ilerlemesini takıma göre seçin. Telafi edilmiş çevre yeterliyse takım geri çekilmeden 10 turda iner ve 11. turu sabit Z seviyesinde tamamlar. Kısa profillerde açı sınırı daha fazla tur gerektirebilir. Derinlik eşit dağıtılır.</p>
+<p><strong>Diğer özellikler</strong></p>
+<h2 id="novidades-arquivos">Takım değişimlerinde ayrı programlar oluşturun</h2>
 <p>Bir XYZ kurulumunda <a href="#gcode-por-ferramenta">takım başına bir dosya</a> seçiliyken <strong>T1 → T2 → T1</strong> sırası için 01, 02 ve 03 olarak numaralandırılmış üç ayrı program oluşturulur. Tarayıcı ve taşınabilir sürümde ZIP dosyasını çıkarın. Masaüstünde hedef klasörü seçin. Her dosyayı önizleyin ve numara sırasına uyun.</p>
 <h2 id="novidades-turco">Türkçe arayüz ve kılavuz</h2>
 <p>Başlangıç penceresinde veya üst çubukta <strong>Türkçe</strong> seçin. Tercihiniz kaydedilir. Bu kılavuzu <strong>Yardım → Kullanım kılavuzu</strong> ile açın. Türkçe arayüzde yerleşik son işlemcilerin <a href="#gcode-idioma">NC yorumları</a> İngilizce kalır.</p>
@@ -14,12 +19,17 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Yaklaşmayı planlayın ve çıkışı inceleyin</h2>
 <p><a href="#operacoes-ligacoes">Bağlantılar</a> sekmesinde giriş ve çıkışları belirleyin. Birbirinden uzak ceplerde 2B veya 3B kaba işleme sırasında her bölgeyi ayrı ayrı bitirin. Kesmeden önce aktarmaları simülasyonda kontrol edin.</p>
 <p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik son işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.97.1 ↗</a></p>`
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.98.0 ↗</a></p>`
 },
  en:{
  id:"novidades",title:"What’s new",
- summary:"Oficina CAM 0.97.1 · Export NC files in tool order and use the interface and manual in Turkish.",
- html:`<h2 id="novidades-arquivos">Split files without changing the order of cuts</h2>
+ summary:"Oficina CAM 0.98.0 · Millimeters, inches and continuous ramping in 2D Contour",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Choose one unit for all setups in the project. Enter 1/4 in or 6.35 mm in a length field. Choose the NC output unit separately and check that the post and machine support it.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Continuous ramp</a></h2>
+<p>For a 5 mm drop, set 0.5 mm per turn, a maximum angle of 2° and one finishing lap. Set the ramp feed for the tool. If the compensated perimeter allows it, the tool descends over 10 turns without retracting between them and completes lap 11 at constant Z. A short contour can require extra turns to respect the angle limit. The drop is distributed evenly.</p>
+<p><strong>Other features</strong></p>
+<h2 id="novidades-arquivos">Split files without changing the order of cuts</h2>
 <p>In one XYZ setup, use <a href="#gcode-por-ferramenta">one file per tool</a>. The sequence <strong>T1 → T2 → T1</strong> produces three numbered programs. Extract the ZIP in the web or portable edition. In the desktop app, choose a folder. Preview each file and run them in numerical order.</p>
 <h2 id="novidades-turco">Turkish interface and manual</h2>
 <p>Select <strong>Türkçe</strong> at startup or in the top bar. The app saves your preference. Open <strong>Yardım → Kullanım kılavuzu</strong> (Help → Documentation) for the Turkish manual. With Turkish selected, the built-in posts keep <a href="#gcode-idioma">NC comments</a> in English.</p>
@@ -30,13 +40,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Plan the approach and inspect the exit</h2>
 <p>Use <a href="#operacoes-ligacoes">Linking</a> to place lead-ins and lead-outs. For distant pockets, finish one region at a time in 2D or 3D Roughing. Check the transfers in the simulation before cutting.</p>
 <p><a href="#furacao-escolher">Hole operations</a> · <a href="#pos-operacoes">Native posts (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Check G54 Z0 and A0 for 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Desktop downloads · 0.98.0 ↗</a></p>
 `
 },
  pt:{
  id:"novidades",title:"Novidades",
- summary:"Oficina CAM 0.97.1 · Exporte arquivos NC na ordem das ferramentas e use a interface e o manual em turco.",
- html:`<h2 id="novidades-arquivos">Separe os arquivos sem alterar a ordem dos cortes</h2>
+ summary:"Oficina CAM 0.98.0 · Milímetros, polegadas e rampa contínua no Contorno 2D",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Escolha uma unidade para todas as configurações do projeto. Digite 1/4 in ou 6,35 mm em um campo de comprimento. Na exportação, confira a unidade do G-code separadamente e verifique se o pós e a máquina a aceitam.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa contínua</a></h2>
+<p>Para descer 5 mm, defina 0,5 mm por volta, ângulo máximo de 2° e uma volta de acabamento. Ajuste o avanço da rampa à ferramenta. Se o perímetro compensado permitir, a fresa desce em 10 voltas sem retrair entre elas e completa a 11ª em Z constante. Em perfis curtos, o limite de ângulo pode exigir mais voltas. A descida é distribuída igualmente.</p>
+<p><strong>Outros recursos</strong></p>
+<h2 id="novidades-arquivos">Separe os arquivos sem alterar a ordem dos cortes</h2>
 <p>Em uma configuração XYZ, escolha <a href="#gcode-por-ferramenta">um arquivo por ferramenta</a>. A sequência <strong>T1 → T2 → T1</strong> gera três programas numerados. Na web e na versão portátil, extraia os arquivos do ZIP. No desktop, escolha uma pasta. Confira cada prévia e execute na ordem numérica.</p>
 <h2 id="novidades-turco">Interface e manual em turco</h2>
 <p>Selecione <strong>Türkçe</strong> na janela inicial ou na barra superior. O aplicativo salva a preferência. No menu <strong>Yardım → Kullanım kılavuzu</strong> (Ajuda → Documentação), abra o manual em turco. Nessa interface, os <a href="#gcode-idioma">comentários NC</a> dos pós nativos ficam em inglês.</p>
@@ -47,13 +62,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planeje a entrada e confira a saída</h2>
 <p>Use a aba <a href="#operacoes-ligacoes">Ligações</a> para posicionar entradas e saídas. Para cavidades distantes, termine uma região de cada vez no Desbaste 2D ou 3D. Confira os deslocamentos na simulação antes de usinar.</p>
 <p><a href="#furacao-escolher">Operações de furos</a> · <a href="#pos-operacoes">Pós nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Confira G54 Z0 e A0 em 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Downloads para desktop · 0.98.0 ↗</a></p>
 `
 },
  es:{
  id:"novidades",title:"Novedades",
- summary:"Oficina CAM 0.97.1 · Exporta archivos NC en el orden de las herramientas y usa la interfaz y el manual en turco.",
- html:`<h2 id="novidades-arquivos">Separa los archivos sin cambiar el orden de los cortes</h2>
+ summary:"Oficina CAM 0.98.0 · Milímetros, pulgadas y rampa continua en Contorno 2D",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Elige una unidad para todas las configuraciones del proyecto. Escribe 1/4 in o 6,35 mm en un campo de longitud. Elige por separado la unidad del código G y comprueba que el postprocesador y la máquina la admitan.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa continua</a></h2>
+<p>Para bajar 5 mm, define 0,5 mm por vuelta, un ángulo máximo de 2° y una vuelta de acabado. Ajusta el avance de rampa a la fresa. Si el perímetro compensado lo permite, la herramienta baja en 10 vueltas sin retraerse entre ellas y completa la undécima a Z constante. En contornos cortos el ángulo puede exigir más vueltas. El descenso se reparte por igual.</p>
+<p><strong>Otras funciones</strong></p>
+<h2 id="novidades-arquivos">Separa los archivos sin cambiar el orden de los cortes</h2>
 <p>En una configuración XYZ, elige <a href="#gcode-por-ferramenta">un archivo por herramienta</a>. La secuencia <strong>T1 → T2 → T1</strong> genera tres programas numerados. En la web y la edición portátil, extrae los archivos del ZIP. En la aplicación de escritorio, elige una carpeta. Revisa cada vista previa y sigue el orden numérico.</p>
 <h2 id="novidades-turco">Interfaz y manual en turco</h2>
 <p>Selecciona <strong>Türkçe</strong> al iniciar o en la barra superior. La aplicación guarda la preferencia. Abre <strong>Yardım → Kullanım kılavuzu</strong> (Ayuda → Documentación) para consultar el manual en turco. Con esta interfaz, los <a href="#gcode-idioma">comentarios NC</a> de los posprocesadores nativos se mantienen en inglés.</p>
@@ -64,13 +84,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Planifica la entrada y comprueba la salida</h2>
 <p>Usa <a href="#operacoes-ligacoes">Enlaces</a> para ubicar entradas y salidas. En el desbaste 2D o 3D puedes terminar una cavidad antes de pasar a la siguiente. Comprueba los desplazamientos en la simulación.</p>
 <p><a href="#furacao-escolher">Operaciones de agujeros</a> · <a href="#pos-operacoes">Posprocesadores nativos (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Comprueba G54 Z0 y A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Descargas de escritorio · 0.98.0 ↗</a></p>
 `
 },
  fr:{
  id:"novidades",title:"Nouveautés",
- summary:"Oficina CAM 0.97.1 · Exportez les fichiers CN dans l’ordre des outils et utilisez l’interface et le manuel en turc.",
- html:`<h2 id="novidades-arquivos">Répartir les fichiers sans changer l’ordre des coupes</h2>
+ summary:"Oficina CAM 0.98.0 · Millimètres, pouces et rampe continue en Contour 2D",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Choisissez une unité pour toutes les configurations du projet. Saisissez 1/4 in ou 6,35 mm dans un champ de longueur. Choisissez séparément l’unité du code G et vérifiez sa compatibilité avec le post-processeur et la machine.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampe continue</a></h2>
+<p>Pour descendre de 5 mm, réglez 0,5 mm par tour, un angle maximal de 2° et un tour de finition. Adaptez l’avance en rampe à la fraise. Si le périmètre compensé le permet, la fraise descend en 10 tours sans retrait intermédiaire puis effectue le onzième à Z constant. Un profil court peut imposer davantage de tours pour respecter l’angle. La descente est répartie uniformément.</p>
+<p><strong>Autres fonctions</strong></p>
+<h2 id="novidades-arquivos">Répartir les fichiers sans changer l’ordre des coupes</h2>
 <p>Dans un seul montage XYZ, choisissez <a href="#gcode-por-ferramenta">un fichier par outil</a>. La séquence <strong>T1 → T2 → T1</strong> produit trois programmes numérotés. Dans le navigateur ou la version portable, décompressez le ZIP. Dans l’application de bureau, choisissez un dossier. Consultez chaque aperçu et exécutez les fichiers dans l’ordre numérique.</p>
 <h2 id="novidades-turco">Interface et manuel en turc</h2>
 <p>Choisissez <strong>Türkçe</strong> au démarrage ou dans la barre supérieure. L’application mémorise ce choix. Ouvrez <strong>Yardım → Kullanım kılavuzu</strong> (Aide → Documentation) pour lire le manuel en turc. Avec cette interface, les <a href="#gcode-idioma">commentaires CN</a> des postprocesseurs intégrés restent en anglais.</p>
@@ -81,13 +106,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Préparer l’entrée et vérifier la sortie</h2>
 <p>Placez les entrées et sorties dans <a href="#operacoes-ligacoes">Liaisons</a>. En ébauche 2D ou 3D, terminez une poche avant de passer à la suivante si elles sont éloignées. Vérifiez les déplacements dans la simulation.</p>
 <p><a href="#furacao-escolher">Usinage des trous</a> · <a href="#pos-operacoes">Postprocesseurs natifs (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Vérifier G54 Z0 et A0 en 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Téléchargements pour ordinateur · 0.98.0 ↗</a></p>
 `
 },
  de:{
  id:"novidades",title:"Neuigkeiten",
- summary:"Oficina CAM 0.97.1 · NC-Dateien in Werkzeugreihenfolge ausgeben und die Oberfläche sowie das Handbuch auf Türkisch nutzen.",
- html:`<h2 id="novidades-arquivos">Dateien aufteilen und die Bearbeitungsreihenfolge beibehalten</h2>
+ summary:"Oficina CAM 0.98.0 · Millimeter, Zoll und kontinuierliche Rampe in 2D-Kontur",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Eine Einheit gilt für alle Aufspannungen im Projekt. Geben Sie 1/4 in oder 6,35 mm in ein Längenfeld ein. Wählen Sie die Ausgabeeinheit des NC-Programms separat und prüfen Sie, ob Postprozessor und Maschine sie unterstützen.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Kontinuierliche Rampe</a></h2>
+<p>Stellen Sie für 5 mm Tiefe maximal 0,5 mm pro Umlauf, 2° und einen Schlichtumlauf ein. Passen Sie den Rampenvorschub an. Bei ausreichender korrigierter Bahnlänge senkt sich der Fräser in 10 Umläufen ohne Rückzug ab und fährt den elften bei konstantem Z. Kurze Konturen können wegen der Winkelgrenze mehr Umläufe erfordern. Die Tiefe wird gleichmäßig aufgeteilt.</p>
+<p><strong>Weitere Funktionen</strong></p>
+<h2 id="novidades-arquivos">Dateien aufteilen und die Bearbeitungsreihenfolge beibehalten</h2>
 <p>Verwenden Sie für eine XYZ-Aufspannung <a href="#gcode-por-ferramenta">eine Datei pro Werkzeug</a>. Aus <strong>T1 → T2 → T1</strong> entstehen drei nummerierte Programme. Entpacken Sie im Browser und in der portablen Ausgabe das ZIP-Archiv. Wählen Sie in der Desktop-App einen Ordner. Prüfen Sie jede Vorschau und führen Sie die Dateien in der nummerierten Reihenfolge aus.</p>
 <h2 id="novidades-turco">Türkische Oberfläche und türkisches Handbuch</h2>
 <p>Wählen Sie beim Start oder in der oberen Leiste <strong>Türkçe</strong>. Die App speichert Ihre Wahl. Unter <strong>Yardım → Kullanım kılavuzu</strong> (Hilfe → Dokumentation) öffnen Sie das türkische Handbuch. Die integrierten Postprozessoren geben die <a href="#gcode-idioma">NC-Kommentare</a> bei türkischer Oberfläche auf Englisch aus.</p>
@@ -98,13 +128,18 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Anfahrt planen und Abfahrt prüfen</h2>
 <p>Legen Sie unter <a href="#operacoes-ligacoes">Verbindungen</a> die Ein- und Austritte fest. Bei weit auseinanderliegenden Taschen können Sie beim 2D- und 3D-Schruppen jede Tasche einzeln fertigstellen. Prüfen Sie die Verfahrwege in der Simulation.</p>
 <p><a href="#furacao-escolher">Bohrungsbearbeitung</a> · <a href="#pos-operacoes">Native Postprozessoren (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">G54 Z0 und A0 bei 3+1 prüfen</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Desktop-Downloads · 0.98.0 ↗</a></p>
 `
 },
  it:{
  id:"novidades",title:"Novità",
- summary:"Oficina CAM 0.97.1 · Esporta i file NC in ordine di utensile e usa l’interfaccia e il manuale in turco.",
- html:`<h2 id="novidades-arquivos">Dividi i file mantenendo l’ordine dei tagli</h2>
+ summary:"Oficina CAM 0.98.0 · Millimetri, pollici e rampa continua in Contorno 2D",
+ html:`<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Scegli una sola unità per tutte le configurazioni del progetto. Inserisci 1/4 in o 6,35 mm in un campo di lunghezza. Scegli separatamente l’unità del codice G e verificane la compatibilità con il post-processore e la macchina.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa continua</a></h2>
+<p>Per scendere di 5 mm imposta 0,5 mm per giro, angolo massimo di 2° e un giro di finitura. Adatta l’avanzamento in rampa alla fresa. Se il perimetro compensato lo consente, la fresa scende in 10 giri senza retrazioni intermedie e completa l’undicesimo a Z costante. Sui profili corti il limite angolare può richiedere più giri. La discesa è distribuita uniformemente.</p>
+<p><strong>Altre funzioni</strong></p>
+<h2 id="novidades-arquivos">Dividi i file mantenendo l’ordine dei tagli</h2>
 <p>In un singolo piazzamento XYZ usa <a href="#gcode-por-ferramenta">un file per utensile</a>. La sequenza <strong>T1 → T2 → T1</strong> genera tre programmi numerati. Nel browser e nella versione portatile estrai i file dallo ZIP. Nell’app desktop scegli una cartella. Controlla ogni anteprima ed esegui i file in ordine numerico.</p>
 <h2 id="novidades-turco">Interfaccia e manuale in turco</h2>
 <p>Scegli <strong>Türkçe</strong> all’avvio o nella barra superiore. L’app salva la preferenza. Apri <strong>Yardım → Kullanım kılavuzu</strong> (Aiuto → Documentazione) per consultare il manuale in turco. I <a href="#gcode-idioma">commenti NC</a> dei post-processori integrati restano in inglese con l’interfaccia turca.</p>
@@ -115,7 +150,7 @@ export const newsChapters={
 <h2 id="novidades-simulacao">Pianificare l’ingresso e controllare l’uscita</h2>
 <p>Usa <a href="#operacoes-ligacoes">Collegamenti</a> per posizionare ingressi e uscite. Nella sgrossatura 2D o 3D puoi finire una tasca prima di passare alla successiva se sono distanti. Verifica gli spostamenti nella simulazione.</p>
 <p><a href="#furacao-escolher">Lavorazione dei fori</a> · <a href="#pos-operacoes">Postprocessor nativi (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Controlla G54 Z0 e A0 in 3+1</a></p>
-<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1" target="_blank" rel="noopener noreferrer">Download per desktop · 0.97.1 ↗</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0" target="_blank" rel="noopener noreferrer">Download per desktop · 0.98.0 ↗</a></p>
 `
 }
 };

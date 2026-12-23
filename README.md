@@ -31,12 +31,13 @@
   <a href="https://github.com/gitalexcampos/oficina-cam/issues">Issues</a>
 </p>
 
-## New in 0.97.1
+## New in 0.98.0
 
-- **Export one file per tool.** Keep XYZ operations in order, even when a tool returns later in the job. Preview the numbered programs and save them as a ZIP in the browser or to a folder on desktop.
-- **Türkçe.** Select Turkish at startup or beside Help. Open the [Turkish manual](https://app.oficinacam.com/manual-tr.html) for illustrated instructions.
+- **Millimeters and inches.** Choose one display unit per project. Type fractions or explicit units such as `1/4 in` or `6.35 mm`. Select the NC output unit separately for compatible posts.
+- **[Continuous ramp in 2D Contour](https://app.oficinacam.com/manual-en.html#contorno-externo-rampa).** Set the maximum drop per revolution, angle and ramp feed, then finish with one to ten laps at final depth.
+- Native form controls now follow the dark theme for improved legibility.
 
-[Release notes](docs/releases/release-notes-0.97.1.md)
+[Release notes](docs/releases/release-notes-0.98.0.md)
 
 ## Features
 

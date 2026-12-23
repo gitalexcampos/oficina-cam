@@ -1,4 +1,4 @@
-OFICINA CAM 0.97.1
+OFICINA CAM 0.98.0
 Guia rápido em português
 
 O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados ou rotação contínua. Escolha o modo antes de importar o modelo e confira os percursos e a simulação antes de exportar.
@@ -6,7 +6,7 @@ O Oficina CAM permite planejar trabalhos em três eixos, quatro eixos indexados 
 Abrir o aplicativo             https://app.oficinacam.com/
 Site do projeto                https://www.oficinacam.com/
 Instaladores para desktop      https://github.com/gitalexcampos/oficina-cam/releases/latest
-Arquivos da versão 0.97.1      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.97.1
+Arquivos da versão 0.98.0      https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.98.0
 
 MANUAIS ILUSTRADOS
 
@@ -20,10 +20,11 @@ Türkçe       https://app.oficinacam.com/manual-tr.html
 
 Ajuda → Documentação abre o manual do idioma escolhido. Em russo, o manual abre em inglês. O aplicativo começa em inglês quando não há preferência salva. Escolha o idioma na janela inicial, ao lado de Ajuda ou nas Configurações do aplicativo. Cada navegador, perfil e instalação desktop guarda a própria preferência.
 
-NOVIDADES DA VERSÃO 0.97.1
+NOVIDADES DA VERSÃO 0.98.0
 
-- Exporte a sequência XYZ em arquivos numerados por ferramenta, preservando a ordem das operações.
-- Selecione Türkçe na interface para consultar o novo manual ilustrado em turco.
+- Use milímetros ou polegadas no projeto, digite frações e escolha a unidade de saída do G-code nos pós compatíveis.
+- No Contorno 2D, ajuste a rampa contínua por volta e finalize em profundidade constante.
+- Os controles de formulário agora acompanham o tema escuro.
 
 TAMBÉM NA VERSÃO 0.97.0
 
