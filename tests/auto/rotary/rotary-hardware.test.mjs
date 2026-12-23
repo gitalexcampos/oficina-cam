@@ -7,6 +7,7 @@ import {cylindricalFrame} from '../../../src/cam/rotary/rotary-trace-simulation.
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {projectViewDirection} from '../../../src/ui/view-cube.js';
+import {displayLength} from '../../../src/ui/unit-display.js';
 
 const c={length:80,width:34,height:34,shape:'cylinder'};
 const a={side:'x-',chuck:{diameter:60,length:25},jaws:{count:4,phase:0,depth:9,gripDiameter:34,width:9,height:16},
@@ -99,7 +100,7 @@ assert.deepEqual(a,initial);
   ctx.measureText=t=>({width:t.length*6});
   ctx.fillText=(t,x,y)=>{if(t.includes(' · G54 '))labels.push(t);};
   ctx.fillRect=(x,y,w,h)=>backplates.push({x,y,w,h});
-  const W=820,H=680,drawLimits=runInNewContext(drawCode+';drawLimits',{ctx,W,H,translateText:x=>x,simActive:true});
+  const W=820,H=680,drawLimits=runInNewContext(drawCode+';drawLimits',{ctx,W,H,displayLength,translateText:x=>x,simActive:true});
   const p={rotarySides:{left:11,right:9},safe:12};
   const active={p,limits:{top:0,bottom:-34}};
   const sim={config:c,result:{origin:{position:[40,17,-17]},operations:[{result:active}]},

@@ -56,7 +56,7 @@ import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,c
 import {buildArea,restrictArea} from './2d/area.js';
 import {ncTranslator} from '../postprocessors/nc-language.js';
 import {ncHeaderMessages} from './nc-header-messages.js';
-import {getPostProcessor,postOutputLine,postProcessLines,ncMotionComment,ncHeaderLines,checkPostOptions,coolantLines} from '../postprocessors/post-processors.js';
+import {getPostProcessor,postOutputLine,postProcessLines,ncMotionComment,ncHeaderLines,checkPostOptions,coolantLines,assertNcUnits,ncOutputFormat} from '../postprocessors/post-processors.js';
 import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance} from '../safety/fixtures.js';
 import {createFixtureObstacles} from '../safety/fixture-obstacles.js';
 import {applyFixtureAvoidance} from '../safety/fixture-paths.js';
@@ -67,20 +67,27 @@ import {withMachineHolder,machineHolderResultMatches} from '../machines/machine-
 import {generateScallop,validateScallop} from './3d/scallop.js';
 import {generateZContour,validateZContour,Z_CONTOUR_PRECLEAR_MESSAGE} from './3d/z-contour.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from '../geometry/model-dimensions.js';
-export function parseSTL(buffer){
+export function parseSTL(buffer){return readSTLSource(buffer).asMillimeters();}
+export function readSTLSource(buffer){
  const v=new DataView(buffer), out=[]; let n=buffer.byteLength>=84?v.getUint32(80,true):0;
  if(n>0 && 84+n*50===buffer.byteLength){if(n>250000)throw Error('Limite: 250 mil triângulos.');for(let i=0;i<n;i++){let t=[];for(let j=0;j<9;j++)t.push(v.getFloat32(84+i*50+12+j*4,true));out.push(t);}}
  else {const s=new TextDecoder().decode(buffer), re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g;let m,a=[];while((m=re.exec(s))){a.push(+m[1],+m[2],+m[3]);if(a.length===9){out.push(a);a=[];}if(out.length>250000)throw Error('Limite: 250 mil triângulos.');}if(a.length)throw Error('STL incompleto.');}
- if(!out.length||out.some(t=>t.some(x=>!Number.isFinite(x))))throw Error('STL inválido ou vazio.');return normalize(out);
+ if(!out.length||out.some(t=>t.some(x=>!Number.isFinite(x))))throw Error('STL inválido ou vazio.');return prepareSourceMesh(out);
 }
-export function normalize(ts){
+export function normalize(ts){return prepareSourceMesh(ts).asMillimeters();}
+// STL has no unit metadata. Check physical limits only once a scale is known.
+// An extent below 0.001 source units can still be a valid size in inches.
+function prepareSourceMesh(ts){
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(const t of ts)for(let j=0;j<9;j++){
   const a=j%3;lo[a]=Math.min(lo[a],t[j]);hi[a]=Math.max(hi[a],t[j]);
  }
- const size=hi.map((v,i)=>v-lo[i]);
- if(size.some(x=>!Number.isFinite(x)||x<MODEL_MIN_DIMENSION_MM||x>MODEL_MAX_DIMENSION_MM))throw Error('Dimensões inválidas: use STL em mm, até '+MODEL_MAX_DIMENSION_MM+' mm.');
- return {triangles:ts.map(t=>t.map((v,i)=>v-(i%3===2?hi[2]:lo[i%3]))),size};
+ const extents=hi.map((v,i)=>v-lo[i]);
+ return {size:extents.slice(),asMillimeters(scale=1){
+  const size=extents.map(x=>x*scale);
+  if(size.some(x=>!Number.isFinite(x)||x<MODEL_MIN_DIMENSION_MM||x>MODEL_MAX_DIMENSION_MM))throw Error('Dimensões inválidas: use STL em mm, até '+MODEL_MAX_DIMENSION_MM+' mm.');
+  return {triangles:ts.map(t=>t.map((v,i)=>(v-(i%3===2?hi[2]:lo[i%3]))*scale)),size};
+ }};
 }
 // Absolute setup orientation from the original imported mesh. Rz * Ry * Rx;
 // the machining axes and the stock stay aligned with the machine XYZ axes.
@@ -480,9 +487,13 @@ export function pathMicroLiftRuns(result,index,origin=result.origin??resolveOrig
 }
 function* gcodeHeader(result,origin,hybridStops,options){
  const {p,adaptive3d:a3,contours,limits,area,face}=result,[ox,oy,oz]=origin.position;
- const f=n=>n.toFixed(3),safe=p.safe-oz,{language,indexed}=options;
+ const format=ncOutputFormat(options),f=format.description,angle=n=>n.toFixed(3),safe=p.safe-oz,{language,indexed}=options;
  const ascii=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 +/.-]/g,'').toUpperCase();
- const tr=ncTranslator(language,ncHeaderMessages);
+ const translate=ncTranslator(language,ncHeaderMessages);
+ const tr=format.inch?(key,...values)=>{
+  const text=translate(key,...values);
+  return (key==='microLift'?text.replace('0.300 MM',f(.3)+' IN'):text).replace(/\bMM\b/g,'IN');
+ }:translate;
  const comment=(key,...args)=>'('+tr(key,...args)+')';
  yield comment('prototype');
  if(p.operation==='bore'||p.operation==='thread'||p.operation==='screwSeat'||needsDrillPilot(p)){
@@ -502,7 +513,7 @@ function* gcodeHeader(result,origin,hybridStops,options){
   yield comment('layers',a3.mainLayers,a3.fineLayers,f(a3.resolution));
   yield comment('residual',a3.residualPercent.toFixed(1));
   yield comment('helix');
-  yield a3.strategy==='engagement'?comment('sideLimit',f(a3.engagementLimitDegrees)):comment('constantZ');
+  yield a3.strategy==='engagement'?comment('sideLimit',angle(a3.engagementLimitDegrees)):comment('constantZ');
   yield ncMotionComment(hybridStops?'hybrid':p.pathControl==='exact'?'exact':'continuous',options,p);
   yield comment(result.restMachining?.enabled?'rest':'independent');
   if(a3.strategy==='engagement'&&a3.unreachableContours)yield comment('unverified');
@@ -519,13 +530,13 @@ function* gcodeHeader(result,origin,hybridStops,options){
  if(p.operation==='vcarve')yield comment('vcarve',f(p.depth));
  if(p.operation==='trace')yield comment('trace',f(p.depth));
  if(p.operation==='parallel'){
-  yield comment('parallel',f(parallelFrame(p,origin).angle));
+  yield comment('parallel',angle(parallelFrame(p,origin).angle));
   if(result.links?.smoothLoops)yield comment('loops');
  }
  if(result.profile2d){
   const profile=result.profile2d;
   yield comment('profile',profile.layers,profile.radialPasses);
-  yield comment('ramp',f(profile.rampAngle));
+  yield comment('ramp',angle(profile.rampAngle));
   yield comment('tabs',profile.tabs,f(p.profileTabWidth??4),f(p.profileTabHeight??1));
  }
  if(result.mesh?.mode==='adaptive'){
@@ -547,11 +558,11 @@ function* gcodeHeader(result,origin,hybridStops,options){
  if(['profile2d','contours2d'].includes(p.operation)&&p.areaMode==='silhouette'){
   yield comment(p.silhouetteSide??(p.operation==='profile2d'?'outside':'inside'));
  }
- const tool=cutterComment(p,language);
- if(tool)yield tool;
+ const tool=cutterComment(p,language,format.inch?f:null);
+ if(tool)yield format.inch?'(IN / '+tool.slice(1):tool;
  if(!indexed)yield comment('userZero');
  if(result.orientation){
-  yield comment('orientation',result.orientation.map(f).join(' / '));
+  yield comment('orientation',result.orientation.map(angle).join(' / '));
   yield comment('setupRotation');
  }
  if(limits?.enabled){
@@ -595,7 +606,7 @@ function* gcodeHeader(result,origin,hybridStops,options){
  else if(indexed&&(options.indexedFixtureComment===''||/^\([^()\r\n]+\)$/.test(options.indexedFixtureComment))){
   if(options.indexedFixtureComment)yield options.indexedFixtureComment;
  }else yield comment('noFixtures');
- yield 'G21 G17 G90 G94 G40 G49 G80';
+ yield format.unit+' G17 G90 G94 G40 G49 G80';
  if(result.pathArcs?.some(list=>list?.length)||result.pathSmoothLinks?.some(link=>link?.arcs?.length)){
   yield 'G91.1';
   const multiPlane=result.pathArcs?.some(list=>list?.some(arc=>arc.plane&&arc.plane!=='G17'));
@@ -608,7 +619,7 @@ function* gcodeHeader(result,origin,hybridStops,options){
  }
  yield p.pathControl==='exact'?'G54 G61':'G54 G64';
  if(p.pathControl!=='exact'||hybridStops)yield ncMotionComment('cv',options,p);
- yield 'G0 Z'+f(safe);
+ yield 'G0 Z'+format.z(safe);
  yield 'S'+Math.round(p.rpm)+' M3';
  const mach3ms=getPostProcessor(options.postProcessor).id==='mach3'&&(options.drillDwellUnit==='milliseconds'||p.drillCycle==='dwell'&&p.drillDwellUnit==='milliseconds');
  yield mach3ms?'G4 P3000':'G4 P3';
@@ -616,25 +627,25 @@ function* gcodeHeader(result,origin,hybridStops,options){
 
 // Reference writer used when WebAssembly is unavailable. Share path traversal
 // and every arc, link, feed and exact-stop certificate with the native writer.
-function ncReferenceWriter(origin,safe){
- const oz=origin.position[2],f=value=>value.toFixed(3),feed=value=>f(motionFeedValue(value));
+function ncReferenceWriter(origin,safe,format){
+ const oz=origin.position[2],f=format.xyz,feed=value=>format.feed(motionFeedValue(value));
  let active='G17',lines=[];
  return {
-  rapidZ:z=>lines.push('G0 Z'+f(z-oz)),
+  rapidZ:z=>lines.push('G0 Z'+format.z(z-oz)),
   rapidXY(point){const [x,y]=toWork(point,origin);lines.push('G0 X'+f(x)+' Y'+f(y));},
-  plunge:(z,v)=>lines.push('G1 Z'+f(z-oz)+' F'+feed(v)),
+  plunge:(z,v)=>lines.push('G1 Z'+format.z(z-oz)+' F'+feed(v)),
   line(point,v,drill){
    const [x,y,z]=toWork(point,origin);
-   lines.push((drill?'G1':'G1 X'+f(x)+' Y'+f(y))+' Z'+f(z)+' F'+feed(v));
+   lines.push((drill?'G1':'G1 X'+f(x)+' Y'+f(y))+' Z'+format.z(z)+' F'+feed(v));
   },
   arc(arc,plane,v,rWord){
    if(active!==plane.code){lines.push(plane.code);active=plane.code;}
    const [x,y,z]=arc.endPoint;
-   const offsets=rWord?['R'+rWord]:arc.center.map((value,k)=>plane.offsets[k]+(value-arc.startPoint[plane.axes[k]]).toFixed(6));
-   lines.push((arc.clockwise?'G2':'G3')+' X'+f(x)+' Y'+f(y)+' Z'+f(z)+' '+offsets.join(' ')+' F'+feed(v));
+   const offsets=rWord?['R'+rWord]:arc.center.map((value,k)=>plane.offsets[k]+format.offset(value-arc.startPoint[plane.axes[k]]));
+   lines.push((arc.clockwise?'G2':'G3')+' X'+f(x)+' Y'+f(y)+' Z'+format.z(z)+' '+offsets.join(' ')+' F'+feed(v));
   },
   exact:value=>lines.push(value?'G61':'G64'),
-  finish(){if(active!=='G17')lines.push('G17');lines.push('G0 Z'+f(safe-oz),'M5','M30');},
+  finish(){if(active!=='G17')lines.push('G17');lines.push('G0 Z'+format.z(safe-oz),'M5','M30');},
   ready:()=>lines.length>=1000,
   flush(){const batch=lines;lines=[];return batch;}
  };
@@ -737,7 +748,7 @@ function* ncMotionLines(result,origin,hybridStops,writer,arcMode,dwellBlock=null
 }
 // G1 and F are modal in Mach3. Arcs always state G2/G3 and I/J explicitly;
 // returning to a line restores G1, including when its feed did not change.
-function* compactMach3Motion(lines){
+function* compactMach3Motion(lines,feedDigits){
  let motion=null,feed=null,position=[null,null,null];
  for(const line of lines){
   const command=line.match(/^(G0|G1|G2|G3)\s/);
@@ -752,7 +763,7 @@ function* compactMach3Motion(lines){
   // needs that feed if it differs from the controller's current modal value.
   if(hasAxis&&next.every((value,i)=>value===position[i]))continue;
   const output=[];if(motion!==mode||mode==='G2'||mode==='G3')output.push(mode);output.push(...words);
-  if(nextFeed!==feed&&nextFeed!==null)output.push('F'+nextFeed.toFixed(3));
+  if(nextFeed!==feed&&nextFeed!==null)output.push('F'+nextFeed.toFixed(feedDigits));
   if(output.length)yield output.join(' ');
   motion=mode;feed=nextFeed;position=next;
  }
@@ -853,6 +864,8 @@ export function* postOperationLines(result,options={},inProgram=false){
  if(result.jointProgram)throw Error('O desbaste e o acabamento exigem ferramentas diferentes. Recalcule o encaixe.');
  assertThreeAxisExport(result);
  const post=getPostProcessor(options.postProcessor);
+ assertNcUnits(post,options,options.indexed===true);
+ const format=ncOutputFormat(options);
  if(post.custom)throw Error('OFPOST · use gcodeLines / programGcodeLines');
  if(result.p.operation==='tap'||result.p.tool==='tap'||result.tapping){
   assertTapPost(post.id);
@@ -868,11 +881,12 @@ export function* postOperationLines(result,options={},inProgram=false){
   const tr=ncTranslator(options.language,ncHeaderMessages);
   function* rigid(){
    yield '('+tr('prototype')+')';
-   yield '('+tr('preparedBore',p.pilotDiameter.toFixed(3))+')';
-   yield '('+tr('threadGeometry',p.diameter.toFixed(3),p.threadPitch.toFixed(6),1,p.threadHand==='right'?'RH':'LH')+')';
-   yield* tappingBlocks(checked,toWork);
+   yield '('+tr('preparedBore',format.description(p.pilotDiameter))+')';
+   const thread=tr('threadGeometry',format.description(p.diameter),format.offset(p.threadPitch),1,p.threadHand==='right'?'RH':'LH');
+   yield '('+(format.inch?thread.replace(/\bMM\b/g,'IN'):thread)+')';
+   yield* tappingBlocks(checked,toWork,format);
   }
-  yield* postProcessLines(rigid(),post,p,options.language);
+  yield* postProcessLines(rigid(),post,p,options.language,false,null,format);
   return;
  }
  const nativeDrill=post.id==='masso'&&options.massoCycles===true&&result.p.operation==='drill'&&!options.indexed;
@@ -886,7 +900,10 @@ export function* postOperationLines(result,options={},inProgram=false){
   const work=point=>toWork(point,origin).map(v=>Number(v.toFixed(3)));
   if(rough)assertJointRoughAccess(result,point=>fromWork(work(point),origin));
   if(rough||isUndercutTool(result.p)&&result.dovetailTrace&&result.p.slotMode!=='hanger'||isLateralForm(result.p)&&result.formLateral)
-   lateralProof={paths:result.paths,work,rough,safeZ:Number((result.p.safe-origin.position[2]).toFixed(3))};
+   lateralProof={paths:result.paths,rough,safeZ:Number(format.z(result.p.safe-origin.position[2])),
+    // Compare the actual NC words against the certified path, in its output
+    // unit. The engagement and exit geometry above remains strictly metric.
+    work:point=>work(point).map((value,i)=>Number((i===2?format.z:format.xyz)(value)))};
  }
  const stops=(post.id==='mach3'||post.adaptMotion)?validatedHybridStops(result):null;
  const radius=options.ddcsArcs===true&&options.linearArcs!==true&&
@@ -894,10 +911,10 @@ export function* postOperationLines(result,options={},inProgram=false){
  const linearHelix=(result.p.operation==='bore'||result.p.operation==='thread'||result.p.operation==='screwSeat')&&!helixPostEnabled(post.id);
  const arcMode=radius?'radius':post.ddcs||linearHelix||options.linearArcs===true?'none':post.id==='estlcam'?'xy':'all';
  // The native writer has no positive-radius dialect.
- const native=radius||dwellBlock?null:createNcKernel(post,origin,result.p.safe);
+ const native=radius||dwellBlock||format.inch?null:createNcKernel(post,origin,result.p.safe);
  function* source(){
   yield* ncHeaderLines(gcodeHeader(result,origin,stops,inProgram?options:{...options,drillDwellUnit:undefined}),post,options.language);
-  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe),arcMode,dwellBlock);
+  if(!native)yield* ncMotionLines(result,origin,stops,ncReferenceWriter(origin,result.p.safe,format),arcMode,dwellBlock);
  }
  function* checkedSource(){
   for(const line of source()){if(!line.startsWith('('))postOutputLine(line,post,false,radius);yield line;}
@@ -906,11 +923,11 @@ export function* postOperationLines(result,options={},inProgram=false){
  // termination. New controllers also adapt the native motion stream.
  // Compress only the already checked, controller-specific XYZ stream.
  function adapt(stream,arcs){
-  const blocks=postProcessLines(stream,post,result.p,options.language,arcs,lateralProof);
-  return nativeDrill?massoDrillingLines(blocks,result):blocks;
+  const blocks=postProcessLines(stream,post,result.p,options.language,arcs,lateralProof,format);
+  return nativeDrill?massoDrillingLines(blocks,result,format):blocks;
  }
  let lines=post.id==='mach3'?source():checkedSource();
- if(!native)lines=compactMach3Motion(lines);
+ if(!native)lines=compactMach3Motion(lines,format.feedDigits);
  if(native&&(post.adaptMotion||post.id==='grbl'&&(isUndercutTool(result.p)||isLateralForm(result.p)))){
   function* combined(){yield* lines;yield* ncMotionLines(result,origin,stops,native,arcMode);}
   yield* adapt(combined(),false);return;
@@ -937,9 +954,9 @@ export function* gcodeLines(result,options={}){
   const lines=postOperationLines(result,options);
   if(post.id!=='estlcam')return coolantLines(lines,options.coolant);
   const origin=result.origin??resolveOrigin(result.modelSize,result.p);
-  return estlcamEquipment(lines,options,Number((result.p.safe-origin.position[2]).toFixed(3)));
+  return estlcamEquipment(lines,options,Number(ncOutputFormat(options).z(result.p.safe-origin.position[2])));
  };
- if(post.id!=='mach3')for(const line of emit()){/* Validate before streaming. */}
+ if(post.id!=='mach3'||options.outputUnit==='in')for(const line of emit()){/* Validate before streaming. */}
  yield* emit();
 }
 // Bounded chunks avoid retaining an object/string per NC command during export.

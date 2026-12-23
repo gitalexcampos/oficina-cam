@@ -1,4 +1,5 @@
 import {createReliefSession,reliefDimensions,reliefSource} from './relief-session.js';
+import {getProjectUnit} from '../ui/units.js';
 import {decodeReliefPNG16} from './relief-png.js';
 import {renderReliefMap,createReliefPreview} from './relief-preview.js';
 import {saveDownload} from '../desktop/desktop.js';
@@ -97,7 +98,7 @@ export function mountReliefEditor({dialog,doc,el,bitmap,buffer,context,cropValue
  let pickedMaterial=false;
  if(Array.from(material.options).some(o=>o.value===appearance.material))material.value=appearance.material;
  const number=id=>el(id).valueAsNumber;
- const format=value=>value.toLocaleString(getLanguage(),{maximumFractionDigits:3});
+ const format=value=>getProjectUnit()==='in'?String(value):value.toLocaleString(getLanguage(),{maximumFractionDigits:3});
  const view=doc.defaultView;
  let active=false,disposed=false,busy=false,valid=false,waiting=false,request=0,frame=0,timer;
  let session,dimensions,decoded,preview,meshDirty=false,mapDirty=false;

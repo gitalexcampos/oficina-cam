@@ -1345,7 +1345,7 @@
     },
     {
       "name": "export_gcode",
-      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Defaults to the project post (Mach3 for older projects); postProcessor optionally overrides it for this export only. GRBL, LinuxCNC, DDCS, Estlcam, MASSO G3 and FluidNC require one physical tool per file. Estlcam requires XYZ motion, a manual work zero, mm, mm/min and spindle start delay configured in the controller. Never writes a disk file or runs CNC code.",
+      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Uses the configured G-code unit (mm for legacy projects). The artifact reports outputUnit. Defaults to the project post (Mach3 for older projects); postProcessor optionally overrides it for this export only. GRBL, LinuxCNC, DDCS, Estlcam, MASSO G3 and FluidNC require one physical tool per file. Estlcam requires XYZ motion, a manual work zero, mm, mm/min and spindle start delay configured in the controller. Never writes a disk file or runs CNC code.",
       "inputSchema": {
         "type": "object",
         "properties": {

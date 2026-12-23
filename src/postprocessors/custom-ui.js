@@ -34,7 +34,7 @@ export function refreshCustomPosts(doc,post,language=doc.documentElement?.lang?.
  const note=doc.getElementById('custom-post-notice');
  if(note){
   note.hidden=!post.custom;
-  note.textContent=cpsMachineNotice(post.profile,language,false)||notices[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]||notices[1];
+  note.textContent=cpsMachineNotice(post.profile,language,doc.getElementById('output-unit')?.value==='project'?doc.getElementById('project-unit')?.value:doc.getElementById('output-unit')?.value)||notices[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]||notices[1];
  }
 }
 export function bindCustomPosts(doc,current,language,subscribe,report){

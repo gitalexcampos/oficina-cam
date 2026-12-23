@@ -1,5 +1,6 @@
 import {drillPauseMilliseconds} from '../cam/2d/drilling.js';
 import {motionFeedValue,toWork} from '../cam/engine.js';
+import {ncOutputFormat} from './post-processors.js';
 
 // MASSO mill, G81/G82, G98, G80: G98 returns to the initial Z, not R.
 // https://docs.masso.com.au/supported-g-codes/g82-drilling-canned-cycle-with-dwell
@@ -8,20 +9,21 @@ import {motionFeedValue,toWork} from '../cam/engine.js';
 // Match the actual (rounded) moves, not only the selected drilling cycle.
 // G83 is deliberately left expanded: Oficina measures each peck from the
 // opening, and feeds in again from R. Q alone doesn't guarantee both.
-export function* massoDrillingLines(lines,result){
+export function* massoDrillingLines(lines,result,format=ncOutputFormat()){
  const {p,paths,origin,drilling}=result;
  if(p.operation!=='drill'||!['simple','dwell'].includes(p.drillCycle)){yield* lines;return;}
  const invalid=()=>{throw Error('Percurso de furação alterado. Recalcule a operação.');};
  if(p.tool!=='drill'||!paths.length||paths.length!==drilling?.holes||paths.length!==p.drillHoles.length)invalid();
  const ms=p.drillCycle==='dwell'?drillPauseMilliseconds(p.drillDwell):0;
- const rounded=n=>Number(n.toFixed(3)),safe=rounded(p.safe-origin.position[2]),feed=motionFeedValue(p.feed);
+ const rounded=(n,axis)=>Number(axis===2?format.z(n):format.xyz(n));
+ const safe=rounded(p.safe-origin.position[2],2),feed=format.feed(motionFeedValue(p.feed));
  const blocks=lines[Symbol.iterator](),take=()=>blocks.next().value;
  const safeMove=line=>/^G0 Z-?\d+\.\d+$/.test(line)&&Number(line.slice(4))===safe;
- const modes=new Set(['G21','G17','G90','G94','G80','G54']);
+ const modes=new Set([format.unit,'G17','G90','G94','G80','G54']);
  let ready=false,index=0,currentFeed=0,initialZ=false;
  for(const line of blocks){
   if(!ready){
-   // The validated operation header includes G21 G17 G90 G94 G80 and
+   // The validated operation header includes units, G17 G90 G94 G80 and
    // spindle startup. Only consume the following motion stream.
    if(line==='G4 P3000'){
     if(modes.size)invalid();
@@ -47,14 +49,14 @@ export function* massoDrillingLines(lines,result){
   const drill=/^G1 Z(-?\d+\.\d+)(?: F(\d+\.\d+))?$/.exec(cut);
   if(!drill||Number(drill[1])!==z)invalid();
   if(drill[2]!==undefined)currentFeed=Number(drill[2]);
-  if(currentFeed!==feed||ms&&take()!=='G04 P'+ms)invalid();
+  if(currentFeed!==Number(feed)||ms&&take()!=='G04 P'+ms)invalid();
   const retract=take();
   if(!safeMove(retract))invalid();
   // Retain the explicit XY rapid *before* activating the canned cycle.
   // Cancel each hole immediately so that transfers, setup and tool changes
   // can never repeat the cycle. Keep the explicit final Z for file preflight.
   yield line;
-  yield 'G98 '+(ms?'G82':'G81')+' '+line.slice(3)+' Z'+drill[1]+' R'+r.toFixed(3)+(ms?' P'+ms:'')+' F'+feed.toFixed(3);
+  yield 'G98 '+(ms?'G82':'G81')+' '+line.slice(3)+' Z'+drill[1]+' R'+r.toFixed(format.inch?8:3)+(ms?' P'+ms:'')+' F'+feed;
   yield 'G80';
   yield retract;
  }

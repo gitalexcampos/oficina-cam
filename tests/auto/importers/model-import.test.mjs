@@ -3,7 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createRequire} from 'node:module';
-import {generate,rotateModel} from '../../../src/cam/engine.js';
+import {generate,rotateModel,gcodeLines} from '../../../src/cam/engine.js';
+import {pairs} from '../../helpers/unit-reference.mjs';
+import {resolveOutputUnit,setProjectUnit} from '../../../src/ui/units.js';
+import {ncMotionRecords} from '../../helpers/nc-test-parser.mjs';
 import {motionPlan,createStock,removeSweep} from '../../../src/simulation/simulation.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {CAD_TOLERANCE_MM,convertCADMesh,convertImportedOBJ,encodeSTEPSource,modelFileFormat,restoreSTEPFaceRanges} from '../../../src/importers/model-import.js';
@@ -88,6 +91,7 @@ const area=objPart.model.triangles.filter(t=>t[2]===0&&t[5]===0&&t[8]===0).reduc
 assert.ok(Math.abs(area-1.4*25.4**2)<1e-7,'concave cap is triangulated without filling its notch');
 
 const params={operation:'parallel',tool:'ball',diameter:4,flute:12,reach:40,step:2,resolution:1,feed:1000,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,top:1,marginX:0,marginY:0,direction:'x',meshMode:'adaptive',meshTolerance:.1,limitTopRef:'stock-top',limitBottomRef:'model-top',limitBottomOffset:-1};
+const stepExports=new Map();
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-import-'));
 try{
  for(const [name,sourceBytes,imported,format,unit] of [
@@ -119,6 +123,30 @@ try{
   assert.deepEqual(placed,previous);
   const pathResult=generate(placed,reopened.operations[0].parameters);
   assert(pathResult.paths.length>0);
+  // Source coordinate units must not leak into either of the project settings.
+  // The original source file is already unavailable at this point.
+  const expected=new Map();
+  for(const [display,output] of pairs){
+   try{
+    setProjectUnit(display);
+    const part=parseProject(serializeProject({...reopened,units:{display,output}}));
+    assert.deepEqual(part.source,reopened.source);
+    const next=generate(rotateModel(part.originalModel,part.rotation),part.operations[0].parameters);
+    assert.deepEqual(next.paths,pathResult.paths);
+    const lines=Array.from(gcodeLines(next,{outputUnit:resolveOutputUnit(part.units),language:'en'}));
+    assert.ok(lines.some(l=>l.startsWith(output==='mm'?'G21 ':'G20 ')));
+    if(expected.has(output))assert.deepEqual(lines,expected.get(output));
+    else expected.set(output,lines);
+    if(format==='step'){
+     // Physically identical cubes authored in different units give the
+     // same final machine positions, not just the same displayed bounds.
+     const motion=ncMotionRecords(lines);
+     assert.ok(motion.moves.length);
+     if(stepExports.has(output))assert.deepEqual(motion,stepExports.get(output));
+     else stepExports.set(output,motion);
+    }
+   }finally{setProjectUnit('mm');}
+  }
   const simulation=motionPlan(pathResult),stock=createStock(pathResult);
   assert(simulation.duration>0&&simulation.segments.length>0);
   for(const move of simulation.segments)if(!move.rapid)removeSweep(stock,move.a,move.b,pathResult.p);

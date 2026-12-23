@@ -1,4 +1,5 @@
 import {photoViewport} from './photo-view.js';
+import {captionMetric} from '../ui/unit-display.js';
 import {photoEncode,photoDecode} from './photo-vcarve.js';
 import {translateText} from '../i18n/i18n.js';
 import {formatMachiningHours} from '../cam/time-estimate.js';
@@ -63,7 +64,7 @@ export const photoStudioPreviews=`<div class="photo-bar">
 <p id="photo-meaning" class="hint"></p><div id="photo-warning" role="status" hidden></div>`;
 
 const profiles={classic:[.9,.6],p1:[.9,.545],p2:[.8,.455]};
-const mm=n=>Number(n.toFixed(3))+' mm';
+const mm=n=>captionMetric(n)+' mm';
 
 export function photoStudio(el,doc,context,refresh){
  const node=id=>el('photo-'+id),read=id=>node(id).valueAsNumber;
@@ -165,7 +166,7 @@ export function photoStudio(el,doc,context,refresh){
   photo.pixels=pixels;
   const choice={mode:'photo',photo,tool,depth,thickness};
   if(key!==signature)request({key,choice,reference:{bitmap,crop,raster:grid,plan:{width:widthMM,height,paths:[]}}});
-  node('dimensions').textContent=crop.w+' × '+crop.h+' px · '+Number(widthMM.toFixed(3))+' × '+mm(height)+' · '+raster.width+' × '+raster.height;
+  node('dimensions').textContent=crop.w+' × '+crop.h+' px · '+captionMetric(widthMM)+' × '+mm(height)+' · '+raster.width+' × '+raster.height;
   if(!reply)return {info:'Calculando sulcos…'};
   if(reply.error)throw Error(reply.error);
   const {plan,duration,short,shallow}=reply,g=plan.geometry;
@@ -189,7 +190,7 @@ export function photoStudio(el,doc,context,refresh){
   node('gap').classList.toggle('photo-risk',g.gap<.1);
   node('worst').classList.toggle('photo-risk',!classic&&g.worstGap<.1);
   node('duration').textContent=formatMachiningHours(duration);
-  node('density').textContent=(100*g.coverage).toFixed(1)+'% · '+translateText('cobertura máxima')+' · '+(1/g.spacing).toFixed(2)+' '+translateText('sulcos/mm')+' · '+(raster.width/widthMM).toFixed(2)+' px/mm';
+  node('density').textContent=(100*g.coverage).toFixed(1)+'% · '+translateText('cobertura máxima')+' · '+captionMetric(1/g.spacing,2,true)+' '+translateText('sulcos/mm')+' · '+captionMetric(raster.width/widthMM,2,true)+' px/mm';
   node('meaning').textContent=classic?'A transparência interrompe o eixo da linha. Confira a largura da ponta.':
    profile==='p2'?'P2 reduz marcas nos tons claros e pode aumentar as entradas. Confira a prévia em um retalho.':
    'P1 equilibra detalhes e reserva entre sulcos. A madeira é ilustrativa. Teste em um retalho.';

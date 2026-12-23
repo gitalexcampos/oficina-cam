@@ -17,6 +17,53 @@ function invalid(){throw Error('Percurso inválido. Confira a altura de seguran�
 function arcError(){throw Error('Arco incompatível com o pós-processador. Confira o plano, a precisão e a conversão em retas.');}
 function rotaryError(){throw Error('Verifique a indexação, a parada exata, o avanço inverso e a precisão do eixo rotativo.');}
 
+// Preserve the certified metric path. Quantize positive Z toward clearance
+// and linear F toward zero. Reject insufficient decimal places before any
+// block is returned (including for a preview). A coarse format can still be
+// used for exact inch grids. Arc centres have a separate precision contract.
+export function profileInchWord(p,key,value){
+ const feed=key==='feed',up=key==='safeZ'||key==='z';
+ const digits=feed?p.units.inchFeedDecimals:['radius','i','j','k'].includes(key)?9:p.units.inchDecimals;
+ const factor=10**digits,units=value/25.4*factor,nearest=Math.round(units);
+ const integer=Math.abs(units-nearest)<1e-7?nearest:feed?Math.floor(units):up?Math.ceil(units):nearest;
+ const output=integer/factor,drift=output*25.4-value;
+ if(!Number.isSafeInteger(integer)||!Number.isFinite(drift))throw Error('OFPOST · invalid numeric value');
+ if(feed){
+  if(output<=0||drift>1e-8||-drift>Math.min(.001,value*.0001))throw Error('OFPOST · inchFeedDecimals · unitPrecision');
+ }else if(Math.abs(drift)>.00000026||up&&drift< -1e-9)throw Error('OFPOST · inchDecimals · unitPrecision');
+ return [output,digits];
+}
+
+// Reconstruct the actual arc after inch rounding, including the conditioning
+// of a radius word close to a semicircle. If it does not fit the original
+// arc budget, use the existing certified linearization / rejection path.
+function verifiedInchArc(arc,plane,profile,start,part){
+ const [u,v]=plane.axes,w=plane.normal;
+ const mm=(key,value)=>profileInchWord(profile,key,value)[0]*25.4;
+ const key=i=>'xyz'[i];
+ const a=start.map((value,i)=>mm(key(i),value));
+ const b=[0,1,2].map(i=>mm(key(i),part[key(i)]));
+ const dx=b[u]-a[u],dy=b[v]-a[v],chord=Math.hypot(dx,dy);
+ let cx,cy;
+ if('radius' in part){
+  const r=mm('radius',part.radius);
+  if(chord<.002||r<chord/2)return false;
+  const h=(arc.clockwise?-1:1)*Math.sqrt((r-chord/2)*(r+chord/2))/chord;
+  cx=a[u]+dx/2-dy*h;cy=a[v]+dy/2+dx*h;
+ }else{
+  [cx,cy]=plane.offsets.map((letter,i)=>{
+   const k=letter.toLowerCase();
+   return mm(k,part[k])+(profile.arcMode==='absolute'?0:a[plane.axes[i]]);
+  });
+ }
+ const centerShift=Math.hypot(cx-arc.center[0],cy-arc.center[1]);
+ const radial=point=>Math.abs(Math.hypot(point[u]-cx,point[v]-cy)-arc.radius);
+ const error=centerShift+Math.max(radial(a),radial(b))+Math.max(Math.abs(a[w]-start[w]),Math.abs(b[w]-part[key(w)]));
+ const turn=Math.atan2((arc.clockwise?-1:1)*((a[u]-cx)*dy-(a[v]-cy)*dx),(a[u]-cx)*(b[u]-cx)+(a[v]-cy)*(b[v]-cy));
+ const sweep=turn>0?turn:turn+2*Math.PI;
+ return (chord>0||profile.fullCircles)&&sweep<=profile.maxSweep*Math.PI/180+1e-9&&error<=.000002&&arc.maxDeviation+error<=arc.tolerance+1e-10;
+}
+
 // Never use signed major-radius arcs, whose convention varies by controller.
 // Recover the centre a controller would infer from the *printed* positive
 // radius and endpoints. A near-diameter chord can be badly conditioned.
@@ -105,6 +152,7 @@ function arcPieces(arc,profile){
     }
    }
   }
+  if(profile.outputUnit==='in'&&!verifiedInchArc(arc,plane,profile,a,part))return null;
   pieces.push(part);
   prior=actual;a=b;
  }

@@ -202,6 +202,27 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  const expires=success(await h.call('export_project',{projectId:'p1'},readContext));h.advance(30*60*1000+1);error(await h.call('read_artifact',{artifactId:expires.artifactId},readContext),'ARTIFACT_NOT_FOUND');
 }
 
+// Unit selection belongs to the requested project, including inactive tabs.
+// Use a separate session so this export does not evict the snapshots below.
+{
+ const h=harness();
+ await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
+ const target=h.current(),entry=target.entries[0];
+ entry.result=generate(target.model,entry.parameters);
+ target.units={display:'mm',output:'in'};
+ const info=describeMCPProject(target);
+ assert.equal(info.measurementUnit,'mm');assert.equal(info.outputUnit,'in');
+ await h.ports.activate('p2',()=>true);
+ h.current().units={display:'in',output:'mm'};
+ const imperial=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+ assert.equal(imperial.outputUnit,'in');
+ assert.equal(await readAll(h,imperial.artifactId,500),programGcode(createProgram([entry]),{outputUnit:'in'}));
+ target.units={display:'in',output:'mm'};
+ const metric=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+ assert.equal(metric.outputUnit,'mm');
+ assert.equal(await readAll(h,metric.artifactId,500),programGcode(createProgram([entry])));
+}
+
 // Use actual engine output and shared posts, not hand-made NC fixtures.
 {
  const h=harness();await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
@@ -210,6 +231,7 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  const exported=success(await h.call('export_gcode',{projectId:'p1'},readContext)),gcode=await readAll(h,exported.artifactId,200);
  assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.postProcessorId,'mach3');assert.ok(exported.name.endsWith('.tap'));assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
  assert.equal(gcode,programGcode(createProgram([h.current().entries[1]])),'legacy default output remains identical to the manual Mach3 export');
+ assert.equal(exported.outputUnit,'mm');
  for(const language of ['fr','ru']){
   h.ports.getLanguage=()=>language;
   const localized=success(await h.call('export_gcode',{projectId:'p1'},readContext));

@@ -54,13 +54,13 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs){
+function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs,outputUnit){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
  const postProcessor=['linuxcnc','masso'].includes(post?.id)?post.id:'mach3';
- for(const line of gcodeLines(r,{postProcessor,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
+ for(const line of gcodeLines(r,{postProcessor,outputUnit,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
   if(line===(postProcessor==='linuxcnc'?'M2':'M30'))continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
@@ -171,9 +171,11 @@ export function createRotaryProgram(entries,options,engine){
   rate,safeZ,angles:Object.freeze(groups.map(g=>g.angle)),reverse:options.reverse===true}):undefined;
  function* emit(context={}){
   const {ncTranslator,ncOperationName,ncToolName,language}=context;
+  const nc=context.format??{unit:'G21',z:format,description:format};
   const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
   const comment=(key,...args)=>{
-   const text=tr(key,...args);
+   const rendered=tr(key,...args);
+   const text=nc.inch&&['clearance','tool','reserves'].includes(key)?rendered.replace(/\bMM\b/g,'IN'):rendered;
    // Only the generated label can be remapped. Never rewrite operator names.
    if(ddcsIndex?.letter==='B'){
     if(key==='frame')return '('+text.replace(' - A ',' - B ')+')';
@@ -182,7 +184,7 @@ export function createRotaryProgram(entries,options,engine){
    return '('+text+')';
   };
   yield* [comment('title'),comment('frame'),comment('start'),comment('change'),comment('drive'),
-   comment('clearance',format(safeZ),format(sweepRadius),format(liftClearance)),comment('travel')];
+   comment('clearance',nc.z(safeZ),nc.description(sweepRadius),nc.description(liftClearance)),comment('travel')];
   if(guard?.outputWarning)yield guard.warningFor?.(context)??guard.outputWarning;
   // An illustrative machine already carries the header warning.
   const fixture=guard?.hardware?(guard.axis?.exampleHardware?'':comment('hardware')):undefined;
@@ -191,8 +193,8 @@ export function createRotaryProgram(entries,options,engine){
    for(const [i,entry] of program.operations.entries()){
     const r=entry.result,tool=entry.toolNumber;
     yield comment('op',++number,format(angle),ascii(language?ncOperationName(entry,language).normalize('NFD').replace(/[\u0300-\u036f]/g,''):entry.name));
-    yield comment('tool',tool,ascii(language?ncToolName(r.p.tool,language):r.p.tool),format(r.p.diameter));
-    yield comment('reserves',format(r.p.rotarySides.left),format(r.p.rotarySides.right));
+    yield comment('tool',tool,ascii(language?ncToolName(r.p.tool,language):r.p.tool),nc.description(r.p.diameter));
+    yield comment('reserves',nc.description(r.p.rotarySides.left),nc.description(r.p.rotarySides.right));
     if(r.rotaryExclusion)yield '('+tr('exclusion')+(r.rotaryExclusion.holes?' / '+tr('skipped',r.rotaryExclusion.holes.length):'')+')';
     if(!prior)yield 'T'+tool;
     else if(requiresToolChange(prior,entry)){
@@ -203,13 +205,13 @@ export function createRotaryProgram(entries,options,engine){
      // Mach3Mill 10.1: G94 F is deg/min for a pure rotary move. The
      // ordinary XYZ preamble restores G61/G64 and the first cut states F.
      yield comment('index',index+1,groups.length,format(angle));
-     yield 'G21 G17 G90 G94 G40 G49 G80';
+     yield nc.unit+' G17 G90 G94 G40 G49 G80';
      yield 'G54 G61';
      yield 'M5';
-     yield 'G0 Z'+format(safeZ);
+     yield 'G0 Z'+nc.z(safeZ);
      yield 'G1 A'+format(angle)+' F'+format(rate);
     }
-    const cut=indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs);
+    const cut=indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs,context.outputUnit);
     // The MASSO planner consumes an already-certified XYZ section separately
     // from the G94 A index. Don't process its dwell units or IJK modes twice.
     if(post?.id==='masso')yield {cut};else yield* cut;
@@ -222,7 +224,7 @@ export function createRotaryProgram(entries,options,engine){
  // exposing bytes to the downloader. Avoid storing a second copy of the NC.
  function* lines(options={}){
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
-  if(post||options.manualPause===true||options.language||options.machineReturn!=null||options.retractMethod!==undefined&&options.retractMethod!=='clearanceHeight'){
+  if(post||options.outputUnit!==undefined&&options.outputUnit!=='mm'||options.manualPause===true||options.language||options.machineReturn!=null||options.retractMethod!==undefined&&options.retractMethod!=='clearanceHeight'){
    const massoMotion=post?.id==='masso'?{safeZ,rate,angles:groups.map(g=>g.angle)}:undefined;
    yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex,massoMotion});return;
   }

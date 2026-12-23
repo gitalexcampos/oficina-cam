@@ -1,12 +1,12 @@
 import {validateProfile,customToolAliases} from './custom-profiles.js';
-import {customMotion,customRotaryEntries,customRotarySample} from './custom-motion.js';
+import {customMotion,customRotaryEntries,customRotarySample,profileInchWord} from './custom-motion.js';
 import {toolSignature,assertProgramMotion} from './program.js';
 import {fitMach3Arcs} from '../cam/arc-motion.js';
 import {resolveOrigin,generate,demo} from '../cam/engine.js';
 import {cpsRetractProfile,runCpsLocal,runCpsSandbox} from './cps-profile.js';
 import {verifyCpsOutput} from './cps-verify.js';
 import {cpsPositioning} from './cps-positioning.js';
-import {checkCpsCoolant} from './post-processors.js';
+import {checkCpsCoolant,assertNcUnits} from './post-processors.js';
 import {isLateralForm} from '../tools/cutter.js';
 
 function problem(text){throw Error('OFPOST · '+text);}
@@ -19,12 +19,19 @@ function fixed(p,value,digits){
  if(!p.trailing)decimal=decimal?.replace(/0+$/,'');
  return (value<0&&Number(Math.abs(value).toFixed(digits))?'-':'')+integer.padStart(p.leading,'0')+(decimal?'.'+decimal:'');
 }
-function format(p,k,v,inverse){
+function format(p,k,v,inverse,index=false){
+ if(k==='unit')return p.outputUnit==='in'?p.units.inchCode:p.units.mmCode;
  if(v===undefined||v===null)problem('{'+k+'} unavailable');
  if(['tool','nextTool','lengthOffset','cuttingEdge','rpm','programNumber'].includes(k))return String(v);
  if(['toolName','nextToolName','programName','operationName','workOffset'].includes(k))return v;
  if(k==='dwell')return p.dwellUnit==='ms'?String(Math.round(v*1000)):v.toFixed(3);
  const a=k==='a',feed=k==='feed',d=feed?(inverse?Math.max(6,p.feedDecimals):p.feedDecimals):a?p.angleDecimals:['radius','i','j','k'].includes(k)?6:p.decimals;
+ // Only linear dimensions and G94 linear feeds change. G93 and
+ // single-axis indexing are inverse minutes and degrees/min respectively.
+ if(p.outputUnit==='in'&&!a&&!(feed&&(inverse||index))){
+  const [value,digits]=profileInchWord(p,k,v);
+  return fixed(p,value,digits);
+ }
  const s=fixed(p,v,d);
  if(feed&&(!(Number(s)>0)||Number(s)>v+1e-6))problem('F · increase feed precision');
  return s;
@@ -65,7 +72,7 @@ function renderer(p){
     if(!emitted)problem(key+' · empty move');
    }
    if(!motion&&key==='compOn')text=text.replace('Z{safeZ}',p.axisZ+'{safeZ}');
-   text=text.replace(/\{([a-zA-Z]+)\}/g,(_,k)=>format(p,k,v[k],inverse)).trim();
+   text=text.replace(/\{([a-zA-Z]+)\}/g,(_,k)=>format(p,k,v[k],inverse,key==='index')).trim();
    if(motion){
     if(p.modal&&canOmit&&previous===key&&!inverse)text=text.replace(/^G0?1\s+/i,'');
     previous=key;
@@ -213,7 +220,7 @@ function cpsTask(entries,p,coolant){
    if(typeof q[key]==='string'&&/^[A-Za-z0-9 _.,+-]{1,80}$/.test(q[key]))geometry[key]=q[key];
   }
   return {...geometry,values,events,setupChange,coolant,exact:q.pathControl==='exact'||!p.continuous,rotary:!!result.customRotary,
-   operation:q.operation,toolType:q.tool,flute:q.flute,flutes:q.flutes,feed:q.feed,plunge:q.plunge};
+   operation:q.operation,toolType:q.tool,flute:q.flute,flutes:q.flutes,feed:q.feed,plunge:q.plunge,toleranceMM:q.meshTolerance??q.resolution};
  });
  return {source:p.cps.source,config:{sections,values:p.cps.values,programName:p.programName,programNumber:p.programNumber}};
 }
@@ -223,6 +230,7 @@ function prepareCpsJob(entries,p,options){
  const task=cpsTask(entries,p,checkCpsCoolant(p,options.coolant));
  const context=cpsPositioning(entries,task.config.sections,p,options);
  if(context.returnAxes)task.config.returnAxes={...context.returnAxes};
+ task.config.outputUnit=options.outputUnit??'mm';
  task.diagnostics=true;
  return {task,context};
 }
@@ -237,13 +245,19 @@ function checkedCps({text,warnings},task,p,context,options){
  options.signal?.throwIfAborted();
  if(typeof options.onCpsReport==='function'){
   const {dialect,method,workOffset,tools,safeZ,parkZ,parkXY,requirements}=context;
-  options.onCpsReport({dialect,method,workOffset,tools,safeZ,parkZ,parkXY,requirements:[...requirements],
+  options.onCpsReport({dialect,method,workOffset,tools,safeZ,parkZ,parkXY,outputUnit:context.outputUnit,requirements:[...requirements],
    warnings:[...context.warnings,...warnings.map(code=>({kind:'script',code,line:0}))]});
  }
  return text.split('\n');
 }
-function outputProfile(profile,{retractMethod,machineReturn}){
+function outputProfile(profile,options,jobs){
+ const rotary=!!jobs?.[0]?.program?.operations?.[0]?.result?.customRotary;
+ assertNcUnits({custom:true,profile},options,rotary);
+ const {retractMethod,machineReturn}=options;
  const p=validateProfile(profile);
+ const outputUnit=options.outputUnit??'mm';
+ // Validate again on normalized data, including detected CPS capabilities.
+ assertNcUnits({custom:true,profile:p},{...options,outputUnit},rotary);
  // Unlike native posts, CPS scripts must emit every return themselves.
  // Never insert a machine command, not even for a known post name.
  if(machineReturn!=null||['G28','G53'].includes(retractMethod)){
@@ -251,10 +265,10 @@ function outputProfile(profile,{retractMethod,machineReturn}){
  }
  if(p.cps)return cpsRetractProfile(p,retractMethod);
  if(retractMethod!==undefined&&retractMethod!=='clearanceHeight')problem('G28 / G53');
- return p;
+ return {...p,outputUnit};
 }
 export async function cpsJobLines(jobs,profile,options={}){
- const p=outputProfile(profile,options),entries=entriesFor(jobs,p,options);
+ const p=outputProfile(profile,options,jobs),entries=entriesFor(jobs,p,options);
  const {task,context}=prepareCpsJob(entries,p,options);
  return checkedCps(await runCpsSandbox(task,options.signal),task,p,context,options);
 }
@@ -266,7 +280,7 @@ export async function cpsTargetLines(r,profile,options={}){
  return cpsJobLines([{program:{operations},workOffset:options.workOffset}],profile,{...options,single:!r.operations&&!r.rotaryNC});
 }
 export function* customProgramLines(jobs,profile,options={}){
- const p=outputProfile(profile,options),entries=entriesFor(jobs,p,options);
+ const p=outputProfile(profile,options,jobs),entries=entriesFor(jobs,p,options);
  if(p.cps){
   const {task,context}=prepareCpsJob(entries,p,options);
   yield* checkedCps(runCpsLocal(task),task,p,context,options);
@@ -289,8 +303,8 @@ export function previewCustom(profile,kind='linear',options={}){
  }
  if(p.cps&&kind==='drill'){
   const result=generate(demo(),{operation:'drill',tool:'drill',diameter:4,drillAngle:118,flute:15,drillCycle:'peck',
-   drillPeck:4,drillRetract:2,top:0,safe:10,areaMode:'stock',originRef:'stock',limitBottomRef:'custom',
-   limitBottomOffset:-10,resolution:.5,step:1,feed:300,plunge:150,rpm:3000,drillHoles:[{kind:'manual',xy:[8,6]}]});
+   drillPeck:4,drillRetract:options.outputUnit==='in'?2.54:2,top:0,safe:10,areaMode:'stock',originRef:'stock',limitBottomRef:'custom',
+   limitBottomOffset:-10,resolution:.5,meshTolerance:.1,step:1,feed:300,plunge:150,rpm:3000,drillHoles:[{kind:'manual',xy:[8,6]}]});
   return preview([{program:{operations:[{result,toolNumber:1,name:'Drill'}]},workOffset:'G54'}]);
  }
  if(['indexed','simultaneous'].includes(kind))return [...customRotaryLines(customRotarySample(kind),p,options)].join('\n')+'\n';

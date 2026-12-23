@@ -1,7 +1,7 @@
 import {customProgramLines,cpsJobLines} from './custom-program.js';
 import {extraPositioning} from './safe-retract.js';
 import {programDwellUnit,programGcodeLines,requiresToolChange,validateControllerProgram,massoToolChange} from './program.js';
-import {getPostProcessor,ncCommentLines,checkPostOptions} from './post-processors.js';
+import {getPostProcessor,ncCommentLines,checkPostOptions,ncOutputFormat} from './post-processors.js';
 import {ncTranslator} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
@@ -80,7 +80,7 @@ function setupCheck(jobs,post,manual,language,managed,estlcamChange){
  if(!post.custom&&(post.id!=='mach3'||manual))validateControllerProgram({operations},post,manual,managed,estlcamChange);
 }
 
-function* setupChange(previous,first,wcs,safe,post,manual,language){
+function* setupChange(previous,first,wcs,safe,post,manual,language,format){
  const text=ncTranslator(language,setupNcMessages),tr=ncTranslator(language,ncProgramMessages);
  const note=message=>ncCommentLines(message,post,language||'pt');
  const n=first.toolNumber,select='G90 '+wcs+(post.id==='ddcs31'||post.id==='masso'?'':' G49');
@@ -94,7 +94,7 @@ function* setupChange(previous,first,wcs,safe,post,manual,language){
    yield* note(text('massoChange',n));
    yield* note(text('separate'));
    yield 'M0';
-   yield* massoToolChange(n,wcs);
+   yield* massoToolChange(n,wcs,format);
    yield select;
   }else if(manual)yield* note(tr('manual')+' / T'+n);
   else{
@@ -113,7 +113,8 @@ function* setupChange(previous,first,wcs,safe,post,manual,language){
  }
  yield* note(post.id==='masso'?text('massoCheck',n,wcs):tr('confirm',n).replace(/\bG54\b/g,wcs));
  yield* note(text('position'));
- yield* note(text('safe',wcs,safe));
+ const clearance=text('safe',wcs,safe);
+ yield* note(format.inch?clearance.replace(/\bMM\b/g,'IN'):clearance);
  yield* note(text('separate'));
  yield 'M0';
 }
@@ -121,6 +122,7 @@ function* setupChange(previous,first,wcs,safe,post,manual,language){
 // Keep each post's complete motion stream and internal tool changes. Strip
 // only its standalone program framing and the initial T on resumed sections.
 function* setupSections(jobs,options,post,manual){
+ const format=ncOutputFormat(options);
  const {language}=options,text=ncTranslator(language,setupNcMessages),tr=ncTranslator(language,ncProgramMessages);
  const note=message=>ncCommentLines(message,post,language||'pt');
  const end=post.id==='linuxcnc'?'M2':'M30';
@@ -130,9 +132,9 @@ function* setupSections(jobs,options,post,manual){
  let previous=null;
  for(const [index,{program,workOffset:wcs,name}] of jobs.entries()){
   const first=program.operations[0],n=first.toolNumber;
-  const safe=(program.p.safe-program.origin.position[2]).toFixed(3);
+  const z=program.p.safe-program.origin.position[2],safe=format.z(z);
   yield* note(text('setup')+' '+(index+1)+' / '+wcs+' / '+String(name??'').slice(0,80));
-  if(!(Number(safe)+program.origin.position[2]>program.p.top))throw setupError('safe',options.uiLanguage??language);
+  if(!(Number(z.toFixed(3))+program.origin.position[2]>program.p.top))throw setupError('safe',options.uiLanguage??language);
   const omit=new Set(['('+tr('stock')+')']);
   if(previous&&post.supportsToolChanges&&!manual){
    omit.add('('+tr('first',n)+')');
@@ -142,7 +144,7 @@ function* setupSections(jobs,options,post,manual){
   // For a managed MASSO file the boundary handles the incoming tool
   // exactly once (or keeps the same tool). Consume only its verified
   // standalone preamble, never an internal change or a motion.
-  const initial=previous&&post.id==='masso'&&options.controllerTools===true?massoToolChange(n):[];
+  const initial=previous&&post.id==='masso'&&options.controllerTools===true?massoToolChange(n,'G54',format):[];
   function* section(){
    let prefix=0;
    let header=true,ended=false,stopped=false,lastMotion='',started=false;
@@ -170,7 +172,7 @@ function* setupSections(jobs,options,post,manual){
   let pending=!!previous;
   for(const line of setupOffsetLines(section(),wcs,language,post.id)){
    if(pending&&!line.startsWith('(')){
-    yield* setupChange(previous,first,wcs,safe,post,manual,language);
+    yield* setupChange(previous,first,wcs,safe,post,manual,language,format);
     pending=false;
    }
    yield line;

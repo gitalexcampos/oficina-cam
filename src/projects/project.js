@@ -3,6 +3,7 @@ import {revokeFinishingClearance,usesFinishingLinkOptimization} from './project-
 import {validateTapGeometry} from '../tools/tap-tool.js';
 import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
 import {validateThreadSelection} from '../cam/2d/thread-standards.js';
+import {projectUnitSettings} from '../ui/units.js';
 import {shareConfigurationModel,configurationCADSources} from './configuration-model.js';
 import {compressProjectText,decompressProjectText,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
 import {validateAdaptive3DMotion,validatePlanarStrategy} from '../cam/adaptive/adaptive-3d-motion.js';
@@ -665,6 +666,7 @@ function projectSourceMetadata(input){
  const fingerprint=input.fingerprint;if(fingerprint!==undefined&&(typeof fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(fingerprint)))throw Error('Assinatura do STL inválida.');
  const size=projectInteger(input.size,'Tamanho do modelo',0,25*1024*1024);
  const format=input.format===undefined?undefined:projectEnum(input.format,['step','iges','obj','image'],'Formato do modelo');
+ const stlUnit=!format&&input.stlUnit!==undefined?projectEnum(input.stlUnit,['mm','in'],'STL'):undefined;
  const objUnit=format==='obj'?projectEnum(input.objUnit,['mm','cm','m','in','ft'],'Unidade do OBJ'):undefined;
  let step;
  if(format==='step'){
@@ -681,7 +683,7 @@ function projectSourceMetadata(input){
  return {key,name,lastModified:projectInteger(input.lastModified,'Data do STL',0,Number.MAX_SAFE_INTEGER),size,
   ...(fingerprint===undefined?{}:{fingerprint}),...(input.solidcraftOrigin===undefined?{}:{solidcraftOrigin:projectBool(input.solidcraftOrigin,'Origem SolidCraft')}),...(input.solidcraft===undefined?{}:{solidcraft:projectSolidCraftSource(input.solidcraft)}),
   ...(input.reliefEditor!==undefined?{reliefEditor:validateReliefEditor(input.reliefEditor)}:{}),
-  ...(format?{format}:{}),...(format==='image'?{relief:reliefSettings(input.relief)}:{}),...(objUnit?{objUnit}:{}),...(step?{step}:{})};
+  ...(format?{format}:{}),...(format==='image'?{relief:reliefSettings(input.relief)}:{}),...(objUnit?{objUnit}:{}),...(stlUnit?{stlUnit}:{}),...(step?{step}:{})};
 }
 function projectCheckCADSource(model,source){
  if(model.cadFaceRanges&&(!source?.step||source.step.toleranceMM!==model.cadTessellationToleranceMM))throw Error('A associação de faces CAD exige a malha vinculada ao STEP original.');
@@ -1270,16 +1272,21 @@ function projectFileData(input,packing=false){
  return {format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})};
 }
 export function serializeProject(input){
- const raw=JSON.stringify(projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input));
+ const envelope=projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input);
+ // Only the document owns the units. Embedded setups always contain metric
+ // values and cannot override the destination when imported separately.
+ if(input.units!==undefined)envelope.units=projectUnitSettings(input.units);
+ const raw=JSON.stringify(envelope);
  if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
 }
 export function parseProject(raw,{lazyConfigurations=false}={}){
  if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
- if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return projectReadConfigurations(data,lazyConfigurations);
+ const units=data.units===undefined?{}:{units:projectUnitSettings(data.units)};
+ if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations),...units};
  if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
- return projectReadData(data);
+ return {...projectReadData(data),...units};
 }
 function projectReadData(data,drawingModel){
  const wrappedLeads=hasLeadVersion(data.version),leadVersion=projectLeadWrapper(data);

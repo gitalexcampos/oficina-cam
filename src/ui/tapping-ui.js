@@ -1,4 +1,6 @@
+import {syncThreadTPI} from './thread-tool.js';
 import {tapFeed} from '../tools/tap-tool.js';
+import {setMeasureReadout} from './unit-display.js';
 
 const el=id=>document.getElementById(id);
 const tapFields={tapKind:'tapKind',threadPitch:'tapPitch',threadHand:'tapHand',tapLeadLength:'tapLeadLength',pilotDiameter:'tapPilotDiameter',drillPilotDepth:'tapPilotDepth',drillRetract:'tapRetract'};
@@ -11,7 +13,7 @@ export function readTapping(){
  const data={blankConfirmed:el('tapConfirmed').checked};
  for(const [key,id] of Object.entries(tapFields)){
   const field=el(id);
-  data[key]=field.type==='number'?field.valueAsNumber:field.value;
+  data[key]=field.type==='number'||field.dataset?.unitField?field.valueAsNumber:field.value;
  }
  try{data.feed=data.plunge=tapFeed({...data,rpm:el('rpm').valueAsNumber});}
  catch{data.feed=data.plunge=NaN;}
@@ -22,11 +24,12 @@ export function updateTappingUI(active,limits,machine,post){
  el('tap-controls').hidden=el('tap-tool-fields').hidden=el('tap-retract-field').hidden=!active;
  el('feed').readOnly=active;
  if(!active)return;
+ syncThreadTPI(el('tapPitch'));
  const values=readTapping(),full=el('top').valueAsNumber-limits()?.bottom-values.tapLeadLength;
  const format=value=>Number.isFinite(value)&&value>0?value.toLocaleString(document.documentElement.lang||'en',{maximumFractionDigits:6}):'—';
- el('tapFullDepth').textContent=format(full);
- el('tapOverrun').textContent=format(machine?.tapping?.overrun);
- el('tapFeed').textContent=format(values.feed);
+ for(const [id,value] of [['tapFullDepth',full],['tapOverrun',machine?.tapping?.overrun],['tapFeed',values.feed]]){
+  setMeasureReadout(el(id),format(value),value>0&&Number.isFinite(value)?[value]:[]);
+ }
  el('feed').value=el('plunge').value=Number.isFinite(values.feed)?String(values.feed):'';
  el('tap-use-linuxcnc').hidden=post==='linuxcnc';
  el('tap-machine-warning').hidden=!!machine?.tapping&&post==='linuxcnc';

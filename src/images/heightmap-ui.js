@@ -1,4 +1,6 @@
 import {rasterVectorFields,rasterVectorPreviews} from './vector-controls.js';
+import {captionMetric} from '../ui/unit-display.js';
+import {getProjectUnit,formatMeasure} from '../ui/units.js';
 import {rasterVectorPanel} from './raster-vector-ui.js';
 import {validateVectorEditor} from './vector-project.js';
 import {decodeRasterImage,sampleRasterImage} from './raster-image.js';
@@ -53,10 +55,11 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
    return {option,tool};
   });
   const updateToolLabels=()=>{
+   const unit=getProjectUnit(),size=n=>unit==='in'?formatMeasure(n):n;
    for(const {option,tool} of toolOptions){
     const name=tool.authoredName||!tool.name?translateText(tool.name??'V padrão'):tool.name;
     const label=name==='V '+tool.vAngle+'°'?name:name+' · '+tool.vAngle+'°';
-    option.textContent='T'+tool.toolNumber+' · '+label+' · '+translateText('ponta Ø')+tool.tipDiameter+' · '+translateText('Ø máx.')+' '+tool.diameter+' mm';
+    option.textContent='T'+tool.toolNumber+' · '+label+' · '+translateText('ponta Ø')+size(tool.tipDiameter)+' · '+translateText('Ø máx.')+' '+size(tool.diameter)+' '+unit;
     option.title=option.textContent;
    }
   };
@@ -111,7 +114,7 @@ export async function importImageRelief(buffer,previous,doc=document,context={})
     const samples=isVector?vector.samples():isPhoto?PHOTO_GRID_LIMIT:Number(el('relief-samples').value);
     const key=JSON.stringify([crop,samples]);
     if(key!==cacheKey){raster=sampleRasterImage(bitmap,samples,doc,crop);cacheKey=key;}
-    let info=sourceWidth+' × '+sourceHeight+' px → '+Number(widthMM.toFixed(3))+' × '+Number(height.toFixed(3))+' mm · '+raster.width+' × '+raster.height+' amostras';
+    let info=sourceWidth+' × '+sourceHeight+' px → '+captionMetric(widthMM)+' × '+captionMetric(height)+' mm · '+raster.width+' × '+raster.height+' amostras';
     if(isVector){
      const result=vector.preview(raster,widthMM,height,bitmap,crop,event);
      info+=' · '+result.info;

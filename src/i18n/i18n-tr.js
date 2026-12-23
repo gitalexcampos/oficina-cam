@@ -1,5 +1,8 @@
 // Turkish interface phrases. Preserve user input and NC words verbatim.
 export const I18N_TR = {
+ "Fios por polegada · TPI":"İnç başına diş · TPI",
+ "TPI mínimo":"En düşük TPI",
+ "TPI máximo":"En yüksek TPI",
  "Chanfro 2D":"2B Pah Kırma",
  "Agrupamento de contornos":"Kontur operasyonları",
  "Acabamento de arestas":"Kenar finişi",
@@ -2588,7 +2591,7 @@ export const I18N_TR = {
  "Posição na simulação":"Simülasyon konumu",
  "Avança ou recua até um ponto do percurso. A remoção exibida corresponde aos movimentos acumulados até essa posição.":"Takım yolu üzerinde ileri veya geri gider. Gösterilen malzeme kaldırma durumu, o noktaya kadar yapılan tüm hareketleri kapsar.",
  "Ver código gerado":"Oluşturulan kodu görüntüle",
- "Abre os comandos G-code produzidos para o percurso. As coordenadas usam milímetros e o zero G54 configurado.":"Takım yolu için oluşturulan G kodu komutlarını açar. Koordinatlar milimetre cinsindedir ve ayarlanan G54 sıfırını kullanır.",
+ "Abre o G-code do percurso. As coordenadas usam a unidade de exportação e o zero G54 configurado.":"Takım yolunun G kodunu açar. Koordinatlar dışa aktarma birimini ve ayarlanan G54 sıfırını kullanır.",
  "Fechar janela":"Pencereyi kapat",
  "Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.":"Bu bilgi penceresini kapatır ve uygulamaya döner. Mevcut çalışma korunur.",
  "Fechar painel de opções":"Seçenekler panelini kapat",
