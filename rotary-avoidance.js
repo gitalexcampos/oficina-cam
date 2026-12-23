@@ -9,11 +9,11 @@ const messages={
  planning:['Recalculando com a proteção da fixação…','Replanning around workholding…','Recalculando con protección de la sujeción…','Bahn mit Spannmittelschutz neu berechnen…','Ricalcolo con protezione del fissaggio…','Recalcul avec protection du bridage…','Перерасчёт с учётом крепления…',"Takım yolu bağlama elemanlarına göre yeniden planlanıyor…"]
 };
 const text=(k,lang)=>messages[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(lang)]??messages[k][1];
-export function rotaryExclusionLabel(r,lang){
+export function rotaryExclusionLabel(r,lang,longitudinal='X'){
  const a=r?.rotaryExclusion;
  if(!a)return '';
  const details=a.holes?text('holes',lang)+' '+a.holes.length:
-  a.bands.map(([x0,x1])=>'X '+x0.toFixed(2)+' … '+x1.toFixed(2)+' mm').join(' / ');
+  a.bands.map(([x0,x1])=>longitudinal+' '+x0.toFixed(2)+' … '+x1.toFixed(2)+' mm').join(' / ');
  return '⚠ '+text('omitted',lang)+' · '+details+' · '+text('stock',lang);
 }
 

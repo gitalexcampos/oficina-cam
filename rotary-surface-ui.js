@@ -62,7 +62,8 @@ const words={
 };
 export function mountSurfaceControls(host,api){
  const $=id=>document.getElementById(id), get=k=>$('finish-'+k);
- const tr=k=>words[k]?.[['pt','en','es','de','it','fr','ru','tr'].indexOf(document.documentElement.lang.slice(0,2))]??words[k]?.[1]??api.t(k);
+ const axes=()=>api.kit.rotaryPanelFrame(host.machineAxis());
+ const tr=k=>words[k]?axes().label(k,words[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(document.documentElement.lang.slice(0,2))]??words[k][1]):api.t(k);
  const label=k=>'<span data-rf="'+k+'"></span>';
  const number=k=>'<label><span>'+label(k)+' · '+(k==='angle'?'°':'mm')+'</span><input id="finish-'+k+'" type="number" step="any" required></label>';
  const checkbox=k=>'<label class="rf-check"><input type="checkbox" id="finish-'+k+'">'+label(k)+'</label>';
@@ -119,7 +120,7 @@ export function mountSurfaceControls(host,api){
   get('example-machine').hidden=!s.sampleMachine;
   align.hidden=!!s.model.dxf||image(s)||x>=Math.max(y,z)||s.rotation.some(Boolean)||s.pendingRotation||s.draft;
   align.textContent=tr('alignX')+' · '+(z>y?'Y':'Z')+' 90°';
-  get('stock-title').textContent=host.workbenchLabel('continuous')+' · X / A';
+  get('stock-title').textContent=host.workbenchLabel('continuous')+' · '+axes().longitudinal+' / '+axes().angle;
   get('stock-hint').textContent=s.model.dxf?api.t('stockNote'):tr(image(s)?'sourceRelief':'sourceModel');
   for(const key of ['diameter','length']){
    const field=get('stock-'+key);
@@ -143,7 +144,7 @@ export function mountSurfaceControls(host,api){
   host.changeStock({diameter:get('stock-diameter').valueAsNumber,length:get('stock-length').valueAsNumber});
   api.refresh();host.draw();
  };
- const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small>X Z A</small></div>'+
+ const passes=section('strategy','<div class="rf-head"><strong id="finish-title"></strong><small id="finish-axes"></small></div>'+
   '<label>'+label('strategy')+'<select id="finish-strategy">'+['longitudinal','circular','spiral'].map(k=>'<option value="'+k+'" data-rf="'+k+'"></option>').join('')+'</select></label>'+
   grid(['step','scallop','tolerance','depth','stepDown','allowance'])+checkbox('useRest')+number('restLimit')+checkbox('prepasses')+
   '<p id="finish-trim" class="rf-alert" hidden></p><p id="finish-help"></p><p id="finish-stats"></p><p id="finish-seam" class="rf-alert" data-rf="seam"></p>'+
@@ -190,7 +191,7 @@ export function mountSurfaceControls(host,api){
  function read(){
   if(!mode)return;
   const useRest=get('useRest').checked,selection=regions.read();
-  return {mode,...(selection?{regions:selection}:{}),strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,get(k).valueAsNumber])),
+  return {mode,...(selection?{regions:selection}:{}),strategy:get('strategy').value,...Object.fromEntries(controls.map(k=>[k,k==='offsetY'?axes().offset(get(k).valueAsNumber):get(k).valueAsNumber])),
    reverse:get('reverse').checked,prepared:!rough&&!useRest&&get('prepared').checked,
    ...(rough?{roughing:true,useRest,stepDown:get('stepDown').valueAsNumber,allowance:get('allowance').valueAsNumber}:
       useRest?{useRest,restLimit:get('restLimit').valueAsNumber,...(get('prepasses').checked?{prepasses:true}:{})}:{})};
@@ -198,7 +199,7 @@ export function mountSurfaceControls(host,api){
  function fill(f){
   mode=f?.mode??null;stats=null;rough=!!f?.roughing;
   if(!mode){regions.fill();return;}
-  for(const k of controls)get(k).value=f[k];
+  for(const k of controls)get(k).value=k==='offsetY'?axes().offset(f[k]):f[k];
   get('stepDown').value=f.stepDown??1.5;
   get('allowance').value=f.allowance??.6;
   get('restLimit').value=f.restLimit??2.5;
@@ -233,13 +234,14 @@ export function mountSurfaceControls(host,api){
   host.invalidate();api.refresh();
  }
  function language(){
+  get('axes').textContent=axes().longitudinal+' Z '+axes().angle;
   for(const n of [...panels,stockPanel,dialog,clearanceField])for(const e of n.querySelectorAll('[data-rf]'))e.textContent=tr(e.dataset.rf);
   get('view').setAttribute('aria-label',tr('angle'));
   regions.language();get('fixture').querySelector('summary').textContent=regions.tr('setup');
  }
  function trimNote(info){
   if(!info?.trimmedEnds?.length)return '';
-  const bands=info.trimmedEnds.map(([a,b])=>'X '+a.toFixed(3)+' … '+b.toFixed(3)+' mm');
+  const bands=info.trimmedEnds.map(([a,b])=>axes().longitudinal+' '+a.toFixed(3)+' … '+b.toFixed(3)+' mm');
   return '⚠ '+tr('unsupported')+' · '+bands.join(' / ')+'. '+tr('remaining');
  }
  function refresh(visible,preview){
@@ -253,7 +255,7 @@ export function mountSurfaceControls(host,api){
   get('depth').closest('label').hidden=!relief;
   get('center').hidden=relief;
   const role=rough?f.useRest?'restRough':'rough':mode;
-  get('part').textContent=tr(role)+' · X '+s.model.size[0].toFixed(2)+' mm';
+  get('part').textContent=tr(role)+' · '+axes().longitudinal+' '+s.model.size[0].toFixed(2)+' mm';
   get('map').textContent=tr(relief?'sourceRelief':rough||f.useRest?'roughSource':'sourceModel');
   get('span').textContent=tr('span')+' · '+(Math.PI*f.diameter).toFixed(2)+' mm · '+tr(relief?'height':rough?'roughInfo':'cuts');
   const prior=s.editing?s.entries.slice(0,s.entries.findIndex(e=>e.id===s.editingId)):s.entries;
@@ -290,7 +292,7 @@ export function mountSurfaceControls(host,api){
   }
   const issue=!a?tr('machine'):f.strategy==='spiral'&&f.regions?.some(r=>r.span<360)?regions.tr('spiral'):f.strategy==='spiral'&&!a.continuous?tr('drive'):!validTool($('tool').value)?tr(rough?'roughTool':'toolOnly'):!a.chuck&&!a.tailstock?tr('unsafe'):a.exampleHardware?tr('sampleMachine'):'';
   get('state').classList.toggle('rf-alert',!!issue);
-  const message=issue||s.machine.name+' · A '+a.maxFeed+' °/min';
+  const message=issue||s.machine.name+' · '+axes().angle+' '+a.maxFeed+' °/min';
   if(get('state').textContent!==message)get('state').textContent=message;
  }
  function validTool(tool,isRough=rough){return tool==='ball'||tool===(isRough?'flat':'tapered-ball');}
