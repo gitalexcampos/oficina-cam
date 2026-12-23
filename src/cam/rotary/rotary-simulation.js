@@ -3,6 +3,20 @@
 const eps=1e-8;
 const subtract=(p,o)=>p.map((v,i)=>v-o[i]);
 const add=(p,o)=>p.map((v,i)=>v+o[i]);
+// Stock, contact tests and the machining plan share the axial/transverse
+// frame. Rotate it +90° about Z at the view boundary. Merely swapping X/Y
+// would mirror the workpiece and reverse the visible rotation of the jaws.
+export function rotaryViewPoint(point,machine){
+ return machine?.rotaryA?.orientation==='B'?[point[1]===0?0:-point[1],point[0],point[2]]:point;
+}
+// Time the local paths against the physical machine's axis limits. Keep
+// sparse overrides sparse: an omitted axis inherits global timing limits.
+export function rotaryTimingMachine(machine){
+ if(machine?.rotaryA?.orientation!=='B'||!machine.axes)return machine;
+ const axes={};
+ for(const [key,value] of Object.entries(machine.axes))axes[key==='x'?'y':key==='y'?'x':key]=value;
+ return {...machine,axes};
+}
 // The projected XY field and the body grid seldom share sample centres.
 // A surviving boundary voxel can be a rounding artefact. Only discount a
 // possible hit if its exact centre lay inside a completed cutting sweep in
@@ -97,15 +111,17 @@ function makePlan(seq,machine,engine,perOperation){
 }
 export function indexedTimingSummary(seq,machine,engine){
  const perOperation=[];
- const {duration}=makePlan(seq,machine,engine,perOperation);
+ const {duration}=makePlan(seq,rotaryTimingMachine(machine),engine,perOperation);
  return {duration,perOperation};
 }
 export function createIndexedSimulation(source,config,options,kit,engine){
  const {machine,quality}=options;
- const plan=makePlan(source.rotaryNC,machine,engine);
+ const timingMachine=rotaryTimingMachine(machine);
+ const plan=makePlan(source.rotaryNC,timingMachine,engine);
  const stock=kit.createRotaryVolume(config,quality);
  let inner,group,revision;
  const sim={indexed:true,plan,source,stock,options,config,
+  machinePoint:p=>rotaryViewPoint(p,machine),
   get result(){return group.program;},
   get rotation(){return (config.reverse?-1:1)*this.angle*Math.PI/180;},
   get operationIndex(){return inner?.operationIndex??0;},
@@ -125,7 +141,7 @@ export function createIndexedSimulation(source,config,options,kit,engine){
  function startCut(){
   // No inter-group stock seed: this is just a temporary tool depth mask.
   // The volume is the sole source of truth for both display and volume.
-  inner=new engine.Simulation(group.program,{...options,indexedColumns:stock.nx});
+  inner=new engine.Simulation(group.program,{...options,machine:timingMachine,indexedColumns:stock.nx});
   const record=sim.safety?.tool&&indexedCutHistory(inner.stock,stock);
   if(sim.safety)inner.safety={
    swept(p,a,b,arc){if(record)record(sim.safety.tool(p).components[0],a,b,arc);},
@@ -218,7 +234,9 @@ export function indexedFrame(sim,view,renderer,host){
  const rot=sim.rotation,cs=Math.cos(rot),sn=Math.sin(rot);
  const radius=c.shape==='box'?Math.hypot(c.width,c.height)/2:c.width/2;
  const length=c.length/2;
- const raw=p=>projectViewDirection(p,yaw,pitch,roll);
+ const machine=sim.options?.machine??host.machine;
+ const lateral=machine?.rotaryA?.orientation==='B';
+ const raw=p=>projectViewDirection(rotaryViewPoint(p,machine),yaw,pitch,roll);
  const assembly=showTool?sim.safety?.bounds:null;
  const rx=length*1.12+(assembly?.radius??0),ry=radius*1.08;
  const extra=showTool?(assembly?.height??Math.max(...sim.plan.groups.flatMap(g=>g.program.operations.map(({result:r})=>r.p.flute)))):0;
@@ -254,7 +272,10 @@ export function indexedFrame(sim,view,renderer,host){
  ctx.setLineDash([]);
  host.hardware?.paint(ctx,world,rot,false);
  if(host.stock){
-  renderer.draw(ctx,sim.stock,body,W,H,{...host.visual,rotation:rot});
+  // The renderer shades in stock coordinates. Transform the fixed world
+  // light into the same frame as the camera before undoing the actual turn.
+  const lightAngle=(host.visual?.lightAngle??-.8)-(lateral?Math.PI/2:0);
+  renderer.draw(ctx,sim.stock,body,W,H,{...host.visual,rotation:rot,lightAngle});
  }else{
   // The model in the editor may already be oriented at a nonzero index.
   const a=rot-(c.reverse?-1:1)*view.angle*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a);
@@ -286,7 +307,7 @@ export function indexedFrame(sim,view,renderer,host){
  lineFor(body)([mark[0],0,mark[2]*.78],mark,'#ffbe55',2.5);
  ctx.fillStyle='#ffbe55';ctx.beginPath();ctx.arc(tick[0],tick[1],3,0,2*Math.PI);ctx.fill();
  ctx.save();
- const label='A  '+Number(sim.angle.toFixed(3))+'°';
+ const label=(lateral?'B  ':'A  ')+Number(sim.angle.toFixed(3))+'°';
  ctx.font='600 13px system-ui';const width=Math.ceil(ctx.measureText(label).width)+49;
  const x=Math.round((W-width)/2),y=W<690?112:32;
  ctx.fillStyle='#101a22e8';ctx.beginPath();ctx.roundRect(x,y-18,width,36,8);ctx.fill();

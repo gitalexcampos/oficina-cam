@@ -124,7 +124,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  let editor,draftA,observer,loading=false;
  const text=list=>list[['pt','en','es','de','it','fr','ru','tr'].indexOf(getLanguage?.())]??list[1];
  const retract=machineRetractUI(find,text);
- const unavailable=()=>text(['Desmarque e marque o eixo A para tentar carregar o cadastro novamente.','Turn the A axis off and on to retry loading the editor.','Desactive y active el eje A para volver a cargar el editor.','A-Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare l’asse A per ricaricare l’editor.','Désactivez puis réactivez l’axe A pour recharger l’éditeur.',"Выключите и снова включите ось A, чтобы повторить загрузку редактора.","Düzenleyiciyi yeniden yüklemeyi denemek için A eksenini kapatıp açın."]);
+ const unavailable=()=>text(['Desmarque e marque o quarto eixo para carregar o cadastro novamente.','Turn the fourth axis off and on to reload the editor.','Desactive y active el cuarto eje para volver a cargar el editor.','Die vierte Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare il quarto asse per ricaricare l’editor.','Désactivez puis réactivez le quatrième axe pour recharger l’éditeur.','Отключите и снова включите четвёртую ось, чтобы загрузить редактор.','Düzenleyiciyi yeniden yüklemek için dördüncü ekseni kapatıp açın.']);
  let factoryName=null;
  function displayName(machine){return isBuiltInMachineName(machine)?translateText(machine.name,getLanguage?.()??'pt'):machine.name;}
  function language(){
@@ -133,7 +133,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    find('name').value=factoryName.shown;
   }
   retract.language();
-  find('rotary-label').textContent=text(['Quarto eixo A paralelo a X','Fourth axis A parallel to X','Cuarto eje A paralelo a X','Vierte Achse A parallel zu X','Quarto asse A parallelo a X','Quatrième axe A parallèle à X',"Четвёртая ось A параллельна X","X eksenine paralel dördüncü eksen A"]);
+  find('rotary-label').textContent=text(['Quarto eixo rotativo','Rotary fourth axis','Cuarto eje rotativo','Vierte Drehachse','Quarto asse rotativo','Quatrième axe rotatif','Четвёртая поворотная ось','Dördüncü döner eksen'])+' · A / B';
   editor?.language();
  }
  function cancelObservation(){
@@ -200,7 +200,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  "Tezgâh uygulandı. Dışa aktarmadan önce geri çekme yöntemini kontrol edin."]));
    return;
   }
-  message(changedA?text(['Máquina aplicada. Confira o eixo A e recalcule os percursos.','Machine applied. Check the A axis and recalculate toolpaths.','Máquina aplicada. Revise el eje A y recalcule las trayectorias.','Maschine übernommen. A-Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare l’asse A e ricalcolare i percorsi.','Machine appliquée. Vérifiez l’axe A et recalculez les parcours.',"Станок выбран. Проверьте ось A и пересчитайте траектории.","Tezgâh uygulandı. A eksenini kontrol edin ve takım yollarını yeniden hesaplayın."]):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
+  message(changedA?text(['Máquina aplicada. Confira o quarto eixo e recalcule os percursos.','Machine applied. Check the fourth axis and recalculate toolpaths.','Máquina aplicada. Revise el cuarto eje y recalcule las trayectorias.','Maschine übernommen. Vierte Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare il quarto asse e ricalcolare i percorsi.','Machine appliquée. Vérifiez le quatrième axe et recalculez les parcours.','Станок выбран. Проверьте четвёртую ось и пересчитайте траектории.','Tezgâh uygulandı. Dördüncü ekseni kontrol edin ve takım yollarını yeniden hesaplayın.']):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
  find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+displayName(original)+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
  find('delete-no').onclick=()=>find('delete-confirm').hidden=true;

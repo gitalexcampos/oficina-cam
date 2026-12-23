@@ -1,19 +1,31 @@
-// This module is part of the optional A-axis bundle. A machine registration
+// This module is part of the optional rotary bundle. A machine registration
 // only describes hardware. Indexed machining is enabled in the stock setup.
 const words={
+ orientation:['Orientação física','Physical orientation','Orientación física','Physische Ausrichtung','Orientamento fisico','Orientation physique','Ориентация оси','Fiziksel yönelim'],
+ alignment:['Paralelo a','Parallel to','Paralelo a','Parallel zu','Parallelo a','Parallèle à','Параллельно','Paralel'],
+ automatic:['Automático','Automatic','Automático','Automatisch','Automatico','Automatique','Автоматически','Otomatik'],
+ addressHint:[
+  'Montagem paralela a {long}. A letra altera apenas o G-code. Confira o sentido de giro na configuração da operação.',
+  'Rotary axis parallel to {long}. The letter only changes the G-code. Check the rotation direction when setting up the operation.',
+  'Montaje paralelo a {long}. La letra solo cambia el código G. Compruebe el sentido de giro al configurar la operación.',
+  'Drehachse parallel zu {long}. Der Buchstabe ändert nur den G-Code. Beim Einrichten der Operation die Drehrichtung prüfen.',
+  'Asse rotativo parallelo a {long}. La lettera cambia solo il G-code. Controllare il senso di rotazione durante la configurazione dell’operazione.',
+  'Axe rotatif parallèle à {long}. La lettre ne modifie que le G-code. Vérifiez le sens de rotation lors du réglage de l’opération.',
+  'Ось вращения параллельна {long}. Буква меняет только G-код. При настройке операции проверьте направление вращения.',
+  'Döner eksen {long} eksenine paraleldir. Harf yalnızca G kodunu değiştirir. İşlemi ayarlarken dönüş yönünü kontrol edin.'],
  ddcsLetter:['Letra no programa CNC','NC axis letter','Letra en el programa CNC','Achsbuchstabe im NC-Programm','Lettera asse nel programma CNC','Lettre de l’axe dans le programme CN','Буква оси в УП',"NC eksen harfi"],
  stopMs:['Espera após M5 antes do giro','Wait after M5 before turning','Espera tras M5 antes del giro','Wartezeit nach M5 vor der Drehung','Attesa dopo M5 prima della rotazione','Attente après M5 avant rotation','Пауза после M5 до поворота',"Döndürmeden önce M5 sonrası bekleme"],
  settleMs:['Espera após o giro','Wait after indexing','Espera tras el giro','Wartezeit nach der Drehung','Attesa dopo la rotazione','Attente après rotation','Пауза после поворота',"İndeksleme sonrası bekleme"],
  ddcsHint:[
-  'Escolha a letra configurada no DDCS para o eixo físico paralelo a X. As esperas são temporizadas e não detectam a parada do spindle nem do eixo.',
-  'Use the DDCS letter for the physical axis parallel to X. Timed waits cannot detect whether the spindle or axis has stopped.',
-  'Elija la letra del DDCS para el eje físico paralelo a X. Las esperas son temporizadas y no detectan la parada del husillo ni del eje.',
-  'Wählen Sie den im DDCS eingestellten Buchstaben für die Drehachse parallel zu X. Die Wartezeiten erkennen keinen Stillstand von Spindel oder Achse.',
-  'Scegli la lettera configurata nel DDCS per l’asse fisico parallelo a X. Le pause a tempo non rilevano l’arresto del mandrino o dell’asse.',
-  'Choisissez la lettre configurée dans le DDCS pour l’axe physique parallèle à X. Les temporisations ne détectent pas l’arrêt de la broche ou de l’axe.',
-  'Выберите букву, заданную в DDCS для физической оси, параллельной X. Паузы по таймеру не контролируют остановку шпинделя или оси.',
- "X eksenine paralel fiziksel eksenin DDCS harfini kullanın. Zamanlı beklemeler, iş milinin veya eksenin durup durmadığını algılayamaz."],
- demo:["Medidas de exemplo. A abertura das castanhas acompanha o bruto. Confira placa, castanhas, contraponto, porta-ferramenta e limites de A na sua máquina.","Example dimensions. The jaws open to fit the stock. Check your chuck, jaws, tailstock, tool holder and A travel.","Medidas de ejemplo. La apertura de las garras sigue el bruto. Comprueba plato, garras, contrapunto, portaherramientas y límites de A.","Beispielmaße. Die Backenöffnung folgt dem Rohteil. Futter, Backen, Reitstock, Werkzeughalter und A-Verfahrweg prüfen.","Misure di esempio. Le griffe si aprono in base al grezzo. Verifica mandrino, griffe, contropunta, portautensile e corsa A.","Dimensions d’exemple. Les mors s’ouvrent selon le brut. Vérifiez le mandrin, les mors, la contre-pointe, le porte-outil et la course A.","Пример размеров. Раскрытие кулачков зависит от заготовки. Проверьте патрон, кулачки, заднюю бабку, держатель и пределы A.","Örnek ölçüler. Ayna ayaklarının açıklığı ham parçaya göre ayarlanır. Aynayı, ayna ayaklarını, gezer puntayı, takım tutucuyu ve A ekseni hareket sınırlarını kontrol edin."],
+  'Em Automático, esta letra vale só para o DDCS no eixo paralelo a {long}. As esperas não detectam a parada do spindle nem do eixo.',
+  'In Automatic mode this letter applies only to DDCS on the axis parallel to {long}. Timed waits cannot detect whether the spindle or axis has stopped.',
+  'En modo automático esta letra solo se usa en DDCS para el eje paralelo a {long}. Las esperas no detectan la parada del husillo ni del eje.',
+  'Bei automatischer Auswahl gilt dieser Buchstabe nur für DDCS an der Drehachse parallel zu {long}. Wartezeiten erkennen keinen Stillstand von Spindel oder Achse.',
+  'In automatico questa lettera si applica solo a DDCS per l’asse parallelo a {long}. Le pause non rilevano l’arresto del mandrino o dell’asse.',
+  'En mode automatique, cette lettre ne s’applique qu’au DDCS pour l’axe parallèle à {long}. Les temporisations ne détectent pas l’arrêt de la broche ni de l’axe.',
+  'В автоматическом режиме эта буква применяется только для DDCS к оси, параллельной {long}. Паузы по таймеру не определяют остановку шпинделя или оси.',
+  'Otomatik modda bu harf yalnızca DDCS üzerinde {long} eksenine paralel döner eksen için geçerlidir. Zamanlı beklemeler iş milinin veya eksenin durduğunu algılamaz.'],
+ demo:["Medidas de exemplo. A abertura das castanhas acompanha o bruto. Confira placa, castanhas, contraponto, porta-ferramenta e limites de {axis} na sua máquina.","Example dimensions. The jaws open to fit the stock. Check your chuck, jaws, tailstock, tool holder and {axis} travel.","Medidas de ejemplo. La apertura de las garras sigue el bruto. Comprueba plato, garras, contrapunto, portaherramientas y límites de {axis}.","Beispielmaße. Die Backenöffnung folgt dem Rohteil. Futter, Backen, Reitstock, Werkzeughalter und {axis}-Verfahrweg prüfen.","Misure di esempio. Le griffe si aprono in base al grezzo. Verifica mandrino, griffe, contropunta, portautensile e corsa {axis}.","Dimensions d’exemple. Les mors s’ouvrent selon le brut. Vérifiez le mandrin, les mors, la contre-pointe, le porte-outil et la course {axis}.","Пример размеров. Раскрытие кулачков зависит от заготовки. Проверьте патрон, кулачки, заднюю бабку, держатель и пределы {axis}.","Örnek ölçüler. Ayna ayaklarının açıklığı ham parçaya göre ayarlanır. Aynayı, ayna ayaklarını, gezer puntayı, takım tutucuyu ve {axis} ekseni hareket sınırlarını kontrol edin."],
  measured:["Conferi as medidas reais e vou definir a abertura de aperto","I checked the actual dimensions and will set the jaw opening","He comprobado las medidas reales y definiré la apertura de las garras","Ich habe die Maße geprüft und lege die Backenöffnung fest","Ho verificato le misure reali e imposterò l’apertura delle griffe","J’ai vérifié les dimensions réelles et je vais régler l’ouverture des mors","Я проверил размеры и задам раскрытие кулачков","Gerçek ölçüleri kontrol ettim ve ayna ayaklarının açıklığını ayarlayacağım"],
  safetyMargin:['Margem de segurança','Safety margin','Margen de seguridad','Sicherheitsabstand','Margine di sicurezza','Marge de sécurité','Запас безопасности',"Emniyet payı"],
  autoAvoid:['Limitar usinagem perto da fixação','Limit machining near workholding','Limitar el mecanizado cerca de la sujeción','Bearbeitung nahe den Spannmitteln begrenzen','Limita la lavorazione vicino allo staffaggio','Limiter l’usinage près du bridage','Ограничить обработку у креплений',"Bağlama elemanları yakınında işlemeyi sınırla"],
@@ -35,22 +47,22 @@ const words={
   'Limite la coupe près du bridage enregistré. De la matière peut subsister. Désactivée, cette option conserve le parcours entier et bloque les collisions.',
   'Ограничивает резание у заданных креплений. Может остаться материал. Если отключить, траектория сохраняется целиком, а столкновения блокируются.',
  "Tanımlı bağlama elemanlarının yakınında kesim alanını sınırlar. Malzeme kalabilir. Kapalıyken takım yolunun tamamını korur ve çarpışmaları engeller."],
- continuous:['A contínuo · múltiplas voltas','Continuous A · multiple turns','A continuo · varias vueltas','A endlos · mehrere Umdrehungen','A continuo · più giri','A continu · plusieurs tours',"Непрерывная ось A · несколько оборотов","Sürekli A · birden fazla tur"],
+ continuous:['{axis} contínuo · múltiplas voltas','Continuous {axis} · multiple turns','{axis} continuo · varias vueltas','{axis} endlos · mehrere Umdrehungen','{axis} continuo · più giri','{axis} continu · plusieurs tours',"Непрерывная ось {axis} · несколько оборотов","Sürekli {axis} · birden fazla tur"],
  rotations:['Ative apenas se o eixo aceitar ângulos absolutos acumulados, sem batentes nem retorno automático. No acabamento rotativo, essa opção libera o giro além dos limites de indexação.','Only enable for unrestricted absolute angles, with no end stops or rollover. Rotary finishing can then exceed the indexing limits.','Solo para ángulos absolutos acumulados sin topes ni reinicio automático. El acabado rotativo podrá superar los límites de indexación.','Nur für unbegrenzte Absolutwinkel ohne Anschläge oder automatischen Rücklauf. Rotationsschlichten kann die Indexiergrenzen überschreiten.','Solo per angoli assoluti cumulativi senza finecorsa né ritorno automatico. La finitura rotativa potrà superare i limiti di indicizzazione.','Uniquement pour les angles absolus cumulés sans butée ni retour automatique. La finition rotative pourra dépasser les limites d’indexation.',"Включайте только для неограниченных абсолютных углов, без концевых упоров и сброса угла после оборота. Тогда при ротационной чистовой обработке можно выходить за пределы индексации.","Yalnızca mutlak açı değerleri sınırsızsa ve eksende mekanik son durdurucu veya açı sıfırlama yoksa etkinleştirin. Döner finiş bu durumda indeksleme sınırlarını aşabilir."],
- limits:['Limites de A','A-axis limits','Límites de A','Grenzen der A-Achse','Limiti di A','Limites de A',"Ограничения оси A","A ekseni sınırları"],
+ limits:['Limites de {axis}','{axis}-axis limits','Límites de {axis}','Grenzen der {axis}-Achse','Limiti di {axis}','Limites de {axis}',"Ограничения оси {axis}","{axis} ekseni sınırları"],
  maxFeed:['Avanço máx.','Max. feed','Avance máx.','Max. Vorschub','Avanzamento max.','Avance max.',"Макс. подача","Maks. ilerleme"],
  acceleration:['Aceleração','Acceleration','Aceleración','Beschleunigung','Accelerazione','Accélération',"Ускорение","İvme"],
- minAngle:['A mínimo','A minimum','A mínimo','A Minimum','A minimo','A minimum',"Минимум A","Minimum A"],
- maxAngle:['A máximo','A maximum','A máximo','A Maximum','A massimo','A maximum',"Максимум A","Maksimum A"],
- zero:['O curso deve incluir A0° e permitir algum movimento.','Travel must include A0° and allow some motion.','El recorrido debe incluir A0° y permitir movimiento.','Der Verfahrbereich muss A0° einschließen und eine Bewegung erlauben.','La corsa deve includere A0° e consentire il movimento.','La course doit inclure A0° et permettre un mouvement.',"Диапазон хода должен включать A0° и допускать перемещение.","Hareket aralığı A0° konumunu içermeli ve hareket etmeye izin vermelidir."],
+ minAngle:['{axis} mínimo','{axis} minimum','{axis} mínimo','{axis} Minimum','{axis} minimo','{axis} minimum',"Минимум {axis}","Minimum {axis}"],
+ maxAngle:['{axis} máximo','{axis} maximum','{axis} máximo','{axis} Maximum','{axis} massimo','{axis} maximum',"Максимум {axis}","Maksimum {axis}"],
+ zero:['O curso deve incluir {axis}0° e permitir algum movimento.','Travel must include {axis}0° and allow some motion.','El recorrido debe incluir {axis}0° y permitir movimiento.','Der Verfahrbereich muss {axis}0° einschließen und eine Bewegung erlauben.','La corsa deve includere {axis}0° e consentire il movimento.','La course doit inclure {axis}0° et permettre un mouvement.',"Диапазон хода должен включать {axis}0° и допускать перемещение.","Hareket aralığı {axis}0° konumunu içermeli ve hareket etmeye izin vermelidir."],
  side:['Lado da placa','Chuck side','Lado del plato','Futterseite','Lato mandrino','Côté du mandrin',"Сторона патрона","Ayna tarafı"],
  chuck:['Placa','Chuck','Plato','Spannfutter','Mandrino','Mandrin',"Зажимной патрон","Ayna"],
  diameter:['Diâmetro','Diameter','Diámetro','Durchmesser','Diametro','Diamètre',"Диаметр","Çap"],
- length:['Comprimento X','X length','Longitud X','Länge X','Lunghezza X','Longueur X',"Длина по X","X uzunluğu"],
+ length:['Comprimento {long}','{long} length','Longitud {long}','Länge {long}','Lunghezza {long}','Longueur {long}',"Длина по {long}","{long} uzunluğu"],
  jaws:['Castanhas','Jaws','Garras','Spannbacken','Griffe','Mors',"Кулачки","Ayna ayakları"],
  gripDiameter:['Ø de aperto','Grip Ø','Ø de sujeción','Spann-Ø','Ø di presa','Ø de serrage',"Ø зажима","Kavrama çapı Ø"],
  count:['Quantidade','Count','Cantidad','Anzahl','Numero','Nombre',"Количество","Adet"],
- depth:['Avanço em X','Axial overlap','Solape axial','Axialer Überstand','Presa assiale','Prise axiale',"Длина зажима по оси","Eksenel kavrama boyu"],
+ depth:['Avanço em {long}','Axial overlap','Solape axial','Axialer Überstand','Presa assiale','Prise axiale',"Длина зажима по оси","Eksenel kavrama boyu"],
  width:['Largura tangencial','Tangential width','Ancho tangencial','Tangentialbreite','Larghezza tangenziale','Largeur tangentielle',"Ширина по касательной","Teğetsel genişlik"],
  height:['Altura radial','Radial height','Altura radial','Radiale Höhe','Altezza radiale','Hauteur radiale',"Радиальная высота","Radyal yükseklik"],
  phase:['1ª castanha','First jaw','Primera garra','Erste Backe','Prima griffa','Premier mors',"Первый кулачок","İlk ayna ayağı"],
@@ -66,13 +78,13 @@ const words={
   'La face du mandrin touche le côté choisi du brut. La contre-pointe appuie sur le côté opposé.',"Торец патрона касается выбранного торца заготовки. Центр задней бабки касается противоположного торца.",
  "Aynanın alın yüzeyi ham parçanın seçili ucuna temas eder. Punta ucu karşı uca temas eder."],
  grip:[
-  'Meça o avanço da face da placa para dentro do bloco. Em A0°, meça o ângulo da primeira castanha de +Y para +Z.',
-  'Measure overlap from the chuck face into the stock. At A0°, measure the first jaw angle from +Y towards +Z.',
-  'Mida el solape desde la cara del plato hacia el bloque. En A0°, mida el ángulo de la primera garra desde +Y hacia +Z.',
-  'Überstand ab der Futterfläche ins Rohteil messen. Bei A0° den Winkel der ersten Backe von +Y nach +Z messen.',
-  'Misurare la presa dalla faccia del mandrino verso il grezzo. Ad A0°, misurare l’angolo della prima griffa da +Y verso +Z.',
-  'Mesurez la prise depuis la face du mandrin vers le brut. À A0°, mesurez l’angle du premier mors de +Y vers +Z.',"Измерьте длину зажима от торца патрона вдоль заготовки. При A0° отсчитайте угол первого кулачка от +Y к +Z.",
- "Kavrama boyunu aynanın alın yüzeyinden ham parçanın içine doğru ölçün. A0° konumunda ilk ayna ayağının açısını +Y yönünden +Z yönüne doğru ölçün."],
+  'Meça o avanço da face da placa para dentro do bloco. Em {axis}0°, meça o ângulo da primeira castanha de {cross} para +Z.',
+  'Measure overlap from the chuck face into the stock. At {axis}0°, measure the first jaw angle from {cross} towards +Z.',
+  'Mida el solape desde la cara del plato hacia el bloque. En {axis}0°, mida el ángulo de la primera garra desde {cross} hacia +Z.',
+  'Überstand ab der Futterfläche ins Rohteil messen. Bei {axis}0° den Winkel der ersten Backe von {cross} nach +Z messen.',
+  'Misurare la presa dalla faccia del mandrino verso il grezzo. Ad {axis}0°, misurare l’angolo della prima griffa da {cross} verso +Z.',
+  'Mesurez la prise depuis la face du mandrin vers le brut. À {axis}0°, mesurez l’angle du premier mors de {cross} vers +Z.',"Измерьте длину зажима от торца патрона вдоль заготовки. При {axis}0° отсчитайте угол первого кулачка от {cross} к +Z.",
+ "Kavrama boyunu aynanın alın yüzeyinden ham parçanın içine doğru ölçün. {axis}0° konumunda ilk ayna ayağının açısını {cross} yönünden +Z yönüne doğru ölçün."],
  cone:[
   'Informe as medidas do corpo cilíndrico e do cone separadamente.',
   'Enter separate dimensions for the cylindrical body and cone.',
@@ -101,8 +113,13 @@ const fields={
  tailstock:[['diameter'],['length'],['tipDiameter'],['tipLength']]
 };
 export function installRotaryMachine(panel,getLanguage){
- const tr=k=>words[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(getLanguage?.())]??words[k][1];
  const node=id=>panel.querySelector('#machine-a-'+id);
+ const rotary=()=>node('orientation').value==='B'?'B':'A';
+ const axial=()=>rotary()==='B'?'Y':'X';
+ function tr(k){
+  const text=words[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(getLanguage?.())]??words[k][1];
+  return text.replaceAll('{axis}',rotary()).replaceAll('{long}',axial()).replaceAll('{cross}',rotary()==='B'?'−X':'+Y');
+ }
  const id=(part,key)=>part==='axis'?key:part+'-'+key;
  const caption=k=>'<span data-am="'+k+'"></span>';
  const hint=k=>'<p class="hint" data-am="'+k+'"></p>';
@@ -117,9 +134,12 @@ export function installRotaryMachine(panel,getLanguage){
   '" min="'+min+'" max="'+max+'" step="'+(key==='count'?'1':'any')+'" required></label>').join('')+'</div>';
  const part=(key,help)=>'<div id="machine-a-'+key+'-group"><label class="hardware-switch"><input type="checkbox" id="machine-a-'+key+'">'+caption(key)+'</label>'+
   '<fieldset id="machine-a-'+key+'-fields">'+grid(key)+(help?hint(help):'')+'</fieldset></div>';
- panel.innerHTML='<legend data-am="limits"></legend>'+grid('axis')+
+ panel.innerHTML='<legend data-am="limits"></legend>'+
+  '<label class="hardware-side">'+caption('orientation')+'<select id="machine-a-orientation"><option value="A" id="machine-a-parallelX"></option><option value="B" id="machine-a-parallelY"></option></select></label>'+
+  '<label class="hardware-side">'+caption('ddcsLetter')+'<select id="machine-a-outputAxis"><option value="auto" id="machine-a-auto"></option><option>A</option><option>B</option></select></label>'+
+  hint('addressHint')+grid('axis')+
   '<label class="hardware-switch"><input type="checkbox" id="machine-a-continuous">'+caption('continuous')+'</label>'+hint('rotations')+
-  '<label class="hardware-side">'+caption('side')+'<select id="machine-a-side"><option value="x-">X−</option><option value="x+">X+</option></select></label>'+
+  '<label class="hardware-side">'+caption('side')+'<select id="machine-a-side"><option value="x-" id="machine-a-negative"></option><option value="x+" id="machine-a-positive"></option></select></label>'+
   ddcs+'<div id="machine-a-example" hidden>'+hint('demo')+'<label class="hardware-switch"><input type="checkbox" id="machine-a-measured">'+caption('measured')+'</label></div>'+
   hint('placement')+part('chuck')+part('jaws','grip')+part('tailstock','cone')+hint('verify')+
   '<fieldset id="machine-a-protection"><div class="hardware-grid"><label><span>'+caption('safetyMargin')+' · mm</span>'+
@@ -130,9 +150,23 @@ export function installRotaryMachine(panel,getLanguage){
  let prior;
  function language(){
   for(const item of panel.querySelectorAll('[data-am]'))item.textContent=tr(item.dataset.am);
+  node('parallelX').textContent='A · '+tr('alignment')+' X';
+  node('parallelY').textContent='B · '+tr('alignment')+' Y';
+  node('auto').textContent=tr('automatic')+' · '+rotary();
+  node('negative').textContent=axial()+'−';
+  node('positive').textContent=axial()+'+';
   node('avoid-label').title=node('autoAvoid').title=tr('avoidHint');
   node('safetyMargin').title=tr('marginHint');
  }
+ // With automatic addressing the DDCS indexer can retain its own alias.
+ // A deliberate change of mounting or output resets the old DDCS mapping.
+ function address(letter){
+  const requested=node('outputAxis').value;
+  node('ddcs-letter').disabled=requested!=='auto';
+  node('ddcs-letter').value=requested==='auto'?(letter??rotary()):requested;
+ }
+ node('orientation').onchange=()=>{address();language();};
+ node('outputAxis').onchange=()=>address();
  function update(){
   const chuck=node('chuck').checked;
   const automatic=!!prior?.exampleHardware&&!node('measured').checked;
@@ -157,7 +191,10 @@ export function installRotaryMachine(panel,getLanguage){
   node('autoAvoid').checked=value?.autoAvoid??!mounted;
   node('side').value=value?.side??'x-';
   node('continuous').checked=value?.continuous===true;
-  node('ddcs-letter').value=value?.ddcsIndex?.letter??'A';
+  node('orientation').value=value?.orientation??'A';
+  node('outputAxis').value=value?.outputAxis??'auto';
+  address(value?.ddcsIndex?.letter);
+  language();
   for(const [key,min] of waits)node('ddcs-'+key).value=value?.ddcsIndex?.[key]??min;
   for(const [part,entries] of Object.entries(fields)){
    const source=part==='axis'?value:value?.[part];
@@ -168,9 +205,13 @@ export function installRotaryMachine(panel,getLanguage){
  }
  function read(){
   const out={side:node('side').value};
+  const orientation=node('orientation').value,output=node('outputAxis').value;
+  if(!['A','B'].includes(orientation)||!['auto','A','B'].includes(output))throw Error(tr('orientation')+' · '+tr('invalid'));
+  if(orientation==='B'||prior?.orientation==='A')out.orientation=orientation;
+  if(output!=='auto')out.outputAxis=output;
   if(prior?.exampleHardware&&!node('measured').checked)out.exampleHardware=true;
   if(node('continuous').checked)out.continuous=true;
-  const index={letter:node('ddcs-letter').value};
+  const index={letter:out.outputAxis??node('ddcs-letter').value};
   for(const [key,min] of waits){
    const field=node('ddcs-'+key),v=field.valueAsNumber;
    if(!Number.isInteger(v)||v<min||v>60000){
@@ -180,7 +221,7 @@ export function installRotaryMachine(panel,getLanguage){
    }
    index[key]=v;
   }
-  if(prior?.ddcsIndex||index.letter!=='A'||index.stopMs!==0||index.settleMs!==1)out.ddcsIndex=index;
+  if(prior?.ddcsIndex||index.letter!==(out.outputAxis??orientation)||index.stopMs!==0||index.settleMs!==1)out.ddcsIndex=index;
   const margin=node('safetyMargin'),avoid=node('autoAvoid').checked;
   if(!node('protection').disabled){
    const v=margin.valueAsNumber;

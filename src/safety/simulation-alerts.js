@@ -46,7 +46,13 @@ export function updateSimulationAlert(sim,doc){
  set('sim-alert-title',header);
  const pair=hit?t(hit.component)+' / '+(hit.name||t(hit.obstacle))+(hit.jaw?' '+hit.jaw:''):'';
 
- const position=hit?.collision?toWork(sim.position,sim.result.origin).map((v,i)=>'XYZ'[i]+v.toFixed(2)).join(' ')+(sim.indexed?' A'+sim.angle.toFixed(2)+'°':''):'';
+ let position='';
+ if(hit?.collision){
+  const local=toWork(sim.position,sim.result.origin);
+  const xyz=sim.machinePoint?sim.machinePoint(local):local;
+  position=xyz.map((v,i)=>'XYZ'[i]+v.toFixed(2)).join(' ');
+  if(sim.indexed)position+=(sim.options?.machine?.rotaryA?.orientation==='B'?' B':' A')+sim.angle.toFixed(2)+'°';
+ }
  if(!banner.hidden){
   if(banner.dataset.level!==level)banner.dataset.level=level;
   set('sim-contact',header+' · '+pair);

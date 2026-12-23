@@ -17,12 +17,12 @@ export function isBuiltInMachineName(machine){return machine.name==='CNC 3 eixos
 const machineFields={maxFeed:['Avanço máximo',1000000,false],acceleration:['Aceleração',100000,false],rapidFeed:['Avanço rápido',1000000,false],junctionDeviation:['Desvio de junção da estimativa',100,true],toolChangeSeconds:['Tempo de troca de ferramenta',86400,true]};
 function machineObject(value,label){if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error(label+' inválido.');return value;}
 function machineNumber(value,label,max,zero=false){if(typeof value!=='number'||!Number.isFinite(value)||(zero?value<0:value<=0)||value>max)throw Error(label+': informe um número '+(zero?'de zero':'maior que zero')+' até '+max+'.');return value;}
-// A travel is measured in degrees. Keep it separate from the linear axes
+// Rotary travel is measured in degrees. Keep it separate from the linear axes
 // and their XYZ timing key. A malformed fixture must never disappear on import.
 function machineRotaryAxis(a){
  const invalid=()=>{
   const lang=globalThis.document?.documentElement?.lang?.slice(0,2);
-  throw Error(({
+  const message=({
    pt:'Confira os limites do eixo A e as dimensões da fixação.',
    es:'Revise los límites del eje A y las dimensiones de la sujeción.',
    de:'Grenzwerte der A-Achse und Maße der Spannmittel prüfen.',
@@ -30,7 +30,8 @@ function machineRotaryAxis(a){
    tr:'A ekseni sınırlarını ve bağlama elemanlarının ölçülerini kontrol edin.',
    ru:'Проверьте пределы перемещения оси A и размеры креплений.',
    fr:'Vérifiez les limites de l’axe A et les dimensions du bridage.'
-  })[lang]??'Check A-axis limits and workholding dimensions.');
+  })[lang]??'Check A-axis limits and workholding dimensions.';
+  throw Error(a?.orientation==='B'?message.replace(/\bA\b/g,'B'):message);
  };
  function record(o,keys){
   if(!o||typeof o!=='object'||![Object.prototype,null].includes(Object.getPrototypeOf(o))||
@@ -40,19 +41,26 @@ function machineRotaryAxis(a){
   if(!Number.isFinite(v)||v<lo||v>hi)invalid();
   return v;
  }
- record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','safetyMargin','autoAvoid','exampleHardware','chuck','jaws','tailstock','ddcsIndex']);
+ record(a,['maxFeed','acceleration','minAngle','maxAngle','continuous','side','safetyMargin','autoAvoid','exampleHardware','chuck','jaws','tailstock','ddcsIndex','orientation','outputAxis']);
+ // The historical rotaryA key and x-/x+ end identifiers are retained in
+ // project snapshots. They refer to the longitudinal ends even on a Y bed.
  if(!['x-','x+'].includes(a.side))invalid();
  const out={maxFeed:range(a.maxFeed,1,360000),acceleration:range(a.acceleration,.001,100000),
   minAngle:range(a.minAngle,-360,0),maxAngle:range(a.maxAngle,0,360),side:a.side};
  if(out.minAngle===out.maxAngle)invalid();
  if(a.continuous!==undefined&&typeof a.continuous!=='boolean')invalid();
  if(a.continuous===true)out.continuous=true;
- // The DDCS address is only an output alias for the existing axis about X.
- // Keep legacy snapshots unchanged unless an override was actually saved.
+ // No orientation means A parallel to X. A legacy DDCS letter must never
+ // change the physical mounting or the output of unrelated controllers.
+ for(const key of ['orientation','outputAxis'])if(Object.hasOwn(a,key)){
+  if(!['A','B'].includes(a[key]))invalid();
+  out[key]=a[key];
+ }
  if(Object.hasOwn(a,'ddcsIndex')){
   record(a.ddcsIndex,['letter','settleMs','stopMs']);
   const {letter,settleMs,stopMs}=a.ddcsIndex;
   if(!['A','B'].includes(letter)||!Number.isInteger(settleMs)||!Number.isInteger(stopMs))invalid();
+  if(out.outputAxis&&out.outputAxis!==letter)invalid();
   out.ddcsIndex={letter,settleMs:range(settleMs,1,60000),stopMs:range(stopMs,0,60000)};
  }
  // Older setups had collision blocking only. Preserve that choice and the

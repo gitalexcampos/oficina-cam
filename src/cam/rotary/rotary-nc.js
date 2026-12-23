@@ -54,13 +54,13 @@ function validPose(entry,length,radius){
 // Ordinary orientation comments describe a manual three-axis setup. The
 // program-wide G54 is the physical centre: never tell an operator to re-zero
 // it to the normalized mesh at each index. Retain the XYZ cutting annotations.
-function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs,outputUnit){
+function* indexedCut(result,gcodeLines,fail,post,language,indexedFixtureComment,ddcsArcs,outputUnit,rotaryOrientation){
  // The full setup and index have been validated. Only this transient copy
  // is a plain XYZ cut; originals and simulation groups stay index-tagged.
  const {rotaryAngle,...p}=result.p;
  const r={...result,p,orientation:null,origin:{...result.origin,axisLabel:''}};
  const postProcessor=['linuxcnc','masso'].includes(post?.id)?post.id:'mach3';
- for(const line of gcodeLines(r,{postProcessor,outputUnit,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,indexedFixtureComment,indexedPost:post?.id})){
+ for(const line of gcodeLines(r,{postProcessor,outputUnit,linearArcs:post?.ddcs&&!ddcsArcs,ddcsArcs,language,indexed:true,rotaryOrientation,indexedFixtureComment,indexedPost:post?.id})){
   if(line===(postProcessor==='linuxcnc'?'M2':'M30'))continue;
   if(line.startsWith('(')){
    if(!/^\([^()\r\n]*\)$/.test(line))fail('invalid');
@@ -101,7 +101,11 @@ export function createRotaryProgram(entries,options,engine){
  const {guard}=options;
  const {postProcessor,shape,length,width,height,fixtureRadius=0,clearance,sweepRadius,degreesPerMinute,startAngle=0,acceleration}=options;
  const language=['pt','en','es','de','it','fr','ru','tr'].indexOf(options.language);
- const fail=key=>{throw Error(messages[key][language<0?1:language]);};
+ const axis=options.rotaryA??guard?.axis,orientation=axis?.orientation??'A';
+ const fail=key=>{
+  const message=messages[key][language<0?1:language];
+  throw Error(orientation==='B'?message.replace(/\bA\b/g,'B'):message);
+ };
  const post=postProcessor==='mach3'?null:engine.getPostProcessor?.(postProcessor);
  if(postProcessor!=='mach3'&&(!postProcessor||!post?.indexed||!engine.postRotaryLines))fail('post');
  if((options.axis??'A')!=='A'||!['cylinder','box'].includes(shape)||![length,width,height].every(positive)||
@@ -130,11 +134,14 @@ export function createRotaryProgram(entries,options,engine){
  // angular feed up beyond the requested limit.
  const safeZ=Math.ceil((lift-1e-9)*1000)/1000,rate=Math.floor(degreesPerMinute*1000)/1000;
  if(!Number.isFinite(safeZ)||safeZ>1000000)fail('setup');
- // The fourth motor is always the physical axis around X. The DDCS channel
- // name is only an output convention, independent of the chuck side and of
- // the direction already used for the poses, swept volume and simulation.
+ // The stock frame is always axial X. Its physical orientation and the
+ // controller address are independent, including old DDCS A-about-X → B.
  const ddcs=post?.ddcsIndexed;
- const setup=guard?.axis?.ddcsIndex??{letter:'A',stopMs:0,settleMs:1};
+ const setup=axis?.ddcsIndex??{letter:orientation,stopMs:0,settleMs:1};
+ const letter=axis?.outputAxis??(ddcs?setup.letter:orientation);
+ if(!['A','B'].includes(orientation)||!['A','B'].includes(letter)||
+    guard?.axis&&options.rotaryA&&(guard.axis.orientation??'A')!==orientation)fail('setup');
+ const rotaryFrame=Object.freeze({orientation,letter,explicit:axis?.outputAxis!==undefined,language:options.language});
  if(ddcs&&(startAngle!==0||!['A','B'].includes(setup.letter)||
     !Number.isInteger(setup.stopMs)||setup.stopMs<0||setup.stopMs>60000||
     !Number.isInteger(setup.settleMs)||setup.settleMs<1||setup.settleMs>60000))fail('setup');
@@ -167,7 +174,7 @@ export function createRotaryProgram(entries,options,engine){
   groups.push({angle,program,indexSeconds:seconds,...(acceleration?{rampSeconds:Math.min(seconds/2,speed/acceleration)}:{})});
   toolChanges+=program.toolChanges;indexSeconds+=seconds;previous=angle;
  }
- const ddcsIndex=ddcs?Object.freeze({postProcessor,letter:setup.letter,stopMs:setup.stopMs,settleMs:setup.settleMs,
+ const ddcsIndex=ddcs?Object.freeze({postProcessor,letter,stopMs:setup.stopMs,settleMs:setup.settleMs,
   rate,safeZ,angles:Object.freeze(groups.map(g=>g.angle)),reverse:options.reverse===true}):undefined;
  function* emit(context={}){
   const {ncTranslator,ncOperationName,ncToolName,language}=context;
@@ -177,10 +184,9 @@ export function createRotaryProgram(entries,options,engine){
    const rendered=tr(key,...args);
    const text=nc.inch&&['clearance','tool','reserves'].includes(key)?rendered.replace(/\bMM\b/g,'IN'):rendered;
    // Only the generated label can be remapped. Never rewrite operator names.
-   if(ddcsIndex?.letter==='B'){
-    if(key==='frame')return '('+text.replace(' - A ',' - B ')+')';
-    if(key==='index'||key==='op')return '('+text.replace(' / A',' / B')+')';
-   }
+   if(key==='frame')return '('+text.replace(' - A ',' - '+letter+' ').replace(' X - ',orientation==='B'?' Y - ':' X - ')+')';
+   if(key==='index'||key==='op')return '('+text.replace(' / A',' / '+letter)+')';
+   if(key==='reserves'&&orientation==='B')return '('+text.replace(/\bX\b/,'Y')+')';
    return '('+text+')';
   };
   yield* [comment('title'),comment('frame'),comment('start'),comment('change'),comment('drive'),
@@ -209,9 +215,11 @@ export function createRotaryProgram(entries,options,engine){
      yield 'G54 G61';
      yield 'M5';
      yield 'G0 Z'+nc.z(safeZ);
-     yield 'G1 A'+format(angle)+' F'+format(rate);
+     // DDCS validates the complete stopped transition before addressing
+     // the fourth channel in controllerBlocks.
+     yield 'G1 '+(ddcs?'A':letter)+format(angle)+' F'+format(rate);
     }
-    const cut=indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs,context.outputUnit);
+    const cut=indexedCut(r,gcodeLines,fail,post,language,fixture,context.ddcsArcs,context.outputUnit,orientation);
     // The MASSO planner consumes an already-certified XYZ section separately
     // from the G94 A index. Don't process its dwell units or IJK modes twice.
     if(post?.id==='masso')yield {cut};else yield* cut;
@@ -226,12 +234,12 @@ export function createRotaryProgram(entries,options,engine){
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
   if(post||options.outputUnit!==undefined&&options.outputUnit!=='mm'||options.manualPause===true||options.language||options.machineReturn!=null||options.retractMethod!==undefined&&options.retractMethod!=='clearanceHeight'){
    const massoMotion=post?.id==='masso'?{safeZ,rate,angles:groups.map(g=>g.angle)}:undefined;
-   yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex,massoMotion});return;
+   yield* engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),groups.flatMap(g=>g.program.operations),engine,{...options,ddcsIndex,massoMotion,rotaryFrame});return;
   }
   for(const line of emit()){/* Validate even the last operation before writing. */}
   yield* emit();
  }
- const seq={groups,toolChanges,indexSeconds,safeZ,rate,rotaryWarning:guard?.outputWarning,lines,postProcessor};
+ const seq={groups,toolChanges,indexSeconds,safeZ,rate,rotaryWarning:guard?.outputWarning,lines,postProcessor,rotaryFrame};
  if(ddcsIndex)seq.ddcsIndex=ddcsIndex;
  guard?.verify(seq,engine);
  return seq;

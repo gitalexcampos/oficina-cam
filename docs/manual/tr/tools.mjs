@@ -136,7 +136,7 @@ export const toolChapters = [
 <p>Önceki stoktan yararlanan kurulumlarda kaynak yolları da gözden geçirin. Örneğin ikinci kurulumun yaklaşması birinci kurulumda açılmış boşluğa dayanıyorsa ilk program yarım kaldığında ikinciye geçmeyin. Önce gerçek malzemeyi ve öngörülen ara durumu karşılaştırın.</p>
 <h2 id="gcode-pos-processador">Son işlemci seçimi</h2>
 <p>Her kurulum seçimini saklar. Son işlemciyi değiştirdiğinizde helis gösterimi, uyumluluk ve süre değişebilir. <a href="#pos-codigos">Komutları</a> ve <a href="#pos-operacoes">işlemleri</a> karşılaştırın.</p>
-<table><thead><tr><th>Profil</th><th>Dosya</th><th>XYZ</th><th>3+1</th><th>Sürekli A</th><th>Takım değişimi</th></tr></thead><tbody>
+<table><thead><tr><th>Profil</th><th>Dosya</th><th>XYZ</th><th>3+1</th><th>Eş zamanlı</th><th>Takım değişimi</th></tr></thead><tbody>
 <tr><td>Mach3</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 / M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
 <tr><td>Mach4</td><td><code>.tap</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>M6 + M0 / <a href="#gcode-por-ferramenta">Tek takım (XYZ)</a></td></tr>
 <tr><td>FluidNC</td><td><code>.nc</code></td><td>Evet</td><td>Evet</td><td>Evet</td><td>Tek takım / M0 / M6 (XYZ)</td></tr>

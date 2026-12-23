@@ -62,6 +62,14 @@ for(const lang of Object.keys(manualLanguages)){
  assert.ok(article('bloco-origem').includes('id="bloco-multimodelo"'));
  assert.ok(article('simulacao').includes('id="simulacao-seguranca"'));
  const zero=article('zeramento-a');
+ const axes=article('quatro-eixos');
+ for(const value of ['id="quatro-orientacao"','0.98.0','A ∥ X','B ∥ Y','X0 Z0','−X → +Z','Y / Z / B','DDCS 3.1','.ofpost','.cps']){
+  assert.ok(axes.includes(value),lang+' mounting '+value);
+ }
+ for(const page of ['maquinas','gcode','pos-processadores','indexado','zeramento-a','rotativo']){
+  assert.ok(article(page).includes('href="#quatro-orientacao"'),lang+' mounting note '+page);
+ }
+ for(const value of ['B0','Y−62','Y+62','X0 Z0'])assert.ok(zero.includes(value),lang+' B datum '+value);
  for(const value of ['G54','A0','X−62','X+62','Y0 Z0','Z+18','Z+20',lang==='en'?'Z+17.5':'Z+17,5','datum-end-title','datum-side-title']){
   assert.ok(zero.includes(value),lang+' datum '+value);
  }

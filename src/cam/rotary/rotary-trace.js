@@ -1,5 +1,6 @@
 // Optional X/A trace controls. The drawing and path IDs remain in millimetres.
 const strings={
+ guideB:['O X do desenho segue Y da máquina. O Y do desenho envolve a peça em B, na escala original.','Drawing X runs along machine Y. Drawing Y wraps around B at the original scale.','La X del dibujo sigue Y de la máquina. La Y del dibujo se enrolla en B a escala original.','Zeichnungs-X folgt Maschinen-Y. Zeichnungs-Y wird maßstabsgetreu um B gewickelt.','La X del disegno segue Y della macchina. La Y del disegno si avvolge su B in scala originale.','Le X du dessin suit Y de la machine. Le Y du dessin s’enroule sur B à l’échelle d’origine.','X чертежа направлен вдоль Y станка. Y чертежа оборачивается вокруг B в исходном масштабе.','Çizim X yönü makinenin Y eksenini izler. Çizim Y yönü B etrafına özgün ölçekte sarılır.'],
  title:['Trace cilíndrico','Cylindrical Trace','Trace cilíndrico','Zylindrische Gravur','Traccia cilindrica','Tracé cylindrique',"Гравировка по линии на цилиндре","Silindirik çizgi kazıma"],
  current:['Usar desenho atual','Use current drawing','Usar dibujo actual','Aktuelle Zeichnung verwenden','Usa disegno corrente','Utiliser le dessin actuel',"Использовать текущий чертёж","Mevcut çizimi kullan"],
  open:['Abrir DXF ou SVG','Open DXF or SVG','Abrir DXF o SVG','DXF oder SVG öffnen','Apri DXF o SVG','Ouvrir un DXF ou SVG',"Открыть DXF или SVG","DXF veya SVG aç"],
@@ -33,7 +34,7 @@ const strings={
  limit:['Até uma volta por operação. Confira o modo G93 e desative o retorno automático de A.','One turn per operation. Verify G93 and disable A rollover.','Una vuelta por operación. Verifique G93 y desactive el reinicio de A.','Eine Umdrehung pro Vorgang. G93 prüfen und A-Rollover deaktivieren.','Un giro per operazione. Verificare G93 e disabilitare il rollover di A.','Un tour par opération. Vérifiez G93 et désactivez le retour automatique de A.',"Один оборот на операцию. Проверьте G93 и отключите сброс угла A после оборота.","Her operasyonda bir tur. G93 modunu kontrol edin ve A açısının sıfırlanmasını devre dışı bırakın."]
 };
 const lang=()=>document.documentElement.lang.slice(0,2);
-const t=k=>strings[k]?.[['pt','en','es','de','it','fr','ru','tr'].indexOf(lang())]??strings[k]?.[1];
+const baseText=k=>strings[k]?.[['pt','en','es','de','it','fr','ru','tr'].indexOf(lang())]??strings[k]?.[1];
 const $=id=>document.getElementById(id);
 const wrap=id=>$('wrap-'+id);
 const button=k=>'<button type="button" data-wrap="'+k+'" id="wrap-'+k+'"></button>';
@@ -41,6 +42,8 @@ const field=k=>'<label><span><span data-wrap="'+k+'"></span> · '+(k==='angle'?'
 const keys=['diameter','length','offsetX','angle','clearance'];
 
 export function mountCylinderTrace(kit,host){
+ const axes=()=>kit.rotaryPanelFrame(host.machineAxis());
+ const t=k=>axes().label(k==='limit'?'traceLimit':k,baseText(k==='guide'&&axes().angle==='B'?'guideB':k));
  const dlg=document.createElement('dialog');
  dlg.id='wrap-dialog';dlg.setAttribute('data-i18n-skip','');
  dlg.innerHTML='<form><h2 data-wrap="title"></h2><p data-wrap="guide"></p><div class="wrap-actions">'+button('current')+button('open')+
@@ -60,14 +63,14 @@ export function mountCylinderTrace(kit,host){
   const heading=document.createElement('strong'),detail=document.createElement('p');
   node.append(heading,detail);
   $('panel-'+id)?.prepend(node);
-  return {heading,detail};
+  return {id,heading,detail};
  });
  const back=document.createElement('button');
  back.type='button';back.id='wrap-return';back.hidden=true;back.onclick=host.resume;
  $('panel-machine').prepend(back);
  const box=document.createElement('div');
  box.id='wrap-options';box.className='rotary-panel';box.hidden=true;box.setAttribute('data-i18n-skip','');
- box.innerHTML='<label class="wrap-check"><input type="checkbox" id="wrap-on"><strong data-wrap="title"></strong><small>X + A</small></label>'+
+ box.innerHTML='<label class="wrap-check"><input type="checkbox" id="wrap-on"><strong data-wrap="title"></strong><small id="wrap-axes"></small></label>'+
   '<div id="wrap-fields"><p data-wrap="center"></p><div class="wrap-grid">'+keys.map(field).join('')+
   '<label class="wrap-check"><input id="wrap-reverse" type="checkbox"><span data-wrap="reverse"></span></label></div>'+
   '<p id="wrap-info"></p><p id="wrap-machine"></p>'+button('setup')+
@@ -100,6 +103,7 @@ export function mountCylinderTrace(kit,host){
   }catch(e){path.removeAttribute('d');wrap('error').textContent=e.message;wrap('create').disabled=true;}
  }
  function language(){
+  wrap('axes').textContent=axes().longitudinal+' + '+axes().angle;
   for(const n of [box,dlg,clearanceField])for(const item of n.querySelectorAll('[data-wrap]'))item.textContent=t(item.dataset.wrap);
   wrap('string').setAttribute('aria-label',t('lettering'));wrap('view').setAttribute('aria-label',t('angle'));
   surface.language();if(dlg.open)letters();
@@ -174,16 +178,16 @@ export function mountCylinderTrace(kit,host){
   const visibleStock=stock||surface.blank();
   if(!body.contains('has-rotary')){
    const node=document.querySelector('.workspace-top .machine').firstChild;
-   const label=visibleStock?(model.dxf?'X + A ':'X Z A '):'XYZ ';
+   const label=visibleStock?axes().longitudinal+(model.dxf?' + ':' Z ')+axes().angle+' ':'XYZ ';
    if(node.nodeValue!==label)node.nodeValue=label;
   }
   if(visibleStock){
    const {diameter,length}=visibleStock;
    dims.textContent=diameter>0&&length>0?'Ø'+diameter.toFixed(2)+' × '+length.toFixed(2)+' mm':'—';
   }
-  if(visibleStock)for(const {heading,detail} of notes){
+  if(visibleStock)for(const {id,heading,detail} of notes){
    heading.textContent=(stock?title(stock):surface.regions.tr('setup'))+' · '+dims.textContent;
-   detail.textContent=t('center')+' '+(stock?.mode?surface.tr('machineNote'):t('stockNote'));
+   detail.textContent=id==='orientation'&&axes().angle==='B'&&!model.dxf?host.mountingHint():t('center')+' '+(stock?.mode?surface.tr('machineNote'):t('stockNote'));
   }
   back.hidden=!editingFinish&&(box.hidden||!wrap('on').checked);
   if(!back.hidden)back.textContent='← '+title(stock);
@@ -195,9 +199,9 @@ export function mountCylinderTrace(kit,host){
   const arc=Math.PI*c.diameter;
   const fixed=entries.some(wrapOf)&&(entries.length>1||!host.state().editing);
   for(const k of ['length','diameter','clearance','reverse'])wrap(k).disabled=fixed;
-  wrap('info').textContent=arc>0?`X ${model.size[0].toFixed(2)} mm · A ${(360*model.size[1]/arc).toFixed(1)}° (${model.size[1].toFixed(2)} mm) · ${t('span')} ${arc.toFixed(2)} mm`:'—';
+  wrap('info').textContent=arc>0?`${axes().longitudinal} ${model.size[0].toFixed(2)} mm · ${axes().angle} ${(360*model.size[1]/arc).toFixed(1)}° (${model.size[1].toFixed(2)} mm) · ${t('span')} ${arc.toFixed(2)} mm`:'—';
   wrap('selection').textContent=t('selected')+' · '+host.selected().length;
-  wrap('machine').textContent=a?machine.name+' · A '+a.minAngle+'° … '+a.maxAngle+'° · '+a.maxFeed+' °/min'+(!a.chuck&&!a.tailstock?' · '+t('unsafe'):''):t('machine');
+  wrap('machine').textContent=a?machine.name+' · '+axes().angle+' '+a.minAngle+'° … '+a.maxAngle+'° · '+a.maxFeed+' °/min'+(!a.chuck&&!a.tailstock?' · '+t('unsafe'):''):t('machine');
   if(a?.exampleHardware)wrap('machine').textContent+=' · '+kit.rotaryGuardText('exampleNotice',lang());
   wrap('machine').classList.toggle('wrap-alert',!a||a.exampleHardware===true||!a.chuck&&!a.tailstock);
   wrap('setup').hidden=!!a;
@@ -343,6 +347,7 @@ export function mountCylinderTrace(kit,host){
    angle:0,rotation:0,kind:'ready'};
  }
  function frame(play,info){
+  info={...info,machine:host.state().machine};
   if(play.regional)return play.frame(info,hardware(play.config));
   if(play.draftLimits&&play.result.p.rotaryFinish?.mode==='model'){
    const {drawModel,ctx}=info,{originX,originY,originZValue}=play.view.setup;
@@ -366,7 +371,7 @@ export function mountCylinderTrace(kit,host){
   $('sim-note').textContent=(f?surface.tr('machineNote'):t('limit'))+' '+(!a?.chuck&&!a?.tailstock?t('unsafe'):kit.rotaryGuardText(a?.exampleHardware?'exampleNotice':'hardware',lang()));
   $('rotary-sim').hidden=false;
   const list=$('rotary-group');
-  list.replaceChildren(...sim.result.operations.map((e,i)=>new Option((i+1)+' · '+e.name,i)));
+  list.replaceChildren(...sim.result.operations.map((e,i)=>new Option((i+1)+' · '+host.operationLabel(e),i)));
   list.disabled=list.options.length<2;
   $('rotary-sim').querySelector('[data-i="sim"]').textContent=f?surface.tr(f.strategy)+' · '+surface.tr(f.roughing?'accumulated':'caution'):t('guide');
  }

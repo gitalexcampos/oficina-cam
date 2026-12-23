@@ -1,5 +1,6 @@
 import {unitChapter,unitNote} from '../../docs/manual/shared/units.mjs';
 import {chamferGuide} from '../../docs/manual/shared/chamfer.mjs';
+import {rotaryMounting,rotaryMountingNote} from '../../docs/manual/shared/rotary-axis.mjs';
 import {fieldGuide,procedures} from '../../docs/manual/shared/field-guides.mjs';
 import {postEditorChapter} from '../../docs/manual/shared/post-editor.mjs';
 import {postTables,postGroup} from '../../docs/manual/shared/post-compatibility.mjs';
@@ -65,14 +66,18 @@ export function renderManual(language='pt'){
  const source=base.map(chapter=>{
   const chamfer=chapter.id==='contorno-externo'?chamferGuide(language):'';
   let html=chapter.html+chamfer+(links[chapter.id]??'');
+  if(['maquinas','gcode'].includes(chapter.id))html=rotaryMountingNote(language,chapter.id)+html;
   if(chapter.id==='interface'){
    const row='<tr><td>'+translateText('Ligações',language)+'</td><td><a href="#operacoes-ligacoes">'+linkingCopy[language].guide+'</a> · <a href="#operacoes-entre-passadas">'+translateText('Entre passadas',language)+'</a></td></tr>';
    html=html.replace(/(<h2 id="interface-painel">[\s\S]*?)(<\/tbody>)/,(_,body,end)=>body+row+end);
   }
   return {...chapter,html};
  });
- const rotary=rotaryEditions[language];
+ const rotary=rotaryEditions[language].map(chapter=>({...chapter,html:chapter.id==='quatro-eixos'
+  ?chapter.html.replace('<table>',()=>rotaryMounting(language)+'<table>')
+  :rotaryMountingNote(language,chapter.id)+chapter.html}));
  const postChapters=[postEditorChapter(language),fanucChapter(language,fanuc.toString('utf8')),...postTables(language)];
+ postChapters[0]={...postChapters[0],html:rotaryMountingNote(language,'pos-processadores')+postChapters[0].html};
  const all=[...source,unitChapter(language),...rotary,...postChapters,newsChapters[language],referenceChapter(language,[...source,...rotary,...postChapters])],byId=new Map(all.map(chapter=>[chapter.id,chapter]));
  if(byId.size!==all.length||byId.size!==order.length||order.some(id=>!byId.has(id)))throw Error('Incomplete or repeated manual chapters');
  const expand=html=>html.replaceAll('{{example:fanuc}}','data:application/json;base64,'+fanuc.toString('base64')).replaceAll('{{example:siemens}}','data:application/json;base64,'+siemens.toString('base64')).replaceAll('{{rotary-zero}}',()=>rotaryDatum(language)).replaceAll('{{example:rosette}}','data:application/dxf;base64,'+exampleDXF).replace(/\{\{diagram:([\w-]+)\}\}/g,(_,id)=>localizeManualText(manualFigure(id),language,edition?.diagrams??(language==='en'?enDiagrams:esDiagrams))).replace(/\{\{screenshot:([\w-]+)\}\}/g,(_,id)=>{

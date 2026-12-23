@@ -365,6 +365,7 @@ export function createCylindricalPreview(source,config,kit,engine){
 
 export function createCylindricalSimulation(source,config,options,kit,engine){
  const sim=createCylindricalPreview(source,config,kit,engine);
+ sim.machinePoint=p=>kit.rotaryViewPoint(p,options.machine);
  sim.makeRotaryProbe=()=>kit.createRotarySimulationProbe(config,options.machine,engine);
  const {moves,operations,duration}=source.rotaryNC;
  const stock=kit.createRotaryVolume(config,options.quality);

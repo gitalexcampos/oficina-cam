@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Choose a mode and set up the stock',
- summary:'One part, one A axis parallel to X. Choose whether the part turns between cuts or while the cutter is engaged.',
+ summary:'One part, one rotary axis (A ∥ X or B ∥ Y). Choose whether the part turns between cuts or while the cutter is engaged.',
  html:`
 <p>In an empty project, open the machining selector at the upper left, beside <strong>Open project</strong>. Select a mode <strong>before importing</strong>. Try the sample handle first. Importing your own part replaces the example. Once you have imported geometry, use a new project tab to change modes.</p>
 <table><thead><tr><th>Mode</th><th>What moves</th><th>Typical job</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>The new <a href="#furacao-fresamento">Bore milling</a>, Screw seats, Thread milling, Tapping and <a href="#contorno-externo-chanfro">2D Chamfer</a> commands require an XYZ setup. Indexed machining still offers Drilling. Choosing a controller with four-axis support does not add XYZ-only operations to the rotary ribbon.</p>
 <p>For <a href="#gcode-masso">MASSO G3</a>, use G54 and a single tool from T1 to T100 per rotary file. Check the safe retract before each indexed move. Simultaneous cuts require G93 and a feed on every interpolated block. The controller tool change and G81/G82 options apply only to XYZ.</p>
 <h2 id="quatro-maquina">Check the machine and workholding</h2>
-<ol><li>In <a href="#maquinas">Machines</a>, check that the profile has A parallel to X. The supplied machine uses example dimensions. Check the angular travel, maximum feed and acceleration. Enable continuous turns only on a machine that supports them.</li>
+<ol><li>In <a href="#maquinas">Machines</a>, choose A parallel to X for this example. The supplied machine uses example dimensions. Check the angular travel, maximum feed and acceleration. Enable continuous turns only on a machine that supports them.</li>
 <li>Match the chuck side, diameter and length to the setup. Measure the jaw opening, count, width, radial height, axial overlap and first jaw angle at A0. Check the tailstock body and cone. Choosing the chuck side does not reverse X.</li>
 <li>Enter the holder diameter and length, tool stickout and shank diameter. Check the safety margin and <strong>Limit machining near workholding</strong>. Inspect any orange exclusions and omitted holes. Missing components cannot be checked. Apply the machine to the project.</li></ol>
 <h2 id="quatro-bloco">Orient the part and define the blank</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>The depth limit stops at G54 Z0 or higher, including drilling. Spoilboard penetration is unavailable. Program the opposite side to reach it. Previous-operation height and rest machining are unavailable in 3+1. The simulation accumulates removal across the selected positions even though the individual toolpaths are calculated for fixed views.</p>
 <p>Run <strong>Simulate selected</strong>. Use the cutting group to review the retract, rotation and next entry. Consecutive operations at the same angle share that position. Check the absolute angles in tree order and the common safe Z. Inspect stock left near the jaws, tailstock and centre. Resolve every collision alert before export.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 and Expert · preparing for indexed rotation</h2>
-<p>In <strong>Machine → Fourth axis A parallel to X → DDCS 4.1 / Expert · 3+1</strong>, select the controller’s A or B letter. This changes only the address in the file. The physical axis stays parallel to X and Oficina CAM uses A for geometry. These two posts index between cuts and hold the rotary axis still during XYZ cutting. XYZ cuts between index moves can use <a href="#gcode-ddcs-r">XY arcs with R</a>. Simultaneous G93 cutting is unavailable with these profiles.</p>
+<p>In <strong>Machine → Rotary fourth axis · A / B → DDCS 4.1 / Expert · 3+1</strong>, select the controller’s A or B letter. This changes only the address in the file. Choose the physical mounting separately. These two posts index between cuts and hold the rotary axis still during XYZ cutting. XYZ cuts between index moves can use <a href="#gcode-ddcs-r">XY arcs with R</a>. Simultaneous G93 cutting is unavailable with these profiles.</p>
 <p>Before confirming the settings for preview or export, check the actual machine and firmware version.</p>
 <ul><li>Verify that the rotary axis is independent, configured in degrees and assigned to neither a slave drive nor the spindle. Check the physical 0° work reference and compare the direction with the preview. Use cumulative absolute angles with rollover disabled.</li>
 <li>Check that an isolated G1 rotation obeys the programmed F in °/min. Verify speed limits, interpolated G0 moves and no automatic return at M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Continuous rotary operations',
- summary:'Choose the operation from the type of input. The controller must support coordinated motion with A in degrees and inverse-time feed G93.',
+ summary:'Choose the operation from the type of input. The controller must support coordinated motion with A or B in degrees and inverse-time feed G93.',
  html:`
 <h2 id="rotativo-trace">Cylindrical Trace · drawings and text</h2>
 <p>In <strong>4-axis rotary</strong>, open a DXF or SVG or use single-line lettering in <strong>Cylindrical Trace</strong>. Convert other fonts to paths before import. Check the cylinder in Passes and select strokes in Geometry. X runs along the shaft. Drawing Y wraps at its original scale. A drawing spanning a quarter of the circumference covers 90°.</p>

@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Choisir le mode et préparer le brut',
- summary:'Une seule pièce et un axe A parallèle à X. Choisissez si la pièce tourne entre les coupes ou pendant que la fraise travaille.',
+ summary:'Une seule pièce et un axe rotatif (A ∥ X ou B ∥ Y). Choisissez si la pièce tourne entre les coupes ou pendant que la fraise travaille.',
  html:`
 <p>Dans un projet vide, ouvrez le sélecteur d’usinage en haut à gauche, à côté de <strong>Ouvrir un projet</strong>. Choisissez le mode <strong>avant d’importer</strong>. Essayez d’abord le manche fourni en exemple. Il disparaît dès que vous importez votre pièce. Après l’importation, ouvrez un nouvel onglet de projet pour changer de mode.</p>
 <table><thead><tr><th>Mode</th><th>Mouvements</th><th>Exemple d’usinage</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>Les nouvelles commandes <a href="#furacao-fresamento">Fraisage d’alésages</a>, Logements de vis, Fraisage de filets, Taraudage et <a href="#contorno-externo-chanfro">Chanfrein 2D</a> exigent un montage XYZ. Le perçage reste disponible en mode indexé. Le choix d’une commande quatre axes n’ajoute pas les opérations réservées à XYZ au ruban rotatif.</p>
 <p>Sur <a href="#gcode-masso">MASSO G3</a>, utilisez G54 et un seul outil de T1 à T100 par fichier rotatif. Vérifiez le retrait de sécurité avant chaque indexation. La coupe simultanée exige G93 et une avance sur chaque bloc interpolé. Le changement géré par la commande et G81/G82 sont réservés à XYZ.</p>
 <h2 id="quatro-maquina">Vérifier la machine et le bridage</h2>
-<ol><li>Dans <a href="#maquinas">Machines</a>, vérifiez que le profil prévoit un axe A parallèle à X. Les mesures fournies sont des exemples. Vérifiez la course angulaire, l’avance maximale et l’accélération. N’activez la rotation continue que si la machine le permet.</li>
+<ol><li>Dans <a href="#maquinas">Machines</a>, choisissez A parallèle à X pour cet exemple. Les mesures fournies sont des exemples. Vérifiez la course angulaire, l’avance maximale et l’accélération. N’activez la rotation continue que si la machine le permet.</li>
 <li>Indiquez le côté, le diamètre et la longueur du mandrin. Relevez le nombre de mors, leur ouverture, leur largeur, leur hauteur radiale, leur recouvrement axial et l’angle du premier mors à A0. Vérifiez le corps et le cône de la contre-pointe. Le choix du côté du mandrin ne change pas le sens de X.</li>
 <li>Saisissez le diamètre et la longueur du porte-outil, la sortie d’outil et le diamètre de queue. Vérifiez la marge de sécurité et l’option <strong>Limiter l’usinage près du bridage</strong>. Examinez les exclusions en orange et les trous omis. Le contrôle ignore les composants non renseignés. Appliquez la machine au projet.</li></ol>
 <h2 id="quatro-bloco">Orienter la pièce et définir le brut</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>La limite de profondeur s’arrête à G54 Z0 ou au-dessus, même pour le perçage. La pénétration dans le martyr est indisponible. Programmez la face opposée pour l’atteindre. En 3+1, la hauteur de l’opération précédente et la reprise de matière restante sont indisponibles. La simulation cumule les enlèvements entre les positions sélectionnées, même si chaque parcours est calculé à angle fixe.</p>
 <p>Lancez <strong>Simuler la sélection</strong>. Utilisez le groupe de coupe pour vérifier le retrait, la rotation et l’entrée suivante. Les opérations consécutives au même angle partagent cette position. Contrôlez les angles absolus dans l’ordre de l’arborescence et le Z de sécurité commun. Examinez la matière restante près des mors, de la contre-pointe et du centre. Résolvez chaque alerte de collision avant l’export.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 et Expert · préparer l’indexage</h2>
-<p>Dans <strong>Machine → Quatrième axe A parallèle à X → DDCS 4.1 / Expert · 3+1</strong>, choisissez la lettre A ou B configurée sur la commande. Seule l’adresse dans le fichier change. L’axe physique reste parallèle à X et Oficina CAM utilise A pour la géométrie. Ces deux post-processeurs indexent la pièce entre les coupes et maintiennent l’axe rotatif immobile pendant la coupe XYZ. Les coupes XYZ entre les indexages acceptent les <a href="#gcode-ddcs-r">arcs XY avec R</a>. Ces profils ne permettent pas la coupe simultanée avec G93.</p>
+<p>Dans <strong>Machine → Quatrième axe rotatif · A / B → DDCS 4.1 / Expert · 3+1</strong>, choisissez la lettre A ou B configurée sur la commande. Seule l’adresse dans le fichier change. Définissez le montage physique séparément. Ces deux post-processeurs indexent la pièce entre les coupes et maintiennent l’axe rotatif immobile pendant la coupe XYZ. Les coupes XYZ entre les indexages acceptent les <a href="#gcode-ddcs-r">arcs XY avec R</a>. Ces profils ne permettent pas la coupe simultanée avec G93.</p>
 <p>Vérifiez la machine et la version du micrologiciel avant de confirmer les réglages pour l’aperçu ou l’exportation.</p>
 <ul><li>Vérifiez que l’axe est indépendant, réglé en degrés et qu’il n’est affecté ni à un moteur esclave ni à la broche. Vérifiez l’origine physique de travail à 0° et comparez le sens de rotation avec l’aperçu. Utilisez des angles absolus cumulés sans remise à zéro cyclique.</li>
 <li>Vérifiez qu’une rotation isolée en G1 respecte l’avance F programmée en °/min. Contrôlez les limites de vitesse, l’interpolation en G0 et l’absence de retour automatique à M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Opérations en rotation continue',
- summary:'Choisissez l’opération selon le fichier importé. La commande doit gérer les mouvements coordonnés avec A en degrés et l’avance en temps inverse G93.',
+ summary:'Choisissez l’opération selon le fichier importé. La commande doit gérer les mouvements coordonnés avec A ou B en degrés et l’avance en temps inverse G93.',
  html:`
 <h2 id="rotativo-trace">Tracé cylindrique · dessins et texte</h2>
 <p>En <strong>4 axes rotatifs</strong>, ouvrez un DXF ou SVG ou utilisez le lettrage à trait unique de <strong>Tracé cylindrique</strong>. Convertissez les autres polices en chemins avant l’importation. Vérifiez le cylindre dans Passes et sélectionnez les traits dans Géométrie. X suit la longueur de la pièce. La dimension Y du dessin s’enroule à l’échelle d’origine. Un dessin couvrant un quart de la circonférence s’étend sur 90°.</p>

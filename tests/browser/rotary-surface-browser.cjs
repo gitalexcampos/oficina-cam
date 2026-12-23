@@ -1,16 +1,17 @@
-// node tests/browser/rotary-surface-browser.cjs <portable folder> <input fixtures> <output folder> [pattern] [--regions] [--t3]
+// node tests/browser/rotary-surface-browser.cjs <portable folder> <input fixtures> <output folder> [pattern] [--regions] [--t3] [--b]
 const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
 const html=path.resolve(process.argv[2],'Oficina-CAM.html'),dir=path.resolve(process.argv[4]);
 const samples=path.resolve(process.argv[3]),regional=process.argv.includes('--regions');
 const t3=process.argv.includes('--t3'),pattern=process.argv.slice(5).find(arg=>!arg.startsWith('--'));
 fs.mkdirSync(dir,{recursive:true});
-const profile={name:'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
- holderDiameter:17,holderLength:22,rotaryA:{maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
+const mountedY=process.argv.includes('--b');
+const profile={name:mountedY?'Oficina · B40 contínuo':'Oficina · A40 contínuo',maxFeed:3000,acceleration:150,rapidFeed:3000,junctionDeviation:.02,toolChangeSeconds:0,
+ holderDiameter:17,holderLength:22,rotaryA:{...(mountedY?{orientation:'B'}:{}),maxFeed:5400,acceleration:720,continuous:true,minAngle:-360,maxAngle:360,side:'x-',
  chuck:{diameter:66,length:18},jaws:{count:3,gripDiameter:40,depth:7,width:9,height:8,phase:90},
  tailstock:{diameter:26,length:21,tipDiameter:16,tipLength:14}}};
 const file=(name,data)=>fs.writeFileSync(path.join(dir,name),typeof data==='string'?data:JSON.stringify(data));
-file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines:[{id:'acabamento-a40',...profile}]});
+file(mountedY?'Maquina-B40.json':'Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines:[{id:'acabamento-a40',...profile}]});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  const errors=[];
@@ -56,7 +57,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    assert.deepEqual(await page.locator('.ribbon [data-rotary-action]:visible:enabled').evaluateAll(ns=>ns.map(n=>n.dataset.rotaryAction)),mode==='relief'?['relief']:['rough','model']);
    assert.equal(await page.locator('.ribbon [data-cam-help="parallel"]:visible').count(),0);
    await click('finish-machine');
-   const sample=t3&&regional;
+   const sample=t3&&regional&&!mountedY;
    if(!sample)await page.evaluate(profile=>{applyProjectMachine(profile);machineLibraryUI.resetToProject();},profile);
    if(name==='Cabo-Espiral'&&!sample){
     const flag=$('machine-a-continuous');
@@ -151,6 +152,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
    assert(report.finish&&report.cuts>0);
    if(strategy==='spiral')assert(report.simultaneous>0&&report.angle>360);
    const nc=await page.evaluate(()=>Array.from(exportLines(exportTarget())).join('\n'));
+   if(mountedY)assert.match(nc,/^G1 Y-?[\d.]+ Z-?[\d.]+ B-?[\d.]+ F/m);
    assert(nc.includes('G93')&&nc.endsWith('M30'));
    assert(nc.includes('ACABAMENTO ROTATIVO EXPERIMENTAL')&&nc.includes('BLOCO JA DESBASTADO'));
    await page.locator('.ribbon [data-panel="simulation"]').first().click();
@@ -205,7 +207,7 @@ file('Maquina-A40.json',{format:'oficina-cam-machine-library',version:1,machines
      assert.equal(await cold.locator('#rr-x1').inputValue(),'16');
      await cold.evaluate(()=>camWorkspace.open('operation','area',{force:true}));
      assert(await cold.locator('#rr-center').isVisible());
-     assert.match(await cold.locator('#rr-center').textContent(),/X .+ mm/);
+     assert.match(await cold.locator('#rr-center').textContent(),mountedY?/Y .+ mm/:/X .+ mm/);
      assert(await cold.evaluate(()=>!document.getElementById('finish-preview-controls').hidden&&!editingDirty));
      await cold.evaluate(()=>camWorkspace.open('operation','strategy',{force:true}));
     }

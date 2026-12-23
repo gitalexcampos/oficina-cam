@@ -2,7 +2,7 @@
 export const rotaryChapters=[
 {
  id:'quatro-eixos',title:'Escolha do modo e configuração do bloco',
- summary:'Uma peça e um eixo A paralelo a X. Escolha se a peça deve girar entre os cortes ou durante a usinagem.',
+ summary:'Uma peça e um eixo rotativo (A ∥ X ou B ∥ Y). Escolha se a peça deve girar entre os cortes ou durante a usinagem.',
  html:`
 <p>Em um projeto vazio, abra o seletor de usinagem no canto superior esquerdo, ao lado de <strong>Abrir projeto</strong>. Escolha o modo <strong>antes de importar</strong>. Você pode experimentar o cabo de exemplo. Ao importar sua peça, ela substitui o exemplo. Depois da importação, abra outra aba de projeto para mudar de modo.</p>
 <table><thead><tr><th>Modo</th><th>Movimento</th><th>Aplicação</th></tr></thead><tbody>
@@ -13,7 +13,7 @@ export const rotaryChapters=[
 <p>Os novos comandos <a href="#furacao-fresamento">Fresamento de furos</a>, Alojamentos de parafusos, Rosqueamento com fresa, Rosqueamento com macho e <a href="#contorno-externo-chanfro">Chanfro 2D</a> exigem uma configuração XYZ. A Furação continua disponível no modo indexado. Escolher um controlador com quatro eixos não acrescenta operações exclusivas de XYZ à barra de operações rotativas.</p>
 <p>No <a href="#gcode-masso">MASSO G3</a>, use G54 e uma única ferramenta entre T1 e T100 por arquivo rotativo. Confira a retração de segurança antes de cada indexação. O corte simultâneo exige G93 e avanço em cada bloco interpolado. As opções de troca pelo controlador e G81/G82 valem somente para XYZ.</p>
 <h2 id="quatro-maquina">Confira a máquina e a fixação</h2>
-<ol><li>Em <a href="#maquinas">Máquinas</a>, confirme que o perfil tem A paralelo a X. As medidas da máquina padrão são exemplos. Verifique o curso angular, o avanço máximo e a aceleração. Só habilite múltiplas voltas se o equipamento permitir.</li>
+<ol><li>Em <a href="#maquinas">Máquinas</a>, escolha A paralelo a X para este exemplo. As medidas da máquina padrão são exemplos. Verifique o curso angular, o avanço máximo e a aceleração. Só habilite múltiplas voltas se o equipamento permitir.</li>
 <li>Informe o lado, diâmetro e comprimento da placa. Confira a quantidade de castanhas, o diâmetro de aperto, a largura, a altura radial, o avanço em X e a posição da primeira castanha em A0. Meça o corpo e o cone do contraponto. Escolher o lado da placa mantém o sentido de X.</li>
 <li>Informe o diâmetro e o comprimento do porta-ferramentas, o comprimento livre da fresa e o diâmetro da haste. Confira a margem de segurança e <strong>Limitar usinagem perto da fixação</strong>. Revise as exclusões em laranja e os furos omitidos. A verificação depende dos componentes cadastrados. Aplique a máquina ao projeto.</li></ol>
 <h2 id="quatro-bloco">Oriente a peça e defina o bruto</h2>
@@ -61,7 +61,7 @@ export const rotaryChapters=[
 <p>A profundidade para em G54 Z0 ou acima dele, inclusive na furação. A penetração na placa de sacrifício fica indisponível. Programe o lado oposto para alcançá-lo. O modo 3+1 não usa a altura da operação anterior nem o redesbaste por material restante. A simulação acumula a remoção entre as posições selecionadas, embora cada percurso seja calculado com o eixo parado.</p>
 <p>Use <strong>Simular selecionadas</strong>. Confira no grupo de corte a retração, o giro e a próxima entrada. Operações consecutivas no mesmo ângulo compartilham a posição. Revise os ângulos absolutos na ordem da árvore e o Z seguro comum. Confira o material perto das castanhas, do contraponto e do centro. Resolva os alertas de colisão antes de exportar.</p>
 <h2 id="indexado-ddcs">DDCS 4.1 e Expert · preparação para o giro indexado</h2>
-<p>Em <strong>Máquina → Quarto eixo A paralelo a X → DDCS 4.1 / Expert · 3+1</strong>, escolha a letra A ou B usada pelo controlador. A letra só muda o endereço no arquivo. O eixo físico continua paralelo a X e o Oficina CAM usa A na geometria. Esses dois pós permitem girar entre os cortes e mantêm o eixo parado durante o corte XYZ. Entre indexações, os cortes XYZ admitem a opção <a href="#gcode-ddcs-r">Arcos XY com R</a>. O corte simultâneo com G93 está indisponível nesses perfis.</p>
+<p>Em <strong>Máquina → Quarto eixo rotativo · A / B → DDCS 4.1 / Expert · 3+1</strong>, escolha a letra A ou B usada pelo controlador. A letra só muda o endereço no arquivo. Escolha a montagem física separadamente. Esses dois pós permitem girar entre os cortes e mantêm o eixo parado durante o corte XYZ. Entre indexações, os cortes XYZ admitem a opção <a href="#gcode-ddcs-r">Arcos XY com R</a>. O corte simultâneo com G93 está indisponível nesses perfis.</p>
 <p>Antes de confirmar a configuração para a prévia ou a exportação, confira a máquina real e a versão do firmware.</p>
 <ul><li>Verifique se o eixo é independente, em graus, sem vínculo com outro motor ou com o spindle. Confira o zero físico de trabalho a 0° e o sentido de giro em relação à prévia. Use ângulos absolutos acumulados, sem retorno cíclico a zero.</li>
 <li>Confirme que um giro isolado com G1 usa o avanço F do programa em °/min. Confira os limites de velocidade, o G0 interpolado e a ausência de retorno automático ao terminar com M30.</li></ul>
@@ -73,7 +73,7 @@ export const rotaryChapters=[
 },
 {
  id:'rotativo',title:'Operações com giro contínuo',
- summary:'Escolha a operação pelo tipo de arquivo. O controlador precisa coordenar os movimentos com A em graus e aceitar avanço por tempo inverso G93.',
+ summary:'Escolha a operação pelo tipo de arquivo. O controlador precisa coordenar os movimentos com A ou B em graus e aceitar avanço por tempo inverso G93.',
  html:`
 <h2 id="rotativo-trace">Trace cilíndrico · desenhos e textos</h2>
 <p>Em <strong>4 eixos rotativo</strong>, abra um DXF ou SVG ou use Texto de traço único no <strong>Trace cilíndrico</strong>. Converta outras fontes em curvas antes da importação. Confira o cilindro em Passadas e selecione os traços em Geometria. X segue o comprimento. O Y do desenho envolve o cilindro na escala original. Uma altura de um quarto da circunferência ocupa 90°.</p>

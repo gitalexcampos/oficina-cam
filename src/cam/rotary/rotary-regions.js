@@ -181,7 +181,8 @@ function regionScene(host,kit,notify){
 
 export function mountRotaryRegions(host,kit,panel,settings){
  const $=k=>document.getElementById('rr-'+k);
- const tr=k=>words[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(document.documentElement.lang.slice(0,2))]??words[k][1];
+ const axes=()=>kit.rotaryPanelFrame(host.machineAxis());
+ const tr=k=>axes().label(k,words[k][['pt','en','es','de','it','fr','ru','tr'].indexOf(document.documentElement.lang.slice(0,2))]??words[k][1]);
  const number=v=>Number(v.toFixed(3)).toLocaleString(document.documentElement.lang||'en',{maximumFractionDigits:3,useGrouping:false});
  const field=(id,key,unit)=>'<label><span><span data-rr="'+key+'"></span> · '+unit+'</span><input id="rr-'+id+'" type="number" step="any" required></label>';
  const button=(id,key)=>'<button type="button" id="rr-'+id+'" data-rr="'+key+'"></button>';
@@ -232,14 +233,14 @@ export function mountRotaryRegions(host,kit,panel,settings){
   $('gesture').hidden=!pickMode;
   $('gesture').textContent=pickMode?tr(first?'second':band(r)?'nextX':'nextA'):'';
   $('help').textContent=tr('mapTip');
-  $('aim').hidden=band(r);$('aim').textContent=focus?'A 0°':tr('aim');
+  $('aim').hidden=band(r);$('aim').textContent=focus?axes().angle+' 0°':tr('aim');
   $('pick').textContent=tr(pickMode?'cancel':'mark');
   $('pick').setAttribute('aria-pressed',String(pickMode));
-  $('output').textContent=legal(r)?'A '+(band(r)?'360°':number(r.a0)+'° → '+number(((r.a0+r.span)%360+360)%360)+'°'):'';
+  $('output').textContent=legal(r)?axes().angle+' '+(band(r)?'360°':number(r.a0)+'° → '+number(((r.a0+r.span)%360+360)%360)+'°'):'';
   const cut=info?.regions?.[idx];
   $('center').hidden=!cut;
-  $('center').textContent=cut?tr('center')+' · X '+number(cut.centerX0)+' … '+number(cut.centerX1)+' mm'+
-   (band(r)?'':' · A '+number(cut.centerA0)+'° … '+number(cut.centerA1)+'°'):'';
+  $('center').textContent=cut?tr('center')+' · '+axes().longitudinal+' '+number(cut.centerX0)+' … '+number(cut.centerX1)+' mm'+
+   (band(r)?'':' · '+axes().angle+' '+number(cut.centerA0)+'° … '+number(cut.centerA1)+'°'):'';
  }
  function renderMap(temp){
   if(!enabled)return;

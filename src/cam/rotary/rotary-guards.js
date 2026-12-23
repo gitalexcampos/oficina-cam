@@ -135,15 +135,15 @@ export function rotaryOutputReview(machine,t){
  };
 }
 
-// Review the values actually emitted by rotary-nc. DDCS channel B is
-// still the physical rotation about X. No controller settings are read.
-function describeDDCS(index,t,node){
+// Show the emitted address and the physical mounting independently.
+// Legacy DDCS profiles can address an X-mounted rotary as B.
+function describeDDCS(index,t,node,mountedY){
  const {postProcessor,letter,angles,reverse,rate,safeZ,stopMs,settleMs}=index;
  const expert=postProcessor==='ddcsexpert';
  node('ddcs-title').textContent=(expert?'DDCS Expert':'DDCS 4.1')+' · 3+1 · '+t('ddcsTitle');
  node('ddcs-data').textContent=[
-  letter+' ∥ X',t('ddcsRange')+'  '+Math.min(0,...angles)+'° … '+Math.max(0,...angles)+'°',
-  '+'+letter+' (+Y → '+(reverse?'−':'+')+'Z)','F'+rate+' °/min',t('ddcsSafe')+' '+safeZ+' mm'
+  letter+(mountedY?' ∥ Y':' ∥ X'),t('ddcsRange')+'  '+Math.min(0,...angles)+'° … '+Math.max(0,...angles)+'°',
+  '+'+letter+(mountedY?' (−X → ':' (+Y → ')+(reverse?'−':'+')+'Z)','F'+rate+' °/min',t('ddcsSafe')+' '+safeZ+' mm'
  ].join(' · ');
  node('ddcs-wait').textContent='M5 '+stopMs+' ms · '+letter+' '+settleMs+' ms — '+t('ddcsWait');
  node('ddcs-settings').textContent=t('ddcsSettings');
@@ -174,7 +174,7 @@ export async function confirmRotaryOutput(machine,preview,t,doc=document,ddcs=nu
   '<div><button type="button" id="rotary-output-cancel" autofocus></button>'+
   '<button type="button" id="rotary-output-review"></button><button type="button" id="rotary-output-proceed" disabled></button></div>';
  const node=id=>dialog.querySelector('#rotary-output-'+id);
- if(ddcs)describeDDCS(ddcs,t,node);
+ if(ddcs)describeDDCS(ddcs,t,node,machine?.rotaryA?.orientation==='B');
  if(warning){
   const example=machine?.rotaryA?.exampleHardware===true;
   node('title').textContent=t(example?'exampleTitle':'outputTitle');
@@ -205,15 +205,15 @@ export async function confirmRotaryOutput(machine,preview,t,doc=document,ddcs=nu
   return decision;
  }finally{dialog.remove();}
 }
-export function rotaryHitText(t,hit){
- const where=Number.isFinite(hit.angle)?' · A'+hit.angle+'°':'';
+export function rotaryHitText(t,hit,angleAxis='A'){
+ const where=Number.isFinite(hit.angle)?' · '+angleAxis+hit.angle+'°':'';
  const part=hit.jaw?t('jaw')+' '+hit.jaw:t(hit.part),tool=t(hit.tool==='cutter'&&hit.drill?'drill':hit.tool);
  const text=hit.kind==='collision'&&part&&tool?t('collision')+' · '+tool+' × '+part:
   hit.kind==='unknown'&&tool?t('unknown')+' · '+tool:hit.kind==='unsafe'?t('unsafe'):t('invalid');
  return text+where+(hit.safetyMargin>0?' · '+t('safetyMargin')+' '+hit.safetyMargin+' mm':'');
 }
 export function checkAxisTravel(a,angle,t){
- if(a&&(angle<a.minAngle||angle>a.maxAngle))throw Error(t('travel')+' · A'+angle+'° ('+a.minAngle+'° … '+a.maxAngle+'°)');
+ if(a&&(angle<a.minAngle||angle>a.maxAngle))throw Error(t('travel')+' · '+(a.orientation??'A')+angle+'° ('+a.minAngle+'° … '+a.maxAngle+'°)');
 }
 // Opening is measured across flats. At A0° test separating axes of both
 // rectangles. The stock and jaws stay rigidly connected at all subsequent A.
@@ -261,7 +261,7 @@ export function guardRotarySetup(config,machine,kit,t){
  const parts=['chuck','jaws','tip','tailstock'].filter(k=>a?.[k]||k==='tip'&&a?.tailstock).map(k=>
   k==='jaws'&&example?t(k)+' Ø'+Number(a.jaws.gripDiameter.toFixed(3))+' mm':t(k));
  const note=[a&&machine.name,parts.join(' · '),t('envelope')+' '+(Math.ceil(sweepRadius*1000)/1000)+' mm',
-  a&&'A '+a.minAngle+'° … '+a.maxAngle+'°',degreesPerMinute<config.degreesPerMinute&&t('limited')+' · '+degreesPerMinute+' °/min',
+  a&&(a.orientation??'A')+' '+a.minAngle+'° … '+a.maxAngle+'°',degreesPerMinute<config.degreesPerMinute&&t('limited')+' · '+degreesPerMinute+' °/min',
   hardware&&a.safetyMargin>0&&t('safetyMargin')+' '+a.safetyMargin+' mm',
   gap,t(example?'exampleNotice':hardware?'hardware':'manual')].filter(Boolean).join(' · ');
  return {hardware,effective,note,outputWarning,warningFor,sweepRadius,degreesPerMinute,acceleration:a?.acceleration,axis:a,
@@ -271,7 +271,7 @@ export function guardRotarySetup(config,machine,kit,t){
    const hit=kit.checkRotaryCollisions(sequence,config,machine,engine);
    if(hit){
     hit.drill=sequence.groups.flatMap(g=>g.program.operations?.map(e=>e.result)??[g.program])[hit.index-1]?.p.tool==='drill';
-    throw Object.assign(Error(rotaryHitText(t,hit)),{rotaryHit:hit});
+    throw Object.assign(Error(rotaryHitText(t,hit,a?.orientation)),{rotaryHit:hit});
    }
   }
  };
