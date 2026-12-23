@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {serializeProject,parseProject} from '../../../src/projects/project.js';
+import {generate,gcode} from '../../../src/cam/engine.js';
 import {defaultLibraryTools,defaultToolForOperation} from '../../../src/tools/tool-library.js';
 import {operationNames} from '../../../src/postprocessors/program.js';
 import {PRESET_LIBRARY_KEY,PRESET_T3_DEFAULTS_KEY,presetOperationsForTool,defaultPresetForTool,parsePresetLibrary,serializePresetLibrary,syncToolPresets,presetProposal,savePreset} from '../../../src/tools/preset-library.js';
@@ -16,6 +17,25 @@ assert.deepEqual(opened.draft.parameters.profileTabPoints,[[5,0]]);
 assert.equal(opened.operations[1].parameters.profileTabs,false);
 assert.equal(opened.operations[1].parameters.profilePassMode,'single');
 assert.equal(opened.operations[0].parameters.silhouetteSide,undefined,'legacy projects retain their unspecified side for the strategy default');
+// Saved operations and the in-progress editor have distinct ramp snapshots.
+{
+ const settings={...parameters,profilePassMode:'continuous',profileRampStep:.25,profileRampFeed:875,profileFinishTurns:2,profileRampAngle:1.5};
+ const edited={...settings,profileRampStep:.125,profileRampFeed:null,profileFinishTurns:3};
+ const project={...state,draft:{...state.draft,parameters:edited,editingId:1,editingDirty:true},operations:[{...state.operations[0],parameters:settings},state.operations[1]]};
+ const restored=parseProject(serializeProject(project));
+ assert.deepEqual(restored.operations[0].parameters,settings);
+ const originalNC=gcode(generate(model,settings));
+ assert.equal(gcode(generate(restored.originalModel,restored.operations[0].parameters)),originalNC,'saved ramp regenerates exactly the same code');
+ assert.equal(restored.draft.editingId,1);
+ assert.equal(restored.draft.editingDirty,true);
+ assert.deepEqual(restored.draft.parameters,edited);
+ assert.deepEqual(restored.operations[1].parameters,state.operations[1].parameters);
+ restored.draft.parameters.profileRampFeed=620;
+ restored.operations[0].parameters={...restored.draft.parameters};
+ const reopened=parseProject(serializeProject(restored));
+ assert.deepEqual(reopened.operations[0].parameters,{...edited,profileRampFeed:620});
+ assert.notEqual(gcode(generate(reopened.originalModel,reopened.operations[0].parameters)),originalNC,'the edited ramp replaces the saved settings');
+}
 for(const operation of ['profile2d','contours2d'])for(const silhouetteSide of ['inside','outside']){
  const copy=JSON.parse(raw);copy.operations[0].parameters.operation=operation;copy.operations[0].parameters.silhouetteSide=silhouetteSide;copy.draft.parameters.operation=operation;copy.draft.parameters.silhouetteSide=silhouetteSide;
  const result=parseProject(serializeProject(parseProject(JSON.stringify(copy))));assert.equal(result.operations[0].parameters.silhouetteSide,silhouetteSide);assert.equal(result.draft.parameters.silhouetteSide,silhouetteSide);assert.equal(result.operations[1].parameters.silhouetteSide,undefined,'another operation is not rewritten');
@@ -25,7 +45,7 @@ opened.operations[0].parameters.profileTabPoints[0][0]=123;
 assert.deepEqual(state.operations[0].parameters.profileTabPoints,[[0,4],[10,4]],'manual positions are not shared with the original or another operation');
 assert.deepEqual(opened.draft.parameters.profileTabPoints,[[5,0]]);
 assert.deepEqual(opened.operations[1].parameters.profileTabPoints,[]);
-for(const [key,value] of [['profileTabs',1],['profilePassMode','other'],['profileTabShape','other'],['profileTabPosition','other'],['profileTabPoints',null],['profileTabPoints',[[0,1,2]]],['profileTabPoints',[[0,null]]],['profileTabPoints',[[0,'1']]],['profileTabPoints',Array.from({length:2001},()=>[0,0])]]){
+for(const [key,value] of [['profileTabs',1],['profilePassMode','other'],['profileRampFeed','720'],['profileRampStep',false],['profileFinishTurns',{}],['profileTabShape','other'],['profileTabPosition','other'],['profileTabPoints',null],['profileTabPoints',[[0,1,2]]],['profileTabPoints',[[0,null]]],['profileTabPoints',[[0,'1']]],['profileTabPoints',Array.from({length:2001},()=>[0,0])]]){
  const document=JSON.parse(raw);document.operations[0].parameters[key]=value;
  assert.throws(()=>parseProject(JSON.stringify(document)),/inválid/,'malformed profile field '+key);
 }

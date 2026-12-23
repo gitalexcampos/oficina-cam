@@ -313,7 +313,7 @@ function profiles(stock,settings,parts,all,progress,jobContext,generate,geometry
  // A profile planner can only join successive layers of the same outline.
  // Explicitly keep inter-part transfers independent of local link metadata.
  for(const key of ['pathSmoothLinks','pathDirectLinks','pathMicroLifts'])delete result[key];
- for(const key of ['silhouettes','tabPositions','originalContours','targetContours','targetCircles'])
+ for(const key of ['silhouettes','tabPositions','originalContours','targetContours','targetCircles','ramps'])
   if(Array.isArray(info[key]))info[key]=children.flatMap(r=>r.profile2d[key]);
  if(info.targetCircle)info.targetCircle=null;
  for(const key of ['tabs','unsupportedTabs','cutLoops'])info[key]=children.reduce((n,r)=>n+r.profile2d[key],0);

@@ -116,6 +116,35 @@ async function readAll(h,artifactId,length=4){let offset=0,text='';for(let i=0;i
  assert.equal(entry().parameters.feedPerTooth,undefined);assert.equal(entry().parameters.cuttingSpeed,undefined);
 }
 
+// An MCP ramp edit reuses the selected contour, resets the path and keeps the tool's plunge separate.
+{
+ const h=harness(),{operationId}=await add(h,'profile2d',{parameters:{plunge:250}});
+ const entry=()=>h.current().entries[0];
+ assert.equal(entry().parameters.profilePassMode,'multiple');
+ assert.equal(entry().parameters.profileRampFeed,undefined);
+ Object.assign(entry().parameters,{areaMode:'faces',areaFaces:[0,1]});
+ entry().result={paths:[[[0,0,0],[1,1,0]]]};
+ const update=parameters=>h.call('update_operation',{...h.target(),operationId,parameters});
+ success(await update({profilePassMode:'continuous',plunge:220}));
+ assert.equal(entry().result,null);
+ assert.equal(entry().parameters.areaMode,'faces');
+ assert.deepEqual(entry().parameters.areaFaces,[0,1]);
+ assert.equal(entry().parameters.profileRampStep,.5);
+ assert.equal(entry().parameters.profileFinishTurns,1);
+ assert.equal(entry().parameters.profileRampFeed,220);
+ const params={profileRampFeed:730,profileRampStep:.2,profileFinishTurns:2,profileRampAngle:1.4};
+ success(await update(params));
+ for(const [key,value] of Object.entries(params))assert.equal(entry().parameters[key],value);
+ assert.equal(entry().parameters.plunge,220);
+ const before=structuredClone(entry());
+ for(const invalid of [{profileRampStep:0},{profileRampFeed:0},{profileFinishTurns:1.5},{profileFinishTurns:0},{profileFinishTurns:11}])error(await update(invalid),'INVALID_ARGUMENT');
+ assert.deepEqual(entry(),before);
+ const selected=await add(h,'profile2d',{parameters:{profilePassMode:'continuous',areaMode:'faces',areaFaces:[0,1]}});
+ const created=h.current().entries.find(e=>e.id===selected.operationId);
+ assert.equal(created.parameters.areaMode,'faces');
+ assert.deepEqual(created.parameters.areaFaces,[0,1]);
+}
+
 // Revocation fences both synchronous validation and deferred tab creation.
 {
  const h=harness();error(await h.call('add_operation',{...h.target(),operation:'parallel'},{allowChanges:true,isCurrent:()=>false}),'REQUEST_EXPIRED');assert.equal(h.calls.length,0);

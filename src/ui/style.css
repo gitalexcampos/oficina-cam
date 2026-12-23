@@ -106,3 +106,8 @@
 }
 .scallop-missed-color{background:#f5a661}
 #scallop-legend{max-width:19em;line-height:1.4;white-space:normal}
+#profile-ramp-fields{margin-top:13px}
+#profile-ramp-fields .field-grid{align-items:end}
+#profile-ramp-summary{border:1px solid var(--line);border-radius:5px;padding:7px 10px;font-size:11px;font-variant-numeric:tabular-nums}
+#profile-ramp-summary>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#profile-ramp-summary strong{color:var(--accent);text-align:right}

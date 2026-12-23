@@ -55,8 +55,21 @@ export function cadProfileParameters(profiles){
  return profiles.length>1?{cadProfiles:profiles}:profiles.length?{cadProfile:profiles[0]}:{};
 }
 
+export function validateContinuousRamp(p){
+ if(p.areaMode==='model-lines'||!['flat','bull','tapered-flat'].includes(p.tool))
+  throw Error('A rampa contínua exige um contorno fechado e uma fresa compatível com descida axial.');
+ const {profileRampStep:step=.5,profileRampFeed:feed=p.plunge,profileFinishTurns:finish=1}=p;
+ if(!Number.isFinite(step)||step<.001||step>10000)
+  throw Error('Informe a descida máxima por volta entre 0,001 mm e 10000 mm.');
+ if(!Number.isFinite(feed)||feed<=0||feed>1000000)
+  throw Error('Informe um avanço de rampa positivo de até 1000000 mm/min.');
+ if(!Number.isInteger(finish)||finish<1||finish>10)
+  throw Error('Informe de 1 a 10 voltas inteiras de acabamento.');
+}
+
 export function validateProfile2D(p,limits){
  if(p.operation!=='profile2d')return;
+ if(p.profilePassMode==='continuous')validateContinuousRamp(p);
  if(p.tool==='form'&&!isLateralForm(p)){
   const depth=limits&&p.top-limits.bottom;
   if(p.profileTabs||p.profileWidth||p.limitBottomRef==='spoilboard'||
@@ -80,7 +93,7 @@ export function validateProfile2D(p,limits){
  if(p.profileOffsetEnabled!==undefined&&typeof p.profileOffsetEnabled!=='boolean')throw Error('Ativação do offset inválida.');
  if(p.profileOffsetEnabled&&(!Number.isFinite(p.profileOffset)||p.profileOffset<=0||p.profileOffset>2000))throw Error('Informe um offset positivo de até 2000 mm.');
  if(!['outside','inside'].includes(p.silhouetteSide??'outside'))throw Error('Lado da silhueta inválido. Escolha Dentro ou Fora.');
- if(!['single','multiple'].includes(p.profilePassMode??'multiple'))throw Error('Escolha passagem única ou múltiplas passagens.');
+ if(!['single','multiple','continuous'].includes(p.profilePassMode??'multiple'))throw Error('Escolha passagem única, múltiplas passagens ou rampa contínua.');
  const positive=(value,label,min,max)=>{if(!Number.isFinite(value)||value<min||value>max)throw Error(label+' fora da faixa permitida.');};
  positive(p.profileWidth??0,'Largura adicional',0,10000);positive(p.profileRampAngle??2,'Ângulo da rampa',.1,10);
  if(p.profileTabs!==undefined&&typeof p.profileTabs!=='boolean')throw Error('Ativação das guias inválida.');
@@ -93,7 +106,7 @@ export function validateProfile2D(p,limits){
   if(p.profileTabPosition==='manual'&&(!Array.isArray(p.profileTabPoints)||!p.profileTabPoints.length||p.profileTabPoints.length>2000||p.profileTabPoints.some(point=>!Array.isArray(point)||point.length!==2||point.some(v=>!Number.isFinite(v)))))throw Error('Selecione ao menos uma guia manual sobre a silhueta.');
  }
  if(limits){
-  const thickness=limits.stockTop-limits.bottom,axial=(p.profilePassMode??'multiple')==='single'?thickness:Math.min(p.depth,thickness);
+  const thickness=limits.stockTop-limits.bottom,axial=(p.profilePassMode??'multiple')==='multiple'?Math.min(p.depth,thickness):thickness;
   if(axial>p.flute+1e-9)throw Error('A profundidade da passagem supera o Corte útil da fresa. Use múltiplas passagens com descida menor ou uma ferramenta adequada.');
   if(p.profileTabs&&(p.profileTabHeight??1)>=limits.stockTop-(limits.spoilboardTop??limits.bottom)-1e-8)throw Error('A altura da guia deve ser menor que a espessura entre o topo de usinagem e o limite inferior.');
  }
@@ -341,6 +354,9 @@ function profileSeam(points,binding,reverse,exact){
 
 export function generateProfile2D(model,p,{origin,limits},progress){
  validateProfile2D(p,limits);
+ const continuous=p.profilePassMode==='continuous',finishTurns=continuous?(p.profileFinishTurns??1):1;
+ const ramps=[],rampFeed=continuous?(p.profileRampFeed??p.plunge):p.plunge;
+ let rampSamples=0;
  const target=resolveProfileGeometry(model,p),loops=target.loops,inside=p.silhouetteSide==='inside';
  const leadMarkers=[],bindings=p.leads?bindLeadPositions(p.leads,target.original):null;
  const shaped=p.tool==='roundover'||p.tool==='form';
@@ -358,14 +374,15 @@ export function generateProfile2D(model,p,{origin,limits},progress){
  if(p.tool==='roundover'&&radius+p.allowance+(p.profileOffsetEnabled?p.profileOffset:0)>=cutterProfile(p).radiusAtHeight(p.top-limits.bottom))
   throw Error(fitError);
  const radialCount=width>0?Math.ceil(width/p.step)+1:1,offsets=Array.from({length:radialCount},(_,i)=>width>0?Math.max(0,width-i*p.step):0),levels=[];
- const thickness=limits.stockTop-limits.bottom,count=(p.profilePassMode??'multiple')==='single'?1:Math.ceil(thickness/p.depth);
+ const fullDepth=continuous||p.profilePassMode==='single';
+ const thickness=limits.stockTop-limits.bottom,count=fullDepth?1:Math.ceil(thickness/p.depth);
  if(radialCount*count*(legacy?1:loops.length)>100000)throw Error('A combinação de passagens laterais e alturas é muito grande. Revise largura, passo lateral e descida máxima.');
- for(let i=1;i<=count;i++)levels.push(Math.max(limits.bottom,limits.stockTop-((p.profilePassMode??'multiple')==='single'?thickness:i*p.depth)));
+ for(let i=1;i<=count;i++)levels.push(Math.max(limits.bottom,limits.stockTop-(fullDepth?thickness:i*p.depth)));
  const tabs=profileTabsForLoops(loops,p,radius*2+p.allowance+width+.02),tabsByLoop=loops.map(()=>[]);
  for(const tab of tabs)tabsByLoop[tab.loopIndex].push(tab);
  const paths=[],pathFeeds=[],pathRampEnds=[],pathContinuations=[],pathEntryHeights=[],pathRetractHeights=[],pathArcs=[],stats=profileRefinementStats();
  const oz=origin.position[2],ceilZ=z=>oz+Math.ceil((z-oz)*1000-1e-8)/1000,slope=Math.tan((p.profileRampAngle??2)*Math.PI/180),entryTop=ceilZ(limits.stockTop+.002),sampleStep=Math.min(.25,shaped?p.diameter/8:radius/4,p.profileTabs?(p.profileTabWidth??4)/8:Infinity),guard=sampleStep+.004;
- const append=(row,ramp,continuation,arcs=[])=>{if(!arcs.length)row=profileCompact(row);if(row.length<2)return;paths.push(row);pathFeeds.push(ramp?p.plunge:p.feed);pathRampEnds.push(ramp?row.length-1:0);pathContinuations.push(continuation);pathEntryHeights.push(continuation?p.safe:entryTop);pathRetractHeights.push(p.safe);pathArcs.push(arcs);};
+ const append=(row,ramp,continuation,arcs=[])=>{if(!arcs.length)row=profileCompact(row);if(row.length<2)return;paths.push(row);pathFeeds.push(ramp?rampFeed:p.feed);pathRampEnds.push(ramp?row.length-1:0);pathContinuations.push(continuation);pathEntryHeights.push(continuation?p.safe:entryTop);pathRetractHeights.push(p.safe);pathArcs.push(arcs);};
  let cutLoops=0;
  for(let pass=0;pass<offsets.length;pass++){
   progress?.({message:'Contorno 2D: passagem lateral '+(pass+1)+'/'+offsets.length+'…'});
@@ -413,7 +430,10 @@ export function generateProfile2D(model,p,{origin,limits},progress){
    const rotated=samples.slice(seam).concat(samples.slice(0,seam)),seamDistance=samples[seam].distance;
    for(const sample of rotated)sample.distance=((sample.distance-seamDistance)%metric.length+metric.length)%metric.length;
    rotated.push({...rotated[0],distance:metric.length});
-   let previousDepth=entryTop;
+   // Air clearance is not part of the pitch. Approach at feed down to the
+   // rounded stock surface, never into stock. A horizontal lead ends there.
+   const rampTop=continuous?ceilZ(limits.stockTop):entryTop;
+   let previousDepth=rampTop;
    const autoSide=inside!==!!p.leads?.reverse?'left':'right';
    const selection=binding&&inside&&p.areaMode==='cavity'?selectedCavities(p)[sourceIndex]:null;
    const cavity=selection?.loops.length>1?createCavityGeometry(model,{areaCavity:selection}):null;
@@ -421,15 +441,15 @@ export function generateProfile2D(model,p,{origin,limits},progress){
     if(!(cavity.segmentClearance(xy[j-1],xy[j])>=radius+.001))throw Error(leadErrors.unsafe);
    }
    const verify=binding&&contourLeadCheck({profile:loops[sourceIndex],index:sourceIndex,loops,batch,inside,radius,compensation,activeTabs,limits,guard,cavity,geometry:legacy?legacyGeometry:sources[index].geometry});
-   let entryIndex=paths.length;
+   let entryIndex=paths.length,hasApproach=false;
    if(binding){
-    const head=rotated.slice(0,2).map(s=>[...s.point,entryTop]);
+    const head=rotated.slice(0,2).map(s=>[...s.point,rampTop]);
     const approach=leadTransition(p,head,true,autoSide,verify);
     if(approach){
      // Share the first ramp's drop with its approach, never plunge into
      // uncut stock. Leave at least half the drop for the original ramp.
      const length=profileMetrics(approach).length;
-     const drop=Math.min(length*slope,(entryTop-levels[0])/2);
+     const drop=continuous?0:Math.min(length*slope,(entryTop-levels[0])/2);
      let travel=0;
      for(let i=1;i<approach.length;i++){
       travel+=profileDistance(approach[i-1],approach[i]);
@@ -439,17 +459,28 @@ export function generateProfile2D(model,p,{origin,limits},progress){
      append(approach,true,false);
      pathEntryHeights[entryIndex]=approach[0][2];
      entryIndex++;
+     hasApproach=true;
     }
    }
    for(let layer=0;layer<levels.length;layer++){
     progress?.({message:'Contorno 2D: altura '+(layer+1)+'/'+levels.length+' · passagem '+(pass+1)+'/'+offsets.length+'…'});
-    const depth=ceilZ(levels[layer]),floorAt=sample=>Math.max(depth,sample.floor),startHeight=Math.max(previousDepth,rotated[0].floor),drop=Math.max(0,startHeight-depth),turns=Math.max(1,Math.ceil(drop/(metric.length*slope))),ramp=[];
+    const depth=ceilZ(levels[layer]),floorAt=sample=>Math.max(depth,sample.floor),startHeight=Math.max(previousDepth,rotated[0].floor),drop=Math.max(0,startHeight-depth),ramp=[];
+    // Use the compensated centreline length for each loop and radial pass.
+    // Evenly distribute the total drop, respecting BOTH upper bounds.
+    const maxPitch=continuous?Math.min(p.profileRampStep??.5,metric.length*slope):metric.length*slope;
+    const turns=Math.max(1,Math.ceil(drop/maxPitch-(continuous?1e-9:0)));
+    if(continuous){
+     rampSamples+=(turns+finishTurns)*rotated.length;
+     if(!Number.isFinite(rampSamples)||rampSamples>1500000)
+      throw Error('A rampa contínua excede o limite de cálculo. Aumente a descida por volta ou o ângulo da rampa.');
+     ramps.push({turns,pitch:drop/turns});
+    }
     // Integral revolutions end at the same seam and therefore connect to the
     // final constant-depth contour without any extra crossing or retraction.
     if(shaped&&turns*rotated.length>1500000)throw Error('O traço é curto demais para uma entrada em rampa segura.');
     const rampLength=turns*metric.length,effectiveSlope=drop/rampLength;
     for(let turn=0;turn<turns;turn++)for(let i=turn?1:0;i<rotated.length;i++){const sample=rotated[i],distance=turn*metric.length+sample.distance;ramp.push([...sample.point,Math.max(floorAt(sample),startHeight-distance*effectiveSlope)]);}
-    append(ramp,true,layer>0||previousDepth!==entryTop);
+    append(ramp,true,layer>0||hasApproach);
     const cut=exact?xy.map(point=>[...point,depth]):rotated.map(sample=>[...sample.point,floorAt(sample)]);
     let arcs=[];
     if(exact)arcs=stepCircleArcs(cut,origin,exact.center);
@@ -457,7 +488,11 @@ export function generateProfile2D(model,p,{origin,limits},progress){
      for(let i=1;i<points.length;i++)if(mixedBoundary.segmentClearance(points[i-1],points[i])<compensation+.003+sagitta)return false;
      return true;
     });
-    append(cut,false,true,arcs);previousDepth=depth;cutLoops++;
+    for(let lap=0;lap<finishTurns;lap++){
+     append(lap?cut.map(q=>q.slice()):cut,false,true,lap?arcs.map(a=>({...a})):arcs);
+     cutLoops++;
+    }
+    previousDepth=depth;
    }
    if(binding){
     // Finish the full lap before following a previously cut span to a
@@ -481,5 +516,5 @@ export function generateProfile2D(model,p,{origin,limits},progress){
   if(inside)return tab.pieces.some(piece=>legacy?!loops.some(loop=>profileInside(beyond(piece),loop)):!profileInside(beyond(piece),loops[tab.loopIndex]));
   const q=beyond(tab);return q[0]<-mx||q[0]>model.size[0]+mx||q[1]<-my||q[1]>model.size[1]+my;
  }).length;
- return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,...(bindings?{leadMarkers}:{}),p,origin,limits,modelSize:model.size,profile2d:{silhouetteSide:inside?'inside':'outside',silhouettes:loops,...(legacy?{}:{originalContours:target.original,targetContours:loops,targetCircle:target.circle,targetCircles:target.profiles.map(profile=>profile.circle)}),tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&(limits.spoilboardTop??limits.bottom)+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:legacySource?.stats??{kind:'closed-profiles',profiles:sources.length}}};
+ return {paths,pathFeeds,pathRampEnds,pathContinuations,pathEntryHeights,pathRetractHeights,pathArcs,...(bindings?{leadMarkers}:{}),p,origin,limits,modelSize:model.size,profile2d:{...(continuous?{ramps,finishTurns}:{}),silhouetteSide:inside?'inside':'outside',silhouettes:loops,...(legacy?{}:{originalContours:target.original,targetContours:loops,targetCircle:target.circle,targetCircles:target.profiles.map(profile=>profile.circle)}),tabPositions:tabs.map(tab=>({point:tab.point,tangent:tab.tangent,normal:tab.normal,width:tab.width,height:tab.height,shape:tab.shape})),tabs:tabs.length,unsupportedTabs,tabsBelowModelBase:tabs.length>0&&(limits.spoilboardTop??limits.bottom)+(p.profileTabHeight??1)<=-model.size[2]+1e-9,layers:levels.length,levels,radialPasses:offsets.length,radialOffsets:offsets,width,cutLoops,rampAngle:p.profileRampAngle??2},mesh:{mode:'adaptive',tolerance,method:inside?'internal-silhouette-contours':'external-silhouette-contours',...stats,minSegmentLength:Number.isFinite(stats.minSegmentLength)?stats.minSegmentLength:0,geometry:legacySource?.stats??{kind:'closed-profiles',profiles:sources.length}}};
 }

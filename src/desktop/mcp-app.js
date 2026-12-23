@@ -38,6 +38,8 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
    allowance:['parallel','contours2d','profile2d','face'].includes(strategy)?0:.4,areaMode:['contours2d','profile2d'].includes(strategy)?'silhouette':'stock',areaFaces:[],areaCavities:[],faceSelectionMode:'curved',pathControl:'continuous',meshMode:'adaptive',
    parallelAngle:0,contourHeight:'previous',silhouetteSide:strategy==='profile2d'?'outside':'inside',faceMultiPass:false,faceZ:0,faceZRef:'stock-top',faceMarginX:0,faceMarginY:0,faceExtraPasses:1,
    restMachining:false,smoothPath:false,smoothingTolerance:.01,profileTabs:false,profilePassMode:'multiple',profileWidth:0,profileRampAngle:2,profileTabShape:'rectangular',profileTabWidth:4,profileTabHeight:1,profileTabPosition:'distance',profileTabSpacing:32,profileTabCount:4,profileTabPoints:[]};
+  // Resolve continuous ramp defaults only after tool, preset and plunge overrides.
+  delete p.profileRampStep;delete p.profileRampFeed;delete p.profileFinishTurns;
   p.step=Math.min(p.step,t.diameter*.8);return {parameters:p,toolNumber:t.toolNumber};
  }
  function operationCandidate(s,args,previous){
@@ -56,7 +58,14 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   else if(patch.feed===undefined&&(patch.rpm!==undefined||patch.flutes!==undefined||patch.cuttingSpeed!==undefined))p.feed=tooth*p.rpm*p.flutes;
   delete p.feedPerTooth;delete p.cuttingSpeed;
   if(strategy==='face'){p.allowance=0;p.faceZ=0;p.faceZRef='stock-top';}
-  if(strategy==='profile2d'){p.areaMode='silhouette';p.areaFaces=[];}
+  if(strategy==='profile2d'){
+   // Editing a ramp must not replace the selected contour with the entire silhouette.
+   if(p.profilePassMode==='continuous'){
+    p.profileRampStep??=.5;p.profileRampFeed??=p.plunge;p.profileFinishTurns??=1;
+   }else if(!previous||(patch.areaMode!==undefined&&patch.areaMode!==previous.parameters.areaMode)){
+    p.areaMode='silhouette';p.areaFaces=[];
+   }
+  }
   p=validateOperationParameters(p,s.model.triangles.length);validate(p,s.model);
   if(p.areaMode==='faces')mcpAssert(p.areaFaces?.length,'GEOMETRY_REQUIRED','Select faces in the interface or supply valid triangle IDs.');
   // Existing cavity chains are retained, but MCP cannot invent unverified ones.

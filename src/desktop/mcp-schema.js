@@ -25,7 +25,11 @@ const specific={
  rough:{direction:choice('x','y')},
  adaptive3d:{adaptiveLoad:number('Optimal radial load, mm',.000001),adaptiveFineStep:number('Intermediate upward step, mm; 0 disables',0),adaptiveHelixDiameter:number('Helix diameter, mm',.001),adaptiveRampAngle:number('Ramp angle, degrees',.001,45),restMachining:bool},
  contours2d:{contourHeight:choice('previous','surface','lower'),silhouetteSide:choice('inside','outside')},
- profile2d:{silhouetteSide:choice('inside','outside'),profilePassMode:choice('single','multiple'),profileWidth:number('Extra radial channel width, mm',0,10000),profileRampAngle:number('Ramp entry angle, degrees',.001,45),profileTabs:bool,profileTabShape:choice('rectangular','triangular'),profileTabWidth:number('Tab width, mm',.001),profileTabHeight:number('Tab height, mm',.001),profileTabPosition:choice('distance','count'),profileTabSpacing:number('Tab spacing, mm',.001),profileTabCount:integer(1,2000)},
+ profile2d:{silhouetteSide:choice('inside','outside'),profilePassMode:choice('single','multiple','continuous'),profileWidth:number('Extra radial channel width, mm',0,10000),profileRampAngle:number('Maximum ramp angle, degrees',.1,10),
+  profileRampStep:{...number('Continuous ramp maximum descent per revolution, mm',.001,10000),default:.5},
+  profileRampFeed:number('Continuous ramp feed, mm/min. Defaults to the plunge feed.',.001),
+  profileFinishTurns:{...integer(1,10),default:1,description:'Full finishing laps at final depth after the continuous ramp'},
+  profileTabs:bool,profileTabShape:choice('rectangular','triangular'),profileTabWidth:number('Tab width, mm',.001),profileTabHeight:number('Tab height, mm',.001),profileTabPosition:choice('distance','count'),profileTabSpacing:number('Tab spacing, mm',.001),profileTabCount:integer(1,2000)},
  parallel:{parallelAngle:number('Pass angle in G54 XY, degrees',-360000,360000),smoothPath:bool,smoothingTolerance:number('Smoothing tolerance, mm',.000001,1000)}
 };
 export function mcpOperationSchema(operation){if(!MCP_STRATEGIES.includes(operation))throw Error('Unknown machining strategy.');return object({...common,...specific[operation]});}
