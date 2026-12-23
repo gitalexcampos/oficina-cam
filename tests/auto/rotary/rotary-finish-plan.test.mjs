@@ -104,6 +104,15 @@ for(const [entry,profile] of [[op(),machine],[helix,continuous],[op(paths,{rever
   if(l==='G94')inverse=false;
   if(inverse)assert.match(l,/^G1 X.* Z.* A.* F[\d.]+$/);
  }
+ const cutsByUnit=lines=>lines.filter(l=>/^G1 X.* Z.* A.* F/.test(l));
+ const metric=cutsByUnit(nc),inch=cutsByUnit([...plan.lines({outputUnit:'in'})]);
+ assert.ok(metric.length);
+ assert.equal(metric.length,inch.length);
+ for(const [i,l] of metric.entries()){
+  const [x,z,a,f]=l.split(' ').slice(1),[ix,iz,ia,ifn]=inch[i].split(' ').slice(1);
+  assert.equal(a,ia);assert.equal(f,ifn);
+  for(const [mm,imperial] of [[x,ix],[z,iz]])assert.ok(Math.abs(Number(mm.slice(1))-Number(imperial.slice(1))*25.4)<.00000026);
+ }
  if(entry===helix)assert.ok(nc.some(line=>line.includes(' A3600.00000 ')));
 }
 assert.equal(cuts(spiral).at(-1).b[3],3600);

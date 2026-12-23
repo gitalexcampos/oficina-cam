@@ -63,11 +63,15 @@ export function cpsEditorText(language){
 function machineText(dialect,translate){
  return translate(dialect==='estlcam'||dialect==='grbl'?dialect:'lengthTable')+' '+translate('clearance');
 }
-export function cpsMachineNotice(profile,language){
+function inUnits(text,unit){
+ if(unit!=='in')return text;
+ return text.replace(/(?<!\p{L})(mm|мм)(?!\p{L})/gu,'in').replaceAll('G21','G20');
+}
+export function cpsMachineNotice(profile,language,outputUnit){
  const dialect=profile?.cps?.dialect;
  if(!Object.hasOwn(dialectNames,dialect))return '';
  const translate=cpsEditorText(language);
- return dialectNames[dialect]+' · XYZ · '+machineText(dialect,translate);
+ return dialectNames[dialect]+' · XYZ · '+inUnits(machineText(dialect,translate),outputUnit);
 }
 
 function createElements(doc){
@@ -84,6 +88,7 @@ function createElements(doc){
 export function cpsReportNode(doc,report,language){
  if(!report)return null;
  const {dialect,method,safeZ,workOffset,tools,parkZ,parkXY}=report;
+ const unit=report.outputUnit==='in'?'in':'mm',distance=n=>unit==='in'?Number((n/25.4).toFixed(9)):n;
  const requirements=Array.isArray(report.requirements)?report.requirements:[];
  const warnings=Array.isArray(report.warnings)?report.warnings:[];
  if(!requirements.length&&!warnings.length)return null;
@@ -121,15 +126,15 @@ export function cpsReportNode(doc,report,language){
  }else if(!live)card.append(make('div',t('external')));
  const axes=[];
  if(method==='G53'||method==='G28'){
-  if(Number.isFinite(parkZ))axes.push('Z'+parkZ);
-  if(method==='G53'&&Number.isFinite(parkXY?.x)&&Number.isFinite(parkXY?.y))axes.push('X'+parkXY.x+' Y'+parkXY.y);
+  if(Number.isFinite(parkZ))axes.push('Z'+distance(parkZ));
+  if(method==='G53'&&Number.isFinite(parkXY?.x)&&Number.isFinite(parkXY?.y))axes.push('X'+distance(parkXY.x)+' Y'+distance(parkXY.y));
  }
  const info=[method==='clearanceHeight'?retractText('clearance',language):clean(method),
-  clean(workOffset),Number.isFinite(safeZ)?retractText('safe',language)+' '+safeZ+' mm':'',
+  clean(workOffset),Number.isFinite(safeZ)?retractText('safe',language)+' '+distance(safeZ)+' '+unit:'',
   Array.isArray(tools)?tools.slice(0,20).filter(Number.isInteger).map(n=>'T'+n).join(', '):''].filter(Boolean);
  body.append(summary);
  if(info.length)body.append(make('div',info.join(' · '),'cps-report-data'));
- if(axes.length)body.append(make('div',t(method==='G28'?'configuredZ':'machineReturn')+' · '+axes.join(' ')+' mm','cps-report-data'));
+ if(axes.length)body.append(make('div',t(method==='G28'?'configuredZ':'machineReturn')+' · '+axes.join(' ')+' '+unit,'cps-report-data'));
  const change=dialect==='estlcam'?'M00':requirements.includes('table')?'M6':'';
  for(const key of ['clearance','spindle','modes','table','reference','parking']){
   if(!requirements.includes(key)||live&&key==='parking')continue;
@@ -138,7 +143,7 @@ export function cpsReportNode(doc,report,language){
   if(key==='clearance')text=text.replace('{after}',change?t('afterChange').replace('{code}',change):'');
   if(key==='modes')text=text.replace('{continuous}',change==='M6'?' (G64)':'');
   if(method==='G28'&&key==='reference')text+=' '+t('storedAxes');
-  const item=make('li',text);
+  const item=make('li',inUnits(text,unit));
   item.dataset.cpsRequirement=key;
   list.append(item);
  }
@@ -177,10 +182,12 @@ export function cpsEditorFields(container,cps,tab,update,translate,changeDialect
   heading.append(make('h3',translate('dialect')+' · '+dialectNames[dialect]+' · XYZ'));
  }
  if(heading.childElementCount)note.append(heading);
+ if(cps.inch)note.append(make('p','mm · G21 / in · G20 (XYZ)','pe-guidance'));
  if(dialect){
-  note.append(make('p',machineText(dialect,translate),'pe-warning'));
+  const notice=machineText(dialect,translate);
+  note.append(make('p',cps.inch?notice.replace(/(?<!\p{L})(mm|мм)(\/(?:min|мин))?(?!\p{L})/gu,(_,u,m='')=>u+m+' / in'+m):notice,'pe-warning'));
   if(tab==='general')note.append(make('p',translate('preset')+' '+translate('originalOutput'),'pe-guidance'));
- }else note.append(make('p',translate('limits')+' '+translate('originalOutput'),'pe-guidance'));
+ }else note.append(make('p',translate('limits').replace('G21',cps.inch?'G21 / G20 (XYZ)':'G21')+' '+translate('originalOutput'),'pe-guidance'));
  if(cps.warnings.length){
   const list=make('ul');
   for(const warning of cps.warnings)list.append(make('li',warning==='Drilling cycles expanded to motion records'?translate('drillMoves'):warning));
@@ -200,7 +207,7 @@ export function cpsEditorFields(container,cps,tab,update,translate,changeDialect
  for(const prop of cps.properties){
   const check=prop.type==='boolean',number=['integer','number'].includes(prop.type);
   const field=make('label',undefined,'pe-cps-property');
-  const text=make('span',prop.title||prop.id);
+  const text=make('span',(prop.title||prop.id)+(prop.measure==='feed'?' · mm/min':prop.measure==='spatial'?' · mm':''));
   if(prop.description)text.append(make('small',prop.description));
   const input=make(prop.type==='enum'?'select':'input');
   input.dataset.cpsProperty=prop.id;

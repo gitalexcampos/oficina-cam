@@ -148,6 +148,38 @@ function buildTrace(state){
  return createCylindricalProgram(entries,state.machine,kit,engine,'en',state.postProcessor);
 }
 const trace=buildTrace(wrapped),original=motion(commands(trace));
+// Replay every word. Only XYZ, IJK, linear F and blend tolerance are dimensional.
+// G93 is inverse minutes, and an isolated A index uses degrees/minute.
+function checkInch(plan,id){
+ const read=outputUnit=>[...plan.lines({outputUnit,language:'en'})].filter(s=>!s.startsWith('('));
+ const mm=read('mm'),inch=read('in');
+ assert.equal(mm.length,inch.length,id);
+ assert.ok(inch.some(s=>/^G20\b/.test(s)),id);
+ const words=line=>Array.from(line.matchAll(/([A-Z])([-+]?\d+(?:\.\d+)?)/g),m=>[m[1],Number(m[2])]);
+ let inverse=false;
+ for(const [i,line] of mm.entries()){
+  const a=words(line),b=words(inch[i]);
+  assert.deepEqual(a.map(w=>w[0]),b.map(w=>w[0]),line+' / '+inch[i]);
+  if(/\bG93\b/.test(line))inverse=true;
+  if(/\bG94\b/.test(line))inverse=false;
+  for(const [j,[letter,value]] of a.entries()){
+   const actual=b[j][1],feed=letter==='F'&&id!=='ddcs31'&&!inverse&&!/^G1 A/.test(line);
+   if('XYZIJK'.includes(letter)||feed||letter==='P'&&line.includes('G64')){
+    assert.ok(Math.abs(actual*25.4-value)<.00000026,id+' '+line+' / '+inch[i]);
+    if(letter==='Z')assert.ok(actual*25.4>=value-1e-9);
+    if(feed)assert.ok(actual>0&&actual*25.4<=value+1e-9);
+   }else assert.equal(actual,letter==='G'&&value===21?20:value,id+' '+line+' / '+inch[i]);
+  }
+ }
+}
+for(const postProcessor of ['mach3',...simultaneous,'masso']){
+ checkInch(buildIndex({...indexed,postProcessor}),postProcessor);
+ checkInch(buildTrace({...wrapped,postProcessor}),postProcessor);
+}
+for(const postProcessor of indexedOnly){
+ const plan=buildIndex({...indexed,postProcessor});
+ assert.throws(()=>plan.lines({language:'en',outputUnit:'in'}).next(),/millimeters/);
+}
 // Default Mach3 retains its M6 policy. An explicit M0 suppresses any tool
 // selector and does not affect the same plan's next default export.
 const mixedIndex=structuredClone(indexed);mixedIndex.operations[1].toolNumber=2;

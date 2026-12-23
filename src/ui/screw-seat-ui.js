@@ -1,5 +1,6 @@
 import {SCREW_SIZES,screwSeatSuggestion} from '../cam/2d/screw-standards.js';
 import {screwSeatDimensions} from '../cam/2d/screw-seat.js';
+import {drawingLength} from './unit-display.js';
 
 const field=id=>document.getElementById(id);
 const labels={countersink:'Parafuso escareado',counterbore:'Parafuso Allen',spotface:'Arruela plana'};
@@ -98,8 +99,9 @@ function section(p){
  ctx.strokeStyle='#efbe6c';ctx.setLineDash([8,6]);ctx.beginPath();
  ctx.moveTo(-inner,top+z*scale);ctx.lineTo(inner,top+z*scale);ctx.stroke();
  ctx.setLineDash([]);ctx.fillStyle='#e2eff7';ctx.textAlign='center';ctx.font='bold 24px sans-serif';
- ctx.fillText('Ø '+format(p.seatDiameter)+' mm',0,30);
- ctx.fillText(format(d)+' mm',0,204);
+ const locale=document.documentElement.lang||'en';
+ ctx.fillText('Ø '+drawingLength(p.seatDiameter,locale),0,30);
+ ctx.fillText(drawingLength(d,locale),0,204);
  ctx.restore();
 }
 export function updateScrewSeatUI(op,readParameters){

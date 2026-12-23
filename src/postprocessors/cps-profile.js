@@ -73,7 +73,8 @@ export function configureCpsDialect(profile,dialect){
  return changeProfileOption(p,'toolMode',table?'automatic':'single');
 }
 export function validateCpsData(data,p){
- checkKeys(data,['source','properties','values','warnings','dialect']);
+ checkKeys(data,['source','properties','values','warnings','dialect','inch']);
+ if(data.inch!==undefined&&typeof data.inch!=='boolean')invalid('unit');
  checkSource(data.source);
  const {dialect}=data;
  const est=dialect==='estlcam',table=dialect==='mach3mill'||dialect==='uccnc';
@@ -86,10 +87,14 @@ export function validateCpsData(data,p){
     !/^(nc|ngc|tap|gcode|cnc|txt|mpf|iso|eia|min|ncc)$/i.test(p.extension))invalid('unsupported profile settings');
  const values={},properties=[];
  for(const prop of data.properties){
-  checkKeys(prop,['id','title','description','type','value','values']);
+  checkKeys(prop,['id','title','description','type','value','values','measure']);
   const {id,type,value}=prop;
   if(typeof id!=='string'||!/^[a-zA-Z_][\w.-]{0,79}$/.test(id)||id in values)invalid('invalid property id');
   const row={id,type,title:text(prop.title,256),description:text(prop.description,2048),value};
+  if(prop.measure!==undefined){
+   if(type!=='number'||!['feed','spatial'].includes(prop.measure))invalid('unit');
+   row.measure=prop.measure;
+  }
   const scalar=v=>typeof v==='string'?text(v,1024)===v:typeof v==='boolean'||Number.isFinite(v);
   if(type==='enum'){
    if(!Array.isArray(prop.values)||!prop.values.length||prop.values.length>256)invalid(id);
@@ -117,6 +122,9 @@ export function validateCpsData(data,p){
    invalid('XYZ profile settings');
   cps.dialect=dialect;
  }
+ // The flag enables a *trial*, never a waiver of the NC replay. No import
+ // callback is run when opening a saved project. Older snapshots stay metric.
+ if(data.inch===true&&canRequestInch(data.source,dialect))cps.inch=true;
  if(JSON.stringify(cps).length>1000000)invalid('metadata limit');
  return cps;
 }
@@ -166,6 +174,11 @@ export async function runCpsSandbox(task,signal){
   if(url)URL.revokeObjectURL(url);
  }
 }
+function canRequestInch(source,dialect){
+ // Estlcam 44253 prints a comment, UCCNC 44253 relies on machine state.
+ // Neither selects the unit. Reject these profiles rather than inserting G20.
+ return dialect!=='estlcam'&&dialect!=='uccnc'&&/\b(?:unit|getOutputUnit)\b/.test(source)&&/\b(?:MM|IN)\b/.test(source);
+}
 export async function importCpsProfile(source,filename='Post.cps'){
  checkSource(source);
  const meta=await runCpsSandbox({source,inspect:true,config:{sections:[],values:{}}});
@@ -180,6 +193,15 @@ export async function importCpsProfile(source,filename='Post.cps'){
  // their selected values, and the property metadata retains the CPS default.
  if(cpsSafeRetractMethods(base).includes('clearanceHeight'))base.cps.values.safePositionMethod='clearanceHeight';
  const dialect=name.toLowerCase();
- return ['estlcam','uccnc','mach3mill','grbl'].includes(dialect)&&matchesSettings(props,dialect)
+ const result=['estlcam','uccnc','mach3mill','grbl'].includes(dialect)&&matchesSettings(props,dialect)
   ?validateProfile(configureCpsDialect(base,dialect)):base;
+ if(canRequestInch(source,result.cps.dialect)){
+  try{
+   const alternate=await runCpsSandbox({source,inspect:true,config:{outputUnit:'in',sections:[],values:{}}});
+   const signature=rows=>JSON.stringify(rows.map(({id,type,measure,values})=>[id,type,measure,values?.map(o=>o.id)]));
+   if(alternate.extension===meta.extension&&meta.handlers.every(name=>alternate.handlers.includes(name))&&
+      signature(meta.properties)===signature(alternate.properties))result.cps.inch=true;
+  }catch{/* A post may reject inches explicitly. Keep its working metric profile. */}
+ }
+ return result;
 }

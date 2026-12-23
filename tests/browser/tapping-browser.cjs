@@ -39,6 +39,9 @@ const {pathToFileURL}=require('node:url');
   assert.equal(await by('tapKind').inputValue(),'cut');
   await by('rpm').fill('360');
   assert.equal(await by('feed').inputValue(),'360');
+  await by('tapPitch-tpi').fill('20');
+  assert.equal(await by('tapPitch').inputValue(),'1.27');
+  assert.equal(Number(await by('feed').inputValue()),457.2);
   await by('tapPitch').fill('0.875');
   assert.equal(await by('feed').inputValue(),'315');
   await by('tapPitch').fill('1');
@@ -57,7 +60,7 @@ const {pathToFileURL}=require('node:url');
   await by('tapPilotDepth').fill('10');
   assert.equal(await by('tapConfirmed').isChecked(),false);
   await by('tapConfirmed').check();
-  for(const lang of ['pt','es','de','it','fr','ru','en']){
+  for(const lang of ['pt','es','de','it','fr','ru','tr','en']){
    await page.evaluate(lang=>setLanguage(lang),lang);
    if(lang!=='pt')assert.doesNotMatch(await by('tap-controls').innerText(),/Confirmo o pré-furo|Avanço sincronizado|Rosca completa|Sobrecurso de inversão/);
    assert.equal(await by('tapConfirmed').isChecked(),true);

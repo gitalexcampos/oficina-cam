@@ -1,5 +1,5 @@
 import {getDesktop,saveDownload} from '../desktop/desktop.js';
-import {changeProfileOption,deleteProfile,duplicateProfile,genericProfile,listProfiles,nativeTemplates,parseProfile,saveProfile,serializeProfile,templateVariables,validateProfile} from './custom-profiles.js';
+import {changeProfileOption,configureProfileUnits,profileUnitDefaults,deleteProfile,duplicateProfile,genericProfile,listProfiles,nativeTemplates,parseProfile,saveProfile,serializeProfile,templateVariables,validateProfile} from './custom-profiles.js';
 import {previewCustom} from './custom-program.js';
 import {customEditorText,customErrorText} from './custom-editor-i18n.js';
 import {importCpsProfile,prepareCps,configureCpsDialect} from './cps-profile.js';
@@ -109,13 +109,14 @@ function menu(name){
 }
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
 function variableLabel(key,p,t){
- const mm=k=>unit(t(k),'mm');
- if(['x','y','z','a'].includes(key))return unit(t('axis')+' '+key.toUpperCase(),key==='a'?'°':'mm');
- if(['i','j','k'].includes(key))return unit(t('center')+' '+({i:'X',j:'Y',k:'Z'})[key]+' · '+t(p.arcMode==='incremental'?'incremental':'absoluteCenter'),'mm');
+ const suffix=p.units?.inch?(p.units.metric?'mm / in':'in'):'mm';
+ const mm=k=>unit(t(k),suffix);
+ if(['x','y','z','a'].includes(key))return unit(t('axis')+' '+key.toUpperCase(),key==='a'?'°':suffix);
+ if(['i','j','k'].includes(key))return unit(t('center')+' '+({i:'X',j:'Y',k:'Z'})[key]+' · '+t(p.arcMode==='incremental'?'incremental':'absoluteCenter'),suffix);
  if(['safeZ','radius','diameter'].includes(key))return mm(key);
  if(key==='dwell')return unit(t('dwell'),p.dwellUnit);
  if(key==='rpm')return unit(t('speed'),'rpm');
- if(key==='feed')return unit(t('feed'),p.inverseTime?'mm/min · 1/min':'mm/min');
+ if(key==='feed')return unit(t('feed'),suffix.replace(/mm|in/g,'$&/min')+(p.inverseTime?' · 1/min':''));
  if(key==='toolName'||key==='nextToolName')return t(key==='toolName'?'tool':'nextTool')+' · '+t('name');
  if(key==='tool'||key==='nextTool')return t(key)+' · T';
  return t(key==='workOffset'?'origin':key);
@@ -156,6 +157,8 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  foot.append(remove,note,button('done',t('close'),attemptClose),save);
  dialog.append(head,bar,body,foot);
  const live=el('div','bar'),test=menu(t('sample')),reference=button('variables','{ } '+t('variables'),()=>showReference(!showVars));
+ const unitChoice=menu(t('units'));unitChoice.id='ofpost-output-unit';unitChoice.title=t('units');
+ choice(unitChoice,'mm','mm');choice(unitChoice,'in','in');unitChoice.onchange=preview;
  test.id='ofpost-sample';
  const run=button('run-cps',cpsText('run'),()=>transact(async()=>{
   message(cpsText('loading'));
@@ -164,12 +167,12 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
  const panels=el('div','panels'),first=el('div','pane'),current=el('div','pane');
  const before=el('pre'),after=el('pre'),panelButtons=el('div','bar'),status=el('small');
  before.dataset.nc='before';after.dataset.nc='current';after.setAttribute('aria-live','polite');
- const pin=button('freeze',t('freeze'),()=>{baseline=structuredClone(draft);preview();});
+ let baselineUnit='mm';
+ const pin=button('freeze',t('freeze'),()=>{baseline=structuredClone(draft);baselineUnit=unitChoice.value;preview();});
  const compare=button('compare',t('compare'),()=>activate('preview',true));
  const eventChoice=menu(t('event')),info=el('small'),ref=el('div','ref');
  test.onchange=preview;eventChoice.onchange=renderVariables;
- for(const key of Object.keys(templateVariables))choice(eventChoice,key,label(key));
- live.append(test,reference,run);first.append(el('small',null,t('before')),before);current.append(status,after);panels.append(first,current);
+ live.append(test,unitChoice,reference,run);first.append(el('small',null,t('before')),before);current.append(status,after);panels.append(first,current);
  panelButtons.append(compare,pin);
  const warning=el('p','warning',t('safety'));
  const diagnostics=el('div','cps-diagnostics');diagnostics.hidden=true;
@@ -212,7 +215,8 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   if(key.startsWith('plane'))return t('plane')+' '+key.slice(-2);
   if(key==='spinDelay')return unit(t(key),'s');
   if(key==='maxSweep')return unit(t(key),'°');
-  if(key==='feedOn')return unit(t('feed'),'mm/min');
+  if(key==='feedOn')return unit(t('feed'),draft.units?.inch?(draft.units.metric?'mm/min · in/min':'in/min'):'mm/min');
+  if(key==='decimals'||key==='feedDecimals')return unit(t(key),key==='decimals'?'mm':'mm/min');
   if(key==='inverseOn')return unit(t('inverseTime'),'G93');
   return t(key);
  }
@@ -282,11 +286,70 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   try{
    draft=configureCpsDialect(draft,dialect);
   }catch(error){message(customErrorText(error,language),'error');return false;}
-  configureSamples(true);
+  configureSamples(true);syncUnits();
   activate('general');
   content.querySelector('#ofpost-cps-dialect').focus();
   message(dirty()?t('edit'):'');
   return true;
+ }
+ function unitBox(){
+  const box=el('div','box'),grid=el('div','grid'),settings=profileUnitDefaults(draft);
+  box.classList.add('pe-units');
+  box.append(el('h3',null,t('units')),grid);
+  const add=(key,input,text)=>{
+   input.dataset.postUnit=key;
+   const row=el('label');
+   row.append(...(input.type==='checkbox'?[input,el('span',null,text)]:[el('span',null,text),input]));
+   grid.append(row);
+   return input;
+  };
+  function edit(patch){
+   draft=configureProfileUnits(draft,patch);
+   if(patch.inch===true)unitChoice.value='in';
+   syncUnits();
+   message(dirty()?t('edit'):'');preview();
+  }
+  const checks={};
+  for(const key of ['metric','inch']){
+   const input=el('input');input.type='checkbox';input.checked=settings[key];
+   checks[key]=add(key,input,t(key)+' ('+(key==='metric'?'mm':'in')+')');
+   input.onchange=()=>{
+    const other=key==='metric'?'inch':'metric';
+    if(!input.checked&&!checks[other].checked){input.checked=true;message(t('selectUnit'),'error');return;}
+    edit({[key]:input.checked});
+    for(const field of grid.querySelectorAll('input[type=number]'))field.disabled=!checks.inch.checked;
+   };
+  }
+  const mm=add('mmCode',menu(t('unit')+' mm'),unit(t('unit'),'mm'));
+  const inch=add('inchCode',menu(t('unit')+' in'),unit(t('unit'),'in'));
+  const pairs=[['G21','G20'],['G710','G700']];
+  for(const [m,i] of pairs){choice(mm,m,m);choice(inch,i,i);}
+  mm.value=settings.mmCode;inch.value=settings.inchCode;
+  for(const input of [mm,inch])input.onchange=()=>{
+   const [mmCode,inchCode]=pairs[input.selectedIndex];
+   mm.value=mmCode;inch.value=inchCode;
+   edit({mmCode,inchCode});
+  };
+  for(const key of ['inchDecimals','inchFeedDecimals']){
+   const input=el('input');input.type='number';input.min=4;input.max=9;input.step=1;
+   input.value=settings[key];input.disabled=!settings.inch;
+   add(key,input,t(key));
+   input.oninput=()=>edit({[key]:input.valueAsNumber});
+  }
+  box.append(el('p',null,t('unitHelp')));
+  return box;
+ }
+ function syncUnits(){
+  const eventKey=eventChoice.value;
+  eventChoice.replaceChildren();
+  for(const key of Object.keys(templateVariables))choice(eventChoice,key,label(key));
+  if(eventKey)eventChoice.value=eventKey;
+  const allowed=draft.cps?draft.cps.inch===true:!!draft.units?.inch;
+  const metric=draft.units?.metric!==false;
+  unitChoice.options[0].disabled=!metric;
+  unitChoice.options[1].disabled=!allowed;
+  if(!allowed)unitChoice.value='mm';
+  if(!metric)unitChoice.value='in';
  }
  function activate(key,focus=false){
   tab=key;selectedTemplate=null;
@@ -313,6 +376,7 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
    if(heading==='capabilities'&&draft.cps?.dialect==='estlcam')box.append(el('p',null,cpsText('estArcs')));
    content.append(box);
   }
+  if(!draft.cps&&(key==='general'||key==='format'))content.append(unitBox());
   content.scrollTop=0;showReference(false);preview();
   if(focus)active.focus();
  }
@@ -320,7 +384,7 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   showVars=visible;
   reference.setAttribute('aria-pressed',String(visible));
   for(const node of [eventChoice,info,ref])node.hidden=!visible;
-  panels.hidden=panelButtons.hidden=test.hidden=visible;
+  panels.hidden=panelButtons.hidden=test.hidden=unitChoice.hidden=visible;
   compare.hidden=tab==='preview';pin.hidden=first.hidden=!compare.hidden;
   if(visible){
    const field=selectedTemplate??content.querySelector('[data-field^="@"]');
@@ -333,6 +397,7 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   info.textContent=target?t('insert'):t('available');
   ref.replaceChildren();
   for(const name of templateVariables[key]){
+   if(name==='unit'&&!draft.units)continue;
    if((key==='cw'||key==='ccw')&&(draft.arcMode==='radius'?['i','j','k'].includes(name):name==='radius'))continue;
    const word='{'+name+'}';
    const b=button('insert-'+name,null,()=>{
@@ -353,19 +418,21 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   node.classList.toggle('pe-error',!ok);node.textContent=text;
   node.setAttribute('aria-busy','false');
   if(node===after){
-   status.textContent=t('after')+(ok?' · '+draft.extension:'');
+   status.textContent=t('after')+(ok?' · '+draft.extension+' · '+unitChoice.value:'');
    pin.disabled=!ok;
   }
  }
  function output(node,p,signal){
   try{
-   if(!p.cps){showOutput(node,previewCustom(p,test.value),true);return;}
+   const outputUnit=node===before?baselineUnit:unitChoice.value;
+   if(node===before)first.firstChild.textContent=t('before')+' · '+outputUnit;
+   if(!p.cps){showOutput(node,previewCustom(p,test.value,{outputUnit,uiLanguage:language}),true);return;}
    const onCpsReport=report=>{
     if(signal.aborted||node!==after)return;
     const card=cpsReportNode(document,report,language);
     if(card){diagnostics.replaceChildren(card);diagnostics.hidden=false;}
    };
-   Promise.resolve(previewCustom(structuredClone(p),test.value,{signal,onCpsReport})).then(
+   Promise.resolve(previewCustom(structuredClone(p),test.value,{signal,onCpsReport,outputUnit,uiLanguage:language})).then(
     nc=>{if(!signal.aborted)showOutput(node,nc,true);},
     error=>{if(!signal.aborted)showOutput(node,customErrorText(error,language),false);}
    );
@@ -420,6 +487,7 @@ export function openCustomEditor({language='en',onChange=()=>{},profile}={}){
   unsavedCopy=unsaved;remove.disabled=!savedId;
   previewAllowed=!draft.cps||runCps;
   configureEditor(!!draft.cps);
+  unitChoice.value='mm';syncUnits();baselineUnit=unitChoice.value;
   test.value=draft.xyz?'linear':draft.indexed?'indexed':'simultaneous';
   activate(draft.cps?.properties.length?'properties':'general');message(info);
  }

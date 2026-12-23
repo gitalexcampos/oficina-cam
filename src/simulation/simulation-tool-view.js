@@ -1,4 +1,5 @@
 import {stockMargins} from '../geometry/stock.js';
+import {drawingLength} from '../ui/unit-display.js';
 import {componentGeometry} from '../safety/fixtures.js';
 import {sweptTaperHeight} from './simulation.js';
 import {cutterProfile,isUndercutTool,isSpecialMill} from '../tools/cutter.js';
@@ -210,7 +211,7 @@ function drawFormSection(ctx,op,index,lang){
  for(const z of [y,base]){ctx.moveTo(496,z);ctx.lineTo(520,z);}
  ctx.moveTo(508,y);ctx.lineTo(508,base);ctx.stroke();
  ctx.font='bold 24px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle='#ebf8ff';ctx.fillText(new Intl.NumberFormat(lang,{maximumFractionDigits:3}).format(depth)+' mm',579,(y+base)/2,113);
+ ctx.fillStyle='#ebf8ff';ctx.fillText(drawingLength(depth,lang),579,(y+base)/2,113);
 }
 
 const sectionViews=new WeakMap();
@@ -270,7 +271,6 @@ export function syncDovetailSection(doc,sim){
  const top=male?section.topWidth:section.mouth,base=male?section.rootWidth:section.base,depth=section.depth;
  const scale=Math.min(342/Math.max(top,base),94/depth),x=256,y=90-depth*scale/2,b=180-y;
  const halfTop=top*scale/2,halfBase=base*scale/2;
- const mm=new Intl.NumberFormat(lang,{maximumFractionDigits:3});
  ctx.clearRect(0,0,640,180);
  const wood='#9c784b',background='#162632';
  ctx.fillStyle=wood;ctx.fillRect(18,male?b:y,470,170-(male?b:y));
@@ -297,7 +297,7 @@ export function syncDovetailSection(doc,sim){
  for(const z of [y,b]){ctx.moveTo(496,z);ctx.lineTo(520,z);}
  ctx.moveTo(508,y);ctx.lineTo(508,b);ctx.stroke();
  ctx.font='bold 25px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle='#ebf8ff';ctx.fillText(mm.format(top)+' mm',x,y-21);
- ctx.fillStyle='#162632';ctx.fillText(mm.format(base)+' mm',x,b+18);
- ctx.fillStyle='#ebf8ff';ctx.fillText(mm.format(depth)+' mm',579,90,113);
+ ctx.fillStyle='#ebf8ff';ctx.fillText(drawingLength(top,lang),x,y-21);
+ ctx.fillStyle='#162632';ctx.fillText(drawingLength(base,lang),x,b+18);
+ ctx.fillStyle='#ebf8ff';ctx.fillText(drawingLength(depth,lang),579,90,113);
 }

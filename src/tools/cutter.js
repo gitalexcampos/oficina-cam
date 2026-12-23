@@ -417,31 +417,32 @@ const ncCutterMessages={
  vbit:['FRESA EM V / ANGULO TOTAL {0} / PONTA D{1} / D MAX {2} / CORTE {3}','V-BIT / INCLUDED ANGLE {0} / TIP D{1} / MAX D {2} / FLUTE {3}','FRESA EN V / ANGULO TOTAL {0} / PUNTA D{1} / D MAX {2} / CORTE {3}','V-FRAESER / SPITZENWINKEL {0} / SPITZE D{1} / MAX D {2} / SCHNEIDE {3}','FRESA A V / ANGOLO TOTALE {0} / PUNTA D{1} / D MAX {2} / TAGLIENTE {3}','FRAISE EN V / ANGLE TOTAL {0} / POINTE D{1} / D MAX {2} / COUPE {3}'],
  taper:['FRESA CONICA ESFERICA / PONTA D{0} / ANGULO POR LADO {1} GRAUS / CORTE {2} / D MAX {3}','TAPERED BALL END MILL / TIP D{0} / ANGLE PER SIDE {1} DEG / FLUTE {2} / MAX D {3}','FRESA CONICA ESFERICA / PUNTA D{0} / ANGULO POR LADO {1} GRADOS / CORTE {2} / D MAX {3}','KONISCHER KUGELFRAESER / SPITZE D{0} / HALBWINKEL {1} GRAD / SCHNEIDE {2} / MAX D {3}','FRESA CONICA SFERICA / PUNTA D{0} / ANGOLO PER LATO {1} GRADI / TAGLIENTE {2} / D MAX {3}','FRAISE CONIQUE SPHERIQUE / POINTE D{0} / ANGLE PAR COTE {1} DEG / COUPE {2} / D MAX {3}'],
 };
-export function cutterComment(p,language){
- if(p.tool==='tap')return '('+ncToolName(p.tool,language??'pt')+' D'+p.diameter+' / P'+p.threadPitch+' / '+(p.threadHand==='left'?'LH':'RH')+')';
- if(p.tool==='threadMill')return '('+ncToolName(p.tool,language??'pt')+' D'+p.diameter+' / '+p.threadAngle+' DEG / N'+p.threadTeeth+' / P'+p.threadPitchMin+'-'+p.threadPitchMax+')';
+export function cutterComment(p,language,inchDimension=null){
+ const dim=(value,places)=>inchDimension?inchDimension(value):places===undefined?value:value.toFixed(places);
+ if(p.tool==='tap')return '('+ncToolName(p.tool,language??'pt')+' D'+dim(p.diameter)+' / P'+dim(p.threadPitch)+' / '+(p.threadHand==='left'?'LH':'RH')+')';
+ if(p.tool==='threadMill')return '('+ncToolName(p.tool,language??'pt')+' D'+dim(p.diameter)+' / '+p.threadAngle+' DEG / N'+p.threadTeeth+' / P'+dim(p.threadPitchMin)+'-'+dim(p.threadPitchMax)+')';
  if(isSpecialMill(p)){
-  const name=ncToolName(p.tool,language??'pt'),diameter=' D'+p.diameter;
+  const name=ncToolName(p.tool,language??'pt'),diameter=' D'+dim(p.diameter);
   if(p.tool==='form'){
    const f=cutterProfile(p),label=ncTranslator(language,ncCutterMessages);
    // The program's axial datum is the lowest physical point of the assembly.
-   const component=(kind,part)=>part?' / '+label(kind)+' D'+part.diameter+' X '+part.height:'';
-   return '('+name+diameter+' / REF R'+f.referenceRadius.toFixed(4)+' Z'+(f.cutLow+f.referenceHeight).toFixed(4)+
+   const component=(kind,part)=>part?' / '+label(kind)+' D'+dim(part.diameter)+' X '+dim(part.height):'';
+   return '('+name+diameter+' / REF R'+dim(f.referenceRadius,4)+' Z'+dim(f.cutLow+f.referenceHeight,4)+
     component(f.bearing?.position,f.bearing)+component('neck',f.neck)+')';
   }
-  if(p.tool==='barrel')return '('+name+diameter+' / R1 '+p.cornerRadius+' / R2 '+p.barrelRadius+' / D0 '+p.tipDiameter+')';
-  if(p.tool==='bull'||p.tool==='roundover')return '('+name+diameter+' R'+p.cornerRadius+')';
+  if(p.tool==='barrel')return '('+name+diameter+' / R1 '+dim(p.cornerRadius)+' / R2 '+dim(p.barrelRadius)+' / D0 '+dim(p.tipDiameter)+')';
+  if(p.tool==='bull'||p.tool==='roundover')return '('+name+diameter+' R'+dim(p.cornerRadius)+')';
   const taper=p.tool==='tapered-flat',angle=taper?p.taperAngle:p.leadAngle;
-  return '('+name+diameter+' / '+(taper?'A':'KAPR')+angle+' / D MAX '+(2*cutterProfile(p).radius).toFixed(3)+(taper?'':' / Z'+p.flutes)+')';
+  return '('+name+diameter+' / '+(taper?'A':'KAPR')+angle+' / D MAX '+dim(2*cutterProfile(p).radius,3)+(taper?'':' / Z'+p.flutes)+')';
  }
  if(isSlotTool(p)){
   const name=ncToolName(p.tool,language??'pt');
-  return '('+ncTranslator(language,ncCutterMessages)('slot',name,p.diameter,p.flute,p.neckDiameter,p.neckLength)+')';
+  return '('+ncTranslator(language,ncCutterMessages)('slot',name,dim(p.diameter),dim(p.flute),dim(p.neckDiameter),dim(p.neckLength))+')';
  }
- if(p.tool==='dovetail')return '('+ncTranslator(language,ncCutterMessages)('dovetail',p.diameter,p.dovetailAngle,p.flute)+')';
+ if(p.tool==='dovetail')return '('+ncTranslator(language,ncCutterMessages)('dovetail',dim(p.diameter),p.dovetailAngle,dim(p.flute))+')';
  if(p.tool!=='vbit'&&p.tool!=='tapered-ball')return null;
  const tr=ncTranslator(language,ncCutterMessages);
- const text=p.tool==='vbit'?tr('vbit',p.vAngle,p.tipDiameter,p.diameter,p.flute)
-  :tr('taper',p.diameter.toFixed(3),p.taperAngle.toFixed(3),p.flute.toFixed(3),(2*cutterProfile(p).radius).toFixed(3));
+ const text=p.tool==='vbit'?tr('vbit',p.vAngle,dim(p.tipDiameter),dim(p.diameter),dim(p.flute))
+  :tr('taper',dim(p.diameter,3),p.taperAngle.toFixed(3),dim(p.flute,3),dim(2*cutterProfile(p).radius,3));
  return '('+text+')';
 }

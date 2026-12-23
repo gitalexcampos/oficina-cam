@@ -5,6 +5,7 @@ import {motionPlan} from '../../../src/simulation/simulation.js';
 import {generateHoleMilling} from '../../../src/cam/2d/hole-milling.js';
 import {defaultThreadMills} from '../../../src/tools/tool-library.js';
 import {threadToolDefaults} from '../../../src/tools/thread-mill.js';
+import {threadStandards,validateThreadSelection} from '../../../src/cam/2d/thread-standards.js';
 import {generate,gcode,demo} from '../../../src/cam/engine.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {drillHoleFromProfile} from '../../../src/cam/2d/drilling.js';
@@ -19,6 +20,24 @@ const doc=readDXF([0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',
 const drawing=dxfStockModel(prepareDXFDrawing(doc,{name:'bores.dxf',unit:'mm',thickness:12}));
 const centers=dxfPaths(drawing.dxf).filter(item=>item.circle).map(item=>drillHoleFromProfile('dxf',item));
 const bp={...bore,boreDiameter:0,drillHoles:centers};
+
+test('Unified thread references retain exact TPI, including numbered and whole-inch sizes',()=>{
+ for(const [standard,n] of [['unc',19],['unf',20]]){
+  const sizes=threadStandards[standard];
+  assert.equal(new Set(sizes.map(s=>s.key)).size,n);
+  for(const {key,diameter,pitch,pilot} of sizes){
+   assert.equal(pitch,25.4/Number(key.split('-').at(-1)));
+   assert.ok(pilot>0&&pilot<diameter);
+   const p={threadStandard:standard,threadSize:key,threadDiameter:diameter,threadPitch:pitch};
+   assert.doesNotThrow(()=>validateThreadSelection(p));
+   assert.throws(()=>validateThreadSelection({...p,threadPitch:pitch+.01}));
+  }
+ }
+ for(const [s,key,d] of [['unf','#0-80',1.524],['unc','#10-24',4.826],['unc','1-8',25.4],['unf','3/4-16',19.05]]){
+  assert.ok(Math.abs(threadStandards[s].find(row=>row.key===key).diameter-d)<1e-10);
+ }
+});
+
 const tp={...thread,threadStandard:'iso',threadSize:'M8x1.25',drillHoles:centers};
 const project={name:'Holes',modelName:'bores.dxf',originalModel:drawing,rotation:[0,0,0],setup:{},draft:{parameters:tp,toolNumber:2},
  operations:[{id:1,name:'Bore',toolNumber:1,parameters:bp},{id:2,name:'Thread',toolNumber:2,parameters:tp}],tools:[{id:'bore',name:'Flat',toolNumber:1,tool:'flat',diameter:4,flute:12,reach:16,shankDiameter:4,flutes:2,feed:800,plunge:300,rpm:10000},{...threadToolDefaults,id:'thread',name:'Thread mill',toolNumber:2}]};

@@ -1,5 +1,5 @@
 import {cpsReturnBlock} from './cps-positioning.js';
-import {cpsArcEquivalent} from './cps-geometry.js';
+import {cpsArcEquivalent,inchReplaySections} from './cps-geometry.js';
 
 // The guest owns the NC syntax. Replay all recognized motion and state
 // words against CAM events outside its runtime. An opaque auxiliary block
@@ -22,7 +22,7 @@ function auxiliaryBlock(body,checkCoolant){
  if(match[1]==='M'){
   if(checkCoolant&&(n===7||n===8))return;
   if(!Number.isInteger(n)||n===98||n===99||n===30||n===60||n<10&&![1,7,8].includes(n))return;
- }else if(n<100&&![5,5.1,5.2,5.3,8,9].includes(n))return;
+ }else if(n===700||n===710||n<100&&![5,5.1,5.2,5.3,8,9].includes(n))return;
  return {kind:'dialect',code};
 }
 
@@ -94,6 +94,12 @@ export function verifyCpsOutput(lines,sections,settings={},context){
   if(advisory&&context.warnings.length<64)context.warnings.push({kind,line,code:code.slice(0,160)});
  };
  const ctx=dialect&&context?.dialect===dialect&&context.requirements instanceof Set?context:undefined;
+ const inch=context?.outputUnit==='in';
+ let declared=false;
+ if(inch){
+  if(est||uccnc||!settings.cps?.inch||sections.some(s=>s.rotary))fail('G20 · XYZ');
+  sections=inchReplaySections(sections,dialect,context,settings.maxSweep??180,fail);
+ }
  const machine=ctx&&ctx.method!=='clearanceHeight';
  let pendingZ=false,toolCalled=false,everStarted=false,initialTool,repeatPause=false,restart=false;
  function initialStop(){
@@ -105,9 +111,9 @@ export function verifyCpsOutput(lines,sections,settings={},context){
  function externalModes(){
   if(!ctx||!table||!absolute||!perMinute||!origin||!ready)return;
   // Neither an active exact stop nor a missing exact stop can be waived.
-  if(!radiusOff||!cycleOff||!plane||!metric||!relativeIJ||!control&&!expectedExact&&!exact){
+  if(!radiusOff||!cycleOff||!plane||!unitSet||!relativeIJ||!control&&!expectedExact&&!exact){
    ctx.requirements.add('modes');
-   radiusOff=cycleOff=plane=metric=relativeIJ=true;
+   radiusOff=cycleOff=plane=unitSet=relativeIJ=true;
    if(!expectedExact&&!exact)control=true;
   }
  }
@@ -116,7 +122,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
  let estMetric=false,estPrompt=false,register,plane=false,perMinute=false,origin=false,control=false,relativeIJ=false;
  let radiusOff=false,cycleOff=false;
  let sectionIndex=0,section,values,cursor,expectedExact,expectedInverse,started,ready,setupPause;
- let xyz={},planned={},modal,feed,work='G54',exact=false,inverse=false,metric=false,absolute=false,coolant='off';
+ let xyz={},planned={},modal,feed,work='G54',exact=false,inverse=false,unitSet=false,absolute=false,coolant='off';
  let spindle=false,stopped=false,rpm,selected,spinWait=0,starting=false;
  let beforeIndex=false,afterIndex=false,framed=false,closed=false,began=false,programId=false,ended=false;
  function begin(){
@@ -177,6 +183,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
   spinWait+=seconds;
  }
  function move(code,w,ev){
+  if(inch&&!declared)fail('missing G20');
   // Match a split first approach, and only that pair. XY must equal
   // the planned first rapid. The very next command must reach clearance
   // in Z alone, including the correct H if compensation was deferred.
@@ -188,7 +195,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
        w.I!==undefined||w.J!==undefined||w.F!==undefined||!spindle||rpm!==values.rpm||
        !ready||setupPause||selected!==undefined||inverse||expectedInverse||
        work!==values.workOffset||!est&&(!absolute||!perMinute||!origin)||
-       grbl&&(!metric||!plane||initialTool!==values.tool)||est&&!estMetric||
+       grbl&&(!unitSet||!plane||initialTool!==values.tool)||est&&!estMetric||
        uccnc&&register!==values.tool||mach3&&!plane)fail('initial safe Z');
     if(!sectionIndex||toolCalled)ctx.requirements.add('clearance');
     else if(sections[sectionIndex-1].values.safeZ<values.safeZ)fail('initial safe Z');
@@ -213,7 +220,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
    if(duplicateXY||duplicateZ){cursor++;ev=section.events[cursor];}
   }
   if(!section||!ev||!Object.hasOwn(motionNames,ev.type)||code!==motionNames[ev.type])fail('unexpected motion');
-  if(!(metric||uccnc||est&&estMetric)||!(absolute||est)||work!==values.workOffset||!ready||setupPause||selected!==undefined)fail('units, origin or tool');
+  if(!(unitSet||uccnc||est&&estMetric)||!(absolute||est)||work!==values.workOffset||!ready||setupPause||selected!==undefined)fail('units, origin or tool');
   if(!started&&(code!==0||!close(w.Z,values.safeZ)||w.X!==undefined||w.Y!==undefined||w.A!==undefined))fail('initial safe Z');
   if(table&&!control)fail('missing path control');
   if(table&&(!radiusOff||!cycleOff||!plane||!perMinute||!origin||register!==values.tool||code>=2&&mach3&&!relativeIJ))fail('length compensation / modes');
@@ -242,7 +249,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
       w.I===undefined&&w.J===undefined||
       xyz.x===undefined||xyz.y===undefined)fail('arc centre or plane');
    if(!sameCenter||!sameEnds){
-    if(!ctx||ctx.hasFixtures||!cpsArcEquivalent(xyz,ev,w,ev.cpsArcTolerance,planned,settings.maxSweep??(uccnc?90:180)))
+    if(inch||!ctx||ctx.hasFixtures||!cpsArcEquivalent(xyz,ev,w,ev.cpsArcTolerance,planned,settings.maxSweep??(uccnc?90:180)))
      fail('arc centre or plane');
     roundedArc=true;
    }
@@ -298,10 +305,15 @@ export function verifyCpsOutput(lines,sections,settings={},context){
    continue;
   }
   const {g,values:w}=block,ev=next();
+  // Parse a local copy in the same units as the CAM. Never edit NC lines.
+  if(inch){
+   if(!declared&&(g.includes(28)||g.includes(53)))fail('missing G20');
+   for(const key of ['X','Y','Z','I','J','F'])if(w[key]!==undefined)w[key]=Number((w[key]*25.4).toPrecision(15));
+  }
   if(restart&&(w.M!==3||w.S!==values.rpm||g.length||Object.keys(w).length!==2))fail('Estlcam tool pause');
   if(pendingZ&&(w.Z===undefined||g.some(n=>n!==0&&n!==43)))fail('initial safe Z');
   if(cpsReturnBlock(ctx??(advisory?context:undefined),g,w,{initial:!sectionIndex&&!started&&!toolCalled&&!everStarted&&selected===undefined,
-     finished:!section,absolute,metric:metric||uccnc,inverse,spindle,stopped},fail)){
+     finished:!section,absolute,metric:unitSet||uccnc,inverse,spindle,stopped},fail)){
    if(!ctx)warn('return',raw);
    else if(w.Z!==undefined&&section)ctx.requirements.add('modes');
    modal=undefined;continue;
@@ -326,7 +338,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
    externalModes();
    const modalRapid=pendingZ&&mach3&&modal===0&&g.length===1;
    if(!section||started||!ready||!spindle||register!==undefined||w.H!==values.tool||
-      !absolute||!perMinute||!origin||!radiusOff||!cycleOff||mach3&&!metric||
+      !absolute||!perMinute||!origin||!radiusOff||!cycleOff||mach3&&!unitSet||
       !g.includes(43)||g.length!==(withZ&&!modalRapid?2:1)||withZ&&(!g.includes(0)&&!modalRapid||!close(w.Z,values.safeZ))||
       Object.keys(w).some(key=>key!=='Z'&&key!=='H'))fail('length compensation');
    register=w.H;
@@ -339,7 +351,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
   let code;
   for(const n of g){
    if(Number.isInteger(n)&&n<=4)code=n;
-   else if(n===21)metric=true;
+   else if(n===(inch?20:21)){unitSet=true;declared=true;}
    else if(n===90)absolute=true;
    else if(n===17)plane=true;
    else if(n===91.1)relativeIJ=true;
@@ -422,11 +434,11 @@ export function verifyCpsOutput(lines,sections,settings={},context){
      const split=ctx&&w.T===undefined&&selected===values.tool;
      if(w.M!==6||!split&&w.T!==values.tool||g.length||Object.keys(w).length!==(split?1:2))fail('unsafe tool change');
      if(split)warn('tool','T'+values.tool+' / M6');
-     if(mach3&&!metric)fail('units');
+     if(mach3&&!unitSet)fail('units');
      toolCalled=true;
      register=undefined;origin=false;perMinute=false;absolute=false;plane=false;control=false;
      // Do not assume a machine macro preserved these modes.
-     radiusOff=cycleOff=relativeIJ=metric=false;
+     radiusOff=cycleOff=relativeIJ=unitSet=false;
     }
     ready=true;selected=undefined;break;
    case 2:case 30:
@@ -436,6 +448,7 @@ export function verifyCpsOutput(lines,sections,settings={},context){
   }
  }
  if(dialect&&coolant!=='off')fail('coolant');
+ if(inch&&!declared)fail('missing G20');
  if(context?.restoreAbsolute||machine&&(!ctx.initialReturn||!ctx.finalReturn||
     (grbl||mach3)&&!ctx.parked))fail('machine-coordinate retract plane');
  if(ctx?.requirements.size){

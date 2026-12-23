@@ -201,7 +201,7 @@ export const CAM_HELP = {
  'sim-end':{title:'Ver resultado final',text:'Calcula a remoção até o fim do percurso sem esperar a animação completa. Use para conferir o material restante e as marcas entre passes.'},
  'sim-progress':{title:'Posição na simulação',text:'Avança ou recua até um ponto do percurso. A remoção exibida corresponde aos movimentos acumulados até essa posição.'},
  export:{title:'Exportar G-code',text:postProcessorHelp},
- code:{title:'Ver código gerado',text:'Abre os comandos G-code produzidos para o percurso. As coordenadas usam milímetros e o zero G54 configurado.'},
+ code:{title:'Ver código gerado',text:'Abre o G-code do percurso. As coordenadas usam a unidade de exportação e o zero G54 configurado.'},
  close:{title:'Fechar janela',text:'Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.'},
  'close-inspector':{title:'Fechar painel de opções',text:'Fecha o painel lateral. Se houver uma operação ainda não adicionada ou alterações pendentes, permite salvar, descartar ou continuar editando. Ao fechar a simulação, restaura a vista do bloco e do STL e volta a mostrar os percursos das operações marcadas.'},
  'project-name':{title:'Nome do projeto',text:'Título salvo dentro do .ofcam e mostrado na árvore. É usado como sugestão de nome ao salvar, mas pode ser diferente do nome do arquivo. Abrir ou recuperar o projeto preserva esse título, mesmo se o arquivo foi renomeado.'},

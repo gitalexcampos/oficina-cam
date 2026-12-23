@@ -69,7 +69,7 @@ assert.ok(interrupted.getItem(APP_SETTINGS_TRANSACTION_KEY));assert.throws(()=>r
 offline=false;assert.equal(recoverAppSettingsImport(unavailable),true);assert.equal(recoverAppSettingsImport(unavailable),false);
 assert.deepEqual(Object.fromEntries(interrupted.data),Object.fromEntries(base.data),'startup recovery completes an interrupted rollback');
 // Pending transactions from before the V-bit seed flag must still roll back.
-for(const [version,count] of [[1,11],[2,12],[3,18],[4,19]]){
+for(const [version,count] of [[1,11],[2,12],[3,18],[4,19],[5,21],[6,23]]){
  const before=JSON.parse(appSettingsSnapshot(base)).slice(0,count);
  const legacy=memory([[APP_SETTINGS_TRANSACTION_KEY,JSON.stringify({version,before})]]);
  assert.equal(recoverAppSettingsImport(legacy),true);

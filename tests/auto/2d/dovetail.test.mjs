@@ -47,7 +47,8 @@ for(const originAxis of ['x+','x-','y+','y-']){
    continue;
   }
   if(postProcessor==='estlcam'){
-   for(const text of [gcode(r,opts),programGcode(program,opts)]){
+   const inch={...opts,outputUnit:'in',estlcamInchConfirmed:true};
+   for(const text of [gcode(r,opts),programGcode(program,opts),gcode(r,inch),programGcode(program,inch)]){
     const blocks=text.split('\n').filter(s=>!s.startsWith('('));
     assert.equal(blocks.filter(b=>b==='M00').length,r.paths.length);
     assert.doesNotMatch(text,/^G(?:4|61|64)\b/m);
@@ -60,6 +61,7 @@ for(const originAxis of ['x+','x-','y+','y-']){
     const damaged=structuredClone(r);
     change(damaged.paths[1]);
     assert.throws(()=>gcode(damaged,opts));
+    assert.throws(()=>gcode(damaged,inch));
    }
   }
   const code=gcode(r,opts);

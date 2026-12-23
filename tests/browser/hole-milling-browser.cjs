@@ -31,10 +31,24 @@ const {pathToFileURL}=require('node:url');
     }
     await by('threadStandard').selectOption('unc');
     assert.equal(Number(await by('threadPitch').inputValue()),25.4/20);
+    assert.equal(await by('threadPitch-tpi').inputValue(),'20');
+    assert.equal(await by('threadPitch-tpi').isEditable(),false);
+    await by('threadStandard').selectOption('unf');
+    await by('threadSize').selectOption('#10-32');
+    assert.equal(await by('threadPitch-tpi').inputValue(),'32');
+    await by('threadStandard').selectOption('custom');
+    await by('threadPitch-tpi').fill('24');
+    assert.equal(await by('threadPitch').evaluate(el=>el.valueAsNumber),25.4/24);
+    await by('project-unit').selectOption('in');
+    assert.equal(await by('threadPitch-tpi').inputValue(),'24');
+    assert.equal(await by('threadPitch').evaluate(el=>el.valueAsNumber),25.4/24);
+    await by('threadPitch-tpi').fill('0');
+    assert.equal(await by('threadPitch').inputValue(),'');
+    await by('project-unit').selectOption('mm');
     await by('threadStandard').selectOption('iso');
     await by('threadSize').selectOption('M8x1.25');
     assert.equal(await by('pilotDiameter').inputValue(),'6.8');
-    for(const lang of ['pt','es','fr','it','de','ru','en']){
+    for(const lang of ['pt','es','fr','it','de','ru','tr','en']){
      await page.evaluate(lang=>setLanguage(lang),lang);
      const names=await picker.locator('option[value^="default-thread-"]').allTextContents();
      assert.equal(names.length,2);
@@ -72,6 +86,21 @@ const {pathToFileURL}=require('node:url');
   await by('threadSide').selectOption('external');
   assert.equal(await by('blankConfirmed').isChecked(),false);
   assert.equal(await by('pilotDiameter').inputValue(),'8');
+  await page.evaluate(()=>camWorkspace.open('library','library'));
+  const list=by('library-list');
+  assert.equal(await list.locator('option[value^="default-inch-"]').count(),7);
+  await list.selectOption('default-inch-flat-1-4');
+  assert.equal(await by('library-diameter').evaluate(el=>el.valueAsNumber),6.35);
+  await by('project-unit').selectOption('in');
+  assert.equal(await by('library-diameter').evaluate(el=>Number(Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').get.call(el))),.25);
+  await list.selectOption('default-thread-single-45-60');
+  assert.equal(await by('library-threadPitchMin-tpi').inputValue(),'25.4');
+  assert.equal(await by('library-threadPitchMax-tpi').inputValue(),'20.32');
+  await by('library-threadPitchMin-tpi').fill('24');
+  assert.equal(await by('library-threadPitchMin').evaluate(el=>el.valueAsNumber),25.4/24);
+  await list.selectOption('default-tap-cut-m6');
+  await by('library-threadPitch-tpi').fill('32');
+  assert.equal(await by('library-threadPitch').evaluate(el=>el.valueAsNumber),25.4/32);
   assert.deepEqual(errors,[]);
   console.log('PASS: bore and thread commands, standards, languages, manual centers, edit, reset, project, Mach3.');
  }finally{await browser.close();}

@@ -1,4 +1,5 @@
 import {VCARVE_EDGE_LIMIT} from '../cam/2d/vector-vcarve.js';
+import {captionMetric} from '../ui/unit-display.js';
 import {validateDXFDrawing} from '../importers/dxf.js';
 import {photoContrastSession,localInkRaster} from './photo-local-contrast.js';
 import {sampleRasterImage} from './raster-image.js';
@@ -140,7 +141,7 @@ export function rasterVectorPanel(el,doc,tools,name,refresh,saved){
   const target=result?.target;
   const currentLabel=raster.width+' × '+raster.height+' px · '+outlineInfo(target);
   const originalLabel=outlineInfo(result?.original);
-  const imageLabel=crop.w+' × '+crop.h+' px · '+Number(width.toFixed(3))+' × '+Number(height.toFixed(3))+' mm';
+  const imageLabel=crop.w+' × '+crop.h+' px · '+captionMetric(width)+' × '+captionMetric(height)+' mm';
   viewport.update({...frame,method,result,alternative:alternative?.result,originalLabel,currentLabel,imageLabel,
    inspect:node('overlay').checked&&!frame.noMask,tip:tool()?.tipDiameter??0,focus:method==='mixed'?focus:null});
   node('auto-level').textContent=result?.threshold?'Limiar calculado · '+result.threshold:'';

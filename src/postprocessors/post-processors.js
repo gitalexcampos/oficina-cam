@@ -33,6 +33,70 @@ export function getPostProcessor(id='mach3'){
  if(!post)throw Error('Pós-processador inválido. Selecione um perfil da lista.');
  return post;
 }
+// DDCS v4.1 (#001) and Expert list G20 for coordinates, but their manuals
+// do not establish that G20 alone changes the feed unit on every machine.
+// Estlcam requires matching length AND feed settings on the controller.
+const inchPosts=new Set(['mach3','mach4','linuxcnc','grbl','fluidnc','masso','ddcs31','estlcam']);
+export function supportsInchOutput(postOrId,{rotary=false}={}){
+ const post=typeof postOrId==='string'?(postOrId.startsWith('custom-')?getPostProcessor(postOrId):postProcessors.find(p=>p.id===postOrId)):postOrId;
+ if(post?.profile?.cps)return !rotary&&post.profile.cps.inch===true;
+ if(post?.profile)return post.profile.units?.inch===true&&(!rotary||post.profile.indexed===true||post.profile.simultaneous===true);
+ return inchPosts.has(post?.id)&&(!rotary||post.indexed===true);
+}
+export function assertNcUnits(post,options={},rotary=false){
+ const language=options.uiLanguage??options.language;
+ const localized=messages=>messages[['pt','en','es','de','it','fr','ru','tr'].indexOf(language)]??messages[1];
+ if(options.outputUnit===undefined||options.outputUnit==='mm'){
+  if(post?.profile?.units?.metric===false)throw Error(localized([
+   'Selecione polegadas para exportar com este pós-processador.','Select inches to export with this post.',
+   'Seleccione pulgadas para exportar con este posprocesador.','Wählen Sie für diesen Postprozessor Zoll aus.',
+   'Seleziona i pollici per esportare con questo post-processore.','Sélectionnez les pouces pour exporter avec ce post-processeur.',
+   'Для этого постпроцессора выберите дюймы.','Bu son işlemciyle dışa aktarmak için inç seçin.']));
+  return;
+ }
+ if(options.outputUnit==='in'&&supportsInchOutput(post,{rotary})){
+  if(post.id==='estlcam'&&options.estlcamInchConfirmed!==true)throw Error(localized([
+   'Confirme que o Estlcam está configurado para in e in/min.','Confirm Estlcam is set to in and in/min.',
+   'Confirme que Estlcam esté configurado en in e in/min.','Bestätigen Sie, dass Estlcam auf in und in/min eingestellt ist.',
+   'Conferma le unità in e in/min in Estlcam.','Confirmez les unités in et in/min dans Estlcam.',
+   'Подтвердите единицы in и in/min в Estlcam.','Estlcam birimlerinin in ve in/min olduğunu doğrulayın.']));
+  return;
+ }
+ const message=['Selecione milímetros para exportar com este pós-processador e tipo de usinagem.',
+  'Select millimeters to export with this post and machining mode.',
+  'Seleccione milímetros para exportar con este posprocesador y tipo de mecanizado.',
+  'Wählen Sie für diesen Postprozessor und diese Bearbeitungsart Millimeter aus.',
+  'Seleziona i millimetri per esportare con questo post-processore e tipo di lavorazione.',
+  'Sélectionnez les millimètres pour ce post-processeur et ce type d’usinage.',
+  'Для этого постпроцессора и режима обработки выберите миллиметры.',
+  'Bu son işlemci ve işleme türü için milimetre seçin.'];
+ throw Error(localized(message));
+}
+// The collision, lead and arc proofs are made on a 0.001 mm grid, with
+// 0.000001 mm arc offsets. Encode those same certified numbers, never a
+// second rounding of unquantized CAM points or rewrites of rendered NC.
+// One grid step is 1/25400 inch. Quantize Z toward clearance and linear
+// feed toward zero. 8 fractional digits keep the added error <0.000000254 mm.
+const ncMetricNumber=v=>v.toFixed(3);
+function inchGrid(v,round){
+ const um=Math.round(Number(v.toFixed(3))*1000);
+ if(!Number.isSafeInteger(um*1e6))throw Error('G20 · XYZ/F');
+ return (round(um*1e6/254)/1e8).toFixed(8);
+}
+const ncMetricFormat=Object.freeze({inch:false,unit:'G21',xyz:ncMetricNumber,z:ncMetricNumber,feed:ncMetricNumber,
+ offset:v=>v.toFixed(6),description:ncMetricNumber,feedDigits:3});
+const ncInchFormat=Object.freeze({inch:true,unit:'G20',xyz:v=>inchGrid(v,Math.round),z:v=>inchGrid(v,Math.ceil),
+ feed:v=>inchGrid(v,Math.floor),offset:v=>(Number(v.toFixed(6))/25.4).toFixed(9),
+ description:v=>(v/25.4).toFixed(6),feedDigits:8});
+// Digital Dream DDCS V3.1 user manual V3 pp. 73, 76, parameter #115:
+// G20 changes coordinates, while linear F stays in mm/min. Do not apply
+// this exception to a pure angular index or to an inverse time block.
+const ncDdcsInchFormat=Object.freeze({...ncInchFormat,feed:ncMetricNumber,feedDigits:3});
+export function ncOutputFormat(options={}){
+ if(options.outputUnit!=='in')return ncMetricFormat;
+ const ddcs31=options.postProcessor==='ddcs31'||(options.indexed===true&&options.postProcessor==='mach3'&&options.indexedPost==='ddcs31');
+ return ddcs31?ncDdcsInchFormat:ncInchFormat;
+}
 // In the Autodesk XYZ profiles (44253), only Mach3Mill and UCCNC map
 // COOLANT_MIST to an actual command. A generic CPS has no such contract.
 export function cpsSupportsCoolant(profile,mode){
@@ -48,7 +112,8 @@ export function checkCpsCoolant(profile,mode){
 }
 // An ATC is an explicit property of this export, never inferred from a
 // tool number, a project file or the presence of more than one cutter.
-export function checkPostOptions(post,options,xyzProgram=false){
+export function checkPostOptions(post,options,xyzProgram=false,toolCheckOnly=false){
+ if(!toolCheckOnly)assertNcUnits(post,options);
  checkEstlcamOptions(post,options,xyzProgram);
  if(post.id==='masso'&&(options.manualPause===true||options.controllerTools===true&&!xyzProgram))
   throw Error('MASSO G3: use Tn M6 apenas em operações XYZ adicionadas à sequência, sem pausa manual M0.');
@@ -140,19 +205,23 @@ export function postOutputLine(line,post,rotary=false,ddcsArcs=false){
 }
 // Reuse the already-certified XYZ/IJK emission. Extended profiles can also
 // add synchronization blocks around protected arrivals.
-export function* postProcessLines(lines,post,p,language,ddcsArcs=false,lateralProof=null){
- if(post.id==='masso'){yield* massoBlocks(lines,post,p,language);return;}
- if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language,lateralProof);return;}
- if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true);return;}
+export function* postProcessLines(lines,post,p,language,ddcsArcs=false,lateralProof=null,format=ncMetricFormat){
+ if(post.id==='masso'){yield* massoBlocks(lines,post,p,language,format);return;}
+ if(post.id==='estlcam'){yield* estlcamBlocks(lines,post,p,language,lateralProof,format);return;}
+ if(post.adaptMotion){yield* controllerBlocks(lines,post,false,language,undefined,post.ddcsIndexed&&ddcsArcs===true,format);return;}
  const flushAfterMotion=post.id==='grbl'&&(['dovetail','t-slot','keyhole'].includes(p.tool)||isLateralForm(p));
  for(let line of lines){
-  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'){
    yield line;yield 'G91.1';if(post.id==='linuxcnc')yield 'G97';continue;
   }
   if(line==='G91.1')continue;
   if(line==='G54 G64'||line==='G54 G61'){
    if(post.id==='grbl')line='G54';
-   else{const tolerance=linuxCncBlendTolerance(p);line=p.pathControl==='exact'||tolerance===0?'G54 G61':`G54 G64 P${tolerance.toFixed(6)} Q0`;}
+   else{
+    const tolerance=linuxCncBlendTolerance(p);
+    const value=format.inch?(Math.floor(tolerance/25.4*1e8)/1e8).toFixed(8):tolerance.toFixed(6);
+    line=p.pathControl==='exact'||Number(value)===0?'G54 G61':'G54 G64 P'+value+' Q0';
+   }
   }else if(line.startsWith('(')){
    yield* ncCommentLines(line.slice(1,-1),post,language);continue;
   }else if(line==='M30'&&post.id==='linuxcnc')line='M2';
@@ -199,7 +268,7 @@ function estlcamLateralGuard(proof,invalid){
   finish(){if(positioned||index||!row||row!==proof.paths.length)invalid();}
  };
 }
-function* estlcamBlocks(lines,post,p,language,lateralProof){
+function* estlcamBlocks(lines,post,p,language,lateralProof,format){
  const invalid=()=>{throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const exact=()=>{throw Error('Estlcam: este percurso exige parada exata. Escolha um pós-processador compatível.');};
  // The hanger's opening has no extra radial clearance. An M00 with the
@@ -213,13 +282,15 @@ function* estlcamBlocks(lines,post,p,language,lateralProof){
   ?estlcamLateralGuard(lateralProof,invalid):null;
  if(!guard&&(p.pathControl==='exact'||lateral))exact();
  const tr=ncTranslator(language,ncControllerMessages);
- yield* ncCommentLines(tr('estlcam'),post,language);
+ const note=tr('estlcam');
+ if(format.inch)yield* ncCommentLines(tr('estlInch'),post,language);
+ yield* ncCommentLines(format.inch?note.replace('MM / MM/MIN','IN / IN/MIN'):note,post,language);
  let linear=false,hasFeed=false;
  for(let line of lines){
   if(line.startsWith('(')){yield* ncCommentLines(line.slice(1,-1),post,language);continue;}
   // Absolute XYZ, incremental IJ, current work zero. Spindle start delay
   // must be configured in Estlcam. M5 and EOF terminate a standalone file.
-  if(line==='G21 G17 G90 G94 G40 G49 G80'||line==='G91.1'||line==='G54 G64'||line==='G4 P3'||line==='M30')continue;
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'||line==='G91.1'||line==='G54 G64'||line==='G4 P3'||line==='M30')continue;
   if(guard&&line==='G54 G61')continue;
   if(line==='G54 G61'||line==='G61')exact();
   if(/^S[1-9]\d* M3$/.test(line)||line==='M5'){yield line;linear=false;hasFeed=false;continue;}
@@ -250,7 +321,7 @@ function* estlcamBlocks(lines,post,p,language,lateralProof){
 // MASSO skips a whole line on unsupported words. Admit only the generated
 // XYZ vocabulary. IJK is always incremental and G04 uses milliseconds.
 // docs.masso.com.au/supported-g-codes (G02, G03, G04, Invalid Gcode).
-function* massoBlocks(lines,post,p,language){
+function* massoBlocks(lines,post,p,language,format){
  const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const exact=()=>{throw Error('MASSO G3: este percurso exige parada exata. Escolha um pós-processador compatível.');};
  if(p.pathControl==='exact'||isLateralForm(p)||['dovetail','t-slot','keyhole'].includes(p.tool))exact();
@@ -258,8 +329,8 @@ function* massoBlocks(lines,post,p,language){
  let plane='G17',linear=false,hasFeed=false;
  for(let line of lines){
   if(line.startsWith('(')){yield* ncCommentLines(line.slice(1,-1),post,language);continue;}
-  if(line==='G21 G17 G90 G94 G40 G49 G80'){
-   yield* ['G21','G17','G90','G94','G40','G80'];continue;
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'){
+   yield* [format.unit,'G17','G90','G94','G40','G80'];continue;
   }
   if(line==='G91.1')continue;
   if(line==='G54 G64'){yield 'G54';continue;}
@@ -293,7 +364,7 @@ function* massoBlocks(lines,post,p,language){
 // controller's modal setup. DDCS uses milliseconds, Mach4 and FluidNC seconds.
 // DDCS V3.1 manual V3 pp. 75-79, V4.1 V1 pp. 87-89, Expert V1 pp. 133-136.
 // Mach4 Mill manual pp. 25-32. FluidNC v4.1.1 GCode.cpp and mc_dwell().
-function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
+function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false,format=ncMetricFormat){
  const tr=ncTranslator(language,ncControllerMessages),message=key=>'('+tr(key)+')';
  const noOffset=ncTranslator(language,ncProgramMessages)('noOffset');
  const mach4=post.id==='mach4',linux=post.id==='linuxcnc',label=post.name.toUpperCase();
@@ -356,11 +427,12 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
    }
    indexState=line==='G54 G61'?'armed':'idle';
   }
-  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'){
    if(inverse)invalid();
    if(post.ddcs){
     // Do not assume the extended modal set of another firmware revision.
-    yield 'G21 G17 G90';
+    yield format.unit+' G17 G90';
+    if(format.inch)yield message('ddcsInch');
     if(post.id==='ddcs31')yield 'G94';
     if(post.id==='ddcsexpert')yield 'G40';
     if(post.id!=='ddcs31')yield 'G49';
@@ -374,8 +446,8 @@ function* controllerBlocks(lines,post,rotary,language,ddcsIndex,ddcsArcs=false){
   // The indexed XYZ stream already contains a bounded per-operation P.
   // Indexing and coordinated G93 moves start and stop at the planned points.
   if(linux&&line.startsWith('G54 G64 ')){
-   const match=/^G54 G64 P(0\.\d{6}) Q0$/.exec(line);
-   if(!match||!(+match[1]>0&&+match[1]<=.01))invalid();
+   const match=(format.inch?/^G54 G64 P(0\.\d{8}) Q0$/:/^G54 G64 P(0\.\d{6}) Q0$/).exec(line);
+   if(!match||!(+match[1]>0&&+match[1]*(format.inch?25.4:1)<=.01))invalid();
    yield line;continue;
   }
   if(line==='G54 G61'||line==='G54 G64'||line==='G61'||line==='G64'){
@@ -447,11 +519,11 @@ function* manualRotaryBlocks(lines,language){
 // g-codes/g93-inverse-time-mode). G04 is in milliseconds. Separate index,
 // approach and withdrawal events, never insert pauses along a G93 pass.
 // This is not a general substitute for G61 on undercut/exact-stop paths.
-function* massoRotaryBlocks(lines,post,language,proof,operations){
+function* massoRotaryBlocks(lines,post,language,proof,operations,format){
  const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
  if(!proof||!Number.isFinite(proof.safeZ)||proof.safeZ<=0||!operations?.length)invalid();
  const {angles,rate,safeZ}=proof,indexed=!!angles;
- const tr=ncTranslator(language,ncControllerMessages),lift='G0 Z'+safeZ.toFixed(3);
+ const tr=ncTranslator(language,ncControllerMessages),lift='G0 Z'+format.z(safeZ);
  const barrier='G4 P1';
  let inverse=false,started=false,stopped=false,atClearance=false,ended=false;
  let section=0,index=0,segments=0,armed=false,setup=false;
@@ -485,9 +557,9 @@ function* massoRotaryBlocks(lines,post,language,proof,operations){
    if(line!=='T'+operations[0].toolNumber||started)invalid();
    started=true;continue; // active tool, no M6 in rotary mode
   }
-  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'){
    if(inverse||setup||armed||index&&!stopped)invalid();
-   setup=true;yield* ['G21','G17','G90','G94','G40','G80'];continue;
+   setup=true;yield* [format.unit,'G17','G90','G94','G40','G80'];continue;
   }
   if(line==='G54 G61'){
    if(!setup)invalid();
@@ -514,7 +586,7 @@ function* massoRotaryBlocks(lines,post,language,proof,operations){
    index++;armed=false;yield postOutputLine(line,post,true);yield barrier;continue;
   }
   if(indexed)invalid();
-  if(/^G0 X-?\d+\.\d{3}(?: Y0\.000)?$/.test(line)){
+  if((format.inch?/^G0 X-?\d+\.\d{8}(?: Y0\.00000000)?$/:/^G0 X-?\d+\.\d{3}(?: Y0\.000)?$/).test(line)){
    if(inverse||!atClearance)invalid();
    yield postOutputLine(line,post,true);yield barrier;continue;
   }
@@ -528,15 +600,16 @@ function* massoRotaryBlocks(lines,post,language,proof,operations){
    inverse=false;continue;
   }
   if(inverse){
-   if(!/^G1 X-?\d+\.\d{3}(?: Z\d+\.\d{3})? A-?\d+\.\d{5} F\d+\.\d{6}$/.test(line)||
+   const motion=format.inch?/^G1 X-?\d+\.\d{8}(?: Z\d+\.\d{8})? A-?\d+\.\d{5} F\d+\.\d{6}$/:/^G1 X-?\d+\.\d{3}(?: Z\d+\.\d{3})? A-?\d+\.\d{5} F\d+\.\d{6}$/;
+   if(!motion.test(line)||
       !(Number(line.split(' F')[1])>0))invalid();
    segments++;yield postOutputLine(line,post,true);continue;
   }
   if(/^S[1-9]\d* M3$/.test(line)&&atClearance){stopped=false;yield line;continue;}
   if(line==='G4 P3'&&!stopped){yield 'G4 P3000';continue;}
-  if(/^G1 Z\d+\.\d{3} F\d+\.\d{3}$/.test(line)&&atClearance&&!stopped){
+  if((format.inch?/^G1 Z\d+\.\d{8} F\d+\.\d{8}$/:/^G1 Z\d+\.\d{3} F\d+\.\d{3}$/).test(line)&&atClearance&&!stopped){
    const [z,f]=line.slice(4).split(' F').map(Number);
-   if(!(z>0&&z<safeZ&&f>0))invalid();
+   if(!(z>0&&z<Number(format.z(safeZ))&&f>0))invalid();
    atClearance=false;yield postOutputLine(line,post,true);yield barrier;continue;
   }
   invalid();
@@ -548,17 +621,19 @@ function* massoRotaryBlocks(lines,post,language,proof,operations){
 // Multi-tool simulation remains available even for a single-tool post.
 // Validate every selected operation and every block before emitting a byte.
 export function* postRotaryLines(emit,post,operations,engine,options={}){
+ assertNcUnits(post,options,true);
  requirePlannedRetract(options);
  if(!post.indexed)throw Error('Use a exportação indexada 3+1 para operações com eixo A.');
  checkPostOptions(post,options);
  const manual=post.manualPause&&options.manualPause===true;
  if(post.id==='mach4')engine.validateMach4Tools(operations);
  else if(post.id!=='mach3'||manual)engine.validateControllerProgram({operations},post,manual);
- const {language}=options,context={language,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
+ const format=ncOutputFormat({...options,postProcessor:post.id});
+ const {language,outputUnit}=options,context={language,outputUnit,format,ncTranslator,ncOperationName,ncToolName,ddcsArcs:post.ddcsIndexed&&options.ddcsArcs===true};
  function blocks(){
   const source=manual?manualRotaryBlocks(emit(context),language):emit(context);
-  if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations),options.coolant);
-  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs),options.coolant);
+  if(post.id==='masso')return coolantLines(massoRotaryBlocks(source,post,language,options.massoMotion,operations,format),options.coolant);
+  return post.id==='mach3'?source:coolantLines(controllerBlocks(source,post,true,language,options.ddcsIndex,context.ddcsArcs,format),options.coolant);
  }
  for(const line of blocks()){/* preflight */}
  yield* blocks();

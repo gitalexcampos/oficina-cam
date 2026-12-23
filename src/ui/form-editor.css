@@ -31,7 +31,7 @@
 .form-editor .fm-grid>*{padding:4px;font-size:12px;overflow:hidden}
 .form-editor [data-f=rows]{flex:1;overflow:auto;min-height:112px;display:flex;flex-direction:column;gap:5px}
 .form-editor .fm-stack{display:flex;flex-direction:column;gap:9px;flex:1 0 auto}
-.form-editor .fm-stack input[type=number]{padding:5px 7px}
+.form-editor .fm-stack input:is([type=number],[data-unit-field]){padding:5px 7px}
 .form-editor .fm-stack label{line-height:1.25}
 .form-editor [data-f=mount]+[hidden]~[data-f=guide]{display:none}
 @media(min-width:971px) and (max-height:820px){

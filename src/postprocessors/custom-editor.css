@@ -64,6 +64,8 @@
 .ofpost-editor .pe-bar{justify-content:space-between;flex-wrap:wrap}
 .ofpost-editor .pe-bar select{flex:1;min-width:min(143px,100%)}
 .ofpost-editor .pe-bar button{font-size:12px;padding:5px 8px}
+.ofpost-editor .pe-bar #ofpost-output-unit{flex:0 0 69px;min-width:0}
+.ofpost-editor .pe-units h3{color:var(--pe-blue)}
 .ofpost-editor .pe-bar button[aria-pressed=true]{background:#234969;color:var(--pe-blue);border-color:#6cb0df}
 .ofpost-editor .pe-sample{gap:10px;overflow:hidden}
 .ofpost-editor .pe-sample>*{flex-shrink:0}

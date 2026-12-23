@@ -43,7 +43,7 @@ const finish=generate(model,{...base,operation:'parallel',tool:'ball',direction:
 
 // Compare the unmodified result of a separate sandbox run to the bytes
 // handed to a download, including comments, blank lines and final LF.
-async function originalBytes(p,method='clearanceHeight',returnAxes,r=face,coolant='off'){
+async function originalBytes(p,method='clearanceHeight',returnAxes,r=face,coolant='off',outputUnit='mm'){
  const sections=(r.operations??[{name:'Face',result:r}]).map(({name,result,toolNumber=2},i)=>{
   const q=result.p,values={programNumber:p.programNumber,programName:p.programName,operationName:name,tool:toolNumber,
    diameter:q.diameter,rpm:q.rpm,lengthOffset:toolNumber,cuttingEdge:p.cuttingEdge,safeZ:q.safe-result.origin.position[2],workOffset:'G54'};
@@ -52,7 +52,7 @@ async function originalBytes(p,method='clearanceHeight',returnAxes,r=face,coolan
    operation:q.operation,toolType:q.tool,flute:q.flute,flutes:q.flutes,feed:q.feed,plunge:q.plunge};
  });
  const raw=await runCpsSandbox({source:p.cps.source,config:{sections,values:{...p.cps.values,safePositionMethod:method},
-  returnAxes,programName:p.programName,programNumber:p.programNumber}});
+  outputUnit,returnAxes,programName:p.programName,programNumber:p.programNumber}});
  return Buffer.from(raw);
 }
 let comparisons=0;
@@ -81,6 +81,34 @@ for(const [name,properties] of Object.entries({Estlcam:6,UCCNC:15,Mach3Mill:16,G
  const reports=[];
  const onCpsReport=report=>{reports.push(report);};
  const program=(r,options={},profile=p)=>cpsTargetLines(r,profile,{...common,onCpsReport,...options});
+ if(id==='mach3mill'||grbl){
+  assert.equal(p.cps.inch,true);
+  // Exact .25 in clearance permits an independent byte comparison without
+  // reproducing the host's upward clearance quantization in the test.
+  const precise=generate(demoFaces(),{...face.p,safe:6.35});
+  const inch=await program(precise,{outputUnit:'in'});
+  assert(inch.includes('G20')&&!inch.includes('G21'));
+  assert.match(inch.join('\n'),/Z0\.25\b/);
+  assert.match(inch.join('\n'),/F31\.5\b/);
+  await matchesOriginal(inch,p,'clearanceHeight',undefined,precise,'off','in');
+  const raised=await program(face,{outputUnit:'in'});
+  assert.match(raised.join('\n'),/Z0\.2363\b/);
+  assert.equal(reports.at(-1).outputUnit,'in');
+  assert(Math.abs(reports.at(-1).safeZ-6.00202)<1e-9);
+  for(const kind of ['linear','drill','arcs']){
+   const preview=await previewCustom({...p,arcs:true},kind,{outputUnit:'in'});
+   assert.match(preview,/\bG20\b/);
+   if(kind==='arcs')assert.match(preview,/\bG3\b.*I.*J[\s\S]*\bG2\b.*I.*J/);
+  }
+  if(!grbl)assert.match(await previewCustom(p,'tools',{outputUnit:'in'}),/T2 M6/);
+  await assert.rejects(program(guarded,{fixtures,outputUnit:'in'}),/G20/);
+  await assert.rejects(program(face,{outputUnit:'in',machine:{retractReference:{minZ:-6,maxZ:0,parkZ:0}}}));
+  console.log(name,'44253 G20 inch original = download, G21 parity checked separately');
+ }else{
+  assert(!p.cps.inch);
+  await assert.rejects(program(face,{outputUnit:'in'}),/millimeter|G20/i);
+  console.log(name,'44253 no executable inch mode, G20 rejected');
+ }
  for(const method of methods){
   const options=method==='clearanceHeight'?{}:{machine,machineReturn:{end:'none'},retractMethod:method};
   const lines=await program(face,options);
@@ -179,5 +207,5 @@ for(const [name,properties] of Object.entries({Estlcam:6,UCCNC:15,Mach3Mill:16,G
  assert.equal(p.cps.values.safePositionMethod,'clearanceHeight');
  console.log(name,'STEP, parallel, samples, tool rules, clamps, safety, .ofpost and .ofcam passed, IJ arcs:',arcs);
 }
-assert.equal(comparisons,40);
+assert.equal(comparisons,42);
 console.log('Verified',comparisons,'byte-identical NC downloads against independent original script runs.');

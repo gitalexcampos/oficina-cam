@@ -1,4 +1,5 @@
 import {createPackingDialog} from './assembly-pack-ui.js';
+import {setMeasureReadout} from '../ui/unit-display.js';
 import {assemblyText} from './assembly-i18n.js';
 import {subscribeLanguage,translateText} from '../i18n/i18n.js';
 import {createAssemblyView} from './assembly-view.js';
@@ -153,8 +154,8 @@ export function createAssemblyUI({get,enabled,canRemove,placeholder,desktop,open
   field('remove').title=field('remove').disabled?t(a.instances.length===1?'assembly.last':'cannotDelete'):'';
   field('return').textContent=t(a.instances.length>1?'oneOnly':'return');
   $('viewport-model-kind').textContent=src.source?.format?.toUpperCase()??(src.source?.reliefEditor?'3D':'STL');
-  $('viewport-stl-dimensions').textContent=dims.map(n=>n.toFixed(2)).join(' × ');
-  $('viewport-stock-dimensions').textContent=a.size.map(n=>n.toFixed(2)).join(' × ');
+  setMeasureReadout($('viewport-stl-dimensions'),dims.map(n=>n.toFixed(2)).join(' × '),dims);
+  setMeasureReadout($('viewport-stock-dimensions'),a.size.map(n=>n.toFixed(2)).join(' × '),a.size);
   $('viewtitle').textContent=part.name;
   syncTree(a);syncPositions(a);syncLinks();renderView();
  }

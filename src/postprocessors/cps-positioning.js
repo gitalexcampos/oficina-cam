@@ -12,8 +12,29 @@ export function cpsPositioning(entries,sections,p,options={}){
  const method=p.cps.values.safePositionMethod??'original';
  const fixtures=validateFixtures(options.fixtures),fingerprint=JSON.stringify(fixtures);
  const tools=[...new Set(sections.map(s=>s.values.tool))],workOffset=sections[0].values.workOffset;
+ const inch=options.outputUnit==='in';
+ if(inch&&(!p.cps.inch||options.indexed||sections.some(s=>s.rotary)))throw Error('CPS · G20 · XYZ');
+ // The two reference posts format inch positions to 4 places. Only the
+ // clearance plane may be moved to the next higher grid point. Leave every
+ // cutting point, reduced link and machine coordinate under normal replay.
+ if(inch&&(dialect==='mach3mill'||dialect==='grbl')){
+  for(const section of sections){
+   const from=section.values.safeZ,to=Math.ceil(from/25.4*10000-1e-9)/10000*25.4;
+   if(!Number.isFinite(to)||to<from-1e-10||to>from+.002540001)fail('motion');
+   if(Math.abs(to-from)<1e-10)continue;
+   section.values={...section.values,safeZ:to};
+   section.events=section.events.map(e=>e.z===from&&(e.type==='rapid'||e.type==='retract')?{...e,z:to}:e);
+  }
+ }
  const safeZ=Math.max(...sections.map(s=>s.values.safeZ));
- const context={dialect,method,workOffset,tools,safeZ,hasFixtures:fixtures.length>0,requirements:new Set(),warnings:[]};
+ const context={dialect,method,workOffset,tools,safeZ,outputUnit:options.outputUnit??'mm',hasFixtures:fixtures.length>0,requirements:new Set(),warnings:[]};
+ // Keep these constraints on the host. Check the actual rounded travel
+ // as well as the metric envelope of the incoming CAM records.
+ if(inch){
+  if(options.machine?.retractReference)context.inchLimits=validateRetractReference(options.machine.retractReference);
+  if(method!=='clearanceHeight')context.zeroZ=options.machineReturn?.zeroZ;
+  context.maxFeed=options.machine?.maxFeed;
+ }
  // Generic scripts may have multiple setups or rotary sections. They
  // receive advisories without any of the four XYZ-specific exceptions.
  if(!dialect){

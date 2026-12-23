@@ -1,4 +1,7 @@
 export const I18N_HOLES_UI=Object.fromEntries([
+ ["Fios por polegada · TPI","Threads per inch · TPI","Hilos por pulgada · TPI","Gänge pro Zoll · TPI","Filetti per pollice · TPI","Filets par pouce · TPI","Витков на дюйм · TPI"],
+ ["TPI mínimo","Minimum TPI","TPI mínimo","Minimale TPI","TPI minimo","TPI minimum","Минимум TPI"],
+ ["TPI máximo","Maximum TPI","TPI máximo","Maximale TPI","TPI massimo","TPI maximum","Максимум TPI"],
  ["Rosca 60° · perfil único · P1–1,25","60° thread mill · single form · P1–1.25","Fresa de roscar 60° · perfil único · P1–1,25","60°-Gewindefräser · Einprofil · P1–1,25","Fresa per filetti 60° · profilo singolo · P1–1,25","Fraise à fileter 60° · profil unique · P1–1,25","Резьбофреза 60° · однопрофильная · P1–1,25"],
  ["Rosca 60° · perfil múltiplo · M8 × 1,25","60° thread mill · multi-form · M8 × 1.25","Fresa de roscar 60° · perfil múltiple · M8 × 1,25","60°-Gewindefräser · Mehrprofil · M8 × 1,25","Fresa per filetti 60° · profilo multiplo · M8 × 1,25","Fraise à fileter 60° · profils multiples · M8 × 1,25","Резьбофреза 60° · многопрофильная · M8 × 1,25"],
  ["Fresamento de furos","Bore milling","Fresado de agujeros","Bohrfräsen","Fresatura fori","Fraisage d’alésages","Фрезерование отверстий"],

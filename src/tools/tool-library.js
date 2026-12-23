@@ -1,7 +1,7 @@
 import {getLanguage,subscribeLanguage,translateText} from '../i18n/i18n.js';
 import {tapToolDefaults,tapProfileKeys,copyTapProfile,validateTapGeometry,tapFeed} from './tap-tool.js';
 import {threadToolDefaults,threadToolKeys,threadReferenceKeys,threadMillSections,validateThreadMill} from './thread-mill.js';
-import {threadToolFields,updateThreadToolFields} from '../ui/thread-tool.js';
+import {threadToolFields,updateThreadToolFields,syncThreadTPI} from '../ui/thread-tool.js';
 import {openFormEditor} from '../ui/form-editor.js';
 import {normalizeFormProfile} from './form-profile.js';
 import {validateDrillGeometry} from './drill-profile.js';
@@ -16,6 +16,7 @@ export const TOOL_DRILL_DEFAULT_KEY='oficina-cam.default-wood-drill.v1';
 export const TOOL_DRILL_SET_DEFAULT_KEY='oficina-cam.default-hss-drills.v1';
 export const TOOL_VBIT_DEFAULTS_KEY='oficina-cam.default-vbits.v1';
 export const TOOL_BARREL_DEFAULTS_KEY='oficina-cam.default-barrel.v1';
+export const TOOL_IMPERIAL_DEFAULTS_KEY='oficina-cam.default-inch-end-mills.v1';
 export const TOOL_TAP_DEFAULTS_KEY='oficina-cam.default-taps.v1';
 export const TOOL_THREAD_DEFAULTS_KEY='oficina-cam.default-thread-mills.v1';
 export const TOOL_ROUNDOVER_DEFAULTS_KEY='oficina-cam.default-roundover.v1';
@@ -222,6 +223,21 @@ export function parseToolLibrary(raw){
 export function serializeToolLibrary(tools){return JSON.stringify({format:libraryFormat,version:1,tools},null,2);}
 export function readToolLibrary(storage){const raw=storage.getItem(TOOL_LIBRARY_KEY);return raw===null?[]:parseToolLibrary(raw);}
 function writeToolLibrary(storage,tools){const raw=serializeToolLibrary(tools);parseToolLibrary(raw);storage.setItem(TOOL_LIBRARY_KEY,raw);return tools;}
+// Nominal two-flute examples. No assumed stickout. Labels use fractions,
+// dimensions and sample cutting rates stay in the same metric storage as all tools.
+export function defaultImperialTools(){
+ const sizes=[
+  ['flat','1/16',1.5875,6.35,3.175,381,76.2],['flat','1/8',3.175,12.7,3.175,762,152.4],
+  ['flat','1/4',6.35,19.05,6.35,1270,254],['flat','3/8',9.525,25.4,9.525,1524,304.8],
+  ['flat','1/2',12.7,31.75,12.7,1778,355.6],
+  ['ball','1/8',3.175,12.7,3.175,635,127],['ball','1/4',6.35,19.05,6.35,1016,203.2]
+ ];
+ return sizes.map(([tool,fraction,diameter,flute,shankDiameter,feed,plunge],i)=>({
+  id:'default-inch-'+tool+'-'+fraction.replace('/','-'),name:(tool==='flat'?'Topo reto':'Esférica')+' · '+fraction+'″',
+  toolNumber:23+i,tool,diameter,flute,flutes:2,shankDiameter,feed,plunge,rpm:12000,notes:''
+ }));
+}
+const imperialToolIds=new Set(defaultImperialTools().map(tool=>tool.id));
 export function defaultLibraryTools(){
  const shared={flutes:2,feed:1800,plunge:300,rpm:15000,reach:40,notes:''};
  return [
@@ -230,7 +246,7 @@ export function defaultLibraryTools(){
   {id:'default-tapered-ball-1-20',name:'Cônica esférica · ponta R0,5 · corte 20 mm',toolNumber:3,tool:'tapered-ball',diameter:1,flute:20,taperAngle:4.18,...shared,rpm:18000,notes:'Ponta R0,5 mm (diâmetro 1 mm). Ângulo de 4,18° por lado, equivalente a 8,36° total.'}
  ];
 }
-const libraryFactoryTools=new Map([...defaultLibraryTools(),...defaultDrillingTools(),...defaultVBits(),...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools(),...defaultThreadMills(),...defaultTaps()].map(tool=>[tool.id,tool]));
+const libraryFactoryTools=new Map([...defaultLibraryTools(),...defaultDrillingTools(),...defaultVBits(),...defaultUndercutTools(),...defaultSpecialMills(),...defaultRoundoverTools(),...defaultBarrelTools(),...defaultThreadMills(),...defaultTaps(),...defaultImperialTools()].map(tool=>[tool.id,tool]));
 export function isBuiltInToolName(tool){return libraryFactoryTools.get(tool.id)?.name===tool.name;}
 
 // Render factory text in editable fields without persisting the translation.
@@ -256,12 +272,14 @@ export function seedDefaultTools(storage){
  const seedUndercuts=storage.getItem(TOOL_UNDERCUT_DEFAULTS_KEY)!=='1';
  const seedSpecial=storage.getItem(TOOL_SPECIAL_MILLS_KEY)!=='1';
  const seedBarrel=storage.getItem(TOOL_BARREL_DEFAULTS_KEY)!=='1';
+ const seedImperial=storage.getItem(TOOL_IMPERIAL_DEFAULTS_KEY)!=='1';
  const seedTaps=storage.getItem(TOOL_TAP_DEFAULTS_KEY)!=='1';
  const seedThread=storage.getItem(TOOL_THREAD_DEFAULTS_KEY)!=='1';
  const seedRoundover=storage.getItem(TOOL_ROUNDOVER_DEFAULTS_KEY)!=='1';
- if(!seedMilling&&!seedDrill&&!seedDrillSet&&!seedVBits&&!seedUndercuts&&!seedSpecial&&!seedRoundover&&!seedBarrel&&!seedThread&&!seedTaps)return tools;
+ if(!seedMilling&&!seedDrill&&!seedDrillSet&&!seedVBits&&!seedUndercuts&&!seedSpecial&&!seedRoundover&&!seedBarrel&&!seedThread&&!seedTaps&&!seedImperial)return tools;
  function matches(tool,preset){
   if(tool.tool!==preset.tool||tool.diameter!==preset.diameter||tool.flute!==preset.flute)return false;
+  if(imperialToolIds.has(preset.id))return (tool.shankDiameter??tool.diameter)===preset.shankDiameter&&tool.flutes===preset.flutes;
   if(tool.tool==='vbit')return tool.vAngle===preset.vAngle&&tool.tipDiameter===preset.tipDiameter&&
    (tool.shankDiameter??tool.diameter)===preset.shankDiameter&&tool.flutes===preset.flutes;
   if(isUndercutTool(tool))return ['flutes','shankDiameter','neckDiameter','neckLength','dovetailAngle','neckCutting','keyholePlunge']
@@ -285,13 +303,15 @@ export function seedDefaultTools(storage){
  if(seedBarrel)defaults.push(...defaultBarrelTools());
  if(seedThread)defaults.push(...defaultThreadMills());
  if(seedTaps)defaults.push(...defaultTaps());
+ if(seedImperial)defaults.push(...defaultImperialTools());
  for(const preset of defaults){
   if(tools.length>=libraryLimit)break;
   if(tools.some(tool=>tool.id===preset.id||matches(tool,preset)))continue;
   const available=number=>!tools.some(tool=>tool.toolNumber===number);
   // Keep upcoming reference numbers free. Never renumber existing tools.
   const lateGroup=isUndercutTool(preset)||preset.tool==='vbit';
-  const first=seedTaps&&(lateGroup||isSpecialMill(preset)||preset.tool==='threadMill'||preset.tool==='tap')?23:
+  const first=seedImperial&&(imperialToolIds.has(preset.id)||lateGroup||isSpecialMill(preset)||preset.tool==='threadMill'||preset.tool==='tap')?30:
+   seedTaps&&(lateGroup||isSpecialMill(preset)||preset.tool==='threadMill'||preset.tool==='tap')?23:
    seedThread&&(lateGroup||isSpecialMill(preset)||preset.tool==='threadMill')?21:
    seedBarrel&&(lateGroup||isSpecialMill(preset))?19:
    seedRoundover&&(lateGroup||isSpecialMill(preset))?18:
@@ -314,6 +334,7 @@ export function seedDefaultTools(storage){
  if(seedBarrel)storage.setItem(TOOL_BARREL_DEFAULTS_KEY,'1');
  if(seedThread)storage.setItem(TOOL_THREAD_DEFAULTS_KEY,'1');
  if(seedTaps)storage.setItem(TOOL_TAP_DEFAULTS_KEY,'1');
+ if(seedImperial)storage.setItem(TOOL_IMPERIAL_DEFAULTS_KEY,'1');
  return tools;
 }
 export function migrateToolCuttingDefaults(storage){
@@ -321,7 +342,7 @@ export function migrateToolCuttingDefaults(storage){
  // This requested update applies once to library records only. Saved operations
  // retain their own tool snapshots, and later edits/deletions stay untouched.
  const updated=tools.map(tool=>{
-  if(tool.tool==='tap'||tool.tool==='threadMill'||tool.tool==='drill'||tool.tool==='vbit'||isUndercutTool(tool)||isSpecialMill(tool))return tool;
+  if(imperialToolIds.has(tool.id)||tool.tool==='tap'||tool.tool==='threadMill'||tool.tool==='drill'||tool.tool==='vbit'||isUndercutTool(tool)||isSpecialMill(tool))return tool;
   if(tool.flute>40)throw Error('T'+tool.toolNumber+': corte útil maior que 40 mm. O comprimento livre de 40 mm seria inválido; revise esse cadastro antes de atualizar os padrões.');
   return {id:tool.id,...validateLibraryTool({...tool,feed:1800,plunge:300,reach:40,rpm:tool.tool==='tapered-ball'?18000:15000})};
  });
@@ -380,7 +401,7 @@ export function defaultToolForOperation(tools,operation,subtype){
  const sameShape=tool=>tool.tool===preset.tool&&tool.diameter===preset.diameter&&tool.flute===preset.flute&&(tool.tool!=='tapered-ball'||tool.taperAngle===preset.taperAngle);
  // Parallel starts with a registered Ø4 ball cutter, retaining its measured
  // geometry and edited feeds. An edited preset ID cannot override the diameter.
- const suitable=tool=>tool.tool===preset.tool&&(!parallel||tool.diameter===4);
+ const suitable=tool=>tool.tool===preset.tool&&(!parallel||tool.diameter===4)&&!imperialToolIds.has(tool.id);
  const selected=tools.find(tool=>tool.id===preset.id&&suitable(tool))??tools.find(sameShape)??tools.find(suitable);
  if(selected)return {...structuredClone(selected),flutes:selected.flutes===undefined?2:selected.flutes};
  const available=number=>!occupied.some(tool=>tool.toolNumber===number);
@@ -493,6 +514,7 @@ export function initToolLibrary({getCurrent,getOperation=()=>null,getSeatType=()
   find('library-'+key+'-field').hidden=input.disabled=!tap;
   input.required=tap;
  }
+ syncThreadTPI(find('library-threadPitch'));
  updateThreadToolFields(thread,'library-',find);
  find('library-thread-hint').hidden=!thread;
  const face=kind==='face-mill',roundover=kind==='roundover',barrel=kind==='barrel',special=isSpecialMill(kind);

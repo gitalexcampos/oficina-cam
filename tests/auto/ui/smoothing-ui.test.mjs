@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {reportMillimeters} from '../../../src/ui/unit-display.js';
 import {isSpecialMill} from '../../../src/tools/cutter.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {defaultLibraryTools,defaultToolForOperation,validateLibraryTool} from '../../../src/tools/tool-library.js';
@@ -25,7 +26,7 @@ function harness(){
   toolLibrary:{getDefaultForOperation:op=>defaultToolForOperation(defaultLibraryTools(),op)},camWorkspace:{open(){}},updateToolNumberWarning(){return '';},status(){},invalidate(){c.invalidations++;c.result=null;},invalidations:0,
  };
  for(const id of c.ids)c.$(id).value=Object.hasOwn(defaults,id)?defaults[id]:0;
- vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','applyNewOperationTool','applyLibraryTool','operationOptimizationText'].map(appFunction).join('\n'),c);
+ c.reportMillimeters=reportMillimeters;vm.createContext(c);vm.runInContext(['readParameters','captureProjectParameters','applyParameterInputs','resetDraft','applyMaterialPreset','applyNewOperationTool','applyLibraryTool','operationOptimizationText'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("for(const b of document.querySelectorAll('[data-op]'))b.onclick=")),c);
  vm.runInContext(source.split('\n').find(line=>line.startsWith("$('smoothPath').addEventListener")),c);
  // Attach the actual numeric field input handler to verify recalculation.

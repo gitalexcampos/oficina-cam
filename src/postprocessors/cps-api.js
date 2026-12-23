@@ -8,6 +8,26 @@ export function installCpsApi(config){
  const unsupported=key=>fail('Unsupported: '+key);
  const number=n=>Number.isFinite(n)?n:fail('Invalid number');
  const units={MM:1,IN:2,X:0,Y:1,Z:2,A:3,B:4,C:5,DEG:180/Math.PI,RAD:Math.PI/180,SP:' ',EOL:'\n'};
+ const inch=config.outputUnit==='in',outputUnit=inch?units.IN:units.MM;
+ if(config.outputUnit!==undefined&&!inch&&config.outputUnit!=='mm')unsupported('unit');
+ // This object exists only inside QuickJS. The verifier retains the original
+ // metric records on the other side of the sandbox. Leave angles, identifiers,
+ // dwell and RPM alone; never derive geometry by editing a guest's NC text.
+ if(inch){
+  const scale=(item,keys)=>{for(const key of keys)if(item?.[key]!==undefined)item[key]=number(item[key])/25.4;};
+  scale(config.returnAxes,['x','y','z']);
+  const dimensions=['x','y','z','i','j','k','radius','feed'];
+  for(const section of raw){
+   if(section.rotary)unsupported('G20 · XYZ');
+   scale(section.values,['safeZ','diameter']);
+   scale(section,['flute','feed','plunge','cornerRadius','shankDiameter','bodyLength','reach',
+    'tipDiameter','drillTipDiameter','threadPitch','toleranceMM']);
+   for(const event of section.events){
+    if(event.type==='inverseOn'||event.type==='index'||event.a!==undefined)unsupported('G20 · XYZ');
+    scale(event,dimensions);
+   }
+  }
+ }
  const constants={
   CAPABILITY_MILLING:1,CAPABILITY_TURNING:2,CAPABILITY_JET:4,CAPABILITY_SETUP_SHEET:8,CAPABILITY_ADDITIVE:16,
   CAPABILITY_MACHINE_SIMULATION:32,CAPABILITY_INSPECTION:64,CAPABILITY_CASCADING:128,
@@ -58,6 +78,13 @@ export function installCpsApi(config){
   if(unit===units.MM)return number(value);
   if(unit===units.IN)return number(value)*25.4;
   unsupported('unit');
+ }
+ // Fusion distinguishes approximate conversion of user settings from
+ // dimensional conversion. Physical coordinates and feeds always use 25.4.
+ function convert(value,from,scale){
+  if(from!==units.MM&&from!==units.IN)unsupported('unit');
+  if(from===outputUnit)return number(value);
+  return inch?number(value)/scale:number(value)*scale;
  }
  const toRad=n=>number(n)*units.RAD,toDeg=n=>number(n)*units.DEG;
  // A format and an output variable are separate: two axes may legitimately
@@ -134,9 +161,16 @@ export function installCpsApi(config){
  const props=()=>typeof properties==='undefined'?{}:properties;
  const definitions=()=>typeof propertyDefinitions==='undefined'?{}:propertyDefinitions;
  const current=Object.create(null);
+ // Some posts read settings at file scope before onOpen. Only properties
+ // explicitly typed as a length or feed may be converted, never plain scalars.
+ function propertyValue(id,value){
+  if(!inch)return value;
+  const item=props()[id],spec=item&&typeof item==='object'?item:definitions()[id];
+  return spec?.type==='feed'||spec?.type==='spatial'?number(value)/25.4:value;
+ }
  function getProperty(id,fallback){
   if(own(current,id))return current[id];
-  if(own(overrides,id))return overrides[id];
+  if(own(overrides,id))return propertyValue(id,overrides[id]);
   const list=props();
   if(!own(list,id))return fallback;
   const item=list[id];
@@ -158,6 +192,7 @@ export function installCpsApi(config){
    const type=({real:'number',spatial:'number',angle:'number',feed:'number',float:'number',int:'integer'})[rawType]??rawType;
    if(!['number','integer','string','boolean','enum'].includes(type))unsupported('Property · '+id+' / '+rawType);
    const row={id,type,title:String(spec.title??id),description:String(spec.description??''),value};
+   if(rawType==='feed'||rawType==='spatial')row.measure=rawType;
    if(type==='enum')row.values=(spec.values??[]).map(v=>{
     const key=typeof v==='object'?v.id:v;
     return {id:key,title:String(v.title??key)};
@@ -237,7 +272,7 @@ export function installCpsApi(config){
   const halfAngle=kind==='vbit'?s.vAngle/2:kind==='tapered-ball'||kind==='tapered-flat'?s.taperAngle:0;
   const tipDiameter=kind==='drill'?s.drillTipDiameter:kind==='barrel'||kind==='vbit'?s.tipDiameter:0;
   return {
-   type,unit:units.MM,number:v.tool,toolId:String(v.tool),diameter:v.diameter,spindleRPM:v.rpm,rampingSpindleRPM:v.rpm,
+   type,unit:outputUnit,number:v.tool,toolId:String(v.tool),diameter:v.diameter,spindleRPM:v.rpm,rampingSpindleRPM:v.rpm,
    clockwise:true,coolant:coolant(s.coolant),cornerRadius,tipDiameter:tipDiameter??0,
    taperAngle:halfAngle===undefined?undefined:toRad(halfAngle),threadPitch:kind==='threadMill'?s.threadPitch:0,
    shaftDiameter:s.shankDiameter,bodyLength:s.reach,shoulderLength:kind==='face-mill'?s.bodyLength:undefined,
@@ -262,7 +297,7 @@ export function installCpsApi(config){
   const tool=sectionTool(s);
   const params={
    'operation-comment':v.operationName,'operation-strategy':s.operation,'operation:tool_feedCutting':s.feed,
-   'operation:tool_feedPlunge':s.plunge,'operation:tool_spindleSpeed':v.rpm
+   'operation:tolerance':s.toleranceMM,'operation:tool_feedPlunge':s.plunge,'operation:tool_spindleSpeed':v.rpm
   };
   // In Oficina the initial Z-only retract and the following XY approach
   // are separate records. Never invent XY values for the first motion.
@@ -386,13 +421,14 @@ export function installCpsApi(config){
  const noAccess=id=>()=>unsupported(id);
  // Deliberately no filesystem, host callbacks, network or script includes.
  Object.assign(g,units,constants,{
-  unit:units.MM,programName:String(config.programName??'OFICINA'),programNumber:config.programNumber??1001,
+  unit:outputUnit,programName:String(config.programName??'OFICINA'),programNumber:config.programNumber??1001,
   programComment:'',spindleAxis:2,radiusCompensation:0,machineConfiguration:machine,spindleSpeed:0,
   highFeedMapping:constants.HIGH_FEED_NO_MAPPING,
   isSameDirection:(a,b)=>Vector.dot(a,b)>0&&Vector.cross(a,b).length<=1e-8*a.length*b.length,
   getSimulationStreamPath:()=>'',isRedirecting:()=>false,setRotation(matrix){if(!matrix?.isIdentity?.())unsupported('rotated work plane');},
   cancelTransformation(){},cancelRotation(){},getRotation:()=>new Matrix(),
-  vectorX,vectorY,vectorZ,Vector,Matrix,Table,Range,spatial,toPreciseUnit:spatial,toRad,toDeg,
+  vectorX,vectorY,vectorZ,Vector,Matrix,Table,Range,spatial,toPreciseUnit:(value,from)=>convert(value,from,25.4),
+  toUnit:(value,from)=>convert(value,from,25),getOutputUnit:()=>outputUnit,toRad,toDeg,
   getCommandString:id=>commands[id]??unsupported('Command · '+id),
   getCommandStringId:id=>commands[id]?'COMMAND_'+commands[id]:unsupported('Command · '+id),
   onUnsupportedCommand:id=>unsupported('Command · '+id),
@@ -447,7 +483,7 @@ export function installCpsApi(config){
  }
  function inspect(){
   if(!(capabilities&constants.CAPABILITY_MILLING))unsupported('Only milling');
-  if(g.unit!==units.MM)unsupported('Only metric milling');
+  if(g.unit!==outputUnit)unsupported('CPS changed the output unit');
   const handlers=Object.entries(callbacks()).filter(([,fn])=>fn).map(([id])=>id);
   for(const key of ['onOpen','onSection','onRapid','onLinear','onClose'])if(!handlers.includes(key))warn('Missing '+key+'()');
   if(typeof onCycle==='function'||typeof onCyclePoint==='function')warn('Drilling cycles expanded to motion records');
@@ -458,7 +494,7 @@ export function installCpsApi(config){
   if(!sections.length)fail('No sections');
   inspect();
   if(size)fail('Output outside callbacks');
-  for(const [id,value] of Object.entries(overrides))setProperty(id,value);
+  for(const [id,value] of Object.entries(overrides))setProperty(id,propertyValue(id,value));
   if(!['none',false,0].includes(getProperty('useSubroutines','none')))unsupported('subprograms');
   const handlers=callbacks();
   function call(id,...args){
@@ -469,6 +505,7 @@ export function installCpsApi(config){
     const site=String(error?.stack??'').split('\n').find(row=>row.includes('import.cps:'));
     fail(id+' · '+String(error?.message??error).slice(0,160)+(site?' · '+site.trim():''));
    }
+   if(g.unit!==outputUnit)unsupported('CPS changed the output unit');
    if(result&&typeof result.then==='function')unsupported('Async '+id);
   }
   function motion(e){
@@ -488,7 +525,7 @@ export function installCpsApi(config){
     if(e.plane!=='xy'||a!==undefined||e.radius!==undefined)unsupported('Only XY incremental I/J arcs');
     if(typeof allowedCircularPlanes==='number'&&!(allowedCircularPlanes&(1<<constants.PLANE_XY)))unsupported('XY arcs');
     if(e.helical&&typeof allowHelicalMoves!=='undefined'&&!allowHelicalMoves)unsupported('Helix');
-    const c=center(),radius=Vector.diff(c,pos).length;
+    const c=center(),radius=Vector.diff(c,pos).length*(inch?25.4:1);
     if(typeof minimumCircularRadius==='number'&&radius<minimumCircularRadius-1e-7||
        typeof maximumCircularRadius==='number'&&radius>maximumCircularRadius+1e-7||
        typeof minimumCircularSweep==='number'&&sweep()<minimumCircularSweep-1e-7||

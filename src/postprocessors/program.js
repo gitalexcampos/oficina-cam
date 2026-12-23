@@ -12,7 +12,7 @@ import {cutterProfile,getToolReach,isLateralForm} from '../tools/cutter.js';
 import {stockMargins,stockBottom} from '../geometry/stock.js';
 import {assertDovetailMotion,assertThreeAxisExport,postOperationLines,ncTextChunks,resolveOrigin,workAxes,toWork} from '../cam/engine.js';
 import {validatedPathArcs,mach3ArcPlane} from '../cam/arc-motion.js';
-import {getPostProcessor,ncCommentLines,manualPauseLines,checkPostOptions,coolantLines} from './post-processors.js';
+import {getPostProcessor,ncCommentLines,manualPauseLines,checkPostOptions,coolantLines,ncOutputFormat} from './post-processors.js';
 import {ncDefaultNames,ncTranslator,ncToolName,ncOperationName} from './nc-language.js';
 import {ncProgramMessages} from './nc-program-messages.js';
 
@@ -250,7 +250,7 @@ export function validateMach4Tools(entries){
  }
 }
 export function validateControllerProgram(program,post,manualPause=false,controllerTools=false,estlcamChange='off'){
- checkPostOptions(post,{manualPause,controllerTools,estlcamChange},true);
+ checkPostOptions(post,{manualPause,controllerTools,estlcamChange},true,true);
  const manual=post.manualPause&&manualPause===true,tools=new Map();
  let tapKey=null;
  if(!program?.operations?.length)throw Error('Adicione pelo menos uma operação calculada.');
@@ -283,13 +283,13 @@ export function validateControllerProgram(program,post,manualPause=false,control
 // configured sequence. Start clear, repeat the modal setup after it, and
 // take the first Z move with the NEW length. FluidNC can already have a
 // measured offset even when M6 is a no-op for the current tool.
-function* toolTableLines(lines,post,number,change){
- const modes='G21 G17 G90 G94 G40 G80';
+function* toolTableLines(lines,post,number,change,format){
+ const modes=format.unit+' G17 G90 G94 G40 G80';
  let initialized=false,ready=false;
  const invalid=()=>{throw Error(post.name+': percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');};
  for(const line of lines){
   if(line.startsWith('(')){yield line;continue;}
-  if(line==='G21 G17 G90 G94 G40 G49 G80'){
+  if(line===format.unit+' G17 G90 G94 G40 G49 G80'){
    if(initialized)invalid();
    initialized=true;
    if(change)yield* ['M5',modes,'G54','T'+number+' M6','M5'];
@@ -312,26 +312,26 @@ function* toolTableLines(lines,post,number,change){
 const massoToolMessages={
  tools:['T M6 - TROCADOR MANUAL OU AUTOMATICO DO MASSO - CONFERIR AUTO TOOL ZERO OU MEDIDAS F4','T M6 - MASSO MANUAL OR AUTOMATIC TOOL CHANGER - VERIFY AUTO TOOL ZERO OR F4 OFFSETS','T M6 - CAMBIADOR MANUAL O AUTOMATICO DE MASSO - COMPROBAR AUTO TOOL ZERO O AJUSTES F4','T M6 - MANUELLER ODER AUTOMATISCHER MASSO-WECHSLER - AUTO TOOL ZERO ODER F4-KORREKTUREN PRUEFEN','T M6 - CAMBIO MANUALE O AUTOMATICO MASSO - VERIFICARE AUTO TOOL ZERO O OFFSET F4','T M6 - CHANGEUR MANUEL OU AUTOMATIQUE MASSO - VERIFIER AUTO TOOL ZERO OU CORRECTIONS F4']
 };
-export function massoToolChange(number,offset='G54'){
+export function massoToolChange(number,offset='G54',format=ncOutputFormat()){
  if(!Number.isInteger(number)||number<1||number>100)throw Error('MASSO G3: use T1 a T100 para o spindle principal.');
  if(typeof offset!=='string'||!/^G5[4-9]$/.test(offset))throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');
- return ['G21','G17','G90','G94','G40','G80',offset,'M5','T'+number+' M6','M5'];
+ return [format.unit,'G17','G90','G94','G40','G80',offset,'M5','T'+number+' M6','M5'];
 }
-function* massoToolLines(lines,entry,change){
+function* massoToolLines(lines,entry,change,format){
  const {result,toolNumber}=entry,{p}=result;
  const invalid=()=>{throw Error('MASSO G3: comando ou valor inválido. Recalcule a operação antes de exportar.');};
  const oz=(result.origin??resolveOrigin(result.modelSize,p)).position[2],safe=(p.safe-oz).toFixed(3);
  if(!(Number(safe)+oz>(p.top??0)))invalid();
- const retract='G0 Z'+safe;
+ const retract='G0 Z'+format.z(p.safe-oz);
  let init=false,ready=false,started=false,retracted=false,stopped=false,ended=false;
  for(const line of lines){
   if(line.startsWith('(')){yield line;continue;}
   if(ended)invalid();
   if(!init){
-   if(line!=='G21')invalid();
+   if(line!==format.unit)invalid();
    // Start clear of stock. Do not issue a Z move with an unknown previous
    // tool. The full modal setup and the new tool's Z move follow M6.
-   if(change)yield* massoToolChange(toolNumber);
+   if(change)yield* massoToolChange(toolNumber,'G54',format);
    init=true;
   }
   if(line==='G54')ready=true;
@@ -350,6 +350,7 @@ function* massoToolLines(lines,entry,change){
 }
 function* controllerProgramLines(program,post,manual,options){
  const {language,ddcsArcs}=options,managed=options.controllerTools===true,massoCycles=options.massoCycles===true;
+ const format=ncOutputFormat(options);
  const tr=ncTranslator(language,ncProgramMessages);
  const comment=text=>ncCommentLines(text,post,language);
  yield* comment('OFICINA CAM - '+post.name+' - '+tr('full'));
@@ -360,21 +361,21 @@ function* controllerProgramLines(program,post,manual,options){
  for(const [i,entry] of program.operations.entries()){
   const p=entry.result.p;
   yield* comment(tr('operation')+' '+(i+1)+': '+ncOperationName(entry,language));
-  yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist'?p.drillKind:p.tool,language)+' / D'+p.diameter.toFixed(3));
+  yield* comment(tr('tool')+' T'+entry.toolNumber+' / '+ncToolName(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist'?p.drillKind:p.tool,language)+' / D'+format.description(p.diameter)+(format.inch?' IN':''));
   if(manual&&i&&requiresToolChange(program.operations[i-1],entry))yield* manualPauseLines(entry.toolNumber,language);
-  const lines=postOperationLines(entry.result,{postProcessor:post.id,language,ddcsArcs,controllerTools:managed,massoCycles,
-   linearArcs:post.id==='estlcam'&&options.linearArcs===true},true);
+  const lines=postOperationLines(entry.result,{postProcessor:post.id,language,outputUnit:options.outputUnit,ddcsArcs,controllerTools:managed,massoCycles,
+   estlcamInchConfirmed:options.estlcamInchConfirmed,linearArcs:post.id==='estlcam'&&options.linearArcs===true},true);
   const previous=program.operations[i-1];
   if(post.id==='estlcam'){
    const origin=entry.result.origin??resolveOrigin(entry.result.modelSize,p);
    const safe=Number((p.safe-origin.position[2]).toFixed(3));
    if(!(safe+origin.position[2]>(p.top??0)))throw Error('Estlcam: percurso contém um comando ou valor inválido. Recalcule a operação antes de exportar.');
    const tool=estlcamM6(options)&&(!previous||requiresToolChange(previous,entry))?entry.toolNumber:null;
-   yield* estlcamEquipment(lines,options,safe,tool,previous?Math.round(previous.result.p.rpm):null);
+   yield* estlcamEquipment(lines,options,Number(format.z(safe)),tool,previous?Math.round(previous.result.p.rpm):null);
    continue;
   }
   const change=managed&&(!i||requiresToolChange(previous,entry));
-  const blocks=!managed?lines:post.id==='masso'?massoToolLines(lines,entry,change):toolTableLines(lines,post,entry.toolNumber,change);
+  const blocks=!managed?lines:post.id==='masso'?massoToolLines(lines,entry,change,format):toolTableLines(lines,post,entry.toolNumber,change,format);
   for(const line of blocks)if(line!==(post.id==='linuxcnc'?'M2':'M30'))yield line;
  }
  if(post.id!=='estlcam')yield post.id==='linuxcnc'?'M2':'M30';
@@ -447,7 +448,7 @@ export function* programGcodeLines(program,options={}){
  if(post.id!=='mach3'||manual){
   const managed=options.controllerTools===true;
   validateControllerProgram(program,post,manual,managed,options.estlcamChange);
-  const emit=()=>coolantLines(post.id==='mach4'?machProgramLines(program,post,manual,options.language):controllerProgramLines(program,post,manual,options),options.coolant);
+  const emit=()=>coolantLines(post.id==='mach4'?machProgramLines(program,post,manual,options):controllerProgramLines(program,post,manual,options),options.coolant);
   // Two bounded-memory passes catch even a malformed late operation before
   // the download/stream receives its first line. No full NC copy is retained.
   for(const line of emit()){/* Preflight. */}
@@ -457,9 +458,11 @@ export function* programGcodeLines(program,options={}){
  // word is limited to 0..255; keep old projects readable, but reject an invalid
  // export before yielding any NC, including when a later operation is invalid.
  for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
- yield* machProgramLines(program,post,false,options.language,options.setupDrillDwellUnit);
+ if(options.outputUnit==='in')for(const line of machProgramLines(program,post,false,options)){/* Preflight. */}
+ yield* machProgramLines(program,post,false,options);
 }
-function* machProgramLines(program,post,manual,language,setupUnit){
+function* machProgramLines(program,post,manual,{language,setupDrillDwellUnit:setupUnit,outputUnit}){
+ const format=ncOutputFormat({outputUnit}),raw=v=>format.inch?format.description(v):v;
  const drillDwellUnit=post.id==='mach3'?(programDwellUnit(program.operations)??setupUnit):undefined;
  const mach4=post.id==='mach4',tr=ncTranslator(language,ncProgramMessages);
  const clean=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ._\/-]/g,' ').slice(0,80);
@@ -473,17 +476,17 @@ function* machProgramLines(program,post,manual,language,setupUnit){
   const {result:r,toolNumber}=entry,p=r.p;
   const drill=p.tool==='drill'&&(mach4||language);
   let type=language||['bull','tapered-flat','face-mill','roundover','barrel','form','threadMill'].includes(p.tool)?ncToolName(p.tool,language||'pt'):p.tool==='t-slot'?'CANAL T':p.tool==='keyhole'?'KEYHOLE':p.tool==='dovetail'?'RABO DE ANDORINHA':p.tool==='vbit'?'EM V':p.tool==='tapered-ball'?'CONICA ESFERICA':p.tool==='ball'?'ESFERICA':drill?'BROCA':'PLANA';
-  if(p.tool==='vbit')type+=' / '+tr('angle')+' '+p.vAngle+' / '+tr('tip')+' D'+p.tipDiameter;
-  else if(p.tool==='barrel')type+=' / R1 '+p.cornerRadius+' / R2 '+p.barrelRadius+' / D0 '+p.tipDiameter;
-  else if(['bull','roundover'].includes(p.tool))type+=' / R'+p.cornerRadius;
+  if(p.tool==='vbit')type+=' / '+tr('angle')+' '+p.vAngle+' / '+tr('tip')+' D'+raw(p.tipDiameter);
+  else if(p.tool==='barrel')type+=' / R1 '+raw(p.cornerRadius)+' / R2 '+raw(p.barrelRadius)+' / D0 '+raw(p.tipDiameter);
+  else if(['bull','roundover'].includes(p.tool))type+=' / R'+raw(p.cornerRadius);
   else if(p.tool==='face-mill')type+=' / '+tr('angle')+' '+p.leadAngle;
   else if(p.tool==='dovetail')type+=' / '+tr('taper')+' '+p.dovetailAngle;
   else if(p.tool==='threadMill')type+=' / '+tr('angle')+' '+p.threadAngle;
   else if(p.tool==='drill'&&p.drillKind&&p.drillKind!=='twist')type=ncToolName(p.drillKind,language||'pt')+' / '+tr('angle')+' '+p.drillAngle;
   else if(drill)type+=' / '+tr('angle')+' '+p.drillAngle;
   const taper=['tapered-ball','tapered-flat'].includes(p.tool)?' / '+tr('taper')+' '+p.taperAngle.toFixed(3):'';
-  const reach=p.reach==null||p.reach===''?tr('unknown'):p.reach.toFixed(3);
-  const detail=tr('tool')+' T'+toolNumber+' / '+type+' / D'+p.diameter.toFixed(3)+' / '+tr('flute')+' '+p.flute.toFixed(3)+taper+' / '+tr('reach')+' '+reach;
+  const reach=p.reach==null||p.reach===''?tr('unknown'):format.description(p.reach);
+  const detail=tr('tool')+' T'+toolNumber+(format.inch?' / IN':'')+' / '+type+' / D'+format.description(p.diameter)+' / '+tr('flute')+' '+format.description(p.flute)+taper+' / '+tr('reach')+' '+reach;
   yield '('+tr('operation')+' '+(i+1)+': '+clean(ncOperationName(entry,language))+')';
   if(mach4||language)yield* ncCommentLines(detail,post,language);
   else yield '('+detail+')';
@@ -500,7 +503,7 @@ function* machProgramLines(program,post,manual,language,setupUnit){
    yield* [comment('first',toolNumber),comment('select',toolNumber,post.name.toUpperCase()),`T${toolNumber}`];
   }
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
-  for(const line of postOperationLines(r,{postProcessor:post.id,language,drillDwellUnit},true))if(line!=='M30')yield line;
+  for(const line of postOperationLines(r,{postProcessor:post.id,language,drillDwellUnit,outputUnit},true))if(line!=='M30')yield line;
  }
  yield 'M30';
 }

@@ -72,6 +72,8 @@ export function renderPostProcessorUI(document,id){
    input.onchange=()=>{if(note)note.hidden=input.value==='off';};
   }
  }
+ const inchConfirm=document.getElementById('estlcam-inch-confirm');
+ if(inchConfirm)inchConfirm.checked=false;
  const rpm=document.getElementById('post-estlcam-rpm');
  if(rpm){rpm.checked=false;rpm.disabled=!estlcam;}
  set('view-post-processor',post.name);set('tree-post-processor',post.name);

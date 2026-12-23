@@ -159,7 +159,11 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  context.appStorage=()=>context.window.localStorage;
  const callback=vm.runInNewContext('(tools=>{'+body+'})',context);
  const h=harness({onCommitted(tools,storage){context.window.localStorage=storage;callback(tools);}}),n=h.nodes;
- const initialPresets=readPresetLibrary(h.storage);assert.equal(initialPresets.length,71);
+ const initialPresets=readPresetLibrary(h.storage);
+ const inchPresets=initialPresets.filter(record=>record.toolId.startsWith('default-inch-'));
+ assert.equal(initialPresets.length-inchPresets.length,71);
+ assert.equal(inchPresets.length,7*5);
+ assert.equal(new Set(inchPresets.map(record=>record.toolId)).size,7);
  const taps=initialPresets.filter(record=>record.referenceCutter.tool==='tap');
  assert.equal(taps.length,12);
  assert.ok(taps.every(record=>record.needsReview&&record.operations.tap.rpm===null));

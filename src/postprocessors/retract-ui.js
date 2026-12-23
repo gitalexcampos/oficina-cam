@@ -1,3 +1,4 @@
+import {getProjectUnit,formatMeasure} from '../ui/units.js';
 import {retractText} from '../i18n/retract-text.js';
 import {cpsSafeRetractMethods} from './cps-profile.js';
 import {showCpsReport} from './cps-editor.js';
@@ -10,7 +11,7 @@ import {resolveOrigin} from '../cam/engine.js';
 export function bindRetractPanel(doc,read,subscribe){
  const el=id=>doc.getElementById('post-retract-'+id);
  const method=el('method'),end=el('end'),measure=el('measure'),zero=el('zero'),confirmed=el('confirmed');
- let session,locale;
+ let session,locale,displayUnit;
  function resetConfirmation(){
   measure.checked=false;
   zero.value='';
@@ -37,12 +38,18 @@ export function bindRetractPanel(doc,read,subscribe){
   const xyz=!rotary&&complete&&entries.every(e=>retractEligible(e.result)&&!e.result.operations);
   const cpsXYZ=!!cps?.dialect,needsParkXY=cps?.dialect==='mach3mill'&&!ref?.parkXY;
   const extra=(!post.custom||cpsXYZ)&&xyz&&!change&&!controllerTools&&!cycles&&wcs==='G54'&&post.id!=='estlcam';
+  const unit=getProjectUnit(),length=value=>unit==='mm'?value:formatMeasure(value);
   const signature=JSON.stringify([post.id,identity,machine?.id,machine?.name,ref,fixtures,wcs,extra,controllerTools,cycles,rotary,change,cps?.values?.safePositionMethod]);
-  if(!reset&&session===signature&&locale===language)return;
+  if(!reset&&session===signature&&locale===language&&displayUnit===unit)return;
   const clear=reset||session!==signature;
-  session=signature;locale=language;
+  session=signature;locale=language;displayUnit=unit;
   showCpsReport(doc,null,language);
-  const t=key=>retractText(key,language);
+  const t=key=>{
+   const text=retractText(key,language);
+   if(unit==='in'&&key==='zero')return text.replace(/\((?:mm|мм)\)/,'(in)');
+   if(unit==='in'&&key==='zeroHint')return text.replaceAll('−80','−3.15');
+   return text;
+  };
   if(clear)resetConfirmation();
   for(const item of el('panel').querySelectorAll('[data-retract-text]'))item.textContent=t(item.dataset.retractText);
   const available=cps?cpsSafeRetractMethods(post.profile):post.custom?['clearanceHeight']:nativeRetractMethods(post.id);
@@ -51,7 +58,7 @@ export function bindRetractPanel(doc,read,subscribe){
   if(cps&&(!methods.length||cps.values.safePositionMethod!=='clearanceHeight'))methods.push(['original',t('original')]);
   if(!post.custom||cpsXYZ){
    for(const [key,coord,text] of [['G53',ref?.parkZ,'machineZ'],['G28',ref?.storedZ,'storedZ']]){
-    if(available.includes(key))methods.push([key,t(text)+(coord!=null?' · '+coord+' mm':''),!extra||key==='G53'&&(coord==null||needsParkXY)]);
+    if(available.includes(key))methods.push([key,t(text)+(coord!=null?' · '+length(coord)+' '+unit:''),!extra||key==='G53'&&(coord==null||needsParkXY)]);
    }
   }
   choices(method,methods,clear?'':method.value);
@@ -66,11 +73,11 @@ export function bindRetractPanel(doc,read,subscribe){
   if(complete&&!rotary){
    const oz=(first.origin??resolveOrigin(first.modelSize,first.p)).position[2];
    const z=Math.max(...entries.map(e=>e.result.p.safe))-oz;
-   if(Number.isFinite(z))el('safe').textContent=wcs+' · Z'+z.toFixed(3)+' mm';
+   if(Number.isFinite(z))el('safe').textContent=wcs+' · Z'+(unit==='mm'?z.toFixed(3):length(z))+' '+unit;
   }else if(rotary)el('safe').textContent=t('only');
   const ending=[['none',t('none')]];
   if(extra&&!post.custom)ending.push(['first',t('first')]);
-  if(extra&&!post.custom&&method.value==='G53'&&ref?.parkXY)ending.push(['park',t('park')+' · X'+ref.parkXY.x+' Y'+ref.parkXY.y]);
+  if(extra&&!post.custom&&method.value==='G53'&&ref?.parkXY)ending.push(['park',t('park')+' · X'+length(ref.parkXY.x)+' Y'+length(ref.parkXY.y)]);
   choices(end,ending,clear?'':end.value);
   const advanced=method.value==='G53'||method.value==='G28';
   el('machine').hidden=!advanced;

@@ -1,6 +1,7 @@
 import {validateHoleCenters} from './drilling.js';
 import {tapFeed,validateTapGeometry,copyTapProfile} from '../../tools/tap-tool.js';
 import {stockBottom} from '../../geometry/stock.js';
+import {ncOutputFormat} from '../../postprocessors/post-processors.js';
 import {validateTappingMachine,tappingMachineKey,validateMachineProfile} from '../../machines/machine-profile.js';
 
 export function assertTapPost(post){
@@ -70,19 +71,19 @@ export function tapClearanceEnvelope(result){
 
 // No G1 emulation. On a synchronized spindle LinuxCNC reverses twice
 // and returns to the programmed start before any lateral positioning.
-export function* tappingBlocks(result,toWork){
+export function* tappingBlocks(result,toWork,format=ncOutputFormat()){
  const {paths,p,origin}=result;
- const safe='G0 Z'+(p.safe-origin.position[2]).toFixed(3);
- yield 'G21 G17 G90 G94 G40 G49 G80';
+ const safe='G0 Z'+format.z(p.safe-origin.position[2]);
+ yield format.unit+' G17 G90 G94 G40 G49 G80';
  yield 'G54 G61.1';
  yield safe;
  yield 'S'+p.rpm+(p.threadHand==='left'?' M4':' M3');
  yield 'G4 P3';
  for(const [start,end] of paths){
   const [x,y,z]=toWork(start,origin);
-  yield 'G0 X'+x.toFixed(3)+' Y'+y.toFixed(3);
-  yield 'G0 Z'+z.toFixed(3);
-  yield 'G33.1 Z'+toWork(end,origin)[2].toFixed(3)+' K'+Number(p.threadPitch.toFixed(6));
+  yield 'G0 X'+format.xyz(x)+' Y'+format.xyz(y);
+  yield 'G0 Z'+format.z(z);
+  yield 'G33.1 Z'+format.z(toWork(end,origin)[2])+' K'+Number(format.offset(p.threadPitch));
   yield safe;
  }
  yield 'M5';

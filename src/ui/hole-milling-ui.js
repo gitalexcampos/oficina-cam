@@ -1,7 +1,7 @@
 import {threadRunout} from '../cam/2d/hole-milling.js';
 import {threadStandards} from '../cam/2d/thread-standards.js';
 import {threadToolKeys,threadReferenceKeys,validateThreadMill} from '../tools/thread-mill.js';
-import {threadToolFields,updateThreadToolFields} from './thread-tool.js';
+import {threadToolFields,updateThreadToolFields,syncThreadTPI} from './thread-tool.js';
 import {drillHoleFromProfile} from '../cam/2d/drilling.js';
 
 const field=id=>document.getElementById(id);
@@ -21,6 +21,7 @@ function sizes(key){
  const list=threadStandards[field('threadStandard').value],select=field('threadSize');
  select.replaceChildren(...list.map(size=>new Option(size.key,size.key)));
  if(list.some(x=>x.key===key))select.value=key;
+ else if(list.some(x=>x.key.startsWith('1/4-')))select.value=list.find(x=>x.key.startsWith('1/4-')).key;
 }
 function selectSize(){
  const item=threadStandards[field('threadStandard').value].find(s=>s.key===field('threadSize').value);
@@ -83,7 +84,7 @@ export function readHoleMilling(op){
  const values={areaMode:'stock',areaFaces:[]};
  for(const key of [...commonFields,...operationFields[op]]){
   const input=field(key);
-  values[key]=input.type==='number'?input.valueAsNumber:input.type==='checkbox'?input.checked:input.value;
+  values[key]=input.type==='number'||input.dataset?.unitField?input.valueAsNumber:input.type==='checkbox'?input.checked:input.value;
  }
  if(op==='thread')Object.assign(values,readThreadTool(),{allowance:0});
  if(op==='screwSeat'){delete values.radialCorrection;delete values.finishPasses;}
@@ -124,6 +125,7 @@ export function updateHoleMilling(op,limits){
  if(!thread)return;
  field('threadSize-field').hidden=custom;
  field('threadDiameter').readOnly=field('threadPitch').readOnly=!custom;
+ syncThreadTPI(field('threadPitch'));
  field('threadMinorDiameter-field').hidden=!external;
  field('holeClearance-caption').textContent=external?'Folga radial livre · mm':'Folga abaixo da ponta · mm';
  field('thread-advice').textContent=external?'Deixe espaço para a fresa ao redor de todo o ressalto.':'O pré-furo sugerido é uma referência. Confira o diâmetro real e a folga no fundo.';

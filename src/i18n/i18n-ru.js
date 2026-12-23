@@ -2980,7 +2980,7 @@ export const I18N_RU = {
  "Calcula a remoção até o fim do percurso sem esperar a animação completa. Use para conferir o material restante e as marcas entre passes.": "Рассчитывает съём до конца траектории без полного воспроизведения. Проверьте остаток материала и следы между проходами.",
  "Posição na simulação": "Позиция в симуляции",
  "Avança ou recua até um ponto do percurso. A remoção exibida corresponde aos movimentos acumulados até essa posição.": "Перемещает вперёд или назад по траектории. Отображается суммарный съём материала до выбранной позиции.",
- "Abre os comandos G-code produzidos para o percurso. As coordenadas usam milímetros e o zero G54 configurado.": "Открывает G-код траектории. Координаты заданы в миллиметрах относительно настроенного нуля G54.",
+ "Abre o G-code do percurso. As coordenadas usam a unidade de exportação e o zero G54 configurado.": "Открывает G-код траектории. Координаты заданы в единицах экспорта относительно настроенного нуля G54.",
  "Fechar janela": "Закрыть окно",
  "Fecha esta janela de informações e volta ao aplicativo. O trabalho atual é mantido.": "Закрывает информационное окно и возвращает в приложение. Текущая работа сохраняется.",
  "Fecha o painel lateral. Se houver uma operação ainda não adicionada ou alterações pendentes, permite salvar, descartar ou continuar editando. Ao fechar a simulação, restaura a vista do bloco e do STL e volta a mostrar os percursos das operações marcadas.": "Закрывает боковую панель. Если операция ещё не добавлена или есть изменения, можно сохранить их, отменить или продолжить редактирование. После закрытия симуляции снова видны заготовка, STL и траектории отмеченных операций.",

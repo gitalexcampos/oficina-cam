@@ -2,6 +2,7 @@ import {validateRetractReference} from '../machines/machine-profile.js';
 import {validateFixtures} from '../safety/fixtures.js';
 import {isUndercutTool,isLateralForm} from '../tools/cutter.js';
 import {retractText} from '../i18n/retract-text.js';
+import {ncOutputFormat} from './post-processors.js';
 
 // Only native XYZ writers with documented, axis-specific machine moves.
 // Do not infer G28 semantics from G53 support (or vice versa).
@@ -25,6 +26,7 @@ export function retractEligible(result){
 // native stream before any additional positioning is exposed, including in
 // previews truncated by the UI. Never wrap a custom post or splice CPS text.
 export function* positionedNativeLines(makeLines,result,post,options,origin){
+ const format=ncOutputFormat(options);
  const fail=key=>{throw Error(retractText(key,options.uiLanguage??options.language));};
  const method=options.retractMethod??'clearanceHeight',data=options.machineReturn;
  if(post.custom||post.id==='estlcam'||!nativeRetractMethods(post.id).includes(method)||options.retractMethod===null)fail('unsupported');
@@ -62,8 +64,18 @@ export function* positionedNativeLines(makeLines,result,post,options,origin){
  // even the lower, programmed plane must clear ALL padded fixtures on
  // the way back down. A local avoidance certificate is insufficient.
  if(fixtures.some(f=>safe+oz<=f.z+f.height+f.clearance+1e-8))fail('blocked');
- const end=post.id==='linuxcnc'?'M2':'M30',atSafe='G0 Z'+safe.toFixed(3);
- const up=method==='G53'?['G53 G0 Z'+parkZ.toFixed(3)]:method==='G28'?['G91','G28 Z0','G90']:[];
+ const end=post.id==='linuxcnc'?'M2':'M30',atSafe='G0 Z'+format.z(safe);
+ const up=method==='G53'?['G53 G0 Z'+format.z(parkZ)]:method==='G28'?['G91','G28 Z0','G90']:[];
+ // All setup, fixture and travel limits still use millimetres. Check the
+ // actual encoded parking coordinates against both end stops.
+ if(format.inch&&method==='G53'){
+  const mm=Number(format.z(parkZ))*25.4;
+  if(mm<ref.minZ-1e-8||mm>ref.maxZ+1e-8)fail('travel');
+  if(data.end==='park')for(const axis of ['X','Y']){
+   const target=Number(format.xyz(ref.parkXY[axis.toLowerCase()]))*25.4;
+   if(target<ref.parkXY['min'+axis]-1e-8||target>ref.parkXY['max'+axis]+1e-8)fail('invalid');
+  }
+ }
  const pause=post.id==='grbl'||post.id==='linuxcnc'||post.id==='fluidnc'?'G4 P0.01':'G4 P1';
  const inner={...options,retractMethod:'clearanceHeight',machineReturn:undefined};
  // This only recognizes the closed vocabulary of the native generators.
@@ -87,7 +99,7 @@ export function* positionedNativeLines(makeLines,result,post,options,origin){
     if(data.end!=='none'){
      // Complete Z before enabling XY, even on a blending controller.
      yield pause;
-     yield data.end==='first'?firstXY:'G53 G0 X'+ref.parkXY.x.toFixed(3)+' Y'+ref.parkXY.y.toFixed(3);
+     yield data.end==='first'?firstXY:'G53 G0 X'+format.xyz(ref.parkXY.x)+' Y'+format.xyz(ref.parkXY.y);
     }
     ended=true;
    }else if(line==='M5')stopped=true;
@@ -102,7 +114,7 @@ export function* positionedNativeLines(makeLines,result,post,options,origin){
      started=true;
     }
     if(machine&&line.includes('Z')){
-     const z=Number(/(?:^| )Z(-?\d+(?:\.\d+)?)(?: |$)/.exec(line)?.[1]);
+     const z=Number(/(?:^| )Z(-?\d+(?:\.\d+)?)(?: |$)/.exec(line)?.[1])*(format.inch?25.4:1);
      if(!Number.isFinite(z))fail('motion');
      if(ref){
       minZero=Math.max(minZero,ref.minZ-z);
@@ -111,7 +123,7 @@ export function* positionedNativeLines(makeLines,result,post,options,origin){
      }
     }
     if(!firstXY&&/[XY]/.test(line)){
-     if(!retracted||!/^G0 X-?\d+\.\d{3} Y-?\d+\.\d{3}$/.test(line))fail('motion');
+     if(!retracted||!(format.inch?/^G0 X-?\d+\.\d{8} Y-?\d+\.\d{8}$/:/^G0 X-?\d+\.\d{3} Y-?\d+\.\d{3}$/).test(line))fail('motion');
      firstXY=line;
     }
     retracted=line===atSafe;

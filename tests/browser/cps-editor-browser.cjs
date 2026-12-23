@@ -268,6 +268,16 @@ const {pathToFileURL}=require('node:url');
    const dialect=$('#ofpost-cps-dialect');
    assert.equal(await dialect.inputValue(),name);
    assert.match(await dialect.locator('option:checked').innerText(),/XYZ/);
+   const inchCapable=name==='mach3mill'||name==='grbl';
+   assert.equal(await $('#ofpost-output-unit option[value=in]').evaluate(o=>o.disabled),!inchCapable);
+   if(inchCapable){
+    await $('#ofpost-output-unit').selectOption('in');
+    await sample.waitFor();
+    assert.match(await sample.textContent(),/\bG20\b/);
+    await $('#ofpost-output-unit').selectOption('mm');
+    await sample.waitFor();
+    assert.equal(await sample.textContent(),example);
+   }
    if(filename==='estlcam.cps'){
     const arcs=dialog.locator('[data-field="?arcs"]');
     assert(await arcs.isEnabled());
@@ -307,6 +317,19 @@ const {pathToFileURL}=require('node:url');
    assert.match(original,/\bF800\b/);
    assert.deepEqual(data,Buffer.from(original));
    await $('#close').click();
+   assert.equal(await $('#output-unit option[value=in]').evaluate(o=>o.disabled),!inchCapable,
+    [filename,await $('#output-unit').evaluate(select=>select.outerHTML),await $('#post-processor-modes').textContent(),await $('#status').textContent(),...errors].join('\n'));
+   if(inchCapable){
+    await $('#output-unit').selectOption('in');
+    const imperial=await codePreview();
+    assert.match(imperial,/\bG20\b/);
+    assert.doesNotMatch(imperial,/\bG21\b/);
+    originalApproach(imperial,name,.2363);
+    await $('#close').click();
+    assert.deepEqual(await exportOriginal(),Buffer.from(imperial));
+    await $('#output-unit').selectOption('mm');
+    assert.deepEqual(await exportOriginal(),data);
+   }
    if(filename!=='conditional.cps'){
     const coolant=$('#post-coolant');
     assert(await coolant.isVisible());

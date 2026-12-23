@@ -29,6 +29,35 @@ const defaults={
  speed:'S{rpm}',spindleCW:'M3',spindleCCW:'M4',stop:'M5',flood:'M8',mist:'M7',coolantOff:'M9',
  origin:'{workOffset}',planeXY:'G17',planeXZ:'G18',planeYZ:'G19'
 };
+// Version 1 recipes remain metric-only, byte-for-byte, until the user opts in.
+// Adapt the *template* just once in the editor. No generated NC is rewritten.
+const unitSlots=['programStart','afterTool','setupChange','operationStart'];
+export function profileUnitDefaults(p){
+ const siemens=/(?:^|\s)G0*710(?=\s|$)/i.test(p.templates.programStart);
+ return {metric:true,inch:false,mmCode:siemens?'G710':'G21',inchCode:siemens?'G700':'G20',
+  inchDecimals:8,inchFeedDecimals:8,...p.units};
+}
+export function configureProfileUnits(p,patch){
+ if(p.cps)fail('CPS');
+ const original=profileUnitDefaults(p),units={...original,...patch},templates={...p.templates};
+ if(!p.units){
+  // Map only a known metric word in an allowed event. An ambiguous start
+  // must be fixed by the author and will not pass validation or export.
+  for(const key of unitSlots)templates[key]=templates[key].replace(/(^|\s)G0*(21|710)(?=\s|$)/gi,
+    (match,space,code)=>'G'+code===original.mmCode?space+'{unit}':match);
+  if(!templates.programStart.includes('{unit}'))templates.programStart+='\n{unit}';
+ }
+ return {...p,units,templates};
+}
+function checkedUnits(value){
+ const keys=['metric','inch','mmCode','inchCode','inchDecimals','inchFeedDecimals'];
+ shape(value,keys,'units');
+ const {metric,inch,mmCode,inchCode,inchDecimals,inchFeedDecimals}=value;
+ if(typeof metric!=='boolean'||typeof inch!=='boolean'||!(metric||inch))fail('units','selectUnit');
+ if(!(mmCode==='G21'&&inchCode==='G20'||mmCode==='G710'&&inchCode==='G700'))fail('units','unitPair');
+ for(const n of [inchDecimals,inchFeedDecimals])if(!Number.isInteger(n)||n<4||n>9)fail('units','4 – 9');
+ return {metric,inch,mmCode,inchCode,inchDecimals,inchFeedDecimals};
+}
 const rootVars=['programName','programNumber'],common=[...rootVars,'rpm','tool','toolName','diameter','lengthOffset','cuttingEdge','safeZ','workOffset','operationName'];
 const coords=['x','y','z'],moves=['rapid','linear','ramp','retract','cw','ccw','index'];
 export const templateVariables=Object.fromEntries(Object.keys(defaults).map(key=>{
@@ -36,7 +65,8 @@ export const templateVariables=Object.fromEntries(Object.keys(defaults).map(key=
   retract:['z'],cw:[...coords,'i','j','k','radius','feed'],ccw:[...coords,'i','j','k','radius','feed'],
   dwell:['dwell'],preselect:['nextTool','nextToolName']})[key]??[];
  const frame=['fileStart','fileEnd','programStart','programEnd'].includes(key);
- return [key,frame?rootVars:moves.includes(key)?extra:[...common,...extra,...(['operationStart','beforeTool','toolChange','afterTool','operationEnd'].includes(key)?['nextTool','nextToolName']:[])]];
+ const vars=frame?rootVars:moves.includes(key)?extra:[...common,...extra,...(['operationStart','beforeTool','toolChange','afterTool','operationEnd'].includes(key)?['nextTool','nextToolName']:[])];
+ return [key,unitSlots.includes(key)?[...vars,'unit']:vars];
 }));
 export function genericProfile(){return {...fields,templates:{...defaults}};}
 function toolPattern(p){
@@ -84,7 +114,7 @@ function validateBlock(key,source,p){
  // hiding motion words, file access or substituted instructions.
  if(/[<>\\\x60#$\[\]]|(?:javascript|function|eval|import|require|exec|while|goto|call|m98|m99)\b/i.test(text))fail(key,'unsupported expression');
  const literal=text.replace(/\{([A-Za-z]+)\}/g,(_,v)=>{
-  if(!templateVariables[key].includes(v))fail(key,'{'+v+'} unavailable');
+  if(!templateVariables[key].includes(v)||v==='unit'&&!p.units)fail(key,'{'+v+'} unavailable');
   return '@';
  });
  if(/[{}]/.test(literal))fail(key,'invalid variable');
@@ -97,6 +127,17 @@ function validateBlock(key,source,p){
  // instructions (STOPRE, L, CR=, etc.) and reordered template words.
  const numericWords=Array.from(literal.matchAll(/([GM])(\d+(?:\.\d+)?)/gi),m=>m[1].toUpperCase()+Number(m[2]));
  const has=(...codes)=>numericWords.some(c=>codes.includes(c));
+ // Unit mode is a state transition. A literal in a later sequence must
+ // never override the selected units (including compact or padded codes).
+ const normalized=literal.replace(/\s+/g,'');
+ const unitWords=[...normalized.matchAll(/G=?[+]?(\d+(?:\.\d+)?)/ig)].map(m=>Number(m[1]));
+ if(unitWords.some(n=>[20,700,70].includes(n)||p.units&&[21,710,71].includes(n)))fail(key,'unitPair');
+ if(p.units){
+  if(/G\s*=?\s*[+\-]?[.\d]*@/i.test(literal))fail(key,'unitPair');
+  if(text.includes('{unit}')&&!/(?:^|\s)\{unit\}(?=\s|$)/.test(text)||text.split('{unit}').length>2)fail(key,'unitPair');
+  // A literal blend distance or feed would be interpreted at two scales.
+  if(p.units.inch&&(/G0*64(?:[PQ][=+\-.\d])/i.test(normalized)||key!=='dwell'&&/F=?[+\-]?[.\d]/i.test(normalized)))fail(key,'unitLiteral');
+ }
  if(has('G20','G91','G53','G28','G30','G92','G10','G41','G42','M98','M99','G95','G96','G52','G68','G51','G81','G82','G83','G84','G33','G33.1'))fail(key,'unsafe mode or coordinate override');
  if(has('G54','G55','G56','G57','G58','G59','G59.1','G59.2','G59.3'))fail(key,'{workOffset}');
  if(has('G90.1')&&p.arcMode!=='absolute'||has('G91.1')&&p.arcMode!=='incremental')fail(key,'arcMode');
@@ -139,7 +180,7 @@ function validateBlock(key,source,p){
  return text;
 }
 export function validateProfile(input){
- shape(input,[...Object.keys(fields),'id','templates','cps'],'profile');
+ shape(input,[...Object.keys(fields),'id','templates','cps','units'],'profile');
  const p={};
  for(const [key,value] of Object.entries(fields)){
   const v=input[key];
@@ -167,6 +208,10 @@ export function validateProfile(input){
  if(p.preselect&&p.toolMode!=='automatic')fail('preselect');
  if(p.arcMode==='radius'&&p.maxSweep>180||p.fullCircles&&(p.arcMode==='radius'||p.maxSweep<360))fail('maxSweep / fullCircles');
  if(p.arcs&&!(p.xy||p.xz||p.yz))fail('XY / XZ / YZ');
+ if(Object.hasOwn(input,'units')){
+  if(Object.hasOwn(input,'cps'))fail('units','CPS');
+  p.units=checkedUnits(input.units);
+ }
  customToolAliases(p);
  shape(input.templates,Object.keys(defaults),'templates');
  const t=p.templates={};
@@ -176,6 +221,7 @@ export function validateProfile(input){
   for(const v of vars)if(!t[key].includes('{'+v+'}'))fail(key,'missing {'+v+'}');
  }
  for(const k of ['programStart','programEnd','feedOn','stop','planeXY',p.spindle==='cw'?'spindleCW':'spindleCCW'])need(k);
+ if(p.units)need('programStart','unit');
  need('origin','workOffset');need('speed','rpm');need('dwell','dwell');
  need('rapid',...coords);need('retract','z');
  for(const k of ['ramp','linear'])need(k,...coords,'feed',...(p.simultaneous?['a']:[]));
@@ -207,13 +253,13 @@ export function validateProfile(input){
 }
 export function serializeProfile(input){
  const {id,...profile}=validateProfile(input);
- return JSON.stringify({format:'oficina-cam-post',version:profile.cps?2:1,profile},null,2);
+ return JSON.stringify({format:'oficina-cam-post',version:profile.cps?2:profile.units?3:1,profile},null,2);
 }
 export function parseProfile(raw){
  if(typeof raw!=='string'||raw.length>2097152)fail('.ofpost');
  const data=JSON.parse(raw.replace(/^\ufeff/,''));
  shape(data,['format','version','profile'],'.ofpost');
- if(data.format!=='oficina-cam-post'||data.version!==(data.profile?.cps?2:1)||data.version===1&&raw.length>131072||data.profile?.id!==undefined)fail('.ofpost','format / version');
+ if(data.format!=='oficina-cam-post'||data.version!==(data.profile?.cps?2:data.profile?.units?3:1)||data.version!==2&&raw.length>131072||data.profile?.id!==undefined)fail('.ofpost','format / version');
  return validateProfile(data.profile);
 }
 const revisions=new Map();
@@ -221,7 +267,7 @@ function remember(p){
  if(!p.id)fail('id');
  const cached=revisions.get(p.id);
  if(cached&&JSON.stringify(cached)!==JSON.stringify(p))fail('id','revision conflict');
- if(!cached){if(p.cps)freezeCpsData(p.cps);Object.freeze(p.templates);revisions.set(p.id,Object.freeze(p));}
+ if(!cached){if(p.cps)freezeCpsData(p.cps);if(p.units)Object.freeze(p.units);Object.freeze(p.templates);revisions.set(p.id,Object.freeze(p));}
  return revisions.get(p.id);
 }
 export function customRevision(profile,id){

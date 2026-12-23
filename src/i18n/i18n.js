@@ -133,16 +133,37 @@ function i18nProtectedText(node){
  }
  return false;
 }
+// Translate and format measurements in a single pass. Both views must use
+// the original text, even when the project and the language change together.
+let i18nMeasureRenderer=null;
+export function setMeasureRenderer(render){
+ i18nMeasureRenderer=render;
+ for(const root of i18nRoots)translateDOM(root);
+}
 function i18nTranslateNode(node){
- if(node.nodeType!==3||i18nProtectedText(node))return;const value=node.nodeValue??'',old=i18nTextSources.get(node),source=old&&value===old.output?old.source:value;
- const prefix=node.parentElement?.getAttribute?.('data-i18n-prefix'),translated=prefix&&source.startsWith(prefix)?i18nDisplayText(prefix)+source.slice(prefix.length):i18nDisplayText(source);
- i18nTextSources.set(node,{source,output:translated});if(value!==translated)node.nodeValue=translated;
+ if(node.nodeType!==3)return;
+ const skip=i18nProtectedText(node),old=i18nTextSources.get(node);
+ if(skip&&!i18nMeasureRenderer&&!old)return;
+ const value=node.nodeValue??'',source=old&&value===old.output?old.source:value,element=node.parentElement;
+ const prefix=element?.getAttribute?.('data-i18n-prefix');
+ const translated=skip?source:prefix&&source.startsWith(prefix)?i18nDisplayText(prefix)+source.slice(prefix.length):i18nDisplayText(source);
+ const output=i18nMeasureRenderer&&!prefix?i18nMeasureRenderer(translated,element,skip,source):translated;
+ if(skip&&output===source)i18nTextSources.delete(node);
+ else i18nTextSources.set(node,{source,output});
+ if(value!==output)node.nodeValue=output;
 }
 const i18nTranslatedAttributes=['title','aria-label','aria-description','placeholder','data-tooltip'];
 function i18nTranslateAttributes(node){
  if(node.nodeType!==1||(i18nProtectedIds.has(node.id)&&!['input','textarea'].includes(node.tagName?.toLowerCase()))||(node.tagName?.toLowerCase()==='option'&&i18nProtectedText(node))||node.closest?.('[data-i18n-skip],pre,code,script,style'))return;
  let records=i18nAttributeSources.get(node);if(!records){records=new Map();i18nAttributeSources.set(node,records);}
- for(const name of i18nTranslatedAttributes){if(!node.hasAttribute(name)){records.delete(name);continue;}const value=node.getAttribute(name),old=records.get(name),source=old&&value===old.output?old.source:value,action=!node.hasAttribute('data-i18n-authored')&&(node.classList?.contains('operation-node')||node.closest?.('.program-row'))&&/^(Editar|Selecionar|Subir|Descer|Remover) (.+)$/s.exec(source),output=action?translateText(action[1])+' '+action[2]:i18nDisplayText(source);records.set(name,{source,output});if(value!==output)node.setAttribute(name,output);}
+ for(const name of i18nTranslatedAttributes){
+  if(!node.hasAttribute(name)){records.delete(name);continue;}
+  const value=node.getAttribute(name),old=records.get(name),source=old&&value===old.output?old.source:value;
+  const action=!node.hasAttribute('data-i18n-authored')&&(node.classList?.contains('operation-node')||node.closest?.('.program-row'))&&/^(Editar|Selecionar|Subir|Descer|Remover) (.+)$/s.exec(source);
+  const translated=action?translateText(action[1])+' '+action[2]:i18nDisplayText(source);
+  const output=i18nMeasureRenderer&&!action?i18nMeasureRenderer(translated,node,false,source):translated;
+  records.set(name,{source,output});if(value!==output)node.setAttribute(name,output);
+ }
 }
 export function translateDOM(root=globalThis.document){
  if(!root)return;i18nTranslateNode(root);i18nTranslateAttributes(root);const doc=root.ownerDocument??root;
