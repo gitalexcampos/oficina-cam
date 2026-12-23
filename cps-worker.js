@@ -3744,6 +3744,36 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
     const unsupported = (key) => fail("Unsupported: " + key);
     const number = (n) => Number.isFinite(n) ? n : fail("Invalid number");
     const units = { MM: 1, IN: 2, X: 0, Y: 1, Z: 2, A: 3, B: 4, C: 5, DEG: 180 / Math.PI, RAD: Math.PI / 180, SP: " ", EOL: "\n" };
+    const inch = config.outputUnit === "in", outputUnit = inch ? units.IN : units.MM;
+    if (config.outputUnit !== void 0 && !inch && config.outputUnit !== "mm") unsupported("unit");
+    if (inch) {
+      const scale = (item, keys) => {
+        for (const key of keys) if (item?.[key] !== void 0) item[key] = number(item[key]) / 25.4;
+      };
+      scale(config.returnAxes, ["x", "y", "z"]);
+      const dimensions = ["x", "y", "z", "i", "j", "k", "radius", "feed"];
+      for (const section of raw) {
+        if (section.rotary) unsupported("G20 \xB7 XYZ");
+        scale(section.values, ["safeZ", "diameter"]);
+        scale(section, [
+          "flute",
+          "feed",
+          "plunge",
+          "cornerRadius",
+          "shankDiameter",
+          "bodyLength",
+          "reach",
+          "tipDiameter",
+          "drillTipDiameter",
+          "threadPitch",
+          "toleranceMM"
+        ]);
+        for (const event2 of section.events) {
+          if (event2.type === "inverseOn" || event2.type === "index" || event2.a !== void 0) unsupported("G20 \xB7 XYZ");
+          scale(event2, dimensions);
+        }
+      }
+    }
     const constants = {
       CAPABILITY_MILLING: 1,
       CAPABILITY_TURNING: 2,
@@ -3883,6 +3913,11 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
       if (unit === units.IN) return number(value) * 25.4;
       unsupported("unit");
     }
+    function convert(value, from, scale) {
+      if (from !== units.MM && from !== units.IN) unsupported("unit");
+      if (from === outputUnit) return number(value);
+      return inch ? number(value) / scale : number(value) * scale;
+    }
     const toRad = (n) => number(n) * units.RAD, toDeg = (n) => number(n) * units.DEG;
     function createFormat(options = {}) {
       const f = { ...options.inherit?.specifiers, ...options };
@@ -4008,9 +4043,14 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
     const props = () => typeof properties === "undefined" ? {} : properties;
     const definitions = () => typeof propertyDefinitions === "undefined" ? {} : propertyDefinitions;
     const current = /* @__PURE__ */ Object.create(null);
+    function propertyValue(id, value) {
+      if (!inch) return value;
+      const item = props()[id], spec = item && typeof item === "object" ? item : definitions()[id];
+      return spec?.type === "feed" || spec?.type === "spatial" ? number(value) / 25.4 : value;
+    }
     function getProperty(id, fallback) {
       if (own(current, id)) return current[id];
-      if (own(overrides, id)) return overrides[id];
+      if (own(overrides, id)) return propertyValue(id, overrides[id]);
       const list = props();
       if (!own(list, id)) return fallback;
       const item = list[id];
@@ -4032,6 +4072,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
         const type = { real: "number", spatial: "number", angle: "number", feed: "number", float: "number", int: "integer" }[rawType] ?? rawType;
         if (!["number", "integer", "string", "boolean", "enum"].includes(type)) unsupported("Property \xB7 " + id + " / " + rawType);
         const row = { id, type, title: String(spec.title ?? id), description: String(spec.description ?? ""), value };
+        if (rawType === "feed" || rawType === "spatial") row.measure = rawType;
         if (type === "enum") row.values = (spec.values ?? []).map((v) => {
           const key = typeof v === "object" ? v.id : v;
           return { id: key, title: String(v.title ?? key) };
@@ -4181,7 +4222,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
       const tipDiameter = kind === "drill" ? s.drillTipDiameter : kind === "barrel" || kind === "vbit" ? s.tipDiameter : 0;
       return {
         type,
-        unit: units.MM,
+        unit: outputUnit,
         number: v.tool,
         toolId: String(v.tool),
         diameter: v.diameter,
@@ -4278,6 +4319,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
         "operation-comment": v.operationName,
         "operation-strategy": s.operation,
         "operation:tool_feedCutting": s.feed,
+        "operation:tolerance": s.toleranceMM,
         "operation:tool_feedPlunge": s.plunge,
         "operation:tool_spindleSpeed": v.rpm
       };
@@ -4429,7 +4471,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
     }
     const noAccess = (id) => () => unsupported(id);
     Object.assign(g, units, constants, {
-      unit: units.MM,
+      unit: outputUnit,
       programName: String(config.programName ?? "OFICINA"),
       programNumber: config.programNumber ?? 1001,
       programComment: "",
@@ -4457,7 +4499,9 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
       Table,
       Range,
       spatial,
-      toPreciseUnit: spatial,
+      toPreciseUnit: (value, from) => convert(value, from, 25.4),
+      toUnit: (value, from) => convert(value, from, 25),
+      getOutputUnit: () => outputUnit,
       toRad,
       toDeg,
       getCommandString: (id) => commands[id] ?? unsupported("Command \xB7 " + id),
@@ -4568,7 +4612,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
     }
     function inspect() {
       if (!(capabilities & constants.CAPABILITY_MILLING)) unsupported("Only milling");
-      if (g.unit !== units.MM) unsupported("Only metric milling");
+      if (g.unit !== outputUnit) unsupported("CPS changed the output unit");
       const handlers = Object.entries(callbacks()).filter(([, fn]) => fn).map(([id]) => id);
       for (const key of ["onOpen", "onSection", "onRapid", "onLinear", "onClose"]) if (!handlers.includes(key)) warn("Missing " + key + "()");
       if (typeof onCycle === "function" || typeof onCyclePoint === "function") warn("Drilling cycles expanded to motion records");
@@ -4585,7 +4629,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
       if (!sections.length) fail("No sections");
       inspect();
       if (size) fail("Output outside callbacks");
-      for (const [id, value] of Object.entries(overrides)) setProperty(id, value);
+      for (const [id, value] of Object.entries(overrides)) setProperty(id, propertyValue(id, value));
       if (!["none", false, 0].includes(getProperty("useSubroutines", "none"))) unsupported("subprograms");
       const handlers = callbacks();
       function call(id, ...args) {
@@ -4597,6 +4641,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
           const site = String(error?.stack ?? "").split("\n").find((row) => row.includes("import.cps:"));
           fail(id + " \xB7 " + String(error?.message ?? error).slice(0, 160) + (site ? " \xB7 " + site.trim() : ""));
         }
+        if (g.unit !== outputUnit) unsupported("CPS changed the output unit");
         if (result && typeof result.then === "function") unsupported("Async " + id);
       }
       function motion(e) {
@@ -4628,7 +4673,7 @@ Z\x8B\0mm\0\xCF~6\0	\xCB'\0FO\xB7\0\x9Ef?\0-\xEA_\0\xBA'u\0\xE5\xEB\xC7\0={\xF1
           if (e.plane !== "xy" || a !== void 0 || e.radius !== void 0) unsupported("Only XY incremental I/J arcs");
           if (typeof allowedCircularPlanes === "number" && !(allowedCircularPlanes & 1 << constants.PLANE_XY)) unsupported("XY arcs");
           if (e.helical && typeof allowHelicalMoves !== "undefined" && !allowHelicalMoves) unsupported("Helix");
-          const c = center(), radius = Vector.diff(c, pos).length;
+          const c = center(), radius = Vector.diff(c, pos).length * (inch ? 25.4 : 1);
           if (typeof minimumCircularRadius === "number" && radius < minimumCircularRadius - 1e-7 || typeof maximumCircularRadius === "number" && radius > maximumCircularRadius + 1e-7 || typeof minimumCircularSweep === "number" && sweep() < minimumCircularSweep - 1e-7 || typeof maximumCircularSweep === "number" && sweep() > maximumCircularSweep + 1e-7) unsupported("CPS arc limits \xB7 switch to linear moves");
           call("onCircular", type === "cw", number(c.x), number(c.y), number(c.z), x, y, z, feed);
         } else if (a !== void 0) {

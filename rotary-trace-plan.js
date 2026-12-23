@@ -439,15 +439,24 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
  // Metadata and frozen moves are snapshots, independent of later UI edits.
  function* emit(context={}){
   const {ncTranslator,ncOperationName,ncToolName,language}=context;
+  const nc=context.format??{unit:'G21',xyz:mm,z:mm,feed:mm};
+  // Snapshotted annotation arguments are metric strings. Convert only
+  // physical dimensions; counts, tool IDs and angular values are invariant.
+  const lengths={dimensions:[0,1,2],tool:[2],taper:[0,2,3],reserves:[0,1],prep:[1],trimmed:[0,1],region:[1,2],rough:[0,1],finish:[0]};
   const tr=ncTranslator?.(language||'en',ncMessages)??((key,...args)=>ncMessages[key][1].replace(/\{(\d+)\}/g,(_,i)=>args[i]));
-  const comment=(...args)=>'('+tr(...args)+')';
+  const describe=(key,...values)=>{
+   if(!nc.inch||!lengths[key])return tr(key,...values);
+   for(const i of lengths[key])values[i]=nc.description(Number(values[i]));
+   return tr(key,...values).replace(/\bMM\b/g,'IN');
+  };
+  const comment=(...args)=>'('+describe(...args)+')';
   yield* [comment(fromStock?'roughTitle':finish?'finishTitle':'traceTitle'),
    ...(finish?[comment(fromStock?'stock':headers.some(op=>op.cutter==='tapered-ball')?'tapered':'ball'),
     ...(continuous?[comment('continuous')]:[])]:[]),
    comment('frame'),comment('inverse'),comment('start'),comment('change'),comment('dimensions',mm(diameter),mm(length),mm(safeZ)),
    ...(guard.axis?.exampleHardware?[]:[comment(guard.hardware?'hardware':'noHardware')]),
    ...(guard.outputWarning?[guard.warningFor?.(context)??guard.outputWarning]:[]),
-   'G21 G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+mm(safeZ),'G0 X0.000 Y0.000','G1 A0.00000 F'+rate];
+   nc.unit+' G17 G90 G94 G40 G49 G80','G54 G61','M5','G0 Z'+nc.z(safeZ),'G0 X'+nc.xyz(0)+' Y'+nc.xyz(0),'G1 A0.00000 F'+rate];
   let prior=-1,inverse=false;
   for(const m of moves){
    if(m.operationIndex!==prior){
@@ -458,7 +467,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
     yield comment('tool',op.tool,language?ncToolName(op.cutter,language):op.cutter,op.diameter);
     if(op.excluded)yield comment('exclusion');
     for(const note of op.notes)yield comment(...note);
-    if(op.stage)yield '('+tr(...op.stage)+(op.stage[0]==='rough'&&op.parameters.rotaryFinish.useRest?' / '+tr('rest'):'')+')';
+    if(op.stage)yield '('+describe(...op.stage)+(op.stage[0]==='rough'&&op.parameters.rotaryFinish.useRest?' / '+tr('rest'):'')+')';
     if(op.windows.length){
      yield comment('regions');
      for(const window of op.windows)yield comment(...window);
@@ -467,7 +476,7 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
     if(op.change){
      if(op.tool===headers[prior].tool)yield comment('same');
      yield 'T'+op.tool+' M6';
-     yield 'G21 G17 G90 G94 G40 G49 G80';yield 'G54 G61';yield 'G0 Z'+mm(safeZ);
+     yield nc.unit+' G17 G90 G94 G40 G49 G80';yield 'G54 G61';yield 'G0 Z'+nc.z(safeZ);
     }
     yield 'S'+op.rpm+' M3';yield 'G4 P3';prior=m.operationIndex;
    }
@@ -475,19 +484,19 @@ export function createCylindricalProgram(entries,machine,kit,engine,lang='en',po
    const [x,,z,a]=m.b;
    if(m.kind==='cut'){
     if(!inverse){yield 'G93';inverse=true;}
-    yield 'G1 X'+mm(x)+(finish?' Z'+mm(z):'')+' A'+deg(a)+' F'+m.feed.toFixed(6);
+    yield 'G1 X'+nc.xyz(x)+(finish?' Z'+nc.z(z):'')+' A'+deg(a)+' F'+m.feed.toFixed(6);
    }else{
     if(inverse){yield 'G94';inverse=false;}
-    if(m.kind==='rapid')yield m.a[2]!==z?'G0 Z'+mm(z):'G0 X'+mm(x);
+    if(m.kind==='rapid')yield m.a[2]!==z?'G0 Z'+nc.z(z):'G0 X'+nc.xyz(x);
     else if(m.kind==='index')yield 'G1 A'+deg(a)+' F'+mm(m.feed);
-    else yield 'G1 Z'+mm(z)+' F'+mm(m.feed);
+    else yield 'G1 Z'+nc.z(z)+' F'+nc.feed(m.feed);
    }
   }
   yield 'G94';yield 'M5';yield 'M30';
  }
  function lines(options={}){
   if(post?.custom)throw Error('Use o exportador de pós-processadores personalizados.');
-  if(!post&&options.manualPause!==true&&!options.language&&options.machineReturn==null&&(options.retractMethod===undefined||options.retractMethod==='clearanceHeight'))return emit();
+  if(!post&&(options.outputUnit===undefined||options.outputUnit==='mm')&&options.manualPause!==true&&!options.language&&options.machineReturn==null&&(options.retractMethod===undefined||options.retractMethod==='clearanceHeight'))return emit();
   return engine.postRotaryLines(emit,post??engine.getPostProcessor(postProcessor),operations,engine,
    post?.id==='masso'?{...options,massoMotion:{safeZ}}:options);
  }
