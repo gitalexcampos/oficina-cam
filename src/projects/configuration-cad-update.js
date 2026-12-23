@@ -2,6 +2,7 @@ import {profileLineSources} from '../ui/profile-line-ui.js';
 import {stepParallelFacesForModel,stepPocketFloorsForModel,stepPocketFloorAt,stepHolesForModel,stepProfilesForModel,matchSTEPProfile} from '../importers/step-profiles.js';
 import {drillHoleFromProfile,detectedDrillProfile} from '../cam/2d/drilling.js';
 import {selectedCADProfiles,cadProfileParameters} from '../cam/2d/profile-2d.js';
+import {chamferCADId} from '../cam/2d/chamfer-geometry.js';
 import {remapProjectRegions} from './project-regions.js';
 import {leadPositionRefs} from '../cam/leads/options.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
@@ -15,12 +16,43 @@ import {checkAssemblyBudget} from './project.js';
 // only for this one replacement and orientation.
 export function remapConfigurationRegions(previousModel,previousOriginal,previousSource,rotated,m,source){
  let profiles,previousDrilling,nextDrilling,pocketFloors,parallelFaces;
+ function retainedProfiles(previous){
+  if(!previous.length||!source?.step)return [];
+  if(!profiles){try{profiles=stepProfilesForModel(source,m,rotated);}catch{profiles=[];}}
+  const matches=previous.map(profile=>matchSTEPProfile(profile,profiles));
+  const counts=new Map();
+  for(const match of matches)if(match)counts.set(match,(counts.get(match)??0)+1);
+  return matches.filter(match=>counts.get(match)===1);
+ }
+ function remapChamfer(parameters,region){
+  const previous=parameters.areaMode==='cad-profile'?selectedCADProfiles(parameters):[],kept=retainedProfiles(previous);
+  const before=parameters.profileLines??[],lines=[];
+  // Revalidate each directed pick in both source frames. An unchanged ID is
+  // not proof that either the endpoints or the interior of an arc survived.
+  for(const line of before)try{
+   const original=profileLineSources(previousModel,{source:previousSource,original:previousOriginal,includeArcs:true},[line]);
+   const [current]=profileLineSources(rotated,{source,original:m,includeArcs:true},original);
+   lines.push(current);
+  }catch{/* Keep independent, verified picks available for review. */}
+  const updated={...region.parameters,...cadProfileParameters(kept)};
+  if(lines.length){
+   updated.profileLines=lines;
+   if(!kept.length)updated.areaMode='model-lines';
+  }
+  const selected=new Set([...kept.map(chamferCADId),...lines.map(line=>line.id)]);
+  const sides=(parameters.chamferSides??[]).filter(({id})=>selected.has(id));
+  if(sides.length)updated.chamferSides=structuredClone(sides);
+  const keptCount=kept.length+lines.length,lostCount=previous.length+before.length-keptCount;
+  const needsAreaReview=lostCount>0||sides.length<(parameters.chamferSides?.length??0)||!keptCount&&region.needsAreaReview;
+  return {parameters:updated,needsAreaReview,keptCount,lostCount};
+ }
  function remap(parameters){
   const region=remapProjectRegions(previousModel,rotated,parameters);
   if(Object.hasOwn(region.parameters,'zPrecleared'))region.parameters.zPrecleared=false;
   // STEP face matching replaces the mesh review flag. Preserve any pending
   // lead review independently, even if the face itself is still available.
   const reviewLeads=region.parameters.leads?.enabled&&leadPositionRefs(region.parameters.leads).some(ref=>ref.id==='review');
+  if(parameters.operation==='chamfer'&&['model-lines','cad-profile'].includes(parameters.areaMode))return remapChamfer(parameters,region);
   if(parameters.areaMode==='model-lines'){
    const before=parameters.profileLines??[];
    try{
@@ -89,11 +121,7 @@ export function remapConfigurationRegions(previousModel,previousOriginal,previou
   if(parameters.areaMode!=='cad-profile'||!source?.step)return region;
   const previous=selectedCADProfiles(parameters);
   if(!previous.length)return region;
-  if(!profiles){try{profiles=stepProfilesForModel(source,m,rotated);}catch{profiles=[];}}
-  const matches=previous.map(profile=>matchSTEPProfile(profile,profiles));
-  const counts=new Map();
-  for(const match of matches)if(match)counts.set(match,(counts.get(match)??0)+1);
-  const kept=matches.filter(match=>counts.get(match)===1);
+  const kept=retainedProfiles(previous);
   const manual=parameters.profileTabs&&parameters.profileTabPosition==='manual',lostCount=previous.length-kept.length+(manual?1:0);
   return {...region,parameters:{...region.parameters,...cadProfileParameters(kept)},needsAreaReview:lostCount>0,lostCount,keptCount:kept.length};
  }
@@ -120,7 +148,7 @@ function refreshedAssembly(state,sourceId,model,source){
   throw Object.assign(Error('assembly.invalidLayout'),{code:'assembly.invalidLayout'});
  const root=assembly.sources[0],legacy=!Array.isArray(state.draft.parameters.assemblyIds);
  function remap(parameters){
-  const {param,review}=updateAssemblyParameters(parameters,assembly,{legacy});
+  const {param,review}=updateAssemblyParameters(parameters,assembly,{legacy,previous:layout});
   // Older layouts do the margin / fixture migration on first activation.
   if(legacy)delete param.assemblyIds;
   if(Object.hasOwn(param,'zPrecleared'))param.zPrecleared=false;

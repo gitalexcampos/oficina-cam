@@ -27,24 +27,33 @@ export function initChamferUI(invalidate){
   'limitTopRef','limitTopOffset','limitBottomRef','limitBottomOffset','areaMode','top']){
   field(id)?.addEventListener('input',()=>{field('chamferPrepared').checked=false;},true);
  }
+ field('chamfer-auto-fields').addEventListener('input',update);
  field('chamferLineSide').addEventListener('change',update);
 }
 export function fillChamfer(p={}){
  for(const [key,value] of Object.entries(defaults))field(key).value=p[key]===null?'':String(p[key]??value);
  field('chamferDirection').value=p.millDirection??'climb';
  field('chamferLineSide').value=p.profileLineSide==='right'?'right':'left';
+ field('chamferAutoChain').checked=p.chamferAutoChain===true;
+ field('chamferAutoSide').checked=p.chamferAutoSide===true;
  field('chamferPrepared').checked=p.blankConfirmed===true;
 }
 export function readChamfer(){
  const p={chamferMode:field('chamferMode').value,chamferDimension:field('chamferDimension').value,
   profileLineSide:field('chamferLineSide').value,millDirection:field('chamferDirection').value,blankConfirmed:field('chamferPrepared').checked};
+ if(field('chamferAutoChain').checked)p.chamferAutoChain=true;
+ if(field('chamferAutoSide').checked)p.chamferAutoSide=true;
  for(const key of numberFields)p[key]=field(key).valueAsNumber;
  return p;
 }
-export function updateChamferUI(op,read,limits){
+export function updateChamferUI(op,read,limits,vector){
  const active=op==='chamfer';
  field('chamfer-controls').hidden=!active;
- field('chamfer-line-field').hidden=!active||!['model-lines','dxf-profile'].includes(field('areaMode').value);
+ field('chamfer-auto-fields').hidden=!active;
+ const autoSide=field('chamferAutoSide');
+ autoSide.disabled=vector;
+ if(vector)autoSide.checked=false;
+ field('chamfer-line-field').hidden=!active||autoSide.checked||!['model-lines','dxf-profile'].includes(field('areaMode').value);
  if(!active)return;
  const p=read(),width=p.chamferDimension==='width';
  field('chamferDepth').disabled=width;

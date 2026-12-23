@@ -168,7 +168,7 @@ export function assemblyCAD(layout,model){
   if(p.areaMode==='silhouette'&&p.silhouetteSide==='outside')return {triangles};
   return {triangles,obstacleTriangles:projection(p.assemblyIds,cutoff)};
  }
- const api={hitPart,profiles,pocketFloors,contourAt,parallelAt,outline,parallel,validate,boundary,adaptive};
+ const api={partView:view,hitPart,profiles,pocketFloors,contourAt,parallelAt,outline,parallel,validate,boundary,adaptive};
  views.set(model,{layout,api});
  return api;
 }

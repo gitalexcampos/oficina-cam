@@ -63,7 +63,7 @@ function stepFaceKey(type,regions){
 export function readSTEPProfiles(text,translationMM,original,oriented,options){
  return profilesFromRecords(stepRecords(text),translationMM,original,oriented,options);
 }
-function profilesFromRecords(records,translationMM,original,oriented,{detectLines=false,detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
+function profilesFromRecords(records,translationMM,original,oriented,{detectLines=false,includeArcs=false,detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(detectAdaptiveFaces)detectParallelFaces=true;
  const scale=millimeterFactor(records);
  const transform=setupRotationTransform(original,oriented);
@@ -113,7 +113,8 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectLine
   let curve=records.get(support);
   if(['SURFACE_CURVE','SEAM_CURVE'].includes(curve?.type))curve=records.get(curve.params[1]);
   if(curve?.type==='LINE')return {curveId,start,end,points:[map(a),map(b)],identity:'L:'+quantized(a)+':'+quantized(b),kind:'line'};
-  if(detectLines)return null; // Never offer a chord sampled from a circular or spline edge.
+  // Full circles belong to closed profiles. Never pass a curve off as a line.
+  if(detectLines&&(!includeArcs||start===end||curve?.type!=='CIRCLE'||!['.T.','.F.'].includes(sense)))return null;
   if(curve?.type!=='CIRCLE')throw Error('O perfil contém uma curva diferente de linha ou arco circular.');
   const {center,normal,u,v}=axes(curve.params[1]),radius=Number(curve.params[2])*scale;
   if(!(radius>0&&radius<=10000))throw Error('Raio STEP inválido.');
@@ -121,15 +122,24 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectLine
   const alpha=angle(a),beta=angle(b),forward=(sense==='.T.')!==reverse,sign=forward?1:-1;
   const full=start===end,span=full?tau:((sign*(beta-alpha)%tau)+tau)%tau;
   if(span<1e-7)throw Error('Arco STEP sem extensão.');
-  const point=t=>center.map((x,i)=>x+radius*(Math.cos(t)*u[i]+Math.sin(t)*v[i]));
-  const step=Math.min(.15,2*Math.acos(Math.max(-1,1-.001/radius))),count=Math.ceil(span/step);
-  if(count>4096)throw Error('Curva STEP extensa demais.');
-  const points=Array.from({length:count+1},(_,i)=>map(i===0?a:i===count?b:point(alpha+sign*span*i/count)));
-  const mid=point(alpha+sign*span/2);
   const normalReference=map(center.map((x,i)=>x+normal[i]));
   const placedCenter=map(center);
   if(!allowTilted&&Math.abs(Math.abs(normalReference[2]-placedCenter[2])-1)>1e-8)throw Error('O arco CAD não é paralelo ao plano XY.');
+  if(detectLines&&Math.hypot(normalReference[0]-placedCenter[0],normalReference[1]-placedCenter[1])>1e-8)return null;
+  const point=t=>center.map((x,i)=>x+radius*(Math.cos(t)*u[i]+Math.sin(t)*v[i]));
+  // Keep the actual STEP vertices. Reserve their radial error in the 1 µm
+  // chord budget for individual arcs, even on the first and last spans.
+  const error=detectLines?Math.max(Math.hypot(...sub(point(alpha),a)),Math.hypot(...sub(point(beta),b))):0;
+  if(error>.0001)return null; // Same vertex tolerance as saved STEP arcs.
+  const step=Math.min(.15,2*Math.acos(Math.max(-1,1-(.001-error)/radius))),count=Math.max(detectLines?2:1,Math.ceil(span/step));
+  if(count>4096)throw Error('Curva STEP extensa demais.');
+  const points=Array.from({length:count+1},(_,i)=>map(i===0?a:i===count?b:point(alpha+sign*span*i/count)));
   const circle={center:placedCenter.slice(0,2),radius};
+  if(detectLines){
+   const sweep=sign*span*Math.sign(normalReference[2]-placedCenter[2]);
+   return {start,end,points,arc:{...circle,sweep}};
+  }
+  const mid=point(alpha+sign*span/2);
   const identity=quantized([...center,...normal.map(x=>Math.abs(x))]);
   return {curveId,start,end,points,circle,full,sweep:span,identity,arcIdentity:'A:'+quantized([...center,radius])+':'+quantized(mid),kind:'arc'};
  }
@@ -148,8 +158,8 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectLine
   for(const id of ids)try{
    const item=edge(id,false);
    if(!item||item.start===item.end)continue;
-   const [a,b]=item.points;
-   if(Math.abs(a[2]-b[2])<1e-7)lines.push({id:'step-'+id.slice(1),a,b});
+   const {points,arc}=item,a=points[0],b=points.at(-1);
+   if(points.every(q=>Math.abs(a[2]-q[2])<1e-7))lines.push({id:'step-'+id.slice(1),a,b,...(arc?{points,arc}:{})});
   }catch{/* Unsupported edge. */}
   return lines;
  }
@@ -479,9 +489,9 @@ function stepDataForModel(source,original,oriented,{detectHoles=false,detectPock
  cache.set(oriented,{source:source.step,profiles});
  return profiles;
 }
-export function stepLinesForModel(source,original,oriented){
+export function stepLinesForModel(source,original,oriented,{includeArcs=false}={}){
  if(!source?.step)return [];
- return profilesFromRecords(recordsForStep(source.step),source.step.translationMM,original,oriented,{detectLines:true});
+ return profilesFromRecords(recordsForStep(source.step),source.step.translationMM,original,oriented,{detectLines:true,includeArcs});
 }
 export function stepHolesForModel(source,original,oriented){
  return stepDataForModel(source,original,oriented,{detectHoles:true});

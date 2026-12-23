@@ -1,6 +1,8 @@
 import {detectCavity,selectedCavities} from '../cam/3d/cavity.js';
 import {isFinishingLeadOperation,leadGeometryKey,leadPositionRefs} from '../cam/leads/options.js';
 import {profileSilhouetteLoops,selectedCADProfiles} from '../cam/2d/profile-2d.js';
+import {chamferSelections} from '../cam/2d/chamfer-geometry.js';
+import {resolveMachiningLimits} from '../cam/engine.js';
 
 export function usesFinishingLinkOptimization(p){
  return p?.leads?.enabled===true&&isFinishingLeadOperation(p.operation)&&
@@ -89,7 +91,27 @@ function projectRegionsCavities(nextModel,selections){
  return {cavities:kept,kept:kept.length,lost};
 }
 
+// Rim identities depend on the entire loop and its cutting plane. Changed
+// face indices alone cannot establish whether a manual side still applies.
+export function reviewChamferRimSides(model,region){
+ const p=region.parameters;
+ if(p.operation!=='chamfer'||!p.chamferSides?.length||!['silhouette','faces','cavity'].includes(p.areaMode))return region;
+ const counts=new Map();
+ try{
+  const limits=resolveMachiningLimits(model.size,p);
+  for(const {id} of chamferSelections(model,p,{limits}))counts.set(id,(counts.get(id)??0)+1);
+ }catch{counts.clear();}
+ const kept=p.chamferSides.filter(({id})=>counts.get(id)===1);
+ if(kept.length!==p.chamferSides.length)region.needsAreaReview=true;
+ if(kept.length)p.chamferSides=kept;else delete p.chamferSides;
+ return region;
+}
+
 export function remapProjectRegions(previousModel,nextModel,parameters){
+ return reviewChamferRimSides(nextModel,remapRegionSelections(previousModel,nextModel,parameters));
+}
+
+function remapRegionSelections(previousModel,nextModel,parameters){
  const copy=structuredClone(parameters),mode=copy.areaMode??'stock';let keptCount=0,lostCount=0;
  // A silhouette is implicit and vector IDs can be recycled after an edit.
  // Keep the marker visible but require a fresh pick on the new geometry.
@@ -100,6 +122,7 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
  };
  if(mode==='model-lines'){
   lostCount=copy.profileLines?.length??0;copy.profileLines=[];
+  delete copy.cadProfile;delete copy.cadProfiles;delete copy.chamferSides;
   return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
  }
  // Clear inactive selections too: they refer to the old triangulation and must
@@ -119,6 +142,10 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
    return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount:1};
   }
  }
+ if(mode==='dxf-profile'&&copy.operation==='chamfer'&&(!previousModel.dxf||!nextModel.dxf)){
+  lostCount=copy.dxfProfileIds?.length??0;copy.dxfProfileIds=[];delete copy.chamferSides;
+  return {parameters:copy,needsAreaReview:true,keptCount,lostCount};
+ }
  if(mode==='dxf-profile'&&previousModel.dxf&&nextModel.dxf){
   // Vector IDs are segment positions. A different silhouette (even with the
   // same IDs) can invert a V-Carve region or move a manually placed tab.
@@ -133,12 +160,14 @@ export function remapProjectRegions(previousModel,nextModel,parameters){
   markLeadReview();
   lostCount=ids.length+tabs.length;
   copy.dxfProfileIds=[];
+  delete copy.chamferSides;
   if(copy.profileTabPoints)copy.profileTabPoints=[];
   return {parameters:copy,needsAreaReview:lostCount>0,keptCount,lostCount};
  }
  if(mode==='cad-profile'){
-  const lostCount=selectedCADProfiles(copy).length;
+  const lostCount=selectedCADProfiles(copy).length+(copy.profileLines?.length??0);
   delete copy.cadProfile;delete copy.cadProfiles;
+  delete copy.profileLines;delete copy.chamferSides;
   copy.profileTabPoints=[];
   return {parameters:copy,needsAreaReview:true,keptCount:0,lostCount};
  }
