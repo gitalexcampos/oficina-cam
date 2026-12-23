@@ -10,7 +10,7 @@ register('length',`
  originX originY originZValue marginX marginY top bottomMargin
  scallopHeight meshTolerance step allowance resolution depth smoothingTolerance
  adaptive2dHelixDiameter adaptiveLoad adaptiveFineStep adaptiveHelixDiameter contourDepth
- profileWidth profileOffset profileTabWidth profileTabHeight profileTabSpacing
+ profileWidth profileOffset profileRampStep profileTabWidth profileTabHeight profileTabSpacing
  faceMarginX faceMarginY faceExtension cavity-height limitTopOffset limitBottomOffset safe
  drill-x drill-y drill-safe drillRetract drillChipLift drillPilotDiameter drillPilotDepth step-drill-tip
  tapRetract tapPilotDiameter tapPilotDepth boreDiameter axialAllowance radialCorrection
@@ -31,6 +31,7 @@ register('perRev','tapPitch threadPitch library-threadPitch');
 const rateGroups=['','library-','preset-library-'];
 register('length','drillPeck',['','preset-library-']);
 register('feed','feed plunge',rateGroups);
+register('feed','profileRampFeed');
 register('perTooth','feedPerTooth',rateGroups);
 register('surfaceSpeed','cuttingSpeed',rateGroups);
 register('area','vector-min-area');

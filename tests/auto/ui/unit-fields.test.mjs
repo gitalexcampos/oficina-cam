@@ -9,14 +9,14 @@ test('operation UI classifies numeric fields without converting angles, counts, 
  const ids=[...html.matchAll(/<input\b[^>]*\btype="number"[^>]*>/g)].map(m=>m[0].match(/\bid="([^"]+)"/)?.[1]);
  assert.deepEqual(ids.filter(id=>!kind(id)).sort(),[
   'rotate-x','rotate-y','rotate-z','parallelAngle','adaptive2dRampAngle','profileRampAngle','adaptiveRampAngle',
-  'drillDwell','faceExtraPasses','zSlopeMin','zSlopeMax','faceAngle','profileTabCount','leadAngle','dovetailAngle',
+  'drillDwell','faceExtraPasses','zSlopeMin','zSlopeMax','faceAngle','profileTabCount','profileFinishTurns','leadAngle','dovetailAngle',
   'vAngle','taperAngle','drillAngle','drillPilotAngle','flutes','rpm','tool-number'
  ].sort());
 });
 
 test('on-demand panels classify only lengths and corresponding rates',()=>{
  const groups={
-  length:`fixture-diameter fixture-clearance fixture-z asm-min-1 asm-size-0 asm-gap-x asm-pack-margin
+  length:`profileRampStep fixture-diameter fixture-clearance fixture-z asm-min-1 asm-size-0 asm-gap-x asm-pack-margin
    machine-retract-parkZ machine-retract-maxZ machine-a-jaws-depth machine-holderLength
    rotary-width rotary-fixtureRadius rotary-side-left finish-stock-diameter finish-stepDown wrap-height rr-x0
    chamferDepth jointStepover lead-in-radius lead-out-vertical lead-exit-y
@@ -25,7 +25,7 @@ test('on-demand panels classify only lengths and corresponding rates',()=>{
   perRev:'threadPitch tapPitch library-threadPitch',
   perTooth:'library-feedPerTooth feedPerTooth preset-library-feedPerTooth',
   area:'vector-min-area',
-  feed:'feed plunge machine-rapidFeed machine-x-maxFeed library-feed preset-library-plunge',
+  feed:'feed plunge profileRampFeed machine-rapidFeed machine-x-maxFeed library-feed preset-library-plunge',
   acceleration:'machine-acceleration machine-z-acceleration',
   surfaceSpeed:'cuttingSpeed library-cuttingSpeed preset-library-cuttingSpeed'
  };

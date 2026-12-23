@@ -87,6 +87,25 @@ c.updateProfileUI();assert.equal($('profile-geometry').hidden,false);assert.equa
 $('profilePassMode').value='single';$('profileWidth').value='0';c.updateProfileUI();assert.equal($('depthlabel').style.display,'none');assert.equal($('step-field').hidden,true);
 $('profilePassMode').value='multiple';$('profileWidth').value='3';$('profileTabPosition').value='count';c.updateProfileUI();assert.equal($('depthlabel').style.display,'block');assert.equal($('step-field').hidden,false);assert.equal($('profile-tab-count-field').hidden,false);assert.equal($('profile-tab-manual').hidden,true);
 
+// Editing a ramp restores its own values. Old profiles never inherit the
+// preceding operation's ramp mode, even when saved without an explicit mode.
+{
+ const ramp={...saved,profilePassMode:'continuous',profileRampStep:.4,profileRampFeed:750,profileFinishTurns:2};
+ c.applyParameterInputs(ramp);c.updateProfileUI();
+ assert.equal($('profile-ramp-fields').hidden,false);
+ assert.equal($('depthlabel').style.display,'none');
+ assert.equal($('profile-ramp-option').disabled,false);
+ const snapshot=c.captureProjectParameters();
+ for(const k of ['profilePassMode','profileRampStep','profileRampFeed','profileFinishTurns'])assert.equal(snapshot[k],ramp[k]);
+ $('areaMode').value='model-lines';c.updateProfileUI();
+ assert.ok($('profile-ramp-option').disabled&&$('profile-ramp-fields').hidden);
+ const legacy={...saved};delete legacy.profilePassMode;
+ c.applyParameterInputs(legacy);c.updateProfileUI();
+ assert.equal($('profilePassMode').value,'multiple');
+ assert.ok($('profile-ramp-fields').hidden);
+ for(const key of ['profileRampStep','profileRampFeed','profileFinishTurns'])assert.ok(!(key in c.readParameters()));
+}
+
 // Manual clicks snap onto an external chain, reject distant/side-view clicks,
 // and toggle an existing guide without ever rotating or changing the model.
 c.profileTabPoints=[];c.pickingArea=true;c.pickingZero=true;c.setProfileTabPicking(true);

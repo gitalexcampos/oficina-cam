@@ -31,6 +31,28 @@ test('calculation reports keep exact 0.001 inch and sub-micron tolerances across
   assert.equal(reportMillimeters(.000254),'0.000254');
  }finally{setLanguage(before,{persist:false});change('in');}
 });
+test('continuous ramp labels, limits and help follow project units and language',()=>{
+ const previous=getLanguage();
+ try{
+  const step=display('Descida máxima por volta · mm'),feed=display('Avanço da rampa · mm/min');
+  const error=display('Não foi possível calcular: Informe a descida máxima por volta entre 0,001 mm e 10000 mm.');
+  for(const lang of INTERFACE_LANGUAGES){
+   setLanguage(lang,{persist:false});change('in');
+   assert.match(step.read(),/· in$/);
+   assert.match(feed.read(),/· in\//);
+   assert.match(error.read(),/0[.,]00003937 in.*393[.,]700787 in/);
+   if(lang!=='pt'){
+    assert.doesNotMatch(error.read(),/Informe|descida máxima/);
+    for(const key of ['profilePassMode','profileRampAngle','profileRampStep','profileRampFeed','profileFinishTurns']){
+     assert.notEqual(read(CAM_HELP[key].text),CAM_HELP[key].text);
+    }
+   }
+   change('mm');
+   assert.match(step.read(),/· (?:mm|мм)$/);
+   assert.match(feed.read(),/· (?:mm|мм)\//);
+  }
+ }finally{setLanguage(previous,{persist:false});change('in');}
+});
 test('display sizes, ranges, feeds, densities and areas with their own scale',()=>{
  assert.equal(read('25,4 × 12,7 × 3,175 mm'),'1 × 0.5 × 0.125 in');
  assert.equal(read('T4 – 25.4 mm · T1 · Ø3.175 · 90° · 12%'),'T4 – 1 in · T1 · Ø0.125 · 90° · 12%');
