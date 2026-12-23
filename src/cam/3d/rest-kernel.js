@@ -1,4 +1,4 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 import {cutterKernelParameters} from '../../simulation/simulation-kernel.js';
 
 // The conservative stock spans the complete operation history. Only the
@@ -6,7 +6,7 @@ import {cutterKernelParameters} from '../../simulation/simulation-kernel.js';
 export function createRestKernel({nx,ny,x0,y0,h},bounds,bottom,top){
  if(typeof process!=='undefined'&&process.env?.OFICINA_REST_JS==='1')return null;
  if(nx*ny>750000)return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.rest_init||!k.rest_tool||!k.rest_sweep||!k.rest_stats)return null;
  let ptr;
  try{

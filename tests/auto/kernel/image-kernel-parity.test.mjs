@@ -8,7 +8,7 @@ import {photoMaskLimits} from '../../../src/images/photo-mask.js';
 import {photoEncode,photoPaths,photoMachiningPaths,photoBlock} from '../../../src/images/photo-vcarve.js';
 import {generate,gcode} from '../../../src/cam/engine.js';
 
-const Instance=WebAssembly.Instance,prior=process.env.OFICINA_IMAGE_JS,roughing=process.env.OFICINA_ROUGHING_JS;
+const Instance=WebAssembly.Instance,prior=process.env.OFICINA_IMAGE_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS;
 const counts={image_photo_depth:0,image_photo_mask:0,image_photo_paths:0,image_balance:0,
  image_blur:0,image_resample:0,image_mesh:0,image_stl:0,image_gray:0};
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
@@ -49,7 +49,7 @@ const params={tool:'vbit',diameter:6,vAngle:60,tipDiameter:.1,flute:4,flutes:2,o
  limitTopRef:'stock-top',limitBottomRef:'model-bottom',photo};
 const finish={version:1,mode:'p1',lock:'spacing',reserve:.1,zError:.04,tipError:.02,minDepth:.06,filter:true,protect:true};
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  for(const [i,angle] of [0,90,-90,45,22.37,-29.3,179.99,270,360].entries()){
   const options=i%3===0?undefined:{...finish,mode:i%2?'p1':'p2',filter:i!==2,protect:i!==4,lock:i%2?'spacing':'depth'};
   const p={...params,tipDiameter:i%2?0:.1,photo:{...photo,invert:i%2===0,angle,finish:options}};
@@ -112,5 +112,5 @@ try{
 }finally{
  WebAssembly.Instance=Instance;
  if(prior===undefined)delete process.env.OFICINA_IMAGE_JS;else process.env.OFICINA_IMAGE_JS=prior;
- if(roughing!==undefined)process.env.OFICINA_ROUGHING_JS=roughing;
+ if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
 }

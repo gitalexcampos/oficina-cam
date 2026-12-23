@@ -169,15 +169,15 @@ test('3D Roughing: rest stock and previously cleared entry columns survive cavit
 });
 
 test('3D Roughing: the fixed-mesh JS fallback also groups selected pockets without the native grid',()=>{
- const old=process.env.OFICINA_ROUGHING_JS;
+ const old=process.env.OFICINA_CAM_CORE_JS;
  try{
-  process.env.OFICINA_ROUGHING_JS='1';
+  process.env.OFICINA_CAM_CORE_JS='1';
   const {model,areaCavities}=plate(48);
   const r=generate(model,{...base,contourOrder:'cavity',meshMode:'fixed',areaMode:'cavity',areaCavities});
   finished(r,[-4,-8,-12]);
  }finally{
-  if(old===undefined)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS=old;
+  if(old===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS=old;
  }
 });
 

@@ -13,7 +13,7 @@ const base={operation:'parallel',tool:'flat',diameter:4,flute:20,step:.5,resolut
  originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y-'};
 const machine={...defaultMachineProfile(),axes:{x:{maxFeed:2500,acceleration:40},y:{acceleration:120},z:{maxFeed:600}}};
 const counts={link_cut:0,link_plan:0,link_duration:0,link_grid_init:0,conventional_cut:0,conventional_probe:0,conventional_layer:0};
-const Instance=WebAssembly.Instance,prior=process.env.OFICINA_LINK_JS,globalFlag=process.env.OFICINA_ROUGHING_JS;
+const Instance=WebAssembly.Instance,prior=process.env.OFICINA_LINK_JS,globalFlag=process.env.OFICINA_CAM_CORE_JS;
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  const real=Reflect.construct(target,args),api={...real.exports};
  for(const key of Object.keys(counts))api[key]=(...params)=>{counts[key]++;return real.exports[key](...params);};
@@ -30,7 +30,7 @@ function compare(run){
  return result;
 }
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  delete process.env.OFICINA_LINK_JS;
  // The native route cost must resolve even sub-millisecond ties identically.
  let seed=22549;
@@ -90,5 +90,5 @@ try{
 }finally{
  WebAssembly.Instance=Instance;
  if(prior===undefined)delete process.env.OFICINA_LINK_JS;else process.env.OFICINA_LINK_JS=prior;
- if(globalFlag!==undefined)process.env.OFICINA_ROUGHING_JS=globalFlag;
+ if(globalFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=globalFlag;
 }

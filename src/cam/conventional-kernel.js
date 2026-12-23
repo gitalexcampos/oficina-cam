@@ -1,10 +1,10 @@
-import {roughingKernel} from './roughing-kernel.js';
+import {camKernel} from './cam-kernel.js';
 
 // Keep stock coverage across all roughing levels. A new offset can grow Wasm
 // memory, so only snapshots of live data cross a call that may allocate.
 export function createConventionalGrid(nx,ny,h,x0,y0,adaptive,selection){
  if(typeof process!=='undefined'&&process.env?.OFICINA_CONVENTIONAL_JS==='1')return null;
- const k=roughingKernel(),n=nx*ny;
+ const k=camKernel(),n=nx*ny;
  if(!k?.conventional_init||!k.conventional_init(nx,ny,h,x0,y0,adaptive,selection))return null;
  const view=(id,Type=Float64Array,count=n)=>new Type(k.memory.buffer,k.conventional_buffer(id),count);
  const probe=(a,b,r,z,kind)=>k.conventional_probe(a[0],a[1],b[0],b[1],r,z,kind);

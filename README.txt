@@ -224,7 +224,7 @@ Com Git e Node.js 24 instalados, execute em um terminal
     npm ci
     npm start
 
-Abra http://127.0.0.1:4173 e use Ctrl+C para encerrar o servidor. Os módulos editáveis ficam em src/. O WebAssembly compilado já acompanha o código. Para recompilar o núcleo, consulte roughing-core/README.md.
+Abra http://127.0.0.1:4173 e use Ctrl+C para encerrar o servidor. Os módulos editáveis ficam em src/. O repositório já inclui o CAM Core compilado em WebAssembly. Se alterar o código Rust desse núcleo, consulte cam-core/README.md para recompilá-lo.
 
 Para gerar o HTML portátil e os sete manuais, execute na raiz após npm ci
 

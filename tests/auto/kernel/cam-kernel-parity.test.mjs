@@ -49,7 +49,7 @@ for(const two of [true,false]){
 if(reference)console.log(JSON.stringify(signatures));
 else{
  const baseline=execFileSync(process.execPath,[process.argv[1],'--reference'],
-  {encoding:'utf8',env:{...process.env,OFICINA_ROUGHING_JS:'1'}});
+  {encoding:'utf8',env:{...process.env,OFICINA_CAM_CORE_JS:'1'}});
  assert.deepEqual(signatures,JSON.parse(baseline));
  console.log('Rust and JS agree on adaptive, trochoidal and automatic 2D/3D results, progress and Mach3.');
 }

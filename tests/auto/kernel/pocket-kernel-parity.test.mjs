@@ -46,10 +46,10 @@ function checkFields(){
  }
 }
 
-const saved=process.env.OFICINA_POCKET_JS,all=process.env.OFICINA_ROUGHING_JS;
+const saved=process.env.OFICINA_POCKET_JS,all=process.env.OFICINA_CAM_CORE_JS;
 const NativeInstance=WebAssembly.Instance,called=new Set();
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  delete process.env.OFICINA_POCKET_JS;
  checkFields();
  // Ensure each stage is reached through generate(), not just through the
@@ -86,5 +86,5 @@ try{
 }finally{
  WebAssembly.Instance=NativeInstance;
  if(saved===undefined)delete process.env.OFICINA_POCKET_JS;else process.env.OFICINA_POCKET_JS=saved;
- if(all!==undefined)process.env.OFICINA_ROUGHING_JS=all;
+ if(all!==undefined)process.env.OFICINA_CAM_CORE_JS=all;
 }

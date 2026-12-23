@@ -1,11 +1,11 @@
-import {roughingKernel} from './roughing-kernel.js';
+import {camKernel} from './cam-kernel.js';
 
 // Keep the host's exact NC command identity (including string IDs), Math.hypot
 // rounding and G54 directions. The planner owns only numerical motion data.
 export function createTimingKernel(machine){
  const pageSize=16384;
  if(typeof process!=='undefined'&&process.env?.OFICINA_TIMING_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.timing_init||!k.timing_round||!k.timing_push||!k.timing_plan||!k.timing_run||!k.timing_page||!k.timing_profile)return null;
  const axes=['x','y','z'].map(key=>machine.axes?.[key]);
  k.timing_init(machine.maxFeed,machine.rapidFeed,machine.acceleration,machine.junctionDeviation,

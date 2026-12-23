@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {createClosedContourGeometry} from '../../../src/cam/3d/cavity.js';
 import {samplePlanarField,planarOffsets} from '../../../src/geometry/planar-kernel.js';
 
-const prior=[process.env.OFICINA_PLANAR_JS,process.env.OFICINA_ROUGHING_JS];
+const prior=[process.env.OFICINA_PLANAR_JS,process.env.OFICINA_CAM_CORE_JS];
 try{
  delete process.env.OFICINA_PLANAR_JS;
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  // Alternate interior and exterior profiles, including negative origins.
  // Retain every tree and revisit it after the scratch area has grown.
  const batch={},roots=[];
@@ -29,7 +29,7 @@ try{
  assert(batch.kernel.memory.buffer.byteLength<16*1024*1024);
  console.log('1024 independent closed profiles, shared Wasm heap',batch.kernel.memory.buffer.byteLength,'bytes');
 }finally{
- for(const [i,key] of ['OFICINA_PLANAR_JS','OFICINA_ROUGHING_JS'].entries()){
+ for(const [i,key] of ['OFICINA_PLANAR_JS','OFICINA_CAM_CORE_JS'].entries()){
   if(prior[i]===undefined)delete process.env[key];else process.env[key]=prior[i];
  }
 }

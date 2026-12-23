@@ -5,11 +5,11 @@ import {adaptiveLinkSweepIsClear,rectangleProof} from '../../../src/cam/adaptive
 function pair(radius){
  const bounds={min:[-8,-8],max:[18,12]};
  const make=()=>sweptStock(radius,{stockBounds:bounds},bounds);
- const old=process.env.OFICINA_ROUGHING_JS;
+ const old=process.env.OFICINA_CAM_CORE_JS;
  try{
-  process.env.OFICINA_ROUGHING_JS='1';
+  process.env.OFICINA_CAM_CORE_JS='1';
   const js=make();
-  delete process.env.OFICINA_ROUGHING_JS;
+  delete process.env.OFICINA_CAM_CORE_JS;
   const rust=make();
   assert.ok(!js.kernel&&rust.kernel&&rust.passageKernel(radius,true)===rust.kernel);
   // Run the reference traversal on Rust stock too. This isolates the new
@@ -30,8 +30,8 @@ function pair(radius){
   };
   return {js,rust,add,check};
  }finally{
-  if(old===undefined)delete process.env.OFICINA_ROUGHING_JS;
-  else process.env.OFICINA_ROUGHING_JS=old;
+  if(old===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+  else process.env.OFICINA_CAM_CORE_JS=old;
  }
 }
 

@@ -17,4 +17,4 @@
 *.log
 .DS_Store
 Thumbs.db
-/roughing-core/target/
+/cam-core/target/

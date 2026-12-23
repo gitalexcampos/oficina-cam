@@ -3,7 +3,7 @@ import {gcode,gcodeLines,ncTextChunks,resolveOrigin,fromWork} from '../../../src
 import {fitMach3Arcs} from '../../../src/cam/arc-motion.js';
 import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 
-const prior=process.env.OFICINA_NC_JS,globalPrior=process.env.OFICINA_ROUGHING_JS;
+const prior=process.env.OFICINA_NC_JS,globalPrior=process.env.OFICINA_CAM_CORE_JS;
 const Native=WebAssembly.Instance;
 let calls=0,records=0;
 WebAssembly.Instance=new Proxy(Native,{construct(target,args){
@@ -42,7 +42,7 @@ for(const [plane,[a,b,c]] of Object.entries({G17:[0,1,2],G18:[2,0,1],G19:[1,2,0]
 }
 const result={p,modelSize,origin,paths,pathArcs,pathSegmentFeeds:[feeds]};
 try{
- delete process.env.OFICINA_NC_JS;delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_NC_JS;delete process.env.OFICINA_CAM_CORE_JS;
  const expected=[];
  for(const postProcessor of ['mach3','grbl','linuxcnc']){
   const options={postProcessor},before=calls;
@@ -88,7 +88,7 @@ try{
  console.log('PASS: streamed NC parity for three controllers, mixed planes, rounding, program boundaries and concurrent iterators.',{calls,records});
 }finally{
  WebAssembly.Instance=Native;
- for(const [name,value] of [['OFICINA_NC_JS',prior],['OFICINA_ROUGHING_JS',globalPrior]]){
+ for(const [name,value] of [['OFICINA_NC_JS',prior],['OFICINA_CAM_CORE_JS',globalPrior]]){
   if(value===undefined)delete process.env[name];else process.env[name]=value;
  }
 }

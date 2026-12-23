@@ -1,16 +1,20 @@
-import {roughingBase64} from './roughing-bytes.js';
+import {camBase64} from './cam-bytes.js';
 
 // Compile on first use per worker. Only immutable code is shared: each
-// candidate/level needs its own stock, including during hybrid validation.
+// calculation gets its own instance, including during hybrid validation.
 let compiled;
-export function roughingKernel(){
- if(typeof process!=='undefined'&&process.env?.OFICINA_ROUGHING_JS==='1')return null;
+// Keep the original Node override for existing parity checks and benchmarks.
+export function camCoreDisabled(){
+ return typeof process!=='undefined'&&(process.env?.OFICINA_CAM_CORE_JS==='1'||process.env?.OFICINA_ROUGHING_JS==='1');
+}
+export function camKernel(){
+ if(camCoreDisabled())return null;
  if(compiled===null)return null;
  try{
   if(!compiled){
    // Decode straight into a typed buffer, without a temporary JS array
    // of one number per byte on the first simulation or machining job.
-   const binary=atob(roughingBase64),bytes=new Uint8Array(binary.length);
+   const binary=atob(camBase64),bytes=new Uint8Array(binary.length);
    for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
    compiled=new WebAssembly.Module(bytes);
   }

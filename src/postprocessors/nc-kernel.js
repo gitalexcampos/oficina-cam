@@ -1,10 +1,10 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 
 // Keep queues local to an iterator. An export can pause while another
 // operation is previewed, preflighted or streamed to a different file.
 export function createNcKernel(post,origin,safe){
  if(typeof process!=='undefined'&&process.env?.OFICINA_NC_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.nc_init||typeof TextDecoder==='undefined')return null;
  const axes=origin.axes??[[1,0,0],[0,1,0],[0,0,1]];
  const ptr=k.nc_init(post.id==='grbl'?1:post.id==='linuxcnc'?2:0,safe-origin.position[2]);

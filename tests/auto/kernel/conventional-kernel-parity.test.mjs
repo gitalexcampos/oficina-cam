@@ -9,7 +9,7 @@ const base={operation:'adaptive3d',tool:'flat',diameter:4,flute:20,step:1,resolu
  direction:'x',areaMode:'stock',adaptiveLoad:.8,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,
  limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,
  originRef:'custom',originX:.1234,originY:-.2345,originZ:'custom',originZValue:.4567,originAxis:'y+'};
-const saved=process.env.OFICINA_CONVENTIONAL_JS,globalFallback=process.env.OFICINA_ROUGHING_JS;
+const saved=process.env.OFICINA_CONVENTIONAL_JS,globalFallback=process.env.OFICINA_CAM_CORE_JS;
 const Instance=WebAssembly.Instance,counts={conventional_layer:0,conventional_fronts:0,conventional_cut:0,
  conventional_probe:0,conventional_safe:0,conventional_point:0,parallel_grid_append:0,parallel_query:0};
 // Count real calls so a missing portable payload cannot pass via two JS runs.
@@ -25,7 +25,7 @@ WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  return {exports:api};
 }});
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  for(const changes of [
   {meshMode:'fixed'},
   {meshMode:'adaptive',meshTolerance:.1},
@@ -55,5 +55,5 @@ try{
  WebAssembly.Instance=Instance;
  if(saved===undefined)delete process.env.OFICINA_CONVENTIONAL_JS;
  else process.env.OFICINA_CONVENTIONAL_JS=saved;
- if(globalFallback!==undefined)process.env.OFICINA_ROUGHING_JS=globalFallback;
+ if(globalFallback!==undefined)process.env.OFICINA_CAM_CORE_JS=globalFallback;
 }

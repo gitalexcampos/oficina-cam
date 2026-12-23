@@ -1,4 +1,4 @@
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 import {orderSurfaceIds} from '../cam/3d/parallel-kernel.js';
 import {cutterProfile} from '../tools/cutter.js';
 
@@ -6,7 +6,7 @@ import {cutterProfile} from '../tools/cutter.js';
 // or erodes the tool. Shank and holder are queried as flat cylinders.
 export function createReachKernel(facets,tool){
  if(typeof process!=='undefined'&&process.env?.OFICINA_REACH_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.reach_init)return null;
  const n=facets.length,kind=['flat','ball','tapered-ball'].indexOf(tool.tool);
  if(kind<0)return null;

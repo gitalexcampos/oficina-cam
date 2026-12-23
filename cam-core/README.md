@@ -1,4 +1,12 @@
-# Shared roughing kernel
+# CAM Core
+
+The shared Rust crate `oficina-cam-core` supplies geometry, toolpath,
+simulation, image processing and NC routines as one offline WebAssembly
+module. The JavaScript adapters call `camKernel()` from `src/cam/cam-kernel.js`.
+The loader compiles the embedded bytes on first use per worker and creates
+independent instances. The desktop host in `src-tauri` is a separate crate.
+
+## Roughing and engagement
 
 The 2D and 3D engagement, trochoidal and automatic planners share the Rust
 stock index, continuous engagement check, tentative turn checks, wave estimates
@@ -119,13 +127,14 @@ including changes of tool, resolution, rest material and resets.
 
 ## Rebuild
 
-The prebuilt module is checked in as `src/cam/roughing-bytes.js`. Normal builds
+The prebuilt module is checked in as `src/cam/cam-bytes.js`. Normal builds
 need no Rust installation for this module. To regenerate it from the repository
 root with Rust 1.94.0 and the wasm32-unknown-unknown standard library installed:
 
 ```sh
-cargo test --manifest-path roughing-core/Cargo.toml --lib --locked --offline
-npm run build:roughing
+cargo test --manifest-path cam-core/Cargo.toml --lib --locked --offline
+npm run build:cam-core
+node tests/auto/kernel/cam-core-loader.test.mjs
 node tests/auto/3d/roughing-stock-parity.test.mjs
 node tests/auto/3d/roughing-stock-cache.test.mjs
 node tests/auto/3d/roughing-hybrid-parity.test.mjs
@@ -133,7 +142,7 @@ node tests/auto/geometry/roughing-geometry-parity.test.mjs
 node tests/auto/3d/roughing-passage-parity.test.mjs
 node tests/auto/3d/roughing-ranking-parity.test.mjs
 node tests/auto/3d/roughing-history.test.mjs
-node tests/auto/kernel/roughing-kernel-parity.test.mjs
+node tests/auto/kernel/cam-kernel-parity.test.mjs
 node tests/auto/adaptive/adaptive-calculation-parity.test.mjs
 node tests/auto/kernel/pocket-kernel-parity.test.mjs
 node tests/auto/kernel/conventional-kernel-parity.test.mjs
@@ -276,15 +285,16 @@ Use a single-operation .ofcam project with an experimental roughing strategy.
 Run the following in separate Node processes (PowerShell 7 or a POSIX shell).
 
 ```sh
-node benchmarks/roughing-kernel-benchmark.mjs --js pocket.ofcam > reference.json
-node benchmarks/roughing-kernel-benchmark.mjs --compare reference.json pocket.ofcam
+node benchmarks/cam-kernel-benchmark.mjs --js pocket.ofcam > reference.json
+node benchmarks/cam-kernel-benchmark.mjs --compare reference.json pocket.ofcam
 ```
 
 The runner checks SHA-256 signatures of points, links, stops, feeds, statistics
 and complete Mach3 output. It measures generation time in milliseconds and
 peak process RSS in KiB before NC export. Use repeated runs on an idle
-machine to estimate speedups. `OFICINA_ROUGHING_JS=1` selects the reference
-engine in Node. This setting has no effect on saved operations.
+machine to estimate speedups. `OFICINA_CAM_CORE_JS=1` selects the reference
+engine in Node. The legacy flag `OFICINA_ROUGHING_JS=1` is also accepted.
+This setting has no effect on saved operations.
 
 For a 3D comparison against the previous Rust stock kernel with JavaScript
 mesh queries, run the first command with `--js-geometry` instead of `--js`.

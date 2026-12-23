@@ -1,5 +1,5 @@
 import {hasSpecialDrillProfile} from '../tools/drill-profile.js';
-import {roughingKernel} from '../cam/roughing-kernel.js';
+import {camKernel} from '../cam/cam-kernel.js';
 
 // One private instance per live stock. Nothing is serialized into the project
 // or sent to the renderer except the usual Float64Array and stock metadata.
@@ -8,7 +8,7 @@ const tools=['flat','ball','tapered-ball','drill','vbit'];
 
 export function bindSimulationStock(stock){
  if(typeof process==='undefined'||process.env?.OFICINA_SIMULATION_JS!=='1'){
-  const k=roughingKernel();
+  const k=camKernel();
   if(k?.simulation_init&&k.simulation_sweep){
    try{
     const ptr=k.simulation_init(stock.nx,stock.ny,stock.dx,stock.dy,stock.x0,stock.y0,stock.bottom);

@@ -27,7 +27,7 @@ const profiles=[
 const prior=profiles.map((tool,i)=>source(i+1,tool,paths));
 const arc=Array.from({length:17},(_,i)=>{const a=-Math.PI/2+i*Math.PI/16;return [6+2*Math.cos(a),6+2*Math.sin(a),-2];});
 const curved=source(9,{diameter:.6},[arc],{pathArcs:[[{start:0,end:16,center:[6,6],clockwise:false,tolerance:.02}]]});
-const Instance=WebAssembly.Instance,flags=['OFICINA_ROUGHING_JS','OFICINA_REST_JS'];
+const Instance=WebAssembly.Instance,flags=['OFICINA_CAM_CORE_JS','OFICINA_REST_JS'];
 const env=flags.map(key=>process.env[key]);
 let sweeps=0,checks=0;
 function compare(entries,layout=grid){

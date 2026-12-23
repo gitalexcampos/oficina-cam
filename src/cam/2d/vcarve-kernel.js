@@ -1,10 +1,10 @@
-import {roughingKernel} from '../roughing-kernel.js';
+import {camKernel} from '../cam-kernel.js';
 
 // Each operation owns its data. Share the scratch heap across disconnected
 // regions, without putting Wasm objects in the drawing or saved project.
 export function createVCarveKernel(){
  if(typeof process!=='undefined'&&process.env?.OFICINA_VCARVE_JS==='1')return null;
- const k=roughingKernel();
+ const k=camKernel();
  if(!k?.vcarve_input||!k.vcarve_load||!k.vcarve_topology||!k.vcarve_near||!k.vcarve_sample||
     !k.vcarve_safe||!k.vcarve_begin_map||!k.vcarve_paint||!k.vcarve_spans||!k.vcarve_output)return null;
  function load(loops,rings,p,depth,arc,cap){

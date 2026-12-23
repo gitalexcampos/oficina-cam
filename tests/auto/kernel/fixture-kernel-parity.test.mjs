@@ -56,7 +56,7 @@ function check(){
  result.push(tangent,outside,chord,rapid,under,stopped);
  return result;
 }
-const previous=process.env.OFICINA_FIXTURE_JS,roughing=process.env.OFICINA_ROUGHING_JS,Instance=WebAssembly.Instance;
+const previous=process.env.OFICINA_FIXTURE_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS,Instance=WebAssembly.Instance;
 const calls={fixture_segment:0,fixture_vertical:0,fixture_clearance:0,fixture_tool:0};
 WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  const instance=Reflect.construct(target,args),api={...instance.exports};
@@ -68,7 +68,7 @@ WebAssembly.Instance=new Proxy(Instance,{construct(target,args){
  return {exports:api};
 }});
 try{
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  process.env.OFICINA_FIXTURE_JS='1';
  const reference=check();
  assert(Object.values(calls).every(n=>n===0));
@@ -80,5 +80,5 @@ try{
 }finally{
  WebAssembly.Instance=Instance;
  if(previous===undefined)delete process.env.OFICINA_FIXTURE_JS;else process.env.OFICINA_FIXTURE_JS=previous;
- if(roughing!==undefined)process.env.OFICINA_ROUGHING_JS=roughing;
+ if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
 }

@@ -5,16 +5,16 @@ import {sweptStock} from '../../../src/cam/adaptive/adaptive-2d.js';
 // boundary cells 256 rows apart collide even with the original 65,536 slots.
 const r=2,bounds={min:[-12,-8],max:[47.75,144]},rows=[-2,62,126];
 const create=()=>sweptStock(r,{stockBounds:bounds},bounds);
-const previous=process.env.OFICINA_ROUGHING_JS;
+const previous=process.env.OFICINA_CAM_CORE_JS;
 let js,rust,nominal;
 try{
- process.env.OFICINA_ROUGHING_JS='1';
+ process.env.OFICINA_CAM_CORE_JS='1';
  js=create();nominal=create();
- delete process.env.OFICINA_ROUGHING_JS;
+ delete process.env.OFICINA_CAM_CORE_JS;
  rust=create();
 }finally{
- if(previous===undefined)delete process.env.OFICINA_ROUGHING_JS;
- else process.env.OFICINA_ROUGHING_JS=previous;
+ if(previous===undefined)delete process.env.OFICINA_CAM_CORE_JS;
+ else process.env.OFICINA_CAM_CORE_JS=previous;
 }
 assert.ok(!js.kernel&&rust.kernel);
 function add(a,b,inset=0){

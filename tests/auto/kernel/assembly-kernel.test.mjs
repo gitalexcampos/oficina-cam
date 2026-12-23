@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {createFootprintXY,footprintsConflict,footprintSweepConflict} from '../../../src/assembly/assembly-clearance.js';
 import {assemblyKernelBounds,assemblyKernelConflict,assemblyKernelPick,assemblyKernelSweep} from '../../../src/assembly/assembly-kernel.js';
-import {roughingKernel} from '../../../src/cam/roughing-kernel.js';
+import {camKernel} from '../../../src/cam/cam-kernel.js';
 import {createAssembly} from '../../../src/assembly/assembly.js';
 import {packAssembly} from '../../../src/assembly/assembly-packing.js';
 
@@ -109,7 +109,7 @@ function bench(name,js,wasm,n){
 
 try{
  mode(true);
- assert.ok(roughingKernel()?.assembly_build);
+ assert.ok(camKernel()?.assembly_build);
  assert.equal(assemblyKernelConflict(side,origin,side,origin,0),false);
  assert.equal(assemblyKernelConflict(side,origin,side,origin,.1),true);
  assert.equal(assemblyKernelConflict(corner,origin,corner,[5,0],0),false);
