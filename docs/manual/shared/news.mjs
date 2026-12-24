@@ -27,6 +27,33 @@ export const newsChapters={
 <p><a href="#furacao-escolher">Delik işlemleri</a> · <a href="#pos-operacoes">Yerleşik son işlemciler (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">3+1 için G54 Z0 ve A0 kontrolü</a></p>
 <p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Masaüstü sürümünü indirin · 0.99.0 ↗</a></p>`
 },
+ pl:{
+ id:"novidades",title:"Nowości",
+ summary:"Oficina CAM 0.99.0 · Fazowanie 2D · Oś obrotowa A lub B",
+ html:`<h2 id="novidades-chanfro"><a href="#contorno-externo-chanfro-lados">Fazowanie 2D</a></h2>
+<p>Wybierz krawędzie lub łańcuchy na tej samej wysokości Z. Kliknij strzałkę, aby zmienić stronę skrawania jednej krawędzi w jednej części.</p>
+<h2 id="novidades-rotativo"><a href="#quatro-orientacao">Oś obrotowa A lub B</a></h2>
+<p>Wybierz oś A równoległą do X lub oś B równoległą do Y. Przed obróbką indeksowaną lub ciągłą sprawdź literę wyjściową i kierunek obrotu.</p>
+<p>W tureckim interfejsie i podręczniku zaktualizowano nazwy operacji wykańczających i orientacji części.</p>
+<p><strong>0.98.0</strong></p>
+<h2 id="novidades-unidades"><a href="#unidades">mm / in</a></h2>
+<p>Wybierz jedną jednostkę dla wszystkich konfiguracji w projekcie. W polu długości wpisz 1/4 in lub 6,35 mm. Jednostkę wyjściową G-code wybierz osobno i sprawdź, czy postprocesor i maszyna ją obsługują.</p>
+<h2 id="novidades-rampa"><a href="#contorno-externo-rampa">Rampa ciągła</a></h2>
+<p>Dla głębokości 5 mm ustaw 0,5 mm na obrót, kąt najwyżej 2° i jedno przejście wykańczające. Posuw na rampie dobierz do narzędzia. Jeśli skompensowany obwód jest wystarczający, narzędzie schodzi w 10 obiegach bez wycofywania i wykonuje 11. obieg na stałym poziomie Z. W krótkich profilach ograniczenie kąta może wymagać większej liczby obiegów. Głębokość jest rozkładana równomiernie.</p>
+<p><strong>Inne funkcje</strong></p>
+<h2 id="novidades-arquivos">Podziel program na pliki bez zmiany kolejności skrawania</h2>
+<p>Gdy w konfiguracji XYZ wybrano <a href="#gcode-por-ferramenta">jeden plik na narzędzie</a>, dla sekwencji <strong>T1 → T2 → T1</strong> powstają trzy osobne programy ponumerowane 01, 02 i 03. W przeglądarce i w wersji przenośnej rozpakuj plik ZIP. W aplikacji na komputer wybierz folder docelowy. Obejrzyj podgląd każdego pliku i uruchamiaj pliki w kolejności numerów.</p>
+<h2 id="novidades-turco">Turecki interfejs i podręcznik</h2>
+<p>W oknie startowym lub na górnym pasku wybierz <strong>Türkçe</strong>. Wybór zostanie zapisany. Podręcznik turecki otwiera polecenie <strong>Yardım → Kullanım kılavuzu</strong> (Pomoc → Dokumentacja). Przy interfejsie tureckim <a href="#gcode-idioma">komentarze NC</a> wbudowanych postprocesorów pozostają po angielsku.</p>
+<h2 id="novidades-calculo">Użyj pliku .cps dla swojej maszyny</h2>
+<p>Zaimportuj zaufany plik .cps do <a href="#pos-editor-cps">biblioteki postprocesorów</a>. Dla profili edytowalnych używaj formatu .ofpost. Przed wygenerowaniem programu sprawdź w podglądzie odcinek prosty, łuk i wymianę narzędzia.</p>
+<p>Przejrzyj <a href="#pos-editor-cps-xyz">ustawienia XYZ</a> dla Estlcam, UCCNC, Mach3Mill i GRBL. Działają tylko obsługiwane funkcje skryptu. Program NC zapisuje skrypt. Oficina CAM sprawdza wynik, nie zmieniając go.</p>
+<p>Jeśli jest dostępna, użyj opcji <a href="#pos-editor-retracoes">wysokości bezpiecznej</a>. Sprawdź, czy wokół półfabrykatu i mocowań jest wystarczający prześwit dla narzędzia z oprawką. We <a href="#gcode-estlcam">wbudowanym postprocesorze Estlcam</a> dopasuj format M6 i wyjścia opcjonalne do maszyny.</p>
+<h2 id="novidades-simulacao">Zaplanuj wejście i sprawdź wyjście</h2>
+<p>Na karcie <a href="#operacoes-ligacoes">Połączenia</a> ustaw wejścia i wyjścia. Przy odległych od siebie kieszeniach w obróbce zgrubnej 2D lub 3D kończ każdy obszar osobno. Przed skrawaniem sprawdź przejazdy w symulacji.</p>
+<p><a href="#furacao-escolher">Operacje na otworach</a> · <a href="#pos-operacoes">Wbudowane postprocesory (DDCS Expert, FluidNC)</a> · <a href="#zeramento-a">Kontrola G54 Z0 i A0 dla 3+1</a></p>
+<p><a href="https://github.com/gitalexcampos/oficina-cam/releases/tag/v0.99.0" target="_blank" rel="noopener noreferrer">Pobierz wersję na komputer · 0.99.0 ↗</a></p>`
+},
  en:{
  id:"novidades",title:"What’s new",
  summary:"Oficina CAM 0.99.0 · 2D Chamfer · Rotary A or B",

@@ -5,7 +5,7 @@ const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const {version}=require('../../package.json');
-const languages=['en','pt','es','de','it','fr','tr'];
+const languages=['en','pt','es','de','it','fr','tr','pl'];
 
 async function capture(browser,url,out,lang,mode){
  const page=await browser.newPage({offline:true,serviceWorkers:'block',locale:lang,reducedMotion:'reduce',viewport:{width:1560,height:1000}});

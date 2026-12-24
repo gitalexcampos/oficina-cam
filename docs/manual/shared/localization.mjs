@@ -1,9 +1,10 @@
 import tr from '../tr/edition.mjs';
+import pl from '../pl/edition.mjs';
 import de from '../de/edition.mjs';
 import it from '../it/edition.mjs';
 import fr from '../fr/edition.mjs';
-export const additionalEditions={de,it,fr,tr};
-export const manualLanguages={pt:'Português',en:'English',es:'Español',de:'Deutsch',it:'Italiano',fr:'Français',tr:'Türkçe'};
+export const additionalEditions={de,it,fr,tr,pl};
+export const manualLanguages={pt:'Português',en:'English',es:'Español',de:'Deutsch',it:'Italiano',fr:'Français',tr:'Türkçe',pl:'Polski'};
 // Authored manual chrome. Chapter bodies are translated in dedicated modules.
 export const manualShellTranslations={
  'Referência de campos e comandos':['Fields and commands reference','Referencia de campos y comandos'],

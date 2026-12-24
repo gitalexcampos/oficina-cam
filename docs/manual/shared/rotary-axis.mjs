@@ -90,6 +90,19 @@ const copy={
   example:'Aşağıdaki adımlar ve görseller X eksenine paralel A düzenini gösterir. B için tablodaki bağlama yönünü ve koordinatları kontrol edin.',
   datum:'B düzeninde Y0 boyun orta noktasıdır. 124 mm ham parçanın uçları Y−62 ve Y+62 konumundadır. Dönme merkezi X0 Z0 üzerindedir. Dışa aktarmadan önce simülasyonda B0 konumunu, boşlukları ve dönüşü kontrol edin.',
   link:'A/B bağlama yönü ve çıkış harfi'
+ },
+ pl:{
+  title:'Czwarta oś · zamocowanie A lub B i litera w programie NC',
+  since:'Wybór orientacji fizycznej dodano po wersji 0.98.0. Wcześniejsze projekty zachowują układ A równoległy do osi X, nawet jeśli dla DDCS używały litery B.',
+  choose:'W <strong>Maszyny → Czwarta oś obrotowa → Orientacja fizyczna</strong> wybierz kierunek osi łączącej uchwyt z konikiem. Sprawdź stronę uchwytu i zastosuj maszynę do projektu.',
+  cols:['Zamocowanie','Długość','Linia środkowa','Dodatni obrót o 90°','Skrawanie promieniowe'],
+  output:'Aby we wbudowanych postprocesorach litera wynikała z zamocowania, pozostaw ustawienie <strong>Litera w programie CNC</strong> na <strong>Automatycznie</strong>. Inną literę wybierz tylko wtedy, gdy wymaga tego mapowanie osi w sterowniku. Litera nie zmienia położenia części. Dla DDCS 4.1 i Expert, gdy ustawienie ogólne jest automatyczne, sprawdź także literę trybu 3+1.',
+  preview:'Wyrównaj długość modelu źródłowego do osi X. W układzie B program CAM przenosi tę długość na kierunek Y, a poprzeczny kierunek +Y na −X. Sprawdź w podglądzie kierunek obrotu i napis asymetrycznego grawerunku. Przy skrawaniu promieniowym oś poprzeczna pozostaje w środku. Przy indeksowaniu z B podaj przesunięcie środka względem osi X maszyny. Wartość dodatnia przesuwa środek w kierunku +X.',
+  posts:'Mach3, Mach4, LinuxCNC, FluidNC i MASSO G3 przyjmują wyjście A lub B w obsługiwanych trybach. DDCS 4.1 i Expert umożliwiają wyłącznie indeksowanie. Dla DDCS 3.1 w układzie B wybierz literę A tylko wtedy, gdy odpowiada to mapowaniu osi maszyny. W tym postprocesorze litera B nie jest dostępna.',
+  custom:'Litera w pliku <code>.ofpost</code> musi być zgodna z literą wybraną ręcznie. W trybie automatycznym układ A zachowuje literę profilu niestandardowego, a układ B wymaga litery B. Skrypty <code>.cps</code> można stosować wyłącznie dla XYZ.',
+  example:'Poniższe kroki i ilustracje pokazują układ A równoległy do osi X. Dla B sprawdź zamocowanie i współrzędne w tabeli.',
+  datum:'W układzie B Y0 leży w połowie długości. Końce półfabrykatu 124 mm znajdują się w Y−62 i Y+62. Środek obrotu leży w X0 Z0. Przed eksportem sprawdź w symulacji położenie B0, prześwity i obrót.',
+  link:'Zamocowanie A/B i litera wyjściowa'
  }
 };
 

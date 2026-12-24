@@ -110,6 +110,64 @@ const copy={
   faultHead:['Belirti','Kontrol'],faults:['Dosya reddedildi','Tam daire veya A ekseni reddedildi','Değişken yok','Yay uyumsuz','Değişim veya sıfır reddedildi','Tam duruş gerekli'],
   fixes:['Düzenleyicinin ürettiği <code>oficina-cam-post</code> biçiminde sürüm 1 (şablon) veya 2 (CPS) .ofpost kullanın. NC dosyası veya yedek yeniden adlandırılarak profile dönüştürülemez.','Tam daire için IJK merkezi ve 360° açı gerekir. A ekseni için ilerlemede en az 3, eş zamanlı kesimde açıda en az 5 ondalık basamak ayarlayın.','Doğru olayda %variables açın. Büyük ve küçük harfleri, adları ve sonraki takımı kontrol edin.','Düzlemi, merkez modunu, açı sınırını ve tolerans içinde doğrusallaştırmayı kontrol edin.','Kurulum sıfırını, değişim modunu, takım adlarını ve ayrı telafileri doğrulayın.','Uyumlu bir son işlemci seçin. Özel profillerde rijit kılavuz çekme kapalıdır.']
  },
+ pl:{
+  tutorial:'FANUC krok po kroku',
+  summary:'Utwórz własny postprocesor, porównaj polecenia w podglądzie i zachowaj wersję użytą w każdym projekcie.',
+  intro:'Przejdź ścieżką %post → %title. CAM oblicza ścieżkę narzędzia. Postprocesor tworzy z ruchów, wymian narzędzia i stanów maszyny program w formacie sterownika. Symulacja pokazuje obliczoną ścieżkę. Plik wyjściowy sprawdź osobno.',
+  links:['Polecenia wbudowanych postprocesorów','Operacje według sterownika','Eksport programu'],
+  head:['Utwórz kopię roboczą','Ustawienia na kartach','Napisz szablon polecenia','Porównaj i użyj w projekcie','Wersje, kopia zapasowa i przykłady','Gdy wyjście jest zablokowane'],
+  start:[
+   'Sprawdź w instrukcji maszyny model, zainstalowane opcje, jednostkę postoju, bazy i procedurę wymiany narzędzia.',
+   'Na liście %library wybierz FANUC 0i-MF Plus lub SINUMERIK 828D i użyj polecenia %duplicate. Aby zacząć od ogólnego szablonu XYZ, użyj %new.',
+   'Na karcie %general wpisz nazwę wskazującą maszynę oraz wersję. Włącz tylko te funkcje, które zostały sprawdzone. Zmiana rozszerzenia nie zmienia poleceń.'
+  ],
+  native:'Lista %builtIn tworzy edytowalny szablon XYZ. Specjalne cykle i zabezpieczenia wbudowanego postprocesora mogą być inne. Oryginalny wpis zostaje zachowany. Nowe projekty zaczynają od Mach3.',
+  tabHead:['Karta','Decyzje i kontrole'],
+  tabs:[
+   'Podaj producenta, model, opis, wersję, rozszerzenie i możliwości.',
+   'Ustaw ruchy szybkie i liniowe, rampy, wycofanie, postój, synchronizację i zatrzymanie dokładne. Sprawdź płaszczyzny XY, XZ, YZ, maksymalny kąt, pełne okręgi i spirale. W razie potrzeby zamień niezgodne łuki na zweryfikowane odcinki proste.',
+   'Wybierz litery osi i dokładność. Czwarta oś obracająca się wokół X wymaga zgodnej maszyny, G54, jednego narzędzia i zatrzymania dokładnego. Indeksowanie odbywa się na bezpiecznym poziomie Z. Skrawanie symultaniczne używa G93 i wraca do trybu G94.',
+   'Wybierz jedno narzędzie na plik, wymianę ręczną lub wymianę automatyczną. Sprawdź wybór wstępny, korekcje i anulowanie. Przy wyborze według nazwy wpisz każdy numer T z rzeczywistą nazwą w osobnym wierszu. Przykład: <code>1=END_MILL_4</code>.',
+   'Ustaw kierunek, obroty, zatrzymanie i postój przy rozruchu. Sprawdź jednostkę: sekundy lub milisekundy. Polecenia generuje tylko wybrany tryb chłodzenia.',
+   'Dla XYZ używane są pozycje absolutne w jednostce wyjściowej. Wybierz dostępne bazy z zakresu G54–G59.3. Sprawdź zmiany konfiguracji i płaszczyzny. Środki łuków ustawia się osobno.',
+   'Ustaw numer lub nazwę programu, numery wierszy, separatory, komentarze, limit długości wiersza i dokładność. Dla XYZ można wybrać 3–6 miejsc dziesiętnych. Dodatkowe cyfry nie poprawiają geometrii.',
+   'Ułóż kolejność początku i końca programu oraz operacji, wymiany narzędzia i indeksowania. Pola powtórzone na innych kartach edytują to samo polecenie. Jeśli wymiana jest włączona, odbywa się przy pierwszym narzędziu lub przy zmianie narzędzia.',
+   'Wybierz przykład i porównaj sekcje %before i %after. Podgląd i eksport uruchamiają ten sam silnik z różnymi danymi.'
+  ],
+  syntax:'Kliknij polecenie i wybierz zdarzenie w sekcji %variables. Kliknij zmienną, aby wstawić ją do aktywnego pola. Każdy ruch zapisz w osobnym wierszu. Przygotowanie i wymiana narzędzia mogą zawierać wiele wierszy. Poniżej pokazano szablon i przykładowe wyjście.',
+  words:'Używaj nawiasów klamrowych bez zmian. Nie tłumacz nazw zmiennych. Profil deklaratywny nie uruchamia JavaScriptu. Jeśli ruch nie zawiera X lub Y, odpowiednie słowo jest pomijane. Wymagana zmienna bez wartości blokuje wyjście.',
+  varHead:['Zmienne','Użycie w zdarzeniu'],
+  vars:[
+   'Pozycja docelowa (mm). Przy wycofaniu używaj tylko Z.',
+   'A jest w stopniach. Posuw w mm/min dla liniowego skrawania XYZ, w 1/min dla skrawania symultanicznego G93.',
+   'Przyrostowy lub absolutny środek łuku w aktywnej płaszczyźnie. Dla łuków do 180° alternatywnie dodatni promień w mm.',
+   'Numer, nazwa i średnica w mm bieżącego narzędzia.',
+   'Następne inne narzędzie. Najlepiej użyj bloku wyboru wstępnego, który jest pomijany, gdy nie ma kolejnej wymiany.',
+   'Korekcje długości i krawędzi skrawającej. Wartość 0 używa numeru T.',
+   'Obroty w obr./min, postój w s lub ms.',
+   'Baza projektu i bezpieczne Z w mm w blokach stanu. Wycofanie oblicza CAM.',
+   'Nazwa i numer identyfikują program. Nazwa operacji jest dostępna tylko w kontekście operacji.'
+  ],
+  test:[
+   'W %preview wybierz %arcs, a następnie %freeze. W %format zmień ustawienie %lineNumbers. Sprawdź, czy zmieniła się tylko numeracja.',
+   'Przetestuj przykłady %linear, %toolMode i %origins. Sprawdź wycofanie przed T2 i przejście G54–G55. Tryby obrotowe testuj tylko wtedy, gdy są włączone.',
+   'Zapisz przyciskiem %save. Zamknij okno i wybierz właściwą wersję na liście %post → %controller. Przelicz ponownie oczekujące operacje i zasymuluj sekwencję. W wyjściu sprawdź pierwszy ruch Z, wymiany narzędzia, posuwy i końcowe zatrzymanie.'
+  ],
+  warning:'Udany podgląd weryfikuje tylko wybrany przykład. Symulacja nie wykonuje logiki wymiany narzędzia na maszynie, wejść i wyjść ani kompensacji. Sprawdź plik na sterowniku i zastosuj procedurę próbną producenta.',
+  bounds:'Aby połączyć konfiguracje w jednym pliku XYZ, użyj tej samej wersji, włącz każdą bazę i wypełnij pole %setupChange. Łączny limit to 20 operacji. Używaj T1–T999. Przy wyborze według nazwy nadaj każdemu T unikalną nazwę. Wybór wstępny wymaga wymiany automatycznej.',
+  guard:'W polu %origin zamiast stałej bazy użyj <code>{workOffset}</code>. CAM obliczył już ścieżkę środka narzędzia. G41/G42, stałe współrzędne, wyrażenia i cykle takie jak G81–G84 są odrzucane. Do komentarzy użyj %format → %comments.',
+  preview:'Gdy wybrano %single, test %toolMode powinien odrzucić wejście T2. Test %origins wymaga G54, G55 i %setupChange. Podgląd projektu pokazuje najwyżej 180.000 znaków. Aby sprawdzić koniec, wyeksportuj plik NC.',
+  revision:'Biblioteka lokalna działa offline. Mieści 100 wpisów łącznie z przykładami. %save tworzy nową wersję i zastępuje poprzednią na liście. Aby zachować obie wersje, najpierw wybierz %duplicate i zmień nazwę lub wersję.',
+  project:'Plik .ofcam przechowuje wybraną wersję. Nawet jeśli zostanie ona usunięta z biblioteki lub przejdziesz na inny komputer, %project zachowuje polecenia. Otwarcie projektu nie instaluje profilu. Aby użyć innej wersji, wybierz ją w %controller i ponownie zapisz projekt.',
+  files:'W bibliotece użyj %export. Deklaratywny plik .ofpost zawiera bieżącą wersję roboczą w formacie JSON. %import otwiera plik .ofpost o rozmiarze najwyżej 128 KiB jako osobną wersję roboczą. Przejrzyj polecenia, przetestuj je i dodaj do listy przyciskiem %save.',
+  backup:'Przywrócenie <a href="#projetos-configuracoes">kopii zapasowej ustawień</a> zawierającej bibliotekę postprocesorów zastępuje listę lokalną, nawet jeśli przywracana lista jest pusta. Starsze kopie bez tej sekcji zachowują lokalne postprocesory.',
+  examples:'Przykłady XYZ przeznaczone do symulacji są instalowane jeden raz. Aby przywrócić usunięty przykład, pobierz go poniżej i zaimportuj. Oba używają G54–G59.',
+  fanuc:'Plik .nc z przyrostowymi I/J dla XY, numerycznym T, M06 i wartością H taką samą jak T. W przykładzie IS-B 1 s daje <code>G04 P1000</code>.',
+  siemens:'Plik .mpf w trybie natywnym z G710, łukami XY do 120° z dodatnim CR i postojem w sekundach. Sprawdź w tabeli narzędzi wartości <code>1=END_MILL_4</code> i <code>2=BALL_4</code>. Wybór według nazwy i M6 są w osobnych wierszach. D1 wybiera krawędź, D0 anuluje kompensację.',
+  check:'Aby przetestować blokadę, w kopii SINUMERIK usuń w %tools wiersz T2 i wybierz %toolMode. Podgląd powinien zgłosić brak <code>{toolName}</code>. Przywróć wiersz. Przed M6 powinno być <code>T="BALL_4"</code>.',
+  faultHead:['Objaw','Kontrola'],faults:['Plik odrzucony','Pełny okrąg lub oś A odrzucone','Brak zmiennej','Niezgodny łuk','Wymiana lub baza odrzucone','Wymagane zatrzymanie dokładne'],
+  fixes:['Użyj pliku .ofpost w formacie <code>oficina-cam-post</code> utworzonego przez edytor, w wersji 1 (szablon) lub 2 (CPS). Pliku NC ani kopii zapasowej nie da się zamienić w profil przez zmianę nazwy.','Pełny okrąg wymaga środka IJK i kąta 360°. Dla osi A ustaw co najmniej 3 miejsca dziesiętne posuwu, a przy skrawaniu symultanicznym co najmniej 5 miejsc dziesiętnych kąta.','Otwórz %variables we właściwym zdarzeniu. Sprawdź wielkie i małe litery, nazwy i następne narzędzie.','Sprawdź płaszczyznę, tryb środka, limit kąta i linearyzację w granicach tolerancji.','Sprawdź bazę konfiguracji, tryb wymiany, nazwy narzędzi i osobne korekcje.','Wybierz zgodny postprocesor. W profilach niestandardowych gwintowanie sztywne jest wyłączone.']
+ },
  pt:{
   tutorial:'FANUC passo a passo',
   summary:'Crie um pós personalizado, compare os comandos na prévia e guarde a revisão usada em cada projeto.',

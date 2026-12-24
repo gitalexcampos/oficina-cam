@@ -58,7 +58,7 @@ Start with the [architecture guide](docs/development/architecture.md) and [contr
 
 Use Node.js 24. From the repository root, run `npm ci` and `npm start`, then open [localhost:4173](http://127.0.0.1:4173/).
 
-- **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and seven manuals in `site/`.
+- **Web.** Edit the source in [`src/`](src/). Run `npm test` for regressions and `npm run build` to generate the web app and eight manuals in `site/`.
 - **CAM Core.** The web, portable and desktop editions share the [Rust calculation engine](cam-core/README.md) compiled to WebAssembly. After editing `cam-core/`, run `npm run build:cam-core` before testing the app.
 - **Desktop.** Follow the [Tauri setup](GUIDE.md#build-the-desktop-application), then use `npm run desktop:dev`. The [portable build](GUIDE.md#build-the-portable-app-and-offline-manuals) runs from a local HTML file. Generate the app and offline manuals with `npm run portable` and `npm run manual`.
 - **Contributing.** Include the operation, tool, settings and steps to reproduce a bug. Share only models you have permission to publish. See the [MIT license](LICENSE) and [third-party notices](GUIDE.md#license).

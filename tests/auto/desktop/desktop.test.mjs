@@ -204,7 +204,7 @@ function harness({data={},files={}}={}){
  for(const [language,manual,filename] of [
   ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
   ['de','manual-de.html','Die Datei ist bereits geschlossen.'],['it','manual-it.html','Il file è già chiuso.'],
-  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.']
+  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.'],['pl','manual-pl.html','Plik jest już zamknięty.']
  ]){
   setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
   const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();
