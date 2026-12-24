@@ -8,6 +8,7 @@ import {I18N_HELP} from '../../../src/i18n/i18n-help.js';
 import {I18N_GAPS} from '../../../src/i18n/i18n-gaps.js';
 import {I18N_EUROPE} from '../../../src/i18n/i18n-europe.js';
 import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
+import {I18N_PL} from '../../../src/i18n/i18n-pl.js';
 import {I18N_RU} from '../../../src/i18n/i18n-ru.js';
 
 const catalog={...I18N_UI,...I18N_EXTRA,...I18N_HELP,...I18N_GAPS};
@@ -16,7 +17,7 @@ assert.deepEqual(new Set(Object.keys(I18N_RU)),new Set(Object.keys(catalog)));
 const technicalTokens=text=>(text.match(/\b[GMT]\d+(?:\.\d+)?\b|\{\w+\}|%[sd]/g)??[]).sort();
 for(const [key,original] of Object.entries(catalog)){
  assert.deepEqual(technicalTokens(I18N_RU[key]),technicalTokens(key),'NC code or placeholder changed in '+key);
- const row={...original,...I18N_EUROPE[key],ru:I18N_RU[key],tr:I18N_TR[key]};
+ const row={...original,...I18N_EUROPE[key],ru:I18N_RU[key],tr:I18N_TR[key],pl:I18N_PL[key]};
  for(const lang of INTERFACE_LANGUAGES){
   const expected=lang==='pt'?(row.pt??key):row[lang];
   assert.ok(expected?.trim(),lang+' translation missing for '+key);
@@ -35,7 +36,7 @@ assert.equal(translateText('“Деталь Madeira” · Calcular percurso','ru
 assert.equal(translateText('C:\\Проекты\\Madeira.step','ru'),'C:\\Проекты\\Madeira.step');
 const diagnostic='Adaptive 2D requires a flat-end mill.';
 assert.equal(translateText('Não foi possível calcular: '+diagnostic,'pt'),'Não foi possível calcular: '+I18N_GAPS[diagnostic].pt);
-console.log('PASS: '+Object.keys(catalog).length+' shared messages across eight languages, coordinate labels, calculation errors and user data.');
+console.log('PASS: '+Object.keys(catalog).length+' shared messages across nine languages, coordinate labels, calculation errors and user data.');
 
 for(const [lang,singular,plural] of [
  ['pt','1 operação selecionada','2 operações selecionadas'],
@@ -45,6 +46,7 @@ for(const [lang,singular,plural] of [
  ['it','1 operazione selezionata','2 operazioni selezionate'],
  ['fr','1 opération sélectionnée','2 opérations sélectionnées'],
  ['tr','1 işlem seçildi','2 işlem seçildi'],
+ ['pl','1 operacja wybrana','2 operacje wybrane'],
  ['ru','1 операция выбрана','2 операции выбраны']
 ]){
  for(const suffix of ['',' · Mach3']){

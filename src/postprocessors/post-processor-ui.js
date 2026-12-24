@@ -20,7 +20,7 @@ export const postProcessorNotes=Object.freeze({
 // project's post, saved UI language and manual tool-change settings.
 export function renderPostLanguageUI(document,language){
  const toggle=document.getElementById('post-english');
- const fallback=language==='ru'||language==='tr';
+ const fallback=language==='ru'||language==='tr'||language==='pl';
  document.getElementById('post-english-field').hidden=language==='en';
  toggle.checked=fallback;
  toggle.disabled=fallback;

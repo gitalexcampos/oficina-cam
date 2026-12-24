@@ -265,7 +265,7 @@ export function customRotaryEntries(seq,profile){
    return words.length===1&&['A',frame.letter].includes(words[0][1]);
   });
   if(!valid){
-   const i=['pt','en','es','de','it','fr','ru','tr'].indexOf(frame.language);
+   const i=['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(frame.language);
    throw Error('OFPOST · '+[
     'Confira a letra do eixo rotativo no pós e na máquina.',
     'Check the rotary axis letter in both the post and the machine.',
@@ -274,7 +274,7 @@ export function customRotaryEntries(seq,profile){
     'Controlla la lettera dell’asse rotativo nel post e nella macchina.',
     'Vérifiez la lettre de l’axe rotatif du post-processeur et de la machine.',
     'Проверьте букву поворотной оси в постпроцессоре и на станке.',
-    'Son işlemci ve makinedeki döner eksen harfini kontrol edin.'
+    'Son işlemci ve makinedeki döner eksen harfini kontrol edin.','Sprawdź literę osi obrotowej w postprocesorze i w maszynie.'
    ][i<0?1:i]);
   }
  }

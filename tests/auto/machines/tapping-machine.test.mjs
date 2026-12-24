@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {I18N_TAPPING} from '../../../src/i18n/tapping-i18n.js';
 import {I18N_TR} from '../../../src/i18n/i18n-tr.js';
+import {I18N_PL} from '../../../src/i18n/i18n-pl.js';
 import {translateText,INTERFACE_LANGUAGES} from '../../../src/i18n/i18n.js';
 import {defaultMachineProfile,defaultProjectMachine,validateMachineProfile,validateTappingMachine,tappingMachineKey,machineProfileKey} from '../../../src/machines/machine-profile.js';
 import {captureAppSettings,serializeAppSettings,parseAppSettings} from '../../../src/app/app-settings.js';
@@ -40,7 +41,7 @@ for(const patch of [{id:'other'},{name:'Another'},{tapping:{...tapping,overrun:.
  assert.notEqual(tappingMachineKey(machine),tappingMachineKey({...machine,...patch}));
 assert.equal(machineProfileKey(machine),machineProfileKey({...machine,tapping:undefined}),'regular machining estimates are independent of tap capability');
 for(const [source,row] of Object.entries(I18N_TAPPING))for(const lang of INTERFACE_LANGUAGES){
- const expected=lang==='pt'?source:lang==='tr'?I18N_TR[source]:row[lang];
+ const expected=lang==='pt'?source:lang==='tr'?I18N_TR[source]:lang==='pl'?I18N_PL[source]:row[lang];
  assert.ok(expected?.trim(),lang+': '+source);
  assert.equal(translateText(source,lang),expected,lang+': '+source);
 }

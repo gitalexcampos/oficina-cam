@@ -8,7 +8,7 @@ const source=readFileSync(new URL('../../../src/assembly/assembly.js',import.met
 const errors=new Set([...source.matchAll(/fail\('([^']+)'\)/g)].map(match=>'assembly.'+match[1]));
 assert.ok(errors.size>=9);
 assert.equal(getLanguage(),'en');
-const stock={en:'Stock type',pt:'Tipo de bloco',es:'Tipo de bloque',de:'Rohteiltyp',it:'Tipo di grezzo',fr:'Type de brut',ru:'Тип заготовки',tr:'Ham parça türü'};
+const stock={en:'Stock type',pt:'Tipo de bloco',es:'Tipo de bloque',de:'Rohteiltyp',it:'Tipo di grezzo',fr:'Type de brut',ru:'Тип заготовки',tr:'Ham parça türü',pl:'Typ półfabrykatu'};
 for(const lang of INTERFACE_LANGUAGES){
  setLanguage(lang,{persist:false});
  assert.equal(assemblyText('mode'),stock[lang]);

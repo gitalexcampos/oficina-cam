@@ -87,6 +87,17 @@ const words={
   operations:'Operasyonlar',stale:'Bazı operasyonlar yeniden hesaplanmalı',create:'Oluştur',save:'Kaydet',cancel:'İptal',remove:'Sil',
   warning:'“{name}” bu projeden silinsin mi? Bu kurulumdaki modeller, ham parça ve tüm operasyonlar kaldırılacak. Bu işlem geri alınamaz.',
   invalid:'1 ile 120 karakter arasında bir ad girin.',exists:'Bu adda bir kurulum zaten var.',limit:'Bir proje en fazla 32 kurulum içerebilir.',last:'Projede en az bir kurulum bırakın.'
+ },pl:{
+  importLinks:'Powiązania CAD są zachowywane tylko między konfiguracjami importowanymi razem.',importPaused:'Automatyczne aktualizacje SolidCraft są wstrzymane dla importowanych kopii.',
+  duplicateLinked:'Duplikuj ze wspólnym CAD',linked:'Wspólny CAD',unlink:'Uniezależnij',
+  shareHint:'Kopia zawiera operacje. Zmiany modelu CAD będą stosowane do powiązanych konfiguracji. Półfabrykat, położenie i operacje pozostają niezależne.',
+  unlinkHint:'Uniezależnić „{name}”? Bieżące modele zostaną zachowane. Aktualizacje CAD nie będą już współdzielone z pozostałymi konfiguracjami.',
+  import:'Importuj konfiguracje z innego projektu',importAction:'Importuj',all:'Zaznacz wszystko',importHint:'Wybierz konfiguracje do skopiowania. Powtarzające się nazwy zostaną zmienione automatycznie.',
+  title:'Konfiguracje',setup:'Konfiguracja',new:'Nowa konfiguracja',name:'Nazwa konfiguracji',active:'Aktywna',activate:'Aktywuj konfigurację',menu:'Działania konfiguracji',
+  duplicate:'Duplikuj z operacjami',emptyCopy:'Duplikuj bez operacji',copy:'kopia',rename:'Zmień nazwę',delete:'Usuń konfigurację',up:'Przenieś w górę',down:'Przenieś w dół',
+  operations:'Operacje',stale:'Niektóre operacje wymagają ponownego obliczenia',create:'Utwórz',save:'Zapisz',cancel:'Anuluj',remove:'Usuń',
+  warning:'Usunąć „{name}” z tego projektu? Jej modele, półfabrykat i wszystkie operacje zostaną usunięte. Tej operacji nie można cofnąć.',
+  invalid:'Podaj nazwę o długości od 1 do 120 znaków.',exists:'Konfiguracja o tej nazwie już istnieje.',limit:'Projekt może zawierać do 32 konfiguracji.',last:'Pozostaw w projekcie co najmniej jedną konfigurację.'
  },
  ru:{
   importLinks:'Связи САПР сохраняются только между установами, импортированными вместе.',importPaused:'Автоматические обновления SolidCraft для импортированных копий приостановлены.',

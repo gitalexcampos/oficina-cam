@@ -57,6 +57,13 @@ const labels={
   title:'Birleşik dışa aktarma',hint:'En az iki kurulum seçin. Seçilen operasyonlar ağaçtaki sırayla dışa aktarılır.',
   warning:'Tezgâhtaki iş parçası sıfırlarını doğrulayın. Her M0 duruşunda takımı, Z konumunu ve yolun açık olduğunu kontrol edin. Duraklama sırasında güvenli konumlandırma yapamıyorsanız ayrı dosyalar halinde dışa aktarın.',
   pending:'Beklemede',empty:'Operasyon yok',ready:'Hazır',preview:'Birleşik önizleme',export:'Birlikte dışa aktar'
+ },pl:{
+  rest:'Symulacja zaczyna się od tego półfabrykatu. Aby obrabiać tylko pozostały materiał, włącz w Obróbce zgrubnej 3D materiał z poprzednich operacji.',
+  offset:'Baza przedmiotu',stock:'Półfabrykat początkowy',fresh:'Nowy półfabrykat',unavailable:'Źródło niedostępne',
+  stockHint:'Użyj tego samego półfabrykatu bez obracania i zmiany położenia. Oblicz operacje konfiguracji źródłowej i wykonaj je przed tą konfiguracją.',
+  title:'Eksport łączony',hint:'Wybierz co najmniej dwie konfiguracje. Wybrane operacje zostaną wyeksportowane w kolejności z drzewa.',
+  warning:'Sprawdź bazy przedmiotu na maszynie. Przy każdym M0 sprawdź narzędzie, Z i wolną drogę. Jeśli nie możesz bezpiecznie zmienić położenia podczas postoju, wyeksportuj osobne pliki.',
+  pending:'Oczekuje',empty:'Brak operacji',ready:'Gotowe',preview:'Podgląd łączony',export:'Eksportuj razem'
  },
  ru:{
   rest:'Моделирование начинается с этой заготовки. Чтобы снять только остаток, включите учёт предыдущих операций при черновой 3D-обработке.',

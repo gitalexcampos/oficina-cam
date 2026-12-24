@@ -49,7 +49,7 @@ function machineRetractUI(find,text){
   find('retract-label').textContent=text([
    'Referências de retração e estacionamento','Retract and parking references','Referencias de retirada y estacionamiento',
    'Referenzen für Rückzug und Parken','Riferimenti di retrazione e parcheggio','Références de retrait et de stationnement','Координаты отвода и парковки',
- "Geri çekme ve park referansları"]);
+ "Geri çekme ve park referansları","Odniesienia wycofania i parkowania"]);
   find('retract-help').textContent=text([
    'Use coordenadas de máquina em mm, com até 3 casas decimais. Informe os limites de curso e pelo menos um destino Z. Deixe em branco o destino desconhecido.',
    'Use machine coordinates in mm, up to 3 decimal places. Enter travel limits and at least one Z target. Leave an unknown target blank.',
@@ -58,7 +58,7 @@ function machineRetractUI(find,text){
    'Usare coordinate macchina in mm, fino a 3 decimali. Inserire i limiti di corsa e almeno una destinazione Z. Lasciare vuota la destinazione sconosciuta.',
    'Utilisez les coordonnées machine en mm, avec 3 décimales maximum. Saisissez les limites de course et au moins une cible Z. Laissez vide toute cible inconnue.',
    'Укажите машинные координаты в мм с точностью до 3 знаков после запятой. Введите пределы хода и хотя бы одну цель Z. Неизвестную цель оставьте пустой.',
- "Tezgâh koordinatlarını mm cinsinden, en fazla 3 ondalık basamakla girin. Hareket sınırlarını ve en az bir Z hedefini belirtin. Bilinmeyen hedefleri boş bırakın."]);
+ "Tezgâh koordinatlarını mm cinsinden, en fazla 3 ondalık basamakla girin. Hareket sınırlarını ve en az bir Z hedefini belirtin. Bilinmeyen hedefleri boş bırakın.","Używaj współrzędnych maszyny w mm, z dokładnością do 3 miejsc po przecinku. Podaj granice przejazdu i co najmniej jeden cel Z. Nieznany cel pozostaw pusty."]);
   find('retract-stored').textContent=text([
    'G53 comanda o movimento até o destino cadastrado. Para G28, a cópia do Z salvo na CNC é opcional e serve apenas para verificações. O cadastro não altera o controlador.',
    'G53 commands a move to the saved target. For G28, copying the Z value stored on the CNC is optional and only used for checks. These settings never change the controller.',
@@ -67,11 +67,11 @@ function machineRetractUI(find,text){
    'G53 comanda lo spostamento alla destinazione salvata. Per G28, la copia della Z memorizzata nel CNC è facoltativa e serve solo per le verifiche. Queste impostazioni non modificano il controllo.',
    'G53 commande le déplacement vers la cible enregistrée. Pour G28, la copie du Z mémorisé dans la commande numérique est facultative et sert uniquement aux vérifications. Ces réglages ne modifient pas la commande.',
    'G53 задаёт перемещение в указанную точку. Для G28 копировать значение Z из ЧПУ необязательно. Копия нужна только для проверок. Эти настройки не меняют параметры контроллера.',
- "G53, kayıtlı hedefe hareket komutu verir. G28 için CNC’de kayıtlı Z değerini buraya kopyalamak isteğe bağlıdır ve yalnızca kontrollerde kullanılır. Bu ayarlar kontrol ünitesini değiştirmez."]);
+ "G53, kayıtlı hedefe hareket komutu verir. G28 için CNC’de kayıtlı Z değerini buraya kopyalamak isteğe bağlıdır ve yalnızca kontrollerde kullanılır. Bu ayarlar kontrol ünitesini değiştirmez.","G53 nakazuje ruch do zapisanego celu. Dla G28 kopia Z zapisanego w CNC jest opcjonalna i służy tylko do kontroli. Wpis nie zmienia sterownika."]);
   find('retract-xy-label').textContent=text([
    'Estacionamento XY após G53 Z','XY parking after G53 Z','Estacionamiento XY tras G53 Z',
    'XY-Parkposition nach G53 Z','Parcheggio XY dopo G53 Z','Stationnement XY après G53 Z','Парковка XY после G53 Z',
- "G53 Z sonrasında XY park konumu"]);
+ "G53 Z sonrasında XY park konumu","Parkowanie XY po G53 Z"]);
  }
  return {fill,read,language};
 }
@@ -122,9 +122,9 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
  // Load the hardware editor only on explicit selection or with a saved A profile.
  const axis=find('rotary'),panel=find('rotary-fields');
  let editor,draftA,observer,loading=false;
- const text=list=>list[['pt','en','es','de','it','fr','ru','tr'].indexOf(getLanguage?.())]??list[1];
+ const text=list=>list[['pt','en','es','de','it','fr','ru','tr','pl'].indexOf(getLanguage?.())]??list[1];
  const retract=machineRetractUI(find,text);
- const unavailable=()=>text(['Desmarque e marque o quarto eixo para carregar o cadastro novamente.','Turn the fourth axis off and on to reload the editor.','Desactive y active el cuarto eje para volver a cargar el editor.','Die vierte Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare il quarto asse per ricaricare l’editor.','Désactivez puis réactivez le quatrième axe pour recharger l’éditeur.','Отключите и снова включите четвёртую ось, чтобы загрузить редактор.','Düzenleyiciyi yeniden yüklemek için dördüncü ekseni kapatıp açın.']);
+ const unavailable=()=>text(['Desmarque e marque o quarto eixo para carregar o cadastro novamente.','Turn the fourth axis off and on to reload the editor.','Desactive y active el cuarto eje para volver a cargar el editor.','Die vierte Achse aus- und einschalten, um den Editor erneut zu laden.','Disattivare e riattivare il quarto asse per ricaricare l’editor.','Désactivez puis réactivez le quatrième axe pour recharger l’éditeur.','Отключите и снова включите четвёртую ось, чтобы загрузить редактор.','Düzenleyiciyi yeniden yüklemek için dördüncü ekseni kapatıp açın.','Odznacz i zaznacz czwartą oś, aby ponownie wczytać wpis.']);
  let factoryName=null;
  function displayName(machine){return isBuiltInMachineName(machine)?translateText(machine.name,getLanguage?.()??'pt'):machine.name;}
  function language(){
@@ -133,7 +133,7 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
    find('name').value=factoryName.shown;
   }
   retract.language();
-  find('rotary-label').textContent=text(['Quarto eixo rotativo','Rotary fourth axis','Cuarto eje rotativo','Vierte Drehachse','Quarto asse rotativo','Quatrième axe rotatif','Четвёртая поворотная ось','Dördüncü döner eksen'])+' · A / B';
+  find('rotary-label').textContent=text(['Quarto eixo rotativo','Rotary fourth axis','Cuarto eje rotativo','Vierte Drehachse','Quarto asse rotativo','Quatrième axe rotatif','Четвёртая поворотная ось','Dördüncü döner eksen','Czwarta oś obrotowa'])+' · A / B';
   editor?.language();
  }
  function cancelObservation(){
@@ -197,10 +197,10 @@ export function initMachineLibraryUI({getCurrent,onApply,onChanged=()=>{},isBusy
     'Máquina aplicada. Revise la retirada antes de exportar.','Maschine übernommen. Rückzug vor dem Export prüfen.',
     'Macchina applicata. Controllare la retrazione prima di esportare.','Machine appliquée. Vérifiez le retrait avant d’exporter.',
     'Станок выбран. Проверьте способ отвода перед экспортом.',
- "Tezgâh uygulandı. Dışa aktarmadan önce geri çekme yöntemini kontrol edin."]));
+ "Tezgâh uygulandı. Dışa aktarmadan önce geri çekme yöntemini kontrol edin.","Zastosowano maszynę. Sprawdź wycofanie przed eksportem."]));
    return;
   }
-  message(changedA?text(['Máquina aplicada. Confira o quarto eixo e recalcule os percursos.','Machine applied. Check the fourth axis and recalculate toolpaths.','Máquina aplicada. Revise el cuarto eje y recalcule las trayectorias.','Maschine übernommen. Vierte Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare il quarto asse e ricalcolare i percorsi.','Machine appliquée. Vérifiez le quatrième axe et recalculez les parcours.','Станок выбран. Проверьте четвёртую ось и пересчитайте траектории.','Tezgâh uygulandı. Dördüncü ekseni kontrol edin ve takım yollarını yeniden hesaplayın.']):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
+  message(changedA?text(['Máquina aplicada. Confira o quarto eixo e recalcule os percursos.','Machine applied. Check the fourth axis and recalculate toolpaths.','Máquina aplicada. Revise el cuarto eje y recalcule las trayectorias.','Maschine übernommen. Vierte Achse prüfen und Werkzeugwege neu berechnen.','Macchina applicata. Verificare il quarto asse e ricalcolare i percorsi.','Machine appliquée. Vérifiez le quatrième axe et recalculez les parcours.','Станок выбран. Проверьте четвёртую ось и пересчитайте траектории.','Tezgâh uygulandı. Dördüncü ekseni kontrol edin ve takım yollarını yeniden hesaplayın.','Zastosowano maszynę. Sprawdź czwartą oś i przelicz ścieżki narzędzia ponownie.']):holderChanged?'Máquina aplicada. Porta-ferramenta alterado; recalcule os percursos.':changedTapping?'Máquina aplicada. Revise e recalcule as operações de rosqueamento com macho.':'Máquina aplicada. Tempos atualizados; percursos e G-code preservados.');});};
  find('save').onclick=()=>action(()=>{const saved=saveLibraryMachine(store(),readForm(),original);refresh();fill(saved,saved);message('Máquina salva na biblioteca. Use Aplicar ao projeto para atualizar este trabalho.');onChanged();});
  find('delete').onclick=()=>{if(!original)return;find('delete-text').textContent='Excluir “'+displayName(original)+'” da biblioteca? A máquina deste projeto será preservada.';find('delete-confirm').hidden=false;};
  find('delete-no').onclick=()=>find('delete-confirm').hidden=true;

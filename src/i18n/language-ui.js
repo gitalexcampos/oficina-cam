@@ -13,7 +13,7 @@ export function initLanguageControls(doc=document,storage=appStorage()){
  bindLanguageSelect(doc.getElementById?.('app-language'));
  bindLanguageSelect(doc.getElementById?.('settings-language'));
  const link=doc.getElementById?.('documentation');
- const updateManual=language=>{if(link){const file=language==='pt'?'manual.html':'manual-'+(language==='ru'?'en':language)+'.html';link.href='https://app.oficinacam.com/'+file;}};
+ const updateManual=language=>{if(link){const file=language==='pt'?'manual.html':'manual-'+(language==='ru'||language==='pl'?'en':language)+'.html';link.href='https://app.oficinacam.com/'+file;}};
  updateManual(getLanguage());subscribeLanguage(updateManual);
  const project=doc.getElementById?.('settings-startup')??doc.getElementById?.('project-name')?.closest?.('section');
  if(project){
