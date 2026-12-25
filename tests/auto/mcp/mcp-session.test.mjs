@@ -6,6 +6,7 @@ import {normalize,rotateModel} from '../../../src/cam/engine.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 import {createMCPController} from '../../../src/desktop/mcp-desktop.js';
 import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {loadConfigurationState} from '../../../src/projects/project.js';
 import {getLanguage} from '../../../src/i18n/i18n.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -31,7 +32,7 @@ function harness(){
  const setup=Object.fromEntries(['marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originAxis','originX','originY','originZValue'].map(key=>[key,base[key]]));
  const original=geometry(10),other=geometry(25),savedEntries=[{id:7,name:'Other finish',parameters:{...base},result:{paths:[[[1,1,-1],[2,1,-1]]]},selected:false}];
  const saved={projectRevision:17,model:other,nextOperationId:8,entries:savedEntries,simulationPanelOpen:false,sim:null,document:{name:'Other project',modelName:'other.stl',originalModel:other,setup:{...setup,marginX:2},rotation:[0,0,0],machine,source:{key:'other-source',name:'other.stl'},draft:{editingDirty:false,pending:false,rotationPending:false}}};
- const c={fixtureManager:null,$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
+ const c={loadConfigurationState,unitUI:null,fixtureManager:null,$,structuredClone,console,Array,Object,Number,String,Math,Map,Set,WeakMap,Promise,Error,Date,crypto:{randomUUID:()=>`id-${++uid}`},
   activeProjectTabId:'active',projectTabs:[{id:'active',inProgress:true,snapshot:null},{id:'other',inProgress:true,snapshot:saved}],projectRevision:3,projectDirty:false,projectDefaultParameters:structuredClone(base),projectTabsBusy:false,projectTabTemplate:{document:{name:'New',modelName:'demo',originalModel:original}},
   projectRestoring:false,projectIOBusy:false,worker:null,cavityWorker:null,recalculationRun:null,projectAutosaveEnabled:true,version:1,
   projectSource:{key:'original',name:'original.stl'},linkedSTLHandle:{nativePath:'private-original.stl'},originalModel:original,model:original,entries:[],nextOperationId:1,selectedMachine:machine,selectedPostProcessor:'mach3',appliedRotation:[0,0,0],
@@ -76,6 +77,36 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const list=h.ports.projects();assert.deepEqual(Array.from(list,item=>item.projectId),['active','other']);assert.equal(list[1].operations,1);
 }
 
+// Resolve a different setup inside an inactive tab through the actual
+// adapter. Do not activate, capture, save or expose private document fields.
+{
+ const h=harness(),{c,saved}=h,api=createMCPApplication(h.ports);
+ const doc={...saved.document,modelName:'C:\\PRIVATE\\part.step',originalModel:geometry(38),rotation:[0,0,0],
+  source:{format:'step',path:'PRIVATE',step:{data:'PRIVATE'}},setup:{marginX:8,token:'PRIVATE'},
+  machine:{...saved.document.machine,secret:'PRIVATE'},operations:[{id:23,name:'Finish',toolNumber:1,
+   parameters:{...base,token:'PRIVATE',areaFaces:[1],cadProfileSelections:[{data:'PRIVATE'}],formProfile:{path:'PRIVATE'}}}]};
+ c.projectTabs[1].configurationBook={activeId:'first',items:[
+  {id:'first',name:'A'},{id:'second',name:'B',workOffset:'G56',state:doc}]};
+ const target={projectId:'other',setupId:'second',expectedRevision:17};
+ const get=async args=>(await api.call('get_project',args)).structuredContent;
+ const result=await get(target);
+ assert.equal(result.active,false);assert.equal(result.activeSetupId,'first');assert.equal(result.setupId,'second');
+ assert.equal(result.model.source,'step');assert.equal(result.model.size[0],38);assert.equal(result.setup.marginX,8);
+ assert.equal(result.workOffset,'G56');assert.equal(result.operations[0].id,23);
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE|areaFaces|cadProfileSelections|formProfile/);
+ result.model.size[0]=-1;result.rotation[0]=-1;result.setup.marginX=-1;result.machine.name='changed';
+ result.operations[0].parameters.feed=-1;result.setups[0].name='changed';
+ const after=await get(target);
+ assert.equal(after.model.size[0],38);assert.equal(after.setup.marginX,8);assert.equal(after.rotation[0],0);
+ assert.equal(after.operations[0].parameters.feed,base.feed);assert.equal(after.setups[0].name,'A');
+ assert.notEqual(after.machine.name,'changed');
+ assert.equal((await get({...target,projectId:'active'})).error.code,'SETUP_NOT_FOUND');
+ assert.equal((await get({...target,expectedRevision:16})).error.code,'REVISION_CONFLICT');
+ assert.equal((await get({...target,approved:true})).error.code,'INVALID_ARGUMENT');
+ assert.equal(c.activeProjectTabId,'active');assert.equal(c.projectTabs[1].configurationBook.activeId,'first');
+ assert.equal(h.events.length,0);
+}
+
 // Exercise a claimed native envelope through the controller, dispatcher and
 // real project ports. The desktop generation comes from the host, never args.
 {
@@ -83,6 +114,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const native={enabled:true,running:true,port:49731,url:'http://127.0.0.1:49731/mcp',token:'session-test-credentials',allowChanges:false};
  let generation=1,serial=0,reply;
  const controller=createMCPController({
+  confirmProjectCopy:({projectId,expectedRevision})=>projectId==='other'&&expectedRevision===17,
   status:async()=>native,listen:async()=>()=>{},claim:async()=>true,
   complete:async(id,result)=>{reply=result;return true;},call:api.call,
   rotate:async()=>({...native,token:'rotated-session-test-credentials'}),

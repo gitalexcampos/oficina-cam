@@ -23,12 +23,13 @@ assert.throws(()=>validateMCPInput(Object.create({feed:100}),mcpOperationSchema(
 const model=normalize([[0,0,2,12,0,2,12,8,2],[0,0,2,12,8,2,0,8,2],[0,0,0,12,8,0,12,0,0],[0,0,0,0,8,0,12,8,0]]);
 const setup={marginX:0,marginY:0,top:0,bottomMargin:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0};
 const defaults={...setup,operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:1,resolution:1,feed:1800,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],adaptiveLoad:1,adaptiveFineStep:0,adaptiveHelixDiameter:2,adaptiveRampAngle:2};
-const readContext={generation:1,allowChanges:false,isCurrent:()=>true},writeContext={generation:1,allowChanges:true,isCurrent:()=>true};
+const readContext={session:{},generation:1,allowChanges:false,isCurrent:()=>true,confirmProjectCopy:()=>true};
+const writeContext={...readContext,allowChanges:true};
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 function harness(){
  let active='p1',serial=0,clock=1000,busyReason=null,createdPause=null;
  const states=new Map(),calls=[],runs=[],tools=defaultLibraryTools(),presets=tools.map(tool=>defaultPresetForTool(tool,'softwood')),machines=[{id:'machine-1',...defaultMachineProfile()}];
- function make(id,name=id){return {id,revision:0,active:id===active,name,modelName:'small.stl',model:structuredClone(model),originalModel:structuredClone(model),rotation:[0,0,0],setup:{...setup},defaults:{...defaults},machine:{...machines[0]},source:null,entries:[],nextOperationId:1,pendingEdits:false,simulation:null};}
+ function make(id,name=id){return {id,setupId:id,revision:0,active:id===active,name,modelName:'small.stl',model:structuredClone(model),originalModel:structuredClone(model),rotation:[0,0,0],setup:{...setup},defaults:{...defaults},machine:{...machines[0]},source:null,entries:[],nextOperationId:1,pendingEdits:false,simulation:null};}
  states.set('p1',make('p1','Peça ç 🛠'));states.set('p2',make('p2','Other project'));
  const state=id=>states.get(id),current=()=>state(active),bump=()=>current().revision++;
  const ports={state,activeProjectId:()=>active,projects:()=>[...states.values()].map(({id,revision,active,name})=>({projectId:id,revision,active,name})),libraries:()=>({tools,presets,machines}),busy:()=>busyReason,
@@ -250,6 +251,41 @@ for(const context of [readContext,writeContext]){
  error(await h.call('read_artifact',{artifactId},readContext),'ARTIFACT_NOT_FOUND');
  error(await harness().call('read_artifact',{artifactId},readContext),'ARTIFACT_NOT_FOUND');
 }
+// The host grants one copy. Neither the editing preference nor client
+// assertions are evidence. Reject stale targets before collecting a document.
+for(const context of [readContext,writeContext]){
+ const h=harness(),target={...h.target(),setupId:'p1'};
+ const denied={...context,confirmProjectCopy:undefined};
+ error(await h.call('export_project',target,denied),'PROJECT_ACCESS_DENIED');
+ error(await h.call('export_project',target,{...context,confirmProjectCopy:()=>false}),'PROJECT_ACCESS_DENIED');
+ for(const field of ['role','caller','allowChanges','approved','grant','confirmProjectCopy'])
+  error(await h.call('export_project',{...target,[field]:true},context),'INVALID_ARGUMENT');
+ error(await h.call('export_project',{...target,expectedRevision:1},context),'REVISION_CONFLICT');
+ error(await h.call('export_project',{...target,setupId:'p2'},context),'SETUP_NOT_FOUND');
+ assert.deepEqual(h.calls,[]);
+ const pause=deferred(),pending=h.call('export_project',target,{...context,confirmProjectCopy:request=>{
+  assert.equal(request.name,h.current().name);assert.equal(request.caller,'mcp');
+  assert.equal(request.scope,'project.read');assert.ok(Object.isFrozen(request));return pause.promise;
+ }});
+ error(await h.call('export_project',target,context),'APP_BUSY');
+ target.projectId='p2';h.current().revision++;pause.resolve(true);
+ error(await pending,'REVISION_CONFLICT');assert.deepEqual(h.calls,[]);
+ const copy=success(await h.call('export_project',h.target(),context));
+ const ref={artifactId:copy.artifactId};
+ success(await h.call('read_artifact',ref,context));
+ h.current().revision++;error(await h.call('read_artifact',ref,context),'ARTIFACT_NOT_FOUND');
+ h.current().revision--;error(await h.call('read_artifact',ref,context),'ARTIFACT_NOT_FOUND');
+ const other=success(await h.call('export_project',h.target(),context));
+ error(await h.call('read_artifact',{artifactId:other.artifactId},{...context,session:{}}),'ARTIFACT_NOT_FOUND');
+}
+
+{
+ const h=harness(),gate=deferred();let current=true;
+ const pending=h.call('export_project',h.target(),{...readContext,isCurrent:()=>current,confirmProjectCopy:()=>gate.promise});
+ current=false;gate.resolve(true);error(await pending,'REQUEST_EXPIRED');
+ assert.deepEqual(h.calls,[]);
+}
+
 // Custom post templates can contain literal machine instructions, even in an
 // inactive, compressed setup. Local persistence remains available.
 {
@@ -259,6 +295,7 @@ for(const context of [readContext,writeContext]){
  const a=crypto.randomUUID(),b=crypto.randomUUID();
  const packed=serializeProject({...doc,activeConfigurationId:a,configurations:[{id:a,name:'A',state:doc},{id:b,name:'B',state:custom}]});
  const lazy=parseProject(packed,{lazyConfigurations:true});
+ h.current().setupId=a;
  const ordinary=serializeProject({...doc,activeConfigurationId:a,configurations:[{id:a,name:'A',state:doc},{id:b,name:'B',state:doc}]});
  h.ports.projectDocument=()=>parseProject(ordinary,{lazyConfigurations:true});
  const project=success(await h.call('export_project',{projectId:'p1'},readContext));

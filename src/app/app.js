@@ -83,7 +83,7 @@ import {planarWallWarning} from '../cam/2d/planar-wall-warning.js';
 import {initContextHelp} from '../ui/help.js';
 import {copyDrillProfile,defaultToolForOperation,initToolLibrary,validateLibraryTool,readToolLibrary} from '../tools/tool-library.js';
 import {syncCuttingParameters} from '../tools/feed-per-tooth.js';
-import {serializeProject,parseProject,PROJECT_MAX_BYTES,checkAssemblyBudget,hasCylinderTrace,hasRotaryFinish} from '../projects/project.js';
+import {serializeProject,parseProject,loadConfigurationState,PROJECT_MAX_BYTES,checkAssemblyBudget,hasCylinderTrace,hasRotaryFinish} from '../projects/project.js';
 import {canPickSTL,showSTLPicker,pickLocalFileInput,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../projects/project-files.js';
 import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectSuggestedFilename,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,createProjectAutosave} from '../projects/project-persistence.js';
 import {remapConfigurationRegions,updateConfigurationCAD} from '../projects/configuration-cad-update.js';
@@ -3506,13 +3506,26 @@ globalThis.oficinaBoot?.ready();
 
 // MCP shares the live application transactions. It never evaluates arbitrary
 // JavaScript, trusts imported paths, or silently switches the destination tab.
-function mcpProjectState(id){
+function mcpProjectState(id,requestedSetup){
  const tab=projectTabs.find(item=>item.id===id);if(!tab)return null;
- const book=tab.configurationBook,setupRow=book?.items.find(item=>item.id===book.activeId);
- const workOffset=setupRow?.workOffset??'G54';
- if(id===activeProjectTabId)return {id,workOffset,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
+ const book=tab.configurationBook,activeSetupId=book?.activeId??id,setupId=requestedSetup??activeSetupId;
+ const row=book?.items.find(item=>item.id===setupId);
+ if(book?!row:setupId!==id)throw Object.assign(Error('Unknown setup. Refresh the project.'),{code:'SETUP_NOT_FOUND'});
+ const pending=draft=>!!(draft?.editingDirty||draft?.pending||draft?.rotationPending);
+ const common={id,setupId,activeSetupId,identity:book??tab,setups:book?.items,workOffset:row?.workOffset??'G54',
+  projectPending:book?.items.some(item=>pending(item.state?.draft))};
+ if(setupId!==activeSetupId){
+  const live=id===activeProjectTabId,saved=tab.snapshot,doc=loadConfigurationState(row.state,{externalTransfer:true});
+  const model=row.session?.model??rotateModel(doc.originalModel,doc.rotation);
+  return {...common,active:live,revision:live?projectRevision:saved.projectRevision,
+   units:live?unitUI?.snapshot():saved.document.units,name:live?$('project-name').value.trim():saved.document.name,
+   modelName:doc.modelName,model,originalModel:doc.originalModel,entries:row.session?.entries??doc.operations,
+   setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor,fixtures:doc.fixtures,
+   source:doc.source,pendingEdits:pending(doc.draft),simulation:null};
+ }
+ if(id===activeProjectTabId)return {...common,units:typeof unitUI!=='undefined'?unitUI?.snapshot():undefined,active:true,revision:projectRevision,name:$('project-name').value.trim()||'Projeto CAM',modelName:currentModelName(),model,originalModel,entries,setup:captureSharedSetup(),rotation:appliedRotation.slice(),machine:selectedMachine,postProcessor:selectedPostProcessor,fixtures:fixtureManager?.getFixtures()??[],source:projectSource,defaults:projectDefaultParameters,nextOperationId,pendingEdits:editingDirty||draftPending||rotationPending,simulation:{open:simulationPanelOpen,playing:simPlaying,time:sim?.time??0}};
  const saved=tab.snapshot,doc=saved.document;
- return {id,workOffset,units:doc.units,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor??'mach3',fixtures:doc.fixtures??[],source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
+ return {...common,units:doc.units,active:false,revision:saved.projectRevision,name:doc.name,modelName:doc.modelName,model:saved.model,originalModel:doc.originalModel,entries:saved.entries,setup:doc.setup,rotation:doc.rotation,machine:doc.machine,postProcessor:doc.postProcessor??'mach3',fixtures:doc.fixtures??[],source:doc.source,defaults:projectDefaultParameters,nextOperationId:saved.nextOperationId,pendingEdits:doc.draft.editingDirty||doc.draft.pending||doc.draft.rotationPending,simulation:{open:saved.simulationPanelOpen,playing:false,time:saved.sim?.time??0}};
 }
 function mcpBusy({simulation=false}={}){
  if(typeof rotary!=='undefined'&&rotary)return rotaryUI.tr('restricted');

@@ -241,7 +241,7 @@ export const workflowChapters = [
 <tr><td><code>reorder_operations</code> / <code>select_operations</code></td><td>Sıralamada her kimlik bir kez yer alır. Seçim simülasyonu ve çıktıyı etkiler.</td></tr>
 <tr><td><code>calculate_operations</code></td><td>Tek işlem veya dizinin hesabını başlatır.</td></tr>
 <tr><td><code>get_job</code> / <code>cancel_job</code></td><td>İşi izler veya iptal eder. Tamamlanan yollar korunur.</td></tr>
-<tr><td><code>export_gcode</code></td><td><code>NC_ACCESS_DENIED</code> hatası döndürür.</td></tr><tr><td><code>export_project</code></td><td>OFCAM proje kopyası oluşturur. Özel son işlemci içeren projeleri uygulamadan dışa aktarın.</td></tr>
+<tr><td><code>export_gcode</code></td><td><code>NC_ACCESS_DENIED</code> hatası döndürür.</td></tr><tr><td><code>export_project</code></td><td>Her kopya için MCP istemcisini, projeyi ve revizyonu kontrol edip süre dolmadan uygulamada onaylayın. Kopya CAD verilerini ve tüm kurulumları içerir. Değişiklik izni kopyalamaya yetmez. Projeyi değiştirmek veya kapatmak erişimi sonlandırır. Özel son işlemci içeren projeleri uygulamadan dışa aktarın.</td></tr>
 <tr><td><code>read_artifact</code></td><td>Çıktı içeriğini sırasıyla okur.</td></tr>
 <tr><td><code>capture_view</code> / <code>set_view</code></td><td>Görünüşü PNG olarak alır veya kamerayı ayarlar. Parçanın yönü değişmez.</td></tr>
 <tr><td><code>show_simulation</code> / <code>close_simulation</code></td><td>Simülasyonu açar veya kapatır. Açmak tek başına doğrulama değildir.</td></tr>

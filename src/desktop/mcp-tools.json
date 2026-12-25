@@ -34,7 +34,7 @@
     },
     {
       "name": "get_project",
-      "description": "Read model dimensions, setup, operation parameters, selection and calculated state. No mesh or private filesystem paths.",
+      "description": "Read a project summary, optionally by setupId and expectedRevision. Defaults to the selected setup in the requested tab. No mesh or private filesystem paths.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -43,6 +43,17 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
           }
         },
         "required": [
@@ -1437,7 +1448,7 @@
     },
     {
       "name": "export_project",
-      "description": "Create an immutable OFCAM project artifact for read_artifact. Projects containing custom post templates require local export.",
+      "description": "Request local approval for one full OFCAM copy including all setups and CAD. Optional setupId must match the selected setup. Custom post templates require local export.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1446,6 +1457,17 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
           }
         },
         "required": [
@@ -1462,7 +1484,7 @@
     },
     {
       "name": "read_artifact",
-      "description": "Read only OFCAM project chunks from this MCP session. NC and legacy artifacts are unavailable. Follow nextOffset in UTF-8 bytes until eof. Artifacts expire after 30 minutes or reconfiguration. Cache limit is 4 artifacts and 128 MiB.",
+      "description": "Read only OFCAM project chunks from this MCP session. NC and legacy artifacts are unavailable. Follow nextOffset in UTF-8 bytes until eof. Artifacts expire after 30 minutes, project changes or reconfiguration. Cache limit is 4 artifacts and 128 MiB.",
       "inputSchema": {
         "type": "object",
         "properties": {

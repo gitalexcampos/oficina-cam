@@ -140,7 +140,7 @@ const plainArguments=value=>value&&typeof value==='object'&&!Array.isArray(value
 // Native claim is a lease: an expired request or an old server generation must
 // never reach the project adapter. Long calculations return a job, not a held
 // HTTP request. Reconfiguration also fences adapters that yield before commit.
-export function createMCPController({status,configure,rotate,listen,claim,complete,call,onChange=()=>{},now=()=>Date.now()}){
+export function createMCPController({status,configure,rotate,listen,claim,complete,call,confirmProjectCopy,onChange=()=>{},now=()=>Date.now()}){
  let state={native:null,busy:false,mode:'loading',error:null,notice:null,lastCall:null},started=false,destroyed=false,epoch=0,unlisten=null;
  const seen=new Set(),inflight=new Set();let session={};
  const snapshot=()=>({...state,native:state.native?{...state.native}:null,lastCall:state.lastCall?{...state.lastCall}:null});
@@ -157,7 +157,9 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
    publish({lastCall:{name:request.name,state:'pending'}});
    let result;
    try{
-    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,expiresAt:request.expiresAt,isCurrent});
+    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,expiresAt:request.expiresAt,isCurrent,
+     confirmProjectCopy:request.name==='export_project'&&confirmProjectCopy?
+      target=>confirmProjectCopy(target,{isCurrent,expiresAt:request.expiresAt}):undefined});
     if(!result||!Array.isArray(result.content))result=errorResult('The project returned an invalid MCP result.');
    }catch(error){result=errorResult(message(error));}
    if(!isCurrent())return;
@@ -194,6 +196,53 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
  return {start,refresh,apply,regenerate,getState:snapshot,receive,notify:notice=>publish({notice,error:null}),report:error=>publish({error:message(error),notice:null}),destroy(){destroyed=true;epoch++;unlisten?.();}};
 }
 
+const copyMessages={
+ en:['Share one full .ofcam copy with the requesting MCP client? This includes CAD and all setups. The client can save or forward the data.','Revision','Deny','Share copy'],
+ pt:['Compartilhar uma cópia completa do .ofcam com o cliente MCP solicitante? Inclui o CAD e todas as configurações. O cliente pode salvar ou encaminhar os dados.','Revisão','Negar','Compartilhar cópia'],
+ es:['¿Compartir una copia completa del .ofcam con el cliente MCP solicitante? Incluye el CAD y todas las configuraciones. El cliente puede guardar o reenviar los datos.','Revisión','Denegar','Compartir copia'],
+ de:['Eine vollständige .ofcam-Kopie mit dem anfragenden MCP-Client teilen? Sie enthält CAD und alle Aufspannungen. Der Client kann die Daten speichern oder weiterleiten.','Revision','Ablehnen','Kopie teilen'],
+ fr:['Partager une copie complète du .ofcam avec le client MCP demandeur ? Elle inclut la CAO et toutes les configurations. Le client peut enregistrer ou transmettre ces données.','Révision','Refuser','Partager la copie'],
+ it:['Condividere una copia completa del file .ofcam con il client MCP richiedente? Include il CAD e tutte le configurazioni. Il client può salvare o inoltrare i dati.','Revisione','Nega','Condividi copia'],
+ tr:['İstekte bulunan MCP istemcisiyle tam bir .ofcam kopyası paylaşılsın mı? CAD ve tüm kurulumlar dahildir. İstemci verileri kaydedebilir veya iletebilir.','Revizyon','Reddet','Kopyayı paylaş'],
+ ru:['Передать полную копию .ofcam запросившему её клиенту MCP? Она включает CAD и все установки. Клиент может сохранить или переслать данные.','Редакция','Отклонить','Передать копию']
+};
+
+// The native request has a short lease. Keep the UI responsive, default to
+// denial, and close the prompt when the session changes or the lease expires.
+function confirmCopy(doc,{name,projectId,expectedRevision},{isCurrent,expiresAt}){
+ const [question,revision,denyLabel,shareLabel]=copyMessages[getLanguage()]??copyMessages.en;
+ const dialog=doc.createElement('dialog');
+ if(!dialog.showModal||!isCurrent())return false;
+ const make=(tag,label)=>{const node=doc.createElement(tag);node.textContent=label;return node;};
+ const deny=make('button',denyLabel),share=make('button',shareLabel),remaining=make('span','');
+ dialog.id='mcp-project-copy';
+ dialog.setAttribute('data-i18n-skip','');
+ dialog.setAttribute('aria-label',question);
+ dialog.style.cssText='max-width:min(420px,85vw);color:#f4f7fb;background:#202b37;border:1px solid #86c8ed;padding:20px;overflow-wrap:anywhere';
+ deny.type=share.type='button';deny.autofocus=true;
+ const details=make('div',''),actions=make('div','');
+ details.style.cssText='display:grid;gap:4px;padding:12px;background:#18222c;border-radius:6px';
+ details.append(make('strong',name),make('small','ID · '+projectId),make('small',revision+' '+expectedRevision));
+ actions.style.cssText='display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px 4px 4px';
+ remaining.style.cssText='margin-right:auto;min-width:4ch;font-variant-numeric:tabular-nums';
+ deny.style.margin=share.style.margin='0';
+ actions.append(remaining,deny,share);
+ dialog.append(make('p',question),details,actions);
+ doc.body.append(dialog);
+ return new Promise(resolve=>{
+  let timer;
+  const finish=ok=>{clearInterval(timer);dialog.remove();resolve(ok&&isCurrent());};
+  const tick=()=>{
+   if(!isCurrent())return finish(false);
+   remaining.textContent=Math.ceil(Math.max(0,expiresAt-Date.now())/1000)+' s';
+  };
+  dialog.oncancel=dialog.onclose=deny.onclick=()=>finish(false);
+  share.onclick=event=>finish(event.isTrusted===true);
+  try{dialog.showModal();deny.focus();timer=setInterval(tick,200);tick();}
+  catch{finish(false);}
+ });
+}
+
 export async function installMCPUI(desktop,{doc=globalThis.document,clipboard=globalThis.navigator?.clipboard}={}){
  if(!desktop||!doc)return null;const host=doc.getElementById('mcp-settings-host');if(!host)return null;
  const make=(tag,id)=>{const node=doc.createElement(tag);if(id)node.id=id;return node;};
@@ -227,7 +276,7 @@ export async function installMCPUI(desktop,{doc=globalThis.document,clipboard=gl
  }
  const handlers=()=>desktop.getMCPHandlers?.();
  available=typeof handlers()?.call==='function';
- controller=createMCPController({status:()=>desktop.mcpStatus(),configure:options=>desktop.mcpConfigure(options),rotate:()=>desktop.mcpRotateToken(),listen:callback=>desktop.onMCPToolCall(callback),claim:id=>desktop.mcpClaim(id),complete:(id,result)=>desktop.mcpComplete(id,result),call:(...args)=>{const handler=handlers()?.call;if(typeof handler!=='function')throw Error(text('unavailable'));return handler(...args);},onChange:render});
+ controller=createMCPController({confirmProjectCopy:(target,lease)=>confirmCopy(doc,target,lease),status:()=>desktop.mcpStatus(),configure:options=>desktop.mcpConfigure(options),rotate:()=>desktop.mcpRotateToken(),listen:callback=>desktop.onMCPToolCall(callback),claim:id=>desktop.mcpClaim(id),complete:(id,result)=>desktop.mcpComplete(id,result),call:(...args)=>{const handler=handlers()?.call;if(typeof handler!=='function')throw Error(text('unavailable'));return handler(...args);},onChange:render});
  const changed=()=>{draft=true;controller.notify(null);};enabled.onchange=changes.onchange=port.oninput=changed;
  apply.onclick=async()=>{const value=port.value.trim()===''?NaN:Number(port.value);const done=await controller.apply({enabled:enabled.checked,port:value,allowChanges:changes.checked});if(done){draft=false;render(controller.getState());}return done;};
  refresh.onclick=()=>controller.refresh();show.onclick=()=>{revealed=!revealed;render(controller.getState());};rotate.onclick=async()=>{revealed=false;return controller.regenerate();};

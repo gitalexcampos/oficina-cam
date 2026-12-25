@@ -37,11 +37,12 @@ const allParameters=object({...common,...Object.assign({},...Object.values(speci
 const projectId={...string(100),description:'Exact project ID from list_projects. Mutations target the active project only.'};
 const expectedRevision={...integer(0,Number.MAX_SAFE_INTEGER),description:'Revision returned by get_project. Refresh it after any modification; stale edits are rejected.'};
 const target={projectId},mutation={projectId,expectedRevision},operationId=integer(1,Number.MAX_SAFE_INTEGER),ids=array(operationId);
+const readTarget={projectId,setupId:string(100),expectedRevision};
 const tool=(name,description,properties={},required=[],readOnly=true,destructive=false)=>({name,description,inputSchema:object(properties,required),annotations:{readOnlyHint:readOnly,destructiveHint:destructive,idempotentHint:readOnly,openWorldHint:false}});
 export const MCP_TOOLS=[
  tool('get_status','Read application readiness, active project and busy state. Start here.'),
  tool('list_projects','List independent open CAM project tabs and their revision numbers.'),
- tool('get_project','Read model dimensions, setup, operation parameters, selection and calculated state. No mesh or private filesystem paths.',target,['projectId']),
+ tool('get_project','Read a project summary, optionally by setupId and expectedRevision. Defaults to the selected setup in the requested tab. No mesh or private filesystem paths.',readTarget,['projectId']),
  tool('get_libraries','Read paginated tools, material presets and machines. These shared libraries are not edited through MCP.',{kind:choice('all','tools','presets','machines'),offset:integer(),limit:integer(1,100)}),
  tool('get_operation_schema','Get supported parameters, units and defaults for a strategy. Existing strategy types cannot be changed.',{operation:choice(...MCP_STRATEGIES)},['operation']),
  tool('create_project','Create an independent unsaved project tab. Never replaces a project containing work.',{name:string()},['name'],false),
@@ -57,8 +58,8 @@ export const MCP_TOOLS=[
  tool('get_job','Read an MCP calculation job and progress. Completion may include individual operation failures.',{jobId:string(100)},['jobId']),
  tool('cancel_job','Cancel an MCP-owned calculation. Completed operations remain; unfinished operations stay pending.',{jobId:string(100)},['jobId'],false),
  tool('export_gcode','Legacy command. MCP always returns NC_ACCESS_DENIED, even with project changes enabled. Review and export NC locally in Oficina CAM.',{...target,operationIds:ids,postProcessor:{type:'string',enum:postProcessors.map(post=>post.id)}},['projectId']),
- tool('export_project','Create an immutable OFCAM project artifact for read_artifact. Projects containing custom post templates require local export.',target,['projectId']),
- tool('read_artifact','Read only OFCAM project chunks from this MCP session. NC and legacy artifacts are unavailable. Follow nextOffset in UTF-8 bytes until eof. Artifacts expire after 30 minutes or reconfiguration. Cache limit is 4 artifacts and 128 MiB.',{artifactId:string(100),offset:integer(0,100000000),length:integer(4,65536)},['artifactId']),
+ tool('export_project','Request local approval for one full OFCAM copy including all setups and CAD. Optional setupId must match the selected setup. Custom post templates require local export.',readTarget,['projectId']),
+ tool('read_artifact','Read only OFCAM project chunks from this MCP session. NC and legacy artifacts are unavailable. Follow nextOffset in UTF-8 bytes until eof. Artifacts expire after 30 minutes, project changes or reconfiguration. Cache limit is 4 artifacts and 128 MiB.',{artifactId:string(100),offset:integer(0,100000000),length:integer(4,65536)},['artifactId']),
  tool('capture_view','Capture the active project 3D canvas as PNG. This is a software preview, not a physical machining verification.',target,['projectId']),
  tool('set_view','Change the active project camera to a standard view; does not rotate the machining setup.',{...mutation,view:choice('isometric','top','side','fit')},['projectId','expectedRevision','view'],false),
  tool('show_simulation','Open software simulation for selected calculated operations. Optionally start playback. Does not execute a machine.',{...mutation,play:bool},['projectId','expectedRevision'],false),
