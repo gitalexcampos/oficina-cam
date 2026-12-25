@@ -176,19 +176,21 @@
 .cad-app .ribbon-group{min-width:0;max-width:100%;padding-right:6px;flex:0 1 auto}
 .cad-app .ribbon-group:last-child{padding-right:0}
 .cad-app .ribbon-row{gap:2px;flex:1;flex-wrap:wrap;align-items:stretch}
-.cad-app .ribbon-command{width:var(--ribbon-command-width);min-width:0;flex:0 0 var(--ribbon-command-width);min-height:53px;padding:3px 4px;gap:3px;font-size:9.5px;line-height:1.15;white-space:normal}
+/* Sized through min-width so every engine measures a group as wide as its
+   buttons end up: a long word may widen a button past the shared width. */
+.cad-app .ribbon-command{width:min-content;min-width:var(--ribbon-command-width);flex:0 0 auto;min-height:53px;padding:3px 4px;gap:3px;font-size:9.5px;line-height:1.15;white-space:normal}
 .cad-app .ribbon-command[data-rotary-action]{--ribbon-command-width:clamp(98px,8vw,124px)}
-.cad-app .ribbon-command[data-cam-help=adaptive3d]{width:calc(var(--ribbon-command-width) + 14px);flex-basis:calc(var(--ribbon-command-width) + 14px)}
-.cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{width:calc(var(--ribbon-command-width) + 8px);flex-basis:calc(var(--ribbon-command-width) + 8px)}
+.cad-app .ribbon-command[data-cam-help=adaptive3d]{min-width:calc(var(--ribbon-command-width) + 14px)}
+.cad-app .ribbon-command[data-panel=setup],.cad-app .ribbon-command[data-panel=library],.cad-app .ribbon-command[data-cam-help=contours2d]{min-width:calc(var(--ribbon-command-width) + 8px)}
 .cad-app .ribbon-command>span{max-width:100%;min-height:2.3em;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere;hyphens:auto}
 .cad-app .ribbon-command svg{flex:0 0 auto;width:24px;height:26px}
 /* Leave room for complete words in translated labels, including German compounds. */
 @media(min-width:1200px){
- .cad-app .ribbon-command{min-width:min-content;padding-inline:3px}
+ .cad-app .ribbon-command{padding-inline:3px}
  .cad-app .ribbon-command>span{overflow-wrap:normal;hyphens:manual}
 }
-.ribbon-split{position:relative;display:flex}
-.cad-app .ribbon-split-toggle{flex:0 0 24px;padding:0;border:1px solid transparent;border-left-color:#596270;border-radius:3px;background:transparent;color:#b8d9ee}
+.ribbon-split{position:relative;display:flex;flex:0 0 auto}
+.cad-app .ribbon-split-toggle{flex:0 0 24px;width:24px;padding:0;border:1px solid transparent;border-left-color:#596270;border-radius:3px;background:transparent;color:#b8d9ee}
 .cad-app .ribbon-split-toggle:hover,.cad-app .ribbon-split-toggle[aria-expanded=true]{background:#506078;border-color:#89bce2}
 .ribbon-split-menu{position:absolute;top:100%;left:0;z-index:90;width:226px;max-width:calc(100vw - 16px);padding:4px;background:#29333f;border:1px solid #8298aa;border-radius:4px;box-shadow:0 8px 24px #0008}
 .cad-app .ribbon-split-menu .ribbon-command{width:100%;min-height:36px;flex-direction:row;justify-content:flex-start;gap:8px;padding:4px 8px;text-align:left;font-size:11px}
