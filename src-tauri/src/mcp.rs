@@ -3,7 +3,7 @@
 use crate::storage::{atomic_write, error, io_error};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::{collections::HashMap, fs, io::{Read, Write}, net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, mpsc, Arc, Mutex}, thread::{self, JoinHandle}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use std::{collections::{HashMap, VecDeque}, fs, io::{Read, Write}, net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream}, path::{Path, PathBuf}, sync::{atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering}, mpsc, Arc, Mutex}, thread::{self, JoinHandle}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tauri::{Emitter, State};
 
 const DEFAULT_PORT: u16 = 49731;
@@ -27,6 +27,7 @@ impl Default for Configuration {
 #[serde(rename_all = "camelCase")]
 pub struct ToolRequest {
     request_id: String,
+    generation: u64,
     name: String,
     arguments: Value,
     allow_changes: bool,
@@ -56,6 +57,7 @@ struct Core {
     token: Mutex<String>,
     diagnostics: Mutex<(Option<String>, Option<Activity>)>,
     pending: Mutex<HashMap<String, Pending>>,
+    project_artifacts: Mutex<VecDeque<String>>,
     generation: AtomicU64,
     sequence: AtomicU64,
     running: AtomicBool,
@@ -71,6 +73,13 @@ pub struct McpState {
 
 fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|n| n.as_millis().min(u64::MAX as u128) as u64).unwrap_or(0) }
 fn tool_error(message: &str) -> Value { json!({"content":[{"type":"text","text":message}],"isError":true}) }
+fn artifact_error(code: &str, message: &str) -> Value {
+    let data = json!({"error":{"code":code,"message":message}});
+    json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":true})
+}
+fn nc_denied() -> Value {
+    artifact_error("NC_ACCESS_DENIED", "NC output is local only. Review and export the program in Oficina CAM.")
+}
 fn fresh_token() -> Result<String, String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|_| error("OperationError", "Não foi possível gerar a chave MCP."))?;
@@ -122,6 +131,7 @@ impl Core {
     fn stop(&self) {
         self.running.store(false, Ordering::SeqCst);
         self.generation.fetch_add(1, Ordering::SeqCst);
+        self.project_artifacts.lock().unwrap().clear();
         let pending = std::mem::take(&mut *self.pending.lock().unwrap());
         for (_, value) in pending { let _ = value.sender.send(tool_error("MCP stopped or reconfigured. Inspect the project before retrying.")); }
     }
@@ -149,10 +159,69 @@ impl Core {
         let request = pending.remove(request_id).unwrap();
         Ok(request.sender.send(result).is_ok())
     }
+    // Only a successful project export can issue a readable ID. Older bridges
+    // do not label artifacts and therefore cannot authorize an NC download.
+    fn project_result(&self, generation: u64, requested: Option<&str>, result: Value) -> Value {
+        let data = &result["structuredContent"];
+        if result["isError"] == true {
+            // Never forward free-form renderer errors or their original content.
+            return match data["error"]["code"].as_str() {
+                Some("ARTIFACT_NOT_FOUND") => artifact_error("ARTIFACT_NOT_FOUND", "Artifact unavailable. Export the project again."),
+                Some("INVALID_OFFSET") => artifact_error("INVALID_OFFSET", "Use the nextOffset from the previous read."),
+                Some("INVALID_ARGUMENT") => artifact_error("INVALID_ARGUMENT", "Check the project or artifact arguments."),
+                Some("APP_BUSY") => artifact_error("APP_BUSY", "Wait for the application to finish."),
+                Some("PROJECT_NOT_FOUND") => artifact_error("PROJECT_NOT_FOUND", "Unknown project. Call list_projects."),
+                Some("EXPORT_TOO_LARGE") => artifact_error("EXPORT_TOO_LARGE", "Use the application export dialog."),
+                Some("REQUEST_EXPIRED") => artifact_error("REQUEST_EXPIRED", "Refresh the MCP connection."),
+                _ => nc_denied(),
+            };
+        }
+        let Some(id) = data["artifactId"].as_str() else { return nc_denied(); };
+        if id.is_empty() || id.len() > 100 || data["kind"] != "ofcam" || data["mimeType"] != "application/json"
+            || !data["name"].as_str().is_some_and(|name| name.ends_with(".ofcam")) {
+            return nc_denied();
+        }
+        let mut safe = json!({"artifactId":id,"kind":"ofcam","mimeType":"application/json","name":data["name"]});
+        if !data["projectId"].is_string() { return nc_denied(); }
+        safe["projectId"] = data["projectId"].clone();
+        for key in ["revision", "byteLength", "nextOffset"] {
+            if !data[key].is_u64() { return nc_denied(); }
+            safe[key] = data[key].clone();
+        }
+        let mut ids = self.project_artifacts.lock().unwrap();
+        if generation != self.generation.load(Ordering::SeqCst) || !self.running.load(Ordering::SeqCst) {
+            return tool_error("MCP is stopped or reconfigured.");
+        }
+        if let Some(expected) = requested {
+            if id != expected || !ids.iter().any(|known| known == id) || !data["text"].is_string()
+                || !data["offset"].is_u64() || !data["eof"].is_boolean() { return nc_denied(); }
+            for key in ["text", "offset", "eof"] { safe[key] = data[key].clone(); }
+        } else {
+            if data.get("text").is_some() || !data["createdAt"].is_u64() || !data["expiresAt"].is_u64() { return nc_denied(); }
+            for key in ["createdAt", "expiresAt"] { safe[key] = data[key].clone(); }
+            if ids.len() == 4 { ids.pop_front(); }
+            ids.push_back(id.to_owned());
+        }
+        // Both MCP representations must describe the same checked response.
+        json!({"content":[{"type":"text","text":safe.to_string()}],"structuredContent":safe})
+    }
     fn call(&self, generation: u64, dispatch: &Dispatch, name: &str, arguments: Value, timeout: Duration) -> Value {
         let tools = catalog();
         let Some(tool) = tools.iter().find(|tool| tool["name"].as_str() == Some(name)) else { return tool_error("Unknown CAM tool."); };
         if !arguments.is_object() { return tool_error("Tool arguments must be an object."); }
+        // readOnlyHint describes project mutation only. It never grants NC access.
+        if name == "export_gcode" {
+            self.activity(name, "denied");
+            return nc_denied();
+        }
+        let requested = if name == "read_artifact" {
+            let id = arguments["artifactId"].as_str().unwrap_or_default();
+            if !self.project_artifacts.lock().unwrap().iter().any(|known| known == id) {
+                self.activity(name, "denied");
+                return artifact_error("ARTIFACT_NOT_FOUND", "Artifact expired, was evicted or belongs to another application session. Export again.");
+            }
+            Some(id.to_owned())
+        } else { None };
         let config = self.configuration.lock().unwrap().clone();
         if !config.allow_changes && tool["annotations"]["readOnlyHint"] != Value::Bool(true) {
             self.activity(name, "denied");
@@ -169,7 +238,7 @@ impl Core {
             pending.insert(request_id.clone(), Pending { sender, generation, claimed: false, deadline });
         }
         self.activity(name, "running");
-        if dispatch(ToolRequest { request_id: request_id.clone(), name: name.to_owned(), arguments, allow_changes: config.allow_changes, expires_at }).is_err() {
+        if dispatch(ToolRequest { request_id: request_id.clone(), generation, name: name.to_owned(), arguments, allow_changes: config.allow_changes, expires_at }).is_err() {
             self.pending.lock().unwrap().remove(&request_id); self.activity(name, "error");
             return tool_error("The desktop interface is not ready. Keep Oficina CAM open and try again.");
         }
@@ -177,6 +246,9 @@ impl Core {
             Ok(result) => result,
             Err(_) => { self.pending.lock().unwrap().remove(&request_id); tool_error("The desktop did not reply in time. Inspect the project before retrying; a claimed command may already have started.") }
         };
+        let result = if name == "export_project" || name == "read_artifact" {
+            self.project_result(generation, requested.as_deref(), result)
+        } else { result };
         self.activity(name, if result["isError"] == Value::Bool(true) { "error" } else { "done" });
         result
     }
@@ -197,7 +269,7 @@ impl McpState {
         // Even a remembered enabled server waits for the UI to register the
         // broker, then explicitly reapplies its saved configuration.
         Self { root, core: Arc::new(Core { configuration: Mutex::new(config), token: Mutex::new(token),
-            diagnostics: Mutex::new((startup_error, None)), pending: Mutex::new(HashMap::new()),
+            diagnostics: Mutex::new((startup_error, None)), pending: Mutex::new(HashMap::new()), project_artifacts: Mutex::new(VecDeque::new()),
             generation: AtomicU64::new(1), sequence: AtomicU64::new(1), running: AtomicBool::new(false), connections: AtomicUsize::new(0) }),
             listener: Mutex::new(None), configure_lane: Mutex::new(()) }
     }
@@ -455,6 +527,71 @@ mod tests {
         state.configure(Configuration{enabled:true,port,allow_changes:true},echo_dispatch(state.core.clone())).unwrap();
         let (_,allowed)=rpc(port,&token,json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":write_tool(),"arguments":{}}}));assert_eq!(allowed["result"]["structuredContent"]["allowChanges"],true);
         assert_eq!(exchange(port,request_text(port,&token,"GET","","")).0,405);
+    }
+    #[test]
+    fn nc_policy_and_project_ids_are_enforced_on_the_wire() {
+        let (_root, state) = fixture();
+        let port = free_port();
+        let core = state.core.clone();
+        let dispatch: Dispatch = Arc::new(move |request| {
+            assert!(core.claim(&request.request_id));
+            assert_eq!(request.generation, core.generation.load(Ordering::SeqCst));
+            let mut data = json!({"artifactId":"project-copy","kind":"ofcam","name":"part.ofcam","mimeType":"application/json",
+                "projectId":"A","revision":7,"byteLength":12,"nextOffset":0,"createdAt":1,"expiresAt":1000,"extra":"M30"});
+            match request.name.as_str() {
+                "export_project" => {
+                    if request.arguments["projectId"] == "legacy" { data.as_object_mut().unwrap().remove("kind"); }
+                }
+                "read_artifact" => {
+                    assert_eq!(request.arguments["artifactId"], "project-copy");
+                    data["text"] = json!("project data");
+                    data["offset"] = json!(0);
+                    data["nextOffset"] = json!(12);
+                    data["eof"] = json!(true);
+                    if request.arguments["offset"] == 8 {
+                        data["kind"] = json!("nc");
+                        data["text"] = json!("M30");
+                    }
+                }
+                _ => panic!("forbidden tool reached the desktop"),
+            }
+            let mut reply = json!({"content":[{"type":"text","text":"M30"}],"structuredContent":data});
+            if request.arguments["projectId"] == "error" {
+                reply["isError"] = json!(true);
+                reply["structuredContent"]["error"] = json!({"code":"INVALID_ARGUMENT","message":"M30"});
+            }
+            assert!(core.complete(&request.request_id, reply).unwrap());
+            Ok(())
+        });
+        let call = |token: &str, name: &str, args: Value| {
+            let (status, body) = rpc(port, token, json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}}));
+            assert_eq!(status, 200);
+            assert!(!body.to_string().contains("M30"));
+            body["result"].clone()
+        };
+        for allow_changes in [false, true] {
+            let status = state.configure(Configuration { enabled:true, port, allow_changes }, dispatch.clone()).unwrap();
+            let token = &status.token;
+            for args in [json!({"projectId":"A"}), json!({"projectId":"A","approved":true,"role":"operator"})] {
+                let denied = call(token, "export_gcode", args);
+                assert_eq!(denied["isError"], true);
+                assert_eq!(denied["structuredContent"]["error"]["code"], "NC_ACCESS_DENIED");
+                assert!(denied["structuredContent"].get("artifactId").is_none());
+            }
+            let read = json!({"artifactId":"project-copy"});
+            assert_eq!(call(token, "read_artifact", read.clone())["structuredContent"]["error"]["code"], "ARTIFACT_NOT_FOUND");
+            assert_eq!(call(token, "export_project", json!({"projectId":"legacy"}))["isError"], true);
+            let error = call(token, "export_project", json!({"projectId":"error"}));
+            assert_eq!(error["structuredContent"]["error"]["code"], "INVALID_ARGUMENT");
+            assert_eq!(call(token, "export_project", json!({"projectId":"A"}))["structuredContent"]["artifactId"], "project-copy");
+            assert_eq!(call(token, "read_artifact", read.clone())["structuredContent"]["text"], "project data");
+            let wrong = call(token, "read_artifact", json!({"artifactId":"project-copy","offset":8}));
+            assert_eq!(wrong["structuredContent"]["error"]["code"], "NC_ACCESS_DENIED");
+        }
+        let old_token = state.core.status().token;
+        let rotated = state.rotate(dispatch).unwrap();
+        assert_eq!(rpc(port, &old_token, json!({"jsonrpc":"2.0","id":1,"method":"ping"})).0, 401);
+        assert_eq!(call(&rotated.token, "read_artifact", json!({"artifactId":"project-copy"}))["isError"], true);
     }
     #[test]
     fn http_rejects_auth_origin_host_framing_and_oversized_body_before_dispatch() {

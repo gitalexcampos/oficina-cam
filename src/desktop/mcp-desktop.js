@@ -142,7 +142,7 @@ const plainArguments=value=>value&&typeof value==='object'&&!Array.isArray(value
 // HTTP request. Reconfiguration also fences adapters that yield before commit.
 export function createMCPController({status,configure,rotate,listen,claim,complete,call,onChange=()=>{},now=()=>Date.now()}){
  let state={native:null,busy:false,mode:'loading',error:null,notice:null,lastCall:null},started=false,destroyed=false,epoch=0,unlisten=null;
- const seen=new Set(),inflight=new Set();
+ const seen=new Set(),inflight=new Set();let session={};
  const snapshot=()=>({...state,native:state.native?{...state.native}:null,lastCall:state.lastCall?{...state.lastCall}:null});
  const publish=patch=>{if(!destroyed){state={...state,...patch};onChange(snapshot());}};
  const message=error=>String(error?.message??error).split(state.native?.token||'\u0000').join('[access key]');
@@ -157,7 +157,7 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
    publish({lastCall:{name:request.name,state:'pending'}});
    let result;
    try{
-    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,expiresAt:request.expiresAt,isCurrent});
+    result=await call(request.name,request.arguments??{},{requestId:id,allowChanges:request.allowChanges,generation:request.generation,session,expiresAt:request.expiresAt,isCurrent});
     if(!result||!Array.isArray(result.content))result=errorResult('The project returned an invalid MCP result.');
    }catch(error){result=errorResult(message(error));}
    if(!isCurrent())return;
@@ -181,7 +181,7 @@ export function createMCPController({status,configure,rotate,listen,claim,comple
  }
  async function refresh(){if(state.busy||destroyed)return false;publish({busy:true,error:null,notice:null});try{await syncNative();return !destroyed;}catch(error){publish({error:message(error)});return false;}finally{publish({busy:false,mode:'ready'});}}
  async function change(action){
-  if(state.busy||destroyed)return false;epoch++;publish({busy:true,mode:'saving',error:null,notice:null});
+  if(state.busy||destroyed)return false;epoch++;session={};publish({busy:true,mode:'saving',error:null,notice:null});
   try{const value=mcpStatus(await action());if(destroyed)return false;publish({native:value});return true;}
   catch(error){const detail=message(error);try{await syncNative();}catch{}publish({error:detail});return false;}
   finally{publish({busy:false,mode:'ready'});}

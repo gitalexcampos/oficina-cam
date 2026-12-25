@@ -241,15 +241,15 @@ export const workflowChapters = [
 <tr><td><code>reorder_operations</code> / <code>select_operations</code></td><td>Sıralamada her kimlik bir kez yer alır. Seçim simülasyonu ve çıktıyı etkiler.</td></tr>
 <tr><td><code>calculate_operations</code></td><td>Tek işlem veya dizinin hesabını başlatır.</td></tr>
 <tr><td><code>get_job</code> / <code>cancel_job</code></td><td>İşi izler veya iptal eder. Tamamlanan yollar korunur.</td></tr>
-<tr><td><code>export_gcode</code> / <code>export_project</code></td><td>NC veya proje içeriğini oluşturur. Doğrudan diske yazmaz.</td></tr>
+<tr><td><code>export_gcode</code></td><td><code>NC_ACCESS_DENIED</code> hatası döndürür.</td></tr><tr><td><code>export_project</code></td><td>OFCAM proje kopyası oluşturur. Özel son işlemci içeren projeleri uygulamadan dışa aktarın.</td></tr>
 <tr><td><code>read_artifact</code></td><td>Çıktı içeriğini sırasıyla okur.</td></tr>
 <tr><td><code>capture_view</code> / <code>set_view</code></td><td>Görünüşü PNG olarak alır veya kamerayı ayarlar. Parçanın yönü değişmez.</td></tr>
 <tr><td><code>show_simulation</code> / <code>close_simulation</code></td><td>Simülasyonu açar veya kapatır. Açmak tek başına doğrulama değildir.</td></tr>
 </tbody></table>
 <h2 id="mcp-desktop-arquivos">Dosya aktarımı</h2>
-<p>STL verisini <code>dataBase64</code> ile gönderin. Kodlamadan önce en çok 25 MiB kabul edilir. İstemci sınırı aşılırsa arayüzden yükleyin. <code>postProcessor</code> alanı için desteklenen değerleri denetleyin. Örnekler <code>mach3</code>, <code>grbl</code> ve <code>linuxcnc</code>.</p>
+<p>STL verisini <code>dataBase64</code> ile gönderin. Kodlamadan önce en çok 25 MiB kabul edilir. İstemci sınırı aşılırsa arayüzden yükleyin.</p>
 <p>Çıktının <code>artifactId</code> kimliğiyle sıfırdan başlayıp <code>nextOffset</code> üzerinden <code>eof</code> değerine kadar ilerleyin. Uzunluklar UTF-8 baytlarıdır. Her okumada en çok 65.536 baytı sırayla birleştirin. Proje çıktısı otomatik kayıt hedefi belirlemez.</p>
-<p>İsteğe bağlı son işlemci kimlikleri <code>mach3</code>, <code>mach4</code>, <code>grbl</code>, <code>linuxcnc</code>, <code>fluidnc</code>, <code>ddcs31</code>, <code>ddcs41</code>, <code>ddcsexpert</code>, <code>estlcam</code> ve <code>masso</code> olarak yazılır. Bu seçim yalnızca o dışa aktarım içindir. Proje ayarını kullanmak için alanı boş bırakın.</p>
+<p>NC programını yerel olarak inceleyip dışa aktarın. Proje değişikliklerine izin vermek veya <code>postProcessor</code> (<code>mach3</code>, <code>grbl</code>, <code>linuxcnc</code>) seçmek NC erişimi sağlamaz. MCP ayarları değiştirildiğinde veya anahtar yenilendiğinde önceki çıktı kimlikleri geçersiz olur.</p>
 <p>Çıktılar bellekte değişmez kopyalar hâlinde tutulur. Ömürleri 30 dakikadır. Önbellek en fazla dört çıktı ve 128 MiB tutabilir. Eski kayıt daha önce düşerse yeniden dışa aktarın ve yeni kimlikle ilk bayttan başlayın. UTF-8 karakterleri birden çok bayt içerebildiğinden sonraki konumu elle hesaplamak yerine yanıttaki değeri kullanın. Dosyayı diske yazma işi istemciye aittir.</p>
 <h2 id="mcp-desktop-problemas">Hatalar</h2>
 <p>Adres, bağlantı noktası, Bearer anahtarı ve izinleri doğrulayın. Meşgul uygulamada işlemin bitmesini bekleyin. Sürüm uyuşmazlığında yeniden okuyun. <a href="#solidcraft-desktop">SolidCraft bağlantısı</a> bu sunucudan bağımsızdır.</p>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {createMCPApplication,prepareLocalProgram} from '../../../src/desktop/mcp-app.js';
 import {resolveOrigin} from '../../../src/cam/engine.js';
 import {createProgram,programGcode} from '../../../src/postprocessors/program.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
@@ -19,13 +19,12 @@ function harness(entries,fixtures){
  return {s,calls,app,call};
 }
 function success(result){assert.notEqual(result.isError,true,JSON.stringify(result.structuredContent));return result.structuredContent;}
-async function artifactText(h,artifactId){return success(await h.app.call('read_artifact',{artifactId},{allowChanges:false,isCurrent:()=>true})).text;}
 
 // Legacy exports retain their exact programmed motion and text for every post.
 for(const postProcessor of ['mach3','grbl','linuxcnc']){
  const entries=[operation(1,[[0,0,-1],[20,0,-1]])],h=harness(entries,undefined);
- const output=success(await h.call('export_gcode',{postProcessor}));
- assert.equal(await artifactText(h,output.artifactId),programGcode(createProgram(entries),{postProcessor}));
+ const output=prepareLocalProgram(h.s,{postProcessor});
+ assert.equal(output.text,programGcode(createProgram(entries),{postProcessor}));
  assert.equal(output.fixtureCheck,undefined);
 }
 
@@ -35,7 +34,8 @@ for(const postProcessor of ['mach3','grbl','linuxcnc']){
  const h=harness([operation(1,[[0,0,-1],[20,0,-1]])],[fixture]);
  const denied=await h.call('export_gcode',{postProcessor});
  assert.equal(denied.isError,true,'colliding fixtures prevent artifact creation');
- assert.match(denied.structuredContent.error.message,/fixador|clamp|colis|fixture/i);
+ assert.equal(denied.structuredContent.error.code,'NC_ACCESS_DENIED');
+ assert.throws(()=>prepareLocalProgram(h.s,{postProcessor}),/fixador|clamp|colis|fixture/i);
  assert.equal(denied.structuredContent.artifactId,undefined);
  success(await h.call('show_simulation',{expectedRevision:0,play:false},true));
  assert.deepEqual(h.calls,[{open:true,play:false}]);
@@ -47,9 +47,9 @@ for(const postProcessor of ['mach3','grbl','linuxcnc']){
  const described=success(await h.call('get_project'));
  assert.equal(described.fixtures[0].x,100);described.fixtures[0].x=0;
  assert.equal(h.s.fixtures[0].x,100,'read-only MCP data cannot mutate setup geometry');
- const output=success(await h.call('export_gcode'));
+ const output=prepareLocalProgram(h.s);
  assert.ok(output.fixtureCheck,'export reports the check performed for this selection');
- assert.match(await artifactText(h,output.artifactId),/G54/);
+ assert.match(output.text,/G54/);
  const before=structuredClone(h.s);
  const invalid=await h.call('update_setup',{expectedRevision:0,setup:{fixtures:[]}},true);
  assert.equal(invalid.isError,true);assert.equal(invalid.structuredContent.error.code,'INVALID_ARGUMENT');
@@ -60,15 +60,15 @@ for(const postProcessor of ['mach3','grbl','linuxcnc']){
 {
  const entries=[operation(1,[[0,0,-1],[4,0,-1]]),operation(2,[[16,0,-1],[20,0,-1]])];
  const h=harness(entries,[{...fixture,z:4,height:2}]);
- success(await h.call('export_gcode',{operationIds:[1]}));
- success(await h.call('export_gcode',{operationIds:[2]}));
- const denied=await h.call('export_gcode');assert.equal(denied.isError,true,'the actual combined sequence is checked, including its between-operation rapid');
+ prepareLocalProgram(h.s,{operationIds:[1]});
+ prepareLocalProgram(h.s,{operationIds:[2]});
+ assert.throws(()=>prepareLocalProgram(h.s),/fixador|clamp|colis|fixture/i,'combined rapid transfer is checked');
  const moved=h.s.fixtures[0];moved.y=30;
- const stale=await h.call('export_gcode');assert.equal(stale.isError,true);assert.equal(stale.structuredContent.error.code,'STALE_FIXTURE_PATH','even a collision-free moved fixture requires regenerating its omitted machining area');
+ assert.throws(()=>prepareLocalProgram(h.s),{code:'STALE_FIXTURE_PATH'},'even a collision-free moved fixture requires regenerating its omitted machining area');
  for(const entry of h.s.entries)entry.result.fixtureFingerprint=JSON.stringify(validateFixtures(h.s.fixtures));
- success(await h.call('export_gcode'));
+ prepareLocalProgram(h.s);
  moved.y=0;
- assert.equal((await h.call('export_gcode')).isError,true,'fixture updates cannot reuse a stale successful export check');
+ assert.throws(()=>prepareLocalProgram(h.s),{code:'STALE_FIXTURE_PATH'},'fixture updates cannot reuse a stale successful export check');
 }
 // The first stage checked conflicts but never changed paths; its metadata
 // cannot certify that a path was calculated with fixture exclusions enabled.
@@ -76,10 +76,10 @@ for(const postProcessor of ['mach3','grbl','linuxcnc']){
  const h=harness([operation(1,[[0,0,-1],[20,0,-1]])],[{...fixture,x:100}]);
  delete h.s.entries[0].result.fixtureAvoidance;
  for(const postProcessor of ['mach3','grbl','linuxcnc']){
-  const denied=await h.call('export_gcode',{postProcessor});assert.equal(denied.isError,true);assert.equal(denied.structuredContent.error.code,'STALE_FIXTURE_PATH');
+  assert.throws(()=>prepareLocalProgram(h.s,{postProcessor}),{code:'STALE_FIXTURE_PATH'});
  }
  h.s.entries[0].result.fixtureAvoidance={version:1};h.s.fixtures=[];
- const removed=await h.call('export_gcode');assert.equal(removed.isError,true);assert.equal(removed.structuredContent.error.code,'STALE_FIXTURE_PATH','removing the last fixture also changes the machining region');
+ assert.throws(()=>prepareLocalProgram(h.s),{code:'STALE_FIXTURE_PATH'},'removing the last fixture also changes the machining region');
 }
 console.log('PASS: MCP fixture inspection, immutable snapshots, all-post export guard, combined rapid transfer checking, no stale check reuse and simulation availability.');
 
@@ -87,10 +87,9 @@ console.log('PASS: MCP fixture inspection, immutable snapshots, all-post export 
 // even when the fixture position is unchanged and the NC text is still valid.
 {
  const h=harness([operation(1,[[0,0,-1],[20,0,-1]])],[{...fixture,x:100}]);
- success(await h.call('export_gcode'));
+ prepareLocalProgram(h.s);
  h.s.machine.holderDiameter=30;
  for(const postProcessor of ['mach3','grbl','linuxcnc']){
-  const output=await h.call('export_gcode',{postProcessor});
-  assert.equal(output.isError,true);assert.equal(output.structuredContent.error.code,'STALE_MACHINE_HOLDER');
+  assert.throws(()=>prepareLocalProgram(h.s,{postProcessor}),{code:'STALE_MACHINE_HOLDER'});
  }
 }

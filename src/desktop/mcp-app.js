@@ -3,7 +3,7 @@ import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
 import {setupOffsetLines} from '../postprocessors/setup-program.js';
 import {resolveOutputUnit} from '../ui/units.js';
 import {createProgram,programGcodeLines,operationNames,invalidateMachiningDependencies} from '../postprocessors/program.js';
-import {validateOperationParameters} from '../projects/project.js';
+import {validateOperationParameters,serializeProject,loadConfigurationState} from '../projects/project.js';
 import {defaultToolForOperation} from '../tools/tool-library.js';
 import {presetProposal} from '../tools/preset-library.js';
 import {updateSetupParameters,rotateOperationRegions} from '../projects/setup-update.js';
@@ -24,10 +24,70 @@ function safeFilename(name,extension){return (String(name).replace(/[<>:"/\\|?*\
 function publicOperation(entry){return {id:entry.id,name:entry.name,toolNumber:entry.toolNumber,selected:entry.selected!==false,parameters:publicParameters(entry.parameters??entry.result?.p??{}),calculated:!!entry.result?.paths?.length&&!entry.needsAreaReview,needsAreaReview:!!entry.needsAreaReview,staleReason:entry.staleReason??null,passes:entry.result?.paths?.length??0};}
 export function describeMCPProject(s){return {projectId:s.id,revision:s.revision,measurementUnit:'mm',outputUnit:resolveOutputUnit(s.units),active:s.active,name:s.name,workOffset:s.workOffset??'G54',postProcessor:getPostProcessor(s.postProcessor??'mach3').id,model:{name:s.modelName,size:s.model.size,triangleCount:s.model.triangles.length,source:s.source?.solidcraft||s.source?.solidcraftOrigin?'solidcraft':s.source?'stl':'example'},setup:structuredClone(s.setup),rotation:s.rotation.slice(),fixtures:validateFixtures(s.fixtures),machine:structuredClone(s.machine),operations:s.entries.map(publicOperation),pendingEdits:!!s.pendingEdits,simulation:s.simulation??null};}
 
+function chosenEntries(s,args){const selected=args.operationIds===undefined?s.entries.filter(item=>item.selected!==false):s.entries.filter(item=>args.operationIds.includes(item.id));if(args.operationIds)mcpAssert(selected.length===args.operationIds.length,'OPERATION_NOT_FOUND','Unknown operation ID.');mcpAssert(selected.length,'NO_OPERATIONS','Select at least one calculated operation.');mcpAssert(selected.every(item=>item.result?.paths?.length&&!item.needsAreaReview),'PATHS_REQUIRED','Calculate the selected operations and review their geometry first.');return selected;}
+
+// Keep the existing program and safety checks available for local parity.
+// This function is deliberately outside the MCP dispatcher and artifact cache.
+export function prepareLocalProgram(s,args={},language){
+ mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');
+ // A prepared program may target an inactive tab. The active tab's busy
+ // check alone cannot establish that the requested project uses XYZ only.
+ mcpAssert(!s.rotary&&!s.entries.some(e=>e.result?.p?.rotaryFinish||e.parameters?.rotaryFinish||e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace||e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined),'INDEXED_POST_REQUIRED','Export rotary programs from the application with a compatible A-axis post.');
+ const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),fixtures=validateFixtures(s.fixtures),lines=[];
+ const fixtureFingerprint=JSON.stringify(fixtures);
+ mcpAssert(program.operations.every(({result})=>fixtures.length?result.fixtureAvoidance?.version===1&&result.fixtureFingerprint===fixtureFingerprint:!result.fixtureFingerprint||result.fixtureFingerprint===fixtureFingerprint),'STALE_FIXTURE_PATH','Fixtures changed or toolpaths were calculated without fixture avoidance. Recalculate the selected operations before exporting.');
+ // Inspect this exact selection, including transfers between operations. A
+ // cached per-operation check cannot establish clearance for a new program.
+ mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
+ const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
+ if(fixtureCheck)assertFixtureClearance(fixtureCheck);
+ const outputUnit=resolveOutputUnit(s.units);
+ const source=programGcodeLines(program,{postProcessor:post.id,language,outputUnit,workOffset:s.workOffset??'G54'});
+ let length=0;
+ for(const line of post.custom?source:setupOffsetLines(source,s.workOffset,language,post.id)){
+  length+=line.length+1;
+  mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
+  lines.push(line);
+ }
+ const text=lines.join('\n');
+ mcpAssert(new TextEncoder().encode(text).length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
+ return {text,name:safeFilename(s.name,'.'+post.extension),projectId:s.id,postProcessor:post.name,postProcessorId:post.id,outputUnit,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
+}
+
+const ncDenied='NC output is local only. Review and export the program in Oficina CAM.';
+const artifactErrors={
+ NC_ACCESS_DENIED:ncDenied,
+ ARTIFACT_NOT_FOUND:'Artifact unavailable. Export the project again.',
+ INVALID_OFFSET:'Use the nextOffset from the previous read.',
+ INVALID_ARGUMENT:'Check the project or artifact arguments.',
+ APP_BUSY:'Wait for the application to finish.',
+ PROJECT_NOT_FOUND:'Unknown project. Call list_projects.',
+ EXPORT_TOO_LARGE:'Use the application export dialog.',
+ REQUEST_EXPIRED:'Refresh the MCP connection.'
+};
+function projectText(document){
+ // Custom post profiles embed literal NC blocks. Check every configuration,
+ // including deferred states, before the project writer can compress them.
+ function checked(state){
+  const data=loadConfigurationState(state);
+  mcpAssert(!data.postProfile&&!data.postProcessor?.startsWith('custom-'),'NC_ACCESS_DENIED',ncDenied);
+  return data;
+ }
+ const input=document.configurations?{...document,configurations:document.configurations.map(entry=>({...entry,state:checked(entry.state)}))}:checked(document);
+ return serializeProject(input);
+}
+
 // UI integration is a narrow adapter. Geometry/planning/export still use the
 // exact same validators and post-processor as manual programming.
 export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=>Date.now()}={}){
- let mutating=false;const jobs=new Map(),artifacts=new Map();
+ let mutating=false,artifactGeneration=0,artifactSession,artifactPolicy;
+ const jobs=new Map(),artifacts=new Map();
+ function bindArtifacts({generation,session,allowChanges}){
+  mcpAssert(Number.isSafeInteger(generation)&&generation>0&&generation>=artifactGeneration,'REQUEST_EXPIRED','Refresh the MCP connection before requesting project artifacts.');
+  if(generation!==artifactGeneration||session!==artifactSession||allowChanges!==artifactPolicy){
+   artifacts.clear();artifactGeneration=generation;artifactSession=session;artifactPolicy=allowChanges;
+  }
+ }
  const state=id=>{const s=ports.state(id);mcpAssert(s,'PROJECT_NOT_FOUND','Unknown projectId. Call list_projects.');return s;};
  const current=context=>context.isCurrent?.()!==false;
  const ensure=context=>mcpAssert(current(context),'REQUEST_EXPIRED','The request expired or MCP access was changed. Read the project again before retrying.');
@@ -74,14 +134,15 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   return {id:previous?.id??s.nextOperationId,name:args.name?.trim()||previous?.name||operationNames[strategy],toolNumber,selected:previous?.selected!==false,parameters:p,result:null,needsAreaReview:false,staleReason:'MCP: parâmetros alterados'};
  }
  function pruneArtifacts(){for(const [id,item]of artifacts)if(now()-item.createdAt>artifactLifetime)artifacts.delete(id);}
- function artifact(s,name,mimeType,text){
+ function projectArtifact(s,document,context){
+  const text=projectText(document);
+  ensure(context);
   const bytes=new TextEncoder().encode(text);mcpAssert(bytes.length<=artifactLimit,'EXPORT_TOO_LARGE','Export exceeds64MiB. Use the application export dialog.');pruneArtifacts();
   let total=[...artifacts.values()].reduce((n,item)=>n+item.bytes.length,0);
   while(artifacts.size>=4||total+bytes.length>cacheLimit){const key=artifacts.keys().next().value;total-=artifacts.get(key).bytes.length;artifacts.delete(key);}
-  const item={artifactId:uuid(),projectId:s.id,revision:s.revision,name,mimeType,byteLength:bytes.length,createdAt:now(),bytes};artifacts.set(item.artifactId,item);
+  const item={artifactId:uuid(),kind:'ofcam',projectId:s.id,revision:s.revision,name:safeFilename(s.name,'.ofcam'),mimeType:'application/json',byteLength:bytes.length,createdAt:now(),bytes};artifacts.set(item.artifactId,item);
   const {bytes:_,...metadata}=item;return {...metadata,expiresAt:item.createdAt+artifactLifetime,nextOffset:0};
  }
- function chosenEntries(s,args){const selected=args.operationIds===undefined?s.entries.filter(item=>item.selected!==false):s.entries.filter(item=>args.operationIds.includes(item.id));if(args.operationIds)mcpAssert(selected.length===args.operationIds.length,'OPERATION_NOT_FOUND','Unknown operation ID.');mcpAssert(selected.length,'NO_OPERATIONS','Select at least one calculated operation.');mcpAssert(selected.every(item=>item.result?.paths?.length&&!item.needsAreaReview),'PATHS_REQUIRED','Calculate the selected operations and review their geometry first.');return selected;}
  async function execute(name,args,context){
   if(name==='get_status')return {ready:true,activeProjectId:ports.activeProjectId(),busy:ports.busy({simulation:true})||null,softwareOnly:true};
   if(name==='list_projects')return {projects:ports.projects()};
@@ -98,33 +159,11 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   if(name==='cancel_job'){const job=jobs.get(args.jobId);mcpAssert(job,'JOB_NOT_FOUND','Unknown jobId.');ensure(context);if(job.state==='running'){job.run.cancel();job.state='cancelled';job.finishedAt=now();job.progress=structuredClone(job.run.progress());}return {jobId:job.jobId,state:job.state};}
   if(name==='read_artifact'){
    pruneArtifacts();const item=artifacts.get(args.artifactId);mcpAssert(item,'ARTIFACT_NOT_FOUND','Artifact expired, was evicted or belongs to another application session. Export again.');
+   mcpAssert(item.kind==='ofcam'&&item.mimeType==='application/json','NC_ACCESS_DENIED',ncDenied);
    const start=args.offset??0;let end=Math.min(item.bytes.length,start+(args.length??32768));mcpAssert(start<=item.bytes.length&&(start===item.bytes.length||(item.bytes[start]&0xc0)!==0x80),'INVALID_OFFSET','Use the nextOffset returned by the previous read.');
-   while(end<item.bytes.length&&(item.bytes[end]&0xc0)===0x80)end--;return {artifactId:item.artifactId,projectId:item.projectId,revision:item.revision,name:item.name,mimeType:item.mimeType,byteLength:item.bytes.length,offset:start,nextOffset:end,eof:end===item.bytes.length,text:new TextDecoder('utf-8',{fatal:true}).decode(item.bytes.subarray(start,end))};
+   while(end<item.bytes.length&&(item.bytes[end]&0xc0)===0x80)end--;return {artifactId:item.artifactId,kind:item.kind,projectId:item.projectId,revision:item.revision,name:item.name,mimeType:item.mimeType,byteLength:item.bytes.length,offset:start,nextOffset:end,eof:end===item.bytes.length,text:new TextDecoder('utf-8',{fatal:true}).decode(item.bytes.subarray(start,end))};
   }
-  if(name==='export_project'){idle({simulation:true});const s=state(args.projectId);const raw=ports.exportProject(s.id);ensure(context);return artifact(s,safeFilename(s.name,'.ofcam'),'application/json',raw);}
-  if(name==='export_gcode'){
-   idle({simulation:true});const s=state(args.projectId);mcpAssert(!s.pendingEdits,'APP_BUSY','Save or discard pending project edits before exporting.');
-   // A read-only export may target an inactive tab. The active tab's busy
-   // check alone cannot establish that the requested project uses XYZ only.
-   mcpAssert(!s.rotary&&!s.entries.some(e=>e.result?.p?.rotaryFinish||e.parameters?.rotaryFinish||e.result?.p?.cylinderTrace||e.parameters?.cylinderTrace||e.result?.p?.rotaryAngle!==undefined||e.parameters?.rotaryAngle!==undefined),'INDEXED_POST_REQUIRED','Export rotary programs from the application with a compatible A-axis post.');
-   const post=getPostProcessor(args.postProcessor??s.postProcessor??'mach3'),program=createProgram(chosenEntries(s,args)),fixtures=validateFixtures(s.fixtures),lines=[];
-   const fixtureFingerprint=JSON.stringify(fixtures);
-   mcpAssert(program.operations.every(({result})=>fixtures.length?result.fixtureAvoidance?.version===1&&result.fixtureFingerprint===fixtureFingerprint:!result.fixtureFingerprint||result.fixtureFingerprint===fixtureFingerprint),'STALE_FIXTURE_PATH','Fixtures changed or toolpaths were calculated without fixture avoidance. Recalculate the selected operations before exporting.');
-   // Inspect this exact selection, including transfers between operations. A
-   // cached per-operation check cannot establish clearance for a new program.
-   mcpAssert(machineHolderResultMatches(program,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
-   const fixtureCheck=fixtures.length?analyzeFixtureCollisions(program,fixtures,{segments:simulationMotionSegments(program)}):null;
-   if(fixtureCheck)assertFixtureClearance(fixtureCheck);
-   const outputUnit=resolveOutputUnit(s.units);
-   const language=ports.getLanguage?.(),source=programGcodeLines(program,{postProcessor:post.id,language,outputUnit,workOffset:s.workOffset??'G54'});
-   let length=0;
-   for(const line of post.custom?source:setupOffsetLines(source,s.workOffset,language,post.id)){
-    length+=line.length+1;
-    mcpAssert(length<=artifactLimit,'EXPORT_TOO_LARGE','Use the application export dialog for this large program.');
-    lines.push(line);
-   }
-   ensure(context);return {...artifact(s,safeFilename(s.name,'.'+post.extension),'text/plain',lines.join('\n')),postProcessor:post.name,postProcessorId:post.id,outputUnit,operationIds:program.operations.map(item=>item.id),softwareOnly:true,...(fixtureCheck?{fixtureCheck}: {})};
-  }
+  if(name==='export_project'){idle({simulation:true});const s=state(args.projectId);return projectArtifact(s,ports.projectDocument(s.id),context);}
   if(name==='capture_view'){const s=checkTarget(args,{revision:false});const png=ports.captureView();mcpAssert(png.startsWith('data:image/png;base64,')&&png.length<3.5*1024*1024,'PREVIEW_UNAVAILABLE','The viewport image is unavailable or too large.');return {content:[{type:'image',mimeType:'image/png',data:png.slice(png.indexOf(',')+1)}],structuredContent:{projectId:s.id,revision:s.revision,softwareOnly:true}};}
   if(name==='create_project'){idle();ensure(context);const ok=await ports.newProject(args.name,()=>current(context));ensure(context);mcpAssert(ok,'APP_BUSY','Could not create the project. Check pending work.');return describeMCPProject(state(ports.activeProjectId()));}
   if(name==='activate_project'){checkTarget(args,{active:false});idle();ensure(context);const ok=await ports.activate(args.projectId,()=>current(context));ensure(context);mcpAssert(ok,'APP_BUSY','Could not activate the project.');return describeMCPProject(state(args.projectId));}
@@ -163,10 +202,20 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
  async function call(name,args={},context={}){
   let acquired=false;
   try{
-   const tool=mcpTools.get(name);mcpAssert(tool,'UNKNOWN_TOOL','Unknown MCP tool.');validateMCPInput(args,tool.inputSchema);ensure(context);
+   const tool=mcpTools.get(name);mcpAssert(tool,'UNKNOWN_TOOL','Unknown MCP tool.');ensure(context);
+   mcpAssert(name!=='export_gcode','NC_ACCESS_DENIED',ncDenied);
+   validateMCPInput(args,tool.inputSchema);
+   if(name==='export_project'||name==='read_artifact')bindArtifacts(context);
    if(!tool.annotations.readOnlyHint){mcpAssert(context.allowChanges===true,'READ_ONLY','Enable Allow project changes in desktop MCP settings.');mcpAssert(!mutating,'APP_BUSY','Another MCP change is in progress.');mutating=true;acquired=true;}
    const value=await execute(name,args,context);ensure(context);return value?.content?value:output(value);
-  }catch(error){const result={error:{code:error.code??'INVALID_ARGUMENT',message:String(error.message??error)}};return {...output(result),isError:true};}
+  }catch(error){
+   // Serialization and post validation may include private data in exceptions.
+   if(name==='export_project'||name==='export_gcode'||name==='read_artifact'){
+    const code=typeof error?.code==='string'&&Object.hasOwn(artifactErrors,error.code)?error.code:'INVALID_ARGUMENT';
+    return {...output({error:{code,message:artifactErrors[code]}}),isError:true};
+   }
+   return {...output({error:{code:error.code??'INVALID_ARGUMENT',message:String(error.message??error)}}),isError:true};
+  }
   finally{if(acquired)mutating=false;}
  }
  return {call};

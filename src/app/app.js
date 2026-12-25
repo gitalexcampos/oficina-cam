@@ -3575,7 +3575,7 @@ function mcpApplicationPorts(){
   activate:(id,isCurrent)=>{const from=activeProjectTabId,revision=projectRevision,targetRevision=mcpProjectState(id)?.revision;return activateProjectTab(id,{isCurrent:()=>isCurrent()&&activeProjectTabId===from&&projectRevision===revision&&mcpProjectState(id)?.revision===targetRevision});},
   commitOperations:mcpCommitOperations,commitSetup:mcpCommitSetup,importModel:mcpImportModel,calculate:mcpCalculate,
   commitSelection:ids=>{entries=entries.map(entry=>({...entry,selected:ids.includes(entry.id)}));clearSimulation();markProjectChanged();renderProgram();draw();},
-  exportProject:id=>serializeProject(id===activeProjectTabId?captureProjectState():projectTabs.find(tab=>tab.id===id).snapshot.document),
+  projectDocument:id=>id===activeProjectTabId?captureProjectState():projectTabs.find(tab=>tab.id===id).snapshot.document,
   captureView:()=>{draw();return canvas.toDataURL('image/png');},
   setView:view=>{({isometric:$('iso'),top:$('topview'),side:$('sideview'),fit:$('fit')})[view].click();},
   simulation:(show,play=false)=>{if(show){if(camWorkspace.open('simulation')===false)throw Error('Could not open simulation.');if(!sim)throw Error('Simulation could not be prepared.');if(play&&!simPlaying)$('sim-play').click();}else if(simulationPanelOpen)camWorkspace.close({force:true});}

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {normalize,rotateModel} from '../../../src/cam/engine.js';
 import {remapProjectRegions} from '../../../src/projects/project-regions.js';
+import {createMCPController} from '../../../src/desktop/mcp-desktop.js';
 import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
 import {getLanguage} from '../../../src/i18n/i18n.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
@@ -73,6 +74,43 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(active.model,c.model);assert.equal(active.source.key,'original');assert.equal(other.model,h.saved.model);assert.equal(other.source.key,'other-source');assert.equal(other.setup.marginX,2);assert.equal(other.revision,17);assert.equal(other.entries,h.saved.entries);assert.equal(other.active,false);assert.equal(c.mcpProjectState('missing'),null);
  c.sim={time:12};c.simPlaying=true;assert.equal(c.mcpProjectState('active').simulation.playing,true);assert.equal(c.mcpProjectState('other').simulation.playing,false);
  const list=h.ports.projects();assert.deepEqual(Array.from(list,item=>item.projectId),['active','other']);assert.equal(list[1].operations,1);
+}
+
+// Exercise a claimed native envelope through the controller, dispatcher and
+// real project ports. The desktop generation comes from the host, never args.
+{
+ const h=harness(),api=createMCPApplication(h.ports);
+ const native={enabled:true,running:true,port:49731,url:'http://127.0.0.1:49731/mcp',token:'session-test-credentials',allowChanges:false};
+ let generation=1,serial=0,reply;
+ const controller=createMCPController({
+  status:async()=>native,listen:async()=>()=>{},claim:async()=>true,
+  complete:async(id,result)=>{reply=result;return true;},call:api.call,
+  rotate:async()=>({...native,token:'rotated-session-test-credentials'}),
+  configure:async config=>Object.assign(native,config)
+ });
+ await controller.start();
+ async function invoke(name,args){
+  reply=null;
+  await controller.receive({requestId:String(++serial),name,arguments:args,allowChanges:native.allowChanges,generation,expiresAt:Date.now()+5000});
+  assert.ok(reply);return reply.structuredContent;
+ }
+ const target={projectId:'other'};
+ Object.assign(h.saved.document,{draft:{parameters:base,toolNumber:2},operations:[],tools:[],source:null});
+ const first=await invoke('export_project',target);
+ assert.equal(first.kind,'ofcam');assert.equal(first.revision,17);
+ const ref={artifactId:first.artifactId};
+ const copy=await invoke('read_artifact',ref);
+ assert.equal(JSON.parse(copy.text).name,'Other project');
+ assert.equal((await invoke('export_gcode',target)).error.code,'NC_ACCESS_DENIED');
+ assert.equal((await invoke('read_artifact',{...ref,generation:1})).error.code,'INVALID_ARGUMENT');
+ await controller.regenerate();generation++;
+ assert.equal((await invoke('read_artifact',ref)).error.code,'ARTIFACT_NOT_FOUND');
+ const fresh=await invoke('export_project',target);
+ await controller.apply({enabled:true,port:49731,allowChanges:true});generation++;
+ assert.equal((await invoke('read_artifact',{artifactId:fresh.artifactId})).error.code,'ARTIFACT_NOT_FOUND');
+ assert.equal((await invoke('export_gcode',{...target,approved:true})).error.code,'NC_ACCESS_DENIED');
+ assert.equal(h.c.activeProjectTabId,'active');assert.equal(count(h,'dirty'),0);
+ controller.destroy();
 }
 
 // Requests cannot replace pending edits, start during startup or race workers.

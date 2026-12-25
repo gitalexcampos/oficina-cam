@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {generate,rotateModel,gcodeLines,postOperationLines} from '../../../src/cam/engine.js';
 import {createProgram,requiresToolChange,programGcodeLines} from '../../../src/postprocessors/program.js';
-import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
+import {createMCPApplication,prepareLocalProgram} from '../../../src/desktop/mcp-app.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {demoFaces} from '../../../src/cam/2d/area.js';
 import {createIndexedGeometry,indexedDefaults,sweptRadius} from '../../../src/cam/rotary/rotary-geometry.js';
@@ -148,15 +148,17 @@ for(const entry of [e,entries[2],onlyParameters,onlyResult]){
  hidden.entries=[{...entry,id:2}];
  const response=await mcp.call('export_gcode',{projectId:'hidden',operationIds:[2]});
  assert.equal(response.isError,true);
- assert.equal(response.structuredContent.error.code,'INDEXED_POST_REQUIRED');
+ assert.equal(response.structuredContent.error.code,'NC_ACCESS_DENIED');
+ assert.throws(()=>prepareLocalProgram(hidden,{operationIds:[2]}),{code:'INDEXED_POST_REQUIRED'});
 }
 hidden.entries=[plain,{...e,id:2,selected:false}];
-assert.equal((await mcp.call('export_gcode',{projectId:'hidden',operationIds:[1]})).structuredContent.error.code,'INDEXED_POST_REQUIRED');
+assert.throws(()=>prepareLocalProgram(hidden,{operationIds:[1]}),{code:'INDEXED_POST_REQUIRED'});
 assert.equal(artifacts,0);
 hidden.entries=[plain];
 const standard=await mcp.call('export_gcode',{projectId:'hidden'});
-assert.equal(standard.structuredContent.postProcessorId,'mach3');
-assert.equal(artifacts,1);
+assert.equal(standard.structuredContent.error.code,'NC_ACCESS_DENIED');
+assert.equal(prepareLocalProgram(hidden).postProcessorId,'mach3');
+assert.equal(artifacts,0);
 
 assert.throws(()=>build([]));
 assert.throws(()=>build(Array(21).fill(e)));

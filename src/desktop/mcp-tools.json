@@ -1387,7 +1387,7 @@
     },
     {
       "name": "export_gcode",
-      "description": "Create an immutable text artifact for selected calculated operations in tree order, or explicit operationIds. Uses the configured G-code unit (mm for legacy projects). The artifact reports outputUnit. Defaults to the project post (Mach3 for older projects); postProcessor optionally overrides it for this export only. GRBL, LinuxCNC, DDCS, Estlcam, MASSO G3 and FluidNC require one physical tool per file. Estlcam requires XYZ motion, a manual work zero, mm, mm/min and spindle start delay configured in the controller. Never writes a disk file or runs CNC code.",
+      "description": "Legacy command. MCP always returns NC_ACCESS_DENIED, even with project changes enabled. Review and export NC locally in Oficina CAM.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1437,7 +1437,7 @@
     },
     {
       "name": "export_project",
-      "description": "Create an immutable OFCAM text artifact with embedded STL. Read it in chunks using read_artifact; no direct disk writes.",
+      "description": "Create an immutable OFCAM project artifact for read_artifact. Projects containing custom post templates require local export.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1462,7 +1462,7 @@
     },
     {
       "name": "read_artifact",
-      "description": "Read text chunks of an immutable export. Offsets count UTF-8 bytes; use nextOffset until eof. Artifacts expire after30minutes; cache holds at most4 artifacts/128MiB and is not persistent.",
+      "description": "Read only OFCAM project chunks from this MCP session. NC and legacy artifacts are unavailable. Follow nextOffset in UTF-8 bytes until eof. Artifacts expire after 30 minutes or reconfiguration. Cache limit is 4 artifacts and 128 MiB.",
       "inputSchema": {
         "type": "object",
         "properties": {
