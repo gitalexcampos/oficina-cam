@@ -131,7 +131,7 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   const start=rows?engine.propose(engine.ticket,rows):engine.ticket;
   const ticket=await engine.calculate(start,null,async({id,index,total,p:parameters,entries})=>{
    phase('calculating',index,total);
-   const context={...prepareMachiningContext(parameters,entries,id),machine:state.machine};
+   const context={...prepareMachiningContext(parameters,entries,id,state.model),machine:state.machine};
    const input={model:state.model,p:parameters,context,fixtures:state.fixtures,measureKernel:true};
    const expected=withMachineHolder(parameters,state.machine);
    if(parameters.operation==='drill')expected.plunge=parameters.feed;

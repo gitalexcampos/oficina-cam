@@ -66,7 +66,7 @@ export function cadRegionTriangles(regions){
  }
  return triangles;
 }
-export function buildArea(model,p,rawOnly=false,cadRegions,onBoundary){
+export function buildArea(model,p,rawOnly=false,cadRegions,onBoundary,faceCaps){
  const mode=p.areaMode??'stock';if(!['stock','silhouette','faces','cavity'].includes(mode))throw Error('Área de usinagem inválida.');if(mode==='stock')return null;
  if(mode==='cavity')return buildCavityArea(model,p,rawOnly,onBoundary);
  const cadTrim=p.operation==='parallel'&&mode==='faces'&&p.cadParallelFaces;
@@ -83,7 +83,11 @@ export function buildArea(model,p,rawOnly=false,cadRegions,onBoundary){
  // Form the top-view silhouette once, before visiting support cells. The
  // triangulation order/density must not create transient polygon fragments
  // inside each cell. This union retains holes, concavities and separate faces.
- const geometry=createSelectionGeometry(model,{...p,areaFaces:indices}),rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny);
+ const geometry=faceCaps?.length
+  ?createSelectionGeometry({...model,triangles:model.triangles.concat(faceCaps)},
+    {areaMode:'faces',areaFaces:indices.concat(faceCaps.map((_,i)=>model.triangles.length+i))})
+  :createSelectionGeometry(model,{...p,areaFaces:indices});
+ const rawMask=new Uint8Array(nx*ny),mask=rawOnly?rawMask:new Uint8Array(nx*ny);
  // Keep the sweep inside the sampled CAD boundary with a guard for tessellation.
  const cadGuard=cadFaces?(model.cadTessellationToleranceMM??0):0;
  const radius=rawOnly?0:cutterProfile(p).radius+.003+(cadTrim||cadFaces?.indices.length ? .002 : 0)+cadGuard;

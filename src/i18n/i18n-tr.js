@@ -3973,6 +3973,7 @@ export const I18N_TR = {
  "Clique nos fundos planos para adicionar ou remover bolsões. Conclua a seleção quando terminar.":"Cep eklemek veya kaldırmak için düz tabanlara tıklayın. İşiniz bittiğinde seçimi tamamlayın.",
  "Fundos CAD selecionados":"Seçili CAD tabanları",
  "Seleção de fundos CAD inválida. Selecione os bolsões novamente.":"Geçersiz CAD tabanı seçimi. Cepleri yeniden seçin.",
+ "Furação posterior alterada. Recalcule o desbaste.":"Sonraki bir delme işlemi değişti. Kaba işlemeyi yeniden hesaplayın.",
  "Abertura do rasgo não confirmada. O percurso permanece contido nessa borda. Confira o material restante.":"Kanalın açık olduğu doğrulanamadı. Takım yolu bu kenarın dışına çıkmaz. Kalan malzemeyi kontrol edin.",
  "Não foi possível verificar a cobertura da extremidade aberta do rasgo. Confira paredes, ferramenta, fixadores e tolerância.":"Kanalın açık ucunun tamamen işleneceği doğrulanamadı. Duvarları, takımı, bağlama elemanlarını ve toleransı kontrol edin.",
  "Rabo de andorinha no Estlcam · Pausa M00 antes de cada subida de Z. Confirme que a cabeça saiu do canal antes de retomar.":"Estlcam kırlangıç kuyruğu · Z ekseninin her geri çekilmesinden önce M00 duraklaması. Devam etmeden önce freze başlığının kanaldan tamamen çıktığını kontrol edin.",

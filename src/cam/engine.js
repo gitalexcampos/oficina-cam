@@ -31,6 +31,7 @@ import {validateThreadSelection} from './2d/thread-standards.js';
 import {drillDwellBlock} from '../postprocessors/drill-dwell.js';
 import {massoDrillingLines} from '../postprocessors/masso-cycles.js';
 import {generateDrilling,validateDrilling,needsDrillPilot} from './2d/drilling.js';
+import {futureDrillCaps} from './2d/future-drill-caps.js';
 import {generateContours2D,buildOutsideContourArea,cadPocketParameters,cadPocketTarget,dxfPocketParameters,generateLayeredContours2D} from './2d/contours-2d.js';
 import {generateProfile2D,validateProfile2D} from './2d/profile-2d.js';
 import {generateAdaptive3D,validateAdaptive3D} from './adaptive/adaptive-3d.js';
@@ -1392,7 +1393,7 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
  if(isFormFinish(p)||wantsFormRough(p))validateFormFinish(p,model);
  if(p?.rotaryFinish)throw Error('X/Z/A · Mach3 · G93');
  if(model?.assemblyParts!==undefined||model?.assemblyIssues!==undefined||p?.assemblyIds!==undefined)
-  return generateAssemblyMachining(model,p,progress,jobContext,generate);
+  return generateAssemblyMachining(model,p,progress,jobContext?.futureDrills?{...jobContext,futureDrills:undefined}:jobContext,generate);
  const machine=jobContext?.machine;
  if(machine!==undefined)p=withMachineHolder(p,machine);
  validatePathSmoothing(p);
@@ -1432,13 +1433,24 @@ export function generate(model,p,progress,jobContext={},surfaceSort){
  const outsideSelection=contours&&p.areaMode==='silhouette'&&p.silhouetteSide==='outside'?buildOutsideContourArea(model,{...p,resolution:h}):null;
  const cadPocket=contours&&p.areaMode==='cad-pocket';
  const planningParameters=cadPocket?cadPocketParameters(model,p):contours&&model.dxf?dxfPocketParameters(model,p):p;
- const keepBoundary=p.operation==='parallel'&&leadProof?.fragments&&finishingOptions.precleared?
-  (geometry,radius)=>{leadProof.boundary={geometry,radius};}:undefined;
- const area=outsideSelection?.area??(zContour||scallop||chamfer||drilling||['vcarve','photo','trace'].includes(p.operation)||faceTolerance||profile||p.operation==='adaptive2d'?null:buildArea(model,{...planningParameters,resolution:h},contours||adaptive,parallelCAD?.regions,keepBoundary));
  const planningOrigin=planned?resolveOrigin(model.size,p):null;
  const planningLimits=planned?resolveMachiningLimits(model.size,p):null;
+ const caps=futureDrillCaps(model,p,planningLimits,jobContext?.futureDrills,drill=>{
+  validate(drill,model);
+  return resolveMachiningLimits(model.size,drill);
+ });
+ let selection=outsideSelection?.selection;
+ const keepBoundary=caps?geometry=>{selection=geometry;}:p.operation==='parallel'&&leadProof?.fragments&&finishingOptions.precleared?
+  (geometry,radius)=>{leadProof.boundary={geometry,radius};}:undefined;
+ const area=outsideSelection?.area??(zContour||scallop||chamfer||drilling||['vcarve','photo','trace'].includes(p.operation)||faceTolerance||profile||p.operation==='adaptive2d'?null:buildArea(model,{...planningParameters,resolution:h},contours||adaptive,parallelCAD?.regions,keepBoundary,caps?.triangles));
+ if(caps){
+  // Layer targets add the axial allowance and round upwards in G54.
+  // A single pass at the previous height instead clamps the final tip Z.
+  const previous=contours&&!p.contourMultiLayer&&(p.contourHeight??'previous')==='previous'&&Number.isFinite(p.contourPreviousZ);
+  planningLimits.bottom=Math.max(planningLimits.bottom,caps.plane+(previous?p.allowance:0));
+ }
  const surfaceGrid=planned?createParallelGrid(model,p,h,planningLimits):null;
- const context=planned?{area,selection:outsideSelection?.selection,origin:planningOrigin,limits:planningLimits,grid:surfaceGrid?.grid??heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits,progress,...(fixtureObstacles?{fixtureObstacles}:{}),...(contours||adaptive&&p.restMachining?{previousOperations:jobContext?.previousOperations}:{})}:null;
+ const context=planned?{area,selection,origin:planningOrigin,limits:planningLimits,grid:surfaceGrid?.grid??heightGrid(model,h),geometry:adaptive&&p.meshMode==='adaptive'?createAdaptiveGeometry(model,p):undefined,clipLimits:clipPathToLimits,progress,...(fixtureObstacles?{fixtureObstacles}:{}),...(contours||adaptive&&p.restMachining?{previousOperations:jobContext?.previousOperations}:{})}:null;
  if(surfaceTolerance&&p.operation==='parallel')context.oracle=createSurfaceOracle(model,p,progress,parallelCAD,0,surfaceSort);
  if(adaptive&&p.adaptiveEngagement)context.linkTiming=adaptive2DLinkTiming(context.origin,machine??defaultMachineProfile(),motionFeedValue(p.feed),p.safe);
  const chamferContext=chamfer?{origin:resolveOrigin(model.size,p),limits:resolveMachiningLimits(model.size,p),job:jobContext}:null;
