@@ -50,7 +50,7 @@ import {validatedPathArcs,mach3ArcPlane,mach3ArcSamples} from './arc-motion.js';
 import {helixPostEnabled} from './helix.js';
 import {chamferEdges} from './2d/chamfer-geometry.js';
 import {generateChamfer,validateChamfer,assertChamferMotion} from './2d/chamfer.js';
-import {isFormFinish,wantsFormRough,validateFormFinish,assertFormStage,formSequenceError} from './3d/form-program.js';
+import {isFormFinish,wantsFormRough,validateFormFinish,assertFormStage} from './3d/form-program.js';
 import {planFormPrerough,formPreroughParameters} from './3d/form-prerough.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,cutterProfile,validateTaper,cutterComment,getToolReach,validateToolReachParameters} from '../tools/cutter.js';
 import {buildArea,restrictArea} from './2d/area.js';

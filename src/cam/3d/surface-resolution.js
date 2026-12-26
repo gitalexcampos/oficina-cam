@@ -13,7 +13,6 @@ import {fitSurfaceArcs} from './surface-arcs.js';
 import {orderParallelPaths} from './parallel-order.js';
 import {parallelFrame,parallelScanBounds,parallelScanInterval} from './parallel-frame.js';
 
-function surfacePointSegment(point,a,b){const x=b[0]-a[0],y=b[1]-a[1],q=x*x+y*y,t=q?Math.max(0,Math.min(1,((point[0]-a[0])*x+(point[1]-a[1])*y)/q)):0;return {distance:Math.hypot(point[0]-a[0]-t*x,point[1]-a[1]-t*y),t};}
 function surfaceBoxGap(a,b){return Math.hypot(Math.max(a.minX-b.maxX,b.minX-a.maxX,0),Math.max(a.minY-b.maxY,b.minY-a.maxY,0));}
 function surfaceToolSupport(p,profile,gx,gy){
  const norm=Math.hypot(gx,gy);

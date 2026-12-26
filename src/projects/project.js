@@ -24,7 +24,6 @@ import {validateDovetailTrace} from '../cam/2d/dovetail-trace.js';
 import {validateFormLateral} from '../cam/2d/form-lateral.js';
 import {formSequenceError,isFormFinish,wantsFormRough,validateFormFinish} from '../cam/3d/form-program.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,validateTaper,validateToolReachParameters} from '../tools/cutter.js';
-import {validateMachineProfile} from '../machines/machine-profile.js';
 import {migrateLegacyMachineHolder} from '../machines/machine-tool.js';
 import {validateFixtures} from '../safety/fixtures.js';
 import {instanceGeometry,validateAssembly} from '../assembly/assembly.js';
