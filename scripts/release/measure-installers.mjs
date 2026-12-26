@@ -34,7 +34,9 @@ for(const [folder,extension] of formats[platform]){
   assert.equal(field('Architecture'),'amd64');
   item.installedKiB=Number(field('Installed-Size'));
   assert.ok(item.installedKiB>0);
-  assert.match(execFileSync('dpkg-deb',['--contents',file],{encoding:'utf8'}),/\/usr\/bin\/oficina-cam$/m);
+  // dpkg prints archive-relative names, optionally prefixed with "./".
+  const contents=execFileSync('dpkg-deb',['--contents',file],{encoding:'utf8'});
+  assert.match(contents,/^-..x\S{6} +.+ +(?:\.\/)?usr\/bin\/oficina-cam$/m);
  }else if(extension==='.AppImage'){
   assert.equal(bytes.subarray(0,4).toString('hex'),'7f454c46');
   assert.equal(bytes.subarray(8,11).toString('hex'),'414902');
