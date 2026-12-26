@@ -21,32 +21,48 @@ function storage(edition='web'){
  };
 }
 test('ECDSA proof binds identity, action policy, inventory and bytes in both editions',async()=>{
- const {pack,pin}=fixture(),raw=pack();
+ const {pack,pin}=fixture(),raw=pack('3.0.0');
+ const changedBytes=raw.replace('"data":"Z','"data":"A');
+ const size=value=>Buffer.from(JSON.parse(value).files[0].data,'base64').length;
+ assert.equal(size(changedBytes),size(raw));
+ const cases=[
+  [raw.replace('Inspection','Spoof'),{message:'signature'}],
+  [raw.replace('"scopes":[]','"scopes":["storage.private"]'),{message:'compatibility'}],
+  [changedBytes,{message:'file'}],
+  [raw.replace('"format":','"format":"other","format":'),{message:'format'}],
+  [raw.replace('"version":"3.0.0"','"version":"3.0.0","version":"3.0.0"'),{message:'format'}],
+  [raw.replace('"signature":"','"signature":"0'),{message:'limit'}],
+  [raw+'\n',{message:'format'}],['\ufeff'+raw,SyntaxError]
+ ];
  for(const edition of ['desktop','web']){
   assert.equal((await verifyPackage(raw,edition)).fingerprint,pin);
-  for(const changed of [
-   raw.replace('Inspection','Spoof'),raw.replace('"scopes":[]','"scopes":["storage.private"]'),
-   raw.replace('"data":"Z','"data":"A'),raw.replace('"format":','"format":"other","format":'),
-   raw.replace('"version":"1.0.0"','"version":"1.0.0","version":"1.0.0"'),
-   raw.replace('"signature":"','"signature":"0'),raw+'\n','\ufeff'+raw
-  ]){
+  const store=storage(edition),api=pluginCatalog(store);
+  const first=await api.install(pack(),'',pin),before=await api.install(pack('2.0.0'),first.token);
+  assert.equal(before.records[0].manifest.version,'2.0.0');
+  assert.equal(before.records[0].previous.version,'1.0.0');
+  const saved=store.read(),lease=await api.lease(before.token,id,'inspect');
+  for(const [changed,reason] of cases){
    assert.notEqual(changed,raw);
-   await assert.rejects(verifyPackage(changed,edition));
+   await assert.rejects(verifyPackage(changed,edition),reason);
+   await assert.rejects(api.install(changed,before.token),reason);
+   assert.deepEqual(store.read(),saved);
+   assert.deepEqual(await api.snapshot(),before);
+   await lease.assertCurrent();
   }
+  assert.equal((await api.install(raw,before.token)).records[0].manifest.version,'3.0.0');
  }
  assert.equal(globalThis.ofpluginInstallExecuted,undefined);
 });
 test('untrusted package cannot introduce aliases, links, undeclared bytes, schema extensions or incompatible operations',async()=>{
  const {pack}=fixture();
- const invalid=[
+ const manifest=[
   m=>{m.id='native.face';},m=>{m.name='evil\u202etest';},m=>{m.version='1.01.0';},
-  m=>{m.editions=['desktop'];},m=>{m.sdk.min=2;},m=>{m.dependencies=['host'];},
+  m=>{m.dependencies=['host'];},
   m=>{m.capabilities=['rotary.indexed'];},m=>{m.actions[0].version=2;},
-  m=>{m.actions[0].scopes=['project.read'];},m=>{m.actions[0].scopes=['machine.write'];},
-  m=>{m.actions.push(m.actions[0]);},m=>{m.files[0].size++;},m=>{m.files[0].sha256='a'.repeat(64);},
+  m=>{m.actions[0].scopes=['machine.write'];},m=>{m.actions.push(m.actions[0]);},
   m=>{m.files[0].size=3*1024*1024;},m=>{m.files[0].href='https://example.org';},
   (m,f)=>{m.files.push(m.files[0]);f.push(f[0]);},(m,f)=>{f.push(f[0]);},
-  (m,f)=>{f[0].link='file:///root';},(m,f)=>{f[0].data+='==';},
+  (m,f)=>{f[0].link='file:///root';},
   m=>{m.contributions.workbenches.push({id:'bench',name:'PCB',actions:['unknown']});},
   m=>{m.contributions.ribbon.push({id:'menu',name:'Menu',placement:'menu',target:'native.calculate',priority:0,actions:['inspect']});},
   m=>{m.contributions.operations.push({id:'face',action:'inspect'});},
@@ -54,9 +70,16 @@ test('untrusted package cannot introduce aliases, links, undeclared bytes, schem
   m=>{m.contributions.modules.push({id:'board',path:'main.js',abi:'helper/1',memoryPages:0,functions:[]});}
  ];
  for(const path of ['../x.js','sub/../main.js','file:///main.js','x:main.js','x%2fmain.js','/main.js','aux.js','Main.js','sub\\main.js','a.dll','bad.svg','a.native.js','a.js\0']){
-  invalid.push((m,f)=>{m.files[0].path=m.actions[0].entry=f[0].path=path;});
+  manifest.push((m,f)=>{m.files[0].path=m.actions[0].entry=f[0].path=path;});
  }
- for(const edit of invalid)await assert.rejects(verifyPackage(pack('1.0.0',edit),'web'),String(edit));
+ // The fixture signs the edited manifest, so each refusal exercises the declared rule.
+ const invalid={manifest,
+  compatibility:[m=>{m.editions=['desktop'];},m=>{m.sdk.min=2;},m=>{m.actions[0].scopes=['project.read'];}],
+  file:[m=>{m.files[0].size++;},m=>{m.files[0].sha256='a'.repeat(64);}],
+  limit:[(m,f)=>{f[0].data+='==';}]
+ };
+ for(const [message,edits] of Object.entries(invalid))for(const edit of edits)
+  await assert.rejects(verifyPackage(pack('1.0.0',edit),'web'),{message},String(edit));
  await assert.rejects(verifyPackage('x'.repeat(PACKAGE_LIMIT+1),'web'),/limit/);
 });
 test('optional actions can be unavailable without rejecting compatible commands',async()=>{

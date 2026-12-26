@@ -8,6 +8,9 @@ import {assistedStockHistory,setupHistory,setupOutputJobs} from '../../../src/pr
 import {createProjectAutosave,readProjectRecovery,saveProjectRecovery} from '../../../src/projects/project-persistence.js';
 import {stageLocalOutput,localOutputReference,localReviewPlan,localOutputLines} from '../../../src/application/local-output.js';
 import {reviewRecipe,rectangleSelection} from '../../../src/plugins/plugin-cuts.js';
+import {validatedExternalOperation} from '../../../src/projects/plugin-recipe.js';
+import {installedPlugins} from '../../../src/plugins/plugin-runtime.js';
+import {workers,live,saved} from '../../helpers/plugin-harness.mjs';
 import {crosshatchManifest,regionDXF} from '../../../sdk/plugins/crosshatch-example.mjs';
 import {rotaryManifest} from '../../../sdk/plugins/rotary-example.mjs';
 import {dxfPaths,dxfStockModel,readDXF,prepareDXFDrawing} from '../../../src/importers/dxf.js';
@@ -21,6 +24,17 @@ const drawing=prepareDXFDrawing(readDXF(regionDXF()),{unit:'mm',thickness:5,name
 const region={drawing,size:dxfStockModel(drawing).size,paths:dxfPaths(drawing)};
 const cutter={diameter:4,flute:8,shankDiameter:4,reach:20,feed:420,safe:6,rpm:10000,plunge:100,depth:.8};
 const xyz={...cutter,pitch:2.8,outer:0,island:4};
+const catalog=installedPlugins();
+async function assertInert({calculation}){
+ const view=await catalog.snapshot();
+ assert.deepEqual(view.records,[]);
+ assert.deepEqual(view.publishers,[]);
+ assert.equal(view.generation,0);
+ await assert.rejects(catalog.lease(view.token,calculation.packageId,calculation.action),{message:'denied'});
+ assert.equal(saved,undefined);
+ assert.equal(workers,0);
+ assert.equal(live,0);
+}
 function contract(kind='xyz',variant='hybrid'){
  const m=kind==='xyz'?crosshatchManifest(variant):rotaryManifest(kind,variant);
  const {operations,modules}=m.contributions;
@@ -48,6 +62,7 @@ test('missing package round trip preserves lazy geometry, opaque bytes, stock li
  assert.deepEqual(row.externalOperation,original.configurations[0].externalOperation);
  assert.doesNotMatch(JSON.stringify(row.externalOperation),/\.wasm|\.js|"path"|"raw"|handle|lease|generation|token|secret|paths|NC|result|approval/);
  const opened=read(raw),book=createConfigurationBook(opened);
+ await assertInert(book.items[0].externalOperation);
  assert.ok(isDeferredConfiguration(book.items[0].state));
  const rows=configurationRows(book,[],'Base',opened);
  assert.equal(rows[0].count,1);assert.ok(rows[0].stale&&rows[1].stale&&!rows[2].stale);
@@ -72,6 +87,7 @@ test('missing package round trip preserves lazy geometry, opaque bytes, stock li
  assert.equal(next.operations[0].name,'Finish');assert.equal(next.setup.marginX,6);
  assert.deepEqual(next.configurations[0].externalOperation,row.externalOperation);
  const model=loadConfigurationState(next.configurations[0].state).originalModel;
+ await assertInert(next.configurations[0].externalOperation);
  assert.deepEqual(model.dxf,drawing);
  assert.deepEqual(rectangleSelection({...region,drawing:model.dxf,paths:dxfPaths(model.dxf)}),rectangleSelection(region));
 });
@@ -91,21 +107,45 @@ test('copy, empty copy and importing a dependent pair preserve the intended rela
  assert.deepEqual(first.externalOperation,book.items[0].externalOperation);
  assert.throws(()=>changeConfiguration(book,{action:'delete',id:id(0)},current,null,'Base'),{code:'stockOrder'});
 });
-test('the external header fails closed even when the setup stays inactive',()=>{
+test('the external header fails closed even when the setup stays inactive',async()=>{
  const raw=serializeProject(fixture());
- for(const edit of [
+ const original=JSON.parse(raw),recipe=original.configurations[0].externalOperation;
+ // These validators have no codes. Use independent control failures to distinguish
+ // the project envelope and recipe without depending on the localized wording.
+ function cause(run){
+  try{run();}catch(error){
+   assert.equal(error.constructor,Error);
+   return {message:error.message};
+  }
+  assert.fail('invalid control accepted');
+ }
+ const envelope=cause(()=>read(JSON.stringify({...original,configurationAssets:[]})));
+ const operation=cause(()=>validatedExternalOperation(null));
+ assert.notDeepEqual(envelope,operation);
+ const headers=[
   f=>f.version=37,f=>{f.version=37;delete f.configurationVersion;},f=>f.configurationVersion=48,f=>f.externalGrants=[],f=>f.configurations[0].opaque=[1],
-  f=>delete f.configurations[0].externalOperation,f=>f.configurations[0].externalOperation.position=1,
+  f=>delete f.configurations[0].externalOperation,f=>f.externalGrants=[{id:recipe.calculation.packageId,action:recipe.calculation.action}]
+ ];
+ const recipes=[
+  f=>f.configurations[0].externalOperation.position=1,
   (f,o)=>o.opaque=Array(4097).fill(0),(f,o)=>o.authorization=true,(f,o)=>o.values.path='private',
   (f,o)=>o.values.outer=o.values.island,(f,o)=>o.dependencies=[id(2)],(f,o)=>o.calculation.generation=4,
   (f,o)=>o.calculation.helpers.push({...o.calculation.helpers[0]}),(f,o)=>o.calculation.helpers[0].hash='unsigned',
   (f,o)=>o.calculation.helpers[0].abi='helper/2',(f,o)=>o.calculation.schema=2,(f,o)=>o.calculation.unit='in'
- ]){
+ ];
+ for(const [reason,edits] of [[envelope,headers],[operation,recipes]])for(const edit of edits){
   const file=JSON.parse(raw);edit(file,file.configurations[0].externalOperation);
-  assert.throws(()=>read(JSON.stringify(file)));
+  assert.notDeepEqual(file,original);
+  assert.throws(()=>read(JSON.stringify(file)),reason,String(edit));
+  await assertInert(recipe);
  }
  const malformed=fixture();malformed.configurations[0].externalOperation.result={paths:[]};
- assert.throws(()=>serializeProject(malformed));
+ assert.throws(()=>serializeProject(malformed),operation);
+ const reopened=read(JSON.stringify({...original,activeConfigurationId:id(0)}));
+ assert.equal(reopened.activeConfigurationId,id(0));
+ assert.deepEqual(reopened.configurations[0].externalOperation,recipe);
+ assert.equal(reopened.result,undefined);
+ await assertInert(recipe);
 });
 test('changed calculation or helper, ambiguous geometry, downgrade and unrelated publisher cannot silently resume',()=>{
  const saved=fixture().configurations[0].externalOperation;

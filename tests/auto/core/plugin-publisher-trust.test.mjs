@@ -34,10 +34,21 @@ test('independent publisher files accept only one complete fingerprint or a P-25
  ])await assert.rejects(publisherProof(new File([data],name)),/fingerprint/);
 });
 
+const reviewKeys=['trustOfficial','trustStore','trustKnown','trustExternal','trustExample','keyHelp','keyChoose','trustInstall','confirmAccess','fingerprint','publisher'];
 test('publisher review labels exist for every supported UI language',()=>{
- for(const key of ['trustOfficial','trustStore','trustKnown','trustExternal','trustExample','keyHelp','keyChoose','trustInstall','confirmAccess','fingerprint','publisher']){
-  for(const language of ['pt','en','es','de','it','fr','ru','tr'])assert.ok(pluginText(language,key)?.trim());
+ // These specific review messages have distinct translations. Other UI terms may share English wording.
+ for(const key of reviewKeys){
+  const english=pluginText('en',key).trim();
+  assert.ok(english,key);
+  for(const language of ['pt','es','de','it','fr','ru','tr']){
+   const text=pluginText(language,key).trim();
+   assert.ok(text,key+' '+language);
+   assert.notEqual(text,english,key+' '+language+' fell back to English');
+  }
  }
+});
+test('unknown languages fall back to English for publisher review',()=>{
+ for(const key of reviewKeys)assert.equal(pluginText('unknown',key),pluginText('en',key));
 });
 function release(key,version='1.0.0',owner=publisher){
  return key.pack(version,m=>{

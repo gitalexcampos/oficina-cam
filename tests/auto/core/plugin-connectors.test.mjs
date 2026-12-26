@@ -156,6 +156,33 @@ test('approval is one user gesture for every requested scope and cannot be repla
  assert.deepEqual(disabled.view.records[0].unavailable,['save','open']);
  await assert.rejects(disabled.review());
 });
+test('consent is rechecked after the catalog wait and before accessing connector storage',async()=>{
+ for(const change of [h=>h.state.revision++,h=>h.ports.title=()=> 'Renamed',h=>h.form[2]='other',(_,task)=>task.cancel()]){
+  const h=await harness(),catalog=h.ports.catalog;
+  const waiting=Promise.withResolvers(),resume=Promise.withResolvers();
+  let storageReads=0;
+  h.ports.storage=()=>{storageReads++;return h.storage;};
+  h.ports.catalog={async lease(...args){
+   const lease=await catalog.lease(...args);
+   return {...lease,async assertCurrent(){
+    waiting.resolve();
+    await resume.promise;
+    await lease.assertCurrent();
+   }};
+  }};
+  const task=await h.review();
+  const pending=assert.rejects(task.run(click,task.summary.scopes),{message:'stale'});
+  await waiting.promise;
+  try{change(h,task);}finally{resume.resolve();}
+  await pending;
+  assert.equal(h.messages.length,1);
+  assert.equal(storageReads,0);
+  assert.equal(h.network.requests.length,0);
+  assert.equal(h.captures(),0);
+  assert.equal(h.opened.length,0);
+  await assert.rejects(task.run(click,task.summary.scopes),{message:'denied'});
+ }
+});
 test('origin, policy, action, scope, storage and expansion constraints fail closed',async()=>{
  for(const origin of ['http://abc.test','https://127.0.0.1','https://x.local','https://[::1]','https://localhost',
   'https://user@a.test','https://a.test/','https://a.test:8443','https://a.test?x','https://a.test#x']){

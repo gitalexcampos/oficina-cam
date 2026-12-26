@@ -143,41 +143,77 @@ test('reject unsafe inputs, incomplete assembly and sweeps through a clamp',asyn
 test('the shared adapter binds physical context even with a still-current publisher lease',async t=>{
  const inst=await install(await independent(t)),{job,state,validate,stage}=task(inst);
  const result=validate(await inst.run(job.input));
- await stage(result);
+ const {text}=await stage(result);
+ assert.equal(await (await stage(result,false)).blob.text(),text);
  const changes=[
   {id:'other'},{identity:{}},{tabId:'B'},{revision:6},{setupId:'other',activeSetupId:'other'},
   {documentGeneration:2},{modelRevision:5},{model:{...state.model}},
-  {model:{...state.model,dxf:structuredClone(state.model.dxf)}},
   {setup:{...state.setup,originPoint:8}},{machine:{...state.machine,maxFeed:345}},
   {units:{display:'in',output:'in'}},{options:{...state.options,language:'pt'}},
   {fixtures:[{id:'a',name:'away',type:'box',x:50,y:50,z:0,height:1}]}
  ];
- for(const change of changes){
+ const invalidSetups=[{model:{...state.model,dxf:structuredClone(state.model.dxf)}},{activeSetupId:'other'}];
+ for(const [message,edits] of [['stale',changes],['setup',invalidSetups]])for(const change of edits){
   const stale={...state,...change};
   for(const preview of [true,false]){
    let active=state,count=0;
    const authorize=async()=>{await inst.lease.assertCurrent();if(++count===2)active=stale;};
-   await assert.rejects(stageCuts(engine,{job,result,read:()=>active,authorize,preview}));
-   await assert.rejects(stageCuts(engine,{job,result,read:()=>stale,authorize:inst.lease.assertCurrent,preview}));
+   const published=[];
+   const adapter={...engine,async stageLocalOutput(...args){
+    const output=await stageLocalOutput(...args);
+    published.push(output);
+    return output;
+   }};
+   await assert.rejects(stageCuts(adapter,{job,result,read:()=>active,authorize,preview}),{message});
+   assert.equal(count,2);
+   count=0;
+   await assert.rejects(stageCuts(adapter,{job,result,read:()=>stale,authorize,preview}),{message});
+   assert.equal(count,0);
+   assert.deepEqual(published,[]);
   }
  }
+ await inst.lease.assertCurrent();
  const out=await stage(result,false);
  state.model.dxf.segments[0].b[0]-=.01;
- assert.throws(out.check);
+ assert.throws(out.check,{code:'OUTPUT_CHANGED'});
 });
 test('updating a running implementation invalidates its lease and suppresses stale output',async t=>{
- const inst=await install(await independent(t,'while(true){}')),next=await independent(t);
- const {job}=task(inst);
- let started;
- const running=new Promise(resolve=>started=resolve);
- hooks.started=started;
- const pending=assert.rejects(inst.run(job.input));
- await running;delete hooks.started;
- const updated=await install(next);await pending;
- await assert.rejects(inst.lease.assertCurrent());
- assert.equal(live,0);
+ const inst=await install(await independent(t)),next=await independent(t);
+ const {job,validate,stage}=task(inst);
+ const result=validate(await inst.run(job.input));
+ await stage(result);
+ const ready=Promise.withResolvers();
+ let updated;
+ t.mock.timers.enable({apis:['setTimeout','setInterval']});
+ hooks.intercept=()=>ready.resolve();
+ try{
+  const pending=assert.rejects(inst.run(job.input),{message:'denied'});
+  await ready.promise;
+  assert.equal(live,1);
+  assert.equal(inst.lease.signal.aborted,false);
+  updated=await install(next);
+  assert.equal(inst.lease.signal.aborted,true);
+  assert.equal(live,0);
+  await pending;
+  assert.equal(host.report().status,'denied');
+ }finally{delete hooks.intercept;t.mock.timers.reset();}
+ await assert.rejects(inst.lease.assertCurrent(),{message:'conflict'});
+ for(const preview of [true,false])await assert.rejects(stage(result,preview),{message:'conflict'});
  const now=task(updated);
  assert.equal(now.validate(await updated.run(now.job.input)).paths.length,25);
+});
+test('the catalog update also stops a real non-returning planner',async t=>{
+ const inst=await install(await independent(t,'while(true){}')),next=await independent(t);
+ const ready=Promise.withResolvers();
+ hooks.started=ready.resolve;
+ try{
+  const pending=assert.rejects(inst.run(task(inst).job.input),{message:'denied'});
+  await ready.promise;
+  await install(next);
+  await pending;
+ }finally{delete hooks.started;}
+ assert.equal(inst.lease.signal.aborted,true);
+ assert.equal(live,0);
 });
 test('reinstall, consented update in a copy, interrupted commit and lease rollback',async t=>{
  const initial=await independent(t),installed=await install(initial),first=task(installed);

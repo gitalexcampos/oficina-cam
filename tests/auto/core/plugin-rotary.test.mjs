@@ -237,24 +237,42 @@ test('inert metadata stays inert and the native editor proposal is limited to ho
  await assert.rejects(native.lease.assertCurrent());
  await assert.rejects(api.lease(saved.token,native.contract.packageId,'native'));
 });
-test('cancel or revoke a pending rotary job, discard staged NC and restart cleanly',async t=>{
+test('rotary cancellation, page suspension and revocation respect the staged output lease',async t=>{
  const release=await other(t,'cylinder'),inst=await install(release);
  const {job,accept,stage}=task(inst,inputs(false));
  const {result}=accept(await inst.run(job.input)),{text}=await stage(result);
- for(const revoke of [false,true]){
-  let started;
-  const ready=new Promise(resolve=>started=resolve);
-  hooks.started=started;hooks.intercept=()=>{};
+ for(const [message,stop] of [
+  ['cancelled',()=>host.cancel()],
+  ['stale',()=>document.dispatchEvent(new Event('freeze'))],
+  ['denied',()=>api.change(saved.token,'disable',release.report.id)]
+ ]){
+  const ready=Promise.withResolvers();
+  t.mock.timers.enable({apis:['setTimeout','setInterval']});
+  hooks.intercept=()=>ready.resolve();
   try{
-   const pending=assert.rejects(inst.run(job.input),/cancelled|denied|stale/);
-   await ready;
-   if(revoke)await api.change(saved.token,'disable',release.report.id);
-   else host.cancel();
-   await pending;assert.equal(live,0);
-  }finally{delete hooks.started;delete hooks.intercept;}
+   const pending=assert.rejects(inst.run(job.input),{message});
+   await ready.promise;
+   assert.equal(live,1);
+   assert.equal(inst.lease.signal.aborted,false);
+   await stop();
+   assert.equal(live,0);
+   await pending;
+   assert.equal(host.report().status,message);
+  }finally{delete hooks.intercept;t.mock.timers.reset();}
+  if(message==='stale')document.dispatchEvent(new Event('resume'));
+  if(message==='denied'){
+   assert.equal(inst.lease.signal.aborted,true);
+   await assert.rejects(inst.lease.assertCurrent(),{message:'conflict'});
+   await assert.rejects(stage(result),{message:'conflict'});
+   await assert.rejects(stage(result,text),{message:'conflict'});
+  }else{
+   assert.equal(inst.lease.signal.aborted,false);
+   await inst.lease.assertCurrent();
+   assert.equal(await (await stage(result,text)).blob.text(),text);
+  }
  }
- await assert.rejects(stage(result,text));
  await api.change(saved.token,'enable',release.report.id);
+ await assert.rejects(stage(result,text),{message:'conflict'});
  const next=await install(release);
  assert.equal((await next.run(job.input)).paths.length,1);
 });
