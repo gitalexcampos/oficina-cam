@@ -55,9 +55,53 @@ function pathBytes(paths){
  return paths.reduce((sum,row)=>sum+row.length*3*8,0);
 }
 
+// Owned by one manual editor batch. Keep at most one idle worker, never a
+// queue, and drop its references to the previous operation before parking it.
+function manualBatchWorkers(reuse){
+ const idleMs=2000,clock=()=>performance.timeOrigin+performance.now();
+ let idle=null,timer,expires=0,uses=0;
+ function clear(){
+  clearTimeout(timer);idle?.terminate();idle=null;
+ }
+ function park(worker){
+  idle=worker;expires=clock()+idleMs;
+  worker.onmessage=worker.onerror=worker.onmessageerror=clear;
+  timer=setTimeout(clear,idleMs);
+ }
+ function acquire(create,workerGeneration){
+  if(clock()>=expires)clear();
+  const start=clock(),reused=!!idle,worker=idle??create(),created=clock();
+  clearTimeout(timer);idle=null;uses=reused?uses+1:1;
+  let sent;
+  function send(request){
+   worker.postMessage({...request,workerGeneration});
+   sent=clock();
+  }
+  function finish(timing){
+   // Different time origins in the page and the worker. Dispatch includes
+   // module loading on a cold start. No project data or unbounded history.
+   const {received,finished,progressCalls,progressSent}=timing??{};
+   if(!Number.isFinite(received)||!Number.isFinite(finished)||finished<received||
+    !Number.isSafeInteger(progressCalls)||!Number.isSafeInteger(progressSent)||
+    progressSent<0||progressSent>progressCalls){worker.terminate();return;}
+   if(reuse&&uses<8)park(worker);
+   else worker.terminate();
+   const detail={workerGeneration,reused,createMs:created-start,sendMs:sent-created,
+    dispatchMs:Math.max(0,received-sent),calculateMs:finished-received,
+    returnMs:Math.max(0,clock()-finished),progressCalls,progressSent};
+   try{
+    performance.measure('cam-worker',{start:start-performance.timeOrigin,detail});
+    performance.clearMeasures('cam-worker');
+   }catch{/* Timing support is optional. */}
+  }
+  return {worker,send,finish};
+ }
+ return {acquire,clear};
+}
+
 // One worker at a time in the editor. Nothing queues behind a stalled worker.
 // Completed records retain only bounded scalar evidence and opaque ownership.
-export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000}={}){
+export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date.now(),limit=30,maxBytes=512*1024*1024,maxMs=30*60*1000,batchMode=null}={}){
  assertJob(Number.isSafeInteger(limit)&&limit>0&&Number.isSafeInteger(maxMs)&&maxMs>0,'INVALID_ARGUMENT');
  const records=new Map();
  let active=null,attempt=0,workerGeneration=0;
@@ -203,7 +247,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
    control.record(id,evidence);
    return evidence;
   }
-  return {current,stop,result};
+  return {generation,current,stop,result};
  }
  // An input worker shares the editor's single calculation slot. Manual
  // work preempts it through the same cancellation hook as a pending batch.
@@ -213,5 +257,8 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   active=lease;
   return ()=>{if(active===lease)active=null;};
  }
- return {start,get,cancel,beginWorker,reserveInput};
+ function manualBatch(){
+  return ['0','1'].includes(batchMode)?manualBatchWorkers(batchMode==='1'):null;
+ }
+ return {start,get,cancel,beginWorker,reserveInput,manualBatch};
 }

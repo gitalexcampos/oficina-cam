@@ -13,13 +13,41 @@ function sendWithPreview(result,ticket,reply){
  try{self.postMessage({...reply,preview},[coordinates.buffer,categories.buffer,motions.buffer]);}
  catch{self.postMessage(reply);}
 }
-self.onmessage=({data})=>{try{
+// Coalesce synchronous bursts at the source. A timer cannot run during
+// generate(), so forward a heartbeat on the next update after 50 ms and
+// always flush the latest update before the result or error.
+function calculationProgress(workerGeneration){
+ const stamp=workerGeneration===undefined?{}:{workerGeneration};
+ const timing=workerGeneration===undefined?null:{received:performance.timeOrigin+performance.now()};
+ let last=-Infinity,pending,progressCalls=0,progressSent=0;
+ function flush(){
+  if(!pending)return;
+  self.postMessage({...stamp,progress:pending});
+  pending=null;progressSent++;
+ }
+ function report(value){
+  pending=value;progressCalls++;
+  const now=performance.now();
+  if(now-last>=50||value.fraction===1){flush();last=now;}
+ }
+ function finish(){
+  flush();
+  if(timing)stamp.timing={...timing,finished:performance.timeOrigin+performance.now(),progressCalls,progressSent};
+  return stamp;
+ }
+ return {report,finish};
+}
+self.onmessage=({data})=>{
+ const updates=data.task?null:calculationProgress(data.workerGeneration);
+ try{
  if(data.task==='path-preview')return sendWithPreview(data.input,data.preview,{});
- const progress=value=>self.postMessage({progress:value});if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
+ const progress=updates?.report??(value=>self.postMessage({progress:value}));
+ if(data.task==='analyze-reach')self.postMessage({reachAnalysis:analyzeToolReach(data.model,data.tool,data.options,progress)});else if(data.task==='select-cavity')self.postMessage({cavity:detectCavity(data.model,data.seed,progress)});else{
  const kernel=data.measureKernel?measureCamKernel():null;
  const retry=data.rotaryRetry;
  const fixtures=validateFixtures(retry?.fixtures??data.fixtures??[]);
  const result=generate(data.model,data.p,progress,{...data.context,fixtures,rotaryRetry:!!retry,rotaryRange:retry});
+ const stamp=updates?.finish();
  if(retry){
   // Temporary indexed obstacles are not XYZ fixtures in the project.
   // The independent rotary verifier checks the actual solids again.
@@ -42,6 +70,6 @@ self.onmessage=({data})=>{try{
    }
   }
   self.postMessage({plan,duration,short,shallow});
- }else if(data.preview&&!data.task&&!kernel&&!retry)sendWithPreview(result,data.preview,{result});
- else self.postMessage(kernel?{result,kernel}:{result});
-}}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message});}finally{if(data.measureKernel)measureCamKernel(false);}};
+ }else if(data.preview&&!data.task&&!kernel&&!retry)sendWithPreview(result,data.preview,{result,...stamp});
+ else self.postMessage(kernel?{result,kernel,...stamp}:{result,...stamp});
+}}catch(e){self.postMessage({error:data.rotaryRetry?.failure??e.message,...updates?.finish()});}finally{if(data.measureKernel)measureCamKernel(false);}};

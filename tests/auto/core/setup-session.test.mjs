@@ -86,6 +86,37 @@ function populate(c){
  return c.entries;
 }
 
+// The opt-in stays inside one manual batch. Even when a previous valid
+// response reaches the new handler of the same worker, it cannot publish.
+for(const mode of ['success','stale','cancel','crash','messageerror','malformed','fresh']){
+ const h=harness(),c=h.c;populate(c);c.entries[1].parameters.areaMode='stock';
+ c.calculationJobs=createCalculationJobs({batchMode:mode==='fresh'?'0':'1'});
+ const pending=c.recalculateProgram(),first=h.workers[0];
+ const reply=(request,result)=>({workerGeneration:request.workerGeneration,result,
+  timing:{received:1,finished:2,progressCalls:0,progressSent:0}});
+ const one=reply(first.messages[0],generate(original,first.messages[0].p));
+ first.onmessage({data:one});await flush();
+ const second=h.workers.at(-1),request=second.messages.at(-1),last=second.onmessage;
+ assert.equal(second===first,mode!=='fresh');
+ assert.ok(Number.isSafeInteger(request.workerGeneration)&&request.workerGeneration>one.workerGeneration);
+ const two=reply(request,generate(original,request.p));
+ if(mode==='cancel')c.cancelProgramRecalculation();
+ else if(mode==='stale')last({data:one});
+ else if(mode==='crash')second.onerror({preventDefault(){}});
+ else if(mode==='messageerror')second.onmessageerror();
+ else if(mode==='malformed')last({data:{...two,result:{paths:[]}}});
+ else last({data:two});
+ await pending;
+ assert.ok(h.workers.every(w=>w.terminated));
+ last({data:two});
+ assert.equal(c.entries[0].result,one.result);
+ assert.equal(c.entries[1].result,['success','fresh'].includes(mode)?two.result:null);
+ assert.equal(c.recalculationRun,null);
+ const next=c.recalculateProgram();
+ assert.ok(![first,second].includes(h.workers.at(-1)));
+ c.cancelProgramRecalculation();await next;
+}
+
 // Both picker commands offer the real top and bottom of the stock. Selecting
 // a height updates the shared work zero and invalidates every saved operation.
 {

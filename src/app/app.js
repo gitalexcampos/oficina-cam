@@ -151,7 +151,10 @@ let selectedMachine=defaultProjectMachine(),machineLibraryUI=null;
 let rotaryExample=null,rotaryStock=null;
 let entries=[],editingId=null,editingDirty=false,nextOperationId=1,selectedOperationId=null;
 let simulationPanelOpen=false,simulationViewBefore=null,draftPending=false,simulationTimeline=null;
-const calculationJobs=createCalculationJobs();
+const calculationJobs=createCalculationJobs({batchMode:new URLSearchParams(location.search).get('warmWorkers')});
+window.addEventListener('pagehide',()=>{
+ if(recalculationRun?.batch){cancelProgramRecalculation();$('generate').disabled=false;}
+});
 let projectSource=null,linkedSTLHandle=null,projectDirty=false,projectRestoring=false,projectIOBusy=false,projectIOVersion=0,recalculationRun=null;
 let projectFileHandle=null,projectAutosaveEnabled=false,projectRevision=0,projectSessionVersion=0,projectAutosave=null,projectWriteTail=Promise.resolve(),projectRecovery=null,projectSaveMessage='Salve o projeto para ativar a proteção automática.';
 let configurationTree=null,configurationMachining=null,projectTabUI=null,projectTabs=[],activeProjectTabId=null,projectTabsBusy=false,projectTabTemplate=null,recoveryListVersion=0;
@@ -4175,7 +4178,7 @@ function updateProjectUI(){
  if(typeof syncProjectTabs==='function')syncProjectTabs();
 }
 function cancelProgramRecalculation(){
- const run=recalculationRun;if(!run)return;if(run.cancel)return run.cancel();run.cancelled=true;recalculationRun=null;run.reject?.(Error('Recálculo cancelado. As operações pendentes continuam sem percurso.'));
+ const run=recalculationRun;if(!run)return;if(run.cancel)return run.cancel();run.cancelled=true;recalculationRun=null;run.batch?.clear();run.reject?.(Error('Recálculo cancelado. As operações pendentes continuam sem percurso.'));
  if(recalculationProgress){
   recalculationProgress={...recalculationProgress,state:'cancelled',message:'Cancelado. Os percursos concluídos foram mantidos.'};
   status(recalculationProgress.message);
@@ -4192,8 +4195,13 @@ function updateRecalculationProgress(){
 }
 function calculateProjectOperation(p,run){
  return new Promise((resolve,reject)=>{
-  const generation=version;let active=null,timer=0,finished=false,attempt=null;
-  const finish=(error,value)=>{if(finished)return;finished=true;attempt?.stop();clearTimeout(timer);active?.terminate();if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);};
+  const generation=version;let active=null,timer=0,finished=false,attempt=null,lease=null;
+  const finish=(error,value,timing)=>{
+   if(finished)return;
+   finished=true;attempt?.stop();clearTimeout(timer);
+   if(lease)lease.finish(error?null:timing);else active?.terminate();
+   if(worker===active)worker=null;run.reject=null;error?reject(error):resolve(value);
+  };
   run.reject=error=>finish(error);
   try{
    let jobModel=model;
@@ -4206,7 +4214,12 @@ function calculateProjectOperation(p,run){
    const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...sequence]:sequence,run.currentId??null)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p.operation,p.assemblyIds),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');
    run.control?.checkInput(jobModel,context);
    attempt=calculationJobs.beginWorker(run.control);
-   active=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=active;
+   const create=()=>new Worker('./worker.js',{type:'module'});
+   if(run.batch&&!run.control&&!p.rotaryFinish&&!p.cylinderTrace&&p.rotaryAngle===undefined&&
+    !jobModel.assemblyParts&&!p.assemblyIds&&['face','parallel','contours2d','drill'].includes(p.operation)){
+    lease=run.batch.acquire(create,attempt.generation);
+   }else run.batch?.clear();
+   active=lease?.worker??(p.rotaryFinish?cylTrace.worker():create());worker=active;
    const report=(message,progress={})=>{
     if(run.report)return run.report(message,progress);
     run.control?.report(run.currentId,progress.fraction);
@@ -4217,16 +4230,18 @@ function calculateProjectOperation(p,run){
    };
    timer=setTimeout(()=>{if(!finished&&!run.cancelled&&generation===version)report('O cálculo continua em andamento. Você pode aguardar ou cancelar o recálculo.');},120000);
    active.onmessage=({data})=>{if(finished||run.cancelled)return;
-    if(generation!==version||!attempt.current())return finish(Object.assign(Error('Project changed.'),{code:'REVISION_CONFLICT'}));
+    if(generation!==version||!attempt.current()||lease&&data?.workerGeneration!==attempt.generation)return finish(Object.assign(Error('Project changed.'),{code:'REVISION_CONFLICT'}));
     if(data?.progress){report(data.progress.message??'Calculando…',data.progress);return;}if(data?.error)return finish(Error(typeof assembly!=='undefined'&&assembly?assemblyFailure(data.error):data.error));if(!data?.result?.paths?.length)return finish(Error('O cálculo não retornou um percurso válido.'));try{
     const rotaryJob=typeof rotary!=='undefined'&&rotary||p.cylinderTrace||p.rotaryFinish;
     if(!rotaryJob||checkRotaryCalculation(data,active,jobModel,p,context,sequence.find(e=>e.id===run.currentId))){
      attempt.result(run.currentId,data.result,data.kernel);
-     finish(null,history||data.result.restStock?markSetupResult(data.result,history,sequence,run.currentId):data.result);
+     finish(null,history||data.result.restStock?markSetupResult(data.result,history,sequence,run.currentId):data.result,data.timing);
     }
    }catch(e){finish(e);}
    };
-   active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));active.postMessage({model:jobModel,p,context,...(run.control?{measureKernel:true}:{}),fixtures:fixtureManager?.getFixtures()??[]});
+   active.onerror=event=>{event.preventDefault();finish(Error(event.message||'Falha no motor de cálculo.'));};active.onmessageerror=()=>finish(Error('Falha ao receber o percurso.'));
+   const request={model:jobModel,p,context,...(run.control?{measureKernel:true}:{}),fixtures:fixtureManager?.getFixtures()??[]};
+   if(lease)lease.send(request);else active.postMessage(request);
   }catch(error){finish(error);}
  });
 }
@@ -4244,7 +4259,9 @@ async function recalculateProgram(operationId=null){
  if(targetSet.has(editingId)||usesMachiningDependencies(readParameters()))result=null;
  if(typeof rotary!=='undefined'&&rotary)rotaryUI.resetCheck();
   if(typeof cylTrace!=='undefined')cylTrace?.clear();
-  const run={cancelled:false,reject:null,label:'',currentId:null};recalculationRun=run;const failures=[];
+  const run={cancelled:false,reject:null,label:'',currentId:null};
+  if(targets.length>1&&!(typeof rotary!=='undefined'&&rotary)&&!(typeof assembly!=='undefined'&&assembly))run.batch=calculationJobs.manualBatch();
+  recalculationRun=run;const failures=[];
  recalculationProgress={state:'running',completed:0,total:targets.length,label:'Preparando',message:''};
  $('generate').disabled=true;$('cancel-calc').hidden=true;renderProgram();
  try{
@@ -4260,10 +4277,11 @@ async function recalculateProgram(operationId=null){
     if(run.cancelled||recalculationRun!==run)break;
     entries=entries.map(e=>e.id===entry.id?{...e,result:computed,needsAreaReview:false,staleReason:null}:e);
     if(editingId===entry.id)result=computed;
-   }catch(error){if(run.cancelled||recalculationRun!==run)break;failures.push(entry.name+': '+error.message);entries=entries.map(e=>e.id===entry.id?{...e,staleReason:error.message}:e);}
+   }catch(error){run.batch?.clear();if(run.cancelled||recalculationRun!==run)break;failures.push(entry.name+': '+error.message);entries=entries.map(e=>e.id===entry.id?{...e,staleReason:error.message}:e);}
    recalculationProgress.completed=i+1;run.currentId=null;renderProgram();
   }
  }finally{
+  run.batch?.clear();
   if(recalculationRun===run){
    recalculationRun=null;$('generate').disabled=false;$('cancel-calc').hidden=true;
    recalculationProgress={...recalculationProgress,state:failures.length?'error':'done',message:failures.length?failures.join(' | '):'Percursos atualizados.'};
