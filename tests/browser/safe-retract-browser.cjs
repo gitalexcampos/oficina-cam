@@ -33,7 +33,9 @@ const {chromium}=require('playwright-core');
   await $('#startup-continue').click();
   await $('button[data-panel="output"]').first().click();
   assert.equal(await method.inputValue(),'clearanceHeight');
-  assert(await method.locator('option[value=G53]').isDisabled());
+  // Playwright's locator state can disagree with Chromium for native option elements.
+  const optionState=async value=>method.locator('option[value='+value+']').evaluate(el=>[el.disabled,el.matches(':disabled')]);
+  assert.deepEqual(await optionState('G53'),[true,true]);
   const open=async(name,raw)=>{
    await $('#project-file').setInputFiles({name:name+'.ofcam',mimeType:'application/json',buffer:Buffer.from(raw)});
    await page.waitForFunction(name=>document.querySelector('#program-list .operation-node')?.textContent.includes(name),name);
@@ -121,8 +123,8 @@ const {chromium}=require('playwright-core');
   plain.name='Plain';plain.operations[0].name='Plain';
   await open('Plain',JSON.stringify(plain));
   await post.selectOption('linuxcnc');
-  assert(await method.locator('option[value=G53]').isDisabled());
-  assert(await method.locator('option[value=G28]').isEnabled());
+  assert.deepEqual(await optionState('G53'),[true,true]);
+  assert.deepEqual(await optionState('G28'),[false,false]);
   await method.selectOption('G28');
   assert(!await measure.isVisible());assert(!await zero.isVisible());
   assert(await $('#post-retract-controller').isVisible());assert(!await confirm.isChecked());

@@ -2490,6 +2490,7 @@ export const I18N_EUROPE = {
  "Arquivo não vinculado.":{"de":"Datei nicht verknüpft.","it":"File non collegato.","fr":"Fichier non lié."},
  "Identificador da cópia de recuperação inválido.":{"de":"Ungültige Kennung der Wiederherstellungskopie.","it":"Identificativo della copia di ripristino non valido.","fr":"Identifiant de la copie de récupération non valide."},
  "Índice de recuperação inválido.":{"de":"Ungültiger Wiederherstellungsindex.","it":"Indice di ripristino non valido.","fr":"Index de récupération non valide."},
+ "Limite de cópias de recuperação atingido.":{"de":"Die maximale Anzahl an Wiederherstellungskopien ist erreicht.","it":"È stato raggiunto il limite di copie di ripristino.","fr":"Le nombre maximal de copies de récupération est atteint."},
  "Voltar ao projeto":{"de":"Zurück zum Projekt","it":"Torna al progetto","fr":"Retour au projet"},
  "A seleção contém uma cadeia aberta ou ambígua. Selecione novamente.":{"de":"Die Auswahl enthält eine offene oder mehrdeutige Kette. Wählen Sie erneut aus.","it":"La selezione contiene una catena aperta o ambigua. Ripeti la selezione.","fr":"La sélection contient une chaîne ouverte ou ambiguë. Sélectionnez à nouveau le contour."},
  "O contorno da seleção não possui uma região interna válida.":{"de":"Die gewählte Kontur hat keinen gültigen Innenbereich.","it":"Il contorno selezionato non ha una regione interna valida.","fr":"Le contour sélectionné n'a pas de région intérieure valide."},

@@ -1,0 +1,47 @@
+name: Plugin qualification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/plugin-qualification.yml'
+      - 'cam-core/**'
+      - 'package*.json'
+      - 'scripts/build/**'
+      - 'sdk/plugins/**'
+      - 'src/**'
+      - 'tests/auto/**'
+      - 'tests/helpers/plugin-*.mjs'
+      - 'tests/qualification/**'
+
+permissions:
+  contents: read
+
+jobs:
+  frozen:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.94.0'
+          targets: wasm32-unknown-unknown
+      - run: npm ci
+      - name: Rebuild locked CAM Core and check embedded bytes
+        run: |
+          npm run build:cam-core
+          git diff --exit-code -- src/cam/cam-bytes.js
+      - run: npm run test:plugins
+      - run: npm run desktop:prepare
+      - run: npm run build
+      - name: Freeze frontends before building the six families
+        run: node tests/qualification/plugins.mjs "$RUNNER_TEMP/examples"
+      - name: Exercise the same signed packages on the frozen adapters
+        run: node tests/qualification/plugins.mjs --test "$RUNNER_TEMP/examples"

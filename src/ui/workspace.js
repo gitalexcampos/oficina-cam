@@ -1,10 +1,11 @@
-import {translateText} from '../i18n/i18n.js';
+import {recalculationNavigation} from './recalculation-navigation.js';
+import {translateText,getLanguage,subscribeLanguage} from '../i18n/i18n.js';
 
 // One XY cutting plane, its filled contour passes and a flat-end cutter.
 export function flatFinishIcon(){return '<svg class="flat-finish-icon" viewBox="0 0 32 34" width="32" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 16 16 9 30 16 16 23z M2 16v6l14 7 14-7v-6 M16 23v6" fill="currentColor" fill-opacity=".08"/><path d="M6 16 16 11 26 16 16 21z M10 16 16 13 22 16 16 19z M14 16h4" fill="none"/><path d="M23 2v11h5V2 M23 8h5 M24 11l3-3" fill="none"/><path d="M22 14h7" stroke-width="2"/></svg>';}
 
 // Move the existing controls: one source of state and one handler per CAM action.
-export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
+export function initWorkspace({leadUI,pluginContext,pluginProject,getModelActions=()=>[],isAssembly=()=>false,library,presetLibrary,reachAnalysis,machineLibrary,fixtures,settingsBackup,importModel,getModelSource=()=>({kind:'none',desktop:false,busy:false,canImport:true}),onOpenSolidCraft=()=>{},onCylinderTrace,onRotaryFinish,onNewOperation,onWorkbenchChange,supportsOperation=()=>true,canCreateOperation=()=>true,getEditingOperation=()=>null,onPanelChange=()=>{},onTabChange=()=>{},beforePanelChange=()=>true,onCalculateProgram=()=>{},onRecalculateOperation=()=>{},onRefreshModel=()=>{},onEditRelief=()=>{},onEditVectorization=()=>{},onExportModel=()=>{},onExportSTEP=()=>{},canRecalculateOperation=()=>true}){
  const $=id=>document.getElementById(id),q=s=>document.querySelector(s),make=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e;};
  const icons={file:'M5 3h10l6 6v20H5z M15 3v7h6 M9 17h8 M9 22h8',setup:'M16 3 29 10v14L16 31 3 24V10z M3 10l13 7 13-7 M16 17v14',face:'M3 22 16 29 29 22 16 15z M6 15 16 20 26 15 M6 10 16 15 26 10 M16 2v7',adaptive3d:'M4 24c0 4 24 4 24 0s-24-4-24 0 M7 17c0 3 18 3 18 0s-18-3-18 0 M10 10c0 2 12 2 12 0s-12-2-12 0 M16 3v5 M10 10v7 M7 17v7 M22 10v7 M25 17v7',contour:'M16 4a12 12 0 1 0 12 12 M16 8a8 8 0 1 0 8 8 M16 12a4 4 0 1 0 4 4 M16 2v12',rough:'M3 24h26 M6 19h20 M9 14h14 M12 9h8 M16 2v7',scallop:'M3 25q13-25 26 0 M7 25q9-17 18 0 M11 25q5-9 10 0',parallel:'M3 22q6-18 12-3t14-8 M3 28q6-18 12-3t14-8 M3 16q6-18 12-3t14-8',tool:'M12 3h8v15l-4 12-4-12z M12 10h8 M12 17h8',play:'M10 5 27 17 10 29z',export:'M5 4h13l7 7v18H5z M18 4v8h7 M10 21h12 M17 16l5 5-5 5',calc:'M5 3h22v28H5z M9 8h14 M10 15h3 M19 15h3 M10 21h3 M19 21h3',eye:'M2 17q14-19 28 0-14 19-28 0z M21 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0'};
  icons.fourAxis='M8 9h16c6 0 6 15 0 15H8c-6 0-6-15 0-15 M8 9c6 0 6 15 0 15 M1 16.5h4m3 0h4m3 0h4m3 0h4m3 0h2 M17 4c8 2 9 24 0 26m0-5v5l5 1';
@@ -41,7 +42,14 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  const modeButtons=Object.entries(modes).map(([mode,path])=>{
   const b=make('button','workbench-option','<svg viewBox="0 0 42 38" aria-hidden="true"><path d="'+path+'"/></svg><span><strong></strong><span></span></span>');
   b.type='button';b.id='workbench-'+mode;b.dataset.mode=mode;options.append(b);
-  b.onclick=()=>{showOptions(false);switcher.focus();onWorkbenchChange(mode);};
+  b.onclick=()=>{
+   showOptions(false);switcher.focus();
+   if(pluginHost?.active()){
+    pluginHost.restore();
+    if(mode===currentWorkbench())return;
+   }
+   onWorkbenchChange(mode);
+  };
   return b;
  });
  options.append(lockNote);
@@ -56,7 +64,7 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault();
    if(options.hidden)return showOptions(true);
-   const choices=modeButtons.filter(b=>!b.disabled),i=choices.indexOf(document.activeElement),n=choices.length;
+   const choices=[...options.querySelectorAll('button:enabled')],i=choices.indexOf(document.activeElement),n=choices.length;
    choices[(i+n+(e.key==='ArrowDown'?1:-1))%n].focus();
   }
  };
@@ -73,6 +81,18 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  const project=make('section','project-files app-settings-panel',`<h2>Configurações do aplicativo</h2><div class="app-preferences"><label>Idioma<select id="settings-language" aria-label="Idioma das configurações"><option value="pt" lang="pt-BR">Português</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option><option value="de" lang="de">Deutsch</option><option value="it" lang="it">Italiano</option><option value="fr" lang="fr">Français</option><option value="ru" lang="ru">Русский</option><option value="tr" lang="tr">Türkçe</option></select></label><label data-i18n-skip><span id="default-unit-label"></span><select id="default-unit"></select></label><label class="unit-import-preference" data-i18n-skip><input type="checkbox" id="ask-stl-unit"><span id="ask-stl-unit-label"></span></label><div id="settings-startup"></div></div><div id="settings-backup"></div><div class="project-update-section"><h3>Modelo atual</h3><button id="stl-refresh" type="button">Atualizar modelo atual</button><input id="stl-update-file" class="project-file-input" type="file" accept=".stl,.step,.stp,.ste,.igs,.iges,.obj,.png,.jpg,.jpeg" aria-label="Escolher modelo atualizado"><p id="project-source-label" class="project-source-label"></p></div><div class="project-update-section"><h3>Projeto e recuperação</h3><label>Nome do projeto<input id="project-name" type="text" value="Projeto CAM" maxlength="120"></label><p id="project-summary" class="project-summary" role="status" aria-live="polite"></p><button id="project-save-as" type="button">Salvar projeto como…</button><p id="project-recovery-status" class="project-source-label" role="status" aria-live="polite">Nenhuma cópia local disponível.</p><button id="project-recover" type="button" disabled>Recuperar cópia local</button></div><div hidden><button id="project-save" type="button">Salvar projeto .ofcam</button><button id="project-open" type="button">Abrir projeto</button><input id="project-file" class="project-file-input" type="file" accept=".ofcam,.json,application/json" aria-label="Escolher arquivo de projeto"><button id="program-recalculate" type="button" disabled>Recalcular operações</button></div>`);
  const newProject=make('button','','Novo');newProject.id='project-new';newProject.type='button';project.querySelector('div[hidden]').prepend(newProject);
  page('project','Preferências',project);
+ const pluginSettings=make('section','plugin-settings');
+ let pluginUI,pluginHost;
+ if(!$('portable-rotary')&&(globalThis.__TAURI__?.core?.invoke||globalThis.location?.protocol==='https:')){
+  page('plugins','Plugins',pluginSettings);
+ }
+ async function showPlugins(){
+  if(pluginUI)return pluginUI.refresh();
+  try{
+   const {openPluginSettings}=await import('./plugin-settings.js');
+   pluginUI??=openPluginSettings(pluginSettings,{getLanguage,subscribeLanguage,pluginContext});
+  }catch{pluginSettings.textContent='Plugins · '+translateText('Erro');}
+ }
  const recoveryPicker=make('label','project-recovery-picker','Cópia de recuperação<select id="project-recovery-select" aria-label="Cópia de recuperação"><option value="">Cópia mais recente</option></select>');$('project-recovery-status').before(recoveryPicker);
  if(settingsBackup)project.querySelector('#settings-backup').append(settingsBackup.element);
  const mcpHost=make('div','mcp-settings-host');mcpHost.id='mcp-settings-host';mcpHost.hidden=true;project.append(mcpHost);
@@ -159,13 +179,19 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  const recalcProgress=make('div','recalc-progress','<progress id="recalc-progress-bar" max="100" value="0" aria-labelledby="recalc-progress-label"></progress><p id="recalc-progress-label" role="status" aria-live="polite">Nenhum recálculo em andamento.</p>');recalcProgress.id='recalc-progress';recalcProgress.hidden=true;tree.querySelector('#tree-operations').append(recalc);
  const recalcDialog=make('dialog','recalc-dialog','<h2 id="recalc-dialog-title">Recalculando percursos</h2><p id="recalc-dialog-count" class="recalc-dialog-count"></p><div class="recalc-dialog-actions"><button id="recalc-dialog-close" type="button">Fechar</button></div>');recalcDialog.id='recalc-dialog';recalcDialog.setAttribute('aria-labelledby','recalc-dialog-title');recalcDialog.setAttribute('aria-describedby','recalc-progress-label');recalcDialog.setAttribute('aria-modal','true');document.body.append(recalcDialog);
  const recalcActions=recalcDialog.querySelector('.recalc-dialog-actions'),recalcClose=$('recalc-dialog-close');recalcDialog.insertBefore(recalcProgress,recalcActions);let recalcState=null,recalcReturnFocus=null;
+ const navigation=recalculationNavigation(recalcDialog,()=>{
+  closeContextMenu();activeGrouping?.(false);$('project-cancel')?.focus({preventScroll:true});
+ });
  function closeRecalculationProgress({force=false}={}){
   if(recalcState==='running'&&!force)return false;
   if(recalcDialog.open){if(typeof recalcDialog.close==='function')recalcDialog.close();else recalcDialog.removeAttribute('open');const anchor=recalcReturnFocus;recalcReturnFocus=null;const target=anchor&&anchor.isConnected!==false&&!anchor.disabled&&!anchor.hidden&&anchor.getClientRects?.().length!==0?anchor:$('tree-model');target?.focus?.({preventScroll:true});}
   return true;
  }
- function syncRecalculationProgress(progress){
+ function syncRecalculationProgress(progress,{navigate=false}={}){
   const previous=recalcState;recalcState=progress?.state??null;
+  if(previous==='running'&&recalcState!=='running'){
+   navigation.stop();closeContextMenu();activeGrouping?.(false);
+  }
   // The existing cancellation control is created after the workspace. Moving
   // it here retains its worker cancellation handler and leaves only one button.
   const cancel=$('project-cancel');if(cancel){if(cancel.parentElement!==recalcActions)recalcActions.prepend(cancel);cancel.hidden=recalcState!=='running';}
@@ -174,7 +200,12 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
   $('recalc-dialog-title').textContent=({running:'Recalculando percursos',done:'Percursos atualizados',error:'Recálculo incompleto',cancelled:'Recálculo cancelado'})[recalcState]??'Recálculo de percursos';
   $('recalc-dialog-count').textContent=progress.completed+' de '+progress.total+(progress.total===1?' operação processada':' operações processadas');
   if(recalcState==='running'&&previous!=='running'){
-   recalcReturnFocus=document.activeElement;if(!recalcDialog.open){if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');}
+   recalcReturnFocus=document.activeElement;
+   if(recalcDialog.open)recalcDialog.close();
+   if(!navigate||!navigation.start()){
+    recalcDialog.setAttribute?.('aria-modal','true');
+    if(typeof recalcDialog.showModal==='function')recalcDialog.showModal();else recalcDialog.setAttribute('open','');
+   }
    (cancel??recalcClose).focus({preventScroll:true});
   }else if(previous==='running'&&recalcDialog.open)recalcClose.focus({preventScroll:true});
  }
@@ -213,11 +244,12 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  oldAside.remove();q('.program-panel').remove();q('.bottom').remove();
  const locked=$('setup-locked'); // Was in the old sidebar: recreate its status in setup.
  if(!locked){const note=make('p','setup-locked','Origem, bloco e orientação são compartilhados. Alterações deixam os percursos pendentes de recálculo.');note.id='setup-locked';note.hidden=!$('file').disabled;pages.orientation.node.prepend(note);}
- const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
+ const sets={reach:{title:'Alcance da ferramenta',pages:['reach']},project:{title:'Configurações do aplicativo',pages:pages.plugins?['project','plugins']:['project']},model:{title:'Importar modelo',pages:['model']},setup:{title:'Configuração da montagem',pages:['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])]},operation:{title:'Operação de usinagem',pages:['strategy','tool','area','heights']},simulation:{title:'Simulação de usinagem',pages:['simulation']},output:{title:'Programa NC',pages:['output']},library:{title:'Biblioteca de ferramentas e presets',pages:presetLibrary?['library','presetlibrary']:['library']}};
  let active=null,returnFocus=null,libraryReturnContext=false;
  function syncStrategyPresentation(){const name=getEditingOperation(),saved=typeof name==='string'&&name.length>0;strategyPicker.hidden=saved;strategyName.hidden=!saved;strategyName.textContent=saved?name:'';}
  function returnToOperation(){if(active!=='library'||!libraryReturnContext)return false;const tab=libraryReturnContext.activeTab;return open('operation',tab,{reason:'return-operation',afterOpen:()=>$('tab-'+tab).focus({preventScroll:true})});}
  function selectTab(id,{force=false}={}){
+  if(id==='plugins')void showPlugins();
   if(typeof isAssembly==='function'&&isAssembly()&&id==='orientation')id='stock';
   if(!force&&active==='library'&&id!=='presetlibrary'&&pages.presetlibrary?.node.hidden===false&&presetLibrary?.hasUnsavedChanges?.()){
    if(presetLibrary.beforeLeave(()=>{selectTab(id,{force:true});tabs.children[sets.library.pages.indexOf(id)]?.focus();})===false){showPresetReview();return false;}
@@ -342,15 +374,16 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
   for(const id of ['demo-contours','demo-adaptive3d'])if($(id))$(id).hidden=!!imported||mode!=='xyz';
   const locked=!!imported;
   lockNote.hidden=!locked;
+  const visual=pluginHost?.active();
   for(const b of modeButtons){
-   b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+   b.setAttribute('aria-pressed',String(!visual&&b.dataset.mode===mode));
    b.disabled=locked&&(b.dataset.mode==='xyz')!==(mode==='xyz');
    if(b.disabled)b.setAttribute('aria-describedby',lockNote.id);else b.removeAttribute('aria-describedby');
   }
   const selected=$('workbench-'+mode);
-  const caption=switcher.querySelector('strong'),label=selected.querySelector('strong').textContent;
+  const caption=switcher.querySelector('strong'),label=visual?.name??selected.querySelector('strong').textContent;
   if(caption.textContent!==label)caption.textContent=label;
-  switcher.title=selected.querySelector('span span').textContent;
+  switcher.title=visual?visual.name+' · '+visual.id:selected.querySelector('span span').textContent;
 
   for(const fn of strategySync)fn();
  }
@@ -452,7 +485,18 @@ export function initWorkspace({leadUI,getModelActions=()=>[],isAssembly=()=>fals
  function sync(){syncWorkbench();syncStrategyPresentation();syncModelSource();const name=$('filename').textContent,projectName=$('project-name').value.trim()||translateText('Projeto CAM');title.textContent=projectName+' · '+name;title.title=title.textContent;$('tree-project-name').textContent=projectName;$('tree-project-name').title=projectName;$('tree-model').textContent='◈  '+name;$('tree-model').title=name;$('tree-count').textContent=$('program-list').children.length;}
  $('project-name').addEventListener('input',sync);
  new MutationObserver(sync).observe($('filename'),{childList:true,characterData:true,subtree:true});new MutationObserver(sync).observe($('program-list'),{childList:true});sync();
- const getViewState=()=>({workbench:currentWorkbench(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
- const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions};
+ if(pages.plugins){
+  const connect=async()=>{
+   try{
+    const {connectPluginUI}=await import('./plugin-service.js');
+    pluginHost=connectPluginUI({pluginContext,pluginProject,getLanguage,subscribeLanguage,ribbon,options,switcher,showOptions,syncWorkbench,
+     tree:tree.querySelector('.tree-scroll'),closeNative:()=>activeGrouping?.(false),
+     targets:{project:fileCommands,model:preparation,operations:ops,inspect:actions,tools:libraryCommands}});
+   }catch{} // Storage or an optional asset must never block the manual editor.
+  };
+  if(window.requestIdleCallback)window.requestIdleCallback(connect,{timeout:2000});else setTimeout(connect,100);
+ }
+ const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
+ const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
+ return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,reviewExternal:op=>pluginHost?.review(op),resetPluginView:()=>pluginHost?.restore()};
 }

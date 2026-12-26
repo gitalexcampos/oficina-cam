@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {setMeasureReadout} from '../../../src/ui/unit-display.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
@@ -9,6 +10,8 @@ import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {appFunction,appSource as source,appParameterIds,parameterInputBinding} from '../../helpers/app-source.mjs';
+import {element,createDocument} from '../../helpers/operation-dom.mjs';
 import * as planarContext from '../../../src/postprocessors/program.js';
 import * as machiningTime from '../../../src/cam/time-estimate.js';
 import {normalize,rotateModel,generate,validate,parseSTL,resolveOrigin} from '../../../src/cam/engine.js';
@@ -20,43 +23,25 @@ import {remapProjectRegions} from '../../../src/projects/project-regions.js';
 
 // Exercise the application's session transitions with real parameter/geometry
 // helpers and deliberately controlled worker replies. Rendering is a DOM double.
-const source=fs.readFileSync('src/app/app.js','utf8');
-function appFunction(name){
- const match=new RegExp('(?:^|\\n)((?:async )?function '+name+'\\()').exec(source);
- assert.ok(match,'app function exists: '+name);
- const start=match.index+(source[match.index]==='\n'?1:0);
- for(let end=source.indexOf('\n',start);end>=0;end=source.indexOf('\n',end+1)){
-  const candidate=source.slice(start,end);try{new vm.Script(candidate);return candidate;}catch{}
- }
- throw Error('Cannot isolate '+name);
-}
 const plain=value=>JSON.parse(JSON.stringify(value));
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function element(){return {
- get value(){return this._value??'';},set value(value){this._value=String(value);},
- disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},listeners:{},
- addEventListener(type,handler){this.listeners[type]=handler;},dispatch(type){this.listeners[type]?.({target:this});},
- classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
- parentElement:{classList:{toggle(){}}}
-};}
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const oldResult=generate(original,base);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(){
  const nodes=new Map(),workers=[],messages=[],calls=[];
- const c={setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
+ const c={calculationJobs:createCalculationJobs(),setMeasureReadout,fixtureManager:null,projectFileHandle:null,projectAutosaveEnabled:false,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,nextOperationId:9,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectRecovery:null,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:structuredClone(base),originalModel:structuredClone(original),model:structuredClone(original),appliedRotation:[0,0,0],rotationPending:false,draftNeedsAreaReview:false,version:0,calculationTimer:0,
   selectedFaces:new Set(),cavitySelections:[],pickingArea:false,pickingZero:false,simulationOutlines:new WeakMap(),outlineModel:null,outlineKey:'',draftOutline:null,
   operation:'parallel',yaw:0,pitch:.8,roll:0,zoom:1,panX:0,panY:0,sim:null,simPlaying:false,simTarget:0,simFrame:0,simActive:false,simulationPanelOpen:false,
   rotationIds:['rotate-x','rotate-y','rotate-z'],setupIds:['originAxis','flip-origin-axes','marginX','marginY','top','bottomMargin','originRef','originPoint','originZ','originX','originY','originZValue'],
-  ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
+  ids:appParameterIds(),
   ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,MODEL_MAX_BYTES,modelFileFormat,resolveOrigin,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
-  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  document:createDocument(),
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
   markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));}terminate(){this.terminated=true;}},
@@ -73,7 +58,7 @@ function harness(){
  const names=['updateProjectUI','rotationInputs','updateRotationUI','readParameters','captureProjectParameters','captureProjectDraft','captureSharedSetup','setupChanged','applyRotation','invalidate','cancelProgramRecalculation','selectedEntries','operationParameters','programReady','checkOperationMetadata','operationOptimizationText','renderProgram','applyParameterInputs','editOperation','exportTarget','projectMessage','updateRecalculationProgress','calculateProjectOperation','recalculateProgram','loadSTLFile','setModel','replaceProjectModel','updateModelLabels'];
  vm.runInContext([...names,'currentModelName','setModelNameLabels','stlFingerprint','sameSTLGeometry','currentOrigin','workAxisAngle','setZeroPicking','chooseZeroOnBlock','updateZeroHandles'].map(appFunction).join('\n'),c);
  vm.runInContext(source.split('\n').filter(line=>line.startsWith('const zeroPointNames=')||line.startsWith('const zeroHandleButtons=')||line.startsWith("$('pick-zero').onclick=")||line.startsWith("$('pick-zero-from-panel').onclick=")).join('\n'),c);
- const inputHandlers=source.split('\n').find(line=>line.startsWith('for(const id of ids)'));assert.ok(inputHandlers,'parameter input bindings exist');vm.runInContext(inputHandlers,c);
+ vm.runInContext(parameterInputBinding(),c);
  const rotationHandlers=source.split('\n').find(line=>line.startsWith('for(const id of rotationIds)'));assert.ok(rotationHandlers,'orientation input bindings exist');vm.runInContext(rotationHandlers,c);
  return {c,nodes,workers,messages,calls};
 }
@@ -83,6 +68,37 @@ function populate(c){
   {id:7,name:'Acabamento',toolNumber:2,selected:false,parameters:{...structuredClone(base),feed:900,step:.5,direction:'y',areaMode:'cavity',areaCavities:[structuredClone(cavity)]},result:oldResult}
  ];
  return c.entries;
+}
+
+// The opt-in stays inside one manual batch. Even when a previous valid
+// response reaches the new handler of the same worker, it cannot publish.
+for(const mode of ['success','stale','cancel','crash','messageerror','malformed','fresh']){
+ const h=harness(),c=h.c;populate(c);c.entries[1].parameters.areaMode='stock';
+ c.calculationJobs=createCalculationJobs({batchMode:mode==='fresh'?'0':'1'});
+ const pending=c.recalculateProgram(),first=h.workers[0];
+ const reply=(request,result)=>({workerGeneration:request.workerGeneration,result,
+  timing:{received:1,finished:2,progressCalls:0,progressSent:0}});
+ const one=reply(first.messages[0],generate(original,first.messages[0].p));
+ first.onmessage({data:one});await flush();
+ const second=h.workers.at(-1),request=second.messages.at(-1),last=second.onmessage;
+ assert.equal(second===first,mode!=='fresh');
+ assert.ok(Number.isSafeInteger(request.workerGeneration)&&request.workerGeneration>one.workerGeneration);
+ const two=reply(request,generate(original,request.p));
+ if(mode==='cancel')c.cancelProgramRecalculation();
+ else if(mode==='stale')last({data:one});
+ else if(mode==='crash')second.onerror({preventDefault(){}});
+ else if(mode==='messageerror')second.onmessageerror();
+ else if(mode==='malformed')last({data:{...two,result:{paths:[]}}});
+ else last({data:two});
+ await pending;
+ assert.ok(h.workers.every(w=>w.terminated));
+ last({data:two});
+ assert.equal(c.entries[0].result,one.result);
+ assert.equal(c.entries[1].result,['success','fresh'].includes(mode)?two.result:null);
+ assert.equal(c.recalculationRun,null);
+ const next=c.recalculateProgram();
+ assert.ok(![first,second].includes(h.workers.at(-1)));
+ c.cancelProgramRecalculation();await next;
 }
 
 // Both picker commands offer the real top and bottom of the stock. Selecting

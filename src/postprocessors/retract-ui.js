@@ -105,10 +105,10 @@ export function bindRetractPanel(doc,read,subscribe){
  subscribe(redraw);
  update(true);
  function options(){
-  const current=read(),retractMethod=method.value;
+  const retractMethod=method.value;
   if(retractMethod==='original')return {};
   if(retractMethod==='clearanceHeight'&&end.value==='none')return {retractMethod};
-  const machineReturn={end:end.value};
+  const current=read(),machineReturn={end:end.value};
   if(retractMethod!=='clearanceHeight'){
    if(measure.checked&&!measure.disabled)machineReturn.zeroZ=zero.valueAsNumber;
    if(!current.post.profile?.cps)machineReturn.confirmed=confirmed.checked;

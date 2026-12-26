@@ -184,6 +184,26 @@ test('Scallop · v44 preserves refinement independently of leads and rejects inv
  }
 });
 
+test('Finishing · remapping and rotating revoke Z clearance and flag lost regions',()=>{
+ const replacement=structuredClone(model),rotated=rotateModel(model,[0,0,90]);
+ for(const operation of ['zContour','scallop']){
+  for(const [selection,lostCount] of [
+   [{areaMode:'stock',zRegion:[[4,4],[14,36]]},1],
+   [{areaMode:'faces',areaCavities},1],
+   [{areaMode:'stock'},0],
+   [{areaMode:'stock',areaCavities},0]
+  ]){
+   const p={operation,zPrecleared:true,...selection},original=structuredClone(p);
+   for(const [map,next] of [[remapProjectRegions,replacement],[rotateOperationRegions,rotated]]){
+    const result=map(model,next,p);
+    assert.deepEqual(result,{parameters:{operation,zPrecleared:false,areaMode:p.areaMode,areaFaces:[],areaCavities:[]},
+     needsAreaReview:lostCount>0,keptCount:0,lostCount});
+    assert.deepEqual(p,original);
+   }
+  }
+ }
+});
+
 test('Scallop · refinement without links requires renewed clearance after stock or geometry changes',()=>{
  const p=parameters('scallop',{scallopRefine:true,top:1,marginX:2,marginY:2});
  delete p.leads;

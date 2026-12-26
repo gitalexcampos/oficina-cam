@@ -1,5 +1,4 @@
-import fs from 'node:fs';
-import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import assert from 'node:assert/strict';
 import {generate,gcode,toWork,pathDirectLink} from '../../src/cam/engine.js';
 import {simulationMotionSegments} from '../../src/simulation/simulation.js';
@@ -8,18 +7,11 @@ import {demoContours2D} from '../../src/cam/2d/contours-2d.js';
 
 // Exercise the actual standalone HTML and its embedded worker, rather than
 // rebuilding either one inside this test. Accept a second exported HTML too.
-const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
-const script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
-assert.ok(script,'portable app script exists');
-new vm.Script(script,{filename:'portable-optimized-app.js'});
-const marker='const workerURL=URL.createObjectURL(new Blob([';
-const start=script.indexOf(marker),workerStart=start+marker.length;
-const workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
-assert.ok(start>0&&workerEnd>workerStart,'embedded calculation worker exists');
-const portable=new Function(script.slice(0,start)+'return {gcode,simulationMotionSegments};')();
+const {prefix,calculationSource}=await readPortableWorkers(process.argv[2]);
+const portable=new Function(prefix+'return {gcode,simulationMotionSegments};')();
 let computed,error;
 const worker={postMessage(message){if(message.error)error=message.error;if(message.result)computed=message.result;}};
-new Function('self',JSON.parse(script.slice(workerStart,workerEnd)))(worker);
+new Function('self',calculationSource)(worker);
 
 // The raised island produces rounded contours and an obstructed XY corridor:
 // local transfers are possible, but they must clear the island's untouched top.

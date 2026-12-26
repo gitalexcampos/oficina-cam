@@ -1,4 +1,4 @@
-import {chamferCADId,chamferSelections,chamferResolvedSelections,chamferEdges} from '../cam/2d/chamfer-geometry.js';
+import {chamferSelections,chamferResolvedSelections,chamferEdges} from '../cam/2d/chamfer-geometry.js';
 import {previewChamfer} from '../cam/2d/chamfer.js';
 import {chamferPickTargets} from '../cam/2d/chamfer-picking.js';
 import {assemblyCAD} from '../assembly/assembly-cad.js';

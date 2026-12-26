@@ -1,5 +1,4 @@
-import fs from 'node:fs';
-import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import assert from 'node:assert/strict';
 import {serializeProject,parseProject} from '../../src/projects/project.js';
 import {normalize,rotateModel,generate,gcode} from '../../src/cam/engine.js';
@@ -7,11 +6,8 @@ import {defaultLibraryTools} from '../../src/tools/tool-library.js';
 import {createProgram,programGcode,requiresToolChange} from '../../src/postprocessors/program.js';
 import {motionPlan} from '../../src/simulation/simulation.js';
 
-const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
-assert.ok(script,'portable app script exists');new vm.Script(script,{filename:'portable-app.js'});
-const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
-assert.ok(start>0&&workerEnd>workerStart,'embedded calculation worker exists');
-const portable=new Function(script.slice(0,start)+'return {serializeProject,parseProject,rotateModel,initWorkspace,createProgram,programGcode,requiresToolChange,motionPlan,gcode,getPostProcessor,renderPostProcessorUI};')();
+const {prefix,calculationSource:workerCode}=await readPortableWorkers(process.argv[2]);
+const portable=new Function(prefix+'return {serializeProject,parseProject,rotateModel,initWorkspace,createProgram,programGcode,requiresToolChange,motionPlan,gcode,getPostProcessor,renderPostProcessorUI};')();
 assert.equal(typeof portable.initWorkspace,'function','workspace module parses beside project serialization without duplicate declarations');
 assert.equal(typeof portable.renderPostProcessorUI,'function','post selector module is included in the main bundle');
 const model=normalize([[.123456789,.234567891,0,12.345678912,.234567891,4,12.345678912,10.987654321,4],[.123456789,.234567891,0,12.345678912,10.987654321,4,.123456789,10.987654321,0]]);
@@ -35,7 +31,7 @@ assert.equal(restored.draft.pending,true,'portable project preserves pending dra
 assert.equal(restored.draft.toolNumber,null);assert.equal(restored.draft.parameters.meshTolerance,null);
 assert.throws(()=>portable.parseProject(JSON.stringify({...JSON.parse(sourceRaw),version:999})),/versão/);
 let computed,error;const worker={postMessage(message){if(message.error)error=message.error;if(message.result)computed=message.result;}};
-const workerCode=JSON.parse(script.slice(workerStart,workerEnd)),workerAPI=new Function('self',workerCode+'\nreturn {gcode,programGcode,createProgram,getPostProcessor};')(worker);
+const workerAPI=new Function('self',workerCode+'\nreturn {gcode,programGcode,createProgram,getPostProcessor};')(worker);
 assert.ok(!workerCode.includes('function renderPostProcessorUI('),'worker includes post-processing but no DOM export controls');
 const oriented=portable.rotateModel(restored.originalModel,restored.rotation);
 const calculated=[];

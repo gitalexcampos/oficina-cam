@@ -1,4 +1,6 @@
 mod storage;
+mod plugin_catalog;
+mod plugin_object;
 mod updater;
 mod solidcraft;
 mod mcp;
@@ -157,6 +159,14 @@ async fn write_app_data(key: String, value: Value, state: State<'_, NativeState>
     state.storage.write_data(&key, &value)
 }
 
+#[tauri::command]
+async fn write_recovery_chunk(request: tauri::ipc::Request<'_>, state: State<'_, NativeState>) -> Result<u32, String> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(packet) => state.storage.write_recovery_chunk(packet),
+        _ => Err(error("DataError", "Cópia de recuperação inválida.")),
+    }
+}
+
 fn external_url(url: &str) -> Result<tauri::Url, String> {
     let parsed = tauri::Url::parse(url).map_err(|_| error("DataError", "Endereço inválido."))?;
     if parsed.scheme() != "https" || parsed.host_str().is_none() || !parsed.username().is_empty() || parsed.password().is_some() {
@@ -172,8 +182,11 @@ async fn open_external(url: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn desktop_ready(state: State<'_, NativeState>) {
+fn desktop_ready(request: tauri::ipc::Request<'_>, state: State<'_, NativeState>) -> Option<&'static str> {
     state.ready.store(true, Ordering::SeqCst);
+    // WebView2's custom protocol carries raw bytes. The postMessage fallback
+    // omits this protocol header and would serialize every byte individually.
+    (cfg!(target_os = "windows") && request.headers().contains_key("tauri-callback")).then_some("recovery-chunks-v1")
 }
 
 #[tauri::command]
@@ -272,8 +285,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![pick_open, pick_save, read_file, write_file,
+            plugin_catalog::read_plugin_catalog, plugin_catalog::read_plugin_catalog_bytes, plugin_catalog::commit_plugin_catalog,
+            plugin_object::plugin_object, plugin_object::cancel_plugin_object,
             gcode_batch::begin_gcode_batch, gcode_batch::write_gcode_chunk, gcode_batch::end_gcode_batch,
-            read_app_data, write_app_data, open_external, desktop_ready, take_project_launches, confirm_close, close_window,
+            read_app_data, write_app_data, write_recovery_chunk, open_external, desktop_ready, take_project_launches, confirm_close, close_window,
             updater::desktop_update_info, updater::check_desktop_update, updater::install_desktop_update,
             updater::restart_desktop_after_update, solidcraft::solidcraft_status, solidcraft::solidcraft_export,
             mcp::mcp_status, mcp::mcp_configure, mcp::mcp_rotate_token, mcp::mcp_claim, mcp::mcp_complete])

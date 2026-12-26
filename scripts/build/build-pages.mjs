@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {copyCADAssets} from './build-cad.mjs';
+import {runtimeBytes} from './sources.mjs';
 import { spawnSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -16,6 +17,13 @@ const portable = path.join(output, 'Oficina-CAM.html');
 fs.copyFileSync(portable, path.join(output, 'index.html'));
 fs.unlinkSync(portable);
 copyCADAssets(output);
+// Only the HTTPS edition ships the on-demand plugin manager. Desktop
+// already copies runtime assets. Standalone HTML remains self-contained.
+for(const name of ['plugin-settings.js','plugin-catalog.js','plugin-store.js','plugin-labels.js','plugin-package.js','plugin-verifier-worker.js',
+ 'plugin-object-worker.js','plugin-connectors.js','plugin-transport.js','plugin-transfer-ui.js','plugin-return.html','plugin-rotary.js','plugin-rotary-ui.js',
+ 'plugin-cuts-ui.js','plugin-cuts.js','plugin-recipe.js','plugin-vector-ui.js','plugin-geometry.js','plugin-service.js','plugin-ui.js','plugin-registry.js','plugin-action.js','plugin-runtime.js','plugin-protocol.js','plugin-worker.js']){
+ fs.writeFileSync(path.join(output,name),runtimeBytes(name));
+}
 fs.copyFileSync(path.join(root,'src/workers/cad-worker.js'),path.join(output,'cad-worker.js'));
 fs.copyFileSync(path.join(root,'src/workers/photo-contrast-worker.js'),path.join(output,'photo-contrast-worker.js'));
 const opencv='vendor/opencv-4.10.0';

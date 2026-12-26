@@ -6,7 +6,7 @@ import {SCREW_SIZES} from '../cam/2d/screw-standards.js';
 import {validateThreadSelection} from '../cam/2d/thread-standards.js';
 import {projectUnitSettings} from '../ui/units.js';
 import {shareConfigurationModel,configurationCADSources} from './configuration-model.js';
-import {compressProjectText,decompressProjectText,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
+import {compressProjectText,decompressProjectText,projectTextFits,projectTextChecksum,PROJECT_COMPRESSION_CODEC} from './project-compression.js';
 import {validateAdaptive3DMotion,validatePlanarStrategy} from '../cam/adaptive/adaptive-3d-motion.js';
 import {vcarveRegions} from '../cam/2d/vector-vcarve.js';
 import {validatePhoto} from '../images/photo-vcarve.js';
@@ -24,12 +24,13 @@ import {validateDovetailTrace} from '../cam/2d/dovetail-trace.js';
 import {validateFormLateral} from '../cam/2d/form-lateral.js';
 import {formSequenceError,isFormFinish,wantsFormRough,validateFormFinish} from '../cam/3d/form-program.js';
 import {isLateralForm,isSpecialMill,isMillCompatible,isSlotTool,isUndercutTool,validateTaper,validateToolReachParameters} from '../tools/cutter.js';
-import {validateMachineProfile} from '../machines/machine-profile.js';
 import {migrateLegacyMachineHolder} from '../machines/machine-tool.js';
 import {validateFixtures} from '../safety/fixtures.js';
 import {instanceGeometry,validateAssembly} from '../assembly/assembly.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from '../geometry/model-dimensions.js';
+
+import {externalRow} from './plugin-recipe.js';
 
 export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
@@ -304,8 +305,10 @@ function projectEncodeModel(model){
  const size=projectModelGeometry(model),count=model.triangles.length,buffer=new ArrayBuffer(count*72),view=new DataView(buffer);let offset=0;
  for(const triangle of model.triangles)for(const value of triangle){view.setFloat64(offset,value,true);offset+=8;}
  const bytes=new Uint8Array(buffer),chunks=[];
- for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
- return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:btoa(chunks.join('')),...projectCADFaceMetadata(model,count)};
+ // Avoid expanding every byte into JS arguments on each autosave. The
+ // standard padded base64 and little-endian file contract stay identical.
+ if(typeof bytes.toBase64!=='function')for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return {encoding:'triangles-f64le-base64',triangleCount:count,size,data:typeof bytes.toBase64==='function'?bytes.toBase64():btoa(chunks.join('')),...projectCADFaceMetadata(model,count)};
 }
 function projectDecodeModel(input){
  if(projectMeshReaders.has(input))return projectReadSharedMesh(input);
@@ -1002,9 +1005,13 @@ function projectAssembly(input,state,writing,packing){
 // A multiple-configuration file wraps complete, independently versioned jobs.
 // Older readers must refuse it instead of saving just the active configuration.
 const projectConfigurationsVersion=34,projectPackedVersion=35,projectLinkedVersion=36,projectMachiningVersion=37;
+// v48 wraps the existing container. Old readers must fail before they can
+// drop an operation, even when the active setup is entirely native.
+const projectExternalVersion=48;
 const projectDeferredStates=new WeakMap();
-export function loadConfigurationState(state){
+export function loadConfigurationState(state,{externalTransfer=false}={}){
  const deferred=projectDeferredStates.get(state);
+ if(externalTransfer)checkTransferredPost(deferred?.data??state);
  return deferred?deferred.load():state;
 }
 export function isDeferredConfiguration(state){return projectDeferredStates.has(state);}
@@ -1051,7 +1058,7 @@ function projectConfigurationList(input){
   if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)||ids.has(id.toLowerCase())||
      typeof name!=='string'||!name.trim()||name.length>120||/[\u0000-\u001f\u007f]/.test(name)||
      !state||typeof state!=='object'||Array.isArray(state)||state.configurations!==undefined||state.activeConfigurationId!==undefined||
-     state.configurationAssets!==undefined||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalid();
+     state.configurationAssets!==undefined||Object.hasOwn(state,'externalOperation')||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalid();
   ids.add(id.toLowerCase());
  }
  if(!configurations.some(entry=>entry.id===activeConfigurationId))throw invalid();
@@ -1171,7 +1178,7 @@ function projectRefCopy(state,name){
  if(data.assembly)data.assembly={...data.assembly,sources:data.assembly.sources.map(part)};
  return data;
 }
-function projectAssetBudget(){
+function projectAssetBudget(limit=2*PROJECT_MAX_BYTES){
  let expanded=0;
  const counted=new Set();
  return (metadata,refs)=>{
@@ -1189,7 +1196,7 @@ function projectAssetBudget(){
    expanded+=bytes;
   }
   if(job>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
-  if(expanded>2*PROJECT_MAX_BYTES)throw projectMemoryError();
+  if(expanded>limit)throw projectMemoryError();
  };
 }
 // Compare the deduplicated asset indices, not file names or triangle counts.
@@ -1256,11 +1263,13 @@ function projectWriteConfigurations(input){
   stored+=packedState?.data.length??bytes;
   if(stored>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
   compact||=!!packedState;
-  return {id,name:label.trim(),...projectMachiningFields(fields),...groups.read(cadLinks,data),state:packedState?{packedState}:data};
+  return {id,name:label.trim(),...projectMachiningFields(fields),...externalRow(fields,data),...groups.read(cadLinks,data),state:packedState?{packedState}:data};
  });
  const linked=groups.check();
  projectCheckMachining(entries);
- return {format:PROJECT_FORMAT,version:configurations.some(c=>c.workOffset||c.stockFrom)?projectMachiningVersion:linked?projectLinkedVersion:compact?projectPackedVersion:projectConfigurationsVersion,name,
+ const version=configurations.some(c=>c.workOffset||c.stockFrom)?projectMachiningVersion:linked?projectLinkedVersion:compact?projectPackedVersion:projectConfigurationsVersion;
+ const envelope=configurations.some(row=>row.externalOperation)?{version:projectExternalVersion,configurationVersion:version}:{version};
+ return {format:PROJECT_FORMAT,...envelope,name,
   activeConfigurationId:input.activeConfigurationId,configurations,configurationAssets:assets};
 }
 function projectHydrateConfiguration(data,shared){
@@ -1301,14 +1310,44 @@ function projectDeferredConfiguration(data){
  projectDeferredStates.set(state,{data,load:()=>projectHydrateConfiguration(data,true)});
  return state;
 }
-function projectReadConfigurations(input,lazy){
+// The manual reader registers custom post revisions. Untrusted validation
+// must never populate that registry, including via a compressed setup.
+function checkTransferredPost(data){
+ if(data?.postProfile!==undefined||data?.postProcessor?.startsWith('custom-'))
+  throw Object.assign(Error('Export custom posts locally.'),{code:'NC_ACCESS_DENIED'});
+}
+function projectReadConfigurations(input,lazy,transferBytes,external=false){
  const {activeConfigurationId,configurationAssets:assets}=input;
  const machining=input.version===projectMachiningVersion,linked=input.version===projectLinkedVersion,packed=machining||linked||input.version===projectPackedVersion,groups=projectCADGroups();
  const entries=projectConfigurationList(input),name=projectText(input.name??'Projeto CAM','Nome do projeto',120);
+ if(external!==entries.some(row=>Object.hasOwn(row,'externalOperation')))throw invalidConfigurationAsset();
+ if(external){
+  // An unknown extension to the container may carry additional obligations.
+  // Never rewrite it as an understood set of dependencies.
+  const allowed=['format','version','configurationVersion','name','units','activeConfigurationId','configurations','configurationAssets'];
+  const fields=['id','name','state','workOffset','stockFrom','cadLinks','externalOperation'];
+  if(Object.keys(input).some(k=>!allowed.includes(k))||entries.some(row=>Object.keys(row).some(k=>!fields.includes(k))))
+   throw invalidConfigurationAsset();
+ }
  if(!Array.isArray(assets)||!assets.length||assets.length>entries.length*512)throw invalidConfigurationAsset();
  for(const asset of assets)projectInspectAsset(asset,packed);
- const used=new Set(),charge=projectAssetBudget();
- let metadataRemaining=2*PROJECT_MAX_BYTES;
+ // External documents have a single 64 MiB budget, including the envelope.
+ // Reserve every restored block before decoding even the first inactive setup.
+ // Count shared assets once on disk and charge repeated expansion separately.
+ const transfer=transferBytes!==undefined;
+ if(transfer){
+  let restored=transferBytes;
+  for(const asset of assets)if(asset.packed)
+   restored+=asset.packed.bytes+JSON.stringify({kind:asset.kind,value:null}).length-4-JSON.stringify(asset).length;
+  for(const {state} of entries)if(Object.hasOwn(state,'packedState')){
+   const block=state.packedState;
+   if(!Number.isSafeInteger(block?.bytes)||block.bytes<1||Object.keys(block).length!==4)throw projectPackedError();
+   restored+=block.bytes-JSON.stringify(state).length;
+  }
+  if(restored>PROJECT_MAX_BYTES)throw projectMemoryError();
+ }
+ let metadataRemaining=transfer?PROJECT_MAX_BYTES:2*PROJECT_MAX_BYTES;
+ const used=new Set(),charge=projectAssetBudget(metadataRemaining);
  const jobs=entries.map(({id,name:label,state,cadLinks,...fields})=>{
   let bytes;
   if(Object.hasOwn(state,'packedState')){
@@ -1318,7 +1357,8 @@ function projectReadConfigurations(input,lazy){
    bytes=block.bytes;
   }else bytes=projectByteLength(JSON.stringify(state));
   metadataRemaining-=bytes;
-  if(!state||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
+  if(transfer)checkTransferredPost(state);
+  if(!state||Object.hasOwn(state,'externalOperation')||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
      state.version<1||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalidConfigurationAsset();
   const refs=[],links=groups.read(cadLinks,state);
   projectConfigurationAssets(state,(kind,ref)=>{
@@ -1327,7 +1367,7 @@ function projectReadConfigurations(input,lazy){
    return assets[ref];
   });
   charge(bytes,refs);
-  return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...links,data:{...state,name}};
+  return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...externalRow(fields,state),...links,data:{...state,name}};
  });
  const hasLinks=groups.check();
  if(used.size!==assets.length||!machining&&hasLinks!==linked||
@@ -1376,20 +1416,32 @@ function projectFileData(input,packing=false){
  }
  return {format:PROJECT_FORMAT,...fileVersion,...protection,...metadata,model:encoded,...(drawing?{drawing}:{})};
 }
+// Legacy readers must reject assisted files instead of silently opening
+// them for unrestricted manual output. Never serialize a review or a grant.
+const assistedFormat='oficina-cam-assisted-v2';
 export function serializeProject(input){
+ if(Object.hasOwn(input,'externalOperation')||Object.hasOwn(input,'configurationVersion'))throw invalidConfigurationAsset();
  const envelope=projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input);
  // Only the document owns the units. Embedded setups always contain metric
  // values and cannot override the destination when imported separately.
+ if(input.assisted||input.configurations?.some(row=>row.state.assisted))envelope.format=assistedFormat;
  if(input.units!==undefined)envelope.units=projectUnitSettings(input.units);
  const raw=JSON.stringify(envelope);
- if(raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');return raw;
+ if(!projectTextFits(raw,PROJECT_MAX_BYTES))throw Error('Projeto maior que 64 MB.');return raw;
 }
-export function parseProject(raw,{lazyConfigurations=false}={}){
- if(typeof raw!=='string'||raw.length>PROJECT_MAX_BYTES||new TextEncoder().encode(raw).byteLength>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
+export function parseProject(raw,{lazyConfigurations=false,externalTransfer=false}={}){
+ const bytes=typeof raw==='string'&&raw.length<=PROJECT_MAX_BYTES?projectByteLength(raw):Infinity;
+ if(bytes>PROJECT_MAX_BYTES)throw Error('Projeto inválido ou maior que 64 MB.');
  let data;try{data=JSON.parse(raw.replace(/^\uFEFF/,''));}catch{throw Error('Arquivo de projeto não é um JSON válido.');}
  projectObject(data,'Arquivo de projeto');
+ if(externalTransfer)checkTransferredPost(data);
  const units=data.units===undefined?{}:{units:projectUnitSettings(data.units)};
- if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations),...units};
+ if(data.format===assistedFormat){data.format=PROJECT_FORMAT;units.assisted=true;}
+ const external=data.version===projectExternalVersion;
+ if(Object.hasOwn(data,'externalOperation')||external!==Object.hasOwn(data,'configurationVersion'))throw invalidConfigurationAsset();
+ if(external)data.version=data.configurationVersion;
+ if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined,external),...units};
+ if(external)throw invalidConfigurationAsset();
  if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
  return {...projectReadData(data),...units};
 }

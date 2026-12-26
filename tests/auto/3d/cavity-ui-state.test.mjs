@@ -7,8 +7,7 @@ import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 // Browser rendering and geometric containment have separate integration tests.
 const source=fs.readFileSync('src/app/app.js','utf8');
 const between=(from,to)=>{const start=source.indexOf(from),end=source.indexOf(to,start+from.length);assert.ok(start>=0&&end>start,'handler boundaries exist: '+from);return source.slice(start,end);};
-const invalidate=source.match(/function invalidate\([^\n]*\}/)?.[0];
-assert.ok(invalidate);
+const invalidate=between('function invalidate(','function setModel(');
 const handlers=[
  invalidate,
  source.match(/function clearAreaSelection\(\)\{[^\n]*\}/)[0],

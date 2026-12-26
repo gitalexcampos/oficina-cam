@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createMCPApplication,describeMCPProject} from '../../../src/desktop/mcp-app.js';
+import {createMCPApplication,describeMCPProject,prepareLocalProgram} from '../../../src/desktop/mcp-app.js';
 import {MCP_TOOLS,MCP_STRATEGIES,mcpOperationSchema,validateMCPInput} from '../../../src/desktop/mcp-schema.js';
+import {genericProfile,customRevision} from '../../../src/postprocessors/custom-profiles.js';
 import {normalize,parseSTL,rotateModel,generate} from '../../../src/cam/engine.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {defaultLibraryTools} from '../../../src/tools/tool-library.js';
@@ -22,12 +23,13 @@ assert.throws(()=>validateMCPInput(Object.create({feed:100}),mcpOperationSchema(
 const model=normalize([[0,0,2,12,0,2,12,8,2],[0,0,2,12,8,2,0,8,2],[0,0,0,12,8,0,12,0,0],[0,0,0,0,8,0,12,8,0]]);
 const setup={marginX:0,marginY:0,top:0,bottomMargin:0,originRef:'stock',originPoint:0,originZ:'stock-top',originAxis:'x+',originX:0,originY:0,originZValue:0};
 const defaults={...setup,operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:12,flutes:2,reach:40,step:1,resolution:1,feed:1800,plunge:300,rpm:15000,safe:5,depth:1,allowance:0,direction:'x',meshMode:'adaptive',meshTolerance:.05,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],adaptiveLoad:1,adaptiveFineStep:0,adaptiveHelixDiameter:2,adaptiveRampAngle:2};
-const readContext={allowChanges:false,isCurrent:()=>true},writeContext={allowChanges:true,isCurrent:()=>true};
+const readContext={session:{},generation:1,allowChanges:false,isCurrent:()=>true,confirmProjectCopy:()=>true};
+const writeContext={...readContext,allowChanges:true};
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
 function harness(){
  let active='p1',serial=0,clock=1000,busyReason=null,createdPause=null;
  const states=new Map(),calls=[],runs=[],tools=defaultLibraryTools(),presets=tools.map(tool=>defaultPresetForTool(tool,'softwood')),machines=[{id:'machine-1',...defaultMachineProfile()}];
- function make(id,name=id){return {id,revision:0,active:id===active,name,modelName:'small.stl',model:structuredClone(model),originalModel:structuredClone(model),rotation:[0,0,0],setup:{...setup},defaults:{...defaults},machine:{...machines[0]},source:null,entries:[],nextOperationId:1,pendingEdits:false,simulation:null};}
+ function make(id,name=id){return {id,setupId:id,revision:0,active:id===active,name,modelName:'small.stl',model:structuredClone(model),originalModel:structuredClone(model),rotation:[0,0,0],setup:{...setup},defaults:{...defaults},machine:{...machines[0]},source:null,entries:[],nextOperationId:1,pendingEdits:false,simulation:null};}
  states.set('p1',make('p1','Peça ç 🛠'));states.set('p2',make('p2','Other project'));
  const state=id=>states.get(id),current=()=>state(active),bump=()=>current().revision++;
  const ports={state,activeProjectId:()=>active,projects:()=>[...states.values()].map(({id,revision,active,name})=>({projectId:id,revision,active,name})),libraries:()=>({tools,presets,machines}),busy:()=>busyReason,
@@ -37,8 +39,23 @@ function harness(){
   commitSelection(ids){calls.push('selection');current().entries=current().entries.map(entry=>({...entry,selected:ids.includes(entry.id)}));bump();},
   commitSetup(change){calls.push('setup');Object.assign(current(),change);bump();},
   importModel(next,name,bytes,replacing){calls.push(['import',name,bytes,replacing]);Object.assign(current(),{model:next,originalModel:next,modelName:name,source:{name},rotation:[0,0,0]});bump();},
-  calculate(operationId){const done=deferred(),run={operationId,projectId:active,progressValue:{state:'running',done:0,total:current().entries.length},completion:done.promise,progress(){return this.progressValue;},cancel(){this.cancelled=true;this.progressValue={...this.progressValue,state:'cancelled'};done.resolve();},resolve(){this.progressValue={...this.progressValue,state:'done',done:this.progressValue.total};state(this.projectId).revision++;done.resolve();},reject:done.reject};runs.push(run);calls.push('calculate');return run;},
-  exportProject(id){calls.push('export');return JSON.stringify({name:state(id).name,revision:state(id).revision,operations:state(id).entries});},
+  calculate(operationId,control){
+   const done=deferred(),s=current(),entry=s.entries[0];
+   const ticket={projectId:s.id,setupId:s.setupId,expectedRevision:s.revision,draftId:'proposal',draftRevision:0};
+   control.bind(ticket);
+   const run={operationId,report:control.report,completion:done.promise,
+    cancel(){this.cancelled=true;done.resolve();},
+    resolve(){
+     control.report(entry.id,1);control.record(entry.id,{});
+     control.publish({...ticket,draftRevision:1,operations:[{id:entry.id,calculated:true}]},()=>++s.revision);
+     done.resolve();
+    },reject:done.reject};
+   runs.push(run);calls.push('calculate');return run;
+  },
+  projectDocument(id){
+   calls.push('export');const s=state(id);
+   return {...s,draft:{parameters:defaults,toolNumber:2},operations:s.entries,tools:[]};
+  },
   captureView:()=> 'data:image/png;base64,aGVsbG8=',setView(view){current().view=view;calls.push('view');},simulation(open,play){current().simulation=open?{playing:play}:null;calls.push('simulation');}
  };
  const app=createMCPApplication(ports,{uuid:()=>`test-${++serial}`,now:()=>clock});
@@ -219,9 +236,100 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  assert.throws(()=>parseSTL(boxSTL(size)),/Dimensões inválidas/);
 }
 
+// NC output never reaches the artifact cache, including through legacy calls,
+// writable sessions, client assertions of consent or an inactive tab.
+for(const context of [readContext,writeContext]){
+ const h=harness(),before=structuredClone([...h.states]);
+ for(const args of [{projectId:'p1'},{projectId:'p2',operationIds:[1],postProcessor:'grbl'},{projectId:'p1',approved:true,role:'operator'}]){
+  const denied=await h.call('export_gcode',args,context);
+  error(denied,'NC_ACCESS_DENIED');
+  assert.deepEqual(JSON.parse(denied.content[0].text),denied.structuredContent);
+  assert.deepEqual(Object.keys(denied.structuredContent),['error']);
+  assert.doesNotMatch(JSON.stringify(denied),/artifactId|M30|G21/);
+ }
+ assert.deepEqual(h.calls,[]);assert.deepEqual([...h.states],before);
+ error(await h.call('read_artifact',{artifactId:'legacy-nc',offset:4},context),'ARTIFACT_NOT_FOUND');
+ error(await h.call('read_artifact',{artifactId:'legacy-nc',approved:true},context),'INVALID_ARGUMENT');
+ const fresh=success(await h.call('export_project',{projectId:'p1'},context));
+ assert.equal(fresh.artifactId,'test-1');assert.equal(fresh.kind,'ofcam');
+ const ref={artifactId:fresh.artifactId};
+ error(await h.call('read_artifact',ref,{...context,generation:2}),'ARTIFACT_NOT_FOUND');
+ error(await h.call('read_artifact',ref,context),'REQUEST_EXPIRED');
+ error(await h.call('export_project',{projectId:'p1'},{allowChanges:true}),'REQUEST_EXPIRED');
+}
+{
+ const h=harness(),{artifactId}=success(await h.call('export_project',{projectId:'p1'},readContext));
+ error(await h.call('read_artifact',{artifactId},writeContext),'ARTIFACT_NOT_FOUND');
+ error(await h.call('read_artifact',{artifactId},readContext),'ARTIFACT_NOT_FOUND');
+ error(await harness().call('read_artifact',{artifactId},readContext),'ARTIFACT_NOT_FOUND');
+}
+// The host grants one copy. Neither the editing preference nor client
+// assertions are evidence. Reject stale targets before collecting a document.
+for(const context of [readContext,writeContext]){
+ const h=harness(),target={...h.target(),setupId:'p1'};
+ const denied={...context,confirmProjectCopy:undefined};
+ error(await h.call('export_project',target,denied),'PROJECT_ACCESS_DENIED');
+ error(await h.call('export_project',target,{...context,confirmProjectCopy:()=>false}),'PROJECT_ACCESS_DENIED');
+ for(const field of ['role','caller','allowChanges','approved','grant','confirmProjectCopy'])
+  error(await h.call('export_project',{...target,[field]:true},context),'INVALID_ARGUMENT');
+ error(await h.call('export_project',{...target,expectedRevision:1},context),'REVISION_CONFLICT');
+ error(await h.call('export_project',{...target,setupId:'p2'},context),'SETUP_NOT_FOUND');
+ assert.deepEqual(h.calls,[]);
+ const pause=deferred(),pending=h.call('export_project',target,{...context,confirmProjectCopy:request=>{
+  assert.equal(request.name,h.current().name);assert.equal(request.caller,'mcp');
+  assert.equal(request.scope,'project.read');assert.ok(Object.isFrozen(request));return pause.promise;
+ }});
+ error(await h.call('export_project',target,context),'APP_BUSY');
+ target.projectId='p2';h.current().revision++;pause.resolve(true);
+ error(await pending,'REVISION_CONFLICT');assert.deepEqual(h.calls,[]);
+ const copy=success(await h.call('export_project',h.target(),context));
+ const ref={artifactId:copy.artifactId};
+ success(await h.call('read_artifact',ref,context));
+ h.current().revision++;error(await h.call('read_artifact',ref,context),'ARTIFACT_NOT_FOUND');
+ h.current().revision--;error(await h.call('read_artifact',ref,context),'ARTIFACT_NOT_FOUND');
+ const other=success(await h.call('export_project',h.target(),context));
+ error(await h.call('read_artifact',{artifactId:other.artifactId},{...context,session:{}}),'ARTIFACT_NOT_FOUND');
+}
+
+{
+ const h=harness(),gate=deferred();let current=true;
+ const pending=h.call('export_project',h.target(),{...readContext,isCurrent:()=>current,confirmProjectCopy:()=>gate.promise});
+ current=false;gate.resolve(true);error(await pending,'REQUEST_EXPIRED');
+ assert.deepEqual(h.calls,[]);
+}
+
+// Custom post templates can contain literal machine instructions, even in an
+// inactive, compressed setup. Local persistence remains available.
+{
+ const h=harness(),doc=h.ports.projectDocument('p1'),id='custom-'+'a'.repeat(32);
+ const custom={...doc,postProcessor:id,postProfile:customRevision({...genericProfile(),id},id)};
+ assert.match(serializeProject(custom),/M30/);
+ const a=crypto.randomUUID(),b=crypto.randomUUID();
+ const packed=serializeProject({...doc,activeConfigurationId:a,configurations:[{id:a,name:'A',state:doc},{id:b,name:'B',state:custom}]});
+ const lazy=parseProject(packed,{lazyConfigurations:true});
+ h.current().setupId=a;
+ const ordinary=serializeProject({...doc,activeConfigurationId:a,configurations:[{id:a,name:'A',state:doc},{id:b,name:'B',state:doc}]});
+ h.ports.projectDocument=()=>parseProject(ordinary,{lazyConfigurations:true});
+ const project=success(await h.call('export_project',{projectId:'p1'},readContext));
+ assert.equal(parseProject(await readAll(h,project.artifactId,65536)).configurations.length,2);
+ for(const document of [custom,lazy]){
+  h.ports.projectDocument=()=>document;
+  const denied=await h.call('export_project',{projectId:'p1'},writeContext);
+  error(denied,'NC_ACCESS_DENIED');assert.doesNotMatch(JSON.stringify(denied),/artifactId|M30|G21/);
+ }
+}
+
+{
+ const h=harness();
+ h.ports.projectDocument=()=>({get configurations(){throw Object.assign(Error('G1 X32 M30'),{code:'G1 X32 M30'});}});
+ const denied=await h.call('export_project',{projectId:'p1'},readContext);
+ error(denied,'INVALID_ARGUMENT');
+ assert.doesNotMatch(JSON.stringify(denied),/G1 X32|M30|artifactId/);
+}
+
 // Immutable export snapshots use byte offsets and do not split UTF-8 characters.
 {
- const h=harness(),original=h.ports.exportProject('p1'),artifact=success(await h.call('export_project',{projectId:'p1'},readContext));
+ const h=harness(),original=serializeProject(h.ports.projectDocument('p1')),artifact=success(await h.call('export_project',{projectId:'p1'},readContext));
  assert.equal(artifact.byteLength,Buffer.byteLength(original));assert.equal(artifact.mimeType,'application/json');h.current().name='Modified after export';
  assert.equal(await readAll(h,artifact.artifactId),original);
  const byteOffset=Buffer.from(original).indexOf(Buffer.from('ç'))+1;error(await h.call('read_artifact',{artifactId:artifact.artifactId,offset:byteOffset,length:4},readContext),'INVALID_OFFSET');
@@ -232,7 +340,6 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
 }
 
 // Unit selection belongs to the requested project, including inactive tabs.
-// Use a separate session so this export does not evict the snapshots below.
 {
  const h=harness();
  await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
@@ -243,13 +350,13 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  assert.equal(info.measurementUnit,'mm');assert.equal(info.outputUnit,'in');
  await h.ports.activate('p2',()=>true);
  h.current().units={display:'in',output:'mm'};
- const imperial=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+ const imperial=prepareLocalProgram(h.state('p1'),{},h.ports.getLanguage?.());
  assert.equal(imperial.outputUnit,'in');
- assert.equal(await readAll(h,imperial.artifactId,500),programGcode(createProgram([entry]),{outputUnit:'in'}));
+ assert.equal(imperial.text,programGcode(createProgram([entry]),{outputUnit:'in'}));
  target.units={display:'in',output:'mm'};
- const metric=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+ const metric=prepareLocalProgram(h.state('p1'),{},h.ports.getLanguage?.());
  assert.equal(metric.outputUnit,'mm');
- assert.equal(await readAll(h,metric.artifactId,500),programGcode(createProgram([entry])));
+ assert.equal(metric.text,programGcode(createProgram([entry])));
 }
 
 // Use actual engine output and shared posts, not hand-made NC fixtures.
@@ -257,20 +364,27 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
  const h=harness();await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});await add(h,'parallel',{parameters:{step:2,resolution:1,meshTolerance:.1,limitTopOffset:1}});
  for(const entry of h.current().entries)entry.result=generate(h.current().model,entry.parameters);
  success(await h.call('select_operations',{...h.target(),operationIds:[2]}));
- const exported=success(await h.call('export_gcode',{projectId:'p1'},readContext)),gcode=await readAll(h,exported.artifactId,200);
+ const exported=prepareLocalProgram(h.state('p1'),{},h.ports.getLanguage?.()),gcode=exported.text;
  assert.deepEqual(exported.operationIds,[2]);assert.equal(exported.postProcessor,'Mach3');assert.equal(exported.postProcessorId,'mach3');assert.ok(exported.name.endsWith('.tap'));assert.equal(exported.softwareOnly,true);assert.match(gcode,/G64/);assert.match(gcode,/M30/);assert.match(gcode,/G1/);
  assert.equal(gcode,programGcode(createProgram([h.current().entries[1]])),'legacy default output remains identical to the manual Mach3 export');
  assert.equal(exported.outputUnit,'mm');
  for(const language of ['fr','ru']){
   h.ports.getLanguage=()=>language;
-  const localized=success(await h.call('export_gcode',{projectId:'p1'},readContext));
+  const localized=prepareLocalProgram(h.state('p1'),{},h.ports.getLanguage?.());
   const expected=programGcode(createProgram([h.current().entries[1]]),{language:language==='ru'?'en':language});
-  assert.equal(await readAll(h,localized.artifactId,500),expected);
+  assert.equal(localized.text,expected);
  }
  assert.equal(success(await h.call('get_project',{projectId:'p1'},readContext)).postProcessor,'mach3','older projects without a selection default to Mach3');
- const both=success(await h.call('export_gcode',{projectId:'p1',operationIds:[2,1]},readContext));assert.deepEqual(both.operationIds,[1,2],'explicit export IDs still follow tree execution order');
- h.current().pendingEdits=true;error(await h.call('export_gcode',{projectId:'p1'},readContext),'APP_BUSY');h.current().pendingEdits=false;
- h.current().entries[1].result=null;error(await h.call('export_gcode',{projectId:'p1'},readContext),'PATHS_REQUIRED');assert.equal(await readAll(h,exported.artifactId,200),gcode,'later path invalidation cannot change an exported artifact');
+ const snapshot=success(await h.call('export_project',{projectId:'p1'},readContext));
+ const projectText=await readAll(h,snapshot.artifactId,65536);
+ assert.equal(parseProject(projectText).operations.length,2);
+ assert.doesNotMatch(projectText,/M30|"paths"|"result"|"gcode"/,'OFCAM omits calculated motion and generated NC');
+ const both=prepareLocalProgram(h.current(),{operationIds:[2,1]});assert.deepEqual(both.operationIds,[1,2],'explicit export IDs still follow tree execution order');
+ h.current().pendingEdits=true;assert.throws(()=>prepareLocalProgram(h.current()),{code:'APP_BUSY'});h.current().pendingEdits=false;
+ h.current().entries[1].result=null;assert.throws(()=>prepareLocalProgram(h.current()),{code:'PATHS_REQUIRED'});
+ assert.equal(exported.text,gcode);
+ assert.equal(exported.artifactId,undefined);
+ assert.equal(await readAll(h,snapshot.artifactId,65536),projectText);
 }
 
 // Per-export overrides and inactive-tab defaults never mutate or activate a
@@ -288,31 +402,48 @@ for(const size of [[3001,1220,18],[1220,3001,18],[1220,18,3001],[2440,1220,0]]){
   ['p1','ddcs31','ddcs31','DDCS 3.1','nc'],['p1','ddcs41','ddcs41','DDCS 4.1','nc'],
   ['p1','ddcsexpert','ddcsexpert','DDCS Expert','nc'],['p1','estlcam','estlcam','Estlcam','nc'],['p1','masso','masso','MASSO G3','nc']
  ]){
-  const args={projectId,...(override?{postProcessor:override}:{})},exported=success(await h.call('export_gcode',args,readContext)),text=await readAll(h,exported.artifactId,500);
+  const args={projectId,...(override?{postProcessor:override}:{})},exported=prepareLocalProgram(h.state(projectId),args),text=exported.text;
   assert.equal(exported.postProcessor,label);assert.equal(exported.postProcessorId,id);assert.ok(exported.name.endsWith('.'+ext));assert.equal(exported.projectId,projectId);
   assert.equal(text,programGcode(createProgram(h.state(projectId).entries),{postProcessor:id}));
   const described=success(await h.call('get_project',{projectId},readContext));assert.equal(described.postProcessor,h.state(projectId).postProcessor);assert.equal(described.active,projectId==='p1');
  }
  h.state('p2').workOffset='G58';
- const second=success(await h.call('export_gcode',{projectId:'p2'},readContext));
- const nc=await readAll(h,second.artifactId,500);
+ const second=prepareLocalProgram(h.state('p2'));
+ const nc=second.text;
  assert.match(nc,/\bG58\b/);assert.doesNotMatch(nc,/\bG54\b/);
  assert.equal(success(await h.call('get_project',{projectId:'p2'},readContext)).workOffset,'G58');
  delete h.state('p2').workOffset;
- for(const postProcessor of ['unknown','Mach3',null,5])error(await h.call('export_gcode',{projectId:'p2',postProcessor},readContext),'INVALID_ARGUMENT');
+ const schema=MCP_TOOLS.find(tool=>tool.name==='export_gcode').inputSchema;
+ for(const postProcessor of ['unknown','Mach3',null,5])assert.throws(()=>validateMCPInput({projectId:'p2',postProcessor},schema));
  assert.deepEqual([...h.states],before);assert.deepEqual(h.calls,beforeCalls);assert.equal(h.current().id,'p1');
+}
+
+// Native Option::None arrives as null on uninitialized legacy clients.
+// Initialized clients own independent artifacts, including after another read.
+{
+ const h=harness(),first={...readContext,owner:1,sessionExpiresAt:5000},second={...first,owner:2};
+ const legacy={...readContext,sessionExpiresAt:null};
+ const issued=[];
+ for(const context of [first,second,legacy])issued.push(success(await h.call('export_project',{projectId:'p1'},context)).artifactId);
+ for(const [i,context] of [first,second,legacy].entries()){
+  error(await h.call('read_artifact',{artifactId:issued[(i+1)%3]},context),'ARTIFACT_NOT_FOUND');
+  success(await h.call('read_artifact',{artifactId:issued[i]},context));
+ }
+ h.advance(4001);
+ error(await h.call('read_artifact',{artifactId:issued[0]},first),'REQUEST_EXPIRED');
+ success(await h.call('read_artifact',{artifactId:issued[2]},legacy));
 }
 
 // Calculation ownership and async outcomes: no synchronous fake success.
 {
  const h=harness();error(await h.call('calculate_operations',h.target()),'NO_OPERATIONS');await add(h);
  const job=success(await h.call('calculate_operations',h.target()));assert.equal(job.state,'running');assert.equal(h.runs.length,1);
- h.runs[0].progressValue.done=1;assert.equal(success(await h.call('get_job',{jobId:job.jobId},readContext)).progress.done,1);
+ h.runs[0].report(1,.4);assert.equal(success(await h.call('get_job',{jobId:job.jobId},readContext)).progress.operations[0].fraction,.4);
  h.runs[0].resolve();await Promise.resolve();const finished=success(await h.call('get_job',{jobId:job.jobId},readContext));assert.equal(finished.state,'completed');assert.equal(finished.revision,h.current().revision);
  const cancelled=success(await h.call('calculate_operations',{...h.target(),operationId:1}));error(await h.call('cancel_job',{jobId:cancelled.jobId},readContext),'READ_ONLY');
  success(await h.call('cancel_job',{jobId:cancelled.jobId}));await Promise.resolve();assert.equal(h.runs[1].cancelled,true);assert.equal(success(await h.call('get_job',{jobId:cancelled.jobId},readContext)).state,'cancelled');
  error(await h.call('cancel_job',{jobId:'manual-job'}),'JOB_NOT_FOUND');error(await h.call('get_job',{jobId:'manual-job'},readContext),'JOB_NOT_FOUND');
- const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.match(failedInfo.error,/Synthetic CAM failure/);
+ const failed=success(await h.call('calculate_operations',h.target()));h.runs[2].reject(Error('Synthetic CAM failure'));await Promise.resolve();const failedInfo=success(await h.call('get_job',{jobId:failed.jobId},readContext));assert.equal(failedInfo.state,'failed');assert.equal(failedInfo.code,'CALCULATION_FAILED');assert.doesNotMatch(failedInfo.error,/Synthetic CAM failure/);
  const closed=success(await h.call('calculate_operations',h.target()));h.runs[3].resolve();h.states.delete('p1');await Promise.resolve();assert.equal(success(await h.call('get_job',{jobId:closed.jobId},readContext)).state,'completed','closing a completed tab cannot produce an unhandled job callback rejection');
 }
-console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, UTF-8 artifacts, real Mach3/GRBL/LinuxCNC exports with immutable inactive-project overrides and async jobs passed.');
+console.log('MCP application: catalog, permissions, revisions, validation, atomic edits, tool/preset defaults, setup, OFCAM-only UTF-8 artifacts, NC denial, local Mach3/GRBL/LinuxCNC parity with immutable inactive-project overrides and async jobs passed.');

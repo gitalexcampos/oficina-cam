@@ -1,3 +1,4 @@
+import {createRecoveryIndex} from '../projects/recovery-index.js';
 // The CAM stays browser-only. This adapter is activated only by the Tauri shell.
 // Native paths are local grants, never part of a portable .ofcam project.
 const desktopInstances=new WeakMap();
@@ -18,7 +19,7 @@ export function createDesktopBridge(host){
   catch(error){
    const failure=desktopFailure(error);
    // Other controllers translate their original diagnostics on each render.
-   if(['pick_open','pick_save','read_file','write_file','read_app_data','write_app_data','open_external'].includes(command)){
+   if(['pick_open','pick_save','read_file','write_file','read_app_data','write_app_data','write_recovery_chunk','open_external'].includes(command)){
     const message=fileMessage(failure.message);
     if(message!==failure.message)throw Object.assign(new Error(message,{cause:failure}),{name:failure.name});
    }
@@ -47,7 +48,7 @@ export function createDesktopBridge(host){
  const record=handle=>handle?.nativePath?{path:handle.nativePath,name:handle.name}:null;
  async function pick(kind,save=false,suggestedName){const choice=await invoke(save?'pick_save':'pick_open',{kind,...(save?{suggestedName}:{}),language:dialogLanguage()});if(!choice)throw Object.assign(new Error('Seleção cancelada.'),{name:'AbortError'});return handle(choice);}
  let savingBatch=false;
- async function saveBatch(files){
+ async function saveBatch(files,check){
   if(savingBatch)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
   savingBatch=true;
   let ticket;
@@ -59,9 +60,11 @@ export function createDesktopBridge(host){
     return {name,blob};
    });
    // Rust checks every proposed filename before displaying the folder picker.
+   check?.();
    ticket=await invoke('begin_gcode_batch',{files:items.map(({name,blob})=>({name,size:blob.size})),language:dialogLanguage()});
    if(ticket===null)return false;
    if(!ticket||typeof ticket!=='string')throw Error('batchWriteFailed');
+   check?.();
    // Only one bounded slice crosses the IPC bridge at a time, in NC order.
    const chunk=768*1024;
    for(const [index,{blob}] of items.entries()){
@@ -70,11 +73,13 @@ export function createDesktopBridge(host){
      await invoke('write_gcode_chunk',{ticket,index,offset,bytesBase64:desktopEncode(bytes)});
     }
    }
+   check?.();
    const folder=await invoke('end_gcode_batch',{ticket,commit:true});
    if(!folder||typeof folder!=='string')throw Error('batchWriteFailed');
    return folder;
   }catch(cause){
    if(ticket)await invoke('end_gcode_batch',{ticket,commit:false}).catch(()=>{});
+   if(cause.code==='OUTPUT_CHANGED')throw cause;
    if(cause.name==='AbortError'&&!ticket)return false;
    const code=['batchInvalid','batchTooLarge'].includes(cause.message)?cause.message:'batchWriteFailed';
    throw Object.assign(new Error(code,{cause}),{code});
@@ -85,15 +90,9 @@ export function createDesktopBridge(host){
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
  const recoverySlot=value=>{if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value))throw Object.assign(Error(fileMessage('Identificador da cópia de recuperação inválido.')),{name:'DataError'});return value;};
  const recoveryKey=slot=>slot==='legacy'?'recovery':'recovery-tab-'+recoverySlot(slot);
- function recoveryIndex(value){
-  if(value==null)return null;
-  if(value.version!==1||!Array.isArray(value.slots)||value.slots.length>10000)throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});
-  const slots=value.slots.map(item=>{const slotId=recoverySlot(item?.slotId);if(typeof item.name!=='string'||!Number.isFinite(item.savedAt)||item.savedAt<0)throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});return {slotId,name:item.name,savedAt:item.savedAt};});
-  if(new Set(slots.map(item=>item.slotId)).size!==slots.length||value.latest!==null&&!slots.some(item=>item.slotId===value.latest))throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});
-  return {version:1,latest:value.latest,slots};
- }
+ const recoveryIndex=createRecoveryIndex({validateSlot:recoverySlot,translate:text=>fileMessage(text)});
  async function loadRecoveryIndex(){
-  const index=recoveryIndex(await invoke('read_app_data',{key:'recovery-index'}));if(index)return index;
+  const index=recoveryIndex.read(await invoke('read_app_data',{key:'recovery-index'}));if(index)return index;
   const legacy=await invoke('read_app_data',{key:'recovery'});
   return {version:1,latest:legacy?'legacy':null,slots:legacy?[{slotId:'legacy',name:legacy.name,savedAt:legacy.savedAt}]:[]};
  }
@@ -104,22 +103,54 @@ export function createDesktopBridge(host){
   return value?{...value,projectHandle:value.projectHandle?.path?handle(value.projectHandle):null,sourceHandle:value.sourceHandle?.path?handle(value.sourceHandle):null}:null;
  });}
  function listRecoveries(){return recoveryTask(async()=>{const index=await loadRecoveryIndex();return index.slots.slice().sort((a,b)=>b.savedAt-a.savedAt);});}
+ // Older shells return null. Only use a negotiated binary protocol: serializing
+ // typed arrays through a JSON bridge would expand every byte to a number.
+ let rawRecovery=false;
+ async function ready(){rawRecovery=(await invoke('desktop_ready'))==='recovery-chunks-v1';}
+ async function writeRecoveryChunks(bytes){
+  // WebView2 reads a request body on the UI thread. Limit each turn, and
+  // wait for acknowledgement before sending another chunk to the same slot.
+  const size=512*1024;
+  let id=0;
+  async function send(offset,total,chunk){
+   const packet=new Uint8Array(12+chunk.length),header=new DataView(packet.buffer);
+   header.setUint32(0,id,true);header.setUint32(4,offset,true);header.setUint32(8,total,true);
+   packet.set(chunk,12);
+   // Never expand a typed array in Tauri's JSON-only postMessage fallback.
+   packet.toJSON=()=>{rawRecovery=false;return null;};
+   return invoke('write_recovery_chunk',packet);
+  }
+  try{
+   for(let offset=0;offset<bytes.length;offset+=size){
+    const next=await send(offset,bytes.length,bytes.subarray(offset,offset+size));
+    if(!Number.isInteger(next)||next<1||next>0xffffffff||id&&next!==id)throw Object.assign(Error(fileMessage('Cópia de recuperação inválida.')),{name:'DataError'});
+    id=next;
+   }
+  }catch(error){
+   if(id&&rawRecovery)await send(0,0,new Uint8Array()).catch(()=>{});
+   throw error;
+  }
+ }
  function saveRecovery(value){
   if(!value)return removeRecovery();
   const slot=recoverySlot(value.slotId??'legacy'),snapshot={...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)};
   return recoveryTask(async()=>{
-   const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next={version:1,latest:slot,slots:[...index.slots.filter(item=>item.slotId!==slot),metadata]};
+   const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next=recoveryIndex.replace(index,metadata);
    // Commit the independent snapshot first. If indexing fails, existing slots
    // and the old latest pointer remain intact; retry can repair the index.
-   await invoke('write_app_data',{key:recoveryKey(slot),value:snapshot});
+   if(rawRecovery&&slot!=='legacy'&&!snapshot.projectHandle&&!snapshot.sourceHandle&&
+      typeof snapshot.raw==='string'&&snapshot.raw.length>=1024*1024&&snapshot.raw.isWellFormed?.()&&
+      typeof snapshot.name==='string'&&snapshot.name.length<=160&&Number.isSafeInteger(snapshot.savedAt)&&snapshot.savedAt>=0){
+    await writeRecoveryChunks(new TextEncoder().encode(JSON.stringify(metadata)+'\n'+snapshot.raw));
+   }else await invoke('write_app_data',{key:recoveryKey(slot),value:snapshot});
    await invoke('write_app_data',{key:'recovery-index',value:next});return value;
   });
  }
  function removeRecovery(slotId=null){return recoveryTask(async()=>{
   if(slotId!==null)recoverySlot(slotId);const index=await loadRecoveryIndex(),slot=slotId??index.latest;
+  const next=recoveryIndex.remove(index,slotId);
   if(slot===null)return true;
-  const slots=index.slots.filter(item=>item.slotId!==slot),latest=index.latest===slot?(slots.slice().sort((a,b)=>b.savedAt-a.savedAt)[0]?.slotId??null):index.latest;
-  await invoke('write_app_data',{key:'recovery-index',value:{version:1,latest,slots}});
+  await invoke('write_app_data',{key:'recovery-index',value:next});
   await invoke('write_app_data',{key:recoveryKey(slot),value:null});return true;
  });}
  async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;await recoveryTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty,language:dialogLanguage()}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}
@@ -138,7 +169,7 @@ export function createDesktopBridge(host){
    initialized=true;
   })();return initializing;
  }
- return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready:()=>invoke('desktop_ready'),openExternal:url=>invoke('open_external',{url}),
+ return {initialize,storage,setFileMessageTranslator:translate=>{fileMessage=translate;},flush,pick,handle,record,remember,recall,readRecovery,listRecoveries,saveRecovery,reportError:announce,removeRecovery,setCloseHandler:fn=>{closeHandler=fn;},setUpdateHandler:fn=>{updateHandler=fn;},prepareForUpdate,finishUpdateAttempt:()=>{updating=false;},ready,openExternal:url=>invoke('open_external',{url}),
   saveBatch,takeProjectLaunches:()=>invoke('take_project_launches'),
   onProjectLaunch:callback=>host.__TAURI__.event.listen('desktop-project-launch',callback),
   isUpdating:()=>updating,
@@ -148,7 +179,18 @@ export function createDesktopBridge(host){
   setSolidCraftController:controller=>{solidCraftController=controller;},getSolidCraftController:()=>solidCraftController,
   mcpStatus:()=>invoke('mcp_status'),mcpConfigure:options=>invoke('mcp_configure',{enabled:options.enabled,port:options.port,allowChanges:options.allowChanges}),mcpRotateToken:()=>invoke('mcp_rotate_token'),mcpClaim:requestId=>invoke('mcp_claim',{requestId}),mcpComplete:(requestId,result)=>invoke('mcp_complete',{requestId,result}),onMCPToolCall:callback=>host.__TAURI__.event.listen('mcp-tool-call',event=>callback(event.payload)),
   setMCPHandlers:handlers=>{mcpHandlers=handlers;},getMCPHandlers:()=>mcpHandlers,
-  async save(value,name,kind='export'){const file=await pick(kind,true,name),writer=await file.createWritable();await writer.write(value);await writer.close();return file.name;}
+  async save(value,name,kind='export',check,authorize){
+   check?.();
+   const file=await pick(kind,true,name);
+   check?.();
+   const writer=await file.createWritable();
+   await writer.write(value);
+   // Blob decoding and the native picker can both yield to an editor change.
+   if(authorize)await authorize();
+   check?.();
+   await writer.close();
+   return file.name;
+  }
  };
 }
 export function appStorage(environment=globalThis){return getDesktop(environment)?.storage??desktopHost(environment)?.localStorage;}
@@ -178,12 +220,14 @@ export async function connectDesktopProjectLaunches(desktop,{canOpen,open,report
  wake();
 }
 export async function initializeDesktop(environment=globalThis){const desktop=getDesktop(environment);if(desktop)await desktop.initialize();return desktop;}
-export async function saveGcodeFiles(files,{environment=globalThis}={}){
+export async function saveGcodeFiles(files,{environment=globalThis,check}={}){
  const desktop=getDesktop(environment);
  if(!desktop)throw Object.assign(Error('batchWriteFailed'),{code:'batchWriteFailed'});
- return desktop.saveBatch(files);
+ return desktop.saveBatch(files,check);
 }
-export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis}={}){
- const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+export async function saveDownload(value,name,{type='application/octet-stream',kind='export',environment=globalThis,check,authorize}={}){
+ const desktop=getDesktop(environment);if(desktop){try{await desktop.save(value,name,kind,check,authorize);return true;}catch(error){if(error.name==='AbortError')return false;throw error;}}
+ if(authorize)await authorize();
+ check?.();
  const blob=value instanceof Blob?value:new Blob([value],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
 }

@@ -103,9 +103,10 @@ function run(rust){
  return checkpoints;
 }
 
-const saved=process.env.OFICINA_SIMULATION_JS,camCoreFlag=process.env.OFICINA_CAM_CORE_JS;
+const flags=['OFICINA_CAM_CORE_JS','OFICINA_ROUGHING_JS','OFICINA_SIMULATION_JS'];
+const saved=flags.map(key=>[key,process.env[key]]);
 try{
- delete process.env.OFICINA_CAM_CORE_JS;
+ for(const key of flags)delete process.env[key];
  process.env.OFICINA_SIMULATION_JS='1';
  const reference=run(false);
  delete process.env.OFICINA_SIMULATION_JS;
@@ -114,7 +115,8 @@ try{
  for(const [i,state] of actual.entries())assert.deepEqual(state,reference[i],'stock parity at checkpoint '+i);
  console.log('PASS: '+actual.length+' simulation checkpoints, all cutter profiles, envelope, rest, quality and independent stocks.');
 }finally{
- if(camCoreFlag!==undefined)process.env.OFICINA_CAM_CORE_JS=camCoreFlag;
- if(saved===undefined)delete process.env.OFICINA_SIMULATION_JS;
- else process.env.OFICINA_SIMULATION_JS=saved;
+ for(const [key,value] of saved){
+  if(value===undefined)delete process.env[key];
+  else process.env[key]=value;
+ }
 }

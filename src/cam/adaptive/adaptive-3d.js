@@ -1,6 +1,7 @@
 import {recordRoughingRegions,orderRoughingPockets} from './adaptive-pocket-order.js';
 import {addSpatialLeads,spatialLeadPreferences} from '../leads/spatial-leads.js';
 import {createTransferGrid} from '../link-kernel.js';
+import {squaredBoundaryDistance} from '../boundary-distance.js';
 import {createConventionalGrid} from '../conventional-kernel.js';
 import {adaptive3DMotion} from './adaptive-3d-motion.js';
 import {stockMargins} from '../../geometry/stock.js';
@@ -38,13 +39,6 @@ export function validateAdaptive3D(p){
  if(!Number.isFinite(p.adaptiveFineStep)||p.adaptiveFineStep<0||p.adaptiveFineStep>p.depth)throw Error('Passo intermediário: use zero para desativar ou um valor até a camada principal.');
  if(!Number.isFinite(p.adaptiveHelixDiameter)||p.adaptiveHelixDiameter<=0||p.adaptiveHelixDiameter>cuttingWidth*.8)throw Error('Diâmetro da hélice: maior que zero e até 80% do diâmetro da fresa.');
  if(!Number.isFinite(p.adaptiveRampAngle)||p.adaptiveRampAngle<=0||p.adaptiveRampAngle>10)throw Error('Ângulo da rampa: maior que zero e até 10°.');
-}
-
-function adaptive3DDistance(mask,nx,ny){
- const field=Float64Array.from(mask,v=>v?1e12:0),n=Math.max(nx,ny),f=new Float64Array(n),d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);
- const transform=count=>{let k=0;v[0]=0;z[0]=-Infinity;z[1]=Infinity;for(let q=1;q<count;q++){let s;do{s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*(q-v[k]));if(s<=z[k])k--;else break;}while(k>=0);k++;v[k]=q;z[k]=s;z[k+1]=Infinity;}k=0;for(let q=0;q<count;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]];}};
- for(let y=0;y<ny;y++){for(let x=0;x<nx;x++)f[x]=field[y*nx+x];transform(nx);for(let x=0;x<nx;x++)field[y*nx+x]=d[x];}
- for(let x=0;x<nx;x++){for(let y=0;y<ny;y++)f[y]=field[y*nx+x];transform(ny);for(let y=0;y<ny;y++)field[y*nx+x]=d[y];}return field;
 }
 
 // Fixture fronts may not project onto the original STL boundary. Preserve
@@ -126,7 +120,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  }
  if(restStock&&limits.assumesClearedAbove)for(let k=0;k<n;k++)if(selected[k]&&Number.isFinite(initial[k])&&modelHeight[k]+p.allowance<top-.001&&initial[k]>top+1e-8)throw Error('Há material remanescente acima do limite superior. Inclua as operações que o removem ou eleve esse limite antes de calcular os resíduos.');
  if(controlled&&coverage)coverage.seed(initial,stockCell);
- const selectionDistance=native?native.seed(initial,modelHeight,stockCell,selected):meshAdaptive&&area?Float64Array.from(adaptive3DDistance(selected,nx,ny),value=>Math.sqrt(value)*h):null,selectionClearance=(x,y)=>selectionDistance?adaptiveClearanceBound(selectionDistance,nx,ny,h,x0,y0,x,y):Infinity;
+ const selectionDistance=native?native.seed(initial,modelHeight,stockCell,selected):meshAdaptive&&area?Float64Array.from(squaredBoundaryDistance(selected,nx,ny),value=>Math.sqrt(value)*h):null,selectionClearance=(x,y)=>selectionDistance?adaptiveClearanceBound(selectionDistance,nx,ny,h,x0,y0,x,y):Infinity;
  const adaptiveBoundarySweeps=meshAdaptive&&!controlled&&!native?Array.from({length:n},()=>[]):null;
  const indexAt=(x,y)=>{const i=Math.floor((x-x0)/h),j=Math.floor((y-y0)/h);return i<0||j<0||i>=nx||j>=ny?-1:j*nx+i;};
  const hashSize=Math.max(core,h),hash=new Map(),bucket=(x,y)=>Math.floor(x/hashSize)+','+Math.floor(y/hashSize);
@@ -238,7 +232,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
   const modelDistance=levelGeometry?.distanceAt??((x,y)=>levelGeometry.query(x,y).distance);
   const blocked=(controlled&&levelGeometry?.collides)||((a,b,required)=>levelGeometry.segmentClearance(a,b)<required);
   const threshold=r+p.allowance+diag+.004,layer=native?.layer(mask,fresh,threshold,z);
-  const distance=layer?.distance??Float64Array.from(adaptive3DDistance(mask,nx,ny),value=>Math.sqrt(value)*h),clearance=(x,y)=>Math.min(meshAdaptive?Math.min(modelDistance(x,y),selectionClearance(x,y)):adaptiveClearanceBound(distance,nx,ny,h,x0,y0,x,y),fixtureObstacles?fixtureObstacles.clearanceAt(x,y,z)+r+p.allowance:Infinity);
+  const distance=layer?.distance??Float64Array.from(squaredBoundaryDistance(mask,nx,ny),value=>Math.sqrt(value)*h),clearance=(x,y)=>Math.min(meshAdaptive?Math.min(modelDistance(x,y),selectionClearance(x,y)):adaptiveClearanceBound(distance,nx,ny,h,x0,y0,x,y),fixtureObstacles?fixtureObstacles.clearanceAt(x,y,z)+r+p.allowance:Infinity);
   const safeModel=(row,extra=0)=>{if(fixtureObstacles){for(let i=1;i<row.length;i++)if(!fixtureObstacles.segmentClear(row[i-1],row[i],extra))return false;}if(meshAdaptive){for(let i=1;i<row.length;i++){const a=row[i-1],b=row[i];if(blocked(a,b,r+p.allowance+.004+extra))return false;if(selectionDistance){if(native){if(!native.safe(a,b,r,p.allowance,extra))return false;continue;}const length=Math.hypot(b[0]-a[0],b[1]-a[1]),parts=Math.max(1,Math.ceil(length/Math.min(h/2,r/4))),margin=length/parts/2+.004+extra;for(let k=0;k<=parts;k++){const t=k/parts;if(selectionClearance(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))<r+p.allowance+margin)return false;}}}return true;}
    if(native&&!fixtureObstacles){
     for(let i=1;i<row.length;i++)if(!native.safe(row[i-1],row[i],r,p.allowance,extra))return false;
@@ -305,7 +299,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
     const x=x0+(k%nx+.5)*h,y=y0+(Math.floor(k/nx)+.5)*h;
     return clearance(x,y)>=r+p.allowance+.004?0:1;
    });
-   const reach=adaptive3DDistance(centers,nx,ny);
+   const reach=squaredBoundaryDistance(centers,nx,ny);
    const contact='Verificando o contato da fresa no Adaptativo 3D…';
    // The hybrid pass also checks the junctions of the emitted segments.
    const contactShare=hybrid ? .65 : 1;
@@ -448,7 +442,7 @@ export function generateAdaptive3D(model,p,{grid,area,origin,limits,geometry,pre
  if(preferences){
   // Re-evaluate transfers in execution order. The discovery grid now
   // contains cuts from the future and cannot prove a lead is in air.
-  const field=area&&!selectionDistance?adaptive3DDistance(selected,nx,ny):null;
+  const field=area&&!selectionDistance?squaredBoundaryDistance(selected,nx,ny):null;
   addSpatialLeads(result,{preferences,profile,core,outer,top,h,pad,rounded,fixtureObstacles,
    geometry:geometry??createAdaptiveGeometry(model,p),bounds:{min:[stockMinX,stockMinY],max:[stockMaxX,stockMaxY]},
    selection:area?(field?(x,y)=>adaptiveClearanceBound(field,nx,ny,h,x0,y0,x,y,true):selectionClearance):null});

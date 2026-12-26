@@ -201,7 +201,7 @@ for(const language of languages){
  for(const text of mcpWorkflow[language])assert.ok(mcp.includes(text),language+': MCP workflow '+text);
  for(const id of ['ativar','controles','configuracao','projetos','recursos','arquivos','problemas'])assert.ok(mcp.includes('id="mcp-desktop-'+id+'"'),language+': MCP deep link '+id);
  for(const {name} of MCP_TOOLS)assert.ok(mcp.includes('<code>'+name+'</code>'),language+': documents published MCP command '+name);
- for(const name of ['projectId','expectedRevision','jobId','nextOffset','eof','dataBase64','postProcessor','mach3','grbl','linuxcnc'])assert.ok(mcp.includes('<code>'+name+'</code>'),language+': exact MCP contract field '+name);
+ for(const name of ['projectId','expectedRevision','jobId','nextOffset','eof','dataBase64','postProcessor','mach3','grbl','linuxcnc','NC_ACCESS_DENIED'])assert.ok(mcp.includes('<code>'+name+'</code>'),language+': exact MCP contract field '+name);
  assert.ok(mcp.includes('aria-labelledby="mcp-desktop-fluxo-title mcp-desktop-fluxo-desc"'),language+': accessible local MCP diagram');
  const mcpConfig=JSON.parse(plain(mcp.match(/<pre><code>([\s\S]*?)<\/code><\/pre>/)?.[1]||'null'));
  assert.deepEqual(mcpConfig,{mcpServers:{'oficina-cam':{type:'http',url:'http://127.0.0.1:49731/mcp',headers:{Authorization:'Bearer '+mcpKeyPlaceholder[language]}}}},language+': copyable local configuration uses only a placeholder key');

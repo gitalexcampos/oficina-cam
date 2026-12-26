@@ -1,6 +1,6 @@
 import {leadErrors,leadPositions} from './options.js';
 import {leadTransition} from './lead-motion.js';
-import {selectedCavities,createCavityGeometry} from '../3d/cavity.js';
+import {createCavityGeometry} from '../3d/cavity.js';
 import {sweptStock} from '../adaptive/adaptive-2d.js';
 import {adaptiveLinkSweepIsClear} from '../adaptive/adaptive-2d-links.js';
 import {adaptiveDepartureClear} from './adaptive-leads.js';

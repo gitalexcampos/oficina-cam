@@ -14,6 +14,7 @@ struct Grid {
     input: Vec<[f64; 9]>,
     cutter: Option<(Tool, f64, f64)>,
     queries: usize,
+    next_height: Option<usize>,
 }
 
 thread_local! {
@@ -166,6 +167,7 @@ pub extern "C" fn parallel_grid_init(
             input: vec![[0.; 9]; BATCH],
             cutter: None,
             queries: 0,
+            next_height: Some(0),
         });
         g.input.as_mut_ptr()
     })
@@ -214,4 +216,87 @@ pub extern "C" fn parallel_grid_tool(
 #[no_mangle]
 pub extern "C" fn parallel_grid_height(x: f64, y: f64) -> f64 {
     GRID.with_borrow_mut(|state| state.as_mut().unwrap().height(x, y))
+}
+
+// Private fixed-grid replay. Once rasterization has finished, the triangle
+// scratch fits 4096 interleaved XY pairs. Overwrite only consumed pairs.
+// Return count on success, zero for a protocol error, or -(global index + 1)
+// on a failed sample. A failed attempt cannot resume at a later block.
+#[no_mangle]
+pub extern "C" fn parallel_grid_heights(start: usize, count: usize) -> i32 {
+    GRID.with_borrow_mut(|state| {
+        let Some(g) = state.as_mut() else {
+            return 0;
+        };
+        if g.next_height.take() != Some(start)
+            || !(1..=4096).contains(&count)
+            || start > 350_000 - count
+            || g.cutter.is_none()
+            || g.cells.is_empty()
+        {
+            return 0;
+        }
+        for i in 0..count {
+            let xy = g.input.as_flattened();
+            let (x, y) = (xy[2 * i], xy[2 * i + 1]);
+            let z = if x.is_finite() && y.is_finite() {
+                g.height(x, y)
+            } else {
+                f64::NAN
+            };
+            if !z.is_finite() {
+                g.input.as_flattened_mut()[..count].fill(f64::NAN);
+                return -((start + i + 1) as i32);
+            }
+            g.input.as_flattened_mut()[i] = z;
+        }
+        g.next_height = Some(start + count);
+        count as i32
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn init() {
+        parallel_grid_init(2, 1, 1., 5., true);
+        parallel_grid_tool(0, 0., 0., 0., 0., 0., 0., 0.);
+        GRID.with_borrow_mut(|state| {
+            let g = state.as_mut().unwrap();
+            g.cells[1] = -1.;
+            g.input.as_flattened_mut()[..4].copy_from_slice(&[1., 0., 1. - 1e-12, 0.]);
+        });
+    }
+
+    #[test]
+    fn batch_order_and_protocol() {
+        init();
+        assert_eq!(parallel_grid_heights(0, 2), 2);
+        GRID.with_borrow(|state| {
+            let output = state.as_ref().unwrap().input.as_flattened();
+            assert_eq!(&output[..2], &[-1. + 0.002, -5. + 0.002]);
+        });
+        assert_eq!(parallel_grid_heights(1, 2), 0);
+        assert_eq!(parallel_grid_heights(2, 2), 0);
+        for count in [0, 4097, usize::MAX] {
+            init();
+            assert_eq!(parallel_grid_heights(0, count), 0);
+        }
+    }
+
+    #[test]
+    fn failure_invalidates_block_and_preserves_work_charge() {
+        init();
+        GRID.with_borrow_mut(|state| state.as_mut().unwrap().queries = 49_999_997);
+        assert_eq!(parallel_grid_heights(0, 2), 2);
+        GRID.with_borrow_mut(|state| state.as_mut().unwrap().input[0][..4].fill(0.));
+        assert_eq!(parallel_grid_heights(2, 2), -4);
+        GRID.with_borrow(|state| {
+            let g = state.as_ref().unwrap();
+            assert_eq!(g.queries, 50_000_001);
+            assert!(g.input[0][..2].iter().all(|v| v.is_nan()));
+        });
+        assert_eq!(parallel_grid_heights(2, 1), 0);
+    }
 }

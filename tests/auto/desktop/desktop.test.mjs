@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
+import {checkRecoveryIndex} from '../../helpers/recovery-index-cases.mjs';
 import fs from 'node:fs';
 import {getDesktop,initializeDesktop,appStorage,saveDownload,connectDesktopProjectLaunches} from '../../../src/desktop/desktop.js';
 import {installDesktopLinks,desktopNotice} from '../../../src/desktop/desktop-ui.js';
-import {setLanguage} from '../../../src/i18n/i18n.js';
+import {setLanguage,translateText} from '../../../src/i18n/i18n.js';
 import {canPickSTL,showSTLPicker,readLinkedSTL,rememberSTLHandle,recallSTLHandle} from '../../../src/projects/project-files.js';
 import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery} from '../../../src/projects/project-persistence.js';
 
 // Exercise the real native branches without granting Node filesystem access.
 // The backend mock enforces picker grants, just like the Rust command boundary.
-function harness({data={},files={}}={}){
+function harness({data={},files={},capability}={}){
  const calls=[],events=new Map(),notifications=[],grants=new Set(),open=[],save=[],launches=[],disk=new Map(Object.entries(files)),state=structuredClone(data);
  let rejectWrite=null,rejectKey=null,acceptClose=true,closed=0;
  const host={dispatchEvent:event=>notifications.push(event),__TAURI__:{event:{async listen(name,fn){events.set(name,fn);return ()=>events.delete(name);}},core:{async invoke(command,args){
@@ -22,7 +23,8 @@ function harness({data={},files={}}={}){
    case 'write_file':if(!grants.has(args.path))throw 'NotAllowedError: Arquivo sem permissão.';if(rejectWrite)throw rejectWrite;disk.set(args.path,new Uint8Array(Buffer.from(args.bytesBase64,'base64')));return;
    case 'confirm_close':return acceptClose;
    case 'close_window':closed++;return;
-   case 'desktop_ready':case 'open_external':return;
+   case 'desktop_ready':return capability;
+   case 'open_external':return;
    default:throw Error('Unexpected command '+command);
   }
  }}}};
@@ -135,12 +137,40 @@ function harness({data={},files={}}={}){
  await assert.rejects(saveProjectRecovery({...a,raw:'A pending index',savedAt:4},h.host));h.rejectWrite=null;h.rejectKey=null;
  assert.deepEqual(await readProjectRecovery(h.host),b,'failed index update must preserve the previous latest project');
  assert.equal((await readProjectRecovery(h.host,'tab-a')).raw,'A pending index','the independent snapshot remains recoverable even if indexing fails');
+ const interrupted=harness({data:h.state});
+ assert.deepEqual(await readProjectRecovery(interrupted.host),b);
+ assert.equal((await readProjectRecovery(interrupted.host,'tab-a')).raw,'A pending index');
  assert.deepEqual(await readProjectRecovery(h.host,'tab-b'),b);
  assert.equal((await readProjectRecovery(h.host,'legacy')).raw,'legacy');
  await saveProjectRecovery({...a,raw:'A2',savedAt:4},h.host);assert.equal((await readProjectRecovery(h.host)).raw,'A2');
  const restarted=harness({data:h.state});assert.equal((await readProjectRecovery(restarted.host,'tab-b')).raw,'B');assert.equal((await listProjectRecoveries(restarted.host)).length,3);
  for(const slot of ['../bad','a/b','a\\b','', 'x'.repeat(81)])await assert.rejects(bridge.readRecovery(slot),{name:'DataError'});
  await removeProjectRecovery(h.host,'tab-a');assert.equal((await readProjectRecovery(h.host)).raw,'B');assert.equal((await readProjectRecovery(h.host,'legacy')).raw,'legacy');
+}
+
+await checkRecoveryIndex((index,records=[])=>{
+ const data=index?{'recovery-index':index}:{};
+ for(const record of records)data[record.slotId?'recovery-tab-'+record.slotId:'recovery']=record;
+ const h=harness({data});
+ return {environment:h.host,writeCount:()=>h.calls.filter(({command})=>command.startsWith('write_')).length,
+  failIndex(enabled){h.rejectKey='recovery-index';h.rejectWrite=enabled?'OperationError: Index unavailable.':null;},
+  restart:()=>harness({data:h.state}).host};
+});
+
+// Negotiated binary transport must not begin a transfer at capacity.
+{
+ const slots=Array.from({length:10000},(_,i)=>({slotId:'s'+i,name:'Peca.ofcam',savedAt:i}));
+ const h=harness({capability:'recovery-chunks-v1',data:{'recovery-index':{version:1,latest:'s9999',slots}}});
+ const bridge=getDesktop(h.host);await bridge.ready();
+ bridge.setFileMessageTranslator(desktopNotice);setLanguage('en',{persist:false});
+ await assert.rejects(bridge.saveRecovery({slotId:'new',name:'Large.ofcam',savedAt:10000,raw:'x'.repeat(1024*1024)}),{name:'QuotaExceededError',code:'RECOVERY_INDEX_FULL',message:'Recovery copy limit reached.'});
+ await assert.rejects(bridge.saveRecovery({...slots[0],savedAt:-1,raw:'bad'}),{name:'DataError'});
+ assert.deepEqual(h.calls.map(({command})=>command),['desktop_ready','read_app_data','read_app_data']);
+ for(const language of ['en','es','de','it','fr','ru','tr','pt']){
+  setLanguage(language,{persist:false});
+  const source='Limite de cópias de recuperação atingido.';
+  assert.equal(desktopNotice(source),translateText(source,language));
+ }
 }
 
 // Every exported artifact uses a native save dialog, and cancellation neither

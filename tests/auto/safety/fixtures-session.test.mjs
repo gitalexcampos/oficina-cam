@@ -1,3 +1,4 @@
+import {stageLocalOutput} from '../../../src/application/local-output.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
 import assert from 'node:assert/strict';
@@ -152,24 +153,32 @@ function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{reso
 // Actual export/preview clicks await fixture verification. A rejected check
 // produces neither a download nor an NC preview, and the same target is checked.
 for(const button of ['export','code']){
- const h=harness(),c=h.c,gate=deferred(),target={p:{operation:'parallel'}},calls=[];
+ const h=harness(),c=h.c,gate=deferred(),target={p:{...parameters},modelSize:[10,10,2],paths:[[[0,0,-1],[1,0,-1]]]},calls=[];
  Object.assign(c,{fixtureResultIds:new WeakMap(),fixtureNextResultId:1,activeProjectTabId:'A',result:target,entries:[]});
  c.getLanguage=()=>'pt';
- vm.runInContext(['selectedEntries','fixtureTargetIdentity','postExportOptions'].map(appFunction).join('\n'),c);
- c.exportTarget=()=>target;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
- c.exportLines=()=>['G1 X1'];c.ncTextChunks=lines=>lines;c.previewCode=()=>({text:'G1 X1',limited:false});c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
+ const tab={};
+ Object.assign(c,{stageLocalOutput,unitUI:null,toolFilesPanel:null,showCpsReport:()=>{},activeProjectTab:()=>tab,rotary:null,
+  projectTabsBusy:false,projectTabNavigationBusy:()=>false,activeWorkOffset:()=>'G54',captureSharedSetup:()=>({}),currentSetupHistory:()=>null});
+ vm.runInContext(['assertManualOutput','localOutputState','selectedEntries','fixtureTargetIdentity','postExportOptions'].map(appFunction).join('\n'),c);
+ c.exportTarget=()=>null;c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);await gate.promise;};
+ c.saveDownload=async(blob,name)=>{calls.push(['download',await blob.text(),name]);return true;};
  vm.runInContext(appFunction('checkedOutputTarget')+'\n'+appStatement("$('"+button+"').onclick="),c);
+ tab.configurationBook={assisted:true};
+ await h.$(button).onclick();
+ assert.deepEqual(calls,[]);assert.equal(h.$('modal').open,undefined);
+ assert.match(h.events.at(-1)[1],/prepare_release/);
+ delete tab.configurationBook;
  const click=h.$(button).onclick();await Promise.resolve();
  assert.deepEqual(calls,[['check',target]]);assert.equal(h.$('modal').open,undefined);
  gate.reject(Error('Fixador: conflito confirmado'));await click;
  assert.equal(calls.length,1);assert.equal(h.$('modal').open,undefined);assert.match(h.events.at(-1)[1],/conflito/);
  c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);c.projectRevision++;};await h.$(button).onclick();
  assert.equal(calls.length,2);assert.equal(h.$('modal').open,undefined,'a setup change during fixture verification must cancel the old output');
- c.selectedPostProcessor='estlcam';
+ c.selectedPostProcessor='estlcam';h.$('tool-number').value='1';h.$('post-estlcam-output').value='off';h.$('post-coolant').value='off';
  c.fixtureManager.assertExport=async()=>{h.$('post-estlcam-change').value='v12';};
  await h.$(button).onclick();
  assert.equal(calls.length,2);assert.equal(h.$('modal').open,undefined,'changing M6 during fixture verification cancels output');
  c.fixtureManager.assertExport=async value=>{calls.push(['check',value]);};await h.$(button).onclick();
- if(button==='export')assert.equal(calls.at(-1)[0],'download');else assert.equal(h.$('modal').open,true);
+ if(button==='export')assert.equal(calls.at(-1)[0],'download',h.events.at(-1)?.[1]);else assert.equal(h.$('modal').open,true);
 }
 console.log('PASS: actual app fixture save/open/reset, tab isolation with live paths, new-model reset, linked-model refresh preservation, atomic invalid restoration and asynchronous export/preview gating.');

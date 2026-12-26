@@ -1,15 +1,13 @@
 import fs from 'node:fs';
-import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import assert from 'node:assert/strict';
 import {detectCavity} from '../../src/cam/3d/cavity.js';
 import {generate,gcode} from '../../src/cam/engine.js';
 
-const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
-const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker),workerStart=start+marker.length,workerEnd=script.indexOf('],{type:"text/javascript"}));',workerStart);
-assert.ok(start>0&&workerEnd>workerStart);
-const portable=new Function(script.slice(0,start)+'return {detectCavity,createCavityGeometry,generate,gcode,snapshotOperationResult};')();
+const {html,script,prefix,calculationSource}=await readPortableWorkers(process.argv[2]);
+const portable=new Function(prefix+'return {detectCavity,createCavityGeometry,generate,gcode,snapshotOperationResult};')();
 let selection,result;const target={postMessage(message){if(message.error)throw Error(message.error);if(message.cavity)selection=message.cavity;if(message.result)result=message.result;}};
-new Function('self',JSON.parse(script.slice(workerStart,workerEnd)))(target);
+new Function('self',calculationSource)(target);
 // Reuse the independently defined analytic models, without executing tests.
 const fixture=fs.readFileSync(new URL('../auto/3d/cavity-selection.test.mjs',import.meta.url),'utf8'),setup=fixture.slice(fixture.indexOf('function heightSolid'),fixture.indexOf('const boundsNear'));
 const {pocket,twoLevelPockets}=new Function(setup+'return {pocket,twoLevelPockets};')();

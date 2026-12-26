@@ -136,14 +136,17 @@ export function encodeSTEPSource(buffer,translationMM) {
  return {encoding:'base64',data,translationMM,toleranceMM:CAD_TOLERANCE_MM};
 }
 
-export function importCADInWorker(buffer, format, doc=document, tolerance=CAD_TOLERANCE_MM) {
+export function importCADInWorker(buffer, format, doc=document, tolerance=CAD_TOLERANCE_MM, signal) {
  const embedded=doc.getElementById('portable-cad-worker');
  const cadWorkerURL=embedded?URL.createObjectURL(new Blob([embedded.textContent],{type:'text/javascript'})):new URL('cad-worker.js',doc.baseURI);
  let worker;
  try{worker=new Worker(cadWorkerURL);}catch(error){if(embedded)URL.revokeObjectURL(cadWorkerURL);throw error;}
  return new Promise((resolve,reject)=>{
-  const end=(error,mesh)=>{clearTimeout(timer);worker.terminate();if(embedded)URL.revokeObjectURL(cadWorkerURL);if(error)reject(error);else resolve(mesh);};
+  const abort=()=>end(Error('Import cancelled.'));
+  const end=(error,mesh)=>{signal?.removeEventListener('abort',abort);clearTimeout(timer);worker.terminate();if(embedded)URL.revokeObjectURL(cadWorkerURL);if(error)reject(error);else resolve(mesh);};
   const timer=setTimeout(()=>end(Error('A leitura do arquivo CAD excedeu 90 segundos.')),90000);
+  if(signal?.aborted)return abort();
+  signal?.addEventListener('abort',abort,{once:true});
   worker.onmessage=event=>event.data.error?end(Error(event.data.error)):end(null,event.data.mesh);
   worker.onerror=()=>end(Error('Não foi possível iniciar o leitor CAD local.'));
   // The original STEP buffer remains available to embed in the project.

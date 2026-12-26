@@ -1,13 +1,15 @@
-import {createProgram} from '../postprocessors/program.js';
+import {createProgram,toolSignature,usesPreviousStock,usesPreviousPlanarHeight} from '../postprocessors/program.js';
 import {analyzeFixtureCollisions,assertFixtureClearance} from '../safety/fixtures.js';
 import {fixtureResultMatches} from '../safety/fixture-manager.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {machineHolderKey,machineProfileKey} from '../machines/machine-profile.js';
 import {simulationMotionSegments} from '../simulation/simulation.js';
 import {previousSetupOperations} from './configuration-stock.js';
+import {externalDependency} from './plugin-recipe.js';
 import {isProjectWorkOffset,setupWorkOffsets} from './project.js';
 
 const messages={
+ TRAVEL_EXCEEDED:['O percurso excede o curso cadastrado da máquina.','The toolpath exceeds the configured machine travel.','La trayectoria supera el recorrido configurado de la máquina.','Die Werkzeugbahn überschreitet den eingestellten Verfahrweg der Maschine.','Il percorso supera la corsa configurata della macchina.','Le parcours dépasse la course configurée de la machine.','Траектория превышает заданный ход станка.','Takım yolu, tanımlanan tezgâh hareket sınırlarını aşıyor.'],
  incompatibleOffset:['O pós selecionado não aceita esta origem. Troque a origem ou o pós antes de exportar.',
  'This post does not support the work offset. Change the offset or post before exporting.',
  'Este posprocesador no admite este origen. Cambie el origen o el posprocesador antes de exportar.',
@@ -51,12 +53,13 @@ function fail(code,row,entry){
 export function checkSetupOrder(items){
  const prior=new Set();
  for(const row of items){
-  if(row.stockFrom&&!prior.has(row.stockFrom))fail('stockOrder',row);
+  if(!row.id||prior.has(row.id)||row.stockFrom!=null&&!prior.has(row.stockFrom))fail('stockOrder',row);
   prior.add(row.id);
  }
 }
 export function updatedSetupBook(book,{workOffset,stockFrom},defaultName,postProcessor){
  const active=book.items.find(row=>row.id===book.activeId);
+ if(active?.externalOperation)fail('stockUnsupported',active);
  if(!active||!isProjectWorkOffset(workOffset))fail('sameMachine');
  if(!setupWorkOffsets(postProcessor).includes(workOffset)&&active.workOffset!==workOffset)fail('incompatibleOffset',active);
  const next={...book,items:book.items.map(row=>{
@@ -76,6 +79,7 @@ export function updatedSetupBook(book,{workOffset,stockFrom},defaultName,postPro
 const revisions=new WeakMap();
 let nextRevision=1;
 function stockRevision(result){
+ if(!result||typeof result!=='object')return null;
  if(!revisions.has(result))revisions.set(result,nextRevision++);
  return revisions.get(result);
 }
@@ -91,16 +95,53 @@ function sourceRows(book,row){
  }
  return sources;
 }
-function sourceStamp(book,sources,activeEntries){
- return JSON.stringify(sources.map(row=>{
+// Editable scalar controls can change in place. Nested selections and large
+// immutable resources are replaced by the editor, never walked as geometry.
+const parameterRevisions=new WeakMap();
+function parameterRevision(p){
+ if(!p)return null;
+ const prior=parameterRevisions.get(p),keys=Object.keys(p);
+ if(prior?.keys.length===keys.length&&keys.every((k,i)=>k===prior.keys[i]&&Object.is(p[k],prior.values[i])))return prior.revision;
+ const revision=nextRevision++;
+ parameterRevisions.set(p,{keys,values:keys.map(k=>p[k]),revision});
+ return revision;
+}
+function operationRevision(entry){
+ const {id,result,parameters}=entry;
+ return [id,!!entry.needsAreaReview,stockRevision(result),stockRevision(result?.paths),parameterRevision(parameters),parameterRevision(result?.p)];
+}
+export function operationStockStamp(entries){
+ return JSON.stringify(entries.map(operationRevision));
+}
+function sourceStamp(book,sources,activeEntries,observed=new Map()){
+ return JSON.stringify([stockRevision(book.stockScope??book),book.projectId,sources.map(row=>{
+  if(observed.has(row))return observed.get(row);
   const entries=row.id===book.activeId?activeEntries:row.session?.entries;
-  return [row.id,entries?.map(e=>[e.id,e.result&&!e.needsAreaReview?stockRevision(e.result):null])];
- }));
+  const snapshot=[row.id,row.stockFrom??null,row.externalOperation,entries?.map(operationRevision)];
+  observed.set(row,snapshot);
+  return snapshot;
+ })]);
+}
+// An observation fence, never permission to use a result. Reading a lazy
+// setup is allowed even when its stock still needs to be calculated.
+export function projectStockStamp(book,row,activeEntries,activeDocument){
+ checkSetupOrder(book.items);
+ const chain=[...sourceRows(book,row),row];
+ const physical=chain.map(item=>{
+  const doc=item.id===book.activeId?activeDocument:item.state;
+  return [stockRevision(doc?.originalModel),stockRevision(doc?.originalModel?.triangles),stockRevision(doc?.source?.step?.data),
+   doc?.source?.step?.translationMM,doc?.rotation,doc?.setup,doc?.fixtures,doc?.machine?.holderDiameter,doc?.machine?.holderLength];
+ });
+ return JSON.stringify([sourceStamp(book,chain,activeEntries),physical]);
 }
 export function invalidateStockSessions(book,activeEntries){
+ checkSetupOrder(book.items);
+ // Each prefix shares its ancestors. Observe each one once in this pass,
+ // after invalidating its own parents, and never across two editor actions.
+ const observed=new Map();
  for(const row of book.items){
   if(!row.session||!row.stockFrom)continue;
-  const stamp=sourceStamp(book,sourceRows(book,row),activeEntries);
+  const stamp=sourceStamp(book,sourceRows(book,row),activeEntries,observed);
   const stale=result=>result&&result.setupStockStamp!==stamp;
   if(stale(row.session.result)||row.session.entries.some(e=>stale(e.result))){
    // Keep editable inputs, including pending edits, but never restore a
@@ -110,6 +151,7 @@ export function invalidateStockSessions(book,activeEntries){
  }
 }
 function setupData(book,row,live){
+ if(row.externalOperation)fail('stockUnsupported',row);
  const active=book.activeId===row.id;
  const document=active?live.document:row.state,entries=active?live.entries:row.session?.entries;
  if(!document||document.draft?.rotationPending||(!active&&document.draft?.editingDirty))fail('stockRecalculate',row);
@@ -124,6 +166,9 @@ function verifyFixtures(program,setup){
  if(!report.complete)fail('incomplete',setup);
 }
 export function setupHistory(book,live,row=book.items.find(item=>item.id===book.activeId)){
+ checkSetupOrder(book.items);
+ if(!row||!book.items.includes(row))fail('stockOrder',row);
+ if(externalDependency(book.items,row.id))fail('stockUnsupported',row);
  if(!row.stockFrom)return null;
  const sources=sourceRows(book,row),jobs=sources.map(source=>setupData(book,source,live));
  const target=setupData(book,row,live);
@@ -131,18 +176,73 @@ export function setupHistory(book,live,row=book.items.find(item=>item.id===book.
  // mesh. Ask for their toolpaths before trying to compare physical stock.
  for(const source of jobs)if(!source.entries?.length||source.document.draft?.editingDirty)fail('stockRecalculate',source);
  const previous=previousSetupOperations(jobs,target);
- for(const source of jobs){
-  const prior=sourceRows(book,book.items.find(item=>item.id===source.id));
-  const expected=prior.length?sourceStamp(book,prior,live.entries):undefined;
-  if(source.entries.some(e=>e.result.setupStockStamp!==expected))fail('stockRecalculate',source);
+ const inherited=[],observed=new Map();
+ for(const [index,source] of jobs.entries()){
+  const expected=index?sourceStamp(book,sources.slice(0,index),live.entries,observed):undefined;
+  checkStockSequence(source.entries,{stamp:expected,previous:inherited},source.entries,source);
   verifyFixtures(createProgram(source.entries),source);
+  inherited.push(...previous.slice(inherited.length,inherited.length+source.entries.length));
  }
- return {previous,stamp:sourceStamp(book,sources,live.entries)};
+ return {previous,stamp:sourceStamp(book,sources,live.entries,observed)};
 }
-export function markSetupResult(result,history){
+function sameIds(ids,expected){
+ return Array.isArray(ids)&&ids.length===expected.length&&expected.every((id,i)=>ids[i]===id);
+}
+export function assistedStockHistory(state){
+ if(state.setups)checkSetupOrder(state.setups);
+ if(externalDependency(state.setups,state.setupId))fail('stockUnsupported');
+ const source=state.setups?.find(row=>row.id===state.setupId)?.stockFrom;
+ const history=state.stockHistory?.();
+ if(source&&(!history?.stamp||!history.previous?.length))fail('stockMissing');
+ return history;
+}
+function stockConsumer(result){
+ const wall=result?.contours?.wallClearance;
+ return usesPreviousStock(result?.p)||!!result?.restStock||wall?.source==='previous-operations'&&wall.resolution!=null;
+}
+// The planner sees the entire physical prefix, including unchecked rows.
+// A selected run must independently supply the cuts used by each consumer.
+// Never seed this check from the first REST operation's own declarations.
+export function checkStockSequence(entries,history,chosen=entries,row){
+ const external=history?.previous.map(e=>e.id)??[],expected=external.slice(),executed=external.slice();
+ const selected=new Set(chosen),seen=new Set(),before=[];
+ let index=0;
+ for(const entry of entries){
+  if(!Number.isSafeInteger(entry.id)||entry.id<=0||seen.has(entry.id))fail('stockOrder',row,entry);
+  seen.add(entry.id);
+  if(selected.has(entry)){
+   if(chosen[index++]!==entry)fail('stockOrder',row,entry);
+   const {result,parameters}=entry,p=result?.p;
+   if(entry.needsAreaReview||!result?.paths?.length||result.setupStockStamp!==history?.stamp||
+      !sameIds(result.setupStockIds??[],external)||p&&parameters&&
+      (p.operation!==parameters.operation||toolSignature(p)!==toolSignature(parameters)||usesPreviousStock(p)!==usesPreviousStock(parameters)||
+       ['step','depth','resolution','allowance','feed','plunge','rpm','areaMode','direction'].some(k=>parameters[k]!==undefined&&parameters[k]!==p[k])))
+    fail('stockRecalculate',row,entry);
+   if(stockConsumer(result)||usesPreviousStock(parameters)){
+    const dependency=usesPreviousStock(p)?result.restMachining:result.contours?.wallClearance;
+    const grid=result.restStock;
+    if(!expected.length||!sameIds(dependency?.sourceOperationIds,expected)||!sameIds(executed,expected)||
+       !grid||!Number.isSafeInteger(grid.nx)||!Number.isSafeInteger(grid.ny)||grid.nx<1||grid.ny<1||
+       grid.heights?.length!==grid.nx*grid.ny||!(grid.h>0)||!Number.isFinite(grid.h)||
+       before.length&&result.localStockStamp!==operationStockStamp(before))fail('stockMissing',row,entry);
+   }
+   if(usesPreviousPlanarHeight(p)&&before.length&&executed.at(-1)!==before.at(-1).id)fail('stockMissing',row,entry);
+   executed.push(entry.id);
+  }
+  expected.push(entry.id);
+  before.push(entry);
+ }
+ if(index!==chosen.length)fail('stockOrder',row);
+}
+export function markSetupResult(result,history,entries=[],operationId=null){
  if(result&&history){
   result.setupStockStamp=history.stamp;
   result.setupStockIds=history.previous.map(e=>e.id);
+ }
+ if(stockConsumer(result)){
+  const index=operationId===null?entries.length:entries.findIndex(e=>e.id===operationId);
+  if(index<0)fail('stockOrder');
+  result.localStockStamp=operationStockStamp(entries.slice(0,index));
  }
  return result;
 }
@@ -151,6 +251,7 @@ function machineIdentity(machine){
  return JSON.stringify([machine.id??null,machine.name,machineProfileKey(machine),machineHolderKey(machine)]);
 }
 export function setupOutputJobs(book,live,ids,postProcessor,machine){
+ checkSetupOrder(book.items);
  const selection=new Set(ids);
  if(selection.size<2||selection.size!==ids.length)fail('sameMachine');
  const jobs=[],included=new Set(),identity=machineIdentity(machine);
@@ -169,15 +270,7 @@ export function setupOutputJobs(book,live,ids,postProcessor,machine){
       !machineHolderResultMatches(result,document.machine)||!fixtureResultMatches(result,document.fixtures??[]))fail('stockRecalculate',row,entry);
    if(result.p?.cylinderTrace||result.p?.rotaryFinish||result.p?.rotaryAngle!==undefined)fail('sameMachine',row);
   }
-  // A combined file cannot presume a hidden local predecessor ran between
-  // setups. Reject incomplete REST selections, including a leading REST.
-  const done=new Set(history?.previous.map(e=>e.id));
-  for(const entry of chosen){
-   const result=entry.result;
-   const ids=result.restMachining?.sourceOperationIds??result.contours?.wallClearance?.sourceOperationIds;
-   if(result.restStock&&ids?.some(id=>!done.has(id)))fail('stockMissing',row,entry);
-   done.add(entry.id);
-  }
+  checkStockSequence(entries,history,chosen,row);
   const program=createProgram(chosen);
   verifyFixtures(program,row);
   jobs.push({name:row.name,workOffset:row.workOffset??'G54',program});

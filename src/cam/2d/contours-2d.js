@@ -1,4 +1,5 @@
 import {cutterProfile,planarCutRadius} from '../../tools/cutter.js';
+import {squaredBoundaryDistance} from '../boundary-distance.js';
 import {createPocketKernel} from './pocket-kernel.js';
 import {createSelectionGeometry} from '../../geometry/selection-geometry.js';
 import {createAdaptiveGeometry,validateAdaptiveGeometryOptions} from '../adaptive/adaptive-geometry.js';
@@ -111,13 +112,6 @@ function contourNearestSeam(row,position){
  const points=row.slice(0,-1),rotated=points.slice(chosen).concat(points.slice(0,chosen));rotated.push(rotated[0]);return rotated;
 }
 function contourTravel(paths,position=null){let distance=0;for(const row of paths){if(position)distance+=Math.hypot(row[0][0]-position[0],row[0][1]-position[1]);position=row.at(-1);}return distance;}
-// Squared Euclidean distance to an excluded cell, in linear time.
-function squaredBoundaryDistance(mask,nx,ny){
- const field=Float64Array.from(mask,v=>v?1e12:0),n=Math.max(nx,ny),f=new Float64Array(n),d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);
- const transform=count=>{let k=0;v[0]=0;z[0]=-Infinity;z[1]=Infinity;for(let q=1;q<count;q++){let s;do{s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*(q-v[k]));if(s<=z[k])k--;else break;}while(k>=0);k++;v[k]=q;z[k]=s;z[k+1]=Infinity;}k=0;for(let q=0;q<count;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]];}};
- for(let y=0;y<ny;y++){for(let x=0;x<nx;x++)f[x]=field[y*nx+x];transform(nx);for(let x=0;x<nx;x++)field[y*nx+x]=d[x];}
- for(let x=0;x<nx;x++){for(let y=0;y<ny;y++)f[y]=field[y*nx+x];transform(ny);for(let y=0;y<ny;y++)field[y*nx+x]=d[y];}return field;
-}
 // Closed isolines of the distance from excluded XY cells. The caller certifies
 // any connections separately; these chains never shortcut holes or faces.
 export function contourIsolines(field,nx,ny,h,level){

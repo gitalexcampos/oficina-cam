@@ -35,28 +35,35 @@ function fileName(program,index,count,post,language){
  return String(index+1).padStart(Math.max(2,String(count).length),'0')+'-T'+first.toolNumber+'-'+(slug||'CAM')+'.'+post.extension;
 }
 
+// Even a bounded preview must consume the final line and its validation.
+export function stageNcText(lines,preview){
+ const chunks=[];
+ let text='',limited=false;
+ for(const chunk of ncTextChunks(lines)){
+  if(!preview)chunks.push(chunk);
+  else if(!limited){
+   text+=chunk;
+   if(text.length>180000){text=text.slice(0,180000);limited=true;}
+  }
+ }
+ const blob=preview?null:new Blob(chunks,{type:'text/plain'});
+ if(preview?!text:!blob.size)throw Object.assign(Error('Empty NC'),{code:'batchInvalid'});
+ return {text,limited,blob};
+}
 export async function prepareToolFiles(programs,post,lang,preview,generate,check){
  const files=[];
+ check?.();
  for(const [i,program] of programs.entries()){
-  check();
-  const {lines,notice}=await generate(program);
-  check();
-  // Consume the complete iterator even for short previews. No caller can
-  // start writing until the last post and all of its checks have succeeded.
-  const chunks=[];
-  let text='',limited=false;
-  for(const chunk of ncTextChunks(lines)){
-   if(!preview)chunks.push(chunk);
-   else if(!limited){
-    text+=chunk;
-    if(text.length>180000){text=text.slice(0,180000);limited=true;}
-   }
+  const pending=generate(program);
+  let generated=pending;
+  if(typeof pending?.then==='function'){
+   generated=await pending;
+   check?.();
   }
-  const blob=preview?null:new Blob(chunks,{type:'text/plain'});
-  if(preview?!text:!blob.size)throw Object.assign(Error('Empty NC'),{code:'batchInvalid'});
-  files.push({name:fileName(program,i,programs.length,post,lang),text,limited,blob,notice});
+  const {lines,notice}=generated;
+  files.push({name:fileName(program,i,programs.length,post,lang),...stageNcText(lines,preview),notice});
  }
- check();
+ check?.();
  return files;
 }
 

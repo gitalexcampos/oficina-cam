@@ -63,10 +63,22 @@ struct Access {
     write: bool,
 }
 
+const RECOVERY_CHUNK: usize = 512 * 1024;
+const RECOVERY_MAX: usize = 64 * 1024 * 1024;
+const RECOVERY_HEADER: usize = 4096;
+
+#[derive(Default)]
+struct RecoveryTransfer {
+    id: u32,
+    total: usize,
+    bytes: Vec<u8>,
+}
+
 pub struct DesktopStorage {
     root: PathBuf,
     grants: Mutex<BTreeMap<String, Access>>,
     io: Mutex<()>,
+    recovery: Mutex<RecoveryTransfer>,
 }
 
 impl DesktopStorage {
@@ -78,7 +90,7 @@ impl DesktopStorage {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
             Err(e) => return Err(io_error(e)),
         };
-        Ok(Self { root, grants: Mutex::new(grants), io: Mutex::new(()) })
+        Ok(Self { root, grants: Mutex::new(grants), io: Mutex::new(()), recovery: Mutex::default() })
     }
 
     // Only native file dialogs call this. A path loaded from a .ofcam, settings,
@@ -145,7 +157,69 @@ impl DesktopStorage {
         }
     }
 
-    pub fn write_data(&self, key: &str, value: &Value) -> Result<(), String> {
+    // Keep at most one incomplete packet. A fresh start supersedes an
+    // interrupted transfer, and stale continuations cannot affect its successor.
+    pub fn write_recovery_chunk(&self, packet: &[u8]) -> Result<u32, String> {
+        let invalid = || error("DataError", "Cópia de recuperação inválida.");
+        if packet.len() < 12 { return Err(invalid()); }
+        let read = |i: usize| u32::from_le_bytes(packet[i..i + 4].try_into().unwrap());
+        let (id, offset, total) = (read(0), read(4) as usize, read(8) as usize);
+        let chunk = &packet[12..];
+        let mut pending = self.recovery.lock().map_err(|_| error("OperationError", "Armazenamento ocupado."))?;
+        if id == 0 && offset == 0 && !chunk.is_empty() {
+            let id = pending.id.checked_add(1).ok_or_else(invalid)?;
+            *pending = RecoveryTransfer { id, total, bytes: Vec::new() };
+        } else if id == 0 || id != pending.id || pending.bytes.is_empty() {
+            return Err(invalid());
+        } else if total == 0 && offset == 0 && chunk.is_empty() {
+            pending.bytes = Vec::new();
+            return Ok(id);
+        }
+        if total > RECOVERY_MAX + RECOVERY_HEADER + 1 || total != pending.total ||
+            offset != pending.bytes.len() || offset >= total || chunk.len() != RECOVERY_CHUNK.min(total - offset) {
+            pending.bytes = Vec::new();
+            return Err(invalid());
+        }
+        // Grow only for bytes actually received, never for a claimed total.
+        if offset + chunk.len() == total { pending.bytes.reserve_exact(chunk.len()); }
+        pending.bytes.extend_from_slice(chunk);
+        if pending.bytes.len() == total {
+            self.write_recovery_utf8(&std::mem::take(&mut pending.bytes))?;
+        }
+        Ok(pending.id)
+    }
+
+    // Only unlinked tab snapshots use this transport. No filesystem paths,
+    // grants or storage keys can be supplied in the metadata.
+    fn write_recovery_utf8(&self, packet: &[u8]) -> Result<(), String> {
+        #[derive(Deserialize, Serialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct Metadata { slot_id: String, name: String, saved_at: u64 }
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Snapshot<'a> {
+            #[serde(flatten)]
+            metadata: Metadata,
+            raw: &'a str,
+            project_handle: (),
+            source_handle: (),
+        }
+
+        let invalid = || error("DataError", "Cópia de recuperação inválida.");
+        let end = packet.iter().take(RECOVERY_HEADER + 1).position(|&b| b == b'\n').ok_or_else(invalid)?;
+        if packet.first() != Some(&b'{') { return Err(invalid()); }
+        let metadata: Metadata = serde_json::from_slice(&packet[..end]).map_err(|_| invalid())?;
+        let bytes = &packet[end + 1..];
+        if metadata.slot_id == "legacy" || metadata.name.encode_utf16().count() > 160 ||
+            metadata.saved_at > 9_007_199_254_740_991 || bytes.is_empty() || bytes.len() > RECOVERY_MAX {
+            return Err(invalid());
+        }
+        let raw = std::str::from_utf8(bytes).map_err(|_| invalid())?;
+        let key = format!("recovery-tab-{}", metadata.slot_id);
+        self.write_data(&key, &Snapshot { metadata, raw, project_handle: (), source_handle: () })
+    }
+
+    pub fn write_data(&self, key: &str, value: &impl Serialize) -> Result<(), String> {
         let path = self.state_path(key)?;
         let bytes = serde_json::to_vec(value).map_err(|e| error("DataError", e))?;
         if bytes.len() > MAX_STATE_BYTES { return Err(error("DataError", "Os dados locais excedem 128 MB.")); }
@@ -220,6 +294,89 @@ mod tests {
             assert!(store.write_data(key,&Value::Null).is_err());
         }
         assert!(store.write_data(&format!("recovery-tab-{}","a".repeat(81)),&Value::Null).is_err());
+    }
+
+    #[test]
+    fn recovery_chunks_are_ordered_bounded_and_atomic_across_retries() {
+        fn frame(id: u32, offset: usize, total: usize, bytes: &[u8]) -> Vec<u8> {
+            let mut packet = Vec::new();
+            for n in [id, offset as u32, total as u32] { packet.extend_from_slice(&n.to_le_bytes()); }
+            packet.extend_from_slice(bytes);
+            packet
+        }
+        let root = tempfile::tempdir().unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        let header = "{\"slotId\":\"new\",\"name\":\"Peça\",\"savedAt\":1}\n";
+        // Split a four-byte code point between requests.
+        let raw = format!("\"{}🛠\"", "x".repeat(RECOVERY_CHUNK - header.len() - 2));
+        let record = format!("{header}{raw}");
+        let total = record.len();
+        let (first, last) = record.as_bytes().split_at(RECOVERY_CHUNK);
+        let send = |id, offset, total, bytes: &[u8]| store.write_recovery_chunk(&frame(id, offset, total, bytes));
+        let start = || send(0, 0, total, first).unwrap();
+        let finish = |id| send(id, RECOVERY_CHUNK, total, last);
+        assert!(store.write_recovery_chunk(&[0; 11]).is_err());
+        assert!(send(0, 0, RECOVERY_MAX + RECOVERY_HEADER + 2, first).is_err());
+        assert!(send(0, 0, total, record.as_bytes()).is_err());
+        assert!(send(0, 0, total, last).is_err());
+        assert!(finish(1).is_err());
+        for (offset, size) in [(0, total), (RECOVERY_CHUNK + 1, total), (RECOVERY_CHUNK, total + 1)] {
+            let id = start();
+            assert!(send(id, offset, size, last).is_err());
+            assert!(finish(id).is_err());
+        }
+        let cancelled = start();
+        send(cancelled, 0, 0, &[]).unwrap();
+        assert!(finish(cancelled).is_err());
+        let stale = start();
+        let current = start();
+        assert_ne!(stale, current);
+        assert!(finish(stale).is_err());
+        assert!(send(stale, 0, 0, &[]).is_err());
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 0);
+        assert_eq!(finish(current).unwrap(), current);
+        assert!(finish(current).is_err());
+        let abandoned = start();
+        assert!(send(abandoned, RECOVERY_CHUNK, total, &[]).is_err());
+        assert_eq!(store.read_data("recovery-tab-new").unwrap()["raw"], raw);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn unlinked_recovery_packets_preserve_the_existing_record_and_reject_bad_input() {
+        let root = tempfile::tempdir().unwrap();
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        let meta = json!({"slotId":"a_1-2", "name":"Peça 🛠.ofcam", "savedAt":1234});
+        let raw = "{\r\n  \"title\": \"Peça 🛠 • 漢字\"\n}\n";
+        let packet = format!("{meta}\n{raw}");
+        store.write_recovery_utf8(packet.as_bytes()).unwrap();
+        let expected = json!({"slotId":"a_1-2", "name":"Peça 🛠.ofcam", "savedAt":1234,
+            "raw":raw, "projectHandle":null, "sourceHandle":null});
+        let store = DesktopStorage::new(root.path().to_owned()).unwrap();
+        assert_eq!(store.read_data("recovery-tab-a_1-2").unwrap(), expected);
+        for (field, value) in [
+            ("slotId", json!("../settings")), ("slotId", json!("..\\links")),
+            ("slotId", json!("")), ("slotId", json!("legacy")), ("slotId", json!("x".repeat(81))),
+            ("name", json!("🛠".repeat(81))), ("savedAt", json!(-1)), ("savedAt", json!(1.5)),
+            ("savedAt", json!(9_007_199_254_740_992u64)), ("key", json!("file-access")),
+            ("sourceHandle", json!({"path":"file"})), ("projectHandle", json!({"path":"file"})),
+        ] {
+            let mut bad = meta.clone();
+            bad[field] = value;
+            assert!(store.write_recovery_utf8(format!("{bad}\ninvalid").as_bytes()).is_err());
+        }
+        for packet in [format!("{meta}"), format!("{meta}\n"), format!("{meta}{}\nx", " ".repeat(4097)),
+            "[\"a\",\"file\",1]\nx".to_string(), "{}\nx".to_string()] {
+            assert!(store.write_recovery_utf8(packet.as_bytes()).is_err());
+        }
+        let mut invalid = format!("{meta}\n").into_bytes();
+        invalid.push(0xff);
+        assert!(store.write_recovery_utf8(&invalid).is_err());
+        invalid.pop();
+        invalid.resize(invalid.len() + 64 * 1024 * 1024 + 1, 0);
+        assert!(store.write_recovery_utf8(&invalid).is_err());
+        assert_eq!(store.read_data("recovery-tab-a_1-2").unwrap(), expected);
+        assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
     }
 
     #[test]

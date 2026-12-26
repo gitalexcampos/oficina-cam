@@ -55,6 +55,28 @@ function working(h,name='Part A'){
 }
 const file=(data,name='Part.ofcam')=>({name,size:100,text:async()=>JSON.stringify(data)});
 
+// An external transfer must always allocate a fresh tab, even over a blank
+// document. A revoked receipt while flushing must leave the current tab intact.
+{
+ const h=harness(),c=h.ctx,first=c.activeProjectTabId;
+ const data={...c.captureProjectState(),name:'Incoming'};
+ const initial=c.projectRevision;
+ let checks=0;
+ const options={filename:'copy.ofcam',authorizeOpen:async()=>()=>{checks++;}};
+ assert.equal((await c.openProjectInTab(data,data.originalModel,options)).ok,true);
+ assert.equal(checks,1);assert.equal(c.projectTabs.length,2);assert.notEqual(first,c.activeProjectTabId);
+ assert.equal(c.projectFileHandle,null);assert.equal(c.linkedSTLHandle,null);
+ await c.activateProjectTab(first);assert.equal(c.projectRevision,initial);
+ const result=working(h);c.editingDirty=true;c.projectAutosaveEnabled=true;
+ let valid=true;
+ h.flush=async()=>{valid=false;};
+ await assert.rejects(c.openProjectInTab(data,data.originalModel,{...options,authorizeOpen:async()=>()=>{
+  if(!valid)throw Error('revoked');
+ }}),/revoked/);
+ assert.equal(c.projectTabs.length,2);assert.equal(c.activeProjectTabId,first);assert.equal(c.result,result);
+ assert.equal(c.editingDirty,true);assert.equal(c.projectDirty,true);assert.equal(c.projectTabsBusy,false);
+}
+
 // Switching documents must not upgrade a legacy 2D draft or share its load,
 // motion, manual helix, circular-pass flag or previous conventional stepover.
 {

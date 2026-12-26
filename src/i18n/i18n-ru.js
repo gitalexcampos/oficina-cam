@@ -2490,6 +2490,7 @@ export const I18N_RU = {
  "Arquivo não vinculado.": "Файл не связан с проектом.",
  "Identificador da cópia de recuperação inválido.": "Недопустимый идентификатор копии для восстановления.",
  "Índice de recuperação inválido.": "Недопустимый индекс восстановления.",
+ "Limite de cópias de recuperação atingido.": "Достигнуто максимальное число копий для восстановления.",
  "Voltar ao projeto": "Вернуться к проекту",
  "A seleção contém uma cadeia aberta ou ambígua. Selecione novamente.": "В выборке есть разомкнутая или неоднозначная цепочка. Повторите выбор.",
  "O contorno da seleção não possui uma região interna válida.": "Выбранный контур не образует допустимую внутреннюю область.",

@@ -37,7 +37,7 @@ export function motionDisplayParts(segment,result){
 // joining sampled vertices, which would invent chords across skipped curves.
 // Reserve visible examples of each category, preferentially retaining the less
 // numerous entries and transfers. The caller can cache this immutable result.
-export function toolpathDisplay(result,maxSegments=40000){
+export function toolpathDisplay(result,maxSegments=40000,refs=null){
  if(!Number.isFinite(maxSegments)||maxSegments<0)throw Error('Limite de segmentos da visualização inválido.');
  maxSegments=Math.floor(maxSegments);
  const kinds=['entry','travel','cut'],counts={entry:0,travel:0,cut:0};
@@ -51,10 +51,15 @@ export function toolpathDisplay(result,maxSegments=40000){
   for(const kind of ['cut','entry','travel']){const extra=Math.min(remaining,counts[kind]-budgets[kind]);budgets[kind]+=extra;remaining-=extra;}
  }
  const seen={entry:0,travel:0,cut:0},taken={entry:0,travel:0,cut:0};
- for(const segment of simulationMotionSegments(result))for(const part of motionDisplayParts(segment,result)){
-  const kind=part.kind,index=seen[kind]++,budget=budgets[kind];if(!budget)continue;
-  const wanted=budget===1?0:Math.floor(taken[kind]*(counts[kind]-1)/(budget-1));
-  if(taken[kind]<budget&&index===wanted){segments.push(part);taken[kind]++;}
+ let motionIndex=-1;
+ for(const segment of simulationMotionSegments(result)){
+  motionIndex++;
+  for(const part of motionDisplayParts(segment,result)){
+   const kind=part.kind,index=seen[kind]++,budget=budgets[kind];if(!budget)continue;
+   const wanted=budget===1?0:Math.floor(taken[kind]*(counts[kind]-1)/(budget-1));
+   if(taken[kind]<budget&&index===wanted){segments.push(part);refs?.indices.push(motionIndex);taken[kind]++;}
+  }
  }
+ if(refs)refs.motionCount=motionIndex+1;
  return {segments,count,simplified:segments.length<count};
 }

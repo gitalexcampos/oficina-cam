@@ -1,3 +1,4 @@
+import {createCalculationJobs} from '../../../src/application/calculation-jobs.js';
 import {remapConfigurationRegions} from '../../../src/projects/configuration-cad-update.js';
 import {MODEL_MAX_BYTES,modelFileFormat} from '../../../src/importers/model-import.js';
 import {machineHolderResultMatches} from '../../../src/machines/machine-tool.js';
@@ -42,7 +43,7 @@ const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const cavity={planeZ:-1,seed:[3,3],loops:[[[1,1],[5,1],[5,5],[1,5]]],bounds:{min:[1,1],max:[5,5]}};
 function harness(names){
  const nodes=new Map(),messages=[],workers=[],calls=[];
- const context={fixtureManager:null,validateFixtures,
+ const context={calculationJobs:createCalculationJobs(),fixtureManager:null,validateFixtures,
   entries:[],editingId:null,editingDirty:false,draftPending:false,selectedOperationId:null,simulationPanelOpen:false,nextOperationId:1,result:null,worker:null,cavityWorker:null,
   projectSource:null,linkedSTLHandle:null,projectFileHandle:null,projectAutosaveEnabled:false,projectDirty:false,projectRestoring:false,projectIOBusy:false,projectIOVersion:0,recalculationRun:null,recalculationProgress:null,
   projectDefaultParameters:{...base,faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3,taperAngle:4.18},

@@ -1814,6 +1814,7 @@ export const I18N_TR = {
  "Arquivo não vinculado.":"Dosya bağlı değil.",
  "Identificador da cópia de recuperação inválido.":"Kurtarma kopyası kimliği geçersiz.",
  "Índice de recuperação inválido.":"Geçersiz kurtarma dizini.",
+ "Limite de cópias de recuperação atingido.":"Kurtarma kopyası sınırına ulaşıldı.",
  "Voltar ao projeto":"Projeye dön",
  "A seleção contém uma cadeia aberta ou ambígua. Selecione novamente.":"Seçim açık veya belirsiz bir zincir içeriyor. Yeniden seçin.",
  "O contorno da seleção não possui uma região interna válida.":"Seçili konturun geçerli bir iç bölgesi yok.",

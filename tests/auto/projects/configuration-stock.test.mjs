@@ -1,4 +1,8 @@
-import {setupOutputJobs,setupHistory,invalidateStockSessions,markSetupResult,configurationWorkMessage} from '../../../src/projects/configuration-work.js';
+import {setupOutputJobs,setupHistory,invalidateStockSessions,markSetupResult,configurationWorkMessage,checkSetupOrder,projectStockStamp,checkStockSequence,updatedSetupBook} from '../../../src/projects/configuration-work.js';
+import {createConfigurationBook,changeConfiguration} from '../../../src/projects/project-configurations.js';
+import {createProjectDraft} from '../../../src/application/project-draft.js';
+import {createPlanarWallClearance} from '../../../src/cam/2d/planar-wall-clearance.js';
+import {createMCPApplication} from '../../../src/desktop/mcp-app.js';
 import {setupProgramLines} from '../../../src/postprocessors/setup-program.js';
 import {defaultMachineProfile} from '../../../src/machines/machine-profile.js';
 import {validateFixtures} from '../../../src/safety/fixtures.js';
@@ -221,4 +225,128 @@ test('stock provenance cannot fill a missing local cut and errors identify the s
  assert.throws(()=>createProgram([first,second]),/omite/);
  const labels=['pt','en','es','fr','de','it','ru','tr'].map(lang=>configurationWorkMessage({code:'stockRecalculate',setupName:'Frente',operationName:'R2'},lang));
  assert.equal(new Set(labels).size,8);assert.ok(labels.every(t=>t.startsWith('Frente · R2 · ')));
+});
+
+function stockChain(){
+ const jobs=['A','B','C','D'].map((id,i)=>setup(id,{originPoint:i},3+i*2));
+ const [a,b,c,d]=jobs;
+ const model={size:[20,14,5],triangles:[[0,0,-5,20,0,-5,20,14,-5],[0,0,-5,20,14,-5,0,14,-5]]};
+ for(const job of jobs){
+  Object.assign(job.document,{originalModel:model,machine:defaultMachineProfile(),postProcessor:'mach3',fixtures:[],draft:{}});
+  job.entries[0].parameters=structuredClone(job.entries[0].result.p);
+  job.entries[0].selected=true;
+ }
+ const book={...createConfigurationBook(),activeId:'B',items:jobs.map((job,i)=>({
+  id:job.id,name:job.name,stockFrom:[null,'A','B',null][i],session:job,state:job.document
+ }))};
+ const incoming=setupHistory(book,b);
+ markSetupResult(b.entries[0].result,incoming);
+ const p={...b.entries[0].parameters,operation:'adaptive3d',restMachining:true,diameter:2,step:.5,depth:2,
+  allowance:0,meshMode:'adaptive',meshTolerance:.1,adaptiveLoad:.5,adaptiveFineStep:0,adaptiveHelixDiameter:.8,adaptiveRampAngle:5};
+ const rest=generate(model,p,()=>{},prepareMachiningContext(p,[...incoming.previous,...b.entries]));
+ const operation={id:2,name:'REST',toolNumber:2,parameters:p,selected:true};
+ b.document.operations.push(operation);
+ b.entries.push({...operation,result:markSetupResult(rest,incoming,b.entries)});
+ book.activeId='C';
+ const history=()=>setupHistory(book,c);
+ markSetupResult(c.entries[0].result,history());
+ const output=(ids=['C','B','A'])=>setupOutputJobs(book,c,ids,'mach3',c.document.machine);
+ return {a,b,c,d,book,history,output,rest};
+}
+
+test('physical stock has project, setup, operation and result identity independent of labels and output selection',()=>{
+ const {book,a,b,c,d,history,output,rest}=stockChain();
+ const [A,B,C,D]=book.items,stamp=history().stamp;
+ assert.deepEqual(rest.restMachining.sourceOperationIds,['setup/A/1',1]);
+ assert.deepEqual(history().previous.map(e=>e.id),['setup/A/1','setup/B/1','setup/B/2']);
+ const original=output();
+ assert.deepEqual(original.map(j=>j.program.operations.map(e=>e.id)),[[1],[1,2],[1]]);
+ const renamed=changeConfiguration(book,{action:'rename',id:'A',name:'Front'}).next;
+ const moved=updatedSetupBook(renamed,{workOffset:'G57',stockFrom:'B'},'C','mach3');
+ assert.equal(setupHistory(moved,c).stamp,stamp);
+ assert.equal(setupOutputJobs(moved,c,['A','B','C'],'mach3',c.document.machine).at(-1).workOffset,'G57');
+ a.entries[0].name='Facing';a.entries[0].selected=false;
+ assert.equal(history().stamp,stamp);
+ assert.throws(output);
+ a.entries[0].selected=true;b.entries[0].selected=false;
+ assert.equal(history().stamp,stamp);
+ assert.throws(output,{code:'stockMissing'});
+ assert.equal(createProgram([b.entries[1]]).operations.length,1,'isolated manual REST keeps its starting stock');
+ b.entries[0].selected=true;
+ assert.throws(()=>output(['B','C']),{code:'stockMissing'});
+ assert.throws(()=>setupHistory({...book,stockScope:createConfigurationBook().stockScope},c),{code:'stockRecalculate'});
+ const keep=d.entries[0].result;
+ book.activeId='A';delete A.state;delete A.session;
+ invalidateStockSessions(book,a.entries);assert.equal(B.session,b);assert.equal(C.session,c);
+ a.entries[0].parameters.diameter++;
+ invalidateStockSessions(book,a.entries);
+ assert.equal(B.session,undefined);assert.equal(C.session,undefined);
+ assert.equal(C.state,c.document);assert.equal(D.session,d);assert.equal(D.session.entries[0].result,keep);
+ assert.equal(D.session.entries[0].result.paths,keep.paths);
+});
+
+test('wrong order, unknown sources and unverifiable REST stock never become evidence through a setup link',()=>{
+ for(const rows of [[{id:'A'},{id:'A',stockFrom:'A'}],[{id:'A',stockFrom:'B'},{id:'B',stockFrom:'A'}],
+  [{id:'A',stockFrom:'missing'}],[{id:'B',stockFrom:'A'},{id:'A'}]])assert.throws(()=>checkSetupOrder(rows),{code:'stockOrder'});
+ const {a,b,c,book,history,output,rest}=stockChain();
+ const ids=rest.restMachining.sourceOperationIds;
+ for(const wrong of [[1,ids[0]],[ids[0]],[1,1],[ids[0],2],['setup/D/1',1],[]]){
+  rest.restMachining.sourceOperationIds=wrong;
+  assert.throws(history,{code:'stockMissing'});assert.throws(output,{code:'stockMissing'});
+ }
+ rest.restMachining.sourceOperationIds=ids;
+ const grid=rest.restStock;rest.restStock={};assert.throws(history,{code:'stockMissing'});rest.restStock=grid;
+ const result=b.entries[0].result;
+ b.entries[0].result=structuredClone(result);
+ assert.throws(history,{code:'stockMissing'});
+ b.entries[0].result=result;
+ const incoming=setupHistory(book,c,book.items[1]);
+ assert.throws(()=>checkStockSequence(b.entries,incoming,[...b.entries].reverse()),{code:'stockOrder'});
+ a.entries[0].parameters.step++;
+ assert.throws(history,{code:'stockRecalculate'});
+});
+
+test('inactive consumer draft rechecks its own transitive source on worker return and publication',async()=>{
+ const {book,a,b,c,d}=stockChain();
+ book.activeId='D';
+ const row=book.items[2],doc=c.document,base=c.entries;
+ let commits=0;
+ const state=()=>({...doc,id:'tab',setupId:'C',activeSetupId:'D',active:false,identity:book,revision:3,entries:base,
+  model:doc.originalModel,setups:book.items,stockStamp:projectStockStamp(book,row,d.entries,d.document),
+  stockHistory:()=>setupHistory(book,d,row)});
+ const draft=()=>createProjectDraft({state,publish:()=>commits++},{projectId:'tab',setupId:'C',expectedRevision:3},
+  {session:{},generation:1,valid:()=>true});
+ const attempt=draft(),prior=a.entries[0].result;
+ await assert.rejects(attempt.calculate(attempt.ticket,1,async()=>{
+  a.entries[0].result=structuredClone(prior);
+  return structuredClone(base[0].result);
+ }),{code:'REVISION_CONFLICT'});
+ a.entries[0].result=prior;
+ const second=draft(),key=second.propose(second.ticket,[1]);
+ b.document.setup.originPoint++;
+ assert.throws(()=>second.apply(key),{code:'REVISION_CONFLICT'});
+ assert.equal(commits,0);assert.equal(c.entries,base);
+});
+
+test('only a wall check that used a stock grid requires its hidden cuts in an assisted simulation',async()=>{
+ const {document,entries}=setup('A'),first=entries[0];
+ const p={...first.parameters,operation:'contours2d',contourHeight:'lower',flute:1,allowance:0};
+ const guard=createPlanarWallClearance(document.originalModel,p,{previousOperations:entries});
+ const finish={id:2,toolNumber:2,selected:true,name:'Wall',parameters:p};
+ function cut(z){
+  guard.level(z);
+  finish.result=markSetupResult({...first.result,p,restStock:guard.stock(),contours:{wallClearance:guard.summary()}},null,entries);
+ }
+ cut(-.5);
+ assert.equal(finish.result.restStock,undefined);
+ checkStockSequence([first,finish],null,[finish]);
+ cut(-2.5);
+ assert.ok(finish.result.restStock.heights.length);
+ checkStockSequence([first,finish],null);
+ assert.throws(()=>checkStockSequence([first,finish],null,[finish]),{code:'stockMissing'});
+ const s={id:'tab',active:true,revision:1,entries:[first,finish]};
+ let opened=false;
+ const api=createMCPApplication({state:()=>s,busy:()=>null,simulation:()=>{opened=true;}});
+ const reply=await api.call('show_simulation',{projectId:s.id,expectedRevision:1},{allowChanges:true});
+ assert.equal(reply.structuredContent.error.code,'stockMissing');assert.equal(opened,false);
 });

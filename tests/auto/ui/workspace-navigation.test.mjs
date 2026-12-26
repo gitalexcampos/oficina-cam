@@ -344,10 +344,21 @@ assert.equal(reliefEdits,1);assert.equal(refreshes.length,2);
 {
  const nodes=new Map(),events={},focuses=[];let opens=0,closes=0,cancels=0;
  const node=id=>{if(!nodes.has(id))nodes.set(id,{id,hidden:false,textContent:'',parentElement:null,focus(){focuses.push(id);}});return nodes.get(id);};
- const anchor={isConnected:true,focus(){focuses.push('trigger');}},dialog={open:false,dataset:{},showModal(){this.open=true;opens++;},close(){this.open=false;closes++;},addEventListener(type,handler){events[type]=handler;}},actions={children:[],prepend(child){child.parentElement=this;this.children.unshift(child);}};
+ const anchor={isConnected:true,focus(){focuses.push('trigger');}},dialog={open:false,dataset:{},showModal(){this.open=true;opens++;},close(){this.open=false;closes++;},addEventListener(type,handler){assert.ok(!events[type],type);events[type]=handler;}},actions={children:[],prepend(child){child.parentElement=this;this.children.unshift(child);}};
  const close=node('recalc-dialog-close'),cancel=node('project-cancel');cancel.onclick=()=>cancels++;
- const c={recalcState:null,recalcReturnFocus:null,recalcDialog:dialog,recalcActions:actions,recalcClose:close,$:node,document:{activeElement:anchor}};vm.createContext(c);vm.runInContext([functionSource('closeRecalculationProgress'),functionSource('syncRecalculationProgress')].join('\n'),c);
- const bindings=source.split('\n').filter(line=>line.startsWith(' recalcClose.onclick=')||line.startsWith(" recalcDialog.addEventListener("));assert.equal(bindings.length,3);vm.runInContext(bindings.join('\n'),c);
+ // Run the original dialog setup and registrations together, including the
+ // accessibility attributes and movement of the existing progress view.
+ const progress=element(),body=element(),dialogStart=source.search(/\bconst\s+recalcDialog\s*=/);
+ assert.ok(dialogStart>=0&&dialogStart<menuStart);
+ Object.assign(dialog,{attributes:{},setAttribute(name,value){this.attributes[name]=value;},
+  querySelector(selector){assert.equal(selector,'.recalc-dialog-actions');return actions;},
+  insertBefore(child,before){this.inserted=[child,before];}});
+ const c=vm.createContext({recalcProgress:progress,$:node,document:{activeElement:anchor,body},
+  make(tag){assert.equal(tag,'dialog');return dialog;},recalculationNavigation:()=>({stop(){}}),closeContextMenu(){},activeGrouping:null});
+ vm.runInContext(source.slice(dialogStart,menuStart),c);
+ assert.equal(body.children[0],dialog);assert.equal(dialog.attributes['aria-labelledby'],'recalc-dialog-title');assert.equal(dialog.attributes['aria-describedby'],'recalc-progress-label');
+ assert.equal(dialog.inserted[0],progress);assert.equal(dialog.inserted[1],actions);
+ assert.deepEqual(Object.keys(events).sort(),['cancel','keydown']);assert.equal(typeof close.onclick,'function');
  c.syncRecalculationProgress(null);assert.equal(opens,0);assert.equal(cancel.hidden,true);assert.equal(cancel.parentElement,actions);assert.equal(actions.children.length,1,'the original cancellation button is moved once');
  c.syncRecalculationProgress({state:'running',completed:0,total:2,label:'Desbaste',message:'Preparando cálculo…'});assert.equal(dialog.open,true);assert.equal(opens,1);assert.equal(close.hidden,true);assert.equal(cancel.hidden,false);assert.equal(node('recalc-dialog-title').textContent,'Recalculando percursos');assert.equal(node('recalc-dialog-count').textContent,'0 de 2 operações processadas');assert.equal(focuses.at(-1),'project-cancel');
  const key={key:'Escape',preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}};events.keydown(key);assert.equal(key.prevented,true);assert.equal(key.stopped,true);assert.equal(dialog.open,true);assert.equal(cancels,0,'Escape cannot hide or cancel active computation');
@@ -356,17 +367,54 @@ assert.equal(reliefEdits,1);assert.equal(refreshes.length,2);
  c.syncRecalculationProgress({state:'done',completed:2,total:2,message:'Percursos atualizados.'});assert.equal(dialog.open,true);assert.equal(cancel.hidden,true);assert.equal(close.hidden,false);assert.equal(node('recalc-dialog-title').textContent,'Percursos atualizados');assert.equal(focuses.at(-1),'recalc-dialog-close');close.onclick();assert.equal(dialog.open,false);assert.equal(closes,1);assert.equal(focuses.at(-1),'trigger');
  c.syncRecalculationProgress({state:'done',completed:2,total:2,message:'Percursos atualizados.'});assert.equal(dialog.open,false);assert.equal(opens,1,'a render after dismissal does not reopen an old result');
  for(const state of ['cancelled','error']){c.syncRecalculationProgress({state:'running',completed:0,total:1});assert.equal(dialog.open,true);cancel.onclick();assert.equal(cancels,state==='cancelled'?1:2,'the moved cancel button retains its handler');c.syncRecalculationProgress({state,completed:0,total:1});assert.equal(dialog.open,true);assert.equal(cancel.hidden,true);assert.equal(close.hidden,false);assert.equal(dialog.dataset.state,state);events.cancel({preventDefault(){}});assert.equal(dialog.open,false);c.syncRecalculationProgress({state,completed:0,total:1});assert.equal(dialog.open,false);}
- anchor.hidden=true;c.syncRecalculationProgress({state:'running',completed:0,total:1});assert.equal(dialog.open,true);c.syncRecalculationProgress(null);assert.equal(dialog.open,false,'opening/resetting a project clears stale progress');assert.equal(c.recalcState,null);assert.equal(focuses.at(-1),'tree-model','a trigger hidden after completion falls back to a visible tree control');
- assert.match(source,/recalcDialog\.setAttribute\('aria-labelledby','recalc-dialog-title'\)/);assert.match(source,/recalcDialog\.setAttribute\('aria-describedby','recalc-progress-label'\)/);assert.match(source,/recalcDialog\.insertBefore\(recalcProgress,recalcActions\)/,'the original progress view lives inside the popup');
+ anchor.hidden=true;c.syncRecalculationProgress({state:'running',completed:0,total:1});assert.equal(dialog.open,true);c.syncRecalculationProgress(null);assert.equal(dialog.open,false,'opening/resetting a project clears stale progress');assert.equal(vm.runInContext('recalcState',c),null);assert.equal(focuses.at(-1),'tree-model','a trigger hidden after completion falls back to a visible tree control');
 }
 {
  let refreshes=0;ctx.machineLibrary={refresh(){refreshes++;}};ctx.sets.setup={title:'Configuração da montagem',pages:['machine']};ctx.pages.machine={label:'Máquina',node:{...element(),id:'panel-machine'}};
  ctx.open('setup','machine',{force:true});assert.equal(ctx.pages.machine.node.hidden,false);assert.equal(refreshes,1);assert.equal(operationFooter.hidden,true);assert.equal(tabs.children[0].dataset.page,'machine');
- assert.match(source,/if\(machineLibrary\)page\('machine','Máquina',machineLibrary\.element\)/);
- const declarations=source.split('\n').find(line=>line.startsWith(' const sets='));assert.ok(declarations);
- for(const fixtures of [null,{}])for(const machineLibrary of [null,{}]){
-  const actual=vm.runInNewContext(declarations+'\nsets.setup.pages',{fixtures,machineLibrary,presetLibrary:null});
+ const registration=source.match(/\bpage\s*\(\s*['"]orientation['"][\s\S]*?(?=\bconst\s+strategy\s*=)/)?.[0];
+ const declarations=source.match(/\bconst\s+sets\s*=\s*\{[\s\S]*?\}\s*;/)?.[0];
+ assert.ok(registration&&declarations);
+ for(const fixtures of [null,{element:element()}])for(const machineLibrary of [null,{element:element()}]){
+  const pages={};
+  const actual=vm.runInNewContext(registration+declarations+'\nsets.setup.pages',{fixtures,machineLibrary,presetLibrary:null,pages,
+   q:element,$:()=>({closest:element}),page(id,label,node){pages[id]={label,node};}});
+  assert.equal(Object.hasOwn(pages,'machine'),!!machineLibrary);
+  if(machineLibrary){assert.equal(pages.machine.label,'Máquina');assert.equal(pages.machine.node,machineLibrary.element);}
   assert.deepEqual(Array.from(actual),['orientation','origin','stock',...(fixtures?['fixtures']:[]),...(machineLibrary?['machine']:[])],'optional fixtures and machine tabs retain setup order');
+ }
+ // Run the actual registration guard and tab list for each distribution.
+ // Opening Preferences must never start the installer, even on supported hosts.
+ const pluginRegistration=source.match(/\bconst\s+pluginSettings\s*=[\s\S]*?(?=\basync\s+function\s+showPlugins\s*\()/)?.[0];
+ assert.ok(pluginRegistration);
+ for(const [protocol,desktop,portable,available] of [
+  ['https:',false,false,true],['tauri:',true,false,true],['http:',false,false,false],
+  ['file:',false,true,false],['https:',false,true,false]
+ ]){
+  const pages={project:ctx.pages.project};
+  const settings=vm.runInNewContext(pluginRegistration+declarations+'\nsets.project',{
+   fixtures:null,machineLibrary:null,presetLibrary:null,pages,location:{protocol},
+   __TAURI__:desktop?{core:{invoke(){assert.fail('unexpected IPC');}}}:undefined,
+   $:id=>id==='portable-rotary'&&portable,make:element,
+   page(id,label,node){pages[id]={label,node:{...node,id:'panel-'+id}};}
+  });
+  const expected=available?['project','plugins']:['project'];
+  assert.deepEqual(Array.from(settings.pages),expected);
+  assert.equal(Object.hasOwn(pages,'plugins'),available);
+  let opened=0;
+  ctx.showPlugins=()=>{opened++;};
+  ctx.sets.project=settings;
+  if(available)ctx.pages.plugins=pages.plugins;
+  else delete ctx.pages.plugins;
+  ctx.open('project',undefined,{force:true});
+  assert.deepEqual(tabs.children.map(tab=>tab.dataset.page),expected);
+  assert.equal(opened,0);
+  if(available){
+   tabs.children[1].onclick();
+   assert.equal(opened,1);assert.equal(ctx.pages.plugins.node.hidden,false);assert.equal(ctx.pages.project.node.hidden,true);
+   tabs.children[0].onclick();
+   assert.equal(ctx.pages.plugins.node.hidden,true);assert.equal(ctx.pages.project.node.hidden,false);
+  }
  }
 }
 console.log('Workspace navigation: guarded panels, geometry context, new-operation delegation, direct Save delegation, model refresh, viewport dimensions, context actions, disabled states, keyboard/focus, operation-return guards, saved-strategy presentation, machine setup and recalculation popup lifecycle OK.');

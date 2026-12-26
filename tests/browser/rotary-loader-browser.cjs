@@ -11,6 +11,48 @@ const assets=['rotary-avoidance.js','rotary-collisions.js','rotary-geometry.js',
 function hasRotaryStyle(){
  return Array.from(document.styleSheets).some(sheet=>Array.from(sheet.cssRules).some(rule=>rule.selectorText==='#rotary-settings'));
 }
+// Observe requests even if the optional loader catches a missing resource.
+function observeOptionalLoads(page){
+ const unexpected=[];
+ page.on('request',request=>{
+  const name=new URL(request.url()).pathname.split('/').pop();
+  if(/^(?:mcp-(?:model-input|xyz-policy)|plate-.*|plugin-(?:worker|object-worker|runtime|abi|cuts|rotary|connectors))\.js$/.test(name))unexpected.push(name);
+ });
+ return ()=>assert.deepEqual(unexpected,[],'manual XYZ loaded an optional execution module');
+}
+async function checkManualOutput(page){
+ await page.evaluate(()=>document.getElementById('demo-faces').click());
+ await page.locator('.ribbon [data-cam-help="face"]').click();
+ await page.locator('#generate').click();
+ await page.waitForFunction(()=>!worker&&result?.paths.length>0,null,{timeout:20000});
+ const nc=await page.evaluate(async()=>{
+  const tab=activeProjectTab(),before=tab.configurationBook;
+  // Only the dependency header changes here. Keep the actual calculated
+  // operation and a previously obtained legacy export target throughout.
+  const previous={id:'locked',externalOperation:{calculation:{packageId:'org.example.locked'}}};
+  const active={id:before?.activeId??tab.id,workOffset:activeWorkOffset()};
+  tab.configurationBook={...before,activeId:active.id,items:[previous,active]};
+  try{
+   const target=exportTarget(),legacy=()=>[...exportLines(target)].join('\n');
+   const staged=await checkedOutputTarget(false),text=await staged.blob.text();
+   if(legacy()!==text)throw Error('legacy program mismatch');
+   const denied=async(action,code)=>{
+    try{await action();}catch(error){if(error.code===code)return;throw error;}
+    throw Error('stale output accepted');
+   };
+   active.stockFrom=previous.id;
+   await denied(staged.check,'OUTPUT_CHANGED');
+   await denied(legacy,'NC_ACCESS_DENIED');
+   for(const preview of [true,false])await denied(()=>checkedOutputTarget(preview),'NC_ACCESS_DENIED');
+   delete active.stockFrom;
+   if((await checkedOutputTarget(true)).text!==text)throw Error('independent output changed');
+   return text;
+  }finally{tab.configurationBook=before;}
+ });
+ assert.match(nc,/^M30\b/m);
+ assert.doesNotMatch(nc,/^G0?[01]\b[^\n]*\s[AB][-+\d.]/m);
+ return nc;
+}
 // The ball-contact solver is a separate cancellable worker even after the
 // indexed setup UI is loaded. Exercise all three delivery formats.
 async function checkSurfaceWorker(page,desktop=false){
@@ -52,7 +94,7 @@ async function checkSurfaceWorker(page,desktop=false){
 async function mainTest(browser,{html=main,offline=false,fail=false,measure=false}={}){
  const ctx=await browser.newContext({offline,reducedMotion:'reduce',viewport:{width:1366,height:768}});
  try{
-  const page=await ctx.newPage(),downloads=[],errors=[];
+  const page=await ctx.newPage(),downloads=[],errors=[],idle=observeOptionalLoads(page);
   page.on('pageerror',err=>errors.push(err.message));
   await page.addInitScript(()=>{
    new MutationObserver(()=>{
@@ -65,6 +107,7 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
    if(offline||!url.href.startsWith(address)){errors.push(url.href);return route.abort();}
    if(url.pathname==='/')return route.fulfill({body:html,contentType:'text/html; charset=utf-8'});
    const name=url.pathname.slice(1);
+   if(/^plugin-(?:service|catalog|store|package)\.js$/.test(name))return route.fulfill({path:path.join(site,name),contentType:'text/javascript'});
    if(!['rotary-surface.js','rotary-rest.js'].includes(name)&&!assets.includes(name))return route.fulfill({status:404});
    downloads.push(name);
    if(fail&&name==='rotary-nc.js'&&!url.searchParams.has('retry'))return route.fulfill({status:503});
@@ -77,13 +120,16 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
   assert.equal(await page.evaluate(hasRotaryStyle),false);
   assert.deepEqual(errors,[]);
   if(measure)return page.evaluate(()=>window.startupTime);
-  if(!fail&&!offline){
-   await page.evaluate(()=>document.getElementById('demo-faces').click());
-   await page.locator('.ribbon [data-cam-help="face"]').click();
-   await page.locator('#generate').click();
-   await page.waitForFunction(()=>!worker&&result?.paths.length>0,null,{timeout:20000});
-   assert(await page.evaluate(()=>!Array.from(exportLines(exportTarget())).some(l=>/^G[01] A/.test(l))));
+  assert.equal(await page.locator('#panel-plugins').count(),offline?0:1);
+  assert.equal(await page.locator('#mcp-settings').count(),0);
+  idle();
+  let nc;
+  if(!fail){
+   nc=await checkManualOutput(page);
    assert.deepEqual(downloads,[],'XYZ machining or export fetched a rotary asset');
+   idle();
+  }
+  if(!fail&&!offline){
    await page.evaluate(async()=>{await newProjectTab();});
    await page.locator('#ribbon-four-axis').click();
    assert.deepEqual(downloads,[],'opening the workbench selector fetched a rotary asset');
@@ -117,6 +163,7 @@ async function mainTest(browser,{html=main,offline=false,fail=false,measure=fals
    assert.equal(downloads.filter(x=>x==='rotary-rest.js').length,offline?0:1);
   }
   console.log('PASS:',offline?'portable offline':fail?'failed request and retry':'web, first use only',exports.length,'exports');
+  return nc;
  }finally{await ctx.close();}
 }
 async function desktopTest(browser,dir){
@@ -125,7 +172,7 @@ async function desktopTest(browser,dir){
  const csp=require('../../src-tauri/tauri.conf.json').app.security.csp;
  const ctx=await browser.newContext({reducedMotion:'reduce'});
  try{
-  const page=await ctx.newPage(),downloads=[],files=new Set(fs.readdirSync(dir));
+  const page=await ctx.newPage(),downloads=[],files=new Set(fs.readdirSync(dir)),idle=observeOptionalLoads(page);
   await page.route('**/*',route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1)||'index.html';
    if(!url.href.startsWith(address)||!files.has(file))return route.abort();
@@ -139,6 +186,7 @@ async function desktopTest(browser,dir){
   assert.equal(await page.evaluate(hasRotaryStyle),false);
   await page.locator('#ribbon-four-axis').click();
   assert.deepEqual(downloads,[]);
+  idle();
   await page.locator('#workbench-indexed').click();
   const settings=page.locator('#panel-stock #rotary-settings');
   await settings.waitFor({state:'visible',timeout:15000});
@@ -157,9 +205,9 @@ async function desktopTest(browser,dir){
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CAM_BROWSER,headless:true,args:['--enable-unsafe-swiftshader']});
  try{
-  await mainTest(browser);
+  const web=await mainTest(browser);
   await mainTest(browser,{fail:true});
-  await mainTest(browser,{offline:true});
+  assert.ok(await mainTest(browser,{offline:true})===web,'portable and web facing NC differ');
   if(process.argv[5])await desktopTest(browser,path.resolve(process.argv[5]));
   if(prev){
    const sample=[[],[]],count=7;

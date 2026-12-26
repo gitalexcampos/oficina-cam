@@ -163,3 +163,29 @@ console.log('PASS: English default, saved PT/EN/ES/DE/IT/FR/RU/TR preferences, i
  stop();
  console.log('PASS: Setup offset updates across languages, preserving protected names and NC text.');
 }
+
+{
+ const view=harness(),field=view.add('input','').e;
+ const stop=initI18n({root:view.doc,storage:view.storage});
+ const notify=()=>view.observers[0].callback([{type:'attributes',target:field}]);
+ const attributes=['title','aria-label','aria-description','placeholder','data-tooltip'];
+ for(const name of attributes){
+  field.setAttribute(name,'Calcular percurso');notify();
+  assert.equal(field.getAttribute(name),'Calculate toolpath',name+' added after initialization');
+ }
+ for(const name of attributes){
+  field.removeAttribute(name);notify();
+  assert.equal(field.getAttribute(name),null);
+  // The new source is identical to the old English output.
+  field.setAttribute(name,'Calculate toolpath');notify();
+  setLanguage('pt',{persist:false});
+  assert.equal(field.getAttribute(name),'Calculate toolpath',name+' must forget the removed source');
+  for(const other of attributes)if(other!==name)assert.equal(field.getAttribute(other),'Calcular percurso',other+' retains its source');
+  field.setAttribute(name,'Calcular percurso');notify();setLanguage('en',{persist:false});
+ }
+ for(const name of attributes)field.removeAttribute(name);
+ notify();setLanguage('pt',{persist:false});
+ for(const name of attributes)assert.equal(field.getAttribute(name),null);
+ stop();
+ console.log('PASS: Adding, removing and replacing translated attributes preserves independent sources.');
+}

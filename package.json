@@ -22,6 +22,7 @@
     "test:importers": "node --test --test-concurrency=1 \"tests/auto/importers/*.test.mjs\"",
     "test:kernel": "node --test --test-concurrency=1 \"tests/auto/kernel/*.test.mjs\"",
     "test:machines": "node --test --test-concurrency=1 \"tests/auto/machines/*.test.mjs\"",
+    "test:plugins": "node --test --test-concurrency=1 \"tests/auto/core/plugin-*.test.mjs\" tests/auto/projects/plugin-recovery.test.mjs tests/auto/kernel/cam-core-loader.test.mjs tests/auto/postprocessors/local-output.test.mjs",
     "test:manual": "node --test --test-concurrency=1 \"tests/auto/manual/*.test.mjs\"",
     "test:mcp": "node --test --test-concurrency=1 \"tests/auto/mcp/*.test.mjs\"",
     "test:postprocessors": "node --test --test-concurrency=1 \"tests/auto/postprocessors/*.test.mjs\"",

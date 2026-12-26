@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {reviewDraft} from '../../../src/desktop/mcp-plan-review.js';
 import {createMCPController,installMCPUI,mcpClientConfiguration} from '../../../src/desktop/mcp-desktop.js';
 import {createDesktopBridge} from '../../../src/desktop/desktop.js';
 import {setLanguage} from '../../../src/i18n/i18n.js';
@@ -90,6 +91,57 @@ function uiHarness({initial=status(),writeText=async()=>{},handlers={call:async(
  const desktop={getMCPHandlers:()=>handlers,mcpStatus:async()=>{calls.push(['status']);return {...native};},mcpConfigure:async options=>{calls.push(['configure',options]);if(configureError)throw configureError;native={...native,...options,running:options.enabled,url:`http://127.0.0.1:${options.port}/mcp`};return {...native};},mcpRotateToken:async()=>{calls.push(['rotate']);native={...native,token:'new-test-key-for-rotation-only',error:null};return {...native};},onMCPToolCall:async fn=>{calls.push(['listen']);listener=fn;return()=>{listener=null;calls.push(['unlisten']);};},mcpClaim:async id=>{calls.push(['claim',id]);return true;},mcpComplete:async(id,value)=>{calls.push(['complete',id,value]);return true;}};
  return {nodes,doc,host,calls,copied,created,desktop,install:()=>installMCPUI(desktop,{doc,clipboard:{async writeText(value){await writeText(value);copied.push(value);}}}),emit:value=>listener?.(value),get native(){return native;},set configureError(value){configureError=value;}};
 }
+// A plan request never supplies its own approval. The modal defaults to
+// denial and a lost session closes it even if a late click follows.
+for(const language of ['pt','en','es','de','it','fr','ru','tr']){
+ setLanguage(language,{persist:false});
+ for(const mode of ['deny','revoke','cancel','accept']){
+  const {doc,nodes}=uiHarness(),make=doc.createElement,session=new AbortController();
+  doc.createElement=tag=>Object.assign(make(tag),{style:{},showModal(){this.open=true;},focus(){this.focused=true;}});
+  doc.body=doc.createElement('body');
+  const review={projectName:'Plate',baseRevision:31,draftRevision:5,stock:[80,50,10],diff:{resources:{materialId:'6061-T6',machineId:'xyz',postId:'mach3'}},
+   operations:[{toolNumber:1,toolId:'T1',assemblyId:'A1',presetId:'R6',parameters:{diameter:6,feed:1100,rpm:15000}}],
+   support:{id:'Support',top:-10,maxPenetration:2}};
+  const waiting=reviewDraft(doc,review,session.signal),dialog=nodes.get('mcpPlanReview'),approve=nodes.get('mcpPlanAccept');
+  assert.ok(dialog.open);assert.equal(nodes.get('mcpPlanDecline').focused,true);
+  approve.onclick({isTrusted:false});assert.ok(!dialog.removed);
+  if(mode==='cancel')dialog.oncancel();
+  if(mode==='revoke')session.abort();
+  if(mode==='deny')nodes.get('mcpPlanDecline').onclick();
+  approve.onclick({isTrusted:true});
+  assert.equal(await waiting,mode==='accept');assert.ok(dialog.removed);
+ }
+}
+setLanguage('en',{persist:false});
+
+// Only the desktop adapter can provide the copy prompt. A synthetic event,
+// dismissal or key rotation must never approve an outstanding request.
+{
+ const answers=[];
+ const h=uiHarness({initial:status({enabled:true,running:true}),handlers:{async call(name,args,context){
+  const ok=await context.confirmProjectCopy({projectId:'tab-a',name:'Plate',expectedRevision:31});
+  answers.push(ok);return result({ok});
+ }}});
+ const make=h.doc.createElement;h.doc.body=make('body');
+ h.doc.createElement=tag=>Object.assign(make(tag),{style:{},showModal(){this.open=true;},focus(){this.focused=true;}});
+ const ui=await h.install();
+ for(const mode of ['synthetic','cancel','accept','rotate']){
+  const pending=h.emit(request('copy-'+mode,{name:'export_project',generation:1}));
+  await settle();
+  const dialog=h.nodes.get('mcp-project-copy');
+  assert.ok(dialog.open);assert.match(dialog.attributes['aria-label'],/MCP.*CAD.*all setups/);
+  const [,details,actions]=dialog.children;
+  assert.deepEqual(details.children.map(node=>node.textContent),['Plate','ID · tab-a','Revision 31']);
+  const [remaining,deny,share]=actions.children;
+  assert.match(remaining.textContent,/^\d+ s$/);assert.equal(deny.focused,true);
+  if(mode==='rotate')await ui.controller.regenerate();
+  if(mode==='cancel')dialog.oncancel();else share.onclick({isTrusted:mode!=='synthetic'});
+  await pending;
+  assert.equal(dialog.removed,true);assert.equal(answers.at(-1),mode==='accept');
+ }
+ ui.destroy();
+}
+
 assert.equal(await installMCPUI(null,{doc:{getElementById(){throw Error('web must not touch the host');}}}),null);
 assert.equal(await installMCPUI({},{doc:{getElementById(){return null;}}}),null);
 {

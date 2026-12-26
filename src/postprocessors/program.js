@@ -102,9 +102,6 @@ export function invalidateMachiningDependencies(next,previous,changedIds=[]){
    if(usesMachiningDependencies(parameters(entry))){
     const oldBefore=previous.slice(0,savedIndex);
     if(oldBefore.length!==index||done.some((before,i)=>before.id!==oldBefore[i]?.id||changedEntry(before,oldBefore[i])))reason=usesPlanarWallStock(parameters(entry))?'Estoque das paredes alterado. Recalcule o acabamento.':'Estoque das operações anteriores alterado. Recalcule o desbaste restante.';
-   }else if(usesPreviousPlanarHeight(parameters(entry))){
-    const before=done[index-1],oldBefore=previous[savedIndex-1];
-    if((before?.id??null)!==(oldBefore?.id??null)||before&&changedEntry(before,oldBefore))reason='Altura da operação anterior alterada. Recalcule o acabamento.';
    }
   }
   if(reason){changed.add(entry.id);done.push({...entry,result:null,staleReason:reason});}else done.push(entry);
@@ -428,7 +425,7 @@ export function assertProgramMotion(program){
  assertFormSequence(sequence);
  for(const {result} of program.operations)if(result?.dovetailTrace||result?.formLateral||isLateralForm(result?.p)||['dovetail','t-slot','keyhole'].includes(result?.p?.tool))assertDovetailMotion(result);
 }
-export function* programGcodeLines(program,options={}){
+export function* programGcodeLines(program,options={},ncBatch){
  const post=getPostProcessor(options.postProcessor);
  if(post.custom){yield* customProgramLines([{program,workOffset:options.workOffset??'G54'}],post.profile,{...options,single:false});return;}
  if(extraPositioning(options)){
@@ -459,9 +456,9 @@ export function* programGcodeLines(program,options={}){
  // export before yielding any NC, including when a later operation is invalid.
  for(const entry of program.operations)if(!Number.isInteger(entry.toolNumber)||entry.toolNumber<1||entry.toolNumber>255)throw Error(`Mach3: número de ferramenta fora do intervalo 1 a 255: T${entry.toolNumber} (“${entry.name}”). Altere o número da ferramenta nessa operação antes de exportar M6.`);
  if(options.outputUnit==='in')for(const line of machProgramLines(program,post,false,options)){/* Preflight. */}
- yield* machProgramLines(program,post,false,options);
+ yield* machProgramLines(program,post,false,options,ncBatch);
 }
-function* machProgramLines(program,post,manual,{language,setupDrillDwellUnit:setupUnit,outputUnit}){
+function* machProgramLines(program,post,manual,{language,setupDrillDwellUnit:setupUnit,outputUnit},ncBatch){
  const format=ncOutputFormat({outputUnit}),raw=v=>format.inch?format.description(v):v;
  const drillDwellUnit=post.id==='mach3'?(programDwellUnit(program.operations)??setupUnit):undefined;
  const mach4=post.id==='mach4',tr=ncTranslator(language,ncProgramMessages);
@@ -503,7 +500,7 @@ function* machProgramLines(program,post,manual,{language,setupDrillDwellUnit:set
    yield* [comment('first',toolNumber),comment('select',toolNumber,post.name.toUpperCase()),`T${toolNumber}`];
   }
   // Every operation ends at the shared safe Z with M5. Only the program ends M30.
-  for(const line of postOperationLines(r,{postProcessor:post.id,language,drillDwellUnit,outputUnit},true))if(line!=='M30')yield line;
+  for(const line of postOperationLines(r,{postProcessor:post.id,language,drillDwellUnit,outputUnit},true,ncBatch))if(line!=='M30')yield line;
  }
  yield 'M30';
 }

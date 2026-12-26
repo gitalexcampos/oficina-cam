@@ -169,7 +169,7 @@ fs.mkdirSync(folder,{recursive:true});
     if(m0)await pause.check();
     if(id==='mach3')assert.equal(await page.locator('#mach3-tool-change-note').evaluate(n=>n.hidden),m0);
     const [download]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.getElementById('export').onclick())]);
-    const text=fs.readFileSync(await download.path(),'utf8').replaceAll('\r','').trim();
+    const text=fs.readFileSync(await download.path(),'utf8').replaceAll('\r','');
     const name=download.suggestedFilename();
     assert(name.endsWith('-'+id+(id.startsWith('mach')?'.tap':id==='linuxcnc'?'.ngc':'.nc')));
     const lines=text.split('\n').filter(l=>l&&!l.startsWith('('));
@@ -180,8 +180,12 @@ fs.mkdirSync(folder,{recursive:true});
     assert.equal(count(/^M0$/),m0||id==='mach4'?changes:0);
     if(m0)assert.equal(count(/^T/),0);
     assert.equal(lines.some(l=>l==='G93'),rotary);
-    const preview=await page.evaluate(()=>previewCode(exportTarget()).text);
-    assert.equal(text.startsWith(preview.trim()),true);
+    await page.locator('#code').click();
+    const dialog=page.locator('#modal[open]');
+    const preview=await dialog.locator('#modalbody pre').textContent();
+    assert.equal(preview,text.slice(0,180000),id+' rendered preview matches download');
+    assert.equal(await dialog.locator('#modalbody p.hint').isVisible(),text.length>180000);
+    await dialog.locator('#close').click();
     report.push({project:rotary?'A':'XYZ',id,m0,blocks:lines.length,stops:count(/^M0$/),M6:count(/ M6$/)});
    }
    if(!rotary&&['linuxcnc','fluidnc'].includes(id)){
