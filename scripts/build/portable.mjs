@@ -23,7 +23,7 @@ const fixturePathsModule=scopedModule('fixture-paths.js');
 const fixturesViewModule=scopedModule('fixtures-view.js');
 const fixturesUIModule=scopedModule('fixtures-ui.js');
 const fixtureManagerModule=scopedModule('fixture-manager.js',[["new Worker('./fixtures-worker.js',{type:'module'})",'new Worker(fixturesWorkerURL)']]);
-const desktop=runtimeSource('desktop.js').replaceAll('export async function','async function').replaceAll('export function','function');
+const desktop=scopedModule('recovery-index.js')+'\n'+runtimeSource('desktop.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export async function','async function').replaceAll('export function','function');
 const machineProfile=runtimeSource('machine-profile.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const machineMotion=runtimeSource('machine-motion.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function*','function*').replaceAll('export function','function').replaceAll('export const','const');
 const machineLibrary=['machine-library.js','machine-library-ui.js'].map(name=>runtimeSource(name).replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')).join('\n');

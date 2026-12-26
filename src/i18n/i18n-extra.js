@@ -1272,6 +1272,7 @@ export const I18N_EXTRA = {
  'Arquivo não vinculado.': {en:'File not linked.',es:'Archivo no vinculado.'},
  'Identificador da cópia de recuperação inválido.': {en:'Invalid recovery copy ID.',es:'Identificador de copia de recuperación no válido.'},
  'Índice de recuperação inválido.': {en:'Invalid recovery index.',es:'Índice de recuperación no válido.'},
+ 'Limite de cópias de recuperação atingido.': {en:'Recovery copy limit reached.',es:'Se alcanzó el límite de copias de recuperación.'},
  'Voltar ao projeto': {en:'Back to project',es:'Volver al proyecto'},
  // Calculation and geometry messages also reach the UI from workers.
  'A seleção contém uma cadeia aberta ou ambígua. Selecione novamente.': {en:'The selection contains an open or ambiguous chain. Select again.',es:'La selección contiene una cadena abierta o ambigua. Seleccione de nuevo.'},

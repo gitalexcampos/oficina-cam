@@ -1,4 +1,5 @@
 import {getDesktop} from '../desktop/desktop.js';
+import {createRecoveryIndex} from './recovery-index.js';
 import {projectTextFits} from './project-compression.js';
 // File handles and recovery data stay in this installation. A portable .ofcam never
 // contains a filesystem path or grants access to files on another computer.
@@ -64,13 +65,7 @@ function persistenceRecoveryRecord(input){
  const slotId=input.slotId===undefined?undefined:persistenceRecoverySlot(input.slotId);
  return {raw:persistenceRaw(input.raw),name:persistenceProjectName(input.name),savedAt,projectHandle:persistenceHandle(input.projectHandle)?input.projectHandle:null,sourceHandle:persistenceHandle(input.sourceHandle)?input.sourceHandle:null,...(slotId===undefined?{}:{slotId})};
 }
-function persistenceRecoveryIndex(input){
- if(input===undefined||input===null)return null;
- if(input.version!==1||!Array.isArray(input.slots)||input.slots.length>10000)throw persistenceError('DataError','Índice de recuperação inválido.');
- const slots=input.slots.map(item=>{const slotId=persistenceRecoverySlot(item?.slotId);if(typeof item.name!=='string'||!Number.isFinite(item.savedAt)||item.savedAt<0)throw persistenceError('DataError','Índice de recuperação inválido.');return {slotId,name:persistenceProjectName(item.name),savedAt:item.savedAt};});
- if(new Set(slots.map(item=>item.slotId)).size!==slots.length||input.latest!==null&&!slots.some(item=>item.slotId===input.latest))throw persistenceError('DataError','Índice de recuperação inválido.');
- return {version:1,latest:input.latest,slots};
-}
+const persistenceRecoveryIndex=createRecoveryIndex({validateSlot:persistenceRecoverySlot,normalizeName:persistenceProjectName});
 function persistenceRecoveryStore(action,record,environment,requestedSlot=null){
  if(requestedSlot!==null)persistenceRecoverySlot(requestedSlot);
  const desktop=getDesktop(environment);if(desktop){if(action==='read')return desktop.readRecovery(requestedSlot).then(value=>value?persistenceRecoveryRecord(value):null);if(action==='list')return desktop.listRecoveries();if(action==='write')return desktop.saveRecovery(record);return desktop.removeRecovery(requestedSlot).then(()=>true);}
@@ -95,7 +90,7 @@ function persistenceRecoveryStore(action,record,environment,requestedSlot=null){
      const run=(op,callback=()=>{})=>{op.onerror=()=>abort(op.error??persistenceError('UnknownError','Falha ao acessar a recuperação automática.'));op.onsuccess=()=>{try{callback(op.result);}catch(error){abort(error);}};};
      const slotKey=slot=>slot==='legacy'?'latest':'tab:'+slot;
      run(store.get('recovery-index'),stored=>{
-      const index=persistenceRecoveryIndex(stored);
+      const index=persistenceRecoveryIndex.read(stored);
       // Preserve the pre-tabs backup in its original entry. The index only
       // contains metadata and a latest pointer; meshes are never duplicated.
       const withIndex=current=>{
@@ -107,12 +102,12 @@ function persistenceRecoveryStore(action,record,environment,requestedSlot=null){
        if(action==='list'){value=current.slots.slice().sort((a,b)=>b.savedAt-a.savedAt);return;}
        if(action==='write'){
         const slot=record.slotId??'legacy',metadata={slotId:slot,name:record.name,savedAt:record.savedAt};
-        const next={version:1,latest:slot,slots:[...current.slots.filter(item=>item.slotId!==slot),metadata]};
+        const next=persistenceRecoveryIndex.replace(current,metadata);
         run(store.put(record,slotKey(slot)));run(store.put(next,'recovery-index'));value=record;return;
        }
-       const slot=requestedSlot??current.latest;if(slot!==null)run(store.delete(slotKey(slot)));
-       const slots=current.slots.filter(item=>item.slotId!==slot),latest=current.latest===slot?(slots.slice().sort((a,b)=>b.savedAt-a.savedAt)[0]?.slotId??null):current.latest;
-       run(store.put({version:1,latest,slots},'recovery-index'));value=true;
+       const next=persistenceRecoveryIndex.remove(current,requestedSlot),slot=requestedSlot??current.latest;
+       if(slot!==null)run(store.delete(slotKey(slot)));
+       run(store.put(next,'recovery-index'));value=true;
       };
       if(index)withIndex(index);
       else run(store.get('latest'),legacy=>{

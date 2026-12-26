@@ -1,3 +1,4 @@
+import {createRecoveryIndex} from '../projects/recovery-index.js';
 // The CAM stays browser-only. This adapter is activated only by the Tauri shell.
 // Native paths are local grants, never part of a portable .ofcam project.
 const desktopInstances=new WeakMap();
@@ -89,15 +90,9 @@ export function createDesktopBridge(host){
  async function recall(key){const data=await links();return data[key]?.path?handle(data[key]):null;}
  const recoverySlot=value=>{if(typeof value!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(value))throw Object.assign(Error(fileMessage('Identificador da cópia de recuperação inválido.')),{name:'DataError'});return value;};
  const recoveryKey=slot=>slot==='legacy'?'recovery':'recovery-tab-'+recoverySlot(slot);
- function recoveryIndex(value){
-  if(value==null)return null;
-  if(value.version!==1||!Array.isArray(value.slots)||value.slots.length>10000)throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});
-  const slots=value.slots.map(item=>{const slotId=recoverySlot(item?.slotId);if(typeof item.name!=='string'||!Number.isFinite(item.savedAt)||item.savedAt<0)throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});return {slotId,name:item.name,savedAt:item.savedAt};});
-  if(new Set(slots.map(item=>item.slotId)).size!==slots.length||value.latest!==null&&!slots.some(item=>item.slotId===value.latest))throw Object.assign(Error(fileMessage('Índice de recuperação inválido.')),{name:'DataError'});
-  return {version:1,latest:value.latest,slots};
- }
+ const recoveryIndex=createRecoveryIndex({validateSlot:recoverySlot,translate:text=>fileMessage(text)});
  async function loadRecoveryIndex(){
-  const index=recoveryIndex(await invoke('read_app_data',{key:'recovery-index'}));if(index)return index;
+  const index=recoveryIndex.read(await invoke('read_app_data',{key:'recovery-index'}));if(index)return index;
   const legacy=await invoke('read_app_data',{key:'recovery'});
   return {version:1,latest:legacy?'legacy':null,slots:legacy?[{slotId:'legacy',name:legacy.name,savedAt:legacy.savedAt}]:[]};
  }
@@ -140,7 +135,7 @@ export function createDesktopBridge(host){
   if(!value)return removeRecovery();
   const slot=recoverySlot(value.slotId??'legacy'),snapshot={...value,projectHandle:record(value.projectHandle),sourceHandle:record(value.sourceHandle)};
   return recoveryTask(async()=>{
-   const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next={version:1,latest:slot,slots:[...index.slots.filter(item=>item.slotId!==slot),metadata]};
+   const index=await loadRecoveryIndex(),metadata={slotId:slot,name:snapshot.name,savedAt:snapshot.savedAt},next=recoveryIndex.replace(index,metadata);
    // Commit the independent snapshot first. If indexing fails, existing slots
    // and the old latest pointer remain intact; retry can repair the index.
    if(rawRecovery&&slot!=='legacy'&&!snapshot.projectHandle&&!snapshot.sourceHandle&&
@@ -153,9 +148,9 @@ export function createDesktopBridge(host){
  }
  function removeRecovery(slotId=null){return recoveryTask(async()=>{
   if(slotId!==null)recoverySlot(slotId);const index=await loadRecoveryIndex(),slot=slotId??index.latest;
+  const next=recoveryIndex.remove(index,slotId);
   if(slot===null)return true;
-  const slots=index.slots.filter(item=>item.slotId!==slot),latest=index.latest===slot?(slots.slice().sort((a,b)=>b.savedAt-a.savedAt)[0]?.slotId??null):index.latest;
-  await invoke('write_app_data',{key:'recovery-index',value:{version:1,latest,slots}});
+  await invoke('write_app_data',{key:'recovery-index',value:next});
   await invoke('write_app_data',{key:recoveryKey(slot),value:null});return true;
  });}
  async function closeRequested(){if(closing||updating)return;closing=true;try{let dirty=false;try{if(closeHandler)dirty=!(await closeHandler());await flush();await linksTail;await recoveryTail;}catch(error){announce(error);dirty=true;}if(await invoke('confirm_close',{dirty,language:dialogLanguage()}))await invoke('close_window');}catch(error){announce(error);}finally{closing=false;}}

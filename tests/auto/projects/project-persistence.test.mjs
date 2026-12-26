@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkRecoveryIndex} from '../../helpers/recovery-index-cases.mjs';
 import {canPickProjectOpen,canPickProjectSave,showProjectOpenPicker,showProjectSavePicker,projectFileTitle,projectSuggestedFilename,projectWritePermission,writeProjectHandle,saveProjectRecovery,readProjectRecovery,listProjectRecoveries,removeProjectRecovery,createProjectAutosave} from '../../../src/projects/project-persistence.js';
 
 const failure=name=>Object.assign(new Error(name),{name});
@@ -61,26 +62,31 @@ for(const stage of ['write','close']){
 // replace browser structured-clone or filesystem permission behavior.
 function storage(initialMode='ok'){
  const records=new Map(),calls=[],control={mode:initialMode,commit:null};
+ let writer=Promise.resolve();
  const environment={indexedDB:{open(name,version){
   calls.push(['open',name,version]);const request={};queueMicrotask(()=>{
    if(control.mode==='blocked'){request.onblocked();return;}
    if(control.mode==='open-error'){request.error=failure('SecurityError');request.onerror();return;}
    const database={objectStoreNames:{contains:()=>false},createObjectStore(name){calls.push(['store',name]);if(control.mode==='upgrade-error')throw failure('QuotaExceededError');},close(){calls.push(['close']);},transaction(name,access){
     calls.push(['transaction',name,access]);let aborted=false,completed=false,pending=0,revision=0;const staged=new Map();
-    const transaction={abort(){if(aborted||completed)return;aborted=true;queueMicrotask(()=>transaction.onabort?.());},objectStore(){
+    // IndexedDB serializes readwrite transactions covering the same store.
+    const previous=writer,done=Promise.withResolvers();
+    if(access==='readwrite')writer=done.promise;
+    const transaction={abort(){if(aborted||completed)return;aborted=true;done.resolve();queueMicrotask(()=>transaction.onabort?.());},objectStore(){
      function operation(action,key,value){
-      if(control.mode==='clone-error')throw failure('DataCloneError');
-      pending++;revision++;const op={};queueMicrotask(()=>{
+      calls.push([action,key]);
+      if(control.mode==='clone-error'){transaction.abort();throw failure('DataCloneError');}
+      pending++;revision++;const op={};previous.then(()=>{
        if(aborted)return;
        if(control.mode==='request-error'||control.mode==='index-error'&&action==='write'&&key==='recovery-index'){
-        op.error=failure('QuotaExceededError');op.onerror();return;
+        op.error=failure(control.failureName??'QuotaExceededError');op.onerror();return;
        }
        op.result=action==='read'?(staged.has(key)?staged.get(key):records.get(key)):undefined;
        if(action==='write')staged.set(key,value);if(action==='remove')staged.set(key,undefined);
        op.onsuccess();pending--;
        if(control.mode==='abort'){transaction.error=failure('AbortError');transaction.abort();return;}
        if(pending!==0)return;const ticket=revision;
-       const commit=()=>{if(aborted||completed||pending!==0||ticket!==revision)return;completed=true;for(const [key,value]of staged){if(value===undefined)records.delete(key);else records.set(key,value);}transaction.oncomplete();};
+       const commit=()=>{if(aborted||completed||pending!==0||ticket!==revision)return;completed=true;for(const [key,value]of staged){if(value===undefined)records.delete(key);else records.set(key,value);}done.resolve();transaction.oncomplete();};
        if(control.mode==='deferred')control.commit=commit;else queueMicrotask(commit);
       });return op;
      }
@@ -115,23 +121,14 @@ for(const [mode,name] of Object.entries({
  assert.deepEqual(await readProjectRecovery(h.environment),old,mode);
  assert.equal(await readProjectRecovery(h.environment,'replacement'),null,mode);
 }
-{
- const h=storage(),slot=i=>({slotId:'s'+i,name:'Peca.ofcam',savedAt:i});
- const slots=Array.from({length:10000},(_,i)=>slot(i));
- const index={version:1,latest:'s9999',slots};
- h.records.set('recovery-index',index);
- assert.equal((await listProjectRecoveries(h.environment)).length,10000);
- const replacement={...slot(9999),raw:'updated',projectHandle:null,sourceHandle:null};
- await saveProjectRecovery(replacement,h.environment);
- assert.deepEqual(await readProjectRecovery(h.environment),replacement);
- assert.equal((await listProjectRecoveries(h.environment)).length,10000);
- for(const malformed of [{...index,slots:[slot(9999),slot(9999)]},{...index,latest:'missing'}]){
-  h.records.set('recovery-index',malformed);
-  await assert.rejects(listProjectRecoveries(h.environment),{name:'DataError'});
-  await assert.rejects(saveProjectRecovery(replacement,h.environment),{name:'DataError'});
-  assert.deepEqual(h.records.get('recovery-index'),malformed);
- }
-}
+await checkRecoveryIndex((index,records=[])=>{
+ const h=storage();
+ if(index)h.records.set('recovery-index',index);
+ for(const record of records)h.records.set(record.slotId?'tab:'+record.slotId:'latest',record);
+ return {environment:h.environment,writeCount:()=>h.calls.filter(([op])=>op==='write'||op==='remove').length,
+  failIndex(enabled){h.control.mode=enabled?'index-error':'ok';h.control.failureName='OperationError';},
+  restart(){const reopened=storage();for(const [key,value] of h.records)reopened.records.set(key,structuredClone(value));return reopened.environment;}};
+});
 local.records.delete('recovery-index');local.records.set('latest',{raw:17,name:'bad',savedAt:1});await assert.rejects(readProjectRecovery(local.environment),{name:'DataError'});
 await assert.rejects(saveProjectRecovery({...record,savedAt:NaN},local.environment),{name:'DataError'});
 
