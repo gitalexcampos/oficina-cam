@@ -188,7 +188,12 @@ export function pluginCatalog(store,verify=verifyPackage){
   check(record.active&&entry&&!record.unavailable.includes(action),'denied');
   const {generation}=c,{raw,identity}=row.current;
   const {wireBytes}=await verified(raw);
-  const sourceBytes=record.manifest.files.find(f=>f.path===entry.entry).size;
+  const paths=new Set([entry.entry]);
+  for(const mod of record.manifest.contributions.modules){
+   if(entry.helpers?.some(h=>h.module===mod.id))paths.add(mod.path);
+  }
+  const sizes=record.manifest.files.filter(f=>paths.has(f.path)).map(f=>f.size);
+  const sourceBytes=sizes.reduce((sum,size)=>sum+size,0),largestSource=Math.max(...sizes);
   async function assertCurrent(){
    const next=await read(expected),active=next.records.find(r=>r.id===id);
    const owner=next.publishers.find(p=>p.id===record.publisher);
@@ -197,7 +202,9 @@ export function pluginCatalog(store,verify=verifyPackage){
     active.highest===row.highest&&active.identity===row.identity&&!owner?.revoked&&owner?.fingerprint===record.fingerprint,'denied');
   }
   await assertCurrent();
-  return {signal,generation,assertCurrent,raw,identity,edition,wireBytes,sourceBytes,entry:structuredClone(entry)};
+  const {version,contributions}=record.manifest;
+  return {signal,generation,assertCurrent,raw,identity,edition,wireBytes,sourceBytes,largestSource,version,
+   entry:structuredClone(entry),contributions:structuredClone(contributions)};
  }
  return {snapshot,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};
 }

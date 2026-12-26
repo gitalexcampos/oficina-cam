@@ -42,7 +42,7 @@ export function checkIdentity(id,publisher){
  checkPublisher(publisher);match(id,qualified);
  check(id.startsWith(publisher+'.')&&identifier.test(id.slice(publisher.length+1)));
 }
-function pathType(path){
+export function pathType(path){
  match(path,/^(?:[a-z0-9][a-z0-9_-]{0,39}\/){0,4}[a-z0-9][a-z0-9_-]{0,39}\.(js|wasm|png|json)$/);
  check(!/(^|\/)(?:aux|con|prn|nul|com\d|lpt\d)(?:\.|\/)/.test(path));
  return path.split('.').at(-1);

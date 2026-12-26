@@ -4,7 +4,8 @@ export const limits=Object.freeze({
  calls:2,messages:4,computeMs:500,watchdogMs:4000,waitMs:30000,
  heapBytes:16*1024*1024,stepHeap:8*1024*1024,stackBytes:256*1024,
  sourceBytes:256*1024,totalSourceBytes:384*1024,envelopeBytes:4*1024*1024,
- textBytes:4096,outputBytes:6144,transferBytes:16384
+ textBytes:4096,outputBytes:6144,transferBytes:16384,
+ wasmCalls:16,wasmPages:256,points:1024
 });
 export function requirePlugin(ok,code='invalid'){
  if(!ok)throw Error(code);
@@ -28,20 +29,92 @@ export function copyMessage(value){
  exact(value,['text']);
  return {text:plainText(value.text)};
 }
-export function checkAction(action,input){
- requirePlugin(action?.version===1&&action.entry.endsWith('.js')&&!action.scopes.length&&
-  !action.helpers&&action.requires.every(item=>item==='js')&&action.output==='message','denied');
- requirePlugin(input===null?action.input==='none':action.input==='message');
+function array(value,min,max,copy){
+ requirePlugin(Array.isArray(value)&&Object.getPrototypeOf(value)===Array.prototype);
+ requirePlugin(value.length>=min&&value.length<=max,'limit');
+ requirePlugin(Reflect.ownKeys(value).length===value.length+1);
+ return Array.from({length:value.length},(_,i)=>{
+  const d=Object.getOwnPropertyDescriptor(value,i);
+  requirePlugin(d?.enumerable&&Object.hasOwn(d,'value'));
+  return copy(d.value);
+ });
+}
+function finite(value){requirePlugin(Number.isFinite(value));return value;}
+function points(value,max){
+ return array(value,2,max,p=>array(p,3,3,finite));
+}
+export function copyBatch(type,value,max=limits.points){
+ if(type==='bytes'){
+  exact(value,['values']);
+  return {values:array(value.values,1,limits.transferBytes,n=>{
+   requirePlugin(Number.isInteger(n)&&n>=0&&n<=255);
+   return n;
+  })};
+ }
+ const field=type==='region'?'points':'values';
+ exact(value,['unit',field]);
+ requirePlugin(value.unit==='mm');
+ if(type==='region')return {unit:'mm',points:points(value.points,max)};
+ requirePlugin(type==='measurements');
+ return {unit:'mm',values:array(value.values,1,max,finite)};
+}
+export function copyCuts(value,max=limits.points){
+ exact(value,['kind','unit','paths']);
+ requirePlugin(value.kind==='cuts'&&value.unit==='mm');
+ const paths=array(value.paths,1,max,path=>{
+  const result=points(path,max);
+  max-=result.length;
+  return result;
+ });
+ return {kind:'cuts',unit:'mm',paths};
+}
+export function copyInput(value){
+ if(value===null)return null;
+ if(value&&Object.hasOwn(value,'text'))return copyMessage(value);
+ if(value&&Object.hasOwn(value,'points'))return copyBatch('region',value);
+ return copyBatch(value&&Object.hasOwn(value,'unit')?'measurements':'bytes',value);
+}
+export function checkAction(action,input,contributions){
+ requirePlugin(action?.version===1&&!action.scopes.length&&action.requires.every(item=>['js','wasm'].includes(item)),'denied');
+ const cuts=action.output==='cuts',js=action.entry.endsWith('.js');
+ requirePlugin(cuts?action.input==='region':js&&action.output==='message','denied');
+ let max=limits.points;
+ if(cuts){
+  const ops=contributions.operations.filter(op=>op.action===action.id);
+  requirePlugin(ops.length===1&&ops[0].family==='xyz','denied');
+  max=Math.min(max,ops[0].maxPoints);
+ }
+ if(action.input==='none')requirePlugin(input===null);
+ else if(action.input==='message')copyMessage(input);
+ else copyBatch(action.input,input,max);
+ return max;
 }
 export function checkStep(step){
  exact(step,['input','state','reply']);
- if(step.input!==null)copyMessage(step.input);
+ copyInput(step.input);
  if(step.state===null)requirePlugin(step.reply===null);
  else{plainText(step.state);copyMessage(step.reply);}
 }
-export function checkOutput(result){
+export function checkOutput(result,action,max){
+ if(action.output==='cuts')return copyCuts(result,max);
  requirePlugin(result?.kind==='message'||result?.kind==='pause');
  const field=result.kind==='message'?'text':'state';
  exact(result,['kind',field]);
  return {kind:result.kind,[field]:plainText(result[field])};
+}
+
+export function bindings(action,contributions){
+ const entries=new Map();
+ function add(mod,fn,required){
+  entries.set(mod.id+'.'+fn.id,{mod,fn,required});
+ }
+ if(action.entry.endsWith('.wasm')){
+  const mod=contributions.modules.find(m=>m.path===action.entry);
+  add(mod,mod.functions[0],true);
+ }
+ for(const h of action.helpers??[]){
+  const mod=contributions.modules.find(m=>m.id===h.module);
+  add(mod,mod.functions.find(f=>f.id===h.function),h.required);
+ }
+ return entries;
 }

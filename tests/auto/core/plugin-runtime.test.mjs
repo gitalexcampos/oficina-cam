@@ -1,52 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Worker} from 'node:worker_threads';
 import {createHash} from 'node:crypto';
-import {runtimeBytes} from '../../../scripts/build/sources.mjs';
-import {verifyPackage} from '../../../src/plugins/plugin-package.js';
 import {pluginCatalog} from '../../../src/plugins/plugin-catalog.js';
 import {pluginStore} from '../../../src/plugins/plugin-store.js';
 import {installedPlugins,pluginSupervisor} from '../../../src/plugins/plugin-runtime.js';
 import {limits} from '../../../src/plugins/plugin-protocol.js';
 import {fixture,id,publisher} from '../../helpers/plugin-fixture.mjs';
-
-// Run the exact distributed worker in another thread, with a minimal browser
-// message port. Only the built, trusted host bundle is loaded by Node.
-const entry=new URL('data:text/javascript;base64,'+Buffer.from(`
- import {parentPort} from 'node:worker_threads';
- globalThis.self=globalThis;
- globalThis.DedicatedWorkerGlobalScope=Object;
- self.postMessage=value=>parentPort.postMessage(value);
- parentPort.once('message',data=>self.onmessage({data}));
- `+runtimeBytes('plugin-worker.js')).toString('base64'));
-let saved,workers=0,live=0,intercept,started;
-const document=globalThis.document=new EventTarget();
-const window=globalThis.window=Object.assign(new EventTarget(),{
- document,location:{search:''},localStorage:{setItem(){}},
- __TAURI__:{core:{async invoke(command,args){
-  if(command==='read_plugin_catalog')return structuredClone(saved);
-  assert.equal(command,'commit_plugin_catalog');
-  assert.equal(args.expected,saved?.token??'');
-  saved=structuredClone(args.next);
- }}}
-});
-globalThis.Worker=class{
- constructor(url){this.verifier=url==='./plugin-verifier-worker.js';if(!this.verifier)assert.equal(url,'./plugin-worker.js');}
- postMessage(packet){
-  if(this.verifier){
-   verifyPackage(packet.raw,packet.edition).then(verified=>this.onmessage({data:{verified}}),()=>this.onmessage({data:{failure:'signature'}}));
-   return;
-  }
-  workers++;assert.equal(++live,1);
-  started?.();
-  if(intercept)return intercept(this,packet);
-  this.thread=new Worker(entry);
-  this.thread.on('message',data=>this.onmessage?.({data}));
-  this.thread.on('error',error=>{console.error(error.message.slice(0,128));this.onerror?.();});
-  this.thread.postMessage(packet);
- }
- terminate(){if(!this.verifier)live--;void this.thread?.terminate();}
-};
+import {hooks,live,workers,saved} from '../../helpers/plugin-harness.mjs';
 const api=installedPlugins(),keys=fixture(),initial={tabId:'t',projectId:'p',setupId:'s',revision:3,authorization:'local'};
 const context={...initial},host=pluginSupervisor(()=>context);
 const good='function run(){return {kind:"message",text:"ok"}}';
@@ -169,7 +129,7 @@ test('charged signed envelope and source bytes accumulate across workers, includ
 });
 test('the second step receives only the remaining compute budget',async()=>{
  const req=await install(pause),budgets=[];
- intercept=(worker,{nonce,computeMs})=>{
+ hooks.intercept=(worker,{nonce,computeMs})=>{
   budgets.push(computeMs);
   const first=budgets.length===1;
   const result=first?{kind:'pause',state:'a'}:{kind:'message',text:'late'};
@@ -178,27 +138,27 @@ test('the second step receives only the remaining compute budget',async()=>{
  const out=await host.run(req);
  await assert.rejects(host.resume(out.token,{text:'ok'}),/timeout/);
  assert.deepEqual(budgets,[limits.computeMs,1]);
- intercept=null;
+ hooks.intercept=null;
  await recovered();
 });
 test('cancel a running worker, suspend the page and reject stale or replayed responses',async()=>{
  const req=await install('while(true){}');
  const ready=Promise.withResolvers();
- started=ready.resolve;
+ hooks.started=ready.resolve;
  const task=host.run(req);
  await ready.promise;
- started=null;
+ hooks.started=null;
  host.cancel();
  await assert.rejects(task,/cancelled/);
  assert.equal(live,0);
  let deliver;
- intercept=(worker,{nonce})=>{
+ hooks.intercept=(worker,{nonce})=>{
   const callback=worker.onmessage;
   deliver=()=>callback({data:{version:1,nonce,elapsed:1,result:{kind:'message',text:'late'}}});
   document.dispatchEvent(new Event('freeze'));
  };
  await assert.rejects(host.run(req),/stale/);
- intercept=null;
+ hooks.intercept=null;
  const next=host.run(await install(good));
  await deliver();
  assert.deepEqual(await next,{kind:'message',text:'ok'});
@@ -209,7 +169,7 @@ test('blocked script, malformed worker messages and mismatched responses fail cl
  const req=await install(good);
  let prevented=0;
  for(const name of ['onerror','onmessageerror']){
-  intercept=worker=>worker[name]({preventDefault(){prevented++;}});
+  hooks.intercept=worker=>worker[name]({preventDefault(){prevented++;}});
   await assert.rejects(host.run(req),/unavailable/);
   assert.equal(live,0);
  }
@@ -220,20 +180,20 @@ test('blocked script, malformed worker messages and mismatched responses fail cl
   await assert.rejects(host.run(req),/unavailable/);
  }finally{globalThis.WebAssembly=original;}
  for(const extra of [{nonce:'replayed'},{approved:true},{version:2},{result:{kind:'message',text:'ok',file:'x'}}]){
-  intercept=(worker,{nonce})=>worker.onmessage({data:{version:1,nonce,elapsed:1,result:{kind:'message',text:'ok'},...extra}});
+  hooks.intercept=(worker,{nonce})=>worker.onmessage({data:{version:1,nonce,elapsed:1,result:{kind:'message',text:'ok'},...extra}});
   await assert.rejects(host.run(req),/invalid/);
  }
- intercept=null;
+ hooks.intercept=null;
  await recovered();
 });
 
 test('watchdog terminates a silent worker independently and expires paused state',async t=>{
  const req=await install(pause);
  t.mock.timers.enable({apis:['setTimeout']});
- intercept=()=>t.mock.timers.tick(limits.watchdogMs);
+ hooks.intercept=()=>t.mock.timers.tick(limits.watchdogMs);
  await assert.rejects(host.run(req),/timeout/);
  assert.equal(live,0);
- intercept=null;
+ hooks.intercept=null;
  const out=await host.run(req);
  t.mock.timers.tick(limits.waitMs);
  await assert.rejects(host.resume(out.token,{text:'ok'}),/denied/);
@@ -244,21 +204,21 @@ test('watchdog terminates a silent worker independently and expires paused state
 test('recheck authority even without notifications and abort on another tab changing the catalog',async()=>{
  const req=await install(good);
  const other=pluginCatalog(pluginStore(window));
- intercept=async(worker,{nonce})=>{
+ hooks.intercept=async(worker,{nonce})=>{
   await other.change(req.token,'safe',null,true);
   worker.onmessage({data:{version:1,nonce,elapsed:1,result:{kind:'message',text:'stale'}}});
  };
  await assert.rejects(host.run(req),/denied/);
  assert.equal(live,0);
  await api.change(saved.token,'safe',null,false);
- intercept=null;
+ hooks.intercept=null;
  await recovered();
  const loop=await install('while(true){}');
  const ready=Promise.withResolvers();
- started=ready.resolve;
+ hooks.started=ready.resolve;
  const task=host.run(loop);
  await ready.promise;
- started=null;
+ hooks.started=null;
  await other.change(loop.token,'revoke',publisher);
  window.dispatchEvent(new Event('focus'));
  await assert.rejects(task,/denied/);

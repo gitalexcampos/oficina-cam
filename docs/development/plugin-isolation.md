@@ -1,6 +1,6 @@
 # Isolated plugin execution candidate
 
-The HTTPS and Tauri builds include an internal, on-demand message runner. The standalone HTML omits it. Settings binds a read-only view of the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. There is no public SDK, plugin menu, project write, network broker or helper execution in this stage.
+The HTTPS and Tauri builds include an internal, on-demand action runner. The standalone HTML omits it. Settings binds a read-only view of the active project and lists [installed packages](plugin-installation.md). Listing, installation, restoration and project loading never launch an action. The [SDK candidate](plugin-sdk.md) adds private helpers and standalone planners. No action can write a project, access the network or publish a menu in this stage.
 
 ## Host and guest
 
@@ -13,7 +13,7 @@ const host=pluginSupervisor();
 const result=await host.run({token,id:'org.example.inspection',action:'inspect',input:null});
 ```
 
-The host accepts an installed action ID. It rejects source text, paths, scopes, extra fields and other output schemas. The signed version 1 action must have a local JS entry, no scopes or helpers, and only JS requirements. Use input schema `none` with `null` or `message` with `{text:string}`. The output schema is `message`. A synchronous guest entry may compute a message directly or ask for one pause.
+The host accepts an installed action ID. It rejects source text, paths, scopes, extra fields and unsupported schemas. The following message example uses a signed version 1 action with a local JS entry, no scopes or helpers, and only JS requirements. Use input schema `none` with `null` or `message` with `{text:string}`. The output schema is `message`. A synchronous guest entry may compute a message directly or ask for one pause.
 
 ```js
 function run({input,state,reply}){
@@ -26,7 +26,7 @@ The host receives `{kind:'pause',token}` after terminating the first worker. A s
 
 ## Enforcement
 
-The supervisor acquires a catalog lease and pins the signed envelope, action, edition, generation and publisher. A dedicated worker verifies the package again and selects the entry from the signed inventory. The worker has its own bundled QuickJS Wasm instance, separate from the CPS executor and CAM Core. No host function, module loader, capability, path, clock or shared buffer is installed in the guest. The VM driver extracts only bounded primitive strings from own data properties. The worker and supervisor validate them again.
+The supervisor acquires a catalog lease and pins the signed envelope, action, edition, generation and publisher. A dedicated worker verifies the package again and selects the entry from the signed inventory. JS uses its own bundled QuickJS Wasm instance, separate from the CPS executor and CAM Core. A frozen facade can dispatch only signed helper grants. No module loader, path, clock or shared buffer is installed in the guest. The VM driver extracts bounded data through own data properties. The worker and supervisor independently validate results.
 
 One task can run per host realm. The supervisor consumes the continuation token before validating its reply and retains ownership during the wait. It checks the live context, deadlines and persisted lease before each step and before accepting the result. Revocation, catalog changes, page hiding, suspension, `host.cancel()` or a deadline discard the worker and continuation. Late replies cannot complete another task. Missing Worker or WebAssembly support and blocked assets fail closed.
 
@@ -37,9 +37,10 @@ One task can run per host realm. The supervisor consumes the continuation token 
 | Supervisor | 4 s total active elapsed time including startup and validation, plus a separate 30 s maximum wait |
 | VM | 8 MiB QuickJS heap per step, 16 MiB reserved cumulatively, 256 KiB stack per VM |
 | Signed UTF-8 envelope | 3 MiB per package, 4 MiB total across launches |
-| Decoded UTF-8 entry | 256 KiB per step, 384 KiB total |
+| Decoded entries and selected modules | 256 KiB per file, 384 KiB total |
 | Text, state or reply | 4 KiB per string in UTF-8 |
 | Typed payloads | 16 KiB total encoded inputs and outputs, including up to 6 KiB of outputs |
+| Guest Wasm | Up to 16 calls, 256 pages cumulatively and 34 fixed worker control records, detailed in the [SDK](plugin-sdk.md) |
 
 The fixed VM allowance covers QuickJS allocations. Browser and Wasm runtime overhead are separate. The worker interrupt handler enforces the guest deadline. An independent host timer can terminate a worker even if the interpreter stops yielding. The host checks both monotonic and wall time when activity resumes.
 
