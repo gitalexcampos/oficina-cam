@@ -155,9 +155,10 @@ function i18nTranslateNode(node){
 const i18nTranslatedAttributes=['title','aria-label','aria-description','placeholder','data-tooltip'];
 function i18nTranslateAttributes(node){
  if(node.nodeType!==1||(i18nProtectedIds.has(node.id)&&!['input','textarea'].includes(node.tagName?.toLowerCase()))||(node.tagName?.toLowerCase()==='option'&&i18nProtectedText(node))||node.closest?.('[data-i18n-skip],pre,code,script,style'))return;
- let records=i18nAttributeSources.get(node);if(!records){records=new Map();i18nAttributeSources.set(node,records);}
+ let records=i18nAttributeSources.get(node);
  for(const name of i18nTranslatedAttributes){
-  if(!node.hasAttribute(name)){records.delete(name);continue;}
+  if(!node.hasAttribute(name)){records?.delete(name);continue;}
+  if(!records){records=new Map();i18nAttributeSources.set(node,records);}
   const value=node.getAttribute(name),old=records.get(name),source=old&&value===old.output?old.source:value;
   const action=!node.hasAttribute('data-i18n-authored')&&(node.classList?.contains('operation-node')||node.closest?.('.program-row'))&&/^(Editar|Selecionar|Subir|Descer|Remover) (.+)$/s.exec(source);
   const translated=action?translateText(action[1])+' '+action[2]:i18nDisplayText(source);
