@@ -239,5 +239,12 @@ export function pluginUI(ports){
   remove();view=registry=null;
   showOptions(false);syncWorkbench();
  }
- return {render,suspend,restore,current:()=>selection,active:()=>bench};
+ function review({calculation:c}){
+  const action=registry?.commands.get(c.packageId+':'+c.action);
+  if(!action?.operation||action.operation.id!==c.operation||action.operation.family!==c.family)return false;
+  dismiss?.(true);closeAction?.();
+  closeAction=cutsAction(action,ports,()=>{closeAction=null;});
+  return true;
+ }
+ return {render,suspend,restore,review,current:()=>selection,active:()=>bench};
 }

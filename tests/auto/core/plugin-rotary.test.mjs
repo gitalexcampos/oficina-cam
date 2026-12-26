@@ -25,6 +25,9 @@ import {rotaryContract,prepareRotary,acceptRotary,stageRotary,auditRotary,replay
 import {verifyPackage} from '../../../src/plugins/plugin-package.js';
 import {proposedEditors} from '../../../src/plugins/plugin-rotary-ui.js';
 import {checkAction} from '../../../src/plugins/plugin-protocol.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {configurationDocument,createConfigurationBook,stageExternalOperation} from '../../../src/projects/project-configurations.js';
+import {photoBlock} from '../../../src/images/photo-vcarve.js';
 import {hooks,live,saved,workers} from '../../helpers/plugin-harness.mjs';
 
 const context={projectId:'project',tabId:'A',setupId:'setup',revision:5,authorization:'local:2'};
@@ -98,6 +101,33 @@ test('second publisher can mirror axial traversal on both families, without chan
    assert.equal((await stage(result)).text,text);
    state.projectId='another';await assert.rejects(stage(result));
   }
+ }
+});
+test('reopened signed index and cylinder recipes require fresh review and preserve the explicit output address',async t=>{
+ for(const indexed of [true,false]){
+  const release=await other(t,indexed?'indexed':'cylinder');
+  const inst=await install(release);
+  const data=inputs(indexed,{orientation:'B',outputAxis:'A'},true);
+  if(!indexed)data.values.quarters=2;
+  const first=task(inst,data),batch=await inst.run(first.job.input);
+  const {result}=first.accept(batch),expected=await first.stage(result);
+  const doc={name:'Review',modelName:'Sample',originalModel:photoBlock(30,20,4),machine:data.state.machine,
+   setup:{},draft:{parameters:{operation:'parallel'},toolNumber:1},operations:[],tools:[]};
+  const book=stageExternalOperation(createConfigurationBook(),undefined,first.job.change.recipe,doc,'Rotary',serializeProject);
+  const raw=serializeProject(configurationDocument(book,doc)),before=workers;
+  const opened=parseProject(raw),row=opened.configurations[0],op=row.externalOperation;
+  assert.equal(workers,before);
+  const next=inputs(indexed);
+  Object.assign(next.state,{model:opened.originalModel,machine:opened.machine,setupId:row.id,activeSetupId:row.id,setups:[row]});
+  next.values=op.values;
+  const replay=task(inst,next),fresh=replay.accept(await inst.run(replay.job.input));
+  await assert.rejects(replay.stage(fresh.result,expected.text));
+  assert.equal((await replay.stage(fresh.result)).text,expected.text);
+  assert.equal(await (await replay.stage(fresh.result,expected.text)).blob.text(),expected.text);
+  row.externalOperation.values.reverse=false;
+  await assert.rejects(replay.stage(fresh.result,expected.text));
+  next.state.machine.rotaryA.outputAxis='B';
+  assert.throws(()=>task(inst,next),/selection/);
  }
 });
 test('six signed releases use the real worker, controller and stock simulation',{skip:rust.status!==0||!existsSync(rust.stdout.trim())},async t=>{

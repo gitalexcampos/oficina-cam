@@ -1,5 +1,5 @@
 const labels={
- rotaryTemporary:['Revisão rotativa temporária. Cilindro próprio, sem o modelo em tela. Fechar descarta o cálculo. O projeto não salva esta operação.','Temporary rotary review on separate round stock. The displayed model is excluded. Closing discards the calculation. This operation is not saved.'],
+ rotaryTemporary:['Cilindro próprio, sem o modelo em tela. Guarde os parâmetros e salve o projeto. Fechar descarta o cálculo.','Separate round stock excludes the displayed model. Keep the parameters and save your project. Closing discards the calculation.'],
  rotarySetup:['Use uma aba XYZ nova, sem importação, operações ou fixadores, G54 e montagem compatível.','Use a fresh XYZ tab with no imported model, operations or fixtures, G54 and compatible mounting.'],
  rotaryCentre:['no centro do cilindro','at cylinder centre'],
  rotaryExample:['Fixação de exemplo, sem medição. Somente prévia. Exportação bloqueada.','Unmeasured example hardware. Preview only. Export blocked.'],
@@ -19,7 +19,9 @@ const labels={
  rotary_model:['Acabamento rotativo','Rotary finishing'],rotary_relief:['Relevo','Relief'],rotary_trace:['Traçado cilíndrico','Cylinder trace'],
  cutsLimits:['A simulação não verifica a posição inicial, o curso físico, a montagem real ou os ajustes do comando.','Simulation cannot verify the starting position, physical travel, actual mounting or controller settings.'],
  cutsConfirm:['Revisei o código, a origem, a montagem e as limitações para este arquivo.','I reviewed the code, origin, mounting and limitations for this file.'],
- cutsTemporary:['Revisão temporária XYZ. Fechar ou alterar o contexto descarta o cálculo. O projeto não salva esta operação.','Temporary XYZ review. Closing or changing context discards the calculation. The project does not save this operation.'],
+ cutsKeep:['Guardar no projeto','Keep in project'],
+ cutsUpdate:['Confirmo a mudança de pacote, algoritmo e módulos. Recalcule, guarde e reabra antes de exportar.','Confirm package, algorithm and module change. Recalculate, keep and reopen before export.'],
+ cutsTemporary:['Guarde os parâmetros e salve o projeto para reabrir a revisão XYZ. Fechar descarta o cálculo.','Keep the parameters and save your project to reopen the XYZ review. Closing discards the calculation.'],
  cutsManual:['Fresa plana de mergulho sem vínculo · montagem manual · suporte','Unlinked centre-cutting flat mill · manual mounting · holder'],
  cutsReview:['Confirme montagem, material, limites físicos, posição inicial segura e zero da ponta. Verificação apenas por software.','Verify mounting, material, physical travel, safe starting position and tool-tip zero. Software review only.'],
  cutsSelection:['Escolha o contorno e a ilha de um DXF com dois retângulos encaixados e folga suficiente.','Select an outline and island in a two-rectangle DXF with enough clearance.'],

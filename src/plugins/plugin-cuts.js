@@ -1,5 +1,8 @@
 import {copyCuts,exact,requirePlugin as guard} from './plugin-protocol.js';
 
+import {compareVersion} from './plugin-package.js';
+import {validatedExternalOperation} from '../projects/plugin-recipe.js';
+
 // A signed, versioned family with one complete batch. Only the host has a
 // drawing handle, mounted machine, fixture query, simulation or output port.
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -19,7 +22,61 @@ export function operationContract(command,lease,context){
  guard(ops.length===1&&same(ops[0],operation)&&lease.entry.id===action&&lease.identity===identity&&
   lease.generation===generation&&lease.version===version&&context&&!lease.signal.aborted,'stale');
  return structuredClone({packageId:id,identity,generation,version,operation,entry:lease.entry,
+  fingerprint:lease.fingerprint,files:lease.files,
   modules:lease.contributions.modules,context});
+}
+// Extract only public, signed calculation metadata. A fresh lease must still
+// authorize every calculation. No generation, local path or credential travels.
+export function calculationIdentity(contract){
+ const {packageId,identity,fingerprint,version,operation:o,entry,modules,files}=contract;
+ const digest=path=>files.find(file=>file.path===path).sha256;
+ const planner=modules.find(mod=>mod.path===entry.entry);
+ const helpers=(entry.helpers??[]).map(h=>{
+  const mod=modules.find(m=>m.id===h.module);
+  return {id:mod.id,version:mod.version,abi:mod.abi,function:h.function,required:h.required,hash:digest(mod.path)};
+ });
+ return {packageId,identity,fingerprint,version,action:entry.id,operation:o.id,family:o.family,strategy:o.strategy.kind,
+  unit:o.unit,schema:o.schema,algorithm:o.algorithm,sdk:entry.version,abi:planner?.abi??'js/1',entryHash:digest(entry.entry),
+  planner:planner?{id:planner.id,version:planner.version}:null,helpers};
+}
+function equivalent(a,b){
+ if(a===b)return true;
+ if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+ return Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Object.hasOwn(b,k)&&equivalent(a[k],b[k]));
+}
+export function reviewRecipe(contract,values,view,axis,previous){
+ const reference=axis?{mount:axis.mount,letter:axis.letter}:
+  {thickness:view.size[2],edges:view.drawing.segments.map(({a,b})=>[...a,...b])};
+ const calculation=calculationIdentity(contract);
+ const recipe=validatedExternalOperation({schema:1,position:0,calculation,values,reference,dependencies:[],opaque:previous?.opaque??[]});
+ if(!previous)return {recipe,update:false};
+ const prior=validatedExternalOperation(previous),old=prior.calculation;
+ guard(!prior.dependencies.length&&equivalent(prior.reference,reference),'selection');
+ if(equivalent(old,calculation))return {recipe,update:false};
+ guard(['packageId','fingerprint','action','operation','family','strategy','unit','schema','sdk'].every(k=>old[k]===calculation[k])&&
+  calculation.identity!==old.identity&&compareVersion(calculation.version,old.version)>0&&
+  compareVersion(calculation.algorithm,old.algorithm)>=0,'compatibility');
+ if(old.planner&&old.planner.id===calculation.planner?.id)
+  guard(compareVersion(calculation.planner.version,old.planner.version)>=0,'compatibility');
+ for(const helper of calculation.helpers){
+  const prior=old.helpers.find(h=>h.id===helper.id&&h.function===helper.function);
+  if(prior)guard(compareVersion(helper.version,prior.version)>=0,'compatibility');
+ }
+ return {recipe,update:true};
+}
+// Only a fully revalidated recipe can enter a prepared job. A new
+// algorithm may be previewed after consent, never released until kept.
+export function prepareRecipe(contract,values,state,view,axis,approved){
+ const previous=state.setups?.find(row=>row.id===state.setupId)?.externalOperation;
+ const change=reviewRecipe(contract,values,view,axis,previous);
+ guard(!change.update||approved===true,'compatibility');
+ return change;
+}
+export function independentSetup(state){
+ const rows=state.setups;
+ if(!rows)return true;
+ const matches=rows.filter(row=>row.id===state.setupId);
+ return matches.length===1&&!matches[0].stockFrom;
 }
 export function cutContract(command,lease,context){
  const {operation}=command;
@@ -59,7 +116,7 @@ export function candidateSetup(state,view){
  guard(!state.assisted&&!state.busy&&!state.pendingEdits&&!state.entries.length&&!state.result&&
   !state.rotary&&!state.assembly&&model?.dxf===view.drawing&&same(model.size,view.size)&&
   [model.orientation,state.rotation].every(v=>!v||same(v,[0,0,0]))&&
-  (!state.setups||state.setups.length===1&&state.setups[0].id===state.setupId&&!state.setups[0].stockFrom)&&
+  independentSetup(state)&&
   state.workOffset==='G54'&&state.setupId===state.activeSetupId,'setup');
  guard(state.postProcessor==='mach3'&&o.postProcessor==='mach3'&&
   [undefined,'clearanceHeight'].includes(o.retractMethod)&&[undefined,'off'].includes(o.coolant)&&
@@ -82,7 +139,7 @@ function captureSetup(s){
  const {id,projectId,tabId,setupId,activeSetupId,revision,documentGeneration,modelRevision,geometryRevision,
   stockStamp,appVersion,model,setup,machine,fixtures,rotation,postProcessor,options,workOffset,units,uiLanguage}=s;
  guard(model?.dxf?.segments?.length===8&&!model.dxf.vectorPaths,'selection');
- const setups=s.setups?.map(({id,workOffset,stockFrom})=>({id,workOffset,stockFrom}));
+ const setups=s.setups?.map(({id,workOffset,stockFrom,externalOperation})=>({id,workOffset,stockFrom,externalOperation}));
  return JSON.stringify({id,projectId,tabId,setupId,activeSetupId,revision,documentGeneration,modelRevision,geometryRevision,
   stockStamp,appVersion,setup,machine,fixtures,rotation,postProcessor,options,workOffset,units,uiLanguage,setups,
   source:s.source?.key,orientation:model.orientation,size:model.size,drawing:model.dxf});
@@ -99,7 +156,7 @@ function currentJob(job,state){
   guard(binding(state).every((value,i)=>value===pin.binding[i]),'stale');
  }
 }
-export function prepareCuts(engine,contract,state,view,values){
+export function prepareCuts(engine,contract,state,view,values,approved=false){
  exact(values,['outer','island','depth','pitch',...Object.keys(cutterFields)]);
  const setup=candidateSetup(state,view),[outer,island]=rectangleSelection(view);
  guard(values.outer===outer.id&&values.island===island.id,'selection');
@@ -137,7 +194,8 @@ export function prepareCuts(engine,contract,state,view,values){
  const input={unit:'mm',points:[...corners,[diameter,pitch,-depth],[gap,modelSize[2],safe]]};
  const query=engine.createFixtureCollisionQuery(p,fixtures,.001);
  guard(!query.missing.length&&query.components.length===3,'holder');
- const job={input,contract,values:{...values},outer,island,margin,step,lanes,count,p,modelSize,origin,fixtures,query};
+ const change=prepareRecipe(contract,values,state,view,null,approved);
+ const job={input,contract,change,values:{...values},outer,island,margin,step,lanes,count,p,modelSize,origin,fixtures,query};
  prepared.set(job,{binding:binding(state),view:{drawing:view.drawing,size:modelSize},query,job:jobStamp(job)});
  return job;
 }
@@ -270,7 +328,7 @@ export function replayCuts(engine,job,result,text,options){
 // setup and package before showing text and again after any save picker.
 export async function stageCuts(engine,{job,result,read,authorize,preview}){
  const proof=accepted.get(result);
- guard(proof?.job===job&&(preview||proof.preview!==undefined),'stale');
+ guard(proof?.job===job&&(preview||proof.preview!==undefined&&!job.change.update),'stale');
  function current(){
   const s=read();
   currentJob(job,s);

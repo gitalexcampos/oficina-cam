@@ -16,6 +16,8 @@ import {stageLocalOutput,localOutputReference} from '../../../src/application/lo
 import {pluginRegistry} from '../../../src/plugins/plugin-registry.js';
 import {installedPlugins,pluginSupervisor} from '../../../src/plugins/plugin-runtime.js';
 import {acceptCuts,cutterFields,cutContract,prepareCuts,replayCuts,stageCuts} from '../../../src/plugins/plugin-cuts.js';
+import {parseProject,serializeProject} from '../../../src/projects/project.js';
+import {configurationDocument,createConfigurationBook,stageExternalOperation} from '../../../src/projects/project-configurations.js';
 import {hooks,live,saved,workers} from '../../helpers/plugin-harness.mjs';
 
 const engine={resolveOrigin,fromWork,toWork,gcodeLines,Simulation,simulationMotionSegments,
@@ -176,6 +178,56 @@ test('updating a running implementation invalidates its lease and suppresses sta
  assert.equal(live,0);
  const now=task(updated);
  assert.equal(now.validate(await updated.run(now.job.input)).paths.length,25);
+});
+test('reinstall, consented update in a copy, interrupted commit and lease rollback',async t=>{
+ const initial=await independent(t),installed=await install(initial),first=task(installed);
+ const result=first.validate(await installed.run(first.job.input)),expected=(await first.stage(result)).text;
+ const current={name:'Drawing',originalModel:first.state.model,modelName:'region.dxf',machine:first.state.machine,
+  draft:{toolNumber:1,parameters:{operation:'profile2d',areaMode:'dxf-profile'}},operations:[],setup:first.state.setup,tools:[]};
+ const recipe=first.job.change.recipe;recipe.opaque=[11,7,255,0];
+ const book=stageExternalOperation(createConfigurationBook(),undefined,recipe,current,'First',serializeProject);
+ const raw=serializeProject(configurationDocument(book,current)),before=workers;
+ await api.change(installed.request.token,'remove',installed.request.id);
+ const restored=parseProject(raw,{lazyConfigurations:true}),reopened=createConfigurationBook(restored);
+ const doc=restored.configurations[0].state,prior=reopened.items[0].externalOperation;
+ assert.equal(before,workers);
+ await assert.rejects(first.stage(result,false));
+ const recovered=await install(initial);
+ assert.notEqual(recovered.contract.generation,installed.contract.generation);
+ function replay(inst,approve=false){
+  const data=inputs(),{state,view}=data;
+  state.model=doc.originalModel;view.drawing=state.model.dxf;view.paths=dxfPaths(view.drawing);
+  state.setupId=state.activeSetupId=reopened.activeId;state.setups=reopened.items;
+  state.machine=doc.machine;state.setup=doc.setup;
+  const job=prepareCuts(engine,inst.contract,state,view,prior.values,approve);
+  return {state,job,async calculate(){
+   const result=acceptCuts(engine,job,await inst.run(job.input));
+   return preview=>stageCuts(engine,{job,result,read:()=>state,authorize:inst.lease.assertCurrent,preview});
+  }};
+ }
+ const exact=replay(recovered),stage=await exact.calculate();
+ assert.equal((await stage(true)).text,expected);
+ assert.equal(await (await stage(false)).blob.text(),expected);
+ const release=await independent(t,'',m=>{m.contributions.operations[0].algorithm='3.1.0';});
+ const newer=await install(release);
+ await assert.rejects(stage(false));
+ assert.throws(()=>replay(newer),/compatibility/);
+ const update=replay(newer,true),review=await update.calculate();
+ assert.equal((await review(true)).text,expected);
+ await assert.rejects(review(false));
+ const stageCopy=serialize=>stageExternalOperation(reopened,prior,update.job.change.recipe,doc,'First',serialize);
+ assert.throws(()=>stageCopy(()=>{throw Error('quota');}),/quota/);
+ assert.throws(()=>stageExternalOperation(reopened,recipe,recipe,doc,'First',serializeProject),/stale/);
+ const copy=stageCopy(serializeProject);
+ assert.equal(copy.items[0].externalOperation.calculation.algorithm,'3.1.0');
+ assert.deepEqual(copy.items[0].externalOperation.opaque,prior.opaque);
+ const rollback=await api.change(newer.request.token,'rollback',newer.request.id);
+ await assert.rejects(newer.lease.assertCurrent());
+ await assert.rejects(review(true));
+ assert.equal(serializeProject(configurationDocument(reopened,doc)),raw);
+ const {id,action}=newer.request,command=pluginRegistry(await api.presentation(),'en').commands.get(id+':'+action);
+ const lease=await api.lease(rollback.token,id,action);
+ assert.equal(replay({contract:cutContract(command,lease,context)}).job.change.update,false);
 });
 test('signed JS / Rust planner / QuickJS and required Rust clipper agree end to end',async t=>{
  const target=spawnSync('rustc',['--target','wasm32-unknown-unknown','--print','target-libdir'],{encoding:'utf8'});

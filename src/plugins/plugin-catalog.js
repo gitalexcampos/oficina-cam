@@ -237,6 +237,7 @@ export function pluginCatalog(store,verify=verifyPackage,restore=verify){
   await assertCurrent();
   const {version,contributions}=record.manifest;
   return {signal,generation,assertCurrent,raw,identity,edition,wireBytes,sourceBytes,largestSource,version,
+   fingerprint:record.fingerprint,files:structuredClone(record.manifest.files.filter(file=>paths.has(file.path))),
    entry:structuredClone(entry),contributions:structuredClone(contributions)};
  }
  return {snapshot,presentation,stage,install,change,lease,watch(callback){views.add(callback);return ()=>views.delete(callback);}};

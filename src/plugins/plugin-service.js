@@ -110,5 +110,5 @@ export function connectPluginView(ports,catalog,page,load){
  doc.addEventListener('resume',resume);
  doc.addEventListener('visibilitychange',visibility);
  request();
- return {current:()=>host?.current(),active:()=>host?.active(),restore:value=>host?.restore(value),dispose};
+ return {review:op=>host?.review(op),current:()=>host?.current(),active:()=>host?.active(),restore:value=>host?.restore(value),dispose};
 }

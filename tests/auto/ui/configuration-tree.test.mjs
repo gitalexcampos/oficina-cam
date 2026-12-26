@@ -41,6 +41,25 @@ function fixture(onReadImport){
 const items=[{id:'a',name:'Base',count:1},{id:'b',name:'<Part>',count:3,stale:true}];
 const state={items,activeId:'a'};
 
+test('external recipes stay under their own row and a missing package cannot launch an action',()=>{
+ const f=fixture(),calculation={packageId:'org.example.review',version:'1.0.0',operation:'grooves',algorithm:'1.2.3'};
+ const rows=[{...items[0],externalOperation:{calculation}},items[1]];
+ f.render({items:rows,activeId:'a'});
+ const review=f.doc.getElementById('external-review');
+ assert.deepEqual(f.list.children,[f.row('a'),review,f.content,f.row('b')]);
+ assert.match(review.textContent,/org.example.review 1.0.0/);
+ review.onclick({isTrusted:true});
+ const feedback=f.list.parent.children[1];
+ assert.equal(feedback.hidden,false);
+ assert.match(feedback.textContent,/org.example.review.*Install/);
+ assert.deepEqual(f.calls,[]);
+ f.render({items:rows,activeId:'b'});
+ assert.deepEqual(f.list.children,[f.row('a'),review,f.row('b'),f.content]);
+ assert.equal(review.disabled,true);
+ f.render({items:[rows[1]],activeId:'b'});
+ assert.deepEqual(f.list.children,[f.row('b'),f.content]);
+});
+
 test('Only one set of controls is mounted, with accessible states and stable rows',async()=>{
  const f=fixture();f.render(state);
  const a=f.row('a'),b=f.row('b'),select=a.children[0],other=b.children[0];

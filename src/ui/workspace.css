@@ -412,6 +412,9 @@ body[data-tapping=true] :is(#allowance-field,#surface-hint,#mesh-tolerance-field
 .configuration-row{margin:3px 0;color:#d1dfeb;gap:0;border:1px solid #465260;border-radius:4px;background:#343d49}
 .configuration-row[data-active=true]{background:#344f67;color:#e4f4ff;border-color:#6097bd;box-shadow:inset 3px 0 #8bd4ff}
 .configuration-row .configuration-select{display:flex;align-items:center;flex:1;gap:6px;text-align:left;padding:7px 3px 7px 7px;font-size:12px;line-height:1.35;font-weight:500}
+.configuration-external{display:block;width:calc(100% - 15px);margin:0 0 5px 15px;text-align:left;padding:5px 7px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:11px;color:#ffda9a;background:#40392e;border:1px solid #76634a;border-radius:4px}
+.configuration-external:disabled{opacity:.8}
+.configuration-external:hover:enabled{background:#604b32}
 .configuration-mark{font-size:12px;flex:none;color:#9cc4dd}
 .configuration-label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
 .configuration-row[data-active=true] .configuration-label{font-weight:600}

@@ -5,6 +5,7 @@ import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {machineHolderKey,machineProfileKey} from '../machines/machine-profile.js';
 import {simulationMotionSegments} from '../simulation/simulation.js';
 import {previousSetupOperations} from './configuration-stock.js';
+import {externalDependency} from './plugin-recipe.js';
 import {isProjectWorkOffset,setupWorkOffsets} from './project.js';
 
 const messages={
@@ -58,6 +59,7 @@ export function checkSetupOrder(items){
 }
 export function updatedSetupBook(book,{workOffset,stockFrom},defaultName,postProcessor){
  const active=book.items.find(row=>row.id===book.activeId);
+ if(active?.externalOperation)fail('stockUnsupported',active);
  if(!active||!isProjectWorkOffset(workOffset))fail('sameMachine');
  if(!setupWorkOffsets(postProcessor).includes(workOffset)&&active.workOffset!==workOffset)fail('incompatibleOffset',active);
  const next={...book,items:book.items.map(row=>{
@@ -115,7 +117,7 @@ function sourceStamp(book,sources,activeEntries,observed=new Map()){
  return JSON.stringify([stockRevision(book.stockScope??book),book.projectId,sources.map(row=>{
   if(observed.has(row))return observed.get(row);
   const entries=row.id===book.activeId?activeEntries:row.session?.entries;
-  const snapshot=[row.id,row.stockFrom??null,entries?.map(operationRevision)];
+  const snapshot=[row.id,row.stockFrom??null,row.externalOperation,entries?.map(operationRevision)];
   observed.set(row,snapshot);
   return snapshot;
  })]);
@@ -149,6 +151,7 @@ export function invalidateStockSessions(book,activeEntries){
  }
 }
 function setupData(book,row,live){
+ if(row.externalOperation)fail('stockUnsupported',row);
  const active=book.activeId===row.id;
  const document=active?live.document:row.state,entries=active?live.entries:row.session?.entries;
  if(!document||document.draft?.rotationPending||(!active&&document.draft?.editingDirty))fail('stockRecalculate',row);
@@ -165,6 +168,7 @@ function verifyFixtures(program,setup){
 export function setupHistory(book,live,row=book.items.find(item=>item.id===book.activeId)){
  checkSetupOrder(book.items);
  if(!row||!book.items.includes(row))fail('stockOrder',row);
+ if(externalDependency(book.items,row.id))fail('stockUnsupported',row);
  if(!row.stockFrom)return null;
  const sources=sourceRows(book,row),jobs=sources.map(source=>setupData(book,source,live));
  const target=setupData(book,row,live);
@@ -186,6 +190,7 @@ function sameIds(ids,expected){
 }
 export function assistedStockHistory(state){
  if(state.setups)checkSetupOrder(state.setups);
+ if(externalDependency(state.setups,state.setupId))fail('stockUnsupported');
  const source=state.setups?.find(row=>row.id===state.setupId)?.stockFrom;
  const history=state.stockHistory?.();
  if(source&&(!history?.stamp||!history.previous?.length))fail('stockMissing');

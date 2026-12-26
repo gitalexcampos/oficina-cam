@@ -498,5 +498,5 @@ export function initWorkspace({leadUI,pluginContext,pluginProject,getModelAction
  }
  const getViewState=()=>({workbench:currentWorkbench(),pluginWorkbench:pluginHost?.current(),panel:active,tab:active?sets[active].pages.find(id=>!pages[id].node.hidden)??null:null});
  const restoreViewState=state=>{closeContextMenu();sets.operation.pages=operationPages();setWorkbench(state?.workbench);pluginHost?.restore(state?.pluginWorkbench);if(state?.panel&&sets[state.panel])return open(state.panel,sets[state.panel].pages.includes(state.tab)?state.tab:undefined,{force:true,reason:'project-tab'});return close({force:true,reason:'project-tab'});};
- return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,resetPluginView:()=>pluginHost?.restore()};
+ return {open,close,sync,syncLinkingTab,setWorkbench,currentWorkbench,setRotaryMode,rotaryActionAllowed,closeContextMenu,syncRecalculationProgress,getViewState,restoreViewState,showSolidCraftOptions,reviewExternal:op=>pluginHost?.review(op),resetPluginView:()=>pluginHost?.restore()};
 }

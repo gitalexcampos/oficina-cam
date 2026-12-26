@@ -1,4 +1,5 @@
 import {parseProject,loadConfigurationState,PROJECT_MAX_CONFIGURATIONS} from './project.js';
+import {externalRow} from './plugin-recipe.js';
 import {copyConfigurationDocument} from './configuration-model.js';
 
 // Use the file reader's shared model tables, but hydrate every setup here.
@@ -6,11 +7,12 @@ import {copyConfigurationDocument} from './configuration-model.js';
 export function readConfigurationImport(raw,defaultName){
  const project=parseProject(raw,{lazyConfigurations:true});
  const rows=project.configurations??[{id:crypto.randomUUID(),name:project.name,state:project}];
- const items=rows.map(({id,name,state,cadLinks,workOffset,stockFrom})=>{
+ const items=rows.map(row=>{
+  let {id,name,state,cadLinks,workOffset,stockFrom}=row;
   name=name.replace(/[\u0000-\u001f\u007f]/g,' ').trim()||defaultName;
   state=project.configurations?loadConfigurationState(state):copyConfigurationDocument(state);
   if(project.assisted)state={...state,assisted:true};
-  return {id,name,state,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),count:state.operations.length,...(cadLinks?{cadLinks}:{})};
+  return {id,name,state,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...externalRow(row,state),count:state.operations.length+(row.externalOperation?1:0),...(cadLinks?{cadLinks}:{})};
  });
  return {items};
 }
@@ -62,6 +64,6 @@ export function importConfigurationItems(book,source,ids,defaultName){
    if(source.solidcraft)source.solidcraft.automatic=false;
   }
   if(links.size)throw invalid();
-  return {id:remap.get(row.id),name:importName(row.name,names),state,...(row.workOffset?{workOffset:row.workOffset}:{}),...(row.stockFrom?{stockFrom:remap.get(row.stockFrom)}:{}),...(cadLinks.length?{cadLinks}:{})};
+  return {id:remap.get(row.id),...externalRow(row,state,remap.get(row.stockFrom)),name:importName(row.name,names),state,...(row.workOffset?{workOffset:row.workOffset}:{}),...(row.stockFrom?{stockFrom:remap.get(row.stockFrom)}:{}),...(cadLinks.length?{cadLinks}:{})};
  });
 }

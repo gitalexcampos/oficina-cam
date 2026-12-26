@@ -113,7 +113,7 @@ function suggest(items,source,text){
   if(!occupied(items,name))return name;
  }
 }
-export function initConfigurationTree({getLanguage,onAction,onReadImport,doc=document}){
+export function initConfigurationTree({getLanguage,onAction,onReadImport,onExternalReview,doc=document}){
  const make=(tag,cls,id)=>{const node=doc.createElement(tag);if(cls)node.className=cls;if(id)node.id=id;if(tag==='button')node.type='button';return node;};
  const label=(node,value)=>{node.title=value;node.setAttribute('aria-label',value);};
  const local=node=>{node.setAttribute('data-i18n-skip','');return node;};
@@ -326,7 +326,18 @@ export function initConfigurationTree({getLanguage,onAction,onReadImport,doc=doc
    const next=key==='Home'?0:key==='End'?n-1:(index+(key==='ArrowDown'?1:-1)+n)%n;
    rows.get(state.items[next].id).select.focus();
   };
-  return {row,select,name,count,more,mark,link};
+  const external=local(make('button','configuration-external'));
+  external.onclick=event=>{
+   if(!event.isTrusted||busy()||state.activeId!==id)return;
+   const op=get(id)?.externalOperation;
+   if(!op)return;
+   feedback.hidden=true;
+   if(!onExternalReview?.(op)){
+    const note=getLanguage()==='pt'?'Instale e habilite o pacote verificado em Configurações → Plugins.':'Install and enable the verified package in Settings → Plugins.';
+    feedback.textContent=op.calculation.packageId+' · '+op.calculation.version+' · '+note;feedback.hidden=false;
+   }
+  };
+  return {row,select,name,count,more,mark,link,external};
  }
  function render(next=state){
   const activeChanged=state.activeId!==next.activeId,language=words[getLanguage()]??words.en;
@@ -340,7 +351,7 @@ export function initConfigurationTree({getLanguage,onAction,onReadImport,doc=doc
    if(activeChanged||!['new','import'].includes(prompt.action)&&!get(prompt.id))closeDialog(false);
    else describeDialog();
   }
-  for(const [id,record] of rows)if(!get(id)){record.row.remove();rows.delete(id);}
+  for(const [id,record] of rows)if(!get(id)){record.row.remove();record.external.remove();rows.delete(id);}
   let cursor=list.firstElementChild;
   function place(node){
    if(node!==cursor)list.insertBefore(node,cursor);
@@ -349,7 +360,7 @@ export function initConfigurationTree({getLanguage,onAction,onReadImport,doc=doc
   for(const item of state.items){
    const id=item.id,active=id===state.activeId;
    if(!rows.has(id))rows.set(id,createRow(id));
-   const {row,select,name,mark,count,more,link}=rows.get(id);
+   const {row,select,name,mark,count,more,link,external}=rows.get(id);
    const n=Number(item.count)||0,stale=!!item.stale;
    row.dataset.active=String(active);row.dataset.stale=String(stale);
    select.disabled=more.disabled=!!busy();mark.textContent=active&&!content.hidden?'▾':'▸';
@@ -359,6 +370,15 @@ export function initConfigurationTree({getLanguage,onAction,onReadImport,doc=doc
    label(select,item.name+' · '+(active?text.active:text.activate)+(item.linked?' · '+shared:'')+' · '+text.operations+' '+n+(stale?' · '+text.stale:''));
    label(more,text.menu+' · '+item.name);
    place(row);
+   if(item.externalOperation){
+    const {packageId,version,operation,algorithm}=item.externalOperation.calculation;
+    external.id=active?'external-review':'';
+    external.textContent='🔒 '+packageId+' '+version+' · '+operation+' '+algorithm+
+     (active?' · '+(getLanguage()==='pt'?'Revisar':'Review'):'');
+    external.disabled=!active||busy();
+    place(external);
+   }else if(external===cursor){cursor=cursor.nextElementSibling;external.remove();}
+   else external.remove();
    if(active){
     select.setAttribute('aria-current','true');select.setAttribute('aria-expanded',String(!content.hidden));select.setAttribute('aria-controls',content.id);
     place(content);

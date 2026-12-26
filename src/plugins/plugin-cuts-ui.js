@@ -1,4 +1,4 @@
-import {cutContract,candidateSetup,rectangleSelection,cutterFields,prepareCuts,acceptCuts,stageCuts} from './plugin-cuts.js';
+import {cutContract,reviewRecipe,candidateSetup,rectangleSelection,cutterFields,prepareCuts,acceptCuts,stageCuts} from './plugin-cuts.js';
 import {pluginText} from './plugin-labels.js';
 import {rotaryContract,rotarySetup,rotaryFields,prepareRotary,acceptRotary,stageRotary} from './plugin-rotary.js';
 import {drawRotary,rotaryEditors} from './plugin-rotary-ui.js';
@@ -52,7 +52,7 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
  if(command.operation.family==='rotary.native')return rotaryEditors(command,{pluginProject:project,getLanguage,ribbon},done);
  const rotary=command.operation.mode==='rotary';
  const {read,engine,save,context:target}=rotary?project.rotary:project.cuts;
- let kit,axis;
+ let kit,axis,saved,keep,update,updateApproved=false;
  const t=key=>pluginText(getLanguage(),key);
  const dialog=document.createElement('dialog');
  dialog.id='plugin-cuts';dialog.dataset.i18nSkip='';dialog.setAttribute('aria-labelledby','cuts-name');
@@ -90,7 +90,10 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
   const state=read();
   if(closed||document.hidden||lease?.signal.aborted||!rotary&&state.model.dxf!==view.drawing)throw Error('stale');
   const {machine,fixtures,options,postProcessor,workOffset,setup,units}=state;
-  const key=JSON.stringify([target(),view?.drawing,machine,fixtures,options,postProcessor,workOffset,setup,units]);
+  const stored=state.setups?.find(row=>row.id===state.setupId)?.externalOperation;
+  if(!stamp)saved=stored;
+  const key=JSON.stringify([target(),view?.drawing,machine,fixtures,options,postProcessor,workOffset,setup,units,stored]);
+  if(stored!==saved)throw Error('stale');
   if(!stamp)stamp=key;
   if(key!==stamp)throw Error('stale');
   if(rotary)axis=rotarySetup(engine,state,command.operation);
@@ -110,10 +113,12 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
   check(ticket);await lease.assertCurrent();check(ticket);
  }
  function busy(working){
-  run.disabled=working;
+  run.disabled=working||!!update&&!updateApproved;
+  keep.disabled=working||!review;
+  if(update)update.disabled=working;
   for(const b of [simulate,show])b.disabled=working||!review;
-  download.disabled=working||!approved||!!axis?.example;
-  confirmation.disabled=working||!!axis?.example;
+  download.disabled=working||!approved||!!axis?.example||!!update;
+  confirmation.disabled=working||!!axis?.example||!!update;
   for(const input of controls.values())input.disabled=working;
   cancel.textContent=t(working?'cancel':'close');
  }
@@ -136,7 +141,7 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
  function failed(error,ticket){
   if(closed||ticket!==epoch)return;
   if(run)clear();
-  const group={selection:'cutsSelection',setup:'cutsSetup',post:'cutsPost',limit:'cutsLimit',
+  const group={compatibility:'compatibility',selection:'cutsSelection',setup:'cutsSetup',post:'cutsPost',limit:'cutsLimit',
    parameters:'cutsTool',tool:'cutsTool',holder:'cutsTool',grid:'cutsTool',fixtures:'cutsFixtures',clearance:'cutsSelection'};
   if(rotary)Object.assign(group,{setup:'rotarySetup',post:'rotaryPost',travel:'rotaryTravel',limit:'rotaryTravel',
    order:'rotaryOrder',motion:'rotaryOrder',fixtures:'rotaryFixtures',parameters:'rotaryTool',tool:'rotaryTool'});
@@ -160,7 +165,8 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
   clear();busy(true);status.textContent=t('working');
   try{
    const state=check(ticket),params=values();
-   const job=rotary?prepareRotary(engine,contract,state,params):prepareCuts(engine,contract,state,view,params);
+   const consent=updateApproved&&update?.checked;
+   const job=rotary?prepareRotary(engine,contract,state,params,consent):prepareCuts(engine,contract,state,view,params,consent);
    if(rotary)kit=await engine.loadRotary();
    await authorize(ticket);
    const {token,id,action}=command;
@@ -169,9 +175,21 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
    const native=rotary?acceptRotary(engine,kit,job,batch):null;
    const result=native?.result??acceptCuts(engine,job,batch);
    const sim=native?.sim??new engine.Simulation(result,{machine:state.machine});
-   review={job,result,sim,engine:supervisor.report().engine};
+   review={job,result,sim,recipe:job.change.recipe,engine:supervisor.report().engine};
    await stage(ticket,true);
    check(ticket);render();status.textContent=summary();busy(false);
+  }catch(error){failed(error,ticket);}
+ }
+ async function keepRecipe(){
+  const ticket=++epoch;
+  resetApproval();busy(true);
+  try{
+   const out=await stage(ticket,true);
+   out.check();
+   const commit=project.stageRecipe(saved,review.recipe);
+   await authorize(ticket);out.check();
+   if(update&&(!updateApproved||!update.checked))throw Error('compatibility');
+   commit();close();
   }catch(error){failed(error,ticket);}
  }
  async function simulateCuts(){
@@ -201,6 +219,7 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
  async function output(preview){
   const ticket=++epoch;
   const consent=approved;
+  if(!preview&&update)return;
   if(!preview&&(!consent||!confirmation.checked||code.hidden||mount.hidden||consent!==code.textContent))return;
   resetApproval();busy(true);
   try{
@@ -261,11 +280,27 @@ export function cutsAction(command,{pluginProject:project,getLanguage,ribbon},do
   for(const [k,{initial,min,max,unit}] of Object.entries(contract.operation.strategy.parameters))field(k,initial,min,max,unit);
   for(const [k,[v,min,max]] of Object.entries(cutterFields))
    field(k,v,min,max,k==='rpm'?'rpm':['feed','plunge'].includes(k)?'mm/min':'mm');
+  if(saved){
+   const change=reviewRecipe(contract,saved.values,view,axis,saved);
+   for(const [key,input] of controls){
+    const v=saved.values[key];
+    if(input.type==='checkbox')input.checked=v;
+    else input.value=String(v);
+   }
+   if(!Object.keys(saved.values).every(k=>saved.values[k]===values()[k]))throw Error('selection');
+   if(change.update){
+    const description=c=>[c.version,c.algorithm,c.abi,...c.helpers.map(h=>h.id+'.'+h.function+' '+h.version)].join(' · ');
+    const consent=node(fields,'label',t('cutsUpdate')+' '+description(saved.calculation)+' → '+description(change.recipe.calculation));
+    update=node(consent,'input',undefined,'update');update.type='checkbox';
+    update.oninput=event=>{updateApproved=event.isTrusted&&update.checked;};
+   }
+  }
+  keep=button(actions,t('cutsKeep'),'keep',keepRecipe);
   run=button(actions,t('cutsRun'),'run',calculate);
   simulate=button(actions,t('cutsSimulate'),'simulate',simulateCuts);
   show=button(actions,t('cutsCode'),'code',()=>output(true));
   download=button(actions,t('cutsExport'),'export',()=>output(false));
-  actions.append(cancel);
+  actions.append(keep,cancel);
   fields.oninput=()=>{
    epoch++;supervisor.cancel();cancelAnimationFrame(frame);clear();status.textContent=t('cutsReview');
   };

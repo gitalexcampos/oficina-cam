@@ -24,7 +24,7 @@ The [builder](../../sdk/plugins/crosshatch-example.mjs) creates three updates of
 5. **View code** shows the staged manual program. The panel shows the work origin, orientation, stock and assembly. Review the instructions, physical limits and NC before checking the confirmation. Export re-stages the program, compares every byte with the reviewed text and consumes the confirmation. Do not run this software fixture on equipment.
 6. Close the review and install `wasm.ofplugin`, then repeat with `hybrid.ofplugin`. Expect identical centre lines, simulated stock, time and NC with unchanged setup, units and language. Editing parameters, closing the panel, switching projects or invalidating the active package discards the temporary review. Cancel remains available during calculation and playback.
 
-The operation is deliberately transient. The host never inserts a candidate into a native operation or a v2 project, so native save, autosave, export, selection, recovery and MCP cannot silently resume this review. The original DXF remains editable. Record the reviewed settings separately until external project dependencies are supported.
+To repeat this review later, choose **Keep in project** after calculation and save the project. [External operation recovery](plugin-recovery.md) explains the locked tree row, reinstall and update flow. The original DXF remains embedded. Closing the panel discards the result and any NC confirmation.
 
 ## Signed operation and geometry
 
@@ -43,7 +43,7 @@ Declare `xyz` and `ribbon` capabilities, a local ribbon contribution targeting `
 }
 ```
 
-The host validates two closed, axis-aligned rectangular outlines in the accepted native drawing, exactly eight straight edges, no additional contours, approximations, gaps or ambiguous joins. The outer box must span the model. Only one setup, one flat stock layer, zero margins, a known holder and an unrotated DXF are supported. A grid origin may use any of nine stock or model points, four XY orientations and either top reference. The setup must map to a 0.001 mm grid. Missing assembly data, pending edits, existing operations, stock history, assisted projects and incompatible posts or options block the calculation.
+The host validates two closed, axis-aligned rectangular outlines in the accepted native drawing, exactly eight straight edges, no additional contours, approximations, gaps or ambiguous joins. The outer box must span the model. Use a dedicated setup with one flat stock layer, zero margins, a known holder and an unrotated DXF. Other setups may share the document. A grid origin may use any of nine stock or model points, four XY orientations and either top reference. The setup must map to a 0.001 mm grid. Missing assembly data, pending edits, existing operations, stock history, assisted projects and incompatible posts or options block the calculation.
 
 The [SDK region encoding](plugin-sdk.md) carries exactly six XYZ triples, in this order.
 

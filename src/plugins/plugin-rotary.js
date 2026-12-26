@@ -1,7 +1,7 @@
 import {copyCuts,exact,requirePlugin as guard} from './plugin-protocol.js';
-import {operationContract,cutterFields} from './plugin-cuts.js';
+import {operationContract,cutterFields,independentSetup,prepareRecipe} from './plugin-cuts.js';
 
-// Transient only. Neither the calculation nor its native projection is a
+// Neither the calculation nor its native projection is a
 // project operation. Keep the recipe separate from all calculated data.
 const prepared=new WeakMap(),accepted=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -22,7 +22,7 @@ export function rotarySetup(engine,state,operation){
  const {machine,options:o,setupId}=state;
  guard(!state.assisted&&!state.pendingEdits&&!state.busy&&!state.result&&!state.entries.length&&
   !state.rotary&&!state.source&&!state.model?.dxf&&!state.assembly&&state.fixtures?.length===0&&
-  (!state.setups||state.setups.length===1&&state.setups[0].id===setupId&&!state.setups[0].stockFrom)&&
+  independentSetup(state)&&
   setupId===state.activeSetupId&&state.workOffset==='G54','setup');
  const a=engine.validateMachineProfile(machine).rotaryA;
  guard(a?.chuck&&a.jaws&&a.tailstock&&machine.holderDiameter>0&&machine.holderLength>0,'fixtures');
@@ -41,7 +41,8 @@ export function rotarySetup(engine,state,operation){
 function binding(s){
  const {id,setupId,revision,modelRevision,documentGeneration,machine,options,units,setup,rotation,uiLanguage}=s;
  return [s.tabId,s.projectId,s.identity,s.book,s.model,s.originalModel,s.model?.triangles,JSON.stringify({
-  id,setupId,revision,modelRevision,documentGeneration,machine,options,units,setup,rotation,uiLanguage})];
+  id,setupId,revision,modelRevision,documentGeneration,machine,options,units,setup,rotation,uiLanguage,
+  operation:s.setups?.find(row=>row.id===setupId)?.externalOperation})];
 }
 function current(engine,job,state){
  const pin=prepared.get(job);
@@ -51,7 +52,7 @@ function current(engine,job,state){
   guard(binding(state).every((item,i)=>item===pin.binding[i]),'stale');
  }
 }
-export function prepareRotary(engine,contract,state,values){
+export function prepareRotary(engine,contract,state,values,approved=false){
  const {operation}=contract,frame=rotarySetup(engine,state,operation);
  const indexed=operation.family==='rotary.indexed';
  guard((indexed||operation.family==='rotary.cylinder')&&operation.strategy.compensation==='tool-center/1');
@@ -81,7 +82,8 @@ export function prepareRotary(engine,contract,state,values){
  for(const key of Object.keys(cutterFields))p[key]=values[key];
  const arc=indexed?0:Math.PI*stockDiameter*quarters/4;
  const input={unit:'mm',points:[[span,diameter,-depth],[length,stockDiameter,arc]]};
- const job={contract,values:{...values},input,config,machine,p,frame,indexed,end};
+ const change=prepareRecipe(contract,values,state,null,frame,approved);
+ const job={contract,change,values:{...values},input,config,machine,p,frame,indexed,end};
  prepared.set(job,{stamp:JSON.stringify(job),binding:binding(state)});
  return job;
 }
@@ -243,7 +245,7 @@ export function replayRotary(engine,job,result,text,options){
 }
 export async function stageRotary(engine,{job,result,read,authorize,preview,consent}){
  const proof=accepted.get(result);
- guard(proof?.job===job&&(preview||proof.preview!==undefined&&consent===proof.preview&&!job.frame.example),'stale');
+ guard(proof?.job===job&&(preview||proof.preview!==undefined&&!job.change.update&&consent===proof.preview&&!job.frame.example),'stale');
  function active(){
   const state=read();
   current(engine,job,state);

@@ -31,6 +31,8 @@ import {instanceGeometry,validateAssembly} from '../assembly/assembly.js';
 import {isCADFaceAvailable} from '../geometry/selection-geometry.js';
 import {MODEL_MIN_DIMENSION_MM,MODEL_MAX_DIMENSION_MM} from '../geometry/model-dimensions.js';
 
+import {externalRow} from './plugin-recipe.js';
+
 export const PROJECT_FORMAT='oficina-cam-project';
 export const PROJECT_VERSION=2;
 export const PROJECT_MAX_BYTES=64*1024*1024;
@@ -1004,6 +1006,9 @@ function projectAssembly(input,state,writing,packing){
 // A multiple-configuration file wraps complete, independently versioned jobs.
 // Older readers must refuse it instead of saving just the active configuration.
 const projectConfigurationsVersion=34,projectPackedVersion=35,projectLinkedVersion=36,projectMachiningVersion=37;
+// v48 wraps the existing container. Old readers must fail before they can
+// drop an operation, even when the active setup is entirely native.
+const projectExternalVersion=48;
 const projectDeferredStates=new WeakMap();
 export function loadConfigurationState(state,{externalTransfer=false}={}){
  const deferred=projectDeferredStates.get(state);
@@ -1054,7 +1059,7 @@ function projectConfigurationList(input){
   if(typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)||ids.has(id.toLowerCase())||
      typeof name!=='string'||!name.trim()||name.length>120||/[\u0000-\u001f\u007f]/.test(name)||
      !state||typeof state!=='object'||Array.isArray(state)||state.configurations!==undefined||state.activeConfigurationId!==undefined||
-     state.configurationAssets!==undefined||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalid();
+     state.configurationAssets!==undefined||Object.hasOwn(state,'externalOperation')||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalid();
   ids.add(id.toLowerCase());
  }
  if(!configurations.some(entry=>entry.id===activeConfigurationId))throw invalid();
@@ -1259,11 +1264,13 @@ function projectWriteConfigurations(input){
   stored+=packedState?.data.length??bytes;
   if(stored>PROJECT_MAX_BYTES)throw Error('Projeto maior que 64 MB.');
   compact||=!!packedState;
-  return {id,name:label.trim(),...projectMachiningFields(fields),...groups.read(cadLinks,data),state:packedState?{packedState}:data};
+  return {id,name:label.trim(),...projectMachiningFields(fields),...externalRow(fields,data),...groups.read(cadLinks,data),state:packedState?{packedState}:data};
  });
  const linked=groups.check();
  projectCheckMachining(entries);
- return {format:PROJECT_FORMAT,version:configurations.some(c=>c.workOffset||c.stockFrom)?projectMachiningVersion:linked?projectLinkedVersion:compact?projectPackedVersion:projectConfigurationsVersion,name,
+ const version=configurations.some(c=>c.workOffset||c.stockFrom)?projectMachiningVersion:linked?projectLinkedVersion:compact?projectPackedVersion:projectConfigurationsVersion;
+ const envelope=configurations.some(row=>row.externalOperation)?{version:projectExternalVersion,configurationVersion:version}:{version};
+ return {format:PROJECT_FORMAT,...envelope,name,
   activeConfigurationId:input.activeConfigurationId,configurations,configurationAssets:assets};
 }
 function projectHydrateConfiguration(data,shared){
@@ -1310,10 +1317,19 @@ function checkTransferredPost(data){
  if(data?.postProfile!==undefined||data?.postProcessor?.startsWith('custom-'))
   throw Object.assign(Error('Export custom posts locally.'),{code:'NC_ACCESS_DENIED'});
 }
-function projectReadConfigurations(input,lazy,transferBytes){
+function projectReadConfigurations(input,lazy,transferBytes,external=false){
  const {activeConfigurationId,configurationAssets:assets}=input;
  const machining=input.version===projectMachiningVersion,linked=input.version===projectLinkedVersion,packed=machining||linked||input.version===projectPackedVersion,groups=projectCADGroups();
  const entries=projectConfigurationList(input),name=projectText(input.name??'Projeto CAM','Nome do projeto',120);
+ if(external!==entries.some(row=>Object.hasOwn(row,'externalOperation')))throw invalidConfigurationAsset();
+ if(external){
+  // An unknown extension to the container may carry additional obligations.
+  // Never rewrite it as an understood set of dependencies.
+  const allowed=['format','version','configurationVersion','name','units','activeConfigurationId','configurations','configurationAssets'];
+  const fields=['id','name','state','workOffset','stockFrom','cadLinks','externalOperation'];
+  if(Object.keys(input).some(k=>!allowed.includes(k))||entries.some(row=>Object.keys(row).some(k=>!fields.includes(k))))
+   throw invalidConfigurationAsset();
+ }
  if(!Array.isArray(assets)||!assets.length||assets.length>entries.length*512)throw invalidConfigurationAsset();
  for(const asset of assets)projectInspectAsset(asset,packed);
  // External documents have a single 64 MiB budget, including the envelope.
@@ -1343,7 +1359,7 @@ function projectReadConfigurations(input,lazy,transferBytes){
   }else bytes=projectByteLength(JSON.stringify(state));
   metadataRemaining-=bytes;
   if(transfer)checkTransferredPost(state);
-  if(!state||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
+  if(!state||Object.hasOwn(state,'externalOperation')||state.format!==PROJECT_FORMAT||projectHasConfigurations(state)||!Number.isInteger(state.version)||
      state.version<1||state.version>=projectConfigurationsVersion&&!hasLeadVersion(state.version))throw invalidConfigurationAsset();
   const refs=[],links=groups.read(cadLinks,state);
   projectConfigurationAssets(state,(kind,ref)=>{
@@ -1352,7 +1368,7 @@ function projectReadConfigurations(input,lazy,transferBytes){
    return assets[ref];
   });
   charge(bytes,refs);
-  return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...links,data:{...state,name}};
+  return {id,name:label.trim(),workOffset:fields.workOffset,stockFrom:fields.stockFrom,...externalRow(fields,state),...links,data:{...state,name}};
  });
  const hasLinks=groups.check();
  if(used.size!==assets.length||!machining&&hasLinks!==linked||
@@ -1405,6 +1421,7 @@ function projectFileData(input,packing=false){
 // them for unrestricted manual output. Never serialize a review or a grant.
 const assistedFormat='oficina-cam-assisted-v2';
 export function serializeProject(input){
+ if(Object.hasOwn(input,'externalOperation')||Object.hasOwn(input,'configurationVersion'))throw invalidConfigurationAsset();
  const envelope=projectHasConfigurations(input)?projectWriteConfigurations(input):projectFileData(input);
  // Only the document owns the units. Embedded setups always contain metric
  // values and cannot override the destination when imported separately.
@@ -1421,7 +1438,11 @@ export function parseProject(raw,{lazyConfigurations=false,externalTransfer=fals
  if(externalTransfer)checkTransferredPost(data);
  const units=data.units===undefined?{}:{units:projectUnitSettings(data.units)};
  if(data.format===assistedFormat){data.format=PROJECT_FORMAT;units.assisted=true;}
- if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined),...units};
+ const external=data.version===projectExternalVersion;
+ if(Object.hasOwn(data,'externalOperation')||external!==Object.hasOwn(data,'configurationVersion'))throw invalidConfigurationAsset();
+ if(external)data.version=data.configurationVersion;
+ if(data.format===PROJECT_FORMAT&&[projectConfigurationsVersion,projectPackedVersion,projectLinkedVersion,projectMachiningVersion].includes(data.version))return {...projectReadConfigurations(data,lazyConfigurations,externalTransfer?bytes:undefined,external),...units};
+ if(external)throw invalidConfigurationAsset();
  if(projectHasConfigurations(data))throw Error('Formato ou versão de projeto não reconhecido.');
  return {...projectReadData(data),...units};
 }

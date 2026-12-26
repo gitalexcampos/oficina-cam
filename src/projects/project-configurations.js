@@ -1,5 +1,6 @@
 import {PROJECT_MAX_CONFIGURATIONS,loadConfigurationState} from './project.js';
 import {copyConfigurationDocument,configurationCADSources} from './configuration-model.js';
+import {externalDependency,validatedExternalOperation} from './plugin-recipe.js';
 import {checkSetupOrder} from './configuration-work.js';
 import {importConfigurationItems} from './configuration-import.js';
 import {linkConfigurationCopy,detachConfiguration,trimConfigurationLinks} from './configuration-cad.js';
@@ -13,8 +14,8 @@ export function createConfigurationBook(data){
  const restriction=data?.assisted?{assisted:true}:{};
  if(data?.configurations){
   const activeId=data.activeConfigurationId;
-  return {...restriction,stockScope,activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
-   id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),...(id===activeId?{}:{state})
+  return {...restriction,stockScope,activeId,items:data.configurations.map(({id,name,state,cadLinks,workOffset,stockFrom,externalOperation})=>({
+   id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),...(externalOperation?{externalOperation:validatedExternalOperation(externalOperation)}:{}),...(id===activeId?{}:{state})
   }))};
  }
  const activeId=crypto.randomUUID();
@@ -29,9 +30,21 @@ export function configurationDocument(book,current){
  // Keep the old format for projects that never opt in.
  if(book?.assisted)current={...current,assisted:true};
  if(!hasNamedConfigurations(book))return current;
- return {...current,activeConfigurationId:book.activeId,configurations:book.items.map(({id,name,state,cadLinks,workOffset,stockFrom})=>({
-  id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),state:id===book.activeId?current:state
+ return {...current,activeConfigurationId:book.activeId,configurations:book.items.map(({id,name,state,cadLinks,workOffset,stockFrom,externalOperation})=>({
+  id,name,...(workOffset?{workOffset}:{}),...(stockFrom?{stockFrom}:{}),...(cadLinks?{cadLinks}:{}),...(externalOperation?{externalOperation}:{}),state:id===book.activeId?current:state
  }))};
+}
+
+// Copy-on-write. Keep the original book authoritative until the complete
+// document (including inactive setups and the size limit) passes preflight.
+export function stageExternalOperation(book,expected,recipe,current,defaultName,serialize){
+ const row=book.items.find(item=>item.id===book.activeId);
+ if(!row||book.assisted||row.externalOperation!==expected||row.stockFrom||row.workOffset&&row.workOffset!=='G54'||
+    current.operations.length||current.draft.pending||current.draft.editingDirty||current.draft.rotationPending)throw Error('stale');
+ const next={...book,items:book.items.map(item=>item===row?
+  {...item,name:item.name??defaultName,externalOperation:validatedExternalOperation(recipe)}:item)};
+ serialize(configurationDocument(next,current));
+ return next;
 }
 
 export function configurationRows(book,entries,defaultName,current){
@@ -40,7 +53,8 @@ export function configurationRows(book,entries,defaultName,current){
   if(!members.has(group))members.set(group,[]);
   members.get(group).push(item);
  }
- return book.items.map(({id,name,state,session,cadLinks,workOffset,stockFrom})=>{
+ return book.items.map(({id,name,state,session,cadLinks,workOffset,stockFrom,externalOperation})=>{
+  const blocked=externalDependency(book.items,id);
   const operations=id===book.activeId?entries:session?.entries??state.operations;
   const data=id===book.activeId?current:state;
   const canLink=data?.canLinkCAD??(configurationCADSources(data).length>0);
@@ -48,8 +62,8 @@ export function configurationRows(book,entries,defaultName,current){
   const sharedWith=Array.from(peers).filter(row=>row.id!==id).map(row=>row.name??defaultName);
   const chosen=operations.filter(e=>e.selected!==false);
   const rotary=!!data?.rotary||['indexed','continuous'].includes(data?.workbench);
-  const ready=!rotary&&!data?.draft?.editingDirty&&!data?.draft?.rotationPending&&!!chosen.length&&chosen.every(e=>!e.needsAreaReview&&e.result?.paths?.length);
-  return {id,name:name??defaultName,workOffset:workOffset??'G54',stockFrom:stockFrom??null,rotary,ready,canLink,sharedWith,linked:!!cadLinks?.length,count:operations.length,stale:operations.some(e=>e.needsAreaReview||!e.result?.paths?.length)};
+  const ready=!blocked&&!rotary&&!data?.draft?.editingDirty&&!data?.draft?.rotationPending&&!!chosen.length&&chosen.every(e=>!e.needsAreaReview&&e.result?.paths?.length);
+  return {id,name:name??defaultName,workOffset:workOffset??'G54',stockFrom:stockFrom??null,rotary,ready,canLink,sharedWith,linked:!!cadLinks?.length,...(externalOperation?{externalOperation}:{}),count:operations.length+(externalOperation?1:0),stale:!!blocked||operations.some(e=>e.needsAreaReview||!e.result?.paths?.length)};
  });
 }
 
@@ -114,6 +128,7 @@ export function changeConfiguration(book,{action,id,name,selection},current,temp
   const state=action==='new'?copyConfigurationDocument(template.document):copyInputs(id===activeId?current.document:source.state,action==='emptyCopy',linked);
   activeId=crypto.randomUUID();
   const copy={id:activeId,name,state};
+  if(action!=='new'&&action!=='emptyCopy'&&source.externalOperation)copy.externalOperation=validatedExternalOperation(source.externalOperation);
   if(action!=='new'&&source.workOffset)copy.workOffset=source.workOffset;
   if(action!=='new'&&source.stockFrom)copy.stockFrom=source.stockFrom;
   if(linked){

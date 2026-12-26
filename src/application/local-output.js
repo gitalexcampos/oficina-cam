@@ -11,6 +11,7 @@ import {fixtureResultMatches} from '../safety/fixture-manager.js';
 import {validateFixtures,analyzeFixtureCollisions,assertFixtureClearance,componentGeometry} from '../safety/fixtures.js';
 import {simulationMotionSegments} from '../simulation/simulation.js';
 import {resolveOutputUnit} from '../ui/units.js';
+import {externalDependency} from '../projects/plugin-recipe.js';
 import {nativeOperationDescriptor} from './operation-registry.js';
 
 // Host-only. Nothing here grants access to an artifact, client or extension.
@@ -39,7 +40,7 @@ function identity(value){
  return identities.get(value);
 }
 function setupRequest(row,doc,entries){
- return {id:row.id,name:row.name,stockFrom:row.stockFrom??null,workOffset:row.workOffset??'G54',
+ return {id:row.id,name:row.name,stockFrom:row.stockFrom??null,external:identity(row.externalOperation),workOffset:row.workOffset??'G54',
   model:identity(doc?.originalModel),triangles:identity(doc?.originalModel?.triangles),
   source:doc?.source?.key,step:identity(doc?.source?.step?.data),translation:doc?.source?.step?.translationMM,
   rotation:doc?.rotation,setup:doc?.setup,fixtures:doc?.fixtures,machine:doc?.machine,postProcessor:doc?.postProcessor,
@@ -57,7 +58,7 @@ function setupRequest(row,doc,entries){
 // options, fixture normalization and ordering happens once per request.
 function observe(s,post){
  const active=s.activeSetupId??s.setupId??s.id,setupId=s.setupId??active;
- const rows=s.setups??[{id:setupId,workOffset:s.workOffset}];
+ const rows=s.setups??s.book?.items??[{id:setupId,workOffset:s.workOffset}];
  const entries=s.entries.length||!s.result?s.entries:[{result:s.result,toolNumber:s.toolNumber,name:s.operationName}];
  const setups=rows.map(row=>row.id===setupId?setupRequest(row,s,entries):setupRequest(row,row.state,row.session?.entries??[]));
  return {projectId:s.id,assisted:!!s.assisted,owner:identity(s.identity),setupId,activeSetupId:active,revision:s.revision,
@@ -103,6 +104,14 @@ function inspectTravel(program,options){
 }
 function outputPlan(read,selection,rotaryTarget,review=false,candidate){
  const s=read();
+ const selected=selection.setupIds??[s.setupId??s.id];
+ const rows=s.setups??s.book?.items;
+ const blocked=selected.some(id=>externalDependency(rows,id));
+ if(blocked){
+  const own=rows.find(row=>row.id===s.setupId);
+  requireOutput(candidate&&!review&&!selection.setupIds&&own?.externalOperation&&!own.stockFrom&&
+   !own.externalOperation.dependencies.length,'OUTPUT_INCOMPLETE','External review required.');
+ }
  requireOutput(review||!s.assisted,'NC_ACCESS_DENIED','MCP · P01 · NC 🔒 · prepare_release');
  requireOutput(!s.pendingEdits&&!s.busy,'APP_BUSY','Save or discard pending project edits before exporting.');
  requireOutput((selection.projectId===undefined||selection.projectId===s.id)&&(selection.setupId===undefined||selection.setupId===(s.setupId??s.id)),
@@ -131,7 +140,7 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate){
     target=s.result;
    }
    if(!target.rotaryNC){
-    const history=assistedStockHistory(s);
+    const history=candidate&&blocked?null:assistedStockHistory(s);
     const results=chosen.length?chosen.map(e=>e.result):[target];
     requireOutput(results.every(r=>r.setupStockStamp===history?.stamp),'stockRecalculate','Conclua a edição e recalcule as operações desta configuração primeiro.');
     // An initial manual REST may assume a real omitted prefix. Recheck that
@@ -199,7 +208,12 @@ function verifyOutput(plan,fixtureCheck){
    {segments:fixtureCheck.checkedSegments,missing:fixtureCheck.missingComponents});
  }
 }
-export function localOutputLines(target,options,ncBatch){
+// Legacy iterators cannot publish the temporary projection directly.
+const reviewedProjection=Symbol();
+export function localOutputLines(target,options,ncBatch,authority){
+ const external=r=>r?.external||r?.p?.operation==='external';
+ requireOutput(authority===reviewedProjection||!external(target)&&!target.operations?.some(e=>external(e.result)),
+  'OUTPUT_INCOMPLETE','External review required.');
  const post=getPostProcessor(options.postProcessor);
  if(target.rotaryNC){
   requireOutput(target.rotaryNC.postProcessor===post.id,'OUTPUT_CHANGED','Pós-processador alterado. Tente exportar novamente.');
@@ -270,7 +284,7 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
   }
   const batch=r?.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
   function generate(program){
-   if(!post.profile?.cps)return {lines:jobs?setupProgramLines(jobs,options):localOutputLines(program,options)};
+   if(!post.profile?.cps)return {lines:jobs?setupProgramLines(jobs,options):localOutputLines(program,options,undefined,candidate?reviewedProjection:undefined)};
    let notice;
    const opts={...options,onCpsReport:value=>{notice=value;}};
    const pending=jobs?cpsSetupLines(jobs,opts):cpsTargetLines(program,post.profile,opts);
