@@ -11,6 +11,7 @@ import {defaultProjectMachine} from '../../../src/machines/machine-profile.js';
 import {generate} from '../../../src/cam/engine.js';
 import {createProgram} from '../../../src/postprocessors/program.js';
 import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
+import {simulatePlate} from '../../../src/simulation/plate-report.js';
 import {parseProject,serializeProject} from '../../../src/projects/project.js';
 import {calculateReference,postReference,plateProject} from '../../helpers/cam-reference.mjs';
 import profile from '../../fixtures/p01-resources.json' with {type:'json'};
@@ -32,7 +33,7 @@ function harness(options={}){
  const ports={busy:()=>null,state:()=>current,libraries:()=>({machines:[machine]}),
   pickModel:async()=>{picks++;return {file,profile};},
   importCAD:async buffer=>occt.ReadStepFile(new Uint8Array(buffer),{linearUnit:'millimeter',linearDeflectionType:'absolute_value',linearDeflection:.05,angularDeflection:.25}),
-  runInput:async(task,input)=>task==='import'?importedGeometry(input):inspectGeometry(input),...options};
+  runInput:async(task,input)=>task==='import'?importedGeometry(input):task==='simulate'?simulatePlate(input):inspectGeometry(input),...options};
  const config={now:()=>now,uuid:()=>'id-'+(++serial)};
  const app=createMCPApplication(ports,config),context=origin();
  const call=async(name,args,c=context)=>{
@@ -351,6 +352,79 @@ async function pilot(options={},newProject=true){
  }
  return {...h,call,ok,read,edit,job,apply,items,reviews,commits,proposal};
 }
+
+async function calculatedPilot(options){
+ const h=await pilot(options),{calc,planId}=await h.apply();
+ const work=await h.job(5,await h.ok('calculate_operations',calc));
+ const toolpathIds=work.result.operations.map(row=>row.toolpathId);
+ const request={...calc,toolpathIds,intentId:'simulate'};
+ return {...h,calc,planId,request};
+}
+
+test('P01 report is private, closed, paged and bound to a single calculation',async()=>{
+ const h=await calculatedPilot(),{request,ok,job,call,planId,read,calc}=h;
+ for(const extra of [{grid:1},{tolerance:.1},{toolpathIds:['x']},{toolpathIds:['x','x']},{operationIds:[1]}]){
+  assert.equal((await call('simulate_plan',{...request,...extra})).error.code,'INVALID_ARGUMENT');
+ }
+ assert.equal((await call('simulate_plan',{...request,intentId:'reverse',toolpathIds:request.toolpathIds.toReversed()})).error.code,'TOOLPATH_MISMATCH');
+ const ticket=await ok('simulate_plan',request);
+ assert.deepEqual(await ok('simulate_plan',request),ticket);
+ const info=await job(5,ticket);
+ assert.equal(info.state,'succeeded',JSON.stringify(info.error));
+ const {reportId,complete,nc,pending}=info.result;
+ assert.ok(reportId&&!complete&&!nc&&pending.includes('MACHINE_ZERO')&&pending.includes('MISSING_SHANK'));
+ const query=read(5,{planId,reportId,section:'regions',limit:2});
+ const page=await ok('get_report',query);
+ assert.deepEqual([page.total,page.nextOffset,page.items.length],[5,2,2]);
+ assert.equal(page.items[0].featureId,h.items[0].featureId);
+ assert.equal((await ok('get_report',{...query,offset:4})).nextOffset,null);
+ const copy=structuredClone(page);page.items[0].remainingMm3=999;page.pending.length=0;
+ assert.deepEqual(await ok('get_report',query),copy);
+ for(const section of ['summary','operations','checks','contacts']){
+  const result=await ok('get_report',{...query,section});
+  assert.doesNotMatch(JSON.stringify(result),/paths"|cadPocket|drillHoles|toolpath"|fileName|mesh"|source"/);
+  assert.equal(result.complete,false);
+  assert.equal(result.total,{summary:1,operations:2,checks:2,contacts:0}[section]);
+ }
+ for(const extra of [{offset:-1},{limit:101},{section:'paths'},{raw:true},{offset:6}]){
+  assert.equal((await call('get_report',{...query,...extra})).error.code,'INVALID_ARGUMENT');
+ }
+ const other={...h.context,owner:2};await ok('get_capabilities',negotiate,other);
+ assert.equal((await call('get_report',query,other)).error.code,'DRAFT_NOT_FOUND');
+ assert.equal((await call('get_report',{...query,reportId:'stale'})).error.code,'REPORT_NOT_FOUND');
+ assert.equal((await call('get_report',{...query,expectedRevision:4})).error.code,'REVISION_CONFLICT');
+ const recalculated=await job(5,await ok('calculate_operations',{...calc,intentId:'recalculate'}));
+ assert.equal(recalculated.state,'succeeded');
+ assert.equal((await call('get_report',query)).error.code,'REPORT_NOT_FOUND');
+ assert.equal((await call('simulate_plan',{...request,intentId:'stale'})).error.code,'TOOLPATH_MISMATCH');
+});
+
+test('Late, cancelled and malformed simulations cannot publish evidence',async()=>{
+ for(const mode of ['cancel','machine','revoke','invalid']){
+  const started=Promise.withResolvers(),gate=Promise.withResolvers();
+  let ack;
+  const h=await calculatedPilot({runInput:(task,input,signal)=>{
+   if(task!=='simulate')return task==='import'?importedGeometry(input):inspectGeometry(input);
+   started.resolve(signal);return gate.promise;
+  }}),{request,ok,job,edit}=h;
+  const ticket=await ok('simulate_plan',request,{...h.context,onAcknowledgement:f=>{ack=f;}});
+  ack(true);
+  const signal=await started.promise;
+  if(mode==='machine')h.machine.maxFeed--;
+  if(mode==='cancel')await ok('cancel_job',edit(5,'cancel',{jobId:ticket.jobId}));
+  if(mode==='revoke')h.expire();
+  gate.resolve({complete:true,summary:[{name:'confidential.step'}]});
+  await new Promise(resolve=>setImmediate(resolve));
+  if(mode==='revoke'){
+   assert.equal((await h.call('get_job',h.read(5,{jobId:ticket.jobId}))).error.code,'REQUEST_EXPIRED');
+  }else{
+   const info=await job(5,ticket);
+   assert.equal(info.state,mode==='cancel'?'cancelled':mode==='machine'?'stale':'failed');
+   assert.ok(!info.result);
+  }
+  assert.ok(signal.aborted);
+ }
+});
 
 test('P01 native plan, local acceptance, deterministic simulation, Mach3 and editable OFCAM reopen',async()=>{
  const h=await pilot(),{ok,proposal,items,job,read,commits,reviews}=h;

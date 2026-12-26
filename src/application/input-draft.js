@@ -125,7 +125,7 @@ function begin(ports,client,args,uuid){
    return {draftId:id,draftRevision:revision,discarded:true};
   }
   check(revision);
-  if(['get_operation_schema','propose_plan','validate_plan','apply_plan','calculate_operations','commit_draft'].includes(name))
+  if(['get_operation_schema','propose_plan','validate_plan','apply_plan','calculate_operations','simulate_plan','get_report','commit_draft'].includes(name))
    return planner.execute(name,args,context);
   if(name==='get_project')return draftSummary({state,id,baseRevision},args.fields);
   if(name==='get_libraries')return libraryPage(state.catalog,args);
@@ -187,7 +187,8 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   requireInput(c.scope===(scope==='prepare'&&allowChanges?'prepare':'read'),'POLICY_DENIED');
   return {contractVersion:2,edition:'desktop',scope:c.scope,policyId:c.policyId,expiresAt:c.expiresAt,
    permissions:{read:true,draft:c.scope==='prepare',liveWrite:false,nc:false,physicalApproval:false},
-   pilot:{id:'P01',localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5},
+   pilot:{id:'P01',localCommit:c.scope==='prepare',assistedRelease:false,order:['contours2d','drill'],regions:5,
+    simulation:c.scope==='prepare',reportSections:['summary','operations','regions','contacts','checks']},
    formats:{step:'single-body',stl:'diagnostic-mm-or-in'},operations:['contours2d','drill'],access:['+Z'],workOffsets:['G54'],
    checks:['body','scale','mesh','topology','stock','origin','support'],tasks:false,jobPolling:true,
    limits:{maxBytes:MODEL_MAX_BYTES,maxTriangles:250000,maxDrafts:2,maxIntents:128,maxJobs:32,jobTimeoutMs:120000,replayUntil:c.expiresAt}};
@@ -205,7 +206,7 @@ export function createInputDraftHost(ports,{jobs,now,uuid}){
   if(name==='get_project'&&!args.draftId)return structuredClone(scopedProject(ports,args,()=>c.valid()&&context.isCurrent?.()!==false));
   if(name==='get_job')return c.jobs.get(args);
   const draft=c.drafts.get(args.draftId);
-  if(['get_project','list_features','get_libraries','get_operation_schema','validate_plan'].includes(name)){
+  if(['get_project','list_features','get_libraries','get_operation_schema','validate_plan','get_report'].includes(name)){
    requireInput(draft?.matches(args),'DRAFT_NOT_FOUND');return structuredClone(draft.execute(name,args,context));
   }
   requireInput(c.scope==='prepare'&&args.policyId===c.policyId&&safeId(args.intentId),'POLICY_DENIED');

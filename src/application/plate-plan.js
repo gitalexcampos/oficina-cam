@@ -3,6 +3,8 @@ import {resolveInputSelection} from './input-geometry.js';
 import {preparationPending} from './input-setup.js';
 import {requireInput} from './input-resources.js';
 import {createProjectDraft} from './project-draft.js';
+import {plateFeatures} from './plate-target.js';
+import {publishEvidence} from './plate-evidence.js';
 import {createProgram,prepareMachiningContext,requiresToolChange} from '../postprocessors/program.js';
 import {machineHolderResultMatches,withMachineHolder} from '../machines/machine-tool.js';
 import {serializeProject} from '../projects/project.js';
@@ -29,12 +31,7 @@ function qualifyPlate(state,analysis){
  requireInput(features.length===5&&refs.every(Boolean)&&new Set(refs).size===5&&features.every(f=>
   f.status==='identified'&&f.access==='+Z'&&f.sourceRef.modelId===metadata.modelId&&f.sourceRef.bodyId===metadata.bodyId&&
   f.sourceRef.setupId===state.setupId&&f.sourceRef.modelRevision===state.modelRevision),'INVALID_SELECTION');
- const pocket=features.find(f=>f.kind==='pocket')?.parameters;
- const holes=features.filter(f=>f.kind==='through-hole').map(f=>f.parameters);
- requireInput(at(pocket?.floor,[40,25,-4])&&at(pocket.dimensions,[44,24,4])&&near(pocket.minRadius,6)&&
-  near(pocket.area,44*24-36*(4-Math.PI))&&holes.length===4&&
-  [[10,10],[70,10],[70,40],[10,40]].every(([x,y])=>holes.some(h=>at(h.entry,[x,y,0])&&near(h.diameter,5)&&near(h.exitZ,-10))),
-  'UNSUPPORTED_GEOMETRY');
+ requireInput(plateFeatures(features),'UNSUPPORTED_GEOMETRY');
 }
 
 function schema(state,{operation,featureId,toolId,catalogVersion}){
@@ -172,7 +169,7 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
    return {...describe(p),valid:true,errors:[],applied:!!p.applied,calculated:!!p.reports};
   }
   requireInput(p.validated,'VALIDATION_REQUIRED');
-  if(name!=='commit_draft')requireInput(same(args.operationIds,p.rows.map(row=>row.id)),'INVALID_SEQUENCE');
+  if(!['commit_draft','get_report'].includes(name))requireInput(same(args.operationIds,p.rows.map(row=>row.id)),'INVALID_SEQUENCE');
   if(name==='apply_plan'){
    requireInput(!p.applied&&!state.entries.length,'INVALID_SEQUENCE');
    const engine=transaction(p,revision);
@@ -184,10 +181,38 @@ export function createPlatePlanner({state,base,newProject,baseRevision,client,po
   requireInput(p.applied,'APPLICATION_REQUIRED');
   const guard=()=>ensure(p,revision);
   if(name==='calculate_operations'){
-   return client.jobs.start(args,context,guard,(signal,phase)=>calculate(p,revision,signal,phase),({entries,reports})=>{
+   const job=client.jobs.start(args,context,guard,(signal,phase)=>calculate(p,revision,signal,phase),({entries,reports})=>{
     revalidate(p,revision);
     state.entries=entries;p.reports=reports;
     return {planId:p.id,draftRevision:revision,operations:reports,nc:false};
+   });
+   p.evidence=null;
+   return job;
+  }
+  if(name==='get_report'){
+   requireInput(p.evidence,'REPORT_NOT_FOUND');
+   return p.evidence.page(args);
+  }
+  if(name==='simulate_plan'){
+   const {reports}=p,{entries,machine,fixtures,fabrication,metadata}=state;
+   requireInput(reports,'CALCULATION_REQUIRED');
+   const toolpathIds=reports.map(row=>row.toolpathId);
+   requireInput(same(args.toolpathIds,toolpathIds),'TOOLPATH_MISMATCH');
+   const valid=()=>{
+    guard();
+    requireInput(p.reports===reports&&state.entries===entries,'REVISION_CONFLICT');
+   };
+   return client.jobs.start(args,context,valid,async(signal,phase)=>{
+    phase('simulating',0,2);
+    try{return await ports.runInput('simulate',{entries,machine,fixtures,support:fabrication.support,tools:fabrication.tools},signal);}
+    catch(error){requireInput(false,error?.code==='SIMULATION_LIMIT'?'SIMULATION_LIMIT':'SIMULATION_FAILED');}
+   },value=>{
+    revalidate(p,revision);
+    const evidence=publishEvidence(value,plateFeatures(p.analysis.features),{reportId:uuid(),planId:p.id,toolpathIds,
+     projectId:base.id,baseRevision,draftId:args.draftId,draftRevision:revision,setupId:state.setupId,modelId:metadata.modelId,
+     modelRevision:state.modelRevision,policyId:client.policyId,catalogVersion:state.catalog.version});
+    p.evidence=evidence;
+    return evidence.receipt;
    });
   }
   requireInput(name==='commit_draft'&&args.baseRevision===baseRevision,'REVISION_CONFLICT');

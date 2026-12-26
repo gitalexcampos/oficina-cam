@@ -3805,6 +3805,181 @@
       }
     },
     {
+      "name": "simulate_plan",
+      "description": "Simulate both current P01 paths in sequence. Supply toolpathIds from calculate_operations in order. Poll get_job for reportId. No physical approval.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "policyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "intentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "operationIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "minItems": 2
+          },
+          "toolpathIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 2,
+            "uniqueItems": true,
+            "minItems": 2
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "policyId",
+          "intentId",
+          "planId",
+          "operationIds",
+          "toolpathIds"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_report",
+      "description": "Read a current P01 simulation section. Use zero-based offset and limit up to 100. Estimates are incomplete and cannot authorize machining.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contractVersion": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Exact project ID from list_projects. Mutations target the active project only."
+          },
+          "setupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Revision returned by get_project. Refresh it after any modification; stale edits are rejected."
+          },
+          "draftId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "reportId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "operations",
+              "regions",
+              "contacts",
+              "checks"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "contractVersion",
+          "projectId",
+          "setupId",
+          "expectedRevision",
+          "draftId",
+          "planId",
+          "reportId",
+          "section"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "commit_draft",
       "description": "Request local review of the calculated draft. Only local acceptance creates or updates a project. Poll get_job.",
       "inputSchema": {
