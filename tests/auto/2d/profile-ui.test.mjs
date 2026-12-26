@@ -7,7 +7,8 @@ import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '.
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../src/cam/engine.js';
 import {drillCuttingProfile} from '../../../src/tools/drill-profile.js';
-import {drillKindForCycle,needsDrillPilot,validateDrillGeometry,suggestDrillingHeights,drillHoleFromProfile,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
+import {stepDrillCandidate} from '../../../src/application/selection-service.js';
+import {drillKindForCycle,needsDrillPilot,validateDrillGeometry,suggestDrillingHeights,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
 
 // Run the real editor callbacks with lightweight DOM/rendering doubles. The
 // silhouette and snap coordinates come from the production geometry helper.
@@ -292,7 +293,7 @@ console.log('PASS: drilling Geometry, rotated G54 manual centers, removal, exact
 c.applyParameterInputs(drill);c.projectSource={step:{}};c.model=model;
 const detected={...round,drilling:{type:'blind',entryZ:0,bottomZ:-4}};
 c.stepHolesForModel=()=>[detected];
-Object.assign(c,{resolveOrigin,resolveMachiningLimits,suggestDrillingHeights,drillHoleFromProfile});
+Object.assign(c,{resolveOrigin,resolveMachiningLimits,suggestDrillingHeights,stepDrillCandidate});
 vm.runInContext(['updateSTEPDrillingUI','reviewSTEPDrillingHeights'].map(appFunction).join('\n'),c);
 const confirm=$('step-drill-confirm'),tip=$('step-drill-tip');
 confirm.showModal=()=>{confirm.open=true;};confirm.close=()=>{confirm.open=false;};

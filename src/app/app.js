@@ -1,6 +1,7 @@
 import {calculationNotice,createCalculationJobs} from '../application/calculation-jobs.js';
 import {createProjectDraft} from '../application/project-draft.js';
 import {resolveNativeOperation} from '../application/operation-resolution.js';
+import {stepDrillCandidate} from '../application/selection-service.js';
 import {initUnitControls} from '../ui/unit-controls.js';
 import {MM_PER_INCH} from '../ui/units.js';
 import {initSlotToolUI,drawHangerEntries} from '../ui/slot-tool-ui.js';
@@ -62,7 +63,7 @@ import {isChamferTool} from '../tools/chamfer-tool.js';
 import {initHoleMillingUI,readThreadTool,fillThreadTool,readHoleMilling,fillHoleMilling,updateHoleMilling,matchingHoleCenters} from '../ui/hole-milling-ui.js';
 import {threadReferenceKeys} from '../tools/thread-mill.js';
 import {fillDrillTool,fillDrillCycle,readDrillTool,readDrillCycle,initDrillCyclesUI,updateDrillCyclesUI} from '../ui/drill-cycles-ui.js';
-import {DRILL_MAX_HOLES,validateDrillGeometry,drillKindForCycle,drillHoleFromProfile,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from '../cam/2d/drilling.js';
+import {DRILL_MAX_HOLES,validateDrillGeometry,drillKindForCycle,pickDrillingProfile,detectedDrillProfile,suggestDrillingHeights} from '../cam/2d/drilling.js';
 import {photoBlock,photoDecode} from '../images/photo-vcarve.js';
 import {importImageRelief} from '../images/heightmap-ui.js';
 import {canEditRelief,reopenRelief} from '../images/relief-project.js';
@@ -2070,7 +2071,7 @@ function updateSTEPDrillingUI(){
   const limit=DRILL_MAX_HOLES;
   if(profiles.length>limit)statusLine.textContent='A lista mostra apenas os primeiros 1000 furos.';
   for(const profile of profiles.slice(0,limit)){
-   const hole=drillHoleFromProfile('step',profile),[x,y,z]=toWork([...hole.xy,profile.z],origin);
+   const {hole,work:[x,y,z]}=stepDrillCandidate(profile,origin);
    const type=profile.drilling.type;
    const description=document.createElement('span'),kind=document.createElement('strong'),row=document.createElement('div'),button=document.createElement('button');
    row.className='cavity-item';kind.textContent=type==='blind'?'Furo cego':type==='through'?'Furo passante':'Profundidade não identificada';

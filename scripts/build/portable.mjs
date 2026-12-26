@@ -84,7 +84,7 @@ const rotaryRevision=createHash('sha256').update(rotaryJSON).digest('hex').slice
 const splitRotary=process.argv.includes('--separate-rotary');
 if(splitRotary)for(const [name,source] of Object.entries(rotaryFiles))fs.writeFileSync(path.join(out,name),source);
 const rotaryPayload=splitRotary?'':'<script type="application/json" id="portable-rotary">'+rotaryJSON+'</script>';
-app=scopedModule('calculation-jobs.js')+'\n'+scopedModule('operation-registry.js')+'\n'+scopedModule('operation-resolution.js')+'\n'+app;
+app=scopedModule('calculation-jobs.js')+'\n'+scopedModule('operation-registry.js')+'\n'+scopedModule('operation-resolution.js')+'\n'+scopedModule('selection-service.js')+'\n'+app;
 app=scopedModule('rotary-loader.js',[['__ROTARY_REVISION__',rotaryRevision]])+'\n'+app;
 const timeEstimate=runtimeSource('time-estimate.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function');
 const pathDisplay=runtimeSource('path-display.js').replace(/^import[^\n]*\n/gm,'').replaceAll('export function','function').replaceAll('export const','const')+'\n'+scopedModule('path-renderer.js');

@@ -192,7 +192,8 @@ function profilesFromRecords(records,translationMM,original,oriented,{detectLine
   for(const e of edges)usedCurves.add(e.curveId);
   const descriptor=matchKey+(circle?':'+quantized([circle.radius]):'');
   const profile={matchKey,z,points:points.map(p=>p.slice(0,2)),...(circle?{circle}:{})};
-  if(loopId&&(detectPocketFloors||detectHoles&&circle))circlesByLoop.set(loopId,{profile,edges:edges.map(e=>e.curveId)});
+  if(loopId&&(detectPocketFloors||detectHoles&&circle))circlesByLoop.set(loopId,{profile,edges:edges.map(e=>e.curveId),
+   minRadius:detectPocketFloors?roundedPocketRadius(edges):null});
   if(profilesByEdge){
    const linked={profile:seen.get(descriptor)??profile,edges:edges.map(e=>e.curveId),joined:!loopId};
    for(const id of linked.edges){
@@ -423,9 +424,39 @@ function findCylindricalSTEPHoles(records,circlesByLoop,loopEdges,edge,axes,map,
  }
  return holes;
 }
+// Keep extra evidence local. Manual picks and saved CAD geometry retain their
+// original shape, including floors with islands or without a matching top rim.
+const pocketEvidence=new WeakMap();
+// Narrow pilot: four straight walls joined tangentially by quarter circles.
+// A missing arc or a sharp corner cannot certify any positive cutter radius.
+function roundedPocketRadius(edges){
+ if(edges.length!==8)return null;
+ let radius=Infinity;
+ for(const [i,edge] of edges.entries()){
+  const next=edges[(i+1)%edges.length];
+  if(edge.kind===next.kind)return null;
+  const [arc,line]=edge.kind==='arc'?[edge,next]:[next,edge];
+  const [a,b]=line.points,dx=b[0]-a[0],dy=b[1]-a[1],joint=next.points[0],center=arc.circle.center;
+  if(Math.abs(arc.sweep-Math.PI/2)>1e-5||Math.hypot(dx,dy)<1e-5||
+   Math.abs(dx*(joint[0]-center[0])+dy*(joint[1]-center[1]))>1e-5*Math.hypot(dx,dy))return null;
+  radius=Math.min(radius,arc.circle.radius);
+ }
+ return radius;
+}
+export function stepPocketEvidence(floor){
+ const evidence=pocketEvidence.get(floor);
+ if(!evidence||evidence.openings.filter(points=>sameOpening(floor.loops[0],points)).length!==1)return null;
+ return {minRadius:evidence.minRadius};
+}
+function sameOpening(loop,points){
+ if(loop.length!==points.length)return false;
+ const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=1e-5;
+ const start=points.findIndex(point=>near(loop[0],point));
+ return start>=0&&[1,-1].some(sign=>loop.every((point,i)=>near(point,points[(start+points.length+sign*i)%points.length])));
+}
 // A floor uses the complete face wire set, not separate circles or a projected mesh.
 function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
- const floors=[],keys=new Set(),ambiguous=new Set(),eps=1e-5;
+ const floors=[],openings=[],keys=new Set(),ambiguous=new Set(),eps=1e-5;
  for(const {type,params} of records.values())if(type==='ADVANCED_FACE'){
   const plane=records.get(params[2]);
   if(plane?.type!=='PLANE'||!['.T.','.F.'].includes(params[3]))continue;
@@ -438,6 +469,7 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
    const wires=[outer[0],...inner].map(bound=>profilesByLoop.get(bound.params[1]));
    const profiles=wires.map(wire=>wire?.profile);
    const planeZ=profiles[0]?.z;
+   if(Math.abs(a[2])<=eps)for(const profile of profiles.slice(1))if(profile&&Math.abs(profile.z)<=eps)openings.push(profile.points);
    if(!Number.isFinite(planeZ)||planeZ>=-eps||planeZ< -size[2]-eps||profiles.some(profile=>!profile||Math.abs(profile.z-planeZ)>eps))continue;
    if(profiles.some(profile=>profile.points.some(point=>point.some((v,i)=>v< -eps||v>size[i]+eps))))continue;
    const key=profile=>profile.matchKey+(profile.circle?':r'+quantized([profile.circle.radius]):'');
@@ -448,7 +480,8 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
    const loops=profiles.map(profile=>profile.points.map(point=>point.map((value,i)=>Math.max(0,Math.min(size[i],value)))));
    const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
    for(const point of loops[0])for(let i=0;i<2;i++){min[i]=Math.min(min[i],point[i]);max[i]=Math.max(max[i],point[i]);}
-   floors.push({floor:{matchKey,planeZ:Math.max(-size[2],planeZ),loops,bounds:{min,max}},boundaryEdges:wires.flatMap(wire=>wire.edges)});
+   floors.push({floor:{matchKey,planeZ:Math.max(-size[2],planeZ),loops,bounds:{min,max}},boundaryEdges:wires.flatMap(wire=>wire.edges),
+    minRadius:wires[0].minRadius});
   }catch{ /* Skip partial or unsupported wire sets. */ }
  }
  // A pocket has a rising wall on the outside, or around an inner island
@@ -467,7 +500,12 @@ function findSTEPFloors(records,profilesByLoop,axes,map,size,loopEdges,vertex){
   }
   for(const id of rims)rimHeights.set(id,Math.max(rimHeights.get(id),highest));
  }catch{ /* An unsupported adjacent face cannot establish a rising wall. */ }
- return floors.filter(({floor,boundaryEdges})=>!ambiguous.has(floor.matchKey)&&boundaryEdges.some(id=>rimHeights.get(id)>floor.planeZ+eps)).map(({floor})=>floor);
+ return floors.filter(({floor,boundaryEdges})=>!ambiguous.has(floor.matchKey)&&boundaryEdges.some(id=>rimHeights.get(id)>floor.planeZ+eps)).map(({floor,minRadius,boundaryEdges})=>{
+  // The assisted subset excludes circular blind holes, islands and steps.
+  if(minRadius&&floor.loops.length===1&&boundaryEdges.every(id=>Math.abs(rimHeights.get(id))<=eps))
+   pocketEvidence.set(floor,{minRadius,openings});
+  return floor;
+ });
 }
 // Instances can share the decoded STEP records, never the placed geometry.
 // A weak value lets the parser release large B-reps between calculations.
@@ -480,6 +518,21 @@ function recordsForStep(step){
  const records=stepRecords(text);
  if(typeof WeakRef==='function')decodedSteps.set(step,new WeakRef(records));
  return records;
+}
+// The existing profile readers inspect all faces. Bind automatic selections
+// only when every face belongs to one untransformed closed STEP solid.
+export function stepSelectionBody(step){
+ const records=recordsForStep(step),solids=[],faces=[];
+ for(const [id,{type}] of records){
+  if(type==='MANIFOLD_SOLID_BREP')solids.push(id);
+  if(type==='ADVANCED_FACE')faces.push(id);
+  if(['BREP_WITH_VOIDS','ITEM_DEFINED_TRANSFORMATION','MAPPED_ITEM'].includes(type))return null;
+ }
+ if(solids.length!==1||!faces.length)return null;
+ const shell=records.get(records.get(solids[0]).params[1]);
+ if(shell?.type!=='CLOSED_SHELL')return null;
+ const owned=new Set(shell.params[1]?.match(/#\d+/g));
+ return owned.size===faces.length&&faces.every(id=>owned.has(id))?solids[0]:null;
 }
 function stepDataForModel(source,original,oriented,{detectHoles=false,detectPocketFloors=false,detectContourFaces=false,detectParallelFaces=false,detectAdaptiveFaces=false}={}){
  if(!source?.step)return [];

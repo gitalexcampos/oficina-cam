@@ -25,9 +25,23 @@ const facing=immutable({
  parameters:{type:'object',properties:{...sharedOperationFields,...facingFields},additionalProperties:false}
 });
 Object.freeze(sharedOperationFields);
+const reference={type:'string',minLength:1,maxLength:80};
+function selectedOperation(id,areaMode,tool,maxItems,fields){
+ const {feed,rpm,safe,step,resolution,meshTolerance,limitBottomRef,limitBottomOffset}=sharedOperationFields;
+ const properties={feed,rpm,safe,step,resolution,meshTolerance,limitBottomRef,limitBottomOffset,...fields};
+ return immutable({...facing,id,areaMode,tools:[tool],
+  parameters:{type:'object',additionalProperties:false,required:['toolId','presetId','selectionRefs'],
+   properties:{toolId:reference,presetId:reference,selectionRefs:{...array(reference,maxItems),minItems:1}}},
+  preset:{type:'object',additionalProperties:false,required:Object.keys(properties),properties}});
+}
+const {plunge,depth}=sharedOperationFields;
+const catalog=[facing,
+ selectedOperation('drill','stock','drill',1000,{drillCycle:choice('simple'),drillRetract:number('Retract above entry, mm',.001)}),
+ selectedOperation('contours2d','cad-pocket','flat',1,{plunge,depth,direction:choice('x','y'),contourMultiLayer:bool,contourOrder:choice('cavity','layer')})];
 export function nativeOperationDescriptor(id,version){
- if(id!==facing.id||version!==facing.schemaVersion)throw Object.assign(Error('Unknown native operation or version.'),{code:'UNSUPPORTED_OPERATION'});
- return facing;
+ const descriptor=catalog.find(item=>item.id===id&&item.schemaVersion===version);
+ if(!descriptor)throw Object.assign(Error('Unknown native operation or version.'),{code:'UNSUPPORTED_OPERATION'});
+ return descriptor;
 }
 
 // Deliberately small validator for the exact JSON Schema vocabulary above.

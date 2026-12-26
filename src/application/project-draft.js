@@ -1,5 +1,6 @@
 import {invalidateMachiningDependencies,usesMachiningDependencies,usesPreviousPlanarHeight,withPreviousPlanarHeight} from '../postprocessors/program.js';
 import {updateSetupParameters} from '../projects/setup-update.js';
+import {fabricationStamp} from './selection-service.js';
 
 function requireDraft(condition,code='REVISION_CONFLICT'){
  if(!condition)throw Object.assign(Error('Refresh the project and review the proposal.'),{code});
@@ -26,14 +27,15 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
  }
  function stamp(s){
   return JSON.stringify([s.documentGeneration,s.modelRevision,s.catalogGeneration,s.policyId,s.activeSetupId,s.workOffset,
-   s.setup,s.rotation,s.machine,s.fixtures,s.postProcessor,s.source?.key,s.stockStamp]);
+   s.setup,s.rotation,s.model.orientation,s.model.size,s.geometryRevision,s.machine,s.fixtures,s.postProcessor,s.source?.key,
+   s.source?.step?.translationMM,s.stockStamp,fabricationStamp(s.fabrication)]);
  }
  function check(ticket){
   requireDraft(!closed&&ticket?.draftId===draftId&&ticket.draftRevision===draftRevision&&ticket.projectId===projectId&&
    ticket.setupId===setupId&&ticket.expectedRevision===expectedRevision,'DRAFT_CONFLICT');
   const s=resolve();
   requireDraft(s.identity===base.identity&&s.model===base.model&&s.originalModel===base.originalModel&&
-   s.model.triangles===base.triangles&&s.entries===base.entries&&stamp(s)===context&&
+   s.model.triangles===base.triangles&&s.source?.step?.data===base.stepData&&s.entries===base.entries&&stamp(s)===context&&
    s.entries.length===base.refs.length&&s.entries.every((e,i)=>{
     const ref=base.refs[i];
     return e===ref.entry&&e.id===ref.id&&e.result===ref.result&&e.parameters===ref.parameters&&e.needsAreaReview===ref.review;
@@ -122,7 +124,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
   return publish(next,impact);
  }
  const s=resolve();
- base={identity:s.identity,model:s.model,originalModel:s.originalModel,triangles:s.model.triangles,entries:s.entries,
+ base={identity:s.identity,model:s.model,originalModel:s.originalModel,triangles:s.model.triangles,stepData:s.source?.step?.data,entries:s.entries,
   refs:s.entries.map(entry=>({entry,id:entry.id,result:entry.result,parameters:entry.parameters,review:entry.needsAreaReview}))};
  context=stamp(s);entries=s.entries;
  return {ticket:ticket(),propose,calculate,summary,apply,discard};

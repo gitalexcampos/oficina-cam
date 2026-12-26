@@ -22,6 +22,7 @@ const hostFields=('operation libraryToolId holderDiameter holderLength cornerRad
  'faceAngle faceSelectionMode areaCavities areaCavity cavityHeightMode cavityHeight').split(' ');
 export function resolveNativeOperation(id,version,{channel,mode,authorize,model,snapshot},patch={}){
  const descriptor=nativeOperationDescriptor(id,version);
+ if(id!=='face')throw Object.assign(Error('Use host-issued STEP selections.'),{code:'UNSUPPORTED_OPERATION'});
  if(!descriptor.channels.includes(channel)||mode!==descriptor.mode||authorize?.(descriptor)!==true)
   throw Object.assign(Error('Operation unavailable for this channel or mode.'),{code:'OPERATION_DENIED'});
  if(snapshot.operation!==id||model.assemblyParts||model.dxf||snapshot.assemblyIds||snapshot.rotaryAngle!==undefined||
