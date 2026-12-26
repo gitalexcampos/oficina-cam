@@ -80,7 +80,7 @@ test('two independent matrices cover every native post and distinguish command a
 });
 
 test('CPS import, reference table and safe return instructions use the active UI language',()=>{
- for(const lang of ['pt','en','es','de','it','fr','tr']){
+ for(const lang of ['pt','en','es','de','it','fr','tr','pl']){
   const {html}=postEditorChapter(lang),c=cpsEditorText(lang);
   for(const id of ['pos-editor-cps','pos-editor-cps-xyz','pos-editor-retracoes']){
    assert.ok(html.includes('href="#'+id+'"')&&html.includes('<h2 id="'+id+'">'),lang+' '+id);

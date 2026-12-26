@@ -44,6 +44,51 @@ export const linkingCopy={
   p95:'Kapsanan örneklerde P95 iki cepte 1,090 mm’den 0,585 mm’ye, kabartmada 0,920 mm’den 0,898 mm’ye düştü. Kabartma çevrimi yaklaşık 72 saniye uzadı. Toplam kapsama değişmedi. Süre farkını kabul etmeden önce en yüksek değeri ve turuncu alanları da inceleyin.',
   save:'Ayarı korumak için projeyi kaydedin. .ofcam dosyasını uyumlu sürümle açın.'
  },
+ pl:{
+  guide:'Ustawienia wejścia i wyjścia',
+  select:'W sekcji Geometria wybierz profil, ścianę lub kieszeń. Położenia można zaznaczyć przed obliczeniem ścieżki narzędzia.',
+  enable:'Otwórz tę kartę w operacji. Pola zależą od strategii, narzędzia i wyboru. Użyj konfiguracji XYZ z jedną częścią. W konfiguracjach z wieloma częściami i z osią obrotową karta nie jest dostępna.',
+  mark:'Wybierz priorytet i odniesienie. W widoku z góry kliknij wyróżnioną geometrię lub podaj X i Y względem zera przedmiotu. Zaznaczanie wielu punktów zakończ klawiszem Esc. Aby poprawić punkt, usuń go z listy i zaznacz ponownie.',
+  check:'Po obliczeniu porównaj żądane puste kółko z zielonym wejściem i pomarańczowym wyjściem. Jeśli model się zmieni, odnów lub wyczyść czerwone znaczniki. Przeprowadź symulację wejścia, skrawania i wycofania przy widocznych mocowaniach.',
+  result:'Jak wybierane jest położenie?',
+  priority:['CAM wybiera prawidłowe położenie.','Program próbuje użyć wskazanego punktu. Jeśli użyje innego położenia, przeczytaj ostrzeżenie.','Jeśli żądanego punktu nie da się użyć, obliczenie zostaje zatrzymane. Dostępne tylko w zgodnych trybach.'],
+  shape:'Kształt wejścia i wyjścia',
+  shapeIntro:'Położenie określa, gdzie narzędzie wchodzi w skrawanie. Wymiary określają, w jaki sposób wchodzi. Zacznij od zerowych długości i promieni i zmieniaj je pojedynczo.',
+  setting:'Ustawienie',effect:'Działanie',
+  dimensions:['Dodaje odcinek prosty styczny do skrawania. Sprawdź wolne miejsce w kierunku ruchu.','Tworzy łuk w płaszczyźnie XY. Większy promień wymaga więcej miejsca z boku.','Od 1° do 180°. Przy promieniu poziomym 2 mm kąt 90° daje ćwierć okręgu, a 180° półokrąg.','Lewa i prawa strona zależą od kierunku skrawania. Po odwróceniu linii otwartej sprawdź stronę. Strona i kąt wymagają dodatniego promienia poziomego.','Zaokrągla przejście w osi Z. Głębokość skrawania i średnica spirali nie zmieniają się.'],
+  match:'Jeśli wyjście wypada blisko ścianki, usuń to zaznaczenie, aby podać osobne wartości.',
+  fine:'We wszystkich trzech operacjach wykańczających 3D sprawdź najpierw materiał pozostały po obróbce zgrubnej. Potwierdzenie wcześniejszej obróbki zgrubnej tylko opisuje stan części i nie usuwa materiału.',
+  transfer:'Próbuje użyć niższych wysokości wycofania i wejścia z uwzględnieniem usuniętego już materiału. W razie potrzeby narzędzie nadal się podnosi.',
+  join:'Próbuje połączyć bliskie końce posuwem roboczym. Mogą przy tym zostać ścięte małe nierówności. Jeśli nie ma zysku na prześwicie lub czasie, wycofanie zostaje zachowane.',
+  slope:'W operacjach Równoległa 3D i Stała wysokość nierówności wejście dopasowuje się do lokalnego nachylenia. Jeśli manewr blisko powierzchni się nie mieści, przeczytaj ostrzeżenie o wariancie nad półfabrykatem.',
+  guard:'Przy wielu warstwach lub automatycznej wstępnej obróbce zgrubnej łączenie jest wyłączone. Sprawdź chwyt, oprawkę i mocowania. Jeśli zmieni się model lub półfabrykat, ponownie potwierdź wcześniejszą operację.',
+  order:'Kolejność',use:'Kiedy stosować?',byPocket:'Kończy każdą kieszeń na wszystkich głębokościach. Ustawienie domyślne w nowych operacjach. Ogranicza ruchy między odległymi kieszeniami.',
+  byLayer:'Obrabia wszystkie kieszenie na tym samym poziomie, a potem schodzi niżej. Zachowywane w starszych operacjach bez zapisanej kolejności.',
+  common:'Jeśli kieszenie mają wspólne otwarcie, najpierw obrabiany jest wspólny obszar. Przy przejściu między rozdzielonymi częściami sprawdź prześwit narzędzia.',
+  pockets:'W obróbce zgrubnej konturami można ustawić w każdej kieszeni jedno wejście i jedno wyjście. Punkty obowiązują na wszystkich warstwach. W tej samej kieszeni można dodać kilka punktów preferowanych. Dla każdego rodzaju przyjmowany jest tylko jeden punkt wymagany. Jeśli nie wybrano żadnego punktu, położenie jest automatyczne.',
+  pocketAxis:'Przy wyborze krawędzi lub wierzchołka uwzględniane są promień i naddatek. Środek i XY oznaczają oś narzędzia. Wskazanie środka okręgu nie zezwala na zagłębianie.',
+  pocketOrder:'Sprawdź kolejność także dla ścian, zarysów i profili wektorowych. Obszary niepołączone są rozdzielane. Wyspa wewnątrz kieszeni jest chroniona.',
+  adaptive:'W trybach adaptacyjnym 2D, trochoidalnym i automatycznym ustaw kształt wejścia i wyjścia. Środek spirali wybiera i sprawdza CAM. Wejście zaczyna się nad półfabrykatem, przed spiralą. Wyjście leży w obrobionym obszarze. Spiralę ustaw w sekcji Przejścia. Kontrola obciążenia pozostaje aktywna.',
+  rough:'W trybach standardowym, adaptacyjnym, trochoidalnym i automatycznym każdy niezależny odcinek jest poprzedzony wejściem. Dla punktów XY wybierz kieszeń. Wejście proponuje środek spirali, a wyjście obrobiony obszar. Jeśli brakuje miejsca, szukane jest inne położenie. Frez walcowo-czołowy działa we wszystkich czterech trybach. Frezy torusowe i stożkowe płaskie są używane w strategii standardowej.',
+  trace:'W łańcuchu otwartym sprawdź kierunek, zanim zaznaczysz końce. Przedłużenie na głębokości grawerowania także zostawia ślad. Aby zacząć od drugiego końca, odwróć kierunek.',
+  slot:'Dla jaskółczego ogona, rowka teowego i otworu kluczowego z wejściem z boku wybierz otwarcia. W rowku nieprzelotowym narzędzie przed podniesieniem wychodzi tym samym otwarciem, którym weszło. Sprawdź w symulacji, czy głowica całkowicie wyszła.',
+  profile:'Wybierz punkt na odcinku prostym lub łuku wybranego profilu. Dla okręgów sprawdź stronę i miejsce na wejście. Rampa zostaje zachowana. Wybranie punktu nie wyłącza kontroli prześwitu.',
+  level:'Na ścieżkach zamkniętych stosuj jedno wejście na grupę poziomów. Wyjście także podąża za miejscem łączenia. Na ścieżkach otwartych używaj istniejących końców. Przed łączeniem potwierdź wcześniejszą obróbkę zgrubną w sekcji Geometria.',
+  scallop:'W niezależnej pętli zamkniętej przesuń początek preferowanym punktem XY. W odcinkach otwartych lub połączonych używane są końce. Łączenie i wzmacnianie pokrycia są od siebie niezależne.',
+  parallel:'Operacja równoległa zachowuje nawroty zygzaka. Zaznacz końce niezależnych ścieżek jako położenia preferowane. Aby wejście przebiegało blisko powierzchni, potwierdź wcześniejszą obróbkę zgrubną w sekcji Połączenia.',
+  turn:'Włącz także opcję Optymalizuj przejazdy. Jeśli cały ślad narzędzia mieści się w wyborze i jest zgodny z częścią, bliskie linie mogą zostać połączone ruchem G1. Łuki skrawające zostają zachowane. Sprawdź, czy kieszenie pozostały rozdzielone.',
+  compare:'Porównanie symulacji',
+  machine:'Przed → po. Dla każdej części to samo narzędzie i te same ustawienia, Mach3 G64, prędkość maksymalna 3000 mm/min i przyspieszenie 150 mm/s². Rzeczywista maszyna może inaczej hamować lub zaokrąglać naroża. Czasy są szacunkowe, nie wykonano próby fizycznej.',
+  saving:'W obu wersjach obie opcje były włączone. Tabela pokazuje wyłącznie wpływ nowej metody łączenia. Zysk widoczny w panelu obejmuje także optymalizację przejazdów.',
+  part:'Część',retracts:'Wycofania',cycle:'Cykl',percent:'Redukcja',two:'Dwie kieszenie (STL)',relief:'Relief (STEP)',
+  interpret:'W dwóch kieszeniach 95 połączeń zapobiegło podniesieniom. W reliefie wycofań było już niewiele. Zysk wyniósł około sekundy. Decyzję podejmij na podstawie całego cyklu.',
+  refine:'Początkowo wyłączone. Oblicz najpierw z opcją wyłączoną, a potem włączoną, z tym samym wyborem, narzędziem i celem. Oryginalne przejścia zostają zachowane. Tam, gdzie brakuje pokrycia lub wysokość nierówności przekracza cel, program próbuje dodać lokalne przejścia dodatkowe.',
+  audit:'Próbki pokryte to punkty, do których dociera kula. Próbki w celu spełniają ponadto żądaną wysokość. Przejście dodatkowe jest dodawane tylko wtedy, gdy potwierdzono prześwit i rośnie liczba próbek spełniających cel.',
+  missing:'Kolor pomarańczowy oznacza przekroczenie celu lub niepotwierdzone pokrycie. W reliefie górna granica Z sprawiła, że z 36 040 próbek nie udało się dotrzeć do 4234. Sprawdź wysokości, obszar i zasięg. Przejścia dodatkowe nie rozszerzają zakresu Z.',
+  target:'Cel',passes:'Przejścia dodatkowe',covered:'Pokryte',inTarget:'W celu',
+  p95:'P95 próbek pokrytych spadł w dwóch kieszeniach z 1,090 mm do 0,585 mm, a w reliefie z 0,920 mm do 0,898 mm. Cykl reliefu wydłużył się o około 72 sekundy. Całkowite pokrycie się nie zmieniło. Zanim zaakceptujesz różnicę czasu, sprawdź także wartość maksymalną i pomarańczowe obszary.',
+  save:'Aby zachować ustawienie, zapisz projekt. Plik .ofcam otwieraj w zgodnej wersji.'
+ },
   "pt": {
     "guide": "Como configurar entradas e saídas",
     "select": "Escolha os perfis, as faces ou as cavidades em Geometria. Você pode marcar as posições antes de calcular o percurso.",
@@ -445,6 +490,7 @@ export const linkingCopy={
 export const linkingCaptions={
   "links-pockets": {
     tr: "İki dairesel DXF cebi. Her çemberin giriş merkeziyle kenardaki çıkışını kontrol edin.",
+    pl: "Dwie okrągłe kieszenie DXF. Sprawdź w każdym okręgu wejście w środku i wyjście na krawędzi.",
     "pt": "Dois bolsões circulares no DXF. Confira os centros de entrada e os pontos de saída na borda de cada círculo.",
     "en": "Two circular DXF pockets. Check the entry centers and exit points on each rim.",
     "es": "Dos cavidades circulares DXF. Comprueba los centros de entrada y las salidas en los bordes.",
@@ -454,6 +500,7 @@ export const linkingCaptions={
   },
   "links-roughing": {
     tr: "İki cepte 3B adaptif kaba işleme. Giriş teğeti ve yatay yarıçap 0,2 mm, düşey yarıçap 0,15 mm.",
+    pl: "Obróbka zgrubna 3D adaptacyjna w dwóch kieszeniach. Styczna wejścia i promień poziomy 0,2 mm, promień pionowy 0,15 mm.",
     "pt": "Desbaste adaptativo 3D em duas cavidades. A aproximação usa tangente e raio horizontal de 0,2 mm e raio vertical de 0,15 mm.",
     "en": "Adaptive 3D roughing in two pockets. The lead-in uses a 0.2 mm tangent and horizontal radius, with a 0.15 mm vertical radius.",
     "es": "Desbaste adaptativo 3D en dos cavidades. Tangente y radio horizontal de 0,2 mm, radio vertical de 0,15 mm.",
@@ -463,6 +510,7 @@ export const linkingCaptions={
   },
   "links-trace": {
     tr: "Ø12 mm kırlangıç kuyruğu freze. Açık kanaldan çıkışla kör kanaldan geri dönüşü karşılaştırın.",
+    pl: "Frez na jaskółczy ogon Ø12 mm. Porównaj wyjście z rowka przelotowego z powrotem z rowka nieprzelotowego.",
     "pt": "Rabo de andorinha de Ø12 mm. Compare a saída do canal passante com o retorno no canal cego.",
     "en": "Ø12 mm dovetail cutter. Compare the through slot exit with the return from the blind slot.",
     "es": "Cola de milano de Ø12 mm. Compara la salida de la ranura pasante con el retorno de la ciega.",
@@ -472,6 +520,7 @@ export const linkingCaptions={
   },
   "links-profile": {
     tr: "Ø4 mm frezeyle iç daire. 1 mm teğet, 2 mm yatay yarıçap, 90° yay ve 0,5 mm düşey yarıçap.",
+    pl: "Okrąg wewnętrzny frezem Ø4 mm. Styczna 1 mm, promień poziomy 2 mm, łuk 90° i promień pionowy 0,5 mm.",
     "pt": "Contorno circular interno com fresa de Ø4 mm. Tangente de 1 mm, raio horizontal de 2 mm, arco de 90° e raio vertical de 0,5 mm.",
     "en": "Inside circle with a Ø4 mm cutter. 1 mm tangent, 2 mm horizontal radius, 90° arc and 0.5 mm vertical radius.",
     "es": "Círculo interior con fresa de Ø4 mm. Tangente de 1 mm, radio horizontal de 2 mm, arco de 90° y radio vertical de 0,5 mm.",
@@ -481,6 +530,7 @@ export const linkingCaptions={
   },
   "links-adaptive": {
     tr: "Adalı STEP cebinde otomatik strateji. Helis öncesi yaklaşmayı inceleyin.",
+    pl: "Strategia automatyczna w kieszeni STEP z wyspą. Sprawdź wejście przed spiralą.",
     "pt": "Estratégia automática em um bolsão STEP com ilha. Confira a aproximação antes da hélice.",
     "en": "Automatic strategy on a STEP pocket with an island. Inspect the approach before the helix.",
     "es": "Estrategia automática en una cavidad STEP con isla. Comprueba la aproximación antes de la hélice.",
@@ -490,6 +540,7 @@ export const linkingCaptions={
   },
   "links-z": {
     tr: "Konik STEP cebi. Tercih edilen giriş, ardışık seviyelerde birleşim yerini yönlendirir.",
+    pl: "Stożkowa kieszeń STEP. Preferowane wejście wyznacza miejsce łączenia na kolejnych poziomach.",
     "pt": "Cavidade cônica em STEP. A entrada preferencial orienta a posição da emenda nos níveis sucessivos.",
     "en": "Conical STEP pocket. The preferred entry guides seam placement on successive levels.",
     "es": "Cavidad cónica STEP. La entrada preferente orienta la unión en niveles sucesivos.",
@@ -499,6 +550,7 @@ export const linkingCaptions={
   },
   "links-scallop": {
     tr: "İki cep tabanında Sabit Tepe Yüksekliği. Simülasyon öncesinde her bölgenin XY noktalarını doğrulayın.",
+    pl: "Stała wysokość nierówności na dnie dwóch kieszeni. Przed symulacją sprawdź punkty XY każdego obszaru.",
     "pt": "Crista Constante nos fundos de duas cavidades. Confira as posições XY de cada região antes de simular.",
     "en": "Scallop on two pocket floors. Check the XY positions for each region before simulating.",
     "es": "Cresta constante en los fondos de dos cavidades. Comprueba las posiciones XY antes de simular.",
@@ -508,6 +560,7 @@ export const linkingCaptions={
   },
   "parallel-links-before": {
     tr: "İyileştirmeden önce iki cepte 152 ayrı paralel takım yolu vardı.",
+    pl: "Przed ulepszeniem w dwóch kieszeniach były 152 osobne równoległe ścieżki narzędzia.",
     "pt": "Antes da melhoria, o Paralelo manteve 152 trechos independentes nas duas cavidades.",
     "en": "Before the improvement, Parallel retained 152 separate runs across the two pockets.",
     "es": "Antes de la mejora, Paralelo mantuvo 152 tramos en las dos cavidades.",
@@ -517,6 +570,7 @@ export const linkingCaptions={
   },
   "parallel-links-after": {
     tr: "95 bağlantıyla 152 bölüm 57'ye indi. Cepler arası geçiş korundu.",
+    pl: "Dzięki 95 połączeniom liczba odcinków spadła ze 152 do 57. Przejazd między kieszeniami został zachowany.",
     "pt": "Depois, 95 uniões reduziram os 152 trechos para 57. A transferência entre cavidades continua protegida.",
     "en": "Afterwards, 95 joins reduced 152 runs to 57. The transfer between pockets remains protected.",
     "es": "Después, 95 uniones redujeron los 152 tramos a 57. Se protege el traslado entre cavidades.",
@@ -526,6 +580,7 @@ export const linkingCaptions={
   },
   "scallop-refine-before": {
     tr: "Ek pasolardan önce STEP kabartması. 0,10 mm hedefi örneklerin %61,4'ünde karşılandı.",
+    pl: "Relief STEP przed przejściami dodatkowymi. Cel 0,10 mm spełniło 61,4% próbek.",
     "pt": "Relevo STEP antes do reforço. Com meta de 0,10 mm, 61,4% das amostras atendem ao acabamento pedido.",
     "en": "STEP relief before refinement. With a 0.10 mm target, 61.4% of samples meet the requested finish.",
     "es": "Relieve STEP antes del refuerzo. El 61,4% cumple la meta de 0,10 mm.",
@@ -535,6 +590,7 @@ export const linkingCaptions={
   },
   "scallop-refine-after": {
     tr: "Aynı kabartmada 22 ek pasoyla hedefi tutan örnekler %70,2'ye yükseldi. Üst Z uyarısını inceleyin.",
+    pl: "Ten sam relief: po 22 przejściach dodatkowych odsetek próbek spełniających cel wzrósł do 70,2%. Sprawdź ostrzeżenie o górnej granicy Z.",
     "pt": "Mesmo relevo com 22 passadas adicionais. A parcela na meta subiu para 70,2%. Veja o aviso sobre o limite superior de Z.",
     "en": "The same relief with 22 extra passes. The share within target rose to 70.2%. Check the upper Z warning.",
     "es": "El mismo relieve con 22 pasadas extra. El 70,2% cumple la meta. Revisa el aviso del límite superior de Z.",

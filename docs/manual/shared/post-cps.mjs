@@ -78,6 +78,33 @@ const copy={
   confirm:'Yerleşik son işlemcilerde G53 veya G28 kullanmadan önce referanslamayı ve boşluğu onaylayın. Seçenek yoksa planlanan geri çekilmeyi koruyun. Yerleşik Estlcam, Z yükselmeden önce yandan çıkışı korur.',
   end:'Uyumlu yerleşik son işlemcilerde %end ile son XY konumunda kalın, ilk XY noktasına dönün veya XY park konumu tanımlıysa G53 ile park edin.'
  },
+ pl:{
+  title:'Importowanie i testowanie pliku .cps z Fusion (eksperymentalne)',
+  about:'Edytor wizualny tworzy szablony deklaratywne. Aby użyć skryptu Fusion, zaimportuj zaufany plik .cps. Oficina CAM uruchamia część funkcji API Fusion lokalnie w środowisku QuickJS, w izolacji od przeglądarki i systemu operacyjnego. Plik NC jest oryginalnym wyjściem skryptu. Weryfikator sprawdza pełną kopię, nie dodając, nie przestawiając ani nie poprawiając poleceń.',
+  steps:[
+   'Najpierw przejdź ścieżką %post → %title → %import. Wybierz plik .cps w UTF-8 o rozmiarze najwyżej 512 KiB. Przejrzyj pola %source i %properties. Na karcie %general potwierdź sugerowaną opcję %dialect. Sama nazwa pliku nie świadczy o zgodności.',
+   'Na karcie %preview uruchom przykłady odcinka prostego, łuku i wiercenia. Dla ponownie otwartego profilu użyj %run. Przed zmianą właściwości użyj polecenia %freeze i porównaj oba wyniki. Przejście na T2 testuj tylko w profilu obsługującym wymianę narzędzia.',
+   'Zapisz przyciskiem %save i wybierz tę wersję w %post → %controller. Obejrzyj podgląd projektu z rzeczywistym narzędziem i bazą przedmiotu. Otwarcie pliku .ofcam nie uruchamia skryptu.'
+  ],
+  storage:'%original zwraca oryginalne źródło. Aby zachować także właściwości, utwórz przez %export plik .ofpost w wersji 2 (najwyżej 2 MiB). Plik .ofcam zachowuje wybraną wersję, nawet jeśli zostanie ona usunięta z biblioteki. Profile deklaratywne pozostają w wersji 1.',
+  notices:'Otwórz sekcję %notices → %review. Ostrzeżenie może dotyczyć warunków początkowych lub niezweryfikowanych makr, takich jak M98 P123. Dla wyjścia CPS nie ma listy potwierdzeń. Brakująca funkcja, rozbieżny ruch, błędny posuw lub niebezpieczny powrót blokują wyjście. Przed ponowną próbą sprawdź wskazany wiersz.',
+  limits:'Każde uruchomienie może wygenerować najwyżej 100.000 zdarzeń ruchu, 250.000 wierszy i 8 MiB wyjścia. Używaj jednostki zweryfikowanej dla skryptu, współrzędnych absolutnych i jawnych ruchów przy wierceniu. Wyjście CPS jest ograniczone do XYZ.',
+  matrix:'Przetestowane profile XYZ z Fusion',
+  tested:'W testach oprogramowania użyto oryginałów Autodesk w wersji 44253, jednej konfiguracji XYZ i jednej bazy przedmiotu na program. Po zmianie wersji lub ustawień przetestuj ponownie. Dwa programy CAM mogą wygenerować różne ścieżki narzędzia nawet z tym samym postprocesorem.',
+  single:'Jedno narzędzie na plik',
+  arcs:'Ustawieniem początkowym są odcinki proste. Aby uzyskać G2/G3 z przyrostowymi I/J w płaszczyźnie XY, wybierz %general → %arcs. Sprawdzane są kierunek, środek, punkty końcowe i odchyłka na całym łuku. Zaokrąglanie może wykorzystać tylko pozostałą tolerancję. Gdy są mocowania, ten zapas jest wyłączany. Spirale pozostają w G1. Jeśli łuk zostanie odrzucony, wyłącz opcję %arcs i sprawdź nowy podgląd.',
+  tools:'Każda operacja podaje typ narzędzia i znane wymiary. Frez kulowy Ø6 ma promień naroża 3 mm, a frez walcowo-czołowy – zero. W GRBL T jedynie identyfikuje narzędzie. GRBL i Estlcam odrzucają operacje wymagające zatrzymania dokładnego.',
+  water:'%post → %coolant jest początkowo wyłączone. Jeśli je włączysz, sprawdź fizyczne wyjścia i polecenia skryptu, w tym końcowe M9.',
+  est:'Estlcam .cps może powtórzyć polecenie M00 z tym samym narzędziem bez M5 pomiędzy. Zostaw narzędzie na miejscu. Dla jaskółczego ogona wymagającego chronionego wyjścia bokiem użyj <a href="#gcode-estlcam">wbudowanego postprocesora Estlcam</a>.',
+  setup:'W %post wybierz %method dla tego wyjścia. Zapisany profil się nie zmienia. Przed pierwszym ruchem szybkim w XY i po wymianie narzędzia sprawdź zero, korekcje oraz rzeczywistą wysokość wierzchołka narzędzia nad częścią i mocowaniami.',
+  use:'Zastosowanie i kontrole',
+  height:'Używa bezpiecznej wartości Z względem zera przedmiotu. Jeśli jest dostępna, jest wyborem początkowym. Nie wymaga pomiaru Z maszyny. Skrypty, które nie oferują tej opcji, mogą określać własną metodę wycofania.',
+  park:'Zbazuj maszynę i wpisz granice przejazdu. Mach3Mill .cps wymaga też granic XY i pozycji parkowania. UCCNC wraca tylko w kierunku Z.',
+  stored:'Oficina CAM nie ustawia tej pozycji. Sprawdź, które osie się poruszają, i potwierdź prześwit na całej drodze.',
+  native:'Dodatkowe powroty we wbudowanych postprocesorach',
+  confirm:'We wbudowanych postprocesorach przed użyciem G53 lub G28 potwierdź bazowanie i prześwit. Jeśli opcji nie ma, zachowaj zaplanowane wycofanie. Wbudowany postprocesor Estlcam zachowuje wyjście bokiem, zanim Z się podniesie.',
+  end:'W zgodnych wbudowanych postprocesorach opcja %end pozwala pozostać w ostatniej pozycji XY, wrócić do pierwszego punktu XY lub zaparkować przez G53, jeśli zdefiniowano pozycję parkowania XY.'
+ },
  pt:{
   title:'Importar e testar um .cps do Fusion (experimental)',
   about:'O editor visual cria modelos declarativos. Para aproveitar um script do Fusion, importe um .cps de confiança. O Oficina CAM executa uma parte da API do Fusion localmente, com o QuickJS isolado do navegador e do sistema. O arquivo NC é a saída original do script. O verificador examina uma cópia completa, sem inserir, reordenar ou corrigir comandos.',

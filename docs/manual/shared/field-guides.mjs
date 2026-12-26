@@ -1,7 +1,7 @@
 // The field index follows the shipped tooltips. Some tooltips describe only the
 // simplest setup. Use the full instructions here when the choice of post,
 // tool or setup changes the procedure. Keep the original field anchors.
-const languages=['en','pt','es','de','it','fr','tr'];
+const languages=['en','pt','es','de','it','fr','tr','pl'];
 const advice=[
   [["machine-apply"],'maquinas-cadastro',[
     "Changing XYZ timing limits updates the estimate. Changing the holder requires recalculation. Changes to tapping settings also require a new pilot-hole confirmation and a new calculation for affected taps.",
@@ -10,7 +10,8 @@ const advice=[
     "Geänderte XYZ-Bewegungswerte aktualisieren die Zeitschätzung. Nach einem Halterwechsel die Bahnen neu berechnen. Nach Änderungen der Einstellungen zum Gewindebohren die Kernlöcher erneut bestätigen und die betroffenen Operationen neu berechnen.",
     "Le modifiche ai limiti di movimento XYZ aggiornano la stima dei tempi. Se cambia il portautensile, ricalcola i percorsi. Se modifichi i parametri di maschiatura della macchina, conferma di nuovo i prefori e ricalcola le maschiature interessate.",
     "Les limites de mouvement XYZ actualisent la durée estimée. Après un changement de porte-outil, recalculez les parcours. Après modification des réglages de taraudage de la machine, confirmez de nouveau les avant-trous et recalculez les taraudages concernés.",
-    "XYZ hareket sınırlarını değiştirmek süre tahminini günceller. Tutucu değiştiğinde takım yolunu yeniden hesaplayın. Kılavuz çekme ayarları değişirse ilgili işlemlerin ön deliklerini doğrulayıp hesabı yenileyin."
+    "XYZ hareket sınırlarını değiştirmek süre tahminini günceller. Tutucu değiştiğinde takım yolunu yeniden hesaplayın. Kılavuz çekme ayarları değişirse ilgili işlemlerin ön deliklerini doğrulayıp hesabı yenileyin.",
+    "Zmiana limitów ruchu XYZ aktualizuje szacowany czas. Po zmianie oprawki przelicz ścieżkę narzędzia ponownie. Jeśli zmienią się ustawienia gwintowania gwintownikiem, potwierdź ponownie otwory wstępne dla danych operacji i przelicz je ponownie."
   ]],
   [["project","app-settings"],'projetos-configuracoes',[
     "Transfer tools, machines, presets, custom post-processors and preferences in a settings backup. Review the libraries before replacing them. Save projects separately as .ofcam files.",
@@ -19,7 +20,8 @@ const advice=[
     "Werkzeuge, Maschinen, Voreinstellungen, eigene Postprozessoren und Einstellungen per Sicherung übertragen. Vor dem Ersetzen die Bibliotheken prüfen. Projekte separat als .ofcam speichern.",
     "Trasferisci utensili, macchine, preimpostazioni, post-processori personalizzati e preferenze con il backup delle impostazioni. Controlla le librerie prima di sostituirle. Salva i progetti separatamente in file .ofcam.",
     "Transférez outils, machines, préréglages, post-processeurs personnalisés et préférences avec la sauvegarde des paramètres. Vérifiez les bibliothèques avant de les remplacer. Enregistrez les projets séparément au format .ofcam.",
-    "Takımlar, tezgâhlar, hazır ayarlar, özel son işlemciler ve tercihler için bir ayar yedeği oluşturun. Mevcut kütüphaneleri değiştirmeden önce dosyanın içeriğini inceleyin. Projeleri ayrıca .ofcam dosyası olarak kaydedin."
+    "Takımlar, tezgâhlar, hazır ayarlar, özel son işlemciler ve tercihler için bir ayar yedeği oluşturun. Mevcut kütüphaneleri değiştirmeden önce dosyanın içeriğini inceleyin. Projeleri ayrıca .ofcam dosyası olarak kaydedin.",
+    "Utwórz kopię zapasową ustawień, aby przenieść narzędzia, maszyny, presety, niestandardowe postprocesory i preferencje. Przed zastąpieniem istniejących bibliotek przejrzyj zawartość pliku. Projekty zapisuj osobno jako pliki .ofcam."
   ]],
   [["project-open","project-file"],'projetos-abas',[
     "Open all setups in the .ofcam file. A project already in progress stays in its own tab. Review flagged selections and recalculate pending operations before simulation or export.",
@@ -28,7 +30,8 @@ const advice=[
     "Alle Aufspannungen der .ofcam-Datei öffnen. Das laufende Projekt bleibt im eigenen Tab. Markierte Auswahlen prüfen und ausstehende Operationen vor Simulation oder Export neu berechnen.",
     "Apri tutte le configurazioni del file .ofcam. Il progetto in corso resta nella propria scheda. Controlla le selezioni segnalate e ricalcola le operazioni in sospeso prima di simulare o esportare.",
     "Ouvrez tous les montages du fichier .ofcam. Le projet en cours reste dans son onglet. Vérifiez les sélections signalées et recalculez les opérations en attente avant de simuler ou d’exporter.",
-    ".ofcam dosyasındaki tüm kurulumlar açılır. Devam eden proje ayrı bir sekmede kalır. Simülasyon veya dışa aktarma öncesinde uyarı verilen seçimleri kontrol edin ve bekleyen işlemleri hesaplayın."
+    ".ofcam dosyasındaki tüm kurulumlar açılır. Devam eden proje ayrı bir sekmede kalır. Simülasyon veya dışa aktarma öncesinde uyarı verilen seçimleri kontrol edin ve bekleyen işlemleri hesaplayın.",
+    "Otwierane są wszystkie konfiguracje z pliku .ofcam. Projekt będący w toku pozostaje na osobnej karcie. Przed symulacją lub eksportem sprawdź wybory oznaczone ostrzeżeniem i przelicz oczekujące operacje."
   ]],
   [["project-save"],'projetos-gravar',[
     "Save all setups, models, operations and the selected custom post revision in one .ofcam file. After saving, check whether automatic protection writes to that file or keeps a local recovery copy.",
@@ -37,7 +40,8 @@ const advice=[
     "Alle Aufspannungen, Modelle, Operationen und die gewählte Version des eigenen Postprozessors in einer .ofcam-Datei speichern. Prüfen, ob die automatische Sicherung diese Datei aktualisiert oder eine lokale Wiederherstellungskopie anlegt.",
     "Salva configurazioni, modelli, operazioni e la revisione del post-processore personalizzato scelto in un unico .ofcam. Controlla se la protezione automatica aggiorna il file o conserva una copia di ripristino locale.",
     "Enregistrez les montages, modèles, opérations et la révision du post-processeur personnalisé choisi dans un même fichier .ofcam. Vérifiez si la protection automatique met ce fichier à jour ou conserve une copie locale de récupération.",
-    "Tüm kurulumları, modelleri, işlemleri ve seçtiğiniz özel son işlemci sürümünü bir .ofcam dosyasına kaydedin. Otomatik kaydın aynı dosyayı mı yoksa yerel kurtarma kopyasını mı güncellediğini kontrol edin."
+    "Tüm kurulumları, modelleri, işlemleri ve seçtiğiniz özel son işlemci sürümünü bir .ofcam dosyasına kaydedin. Otomatik kaydın aynı dosyayı mı yoksa yerel kurtarma kopyasını mı güncellediğini kontrol edin.",
+    "Zapisz wszystkie konfiguracje, modele, operacje i wybraną wersję niestandardowego postprocesora w jednym pliku .ofcam. Sprawdź, czy automatyczny zapis aktualizuje ten sam plik, czy lokalną kopię odzyskiwania."
   ]],
   [["profile2d","profilePassMode"],'contorno-externo-linhas',[
     "For closed profiles, choose a ramp or a vertical plunge per layer with a flat end mill rated for plunging. With a compatible side-cutting tool, check the selected lines and clear entry and exit. The cutter head must clear the groove before any Z lift.",
@@ -46,7 +50,8 @@ const advice=[
     "Bei geschlossenen Profilen können Sie eine Rampe oder senkrechtes Eintauchen je Ebene mit einem dafür zugelassenen Flachfräser wählen. Bei geeigneten seitlich schneidenden Werkzeugen die Linien und den freien Ein- und Austritt prüfen. Vor dem Anheben in Z muss der Fräskopf die Nut vollständig verlassen haben.",
     "Per i profili chiusi scegli una rampa o l’affondamento verticale per livello con una fresa a fondo piano adatta all’affondo. Con utensili compatibili per il taglio laterale, verifica le linee e lo spazio in entrata e uscita. La testa deve essere fuori dalla scanalatura prima di risalire in Z.",
     "Pour un profil fermé, choisissez une rampe ou une plongée verticale par couche avec une fraise à bout plat adaptée à la plongée. Avec un outil de coupe latérale compatible, vérifiez les lignes et le dégagement en entrée et en sortie. La tête doit sortir de la rainure avant toute remontée en Z.",
-    "Kapalı profillerde rampa veya dalmaya uygun düz uçlu parmak frezeyle her katmanda dikey dalma seçin. Yandan kesen uyumlu bir takımda seçilen çizgileri, giriş ve çıkış boşluklarını doğrulayın. Takım başı kanaldan tamamen çıkmadan Z yükselmemelidir."
+    "Kapalı profillerde rampa veya dalmaya uygun düz uçlu parmak frezeyle her katmanda dikey dalma seçin. Yandan kesen uyumlu bir takımda seçilen çizgileri, giriş ve çıkış boşluklarını doğrulayın. Takım başı kanaldan tamamen çıkmadan Z yükselmemelidir.",
+    "W profilach zamkniętych wybierz rampę lub pionowe zagłębianie na każdej warstwie frezem płaskim dopuszczonym do takiego ruchu. Przy zgodnym narzędziu skrawającym bokiem sprawdź wybrane linie oraz wolne miejsce na wejściu i wyjściu. Oś Z nie może się podnieść, zanim głowica narzędzia całkowicie nie wyjdzie z rowka."
   ]],
   [["drill"],'furacao-ciclos',[
     "Choose a cycle and select hole centers from STEP, DXF, circular SVG profiles or manual XY points. Check tip depth in Heights. Confirm the pilot dimensions before reaming or countersinking.",
@@ -55,7 +60,8 @@ const advice=[
     "Zyklus und Mittelpunkte aus STEP, DXF, SVG-Kreisen oder manuellen XY-Punkten wählen. Spitzentiefe unter Höhen prüfen. Vor dem Reiben oder Senken die Maße der Vorbohrung bestätigen.",
     "Scegli il ciclo e seleziona i centri da STEP, DXF, cerchi SVG o punti XY manuali. Controlla la profondità della punta in Altezze. Prima di alesare o svasare conferma le misure del preforo.",
     "Choisissez le cycle et les centres dans un STEP, un DXF, des cercles SVG ou par saisie XY. Vérifiez la profondeur de pointe dans Hauteurs. Confirmez les dimensions de l’avant-trou avant d’aléser ou de fraiser le logement conique.",
-    "Çevrimi seçin. STEP, DXF veya dairesel SVG profillerinden delik merkezlerini seçin ya da XY değerlerini girin. Yükseklikler sekmesinde uç derinliğini kontrol edin. Raybalama ve havşa açma öncesinde ön delik ölçülerini doğrulayın."
+    "Çevrimi seçin. STEP, DXF veya dairesel SVG profillerinden delik merkezlerini seçin ya da XY değerlerini girin. Yükseklikler sekmesinde uç derinliğini kontrol edin. Raybalama ve havşa açma öncesinde ön delik ölçülerini doğrulayın.",
+    "Wybierz cykl. Wybierz środki otworów z pliku STEP, DXF lub z okrągłych profili SVG albo wpisz wartości XY. Na karcie Wysokości sprawdź głębokość wierzchołka. Przed rozwiercaniem i pogłębianiem stożkowym potwierdź wymiary otworu wstępnego."
   ]],
   [["setup","tree-setup"],'bloco-origem',[
     "Choose stock margins or a fixed block, set the work origin and review the machine. Recalculate after changing part placement, origin or holder. Recheck the active setup before export.",
@@ -64,7 +70,8 @@ const advice=[
     "Ränder oder festes Rohteil wählen, Werkstücknullpunkt festlegen und Maschine prüfen. Nach Änderungen an Teileposition, Nullpunkt oder Halter neu berechnen. Vor dem Export die aktive Aufspannung prüfen.",
     "Scegli i margini o un grezzo fisso, imposta lo zero pezzo e controlla la macchina. Ricalcola dopo aver modificato posizione, origine o portautensile. Verifica la configurazione attiva prima di esportare.",
     "Choisissez les marges ou un brut fixe, réglez l’origine et vérifiez la machine. Recalculez après modification de la position de la pièce, de l’origine ou du porte-outil. Vérifiez le montage actif avant l’exportation.",
-    "Ham parça paylarını veya sabit ölçüleri seçin. İş parçası sıfırını ayarlayıp tezgâhı gözden geçirin. Yerleşim, sıfır veya tutucu değiştiğinde yeniden hesaplayın. Çıktı almadan önce etkin kurulumu doğrulayın."
+    "Ham parça paylarını veya sabit ölçüleri seçin. İş parçası sıfırını ayarlayıp tezgâhı gözden geçirin. Yerleşim, sıfır veya tutucu değiştiğinde yeniden hesaplayın. Çıktı almadan önce etkin kurulumu doğrulayın.",
+    "Wybierz marginesy półfabrykatu lub stałe wymiary. Ustaw punkt zerowy przedmiotu i sprawdź maszynę. Po zmianie położenia części, punktu zerowego lub oprawki przelicz ponownie. Przed eksportem sprawdź aktywną konfigurację."
   ]],
   [["output","post-processor","export-program","export"],'pos-operacoes',[
     "Choose a compatible native controller or a custom .ofpost profile. Mach3 is the initial default. Check work offsets, tool changes and any restrictions on tapping or rotary moves. Save the project to preserve the selected revision.",
@@ -73,7 +80,8 @@ const advice=[
     "Einen kompatiblen integrierten Postprozessor oder ein eigenes .ofpost-Profil wählen. Mach3 ist voreingestellt. Nullpunkte, Werkzeugwechsel und Einschränkungen für Gewindebohren und Drehachsen prüfen. Projekt mit der gewählten Version speichern.",
     "Scegli un controllo integrato compatibile o un profilo .ofpost personalizzato. Mach3 è la scelta iniziale. Verifica origini, cambi utensile e limiti di maschiatura o rotazione. Salva il progetto per conservare la revisione scelta.",
     "Choisissez une commande intégrée compatible ou un profil .ofpost personnalisé. Mach3 est le choix initial. Vérifiez origines, changements d’outil et restrictions liées au taraudage ou aux mouvements rotatifs. Enregistrez le projet pour conserver la révision sélectionnée.",
-    "Uyumlu bir yerleşik son işlemci veya özel bir .ofpost profili seçin. İlk varsayılan Mach3'tür. İş parçası sıfırlarını, takım değişimlerini, kılavuz çekme ve döner eksen kısıtlarını kontrol edin. Sürümü saklamak için projeyi kaydedin."
+    "Uyumlu bir yerleşik son işlemci veya özel bir .ofpost profili seçin. İlk varsayılan Mach3'tür. İş parçası sıfırlarını, takım değişimlerini, kılavuz çekme ve döner eksen kısıtlarını kontrol edin. Sürümü saklamak için projeyi kaydedin.",
+    "Wybierz zgodny wbudowany postprocesor lub niestandardowy profil .ofpost. Początkowo domyślny jest Mach3. Sprawdź bazy przedmiotu, wymiany narzędzi oraz ograniczenia dotyczące gwintowania gwintownikiem i osi obrotowej. Zapisz projekt, aby zachować wybraną wersję."
   ]],
   [["tool-number"],'gcode-trocas-opcoes',[
     "Give different tool geometries distinct T numbers. Depending on the post and settings, a change requires separate files, a manual pause or a controller tool change. Verify the actual tool and length offset.",
@@ -82,7 +90,8 @@ const advice=[
     "Unterschiedliche Werkzeuggeometrien benötigen eigene T-Nummern. Je nach Postprozessor und Einstellungen erfordert ein Wechsel separate Dateien, eine manuelle Pause oder einen Wechsel über die Steuerung. Werkzeug und Längenkorrektur prüfen.",
     "Assegna numeri T distinti a utensili con geometrie diverse. In base al post-processore e alle impostazioni, occorrono file separati, una pausa manuale o un cambio gestito dal controllo. Verifica utensile e correttore di lunghezza.",
     "Attribuez des numéros T distincts aux outils de géométries différentes. Selon le post-processeur et les options, prévoyez des fichiers séparés, une pause manuelle ou un changement géré par la commande. Vérifiez l’outil et le correcteur de longueur.",
-    "Farklı geometriler için ayrı T numaraları kullanın. Son işlemci ve ayarlara göre takım değişimi için ayrı dosyalar, elle değişim duraklaması veya tezgâhın takım değiştirme komutu gerekir. Takımla boy telafisini doğrulayın."
+    "Farklı geometriler için ayrı T numaraları kullanın. Son işlemci ve ayarlara göre takım değişimi için ayrı dosyalar, elle değişim duraklaması veya tezgâhın takım değiştirme komutu gerekir. Takımla boy telafisini doğrulayın.",
+    "Dla różnych geometrii używaj osobnych numerów T. Zależnie od postprocesora i ustawień wymiana narzędzia wymaga osobnych plików, postoju na ręczną wymianę lub polecenia wymiany narzędzia w sterowniku. Sprawdź narzędzie i korekcję długości."
   ]],
   [["stock"],'bloco-multimodelo',[
     "Use margins around one model or set fixed stock dimensions for several parts in XYZ. Check distances to each stock face and leave enough space for the cutter and fixtures.",
@@ -91,7 +100,8 @@ const advice=[
     "Ränder für ein Modell oder ein festes Rohteil für mehrere Teile im XYZ-Betrieb wählen. Abstände zu den Rohteilflächen prüfen und Platz für Werkzeug und Spannmittel lassen.",
     "Usa i margini per un modello o un grezzo fisso per più pezzi in XYZ. Controlla le distanze dalle facce del grezzo e lascia spazio per utensile e staffaggi.",
     "Utilisez des marges pour un seul modèle ou un brut fixe pour plusieurs pièces en XYZ. Vérifiez les distances aux faces du brut et réservez de la place pour l’outil et le bridage.",
-    "Tek model çevresinde pay bırakın veya XYZ üzerinde çoklu parça için sabit ham parça ölçüleri tanımlayın. Her yüze uzaklığı kontrol edin. Takım ve bağlama elemanları için yer bırakın."
+    "Tek model çevresinde pay bırakın veya XYZ üzerinde çoklu parça için sabit ham parça ölçüleri tanımlayın. Her yüze uzaklığı kontrol edin. Takım ve bağlama elemanları için yer bırakın.",
+    "Pozostaw marginesy wokół jednego modelu lub zdefiniuj stałe wymiary półfabrykatu dla wielu części w XYZ. Sprawdź odległość od każdej ściany. Zostaw miejsce na narzędzie i mocowania."
   ]],
   [["library","operation-library-open","operation-library-select"],'ferramentas-cadastrar',[
     "The operation lists compatible tools from the local library. Choose a tool and apply it to copy its data into the operation. Check its T number, geometry and cutting parameters before recalculating.",
@@ -100,7 +110,8 @@ const advice=[
     "Die Operation zeigt passende Werkzeuge der lokalen Bibliothek. Werkzeug wählen und anwenden, um seine Daten zu übernehmen. Vor der Neuberechnung T-Nummer, Geometrie und Schnittwerte prüfen.",
     "L’operazione elenca gli utensili compatibili della libreria locale. Scegli e applica un utensile per copiarne i dati. Verifica numero T, geometria e parametri di taglio prima di ricalcolare.",
     "L’opération affiche les outils compatibles de la bibliothèque locale. Choisissez un outil et appliquez-le pour copier ses données. Vérifiez le numéro T, la géométrie et les paramètres de coupe avant de recalculer.",
-    "İşlem, yerel kütüphanedeki uyumlu takımları gösterir. Takım seçip uygulayarak verilerini işleme kopyalayın. Hesaplamadan önce T numarasını, geometriyi ve kesme değerlerini kontrol edin."
+    "İşlem, yerel kütüphanedeki uyumlu takımları gösterir. Takım seçip uygulayarak verilerini işleme kopyalayın. Hesaplamadan önce T numarasını, geometriyi ve kesme değerlerini kontrol edin.",
+    "Operacja pokazuje zgodne narzędzia z biblioteki lokalnej. Wybierz narzędzie i zastosuj je, aby skopiować jego dane do operacji. Przed obliczeniem sprawdź numer T, geometrię i parametry skrawania."
   ]],
   [["preset-library","presetlibrary","material-preset-library"],'presets-aplicar',[
     "Choose the tool, material and operation. Save the preset in the local library, then apply it in Passes. The operation determines which values are copied. Verify the remaining fields before calculating.",
@@ -109,7 +120,8 @@ const advice=[
     "Werkzeug, Material und Operation wählen. Voreinstellung lokal speichern und unter Durchgänge anwenden. Die Operation bestimmt die übernommenen Werte. Übrige Felder vor der Berechnung prüfen.",
     "Scegli utensile, materiale e operazione. Salva la preimpostazione nella libreria locale e applicala in Passate. L’operazione determina quali valori vengono copiati. Verifica gli altri campi prima del calcolo.",
     "Choisissez l’outil, le matériau et l’opération. Enregistrez le préréglage dans la bibliothèque locale et appliquez-le sous Passes. Les valeurs copiées dépendent de l’opération. Vérifiez les autres champs avant le calcul.",
-    "Takımı, malzemeyi ve işlemi seçin. Hazır ayarı yerel kütüphaneye kaydedip Pasolar sekmesinden uygulayın. Hangi değerlerin kopyalanacağı işleme bağlıdır. Kalan alanları da kontrol edin."
+    "Takımı, malzemeyi ve işlemi seçin. Hazır ayarı yerel kütüphaneye kaydedip Pasolar sekmesinden uygulayın. Hangi değerlerin kopyalanacağı işleme bağlıdır. Kalan alanları da kontrol edin.",
+    "Wybierz narzędzie, materiał i operację. Zapisz preset w bibliotece lokalnej i zastosuj go na karcie Przejścia. To, które wartości zostaną skopiowane, zależy od operacji. Sprawdź także pozostałe pola."
   ]]
 ];
 const byKey=new Map();

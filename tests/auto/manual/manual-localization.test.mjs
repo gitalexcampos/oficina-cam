@@ -18,7 +18,15 @@ import {MCP_TOOLS} from '../../../src/desktop/mcp-schema.js';
 import {linkingCaptions} from '../../../docs/manual/shared/linking-copy.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..');
-const languages=['pt','en','es','de','it','fr','tr'];
+const languages=['pt','en','es','de','it','fr','tr','pl'];
+// A missing localized capture must fail the test, even when the renderer
+// can fall back to English. Only these examples still lack Polish captures.
+const pendingPolish=new Set(['bore','thread','tap','screw-seat','chamfer','chamfer-sides','fanuc']);
+const capture=(id,language)=>{
+ const image=locale=>path.join(root,'docs/manual/screenshots',id+'-'+locale+'.jpg');
+ const fallback=language==='pl'&&(Object.hasOwn(linkingCaptions,id)||pendingPolish.has(id)&&!fs.existsSync(image('pl')));
+ return image(fallback?'en':language);
+};
 const built=Object.fromEntries(languages.map(language=>[language,renderManual(language)]));
 const collect=(source,pattern)=>[...source.matchAll(pattern)].map(match=>match[1]);
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -27,6 +35,7 @@ const anchors=html=>collect(html,/\bid="([^"]+)"/g).sort();
 const articles=html=>[...html.matchAll(/<article\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
 const expectedShell={
  tr:['Oficina CAM kullanıcı kılavuzu','İçeriğe geç','Kılavuzda ara','Bu sayfada','Alanlar ve komutlar'],
+ pl:['Podręcznik użytkownika Oficina CAM','Przejdź do treści','Szukaj w podręczniku','Na tej stronie','Pola i polecenia'],
  de:['Oficina CAM – Handbuch','Zum Inhalt','Im Handbuch suchen','Auf dieser Seite','Felder und Befehle'],
  it:['Manuale di Oficina CAM','Vai al contenuto','Cerca nel manuale','In questa pagina','Riferimento dei campi e dei comandi'],
  fr:['Manuel d’Oficina CAM','Aller au contenu','Rechercher dans le manuel','Sur cette page','Référence des champs et commandes'],
@@ -36,6 +45,7 @@ const expectedShell={
 };
 const operationTitles={
  tr:['Yüzey Frezeleme','2B Kaba İşleme','3B Kaba İşleme','2B Kontur','3B Paralel','Delik Delme'],
+ pl:['Planowanie','Obróbka zgrubna 2D','Obróbka zgrubna 3D','Kontur 2D','Równoległa 3D','Wiercenie'],
  de:['Planfräsen','2D-Schruppen','3D-Schruppen','2D-Kontur','3D-Parallelfräsen','Bohren'],
  it:['Spianatura','Sgrossatura 2D','Sgrossatura 3D','Contorno 2D','Parallelo 3D','Foratura'],
  fr:['Surfaçage','Ébauche 2D','Ébauche 3D','Contour 2D','Parallèle 3D','Perçage'],
@@ -44,6 +54,7 @@ const operationTitles={
 };
 const modelWorkflow={
  tr:['Modeli içe aktar','SolidCraft','STEP','STL','Güncelleme'],
+ pl:['Importuj model','SolidCraft','STEP','STL','ktualizacj'],
  de:['Modell importieren','SolidCraft','STEP','STL','Modell einrichten'],
  it:['Importa modello','SolidCraft','STEP','STL','Configura modello'],
  fr:['Importer un modèle','SolidCraft','STEP','STL','Configurer le modèle'],
@@ -53,12 +64,13 @@ const modelWorkflow={
 };
 const mcpWorkflow={
  tr:['MCP','UTF-8','49731','proje'],
+ pl:['MCP','UTF-8','49731','projek'],
  de:['MCP','UTF-8','49731','Projekt'],it:['MCP','UTF-8','49731','progetto'],fr:['MCP','UTF-8','49731','projet'],
  pt:['MCP · Assistentes de IA','Ativar servidor MCP','Permitir alterações nos projetos','Copiar configuração HTTP','A versão web não inclui esse servidor','somente a aba ativa','UTF-8','não vincula um destino de salvamento automático'],
  en:['MCP · AI assistants','Enable MCP server','Allow project changes','Copy HTTP configuration','The web version does not include this server','active tab only','UTF-8','does not bind an autosave destination'],
  es:['MCP · Asistentes de IA','Activar servidor MCP','Permitir cambios en los proyectos','Copiar configuración HTTP','La versión web no incluye este servidor','solo a la pestaña activa','UTF-8','no vincula un destino de guardado automático']
 };
-const mcpKeyPlaceholder={tr:'YOUR_KEY',de:'YOUR_KEY',it:'YOUR_KEY',fr:'YOUR_KEY',pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
+const mcpKeyPlaceholder={tr:'YOUR_KEY',pl:'YOUR_KEY',de:'YOUR_KEY',it:'YOUR_KEY',fr:'YOUR_KEY',pt:'SUA_CHAVE',en:'YOUR_KEY',es:'SU_CLAVE'};
 
 const example=fs.readFileSync(path.join(root,'docs/manual/examples','Rosette.dxf'));
 const rosette=readDXF(example.toString('utf8'));
@@ -97,7 +109,7 @@ for(const language of languages){
   if(!image)continue;
   assert.ok(fromStart.includes('href="#'+id+'"'),language+' starting guide '+id);
   const body=html.split('<h2 id="'+id+'">')[1]?.split('<h2')[0];
-  const jpeg=fs.readFileSync(path.join(root,'docs/manual/screenshots',image+'-'+language+'.jpg'));
+  const jpeg=fs.readFileSync(capture(image,language));
   assert.ok(body?.includes('data:image/jpeg;base64,'+jpeg.toString('base64')),language+' example beside its instructions '+id);
  }
  for(const [key,target] of Object.entries({
@@ -141,7 +153,7 @@ for(const language of languages){
  const updates=articles(html).find(([,id])=>id==='modelo')?.[2];
  assert.ok(updates?.includes('id="modelo-cad"'),language+': CAD guidance lives in the import chapter');
  for(const id of ['workspace','simulation','photo','vcarve','trace','scallop','z-contour','roughing2d','roughing3d','vector','relief','rotary-setup','rotary-index','rotary-cut','fanuc']){
-  const image=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+language+'.jpg'));
+  const image=fs.readFileSync(capture(id,language));
   assert.ok(html.includes('data:image/jpeg;base64,'+image.toString('base64')),language+': own screenshot '+id);
  }
  for(const id of ['contorno-externo','desbaste-2d','adaptativo-2d','paralelo-3d','furacao']) {
@@ -153,7 +165,7 @@ for(const language of languages){
  for(const key of ['Aresta','Cadeia','Contorno fechado','Unir arestas conectadas','Detectar lado automaticamente','Seleção','Lado de corte','Inverter lado','Repor lados']){
   assert.ok(sides.includes('<strong>'+translateText(key,language)+'</strong>'),language+': chamfer control '+key);
  }
- const plates=fs.readFileSync(path.join(root,'docs/manual/screenshots','chamfer-sides-'+language+'.jpg'));
+ const plates=fs.readFileSync(capture('chamfer-sides',language));
  assert.ok(sides.includes('data:image/jpeg;base64,'+plates.toString('base64')),language+': local two-plate example');
  const spoilboard=profile.split('id="contorno-externo-placa"')[1]?.split('<h2')[0];
  assert.ok(spoilboard,language+': through-cut instructions in 2D Contour');
@@ -189,7 +201,7 @@ for(const language of languages){
  assert.deepEqual(diagrams,built.pt.diagrams);assert.equal(diagrams.length,12);
  const model=articles(html).find(([,id])=>id==='modelo')?.[2];assert.ok(model);
  const solidcraft=articles(html).find(([,id])=>id==='solidcraft-desktop')?.[2];assert.ok(solidcraft,language+': dedicated SolidCraft chapter');
- assert.ok(html.includes('<p class="nav-label">'+({tr:'Entegrasyon',de:'Integration',it:'Integrazione',fr:'Intégration',pt:'Integração',en:'Integration',es:'Integración'}[language])+'</p>'),language+': dedicated integration navigation group');
+ assert.ok(html.includes('<p class="nav-label">'+({tr:'Entegrasyon',pl:'Integracja',de:'Integration',it:'Integrazione',fr:'Intégration',pt:'Integração',en:'Integration',es:'Integración'}[language])+'</p>'),language+': dedicated integration navigation group');
  assert.ok(solidcraft.includes('id="solidcraft-desktop-problemas"'),language+': SolidCraft troubleshooting');
  const post=articles(html).find(([,id])=>id==='gcode')?.[2];assert.ok(post);
  for(const term of ['gcode-pos-processador','gcode-grbl','gcode-linuxcnc','Mach3','GRBL 1.1','LinuxCNC','.tap','.nc','.ngc','G49','G91.1','G64 P… Q0','https://github.com/gnea/grbl/blob/master/README.md','https://linuxcnc.org/docs/html/gcode/m-code.html','https://linuxcnc.org/docs/html/gcode/g-code.html#gcode:g64'])assert.ok(post.includes(term),language+': post-processor guide '+term);
@@ -215,8 +227,8 @@ for(const language of languages){
   assert.ok(body.includes('href="#operacoes-ligacoes"')&&body.includes(translateText('Personalizar entrada e saída',language)));
  }
  for(const [id,captions] of Object.entries(linkingCaptions)){
-  // The Turkish edition captions the original benchmark paths without restaging their measurements.
-  const bytes=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+(language==='tr'?'en':language)+'.jpg'));
+  // The Turkish and Polish editions caption the original benchmark paths without restaging their measurements.
+  const bytes=fs.readFileSync(path.join(root,'docs/manual/screenshots',id+'-'+(language==='tr'||language==='pl'?'en':language)+'.jpg'));
   assert.ok(html.includes(bytes.toString('base64')+'" alt="'+escape(captions[language])+'"'),language+' linking image '+id);
  }
  for(const label of ['Otimizar transferências','Unir trechos próximos','Raio horizontal · mm','Raio vertical · mm'])assert.ok(linkingGuide.includes(translateText(label,language)));
@@ -319,7 +331,7 @@ const tempBase=fs.realpathSync(os.tmpdir()),output=fs.mkdtempSync(path.join(temp
 try{
  const command=spawnSync(process.execPath,['scripts/build/build-manual.mjs',output],{cwd:root,encoding:'utf8'});
  assert.equal(command.status,0,command.stderr||command.stdout);
- assert.deepEqual(fs.readdirSync(output).sort(),['manual-de.html','manual-en.html','manual-es.html','manual-fr.html','manual-it.html','manual-tr.html','manual.html']);
+ assert.deepEqual(fs.readdirSync(output).sort(),['manual-de.html','manual-en.html','manual-es.html','manual-fr.html','manual-it.html','manual-pl.html','manual-tr.html','manual.html']);
  for(const language of languages){const name=language==='pt'?'manual.html':'manual-'+language+'.html';assert.equal(fs.readFileSync(path.join(output,name),'utf8'),built[language].html,'CLI and rendered '+language+' manual match');}
 }finally{
  const relative=path.relative(tempBase,path.resolve(output));
@@ -333,4 +345,4 @@ for(const key of ['Crista Constante','Contorno 3D em Z','Orientação','Bloco e 
  assert.ok(turkishText.includes(translateText(key,'tr')),key);
 }
 assert.ok(!/(?<!\p{L})tarak(?!\p{L})|Z Seviyeli 3B Kontur|Ham parça ve yönlendirme/iu.test(turkishText));
-console.log('PASS: PT/EN/ES/DE/IT/FR/TR complete standalone manual builds, 44 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');
+console.log('PASS: PT/EN/ES/DE/IT/FR/TR/PL complete standalone manual builds, 44 chapters, full MCP command catalog and local configuration, all help fields and SVG labels, matching anchors, localized chrome, executable navigation/search and language switches preserving deep links.');

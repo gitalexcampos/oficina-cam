@@ -15,6 +15,20 @@ const notes={
    '<a href="#indexado">3+1 modunda</a> takım geri çekildiğinde ham parçanın güvenle dönebildiğini doğrulayın. Kesim sırasında dönme ekseni sabittir. DDCS 4.1 ve Expert yalnızca bu tür dördüncü eksen hareketini destekler.',
    '<a href="#rotativo">Eş zamanlı işlemede</a> <code>G1</code> doğrusal enterpolasyonu, <code>G93</code> ters zamanlı ilerlemeyi belirtir. Her eş zamanlı kesim bloğu kendi F değerini içerir. G93 yerine elle G94 yazmayın. G93 desteği yoksa geometri izin verdiğinde işi sabit açılarla yeniden programlayın.']
  ],
+ pl:[
+  ['Obróbka zgrubna i sterowanie ścieżką',
+   'Estlcam i MASSO G3 blokują adaptacyjną, trochoidalną lub automatyczną obróbkę zgrubną wymagającą zatrzymania dokładnego, także w trybie mieszanym. Jeśli część na to pozwala, wybierz ruch ciągły w sekcji Przejścia, przelicz ponownie i zasymuluj. Jeśli zatrzymanie jest konieczne, wybierz zgodny postprocesor i zachowaj zatrzymania w pliku.',
+   'GRBL korzysta z własnego planera ruchu. To, że plik można wygenerować, nie oznacza, że da się przełączać między G61 i G64. Porównaj <a href="#pos-codigos">polecenia postprocesorów</a>.'],
+  ['Wiercenie, spirale i gwinty',
+   'Dla postoju na dnie sprawdź jednostkę w Mach3 (sekundy lub milisekundy). Estlcam blokuje ten cykl. W MASSO G3 do wiercenia prostego i wiercenia z postojem można w trybie XYZ wybrać G81 i G82. Przy wierceniu głębokim ruchy są zapisywane pojedynczo.',
+   'W wierszach oznaczonych <code>G1</code> spirala jest dzielona na zweryfikowane odcinki proste. <a href="#furacao-macho">Gwintowanie gwintownikiem</a> wymaga LinuxCNC, G33.1, zsynchronizowanego wrzeciona z obrotami w obu kierunkach, otworu wstępnego i zapasu na wybieg. Jeśli te warunki nie są spełnione, rozważ frezowanie gwintów odpowiednim narzędziem i przelicz ponownie.'],
+  ['Wyjście z rowka i wymiana narzędzia',
+   'Przy jaskółczym ogonie, rowku teowym, frezie Keyhole z wejściem bocznym i niestandardowych profilach bocznych <a href="#gcode-estlcam">Estlcam</a> wymaga zweryfikowanego wyjścia. Zanim Z się podniesie, cała główka frezu musi być na zewnątrz. Podczas postoju <code>M00</code> nie przesuwaj osi. Rowek do zawieszania jest zablokowany. Czop z pełną lub ograniczoną wcześniejszą obróbką zgrubną wymaga M6.',
+   'Sprawdź, czy narzędzie i chwyt mają wystarczający prześwit na wejściu, w wąskim przekroju i przy powrocie. W połączonym programie sprawdź wymianę narzędzia i długość nowego narzędzia. Nigdy nie wycofuj frezu uwięzionego w rowku.'],
+  ['Indeksowanie i oś obrotowa',
+   'W <a href="#indexado">trybie 3+1</a> sprawdź, czy przy wycofanym narzędziu półfabrykat może się bezpiecznie obrócić. Podczas skrawania oś obrotowa stoi w miejscu. DDCS 4.1 i Expert obsługują tylko taki ruch czwartej osi.',
+   'W <a href="#rotativo">obróbce symultanicznej</a> <code>G1</code> oznacza interpolację liniową, a <code>G93</code> posuw w czasie odwrotnym. Każdy blok skrawania symultanicznego zawiera własną wartość F. Nie zastępuj ręcznie G93 przez G94. Jeśli sterownik nie obsługuje G93, a geometria na to pozwala, zaprogramuj obróbkę ponownie ze stałymi kątami.']
+ ],
  pt:[
   ['Desbaste e controle da trajetória',
    'Estlcam e MASSO G3 bloqueiam o desbaste adaptativo, trocoidal ou automático que exige parada exata, inclusive no modo híbrido. Se a peça permitir movimento contínuo, escolha esse modo nas passadas, recalcule e simule. Se a parada for necessária, use um pós compatível com a máquina. Preserve as paradas no arquivo.',

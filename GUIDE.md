@@ -6,9 +6,9 @@ Plan CNC jobs in the browser or on the desktop. Choose three axes, indexed 3+1 o
 
 ## Illustrated manuals
 
-[English](https://app.oficinacam.com/manual-en.html) · [Português](https://app.oficinacam.com/manual.html) · [Español](https://app.oficinacam.com/manual-es.html) · [Deutsch](https://app.oficinacam.com/manual-de.html) · [Italiano](https://app.oficinacam.com/manual-it.html) · [Français](https://app.oficinacam.com/manual-fr.html) · [Türkçe](https://app.oficinacam.com/manual-tr.html)
+[English](https://app.oficinacam.com/manual-en.html) · [Português](https://app.oficinacam.com/manual.html) · [Español](https://app.oficinacam.com/manual-es.html) · [Deutsch](https://app.oficinacam.com/manual-de.html) · [Italiano](https://app.oficinacam.com/manual-it.html) · [Français](https://app.oficinacam.com/manual-fr.html) · [Türkçe](https://app.oficinacam.com/manual-tr.html) · [Polski](https://app.oficinacam.com/manual-pl.html)
 
-Use **Help → Documentation** for the manual in the current interface language. Russian and Polish use the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
+Use **Help → Documentation** for the manual in the current interface language. Russian uses the English manual. First use defaults to English when there is no saved preference. Switch languages at startup, beside **Help** or in **Application settings**. The browser profile and desktop installation remember their preferences separately.
 
 ## What’s new in 0.99.0
 

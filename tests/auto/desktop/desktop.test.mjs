@@ -113,7 +113,7 @@ function harness({data={},files={},capability}={}){
 {
  const h=harness({data:{settings:{'oficina-cam.language.v1':'es'}}}),bridge=await initializeDesktop(h.host);
  bridge.setCloseHandler(async()=>false);h.acceptClose=false;
- for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','fr'],['it','it'],['de','de'],['ru','ru'],['tr','tr'],['xx','en']]){
+ for(const [preference,expected] of [['es','es'],['pt','pt'],['en','en'],['fr','fr'],['it','it'],['de','de'],['ru','ru'],['tr','tr'],['pl','pl'],['xx','en']]){
   bridge.storage.setItem('oficina-cam.language.v1',preference);
   await assert.rejects(showProjectOpenPicker(h.host),{name:'AbortError'});
   await assert.rejects(showProjectSavePicker('Test.ofcam',h.host),{name:'AbortError'});
@@ -234,7 +234,7 @@ await checkRecoveryIndex((index,records=[])=>{
  for(const [language,manual,filename] of [
   ['en','manual-en.html','File already closed.'],['es','manual-es.html','El archivo ya está cerrado.'],
   ['de','manual-de.html','Die Datei ist bereits geschlossen.'],['it','manual-it.html','Il file è già chiuso.'],
-  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.']
+  ['fr','manual-fr.html','Le fichier est déjà fermé.'],['ru','manual-en.html','Файл уже закрыт.'],['tr','manual-tr.html','Dosya zaten kapalı.'],['pl','manual-pl.html','Plik jest już zamknięty.']
  ]){
   setLanguage(language,{persist:false});click(link('documentation','https://example.test/manual.html'));
   const opened=nodes.at(-1);assert.equal(opened.children[1].src,'./'+manual);opened.close();
