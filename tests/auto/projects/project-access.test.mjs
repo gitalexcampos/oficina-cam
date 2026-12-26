@@ -48,9 +48,16 @@ test('A read grant cannot follow a replaced tab, model, setup, revision or revok
  allowed=false;
  assert.throws(copy.recheck,{code:'PROJECT_ACCESS_DENIED'});
  allowed=true;
- for(const [key,value] of [['identity',{}],['originalModel',structuredClone(h.state.originalModel)],['setupId','new'],['revision',4],
-  ['stockStamp','new upstream result'],['documentGeneration',2],['pendingEdits',true]]){
-  const before=h.state[key];h.state[key]=value;assert.throws(copy.recheck);h.state[key]=before;
+ for(const [key,value,code] of [
+  ['identity',{},'REVISION_CONFLICT'],['originalModel',structuredClone(h.state.originalModel),'REVISION_CONFLICT'],
+  ['setupId','new','SETUP_NOT_FOUND'],['activeSetupId','new','REVISION_CONFLICT'],['revision',4,'REVISION_CONFLICT'],
+  ['stockStamp','new upstream result','REVISION_CONFLICT'],['documentGeneration',2,'REVISION_CONFLICT'],
+  ['pendingEdits',true,'APP_BUSY'],['projectPending',true,'APP_BUSY']
+ ]){
+  const before=h.state[key];h.state[key]=value;
+  assert.throws(copy.recheck,{code},key);
+  h.state[key]=before;
+  assert.doesNotThrow(copy.recheck,key);
  }
  await assert.rejects(reader.copy({...target,expectedRevision:0}),{code:'REVISION_CONFLICT'});
  await assert.rejects(reader.copy({...target,setupId:'unknown'}),{code:'SETUP_NOT_FOUND'});

@@ -30,6 +30,8 @@ const setup={setup:plate.setup,rotation:[0,0,0],stockSize:[80,50,10],workOffset:
 const bind={machineId:profile.machineId,materialId:profile.stock.material,postId:'mach3',toolIds:['T1','T2'],assemblyIds:['A1','A2']};
 const origin=()=>({session:{},owner:1,generation:2,allowChanges:true,signal:new AbortController().signal,sessionExpiresAt:810000,isCurrent:()=>true});
 const negotiate={contractVersion:2,scope:'prepare'};
+const renegotiate='Negotiate capabilities again.';
+const reviewField='Review the indicated field with the local operator.';
 function harness(options={}){
  let now=1000,serial=0,picks=0;
  const current={...plate,source:null,id:'P7',revision:31,identity:{},setupId:'S1',activeSetupId:'S1',active:true,
@@ -41,11 +43,19 @@ function harness(options={}){
   runInput:async(task,input)=>task==='import'?importedGeometry(input):task==='simulate'?simulatePlate(input):inspectGeometry(input),...options};
  const config={now:()=>now,uuid:()=>'id-'+(++serial)};
  const app=createMCPApplication(ports,config),context=origin();
- const call=async(name,args,c=context)=>{
+ const reply=async(name,args,c=context)=>{
   const response=await app.call(name,args,c);
   assert.doesNotMatch(JSON.stringify(response),/confidential|ISO-10303|dataBase64|bytesBase64|triangles"|M30|source\.step|[A-Z]:\\\\/);
-  return response.structuredContent;
+  assert.deepEqual(response.content,[{type:'text',text:JSON.stringify(response.structuredContent)}]);
+  return response;
  };
+ const call=async(...args)=>(await reply(...args)).structuredContent;
+ async function denied(name,args,{code,field,action=reviewField,revision=null,protocolError=false},c){
+  const error={code,field,entityId:null,revision,retryable:false,evidenceRef:null,action};
+  const structuredContent={error};
+  assert.deepEqual(await reply(name,args,c),{content:[{type:'text',text:JSON.stringify(structuredContent)}],
+   structuredContent,isError:true,...(protocolError?{protocolError:true}:{})});
+ }
  const ok=async(...args)=>{const value=await call(...args);assert.ok(!value.error||value.jobId,JSON.stringify(value.error));return value;};
  async function begin(newProject=true){
   const capability=await ok('get_capabilities',negotiate);
@@ -64,7 +74,7 @@ function harness(options={}){
   };
   return {d,read,edit,job};
  }
- return {ports,context,config,current,machine,call,ok,begin,advance:ms=>{now+=ms;},expire:()=>{now=810000;},picks:()=>picks};
+ return {ports,context,config,current,machine,call,denied,ok,begin,advance:ms=>{now+=ms;},expire:()=>{now=810000;},picks:()=>picks};
 }
 
 test('P01 through the adapter, private import, measured G54, resource versions and five stable typed selections',async()=>{
@@ -120,49 +130,117 @@ test('P01 through the adapter, private import, measured G54, resource versions a
 });
 
 test('Version, session, policy, replay and target checks precede mutation. No legacy fallback or forged approval',async()=>{
- const h=harness(),{call,context}=h;
+ const h=harness(),{call,context,denied}=h,before=structuredClone(h.current);
  assert.equal((await call('get_capabilities',{...negotiate,contractVersion:3})).error.code,'UNSUPPORTED_VERSION');
- assert.equal((await call('get_capabilities',negotiate,{...context,owner:undefined})).error.code,'REQUEST_EXPIRED');
+ const expired={code:'REQUEST_EXPIRED',field:'policyId',action:renegotiate};
+ const policy={code:'POLICY_DENIED',field:'policyId',action:renegotiate};
+ await denied('get_capabilities',negotiate,expired,{...context,owner:undefined});
  const {edit,read}=await h.begin();
  const editArgs=edit(0,'new',importing);
+ const invalid={code:'INVALID_ARGUMENT',field:'arguments',protocolError:true};
  for(const extra of [{approved:true},{role:'editor'},{path:'C:/part.step'},{bytesBase64:'abc'},{owner:1},{sourceRef:'C:/part.step'}])
-  assert.equal((await call('import_model',{...editArgs,...extra})).error.code,'INVALID_ARGUMENT');
+  await denied('import_model',{...editArgs,...extra},invalid);
  for(const c of [{...context,session:{}},{...context,owner:2},{...context,generation:3},{...context,allowChanges:false}])
-  assert.equal((await call('import_model',editArgs,c)).error.code,'NEGOTIATION_REQUIRED');
- assert.equal((await call('import_model',{...editArgs,policyId:'guess'})).error.code,'POLICY_DENIED');
- assert.equal((await call('update_setup',{projectId:'P7',expectedRevision:31,setup:{marginX:1}})).error.code,'POLICY_DENIED');
- const other={...context,owner:2};await call('get_capabilities',negotiate,other);
- assert.equal((await call('get_project',read(0,{fields:['setup']}),other)).error.code,'DRAFT_NOT_FOUND');
- assert.equal((await call('get_project',read(0,{fields:['model'],setupId:'S2'}))).error.code,'DRAFT_NOT_FOUND');
- assert.equal(h.picks(),0);
- h.expire();assert.equal((await call('import_model',editArgs)).error.code,'REQUEST_EXPIRED');
+  await denied('import_model',editArgs,{code:'NEGOTIATION_REQUIRED',field:'contractVersion',revision:0,action:renegotiate},c);
+ await denied('import_model',{...editArgs,policyId:'guess'},{...policy,revision:0});
+ await denied('update_setup',{projectId:'P7',expectedRevision:31,setup:{marginX:1}},policy);
+ const other={...context,owner:2};await h.ok('get_capabilities',negotiate,other);
+ await denied('import_model',{...editArgs,approved:true},invalid);
+ await denied('import_model',{...editArgs,policyId:'guess'},{...policy,revision:0});
+ const missing={code:'DRAFT_NOT_FOUND',field:'draftId',revision:0};
+ await denied('get_project',read(0,{fields:['setup']}),missing,other);
+ await denied('get_project',read(0,{fields:['model'],setupId:'S2'}),missing);
+ h.expire();await denied('import_model',editArgs,{...expired,revision:0});
+ assert.equal(h.picks(),0);assert.deepEqual(h.current,before);
 });
 
-test('Worker ACK, cross-owner cancellation, deadline, late completion and stale base never publish',async()=>{
- for(const mode of ['cancel','stale','revoke','nack']){
-  let resolve,ack,signal;
-  const ctl=new AbortController(),h=harness({pickModel:args=>{signal=args.signal;return new Promise(r=>{resolve=r;});}});
-  h.context.signal=ctl.signal;
-  const {edit,read,job}=await h.begin();
+test('A positive ACK cannot restart a rejected or cancelled import before consent',async()=>{
+ for(const mode of ['nack','cancel']){
+  let ack;
+  const h=harness(),{edit,read,job}=await h.begin();
   const pending=await h.ok('import_model',edit(0,'load',importing),{...h.context,onAcknowledgement:f=>{ack=f;}});
-  assert.equal(pending.state,'queued');assert.equal(resolve,undefined);
-  ack(mode!=='nack');
-  if(mode==='nack'){assert.equal((await job(0,pending)).state,'cancelled');continue;}
-  const target={jobId:pending.jobId};
-  assert.equal((await h.ok('get_job',read(0,target))).progress.phase,'local-consent');
-  const other={...h.context,owner:2};await h.ok('get_capabilities',negotiate,other);
-  assert.equal((await h.call('get_job',read(0,target),other)).error.code,'JOB_NOT_FOUND');
-  assert.equal((await h.call('cancel_job',edit(0,'stop',target),other)).error.code,'POLICY_DENIED');
-  if(mode==='stale')h.current.revision++;
-  else if(mode==='revoke')ctl.abort();
-  else assert.equal((await h.ok('cancel_job',edit(0,'stop',target))).state,'cancelled');
-  resolve({file,profile});
-  if(mode==='revoke')assert.equal((await h.call('get_job',read(0,target))).error.code,'REQUEST_EXPIRED');
-  else assert.equal((await job(0,pending)).state,mode==='cancel'?'cancelled':'stale');
-  assert.equal(signal.aborted,true);
-  if(mode==='cancel')assert.equal((await h.ok('get_project',read(0,{fields:['model']}))).model,null);
+  assert.equal(pending.state,'queued');assert.equal(h.picks(),0);
+  if(mode==='nack')await ack(false);
+  else assert.equal((await h.ok('cancel_job',edit(0,'stop',{jobId:pending.jobId}))).state,'cancelled');
+  const stopped=await job(0,pending);
+  assert.equal(stopped.state,'cancelled');assert.ok(!('result' in stopped));
+  await ack(true);
+  assert.deepEqual(await job(0,pending),stopped);assert.equal(h.picks(),0);
+  assert.equal((await h.ok('get_project',read(0,{fields:['model']}))).model,null);
   assert.equal(h.current.source,null);
  }
+});
+
+test('Only the owner can cancel a running import. Cancellation, revocation and a stale base prevent late publication',async()=>{
+ for(const mode of ['cancel','stale','revoke']){
+  let ack;
+  const consent=Promise.withResolvers(),signals=[];
+  const ctl=new AbortController(),h=harness({pickModel:({signal})=>{signals.push(signal);return consent.promise;}});
+  h.context.signal=ctl.signal;
+  const before=structuredClone(h.current),{edit,read,job}=await h.begin();
+  const pending=await h.ok('import_model',edit(0,'load',importing),{...h.context,onAcknowledgement:f=>{ack=f;}});
+  assert.equal(pending.state,'queued');assert.equal(signals.length,0);
+  const completion=ack(true);
+  const target={jobId:pending.jobId};
+  const running=await h.ok('get_job',read(0,target));
+  assert.equal(running.state,'running');assert.equal(running.progress.phase,'local-consent');
+  const other={...h.context,owner:2},{policyId}=await h.ok('get_capabilities',negotiate,other);
+  const missing={code:'JOB_NOT_FOUND',field:'jobId',revision:0};
+  await h.denied('get_job',read(0,target),missing,other);
+  await h.denied('cancel_job',edit(0,'stop',target),{code:'POLICY_DENIED',field:'policyId',revision:0,action:renegotiate},other);
+  await h.denied('cancel_job',edit(0,'foreign',{...target,policyId}),{code:'DRAFT_NOT_FOUND',field:'draftId',revision:0},other);
+  const {draftId}=await h.ok('begin_draft',{...base,policyId,intentId:'own',newProject:true},other);
+  await h.denied('cancel_job',edit(0,'own-stop',{...target,policyId,draftId}),missing,other);
+  assert.equal(signals[0].aborted,false);
+  assert.equal((await h.ok('get_job',read(0,target))).state,'running');
+  assert.deepEqual(h.current,before);
+  if(mode==='stale'){h.current.revision++;before.revision++;}
+  else if(mode==='revoke')ctl.abort();
+  else{
+   assert.equal((await h.ok('cancel_job',edit(0,'stop',target))).state,'cancelled');
+   assert.equal(signals[0].aborted,true);
+   await ack(true);
+  }
+  consent.resolve({file,profile});await completion;
+  if(mode==='revoke')assert.equal((await h.call('get_job',read(0,target))).error.code,'REQUEST_EXPIRED');
+  else{
+   const info=await job(0,pending);
+   assert.equal(info.state,mode==='cancel'?'cancelled':'stale');
+   if(mode==='stale')assert.equal(info.error.code,'REVISION_CONFLICT');
+   assert.ok(!('result' in info));
+   await h.denied('get_job',read(0,target),missing,other);
+  }
+  assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
+  if(mode==='cancel')assert.equal((await h.ok('get_project',read(0,{fields:['model']}))).model,null);
+  assert.deepEqual(h.current,before);
+ }
+});
+
+test('Import at the consent deadline frees its slot before the late response and leaves the retry intact',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const first=Promise.withResolvers(),retry=Promise.withResolvers(),signals=[];
+ const h=harness({pickModel:({signal})=>{signals.push(signal);return signals.length===1?first.promise:retry.promise;}});
+ const {edit,read,job}=await h.begin();
+ let ack;
+ const pending=await h.ok('import_model',edit(0,'load',importing),{...h.context,onAcknowledgement:f=>{ack=f;}});
+ const completion=ack(true),target=read(0,{jobId:pending.jobId});
+ h.advance(119999);t.mock.timers.tick(119999);
+ assert.equal((await h.ok('get_job',target)).progress.phase,'local-consent');
+ assert.equal(signals[0].aborted,false);
+ h.advance(1);t.mock.timers.tick(1);
+ const expired=await h.ok('get_job',target);
+ assert.equal(expired.state,'failed');assert.equal(expired.error.code,'TIME_LIMIT');
+ assert.equal(signals[0].aborted,true);assert.ok(!('result' in expired));
+ const next=await h.ok('import_model',edit(0,'retry',importing));
+ assert.notEqual(next.jobId,pending.jobId);
+ first.resolve({file,profile});await completion;
+ assert.deepEqual(await h.ok('get_job',target),expired);
+ assert.equal((await h.ok('get_project',read(0,{fields:['model']}))).model,null);
+ assert.equal((await h.ok('get_job',read(0,{jobId:next.jobId}))).state,'running');
+ assert.equal(signals[1].aborted,false);
+ retry.resolve({file,profile});
+ assert.equal((await job(0,next)).state,'succeeded');
+ assert.equal(h.current.source,null);
 });
 
 test('STL requires explicit units. An open mesh stays diagnostic and cannot issue a selection',async()=>{
@@ -257,11 +335,12 @@ test('Declined files, missing local approval and ambiguous solids fail closed',a
 });
 
 test('Read-only negotiation, selected fields, malformed fixtures and resource grants do not expose host state',async()=>{
- const h=harness(),{ok,call}=h;
+ const h=harness(),{ok,denied}=h;
  const limited={...h.context,allowChanges:false,owner:15};
  const cap=await ok('get_capabilities',negotiate,limited);
  assert.equal(cap.scope,'read');assert.equal(cap.permissions.draft,false);
- assert.equal((await call('begin_draft',{...base,policyId:cap.policyId,intentId:'unapproved'},limited)).error.code,'POLICY_DENIED');
+ await denied('begin_draft',{...base,policyId:cap.policyId,intentId:'unapproved'},
+  {code:'POLICY_DENIED',field:'policyId',revision:31,action:renegotiate},limited);
  const summary=await ok('get_project',{...base,fields:['model']},limited);
  assert.equal(summary.model.sourceKind,'example');
  assert.ok(!('setup' in summary));summary.model.size[0]=666;
@@ -269,8 +348,10 @@ test('Read-only negotiation, selected fields, malformed fixtures and resource gr
  const {edit,job}=await h.begin();
  await job(0,await ok('import_model',edit(0,'load',importing)));
  const invalid={type:'box',id:'F1',x:0,y:0,z:0,height:10,clearance:2};
- assert.equal((await call('set_fixtures',edit(1,'box',{frame:'model',fixtures:[invalid]}))).error.code,'FIXTURE_INCOMPLETE');
- assert.equal((await call('set_fixtures',edit(1,'forge',{frame:'model',fixtures:[{...invalid,confirmed:true}]}))).error.code,'INVALID_ARGUMENT');
+ await denied('set_fixtures',edit(1,'box',{frame:'model',fixtures:[invalid]}),
+  {code:'FIXTURE_INCOMPLETE',field:'fixtures',revision:1});
+ await denied('set_fixtures',edit(1,'forge',{frame:'model',fixtures:[{...invalid,confirmed:true}]}),
+  {code:'INVALID_ARGUMENT',field:'arguments',protocolError:true});
  const rotated=await ok('update_setup',edit(1,'rotate',{...setup,rotation:[0,0,90],stockSize:[50,80,10]}));
  assert.deepEqual(rotated.stock.size,[50,80,10]);
  assert.equal(rotated.setup.modelToSetup[0][1],-1);assert.ok(rotated.pending.includes('STOCK_REQUIRED'));

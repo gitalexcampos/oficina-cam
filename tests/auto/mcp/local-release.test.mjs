@@ -10,20 +10,22 @@ async function fixture(changes={}){
  const approved={approved:true,operator:'Test operator'};
  const seal=await sealProgram(example),session=new AbortController();
  const receipt={releaseId:'R1',expiresAt:10,status:'awaiting_operator',blockers:[],findings:[]};
- let time=1,valid=true,picked=0,written=0,staged,shown=0;
+ let time=1,valid=true,picked=0,staged=null,shown=0,cleanup;
+ const io={created:0,writes:0,closes:0,commits:0,aborts:0};
  const records=[],done=Promise.withResolvers();
  const writer={
-  async write(value){staged=value;changes.staging?.(f);},
-  async close(){written++;if(changes.fail)throw Error('private folder');},
-  async abort(){staged=null;}
+  async write(value){io.writes++;staged=value;changes.staging?.(f);},
+  async close(){io.closes++;if(changes.fail)throw Error('private folder');io.commits++;},
+  abort(){io.aborts++;cleanup=Promise.resolve().then(()=>{staged=null;});return cleanup;}
  };
  const ports={
   reviewRelease:async data=>{
    shown++;assert.equal(data.program,example);assert.equal(data.sha256,seal.sha256);
    changes.review?.(f);return changes.decline?null:approved;
   },
-  pickRelease:async()=>{picked++;changes.picking?.(f);return changes.cancel?null:{createWritable:async()=>writer};},
+  pickRelease:async()=>{picked++;changes.picking?.(f);return changes.cancel?null:{createWritable:async()=>{io.created++;return writer;}};},
   recordRelease:row=>{
+   if(changes.failAudit&&row.status==='written')throw Error('private audit folder');
    records.push(row);
    if(!['approved','consumed'].includes(row.status))done.resolve();
   }
@@ -33,7 +35,9 @@ async function fixture(changes={}){
  changes.before?.(f);
  const review=startLocalReview({ports,now:()=>time,signal:session.signal,check,receipt,details:{audit:{version:'test'}},seal});
  await done.promise;
- return {...f,shown,picked,written,staged,review};
+ // Revocation may be recorded before the asynchronous writer cleanup finishes.
+ await cleanup;
+ return {...f,shown,get picked(){return picked;},io,get staged(){return staged;},review};
 }
 
 test('One deliberate local decision writes the exact sealed bytes once and retains only a bounded audit record',async()=>{
@@ -41,12 +45,25 @@ test('One deliberate local decision writes the exact sealed bytes once and retai
  assert.equal(f.receipt.status,'written');
  assert.deepEqual(new Uint8Array(await f.staged.arrayBuffer()),new TextEncoder().encode(example));
  f.review.refresh();f.review.revoke();f.session.abort();
- assert.equal(f.picked,1);assert.equal(f.written,1);
+ assert.equal(f.picked,1);
+ assert.deepEqual(f.io,{created:1,writes:1,closes:1,commits:1,aborts:0});
  assert.deepEqual(f.records.map(r=>r.status),['approved','consumed','written']);
  for(const row of f.records){
   assert.equal(row.operator,'Test operator');assert.equal(row.sha256,f.seal.sha256);
   assert.equal(row.version,'test');assert.equal(row.at,1);
  }
+ assert.ok(f.seal.bytes.every(n=>n===0));
+ assert.doesNotMatch(JSON.stringify([f.records,f.receipt]),/UTF-8|fixture|token|folder/);
+});
+
+test('Audit failure after close keeps the single completed write and reports the missing record',async()=>{
+ const f=await fixture({failAudit:true});
+ f.review.refresh();f.review.revoke();f.session.abort();
+ assert.equal(f.receipt.status,'written_audit_failed');
+ assert.deepEqual(f.records.map(r=>r.status),['approved','consumed','written_audit_failed']);
+ assert.equal(f.picked,1);
+ assert.deepEqual(f.io,{created:1,writes:1,closes:1,commits:1,aborts:0});
+ assert.deepEqual(new Uint8Array(await f.staged.arrayBuffer()),new TextEncoder().encode(example));
  assert.ok(f.seal.bytes.every(n=>n===0));
  assert.doesNotMatch(JSON.stringify([f.records,f.receipt]),/UTF-8|fixture|token|folder/);
 });
@@ -66,7 +83,9 @@ test('Tampering, changed resource, expiry, cancellation, refusal, stale session 
  ]){
   const f=await fixture(changes);
   assert.equal(f.picked,picks);assert.equal(f.receipt.status,status);
-  assert.equal(f.written,changes.fail?1:0);
+  const staged=changes.staging||changes.fail?1:0;
+  assert.deepEqual(f.io,{created:staged,writes:staged,closes:changes.fail?1:0,commits:0,aborts:staged});
+  assert.equal(f.staged,null);
   if(changes.before&&status==='failed')assert.equal(f.shown,0);
   assert.ok(f.seal.bytes.every(n=>n===0));
   assert.doesNotMatch(JSON.stringify(f.records),/private folder|UTF-8/);
