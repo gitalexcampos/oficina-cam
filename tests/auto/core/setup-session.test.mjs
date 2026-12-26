@@ -10,6 +10,7 @@ import {flatFinishIcon} from '../../../src/ui/workspace.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {element,createDocument} from '../../helpers/operation-dom.mjs';
 import * as planarContext from '../../../src/postprocessors/program.js';
 import * as machiningTime from '../../../src/cam/time-estimate.js';
 import {normalize,rotateModel,generate,validate,parseSTL,resolveOrigin} from '../../../src/cam/engine.js';
@@ -33,14 +34,6 @@ function appFunction(name){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function element(){return {
- get value(){return this._value??'';},set value(value){this._value=String(value);},
- disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},listeners:{},
- addEventListener(type,handler){this.listeners[type]=handler;},dispatch(type){this.listeners[type]?.({target:this});},
- classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
- parentElement:{classList:{toggle(){}}}
-};}
 const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4,flute:15,taperAngle:4.18,step:2,resolution:1,feed:800,plunge:150,rpm:12000,safe:12,depth:2,allowance:.2,marginX:1,marginY:2,top:0,bottomMargin:0,direction:'x',meshMode:'fixed',meshTolerance:.1,originAxis:'x+',originRef:'stock',originPoint:4,originZ:'stock-top',originX:0,originY:0,originZValue:0,limitTopRef:'stock-top',limitTopOffset:0,limitBottomRef:'model-bottom',limitBottomOffset:0,areaMode:'stock',areaFaces:[],faceZ:0,faceExtension:1,facePattern:'zigzag',contourHeight:'surface',adaptiveLoad:1.6,adaptiveFineStep:1,adaptiveHelixDiameter:2,adaptiveRampAngle:3};
 const original=normalize([[0,0,0,12,0,4,12,10,4],[0,0,0,12,10,4,0,10,0]]);
 const oldResult=generate(original,base);
@@ -57,7 +50,7 @@ function harness(){
   ids:vm.runInNewContext(source.match(/,ids=(\[[^\n]*?\]);let model=/)[1]),
   ...planarContext,...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,console,validate,rotateModel,parseSTL,MODEL_MAX_BYTES,modelFileFormat,resolveOrigin,remapProjectRegions,selectedCavities,cutterLabel,createProgram,operationNames,requiresToolChange,toolSignature,snapshotOperationResult,...setupHelpers,crypto:{randomUUID:()=> 'updated-source'},rememberSTLHandle:async()=>true,
   $(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},
-  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  document:createDocument(),
   status(message,kind='info'){messages.push({message,kind});},clearTimeout(){},setTimeout(){return 1;},
   markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   Worker:class{constructor(){this.terminated=false;this.messages=[];workers.push(this);}postMessage(data){this.messages.push(structuredClone(data));}terminate(){this.terminated=true;}},

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import {validateFixtures} from '../../../src/safety/fixtures.js';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {element,createDocument} from '../../helpers/operation-dom.mjs';
 import * as machiningTime from '../../../src/cam/time-estimate.js';
 import {normalize,rotateModel,generate,validate} from '../../../src/cam/engine.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
@@ -37,14 +38,6 @@ const base={operation:'parallel',pathControl:'continuous',tool:'ball',diameter:4
 const savedResult=generate(original,base);
 const libraryTool={id:'library-replacement',name:'Esférica nova',toolNumber:1,tool:'ball',diameter:2,flute:12,taperAngle:4.18,feed:1234,plunge:222,rpm:18000,notes:'Dados locais'};
 const view={yaw:-.65,pitch:.8,zoom:1,panX:0,panY:0,showPath:true,showLimits:true,simulationQuality:'detail',simulationView:'stock',simulationSpeed:50,lighting:'studio',lightAngle:315,contrast:60,showTool:true};
-function element(){return {
- get value(){return this._value??'';},set value(value){this._value=String(value);},
- disabled:false,hidden:false,textContent:'',checked:false,children:[],attributes:{},dataset:{},style:{},listeners:{},
- addEventListener(type,handler){this.listeners[type]=handler;},dispatch(type){this.listeners[type]?.({target:this});},
- classList:{toggle(){},add(){},remove(){}},setAttribute(name,value){this.attributes[name]=String(value);},getAttribute(name){return this.attributes[name];},removeAttribute(name){delete this.attributes[name];},
- replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);},prepend(...children){this.children.unshift(...children);},click(){if(!this.disabled)this.onclick?.();},focus(){},scrollIntoView(){},
- parentElement:{classList:{toggle(){}}}
-};}
 function harness(){
  const nodes=new Map(),messages=[],calls=[],stored=new Map([[TOOL_LIBRARY_KEY,serializeToolLibrary([libraryTool])]]);
  const storage={getItem:key=>stored.get(key)??null,setItem(key,value){stored.set(key,value);}};
@@ -57,7 +50,7 @@ function harness(){
   ...machiningTime,structuredClone,Math,Number,Array,Object,Set,Map,WeakMap,Error,Promise,JSON,console,validate,rotateModel,selectedCavities,cutterLabel,cutterProfile,validateTaper,syncCuttingParameters,updateSetupParameters,validateLibraryTool,readToolLibrary,...program,
   window:{localStorage:storage},
   $(id){if(['project-tool-select','project-tool-use','project-tool-summary'].includes(id))return null;if(!nodes.has(id))nodes.set(id,Object.assign(element(),{id}));return nodes.get(id);},
-  document:{createElement:element,querySelectorAll:()=>[],querySelector(){return {click(){},classList:{toggle(){}}};}},
+  document:createDocument(),
   status(message,kind='info'){messages.push({message,kind});c.$('status').textContent=message;},clearTimeout(){},setTimeout(){return 1;},
   markProjectChanged(){if(!c.projectRestoring)c.projectDirty=true;},
   camWorkspace:{open(...args){calls.push(['open',...args]);},close(){},sync(){}},
