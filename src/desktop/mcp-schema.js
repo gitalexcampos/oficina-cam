@@ -1,4 +1,6 @@
 import {postProcessors} from '../postprocessors/post-processors.js';
+import {nativeOperationDescriptor,sharedOperationFields,validateOperationInput} from '../application/operation-registry.js';
+export const validateMCPInput=validateOperationInput;
 // Public MCP contract. Internal CAM names are stable across interface languages.
 const number=(description,minimum=-1000000,maximum=1000000)=>({type:'number',minimum,maximum,description});
 const integer=(minimum=0,maximum=1000000)=>({type:'integer',minimum,maximum});
@@ -12,16 +14,9 @@ export const MCP_SETUP_SCHEMA=object({
  marginX:number('Extra stock per X side, mm',0,10000),marginY:number('Extra stock per Y side, mm',0,10000),top:number('Stock above model, mm',0,10000),bottomMargin:number('Stock below model, mm',0,10000),
  originRef:choice('model','stock','custom'),originPoint:integer(0,8),originZ:choice('model-top','stock-top','bottom','stock-bottom','custom'),originAxis:choice('x+','x-','y+','y-'),originX:number('G54 X origin, mm'),originY:number('G54 Y origin, mm'),originZValue:number('G54 Z origin, mm')
 });
-const common={
- tool:choice('flat','ball','tapered-ball'),diameter:number('Diameter; for tapered ball tools this is the spherical tip diameter, mm',.001,2000),flute:number('Cutting length, mm',.001,2000),flutes:integer(1,12),taperAngle:number('Cone half-angle per side, degrees',.001,45),
- reach:{type:['number','null'],minimum:.001,maximum:2000,description:'Stickout below collet, mm; null means unspecified'},shankDiameter:{type:['number','null'],minimum:.001,maximum:2000},
- feed:number('Cutting feed, mm/min',.001),plunge:number('Axial feed, mm/min',.001),rpm:number('Spindle speed, rpm',.001),feedPerTooth:number('mm/tooth; updates feed',.000001,1000),cuttingSpeed:number('Vc in m/min; updates rpm and feed',.000001),
- safe:number('Clearance above normalized model top, mm',.001),step:number('Stepover, mm',.000001),depth:number('Maximum stepdown, mm',.000001),allowance:number('Stock to leave, mm',0,10000),meshTolerance:number('Geometric toolpath tolerance, mm',.000001,1000),resolution:number('Support mesh spacing, mm',.000001,2000),
- areaMode:choice('stock','silhouette','faces','cavity'),areaFaces:array(integer(0,249999),250000),
- limitTopRef:choice('stock-top','model-top','model-bottom','custom'),limitTopOffset:number('Top height offset, mm'),limitBottomRef:choice('stock-top','model-top','model-bottom','custom'),limitBottomOffset:number('Bottom height offset, mm')
-};
+const common=sharedOperationFields;
 const specific={
- face:{faceMultiPass:bool,faceMarginX:number('Extra facing margin X, mm',0,10000),faceMarginY:number('Extra facing margin Y, mm',0,10000),faceExtraPasses:integer(1,100000),facePattern:choice('zigzag','oneway'),faceExtension:number('Facing overtravel, mm',0,10000),direction:choice('x','y')},
+ face:nativeOperationDescriptor('face',1).parameters.properties,
  rough:{direction:choice('x','y')},
  adaptive3d:{adaptiveLoad:number('Optimal radial load, mm',.000001),adaptiveFineStep:number('Intermediate upward step, mm; 0 disables',0),adaptiveHelixDiameter:number('Helix diameter, mm',.001),adaptiveRampAngle:number('Ramp angle, degrees',.001,45),restMachining:bool},
  contours2d:{contourHeight:choice('previous','surface','lower'),silhouetteSide:choice('inside','outside')},
@@ -65,25 +60,3 @@ export const MCP_TOOLS=[
  tool('show_simulation','Open software simulation for selected calculated operations. Optionally start playback. Does not execute a machine.',{...mutation,play:bool},['projectId','expectedRevision'],false),
  tool('close_simulation','Close simulation and restore the original model/stock view.',mutation,['projectId','expectedRevision'],false)
 ];
-
-// Deliberately small validator for the exact JSON Schema vocabulary above.
-// Tool callers cannot smuggle unknown fields, coercions or prototype properties.
-export function validateMCPInput(value,schema,label='arguments'){
- const types=Array.isArray(schema.type)?schema.type:[schema.type];
- const kind=value===null?'null':Array.isArray(value)?'array':typeof value;
- if(!types.some(type=>type===kind||type==='integer'&&kind==='number'&&Number.isSafeInteger(value)))throw Error(label+': invalid type.');
- if(kind==='number'&&(!Number.isFinite(value)||value<(schema.minimum??-Infinity)||value>(schema.maximum??Infinity)))throw Error(label+': number outside allowed range.');
- if(kind==='string'&&(value.length<(schema.minLength??0)||value.length>(schema.maxLength??Infinity)||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)))throw Error(label+': invalid string.');
- if(schema.enum&&!schema.enum.includes(value))throw Error(label+': unsupported value.');
- if(kind==='object'){
-  const prototype=Object.getPrototypeOf(value);if(prototype!==Object.prototype&&prototype!==null)throw Error(label+': expected plain object.');
-  for(const key of schema.required??[])if(!Object.hasOwn(value,key))throw Error(label+': missing '+key+'.');
-  for(const key of Object.keys(value)){if(['__proto__','prototype','constructor'].includes(key)||!Object.hasOwn(schema.properties??{},key))throw Error(label+': unsupported field '+key+'.');validateMCPInput(value[key],schema.properties[key],label+'.'+key);}
- }
- if(kind==='array'){
-  if(value.length<(schema.minItems??0)||value.length>(schema.maxItems??Infinity))throw Error(label+': invalid length.');
-  if(schema.uniqueItems&&new Set(value.map(item=>JSON.stringify(item))).size!==value.length)throw Error(label+': duplicate values.');
-  for(let i=0;i<value.length;i++)validateMCPInput(value[i],schema.items,label+'['+i+']');
- }
- return value;
-}

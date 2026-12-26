@@ -1,3 +1,4 @@
+import {resolveNativeOperation} from '../application/operation-resolution.js';
 import {initUnitControls} from '../ui/unit-controls.js';
 import {MM_PER_INCH} from '../ui/units.js';
 import {initSlotToolUI,drawHangerEntries} from '../ui/slot-tool-ui.js';
@@ -665,7 +666,7 @@ $('generate').onclick=()=>{
   if(draftNeedsAreaReview)throw Error('Revise e confirme a seleção na aba Geometria antes de calcular.');if(rotationPending)throw Error('Aplique ou restaure a orientação da peça antes de calcular.');
   if(typeof rotary!=='undefined'&&rotary){rotaryUI.ensureApplied();rotaryUI.resetCheck();}
   if(typeof cylTrace!=='undefined')cylTrace?.clear();
-  const p=withPreviousPlanarHeight(readParameters(),entries,editingId);
+  let p=withPreviousPlanarHeight(readParameters(),entries,editingId);
   if(p.rotarySides)rotaryUI.validateSides(p);
   if(typeof assembly!=='undefined'&&assembly)checkAssemblyTargets(p);
   if((['zContour','scallop'].includes(p.operation)||p.tool==='barrel'||p.operation==='parallel'&&p.tool==='form')&&!p.zPrecleared&&!Object.hasOwn(p,'formRoughTool')){
@@ -675,7 +676,10 @@ $('generate').onclick=()=>{
    return;
   }
   if(p.rotaryFinish)cylTrace.surface.validate(p);
-  validate(p,model);
+  if(p.operation==='face'&&p.rotaryAngle===undefined&&!model.assemblyParts){
+   p=resolveNativeOperation('face',1,{channel:'editor',mode:'xyz',model,snapshot:p,
+    authorize:()=>!projectIOBusy&&!rotationPending&&!draftNeedsAreaReview});
+  }else validate(p,model);
   if(typeof rotary!=='undefined'&&rotary&&rotaryUI.multi()){
    setAreaPicking(false);$('generate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;
    rotaryUI.calculateBatch(p,calculateProjectOperation).then(results=>{

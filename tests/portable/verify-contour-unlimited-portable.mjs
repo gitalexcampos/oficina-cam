@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import {generate} from '../../src/cam/engine.js';
+import {generate,validate} from '../../src/cam/engine.js';
+import {manualFacing} from '../helpers/cam-reference.mjs';
 import assert from 'node:assert/strict';
 
 const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
@@ -55,21 +56,31 @@ const cancel=script.match(/\$\('cancel-calc'\)\.onclick=[^\n]+/)?.[0];
 const calculateStart=script.indexOf("$('generate').onclick=()=>{"),calculateEnd=script.indexOf('function exportTarget()',calculateStart);
 assert.ok(invalidate&&cancel&&calculateStart>=0&&calculateEnd>calculateStart);
 const calculate=script.slice(calculateStart,calculateEnd);
+// The packaged editor resolves XYZ facing before creating its worker. Include
+// both scoped modules and exercise that path with the frozen manual fixture.
+const modules=script.match(/^const \{[^}\n]*\b(?:nativeOperationDescriptor|resolveNativeOperation)\b[^}\n]*\}=\(\(\)=>\{[\s\S]*?^\}\)\(\);/gm);
+assert.equal(modules?.length,2);
+const face=manualFacing();
 for(const operation of ['adaptive3d','parallel','rough','face','contours2d']){
  const nodes=new Map(),timers=[],workers=[],messages=[];
  const context={operation,operationNames:{[operation]:operation},projectIOBusy:false,draftNeedsAreaReview:false,projectRestoring:false,
   projectDefaultParameters:null,fixtureManager:null,entries:[],selectedMachine:null,withPreviousPlanarHeight:p=>p,prepareMachiningContext:()=>({}),
   status:(message,kind)=>messages.push({message,kind}),version:0,worker:null,cavityWorker:null,result:null,calculationTimer:0,editingId:null,editingDirty:false,pickingZero:false,rotationPending:false,workerURL:'test-worker',model:{},
   $(id){if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,textContent:'',scrollIntoView(){}});return nodes.get(id);},
-  readParameters:()=>({operation,areaMode:'stock'}),
+  readParameters:()=>operation==='face'?{...face.p,allowance:1}:{operation,areaMode:'stock'},
   setTimeout(callback,delay){timers.push({callback,delay,active:true});return timers.length;},
   clearTimeout(id){if(timers[id-1])timers[id-1].active=false;},
   Worker:class{constructor(){this.messages=[];this.terminated=false;workers.push(this);}postMessage(data){this.messages.push(data);}terminate(){this.terminated=true;}}
  };
  for(const name of ['cancelProgramRecalculation','markProjectChanged','cancelCavityDetection','updateMeshUI','updateToolUI','clearSimulation','updateOriginPreview','updateLimitsPreview','updateFacePreview','updateAreaUI','renderProgram','draw','validate','setAreaPicking','prepareSimulation'])context[name]=()=>{};
- vm.runInNewContext(invalidate+'\n'+cancel+'\n'+calculate,context);
+ if(operation==='face')Object.assign(context,{model:face.model,structuredClone,validate});
+ vm.runInNewContext([...modules,invalidate,cancel,calculate].join('\n'),context);
  context.$('generate').onclick();
  assert.equal(workers.length,1);assert.equal(workers[0].messages[0].p.operation,operation);
+ if(operation==='face'){
+  const {p}=workers[0].messages[0];
+  assert.equal(p.allowance,0);assert.equal(p.faceZRef,'stock-top');assert.equal(p.faceExtraPasses,3);
+ }
  assert.equal(context.$('cancel-calc').hidden,false);
  assert.equal(timers.length,1);assert.equal(timers[0].delay,120000);assert.ok(timers[0].active);
  timers[0].callback();

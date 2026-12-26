@@ -1,3 +1,4 @@
+import {applyCuttingParameters,resolveNativeOperation} from '../application/operation-resolution.js';
 import {MCP_TOOLS,MCP_STRATEGIES,MCP_SETUP_SCHEMA,mcpOperationSchema,validateMCPInput} from './mcp-schema.js';
 import {parseSTL,validate,rotateModel,resolveOrigin} from '../cam/engine.js';
 import {setupOffsetLines} from '../postprocessors/setup-program.js';
@@ -93,22 +94,28 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   delete p.profileRampStep;delete p.profileRampFeed;delete p.profileFinishTurns;
   p.step=Math.min(p.step,t.diameter*.8);return {parameters:p,toolNumber:t.toolNumber};
  }
- function operationCandidate(s,args,previous){
+ function operationCandidate(s,args,previous,context){
   const strategy=previous?.parameters.operation??args.operation;
   const base=previous?{parameters:structuredClone(previous.parameters),toolNumber:previous.toolNumber}:defaults(s,strategy);
   let p=updateSetupParameters(base.parameters,s.setup),toolNumber=args.toolNumber??base.toolNumber;
   const libraries=ports.libraries();
-  if(args.toolId){const t=libraries.tools.find(item=>item.id===args.toolId);mcpAssert(t,'TOOL_NOT_FOUND','Unknown toolId. Call get_libraries.');for(const key of toolFields)p[key]=t[key]??(['reach','shankDiameter'].includes(key)?null:key==='flutes'?2:5);p.libraryToolId=t.id;if(args.toolNumber===undefined)toolNumber=t.toolNumber;}
+  if(args.toolId){
+   const t=libraries.tools.find(item=>item.id===args.toolId);mcpAssert(t,'TOOL_NOT_FOUND','Unknown toolId. Call get_libraries.');
+   for(const key of toolFields)p[key]=t[key]??(['reach','shankDiameter'].includes(key)?null:key==='flutes'?2:5);
+   if(strategy==='face')for(const key of ['cornerRadius','leadAngle','bodyDiameter','bodyLength']){
+    if(t[key]!==undefined)p[key]=t[key];else delete p[key];
+   }
+   p.libraryToolId=t.id;if(args.toolNumber===undefined)toolNumber=t.toolNumber;
+  }
   if(args.presetMaterial){const preset=libraries.presets.find(item=>item.toolId===p.libraryToolId&&item.material===args.presetMaterial);mcpAssert(preset,'PRESET_NOT_FOUND','No preset for this tool/material.');const proposal=presetProposal(preset,p,{tools:libraries.tools});mcpAssert(!proposal.blocked,'PRESET_INCOMPATIBLE',proposal.blocked);Object.assign(p,proposal.changes);}
-  const patch=args.parameters??{};validateMCPInput(patch,mcpOperationSchema(strategy),'parameters');
-  mcpAssert(!(patch.feed!==undefined&&patch.feedPerTooth!==undefined),'INVALID_ARGUMENT','Specify feed or feedPerTooth, not both.');
-  mcpAssert(!(patch.rpm!==undefined&&patch.cuttingSpeed!==undefined),'INVALID_ARGUMENT','Specify rpm or cuttingSpeed, not both.');
-  const tooth=p.feed/(p.rpm*p.flutes);Object.assign(p,patch);
-  if(patch.cuttingSpeed!==undefined)p.rpm=patch.cuttingSpeed*1000/(Math.PI*p.diameter);
-  if(patch.feedPerTooth!==undefined)p.feed=patch.feedPerTooth*p.rpm*p.flutes;
-  else if(patch.feed===undefined&&(patch.rpm!==undefined||patch.flutes!==undefined||patch.cuttingSpeed!==undefined))p.feed=tooth*p.rpm*p.flutes;
-  delete p.feedPerTooth;delete p.cuttingSpeed;
-  if(strategy==='face'){p.allowance=0;p.faceZ=0;p.faceZRef='stock-top';}
+  const patch=args.parameters??{};
+  if(strategy==='face'){
+   p=resolveNativeOperation(strategy,1,{channel:'mcp',mode:s.rotary?'rotary':s.assembly?'assembly':'xyz',model:s.model,snapshot:p,
+    authorize:()=>context.allowChanges===true&&current(context)&&s.active&&!s.pendingEdits},patch);
+  }else{
+   validateMCPInput(patch,mcpOperationSchema(strategy),'parameters');
+   p=applyCuttingParameters(p,patch);
+  }
   if(strategy==='profile2d'){
    // Editing a ramp must not replace the selected contour with the entire silhouette.
    if(p.profilePassMode==='continuous'){
@@ -117,7 +124,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
     p.areaMode='silhouette';p.areaFaces=[];
    }
   }
-  p=validateOperationParameters(p,s.model.triangles.length);validate(p,s.model);
+  if(strategy!=='face'){p=validateOperationParameters(p,s.model.triangles.length);validate(p,s.model);}
   if(p.areaMode==='faces')mcpAssert(p.areaFaces?.length,'GEOMETRY_REQUIRED','Select faces in the interface or supply valid triangle IDs.');
   // Existing cavity chains are retained, but MCP cannot invent unverified ones.
   if(p.areaMode==='cavity')mcpAssert(p.areaCavities?.length,'GEOMETRY_REQUIRED','Select cavities in the interface before updating this operation.');
@@ -196,7 +203,7 @@ export function createMCPApplication(ports,{uuid=()=>crypto.randomUUID(),now=()=
   }
   if(name==='add_operation'||name==='update_operation'){
    const previous=name==='update_operation'?s.entries.find(entry=>entry.id===args.operationId):null;if(name==='update_operation')mcpAssert(previous,'OPERATION_NOT_FOUND','Unknown operationId.');
-   mcpAssert(previous||s.entries.length<20,'OPERATION_LIMIT','The project already contains20operations.');const candidate=operationCandidate(s,args,previous),next=previous?s.entries.map(entry=>entry.id===previous.id?candidate:entry):[...s.entries,candidate];ensure(context);ports.commitOperations(invalidateMachiningDependencies(next,s.entries,previous?[previous.id]:[]),()=>current(context));return {...describeMCPProject(state(s.id)),operationId:candidate.id};
+   mcpAssert(previous||s.entries.length<20,'OPERATION_LIMIT','The project already contains20operations.');const candidate=operationCandidate(s,args,previous,context),next=previous?s.entries.map(entry=>entry.id===previous.id?candidate:entry):[...s.entries,candidate];ensure(context);ports.commitOperations(invalidateMachiningDependencies(next,s.entries,previous?[previous.id]:[]),()=>current(context));return {...describeMCPProject(state(s.id)),operationId:candidate.id};
   }
   if(name==='remove_operation'){mcpAssert(s.entries.some(entry=>entry.id===args.operationId),'OPERATION_NOT_FOUND','Unknown operationId.');ports.commitOperations(invalidateMachiningDependencies(s.entries.filter(entry=>entry.id!==args.operationId),s.entries),()=>current(context));return describeMCPProject(state(s.id));}
   if(name==='reorder_operations'){mcpAssert(args.operationIds.length===s.entries.length&&args.operationIds.every(id=>s.entries.some(entry=>entry.id===id)),'INVALID_ARGUMENT','Supply every operation ID exactly once.');ports.commitOperations(invalidateMachiningDependencies(args.operationIds.map(id=>s.entries.find(entry=>entry.id===id)),s.entries),()=>current(context));return describeMCPProject(state(s.id));}
