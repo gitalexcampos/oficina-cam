@@ -15,7 +15,7 @@ export function verifyManuals(expected, actual, version, directory){
  const checks=[];
  for(const language of languages){
   const {bytes,sha256}=expected.editions[language],name='manual-'+language+'.html';
-  assert.ok(Number.isSafeInteger(bytes)&&bytes>0&&/^[0-9a-f]{64}$/.test(sha256),name);
+  assert.ok(Number.isSafeInteger(bytes)&&bytes>0&&bytes<=24*1024*1024&&/^[0-9a-f]{64}$/.test(sha256),name);
   if(directory){
    const file=path.join(directory,name),stat=fs.lstatSync(file);
    assert.ok(stat.isFile()&&stat.size===bytes,'manual length: '+name);

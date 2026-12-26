@@ -28,7 +28,27 @@ for(const [folder,extension] of formats[platform]){
  const bytes=fs.readFileSync(file);
  const item={file:matches[0],bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
  assert.ok(item.bytes>0);
- if(extension==='.deb')item.installedKiB=Number(execFileSync('dpkg-deb',['-f',file,'Installed-Size'],{encoding:'utf8'}).trim());
+ if(extension==='.deb'){
+  const field=name=>execFileSync('dpkg-deb',['-f',file,name],{encoding:'utf8'}).trim();
+  assert.equal(field('Version'),version);
+  assert.equal(field('Architecture'),'amd64');
+  item.installedKiB=Number(field('Installed-Size'));
+  assert.ok(item.installedKiB>0);
+  assert.match(execFileSync('dpkg-deb',['--contents',file],{encoding:'utf8'}),/\/usr\/bin\/oficina-cam$/m);
+ }else if(extension==='.AppImage'){
+  assert.equal(bytes.subarray(0,4).toString('hex'),'7f454c46');
+  assert.equal(bytes.subarray(8,11).toString('hex'),'414902');
+  assert.ok(bytes.includes(Buffer.from('hsqs')),'missing SquashFS image');
+ }else if(extension==='.dmg'){
+  execFileSync('hdiutil',['verify',file],{stdio:'inherit'});
+  const plist=path.join(binary,'Contents','Info.plist');
+  assert.equal(execFileSync('plutil',['-extract','CFBundleShortVersionString','raw','-o','-',plist],{encoding:'utf8'}).trim(),version);
+ }else if(extension==='.msi'){
+  assert.equal(bytes.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+ }else if(extension==='.exe'){
+  assert.equal(bytes.subarray(0,2).toString(),'MZ');
+  assert.ok(bytes.includes(Buffer.from('NullsoftInst')),'missing NSIS header');
+ }
  report.installers.push(item);
 }
 fs.writeFileSync(output,JSON.stringify(report,null,2)+'\n');
