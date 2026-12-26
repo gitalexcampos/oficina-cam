@@ -72,7 +72,9 @@ function storage(initialMode='ok'){
       if(control.mode==='clone-error')throw failure('DataCloneError');
       pending++;revision++;const op={};queueMicrotask(()=>{
        if(aborted)return;
-       if(control.mode==='request-error'){op.error=failure('QuotaExceededError');op.onerror();return;}
+       if(control.mode==='request-error'||control.mode==='index-error'&&action==='write'&&key==='recovery-index'){
+        op.error=failure('QuotaExceededError');op.onerror();return;
+       }
        op.result=action==='read'?(staged.has(key)?staged.get(key):records.get(key)):undefined;
        if(action==='write')staged.set(key,value);if(action==='remove')staged.set(key,undefined);
        op.onsuccess();pending--;
@@ -99,7 +101,37 @@ assert.ok(local.calls.some(call=>call[0]==='transaction'&&call[2]==='readonly'))
 local.control.mode='deferred';let recovered=false;const pendingRecovery=saveProjectRecovery({...record,raw:'next'},local.environment).then(()=>{recovered=true;});await settle();assert.equal(recovered,false);assert.equal(local.records.get('latest').raw,record.raw);local.control.commit();await pendingRecovery;assert.equal(recovered,true);
 local.control.mode='abort';await assert.rejects(saveProjectRecovery({...record,raw:'lost'},local.environment),{name:'AbortError'});assert.equal(local.records.get('latest').raw,'next','an aborted replacement keeps the previously committed recovery');
 local.control.mode='ok';assert.equal(await removeProjectRecovery(local.environment),true);assert.equal(await readProjectRecovery(local.environment),null);
-for(const mode of ['blocked','open-error','upgrade-error','clone-error','request-error','abort'])await assert.rejects(saveProjectRecovery(record,storage(mode).environment),undefined,mode);
+for(const [mode,name] of Object.entries({
+ blocked:'InvalidStateError','open-error':'SecurityError','upgrade-error':'QuotaExceededError',
+ 'clone-error':'DataCloneError','request-error':'QuotaExceededError','index-error':'QuotaExceededError',abort:'AbortError'
+})){
+ const h=storage(),old={...record,slotId:'old'};
+ await saveProjectRecovery(old,h.environment);
+ const before=await listProjectRecoveries(h.environment);
+ h.control.mode=mode;
+ await assert.rejects(saveProjectRecovery({...record,slotId:'replacement',raw:'new'},h.environment),{name},mode);
+ h.control.mode='ok';
+ assert.deepEqual(await listProjectRecoveries(h.environment),before,mode);
+ assert.deepEqual(await readProjectRecovery(h.environment),old,mode);
+ assert.equal(await readProjectRecovery(h.environment,'replacement'),null,mode);
+}
+{
+ const h=storage(),slot=i=>({slotId:'s'+i,name:'Peca.ofcam',savedAt:i});
+ const slots=Array.from({length:10000},(_,i)=>slot(i));
+ const index={version:1,latest:'s9999',slots};
+ h.records.set('recovery-index',index);
+ assert.equal((await listProjectRecoveries(h.environment)).length,10000);
+ const replacement={...slot(9999),raw:'updated',projectHandle:null,sourceHandle:null};
+ await saveProjectRecovery(replacement,h.environment);
+ assert.deepEqual(await readProjectRecovery(h.environment),replacement);
+ assert.equal((await listProjectRecoveries(h.environment)).length,10000);
+ for(const malformed of [{...index,slots:[slot(9999),slot(9999)]},{...index,latest:'missing'}]){
+  h.records.set('recovery-index',malformed);
+  await assert.rejects(listProjectRecoveries(h.environment),{name:'DataError'});
+  await assert.rejects(saveProjectRecovery(replacement,h.environment),{name:'DataError'});
+  assert.deepEqual(h.records.get('recovery-index'),malformed);
+ }
+}
 local.records.delete('recovery-index');local.records.set('latest',{raw:17,name:'bad',savedAt:1});await assert.rejects(readProjectRecovery(local.environment),{name:'DataError'});
 await assert.rejects(saveProjectRecovery({...record,savedAt:NaN},local.environment),{name:'DataError'});
 

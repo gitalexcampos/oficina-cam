@@ -1,15 +1,21 @@
-import {runtimeBytes} from '../../../scripts/build/sources.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {prepareDesktop} from '../../../scripts/build/build-desktop.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..'),source=path.join(root,'src'),output=path.join(root,'desktop-dist');
 const original=fs.readFileSync(path.join(source,'index.html'),'utf8');
 const fixtures=['desktop-private-test.stl','desktop-private-test.tap','desktop-private-test.ofcam','desktop-private-test.json'];
-for(const name of fixtures)assert.equal(fs.existsSync(path.join(source,name)),false);
+const created=[];
 try{
- for(const name of fixtures)fs.writeFileSync(path.join(source,name),'PRIVATE TEST DATA — MUST NOT SHIP');
+ for(const name of fixtures){
+  const file=path.join(source,name);
+  fs.writeFileSync(file,'PRIVATE TEST DATA — MUST NOT SHIP',{flag:'wx'});
+  created.push(file);
+ }
+ // sources.mjs snapshots the public files on first import. The sentinels must already exist.
+ const {runtimeBytes,runtimeNames}=await import('../../../scripts/build/sources.mjs');
+ const {prepareDesktop}=await import('../../../scripts/build/build-desktop.mjs');
+ for(const name of fixtures)assert.ok(!runtimeNames.includes(name),'Private file in the public asset list: '+name);
  const result=prepareDesktop();
  assert.equal(result.version,JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version);
  assert.equal(fs.readFileSync(path.join(source,'index.html'),'utf8'),original,'Packaging must not modify the browser entry');
@@ -45,5 +51,5 @@ try{
  assert.ok(fs.readFileSync(path.join(output,'manual-desktop.js'),'utf8').length>100,'Manual needs local navigation/search code');
  console.log('Desktop packaging: private files excluded, shared CAM unchanged, bootstrap and module dependencies present.');
 }finally{
- for(const name of fixtures)fs.rmSync(path.join(source,name),{force:true});
+ for(const file of created)fs.rmSync(file,{force:true});
 }
