@@ -10,7 +10,7 @@ import {syncToolPresets,readPresetLibrary,presetProposal,serializePresetLibrary,
 // Drive the real library event handlers with in-memory storage and a small DOM.
 // Application errors must stay beside the initiating control; no panel changes
 // or edits are synthesized by this harness when the application rejects a tool.
-function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,getDrillKind,allowDovetail,allowSpecialMill}={}){
+function harness({observe=false,initialStorageFailure=false,onCommitted,onRefreshed,getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill}={}){
  const nodes=new Map(),listeners=new Map(),data=new Map(),applications=[],notifications=[],refreshNotifications=[];let opens=0,applicationFailure=null,storageFailure=initialStorageFailure,writeFailure=false,observerFailure=null;
  function element(tag='div'){
   const e={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},value:'',textContent:'',hidden:false,disabled:false,
@@ -28,7 +28,7 @@ function harness({observe=false,initialStorageFailure=false,onCommitted,onRefres
  globalThis.document={createElement:element,getElementById:id=>nodes.get(id)??null};
  globalThis.window={localStorage:storage,addEventListener:(type,fn)=>listeners.set(type,fn)};
  globalThis.Option=class{constructor(text,value){this.textContent=text;this.value=value;}};
- const ui=initToolLibrary({getOperation,getDrillKind,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
+ const ui=initToolLibrary({getOperation,getDrillKind,allowFlatDrilling,allowDovetail,allowSpecialMill,getCurrent:()=>first,openLibrary(){opens++;},applyTool(tool){if(applicationFailure)throw Error(applicationFailure);applications.push(tool);},onRefreshed(){refreshNotifications.push(readToolLibrary(storage));onRefreshed?.(storage);},...(observe||onCommitted?{onChanged(tools){notifications.push({tools,committed:readToolLibrary(storage)});if(observerFailure)throw Error(observerFailure);onCommitted?.(tools,storage);}}:{})});
  const choose=id=>{nodes.get('operation-library-select').value=id;nodes.get('operation-library-select').onchange();};
  return {nodes,data,storage,first,ui,section,applications,choose,notifications,refreshNotifications,listeners,get opens(){return opens;},set failure(value){applicationFailure=value;},set storageFailure(value){storageFailure=value;},set writeFailure(value){writeFailure=value;},set observerFailure(value){observerFailure=value;}};
 }
@@ -441,6 +441,30 @@ console.log('PASS: thread mill preview, invalid pitch, persistence and dedicated
  operation='thread';assert.ok(visible().every(t=>t.tool==='threadMill'));
 }
 console.log('PASS: chamfer library selection, V-bits, mounted tapered flat and operation isolation.');
+
+{
+ let allow=false;
+ const h=harness({getOperation:()=> 'drill',allowFlatDrilling:()=>allow});
+ const mill={...defaultLibraryTools()[0],id:'corn-teeth',name:'Corn teeth',toolNumber:88,feed:1070,plunge:85};
+ const drill=h.ui.getDefaultForOperation('drill');
+ h.data.set(TOOL_LIBRARY_KEY,serializeToolLibrary([mill,h.first,drill]));
+ const options=()=>h.nodes.get('operation-library-select').children.map(o=>o.value).filter(Boolean);
+ h.ui.refresh();assert.deepEqual(options(),[drill.id]);
+ allow=true;h.ui.refreshPicker();assert.deepEqual(options(),[drill.id,mill.id]);
+ assert.equal(h.ui.getDefaultForOperation('drill').tool,'drill');
+ h.choose(mill.id);h.nodes.get('operation-library-use').click();
+ assert.equal(h.applications.length,1);assert.equal(h.applications[0].toolNumber,88);
+ allow=false;h.nodes.get('operation-library-use').click();
+ assert.equal(h.applications.length,1,'a stale choice cannot apply after the cycle or setup changes');
+ assert.equal(h.nodes.get('operation-library-message').dataset.kind,'error');
+ h.ui.refreshPicker();assert.equal(h.nodes.get('operation-library-select').value,'');
+ assert.equal(h.nodes.get('operation-library-use').disabled,true);
+ assert.equal(readToolLibrary(h.storage).find(t=>t.id===mill.id).feed,1070);
+ Object.assign(h.first,mill,{feed:85});
+ h.nodes.get('library-from-operation').click();
+ assert.equal(h.nodes.get('library-plunge').value,'85');
+ assert.equal(h.nodes.get('library-feed').value,'','copying a drilling snapshot must not invent a lateral feed');
+}
 
 {
  let kind='center';

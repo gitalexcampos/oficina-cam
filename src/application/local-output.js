@@ -1,4 +1,5 @@
 import {gcodeLines,ncTextChunks,resolveOrigin,toWork} from '../cam/engine.js';
+import {isFlatDrill,validateFlatDrillIntent} from '../cam/2d/drilling.js';
 import {machineHolderResultMatches} from '../machines/machine-tool.js';
 import {withNcBatch} from '../postprocessors/nc-kernel.js';
 import {getPostProcessor} from '../postprocessors/post-processors.js';
@@ -13,6 +14,8 @@ import {simulationMotionSegments} from '../simulation/simulation.js';
 import {resolveOutputUnit} from '../ui/units.js';
 import {externalDependency} from '../projects/plugin-recipe.js';
 import {nativeOperationDescriptor} from './operation-registry.js';
+
+export const FLAT_DRILL_REVIEW='A furação com fresa de topo plana exige confirmação manual da ferramenta e do avanço axial.';
 
 // Host-only. Nothing here grants access to an artifact, client or extension.
 function requireOutput(ok,code,message){
@@ -102,7 +105,7 @@ export function inspectTravel(program,options){
   }
  }
 }
-function outputPlan(read,selection,rotaryTarget,review=false,candidate){
+function outputPlan(read,selection,rotaryTarget,review=false,candidate,manualDrilling=false){
  const s=read();
  const selected=selection.setupIds??[s.setupId??s.id];
  const rows=s.setups??s.book?.items;
@@ -154,7 +157,13 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate){
    requireOutput(machineHolderResultMatches(target,s.machine),'STALE_MACHINE_HOLDER','Machine holder geometry changed. Recalculate the selected operations.');
   }
   const programs=jobs?.map(job=>job.program)??[target];
-  const results=programs.flatMap(p=>p.operations?.map(e=>e.result)??[p]);
+  const operations=programs.flatMap(p=>p.operations??[{result:p,toolNumber:s.toolNumber}]);
+  const results=operations.map(e=>e.result);
+  const flatDrills=operations.filter(e=>isFlatDrill(e.result.p)).map(({result,toolNumber})=>({p:result.p,toolNumber}));
+  if(flatDrills.length){
+   requireOutput(manualDrilling&&!candidate&&!review&&!s.rotary&&!s.assembly&&!target?.rotaryNC,'NC_ACCESS_DENIED',FLAT_DRILL_REVIEW);
+   for(const {p} of flatDrills)validateFlatDrillIntent(p);
+  }
   // Never route a transient external operation through a saved, multi-setup,
   // automated or unverified output path. The adapter owns the full replay.
   if(candidate||target?.external||results.some(r=>r.external||r.p?.operation==='external')){
@@ -186,7 +195,7 @@ function outputPlan(read,selection,rotaryTarget,review=false,candidate){
   record('stockClearance','incomplete','full removal and rapid sweep not established');
   record('travel','incomplete','machine position of the work offset and initial position unverified');
   record('dialect','incomplete','final controller motion not qualified');
-  return {target,jobs,options,post,report,check,isCurrent,record};
+  return {target,jobs,options,post,report,check,isCurrent,record,flatDrills};
  }catch(error){
   record(error.code==='TRAVEL_EXCEEDED'?'travel':'plan','failed',error.code??error.message,{axis:error.axis,operationIndex:error.operationIndex});
   error.outputReport=report;
@@ -209,8 +218,10 @@ function verifyOutput(plan,fixtureCheck){
  }
 }
 // Legacy iterators cannot publish the temporary projection directly.
-const reviewedProjection=Symbol();
+const reviewedProjection=Symbol(),reviewedDrilling=Symbol();
 export function localOutputLines(target,options,ncBatch,authority){
+ requireOutput(authority===reviewedDrilling||!isFlatDrill(target.p)&&!target.operations?.some(e=>isFlatDrill(e.result?.p)),
+  'NC_ACCESS_DENIED',FLAT_DRILL_REVIEW);
  const external=r=>r?.external||r?.p?.operation==='external';
  requireOutput(authority===reviewedProjection||!external(target)&&!target.operations?.some(e=>external(e.result)),
   'OUTPUT_INCOMPLETE','External review required.');
@@ -264,8 +275,8 @@ export function localOutputReference(state,selection,limit){
   return {text:chunks.join(''),post,report,fixtureCheck,operationIds:target.operations.map(e=>e.id),outputUnit:options.outputUnit};
  }catch(error){outputFailure(plan,error);}
 }
-export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,mode='manual',candidate}={}){
- const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate);
+export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false,assertFixtures,confirmRotary,confirmFlatDrilling,mode='manual',candidate}={}){
+ const plan=outputPlan(read,{setupIds:setupIds?.slice()},rotaryTarget,false,candidate,mode==='manual'&&typeof confirmFlatDrilling==='function');
  const {jobs,options,post,report,check,isCurrent}=plan;
  const r=plan.target;
  try{
@@ -282,9 +293,17 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
    if(!await confirmRotary?.(r.rotaryNC))return;
    check();
   }
+  let authority=candidate?reviewedProjection:undefined;
+  if(plan.flatDrills.length){
+   // Only the native editor supplies a synchronous, trusted prompt. Never
+   // infer approval from a request flag, project parameter or earlier output.
+   if(confirmFlatDrilling(plan.flatDrills)!==true)return;
+   check();
+   authority=reviewedDrilling;
+  }
   const batch=r?.operations&&!r.rotaryNC&&toolFilePrograms(r,post,options);
   function generate(program){
-   if(!post.profile?.cps)return {lines:jobs?setupProgramLines(jobs,options):localOutputLines(program,options,undefined,candidate?reviewedProjection:undefined)};
+   if(!post.profile?.cps)return {lines:jobs?setupProgramLines(jobs,options):localOutputLines(program,options,undefined,authority)};
    let notice;
    const opts={...options,onCpsReport:value=>{notice=value;}};
    const pending=jobs?cpsSetupLines(jobs,opts):cpsTargetLines(program,post.profile,opts);
@@ -295,8 +314,8 @@ export async function stageLocalOutput(read,{rotaryTarget,setupIds,preview=false
   // once at the await boundary. CPS also needs a guard between sandbox calls.
   if(post.id==='mach3'&&!r?.rotaryNC&&r?.operations?.length>1){
    const staged=withNcBatch(token=>batch?
-    prepareToolFiles(batch,post,options.language,preview,program=>({lines:localOutputLines(program,options,token)}),null):
-    stageNcText(localOutputLines(r,options,token),preview));
+    prepareToolFiles(batch,post,options.language,preview,program=>({lines:localOutputLines(program,options,token,authority)}),null):
+    stageNcText(localOutputLines(r,options,token,authority),preview));
    if(batch)output.files=await staged;
    else Object.assign(output,staged);
   }else if(batch)output.files=await prepareToolFiles(batch,post,options.language,preview,generate,post.profile?.cps?check:null);

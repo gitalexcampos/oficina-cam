@@ -1,3 +1,5 @@
+import {isFlatDrill} from '../cam/2d/drilling.js';
+
 // Operator messages stay separate from the stable job states and error codes.
 const calculationNotices={
  cancelled:[
@@ -37,6 +39,7 @@ export function calculationNotice(key,language){
 }
 
 const calculationErrors={
+ UNSUPPORTED_OPERATION:'This operation requires manual confirmation in the editor.',
  REVISION_CONFLICT:'Project changed. Refresh the project.',
  APP_BUSY:'Finish pending work in the editor.',
  GEOMETRY_REVIEW_REQUIRED:'Review the geometry in the editor.',
@@ -170,6 +173,7 @@ export function createCalculationJobs({uuid=()=>crypto.randomUUID(),now=()=>Date
   const {session,generation,owner=session,signal}=context;
   assertJob(session&&typeof session==='object'&&owner&&Number.isSafeInteger(generation)&&generation>0&&context.allowChanges===true&&!signal?.aborted,'REQUEST_EXPIRED');
   assertJob(!active,'APP_BUSY');
+  assertJob(!s.entries.some(e=>(operationId==null||e.id===operationId)&&isFlatDrill(e.parameters??e.result?.p)),'UNSUPPORTED_OPERATION');
   prune();
   while(records.size>=limit)records.delete(records.keys().next().value);
   const jobId=uuid(),projectId=s.id,revision=s.revision,startedAt=now();

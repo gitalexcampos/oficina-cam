@@ -76,12 +76,14 @@ export function updateDrillCyclesUI(active,limits){
  }catch{/* Incomplete tool dimensions are diagnosed next to the point length. */}
 }
 
-export function initDrillCyclesUI({changeTool,invalidate,isDrilling}){
+export function initDrillCyclesUI({changeTool,invalidate,isDrilling,refreshPicker}){
  const cycle=field('drillCycle');
  cycle.oninput=()=>{
   const previous=cycle.dataset.kind??'twist',kind=subtype();
   field('drillPrepared').checked=false;
-  if(previous===kind){invalidate();return;}
+  if(previous===kind&&(field('tool').value!=='flat'||['simple','peck'].includes(cycle.value))){
+   refreshPicker();invalidate();return;
+  }
   cycle.dataset.kind=kind;
   setNumber('drillPilotDiameter');setNumber('drillPilotDepth');
   changeTool(kind);

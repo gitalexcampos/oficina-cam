@@ -22,7 +22,7 @@ import {chooseOBJUnit} from '../importers/obj-import-ui.js';
 import {getPostProcessor,postRotaryLines} from '../postprocessors/post-processors.js';
 import {customErrorText} from '../postprocessors/custom-editor-i18n.js';
 import {bindCustomPosts,refreshCustomPosts} from '../postprocessors/custom-ui.js';
-import {localOutputLines,stageLocalOutput} from '../application/local-output.js';
+import {localOutputLines,stageLocalOutput,FLAT_DRILL_REVIEW} from '../application/local-output.js';
 import {showCpsReport,cpsReportNode} from '../postprocessors/cps-editor.js';
 import {ncArchive} from '../postprocessors/nc-archive.js';
 import {bindToolFilePanel,showToolFilePreview,toolFileError,toolFileText} from '../postprocessors/tool-files.js';
@@ -63,7 +63,7 @@ import {isChamferTool} from '../tools/chamfer-tool.js';
 import {initHoleMillingUI,readThreadTool,fillThreadTool,readHoleMilling,fillHoleMilling,updateHoleMilling,matchingHoleCenters} from '../ui/hole-milling-ui.js';
 import {threadReferenceKeys} from '../tools/thread-mill.js';
 import {fillDrillTool,fillDrillCycle,readDrillTool,readDrillCycle,initDrillCyclesUI,updateDrillCyclesUI} from '../ui/drill-cycles-ui.js';
-import {DRILL_MAX_HOLES,validateDrillGeometry,drillKindForCycle,pickDrillingProfile,suggestDrillingHeights} from '../cam/2d/drilling.js';
+import {DRILL_MAX_HOLES,validateFlatDrillIntent,validateDrillGeometry,drillKindForCycle,pickDrillingProfile,suggestDrillingHeights} from '../cam/2d/drilling.js';
 import {photoBlock,photoDecode} from '../images/photo-vcarve.js';
 import {importImageRelief} from '../images/heightmap-ui.js';
 import {canEditRelief,reopenRelief} from '../images/relief-project.js';
@@ -398,7 +398,7 @@ function readParameters(){const p={operation};if($('tool').value==='form')p.form
  if(['bore','thread','screwSeat'].includes(operation))Object.assign(p,readHoleMilling(operation),{drillHoles:structuredClone(drillHoles)});
  if(operation==='screwSeat')Object.assign(p,readScrewSeat());
  if(operation==='tap')Object.assign(p,readTapping(),{areaMode:'stock',allowance:0,drillHoles:structuredClone(drillHoles)});
- if(operation==='drill'){p.areaMode='stock';p.drillHoles=structuredClone(drillHoles);p.drillCycle=$('drillCycle').value;if(!['simple','peck'].includes(p.drillCycle))readDrillCycle(p);for(const key of ['drillAngle','drillPeck','drillRetract'])p[key]=$(key).value.trim()===''?NaN:Number($(key).value);p.safe=$('drill-safe').value.trim()===''?NaN:Number($('drill-safe').value);p.plunge=p.feed;p.allowance=0;}if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}if(['zContour','scallop'].includes(operation)){if(operation==='scallop'){
+ if(operation==='drill'){p.areaMode='stock';p.drillHoles=structuredClone(drillHoles);p.drillCycle=$('drillCycle').value;if(!['simple','peck'].includes(p.drillCycle))readDrillCycle(p);for(const key of ['drillAngle','drillPeck','drillRetract'])p[key]=$(key).value.trim()===''?NaN:Number($(key).value);p.safe=$('drill-safe').value.trim()===''?NaN:Number($('drill-safe').value);if(p.tool==='flat')p.drillAngle=180;else p.plunge=p.feed;p.allowance=0;}if(p.areaMode==='cavity'){p.areaCavities=cavitySelections;p.cavityHeightMode=$('cavity-height-mode').value;p.cavityHeight=Number($('cavity-height').value);}if(['zContour','scallop'].includes(operation)){if(operation==='scallop'){
   p.scallopHeight=$('scallopHeight').valueAsNumber;
   if($('scallopRefine').checked)p.scallopRefine=true;
  }p.zSlopeMin=$('zSlopeMin').valueAsNumber;p.zSlopeMax=$('zSlopeMax').valueAsNumber;p.zPrecleared=$('zPrecleared').checked;if(zRegion)p.zRegion=zRegion;if(p.areaMode==='faces'&&cavitySelections.length)p.areaCavities=cavitySelections;}
@@ -464,6 +464,10 @@ function updateOriginPreview(){const custom=$('originRef').value==='custom';$('o
 for(const button of document.querySelectorAll('[data-origin-point]'))button.onclick=()=>{$('originPoint').value=button.dataset.originPoint;document.querySelectorAll('[data-origin-point]').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});setupChanged();};
 let calculationTimer=0;
 function updateToolUI(changed=null){
+ const flatDrill=operation==='drill'&&$('tool').value==='flat';
+ $('feedPerTooth').readOnly=flatDrill;
+ // Only a direct edit to the drilling rate can replace the explicit plunge.
+ if(flatDrill&&changed==='feed')$('plunge').value=$('feed').value;
  if((isUndercutTool($('tool').value)||isSpecialMill($('tool').value))&&['rpm','flutes'].includes(changed)&&!$('feedPerTooth').value)changed=null;
  if(operation!=='tap')syncCuttingParameters({feed:$('feed'),rpm:$('rpm'),flutes:$('flutes'),tooth:$('feedPerTooth'),diameter:$('diameter'),vc:$('cuttingSpeed')},changed);const p=readParameters(),taper=p.tool==='tapered-ball';$('taper-field').hidden=!taper&&p.tool!=='tapered-flat';$('taper-summary').hidden=!taper;$('diameter-label').textContent=taper?'Diâmetro da ponta · mm':'Diâmetro · mm';if($('v-angle-field')){
   const dovetail=p.tool==='dovetail',slot=isSlotTool(p),undercut=slot||dovetail,faceMill=p.tool==='face-mill';
@@ -602,6 +606,14 @@ $('tool').addEventListener('input',()=>{
  $('tool').formProfile=null;
  slotToolUI?.restore();
  formFinishUI?.restore();
+ if(operation==='drill'){
+  // A manual geometry change has no associated axial rate or library identity.
+  for(const key of ['diameter','flute','flutes','reach','shankDiameter','feed','plunge','feedPerTooth','rpm','cuttingSpeed','libraryToolId','operation-library-select'])$(key).value='';
+  $('operation-library-use').disabled=true;
+  $('drillAngle').value=$('tool').value==='flat'?'180':'';
+  fillDrillTool({});
+  return;
+ }
  if(!isUndercutTool($('tool').value)&&!isSpecialMill($('tool').value))return;
  if($('tool').value==='tapered-flat')$('taperAngle').value='';
  if($('tool').value==='form'&&['parallel','zContour'].includes(operation))prepareFormOperation();
@@ -675,6 +687,17 @@ $('adaptive2dHelixDiameter').addEventListener('input',()=>{roughing2dDraft.legac
 $('parallelMultiLayer')?.addEventListener('change',()=>{if(operation==='parallel'){$('depthlabel').style.display=$('parallelMultiLayer').checked?'block':'none';$('depth-caption').textContent='Descida máxima por camada · mm';invalidate();}});
 $('smoothPath').addEventListener('change',()=>{$('smoothing-tolerance-field').hidden=operation!=='parallel'||!$('smoothPath').checked;invalidate();});
 for(const b of document.querySelectorAll('[data-op]'))b.onclick=event=>{if(editingId!==null)return;if(event?.isTrusted&&operation==='adaptive2d'&&b.dataset.op==='contours2d')return;const strategyChanged=operation!==b.dataset.op;operation=b.dataset.op;if(operation==='contours2d')$('roughing2dStrategy').value='contour';if(strategyChanged)$('silhouetteSide').value=operation==='profile2d'?'outside':'inside';document.querySelectorAll('[data-op]').forEach(x=>x.classList.toggle('selected',operation==='adaptive2d'?x.dataset.op==='contours2d':x===b));$('depthlabel').style.display=(['rough','adaptive3d','adaptive2d','profile2d','zContour'].includes(operation)||operation==='parallel'&&$('parallelMultiLayer')?.checked)?'block':'none';$('depth-caption').textContent=operation==='zContour'?'Passo vertical máximo · mm':operation==='adaptive2d'?'Descida máxima · mm':['adaptive3d','profile2d','parallel'].includes(operation)?'Descida máxima por camada · mm':'Camada máxima · mm';$('face-fields').hidden=operation!=='face';$('contour-fields').hidden=operation!=='contours2d';if($('adaptive2d-fields'))$('adaptive2d-fields').hidden=operation!=='adaptive2d';$('profile-fields').hidden=operation!=='profile2d';$('adaptive3d-fields').hidden=operation!=='adaptive3d';$('step-field').hidden=['adaptive3d','drill','tap','zContour','scallop','chamfer'].includes(operation);const scallopField=$('scallop-height-field');if(scallopField)scallopField.hidden=operation!=='scallop';$('step-caption').textContent=operation==='adaptive2d'?'Carga ótima · mm':'Passo lateral · mm';$('step').setAttribute?.('data-cam-help',operation==='adaptive2d'?'adaptive2d-load':'step');$('direction-field').hidden=['parallel','contours2d','adaptive2d','adaptive3d','profile2d','drill','tap','zContour','scallop','chamfer'].includes(operation);$('parallel-angle-field').hidden=operation!=='parallel';$('parallel-smoothing-fields').hidden=operation!=='parallel';$('smoothing-tolerance-field').hidden=operation!=='parallel'||!$('smoothPath').checked;if(['profile2d','contours2d','chamfer'].includes(operation)&&$('areaMode').value==='stock')$('areaMode').value='silhouette';if(!['profile2d','chamfer'].includes(operation)&&['cad-profile','model-lines'].includes($('areaMode').value)||!['contours2d','adaptive2d'].includes(operation)&&$('areaMode').value==='cad-pocket')$('areaMode').value='silhouette';$('surface-hint').hidden=['face','profile2d','chamfer'].includes(operation);$('allowance-field').hidden=operation==='face';$('resolution-label').textContent=operation==='face'?'Resolução da área e simulação · mm':'Resolução · mm';if(['face','contours2d','adaptive3d','adaptive2d','profile2d'].includes(operation))$('tool').value='flat';if(event?.isTrusted&&strategyChanged)applyNewOperationTool(operation);else invalidate({refresh:!b.loadingStrategy});};
+function confirmFlatDrilling(rows){
+ // The physical cutter cannot be inferred from a preset or a saved project.
+ // Use metric values even when the post or editor displays inches.
+ const tools=rows.map(({p,toolNumber})=>{
+  validateFlatDrillIntent(p);
+  const number=Number.isSafeInteger(toolNumber)&&toolNumber>0?'T'+toolNumber+' · ':'';
+  return number+'Ø '+p.diameter+' mm · Z '+p.plunge+' mm/min';
+ });
+ const message=translateText('Furação com fresa de topo plana. Confirma que cada fresa física corta no centro, permite mergulho vertical e suporta o avanço axial indicado?');
+ return globalThis.window?.confirm?.(message+'\n\n'+[...new Set(tools)].join('\n'))===true;
+}
 $('generate').onclick=()=>{
  if(typeof externalBlocked==='function'&&externalBlocked())return;
  if(typeof leadUI!=='undefined')leadUI?.stop();
@@ -735,6 +758,11 @@ $('generate').onclick=()=>{
   const context=p.rotaryFinish?surfaceContext(p,editingId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,editingId):prepareMachiningContext(p,history?[...history.previous,...entries]:entries,editingId,model)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(model,lineSourceOptions(p),p.profileLines)}:{})};
   if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces).length)throw Error('Nenhuma face selecionada. Clique em Limitar por faces e escolha a região, ou use Silhueta da peça.');if(p.areaMode==='cavity'&&!p.areaCavities.length)throw Error('Nenhuma cavidade selecionada. Clique em Cavidade e depois dentro da abertura.');
   setAreaPicking(false);$('generate').disabled=$('program-recalculate').disabled=true;$('generate').textContent='Calculando…';$('cancel-calc').hidden=false;status('Calculando o percurso. Aguarde; você pode cancelar.','busy',{});
+  if(p.operation==='drill'&&p.tool==='flat'){
+   if(!confirmFlatDrilling([{p,toolNumber:Number($('tool-number').value)}]))throw Error(FLAT_DRILL_REVIEW);
+   if(current!==version)return;
+   context.flatDrillAuthorized=true;
+  }
   attempt=calculationJobs.beginWorker();
   const preview=typeof asyncPaths!=='undefined'&&asyncPaths&&!p.rotaryFinish&&!p.cylinderTrace&&asyncPaths.calculation();
   activeWorker=p.rotaryFinish?cylTrace.worker():new Worker('./worker.js',{type:'module'});worker=activeWorker;
@@ -840,6 +868,7 @@ async function checkedOutputTarget(preview,setupIds){
  showCpsReport(document,null,getLanguage());
  toolFilesPanel?.message();
  const output=await stageLocalOutput(localOutputState,{rotaryTarget:setupIds?null:exportTarget({rotaryOnly:true}),setupIds,preview,
+  confirmFlatDrilling:rows=>confirmFlatDrilling(rows),
   // With no fixtures the service already verifies the empty fingerprint.
   assertFixtures:fixtureManager.getFingerprint?.()==='[]'?undefined:r=>fixtureManager.assertExport(r),
   confirmRotary:async plan=>{
@@ -1346,6 +1375,12 @@ function applyParameterInputs(p,{refresh=true}={}){
   $('contourMultiLayer').checked=p.operation==='contours2d'&&p.contourMultiLayer===true;
   $('contourDepthMode').value=p.contourDepthMode??'fixed';
   $('contourDepth').value=String(p.contourDepth===null?'':p.contourDepth??1);
+ }
+ // Never recover an axial rate from the milling defaults, a stale editor or
+ // a mismatched feed pair in an incomplete draft.
+ if(p.operation==='drill'&&p.tool==='flat'){
+  const axial=Number.isFinite(p.plunge)&&p.plunge>0&&p.plunge===p.feed?p.plunge:null;
+  p={...p,feed:axial,plunge:axial,drillAngle:180};
  }
  // Resolve legacy X/Y before UI defaults can supply zero. Explicit blank drafts
  // stay blank, and an operation snapshot always wins over previous editor data.
@@ -2072,11 +2107,16 @@ function allowsSpecialMill(tool,op){
 function allowsDovetailTool(){
  return ['trace','profile2d'].includes(operation)&&!model.assemblyParts&&camWorkspace?.currentWorkbench?.()==='xyz'&&!document.body.classList.contains('has-cylinder-trace');
 }
+function allowsFlatDrilling(){
+ return ['simple','peck'].includes($('drillCycle').value)&&camWorkspace?.currentWorkbench?.()==='xyz'&&!rotary&&!model.assemblyParts;
+}
 function updateDrillingUI(){
  const drill=operation==='drill',milling=operation==='tap'||operation==='bore'||operation==='thread'||operation==='screwSeat';
- if($('material-presets'))$('material-presets').hidden=operation!=='chamfer'&&(['vcarve','trace'].includes(operation)||['dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'].includes($('tool')?.value));
+ const flatDrill=drill&&$('tool').value==='flat';
+ if($('material-presets'))$('material-presets').hidden=flatDrill||operation!=='chamfer'&&(['vcarve','trace'].includes(operation)||['dovetail','t-slot','keyhole','bull','tapered-flat','face-mill','roundover','barrel','form'].includes($('tool')?.value));
  document.body.dataset.drilling=String(drill);
- for(const id of ['drill-controls','drill-geometry','drill-heights','drill-angle-field'])$(id).hidden=!drill;
+ for(const id of ['drill-controls','drill-geometry','drill-heights'])$(id).hidden=!drill;
+ $('drill-angle-field').hidden=!drill||flatDrill;
  if(typeof updateHoleMilling==='function')updateHoleMilling(operation,currentLimits);
  if(typeof updateScrewSeatUI==='function')updateScrewSeatUI(operation,readParameters);
  if(typeof updateChamferUI==='function')updateChamferUI(operation,readParameters,currentLimits,!!model.dxf);
@@ -2084,11 +2124,11 @@ function updateDrillingUI(){
  $('drill-peck-field').hidden=!['peck','chipBreak'].includes($('drillCycle').value);
  updateDrillCyclesUI(drill,currentLimits);
  if(typeof updateTappingUI==='function')updateTappingUI(operation==='tap',currentLimits,selectedMachine,selectedPostProcessor);
- for(const option of $('tool').options)option.hidden=option.disabled=operation==='tap'?option.value!=='tap':option.value==='tap'?true:operation==='chamfer'?!['vbit','tapered-flat','form'].includes(option.value):milling?option.value!==(operation==='thread'?'threadMill':operation==='screwSeat'&&$('seatType').value==='countersink'?'vbit':'flat'):option.value==='threadMill'?true:['bull','tapered-flat','face-mill','roundover','barrel','form'].includes(option.value)?!allowsSpecialMill(option.value,operation):['dovetail','t-slot','keyhole'].includes(option.value)?!allowsDovetailTool():(option.value==='drill')!==drill||(operation==='vcarve'?option.value!=='vbit':option.value==='vbit'&&operation!=='trace');
+ for(const option of $('tool').options)option.hidden=option.disabled=operation==='tap'?option.value!=='tap':option.value==='tap'?true:operation==='chamfer'?!['vbit','tapered-flat','form'].includes(option.value):milling?option.value!==(operation==='thread'?'threadMill':operation==='screwSeat'&&$('seatType').value==='countersink'?'vbit':'flat'):option.value==='threadMill'?true:['bull','tapered-flat','face-mill','roundover','barrel','form'].includes(option.value)?!allowsSpecialMill(option.value,operation):['dovetail','t-slot','keyhole'].includes(option.value)?!allowsDovetailTool():drill?option.value!=='drill'&&!(option.value==='flat'&&allowsFlatDrilling()):option.value==='drill'||(operation==='vcarve'?option.value!=='vbit':option.value==='vbit'&&operation!=='trace');
  $('limit-top-title').textContent=operation==='chamfer'?'Altura da aresta':drill||milling?'Topo do furo':'Linha superior';
- $('limit-bottom-title').textContent=operation==='tap'?'Z de inversão da ponta':operation==='screwSeat'?'Limite de segurança da ponta':drill?'Profundidade final da ponta da broca':milling||operation==='chamfer'?'Limite da ponta da fresa':'Linha inferior';
+ $('limit-bottom-title').textContent=operation==='tap'?'Z de inversão da ponta':operation==='screwSeat'?'Limite de segurança da ponta':drill&&!flatDrill?'Profundidade final da ponta da broca':flatDrill||milling||operation==='chamfer'?'Limite da ponta da fresa':'Linha inferior';
  $('limit-top-reference').textContent=drill?'Referência do topo do furo':'Referência do limite superior';
- $('limit-bottom-reference').textContent=drill?'Referência da ponta da broca':'Referência do limite inferior';
+ $('limit-bottom-reference').textContent=drill&&!flatDrill?'Referência da ponta da broca':'Referência do limite inferior';
  $('feed-label').textContent=operation==='tap'?'Avanço sincronizado · mm/min':drill?'Avanço de furação · mm/min':'Avanço · mm/min';
  if(!drill&&!milling)return;
  const picker=$('pick-drill-holes');
@@ -2110,7 +2150,7 @@ function updateDrillingUI(){
  for(const [index,hole] of drillHoles.entries()){
   const [x,y]=toWork([...hole.xy,0],origin);
   const row=document.createElement('div'),text=document.createElement('span'),remove=document.createElement('button');
-  row.className='cavity-item';text.textContent=(index+1)+' · X '+x.toFixed(3)+' · Y '+y.toFixed(3)+(milling&&hole.radius?' · Ø'+(hole.radius*2).toFixed(3):'');
+  row.className='cavity-item';text.textContent=(index+1)+' · X '+x.toFixed(3)+' · Y '+y.toFixed(3)+((milling||flatDrill)&&hole.radius?' · Ø'+(hole.radius*2).toFixed(3):'');
   remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Remover centro XY');remove.onclick=()=>{drillHoles.splice(index,1);$(operation==='tap'?'tapConfirmed':milling?'blankConfirmed':'drillPrepared').checked=false;invalidate();};
   row.append(text,remove);list.append(row);
  }
@@ -2186,7 +2226,7 @@ function reviewSTEPDrillingHeights(){
   summary.replaceChildren(type, ' · Ø'+format(suggestion.diameter)+' mm',document.createElement('br'),
    cadLabel,' · G54 Z'+format(suggestion.entryZ)+' → Z'+format(suggestion.bottomZ)+' · '+format(suggestion.depth)+' mm',document.createElement('br'),
    cycleLabel,' · G54 Z'+format(suggestion.travelTop));
-  $('step-drill-confirm-note').textContent=operation!=='drill'?'Confira o limite da ponta da fresa e a folga no fundo. A altura do CAD não confirma a preparação do material.':suggestion.type==='through'?'Confirme o Z da ponta e a folga abaixo da peça. A sugestão termina na saída geométrica, sem acrescentar o comprimento da ponta.':'Confirme o Z da ponta. Para fundo plano, atingir o fundo com a ponta deixa o cone acima desse plano.';
+  $('step-drill-confirm-note').textContent=operation!=='drill'||$('tool').value==='flat'?'Confira o limite da ponta da fresa e a folga no fundo. A altura do CAD não confirma a preparação do material.':suggestion.type==='through'?'Confirme o Z da ponta e a folga abaixo da peça. A sugestão termina na saída geométrica, sem acrescentar o comprimento da ponta.':'Confirme o Z da ponta. Para fundo plano, atingir o fundo com a ponta deixa o cone acima desse plano.';
   input.value=String(Math.ceil((suggestion.bottomZ-1e-10)*1000)/1000);notice.hidden=true;
   $('step-drill-form').onsubmit=event=>{
    event.preventDefault();
@@ -2219,7 +2259,7 @@ function initDrillingControls(){
  if(typeof updateSTEPDrillingUI==='function')$('step-drill-detection').ontoggle=updateSTEPDrillingUI;
  if(typeof reviewSTEPDrillingHeights==='function')$('step-drill-heights').onclick=reviewSTEPDrillingHeights;
  for(const id of ['drillPeck','drillRetract','drill-safe','drillAngle'])$(id).oninput=()=>invalidate();
- initDrillCyclesUI({isDrilling:()=>operation==='drill',invalidate,changeTool(kind){
+ initDrillCyclesUI({isDrilling:()=>operation==='drill',invalidate,refreshPicker:()=>toolLibrary.refreshPicker(),changeTool(kind){
   try{
    const tool=toolLibrary.getDefaultForOperation('drill',kind);
    if(!tool.id)tool.toolNumber=exampleToolNumber();
@@ -3187,7 +3227,9 @@ function applyLibraryTool(tool){
  if(tool.tool==='dovetail'&&!allowsDovetailTool())throw Error('Use a fresa rabo de andorinha na Gravação em Linha de 3 eixos ou em linhas retas no Contorno 2D.');
  if(operation==='vcarve'&&tool.tool!=='vbit')throw Error('Selecione uma região fechada e uma fresa em V.');
  if(tool.tool==='vbit'&&!['vcarve','trace','chamfer','screwSeat'].includes(operation))throw Error('Use a fresa em V na Gravação em Linha.');
- if((operation==='drill')!==(tool.tool==='drill'))throw Error('Furação exige uma broca.');
+ const flatDrill=operation==='drill'&&tool.tool==='flat';
+ if(flatDrill&&!allowsFlatDrilling())throw Error('Ferramenta incompatível com esta operação ou montagem.');
+ if(!flatDrill&&(operation==='drill')!==(tool.tool==='drill'))throw Error('Furação exige uma broca.');
  if((operation==='thread')!==(tool.tool==='threadMill')||operation==='bore'&&tool.tool!=='flat')throw Error('Ferramenta incompatível com a operação.');
  if(operation==='chamfer'){
   if(!isChamferTool(tool))throw Error('Ferramenta incompatível com esta operação ou montagem.');
@@ -3200,6 +3242,8 @@ function applyLibraryTool(tool){
  if(['thread','bore','screwSeat'].includes(operation))$('blankConfirmed').checked=false;
  if(operation==='drill'){
   if((tool.drillKind??'twist')!==drillKindForCycle($('drillCycle').value))throw Error('Escolha uma ferramenta compatível com o ciclo de furação.');
+  // The visible drilling feed is axial. Leave the stored lateral feed intact.
+  if(flatDrill)tool={...tool,feed:tool.plunge,drillAngle:180};
   fillDrillTool(tool);$('drillAngle').value=String(tool.drillAngle);
  }
  if(['face','contours2d','adaptive3d','adaptive2d','profile2d'].includes(operation)&&tool.tool!=='flat'&&!isSpecialMill(tool)&&!(operation==='profile2d'&&['dovetail','t-slot','keyhole'].includes(tool.tool)))throw Error('Fresa incompatível. Use uma fresa de topo reto ou outro perfil compatível com esta operação.');
@@ -3232,10 +3276,10 @@ function applyLibraryTool(tool){
 }
 const toolLibrary=initToolLibrary({
  getSeatType:()=>$('seatType').value,
- getDrillKind:()=>drillKindForCycle($('drillCycle').value),
+ getDrillKind:()=>drillKindForCycle($('drillCycle').value),allowFlatDrilling:allowsFlatDrilling,
  allowDovetail:allowsDovetailTool,allowSpecialMill:allowsSpecialMill,
  getOperation:()=>operation,
- getCurrent:()=>({...($('tool').value==='tap'?copyTapProfile(readTapping()):{}),...($('tool').value==='threadMill'?readThreadTool():{}),...($('tool').value==='form'?{formProfile:structuredClone($('tool').formProfile)}:$('tool').value==='barrel'?{tipDiameter:$('tipDiameter').valueAsNumber,cornerRadius:$('cornerRadius').valueAsNumber,barrelRadius:$('barrelRadius').valueAsNumber}:['bull','roundover'].includes($('tool').value)?{cornerRadius:$('cornerRadius').valueAsNumber}:$('tool').value==='face-mill'?Object.fromEntries(['leadAngle','bodyDiameter','bodyLength'].map(k=>[k,$(k).valueAsNumber])):{}),...(['t-slot','keyhole'].includes($('tool').value)?{neckDiameter:$('neckDiameter').valueAsNumber,neckLength:$('neckLength').valueAsNumber,neckCutting:$('neckCutting').checked,keyholePlunge:$('keyholePlunge').checked}:{}),...($('tool').value==='dovetail'?Object.fromEntries(['dovetailAngle','neckDiameter','neckLength'].map(key=>[key,$(key).valueAsNumber])):{}),...($('tool').value==='vbit'?{vAngle:Number($('vAngle').value),tipDiameter:Number($('tipDiameter').value)}:{}),...(operation==='drill'?readDrillTool():{}),...Object.fromEntries(['shankDiameter'].map(key=>[key,$(key).value.trim()===''?null:Number($(key).value)])),toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:['drill','tap'].includes(operation)&&$(id).value.trim()===''?null:Number($(id).value)]))}),
+ getCurrent:()=>({...($('tool').value==='tap'?copyTapProfile(readTapping()):{}),...($('tool').value==='threadMill'?readThreadTool():{}),...($('tool').value==='form'?{formProfile:structuredClone($('tool').formProfile)}:$('tool').value==='barrel'?{tipDiameter:$('tipDiameter').valueAsNumber,cornerRadius:$('cornerRadius').valueAsNumber,barrelRadius:$('barrelRadius').valueAsNumber}:['bull','roundover'].includes($('tool').value)?{cornerRadius:$('cornerRadius').valueAsNumber}:$('tool').value==='face-mill'?Object.fromEntries(['leadAngle','bodyDiameter','bodyLength'].map(k=>[k,$(k).valueAsNumber])):{}),...(['t-slot','keyhole'].includes($('tool').value)?{neckDiameter:$('neckDiameter').valueAsNumber,neckLength:$('neckLength').valueAsNumber,neckCutting:$('neckCutting').checked,keyholePlunge:$('keyholePlunge').checked}:{}),...($('tool').value==='dovetail'?Object.fromEntries(['dovetailAngle','neckDiameter','neckLength'].map(key=>[key,$(key).valueAsNumber])):{}),...($('tool').value==='vbit'?{vAngle:Number($('vAngle').value),tipDiameter:Number($('tipDiameter').value)}:{}),...($('tool').value==='drill'?readDrillTool():{}),...Object.fromEntries(['shankDiameter'].map(key=>[key,$(key).value.trim()===''?null:Number($(key).value)])),toolNumber:Number($('tool-number').value),reach:$('reach').value.trim()===''?null:Number($('reach').value),...Object.fromEntries(['tool','diameter','taperAngle','flute','flutes','feed','plunge','rpm'].map(id=>[id,id==='tool'?$(id).value:['drill','tap'].includes(operation)&&$(id).value.trim()===''?null:Number($(id).value)]))}),
  openLibrary:()=>camWorkspace.open('library'),
  applyTool:applyLibraryTool,
  onChanged:tools=>{toolReachUI?.refresh();syncToolPresets(appStorage(),tools);presetLibraryUI?.refresh();materialPresetsUI?.refresh();},
@@ -4592,6 +4636,13 @@ function calculateProjectOperation(p,run){
    if(p.rotaryFinish)cylTrace.surface.validate(p);
    const history=typeof currentSetupHistory==='function'?currentSetupHistory():null;
    const context=p.rotaryFinish?surfaceContext(p,run.currentId):{...(typeof rotary!=='undefined'&&rotary?indexedContext(p,run.currentId):prepareMachiningContext(p,history?[...history.previous,...sequence]:sequence,run.currentId??null,jobModel)),machine:selectedMachine,...(p.operation==='tap'?{postProcessor:selectedPostProcessor}:{}),...(typeof parallelCADJob==='function'?{parallelCAD:parallelCADJob(p,jobModel)}:{}),...(typeof adaptiveCADJob==='function'?{adaptiveCAD:adaptiveCADJob(p,jobModel)}:{}),...(p.areaMode==='model-lines'||p.operation==='chamfer'&&p.profileLines?.length?{profileLineSources:profileLineSources(jobModel,lineSourceOptions(p),p.profileLines)}:{})};validate(p,jobModel);if(p.areaMode==='faces'&&!(p.cadFaces??p.cadParallelFaces??p.areaFaces)?.length)throw Error('Selecione a região por faces novamente.');
+   if(p.operation==='drill'&&p.tool==='flat'){
+    const entry=sequence.find(e=>e.id===run.currentId);
+    if(run.control||run!==recalculationRun||!entry||run.flatDrills?.get(entry.id)!==JSON.stringify([entry.toolNumber,p]))
+     throw Error(FLAT_DRILL_REVIEW);
+    run.flatDrills.delete(entry.id);
+    context.flatDrillAuthorized=true;
+   }
    run.control?.checkInput(jobModel,context);
    attempt=calculationJobs.beginWorker(run.control);
    const create=()=>new Worker('./worker.js',{type:'module'});
@@ -4639,15 +4690,29 @@ async function recalculateProgram(operationId=null){
  const targets=entries.filter(e=>operationId===null||e.id===operationId).map(e=>e.id);if(!targets.length)return;
  // Saved-operation recalculation must not discard an independent draft or paths
  // belonging to other entries. Shared setup changes use setupChanged instead.
+ const setup=captureSharedSetup(),targetSet=new Set(targets);
+ const pending=invalidateMachiningDependencies(entries.map(e=>targetSet.has(e.id)?{...e,parameters:typeof rotary!=='undefined'&&rotary?operationParameters(e):updateSetupParameters(operationParameters(e),setup),result:null,staleReason:'Recálculo pendente'}:e),entries,targets);
+ // Confirm before invalidating saved paths. Match each worker request to the
+ // exact tool and parameters reviewed in this run, once per operation.
+ const flatDrills=new Map(),review=[];
+ for(const {id,parameters:p,toolNumber,needsAreaReview} of pending){
+  if(targetSet.has(id)&&!needsAreaReview&&p?.operation==='drill'&&p.tool==='flat'){
+   flatDrills.set(id,JSON.stringify([toolNumber,p]));
+   review.push({p,toolNumber});
+  }
+ }
+ if(review.length){
+  try{if(!confirmFlatDrilling(review))return projectMessage(FLAT_DRILL_REVIEW,'error');}
+  catch(error){return projectMessage(error.message,'error');}
+ }
  if(typeof endViewDrag==='function')endViewDrag();
  leaveGeometrySelection();setZeroPicking(false);clearSimulation();version++;
- const setup=captureSharedSetup(),targetSet=new Set(targets);
- entries=invalidateMachiningDependencies(entries.map(e=>targetSet.has(e.id)?{...e,parameters:typeof rotary!=='undefined'&&rotary?operationParameters(e):updateSetupParameters(operationParameters(e),setup),result:null,staleReason:'Recálculo pendente'}:e),entries,targets);
+ entries=pending;
  markProjectChanged();
  if(targetSet.has(editingId)||machiningPreviewInvalidated(readParameters(),entries,editingId))result=null;
  if(typeof rotary!=='undefined'&&rotary)rotaryUI.resetCheck();
   if(typeof cylTrace!=='undefined')cylTrace?.clear();
-  const run={cancelled:false,reject:null,label:'',currentId:null};
+  const run={cancelled:false,reject:null,label:'',currentId:null,flatDrills};
   if(targets.length>1&&!(typeof rotary!=='undefined'&&rotary)&&!(typeof assembly!=='undefined'&&assembly))run.batch=calculationJobs.manualBatch();
   recalculationRun=run;const failures=[];
  recalculationProgress={state:'running',completed:0,total:targets.length,label:'Preparando',message:''};

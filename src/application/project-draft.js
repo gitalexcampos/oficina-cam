@@ -1,6 +1,7 @@
 import {invalidateMachiningDependencies,usesMachiningDependencies,usesPreviousPlanarHeight,withPreviousPlanarHeight} from '../postprocessors/program.js';
 import {updateSetupParameters} from '../projects/setup-update.js';
 import {assistedStockHistory,checkStockSequence,markSetupResult,operationStockStamp} from '../projects/configuration-work.js';
+import {isFlatDrill} from '../cam/2d/drilling.js';
 import {fabricationStamp} from './selection-service.js';
 
 function requireDraft(condition,code='REVISION_CONFLICT'){
@@ -72,6 +73,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
    if(row===id){requireDraft(saved.has(id),'OPERATION_NOT_FOUND');return saved.get(id);}
    requireDraft(typeof row.name==='string'&&Number.isSafeInteger(row.toolNumber)&&row.toolNumber>0&&
     row.parameters&&typeof row.parameters==='object'&&!Array.isArray(row.parameters)&&!row.result&&!saved.get(id)?.needsAreaReview,'INVALID_PROPOSAL');
+   requireDraft(!isFlatDrill(row.parameters),'UNSUPPORTED_OPERATION');
    const prior=saved.get(id);
    if(prior&&!row.needsAreaReview&&JSON.stringify(prior.parameters)===JSON.stringify(row.parameters))
     return {...prior,name:row.name,toolNumber:row.toolNumber,selected:row.selected!==false};
@@ -92,6 +94,7 @@ export function createProjectDraft({state,publish,uuid=()=>crypto.randomUUID()},
   const working=invalidateMachiningDependencies(entries.map(e=>{
    if(!targets.includes(e.id))return e;
    requireDraft(!e.needsAreaReview,'GEOMETRY_REVIEW_REQUIRED');
+   requireDraft(!isFlatDrill(e.parameters??e.result?.p),'UNSUPPORTED_OPERATION');
    const p={...(e.parameters??e.result?.p),pathControl:'continuous',meshMode:'adaptive'};
    return {...e,parameters:updateSetupParameters(p,s.setup),result:null,staleReason:null};
   }),entries,targets);

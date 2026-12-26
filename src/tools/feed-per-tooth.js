@@ -6,7 +6,9 @@ export function syncFeedPerTooth({feed,rpm,flutes,tooth},changed=null){
  const read=field=>String(field.value??'').trim()===''?NaN:Number(field.value);
  const positive=value=>Number.isFinite(value)&&value>0;
  const speed=read(rpm),edges=read(flutes),validBasis=positive(speed)&&Number.isInteger(edges)&&edges>=1&&edges<=12;
- const derive=changed===null||changed==='feed',source=read(derive?feed:tooth);
+ // A read-only chip load is informational. RPM and edge count must never
+ // retune the axial rate selected for drilling with an end mill.
+ const derive=tooth.readOnly===true||changed===null||changed==='feed',source=read(derive?feed:tooth);
  const result=validBasis&&positive(source)?(derive?source/(speed*edges):source*speed*edges):NaN;
  const target=derive?tooth:feed;
  // Keep the user's source text, including incomplete decimal input. Invalid

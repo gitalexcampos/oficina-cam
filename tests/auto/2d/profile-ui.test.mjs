@@ -3,10 +3,13 @@ import fs from 'node:fs';
 import {CAM_HELP} from '../../../src/ui/help-content.js';
 import {INTERFACE_LANGUAGES,translateText} from '../../../src/i18n/i18n.js';
 import vm from 'node:vm';
-import {syncAppFunction as appFunction,appSource as source,appParameterIds,strategyBinding} from '../../helpers/app-source.mjs';
+import {syncAppFunction as appFunction,appSource as source,appParameterIds,strategyBinding,controlBinding} from '../../helpers/app-source.mjs';
 import {profileSilhouetteLoops,selectedCADProfiles,cadProfileParameters} from '../../../src/cam/2d/profile-2d.js';
 import {selectedCavities} from '../../../src/cam/3d/cavity.js';
 import {resolveOrigin,resolveMachiningLimits,fromWork,toWork} from '../../../src/cam/engine.js';
+import {validateLibraryTool,defaultToolForOperation} from '../../../src/tools/tool-library.js';
+import {syncCuttingParameters} from '../../../src/tools/feed-per-tooth.js';
+import {isSpecialMill,isUndercutTool,isSlotTool} from '../../../src/tools/cutter.js';
 import {drillCuttingProfile} from '../../../src/tools/drill-profile.js';
 import {stepDrillCandidate} from '../../../src/application/selection-service.js';
 import {drillKindForCycle,needsDrillPilot,validateDrillGeometry,suggestDrillingHeights,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES} from '../../../src/cam/2d/drilling.js';
@@ -256,17 +259,61 @@ c.cadFaceLoops=[];
 const drillOptions=['flat','ball','tapered-ball','drill'].map(value=>({value}));
 $('tool').options=drillOptions;c.document.body={dataset:{}};c.drillHoles=[];
 c.document.getElementById=$;
-Object.assign(c,{drillKindForCycle,needsDrillPilot,drillCuttingProfile,validateDrillGeometry,currentLimits:()=>null});
+Object.assign(c,{camWorkspace:{currentWorkbench:()=> 'xyz',open(){}},recalculationRun:null,rotationPending:false,rotary:null,hasAssemblySTEP:()=>false,validateLibraryTool,syncCuttingParameters,isSpecialMill,isUndercutTool,isSlotTool,slotToolUI:null,updateToolNumberWarning:()=>'',drillKindForCycle,needsDrillPilot,drillCuttingProfile,validateDrillGeometry,currentLimits:()=>null});
 vm.runInContext(fs.readFileSync('src/ui/drill-cycles-ui.js','utf8').replace(/^import .*$/gm,'').replace(/^export /gm,''),c);
 Object.assign(c,{fromWork,toWork,drillPointLength,pickDrillingProfile,DRILL_MAX_HOLES,
  currentOrigin:()=>resolveOrigin(model.size,{top:0,originRef:'custom',originX:5,originY:7,originAxis:'y+'})});
-vm.runInContext(['updateDrillingUI','addDrillHole','pickDrillAt','initDrillingControls'].map(appFunction).join('\n'),c);
+vm.runInContext(['allowsFlatDrilling','updateDrillingUI','applyLibraryTool','applyMaterialPreset','updateToolUI','addDrillHole','pickDrillAt','initDrillingControls'].map(appFunction).join('\n'),c);
 strategies.push({...element(),dataset:{op:'drill'},onclick(){c.operation='drill';c.updateProfileUI();}});
 const drill={...base,operation:'drill',tool:'drill',areaMode:'stock',libraryToolId:'drill-4',drillCycle:'peck',drillPeck:4,drillRetract:2,drillAngle:118,safe:10};
 c.model=model;c.projectSource=null;c.applyParameterInputs(drill);c.initDrillingControls();
 assert.equal($('common-area-fields').hidden,true);assert.equal($('drill-geometry').hidden,false);
 assert.equal($('pick-drill-holes').hidden,true);
-assert.deepEqual(drillOptions.filter(option=>!option.hidden).map(option=>option.value),['drill']);
+const visibleTools=()=>drillOptions.filter(option=>!option.hidden&&!option.disabled).map(option=>option.value);
+assert.deepEqual(visibleTools(),['flat','drill']);assert.equal($('tool').value,'drill');
+{
+ const mill={id:'flat-77',name:'Corn teeth',tool:'flat',diameter:4,flute:12,flutes:2,feed:1730,plunge:85,rpm:12000,toolNumber:77};
+ const previousLibrary=c.toolLibrary;
+ let refreshes=0;
+ c.toolLibrary={refreshPicker(){refreshes++;},getDefaultForOperation:()=>({...defaultToolForOperation([],'drill'),id:'test-drill'})};
+ for(const state of [{bench:'indexed'},{bench:'continuous'},{rotary:{}},{assemblyParts:[]}]){
+  c.camWorkspace.currentWorkbench=()=>state.bench??'xyz';c.rotary=state.rotary;c.model={...model,assemblyParts:state.assemblyParts};
+  c.updateDrillingUI();assert.deepEqual(visibleTools(),['drill']);assert.throws(()=>c.applyLibraryTool(mill),/incompatível/);
+ }
+ c.camWorkspace.currentWorkbench=()=> 'xyz';c.rotary=null;c.model=model;
+ let changeGeometry;
+ $('tool').addEventListener=(type,fn)=>{if(type==='input')changeGeometry=fn;};
+ c.formFinishUI=null;vm.runInContext(controlBinding('tool','addEventListener'),c);
+ $('tool').value='flat';changeGeometry();
+ for(const key of ['feed','plunge','diameter','libraryToolId','rpm'])assert.equal($(key).value,'',key);
+ assert.equal(c.captureProjectParameters().feed,null);
+ c.applyLibraryTool(mill);
+ assert.equal($('tool-number').value,'77');assert.equal($('feed').value,'85');assert.equal(mill.feed,1730);
+ assert.equal($('drill-angle-field').hidden,true);assert.equal($('material-presets').hidden,true);
+ assert.equal($('drill-point-length').textContent,'0.000 mm');
+ const snapshot=c.captureProjectParameters();
+ assert.equal(snapshot.tool,'flat');assert.equal(snapshot.libraryToolId,mill.id);
+ assert.equal(snapshot.drillAngle,180);assert.equal(snapshot.feed,85);assert.equal(snapshot.plunge,85);
+ assert.throws(()=>c.applyMaterialPreset({feed:1730}),/preset/);
+ assert.throws(()=>c.applyLibraryTool({...mill,plunge:undefined}),/Mergulho/);
+ $('smoothPath').parentElement={};c.updateToolUI();assert.equal($('feedPerTooth').readOnly,true);
+ $('feed').value='1730';c.updateToolUI();assert.equal(c.readParameters().plunge,85,'a stale lateral feed must not overwrite the axial rate');
+ $('feed').value='60';c.updateToolUI('feed');$('rpm').value='6000';c.updateToolUI('rpm');
+ $('flutes').value='3';c.updateToolUI('flutes');$('cuttingSpeed').value='180';c.updateToolUI('vc');
+ assert.equal($('feed').value,'60');assert.equal(c.readParameters().plunge,60);
+ for(const plunge of [null,undefined,0,42]){
+  c.applyParameterInputs({...snapshot,plunge});assert.equal($('feed').value,'');assert.equal(c.captureProjectParameters().plunge,null);
+ }
+ c.applyParameterInputs(snapshot);assert.equal($('feed').value,'85');
+ $('drillCycle').value='simple';$('drillCycle').oninput();assert.equal($('tool').value,'flat');assert.ok(refreshes>0);
+ for(const cycle of ['chipBreak','dwell']){
+  $('drillCycle').value=cycle;$('drillCycle').oninput();
+  assert.deepEqual(visibleTools(),['drill']);assert.equal($('tool').value,'drill');assert.equal($('feed').value,'');
+  assert.throws(()=>c.applyLibraryTool(mill),/incompatível/);
+  $('drillCycle').value='peck';$('drillCycle').oninput();assert.deepEqual(visibleTools(),['flat','drill']);c.applyLibraryTool(mill);
+ }
+ c.toolLibrary=previousLibrary;c.applyParameterInputs(drill);c.updateToolUI();assert.equal($('feedPerTooth').readOnly,false);
+}
 $('drill-x').value='5';$('drill-y').value='-5';$('add-drill-point').click();
 assert.deepEqual(plain(c.drillHoles),[{kind:'manual',xy:[10,12]}]);
 assert.match($('drill-hole-list').children[0].children[0].textContent,/X 5.000 · Y -5.000/);
