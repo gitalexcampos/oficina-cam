@@ -1,17 +1,11 @@
 import fs from 'node:fs';
-import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import assert from 'node:assert/strict';
 import {parseSTL,generate} from '../../src/cam/engine.js';
 
 // Optional: STL path, HTML path, then a result/report from a separately
 // validated source run. Reusing that reference avoids calculating it twice.
-const html=fs.readFileSync(process.argv[3]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
-const script=html.match(/<script>([\s\S]*)<\/script>/)[1];
-new vm.Script(script);
-const marker='const workerURL=URL.createObjectURL(new Blob([';
-const start=script.indexOf(marker)+marker.length;
-const end=script.indexOf('],{type:"text/javascript"}));',start);
-const worker=JSON.parse(script.slice(start,end));
+const {html,script,calculationSource:worker}=await readPortableWorkers(process.argv[3]);
 const fixture=fs.readFileSync(new URL('../auto/adaptive/adaptive-capacity.test.mjs',import.meta.url),'utf8');
 const setup=fixture.slice(fixture.indexOf('function largePyramid'),fixture.indexOf('const before='));
 let {model,p}=new Function(setup+'return {model:largePyramid(),p};')();

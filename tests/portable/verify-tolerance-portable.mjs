@@ -1,12 +1,10 @@
 import fs from 'node:fs';
-import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import assert from 'node:assert/strict';
 import {generate,gcodeLines} from '../../src/cam/engine.js';
 import {demoContours2D} from '../../src/cam/2d/contours-2d.js';
 
-const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
-const script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
-const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker)+marker.length,end=script.indexOf('],{type:"text/javascript"}));',start),worker=JSON.parse(script.slice(start,end));
+const {html,calculationSource:worker}=await readPortableWorkers(process.argv[2]);
 let embedded;const target={postMessage(data){if(data.error)throw Error(data.error);if(data.result)embedded=data.result;}};
 new Function('self',worker)(target);
 const triangles=[],height=x=>-4+4*Math.max(0,1-Math.abs(x-6)/4);

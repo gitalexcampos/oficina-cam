@@ -1,15 +1,12 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {readPortableWorkers} from '../helpers/portable-workers.mjs';
 import {createHash} from 'node:crypto';
 import {generate,validate} from '../../src/cam/engine.js';
 import {manualFacing} from '../helpers/cam-reference.mjs';
 import assert from 'node:assert/strict';
 
-const html=fs.readFileSync(process.argv[2]??new URL('../../portable-output/Oficina-CAM.html',import.meta.url),'utf8');
-const script=html.match(/<script>([\s\S]*)<\/script>/)[1];new vm.Script(script);
-const marker='const workerURL=URL.createObjectURL(new Blob([',start=script.indexOf(marker)+marker.length,end=script.indexOf('],{type:"text/javascript"}));',start);
-assert.ok(start>=marker.length&&end>start);
-const worker=JSON.parse(script.slice(start,end));
+const {script,calculationSource:worker}=await readPortableWorkers(process.argv[2]);
 const source=fs.readFileSync(new URL('../auto/2d/contour-unlimited.test.mjs',import.meta.url),'utf8');
 const fixture=source.slice(source.indexOf('function pocket('),source.indexOf('const countPoints='));
 const {pocket,parameters}=new Function(fixture+'return {pocket,parameters};')();

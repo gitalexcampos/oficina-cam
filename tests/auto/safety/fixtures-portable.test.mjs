@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import {readPortableWorkers} from '../../helpers/portable-workers.mjs';
 import {spawnSync} from 'node:child_process';
 import {generate,gcode} from '../../../src/cam/engine.js';
 import {simulationMotionSegments} from '../../../src/simulation/simulation.js';
@@ -10,17 +10,21 @@ import {validateFixtures,analyzeFixtureCollisions} from '../../../src/safety/fix
 const output=process.argv[2]??'portable-output/fixtures-preview';
 const build=spawnSync(process.execPath,['scripts/build/portable.mjs',output],{encoding:'utf8'});
 assert.equal(build.status,0,build.stderr||build.stdout);
-const html=fs.readFileSync(path.join(output,'Oficina-CAM.html'),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];
-assert.ok(script,'actual standalone application script exists');new vm.Script(script,{filename:'fixtures-portable-app.js'});
+const {html,script,prefix,calculationSource,fixtureSource}=await readPortableWorkers(path.join(output,'Oficina-CAM.html'),{fixtures:true});
 assert.ok(html.includes('.fixtures-panel .fixture-actions'),'fixture styles are inline');
 assert.ok(!html.includes('href="fixtures.css"'),'portable preview has no external fixture stylesheet');
 assert.ok(script.includes('new Worker(fixturesWorkerURL)'),'fixture manager starts the embedded worker');
 assert.ok(!script.includes("new Worker('./fixtures-worker.js'"),'portable preview never fetches a fixture worker from disk');
-function embedded(name){
- const marker='const '+name+'=URL.createObjectURL(new Blob([',start=script.indexOf(marker)+marker.length,end=script.indexOf('],{type:"text/javascript"}));',start);
- assert.ok(start>=marker.length&&end>start,'embedded '+name+' exists');const source=JSON.parse(script.slice(start,end));new vm.Script(source,{filename:name+'.js'});return source;
-}
-const calculationSource=embedded('workerURL'),fixtureSource=embedded('fixturesWorkerURL');
+new vm.Script(calculationSource,{filename:'workerURL.js'});
+new vm.Script(fixtureSource,{filename:'fixturesWorkerURL.js'});
+// Derive the common lines from the delivered scripts, independently of the bundler.
+let shared=0;
+while(shared<fixtureSource.length&&fixtureSource[shared]===calculationSource[shared])shared++;
+const core=fixtureSource.slice(0,fixtureSource.lastIndexOf('\n',shared-1)+1);
+assert.ok(core.length>0&&shared<Math.min(calculationSource.length,fixtureSource.length),'shared code and independent worker entry points');
+const encoded=JSON.stringify(core).slice(1,-1).replaceAll('</script','<\\/script');
+const first=script.indexOf(encoded);
+assert.ok(first>=0&&script.indexOf(encoded,first+encoded.length)===-1,'the portable app embeds the common worker code exactly once');
 const nodes=new Map();
 function element(tag='div'){
  return {tagName:tag.toUpperCase(),children:[],dataset:{},attributes:{},hidden:false,disabled:false,textContent:'',
@@ -36,7 +40,6 @@ class EmbeddedWorker{
  postMessage(data){this.worker.onmessage({data});}
  terminate(){}
 }
-const prefix=script.slice(0,script.indexOf('const workerURL='));
 const portable=new Function('document','Worker',prefix+'const fixturesWorkerURL="blob:fixture-test";return {validateFixtures,analyzeFixtureCollisions,createFixtureManager,serializeProject,parseProject,pointOnFixturePlane};')(doc,EmbeddedWorker);
 const fixture=validateFixtures([{id:'bolt',name:'Outside clamp',type:'cylinder',x:-4,y:2,z:0,height:5,diameter:3,clearance:.5}])[0];
 assert.deepEqual(portable.validateFixtures([fixture]),[fixture]);

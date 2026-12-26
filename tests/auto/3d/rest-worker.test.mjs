@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import {readPortableWorkers} from '../../helpers/portable-workers.mjs';
 import {spawnSync} from 'node:child_process';
 import {generate,gcode} from '../../../src/cam/engine.js';
 import {motionPlan} from '../../../src/simulation/simulation.js';
@@ -11,11 +12,10 @@ import {fixture} from '../../helpers/adaptive-2d-benchmark-fixtures.mjs';
 
 const root=path.resolve(import.meta.dirname,'../../..'),directory=fs.mkdtempSync(path.join(os.tmpdir(),'oficina-rest-worker-'));
 const build=spawnSync(process.execPath,['scripts/build/portable.mjs',directory],{cwd:root,encoding:'utf8'});assert.equal(build.status,0,build.stderr);
-const html=fs.readFileSync(path.join(directory,'Oficina-CAM.html'),'utf8'),script=html.match(/<script>([\s\S]*)<\/script>/)?.[1];assert.ok(script);new vm.Script(script);
-const literal=script.match(/const workerURL=URL.createObjectURL\(new Blob\(\[("(?:[^"\\]|\\.)*")\]/)?.[1];assert.ok(literal);
+const {script,calculationSource}=await readPortableWorkers(path.join(directory,'Oficina-CAM.html'));
 let decoded=0;
 let returned=null,error=null,reachMap=null;const context=vm.createContext({performance,structuredClone,atob(text){decoded++;return atob(text);},self:{postMessage(data){if(data.result)returned=structuredClone(data.result);if(data.reachAnalysis)reachMap=structuredClone(data.reachAnalysis);if(data.error)error=data.error;}}});
-vm.runInContext(JSON.parse(literal),context);
+vm.runInContext(calculationSource,context);
 assert.equal(decoded,0,'worker startup should not decode Rust for unrelated operations');
 {
  const {model,p}=fixture(false);
@@ -33,7 +33,7 @@ assert.equal(decoded,0,'worker startup should not decode Rust for unrelated oper
   if(data.error)assert.fail(data.error);
   if(data.result)this.result=structuredClone(data.result);
  }}},{codeGeneration:{wasm:false}});
- vm.runInContext(JSON.parse(literal),fallback);
+ vm.runInContext(calculationSource,fallback);
  assert.equal(vm.runInContext('camKernel()',fallback),null);
  // Exercise the same flattened playback modules used in the standalone UI.
  const playback=`(()=>{
